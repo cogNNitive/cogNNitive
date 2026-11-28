@@ -1498,16 +1498,19 @@ export function collectProcedureRuns({
  * @returns {any[]} the entries, each with `slots` carrying `binding` where one resolved
  */
 export function attachProcedureSlotBindings({ root, entries, helper }) {
-  if (entries.length === 0) return entries
+  // Always hand back a new array: the caller owns the list it passed and may rewrite it in
+  // place, so returning the same reference would let one clear the other.
+  const untouched = () => entries.slice()
+  if (entries.length === 0) return untouched()
   let resolution
   try {
     const found = helper.findScopeChain(root)
-    if (!found || found.ok === false || !found.chain) return entries
+    if (!found || found.ok === false || !found.chain) return untouched()
     const loaded = helper.loadChain(found.chain)
-    if (!loaded || loaded.ok === false) return entries
+    if (!loaded || loaded.ok === false) return untouched()
     resolution = helper.resolveProcedures(loaded.loaded)
   } catch {
-    return entries
+    return untouched()
   }
   const byId = new Map((resolution.procedures || []).map((p) => [p.def.id, p]))
   const inputs = []
@@ -1522,8 +1525,8 @@ export function attachProcedureSlotBindings({ root, entries, helper }) {
       bindings: resolved.bindings,
     })
   }
-  if (inputs.length === 0) return entries
-  return helper.bindSlotEntries(entries, inputs)
+  if (inputs.length === 0) return untouched()
+  return helper.bindSlotEntries(entries, inputs).slice()
 }
 
 /**
@@ -2866,14 +2869,17 @@ export async function writeConsole(opts = {}) {
   // each slot it declares. The chain is resolved once per procedure document through the same
   // core the runner reads; a document outside the chain, or one that cannot be read, keeps its
   // declarations without bindings rather than inventing them. Nothing is written to the domaiNN.
+  //
+  // `attachProcedureSlotBindings` may hand back the very array it was given (a domaiNN with no
+  // resolvable root), so read the result into a fresh array: clearing `allProcedures` in place
+  // would empty the list it just returned.
   if (allProcedures.length > 0) {
     const withBindings = attachProcedureSlotBindings({
       root,
       entries: allProcedures,
       helper: payloadHelper,
     })
-    allProcedures.length = 0
-    allProcedures.push(...withBindings)
+    allProcedures.splice(0, allProcedures.length, ...withBindings.slice())
   }
 
   // Change B: materialize the `changes` collection (structure: members) — one unit per
