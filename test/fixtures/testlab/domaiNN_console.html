@@ -10,7 +10,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
          appends the hashes to script-src when it inlines the bundle and views. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/gh/cogNNitive/ 'sha256-DGnXIVKpo+aJI2yCw2B1EAZ7EnvBtPdMK0tzZ8qtxTQ=' 'sha256-qsjLjnpwNES4Y0CM36eMiDfJELR1nScCKX3nlAuFDJI='; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob: https://raw.githubusercontent.com/cogNNitive/ https://cdn.jsdelivr.net/gh/cogNNitive/ https:; media-src 'self' file: blob:; font-src 'self' data:; frame-src 'self' blob: data: about:; connect-src 'self'; object-src 'none'; base-uri 'none'"
+      content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/gh/cogNNitive/ 'sha256-YlRVBfyCEAPkSQHvxjVzZqbLSLx6i5VV+1NXVAnyw3w=' 'sha256-qsjLjnpwNES4Y0CM36eMiDfJELR1nScCKX3nlAuFDJI='; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob: https://raw.githubusercontent.com/cogNNitive/ https://cdn.jsdelivr.net/gh/cogNNitive/ https:; media-src 'self' file: blob:; font-src 'self' data:; frame-src 'self' blob: data: about:; connect-src 'self'; object-src 'none'; base-uri 'none'"
     />
     <title>iNNfo Console</title>
     <!--
@@ -148,7 +148,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   transition-duration: 200ms;
   transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
   height: 1.25rem;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   width: fit-content;
   padding-left: 0.563rem;
@@ -220,7 +220,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   padding-left: 1rem;
   padding-right: 1rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1em;
 }
 /* disabled */
@@ -235,14 +235,14 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   min-height: 1.5rem;
   padding-left: 0.45rem;
   padding-right: 0.45rem;
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
 }
 .btn-sm {
   height: 2rem;
   min-height: 2rem;
   padding-left: 0.75rem;
   padding-right: 0.75rem;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
 }
 .btn-ghost {
   background-color: transparent;
@@ -390,12 +390,12 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
 }
 .chat-header {
   grid-row-start: 1;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
 }
 .chat-footer {
   grid-row-start: 3;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
 }
 .chat-bubble {
@@ -755,7 +755,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   height: 3rem;
   flex-shrink: 1;
   padding-inline-end: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   line-height: 2;
 }
@@ -772,7 +772,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   padding-left: 1rem;
   padding-right: 1rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   transition-property:
     color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow,
@@ -859,7 +859,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   height: 3rem;
   padding-left: 1rem;
   padding-right: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   line-height: 2;
 }
@@ -978,7 +978,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   display: flex;
   flex-direction: column;
   flex-wrap: wrap;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
 }
 .menu :where(li ul) {
@@ -1194,7 +1194,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   min-height: 3rem;
   padding-inline-start: 1rem;
   padding-inline-end: 2.5rem;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   line-height: 2;
 }
@@ -1336,7 +1336,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   line-height: 2;
   --tab-padding: 1rem;
@@ -1407,7 +1407,7 @@ input.tab:checked + .tab-content,
   padding-right: 1rem;
   padding-top: 0.5rem;
   padding-bottom: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   line-height: 2;
 }
@@ -1682,7 +1682,7 @@ input.tab:checked + .tab-content,
   }
 }
 .btm-nav > * .label {
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   line-height: 1.5rem;
 }
 .breadcrumbs {
@@ -2302,7 +2302,7 @@ input.tab:checked + .tab-content,
 }
 .card.compact .card-body {
   padding: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
 }
 .card-body {
@@ -2315,7 +2315,7 @@ input.tab:checked + .tab-content,
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 1.25rem;
+  font-size: var(--nn-text-title);
   line-height: 1.75rem;
   font-weight: 600;
 }
@@ -2966,7 +2966,7 @@ details.collapse summary {
   --tw-border-opacity: 0;
   --tw-bg-opacity: 1;
   background-color: var(--fallback-b1, oklch(var(--b1) / var(--tw-bg-opacity)));
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   line-height: 1.5rem;
 }
 .file-input::file-selector-button {
@@ -3137,7 +3137,7 @@ details.collapse summary {
 .footer {
   column-gap: 1rem;
   row-gap: 2.5rem;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
 }
 .footer > * {
@@ -3156,13 +3156,13 @@ details.collapse summary {
   padding-bottom: 0.5rem;
 }
 .label-text {
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   --tw-text-opacity: 1;
   color: var(--fallback-bc, oklch(var(--bc) / var(--tw-text-opacity)));
 }
 .label-text-alt {
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   line-height: 1rem;
   --tw-text-opacity: 1;
   color: var(--fallback-bc, oklch(var(--bc) / var(--tw-text-opacity)));
@@ -3188,7 +3188,7 @@ details.collapse summary {
   border-color: transparent;
   --tw-bg-opacity: 1;
   background-color: var(--fallback-b1, oklch(var(--b1) / var(--tw-bg-opacity)));
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   line-height: 1.5rem;
 }
 .input input {
@@ -3697,7 +3697,7 @@ details.collapse summary {
   padding-right: 1rem;
   padding-top: 0.5rem;
   padding-bottom: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
   font-weight: 700;
   color: var(--fallback-bc, oklch(var(--bc) / 0.4));
@@ -4681,12 +4681,12 @@ details.collapse summary {
   color: var(--fallback-bc, oklch(var(--bc) / 0.6));
 }
 .stat-value {
-  font-size: 2.25rem;
+  font-size: var(--nn-text-display);
   line-height: 2.5rem;
   font-weight: 800;
 }
 .stat-desc {
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   line-height: 1rem;
   color: var(--fallback-bc, oklch(var(--bc) / 0.6));
 }
@@ -5072,7 +5072,7 @@ details.collapse summary {
 .table {
   border-radius: var(--rounded-box, 1rem);
   text-align: left;
-  font-size: 0.875rem;
+  font-size: var(--nn-text-small);
   line-height: 1.25rem;
 }
 .table:where([dir='rtl'], [dir='rtl'] *) {
@@ -5118,7 +5118,7 @@ details.collapse summary {
 }
 .table :where(thead, tfoot) {
   white-space: nowrap;
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   line-height: 1rem;
   font-weight: 700;
   color: var(--fallback-bc, oklch(var(--bc) / 0.6));
@@ -5504,6 +5504,16 @@ details.collapse summary {
        this shell's layout variables working without hard-coded colors. */
 .nn-procedure-view,
 .nn-proc-host {
+  /* One 6-step type scale (#914). Candidate A from the specimen: 12 / 14 / 16 /
+     18 / 21, with the display step as a clamp so a hero number cannot collapse
+     into the view title. Names say the job, not the size, so the ramp can move
+     again without renaming 300 call sites. */
+  --nn-text-micro: 12px;
+  --nn-text-small: 14px;
+  --nn-text-body: 16px;
+  --nn-text-title-sm: 18px;
+  --nn-text-title: 21px;
+  --nn-text-display: clamp(24px, 2.4vw, 32px);
   --bg: var(--nn-bg);
   --surface: var(--nn-surface);
   --surface-2: var(--nn-surface-2);
@@ -5556,7 +5566,7 @@ details.collapse summary {
 .nn-procedure-view header .badge,
 .nn-proc-host header .badge {
   display: inline-block;
-  font-size: 0.65rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -5571,7 +5581,7 @@ details.collapse summary {
 .nn-proc-host header h1,
 .nn-proc-host .proc-view-header .proc-title {
   margin: 0 0 4px;
-  font-size: 1.35rem;
+  font-size: var(--nn-text-title);
   font-weight: 700;
   letter-spacing: -0.4px;
 }
@@ -5579,7 +5589,7 @@ details.collapse summary {
 .nn-procedure-view .proc-view-header .meta-line,
 .nn-proc-host header .meta-line,
 .nn-proc-host .proc-view-header .meta-line {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
@@ -5598,10 +5608,10 @@ details.collapse summary {
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
 }
 .proc-blueprint-label {
-  font-size: 0.68rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -5613,7 +5623,7 @@ details.collapse summary {
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -5671,7 +5681,7 @@ nav.rail {
   }
 }
 nav.rail .rail-label {
-  font-size: 0.62rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -5687,7 +5697,7 @@ nav.rail button.rail-item {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 0.84rem;
+  font-size: var(--nn-text-small);
   text-align: left;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
@@ -5705,7 +5715,7 @@ nav.rail button.rail-item.active {
 }
 nav.rail button.rail-item .count {
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
 }
 nav.rail button.rail-item .rail-dot {
@@ -5745,7 +5755,7 @@ button.tab {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   font-weight: 600;
   padding: 8px 16px;
   cursor: pointer;
@@ -5787,7 +5797,7 @@ button.subtab {
   background: var(--surface);
   color: var(--muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 5px 14px;
   border-radius: var(--radius);
@@ -5822,7 +5832,7 @@ button.subtab:focus-visible {
 }
 .doc-root h2 {
   margin: 0 0 8px;
-  font-size: 1.15rem;
+  font-size: var(--nn-text-title-sm);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -5830,7 +5840,7 @@ button.subtab:focus-visible {
 }
 .doc-root p.desc {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
 }
 .doc-step {
@@ -5842,7 +5852,7 @@ button.subtab:focus-visible {
 }
 .doc-step h3 {
   margin: 0 0 6px;
-  font-size: 0.98rem;
+  font-size: var(--nn-text-body);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -5853,7 +5863,7 @@ button.subtab:focus-visible {
 }
 .doc-step p.desc {
   margin: 0 0 10px;
-  font-size: 0.88rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
 }
 
@@ -5871,7 +5881,7 @@ button.proc-tab {
   background: var(--surface);
   color: var(--muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 6px 14px;
   cursor: pointer;
@@ -5912,7 +5922,7 @@ button.proc-tab:focus-visible {
   flex: 1;
 }
 .proc-status-title {
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   color: var(--text);
 }
 .proc-progress-track {
@@ -5933,7 +5943,7 @@ button.proc-tab:focus-visible {
   align-items: center;
   gap: 8px;
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
 }
 .proc-timer {
@@ -5983,7 +5993,7 @@ button.proc-tab:focus-visible {
   padding: 10px 14px;
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -5998,7 +6008,7 @@ button.proc-tab:focus-visible {
   gap: 6px;
 }
 .count-badge {
-  font-size: 0.7rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--text-faint);
 }
@@ -6009,7 +6019,7 @@ button.proc-tab:focus-visible {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
@@ -6023,13 +6033,106 @@ button.proc-tab:focus-visible {
   background: var(--surface-3);
 }
 
-/* The flow card's scroll box */
+/* SVG DAG Canvas */
 .exec-dag-view {
   padding: 12px;
   max-height: 580px;
   overflow-y: auto;
   background: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 14px 14px;
+}
+svg.dag-canvas {
+  width: 100%;
+  display: block;
+}
+/* The graph with no chart runtime: the same walk as a list of buttons. It carries the node
+   contract the svg had, so nothing downstream can tell them apart except by looking. */
+.dag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px;
+}
+.dag-layer {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.dag-list .dag-node {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  max-width: 260px;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.dag-list .dag-node.done {
+  border-color: var(--success);
+}
+.dag-list .dag-node.waiting {
+  border-color: var(--warning);
+}
+.dag-list .dag-node.failed {
+  border-color: var(--danger);
+}
+.dag-list .dag-node.pending {
+  border-style: dashed;
+}
+.dag-list .dag-node.current {
+  border-width: 2px;
+  border-color: var(--primary);
+}
+.dag-list .dag-node.decision {
+  border-left-width: 4px;
+}
+.dag-list .dag-node:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: -3px;
+}
+.dag-list .node-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--faint);
+}
+.dag-list .dag-node.done .node-dot {
+  background: var(--success);
+}
+.dag-list .dag-node.waiting .node-dot {
+  background: var(--warning);
+}
+.dag-list .dag-node.failed .node-dot {
+  background: var(--danger);
+}
+.dag-list .dag-node.current .node-dot {
+  background: var(--primary);
+}
+.dag-list .node-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dag-list .node-sub {
+  font-size: var(--nn-text-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dag-list .node-title {
+  font-size: var(--nn-text-micro);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
 }
 .dag-node {
   cursor: pointer;
@@ -6103,13 +6206,13 @@ button.proc-tab:focus-visible {
   stroke-width: 1.5;
 }
 .dag-node text.node-sub {
-  font-size: 9px;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   fill: var(--muted);
   font-family: var(--font);
 }
 .dag-node text.node-title {
-  font-size: 11px;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   fill: var(--text);
   font-family: var(--font);
@@ -6159,7 +6262,7 @@ button.proc-tab:focus-visible {
   align-items: center;
 }
 .step-type-pill {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
@@ -6183,7 +6286,7 @@ button.proc-tab:focus-visible {
 }
 
 .step-state-badge {
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
@@ -6216,13 +6319,13 @@ button.proc-tab:focus-visible {
 }
 
 .exec-step-title {
-  font-size: 1.25rem;
+  font-size: var(--nn-text-title);
   font-weight: 700;
   letter-spacing: -0.3px;
   margin: 0;
 }
 .exec-step-desc {
-  font-size: 0.92rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
   line-height: 1.6;
   margin: 0;
@@ -6239,7 +6342,7 @@ button.proc-tab:focus-visible {
   gap: 8px;
 }
 .exec-box-title {
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -6254,7 +6357,7 @@ button.proc-tab:focus-visible {
   background: rgba(255, 255, 255, 0.12);
   color: #f8fafc;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 4px;
@@ -6271,7 +6374,7 @@ button.proc-tab:focus-visible {
 .nn-proc-host button.btn {
   appearance: none;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   font-weight: 600;
   padding: 7px 14px;
   border-radius: var(--radius-sm);
@@ -6316,7 +6419,7 @@ button.proc-tab:focus-visible {
 }
 .proc-actions-title {
   width: 100%;
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -6326,7 +6429,7 @@ button.proc-tab:focus-visible {
 .proc-action {
   appearance: none;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 6px 12px;
   border-radius: var(--radius-sm);
@@ -6344,7 +6447,7 @@ button.proc-tab:focus-visible {
 }
 .proc-action-outcome {
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
@@ -6355,7 +6458,7 @@ button.proc-tab:focus-visible {
 .proc-action-error {
   width: 100%;
   color: var(--danger);
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
 }
 .proc-action-error:empty {
   display: none;
@@ -6371,7 +6474,7 @@ button.proc-tab:focus-visible {
   align-items: center;
 }
 .proc-output-file {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 .proc-output-file-row .proc-output-name {
@@ -6394,7 +6497,7 @@ button.proc-tab:focus-visible {
   border-left-width: 3px;
   background: var(--warning-light);
   color: var(--text);
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   line-height: 1.45;
 }
 
@@ -6407,7 +6510,7 @@ button.proc-tab:focus-visible {
   margin-bottom: 12px;
 }
 .proc-structure-summary {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--muted);
   font-family: var(--mono);
@@ -6418,7 +6521,7 @@ button.proc-tab:focus-visible {
   gap: 4px;
 }
 .proc-defect-item {
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   color: var(--danger);
 }
 .proc-defect-item[data-severity='info'] {
@@ -6434,7 +6537,7 @@ button.proc-tab:focus-visible {
   margin: 10px 0 14px;
 }
 .proc-runs-label {
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -6448,7 +6551,7 @@ button.proc-run {
   background: var(--surface);
   color: var(--muted);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 5px 12px;
   cursor: pointer;
@@ -6473,7 +6576,7 @@ button.proc-run[data-status='completed'] {
   border-color: var(--success);
 }
 .proc-runs-empty {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   font-style: italic;
 }
@@ -6491,16 +6594,16 @@ button.proc-run[data-status='completed'] {
   box-shadow: var(--shadow-card);
 }
 .proc-ficha-summary {
-  font-size: 0.86rem;
+  font-size: var(--nn-text-small);
   color: var(--text);
   margin-bottom: 4px;
 }
 .proc-ficha > div:not(.proc-ficha-summary) {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 .proc-no-catalog-note {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   font-style: italic;
 }
@@ -6511,7 +6614,7 @@ button.proc-run[data-status='completed'] {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--text);
 }
 .proc-run-state > p {
@@ -6519,7 +6622,7 @@ button.proc-run[data-status='completed'] {
   color: var(--muted);
 }
 .proc-run-title {
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   font-weight: 700;
   margin-bottom: 4px;
   font-family: var(--mono);
@@ -6531,7 +6634,7 @@ button.proc-run[data-status='completed'] {
 }
 .proc-run-path {
   font-family: var(--mono);
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
 }
 .proc-run-blocked,
 .proc-run-crashed {
@@ -6550,7 +6653,7 @@ button.proc-run[data-status='completed'] {
 .proc-run-allowed,
 .proc-run-artifacts {
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
 }
 .proc-run-next {
   margin-top: 8px;
@@ -6559,7 +6662,7 @@ button.proc-run[data-status='completed'] {
   background: var(--surface-2);
   border: 1px solid var(--border);
   font-family: var(--mono);
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   line-height: 1.5;
   color: var(--muted);
 }
@@ -6651,7 +6754,7 @@ button.proc-run[data-status='completed'] {
 .dag-edge-label.taken {
   fill: var(--primary);
   font-weight: 800;
-  font-size: 11px;
+  font-size: var(--nn-text-micro);
 }
 .dag-edge-label.taken.done {
   fill: var(--success);
@@ -6672,7 +6775,7 @@ button.proc-run[data-status='completed'] {
   gap: 6px;
 }
 .proc-projection-title {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -6682,7 +6785,7 @@ button.proc-run[data-status='completed'] {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.84rem;
+  font-size: var(--nn-text-small);
   font-weight: 600;
 }
 .proc-projection-from {
@@ -6699,11 +6802,11 @@ button.proc-run[data-status='completed'] {
   flex-direction: column;
   gap: 2px;
   font-family: var(--mono);
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   color: var(--text);
 }
 .proc-projection-note {
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   line-height: 1.4;
 }
@@ -6720,7 +6823,7 @@ button.proc-run[data-status='completed'] {
   margin-top: 6px;
 }
 .proc-artifact-row-label {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -6739,7 +6842,7 @@ button.proc-run[data-status='completed'] {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface-2);
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
 }
 .proc-artifact[data-status='validated'] {
   border-color: var(--success);
@@ -6756,11 +6859,11 @@ button.proc-run[data-status='completed'] {
 .proc-artifact-state {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
 }
 .proc-artifact-pending {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-style: italic;
 }
 button.proc-artifact-producer,
@@ -6770,7 +6873,7 @@ button.proc-artifact-open {
   background: transparent;
   color: var(--primary);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   padding: 0;
   cursor: pointer;
   text-decoration: underline;
@@ -6790,7 +6893,7 @@ button.proc-artifact-open:disabled {
   gap: 4px;
 }
 .proc-run-artifacts-label {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -6823,7 +6926,7 @@ button.proc-artifact-open:disabled {
 }
 .proc-artifact-view-title {
   font-weight: 700;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
 }
 button.proc-artifact-view-close {
   appearance: none;
@@ -6832,21 +6935,21 @@ button.proc-artifact-view-close {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   padding: 3px 10px;
   cursor: pointer;
 }
 .proc-artifact-view-path {
   padding: 6px 14px 0;
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 .proc-artifact-view-body {
   margin: 0;
   padding: 10px 14px 14px;
   font-family: var(--mono);
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   line-height: 1.5;
   white-space: pre-wrap;
   max-height: 420px;
@@ -6863,7 +6966,7 @@ button.proc-artifact-view-close {
   gap: 10px;
 }
 .audit-item {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   border-left: 2px solid var(--border-strong);
   padding-left: 8px;
   display: flex;
@@ -6884,7 +6987,7 @@ button.proc-artifact-view-close {
 }
 .audit-time {
   font-family: var(--mono);
-  font-size: 0.7rem;
+  font-size: var(--nn-text-micro);
   color: var(--faint);
 }
 .audit-author {
@@ -6912,7 +7015,7 @@ dialog.export-dialog::backdrop {
   backdrop-filter: blur(2px);
 }
 .export-modal-inner h3 {
-  font-size: 1.1rem;
+  font-size: var(--nn-text-title-sm);
   font-weight: 700;
   margin: 0 0 6px;
   display: flex;
@@ -6920,7 +7023,7 @@ dialog.export-dialog::backdrop {
   gap: 8px;
 }
 .export-modal-desc {
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
   margin: 0 0 12px;
 }
@@ -6928,7 +7031,7 @@ dialog.export-dialog::backdrop {
   width: 100%;
   height: 220px;
   font-family: var(--mono);
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid var(--border);
@@ -6958,12 +7061,12 @@ dialog.export-dialog::backdrop {
 }
 .concept-card h3 {
   margin: 0 0 6px;
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   font-weight: 700;
 }
 .concept-card .concept-tag {
   display: inline-block;
-  font-size: 0.66rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--muted);
   background: var(--surface-2);
@@ -6974,7 +7077,7 @@ dialog.export-dialog::backdrop {
 }
 .concept-card p {
   margin: 0 0 8px;
-  font-size: 0.88rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
 }
 .field-list {
@@ -6982,7 +7085,7 @@ dialog.export-dialog::backdrop {
   grid-template-columns: 170px 1fr;
   gap: 3px 14px;
   margin: 10px 0 0;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
 }
 .field-list dt {
   color: var(--muted);
@@ -7001,7 +7104,7 @@ dialog.export-dialog::backdrop {
   overflow: hidden;
 }
 .matrix-block h3 {
-  font-size: 0.9rem;
+  font-size: var(--nn-text-small);
   font-weight: 700;
   margin: 0 0 12px;
   color: var(--text);
@@ -7011,7 +7114,7 @@ dialog.export-dialog::backdrop {
 }
 table.matrix {
   border-collapse: collapse;
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   width: 100%;
 }
 table.matrix th,
@@ -7039,7 +7142,7 @@ table.matrix td:empty::after {
 
 .empty-state {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--nn-text-small);
   padding: 40px 0;
 }
 
@@ -7080,7 +7183,7 @@ table.matrix td:empty::after {
 }
 .nn-ref-head h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--nn-text-body);
   font-weight: 700;
 }
 .nn-ref-close {
@@ -7092,7 +7195,7 @@ table.matrix td:empty::after {
   width: 28px;
   height: 28px;
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: var(--nn-text-small);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -7108,7 +7211,7 @@ table.matrix td:empty::after {
 }
 .nn-ref-tag {
   display: inline-block;
-  font-size: 0.64rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--nn-muted, var(--muted));
   background: var(--nn-surface-2, var(--surface-2));
@@ -7119,14 +7222,14 @@ table.matrix td:empty::after {
 }
 .nn-ref-desc {
   margin: 0 0 12px;
-  font-size: 0.88rem;
+  font-size: var(--nn-text-small);
 }
 .nn-ref-fields {
   display: grid;
   grid-template-columns: 170px 1fr;
   gap: 3px 14px;
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
 }
 .nn-ref-fields dt {
   color: var(--nn-muted, var(--muted));
@@ -7252,7 +7355,7 @@ button.btn-primary:hover:not(:disabled) {
   border-width: 0 !important;
   background: color-mix(in srgb, var(--card-concept-color, var(--nn-accent, #171717)) 10%, #ffffff);
   color: var(--card-concept-color, var(--nn-accent, #171717));
-  font-size: 0.73rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
@@ -7383,7 +7486,7 @@ button.btn-primary:hover:not(:disabled) {
   border-left: 3px solid var(--card-concept-color, var(--nn-accent, #171717));
   border-radius: 0 6px 6px 0;
   color: var(--nn-text, #0a0a0a);
-  font-size: 0.88rem;
+  font-size: var(--nn-text-small);
   line-height: 1.55;
 }
 [data-nn-component='element-card'] .nn-card-fields {
@@ -7404,7 +7507,7 @@ button.btn-primary:hover:not(:disabled) {
   border-radius: 0;
   padding: 9px 14px;
   background: var(--nn-surface, #ffffff);
-  font-size: 0.86rem;
+  font-size: var(--nn-text-small);
 }
 [data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field']:last-child {
   border-bottom: none;
@@ -7426,7 +7529,7 @@ button.btn-primary:hover:not(:disabled) {
   flex: 0 0 140px;
   width: 140px;
   font-family: var(--nn-mono);
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--nn-muted, #666666);
 }
@@ -7492,7 +7595,7 @@ button.btn-primary:hover:not(:disabled) {
   align-items: center;
   padding: 0.15em 0.55em;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   font-weight: 600;
   background: var(--nn-surface-2, #f1f5f9);
   color: var(--nn-text, #0f172a);
@@ -7525,7 +7628,7 @@ button.btn-primary:hover:not(:disabled) {
   flex-wrap: wrap;
 }
 [data-nn-component='element-card'] .nn-card-incoming-label {
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -7548,7 +7651,7 @@ button.btn-primary:hover:not(:disabled) {
 
 .nn-schema-legend {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 
@@ -7568,7 +7671,7 @@ button.btn-primary:hover:not(:disabled) {
 
 .nn-schema-words-title {
   margin: 0 0 8px;
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   font-weight: 700;
   color: var(--text);
 }
@@ -7576,7 +7679,7 @@ button.btn-primary:hover:not(:disabled) {
 .nn-schema-group h3 {
   margin: 12px 0 4px;
   font-family: var(--mono);
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 
@@ -7586,7 +7689,7 @@ button.btn-primary:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   color: var(--text);
 }
 
@@ -7635,13 +7738,13 @@ button.btn-primary:hover:not(:disabled) {
 }
 .nn-procedure-view .proc-view-header .proc-title,
 .nn-proc-host .proc-view-header .proc-title {
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   display: inline-block;
   margin: 0 10px 0 6px;
 }
 .step-cond-pill {
   font-family: var(--nn-mono);
-  font-size: 0.73rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 2px 9px;
   border-radius: 999px;
@@ -7650,7 +7753,7 @@ button.btn-primary:hover:not(:disabled) {
   border: 1px solid rgba(180, 83, 9, 0.25);
 }
 .step-scope-pill {
-  font-size: 0.73rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 2px 9px;
   border-radius: 999px;
@@ -7678,7 +7781,7 @@ button.btn-primary:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 2px 9px;
   border-radius: 999px;
@@ -7710,7 +7813,7 @@ button.btn-primary:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   padding: 3px 10px;
   border-radius: 6px;
   background: var(--nn-surface-2, #f4f4f5);
@@ -7725,7 +7828,7 @@ button.btn-primary:hover:not(:disabled) {
   gap: 5px;
   padding: 2px 9px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   line-height: 1.35;
   border: 1px solid color-mix(in srgb, var(--concept-slot-fg, #3b82f6) 45%, #e5e5e5);
@@ -7792,7 +7895,7 @@ button.btn-primary:hover:not(:disabled) {
   gap: 5px;
   padding: 2px 9px;
   border-radius: 6px;
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   line-height: 1.35;
   background: #ffffff;
@@ -7839,7 +7942,7 @@ button.btn-primary:hover:not(:disabled) {
   border-color: transparent;
   border-bottom-color: #e5e5e5;
   border-radius: 0;
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -7877,7 +7980,7 @@ button.btn-primary:hover:not(:disabled) {
 .nn-ku[data-ku-kind='section'][data-ku-nature='container'] {
   color: var(--rail-concept-color, var(--concept-slot-fg, #0a0a0a));
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   background: color-mix(
     in srgb,
     var(--rail-concept-color, var(--concept-slot-fg, #3b82f6)) 10%,
@@ -7911,7 +8014,7 @@ button.btn-primary:hover:not(:disabled) {
   gap: 5px;
   border-radius: 999px;
   padding: 3px 10px;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   border: 1px solid #d4d4d8;
   background: #ffffff;
   color: #0a0a0a;
@@ -7930,7 +8033,7 @@ button.btn-primary:hover:not(:disabled) {
   opacity: 0.65;
   cursor: pointer;
   padding: 0 2px;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   line-height: 1;
 }
 .nn-filter-pill-remove:hover {
@@ -7944,7 +8047,7 @@ button.btn-primary:hover:not(:disabled) {
   align-items: center;
   gap: 4px;
   font-family: var(--nn-mono);
-  font-size: 0.73rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 5px;
@@ -7957,7 +8060,7 @@ button.btn-primary:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   font-family: var(--nn-mono);
-  font-size: 0.68rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 4px;
@@ -7976,7 +8079,7 @@ button.btn-primary:hover:not(:disabled) {
   gap: 4px;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   background: color-mix(
     in srgb,
@@ -8002,7 +8105,7 @@ button.btn-primary:hover:not(:disabled) {
 }
 .nn-guide-meta {
   font-family: var(--nn-mono);
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
@@ -8047,7 +8150,7 @@ button.btn-primary:hover:not(:disabled) {
   border-radius: 7px;
 }
 .nn-guide-matrix-name {
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   color: #0a0a0a;
 }
@@ -8060,7 +8163,7 @@ button.btn-primary:hover:not(:disabled) {
 .nn-guide-matrix-arrow {
   font-weight: 700;
   color: #71717a;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
 }
 .nn-guide-collapse {
   margin-left: auto;
@@ -8085,7 +8188,7 @@ button.btn-primary:hover:not(:disabled) {
 .nn-guide-field-desc {
   flex-basis: 100%;
   margin: 2px 0 0;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   line-height: 1.4;
   color: #71717a;
 }
@@ -8121,7 +8224,7 @@ aside.nn-guide.is-collapsed > :not(.nn-guide-head) {
 .nn-matrix-corner-sep {
   font-weight: 700;
   color: #71717a;
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
 }
 .nn-matrix td .nn-ku-badge[data-ku-kind='cell'][data-cell-value='relevant'] {
   background: #dcfce7;
@@ -8205,7 +8308,7 @@ aside.nn-guide.is-collapsed > :not(.nn-guide-head) {
   height: 16px !important;
   border-radius: 50% !important;
   background: rgba(0, 0, 0, 0.08) !important;
-  font-size: 13px !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 700 !important;
   line-height: 1 !important;
   cursor: pointer !important;
@@ -8253,7 +8356,7 @@ button.cite-icon,
 .nn-qud-id {
   color: var(--nn-muted) !important;
   font-family: var(--nn-mono), ui-monospace, monospace !important;
-  font-size: 0.82rem !important;
+  font-size: var(--nn-text-small) !important;
 }
 .nn-qud-btn {
   background: transparent !important;
@@ -8277,7 +8380,7 @@ button.cite-icon,
   border-radius: 0 !important;
   padding: 2px 0 !important;
   font-family: var(--nn-mono), ui-monospace, monospace !important;
-  font-size: 11px !important;
+  font-size: var(--nn-text-micro) !important;
   display: inline-flex !important;
   align-items: center !important;
   gap: 4px !important;
@@ -8310,7 +8413,7 @@ button.cite-icon,
   background-color: #f8fafc !important;
   color: var(--muted) !important;
   font-family: var(--nn-mono), ui-monospace, monospace !important;
-  font-size: 11px !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 400 !important;
   padding: 3px 8px !important;
   border: none !important;
@@ -8326,7 +8429,7 @@ button.cite-icon,
   border: none !important;
   border-radius: 0 !important;
   padding: 3px 8px !important;
-  font-size: 11.5px !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 400 !important;
   color: var(--pill-concept-color, var(--concept-slot-fg, #0284c7)) !important;
   text-decoration: none !important;
@@ -8503,7 +8606,7 @@ button.cite-icon,
   flex: 0 0 130px !important;
   width: 130px !important;
   font-family: var(--nn-mono), ui-monospace, monospace !important;
-  font-size: 11px !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 400 !important;
   color: var(--muted) !important;
   border: none !important;
@@ -8538,7 +8641,7 @@ button.cite-icon,
   flex: 1 1 auto !important;
   background: transparent !important;
   padding: 0 !important;
-  font-size: 12px !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 400 !important;
   color: #1e293b !important;
   border: none !important;
@@ -8590,7 +8693,7 @@ select {
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
-  font-size: 13px !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 600 !important;
 }
 .nn-dock-dot {
@@ -8641,7 +8744,7 @@ select {
   background: transparent !important;
   border: none !important;
   color: #f1f5f9 !important;
-  font-size: 13px !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 500 !important;
   cursor: pointer !important;
   padding: 4px 8px !important;
@@ -8680,7 +8783,7 @@ select {
   padding: 12px 16px !important;
   z-index: 1000 !important;
   min-width: 260px !important;
-  font-size: 12px !important;
+  font-size: var(--nn-text-micro) !important;
   line-height: 1.6 !important;
   color: #334155 !important;
 }
@@ -8736,7 +8839,7 @@ select {
 }
 
 #nn-navbar-extra {
-  font-size: 0.82rem !important;
+  font-size: var(--nn-text-small) !important;
   color: var(--muted) !important;
   display: flex !important;
   align-items: center !important;
@@ -8759,7 +8862,7 @@ select {
   border: 1px solid var(--border, #e2e8f0) !important;
   border-radius: 6px !important;
   padding: 6px 14px !important;
-  font-size: 0.8rem !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 500 !important;
   cursor: pointer !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
@@ -8828,7 +8931,7 @@ select {
   background: var(--surface, #ffffff);
 }
 #nn-domain-subtabs .nn-view-subtab {
-  font-size: 0.85rem !important;
+  font-size: var(--nn-text-small) !important;
   padding: 8px 12px !important;
   min-height: auto !important;
   height: auto !important;
@@ -8851,7 +8954,7 @@ select {
 
 /* 17. Field badge styling in element table header */
 .nn-element-table-th .nn-ku-badge[data-ku-kind='field'] {
-  font-size: 0.76rem !important;
+  font-size: var(--nn-text-micro) !important;
   padding: 2px 8px !important;
   background: var(--surface-2, #f1f5f9) !important;
   border: 1px solid var(--border, #e2e8f0) !important;
@@ -8879,7 +8982,7 @@ select {
 }
 .nn-card-outgoing-label,
 .nn-card-incoming-label {
-  font-size: 11px !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 600 !important;
   color: var(--nn-muted) !important;
   text-transform: uppercase !important;
@@ -8903,7 +9006,7 @@ select {
   border: 1px solid var(--border, #e2e8f0);
   border-radius: 6px;
   padding: 8px 12px;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   background: var(--surface-2, #f8fafc);
 }
 .nn-modal-details > summary {
@@ -8914,12 +9017,12 @@ select {
 }
 .nn-modal-details h4 {
   margin: 8px 0 4px;
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   text-transform: uppercase;
   color: var(--muted);
 }
 .nn-review-dock .nn-dock-drafts {
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -8957,7 +9060,7 @@ select {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
-  font-size: 0.78rem !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 600 !important;
   color: #2563eb !important;
   padding: 2px 8px !important;
@@ -8980,7 +9083,7 @@ select {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
-  font-size: 0.78rem !important;
+  font-size: var(--nn-text-micro) !important;
   color: var(--muted) !important;
 }
 .nn-review-dock .nn-reviewer-name {
@@ -8991,7 +9094,7 @@ select {
   background: #ffffff !important;
   color: #0f172a !important;
   font: inherit !important;
-  font-size: 0.78rem !important;
+  font-size: var(--nn-text-micro) !important;
 }
 .nn-review-dock .nn-new-element {
   appearance: none !important;
@@ -8999,7 +9102,7 @@ select {
   background: #f8fafc !important;
   color: #0f172a !important;
   font: inherit !important;
-  font-size: 0.78rem !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 600 !important;
   padding: 4px 12px !important;
   border-radius: 9999px !important;
@@ -9016,7 +9119,7 @@ select {
   background: #2563eb !important;
   color: #ffffff !important;
   font: inherit !important;
-  font-size: 0.78rem !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 600 !important;
   padding: 4px 14px !important;
   border-radius: 9999px !important;
@@ -9056,7 +9159,7 @@ select {
   background: #ffffff !important;
   color: var(--muted) !important;
   font: inherit !important;
-  font-size: 0.75rem !important;
+  font-size: var(--nn-text-micro) !important;
   padding: 3px 8px !important;
   border-radius: 9999px !important;
   cursor: pointer !important;
@@ -9098,7 +9201,7 @@ select {
 }
 .nn-export-count {
   margin-left: auto;
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--nn-status-unsent, #1e3a8a);
@@ -9115,7 +9218,7 @@ select {
 }
 .nn-export-flow {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   line-height: 1.45;
   color: var(--nn-muted);
 }
@@ -9134,12 +9237,12 @@ select {
 }
 .nn-export-list-head h3 {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--nn-text-small);
   font-weight: 700;
   color: var(--nn-text, #0a0a0a);
 }
 .nn-export-list-head span {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--nn-muted);
 }
 /* One list container for every change list: the export modal's pending list and
@@ -9155,12 +9258,12 @@ select {
 .nn-export-empty {
   margin: 0;
   padding: 12px 0;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   color: var(--nn-muted);
 }
 /* A stale draft says so in the sheet head, not as a body line. */
 .nn-change-sheet-stale {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   color: #92400e;
   background: #fef3c7;
@@ -9176,7 +9279,7 @@ select {
   background: transparent;
   color: var(--nn-muted);
   font: inherit;
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 0.2em 0.55em;
   border-radius: var(--nn-radius-sm, 6px);
@@ -9189,7 +9292,7 @@ select {
   background: var(--nn-surface, #fff);
 }
 .nn-change-sheet-state {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   color: var(--nn-muted);
   white-space: nowrap;
@@ -9212,7 +9315,7 @@ select {
   }
   #nn-navbar-actions .nn-new-element::before {
     content: '+';
-    font-size: 1rem;
+    font-size: var(--nn-text-body);
   }
   .nn-export-actions .nn-export-spacer {
     display: none;
@@ -9234,19 +9337,19 @@ select {
 }
 .nn-export-modal .nn-navbar-action-btn {
   padding: 7px 12px;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   font-weight: 600;
 }
 [data-nn='errors'] {
   color: var(--nn-status-rejected, #dc2626);
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   padding: 8px 12px;
   background: #fef2f2;
   border: 1px solid #fecaca;
   border-radius: var(--nn-radius-sm, 6px);
 }
 [data-nn='copy-status'] {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--nn-muted);
 }
 /* Dock Changes button */
@@ -9256,7 +9359,7 @@ select {
   background: #f8fafc;
   color: #334155;
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 6px;
@@ -9278,14 +9381,14 @@ select {
   padding: 0.4em 0 0;
   border-top: none !important;
   font-family: var(--nn-mono, monospace);
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   color: #94a3b8;
   overflow: hidden;
   min-width: 0;
 }
 .nn-card-path {
   font-family: var(--nn-mono, monospace);
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   color: #94a3b8;
   border-top: none !important;
   padding: 0;
@@ -9330,11 +9433,11 @@ select {
   flex: 0 0 auto;
 }
 .nn-card-title-group .nn-card-concept-pill {
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   font-weight: 600;
 }
 .nn-card-title-group [data-ku-kind='element'] {
-  font-size: 1.15rem;
+  font-size: var(--nn-text-title-sm);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -9347,7 +9450,7 @@ select {
 }
 .nn-card-outgoing-label,
 .nn-card-incoming-label {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   color: var(--nn-muted);
   text-transform: none;
@@ -9367,7 +9470,7 @@ select {
   gap: 6px !important;
   padding: 5px 14px !important;
   border-radius: 9999px !important;
-  font-size: 0.8rem !important;
+  font-size: var(--nn-text-micro) !important;
   font-weight: 500 !important;
   color: #475569 !important;
   background: #f1f5f9 !important;
@@ -9421,7 +9524,7 @@ select {
   border: none;
   padding: 4px 12px;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 500;
   color: var(--muted);
   border-radius: calc(var(--radius-sm) - 2px);
@@ -9441,7 +9544,7 @@ select {
 }
 
 .nn-files-stat-pill {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-family: var(--mono);
   color: var(--muted);
 }
@@ -9491,7 +9594,7 @@ select {
   gap: 8px;
   padding: 6px 8px;
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -9515,7 +9618,7 @@ select {
 .nn-category-header .chevron {
   display: inline-flex;
   transition: transform 0.15s ease;
-  font-size: 0.7rem;
+  font-size: var(--nn-text-micro);
 }
 
 .nn-category-header.collapsed .chevron {
@@ -9523,7 +9626,7 @@ select {
 }
 
 .nn-category-badge {
-  font-size: 0.7rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   background: var(--surface-2);
   padding: 1px 6px;
@@ -9549,7 +9652,7 @@ select {
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   cursor: pointer;
   border-radius: var(--radius-sm);
   color: var(--text);
@@ -9585,14 +9688,14 @@ select {
 }
 
 .nn-file-size {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-family: var(--mono);
   color: var(--muted);
   flex-shrink: 0;
 }
 
 .nn-badge-warning {
-  font-size: 0.68rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 999px;
@@ -9639,7 +9742,7 @@ select {
 }
 
 .nn-kpi-card .kpi-label {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -9648,14 +9751,14 @@ select {
 }
 
 .nn-kpi-card .kpi-value {
-  font-size: 1.5rem;
+  font-size: var(--nn-text-display);
   font-weight: 800;
   color: var(--text);
   line-height: 1.2;
 }
 
 .nn-kpi-card .kpi-sub {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   margin-top: 4px;
 }
@@ -9665,7 +9768,7 @@ select {
   margin: 8px 0 0;
   padding-top: 8px;
   border-top: 1px solid var(--border);
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 
@@ -9689,7 +9792,7 @@ select {
 
 .nn-summary-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--nn-text-title);
   font-weight: 800;
   color: var(--text);
 }
@@ -9697,7 +9800,7 @@ select {
 .nn-summary-section,
 .nn-summary-attention h3 {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -9751,14 +9854,14 @@ select {
 
 .nn-summary-model-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   font-weight: 700;
   color: var(--text);
 }
 
 .nn-summary-model-blueprint {
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -9768,7 +9871,7 @@ select {
 
 .nn-summary-model-stats {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 
@@ -9783,7 +9886,7 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
 }
 
 .nn-summary-model-legend li {
@@ -9812,7 +9915,7 @@ select {
 
 .nn-summary-model-open {
   align-self: flex-start;
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--primary);
   text-decoration: underline;
@@ -9831,7 +9934,7 @@ select {
 }
 
 .nn-summary-section-meta {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   font-weight: 500;
 }
@@ -9858,7 +9961,7 @@ select {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  font-size: 0.88rem;
+  font-size: var(--nn-text-small);
   font-weight: 700;
   user-select: none;
   list-style: none;
@@ -9870,7 +9973,7 @@ select {
 
 .nn-summary-instance-group-head::before {
   content: '▶';
-  font-size: 0.7rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   transition: transform 0.15s ease;
   display: inline-block;
@@ -9885,14 +9988,14 @@ select {
 }
 
 .nn-summary-group-container {
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   font-family: var(--mono);
   font-weight: 400;
 }
 
 .nn-summary-group-count {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-weight: 500;
   color: var(--muted);
 }
@@ -9900,7 +10003,7 @@ select {
 .nn-summary-group-blueprint {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -9935,7 +10038,7 @@ select {
   gap: 12px;
   padding: 6px 8px;
   border-radius: 4px;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
 }
 
 .nn-summary-instance-row:hover {
@@ -9951,14 +10054,14 @@ select {
 
 .nn-summary-instance-id {
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   font-weight: 600;
   color: var(--text);
 }
 
 .nn-summary-instance-title {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
 }
 
 .nn-summary-instance-meta-col {
@@ -9970,11 +10073,11 @@ select {
 
 .nn-summary-instance-elements {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
 }
 
 .nn-summary-instance-status {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 999px;
@@ -10000,7 +10103,7 @@ select {
 }
 
 .nn-summary-instance-warning-badge {
-  font-size: 0.7rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   color: #92400e;
   background: #fef3c7;
@@ -10017,7 +10120,7 @@ select {
 
 .nn-summary-instance-open,
 .nn-summary-instance-link {
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--primary);
   text-decoration: underline;
@@ -10028,7 +10131,7 @@ select {
 }
 
 .nn-summary-model-warning {
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: #b45309;
   background: #fffbeb;
@@ -10063,7 +10166,7 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 
@@ -10082,7 +10185,7 @@ select {
 .nn-origins-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
 }
 
 .nn-origins-table th,
@@ -10093,7 +10196,7 @@ select {
 }
 
 .nn-origins-table th {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -10133,7 +10236,7 @@ select {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--warning) 10%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--surface));
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   color: var(--text);
 }
 
@@ -10145,7 +10248,7 @@ select {
 }
 
 .nn-file-detail-breadcrumb {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -10172,14 +10275,14 @@ select {
 }
 
 .nn-file-detail-title {
-  font-size: 1.25rem;
+  font-size: var(--nn-text-title);
   font-weight: 700;
   margin: 0 0 6px 0;
   line-height: 1.3;
 }
 
 .nn-file-detail-path {
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   font-family: var(--mono);
   color: var(--muted);
   word-break: break-all;
@@ -10201,7 +10304,7 @@ select {
 }
 
 .nn-file-attr-label {
-  font-size: 0.7rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -10209,7 +10312,7 @@ select {
 }
 
 .nn-file-attr-value {
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   font-family: var(--mono);
   color: var(--text);
 }
@@ -10233,7 +10336,7 @@ select {
 }
 
 .nn-lineage-tier-title {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -10273,7 +10376,7 @@ select {
   align-items: center;
   justify-content: space-between;
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text);
@@ -10383,12 +10486,12 @@ select {
 
 #nn-file-preview-dialog .nn-modal-header h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--nn-text-title-sm);
   font-weight: 700;
 }
 
 #nn-file-preview-dialog .nn-file-preview-size {
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
   font-family: var(--mono);
   color: var(--muted);
 }
@@ -10401,7 +10504,7 @@ select {
   color: var(--muted);
   width: 28px;
   height: 28px;
-  font-size: 1.2rem;
+  font-size: var(--nn-text-title-sm);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -10433,7 +10536,7 @@ pre.nn-file-preview-code {
   padding: 16px;
   background: var(--surface-2);
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   overflow: auto;
   max-height: 60vh;
   border-radius: var(--radius-sm);
@@ -10463,7 +10566,7 @@ pre.nn-file-preview-code {
   padding: 20px;
   background: var(--surface-2);
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
 }
 
@@ -10575,7 +10678,7 @@ pre.nn-file-preview-code {
   border-radius: 6px;
   border-left: 3px solid currentColor;
   background: rgba(255, 255, 255, 0.03);
-  font-size: 12px;
+  font-size: var(--nn-text-micro);
   line-height: 1.45;
 }
 .request-item .request-text {
@@ -10590,7 +10693,7 @@ pre.nn-file-preview-code {
 }
 .request-status,
 .proc-request-status {
-  font-size: 10px;
+  font-size: var(--nn-text-micro);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   padding: 1px 6px;
@@ -10601,10 +10704,10 @@ pre.nn-file-preview-code {
 .proc-request-detail {
   display: block;
   color: rgba(230, 232, 238, 0.72);
-  font-size: 11px;
+  font-size: var(--nn-text-micro);
 }
 .request-reason {
-  font-size: 11px;
+  font-size: var(--nn-text-micro);
   font-style: italic;
   color: rgba(230, 232, 238, 0.6);
 }
@@ -10637,14 +10740,14 @@ pre.nn-file-preview-code {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: var(--nn-text-micro);
 }
 .proc-action-waiting {
   padding: 8px 10px;
   border-radius: 6px;
   background: rgba(224, 179, 65, 0.12);
   color: #e0b341;
-  font-size: 12px;
+  font-size: var(--nn-text-micro);
   line-height: 1.45;
 }
 
@@ -10656,7 +10759,7 @@ pre.nn-file-preview-code {
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.04);
   color: inherit;
-  font-size: 12px;
+  font-size: var(--nn-text-micro);
 }
 
 /* ---- Procedure runner UX (standalone console): response bar, inbox, answers ---- */
@@ -10685,7 +10788,7 @@ pre.nn-file-preview-code {
   min-width: 0;
 }
 .proc-response-hint {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 .proc-response-name {
@@ -10695,7 +10798,7 @@ pre.nn-file-preview-code {
   flex-wrap: wrap;
 }
 .proc-response-name-label {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 .proc-response-name-input {
@@ -10705,7 +10808,7 @@ pre.nn-file-preview-code {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   width: 160px;
   max-width: 100%;
 }
@@ -10722,7 +10825,7 @@ button.proc-start-submit {
   background: var(--primary);
   color: #ffffff;
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--nn-text-small);
   font-weight: 700;
   padding: 8px 16px;
   border-radius: var(--radius-sm);
@@ -10750,7 +10853,7 @@ button.proc-run-filter {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 6px 12px;
   border-radius: var(--radius-sm);
@@ -10758,7 +10861,7 @@ button.proc-run-filter {
 }
 button.proc-run-filter {
   padding: 3px 10px;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
 }
 button.proc-run-filter.active,
 button.proc-start-run.active {
@@ -10767,20 +10870,20 @@ button.proc-start-run.active {
 }
 button.proc-undo {
   padding: 2px 10px;
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
 }
 .proc-response-error:empty {
   display: none;
 }
 .proc-response-error {
   color: var(--danger);
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   flex-basis: 100%;
 }
 .proc-response-saved {
   color: var(--success);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   flex-basis: 100%;
 }
 
@@ -10804,7 +10907,7 @@ button.proc-undo {
   font-weight: 700;
 }
 .proc-inbox-count {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   background: var(--primary);
   color: #ffffff;
@@ -10843,11 +10946,11 @@ button.proc-inbox-open:hover {
   font-weight: 700;
 }
 .proc-inbox-run {
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 .proc-inbox-question {
-  font-size: 0.86rem;
+  font-size: var(--nn-text-small);
 }
 
 .proc-runs {
@@ -10875,7 +10978,7 @@ button.proc-run.proc-run-unsent {
   border: 1px dashed var(--warning);
   border-radius: var(--radius-sm);
   padding: 3px 8px;
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   background: var(--warning-light);
 }
 .proc-start-form {
@@ -10898,7 +11001,7 @@ button.proc-run.proc-run-unsent {
   gap: 4px;
 }
 .proc-start-label {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--muted);
 }
@@ -10911,7 +11014,7 @@ button.proc-run.proc-run-unsent {
   font: inherit;
 }
 .proc-start-note {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 .proc-start-field select,
@@ -10946,7 +11049,7 @@ button.proc-run.proc-run-unsent {
   }
 }
 .dag-edge-label {
-  font-size: 11px;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   fill: var(--muted);
 }
@@ -10961,15 +11064,6 @@ button.proc-run.proc-run-unsent {
 .dag-chart {
   width: 100%;
 }
-/* A chart the console could not draw says so where it would have been. */
-.nn-chart-error {
-  margin: 8px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
-  color: var(--danger);
-  font-size: 12px;
-}
 .nn-map-tree-nav {
   display: flex;
   align-items: center;
@@ -10977,7 +11071,7 @@ button.proc-run.proc-run-unsent {
   gap: 6px;
   margin-bottom: 8px;
   padding: 4px 0;
-  font-size: 13px;
+  font-size: var(--nn-text-micro);
 }
 .nn-map-crumb {
   background: none;
@@ -11004,7 +11098,7 @@ button.proc-run.proc-run-unsent {
 }
 .nn-map-dive-hint {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--nn-text-micro);
   color: var(--muted, #64748b);
 }
 .dag-live {
@@ -11024,7 +11118,7 @@ button.proc-run.proc-run-unsent {
   background: var(--surface);
   color: var(--muted);
   font-family: var(--mono, monospace);
-  font-size: 10px;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -11040,7 +11134,7 @@ button.proc-run.proc-run-unsent {
   flex-wrap: wrap;
   gap: 4px 12px;
   padding: 2px 13px 8px;
-  font-size: 10.5px;
+  font-size: var(--nn-text-micro);
   color: var(--faint);
 }
 .dag-legend-item {
@@ -11084,12 +11178,12 @@ button.proc-run.proc-run-unsent {
     stroke-opacity: 0.3;
   }
 }
-/* The stepper sets data-pulse on the flow: the current step's box pulses, whatever its status. */
-.dag-graph[data-pulse='on'] .nn-graph-node.current > rect:first-child {
+/* The stepper sets data-pulse with the rule ECharts uses: the current step, whatever its status. */
+.dag-canvas[data-pulse='on'] .dag-node.current rect {
   animation: dag-pulse 2s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .dag-graph[data-pulse='on'] .nn-graph-node.current > rect:first-child {
+  .dag-canvas[data-pulse='on'] .dag-node.current rect {
     animation: none;
   }
   .dag-node {
@@ -11097,19 +11191,23 @@ button.proc-run.proc-run-unsent {
   }
 }
 @media (max-width: 640px) {
+  .exec-dag-view-native {
+    display: none;
+  }
+
   .exec-step-card {
     padding: 16px;
   }
 }
 
 .exec-step-question {
-  font-size: 1.02rem;
+  font-size: var(--nn-text-body);
   font-weight: 600;
   margin: 0;
 }
 .step-system-pill,
 .step-executor-pill {
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
@@ -11133,7 +11231,7 @@ button.proc-run.proc-run-unsent {
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border-left: 3px solid var(--accent);
-  font-size: 0.88rem;
+  font-size: var(--nn-text-small);
 }
 .nn-procedure-view .proc-actions {
   display: flex;
@@ -11164,7 +11262,7 @@ button.proc-run.proc-run-unsent {
   width: 100%;
   box-sizing: border-box;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   line-height: 1.45;
   padding: 8px 10px;
   border: 1px solid var(--border-strong, var(--border, #cbd5e1));
@@ -11178,7 +11276,7 @@ button.proc-run.proc-run-unsent {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   resize: vertical;
 }
 .proc-decided {
@@ -11195,13 +11293,13 @@ button.proc-run.proc-run-unsent {
   font-weight: 700;
 }
 .proc-decided-state {
-  font-size: 0.76rem;
+  font-size: var(--nn-text-micro);
   color: var(--warning);
   font-weight: 700;
 }
 .proc-decided-reason {
   flex-basis: 100%;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
 }
 .nn-procedure-view .proc-run-projected {
@@ -11209,19 +11307,19 @@ button.proc-run.proc-run-unsent {
   border-radius: var(--radius-sm);
   background: var(--warning-light);
   color: var(--text);
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
 }
 .proc-details > summary,
 .proc-agent-hint > summary,
 .proc-embed > summary {
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   color: var(--muted);
 }
 .proc-details {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 .proc-details[open] {
@@ -11232,7 +11330,7 @@ button.proc-run.proc-run-unsent {
 .proc-agent-hint-text {
   white-space: pre-wrap;
   font-family: var(--mono);
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
@@ -11259,7 +11357,7 @@ button.proc-run.proc-run-unsent {
   margin-top: 8px;
 }
 .proc-artifact-remote {
-  font-size: 0.74rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
   font-style: italic;
 }
@@ -11279,7 +11377,7 @@ button.proc-run.proc-run-unsent {
   align-items: baseline;
 }
 .proc-run-summary .exec-step-title {
-  font-size: 1.15rem;
+  font-size: var(--nn-text-title-sm);
 }
 
 /* ---- Procedure Runner B+D+E integrated layout ---- */
@@ -11344,7 +11442,7 @@ button.proc-run.proc-run-unsent {
 }
 .proc-runbar .id {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
 }
 .proc-runbar .sep {
@@ -11371,7 +11469,7 @@ button.proc-run.proc-run-unsent {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 10px 12px;
   cursor: pointer;
@@ -11427,7 +11525,7 @@ button.proc-run.proc-run-unsent {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
 }
 .rail-col .dot.done {
@@ -11463,7 +11561,7 @@ button.proc-run.proc-run-unsent {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 13px;
+  font-size: var(--nn-text-micro);
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -11480,7 +11578,7 @@ button.proc-run.proc-run-unsent {
 }
 .step-row .compact .d {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: var(--nn-text-micro);
 }
 
 /* Document definition */
@@ -11495,7 +11593,7 @@ button.proc-run.proc-run-unsent {
   background: var(--surface-2);
 }
 .doc-step h3 {
-  font-size: 13px;
+  font-size: var(--nn-text-micro);
   margin: 0 0 6px;
   display: flex;
   align-items: center;
@@ -11503,18 +11601,18 @@ button.proc-run.proc-run-unsent {
 }
 .doc-step h3 .idx {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--nn-text-micro);
   color: var(--faint);
 }
 .doc-step .instructions p {
-  font-size: 12.5px;
+  font-size: var(--nn-text-micro);
   margin: 0 0 6px;
   color: var(--text);
 }
 .doc-step .instructions ul {
   margin: 0 0 6px;
   padding-left: 18px;
-  font-size: 12.5px;
+  font-size: var(--nn-text-micro);
   color: var(--text);
 }
 .doc-step .instructions li {
@@ -11522,7 +11620,7 @@ button.proc-run.proc-run-unsent {
 }
 .doc-step .instructions code {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--nn-text-micro);
   background: var(--surface-3);
   padding: 1px 4px;
   border-radius: 3px;
@@ -11535,7 +11633,7 @@ table.proc-artifacts-table {
 }
 table.proc-artifacts-table thead th {
   text-align: left;
-  font-size: 10.5px;
+  font-size: var(--nn-text-micro);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--faint);
@@ -11547,7 +11645,7 @@ table.proc-artifacts-table thead th {
 table.proc-artifacts-table tbody td {
   padding: 9px 10px;
   border-bottom: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: var(--nn-text-micro);
 }
 table.proc-artifacts-table tbody tr:hover {
   background: var(--surface-2);
@@ -11571,7 +11669,7 @@ table.proc-artifacts-table tbody tr:hover {
 }
 .rail-hint {
   padding: 8px 13px 12px;
-  font-size: 11px;
+  font-size: var(--nn-text-micro);
   color: var(--faint);
 }
 .proc-detail-card .detail-inner {
@@ -11591,7 +11689,7 @@ table.proc-artifacts-table tbody tr:hover {
 
 .nn-versions-checked {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   color: var(--muted);
 }
 
@@ -11607,26 +11705,26 @@ table.proc-artifacts-table tbody tr:hover {
 
 .nn-versions-section h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   font-weight: 700;
   color: var(--text);
 }
 
 .nn-versions-hint {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 
 .nn-versions-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
 }
 
 .nn-versions-table th {
   text-align: left;
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -11650,7 +11748,7 @@ table.proc-artifacts-table tbody tr:hover {
   display: inline-block;
   border-radius: 999px;
   padding: 1px 9px;
-  font-size: 0.75rem;
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -11684,14 +11782,14 @@ table.proc-artifacts-table tbody tr:hover {
 
 .nn-map-title {
   margin: 8px 0 0;
-  font-size: 1rem;
+  font-size: var(--nn-text-body);
   font-weight: 700;
   color: var(--text);
 }
 
 .nn-map-hint {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 
@@ -11703,7 +11801,7 @@ table.proc-artifacts-table tbody tr:hover {
 }
 
 .nn-map-picker {
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   color: var(--text);
   display: flex;
   align-items: center;
@@ -11721,7 +11819,7 @@ table.proc-artifacts-table tbody tr:hover {
 
 .nn-map-words {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
   color: var(--text);
 }
 
@@ -11801,7 +11899,7 @@ table.proc-artifacts-table tbody tr:hover {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 1.1rem;
+  font-size: var(--nn-text-title-sm);
   font-weight: 700;
   text-align: start;
   cursor: pointer;
@@ -11877,7 +11975,7 @@ button.proc-run.active {
 /* The stepper: a light list. Name in regular weight, status as a small tag, the
    number quiet; the weight of the page is carried by the open step's card. */
 .proc-step-toggle {
-  font-size: 0.9rem;
+  font-size: var(--nn-text-small);
   font-weight: 500;
 }
 .proc-step-toggle .badge {
@@ -11887,7 +11985,7 @@ button.proc-run.active {
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--nn-text-micro);
   font-weight: 500;
   line-height: 1.5;
 }
@@ -11908,12 +12006,12 @@ button.proc-run.active {
 }
 .proc-timeline-number {
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: var(--nn-text-micro);
   font-weight: 400;
   color: var(--muted);
 }
 .proc-flow-note {
-  font-size: 0.8rem;
+  font-size: var(--nn-text-micro);
   color: var(--muted);
 }
 
@@ -11923,14 +12021,14 @@ button.proc-run.active {
 .nn-ku-info-sub {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
 }
 .nn-ku-info-list {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 20px;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--nn-text-small);
 }
 .nn-ku-info-term {
   color: var(--muted);
@@ -11951,7 +12049,7 @@ button.proc-run.active {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--nn-text-micro);
 }
 .nn-tag-input:focus-visible {
   outline: 2px solid var(--primary);
@@ -11967,7 +12065,7 @@ button.proc-run.active {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--nn-text-small);
 }
 .nn-files-sidebar .nn-input:focus-visible {
   outline: 2px solid var(--primary);
@@ -12021,7 +12119,7 @@ button.proc-run.active {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--nn-text-micro);
   cursor: pointer;
 }
 .nn-map-leaf:hover {
@@ -12411,13 +12509,13 @@ button.proc-run.active {
     </dialog>
 
     <script type="application/json" id="nn-config">
-{"needs":["concept-rail","fulltext-search","matrix-grids","hash-routing","reference-popup","document-view","feedback-export"],"runtime":{"cdn":"https://cdn.jsdelivr.net/gh/cogNNitive/cogNNitive@nn-console-v0.64.0/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js","fallback":"https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js"},"defaultView":"domain"}
+{"needs":["concept-rail","fulltext-search","matrix-grids","hash-routing","reference-popup","document-view","feedback-export"],"runtime":{"cdn":"https://cdn.jsdelivr.net/gh/cogNNitive/cogNNitive@nn-console-v0.65.2/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js","fallback":"https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js"},"defaultView":"domain"}
 </script>
     <script type="application/json" id="nn-schema">
 {"concepts":[{"name":"Procedure Execution","type":"list","icon":"play-circle","color":"purple","weight":100,"storage":{"mode":"distributed","placement":"executions/{slug}/"},"fields":[{"name":"procedure","type":"address","scope":"concept","description":"Address of the Procedure or root Work this run executes (model@element or document@container).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"def_rev","type":"string","scope":"concept","description":"knowledge_version of the procedure model when the run started; the run follows that revision to the end.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"params","type":"string","scope":"concept","description":"Opaque parameters the run was started with (a JSON object of slot values).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"seq","type":"number","scope":"concept","description":"The run's write counter. Every runner changeset increments it with a from guard, so any concurrent write to the same run conflicts the whole changeset.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"state","type":"select","options":["open","paused","completed","failed","cancelled"],"scope":"concept","description":"The stored lifecycle of the run. The status the tools return is the fold's derived RunStatus, which reports paused when this is paused.","transitions":{"":["open"],"open":["paused","completed","failed","cancelled"],"paused":["open","completed","failed","cancelled"],"completed":[],"failed":[],"cancelled":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-2"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"Step Run","type":"list","icon":"list-checks","color":"blue","weight":90,"description":"One row per step of the procedure. Its slug is the step slug. Mutable: the runner writes it as the step advances.","fields":[{"name":"status","type":"select","options":["pending","active","waiting","done","failed"],"scope":"concept","description":"The stored lifecycle of a step row (pending, active, waiting, done, failed). Each row only takes the edges of its own lifecycle. A step row goes back to pending only when a loop's back-edge reopens it.","transitions":{"":["pending"],"pending":["active","failed","done"],"active":["waiting","done","failed","pending"],"waiting":["active","done","failed","pending"],"failed":["active"],"done":["active","pending"]},"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"attempt","type":"number","scope":"concept","description":"The attempt number of the current claim, 1 for the first try.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"outcome","type":"string","scope":"concept","description":"The answer the step recorded; for a decision step, the token its next conditions test.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"next","type":"string","scope":"concept","description":"The slug of the step this one moved to.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"inputs","type":"string","scope":"concept","description":"The input artifact revisions frozen at claim time: a JSON object mapping artifact slug to its rev.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"waiting_on","type":"string","scope":"concept","description":"What a waiting step waits on.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"failure","type":"string","scope":"concept","description":"Why the step failed.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"claimed_at","type":"string","scope":"concept","description":"When the current attempt was claimed (ISO 8601).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"timeout_ms","type":"number","scope":"concept","description":"The budget of the current attempt. At most 300000.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"holder","type":"string","scope":"concept","description":"Who holds the claim, as pid@host. For an engine step it is the process that runs the command, not the server that reports it. A step whose holder is gone is a crash, derived from it; a claim that names neither a holder nor a claim time is broken, never a permanent holder.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"evidence","type":"string","scope":"concept","description":"The applied change ids a human step observed, such as the verdicts it waited on.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"Run Artifact","type":"list","icon":"package","color":"orange","weight":80,"description":"One row per artifact of the procedure. Its slug is the artifact slug. Mutable: verification and staleness move it.","fields":[{"name":"status","type":"select","options":["expected","produced","validated","rejected"],"scope":"concept","description":"The stored lifecycle of an artifact row (expected, produced, validated, rejected). Each row only takes the edges of its own lifecycle.","transitions":{"":["expected"],"expected":["produced","validated","rejected"],"produced":["validated","rejected"],"validated":["produced"],"rejected":["produced"]},"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"How the artifact is carried: a file, a model element, or a changeset of several elements.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"Input","type":"list","icon":"log-in","color":"grey","weight":70,"description":"A computed or entered input the run recorded, with its revision. One row per input name.","fields":[{"name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"Step Request","type":"list","icon":"inbox","color":"yellow","weight":60,"description":"One row per human request that an action be recorded on a step. Intent, never state: only the runner consumes it, and it never moves a Step Run row by itself.","fields":[{"name":"action","type":"select","options":["start","wait","complete","fail"],"scope":"concept","description":"The action the person asked the runner to record on the step.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"step","type":"string","scope":"concept","description":"The slug of the step the request names.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"base_seq","type":"number","scope":"concept","description":"The run's header seq when the request was made. A consumer refuses the request when the run has advanced past it.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"reason","type":"string","scope":"concept","description":"Why the request was rejected or found stale, as the runner reported it.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"request_status","type":"select","options":["pending","done","stale","rejected"],"scope":"concept","description":"The life of a request: pending while nobody consumed it, then done, stale or rejected. A resolved request never returns to pending.","transitions":{"":["pending"],"pending":["done","stale","rejected"],"done":[],"stale":[],"rejected":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"requested_outcome","type":"string","scope":"concept","description":"The outcome the person asked for when the request names a branching step.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"requested_value","type":"string","scope":"concept","description":"The value the person attached to the request, such as who a step waits on or why it failed.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"requested_outputs","type":"string","scope":"concept","description":"The deliverables a person wrote for the step's file outputs, as one line of JSON: artifact slug -> { \"name\"?: string, \"text\": string }. Valid only with action complete; each text is UTF-8 and at most 256 KiB.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"name":"Procedure","type":"list","icon":"workflow","color":"teal","weight":110,"fields":[{"name":"category","type":"select","options":["ingestion","transformation","audit","reporting","custom"],"scope":"concept","description":"Functional classification of the procedure workflow.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"summary","type":"string","scope":"concept","description":"Mandatory concise summary of the workflow intent and transformation steps.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"inputs_required","type":"string","scope":"concept","description":"References to required Source or Model concepts consumed as inputs.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"outputs_expected","type":"string","scope":"concept","description":"References to expected Artifact concepts produced by the procedure.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"executed_by","type":"string","scope":"concept","description":"Reference to responsible agent or functional role executing the procedure.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"procedure_model","type":"knowledge","scope":"concept","description":"Link to concrete procedure definition or executable stepper model _NN.md.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"Work","type":"list","icon":"list-ordered","color":"blue","weight":100,"fields":[{"name":"step_type","type":"select","options":["task","decision","event"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"parent","type":"reference","target_concepts":["Work"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"next","type":"reference","target_concepts":["Work"],"scope":"concept","description":"Step or steps that may follow. A decision step lists several targets as an inline list (next:: [@approve, @decline], addresses like every reference field); the run records the one it took.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"condition","type":"string","scope":"concept","description":"Guard to enter the step. Evaluable forms are outcome == \u003ctoken> and [[artifact]] validated; anything else is prose the actor asserts.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"decision","type":"string","scope":"concept","description":"Question a decision step asks; its answer is the outcome the run records.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"command","type":"string","scope":"concept","description":"Shell command an engine step runs; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"produces","type":"string","scope":"concept","description":"Path or address the step produces; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"executor","type":"select","options":["human","agent","engine"],"scope":"concept","description":"Who performs the step. A step without executor is performed by an agent.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"input","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"output","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"output_status","type":"string","scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"tool","type":"reference","target_concepts":["Tools"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"Artifact","type":"list","icon":"package","color":"orange","weight":80,"fields":[{"name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"What the artifact is: a file on disk (default), an element in a domain model, or an applied changeset.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"at","type":"string","scope":"concept","description":"Declared path or address for the artifact; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"verify","type":"string","scope":"concept","description":"How the artifact is checked: file:\u003cglob>, element:\u003caddress>, command:\u003ccmd> or human. Defaults from kind and at.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"required","type":"boolean","scope":"concept","description":"Whether a run must produce the artifact when its producer is on the walked path (default true).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"Tools","type":"list","icon":"wrench","color":"orange","weight":70,"fields":[{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"Roles","type":"list","icon":"users","color":"green","weight":60,"fields":[{"name":"scope","type":"select","options":["internal","external"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"Concept 1","type":"list","icon":"box","color":"blue","weight":100,"description":"Baseline domain concept holding the 1A/1B/1C element triangle. Concept 1 carries every field type and anchors the Concept 1-Concept 2 matrix.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"manual","type":"markdown_file","scope":"concept","description":"External markdown file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"photo","type":"image","scope":"concept","description":"Image attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"demo_video","type":"video","scope":"concept","description":"Downloaded video asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"voice_note","type":"audio","scope":"concept","description":"Downloaded and transcribed audio asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"sibling","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"Reference to an element of Concept 2.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"status","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"Lifecycle status of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"Concept 2","type":"list","icon":"boxes","color":"green","weight":90,"description":"Owner concept holding the 2A/2B elements that reference Concept 1. Concept 2 closes the matrix crossings and proves bidirectional reference resolution.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"owner","type":"reference","target_concepts":["Concept 1"],"scope":"concept","description":"Reference back to an element of Concept 1.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"Edge Cases","type":"list","icon":"flask-conical","color":"amber","weight":80,"description":"Quarantined stress probes with literal names describing the case under test: traceability probes, the very-long-description probe, the file probe, the artifact-as-source probe, the broken reference probe, and the sourceless probe.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"photo","type":"image","scope":"concept","description":"Image attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"Modification Cases","type":"list","icon":"git-pull-request","color":"violet","weight":70,"description":"One field per Level-1 field type, so the review pass can exercise every kind of modification (a field of each type) with a self-describing name.","fields":[{"name":"string_field","type":"string","scope":"concept","description":"A string field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"number_field","type":"number","scope":"concept","description":"A number field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"boolean_field","type":"boolean","scope":"concept","description":"A boolean field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"select_field","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"A select field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"reference_field","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"A reference field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"image_field","type":"image","scope":"concept","description":"An image field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"file_field","type":"file","scope":"concept","description":"A file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"video_field","type":"video","scope":"concept","description":"A video field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"audio_field","type":"audio","scope":"concept","description":"An audio field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"url_field","type":"url","scope":"concept","description":"A URL field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"markdown_inline_field","type":"markdown_inline","scope":"concept","description":"A markdown_inline field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"markdown_file_field","type":"markdown_file","scope":"concept","description":"A markdown_file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"knowledge_field","type":"knowledge","target_blueprint":"TestLab","scope":"concept","description":"A knowledge field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"address_field","type":"address","scope":"concept","description":"An address field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"citation_field","type":"citation","scope":"concept","description":"A citation field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}}],"fields":[{"concept":"Procedure Execution","name":"procedure","type":"address","scope":"concept","description":"Address of the Procedure or root Work this run executes (model@element or document@container).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Procedure Execution","name":"def_rev","type":"string","scope":"concept","description":"knowledge_version of the procedure model when the run started; the run follows that revision to the end.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Procedure Execution","name":"params","type":"string","scope":"concept","description":"Opaque parameters the run was started with (a JSON object of slot values).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Procedure Execution","name":"seq","type":"number","scope":"concept","description":"The run's write counter. Every runner changeset increments it with a from guard, so any concurrent write to the same run conflicts the whole changeset.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Procedure Execution","name":"state","type":"select","options":["open","paused","completed","failed","cancelled"],"scope":"concept","description":"The stored lifecycle of the run. The status the tools return is the fold's derived RunStatus, which reports paused when this is paused.","transitions":{"":["open"],"open":["paused","completed","failed","cancelled"],"paused":["open","completed","failed","cancelled"],"completed":[],"failed":[],"cancelled":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"status","type":"select","options":["pending","active","waiting","done","failed"],"scope":"concept","description":"The stored lifecycle of a step row (pending, active, waiting, done, failed). Each row only takes the edges of its own lifecycle. A step row goes back to pending only when a loop's back-edge reopens it.","transitions":{"":["pending"],"pending":["active","failed","done"],"active":["waiting","done","failed","pending"],"waiting":["active","done","failed","pending"],"failed":["active"],"done":["active","pending"]},"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"attempt","type":"number","scope":"concept","description":"The attempt number of the current claim, 1 for the first try.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"outcome","type":"string","scope":"concept","description":"The answer the step recorded; for a decision step, the token its next conditions test.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"next","type":"string","scope":"concept","description":"The slug of the step this one moved to.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"inputs","type":"string","scope":"concept","description":"The input artifact revisions frozen at claim time: a JSON object mapping artifact slug to its rev.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"waiting_on","type":"string","scope":"concept","description":"What a waiting step waits on.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"failure","type":"string","scope":"concept","description":"Why the step failed.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"claimed_at","type":"string","scope":"concept","description":"When the current attempt was claimed (ISO 8601).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"timeout_ms","type":"number","scope":"concept","description":"The budget of the current attempt. At most 300000.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"holder","type":"string","scope":"concept","description":"Who holds the claim, as pid@host. For an engine step it is the process that runs the command, not the server that reports it. A step whose holder is gone is a crash, derived from it; a claim that names neither a holder nor a claim time is broken, never a permanent holder.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Run","name":"evidence","type":"string","scope":"concept","description":"The applied change ids a human step observed, such as the verdicts it waited on.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Run Artifact","name":"status","type":"select","options":["expected","produced","validated","rejected"],"scope":"concept","description":"The stored lifecycle of an artifact row (expected, produced, validated, rejected). Each row only takes the edges of its own lifecycle.","transitions":{"":["expected"],"expected":["produced","validated","rejected"],"produced":["validated","rejected"],"validated":["produced"],"rejected":["produced"]},"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Run Artifact","name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"How the artifact is carried: a file, a model element, or a changeset of several elements.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Run Artifact","name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Run Artifact","name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Input","name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Input","name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Request","name":"action","type":"select","options":["start","wait","complete","fail"],"scope":"concept","description":"The action the person asked the runner to record on the step.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Request","name":"step","type":"string","scope":"concept","description":"The slug of the step the request names.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Request","name":"base_seq","type":"number","scope":"concept","description":"The run's header seq when the request was made. A consumer refuses the request when the run has advanced past it.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Request","name":"reason","type":"string","scope":"concept","description":"Why the request was rejected or found stale, as the runner reported it.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Request","name":"request_status","type":"select","options":["pending","done","stale","rejected"],"scope":"concept","description":"The life of a request: pending while nobody consumed it, then done, stale or rejected. A resolved request never returns to pending.","transitions":{"":["pending"],"pending":["done","stale","rejected"],"done":[],"stale":[],"rejected":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Request","name":"requested_outcome","type":"string","scope":"concept","description":"The outcome the person asked for when the request names a branching step.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Request","name":"requested_value","type":"string","scope":"concept","description":"The value the person attached to the request, such as who a step waits on or why it failed.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Step Request","name":"requested_outputs","type":"string","scope":"concept","description":"The deliverables a person wrote for the step's file outputs, as one line of JSON: artifact slug -> { \"name\"?: string, \"text\": string }. Valid only with action complete; each text is UTF-8 and at most 256 KiB.","declaredBy":{"family":"executions-app","version":"V_0-7-2"}},{"concept":"Procedure","name":"category","type":"select","options":["ingestion","transformation","audit","reporting","custom"],"scope":"concept","description":"Functional classification of the procedure workflow.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Procedure","name":"summary","type":"string","scope":"concept","description":"Mandatory concise summary of the workflow intent and transformation steps.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Procedure","name":"inputs_required","type":"string","scope":"concept","description":"References to required Source or Model concepts consumed as inputs.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Procedure","name":"outputs_expected","type":"string","scope":"concept","description":"References to expected Artifact concepts produced by the procedure.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Procedure","name":"executed_by","type":"string","scope":"concept","description":"Reference to responsible agent or functional role executing the procedure.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Procedure","name":"procedure_model","type":"knowledge","scope":"concept","description":"Link to concrete procedure definition or executable stepper model _NN.md.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Procedure","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Procedure","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"step_type","type":"select","options":["task","decision","event"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"parent","type":"reference","target_concepts":["Work"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"next","type":"reference","target_concepts":["Work"],"scope":"concept","description":"Step or steps that may follow. A decision step lists several targets as an inline list (next:: [@approve, @decline], addresses like every reference field); the run records the one it took.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"condition","type":"string","scope":"concept","description":"Guard to enter the step. Evaluable forms are outcome == \u003ctoken> and [[artifact]] validated; anything else is prose the actor asserts.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"decision","type":"string","scope":"concept","description":"Question a decision step asks; its answer is the outcome the run records.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"command","type":"string","scope":"concept","description":"Shell command an engine step runs; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"produces","type":"string","scope":"concept","description":"Path or address the step produces; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"executor","type":"select","options":["human","agent","engine"],"scope":"concept","description":"Who performs the step. A step without executor is performed by an agent.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"input","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"output","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"output_status","type":"string","scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"tool","type":"reference","target_concepts":["Tools"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Work","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Artifact","name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"What the artifact is: a file on disk (default), an element in a domain model, or an applied changeset.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Artifact","name":"at","type":"string","scope":"concept","description":"Declared path or address for the artifact; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Artifact","name":"verify","type":"string","scope":"concept","description":"How the artifact is checked: file:\u003cglob>, element:\u003caddress>, command:\u003ccmd> or human. Defaults from kind and at.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Artifact","name":"required","type":"boolean","scope":"concept","description":"Whether a run must produce the artifact when its producer is on the walked path (default true).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Artifact","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Artifact","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Tools","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Tools","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Roles","name":"scope","type":"select","options":["internal","external"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Roles","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Roles","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"concept":"Concept 1","name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"manual","type":"markdown_file","scope":"concept","description":"External markdown file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"photo","type":"image","scope":"concept","description":"Image attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"demo_video","type":"video","scope":"concept","description":"Downloaded video asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"voice_note","type":"audio","scope":"concept","description":"Downloaded and transcribed audio asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"sibling","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"Reference to an element of Concept 2.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"status","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"Lifecycle status of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 1","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 2","name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 2","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 2","name":"owner","type":"reference","target_concepts":["Concept 1"],"scope":"concept","description":"Reference back to an element of Concept 1.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Concept 2","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Edge Cases","name":"summary","type":"string","scope":"concept","description":"One-line summary of the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Edge Cases","name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Edge Cases","name":"photo","type":"image","scope":"concept","description":"Image attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Edge Cases","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Edge Cases","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"string_field","type":"string","scope":"concept","description":"A string field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"number_field","type":"number","scope":"concept","description":"A number field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"boolean_field","type":"boolean","scope":"concept","description":"A boolean field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"select_field","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"A select field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"reference_field","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"A reference field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"image_field","type":"image","scope":"concept","description":"An image field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"file_field","type":"file","scope":"concept","description":"A file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"video_field","type":"video","scope":"concept","description":"A video field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"audio_field","type":"audio","scope":"concept","description":"An audio field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"url_field","type":"url","scope":"concept","description":"A URL field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"markdown_inline_field","type":"markdown_inline","scope":"concept","description":"A markdown_inline field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"markdown_file_field","type":"markdown_file","scope":"concept","description":"A markdown_file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"knowledge_field","type":"knowledge","target_blueprint":"TestLab","scope":"concept","description":"A knowledge field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"address_field","type":"address","scope":"concept","description":"An address field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"citation_field","type":"citation","scope":"concept","description":"A citation field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}},{"concept":"Modification Cases","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}}],"markers":[],"matrices":[{"name":"work-roles matrix","source":"Work","target":"Roles","params":"","values":["Responsible","Accountable","Consulted","Informed"],"declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"work-tools matrix","source":"Work","target":"Tools","params":"","values":["Uses"],"declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"work-artifacts matrix","source":"Work","target":"Artifact","params":"","values":["Creates","Modifies","Validates","Reviews"],"declaredBy":{"family":"procedures-app","version":"V_0-7-0"}},{"name":"Concept 1-Concept 2 Matrix","source":"Concept 1","target":"Concept 2","params":"","values":["relevant","archived"],"widgetType":"set","description":"Scores how relevant each Concept 1 element is to each Concept 2 element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-1-1"}}],"procedures":[{"id":"usage","name":"Getting started","path":"procedures/usage_procedures_NN.md","status":"selected"},{"id":"usage","name":"Getting started","path":"procedures/usage_procedures_NN.md","status":"shadowed","shadowed_by":"procedures_V_0-6-1"}]}
 </script>
     <script type="application/x-nn-deflate-base64" id="nn-model">
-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
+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
 </script>
     <script type="application/json" id="nn-procedure-core"></script>
     <script type="application/json" id="nn-drafts">
@@ -12431,7 +12529,7 @@ button.proc-run.active {
 /*!
  * nn-console.bundle.js — single-file console runtime + renderers.
  * Generated by scripts/build-console-bundle.mjs — DO NOT EDIT BY HAND.
- * Version 0.64.0. Regenerate on every console release.
+ * Version 0.65.2. Regenerate on every console release.
  * Composed (in dependency order): nn-slug.generated.js, nn-address.generated.js, vendor/preact.umd.js, vendor/htm.umd.js, nn-preact-init.js, vendor/chart.umd.min.js, vendor/chartjs-chart-treemap.min.js, visuals.js, nn-icons.js, ui-kit.js, review.js, studio.js, nn-fsa.js, nn-procedure-fold.generated.js, nn-procedure-core.js, nn-runtime.js, render-procedure-stepper.js.
  *
  * Third-Party Notices & Attribution:
@@ -19165,7 +19263,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return 'fb-' + String(max + 1).padStart(3, '0')
   }
 
-  function normalizeDraft(raw, id) {
+  function normalizeDraft(raw, id, modelId) {
     var d = isObject(raw) ? raw : {}
     var draft = {
       id: id || (typeof d.id === 'string' ? d.id : ''),
@@ -19205,6 +19303,23 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     if (d.run != null && d.run !== '') draft.run = String(d.run)
     if (d.path != null && d.path !== '') draft.path = String(d.path)
     if (d.choice != null && d.choice !== '') draft.choice = String(d.choice)
+    // Canonical unit address of the target: `<model>@<slug>`, plus `&<field>` when the draft
+    // edits one field. A record that predates the field is derived from its own keys, so the
+    // decoration can match exactly instead of guessing by suffix.
+    var fieldPart = d.field && d.field !== '__name' ? '&' + String(d.field) : ''
+    if (d.address != null && d.address !== '') {
+      draft.address = String(d.address)
+    } else if (
+      d.knowledge_id != null &&
+      d.element_slug != null &&
+      d.knowledge_id !== '' &&
+      d.element_slug !== ''
+    ) {
+      draft.address = String(d.knowledge_id) + '@' + String(d.element_slug) + fieldPart
+    } else if (d.element_id != null && d.element_id !== '') {
+      var model = modelId != null ? String(modelId) : ''
+      draft.address = (model ? model + '@' : '') + String(d.element_id) + fieldPart
+    }
     return draft
   }
 
@@ -19275,7 +19390,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
       var drafts = Array.isArray(parsed.drafts)
         ? parsed.drafts.map(function (d) {
-            return normalizeDraft(d)
+            return normalizeDraft(d, null, modelId)
           })
         : []
       return {
@@ -19308,7 +19423,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       })
       var modified = false
       opts.initialDrafts.forEach(function (d) {
-        var norm = normalizeDraft(d)
+        var norm = normalizeDraft(d, null, modelId)
         if (!norm) return
         if (norm.id && indexById[norm.id] !== undefined) {
           state.drafts[indexById[norm.id]] = norm
@@ -19448,7 +19563,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                   prev.element_slug === String(raw.element_slug) &&
                   prev.gate === String(raw.gate)
                 ) {
-                  var replaced = normalizeDraft(raw, prev.id)
+                  var replaced = normalizeDraft(raw, prev.id, modelId)
                   s.drafts[i] = replaced
                   return replaced
                 }
@@ -19459,13 +19574,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
               for (var h = 0; h < s.drafts.length; h++) {
                 var held = s.drafts[h]
                 if (held && held.kind === 'run_handoff' && held.run === String(raw.run)) {
-                  var rechosen = normalizeDraft(raw, held.id)
+                  var rechosen = normalizeDraft(raw, held.id, modelId)
                   s.drafts[h] = rechosen
                   return rechosen
                 }
               }
             }
-            var draft = normalizeDraft(raw, raw.id || nextDraftId(s.drafts))
+            var draft = normalizeDraft(raw, raw.id || nextDraftId(s.drafts), modelId)
             s.drafts.push(draft)
             return draft
           }),
@@ -19858,8 +19973,12 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (payload.comment !== undefined && payload.comment !== null) {
         draft.comment = String(payload.comment)
       }
-      // Canonical unit address of the draft target (element, or element&field).
-      draft.address = draft.field ? `${draft.element_id}&${draft.field}` : draft.element_id
+      // Canonical unit address of the draft target: the element badge, or that badge plus
+      // `&<field>` when the draft edits one field. `__name` targets the element itself.
+      draft.address = elementAddress(el)
+      if (draft.field && draft.field !== '__name' && draft.address) {
+        draft.address += '&' + draft.field
+      }
       var saved = store.addDraft(draft)
       showChangeToast()
       refreshCount()
@@ -20673,32 +20792,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       var host = root || doc
       if (!host.querySelectorAll) return
       var drafts = store.drafts() || []
-      var raw = {}
-      drafts.forEach(function (d) {
-        if (!d) return
-        var fieldPart = d.field && d.field !== '__name' ? '&' + String(d.field) : ''
-        var key = d.address || (d.element_id ? '@' + String(d.element_id) + fieldPart : '')
-        if (!key) return
-        raw[key] = (raw[key] || 0) + 1
-      })
-      // Resolve legacy keys (drafts without `address`) onto each badge's
-      // canonical address through a suffix match, then let the kit paint.
+      // Every draft carries its canonical address (normalizeDraft derives one for records
+      // that predate the field), so decoration is an exact match. A suffix scan attributed a
+      // draft to another element — or another model's row — whenever two addresses shared a
+      // tail, which is worse than painting nothing.
       var counts = {}
-      Array.prototype.forEach.call(
-        host.querySelectorAll('[data-nn-component="ku-unit"][data-ku-address]'),
-        function (badge) {
-          var address = badge.getAttribute('data-ku-address') || ''
-          if (raw[address] != null) {
-            counts[address] = raw[address]
-            return
-          }
-          var found = 0
-          Object.keys(raw).forEach(function (key) {
-            if (address && address.slice(-key.length) === key) found += raw[key]
-          })
-          if (found) counts[address] = found
-        },
-      )
+      drafts.forEach(function (d) {
+        if (!d || !d.address) return
+        counts[d.address] = (counts[d.address] || 0) + 1
+      })
       UI.setUnitChanges(host, counts, {
         onChanges: function (address) {
           if (typeof openInfo === 'function') openInfo(anchorFromDescriptor({ address: address }))
@@ -23733,8 +23835,8 @@ if (typeof window !== 'undefined') {
   // runtime and the release URL parsed from that banner cannot disagree. A
   // source-module load (tests, direct use) reads that same package file instead. The
   // marker below only exists in the source; it never reaches a composed bundle.
-  var CONSOLE_VERSION = '0.64.0'
-  if (CONSOLE_VERSION === '0.64.0' && typeof require === 'function') {
+  var CONSOLE_VERSION = '0.65.2'
+  if (CONSOLE_VERSION === '0.65.2' && typeof require === 'function') {
     try {
       CONSOLE_VERSION = String(require('./package.json').version)
     } catch {
