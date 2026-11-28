@@ -80,8 +80,15 @@ process.stdin.on('end', () => {
     process.exit(0);
   }
 
-  for (const { pattern, unless, reason } of RULES) {
-    if (pattern.test(command) && !(unless && unless.test(command))) {
+  // Judge each shell segment on its own, so a read-only escape in one segment
+  // (`ls -n`, `stash list`) cannot excuse a destructive command in another.
+  const segments = command.split(/&&|\|\||[;|\n]/);
+  const blocks = ({ pattern, unless }) =>
+    segments.some((segment) => pattern.test(segment) && !(unless && unless.test(segment)));
+
+  for (const rule of RULES) {
+    const { reason } = rule;
+    if (blocks(rule)) {
       process.stderr.write(`BLOCKED: ${command}\n\n${reason}\n`);
       process.exit(2);
     }
