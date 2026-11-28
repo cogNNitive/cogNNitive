@@ -36,6 +36,22 @@ The console runtime does NOT compile JSX at runtime or during development.
 * Procedural diagrams (procedure runner flow), summary card tracks, and structural ego graphs use pure DOM/SVG without external library overhead.
 * Never render a whole element graph: a force layout with ~2000 nodes blocks the page for ~18 s. Show concepts, or a one-hop neighbourhood of one element.
 
+### Rule E: The Procedure Fold Runs As A Hashed Script, Never Through Eval
+* The shell's `#nn-procedure-core` slot is inert (`type="application/json"`) in `artifact_shell.html`. `scripts/export-console.mjs` replaces it with an executable `<script type="text/javascript" id="nn-procedure-core">` holding the fold source, and the CSP generator allows it by its SHA-256 hash.
+* The fold source assigns its module to a global (`nnProcedureFold` / `__nnFoldModule`), and `nn-procedure-core.js` picks it up from `window` first. That is what lets a real browser project a run's next state with no `unsafe-eval` in the CSP.
+* **FORBIDDEN**: adding `unsafe-eval` to the CSP, or making the browser path depend on evaluating the slot's text. The `new Function` fallback still in `nn-procedure-core.js` throws under the CSP and is caught, so in a browser it always returns `false`; do not build on it.
+* Why it matters: when the slot shipped as `application/json`, browsers never ran it, `available()` returned `false`, and the stepper silently fell back to passive mode, so choosing a decision did not move the diagram (found 2026-11-23, fixed by #830).
+
+### Rule F: A2UI Arrives As Inert Data, Never As A Renderer
+* An A2UI-shaped descriptor MAY ride a payload slot: the exporter already embeds export-time view data (`collectViewData`) and JSON data islands sit outside the executable-script set the CSP hashes, so inert JSON costs nothing.
+* **FORBIDDEN**: a renderer, a catalog generated from `ui-kit.js`, or a live return channel inside `nn-console.bundle.js`. View scripts must compile as classic scripts, and a `file://` page has no agent to answer on the other side.
+* Why it matters: the 2026-11-27 four-provider review kept A2UI as a rendering comparison over a plain JSON descriptor in a host that renders it natively (D4 step 2, D8, D10–D12). The bundle stays offline with zero network calls; a host-side renderer is the only place the idea survives.
+
+### Rule G: The Schema Owns The Shape, The Console Only Presents It
+* A knowledge unit's shape is owned by the bluepriNNt and validated through the schema (`fieldDefOf`). The boundary is **authority, not authorship**: a non-authoritative presentation of an edit form is allowed, and an input to the model or its validator is not.
+* **FORBIDDEN**: any console surface that becomes an input to the model or to the schema — anything a validator would have to bless. The console reads the schema and records drafts against it; it never defines a field, an option, a constraint or a rule.
+* Why it matters: this rule lived only in the 2026-11-27 review, where the next agent does not read it — the backlog item that produced it (`a2ui-d7-authority-boundary`) says exactly that, and a rule an agent cannot find is a rule that gets re-litigated.
+
 ---
 
 ## 2. Canonical Bundle Sources (`scripts/lib/console-bundle.js`)
