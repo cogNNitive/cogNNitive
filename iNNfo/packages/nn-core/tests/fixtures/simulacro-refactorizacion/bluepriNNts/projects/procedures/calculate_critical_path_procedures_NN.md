@@ -3,26 +3,22 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Calculate Critical Path Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Calculate Critical Path
-step_type:: task
-parent:: -
-next:: -
-condition:: A projects model is loaded
-input:: [[Active Projects Model]]
-output:: [[Critical Path Analysis]]
-output_status:: verified
-tool:: [[AI Agent]]
-scope:: internal
-Traverse task dependency chains, deliverable milestones, and risk impacts to compute the critical path sequence and bottleneck points.
+## NN Procedure: Calculate Critical Path
+slug:: calculate-critical-path
+summary:: Traverse task dependency chains, deliverable milestones, and risk impacts to compute the critical path sequence and bottleneck points.
+inputs_required:: [[Active Projects Model]]
+outputs_expected:: [[Critical Path Analysis]]
 
-## NN Work: Build Dependency Graph
-parent:: [[Calculate Critical Path]]
+It starts when: A projects model is loaded.
+
+### NN Work: Build Dependency Graph
+slug:: build-dependency-graph
 step_type:: task
 next:: [[Compute Path Durations]]
 condition:: Procedure starts
@@ -33,8 +29,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Parse all `depends_on` and `milestone_ref` references across Task and Deliverable elements to construct a directed acyclic dependency graph.
 
-## NN Work: Compute Path Durations
-parent:: [[Calculate Critical Path]]
+### NN Work: Compute Path Durations
+slug:: compute-path-durations
 step_type:: task
 next:: [[Highlight Critical Risks]]
 condition:: Dependency graph constructed
@@ -45,10 +41,9 @@ tool:: [[AI Agent]]
 scope:: internal
 Calculate longest-path sequences across project phases to identify zero-slack activities that govern the final project delivery date.
 
-## NN Work: Highlight Critical Risks
-parent:: [[Calculate Critical Path]]
+### NN Work: Highlight Critical Risks
+slug:: highlight-critical-risks
 step_type:: task
-next:: -
 condition:: Schedule sequences calculated
 input:: [[Schedule Sequences]]
 output:: [[Critical Path Analysis]]

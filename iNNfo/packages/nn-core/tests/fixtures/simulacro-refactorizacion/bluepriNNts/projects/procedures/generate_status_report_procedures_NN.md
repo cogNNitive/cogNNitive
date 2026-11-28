@@ -3,26 +3,22 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Generate Project Status Report Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Generate Project Status Report
-step_type:: task
-parent:: -
-next:: -
-condition:: A projects model is loaded
-input:: [[Active Projects Model]]
-output:: [[Project Status Report]]
-output_status:: verified
-tool:: [[AI Agent]]
-scope:: internal
-Synthesize milestone completion, active deliverable progress, open risks, and task assignments into an executive project health report.
+## NN Procedure: Generate Project Status Report
+slug:: generate-project-status-report
+summary:: Synthesize milestone completion, active deliverable progress, open risks, and task assignments into an executive project health report.
+inputs_required:: [[Active Projects Model]]
+outputs_expected:: [[Project Status Report]]
 
-## NN Work: Aggregate Milestone Progress
-parent:: [[Generate Project Status Report]]
+It starts when: A projects model is loaded.
+
+### NN Work: Aggregate Milestone Progress
+slug:: aggregate-milestone-progress
 step_type:: task
 next:: [[Compile Health Dashboard]]
 condition:: Procedure starts
@@ -33,10 +29,9 @@ tool:: [[AI Agent]]
 scope:: internal
 Evaluate milestone completion markers (`completion`, `health`) and measure deliverable status against target schedule dates.
 
-## NN Work: Compile Health Dashboard
-parent:: [[Generate Project Status Report]]
+### NN Work: Compile Health Dashboard
+slug:: compile-health-dashboard
 step_type:: task
-next:: -
 condition:: Milestone metrics compiled
 input:: [[Milestone Status Metrics]]
 output:: [[Project Status Report]]

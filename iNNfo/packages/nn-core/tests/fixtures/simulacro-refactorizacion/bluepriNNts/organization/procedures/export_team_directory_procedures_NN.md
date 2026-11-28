@@ -3,26 +3,22 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Export Team Directory Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Export Team Directory
-step_type:: task
-parent:: -
-next:: -
-condition:: An organization model is loaded
-input:: [[Active Organization Model]]
-output:: [[Team Directory Markdown]]
-output_status:: verified
-tool:: [[AI Agent]]
-scope:: internal
-Compile all Person, Position, Role, and Skill elements from the active organization model into a human-readable team directory and accountability roster.
+## NN Procedure: Export Team Directory
+slug:: export-team-directory
+summary:: Compile all Person, Position, Role, and Skill elements from the active organization model into a human-readable team directory and accountability roster.
+inputs_required:: [[Active Organization Model]]
+outputs_expected:: [[Team Directory Markdown]]
 
-## NN Work: Extract Personnel Records
-parent:: [[Export Team Directory]]
+It starts when: An organization model is loaded.
+
+### NN Work: Extract Personnel Records
+slug:: extract-personnel-records
 step_type:: task
 next:: [[Assemble Roster Markdown]]
 condition:: Procedure starts
@@ -33,10 +29,9 @@ tool:: [[AI Agent]]
 scope:: internal
 Iterate through all Person elements, resolving their `position_ref`, assumed Roles via the matrix, associated Skills, and direct contact/contribution details.
 
-## NN Work: Assemble Roster Markdown
-parent:: [[Export Team Directory]]
+### NN Work: Assemble Roster Markdown
+slug:: assemble-roster-markdown
 step_type:: task
-next:: -
 condition:: Personnel records extracted
 input:: [[Personnel Records]]
 output:: [[Team Directory Markdown]]

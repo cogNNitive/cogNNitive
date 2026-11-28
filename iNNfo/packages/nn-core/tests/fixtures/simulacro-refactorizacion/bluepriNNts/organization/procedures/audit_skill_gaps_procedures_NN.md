@@ -3,26 +3,22 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Audit Skill Gaps Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Audit Skill Gaps
-step_type:: task
-parent:: -
-next:: -
-condition:: An organization model is loaded
-input:: [[Active Organization Model]]
-output:: [[Skill Gap Analysis Report]]
-output_status:: verified
-tool:: [[AI Agent]]
-scope:: internal
-Analyze required organizational functions, active positions, and assigned persons against their declared skills to identify competency shortages and hiring/training needs.
+## NN Procedure: Audit Skill Gaps
+slug:: audit-skill-gaps
+summary:: Analyze required organizational functions, active positions, and assigned persons against their declared skills to identify competency shortages and hiring/training needs.
+inputs_required:: [[Active Organization Model]]
+outputs_expected:: [[Skill Gap Analysis Report]]
 
-## NN Work: Map Functions to Positions
-parent:: [[Audit Skill Gaps]]
+It starts when: An organization model is loaded.
+
+### NN Work: Map Functions to Positions
+slug:: map-functions-to-positions
 step_type:: task
 next:: [[Evaluate Person Skills]]
 condition:: Procedure starts
@@ -33,8 +29,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Examine the functions-positions matrix and positions-roles matrix to determine the complete functional coverage and accountability required for each seat.
 
-## NN Work: Evaluate Person Skills
-parent:: [[Audit Skill Gaps]]
+### NN Work: Evaluate Person Skills
+slug:: evaluate-person-skills
 step_type:: task
 next:: [[Generate Gap Report]]
 condition:: Position mapping complete
@@ -45,10 +41,9 @@ tool:: [[AI Agent]]
 scope:: internal
 Compare the declared skills of persons currently occupying each position with the competencies necessary to execute assigned organizational functions.
 
-## NN Work: Generate Gap Report
-parent:: [[Audit Skill Gaps]]
+### NN Work: Generate Gap Report
+slug:: generate-gap-report
 step_type:: task
-next:: -
 condition:: Competency evaluation complete
 input:: [[Evaluated Competencies]]
 output:: [[Skill Gap Analysis Report]]

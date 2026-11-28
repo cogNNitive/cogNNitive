@@ -26,7 +26,7 @@ const DOC = 'procedures/guide_procedures_NN.md'
 const GUIDE = `---
 level: 3
 parent_spec:
-  name: "procedures_V_0-7-0"
+  name: "procedures_V_0-8-0"
   url: "https://example.invalid/procedures/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "Guide"
@@ -54,7 +54,7 @@ const DECLARED_DOC = 'procedures/rfp_procedures_NN.md'
 const DECLARED = `---
 level: 3
 parent_spec:
-  name: "procedures_V_0-7-0"
+  name: "procedures_V_0-8-0"
   url: "https://example.invalid/procedures/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "RFP"

@@ -15,15 +15,19 @@ const output = 'procedures/review-monthly-inventory_procedures_NN.md'
 const sample = `---
 level: 3
 parent_spec:
-  name: "procedures_V_0-7-0"
+  name: "procedures_V_0-8-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "Review Monthly Inventory"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Compare Counts
+## NN Procedure: Review Monthly Inventory
+slug:: review-monthly-inventory
+summary:: Reconciles the last physical stock count with the monthly inventory ledger.
+
+### NN Work: Compare Counts
 slug:: compare-counts
 step_type:: task
 executor:: human
@@ -31,7 +35,7 @@ next:: @record-discrepancies
 
 Compare the last physical stock count to the monthly inventory ledger.
 
-## NN Work: Record Discrepancies
+### NN Work: Record Discrepancies
 slug:: record-discrepancies
 step_type:: task
 executor:: human

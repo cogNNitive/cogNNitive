@@ -124,12 +124,35 @@ Canonical catalog of primary sources, ingestion feeds, and normalized knowledge 
 
 # NN Procedures
 
-## NN Procedures: Procedures Catalog
-path:: procedures_NN.md
+## NN Procedures: Import and analyze visual source
+path:: procedures/import_and_analyze_visual_source_procedures_NN.md
 template:: procedures
 status:: active
 author:: Egon Spengler
-Canonical catalog of repeatable workflows, transformation pipelines, and operational procedures.
+
+## NN Procedures: Import and process multimodal video
+path:: procedures/import_and_process_multimodal_video_procedures_NN.md
+template:: procedures
+status:: active
+author:: Egon Spengler
+
+## NN Procedures: Import and structure tabular data
+path:: procedures/import_and_structure_tabular_data_procedures_NN.md
+template:: procedures
+status:: active
+author:: Egon Spengler
+
+## NN Procedures: Import and transcribe audio
+path:: procedures/import_and_transcribe_audio_procedures_NN.md
+template:: procedures
+status:: active
+author:: Egon Spengler
+
+## NN Procedures: Reconcile artifact feedback
+path:: procedures/reconcile_artifact_feedback_procedures_NN.md
+template:: procedures
+status:: active
+author:: Egon Spengler
 
 # NN Artifacts
 

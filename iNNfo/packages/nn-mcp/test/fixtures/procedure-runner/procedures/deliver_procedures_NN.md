@@ -12,16 +12,14 @@ title: "Deliver"
 ## NN Procedure: Deliver
 slug:: deliver-procedure
 
-# NN Work
-
-## NN Work: Write SOP
+### NN Work: Write SOP
 slug:: write
 step_type:: task
 executor:: human
 next:: @publish
 output:: [@sop, @linked-note]
 
-## NN Work: Publish
+### NN Work: Publish
 slug:: publish
 step_type:: task
 executor:: agent

@@ -89,8 +89,26 @@ blueprint:: sources
 status:: active
 author:: Lead Maintainer
 
-## NN kNNowledge: Master Procedures Catalog
-path:: procedures/procedures_NN.md
+## NN kNNowledge: Reconcile artifact feedback
+path:: procedures/reconcile_artifact_feedback_procedures_NN.md
+blueprint:: procedures
+status:: active
+author:: Lead Maintainer
+
+## NN kNNowledge: Release and tag subsystems
+path:: procedures/release_and_tag_subsystems_procedures_NN.md
+blueprint:: procedures
+status:: active
+author:: Lead Maintainer
+
+## NN kNNowledge: Track and import issues
+path:: procedures/track_and_import_issues_procedures_NN.md
+blueprint:: procedures
+status:: active
+author:: Lead Maintainer
+
+## NN kNNowledge: Verify monorepo integrity
+path:: procedures/verify_monorepo_integrity_procedures_NN.md
 blueprint:: procedures
 status:: active
 author:: Lead Maintainer

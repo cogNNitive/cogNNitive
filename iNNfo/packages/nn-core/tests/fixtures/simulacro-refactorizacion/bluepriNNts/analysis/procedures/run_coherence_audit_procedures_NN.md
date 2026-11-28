@@ -3,26 +3,22 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Run Coherence Audit Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Run Coherence Audit
-step_type:: task
-parent:: -
-next:: -
-condition:: An analysis model is loaded
-input:: [[Active Analysis Model]]
-output:: [[Strategic Coherence Audit]]
-output_status:: verified
-tool:: [[AI Agent]]
-scope:: internal
-Examine all declared assumptions, risks, keys, and coherence checks to ensure every critical vulnerability has an assigned mitigation or validation experiment.
+## NN Procedure: Run Coherence Audit
+slug:: run-coherence-audit
+summary:: Examine all declared assumptions, risks, keys, and coherence checks to ensure every critical vulnerability has an assigned mitigation or validation experiment.
+inputs_required:: [[Active Analysis Model]]
+outputs_expected:: [[Strategic Coherence Audit]]
 
-## NN Work: Map Assumptions to Risks
-parent:: [[Run Coherence Audit]]
+It starts when: An analysis model is loaded.
+
+### NN Work: Map Assumptions to Risks
+slug:: map-assumptions-to-risks
 step_type:: task
 next:: [[Verify Experiment Coverage]]
 condition:: Procedure starts
@@ -33,8 +29,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Analyze the assumptions-risks matrix to isolate unmitigated high-impact risks that threaten critical business model hypotheses.
 
-## NN Work: Verify Experiment Coverage
-parent:: [[Run Coherence Audit]]
+### NN Work: Verify Experiment Coverage
+slug:: verify-experiment-coverage
 step_type:: task
 next:: [[Compile Audit Findings]]
 condition:: Assumptions risk map complete
@@ -45,10 +41,9 @@ tool:: [[AI Agent]]
 scope:: internal
 Check the experiments-assumptions matrix to verify whether experiments are scheduled for all high-uncertainty assumptions.
 
-## NN Work: Compile Audit Findings
-parent:: [[Run Coherence Audit]]
+### NN Work: Compile Audit Findings
+slug:: compile-audit-findings
 step_type:: task
-next:: -
 condition:: Coverage verification complete
 input:: [[Experiment Validation Coverage]]
 output:: [[Strategic Coherence Audit]]

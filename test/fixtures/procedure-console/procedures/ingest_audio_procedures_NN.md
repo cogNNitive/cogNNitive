@@ -1,9 +1,9 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-7-0"
+  name: "procedures_V_0-8-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Ingest Audio"
 slots:
   - { name: batch, kind: value, required: true }
@@ -15,9 +15,7 @@ slots:
 ## NN Procedure: Ingest Audio
 slug:: ingest-audio
 
-# NN Work
-
-## NN Work: Discover the audio files
+### NN Work: Discover the audio files
 slug:: discover-audio
 step_type:: task
 executor:: engine
@@ -25,7 +23,7 @@ command:: node -e "const fs=require('fs');fs.mkdirSync('staging',{recursive:true
 output:: @audio-queue
 next:: @transcribe
 
-## NN Work: Transcribe the queue
+### NN Work: Transcribe the queue
 slug:: transcribe
 step_type:: task
 executor:: engine
@@ -34,7 +32,7 @@ input:: @audio-queue
 output:: @raw-transcript
 next:: @review-transcript
 
-## NN Work: Review the transcript
+### NN Work: Review the transcript
 slug:: review-transcript
 step_type:: decision
 executor:: human
@@ -42,14 +40,14 @@ decision:: Is the transcript of batch {batch} good enough to normalize?
 input:: @raw-transcript
 next:: [@normalize, @discard]
 
-## NN Work: Normalize into a source
+### NN Work: Normalize into a source
 slug:: normalize
 step_type:: task
 executor:: agent
 condition:: outcome == approve
 input:: @raw-transcript
 
-## NN Work: Discard the batch
+### NN Work: Discard the batch
 slug:: discard
 step_type:: task
 executor:: agent
