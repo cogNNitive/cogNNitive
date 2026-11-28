@@ -1,6 +1,6 @@
 ---
 spec_version: "V_0-5-0"
-blueprint_version: "V_0-12-0"
+blueprint_version: "V_0-12-1"
 spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md"
 level: 2
 parent_spec:
