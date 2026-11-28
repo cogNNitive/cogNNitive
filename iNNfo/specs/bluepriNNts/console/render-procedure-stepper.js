@@ -880,8 +880,7 @@
     function renderFicha(hostEl) {
       var header = null
       elements.forEach(function (el) {
-        if (el && el.concept === 'Procedure' && el.modelFile === active.file)
-          header = header || el
+        if (el && el.concept === 'Procedure' && el.modelFile === active.file) header = header || el
       })
       if (!header) return
       var f = header.fields || {}
