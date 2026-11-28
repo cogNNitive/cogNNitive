@@ -1,6 +1,6 @@
 # Delta for archive-lifecycle
 
-Procedure runs grow without bound and, once closed, bury the active runs in the domain console. This change only changes how closed runs are shown: the console's run view splits into Active and History (N), keyed on the `closed: true` frontmatter that `close_model` already writes. It changes no stored byte.
+Procedure runs grow without bound and, once closed, bury the active runs in the domain console. This change only changes how closed runs are shown: the console's run list keeps them behind a `Closed` filter and marks a closed run as such, keyed on the terminal `state` the run model already records. It changes no stored byte.
 
 The first draft of this change (archived run state, cold placement, changeset relocation with a change-log seal, compact segment rotation, a universal archive op and an automatic `archive_policy`) was rejected by a multi-model review. Its reasoning, decisions D1-D11 and the reviewers' reports are preserved in `openspec/analysis/2026-11-27-archive-lifecycle/`, starting with `consolidated-plan-and-verdict.md`. Read them before proposing any storage-level archival: each rejected mechanism breaks an existing contract (placement-derived identity, `close_model` immutability, `evidence_sha256`, the single `changes/` log, `write_policy`, the private run output paths).
 
@@ -8,31 +8,43 @@ Non-goals, each with the decision that rejected or deferred it: no `archived` va
 
 ## ADDED Requirements
 
-### Requirement: The console splits procedure runs into Active and History
+### Requirement: The console separates closed runs behind a filter
 
-The domain console MUST show, by default, only the runs of a procedure whose model is not closed (`closed: true` absent from its frontmatter), and MUST collapse the closed runs into a History section that shows their count and can be expanded.
-A run that reached a terminal `state` but whose `close_model` was not applied MUST stay in the Active section.
-Expanding History MUST list every closed run with its terminal `state`, and opening one MUST show the same run detail as an active run, read-only.
+The domain console MUST list a procedure's runs and MUST offer a filter that separates a closed run from an open one: the `Open` filter MUST show only runs that did not reach a terminal `state`, and the `Closed` filter MUST show only runs that did.
+The default view MUST list every run, because a person opening a procedure expects to see the run they just closed.
+A closed run MUST be marked as closed where its identity is shown, so a list that mixes both reads unambiguously.
+The filter MUST own the selection: when the active run is hidden by the filter, the console MUST NOT keep showing its panel.
 
-#### Scenario: Closed runs leave the default view
-- GIVEN a procedure with three open runs and forty runs closed with `close_model`
-- WHEN the console opens the procedure
-- THEN it lists the three open runs
-- AND it shows a History section with the count 40, collapsed
+#### Scenario: The Closed filter shows only closed runs
+- GIVEN a procedure with three open runs and forty runs in a terminal `state`
+- WHEN the person selects the `Closed` filter
+- THEN the list shows the forty closed runs
+- AND the `Open` filter shows the three open runs
 
-#### Scenario: A terminal run that was not closed stays active
-- GIVEN a run in state `completed` whose model does not carry `closed: true`
-- WHEN the console opens its procedure
-- THEN the run is listed in the Active section
+#### Scenario: The default view keeps every run
+- GIVEN a procedure with open and closed runs
+- WHEN the console opens the procedure with no filter chosen
+- THEN the list shows both, and each closed run is marked as closed
 
-#### Scenario: A closed run is reachable from History
-- GIVEN a procedure with a closed run `r-7` in state `completed`
-- WHEN History is expanded and `r-7` is opened
-- THEN the console shows the run's steps and artifacts as recorded, with no action available
+#### Scenario: A hidden run loses the panel
+- GIVEN a run selected in the panel
+- WHEN the person switches to a filter that excludes it
+- THEN the console stops showing that run's panel
+
+### Requirement: A closed run is read-only
+
+Every run in a terminal `state` MUST be shown read-only: the console MUST NOT offer an action that advances it, drafts a request against it, or writes to its model.
+Opening a closed run MUST show the same steps, artifacts and recorded state as an open one.
+
+#### Scenario: A closed run offers no action
+- GIVEN a run in state `completed`
+- WHEN the person opens it
+- THEN its steps and artifacts are shown as recorded
+- AND no action is offered to advance or request anything
 
 ### Requirement: The split changes no stored data
 
-Splitting runs into Active and History MUST be computed when the console is built and MUST NOT write, move, rename or remove any file of the domaiNN.
+Separating closed runs MUST be computed when the console is built and MUST NOT write, move, rename or remove any file of the domaiNN.
 Every closed run MUST keep resolving exactly as before: by its hierarchical id through `read_knowledge` and `procedure_state`, and as a cited source with its unchanged `evidence_sha256`.
 
 #### Scenario: Building the console leaves the domaiNN untouched
@@ -42,5 +54,5 @@ Every closed run MUST keep resolving exactly as before: by its hierarchical id t
 
 #### Scenario: A citation of a closed run still verifies
 - GIVEN a changeset that cites the closed run `r-7` as evidence with its `evidence_sha256`
-- WHEN the domaiNN is validated after the split ships
+- WHEN the domaiNN is validated after the view ships
 - THEN the citation resolves and its hash matches

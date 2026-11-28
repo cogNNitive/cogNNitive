@@ -2,6 +2,7 @@
  * Console slot serialization and schema slot construction.
  */
 import type { BlueprintSchema } from '../index.js'
+import type { JsonValue } from '../scope/types.js'
 import type { ConsolePayloadElement } from './payload-builder.js'
 
 export interface ConsoleSchemaConcept {
@@ -33,6 +34,31 @@ export interface ConsoleSchemaSlot {
   procedures: ConsoleProcedureSlot[]
 }
 
+/**
+ * A slot's resolved binding, flattened to the value the console renders. `from` and
+ * `shadowed` stay on the core `Binding`; the payload carries only what a view shows.
+ */
+export type ConsoleSlotBinding = JsonValue
+
+/** A slot declaration as the console renders it, with its `binding` when one resolved. */
+export interface ConsoleProcedureSlotDecl {
+  name: string
+  kind?: string
+  required?: boolean
+  default?: JsonValue
+  description?: string
+  type?: string
+  label?: string
+  options?: string[]
+  source?: string
+  output?: { directory: string; suffix: string }
+  /** The value a nearer scope supplied for this slot; absent when the slot is unfilled. */
+  binding?: ConsoleSlotBinding
+  /** Set when `binding` is a procedure reference that resolves to a present entry. */
+  binding_document?: string
+  [key: string]: unknown
+}
+
 export interface ConsoleProcedureSlot {
   id: string
   name: string
@@ -43,6 +69,69 @@ export interface ConsoleProcedureSlot {
    */
   status?: 'selected' | 'shadowed'
   shadowed_by?: string
+  /** The slots this procedure declares, each carrying its resolved binding when one exists. */
+  slots?: ConsoleProcedureSlotDecl[]
+}
+
+/**
+ * The core `Binding` this console carries, structurally: one entry per bound slot.
+ */
+export interface ConsoleBindingSource {
+  value: JsonValue
+  from?: unknown
+  shadowed?: unknown
+}
+
+/** What the export knows about one procedure document: its declarations and bindings. */
+export interface ProcedureBindingInput {
+  /** The procedure's domain-relative document, matching `ConsoleProcedureSlot.path`. */
+  path: string
+  slots: ConsoleProcedureSlotDecl[]
+  /** `resolveProcedures` bindings, by slot name. */
+  bindings: Record<string, ConsoleBindingSource>
+}
+
+const isProcedureRefValue = (v: JsonValue): v is { procedure: string } =>
+  v !== null &&
+  typeof v === 'object' &&
+  !Array.isArray(v) &&
+  typeof (v as Record<string, unknown>)['procedure'] === 'string' &&
+  Object.keys(v as Record<string, unknown>).length === 1
+
+/**
+ * Attaches each procedure entry's resolved slot bindings to its declarations
+ * (`procedure-slot-navigation`, console-payload-builder).
+ *
+ * A slot with a binding carries that binding's value beside its declaration; a slot
+ * with none stays a bare declaration, so the console can tell a declared slot from a
+ * filled one. When the value is a procedure reference, the entry also names the
+ * target document — but only when that document is present as an entry, because a
+ * binding must never point at something the console cannot navigate to. An unreadable
+ * target keeps its binding and invents no entry or document.
+ */
+export function bindSlotEntries(
+  entries: ConsoleProcedureSlot[],
+  inputs: ProcedureBindingInput[],
+): ConsoleProcedureSlot[] {
+  const byPath = new Map(inputs.map((input) => [input.path, input]))
+  const known = new Set(entries.map((entry) => entry.path))
+  return entries.map((entry) => {
+    const input = byPath.get(entry.path)
+    if (!input) return entry
+    const slots = input.slots.map((decl) => {
+      const binding = input.bindings[decl.name]
+      if (!binding) return decl
+      const bound: ConsoleProcedureSlotDecl = { ...decl, binding: binding.value }
+      if (isProcedureRefValue(binding.value)) {
+        const target = entries.find(
+          (candidate) => candidate.id === (binding.value as { procedure: string }).procedure,
+        )
+        if (target && known.has(target.path)) bound.binding_document = target.path
+      }
+      return bound
+    })
+    return { ...entry, slots }
+  })
 }
 
 /**
