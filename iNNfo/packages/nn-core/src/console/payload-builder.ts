@@ -2,12 +2,7 @@
  * Console Payload Builder.
  * THE single payload builder shared by the CLI exporter and compile procedures.
  */
-import {
-  parseFrontmatter,
-  parseKnowledge,
-  slugify,
-  splitSourceFieldValue,
-} from '../index.js'
+import { parseFrontmatter, parseKnowledge, slugify, splitSourceFieldValue } from '../index.js'
 import { computeSha256 } from '../validator/crypto.js'
 import { findCanonicalBlueprint } from '../schema/canonical-registry.js'
 import { natureOfBlueprint } from '../schema/nature.js'
@@ -179,6 +174,9 @@ export interface BuildConsolePayloadOptions {
   procedures?: ConsoleProcedureSlot[]
   /** `collection(Concept)` member addresses, resolved by the caller from the index. */
   collections?: Record<string, string[]>
+  /** Model identifiers (or filter predicate) to restrict which changeset targets attach history. */
+  modelKeys?: Set<string> | string[]
+  modelFilter?: Set<string> | string[] | ((modelPart: string) => boolean)
 }
 
 const WIKILINK_TARGET_RE = /\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g
@@ -200,6 +198,30 @@ function extractWikilinksFromValue(val: unknown): { target: string; label?: stri
     return val.flatMap(extractWikilinksFromValue)
   }
   return []
+}
+
+/** Every reference token a field may hold: a scalar string or an array of strings. */
+function referenceTokens(val: unknown): string[] {
+  if (typeof val === 'string') return [val]
+  if (Array.isArray(val)) return val.filter((v): v is string => typeof v === 'string')
+  return []
+}
+
+/**
+ * The target name inside a canonical reference value: `Target`, `[Model] Target` or
+ * `Model :: Target` (`references.ts` documents the grammar). A wikilink is unwrapped
+ * first so both passes agree on what the target is called.
+ */
+function referenceTargetName(value: string): string {
+  let text = String(value || '').trim()
+  if (!text) return ''
+  const link = text.match(/^\[\[([^\]]+)\]\]$/)
+  if (link) text = link[1].split('|')[0].trim()
+  const bracket = text.match(/^\[[^\]]+\]\s*(.+)$/)
+  if (bracket) return bracket[1].trim()
+  const colon = text.lastIndexOf('::')
+  if (colon !== -1) return text.slice(colon + 2).trim()
+  return text
 }
 
 /**
@@ -228,10 +250,57 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
   const parsed = parseKnowledge(content)
   const fm = (parsed.frontmatter || parseFrontmatter(content) || {}) as Record<string, any>
 
-  const title = fm.title || fm.name || (modelPath ? displayStem(modelPath.split(/[/\\]/).pop() ?? '') : 'Model') || 'Model'
+  const title =
+    fm.title ||
+    fm.name ||
+    (modelPath ? displayStem(modelPath.split(/[/\\]/).pop() ?? '') : 'Model') ||
+    'Model'
   const template = fm.target_blueprint || fm.blueprint || fm.template || undefined
   const modelVersion = fm.knowledge_version || fm.version || 'V_0-1-0'
   const modelId = options.modelId || standaloneModelId(modelPath, title)
+
+  const modelKeys = options.modelKeys
+    ? options.modelKeys instanceof Set
+      ? options.modelKeys
+      : new Set(options.modelKeys.map((k) => String(k).toLowerCase()))
+    : options.modelFilter
+      ? options.modelFilter
+      : options.modelId
+        ? new Set([
+            options.modelId.toLowerCase(),
+            options.modelId.replace(/_V_[0-9].*$/i, '').toLowerCase(),
+            ...(options.modelId.includes('/')
+              ? [
+                  options.modelId.split('/').pop()!.toLowerCase(),
+                  options.modelId
+                    .split('/')
+                    .pop()!
+                    .replace(/_V_[0-9].*$/i, '')
+                    .toLowerCase(),
+                ]
+              : []),
+            ...(title ? [title.toLowerCase(), slugify(title).toLowerCase()] : []),
+            ...(modelPath
+              ? [
+                  modelPath.replace(/\\/g, '/').toLowerCase(),
+                  (modelPath.split(/[/\\]/).pop() ?? '')
+                    .replace(/(_NN)?\.[^.]+$/, '')
+                    .toLowerCase(),
+                  (modelPath.split(/[/\\]/).pop() ?? '')
+                    .replace(/(_NN)?\.[^.]+$/, '')
+                    .replace(/_V_[0-9].*$/i, '')
+                    .toLowerCase(),
+                  (modelPath.split(/[/\\]/).pop() ?? '').replace(/\.[^.]+$/, '').toLowerCase(),
+                  (modelPath.split(/[/\\]/).pop() ?? '')
+                    .replace(/\.[^.]+$/, '')
+                    .replace(/_V_[0-9].*$/i, '')
+                    .toLowerCase(),
+                ]
+              : []),
+            ...(fm.id ? [String(fm.id).toLowerCase()] : []),
+            ...(fm.modelId ? [String(fm.modelId).toLowerCase()] : []),
+          ])
+        : undefined
 
   // One log for the whole payload: the element history reads it (built once, never
   // per element).
@@ -250,9 +319,29 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
   const elementsById = new Map<string, ConsolePayloadElement>()
   const unfrozen: string[] = []
 
-  const resolvedBlueprintSchema = typeof inputSchema === 'string'
-    ? resolveBlueprintSchema(inputSchema).schema
-    : (inputSchema as any)
+  const resolvedBlueprintSchema =
+    typeof inputSchema === 'string'
+      ? resolveBlueprintSchema(inputSchema).schema
+      : (inputSchema as any)
+
+  // Fields the blueprint declares as `type:: reference` hold the canonical reference
+  // grammar (`Target`, `[Model] Target`, `Model :: Target`), which carries no `[[...]]`:
+  // the wikilink pass below cannot see them, so a model that declares its edges the
+  // canonical way shipped no relations at all (#803).
+  const referenceFieldsByConcept = new Map<string, Set<string>>()
+  if (resolvedBlueprintSchema?.concepts) {
+    const conceptDefs = Array.isArray(resolvedBlueprintSchema.concepts)
+      ? resolvedBlueprintSchema.concepts
+      : Object.values(resolvedBlueprintSchema.concepts)
+    for (const def of conceptDefs as any[]) {
+      const names = (Array.isArray(def?.fields) ? def.fields : [])
+        .filter((f: any) => f?.type === 'reference')
+        .map((f: any) => String(f.name).toLowerCase())
+      if (def?.name && names.length > 0) {
+        referenceFieldsByConcept.set(String(def.name).toLowerCase(), new Set(names))
+      }
+    }
+  }
 
   for (const [conceptName, nodes] of parsed.elements.entries()) {
     for (const node of nodes) {
@@ -271,7 +360,7 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
       delete fields.name
 
       const markers: Record<string, unknown> = { ...(node.markers || {}) }
-      const description = (node.description || (fields.description as string) || '')
+      const description = node.description || (fields.description as string) || ''
       if (fields.description) delete fields.description
 
       const hash = computeElementHash({
@@ -284,8 +373,10 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
 
       // Compute inherited field values delta
       const conceptDefs = resolvedBlueprintSchema?.concepts
-        ? (Array.isArray(resolvedBlueprintSchema.concepts) ? resolvedBlueprintSchema.concepts : Object.values(resolvedBlueprintSchema.concepts))
-            .find((c: any) => c?.name?.toLowerCase() === concept.toLowerCase())?.fields
+        ? (Array.isArray(resolvedBlueprintSchema.concepts)
+            ? resolvedBlueprintSchema.concepts
+            : Object.values(resolvedBlueprintSchema.concepts)
+          ).find((c: any) => c?.name?.toLowerCase() === concept.toLowerCase())?.fields
         : undefined
       const conceptVals = parsed.conceptFields?.[concept]
       const inheritedDelta = inheritConceptValues(fields, conceptVals, conceptDefs, concept)
@@ -344,6 +435,26 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
             target: targetEl.id,
             targetLabel: link.label || targetEl.name,
           })
+        }
+      }
+    }
+    // A `type:: reference` field resolves through the same indexes and lands in the same
+    // `relations` shape, so the Connections tab reads one kind of edge regardless of how
+    // the model declared it. `type:: knowledge` (cross-document) stays out of scope: the
+    // console model carries one document.
+    const referenceFields = referenceFieldsByConcept.get(elem.concept.toLowerCase())
+    if (referenceFields) {
+      for (const [fieldName, val] of Object.entries(rawFields)) {
+        if (!referenceFields.has(fieldName.toLowerCase())) continue
+        for (const token of referenceTokens(val)) {
+          const targetName = referenceTargetName(token)
+          if (!targetName) continue
+          const targetEl =
+            elementsByName.get(targetName.toLowerCase()) ||
+            elementsById.get(slugify(targetName).toLowerCase())
+          if (!targetEl || targetEl.id === elem.id) continue
+          if (relations.some((r) => r.field === fieldName && r.target === targetEl.id)) continue
+          relations.push({ field: fieldName, target: targetEl.id, targetLabel: targetEl.name })
         }
       }
     }
@@ -438,15 +549,28 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
       ? (evidence: string) => resolveEvidenceCitation(evidence, resolver, modelPath || '')
       : undefined,
     changeLog,
+    modelKeys,
   )
   const genTime = generated || new Date().toISOString()
 
   const normalizedSource = modelPath
-    ? modelPath.split('\\').join('/').replace(/^models\//i, 'kNNowledge/').replace(/^.*?\/(kNNowledge\/)/i, '$1')
-    : (fm.title ? `kNNowledge/${slugify(fm.title)}_NN.md` : 'kNNowledge/Model_NN.md')
-  const sourceFile = normalizedSource.startsWith('kNNowledge/') ? normalizedSource : `kNNowledge/${normalizedSource}`
+    ? modelPath
+        .split('\\')
+        .join('/')
+        .replace(/^models\//i, 'kNNowledge/')
+        .replace(/^.*?\/(kNNowledge\/)/i, '$1')
+    : fm.title
+      ? `kNNowledge/${slugify(fm.title)}_NN.md`
+      : 'kNNowledge/Model_NN.md'
+  const sourceFile =
+    modelPath && (modelPath.includes('/') || modelPath.includes('\\'))
+      ? normalizedSource
+      : normalizedSource.startsWith('kNNowledge/')
+        ? normalizedSource
+        : `kNNowledge/${normalizedSource}`
 
-  const ownership = natureOfBlueprint(coreBlueprintKey(parentSpecNameOf(fm)))?.ownership ?? 'authored'
+  const ownership =
+    natureOfBlueprint(coreBlueprintKey(parentSpecNameOf(fm)))?.ownership ?? 'authored'
   const meta: ConsolePayloadMeta = {
     modelId,
     title,

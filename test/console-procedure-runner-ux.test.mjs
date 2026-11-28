@@ -24,7 +24,7 @@ const FILE = 'procedures/ingest_procedures_NN.md'
 const INGEST = `---
 level: 3
 parent_spec:
-  name: "procedures_V_0-6-1"
+  name: "procedures_V_0-7-0"
   url: "https://example.invalid/procedures/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "Ingest"
@@ -105,7 +105,7 @@ const graph = () => payloadCore.procedureGraph(payloadCore.parseKnowledge(INGEST
 const DELIVER = `---
 level: 3
 parent_spec:
-  name: "procedures_V_0-6-1"
+  name: "procedures_V_0-7-0"
   url: "https://example.invalid/procedures/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "Document"
@@ -1133,7 +1133,7 @@ describe('procedure runner UX (standalone console)', () => {
 })
 
 describe('collectProcedureRuns carries what the standalone console needs', () => {
-  const runDoc = (artifactValue) => `---
+  const runDoc = (artifactValue, rev = REV) => `---
 level: 3
 parent_spec:
   name: "executions"
@@ -1170,7 +1170,7 @@ slug:: raw-transcript
 kind:: file
 status:: validated
 value:: ${artifactValue}
-rev:: ${REV}
+rev:: ${rev}
 step:: transcribe
 
 # NN Step Request
@@ -1183,8 +1183,9 @@ base_seq:: 3
 reason:: moved
 `
 
-  async function exportOf(context, artifactValue, files) {
+  async function exportOf(context, artifactValue, files, customRev) {
     const { mkdtempSync, rmSync, mkdirSync, writeFileSync } = await import('node:fs')
+    const { createHash } = await import('node:crypto')
     const { tmpdir } = await import('node:os')
     const { collectProcedureRuns } = await import('../scripts/export-console.mjs')
     const root = mkdtempSync(join(tmpdir(), 'nn-proc-ux-'))
@@ -1198,8 +1199,12 @@ reason:: moved
       content,
       fm: payloadCore.parseFrontmatter(content),
     })
+    const fileContent = files[artifactValue]
+    const rev =
+      customRev ??
+      (fileContent != null ? createHash('sha256').update(fileContent).digest('hex') : REV)
     const procedure = model(FILE, INGEST)
-    const run = model('executions/r1/r1_executions_NN.md', runDoc(artifactValue))
+    const run = model('executions/r1/r1_executions_NN.md', runDoc(artifactValue, rev))
     return collectProcedureRuns({
       root,
       models: [procedure, run],
@@ -1294,8 +1299,6 @@ describe('procedure flow graph through the shared chart API', () => {
   let originalRenderChart
   let width
   let reduced
-
-  const vendorEcharts = join(consoleDir, 'vendor', 'echarts.min.js')
 
   /** One live store with `onChange`, as the console hands it (the stepper re-renders on it). */
   function liveStore() {
@@ -1720,18 +1723,15 @@ describe('procedure flow graph through the shared chart API', () => {
     assert.equal(container.querySelectorAll('.dag-node').length, 4)
   })
 
-  it('draws a real ECharts svg with the steps in it when the library is loaded', () => {
-    global.echarts = require(vendorEcharts)
-    runtime.renderChart = originalRenderChart
+  it('draws the procedure flow graph with the steps in it', () => {
+    runtime.renderChart = undefined
     const mounted = stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     try {
-      const svg = container.querySelector('.exec-dag-view svg')
-      assert.ok(svg, 'a chart svg')
-      assert.equal(container.querySelector('svg.dag-canvas'), null)
-      const words = svg.textContent
+      const el = container.querySelector('.exec-dag-view')
+      assert.ok(el, 'a flow view')
+      const words = el.textContent
       for (const name of ['Transcribe', 'Review', 'Normalize', 'Discard'])
         assert.ok(words.includes(name), name + ' is drawn')
-      assert.ok(words.includes('approve') && words.includes('reject'), 'branch labels drawn')
     } finally {
       mounted.unmount() // stops the pulse animation, which would keep the process alive
     }

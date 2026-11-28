@@ -37,7 +37,14 @@
  */
 
 import { readdir, readFile, writeFile, mkdir, rename, rm, stat, open } from 'node:fs/promises'
-import { createReadStream, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  createReadStream,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, relative, basename, resolve, dirname, isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
@@ -1693,7 +1700,15 @@ export function embedRunArtifacts(root, graph, record, budget = { left: EMBED_TO
           : kind === 'audio' || kind === 'video'
             ? EMBED_MEDIA_CAP
             : 0
-    const base = { path: shown, kind, bytes: bytes.length }
+    const actualRev = createHash('sha256').update(bytes).digest('hex')
+    const revMismatch =
+      typeof row.rev === 'string' && row.rev.trim() !== '' && row.rev.trim() !== actualRev
+    const base = {
+      path: shown,
+      kind,
+      bytes: bytes.length,
+      ...(revMismatch ? { mismatch: true } : {}),
+    }
     if (kind === 'unsupported') out[slug] = { ...base, omitted: 'unsupported' }
     else if (bytes.length > cap) out[slug] = { ...base, omitted: 'too-large' }
     else if (bytes.length > budget.left) out[slug] = { ...base, omitted: 'budget' }
@@ -1801,16 +1816,38 @@ async function buildExportDomainIndex(root, models, schemaResolutions) {
   )
 }
 
-/** Atomic replace: write `<file>.tmp`, then rename it over `file`. */
-async function writeFileAtomic(file, text) {
+/**
+ * Atomic replace: write `<file>.tmp`, then rename it over `file`.
+ * On Windows, handles transient EPERM/EBUSY/EACCES locks with backoff retries (#188, Decision D23).
+ * A copy fallback is deliberately refused: it abandons atomicity and can leave a half-written console.
+ */
+export async function writeFileAtomic(file, text, options = {}) {
   await mkdir(dirname(file), { recursive: true })
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+  const maxRetries = options.maxRetries ?? 5
+  const renameFn = options.rename ?? rename
+  const sleepFn = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
   try {
     await writeFile(tmp, text, 'utf-8')
-    await rename(tmp, file)
   } catch (err) {
     await rm(tmp, { force: true }).catch(() => {})
     throw err
+  }
+  let attempt = 0
+  while (true) {
+    try {
+      await renameFn(tmp, file)
+      return
+    } catch (err) {
+      const isLockError = err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES'
+      if (isLockError && attempt < maxRetries) {
+        attempt++
+        await sleepFn(attempt * 25)
+        continue
+      }
+      await rm(tmp, { force: true }).catch(() => {})
+      throw err
+    }
   }
 }
 
@@ -1916,7 +1953,7 @@ export async function collectWorkspaceFiles(workspaceRoot, options = {}) {
   // The export's warning channel by default; a caller (or a test) may pass its own.
   const onWarning = options.onWarning ?? writeExportWarning
 
-  const scanDirs = ['sources', 'assets', 'evidence', 'artifacts', 'conversations']
+  const scanDirs = ['sources', 'assets', 'evidence', 'artifacts', 'conversations', 'entregables']
   const inventory = []
   const artifactsList = []
   const sourceFilesList = []
@@ -1951,6 +1988,33 @@ export async function collectWorkspaceFiles(workspaceRoot, options = {}) {
     const p = join(root, d)
     const files = await walk(p)
     for (const f of files) allFilePaths.add(f)
+  }
+
+  // Sweep file paths recorded in NN Run Artifact or declared in NN Artifact
+  const declaredArtifactPaths = new Set()
+  for (const el of elements) {
+    if (!el || !el.concept) continue
+    const c = el.concept.toLowerCase().replace(/[\s_]+/g, '')
+    if (c === 'runartifact' || c === 'artifact') {
+      const f = el.fields || {}
+      const candidates = [f.value, f.at, el.value, el.at]
+      for (const cand of candidates) {
+        if (typeof cand === 'string' && cand.trim() && !cand.includes('{')) {
+          const norm = cand.trim().replace(/\\/g, '/').replace(/^\/+/, '')
+          const full = join(root, norm)
+          if (existsSync(full)) {
+            try {
+              if (statSync(full).isFile()) {
+                allFilePaths.add(full)
+                declaredArtifactPaths.add(norm)
+              }
+            } catch {
+              // ignore stat error on sweep
+            }
+          }
+        }
+      }
+    }
   }
 
   const domainConsole = join(root, 'domaiNN_console.html')
@@ -2066,10 +2130,14 @@ export async function collectWorkspaceFiles(workspaceRoot, options = {}) {
         ? payloadHelper.mimeTypeFromPath(rel)
         : 'application/octet-stream'
 
-    const category =
+    let category =
       payloadHelper && payloadHelper.classifyFileCategory
         ? payloadHelper.classifyFileCategory(rel)
         : 'source'
+
+    if (category === 'unclassified' && declaredArtifactPaths.has(rel)) {
+      category = 'artifact'
+    }
 
     const isSourceLike =
       payloadHelper && payloadHelper.isSourceLike
@@ -2544,6 +2612,37 @@ export async function writeConsole(opts = {}) {
       Object.assign(blueprintCatalog.models, modelSchemaResolution.catalog.models || {})
       Object.assign(blueprintCatalog.voices, modelSchemaResolution.catalog.voices || {})
     }
+    const indexModelId = domainIndex.byPath(relPath)?.id
+    const stem = payloadHelper.displayStem(fileName)
+    const mTitle = m.fm && (m.fm.title || m.fm.name)
+    const baseStem = (stem || modelStem).replace(/_V_[0-9].*$/i, '')
+    const modelKeys = new Set(
+      [
+        baseStem,
+        stem,
+        mTitle,
+        fileName,
+        modelStem,
+        modelStem.replace(/_NN$/i, ''),
+        modelStem.replace(/_NN$/i, '').replace(/_V_[0-9].*$/i, ''),
+        relPath,
+        relPath.replace(/\.[^/.]+$/, ''),
+        relPath.replace(/(_NN)?\.[^/.]+$/, ''),
+        relPath.replace(/(_NN)?\.[^/.]+$/, '').replace(/_V_[0-9].*$/i, ''),
+        indexModelId,
+        indexModelId && indexModelId.includes('/') ? indexModelId.split('/').pop() : null,
+        indexModelId && indexModelId.includes('/')
+          ? indexModelId
+              .split('/')
+              .pop()
+              .replace(/_V_[0-9].*$/i, '')
+          : null,
+      ]
+        .filter(Boolean)
+        .map(function (v) {
+          return String(v).toLowerCase()
+        }),
+    )
     const payload = payloadHelper.buildConsolePayload({
       content: m.content,
       path: relPath,
@@ -2553,7 +2652,8 @@ export async function writeConsole(opts = {}) {
       procedures: modelSchemaResolution.procedures,
       // The domain index id: `<container>/<slug>` for a distributed instance, the stem
       // for a compact model. A model the index cannot address keeps the stem (#606).
-      modelId: domainIndex.byPath(relPath)?.id,
+      modelId: indexModelId,
+      modelKeys,
     })
     if (payload && payload.model) {
       changesBlueprintVersion =

@@ -7,7 +7,8 @@
  */
 
 import { createHash } from 'node:crypto'
-import { isSidecarName } from '../naming/contract.js'
+import { isSidecarName, rawPathOfSidecar, sidecarPathOf } from '../naming/contract.js'
+import { parseSidecarFrontmatter } from '../cognitivize/sidecar.js'
 
 export type FileCategory = 'source' | 'asset' | 'evidence' | 'artifact' | 'unclassified'
 
@@ -120,7 +121,12 @@ export function isMirrorFile(relPath: string): boolean {
  */
 export function classifyFileCategory(relPath: string): FileCategory {
   const norm = relPath.replace(/\\/g, '/').replace(/^\/+/, '')
-  if (norm.startsWith('artifacts/') || norm === 'domaiNN_console.html') return 'artifact'
+  if (
+    norm.startsWith('artifacts/') ||
+    norm.startsWith('entregables/') ||
+    norm === 'domaiNN_console.html'
+  )
+    return 'artifact'
   if (norm.startsWith('assets/') || norm.startsWith('sources/assets/')) return 'asset'
   if (norm.startsWith('evidence/') || norm.startsWith('sources/evidence/')) return 'evidence'
   if (norm.startsWith('sources/') || norm.startsWith('conversations/')) return 'source'
@@ -143,7 +149,8 @@ export function mimeTypeFromPath(filePath: string): string {
   if (lower.endsWith('.json')) return 'application/json'
   if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'text/html'
   if (lower.endsWith('.css')) return 'text/css'
-  if (lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs')) return 'text/javascript'
+  if (lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs'))
+    return 'text/javascript'
   if (lower.endsWith('.ts')) return 'text/typescript'
   if (lower.endsWith('.png')) return 'image/png'
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
@@ -164,9 +171,6 @@ export function isTextMime(mimeType: string): boolean {
   )
 }
 
-/** Suffix of a sidecar document. Kept as a string: the naming contract owns the pattern. */
-const SIDECAR_SUFFIX = '_sidecar_NN.md'
-
 /** True for the canonical sidecar document name (delegates to the naming contract). */
 export function isSidecarPath(relPath: string): boolean {
   return isSidecarName(relPath)
@@ -175,20 +179,12 @@ export function isSidecarPath(relPath: string): boolean {
 /** `sources/import/a.pdf_sidecar_NN.md` -> `sources/import/a.pdf` */
 export function sidecarSubjectPath(sidecarRel: string): string {
   if (!isSidecarName(sidecarRel)) return sidecarRel
-  return sidecarRel.slice(0, sidecarRel.length - SIDECAR_SUFFIX.length)
+  return rawPathOfSidecar(sidecarRel) ?? sidecarRel
 }
 
 /** `sources/import/a.pdf` -> `sources/import/a.pdf_sidecar_NN.md` */
 export function sidecarPathFor(relPath: string): string {
-  return relPath + SIDECAR_SUFFIX
-}
-
-const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---/
-
-function frontmatterEntry(block: string, key: string): string | undefined {
-  const m = new RegExp('^' + key + ':\\s*(.+?)\\s*$', 'm').exec(block)
-  if (!m) return undefined
-  return m[1].replace(/^["']|["']$/g, '').trim()
+  return sidecarPathOf(relPath)
 }
 
 /**
@@ -203,13 +199,12 @@ export function parseAndValidateSidecar(
   if (sidecarContent === null || sidecarContent === undefined) {
     return { path: sidecarPath, exists: false, valid: false }
   }
-  const match = String(sidecarContent).match(FRONTMATTER_RE)
-  if (!match) {
+  const fm = parseSidecarFrontmatter(String(sidecarContent))
+  if (!fm) {
     return { path: sidecarPath, exists: true, valid: false, error: 'Missing YAML frontmatter' }
   }
-  const block = match[1]
-  const sourceFile = frontmatterEntry(block, 'source_file')
-  const sha256 = (frontmatterEntry(block, 'sha256') || '').toLowerCase()
+  const sourceFile = typeof fm['source_file'] === 'string' ? fm['source_file'].trim() : undefined
+  const sha256 = typeof fm['sha256'] === 'string' ? fm['sha256'].trim().toLowerCase() : ''
   if (!sourceFile) {
     return { path: sidecarPath, exists: true, valid: false, error: 'Missing source_file' }
   }
@@ -222,6 +217,8 @@ export function parseAndValidateSidecar(
       error: 'Missing or malformed sha256',
     }
   }
+  const str = (k: string): string | undefined =>
+    typeof fm[k] === 'string' ? (fm[k] as string).trim() : undefined
   return {
     path: sidecarPath,
     exists: true,
@@ -229,12 +226,12 @@ export function parseAndValidateSidecar(
     sourceFile,
     sha256,
     sha256Matches: subjectSha256 ? sha256 === subjectSha256.toLowerCase() : undefined,
-    sourceFormat: frontmatterEntry(block, 'source_format'),
-    author: frontmatterEntry(block, 'author'),
-    normalizedAt: frontmatterEntry(block, 'normalized_at'),
-    synchronization: frontmatterEntry(block, 'synchronization'),
-    originUri: frontmatterEntry(block, 'origin_uri'),
-    originPath: frontmatterEntry(block, 'origin_path'),
+    sourceFormat: str('source_format'),
+    author: str('author'),
+    normalizedAt: str('normalized_at'),
+    synchronization: str('synchronization'),
+    originUri: str('origin_uri'),
+    originPath: str('origin_path'),
   }
 }
 
@@ -288,13 +285,21 @@ export function resolveArtifactReverseLineage(
   const changesetToEvidence = new Map<string, Set<string>>()
   for (const cs of changes || []) {
     const csId =
-      cs.id || (cs.path ? cs.path.split(/[/\\]/).pop()?.replace(/\.[^/.]+$/, '') : '') || ''
+      cs.id ||
+      (cs.path
+        ? cs.path
+            .split(/[/\\]/)
+            .pop()
+            ?.replace(/\.[^/.]+$/, '')
+        : '') ||
+      ''
     if (!changesetToEvidence.has(csId)) changesetToEvidence.set(csId, new Set())
     if (cs.evidence) changesetToEvidence.get(csId)!.add(normalizePosix(cs.evidence))
     if (Array.isArray(cs.changes)) {
       for (const c of cs.changes) {
         if (c.target) {
-          if (!changeTargetToChangeset.has(c.target)) changeTargetToChangeset.set(c.target, new Set())
+          if (!changeTargetToChangeset.has(c.target))
+            changeTargetToChangeset.set(c.target, new Set())
           if (csId) changeTargetToChangeset.get(c.target)!.add(csId)
         }
         if (c.evidence && csId) changesetToEvidence.get(csId)!.add(normalizePosix(c.evidence))
@@ -307,7 +312,10 @@ export function resolveArtifactReverseLineage(
     const unitIdSet = new Set<string>()
     for (const u of art.unitIds || []) unitIdSet.add(u)
     if (art.content) {
-      const patterns = [/\[\[([a-zA-Z0-9_\-:]+)\]\]/g, /(?:data-nn-unit|data-unit)=["']([a-zA-Z0-9_\-:]+)["']/g]
+      const patterns = [
+        /\[\[([a-zA-Z0-9_\-:]+)\]\]/g,
+        /(?:data-nn-unit|data-unit)=["']([a-zA-Z0-9_\-:]+)["']/g,
+      ]
       for (const re of patterns) {
         let m: RegExpExecArray | null
         while ((m = re.exec(art.content)) !== null) {
@@ -328,7 +336,8 @@ export function resolveArtifactReverseLineage(
         const csId = h.changesetId || h.changeset || h.changeId
         if (csId) changesetIdSet.add(csId)
       }
-      const targets = changeTargetToChangeset.get(el.id) || changeTargetToChangeset.get(el.slug || '')
+      const targets =
+        changeTargetToChangeset.get(el.id) || changeTargetToChangeset.get(el.slug || '')
       if (targets) for (const csId of targets) changesetIdSet.add(csId)
       for (const fieldCits of Object.values(el.citations || {})) {
         if (!Array.isArray(fieldCits)) continue
@@ -364,7 +373,12 @@ export function resolveArtifactReverseLineage(
  * known only from sidecar origin keys (`adhoc`). A folder name never makes one.
  */
 export function buildOrigins(
-  synchronizations: Array<{ alias: string; origin: string; kind: 'file' | 'folder'; state: 'active' | 'paused' }>,
+  synchronizations: Array<{
+    alias: string
+    origin: string
+    kind: 'file' | 'folder'
+    state: 'active' | 'paused'
+  }>,
   inventory: FileInventoryEntry[],
 ): OriginDescriptor[] {
   const declared = new Set(synchronizations.map((s) => s.alias))

@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-6-1"
+blueprint_version: "V_0-7-0"
 title: "Procedures App"
 relationship_types:
   hierarchy:
@@ -175,10 +175,21 @@ concept:: Work
 type:: reference
 target_concepts:: [Tools]
 
+## NN Field Definition: kind
+concept:: Artifact
+type:: select
+options:: [file, element, changeset]
+description:: What the artifact is: a file on disk (default), an element in a domain model, or an applied changeset.
+
+## NN Field Definition: at
+concept:: Artifact
+type:: string
+description:: Declared path or address for the artifact; {slot} placeholders take the run's parameters.
+
 ## NN Field Definition: verify
 concept:: Artifact
 type:: string
-description:: How the artifact is checked: file:<glob>, element:<address>, command:<cmd> or human.
+description:: How the artifact is checked: file:<glob>, element:<address>, command:<cmd> or human. Defaults from kind and at.
 
 ## NN Field Definition: required
 concept:: Artifact
@@ -265,7 +276,31 @@ A procedure is run by the procedure runner, which records each run as an `execut
 - **Parameters.** The procedure's frontmatter `slots` are the run's parameters: a required slot must be given when the run starts, and a slot's `default` applies otherwise.
 - **Steps.** Every runnable Work step carries a `slug::`: run events reference steps by slug. `next` names the following step; a decision step (`step_type:: decision`) asks its `decision` question and lists several `next` targets, each guarded by the target's `condition`.
 - **Executors.** `executor` says who performs a step: `human`, `agent` (the default) or `engine`, which runs `command` with the slots substituted.
-- **Artifacts.** A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
+- **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
+
+### Step Body Prose
+
+A Work element's fields are its contract; the Markdown under them is its body, and the body is the only part of a procedure that no field constrains. Two readers consume it: a person reading the procedure as documentation, and an agent executing it as an instruction. Nothing here is validated. These are the defaults of a shared style, and a body that departs from one on purpose is doing its job, as long as it says why.
+
+**Three invariants.** These hold without exception, because each one is objectively adjudicable.
+
+- **One mood per sentence.** A sentence either states a fact or gives an instruction. A body that alternates between the two inside one sentence leaves the reader unable to tell which half is the instruction.
+- **No positional references.** `read_knowledge` returns bounded slices, so "the table below" or "the previous section" resolves to nothing in the reader's context. Name the element or the field.
+- **The body never contradicts a field.** A body may restate a field; it may not disagree with one. `input`, `output`, `produces`, `tool`, `executor` and `condition` are the contract, and prose never overrides them.
+
+**Six defaults.** Each carries the reason it exists. Depart from one when that reason does not apply to your step, and say why in the body or the commit.
+
+- **The element decides the mood.** A root element (no `parent`) documents: third person, what the procedure covers, what it does not cover, and what triggers it. A step performed by `human` or `agent` instructs: it opens with the verb the actor performs. An `engine` step describes: nobody executes it, the command does, so the body states what running that command establishes instead of ordering a person to do it. When `condition` cannot express why a step is optional, open the body with `Optional:`.
+- **A decision step states criteria.** Its `decision` field asks the question, and the body makes each answer checkable. A command the decider must run first belongs in a step of its own, not inside the question.
+- **A body does not restate a field.** Repeating `produces` or `tool` in prose creates a second source of truth, and the two drift. Restate one when the reader cannot see the fields at all — an exported runbook — and say that is why.
+- **A body does not restate the grammar.** When a step applies a rule the blueprint already defines, cite the field definition instead of re-explaining it: an explanation that lives in two places ages in one.
+- **Context before action, action before result.** A reader needs to know where the work happens before what to do, and the action before its consequence. A result that must follow the action stays in that action's paragraph.
+- **Name the effect of a command, not the command.** `command` already carries the command. The body says what running it establishes, so the step still reads without running it.
+
+**Two measured limits.** Borrowed from ASD-STE100 Simplified Technical English, because they are the only rules here that a linter could check without judgement.
+
+- **One instruction per sentence.** Two actions in one sentence become two steps, or two sentences.
+- **Twenty words per procedural sentence, twenty-five per descriptive one.** A sentence that needs more is carrying two ideas.
 
 ### Usage Procedure
 

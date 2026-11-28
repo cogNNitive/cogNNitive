@@ -98,6 +98,54 @@ describe('Domain tab', () => {
     assert.ok(tabs.indexOf('metamodel') > 0)
   })
 
+  it('counts content only in Elements and names the derived documents apart (#948)', () => {
+    // The changes ledger and the procedure catalogs are derived documents: the exporter
+    // fabricates them, so counting their elements makes the number follow the change
+    // history instead of the model.
+    const model = {
+      ...MODEL,
+      meta: {
+        ...MODEL.meta,
+        models: [
+          ...MODEL.meta.models,
+          {
+            id: 'usage_procedures',
+            title: 'Usage procedures',
+            blueprint: 'procedures',
+            elementCount: 2,
+            conceptNames: ['Procedure'],
+            ownership: 'derived',
+          },
+        ],
+      },
+      elements: [
+        ...MODEL.elements,
+        {
+          id: 'usage@p1',
+          modelId: 'usage_procedures',
+          concept: 'Procedure',
+          name: 'P1',
+          fields: {},
+        },
+        {
+          id: 'usage@p2',
+          modelId: 'usage_procedures',
+          concept: 'Procedure',
+          name: 'P2',
+          fields: {},
+        },
+      ],
+    }
+    const { document } = bootConsole({ model, schema: SCHEMA })
+
+    assert.equal(kpis(document).Elements, '4', 'only the content elements count')
+
+    const card = [...document.querySelectorAll('#nn-tab-domain .nn-kpi-card')].find(
+      (c) => c.querySelector('.kpi-label').textContent === 'Elements',
+    )
+    assert.match(card.querySelector('.kpi-sub').textContent, /3 in derived documents/)
+  })
+
   it('shows the domaiNN in numbers, leaving the change log out of models and elements', () => {
     const { document } = boot()
     assert.deepEqual(kpis(document), {
@@ -240,24 +288,25 @@ describe('Domain tab', () => {
     assert.notEqual(toolbar.style.display, 'none')
   })
 
-  it('draws each model card as a stacked bar by concept when ECharts is loaded', () => {
-    const dom = new JSDOM('<!doctype html><html><body></body></html>')
-    global.window = dom.window
-    global.document = dom.window.document
-    global.echarts = require(join(consoleDir, 'vendor', 'echarts.min.js'))
+  it('draws each model card as a stacked bar by concept with native DOM track', () => {
     const { document } = boot()
     const bar = document.querySelector(
       '#nn-tab-domain .nn-summary-model[data-model="crm"] .nn-summary-model-chart',
     )
-    const option = global.echarts.getInstanceByDom(bar).getOption()
+    const track = bar.querySelector('.nn-summary-bar-track')
+    assert.ok(track, 'renders a native progress track')
+    const segs = Array.from(track.querySelectorAll('.nn-summary-bar-seg'))
     assert.deepEqual(
-      option.series.map((s) => [s.name, s.data[0], s.stack]),
+      segs.map((s) => [s.getAttribute('data-concept'), s.getAttribute('title')]),
       [
-        ['Client', 2, 'elements'],
-        ['Deal', 1, 'elements'],
+        ['Client', 'Client: 2'],
+        ['Deal', 'Deal: 1'],
       ],
     )
-    assert.equal(option.series[0].itemStyle.color, '#2563eb')
+    assert.ok(
+      segs[0].style.background.includes('2563eb') ||
+        segs[0].style.background.includes('37, 99, 235'),
+    )
   })
 
   it('still renders its numbers when ECharts is missing', () => {
