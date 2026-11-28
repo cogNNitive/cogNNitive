@@ -65,8 +65,12 @@ const codesOf = (...inputs: DomainModelInput[]) =>
   buildDomainIndex(inputs, resolver).diagnostics.map((d) => d.code)
 
 describe('coNNtent declares its storage (video-blueprint; design A16, section 5)', () => {
-  it('pins bluepriNNt V_0-32-8 against iNNfo V_0-7-0', () => {
-    expect(CONNTENT).toMatch(/^blueprint_version: "V_0-32-8"$/m)
+  it('pins its blueprint_version to blueprint.json against iNNfo V_0-7-0', () => {
+    const bpJsonPath = join(specsRoot, 'bluepriNNts/coNNtent/blueprint.json')
+    const expectedVersion = existsSync(bpJsonPath)
+      ? (JSON.parse(readFileSync(bpJsonPath, 'utf-8')) as { version: string }).version
+      : 'V_0-32-8'
+    expect(CONNTENT).toMatch(new RegExp(`^blueprint_version: "${expectedVersion}"$`, 'm'))
     expect(CONNTENT).toMatch(/^ {2}name: "iNNfo_V_0-7-0"$/m)
   })
 
