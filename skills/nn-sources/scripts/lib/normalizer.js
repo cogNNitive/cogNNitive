@@ -41,9 +41,7 @@ function pickMetadata(from) {
     if (from[key] !== undefined && from[key] !== '') out[key] = from[key];
   }
   if (from.canonical && typeof from.canonical === 'object') out.canonical = from.canonical;
-  // `references` is accepted as a deprecated input alias; the emitted key is `cited_works`.
-  const cited = Array.isArray(from.cited_works) ? from.cited_works : Array.isArray(from.references) ? from.references : null;
-  if (cited && cited.length > 0) out.cited_works = cited;
+  if (Array.isArray(from.cited_works) && from.cited_works.length > 0) out.cited_works = from.cited_works;
   return out;
 }
 

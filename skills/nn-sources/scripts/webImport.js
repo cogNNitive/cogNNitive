@@ -142,6 +142,59 @@ function extractHtmlMetadata(html) {
   return meta;
 }
 
+const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 30000;
+
+/** Cloud metadata endpoints reachable by name. Loopback and private hosts stay allowed for local dev. */
+const METADATA_HOSTS = new Set(['metadata.google.internal', 'metadata', 'instance-data', 'instance-data.ec2.internal']);
+
+/**
+ * Refuses a URL that is not http(s), or whose host is a link-local or cloud
+ * metadata address. Only literal addresses and well-known names are checked:
+ * a public name that resolves to such an address is not caught here.
+ */
+function assertFetchableUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`Refused: "${url}" is not a valid URL.`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Refused: only http or https URLs can be imported, got ${parsed.protocol}`);
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (METADATA_HOSTS.has(host) || host === 'fd00:ec2::254') {
+    throw new Error(`Refused: ${host} is a cloud metadata address.`);
+  }
+  if (/^169\.254\.\d{1,3}\.\d{1,3}$/.test(host) || /^fe[89ab][0-9a-f]?:/.test(host) || /^::ffff:a9fe:/.test(host)) {
+    throw new Error(`Refused: ${host} is a link-local address.`);
+  }
+}
+
+/** Reads the body with a running byte cap, so an endless or oversized stream is cut off. */
+async function readCapped(response, maxBytes, url) {
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error(`Refused: ${url} declares ${declared} bytes, which exceeds the ${maxBytes}-byte limit.`);
+  }
+  if (!response.body) return Buffer.alloc(0);
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error(`Refused: ${url} exceeds the ${maxBytes}-byte limit.`);
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
+
 /**
  * Download `url` straight into `<projectDir>/sources/import/`,
  * the same dropbox the user drags manually-collected files into. The extension is
@@ -158,14 +211,27 @@ async function downloadToImport(url, projectDir, options = {}) {
     throw new Error('Native fetch is not available in this Node.js runtime (requires Node 18+).');
   }
 
-  const response = await fetch(url);
+  assertFetchableUrl(url);
+  const maxBytes = options.maxBytes ?? MAX_DOWNLOAD_BYTES;
+  const timeoutMs = options.timeoutMs ?? DOWNLOAD_TIMEOUT_MS;
+  const signal = AbortSignal.timeout(timeoutMs);
+  let response;
+  let buffer;
+  try {
+    response = await fetch(url, { signal });
+    if (response.ok) buffer = await readCapped(response, maxBytes, url);
+  } catch (err) {
+    if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw new Error(`Download of ${url} timed out after ${timeoutMs} ms.`);
+    }
+    throw err;
+  }
   if (!response.ok) {
     throw new Error(`Failed to download ${url}: HTTP ${response.status} ${response.statusText}`);
   }
 
   const contentType = response.headers.get('content-type');
   const ext = extFromContentType(contentType) || extFromUrl(url) || '.html';
-  const buffer = Buffer.from(await response.arrayBuffer());
 
   // The download is a new write-once family member under sources/import/, always
   // suffixed; identical bytes dedupe against the latest member. It is cognitivized
@@ -208,11 +274,11 @@ async function downloadToImport(url, projectDir, options = {}) {
   return result;
 }
 
-const downloadToOriginal = downloadToImport;
 
 module.exports = {
   downloadToImport,
-  downloadToOriginal,
+  MAX_DOWNLOAD_BYTES,
+  DOWNLOAD_TIMEOUT_MS,
   extractHtmlMetadata,
   extFromContentType,
   extFromUrl,

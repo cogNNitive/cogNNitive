@@ -16,7 +16,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
 const { cognitivize, writeOnce, parseName } = require('./lib/nn-core.generated.cjs');
 const { TRANNNSFORM_VERSION } = require('./lib/normalizer');
 
@@ -24,12 +23,18 @@ const IMAGE_FILE = /\.(jpg|jpeg|png|webp|gif)$/i;
 const DEFAULT_INPUT = 'sources/import/photos';
 const OPTIMIZED_DIR = 'artifacts/photos';
 
-function isDepInstalled(pkgName) {
+/**
+ * Loads sharp, which this script needs and never installs itself.
+ * @param {(id: string) => any} [load]
+ */
+function loadSharp(load = require) {
   try {
-    require.resolve(pkgName, { paths: [__dirname] });
-    return true;
-  } catch {
-    return false;
+    return load('sharp');
+  } catch (err) {
+    if (err && err.code !== 'MODULE_NOT_FOUND') throw err;
+    throw new Error(
+      `"sharp" is not installed. Run "npm install sharp" inside "${path.resolve(__dirname, '..')}", then run this script again.`,
+    );
   }
 }
 
@@ -101,24 +106,19 @@ async function main() {
     process.exit(1);
   }
 
-  if (!isDepInstalled('sharp')) {
-    console.log('Installing "sharp" dependency locally...');
-    try {
-      execSync('npm install sharp', { cwd: path.resolve(__dirname, '..'), stdio: 'inherit' });
-      console.log('"sharp" installed successfully.');
-    } catch (err) {
-      console.error(`Failed to install sharp: ${err.message}`);
-      process.exit(1);
-    }
+  let sharp;
+  try {
+    sharp = loadSharp();
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
   }
-
-  const sharp = require('sharp');
   const { processed, failed } = await processImages(projectDir, { inputDir, sharp, log: console.log });
   console.log(`Batch image processing completed: ${processed} processed, ${failed} failed.`);
   process.exit(failed > 0 ? 1 : 0);
 }
 
-module.exports = { processImages, createImageNormalizer, isDepInstalled };
+module.exports = { processImages, createImageNormalizer, loadSharp };
 
 if (require.main === module) {
   main().catch((err) => {

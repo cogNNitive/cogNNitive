@@ -113,7 +113,7 @@ When a domain is on the retired layout or cannot be updated, do not migrate it i
 ```bash
 node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>
 ```
-This scaffolds a new domaiNN and copies the old tree byte-identically under the new domain's `sources/`. The old directory is never modified. The agent then derives the new domain's content from that Source (proposing changesets that cite it); the detailed recipe lives in the `init_domain` flow of the MCP.
+This scaffolds a new domaiNN and copies the old tree byte-identically under the new domain's `sources/` (every file except `.git` and `node_modules`). The new domain directory must not be inside the old one. The old directory is never modified. The agent then derives the new domain's content from that Source (proposing changesets that cite it); the detailed recipe lives in the `init_domain` flow of the MCP.
 
 ---
 

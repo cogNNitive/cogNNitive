@@ -3,7 +3,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { listWorkspaceModels, deriveIndexLabel } = require('../../scripts/lib/workspace-index');
 const guards = require('../../scripts/lib/duplicate-guards');
 const { findFamilyManifest } = require('../../scripts/lib/convergence-delta');
 const { groupSourceFamilies } = require('../../scripts/lib/impact-checker');
@@ -36,18 +35,6 @@ async function run() {
   }
 
   console.log('\n--- test-sidecar-discovery ---');
-
-  it('workspace-index lists the real model and never a sidecar', (root) => {
-    write(root, 'kNNowledge/Acme_business_NN.md', '# Model');
-    write(root, 'sources/import/report.pdf_sidecar_NN.md', SIDECAR);
-    write(root, 'kNNowledge/prices.csv_sidecar_NN.md', SIDECAR);
-    assert.deepStrictEqual(listWorkspaceModels(root), ['./kNNowledge/Acme_business_NN.md']);
-  });
-
-  it('workspace-index labels a model from the contract stem', () => {
-    assert.strictEqual(deriveIndexLabel('kNNowledge/Acme_Plan_business_NN.md'), 'Acme Plan business');
-    assert.strictEqual(deriveIndexLabel('kNNowledge/Acme_V_1-0-0_business_NN.md'), 'Acme');
-  });
 
   it('a sidecar never counts as a model that cites a source', (root) => {
     write(root, 'sources/import/notes.md', '# Notes\n\nbody\n');
