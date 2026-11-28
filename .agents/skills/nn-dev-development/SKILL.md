@@ -101,8 +101,15 @@ node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirt
   and neither of which is. Build them (`npm run build` in each package) before believing a red
   `verify` in a worktree you did not create: measured 2026-11-28 twice in one session.
 - **Commit early, push early.** `wip:<id>: <reason>` checkpoints are fine on the session
-  branch; squash them before landing. Pushing `session/*` skips the heavy local gate:
-  the PR's CI is the gate.
+  branch; squash them before landing. Pushing `session/*`, `t3/*`, `feat/*`, `fix/*`,
+  `refactor/*` and `docs/*` skips the heavy local gate: the PR's CI is the gate.
+- **PR ownership and lifecycle (parallel sessions).**
+  - Open work-in-progress PRs as **Draft** (`gh pr create --draft`); mark Ready only when checks are green and the diff is final.
+  - Record the owning thread id in the PR body (`owner-thread: <threadId>`). Never push, rebase or merge a PR whose owning thread is still active unless the maintainer explicitly asks.
+  - When a PR is superseded by another branch/PR, **close it or convert it to Draft immediately** — never leave a superseded PR `OPEN + CLEAN` (measured 2026-11-28 on #966).
+  - Feature threads end when their PR is green and queued/merged to `main`. Do **not** touch `chore/regen` or chase releases from a feature thread.
+  - Always pass the full 40-character SHA to `gh pr merge --match-head-commit <sha>` (short SHAs fail GraphQL `GitObjectID` coercion).
+  - Verify releases in `gh run list --workflow "CI & Verify"` (on `main`, jobs named `release (<tag>)`), never `gh run list --workflow release.yml` (hides `workflow_call` runs) and never `gh release view` (releases publish to `cogNNitive-web`, not GitHub Releases).
 - **A conflicting PR gets no CI at all.** GitHub creates no `pull_request` run when it
   cannot build the test merge commit, so a push to a branch that drifted into a conflict is
   silent: no run, no checks, nothing red. `ci.yml` is not at fault and there is nothing to
