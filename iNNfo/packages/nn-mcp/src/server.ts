@@ -418,7 +418,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       name: 'validate_knowledge_url',
       annotations: { readOnlyHint: true },
       description:
-        'Validate an iNNfo knowledge document fetched from a URL without writing to disk. Accepts a knowledge URL and optional blueprint_url. Returns validation results.',
+        'Validate an iNNfo knowledge document fetched from a URL without writing to disk. Accepts a knowledge URL and optional blueprint_url. Returns validation results. Only http and https are fetched; a link-local or metadata host (URL_HOST_REFUSED), another scheme (URL_SCHEME_REFUSED), more than three redirects (URL_REDIRECTS) or a body over 5 MB (URL_TOO_LARGE) is reported as an error with that code, and the fetch times out after 15 s.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -518,7 +518,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       name: 'hydrate_blueprint',
       annotations: { readOnlyHint: false, destructiveHint: false },
       description:
-        'Copy a Level 2 blueprint already installed by the skills-manager (global or skill store) into the domain spec directory. Never downloads: an uninstalled blueprint returns BLUEPRINT_NOT_INSTALLED with the exact skills-manager install command.',
+        'Copy a Level 2 blueprint already installed by the skills-manager (global or skill store) into the domain spec directory. Never downloads: an uninstalled blueprint returns BLUEPRINT_NOT_INSTALLED with the exact skills-manager install command. A blueprint_name that is not one plain name (a path segment, `.` or `..`) or a target_dir outside the domain root returns UNSAFE_PATH and writes nothing.',
       inputSchema: {
         type: 'object',
         properties: {
