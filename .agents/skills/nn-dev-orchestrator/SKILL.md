@@ -1,7 +1,7 @@
 ---
 name: nn-dev-orchestrator
-version: "1.0.0"
-description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, and is the only place PRs get merged. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, nn-dev-orchestrator.
+version: "1.1.0"
+description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, is the only place PRs get merged, settles finished sessions, and revives sessions stopped by a model error on the default model. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, settle threads, model quota error, nn-dev-orchestrator.
 ---
 
 # nn-dev-orchestrator
@@ -30,7 +30,9 @@ Invoking this skill is the maintainer's standing delegation. The orchestrator **
 - **merge pull requests to `main`**. This replaces `nn-dev-development` §4.2 ("merging is
   the maintainer's call") while this skill is active. **Merges happen here and nowhere
   else.** Every instruction you send to another session says "do not merge".
-- merge the `chore/regen` write-back, which is what cuts a release.
+- merge the `chore/regen` write-back, which is what cuts a release;
+- **settle** a thread that is finished (§8);
+- **switch a thread's model** and resume it, when a model error stopped it (§9).
 
 It may **not**:
 
@@ -49,8 +51,9 @@ question. It never answers that question for the maintainer.
 Work out who is alive before you rule on anything. Run these in one batch:
 
 1. `t3_thread_list` with `allProjects: true` and the statuses `running`, `waiting`,
-   `starting`, `queued` and `preparing`. Also look at `completed` threads that own an open
-   PR: they are idle, but they are still owners.
+   `starting`, `queued` and `preparing`, plus `failed` and `interrupted` (candidates for
+   §9). Also look at unsettled `completed` threads: the ones that own an open PR are idle
+   but still owners, and the rest are candidates for §8.
 2. `t3_thread_read` on each thread of this repository (limit about 4, `maxCharsPerItem`
    about 1500). Take its `branch` and `worktreePath`, its last user request, and the
    **plan it has announced**. A thread whose project has a different `workspaceRoot` is
@@ -175,8 +178,65 @@ Between events, use `watch_pull_request` on the PRs you are going to merge and r
 the notifications that arrive. Do not loop with sleep or poll `gh pr checks`. Re-run the
 census (§1) when a thread finishes, a PR changes state, or the maintainer asks.
 
+## 8. Settle finished sessions
+
+At every census, settle (`t3_thread_organize`, `action: "settle"`) each top-level thread
+of this repository that meets **all** of these conditions:
+
+- its status is `completed` or `idle`: no active run, no queued message, no pending
+  background task;
+- every PR linked to it is merged or closed;
+- its last assistant message asks the maintainer nothing that is still open. A question
+  that a merge has already answered counts as answered;
+- its worktree has no uncommitted or unpushed work (`nn-session status` shows `clean`, and
+  `git log origin/main..HEAD` is empty or holds only merged commits);
+- no ruling in §3 is still waiting on it.
+
+Do not settle:
+
+- a snoozed or pinned thread: that is the maintainer's choice;
+- a thread from another project;
+- this orchestrator thread while it still watches a PR.
+
+A subagent thread is settled together with its parent, never on its own.
+
+When the only blocker is uncommitted work, such as an analysis document or a decision
+record, do not settle the thread. Queue it an instruction to commit exactly those paths,
+push and open a PR, which the orchestrator then merges. Settle it after the merge.
+
+Report every thread you settled, by its link, in the final table.
+
+## 9. Revive a session stopped by a model error
+
+A thread whose last run is `failed` or `interrupted` **because of the model or provider**,
+not because of its task, is revived on the default model. The signals are a quota or rate
+limit (`quota reached`, `rate limit`, `429`), `overloaded`, an authentication or billing
+error, `provider unavailable`, or a run that failed within seconds of starting with no
+tool calls.
+
+1. **Choose the default model.** Use the project's `defaultModelSelection`
+   (`t3_project_read`) when one is set. Otherwise use **`opencode` /
+   `opencode-go/deepseek-v4.1-flash`**, the model the maintainer uses for recovery. Pick it
+   from `orchestrator_capabilities`, and never pick the provider that just failed.
+2. **Clear the dead queue.** If a run is still queued on the failed provider, interrupt
+   it before switching (`t3_thread_interrupt`), so it cannot fire against the exhausted
+   quota.
+3. **Switch** with `t3_thread_configure` and `modelSelection: { provider/instanceId,
+   model }`. Permission modes stay as they are.
+4. **Resume** with `t3_thread_send` and `mode: "queue"`. Start the message with the
+   orchestrator header, then say: "The previous model stopped on `<error>`. You are now on
+   `<model>`. Re-read your last plan and the git state of your worktree, then continue
+   from the last verified step. Repeat nothing that already landed." Add the thread's
+   current rulings from §3.
+5. **One attempt per incident.** If the thread fails again on the default model, do not
+   rotate through other models. Leave it stopped and report the thread, both errors and
+   the last good step to the maintainer.
+
+A task failure is a different case: red tests, a refused command, or a hook denial. It
+is never fixed by switching the model. Handle it through the ordinary rulings.
+
 ## Report to the maintainer
 
 Keep it short: one table with each session and what it was told, the merges done
-(PR → merge commit), what is waiting and on what, and at most one question for a genuine
-human decision.
+(PR → merge commit), the threads settled, the threads revived (old model → new model),
+what is waiting and on what, and at most one question for a genuine human decision.
