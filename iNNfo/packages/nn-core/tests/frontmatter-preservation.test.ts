@@ -71,3 +71,24 @@ describe('serializeKnowledge preserves unmanaged frontmatter keys', () => {
     expect(reparsed.frontmatter.relationship_types).toBeDefined()
   })
 })
+
+describe('constructed frontmatter emit escapes its values (S3)', () => {
+  it('keeps a title holding quotes and backslashes through a mutation round trip', () => {
+    const model = parseKnowledge(BLUEPRINT)
+    const title = 'The "Big" \ Plan: part #1'
+    model.frontmatter.title = title
+    model.frontmatter.parent_spec = { name: 'iNNfo "next"', url: 'https://example.com/a"b.md' }
+    // A repin changes a known key, so the raw frontmatter no longer matches.
+    model.frontmatter.blueprint_version = 'V_0-2-1'
+
+    const reparsed = parseKnowledge(serializeKnowledge(model))
+
+    expect(reparsed.parseWarnings ?? []).not.toContainEqual(expect.stringContaining('YAML'))
+    expect(reparsed.frontmatter.title).toBe(title)
+    expect(reparsed.frontmatter.parent_spec).toEqual({
+      name: 'iNNfo "next"',
+      url: 'https://example.com/a"b.md',
+    })
+    expect(reparsed.frontmatter.blueprint_version).toBe('V_0-2-1')
+  })
+})
