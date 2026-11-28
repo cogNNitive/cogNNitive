@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { devCheckoutRoot } from './dev-checkout.js'
+import { devCheckoutRoot } from '@cognnitive/nn-core'
 import { resolveNormalizer } from './cognitivize.js'
 
 const MARKER = join('iNNfo', 'specs', 'bluepriNNts', 'console', 'artifact_shell.html')

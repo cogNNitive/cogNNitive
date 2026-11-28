@@ -130,11 +130,15 @@ describe('MCP — includes composition + init_model scaffolding', () => {
     const res = await initKnowledge(
       root,
       'my_model_V_1-0-0_demo_tpl',
-      { template_url: tplUrl, blueprint_name: 'demo_tpl', title: 'My Model' },
+      { blueprint_url: tplUrl, blueprint_name: 'demo_tpl', title: 'My Model' },
       {
         open: false,
         regenerate: {
-          writer: async () => ({ path: join(root, 'domaiNN_console.html'), status: 'written', opened: false }),
+          writer: async () => ({
+            path: join(root, 'domaiNN_console.html'),
+            status: 'written',
+            opened: false,
+          }),
           syncManifest: async () => ({}),
         },
       },

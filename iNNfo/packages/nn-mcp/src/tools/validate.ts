@@ -737,7 +737,6 @@ export async function validateKnowledge(
     checkFreshness?: boolean
     baselinePath?: string
     cacheDir?: string
-    inPlace?: boolean
     /**
      * A domain index the caller built for `rootDir` in the same tool call, after any
      * blueprint hydration (`check_domain` passes one for every model). Never a cross-call cache.
@@ -758,7 +757,7 @@ export async function validateKnowledge(
   let model: ParsedKnowledge
 
   // One domain index per call. The id lookups share one; the workspace pass builds its own
-  // after schema resolution, which may hydrate a bluepriNNt package (`inPlace`) whose declared
+  // after schema resolution, which may hydrate a bluepriNNt package whose declared
   // storage changes the index. A caller-supplied index serves both.
   let lookupIndex = options.index
   const lookup = async () => (lookupIndex ??= await buildNodeDomainIndex(rootDir))
@@ -838,7 +837,6 @@ export async function validateKnowledge(
       const resolved = await resolveBlueprintWithCache(rootDir, parentRef.url, parentRef.name, {
         checkFreshness,
         cacheDir: options.cacheDir,
-        inPlace: options.inPlace,
       })
       template = resolved.template
       resolveInclude = resolved.resolveInclude
@@ -850,7 +848,7 @@ export async function validateKnowledge(
         rootDir,
         templateUrl,
         deriveNameFromUrl(templateUrl),
-        { checkFreshness, cacheDir: options.cacheDir, inPlace: options.inPlace },
+        { checkFreshness, cacheDir: options.cacheDir },
       )
       template = resolved.template
       resolveInclude = resolved.resolveInclude
@@ -1127,7 +1125,7 @@ export async function validateKnowledge(
 
 /**
  * Validate a model fetched from a URL without writing to disk.
- * Accepts a model URL and optional template_url. Fetches the model content,
+ * Accepts a model URL and optional blueprint_url. Fetches the model content,
  * then delegates to validateKnowledge (content mode).
  */
 export async function validateKnowledgeUrl(

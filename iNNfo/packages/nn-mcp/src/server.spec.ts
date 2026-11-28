@@ -200,6 +200,36 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     }
   })
 
+  it('declares one name per parameter: no alias, no in_place, no intent', async () => {
+    const { tools } = await client.listTools()
+    const removed = ['root', 'changeset_path', 'model_id', 'model_path', 'in_place', 'intent']
+    for (const tool of tools) {
+      const props = Object.keys(
+        (tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {},
+      )
+      for (const name of removed) expect(props, `${tool.name}.${name}`).not.toContain(name)
+      expect(JSON.stringify(tool.inputSchema), tool.name).not.toMatch(/alias for/)
+    }
+    const read = tools.find((t) => t.name === 'read_knowledge')!
+    expect(Object.keys((read.inputSchema as { properties: object }).properties)).not.toContain(
+      'knowledge_id',
+    )
+  })
+
+  it('ignores a removed alias instead of reading it', async () => {
+    const read = await client.callTool({
+      name: 'read_knowledge',
+      arguments: { knowledge_id: 'anything' },
+    })
+    expect(read.isError).toBe(true)
+    expect(textOf(read as CallToolResult)).toBe('Missing required argument: id')
+    const apply = await client.callTool({
+      name: 'apply_change',
+      arguments: { changeset_path: 'changes/does_not_exist_changes_NN.md' },
+    })
+    expect(textOf(apply as CallToolResult)).toMatch(/Missing required arguments/)
+  })
+
   it('returns an isError result for a retired or unknown tool name', async () => {
     const result1 = await client.callTool({ name: 'get_template', arguments: {} })
     expect(result1.isError).toBe(true)
@@ -314,7 +344,7 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       })
     })
 
-    it.each([['domain'], ['root']])(
+    it.each([['domain']])(
       'refuses %s together with path: the scoped listing is bound to the server root',
       async (override) => {
         await writeFile(join(rootDir, 'domaiNN_NN.md'), '---\ntitle: t\n---\n# t\n', 'utf-8')
@@ -363,15 +393,7 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       expect(textOf(result as CallToolResult)).toMatch(/Missing required arguments/)
     })
 
-    it('routes changeset_path to the changeset engine', async () => {
-      const result = await client.callTool({
-        name: 'apply_change',
-        arguments: { changeset_path: 'changes/does_not_exist_changes_NN.md' },
-      })
-      expect(textOf(result as CallToolResult)).toMatch(/Failed to read changeset file/)
-    })
-
-    it('routes the changeset alias to the changeset engine', async () => {
+    it('routes changeset to the changeset engine', async () => {
       const result = await client.callTool({
         name: 'apply_change',
         arguments: { changeset: 'changes/does_not_exist_changes_NN.md' },

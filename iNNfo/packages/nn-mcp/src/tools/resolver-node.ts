@@ -44,21 +44,16 @@ export type ResolverOptionsWithFreshness = ResolverOptions & {
   /**
    * Explicit cache directory for fetched specs/bluepriNNts. Defaults to
    * {@link defaultCacheDir} (OS temp dir). Reads check it after the
-   * workspace tree; fetch-and-save paths write to it unless `inPlace`.
+   * workspace tree; fetch-and-save paths write to it.
    */
   cacheDir?: string
-  /**
-   * When true, fetched content is written inside `<rootDir>/specs` (legacy
-   * behavior). Default false — the workspace tree stays clean.
-   */
-  inPlace?: boolean
 }
 
 /**
  * Default on-disk location for fetched specs/bluepriNNts (`os.tmpdir()/innfo-specs`,
  * `INNFO_CACHE_DIR` overrides it). Resolver *writes* go here by default so a default
- * run creates no cache artifacts inside the workspace or repository tree. Restored
- * in-tree only via `inPlace: true`. The one definition lives in nn-core, which also
+ * run creates no cache artifacts inside the workspace or repository tree. The one
+ * definition lives in nn-core, which also
  * keeps the changeset index under it.
  */
 export { defaultCacheDir }
@@ -77,7 +72,7 @@ export function isLocalPath(url: string): boolean {
 }
 
 /**
- * Resolve a local `parent_spec.url` / `template_url` to a real file path,
+ * Resolve a local `parent_spec.url` / `blueprint_url` to a real file path,
  * confined to `rootDir`.
  *
  * The url comes from model frontmatter — document content, not a vetted caller
@@ -560,12 +555,10 @@ export async function resolveParentChainNode(
   const maxDepth = options.maxDepth ?? MAX_DEPTH_DEFAULT
   const timeout = options.timeout ?? 10000
   const specsDir = join(rootDir, 'specs')
-  // Effective cache dir: `inPlace` restores pure legacy behavior (the temp
-  // cache is neither read nor written — every `cacheDir !== specsDir` guard
-  // below goes quiet); otherwise the OS temp cache (or an explicit
-  // `cacheDir`) takes all fetch-and-save writes while reads still prefer the
-  // workspace tree (vendored specs win over cached fetches).
-  const cacheDir = options.inPlace === true ? specsDir : (options.cacheDir ?? defaultCacheDir())
+  // Effective cache dir: the OS temp cache (or an explicit `cacheDir`) takes all
+  // fetch-and-save writes while reads still prefer the workspace tree (vendored
+  // specs win over cached fetches).
+  const cacheDir = options.cacheDir ?? defaultCacheDir()
   const writeDir = cacheDir
   const blueprintsBaseDir = join(cacheDir, 'bluepriNNts')
   const specs = new Map<string, SpecDocument>()

@@ -135,7 +135,7 @@ describe('NodeSpecResolver', () => {
       rootDir,
       'https://example.com/business_V_0-1-1_NN.md',
       'business_V_0-1-1',
-      { inPlace: true },
+      { cacheDir: specsDir },
     )
 
     // Should fetch from network since local version was 0-1-0 and requested was 0-1-1
@@ -168,7 +168,7 @@ describe('NodeSpecResolver', () => {
       rootDir,
       'https://example.com/iNNfo_V_0-2-0_NN.md',
       'iNNfo_V_0-2-0',
-      { inPlace: true },
+      { cacheDir: specsDir },
     )
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -222,7 +222,7 @@ describe('NodeSpecResolver', () => {
       rootDir,
       'https://example.com/specs/latest/level2/business/business_NN.md',
       'business',
-      { inPlace: true },
+      { cacheDir: specsDir },
     )
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -372,7 +372,7 @@ describe('NodeSpecResolver', () => {
       rootDir,
       'https://example.com/business_V_0-8-0_NN.md',
       'business_V_0-8-0',
-      { inPlace: true },
+      { cacheDir: specsDir },
     )
 
     const entries = await readdir(specsDir)
@@ -1075,25 +1075,6 @@ describe('Temp-dir cache default (validator-robustness 4.3)', () => {
     expect(await readdir(join(wsA, 'specs'))).toEqual([])
     expect(await readdir(join(wsB, 'specs'))).toEqual([])
     expect(fetchSpy.mock.calls.length).toBeLessThanOrEqual(2)
-  })
-
-  it('Explicit flag: inPlace restores in-tree caching and skips the temp cache', async () => {
-    const content = remoteContentFor('In-Place Spec')
-    const fetchSpy = mockRemote(content)
-
-    const result = await resolveParentChainNode(
-      cacheRootDir,
-      'https://example.com/inplace_V_0-1-0_NN.md',
-      'inplace_V_0-1-0',
-      { inPlace: true },
-    )
-
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(result.specs.get('inplace_V_0-1-0')?.rawContent).toBe(content)
-    expect(await readFile(join(cacheRootDir, 'specs', 'inplace_V_0-1-0_NN.md'), 'utf-8')).toBe(
-      content,
-    )
-    expect(existsSync(join(cacheIsolatedDir, 'inplace_V_0-1-0_NN.md'))).toBe(false)
   })
 })
 

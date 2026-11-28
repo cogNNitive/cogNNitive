@@ -258,12 +258,11 @@ export async function readParentSpecUrl(
 
 /**
  * Cache options for template/spec resolution: fetched content lands in the OS
- * temp cache by default; `inPlace: true` restores in-tree `specs/` writes.
+ * temp cache unless `cacheDir` names another directory.
  */
 export interface ResolveCacheOptions {
   checkFreshness?: boolean
   cacheDir?: string
-  inPlace?: boolean
 }
 
 /**
@@ -663,9 +662,6 @@ export async function hydrateBlueprint(
     skillsDir?: string
     catalog?: BlueprintCatalog
     catalogPath?: string
-    token?: string
-    repo?: string
-    ref?: string
   },
 ): Promise<HydrateBlueprintResult> {
   // Both arrive as tool arguments: the name is joined to the target directory and the
