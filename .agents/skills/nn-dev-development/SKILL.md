@@ -339,6 +339,12 @@ A breaking change on a `0.x` key raises the **minor** (`0.64.2` → `0.65.0`), n
 series makes no stability promise, and `1.0.0` stays a deliberate act instead of something a `!` in
 a subject line spends. Past `1.0.0` the rule is ordinary semver.
 
+A `!` escalates only the key its **scope** names. `refactor(nn-mcp)!:` raises `nn-mcp`; if that
+commit also edits a file under `skills/`, `skills` takes a minor from its `feat`/`fix` type, not a
+major from someone else's break. `skills-v5.0.0` (2026-11-28) was minted before this rule: two `!`
+subjects that were breaking for `nn-mcp` and for `blueprints` happened to touch skill files, and
+the unscoped rule spent the major. That tag is not a stability promise and needs no migration.
+
 **The write-back pull request is opened with `REGEN_PR_TOKEN`, a maintainer identity.** It used to
 be opened with `GITHUB_TOKEN`, which authored it as `app/github-actions`: GitHub holds that
 author's `pull_request` run for approval, so the five required checks never reported, the ruleset
