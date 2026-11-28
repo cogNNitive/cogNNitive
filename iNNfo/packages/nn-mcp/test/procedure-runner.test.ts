@@ -934,6 +934,31 @@ describe('engine steps', SLOW, () => {
     expect(existsSync(join(root, 'pwned.txt'))).toBe(false)
   })
 
+  it.each([
+    ['a newline', 'x\nnode -e 1'],
+    ['a carriage return', 'x\rnode -e 1'],
+    ['a tab', 'x\tz'],
+    ['a leading -', '--require=./pwned'],
+    ['a space-separated option', 'x --require=./pwned'],
+  ])('refuses a command parameter carrying %s', async (_label, name) => {
+    ok(await procedureStart(root, { procedure: 'build', params: { name, code: 0 }, run: 'b3' }))
+    const r = await procedureRecord(root, { run: 'b3', action: 'run' })
+    expect(r).toMatchObject({ ok: false, code: 'UNSAFE_COMMAND', unsafe: ['name'] })
+    expect((await readdir(root)).some((f) => f.startsWith('out-'))).toBe(false)
+  })
+
+  it('still runs a parameter holding plain words and path punctuation', async () => {
+    ok(
+      await procedureStart(root, {
+        procedure: 'build',
+        params: { name: 'a-b_c.d', code: 0 },
+        run: 'b4',
+      }),
+    )
+    ok(await procedureRecord(root, { run: 'b4', action: 'run' }))
+    expect(existsSync(join(root, 'out-a-b_c.d.txt'))).toBe(true)
+  })
+
   it('crashProbe: another host falls back to claimed_at + timeout + grace', () => {
     const row = {
       status: 'active' as const,

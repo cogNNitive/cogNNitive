@@ -318,8 +318,19 @@ export interface RecordResult extends ProcedureStateResult {
  */
 const AGENT_HOLDER = 'agent'
 
-/** A parameter value spliced into a shell command: letters, digits and a safe punctuation set. */
-const SHELL_SAFE = /^[A-Za-z0-9._+\-/:,=@\s]+$/
+/**
+ * A parameter value spliced into a shell command: letters, digits, the plain space and a safe
+ * punctuation set. No tab, newline or carriage return (a line break ends a shell command), and
+ * no word that starts with `-`, so a value cannot smuggle an option into the command line.
+ */
+const SHELL_SAFE = /^[A-Za-z0-9._+\-/:,=@ ]+$/
+const OPTION_WORD = /(^| )-/
+
+/** Whether a parameter value can be spliced into an engine command without shell syntax. */
+export const shellSafe = (value: unknown): boolean => {
+  const text = String(value)
+  return SHELL_SAFE.test(text) && !OPTION_WORD.test(text)
+}
 
 /**
  * Spawns one engine command in the domain root. The child is asynchronous, so the MCP server
@@ -1142,14 +1153,12 @@ function planEngineRun(
     )
   // The command runs through a shell with the run's parameter values spliced in, so a value
   // carrying shell syntax would execute. Refuse the whole call before anything runs.
-  const unsafe = Object.keys(f.run.params).filter(
-    (name) => !SHELL_SAFE.test(String(f.run.params[name])),
-  )
+  const unsafe = Object.keys(f.run.params).filter((name) => !shellSafe(f.run.params[name]))
   if (unsafe.length > 0)
     return Promise.resolve(
       fail(
         'UNSAFE_COMMAND',
-        `Parameter${unsafe.length > 1 ? 's' : ''} ${unsafe.map((n) => `"${n}"`).join(', ')} carr${unsafe.length > 1 ? 'y' : 'ies'} shell syntax; a command parameter may only hold letters, digits and . _ + - / : , = @`,
+        `Parameter${unsafe.length > 1 ? 's' : ''} ${unsafe.map((n) => `"${n}"`).join(', ')} carr${unsafe.length > 1 ? 'y' : 'ies'} shell syntax; a command parameter may only hold letters, digits, spaces and . _ + - / : , = @, and no word may start with -`,
         { unsafe },
       ),
     )
