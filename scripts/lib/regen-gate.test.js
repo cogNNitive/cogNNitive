@@ -21,13 +21,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
 
-const {
-  REGEN_EXCLUDED_PATHS,
-  checkRegen,
-  formatFailure,
-  listChangedPaths,
-  parseRegenMode,
-} = require('./regen-gate.js')
+const { checkRegen, formatFailure, listChangedPaths, parseRegenMode } = require('./regen-gate.js')
 const { FRESHNESS_GUARDS } = require('./freshness-guards.js')
 const { buildSteps } = require('../verify.js')
 

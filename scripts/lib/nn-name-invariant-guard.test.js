@@ -11,8 +11,6 @@ const assert = require('node:assert');
 const {
   checkNnNameInvariantGuard,
   isCarvedOut,
-  validateAllowlist,
-  TEMPORARY_ALLOWLIST,
 } = require('./nn-name-invariant-guard.js');
 
 const doc = (bp) => `---\nlevel: 3\nparent_spec:\n  name: "${bp}"\n  url: "https://example.com/${bp}"\n---\n\n# NN Summary\n`;
@@ -21,7 +19,6 @@ function run(files, extra = {}) {
   return checkNnNameInvariantGuard({
     files: Object.keys(files),
     readFile: (f) => files[f],
-    allowlist: [],
     ...extra,
   });
 }
@@ -120,22 +117,6 @@ function main() {
     assert.strictEqual(r.ok, true, r.errors.join('; '));
   }
   console.log('✔ test directories are out of scope; a missing parent_spec is not judged');
-
-  // 8. The temporary allowlist exempts a listed path and reports it; an entry without a reason fails.
-  {
-    const allowlist = [{ pattern: 'kNNowledge/Client_NN.md', reason: 'renamed in S6 part B' }];
-    const r = run({ 'kNNowledge/Client_NN.md': doc('business') }, { allowlist });
-    assert.strictEqual(r.ok, true, r.errors.join('; '));
-    assert.deepStrictEqual(r.allowlisted, ['kNNowledge/Client_NN.md']);
-    const bad = checkNnNameInvariantGuard({ files: [], allowlist: [{ pattern: 'x', reason: '' }] });
-    assert.strictEqual(bad.ok, false);
-    assert.ok(bad.errors.some((e) => e.includes('missing a reason')));
-  }
-  console.log('✔ the temporary allowlist exempts listed paths; every entry needs a reason');
-
-  // 9. The shipped allowlist is well formed and every entry is marked for removal.
-  assert.deepStrictEqual(validateAllowlist(TEMPORARY_ALLOWLIST), []);
-  console.log('✔ the shipped temporary allowlist carries a reason on every entry');
 
   console.log('All nn-name-invariant-guard unit tests passed successfully!\n');
 }

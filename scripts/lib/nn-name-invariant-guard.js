@@ -15,9 +15,6 @@
  *
  * Out of scope: test directories (deliberately legacy inputs), `openspec/`,
  * `temp/`, `node_modules/`.
- *
- * TEMPORARY_ALLOWLIST lists the non-frozen violators that slice S6 part B (task
- * 6.5) renames. It must be empty once those renames land.
  */
 
 const { execFileSync } = require('node:child_process');
@@ -33,12 +30,6 @@ const { parseFocusedYaml, parseFrontmatter } = require('./yaml-parser.js');
  * exemption is a property of the content, so it lives here and nowhere else.
  */
 const FROZEN_PREFIXES = ['iNNfo/specs/bluepriNNts/workspace_spec_NN.md'];
-
-/**
- * Violators that part B of slice S6 renames. Prefix match; a reason is mandatory.
- * @type {Array<{ pattern: string, reason: string }>}
- */
-const TEMPORARY_ALLOWLIST = [];
 
 /** @param {string} relPath posix path */
 function isCarvedOut(relPath) {
@@ -58,19 +49,6 @@ function isOutOfScope(relPath) {
   return /(^|\/)(tests?|__tests__|test-fixtures)\//.test(relPath);
 }
 
-/** @returns {string[]} errors */
-function validateAllowlist(allowlist = TEMPORARY_ALLOWLIST) {
-  const errors = [];
-  for (const entry of allowlist) {
-    if (!entry || typeof entry.pattern !== 'string' || !entry.pattern.trim()) {
-      errors.push('Allowlist entry is missing a pattern');
-    } else if (typeof entry.reason !== 'string' || !entry.reason.trim()) {
-      errors.push(`Allowlist entry "${entry.pattern}" is missing a reason`);
-    }
-  }
-  return errors;
-}
-
 /** `parent_spec.name` of a document, or undefined (no frontmatter, no parent_spec). */
 function parentSpecNameOfText(text, parentSpecNameOf) {
   try {
@@ -85,16 +63,13 @@ function parentSpecNameOfText(text, parentSpecNameOf) {
  * @param {string} [options.repoRoot]
  * @param {string[]} [options.files] repo-relative paths (default: git-visible files)
  * @param {(file: string) => string} [options.readFile]
- * @param {Array<{ pattern: string, reason: string }>} [options.allowlist]
- * @returns {{ ok: boolean, errors: string[], violations: Array<{ file: string, expected: string }>, carvedOut: string[], allowlisted: string[] }}
+ * @returns {{ ok: boolean, errors: string[], violations: Array<{ file: string, expected: string }>, carvedOut: string[] }}
  */
 function checkNnNameInvariantGuard(options = {}) {
   const repoRoot = options.repoRoot || path.resolve(__dirname, '..', '..');
-  const allowlist = options.allowlist || TEMPORARY_ALLOWLIST;
-  const errors = validateAllowlist(allowlist);
+  const errors = [];
   const violations = [];
   const carvedOut = [];
-  const allowlisted = [];
 
   const core = require(path.join(repoRoot, 'skills', 'nn-sources', 'scripts', 'lib', 'nn-core.generated.cjs'));
   const readFile = options.readFile || ((f) => fs.readFileSync(path.join(repoRoot, f), 'utf8'));
@@ -132,15 +107,11 @@ function checkNnNameInvariantGuard(options = {}) {
     const bp = parent ? core.blueprintNameOf(parent) : undefined;
     const result = core.checkNameInvariant(relPath, bp);
     if (!result) continue;
-    if (allowlist.some((e) => e.reason && e.reason.trim() && relPath.startsWith(e.pattern))) {
-      allowlisted.push(relPath);
-      continue;
-    }
     violations.push({ file: relPath, expected: result.expected });
     errors.push(`NN_NAME_INVARIANT: ${relPath} (blueprint: ${bp ?? 'unknown'}) must be named ${result.expected}`);
   }
 
-  return { ok: errors.length === 0, errors, violations, carvedOut, allowlisted };
+  return { ok: errors.length === 0, errors, violations, carvedOut };
 }
 
 if (require.main === module) {
@@ -152,7 +123,7 @@ if (require.main === module) {
   }
   console.log(
     `▶ NN Name Invariant Guard: every non-frozen _NN.md name satisfies the invariant ` +
-      `(${result.carvedOut.length} frozen path(s) carved out, ${result.allowlisted.length} temporarily allowlisted).`,
+      `(${result.carvedOut.length} frozen path(s) carved out).`,
   );
 }
 
@@ -160,7 +131,5 @@ module.exports = {
   checkNnNameInvariantGuard,
   isCarvedOut,
   isOutOfScope,
-  validateAllowlist,
-  TEMPORARY_ALLOWLIST,
   FROZEN_PREFIXES,
 };

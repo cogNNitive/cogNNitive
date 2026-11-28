@@ -135,6 +135,7 @@ const check = [
  * @returns {{ status: number, output: string }}
  */
 function runPass() {
+  let summary = '';
   for (let pass = 1; pass <= 3; pass++) {
     for (const args of generate) {
       const res = exec(process.execPath, args, true);
@@ -149,12 +150,10 @@ function runPass() {
       return { status: 0, output: `regen: all derived artifacts fresh (pass ${pass}).` };
     }
     const details = stale.map((r) => `--- ${r.args[0]}\n${r.output.trim()}`).join('\n');
-    if (pass === 3) {
-      return { status: 1, output: `regen: 3 stale after 3 passes:\n${details}` };
-    }
-    console.log(`regen: pass ${pass} left ${stale.length} stale:\n${details}`);
+    summary = `${stale.length} stale after 3 passes:\n${details}`;
+    if (pass < 3) console.log(`regen: pass ${pass} left ${stale.length} stale:\n${details}`);
   }
-  return { status: 1, output: 'regen: convergence (still stale after 3 passes).' };
+  return { status: 1, output: `regen: ${summary}` };
 }
 
 if (run(npm, ['--workspace=@cognnitive/nn-core', 'run', 'build']) !== 0) fail('nn-core build');
