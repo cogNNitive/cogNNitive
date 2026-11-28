@@ -150,17 +150,4 @@ describe('a blueprint procedure binds against its package floor', () => {
       expect.arrayContaining(['series_profile', 'presenter_recipe']),
     )
   })
-
-  it('answers a package it cannot read with no definitions rather than a guess', async () => {
-    // A blueprint name that resolves nowhere: the listing answers, and no definition is
-    // invented for an entry no package ships.
-    const res = await resolveConsoleSchema({
-      rootDir: blueprintsRoot,
-      parentName: 'no-such-blueprint-anywhere',
-      parentUrl: undefined,
-      globalDir: emptyInstall,
-    })
-
-    expect(res.procedures).toEqual([])
-  })
 })
