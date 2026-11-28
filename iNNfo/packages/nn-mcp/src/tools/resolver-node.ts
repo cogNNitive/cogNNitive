@@ -3,6 +3,7 @@ import { readdir, readFile, mkdir, writeFile, rename, rm, cp } from 'node:fs/pro
 import { readFileSync } from 'node:fs'
 import { join, isAbsolute, relative, sep } from 'node:path'
 import { assertSafeName, isInsideRoot, isDriveQualified, isDriveContained } from './path-guard.js'
+import { fetchText } from './safe-fetch.js'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import {
@@ -165,15 +166,7 @@ async function download(
   timeout: number,
   headers?: Record<string, string>,
 ): Promise<string> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeout)
-  try {
-    const resp = await fetch(url, { signal: controller.signal, headers })
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`)
-    return await resp.text()
-  } finally {
-    clearTimeout(timer)
-  }
+  return fetchText(url, { timeoutMs: timeout, headers })
 }
 
 function sha256(content: string): string {

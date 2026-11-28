@@ -3,6 +3,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { basename, dirname, join, relative } from 'node:path'
 import { isInsideRoot } from './path-guard.js'
+import { FetchRefusedError, fetchText } from './safe-fetch.js'
+
+/** How long `validate_knowledge_url` waits for the model URL. */
+const URL_FETCH_TIMEOUT_MS = 15_000
 import {
   parseKnowledge,
   validateDocument,
@@ -1137,25 +1141,23 @@ export async function validateKnowledgeUrl(
 }> {
   let content: string
   try {
-    const response = await fetch(modelUrl)
-    if (!response.ok) {
-      return {
-        valid: false,
-        errors: [
-          {
-            path: '',
-            message: `Failed to fetch model URL: ${response.status} ${response.statusText}`,
-            severity: 'error',
-          },
-        ],
-        warnings: [],
-      }
-    }
-    content = await response.text()
+    content = await fetchText(modelUrl, { timeoutMs: URL_FETCH_TIMEOUT_MS })
   } catch (err) {
+    const refused = err instanceof FetchRefusedError
     return {
       valid: false,
-      errors: [{ path: '', message: `Model URL unreachable: ${err}`, severity: 'error' }],
+      errors: [
+        {
+          path: '',
+          message: refused
+            ? `Model URL refused: ${err.message}`
+            : /^HTTP \d/.test((err as Error).message)
+              ? `Failed to fetch model URL: ${(err as Error).message.replace(/^HTTP (\d+): /, '$1 ')}`
+              : `Model URL unreachable: ${err}`,
+          severity: 'error',
+          ...(refused ? { code: err.code } : {}),
+        },
+      ],
       warnings: [],
     }
   }
