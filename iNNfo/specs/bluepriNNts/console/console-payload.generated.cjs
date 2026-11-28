@@ -9567,13 +9567,7 @@ function isConsoleModel(f) {
   const parentSpecName = parentSpecNameOf(f.frontmatter);
   const role = roleOf({ path: f.path, parentSpecName });
   if ((role === "knowledge" || role === "procedure") && isUnderRootSources(f.path)) return false;
-  if (role === "knowledge") return true;
-  if (role === "procedure") {
-    if (!segmentsOf(f.path).includes("procedures")) return true;
-    const linked = f.linkedProcedureModels;
-    if (!linked) return false;
-    return !linked.has(f.path.replace(/\\/g, "/"));
-  }
+  if (role === "knowledge" || role === "procedure") return true;
   return natureOfBlueprint(coreBlueprintKey(parentSpecName))?.structure === "catalog";
 }
 function blueprintNameOf(parentSpecName) {

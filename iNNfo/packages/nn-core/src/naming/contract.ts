@@ -110,7 +110,10 @@ export function displayStem(basename: string): string {
 
 /** Procedure id: the stem minus a trailing `_procedures`, lower-cased, underscores to hyphens. */
 export function procedureIdOf(basename: string): string {
-  return displayStem(baseOf(basename)).replace(/_procedures$/i, '').toLowerCase().replace(/_/g, '-')
+  return displayStem(baseOf(basename))
+    .replace(/_procedures$/i, '')
+    .toLowerCase()
+    .replace(/_/g, '-')
 }
 
 export type Role =
@@ -157,7 +160,10 @@ export function coreBlueprintKey(parentSpecName?: string): string {
 }
 
 function segmentsOf(path: string): string[] {
-  return path.replace(/\\/g, '/').split('/').filter((s) => s && s !== '.')
+  return path
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((s) => s && s !== '.')
 }
 
 /** Role of a file: a pure function of basename, `parent_spec` name, and sidecar presence. Never reads the folder. */
@@ -202,7 +208,9 @@ export function isExcludedPath(path: string): boolean {
  * Shared by the projection and gc, so there is no per-caller exemption list.
  */
 export function isRegenerableView(path: string): boolean {
-  const normalized = String(path ?? '').replace(/\\/g, '/').toLowerCase()
+  const normalized = String(path ?? '')
+    .replace(/\\/g, '/')
+    .toLowerCase()
   if (!normalized) return false
   const segs = normalized.split('/').filter((seg) => seg.length > 0)
   if (segs[0] !== 'artifacts') return false
@@ -231,7 +239,10 @@ export function changesetStampOf(nameOrPath: string): UtcStamp | null {
   return m ? { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 } : null
 }
 
-/** Name-only order within a family: unsuffixed first, then `(stamp, seq)` numerically. Never reads mtime. */export function compareMembers(a: string, b: string): number {
+/** Name-only order within a family: unsuffixed first, then `(stamp, seq)` numerically. Never reads mtime. */ export function compareMembers(
+  a: string,
+  b: string,
+): number {
   const pa = parseName(baseOf(a))
   const pb = parseName(baseOf(b))
   const sa = pa.kind === 'file' ? pa.stamp : undefined
@@ -302,7 +313,10 @@ export function isUnderRootSources(path: string): boolean {
  * with a `parent_spec`, outside every excluded path. Sidecars, lineage
  * records, catalogs, procedures, the entrypoint and specs are never models.
  */
-export function isModelCandidate(f: { path: string; frontmatter: Record<string, unknown> }): boolean {
+export function isModelCandidate(f: {
+  path: string
+  frontmatter: Record<string, unknown>
+}): boolean {
   if (f.frontmatter['level'] !== 3) return false
   if (!f.frontmatter['parent_spec']) return false
   if (isExcludedPath(f.path)) return false
@@ -313,42 +327,23 @@ export function isModelCandidate(f: { path: string; frontmatter: Record<string, 
 
 /**
  * The console's model notion: a `knowledge` model, a `procedures` model (a Level-3
- * procedure definition or its catalog that feeds the procedures blueprint's Procedure
- * view), or any document whose blueprint declares a `nature` — a declared collection
- * surfaces ("if you declare it, it shows", change A D5). `list_knowledge`, discovery and
- * the lineage projection keep using `isModelCandidate` (knowledge only).
+ * procedure document, which feeds the procedures blueprint's Procedure view), or any
+ * document whose blueprint declares a `nature` — a declared collection surfaces ("if you
+ * declare it, it shows", change A D5). `list_knowledge`, discovery and the lineage
+ * projection keep using `isModelCandidate` (knowledge only).
  *
- * A `procedures/` submodel (an execution stepper reached through `procedure_model` from
- * ANOTHER document) is NOT a console model. The distinction is the LINK, never the folder:
- * a user-authored procedure definition lives wherever the domain puts it, `procedures/`
- * included, and must surface. A document that names itself in its own `procedure_model`
- * is a self-contained custom procedure (catalog and steps in one file), not a stepper, so
- * it surfaces too. The link is graph knowledge that a pure predicate cannot read, so the
- * caller passes the set of FOREIGN stepper targets (targets whose `procedure_model` lives
- * in a different file) as `f.linkedProcedureModels` (repo-relative, `/`-separated).
- * Without that set the conservative default excludes every `procedures/` file.
+ * Every procedure document surfaces, wherever the domain keeps it (`procedures/` included):
+ * it holds its own `Procedure` header, so it is its own entry of the derived catalog and
+ * never a submodel reached from another document.
  */
-export function isConsoleModel(f: {
-  path: string
-  frontmatter: Record<string, unknown>
-  linkedProcedureModels?: ReadonlySet<string>
-}): boolean {
+export function isConsoleModel(f: { path: string; frontmatter: Record<string, unknown> }): boolean {
   if (isExcludedPath(f.path)) return false
   const parentSpecName = parentSpecNameOf(f.frontmatter)
   const role = roleOf({ path: f.path, parentSpecName })
   // Models of an import under the root `sources/` are evidence, as for `isModelCandidate`;
   // the declared collections below (the `sources` catalog itself) still surface.
   if ((role === 'knowledge' || role === 'procedure') && isUnderRootSources(f.path)) return false
-  if (role === 'knowledge') return true
-  // A procedure definition surfaces, but never a `procedures/` execution stepper. The
-  // stepper is excluded by its `procedure_model` link, not by living in `procedures/`:
-  // only when no link set was passed do we fall back to the folder, as before.
-  if (role === 'procedure') {
-    if (!segmentsOf(f.path).includes('procedures')) return true
-    const linked = f.linkedProcedureModels
-    if (!linked) return false
-    return !linked.has(f.path.replace(/\\/g, '/'))
-  }
+  if (role === 'knowledge' || role === 'procedure') return true
   // A `catalog` declaration surfaces per document (each catalog doc is a model). A
   // `members`/`projection` collection is materialized by the exporter, not discovered here.
   return natureOfBlueprint(coreBlueprintKey(parentSpecName))?.structure === 'catalog'
@@ -376,7 +371,8 @@ export function checkNameInvariant(path: string, bp?: string): { expected: strin
   const parsed = parseName(base)
   if (parsed.kind !== 'nn') return null
   const lower = base.toLowerCase()
-  if (lower === ENTRYPOINT_FILENAME.toLowerCase() || lower === SPEC_FILENAME.toLowerCase()) return null
+  if (lower === ENTRYPOINT_FILENAME.toLowerCase() || lower === SPEC_FILENAME.toLowerCase())
+    return null
   if (STRUCTURAL_STEM_RE.test(parsed.stem)) return null
   const hasVersion = VERSION_TOKEN_RE.test(parsed.stem)
   const stem = parsed.stem.replace(VERSION_TOKEN_RE, '')
