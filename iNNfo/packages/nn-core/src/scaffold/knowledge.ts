@@ -132,18 +132,17 @@ export function scaffoldBodyFromSchema(schema: ScaffoldSchema, root?: ScaffoldRo
 }
 
 export const DEFAULT_KNOWLEDGE_VERSION = 'V_0-1-0'
-/** Fallback only: used when the bluepriNNt declares no usable `parent_spec`. */
-const FALLBACK_SPEC_VERSION = 'V_0-4-0'
-const FALLBACK_SPEC_URL =
-  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-4-0_NN.md'
 
 /**
  * The iNNfo spec a new document is written against: the bluepriNNt's own
  * `parent_spec` (name `iNNfo_V_x-y-z` plus its URL), so a document never claims
- * an older spec than the bluepriNNt it conforms to.
+ * an older spec than the bluepriNNt it conforms to. A bluepriNNt without a usable
+ * `parent_spec` is refused: guessing a spec would stamp the document with one the
+ * bluepriNNt never declared.
  */
 export function resolveScaffoldSpec(
   blueprintFrontmatter: Record<string, unknown> | null | undefined,
+  blueprintName: string,
 ): { version: string; url: string } {
   const parent = blueprintFrontmatter?.parent_spec
   if (parent && typeof parent === 'object') {
@@ -151,7 +150,9 @@ export function resolveScaffoldSpec(
     const version = typeof name === 'string' ? /_(V_\d+-\d+-\d+)$/i.exec(name.trim())?.[1] : undefined
     if (version && typeof url === 'string' && url.trim() !== '') return { version, url: url.trim() }
   }
-  return { version: FALLBACK_SPEC_VERSION, url: FALLBACK_SPEC_URL }
+  throw new Error(
+    `Cannot scaffold a document: bluepriNNt "${blueprintName}" declares no parent_spec with an iNNfo_V_x-y-z name and a URL.`,
+  )
 }
 
 export interface ScaffoldKnowledgeInput {
@@ -216,7 +217,7 @@ export function scaffoldKnowledgeDocument(input: ScaffoldKnowledgeInput): string
   const instanceSlug = input.root?.slug
   const title = input.title || instanceSlug || input.id
   const modelSlug = input.modelSlug || instanceSlug || slugify(input.id)
-  const spec = resolveScaffoldSpec(input.blueprintFrontmatter)
+  const spec = resolveScaffoldSpec(input.blueprintFrontmatter, input.blueprintName)
   const blueprintVersion = inferBlueprintVersion(input.blueprintFrontmatter)
 
   const esc = (s: string) => JSON.stringify(s)
