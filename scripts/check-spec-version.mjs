@@ -30,7 +30,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve, dirname, extname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import gitVisible from './lib/git-visible.js'
 
 const { collectGitVisible } = gitVisible
@@ -75,12 +75,13 @@ const FORMAT_VERSION_RE = /V_\d+-\d+-\d+/g
 // Canonical spec hosting moved to the public distribution host
 // (cogNNitive/cogNNitive-web) by the public-web-repository-split change.
 const GITHUB_RAW_URL_RE =
-  /https:\/\/raw\.githubusercontent\.com\/cogNNitive\/cogNNitive-web\/(?:main|v[\d.]+)\/iNNfo\/([^\s"')\]]+)/g
+  /https:\/\/raw\.githubusercontent\.com\/cogNNitive\/cogNNitive-web\/(?:main|v[\d.]+)\/iNNfo\/([^\s"'`)\]]+)/g
 
 // Any reference tying a canonical spec path to the private monorepo is legacy:
 // both the pre-rename `cogNNitive/iNNfo` slug and the `cogNNitive/cogNNitive`
 // spec base that the public-web-repository-split change moved off the monorepo.
-const LEGACY_SLUG_RE = /cogNNitive\/(?:cogNNitive|iNNfo)(?:\/(?:main|blob|raw|v[\d.]+))?\/iNNfo(?![\w-])/g
+const LEGACY_SLUG_RE =
+  /cogNNitive\/(?:cogNNitive|iNNfo)(?:\/(?:main|blob|raw|v[\d.]+))?\/iNNfo(?![\w-])/
 
 const ALLOWLISTED_EXACT_PATHS = new Set(['scripts/check-spec-version.mjs'])
 
@@ -125,10 +126,17 @@ function collectFiles(dir, includeArchives) {
 // â”€â”€ Classification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function classifyFile(relPath) {
-  const isFormatFile = relPath.endsWith('_FORMAT.md') || relPath.endsWith('_F.md') || relPath.endsWith('_NN.md')
+  const isFormatFile =
+    relPath.endsWith('_FORMAT.md') || relPath.endsWith('_F.md') || relPath.endsWith('_NN.md')
 
   if (relPath.startsWith('specs') && isFormatFile && !relPath.includes('/samples/')) {
-    if (relPath.includes('defiNNe') || relPath.includes('defiNNition') || relPath.includes('iNNfo_V') || relPath.includes('/FORMAT')) return 'spec'
+    if (
+      relPath.includes('defiNNe') ||
+      relPath.includes('defiNNition') ||
+      relPath.includes('iNNfo_V') ||
+      relPath.includes('/FORMAT')
+    )
+      return 'spec'
     return 'template'
   }
   if (relPath.includes('/samples/') && isFormatFile) return 'model'
@@ -320,11 +328,20 @@ function isUrlResolutionTarget(rel) {
   return false
 }
 
-function scanUrls(files) {
+// A spec URL resolves when it names an existing file, or a folder (FOLDER-mode
+// sample) that holds its `_NN.md` index.
+function specUrlTargetExists(innfoDir, repoPath) {
+  const localPath = join(innfoDir, ...repoPath.split('/'))
+  if (!existsSync(localPath)) return false
+  if (statSync(localPath).isFile()) return true
+  return existsSync(join(localPath, '_NN.md'))
+}
+
+export function scanUrls(files, { repoRoot = REPO_ROOT, innfoDir = INNFO_DIR } = {}) {
   const broken = []
 
   for (const filePath of files) {
-    const rel = relative(REPO_ROOT, filePath).replace(/\\/g, '/')
+    const rel = relative(repoRoot, filePath).replace(/\\/g, '/')
     if (!isUrlResolutionTarget(rel)) continue
 
     let content
@@ -343,15 +360,8 @@ function scanUrls(files) {
       if (match[0].includes('${') || match[0].includes('<') || match[0].includes('>')) continue
 
       const repoPath = match[1].replace(/\/+$/, '')
-      const localPath = join(INNFO_DIR, repoPath.replace(/\//g, '\\'))
-
-      if (!existsSync(localPath)) {
-        // For FOLDER-mode samples, the URL points to the directory _NN.md
-        // Check if at least the parent directory exists
-        const parentDir = dirname(localPath)
-        if (!existsSync(parentDir)) {
-          broken.push({ file: rel, url: match[0], missingPath: repoPath })
-        }
+      if (!specUrlTargetExists(innfoDir, repoPath)) {
+        broken.push({ file: rel, url: match[0], missingPath: repoPath })
       }
     }
   }
@@ -359,12 +369,12 @@ function scanUrls(files) {
   return broken
 }
 
-function scanStrictLegacy(files) {
+export function scanStrictLegacy(files, { repoRoot = REPO_ROOT } = {}) {
   const violations = []
   const warnings = []
 
   for (const filePath of files) {
-    const rel = relative(REPO_ROOT, filePath).replace(/\\/g, '/')
+    const rel = relative(repoRoot, filePath).replace(/\\/g, '/')
     let content
     try {
       content = readFileSync(filePath, 'utf-8')
@@ -707,4 +717,4 @@ function main() {
   }
 }
 
-main()
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main()
