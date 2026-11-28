@@ -12,7 +12,8 @@ export type ElementGroup = [string, Array<{ name: string; fields: Record<string,
 /**
  * Frontmatter-level invariants that do not need the resolved template:
  * `level`, `parent_spec`, level-3 `knowledge_version` + no-schema-in-frontmatter,
- * slug collisions, reserved concept names, and the removed FOLDER mode.
+ * slug collisions and reserved concept names. A FOLDER-mode document is reported once,
+ * by the document-hygiene pass (`validateFormatContent`).
  */
 export function checkFrontmatterInvariants(model: ParsedKnowledge, d: Diagnostics): void {
   const fm = model.frontmatter
@@ -116,14 +117,6 @@ export function checkFrontmatterInvariants(model: ParsedKnowledge, d: Diagnostic
         },
       )
     }
-  }
-
-  // FR-007: FOLDER mode is removed.
-  if (fm.mode === 'FOLDER') {
-    d.error(
-      'frontmatter.mode',
-      'FOLDER mode is removed in V_0-1-3. Use index.md-based workspace with single-file models.',
-    )
   }
 }
 

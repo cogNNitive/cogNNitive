@@ -113,4 +113,24 @@ title: "Serialized Knowledge"
     expect(serialized).not.toContain('model_version:')
     expect(serialized).not.toContain('target_blueprint:')
   })
+
+  it('does not accept the retired model_version key as a level-3 version on any spec', () => {
+    const doc = `---
+spec_version: "V_0-9-0"
+level: 3
+model_version: "V_0-1-0"
+parent_spec:
+  name: "domaiNN"
+  url: "https://example.com/domaiNN/spec_NN.md"
+title: "Retired Key"
+---
+
+# NN domaiNN
+## NN domaiNN: Main
+`
+    const report = validateFormatContent(doc, 'main_NN.md')
+    const versionCheck = report.checks.find((c) => c.id === 'fm-version')
+    expect(versionCheck?.passed).toBe(false)
+    expect(versionCheck?.message).toBe('Missing knowledge_version')
+  })
 })

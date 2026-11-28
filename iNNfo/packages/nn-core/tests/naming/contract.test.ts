@@ -253,7 +253,7 @@ describe('deep archive exclusion & changeset role', () => {
         path: 'changes/c1_changes_NN.md',
         frontmatter: {
           level: 3,
-          parent_spec: 'changes',
+          parent_spec: { name: 'changes' },
         },
       }),
     ).toBe(false)
@@ -304,3 +304,17 @@ describe('isRegenerableView', () => {
 })
 
 
+
+describe('parentSpecNameOf reads only the canonical parent_spec object', () => {
+  it('reads the name of a parent_spec object', async () => {
+    const { parentSpecNameOf } = await import('../../src/naming/contract.js')
+    expect(parentSpecNameOf({ parent_spec: { name: 'business_V_0-2-0', url: 'u' } })).toBe(
+      'business_V_0-2-0',
+    )
+  })
+
+  it('does not read a bare-string parent_spec as a name', async () => {
+    const { parentSpecNameOf } = await import('../../src/naming/contract.js')
+    expect(parentSpecNameOf({ parent_spec: 'business_V_0-2-0' })).toBeUndefined()
+  })
+})

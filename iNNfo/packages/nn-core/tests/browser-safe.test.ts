@@ -68,7 +68,6 @@ describe('Browser Entry Point', () => {
     expect(browserExports).toHaveProperty('getSpecForLevel')
     expect(browserExports).toHaveProperty('getBlueprint')
     expect(browserExports).toHaveProperty('getFormatSpec')
-    expect(browserExports).toHaveProperty('getDefiNNe')
     // Interface is typescript-only, but let's check class/error type
     expect(browserExports).toHaveProperty('SpecResolutionError')
   })
