@@ -13,6 +13,11 @@ export interface ProcedureStep {
   /** The question a decision step asks; its answer is the `outcome`. */
   decision?: string
   command?: string
+  /**
+   * The procedure this step runs as a sub-procedure: a procedure document file name, or
+   * `{slot}` naming a procedure slot a scope fills. A run of the caller does not walk it.
+   */
+  call?: string
   produces?: string
   /** Exit code -> outcome name (`waiting`, `failed`, or any outcome the walk branches on). */
   exitCodes?: Record<string, string>

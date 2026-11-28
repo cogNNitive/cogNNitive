@@ -99,6 +99,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       condition: str(n.fields['condition']),
       decision: str(n.fields['decision']),
       command: str(n.fields['command']),
+      call: str(n.fields['call']),
       produces: str(n.fields['produces']),
       ...(exitCodesOf(n.fields['exit_codes'])
         ? { exitCodes: exitCodesOf(n.fields['exit_codes'])! }

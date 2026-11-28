@@ -68,12 +68,23 @@ export async function checkProceduresRunnable({ blueprintsRoot = BLUEPRINTS_ROOT
   for (const file of files) {
     const target = path.relative(blueprintsRoot, file).split(path.sep).join('/')
     const model = parseKnowledge(fs.readFileSync(file, 'utf8'))
-    for (const d of [
-      ...procedureDocumentDiagnostics(model),
-      ...procedureGraph(model).diagnostics,
-    ]) {
+    const graph = procedureGraph(model)
+    for (const d of [...procedureDocumentDiagnostics(model), ...graph.diagnostics]) {
       if (d.severity !== 'error') continue
       failures.push({ target, step: d.step ?? null, code: d.code, detail: d.detail })
+    }
+    // A call to a document names a procedure of the same folder; a `{slot}` call is bound by
+    // a scope, so there is nothing to resolve here.
+    for (const step of Object.values(graph.steps)) {
+      const call = step.call
+      if (!call || /^\{[^}]+\}$/.test(call)) continue
+      if (!isProcedureDocument(call) || !fs.existsSync(path.join(path.dirname(file), call)))
+        failures.push({
+          target,
+          step: step.slug,
+          code: 'CALL_TARGET_NOT_FOUND',
+          detail: `Step "${step.slug}" calls ${call}, which is not a procedure document of this folder.`,
+        })
     }
   }
   return { ok: failures.length === 0, checked: files.length, failures }

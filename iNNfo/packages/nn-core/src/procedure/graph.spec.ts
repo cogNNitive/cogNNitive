@@ -181,6 +181,26 @@ parent:: [[proc]]
     expect(g.start).toBe('proc')
   })
 
+  it('reads the procedure a step calls, as a document or as a procedure slot', () => {
+    const g = procedureGraph(
+      model(
+        `## NN Work: Set up
+slug:: set-up
+call:: set_up_the_domain_procedures_NN.md
+next:: [[review]]
+
+## NN Work: Review
+slug:: review
+call:: {post_step}
+`,
+      ),
+    )
+    expect(g.diagnostics).toEqual([])
+    expect(g.steps['set-up'].call).toBe('set_up_the_domain_procedures_NN.md')
+    expect(g.steps.review.call).toBe('{post_step}')
+    expect(g.slots).toEqual([])
+  })
+
   it('performs a step with no executor by an agent, whatever its tool says', () => {
     const g = procedureGraph(
       model(`## NN Work: A

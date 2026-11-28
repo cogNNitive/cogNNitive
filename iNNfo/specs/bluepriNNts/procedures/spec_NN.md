@@ -130,6 +130,11 @@ concept:: Work
 type:: string
 description:: Shell command an engine step runs; {slot} placeholders take the run's parameters.
 
+## NN Field Definition: call
+concept:: Work
+type:: string
+description:: The procedure this step runs as a sub-procedure: the file name of a procedure document in the same procedures folder, or {slot} naming a procedure slot that a scope fills. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.
+
 ## NN Field Definition: produces
 concept:: Work
 type:: string
@@ -272,6 +277,7 @@ A procedure is run by the procedure runner, which records each run as an `execut
 
 - **Parameters.** The procedure's frontmatter `slots` are the run's parameters: a required slot must be given when the run starts, and a slot's `default` applies otherwise.
 - **Steps.** A run walks every Work step of one procedure document, starting at the one step with no incoming `next`; a run never addresses part of a document. Every Work step carries a `slug::`: run events reference steps by slug. `next` names the following step; a decision step (`step_type:: decision`) asks its `decision` question and lists several `next` targets, each guarded by the target's `condition`.
+- **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review_procedures_NN.md` names a procedure document of the same folder, and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
 - **Executors.** `executor` says how a step runs: `human`, `agent` (the default) or `engine`, which runs `command` with the slots substituted. `tool` never sets it. Who performed each attempt is recorded by the run as the author of that attempt's changeset.
 - **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
 
