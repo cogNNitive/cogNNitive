@@ -8194,6 +8194,9 @@ function rawFrontmatterStillMatches2(rawFrontmatter, fm) {
     return false;
   }
 }
+function q2(value) {
+  return JSON.stringify(String(value));
+}
 function serializeKnowledge2(model) {
   const lines = [];
   const fm = model.frontmatter;
@@ -8203,94 +8206,71 @@ function serializeKnowledge2(model) {
   } else {
     lines.push("---");
     if (fm.level !== 3 || fm.spec_version) {
-      lines.push(`spec_version: "${fm.spec_version || "V_0-5-0"}"`);
+      lines.push(`spec_version: ${q2(fm.spec_version || "V_0-5-0")}`);
     }
     if (fm.spec_url) {
-      lines.push(`spec_url: "${fm.spec_url}"`);
+      lines.push(`spec_url: ${q2(fm.spec_url)}`);
     }
     if (fm.knowledge_slug) {
-      lines.push(`knowledge_slug: "${fm.knowledge_slug}"`);
+      lines.push(`knowledge_slug: ${q2(fm.knowledge_slug)}`);
     }
     if (fm.workspace_id) {
-      lines.push(`workspace_id: "${fm.workspace_id}"`);
+      lines.push(`workspace_id: ${q2(fm.workspace_id)}`);
     }
     if (fm.level !== void 0)
       lines.push(`level: ${fm.level}`);
     if (fm.parent_spec) {
       lines.push("parent_spec:");
-      lines.push(`  name: "${fm.parent_spec.name}"`);
-      lines.push(`  url: "${fm.parent_spec.url}"`);
-    } else if (fm.parent !== void 0) {
-      const val = fm.parent;
-      if (typeof val === "string") {
-        lines.push(`parent: "${val}"`);
-      } else {
-        lines.push((0, import_yaml10.stringify)({ parent: val }).trim());
-      }
+      lines.push(`  name: ${q2(fm.parent_spec.name)}`);
+      lines.push(`  url: ${q2(fm.parent_spec.url)}`);
     }
     if (fm.knowledge_version) {
-      lines.push(`knowledge_version: "${fm.knowledge_version}"`);
+      lines.push(`knowledge_version: ${q2(fm.knowledge_version)}`);
     }
     if (fm.blueprint_version)
-      lines.push(`blueprint_version: "${fm.blueprint_version}"`);
+      lines.push(`blueprint_version: ${q2(fm.blueprint_version)}`);
     if (fm.blueprint_name)
-      lines.push(`blueprint_name: "${fm.blueprint_name}"`);
-    if (fm.knowledge_dir)
-      lines.push(`knowledge_dir: "${fm.knowledge_dir}"`);
-    if (fm.blueprints_dir)
-      lines.push(`blueprints_dir: "${fm.blueprints_dir}"`);
+      lines.push(`blueprint_name: ${q2(fm.blueprint_name)}`);
     if (fm.title)
-      lines.push(`title: "${fm.title}"`);
-    if (fm.mode)
-      lines.push(`mode: "${fm.mode}"`);
-    if (fm.template !== void 0) {
-      const val = fm.template;
-      lines.push((0, import_yaml10.stringify)({ template: val }).trim());
-    }
-    if (fm.last_saved !== void 0) {
-      lines.push(`last_saved: "${fm.last_saved}"`);
-    }
-    if (fm.last_updated !== void 0) {
-      lines.push(`last_updated: "${fm.last_updated}"`);
-    }
+      lines.push(`title: ${q2(fm.title)}`);
     const matrices = fm.matrices;
     if (matrices && matrices.length > 0) {
       lines.push("matrices:");
       for (const m of matrices) {
-        lines.push(`  - name: "${m.name}"`);
+        lines.push(`  - name: ${q2(m.name)}`);
         if (m.slug)
-          lines.push(`    slug: "${m.slug}"`);
-        lines.push(`    source: "${m.source}"`);
-        lines.push(`    target: "${m.target}"`);
+          lines.push(`    slug: ${q2(m.slug)}`);
+        lines.push(`    source: ${q2(m.source)}`);
+        lines.push(`    target: ${q2(m.target)}`);
         if (m.values && m.values.length > 0) {
-          lines.push(`    values: [${m.values.join(", ")}]`);
+          lines.push(`    values: [${m.values.map(q2).join(", ")}]`);
         } else if (m.params) {
-          lines.push(`    params: "${m.params}"`);
+          lines.push(`    params: ${q2(m.params)}`);
         }
         if (m.widgetType)
-          lines.push(`    widget: "${m.widgetType}"`);
+          lines.push(`    widget: ${q2(m.widgetType)}`);
         if (m.description)
-          lines.push(`    description: "${m.description}"`);
+          lines.push(`    description: ${q2(m.description)}`);
         if (m.label)
-          lines.push(`    label: "${m.label}"`);
+          lines.push(`    label: ${q2(m.label)}`);
         if (m.min_color)
-          lines.push(`    min_color: "${m.min_color}"`);
+          lines.push(`    min_color: ${q2(m.min_color)}`);
         if (m.max_color)
-          lines.push(`    max_color: "${m.max_color}"`);
+          lines.push(`    max_color: ${q2(m.max_color)}`);
       }
     }
     if (fm.concepts && fm.concepts.length > 0) {
       lines.push("concepts:");
       for (const c of fm.concepts) {
-        lines.push(`  - name: "${c.name}"`);
+        lines.push(`  - name: ${q2(c.name)}`);
         if (c.slug)
-          lines.push(`    slug: "${c.slug}"`);
+          lines.push(`    slug: ${q2(c.slug)}`);
         if (c.icon)
-          lines.push(`    icon: "${c.icon}"`);
+          lines.push(`    icon: ${q2(c.icon)}`);
         if (c.type)
-          lines.push(`    type: "${c.type}"`);
+          lines.push(`    type: ${q2(c.type)}`);
         if (c.color)
-          lines.push(`    color: "${c.color}"`);
+          lines.push(`    color: ${q2(c.color)}`);
         if (c.weight !== void 0)
           lines.push(`    weight: ${c.weight}`);
       }
@@ -8349,9 +8329,7 @@ function serializeKnowledge2(model) {
         lines.push(leading);
     }
     for (const [k, v] of Object.entries(node.fields)) {
-      const value = v;
-      const raw = value === v ? node.rawFields?.[k] : void 0;
-      lines.push(`${k}:: ${serializePropertyValue2(value, raw)}`);
+      lines.push(`${k}:: ${serializePropertyValue2(v, node.rawFields?.[k])}`);
     }
     if (node.description) {
       if (node.descriptionBlankLine)
@@ -8500,17 +8478,10 @@ var init_serializer = __esm({
       "workspace_id",
       "level",
       "parent_spec",
-      "parent",
       "knowledge_version",
       "blueprint_version",
       "blueprint_name",
-      "knowledge_dir",
-      "blueprints_dir",
       "title",
-      "mode",
-      "template",
-      "last_saved",
-      "last_updated",
       "matrices",
       "concepts"
     ]);
@@ -8701,9 +8672,6 @@ function parseKnowledge2(content) {
   }
   const collisions = deriveElementSlugs2(elements);
   const slugCollisions = collisions.length > 0 ? collisions.map((c) => ({ slug: c.slug, elements: c.elements, concept: c.concept })) : void 0;
-  if (frontmatter?.mode === "FOLDER") {
-    parseWarnings.push("FOLDER mode is removed in V_0-1-3. Use index.md-based workspace with single-file models.");
-  }
   return {
     frontmatter: frontmatter ?? {},
     taxonomy,
@@ -10481,7 +10449,7 @@ async function getMarkdownFiles(dir) {
 }
 function versionFromFrontmatter(content) {
   const fm = parseFrontmatter2(content);
-  const v = fm?.spec_version ?? fm?.specification_version;
+  const v = fm?.spec_version;
   return v ? normalizeVersion(String(v)) : void 0;
 }
 function blueprintVersionFromFrontmatter(content) {
@@ -11040,8 +11008,6 @@ function parentSpecNameOf(frontmatter) {
   const parentSpec = frontmatter["parent_spec"];
   if (!parentSpec)
     return void 0;
-  if (typeof parentSpec === "string")
-    return parentSpec;
   if (typeof parentSpec === "object") {
     const name = parentSpec.name;
     return typeof name === "string" ? name : void 0;
@@ -11983,9 +11949,6 @@ function checkFrontmatterInvariants(model, d) {
         promptHint: `Rename the concept (e.g. "${concept.name}" -> "${concept.name}Catalog"); Concepts, Elements, and Markers are reserved pseudo-concepts and must not be declared as normal concepts.`
       });
     }
-  }
-  if (fm.mode === "FOLDER") {
-    d.error("frontmatter.mode", "FOLDER mode is removed in V_0-1-3. Use index.md-based workspace with single-file models.");
   }
 }
 function scanGuidanceSections(rawContent) {
@@ -17217,11 +17180,11 @@ function renameElement(model, args, schema) {
       if (cell.col.toLowerCase() === lowerOld)
         cell.col = newName;
     }
-    const rename3 = (label) => label.toLowerCase() === lowerOld ? newName : label;
+    const rename4 = (label) => label.toLowerCase() === lowerOld ? newName : label;
     if (matrix.rows)
-      matrix.rows = matrix.rows.map(rename3);
+      matrix.rows = matrix.rows.map(rename4);
     if (matrix.cols)
-      matrix.cols = matrix.cols.map(rename3);
+      matrix.cols = matrix.cols.map(rename4);
   }
   const refsByConcept = referenceFieldsByConcept(schema);
   for (const [, elements] of model.elements.entries()) {
@@ -17353,15 +17316,6 @@ var init_envelope = __esm({
 var init_baseline = __esm({
   "iNNfo/packages/nn-core/dist/validator/baseline.js"() {
     "use strict";
-  }
-});
-
-// iNNfo/packages/nn-core/dist/merge.js
-var init_merge = __esm({
-  "iNNfo/packages/nn-core/dist/merge.js"() {
-    "use strict";
-    init_types();
-    init_matrix();
   }
 });
 
@@ -17653,19 +17607,19 @@ function indexedChangesets(rootDir, candidates, listing) {
   const out = /* @__PURE__ */ new Map();
   for (const rel of candidates) {
     const abs = path.join(rootDir, rel);
-    let stat4;
+    let stat5;
     try {
-      stat4 = fs.statSync(abs, { throwIfNoEntry: false });
+      stat5 = fs.statSync(abs, { throwIfNoEntry: false });
     } catch {
-      stat4 = void 0;
+      stat5 = void 0;
     }
-    if (!stat4 || !stat4.isFile()) {
+    if (!stat5 || !stat5.isFile()) {
       if (entries.delete(rel))
         dirty = true;
       continue;
     }
     const known = entries.get(rel);
-    if (known && known.s === stat4.size && known.m === stat4.mtimeMs && known.c === stat4.ctimeMs) {
+    if (known && known.s === stat5.size && known.m === stat5.mtimeMs && known.c === stat5.ctimeMs) {
       out.set(rel, known.d);
       continue;
     }
@@ -17678,7 +17632,7 @@ function indexedChangesets(rootDir, candidates, listing) {
       continue;
     }
     const doc = parseForIndex(content);
-    entries.set(rel, { s: stat4.size, m: stat4.mtimeMs, c: stat4.ctimeMs, d: doc });
+    entries.set(rel, { s: stat5.size, m: stat5.mtimeMs, c: stat5.ctimeMs, d: doc });
     dirty = true;
     out.set(rel, doc === null ? null : JSON.parse(JSON.stringify(doc)));
   }
@@ -18266,8 +18220,8 @@ function nodeOf3(base, path3, shown) {
 }
 function loadChain2(chain, opts = {}) {
   const nodes = [];
-  for (const link of chain.links) {
-    const node = nodeOf3({ id: link.dir, kind: link.kind, doc: link.valuesDoc, isolate: link.isolate }, link.valuesDoc === null ? null : (0, import_node_path14.join)(chain.root, link.valuesDoc), link.valuesDoc ?? link.dir);
+  for (const link2 of chain.links) {
+    const node = nodeOf3({ id: link2.dir, kind: link2.kind, doc: link2.valuesDoc, isolate: link2.isolate }, link2.valuesDoc === null ? null : (0, import_node_path14.join)(chain.root, link2.valuesDoc), link2.valuesDoc ?? link2.dir);
     if (failed2(node))
       return node;
     nodes.push(node);
@@ -18906,14 +18860,28 @@ async function acquireLock(rootDir, changesetName, timeoutMs = 6e4) {
   };
   const payloadStr = JSON.stringify(payload);
   const handle = () => ({ lockPath, payload, release: releaseOwned(lockPath, nonce) });
+  const tempPath = `${lockPath}.${nonce}.tmp`;
   const tryCreate = async () => {
+    await (0, import_promises2.writeFile)(tempPath, payloadStr, { flag: "wx" });
     try {
-      await (0, import_promises2.writeFile)(lockPath, payloadStr, { flag: "wx" });
+      await (0, import_promises2.link)(tempPath, lockPath);
       return true;
     } catch (err) {
-      if (err?.code === "EEXIST")
+      if (errCode(err) === "EEXIST")
         return false;
-      throw err;
+      if (!["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV"].includes(errCode(err) ?? "")) {
+        throw err;
+      }
+      try {
+        await (0, import_promises2.writeFile)(lockPath, payloadStr, { flag: "wx" });
+        return true;
+      } catch (wxErr) {
+        if (errCode(wxErr) === "EEXIST")
+          return false;
+        throw wxErr;
+      }
+    } finally {
+      await (0, import_promises2.unlink)(tempPath).catch(() => void 0);
     }
   };
   if (await tryCreate())
@@ -18927,27 +18895,28 @@ async function acquireLock(rootDir, changesetName, timeoutMs = 6e4) {
   if (stored.kind === "missing")
     throw busy(lockPath);
   const value = stored.kind === "ok" ? stored.value : null;
-  const age = value && typeof value.timestamp === "number" ? Date.now() - value.timestamp : Number.POSITIVE_INFINITY;
+  const age = stored.kind === "unreadable" ? stored.ageMs : value && typeof value.timestamp === "number" ? Date.now() - value.timestamp : Number.POSITIVE_INFINITY;
   const alive = value !== null && holderAlive(value.pid);
-  const breakable = value === null || // unreadable or non-object payload: a writer died mid-write
-  typeof value.timestamp !== "number" || // parseable but nameless: cannot be reasoned about
+  const breakable = stored.kind === "unreadable" ? age > UNREADABLE_GRACE_MS : typeof value.timestamp !== "number" || // parseable but nameless: cannot be reasoned about
   !alive || // the holder is gone
   age > timeoutMs * ORPHAN_MULTIPLIER;
   if (breakable) {
     warn(alive ? `Breaking orphaned lock at ${lockPath} held by pid ${String(value?.pid)} for changeset ${String(value?.changeset)} (age: ${Math.round(age)}ms)` : `Breaking lock at ${lockPath} whose holder is gone (pid ${String(value?.pid)}, age: ${Math.round(age)}ms)`);
-    await (0, import_promises2.unlink)(lockPath).catch(() => void 0);
+    await breakStale(lockPath, stored.raw);
     if (await tryCreate())
       return handle();
   }
   throw busy(lockPath);
 }
-var import_node_crypto5, import_promises2, import_node_path15, ORPHAN_MULTIPLIER, holderAlive, releaseOwned, readStored, busy;
+var import_node_crypto5, import_promises2, import_node_path15, UNREADABLE_GRACE_MS, BREAK_TOKEN_STALE_MS, ORPHAN_MULTIPLIER, holderAlive, releaseOwned, errCode, readStored, breakStale, busy;
 var init_lock = __esm({
   "iNNfo/packages/nn-core/dist/changeset/lock.js"() {
     "use strict";
     import_node_crypto5 = require("node:crypto");
     import_promises2 = require("node:fs/promises");
     import_node_path15 = require("node:path");
+    UNREADABLE_GRACE_MS = 2e3;
+    BREAK_TOKEN_STALE_MS = 1e4;
     ORPHAN_MULTIPLIER = 10;
     holderAlive = (pid) => {
       if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0)
@@ -18975,12 +18944,60 @@ var init_lock = __esm({
         await (0, import_promises2.unlink)(lockPath).catch(() => void 0);
       };
     };
+    errCode = (err) => err?.code;
     readStored = async (lockPath) => {
+      let raw = null;
       try {
-        const parsed = JSON.parse(await (0, import_promises2.readFile)(lockPath, "utf8"));
-        return parsed !== null && typeof parsed === "object" ? { kind: "ok", value: parsed } : { kind: "ok", value: {} };
+        raw = await (0, import_promises2.readFile)(lockPath, "utf8");
+        const parsed = JSON.parse(raw);
+        return parsed !== null && typeof parsed === "object" ? { kind: "ok", value: parsed, raw } : { kind: "ok", value: {}, raw };
       } catch (err) {
-        return err?.code === "ENOENT" ? { kind: "missing" } : { kind: "unreadable" };
+        if (errCode(err) === "ENOENT")
+          return { kind: "missing" };
+        try {
+          return { kind: "unreadable", raw, ageMs: Date.now() - (await (0, import_promises2.stat)(lockPath)).mtimeMs };
+        } catch (statErr) {
+          return errCode(statErr) === "ENOENT" ? { kind: "missing" } : { kind: "unreadable", raw, ageMs: 0 };
+        }
+      }
+    };
+    breakStale = async (lockPath, observedRaw) => {
+      if (observedRaw === null)
+        return false;
+      const tokenPath = `${lockPath}.break`;
+      const token = (0, import_node_crypto5.randomUUID)();
+      try {
+        await (0, import_promises2.writeFile)(tokenPath, token, { flag: "wx" });
+      } catch (err) {
+        if (errCode(err) !== "EEXIST")
+          return false;
+        const tokenAge = await (0, import_promises2.stat)(tokenPath).then((st) => Date.now() - st.mtimeMs, () => 0);
+        if (tokenAge > BREAK_TOKEN_STALE_MS)
+          await (0, import_promises2.unlink)(tokenPath).catch(() => void 0);
+        return false;
+      }
+      try {
+        const now = await (0, import_promises2.readFile)(lockPath, "utf8").catch(() => null);
+        if (now !== observedRaw)
+          return false;
+        const tombstone = `${lockPath}.${token}.stale`;
+        try {
+          await (0, import_promises2.rename)(lockPath, tombstone);
+        } catch {
+          return false;
+        }
+        const moved = await (0, import_promises2.readFile)(tombstone, "utf8").catch(() => null);
+        if (moved !== observedRaw) {
+          await (0, import_promises2.link)(tombstone, lockPath).catch(() => void 0);
+          await (0, import_promises2.unlink)(tombstone).catch(() => void 0);
+          return false;
+        }
+        await (0, import_promises2.unlink)(tombstone).catch(() => void 0);
+        return true;
+      } finally {
+        const held = await (0, import_promises2.readFile)(tokenPath, "utf8").catch(() => null);
+        if (held === token)
+          await (0, import_promises2.unlink)(tokenPath).catch(() => void 0);
       }
     };
     busy = (lockPath) => {
@@ -20002,7 +20019,7 @@ function scaffoldBodyFromSchema(schema, root) {
   }
   return lines.join("\n").trimEnd() + "\n";
 }
-function resolveScaffoldSpec(blueprintFrontmatter) {
+function resolveScaffoldSpec(blueprintFrontmatter, blueprintName) {
   const parent = blueprintFrontmatter?.parent_spec;
   if (parent && typeof parent === "object") {
     const { name, url } = parent;
@@ -20010,7 +20027,7 @@ function resolveScaffoldSpec(blueprintFrontmatter) {
     if (version && typeof url === "string" && url.trim() !== "")
       return { version, url: url.trim() };
   }
-  return { version: FALLBACK_SPEC_VERSION, url: FALLBACK_SPEC_URL };
+  throw new Error(`Cannot scaffold a document: bluepriNNt "${blueprintName}" declares no parent_spec with an iNNfo_V_x-y-z name and a URL.`);
 }
 function inferKnowledgeVersion(explicit, blueprintFrontmatter) {
   if (explicit)
@@ -20028,7 +20045,7 @@ function scaffoldKnowledgeDocument(input) {
   const instanceSlug = input.root?.slug;
   const title = input.title || instanceSlug || input.id;
   const modelSlug = input.modelSlug || instanceSlug || slugify2(input.id);
-  const spec = resolveScaffoldSpec(input.blueprintFrontmatter);
+  const spec = resolveScaffoldSpec(input.blueprintFrontmatter, input.blueprintName);
   const blueprintVersion = inferBlueprintVersion(input.blueprintFrontmatter);
   const esc = (s) => JSON.stringify(s);
   const frontmatter = [
@@ -20064,14 +20081,12 @@ function seedExtractedModel(model, subtree) {
     model.elements.set(concept, nodes);
   }
 }
-var DEFAULT_KNOWLEDGE_VERSION, FALLBACK_SPEC_VERSION, FALLBACK_SPEC_URL;
+var DEFAULT_KNOWLEDGE_VERSION;
 var init_knowledge3 = __esm({
   "iNNfo/packages/nn-core/dist/scaffold/knowledge.js"() {
     "use strict";
     init_slug();
     DEFAULT_KNOWLEDGE_VERSION = "V_0-1-0";
-    FALLBACK_SPEC_VERSION = "V_0-4-0";
-    FALLBACK_SPEC_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-4-0_NN.md";
   }
 });
 
@@ -20133,7 +20148,6 @@ var init_dist = __esm({
     init_domain();
     init_sourceRef();
     init_sourceRef();
-    init_sourceRef();
     init_assertNever();
     init_jsonPointer();
     init_csvTable();
@@ -20154,7 +20168,6 @@ var init_dist = __esm({
     init_diagnostics();
     init_baseline();
     init_matrix();
-    init_merge();
     init_console();
     init_changelog();
     init_load();
@@ -21618,20 +21631,16 @@ var CONSTRUCTED_FRONTMATTER_KEYS = /* @__PURE__ */ new Set([
   "workspace_id",
   "level",
   "parent_spec",
-  "parent",
   "knowledge_version",
   "blueprint_version",
   "blueprint_name",
-  "knowledge_dir",
-  "blueprints_dir",
   "title",
-  "mode",
-  "template",
-  "last_saved",
-  "last_updated",
   "matrices",
   "concepts"
 ]);
+function q(value) {
+  return JSON.stringify(String(value));
+}
 function serializeKnowledge(model) {
   const lines = [];
   const fm = model.frontmatter;
@@ -21641,77 +21650,57 @@ function serializeKnowledge(model) {
   } else {
     lines.push("---");
     if (fm.level !== 3 || fm.spec_version) {
-      lines.push(`spec_version: "${fm.spec_version || "V_0-5-0"}"`);
+      lines.push(`spec_version: ${q(fm.spec_version || "V_0-5-0")}`);
     }
     if (fm.spec_url) {
-      lines.push(`spec_url: "${fm.spec_url}"`);
+      lines.push(`spec_url: ${q(fm.spec_url)}`);
     }
     if (fm.knowledge_slug) {
-      lines.push(`knowledge_slug: "${fm.knowledge_slug}"`);
+      lines.push(`knowledge_slug: ${q(fm.knowledge_slug)}`);
     }
     if (fm.workspace_id) {
-      lines.push(`workspace_id: "${fm.workspace_id}"`);
+      lines.push(`workspace_id: ${q(fm.workspace_id)}`);
     }
     if (fm.level !== void 0) lines.push(`level: ${fm.level}`);
     if (fm.parent_spec) {
       lines.push("parent_spec:");
-      lines.push(`  name: "${fm.parent_spec.name}"`);
-      lines.push(`  url: "${fm.parent_spec.url}"`);
-    } else if (fm.parent !== void 0) {
-      const val = fm.parent;
-      if (typeof val === "string") {
-        lines.push(`parent: "${val}"`);
-      } else {
-        lines.push((0, import_yaml3.stringify)({ parent: val }).trim());
-      }
+      lines.push(`  name: ${q(fm.parent_spec.name)}`);
+      lines.push(`  url: ${q(fm.parent_spec.url)}`);
     }
     if (fm.knowledge_version) {
-      lines.push(`knowledge_version: "${fm.knowledge_version}"`);
+      lines.push(`knowledge_version: ${q(fm.knowledge_version)}`);
     }
-    if (fm.blueprint_version) lines.push(`blueprint_version: "${fm.blueprint_version}"`);
-    if (fm.blueprint_name) lines.push(`blueprint_name: "${fm.blueprint_name}"`);
-    if (fm.knowledge_dir) lines.push(`knowledge_dir: "${fm.knowledge_dir}"`);
-    if (fm.blueprints_dir) lines.push(`blueprints_dir: "${fm.blueprints_dir}"`);
-    if (fm.title) lines.push(`title: "${fm.title}"`);
-    if (fm.mode) lines.push(`mode: "${fm.mode}"`);
-    if (fm.template !== void 0) {
-      const val = fm.template;
-      lines.push((0, import_yaml3.stringify)({ template: val }).trim());
-    }
-    if (fm.last_saved !== void 0) {
-      lines.push(`last_saved: "${fm.last_saved}"`);
-    }
-    if (fm.last_updated !== void 0) {
-      lines.push(`last_updated: "${fm.last_updated}"`);
-    }
+    if (fm.blueprint_version) lines.push(`blueprint_version: ${q(fm.blueprint_version)}`);
+    if (fm.blueprint_name) lines.push(`blueprint_name: ${q(fm.blueprint_name)}`);
+    if (fm.title) lines.push(`title: ${q(fm.title)}`);
     const matrices = fm.matrices;
     if (matrices && matrices.length > 0) {
       lines.push("matrices:");
       for (const m of matrices) {
-        lines.push(`  - name: "${m.name}"`);
-        if (m.slug) lines.push(`    slug: "${m.slug}"`);
-        lines.push(`    source: "${m.source}"`);
-        lines.push(`    target: "${m.target}"`);
+        lines.push(`  - name: ${q(m.name)}`);
+        if (m.slug) lines.push(`    slug: ${q(m.slug)}`);
+        lines.push(`    source: ${q(m.source)}`);
+        lines.push(`    target: ${q(m.target)}`);
         if (m.values && m.values.length > 0) {
-          lines.push(`    values: [${m.values.join(", ")}]`);
+          lines.push(`    values: [${m.values.map(q).join(", ")}]`);
         } else if (m.params) {
-          lines.push(`    params: "${m.params}"`);
+          lines.push(`    params: ${q(m.params)}`);
         }
-        if (m.widgetType) lines.push(`    widget: "${m.widgetType}"`);
-        if (m.description) lines.push(`    description: "${m.description}"`);
-        if (m.label) lines.push(`    label: "${m.label}"`);
-        if (m.min_color) lines.push(`    min_color: "${m.min_color}"`);
-        if (m.max_color) lines.push(`    max_color: "${m.max_color}"`);
+        if (m.widgetType) lines.push(`    widget: ${q(m.widgetType)}`);
+        if (m.description) lines.push(`    description: ${q(m.description)}`);
+        if (m.label) lines.push(`    label: ${q(m.label)}`);
+        if (m.min_color) lines.push(`    min_color: ${q(m.min_color)}`);
+        if (m.max_color) lines.push(`    max_color: ${q(m.max_color)}`);
       }
     }
     if (fm.concepts && fm.concepts.length > 0) {
       lines.push("concepts:");
       for (const c of fm.concepts) {
-        lines.push(`  - name: "${c.name}"`);
-        if (c.slug) lines.push(`    slug: "${c.slug}"`);
-        if (c.icon) lines.push(`    icon: "${c.icon}"`);
-        if (c.type) lines.push(`    type: "${c.type}"`);
-        if (c.color) lines.push(`    color: "${c.color}"`);
+        lines.push(`  - name: ${q(c.name)}`);
+        if (c.slug) lines.push(`    slug: ${q(c.slug)}`);
+        if (c.icon) lines.push(`    icon: ${q(c.icon)}`);
+        if (c.type) lines.push(`    type: ${q(c.type)}`);
+        if (c.color) lines.push(`    color: ${q(c.color)}`);
         if (c.weight !== void 0) lines.push(`    weight: ${c.weight}`);
       }
     }
@@ -21763,9 +21752,7 @@ function serializeKnowledge(model) {
       for (const leading of node.rawLeading) lines.push(leading);
     }
     for (const [k, v] of Object.entries(node.fields)) {
-      const value = v;
-      const raw = value === v ? node.rawFields?.[k] : void 0;
-      lines.push(`${k}:: ${serializePropertyValue(value, raw)}`);
+      lines.push(`${k}:: ${serializePropertyValue(v, node.rawFields?.[k])}`);
     }
     if (node.description) {
       if (node.descriptionBlankLine) lines.push("");
@@ -22111,11 +22098,6 @@ function parseKnowledge(content) {
   }
   const collisions = deriveElementSlugs(elements);
   const slugCollisions = collisions.length > 0 ? collisions.map((c) => ({ slug: c.slug, elements: c.elements, concept: c.concept })) : void 0;
-  if (frontmatter?.mode === "FOLDER") {
-    parseWarnings.push(
-      "FOLDER mode is removed in V_0-1-3. Use index.md-based workspace with single-file models."
-    );
-  }
   return {
     frontmatter: frontmatter ?? {},
     taxonomy,
@@ -22229,7 +22211,7 @@ function findScopeChain(path3) {
 }
 function findInChain(chain, target) {
   const outermost = chain.links.length > 0 ? (0, import_node_path3.resolve)(chain.root, chain.links[0].dir) : chain.root;
-  const candidates = chain.links.map((link) => (0, import_node_path3.resolve)(chain.root, link.dir, target.rel)).reverse();
+  const candidates = chain.links.map((link2) => (0, import_node_path3.resolve)(chain.root, link2.dir, target.rel)).reverse();
   if ((0, import_node_path3.isAbsolute)(target.rel) || !candidates.every((c) => isInsideRoot(outermost, c))) {
     return {
       ok: false,
@@ -22300,11 +22282,11 @@ function nodeOf(base, path3, shown) {
 var failed = (n) => "ok" in n;
 function loadChain(chain, opts = {}) {
   const nodes = [];
-  for (const link of chain.links) {
+  for (const link2 of chain.links) {
     const node = nodeOf(
-      { id: link.dir, kind: link.kind, doc: link.valuesDoc, isolate: link.isolate },
-      link.valuesDoc === null ? null : (0, import_node_path4.join)(chain.root, link.valuesDoc),
-      link.valuesDoc ?? link.dir
+      { id: link2.dir, kind: link2.kind, doc: link2.valuesDoc, isolate: link2.isolate },
+      link2.valuesDoc === null ? null : (0, import_node_path4.join)(chain.root, link2.valuesDoc),
+      link2.valuesDoc ?? link2.dir
     );
     if (failed(node)) return node;
     nodes.push(node);
@@ -22432,11 +22414,11 @@ function loadDirProcedures(dir, scope, docPrefix) {
 function loadScopeProcedures(chain, loaded) {
   const diagnostics = [];
   const nodes = loaded.nodes.map((node) => {
-    const link = chain.links.find((l) => l.dir === node.id);
-    if (!link) return node;
-    const dir = (0, import_node_path5.join)(chain.root, link.dir, PROCEDURES_DIR);
+    const link2 = chain.links.find((l) => l.dir === node.id);
+    if (!link2) return node;
+    const dir = (0, import_node_path5.join)(chain.root, link2.dir, PROCEDURES_DIR);
     const procedures = procedureDocsOf(dir).map(
-      (name) => readProcedureDoc((0, import_node_path5.join)(dir, name), name, node.id, [link.dir, PROCEDURES_DIR, name].filter(Boolean).join("/"), diagnostics)
+      (name) => readProcedureDoc((0, import_node_path5.join)(dir, name), name, node.id, [link2.dir, PROCEDURES_DIR, name].filter(Boolean).join("/"), diagnostics)
     ).filter((def) => def !== null);
     return procedures.length > 0 ? { ...node, procedures } : node;
   });
