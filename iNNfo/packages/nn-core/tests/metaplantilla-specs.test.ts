@@ -72,11 +72,11 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
     const work = schema.concepts.find((c) => c.name === 'Work')!
     expect(work.fields!.map((f) => f.name)).toEqual([
       'step_type',
-      'parent',
       'next',
       'condition',
       'decision',
       'command',
+      'call',
       'produces',
       'executor',
       'input',
@@ -234,7 +234,7 @@ Reviews the pull request.
     for (const p of [
       'bluepriNNts/business/samples/Ghostbusters_V_0-1-0_business_NN.md',
       'bluepriNNts/organization/samples/Ghostbusters_V_0-4-1_organization_NN.md',
-      'bluepriNNts/procedures/samples/Ghostbusters_V_0-7-0_procedures_NN.md',
+      'bluepriNNts/procedures/samples/Ghostbusters_V_0-8-0_procedures_NN.md',
       'bluepriNNts/projects/samples/Ghostbusters_V_0-4-3_projects_NN.md',
     ]) {
       const content = readSpec(p)
@@ -257,15 +257,16 @@ Reviews the pull request.
   })
 
   it('parses the Ghostbusters procedures sample with key:: value properties', () => {
-    const content = readSpec('bluepriNNts/procedures/samples/Ghostbusters_V_0-7-0_procedures_NN.md')
+    const content = readSpec('bluepriNNts/procedures/samples/Ghostbusters_V_0-8-0_procedures_NN.md')
     const parsed = parseKnowledge(content)
     const work = parsed.elements.get('Work')!
     const triage = work.find((e) => e.name === 'Emergency Call Triage')!
     expect(triage.fields['step_type']).toBe('event')
-    expect(triage.fields['parent']).toBe('@standard-ghost-containment-protocol')
+    expect(triage.fields['parent']).toBeUndefined()
+    expect(triage.parentElement?.concept).toBe('Procedure')
     expect(triage.fields['output']).toBe('@dispatch-ticket')
-    const standard = work.find((e) => e.name === 'Standard Ghost Containment Protocol')!
-    expect(standard.fields['next']).toBe('@subterranean-containment-grid-shutdown-recovery')
+    const [header] = parsed.elements.get('Procedure')!
+    expect(header.name).toBe('Standard Ghost Containment Protocol')
     expect(parsed.matrices.some((m) => m.name.toLowerCase() === 'work-roles matrix')).toBe(true)
   })
 

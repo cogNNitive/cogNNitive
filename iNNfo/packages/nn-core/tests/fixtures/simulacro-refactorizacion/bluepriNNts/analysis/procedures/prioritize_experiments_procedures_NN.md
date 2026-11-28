@@ -3,26 +3,22 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Prioritize Experiments Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Prioritize Experiments
-step_type:: task
-parent:: -
-next:: -
-condition:: An analysis model is loaded
-input:: [[Active Analysis Model]]
-output:: [[Prioritized Experiment Backlog]]
-output_status:: verified
-tool:: [[AI Agent]]
-scope:: internal
-Rank all validation experiments based on the criticality and uncertainty of the assumptions they validate.
+## NN Procedure: Prioritize Experiments
+slug:: prioritize-experiments
+summary:: Rank all validation experiments based on the criticality and uncertainty of the assumptions they validate.
+inputs_required:: [[Active Analysis Model]]
+outputs_expected:: [[Prioritized Experiment Backlog]]
 
-## NN Work: Score Assumption Criticality
-parent:: [[Prioritize Experiments]]
+It starts when: An analysis model is loaded.
+
+### NN Work: Score Assumption Criticality
+slug:: score-assumption-criticality
 step_type:: task
 next:: [[Rank Experiments by Impact]]
 condition:: Procedure starts
@@ -33,10 +29,9 @@ tool:: [[AI Agent]]
 scope:: internal
 Evaluate assumption markers (`importance`, `certainty`, `priority`) to determine which hypotheses pose the greatest existential risk if false.
 
-## NN Work: Rank Experiments by Impact
-parent:: [[Prioritize Experiments]]
+### NN Work: Rank Experiments by Impact
+slug:: rank-experiments-by-impact
 step_type:: task
-next:: -
 condition:: Assumptions scored
 input:: [[Assumption Uncertainty Scores]]
 output:: [[Prioritized Experiment Backlog]]

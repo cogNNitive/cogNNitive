@@ -3,25 +3,23 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Create Timeline Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Create Timeline
-step_type:: task
-parent:: -
-next:: -
-condition:: Workspace models available and the console activation gate is open
-input:: [[Source Workspace Models]]
-output:: [[Console HTML]]
-output_status:: verified
-tool:: [[AI Agent]]
+## NN Procedure: Create Timeline
+slug:: create-timeline
+summary:: Generate a standalone Timeline console from a workspace: analyze its models, agree a metric plan with the user, build (or complete) the L3 metrics model, check the console activation gate, snapshot the model into the innfo-model slots (meta + rows + pre-computed series-as-data), and verify headless with zero page errors.
+inputs_required:: [[Source Workspace Models]]
+outputs_expected:: [[Console HTML]]
 Generate a standalone Timeline console from a workspace: analyze its models, agree a metric plan with the user, build (or complete) the L3 metrics model, check the console activation gate, snapshot the model into the innfo-model slots (meta + rows + pre-computed series-as-data), and verify headless with zero page errors. The procedure replaces the old version-and-archive step with the Apply Feedback loop (see [[Apply Feedback]]): the console is a frozen snapshot that only changes through reviewer feedback, never through manual re-versioning. RESOLUTION RECORD (code-as-slot): series-as-data was ADOPTED; the executable-logic slot (FORMULAS/DEPS/SERIES as JS inside the slot) was REJECTED because it breaks the two-slot contract, needs eval, and harms `file://` safety — this procedure contains no eval-based slot path.
 
-## NN Work: Analyze Workspace Models
-parent:: [[Create Timeline]]
+It starts when: Workspace models available and the console activation gate is open.
+
+### NN Work: Analyze Workspace Models
+slug:: analyze-workspace-models
 step_type:: task
 next:: [[Confirm Metric Plan]]
 condition:: Procedure starts
@@ -31,8 +29,8 @@ output_status:: draft
 tool:: [[AI Agent]]
 Read the workspace index and its L3 models plus normalized sources. Extract every quantifiable fact (amounts, rates, counts, periods, horizons) and map each to proposed Metrics / Variables / Evolution / Scenario rows with per-row source references. Consolidate measured historical series (past months with actual values, typed as historical scenarios) alongside projection assumptions. Flag figures that are missing, ambiguous, or contradictory as open questions instead of inventing them.
 
-## NN Work: Confirm Metric Plan
-parent:: [[Create Timeline]]
+### NN Work: Confirm Metric Plan
+slug:: confirm-metric-plan
 step_type:: task
 next:: [[Build Metrics Model]]
 condition:: Metric plan drafted
@@ -42,8 +40,8 @@ output_status:: approved
 tool:: [[AI Agent]]
 Present the proposed rows, their source traceability, and the open questions. Proceed only with explicit user approval; adjust scope, row set, or horizons on request.
 
-## NN Work: Build Metrics Model
-parent:: [[Create Timeline]]
+### NN Work: Build Metrics Model
+slug:: build-metrics-model
 step_type:: task
 next:: [[Check Activation Gate]]
 condition:: Metric plan approved
@@ -53,8 +51,8 @@ output_status:: verified
 tool:: [[AI Agent]]
 Create the L3 metrics model from the approved plan (Metrics with metricType, Variables, Evolution rules, Scenarios, dependsOn references, evaluable matrices, is_variable / is_formula / is_derived markers). If a Metrics model already exists, review and complete it instead of creating a new one.
 
-## NN Work: Check Activation Gate
-parent:: [[Create Timeline]]
+### NN Work: Check Activation Gate
+slug:: check-activation-gate
 step_type:: task
 next:: [[Extract Model Snapshot]]
 condition:: Metrics model verified
@@ -64,8 +62,8 @@ output_status:: verified
 tool:: [[Verify Harness]]
 Run the activation gate probe (`verify.harness.js --probe --root <folder> --file <console.html>`): the console runtime pins (`console/needs-registry.json` CDN + raw mirror) must be reachable AND the `file://` smoke load of the reference shell must pass with zero page errors AND the `charts` capability must be registered in `console/needs-registry.json`. If the gate is CLOSED (runtime pins unreachable, the `file://` smoke fails, or `charts` is not registered): STOP — no `*_console.html` is produced and the inline `timeline.html` stays canonical and untouched. Only an OPEN gate authorizes console generation. Until the gate opens, the inline dashboard remains the canonical artifact.
 
-## NN Work: Extract Model Snapshot
-parent:: [[Create Timeline]]
+### NN Work: Extract Model Snapshot
+slug:: extract-model-snapshot
 step_type:: task
 next:: [[Map Dependency Graph]]
 condition:: Activation gate open
@@ -75,8 +73,8 @@ output_status:: verified
 tool:: [[AI Agent]]
 Copy values (metricValue), units (metricUnit, variableUnit) and verbatim formula text (metricFormula) from the Level 3 model into the innfo-model snapshot. `meta` carries the required keys (model, knowledge_version, source_model, generated_at, months, historyMonths, charts, slug, title, startMonth/startYear); `rows` mirror the model rows with growth `{ mode: fixed | compound | additive }` derived from the Evolution concept; rows with measured past carry `history: [v0, v1, ...]` so the console renders actuals distinctly from computed months. PRE-COMPUTE every chart as pure-JSON month arrays into `series{ "<chartId>": number[] }` — series-as-data: the runtime only renders, it never evaluates. Cap the projected horizon at 120 months (MONTHS_CAP in the verify harness). Scenario variants live in the model as variant rows; the console renders the single neutral flow.
 
-## NN Work: Map Dependency Graph
-parent:: [[Create Timeline]]
+### NN Work: Map Dependency Graph
+slug:: map-dependency-graph
 step_type:: task
 next:: [[Build Console Shell]]
 condition:: Snapshot extracted
@@ -86,8 +84,8 @@ output_status:: verified
 tool:: [[AI Agent]]
 Translate each dependsOn / evolution of the model into resolved relations on the serialized elements (field, target, targetLabel) so the console renders reference pills and dependency navigation. The union of the metrics-dependencies and metric-variables matrices feeds the relation set; no executable logic is added to the slots.
 
-## NN Work: Build Console Shell
-parent:: [[Create Timeline]]
+### NN Work: Build Console Shell
+slug:: build-console-shell
 step_type:: task
 next:: [[Inject Model Snapshot]]
 condition:: Dependencies mapped
@@ -97,8 +95,8 @@ output_status:: draft
 tool:: [[AI Agent]]
 Build the console from the thinned Timeline Layout asset (`../assets/timeline.html`): declare `needs[]` in `<script type="application/json" id="innfo-config">` using registered capabilities only — the pilot declares `charts` plus the minimal set (`concept-rail`, `fulltext-search`, `matrix-grids`, `hash-routing`, `reference-popup`), adding `feedback-export` only when the export UI is required (pins resolve through `console/needs-registry.json`, never hand-edit URLs). The `charts` capability is registered in the registry and rendered by the shared runtime (`renderCharts`, uPlot vendored inside the bundle); it is NOT a backlog item. Reference the single-file console bundle (`console/innfo-console.bundle.js`) with static `<script src>` tags (jsDelivr pin primary, raw mirror fallback — no `fetch()`, no `type=module`), and ship the vendored `innfo-console.bundle.js` next to the output for offline `file://` double-click. Change nothing else in the shell. Write the deliverable folder as `export/<Model>_V_<version>_console/` containing `<Model>_V_<version>_console.html` plus `innfo-console.bundle.js` — self-contained and portable.
 
-## NN Work: Inject Model Snapshot
-parent:: [[Create Timeline]]
+### NN Work: Inject Model Snapshot
+slug:: inject-model-snapshot
 step_type:: task
 next:: [[Export Feedback Capability]]
 condition:: Console shell built
@@ -108,8 +106,8 @@ output_status:: draft
 tool:: [[AI Agent]]
 Write the resolved template schema JSON verbatim into `<script type="application/json" id="innfo-schema">` and the innfo-model snapshot JSON verbatim into `<script type="application/json" id="innfo-model">`. The visual system comes from the shared runtime renderer — no inline styling or layout authoring beyond the shell.
 
-## NN Work: Export Feedback Capability
-parent:: [[Create Timeline]]
+### NN Work: Export Feedback Capability
+slug:: export-feedback-capability
 step_type:: task
 next:: [[Verify In Browser]]
 condition:: Snapshot injected
@@ -119,8 +117,8 @@ output_status:: verified
 tool:: [[AI Agent]]
 Keep the `feedback-export` capability enabled so the reviewer can download a feedback JSON conforming to `console/feedback.schema.json` (`meta` carries source_model, source_knowledge_version, artifact, artifact_version, exported_at, author, feedback_slug, viewer; items carry id `fb-NNN`, kind correction|comment|new|delete, target, status). The reviewer drops the export into `sources/import/feedback/`; `nn-trannsform --scan` normalizes it under `sources/nn/import/feedback/` and cites it.
 
-## NN Work: Verify In Browser
-parent:: [[Create Timeline]]
+### NN Work: Verify In Browser
+slug:: verify-in-browser
 step_type:: task
 next:: [[Apply Feedback]]
 condition:: Console built
@@ -130,10 +128,9 @@ output_status:: verified
 tool:: [[Verify Harness]]
 Run the verify harness in static and render modes: `verify.harness.js --check-slots --file <console.html>` must pass (needs[] resolve through the registry, required meta keys present, series payloads pure data, zero inline-runtime blocks), then the `file://` render check must report zero pageerrors with a real render (banner text, concept rail, element cards, matrices when the model declares them, feedback-export button when declared). See the template verify harness.
 
-## NN Work: Apply Feedback
-parent:: [[Create Timeline]]
+### NN Work: Apply Feedback
+slug:: apply-feedback
 step_type:: task
-next:: -
 condition:: Verification report clean
 input:: [[Verification Report]]
 output:: [[Regenerated Console]]

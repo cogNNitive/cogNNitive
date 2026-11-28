@@ -9,8 +9,8 @@ import type { SpecDocument } from '../src/index.js'
  * procedure-reference-form (backlog b3f): a procedure document writes its
  * structural links in ONE form.
  *
- * `parent::`, `next::` and `output::` are typed `reference` fields of the
- * `procedures` blueprint, so their value is an address — `@<slug>` inside the
+ * `next::` and `output::` are typed `reference` fields of the
+ * `procedures` blueprint (a step's parent is the document's Procedure header, never a field), so their value is an address — `@<slug>` inside the
  * document — and the wikilink `[[Name]]` form is removed and never resolved by
  * title. The shipped samples already follow that rule
  * (`iNNfo/specs/bluepriNNts/procedures/samples/`), while the shipped coNNtent
@@ -50,6 +50,12 @@ function validateProcedureDoc(fileName: string) {
 
 const SHIPPED = [
   'usage_procedures_NN.md',
+  'set_up_the_domain_procedures_NN.md',
+  'define_a_frame_procedures_NN.md',
+  'define_a_character_procedures_NN.md',
+  'create_a_series_procedures_NN.md',
+  'plan_an_episode_procedures_NN.md',
+  'produce_an_episode_procedures_NN.md',
   'create_series_procedures_NN.md',
   'create_character_procedures_NN.md',
   'configure_cascade_procedures_NN.md',
@@ -57,14 +63,14 @@ const SHIPPED = [
   'produce_video_procedures_NN.md',
 ]
 
-/** The three typed reference fields a procedure document links its Work elements with. */
-const REFERENCE_FIELDS = ['parent', 'next', 'output'] as const
+/** The typed reference fields a procedure document links its Work elements with. */
+const REFERENCE_FIELDS = ['next', 'output'] as const
 
 /**
  * A minimal procedure document: one procedure, two steps and the artifact it
  * ends in. `link` fills the three reference fields under test.
  */
-function fixture(link: { parent: string; next: string; output: string }): string {
+function fixture(link: { next: string; output: string }): string {
   return [
     '---',
     'level: 3',
@@ -75,33 +81,32 @@ function fixture(link: { parent: string; next: string; output: string }): string
     'title: "Reference Form Fixture"',
     '---',
     '',
-    '# NN Work',
+    '# NN Procedure',
     '',
-    '## NN Work: Assemble the Fixture',
+    '## NN Procedure: Assemble the Fixture',
     'slug:: assemble-the-fixture',
+    'summary:: Assembles the fixture and accepts it.',
+    '',
+    '### NN Work: Build the fixture',
+    'slug:: build-the-fixture',
     'step_type:: task',
-    'level:: domaiNN',
     `output:: ${link.output}`,
-    'scope:: internal',
+    'next:: @check-the-fixture',
     'Assemble every part of the fixture.',
     '',
-    '## NN Work: Check the fixture',
+    '### NN Work: Check the fixture',
     'slug:: check-the-fixture',
-    `parent:: ${link.parent}`,
     `next:: ${link.next}`,
     'step_type:: decision',
-    'tool:: human',
+    'executor:: human',
     'decision:: accept the fixture or send it back',
-    'scope:: internal',
     'The single human gate of the fixture.',
     '',
-    '## NN Work: Accept the fixture',
+    '### NN Work: Accept the fixture',
     'slug:: accept-the-fixture',
-    `parent:: ${link.parent}`,
     'step_type:: event',
-    'tool:: agent',
+    'executor:: agent',
     'produces:: the accepted fixture',
-    'scope:: internal',
     'The last step of the fixture.',
     '',
     '# NN Artifact',
@@ -112,7 +117,7 @@ function fixture(link: { parent: string; next: string; output: string }): string
   ].join('\n')
 }
 
-function validateFixture(link: { parent: string; next: string; output: string }) {
+function validateFixture(link: { next: string; output: string }) {
   return validateDocument(fixture(link), {
     fileName: 'fixture_NN.md',
     template: proceduresTemplate(),
@@ -121,9 +126,8 @@ function validateFixture(link: { parent: string; next: string; output: string })
 }
 
 describe('procedure references: the address form is the one accepted form', () => {
-  it('accepts `@<slug>` in parent::, next:: and output:: and resolves it', () => {
+  it('accepts `@<slug>` in next:: and output:: and resolves it', () => {
     const result = validateFixture({
-      parent: '@assemble-the-fixture',
       next: '@accept-the-fixture',
       output: '@fixture-bundle',
     })
@@ -131,9 +135,8 @@ describe('procedure references: the address form is the one accepted form', () =
     expect(result.valid).toBe(true)
   })
 
-  it('rejects the removed `[[Name]]` form on every one of the three fields', () => {
+  it('rejects the removed `[[Name]]` form on both reference fields', () => {
     const result = validateFixture({
-      parent: '[[Assemble the Fixture]]',
       next: '[[Accept the Fixture]]',
       output: '[[Fixture Bundle]]',
     })
@@ -141,10 +144,8 @@ describe('procedure references: the address form is the one accepted form', () =
     const malformed = result.errors.filter((error) => error.code === 'ADDRESS_MALFORMED')
     expect(malformed.map((error) => error.path).sort()).toEqual(
       [
-        'elements.Work.Assemble the Fixture.fields.output',
-        'elements.Work.Accept the fixture.fields.parent',
+        'elements.Work.Build the fixture.fields.output',
         'elements.Work.Check the fixture.fields.next',
-        'elements.Work.Check the fixture.fields.parent',
       ].sort(),
     )
     // The message names the removal and the form to write instead.

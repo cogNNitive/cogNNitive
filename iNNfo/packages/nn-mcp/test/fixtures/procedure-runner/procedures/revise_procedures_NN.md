@@ -12,16 +12,14 @@ title: "Revise"
 ## NN Procedure: Revise
 slug:: revise-procedure
 
-# NN Work
-
-## NN Work: Build
+### NN Work: Build
 slug:: build-report
 step_type:: task
 executor:: agent
 next:: @check
 output:: @report
 
-## NN Work: Check
+### NN Work: Check
 slug:: check
 step_type:: decision
 executor:: human
@@ -30,13 +28,13 @@ max_attempts:: 3
 input:: @report
 next:: [@ship, @revise]
 
-## NN Work: Ship
+### NN Work: Ship
 slug:: ship
 step_type:: task
 executor:: agent
 condition:: outcome == approve
 
-## NN Work: Revise
+### NN Work: Revise
 slug:: revise
 step_type:: task
 executor:: agent

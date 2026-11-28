@@ -3,26 +3,23 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Compile Model Viewer Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Compile Model Viewer
-step_type:: task
-parent:: -
-next:: -
-condition:: A level 3 model conforming to this template is loaded
-input:: [[Active Model]]
-output:: [[Model Viewer HTML]]
-output_status:: verified
-tool:: [[AI Agent]]
-scope:: internal
+## NN Procedure: Compile Model Viewer
+slug:: compile-model-viewer
+summary:: Generate a single self-contained HTML file for read-only consultation of the active model: a left rail of concepts, an element list with expandable detail, navigable relationship links, and matrix grids.
+inputs_required:: [[Active Model]]
+outputs_expected:: [[Model Viewer HTML]]
 Generate a single self-contained HTML file for read-only consultation of the active model: a left rail of concepts, an element list with expandable detail, navigable relationship links, and matrix grids. The agent only fills two embedded JSON blocks in the reference shell; it authors no layout markup.
 
-## NN Work: Load Reference Shell
-parent:: [[Compile Model Viewer]]
+It starts when: A level 3 model conforming to this template is loaded.
+
+### NN Work: Load Reference Shell
+slug:: load-reference-shell
 step_type:: task
 next:: [[Resolve Model Schema]]
 condition:: Procedure starts
@@ -33,8 +30,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Fetch the reference shell from `https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/console/artifact_shell.html` (all CSS inline; the runtime lives in `console/innfo-runtime.js` loaded via static `<script src>` tags). It contains two empty blocks — `<script type="application/json" id="innfo-schema">` and `<script type="application/json" id="innfo-model">` — that this procedure populates.
 
-## NN Work: Resolve Model Schema
-parent:: [[Compile Model Viewer]]
+### NN Work: Resolve Model Schema
+slug:: resolve-model-schema
 step_type:: task
 next:: [[Serialize Model Data]]
 condition:: Reference shell is loaded
@@ -45,8 +42,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Resolve the model's `parent_spec` and every transitive `includes` (depth up to 10). Collect the union of Concept, Field, Marker, and Matrix Definitions into the `Resolved Schema` JSON shape (see [[Schema JSON Contract]]). Preserve the `NN index` concept order.
 
-## NN Work: Serialize Model Data
-parent:: [[Compile Model Viewer]]
+### NN Work: Serialize Model Data
+slug:: serialize-model-data
 step_type:: task
 next:: [[Inject Data into Shell]]
 condition:: Schema is resolved
@@ -57,8 +54,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Walk the active level 3 model. For each element emit `id` (slug of `concept` + `name`), `concept`, `name`, `description` prose, `fields` map, `markers` map, and `relations` (one entry per reference / model field value, with the resolved `target` id and `targetLabel`). Serialize every matrix as `rows`, `cols`, and a `cells` map. Fill `meta` from the model frontmatter (`title`, `template`, `modelVersion`, `sourceUrl`, `generated` timestamp). Conform to [[Model JSON Contract]].
 
-## NN Work: Inject Data into Shell
-parent:: [[Compile Model Viewer]]
+### NN Work: Inject Data into Shell
+slug:: inject-data-into-shell
 step_type:: task
 next:: [[Verify Output]]
 condition:: Schema and model data are ready
@@ -69,10 +66,9 @@ tool:: [[AI Agent]]
 scope:: internal
 Write the `Resolved Schema` JSON verbatim into `<script type="application/json" id="innfo-schema">` and the `Model Data JSON` verbatim into `<script type="application/json" id="innfo-model">`. Declare the console capabilities in `<script type="application/json" id="innfo-config">` via `needs[]` (pins resolve through `console/needs-registry.json`). Reference the single-file console bundle (`console/innfo-console.bundle.js`, runtime + visuals + renderers) with static `<script src>` tags (CDN primary, mirror fallback — no `fetch()`, no `type=module`). Resolve the bundle pin (version/commit) from the `console-assets` entry in `docs/use/manifest.md`, and ship the vendored `innfo-console.bundle.js` next to the output for offline `file://` double-click. Change nothing else in the shell. Write the deliverable folder as `export/<Model>_V_<version>_console/` containing `<Model>_V_<version>_console.html` plus `innfo-console.bundle.js` — the folder is self-contained and portable (copy it anywhere).
 
-## NN Work: Verify Output
-parent:: [[Compile Model Viewer]]
+### NN Work: Verify Output
+slug:: verify-output
 step_type:: task
-next:: -
 condition:: Data injected
 input:: [[Model Viewer HTML]]
 output:: [[Verified Model Viewer]]

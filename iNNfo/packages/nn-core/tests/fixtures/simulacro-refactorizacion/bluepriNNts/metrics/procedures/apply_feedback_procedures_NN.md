@@ -3,26 +3,23 @@ level: 3
 parent_spec:
   name: "procedures_V_0-2-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Apply Feedback Procedure"
 ---
 
-# NN Work
+# NN Procedure
 
-## NN Work: Apply Feedback
-step_type:: task
-parent:: -
-next:: -
-condition:: A reviewer feedback JSON conforming to `console/feedback.schema.json` is loaded
-input:: [[Feedback JSON]]
-output:: [[Regenerated Console]]
-output_status:: verified
-tool:: [[AI Agent]]
-scope:: internal
+## NN Procedure: Apply Feedback
+slug:: apply-feedback
+summary:: Carry accepted reviewer items back into the active metrics model with staleness protection and patch-bump versioning: check `source_knowledge_version` against the live model, preview the diff, apply accepted items via `innfo-mcp apply_change` (one call per item), run `validate_model`, bump the patch version, and regenerate the stable-name timeline console `{Model}_V_{version}_console.html`.
+inputs_required:: [[Feedback JSON]]
+outputs_expected:: [[Regenerated Console]]
 Carry accepted reviewer items back into the active metrics model with staleness protection and patch-bump versioning: check `source_knowledge_version` against the live model, preview the diff, apply accepted items via `innfo-mcp apply_change` (one call per item), run `validate_model`, bump the patch version, and regenerate the stable-name timeline console `{Model}_V_{version}_console.html`. Timestamped console copies are archive-only. Never auto-apply without reviewer confirmation of the preview.
 
-## NN Work: Load Feedback
-parent:: [[Apply Feedback]]
+It starts when: A reviewer feedback JSON conforming to `console/feedback.schema.json` is loaded.
+
+### NN Work: Load Feedback
+slug:: load-feedback
 step_type:: task
 next:: [[Check Staleness]]
 condition:: Procedure starts
@@ -33,8 +30,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Load the feedback file from `sources/import/feedback/` (normalized under `sources/nn/import/feedback/` via `nn-trannsform --scan`, citable with `sources::`). Validate it against `iNNfo/specs/bluepriNNts/console/feedback.schema.json`: `meta` carries `source_model`, `source_knowledge_version` (`V_x-y-z`), `artifact`, `artifact_version`, `exported_at` (ISO-8601 with seconds), `author`, `feedback_slug`, and `viewer`; every item carries `id` (`fb-NNN`), `kind` (`correction`|`comment`|`new`|`delete`), `target`, and `status`. Reject the file with a report when validation fails.
 
-## NN Work: Check Staleness
-parent:: [[Apply Feedback]]
+### NN Work: Check Staleness
+slug:: check-staleness
 step_type:: task
 next:: [[Preview Diff]]
 condition:: Feedback loaded
@@ -45,8 +42,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Compare `meta.source_knowledge_version` to the live `knowledge_version` of the active metrics model. On mismatch, block and emit a staleness report naming both versions; proceed only after the reviewer explicitly confirms the stale base. On match, record fresh and continue.
 
-## NN Work: Preview Diff
-parent:: [[Apply Feedback]]
+### NN Work: Preview Diff
+slug:: preview-diff
 step_type:: task
 next:: [[Apply Accepted Items]]
 condition:: Staleness cleared
@@ -57,8 +54,8 @@ tool:: [[AI Agent]]
 scope:: internal
 Render one preview entry per `pending` item: `id`, `kind`, target (row id, `metricType`, formula, or dependency edge), `original` vs `proposed` (or `comment` for comments and deletes). Present the preview and proceed only with explicit reviewer approval per item; mark declined items `rejected` in the working copy.
 
-## NN Work: Apply Accepted Items
-parent:: [[Apply Feedback]]
+### NN Work: Apply Accepted Items
+slug:: apply-accepted-items
 step_type:: task
 next:: [[Validate Model]]
 condition:: Diff preview approved
@@ -69,8 +66,8 @@ tool:: [[innfo-mcp apply_change]]
 scope:: internal
 Apply exactly one `apply_change` call per approved item with `{rationale, approved_by: "user"}`: `update_field{conceptName, elementName, fieldName, value}` for row corrections, `rename_element{…, newName}` for renames, `set_marker{…, markerName}` for marker changes. Mark each applied item `applied` in the working copy.
 
-## NN Work: Validate Model
-parent:: [[Apply Feedback]]
+### NN Work: Validate Model
+slug:: validate-model
 step_type:: task
 next:: [[Bump Patch Version]]
 condition:: Items applied
@@ -81,8 +78,8 @@ tool:: [[innfo-mcp validate_model]]
 scope:: internal
 Run `validate_model` on the updated metrics model. On failure, abort the run with the validation report: no version bump and no console rewrite. On success, continue.
 
-## NN Work: Bump Patch Version
-parent:: [[Apply Feedback]]
+### NN Work: Bump Patch Version
+slug:: bump-patch-version
 step_type:: task
 next:: [[Regenerate Console]]
 condition:: Model validated
@@ -93,10 +90,9 @@ tool:: [[innfo-mcp bump_version]]
 scope:: internal
 Run a single `bump_version{bump: "patch"}` after all items are applied and validated. Never bump per item and never bump when validation failed or the run aborted.
 
-## NN Work: Regenerate Console
-parent:: [[Apply Feedback]]
+### NN Work: Regenerate Console
+slug:: regenerate-console
 step_type:: task
-next:: -
 condition:: Patch version bumped
 input:: [[Versioned Model]]
 output:: [[Regenerated Console]]

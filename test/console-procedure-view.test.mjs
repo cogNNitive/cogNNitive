@@ -32,7 +32,7 @@ const FILE = 'kNNowledge/review_procedures_NN.md'
 const REVIEW = `---
 level: 3
 parent_spec:
-  name: "procedures_V_0-7-0"
+  name: "procedures_V_0-8-0"
   url: "https://example.invalid/procedures/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "Review"
@@ -43,11 +43,13 @@ title: "Review"
 ## NN Procedure: Review
 slug:: review-procedure
 summary:: Reviews a draft before it is published.
-procedure_model:: ${FILE}
+category:: editorial
+inputs_required:: a draft request
+outputs_expected:: a published draft
 
-# NN Work
+Covers the review of one draft.
 
-## NN Work: Draft
+### NN Work: Draft
 slug:: draft
 step_type:: task
 executor:: agent
@@ -55,7 +57,7 @@ next:: @review
 output:: @draft-doc
 Write the draft of **Publish**.
 
-## NN Work: Review
+### NN Work: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -63,12 +65,12 @@ decision:: Approve the draft?
 input:: @draft-doc
 next:: [@publish, @rework]
 
-## NN Work: Publish
+### NN Work: Publish
 slug:: publish
 step_type:: task
 condition:: outcome == approve
 
-## NN Work: Rework
+### NN Work: Rework
 slug:: rework
 step_type:: task
 condition:: outcome == decline
@@ -485,12 +487,97 @@ describe('procedure view (bluepriNNt)', () => {
     assert.equal(items[0].textContent, 'Getting started')
   })
 
-  it('renders the procedure ficha from the linked Procedure element', (context) => {
+  it("renders the procedure ficha from the document's own Procedure header", (context) => {
     mount(payload(), context)
-    assert.match(
-      container.querySelector('.proc-ficha').textContent,
-      /Reviews a draft before it is published/,
+    const ficha = container.querySelector('.proc-ficha')
+    assert.equal(
+      ficha.querySelector('.proc-ficha-summary').textContent,
+      'Reviews a draft before it is published.',
     )
+    assert.equal(ficha.querySelector('.proc-ficha-category').textContent, 'Category: editorial')
+    assert.equal(
+      ficha.querySelector('.proc-ficha-inputs_required').textContent,
+      'Inputs required: a draft request',
+    )
+    assert.equal(
+      ficha.querySelector('.proc-ficha-outputs_expected').textContent,
+      'Outputs expected: a published draft',
+    )
+    assert.doesNotMatch(container.textContent, /Executed by|No catalog entry linked/)
+  })
+
+  it('renders no ficha for a document without a Procedure header', (context) => {
+    const p = payload()
+    p.model.elements = p.model.elements.filter((e) => e.concept !== 'Procedure')
+    mount(p, context)
+    assert.equal(container.querySelector('.proc-ficha'), null)
+    assert.doesNotMatch(container.textContent, /No catalog entry linked/)
+  })
+
+  it('shows the RACI roles of a work-roles matrix row named by the step slug', (context) => {
+    const p = payload()
+    p.model.matrices = [
+      {
+        name: 'work-roles matrix',
+        modelFile: FILE,
+        cols: ['Editor', 'Reviewer'],
+        cells: { draft: { Editor: 'R', Reviewer: 'C' }, Publish: { Editor: 'A' } },
+      },
+    ]
+    mount(p, context)
+    // The card opens on the start step, `draft`: its row is keyed by slug, not by name.
+    assert.deepEqual(texts('.exec-raci-box .raci-item'), ['R Editor', 'C Reviewer'])
+  })
+
+  it('opens the called procedure when a call step is clicked', (context) => {
+    const CALLED = 'kNNowledge/publish_procedures_NN.md'
+    const called = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-8-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Publish a Draft"
+---
+
+# NN Procedure
+
+## NN Procedure: Publish a Draft
+summary:: Publishes an approved draft.
+
+### NN Work: Upload
+slug:: upload
+`
+    const text = REVIEW.replace(
+      'next:: @review\n',
+      'next:: @review\ncall:: publish_procedures_NN.md\n',
+    )
+    const p = payload({ text })
+    p.model.elements = p.model.elements.concat(elementsOf(called, CALLED))
+    p.model.procedureGraphs.push({
+      file: CALLED,
+      title: 'Publish a Draft',
+      graph: graphOf(called),
+      runs: [],
+    })
+    mount(p, context)
+    const link = container.querySelector('.exec-step-call .exec-step-call-link')
+    assert.equal(link.textContent, 'Publish a Draft')
+    link.click()
+    assert.equal(container.querySelector('.proc-tab.active').textContent, 'Publish a Draft')
+    assert.equal(
+      container.querySelector('.proc-ficha-summary').textContent,
+      'Publishes an approved draft.',
+    )
+    assert.deepEqual(texts('.dag-node .node-title'), ['Upload'])
+  })
+
+  it('shows the slot name of a call step whose target is a slot', (context) => {
+    const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: {publisher}\n')
+    mount(payload({ text }), context)
+    const call = container.querySelector('.exec-step-call')
+    assert.equal(call.querySelector('.exec-step-call-link'), null)
+    assert.equal(call.querySelector('.exec-step-call-target').textContent, 'publisher')
   })
 
   it('draws the step icon through nnIcons, the sprite the console actually provides', (context) => {

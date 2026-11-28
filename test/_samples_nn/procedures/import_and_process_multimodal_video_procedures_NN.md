@@ -4,7 +4,7 @@ blueprint_version: "V_0-2-0"
 parent_spec:
   name: "procedures_V_0-2-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/procedures_V_0-2-0_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Multimodal Video Source Import & Processing Procedure"
 ---
 
@@ -18,24 +18,18 @@ title: "Multimodal Video Source Import & Processing Procedure"
 * [[Tools]]
 * [[Roles]]
 
-# NN Work
+# NN Procedure
 
-## NN Work: Import and Process Multimodal Video
+## NN Procedure: Import and Process Multimodal Video
 slug:: import-and-process-multimodal-video
-step_type:: task
-parent:: -
-next:: -
-condition:: Video recordings or screencasts present in import folder
-input:: @raw-video-recordings-directory
-output:: @verified-target-domain-model
-output_status:: verified
-tool:: @ai-agent
-scope:: internal
-Ingest video sources, orchestrate audio extraction/ASR and keyframe slide OCR via external tooling, consolidate into multimodal Markdown under sources/nn/ with companion media linking, bind to domain model elements, and validate integrity.
+summary:: Ingest video sources, orchestrate audio extraction/ASR and keyframe slide OCR via external tooling, consolidate into multimodal Markdown under sources/nn/ with companion media linking, bind to domain model elements, and validate integrity.
+inputs_required:: @raw-video-recordings-directory
+outputs_expected:: @verified-target-domain-model
 
-## NN Work: Discover Raw Video Files
+It starts when: Video recordings or screencasts present in import folder.
+
+### NN Work: Discover Raw Video Files
 slug:: discover-raw-video-files
-parent:: @import-and-process-multimodal-video
 step_type:: task
 next:: @verify-and-deduplicate-video-sources
 condition:: Ingestion workflow triggered
@@ -46,9 +40,8 @@ tool:: @command-line-interface
 scope:: internal
 Scan sources/import/ or drop directories for video files (.mp4, .mkv, .webm, .mov) lacking transcription or visual summary.
 
-## NN Work: Verify and Deduplicate Video Sources
+### NN Work: Verify and Deduplicate Video Sources
 slug:: verify-and-deduplicate-video-sources
-parent:: @import-and-process-multimodal-video
 step_type:: decision
 next:: @extract-audio-and-key-visual-slides
 condition:: Video list generated
@@ -59,9 +52,8 @@ tool:: @command-line-interface
 scope:: internal
 Compute SHA-256 hashes for video files and verify against existing normalized sources in sources/nn/ to avoid duplicate compute.
 
-## NN Work: Extract Audio and Key Visual Slides
+### NN Work: Extract Audio and Key Visual Slides
 slug:: extract-audio-and-key-visual-slides
-parent:: @import-and-process-multimodal-video
 step_type:: task
 next:: @transcribe-speech-and-ocr-slides
 condition:: Ingestion queue validated
@@ -72,9 +64,8 @@ tool:: @media-processing-tool
 scope:: external
 Extract audio track to 16 kHz mono WAV and extract key visual slides or chapter scene changes using ffmpeg.
 
-## NN Work: Transcribe Speech and OCR Slides
+### NN Work: Transcribe Speech and OCR Slides
 slug:: transcribe-speech-and-ocr-slides
-parent:: @import-and-process-multimodal-video
 step_type:: task
 next:: @stage-consolidated-multimodal-document
 condition:: Audio and keyframes extracted
@@ -85,9 +76,8 @@ tool:: @multimodal-extraction-engine
 scope:: external
 Run speech-to-text on the audio track and OCR on extracted keyframes to generate aligned speech transcripts with embedded slide summaries.
 
-## NN Work: Stage Consolidated Multimodal Document
+### NN Work: Stage Consolidated Multimodal Document
 slug:: stage-consolidated-multimodal-document
-parent:: @import-and-process-multimodal-video
 step_type:: task
 next:: @normalize-multimodal-source-with-media-link
 condition:: Multimodal text synthesized
@@ -98,9 +88,8 @@ tool:: @file-editor
 scope:: internal
 Stage generated Markdown document in sources/import/ matching the base name of the source video for companion media pairing.
 
-## NN Work: Normalize Multimodal Source with Media Link
+### NN Work: Normalize Multimodal Source with Media Link
 slug:: normalize-multimodal-source-with-media-link
-parent:: @import-and-process-multimodal-video
 step_type:: task
 next:: @bind-video-source-to-target-entity
 condition:: Multimodal document staged
@@ -111,9 +100,8 @@ tool:: @nn-sources-scanner
 scope:: internal
 Run nn-sources scanner to produce sources/nn/ Markdown with media_file companion linking and provenance frontmatter.
 
-## NN Work: Bind Video Source to Target Entity
+### NN Work: Bind Video Source to Target Entity
 slug:: bind-video-source-to-target-entity
-parent:: @import-and-process-multimodal-video
 step_type:: task
 next:: @validate-target-model
 condition:: Normalized source created
@@ -124,11 +112,9 @@ tool:: @file-editor
 scope:: internal
 Update the sources:: field of the target Element (e.g. Procedures, Training, Documentation) in the active domain model.
 
-## NN Work: Validate Target Model
+### NN Work: Validate Target Model
 slug:: validate-target-model
-parent:: @import-and-process-multimodal-video
 step_type:: task
-next:: -
 condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model

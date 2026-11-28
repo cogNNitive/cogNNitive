@@ -4,7 +4,7 @@ blueprint_version: "V_0-2-0"
 parent_spec:
   name: "procedures_V_0-2-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/procedures_V_0-2-0_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Tabular Data Import & Structure Procedure"
 ---
 
@@ -18,24 +18,19 @@ title: "Tabular Data Import & Structure Procedure"
 * [[Tools]]
 * [[Roles]]
 
-# NN Work
+# NN Procedure
 
-## NN Work: Import and Structure Tabular Data
+## NN Procedure: Import and Structure Tabular Data
 slug:: import-and-structure-tabular-data
-step_type:: task
-parent:: -
-next:: -
-condition:: Tabular data files (.csv, .xlsx, .json) present in import folder
-input:: @raw-tabular-data-directory
-output:: @verified-target-domain-model
-output_status:: verified
-tool:: @ai-agent
-scope:: internal
-Ingest tabular files, inspect column schemas and records, normalize raw tables to Markdown under sources/nn/, map rows to semantic Level 3 domain elements (e.g., Costs, Revenue, Products, Inventory), and validate model integrity.
+category:: ingestion
+summary:: Ingestion workflow to normalize Excel/CSV incident reports into structured tabular knowledge units.
+inputs_required:: @raw-tabular-data-directory
+outputs_expected:: @verified-target-domain-model
 
-## NN Work: Discover Raw Tabular Files
+It starts when: Tabular data files (.csv, .xlsx, .json) present in import folder.
+
+### NN Work: Discover Raw Tabular Files
 slug:: discover-raw-tabular-files
-parent:: @import-and-structure-tabular-data
 step_type:: task
 next:: @verify-and-deduplicate-tabular-sources
 condition:: Ingestion workflow triggered
@@ -46,9 +41,8 @@ tool:: @command-line-interface
 scope:: internal
 Scan sources/import/ or drop folders for tabular spreadsheets (.xlsx, .csv, .tsv, .json).
 
-## NN Work: Verify and Deduplicate Tabular Sources
+### NN Work: Verify and Deduplicate Tabular Sources
 slug:: verify-and-deduplicate-tabular-sources
-parent:: @import-and-structure-tabular-data
 step_type:: decision
 next:: @parse-and-synthesize-tabular-schema
 condition:: Tabular list generated
@@ -59,9 +53,8 @@ tool:: @command-line-interface
 scope:: internal
 Compute SHA-256 hashes of tabular files to ensure updated or new files only are processed.
 
-## NN Work: Parse and Synthesize Tabular Schema
+### NN Work: Parse and Synthesize Tabular Schema
 slug:: parse-and-synthesize-tabular-schema
-parent:: @import-and-structure-tabular-data
 step_type:: task
 next:: @map-table-rows-to-domain-model-elements
 condition:: Ingestion queue validated
@@ -72,9 +65,8 @@ tool:: @tabular-data-parser
 scope:: external
 Parse tabular columns, data types, header rows, and aggregated statistical summaries using external data parsing tools.
 
-## NN Work: Map Table Rows to Domain Model Elements
+### NN Work: Map Table Rows to Domain Model Elements
 slug:: map-table-rows-to-domain-model-elements
-parent:: @import-and-structure-tabular-data
 step_type:: decision
 next:: @normalize-tabular-source-to-markdown
 condition:: Schema parsed
@@ -85,9 +77,8 @@ tool:: @ai-agent
 scope:: internal
 Map table columns to concept fields and table rows to target Level 3 model elements. Confirm field mappings with the workspace maintainer.
 
-## NN Work: Normalize Tabular Source to Markdown
+### NN Work: Normalize Tabular Source to Markdown
 slug:: normalize-tabular-source-to-markdown
-parent:: @import-and-structure-tabular-data
 step_type:: task
 next:: @populate-and-bind-domain-model-elements
 condition:: Mapping plan approved
@@ -98,9 +89,8 @@ tool:: @nn-sources-scanner
 scope:: internal
 Convert raw tabular files into structured Markdown tables under sources/nn/ with scanner provenance frontmatter.
 
-## NN Work: Populate and Bind Domain Model Elements
+### NN Work: Populate and Bind Domain Model Elements
 slug:: populate-and-bind-domain-model-elements
-parent:: @import-and-structure-tabular-data
 step_type:: task
 next:: @validate-target-model
 condition:: Normalized table created
@@ -111,11 +101,9 @@ tool:: @file-editor
 scope:: internal
 Instantiate or update Level 3 model elements with properties extracted from table rows and bind provenance citations in sources::.
 
-## NN Work: Validate Target Model
+### NN Work: Validate Target Model
 slug:: validate-target-model
-parent:: @import-and-structure-tabular-data
 step_type:: task
-next:: -
 condition:: Domain model populated
 input:: @updated-domain-model
 output:: @verified-target-domain-model

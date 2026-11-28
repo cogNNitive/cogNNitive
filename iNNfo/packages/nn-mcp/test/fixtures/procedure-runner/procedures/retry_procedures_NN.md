@@ -14,9 +14,7 @@ slots:
 ## NN Procedure: Retry
 slug:: retry-procedure
 
-# NN Work
-
-## NN Work: Fetch
+### NN Work: Fetch
 slug:: fetch
 executor:: engine
 condition:: outcome == retry
@@ -24,14 +22,14 @@ max_attempts:: 2
 command:: node -e "process.exit(0)"
 next:: @check
 
-## NN Work: Check
+### NN Work: Check
 slug:: check
 executor:: engine
 command:: node -e "process.exit({code})"
 exit_codes:: {"3": "retry"}
 next:: [@settle, @fetch]
 
-## NN Work: Settle
+### NN Work: Settle
 slug:: settle
 executor:: agent
 condition:: outcome == ok

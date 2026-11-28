@@ -4,7 +4,7 @@ blueprint_version: "V_0-2-0"
 parent_spec:
   name: "procedures_V_0-2-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/procedures_V_0-2-0_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Audio Source Import & Transcription Procedure"
 ---
 
@@ -18,24 +18,18 @@ title: "Audio Source Import & Transcription Procedure"
 * [[Tools]]
 * [[Roles]]
 
-# NN Work
+# NN Procedure
 
-## NN Work: Import and Transcribe Audio Sources
+## NN Procedure: Import and Transcribe Audio Sources
 slug:: import-and-transcribe-audio-sources
-step_type:: task
-parent:: -
-next:: -
-condition:: Raw audio recordings present in import or external drop folder
-input:: @raw-audio-recordings-directory
-output:: @verified-target-domain-model
-output_status:: verified
-tool:: @ai-agent
-scope:: internal
-Ingest unprocessed audio recordings, orchestrate speech-to-text transcription via external ASR tooling, normalize transcripts into sources/nn/ with companion media linking, bind normalized sources to target domain model elements, and validate semantic integrity.
+summary:: Ingest unprocessed audio recordings, orchestrate speech-to-text transcription via external ASR tooling, normalize transcripts into sources/nn/ with companion media linking, bind normalized sources to target domain model elements, and validate semantic integrity.
+inputs_required:: @raw-audio-recordings-directory
+outputs_expected:: @verified-target-domain-model
 
-## NN Work: Discover Raw Audio Files
+It starts when: Raw audio recordings present in import or external drop folder.
+
+### NN Work: Discover Raw Audio Files
 slug:: discover-raw-audio-files
-parent:: @import-and-transcribe-audio-sources
 step_type:: task
 next:: @verify-and-deduplicate-sources
 condition:: Ingestion workflow triggered
@@ -46,9 +40,8 @@ tool:: @command-line-interface
 scope:: internal
 Scan the audio drop or import folder (e.g., sources/import/ or external watch root) to identify audio files (.mp3, .wav, .m4a, .ogg) that lack corresponding transcript files (.txt, .srt).
 
-## NN Work: Verify and Deduplicate Sources
+### NN Work: Verify and Deduplicate Sources
 slug:: verify-and-deduplicate-sources
-parent:: @import-and-transcribe-audio-sources
 step_type:: decision
 next:: @transcribe-audio-via-external-asr
 condition:: Unprocessed audio list generated
@@ -59,9 +52,8 @@ tool:: @command-line-interface
 scope:: internal
 Compute SHA-256 hashes for discovered audio files and verify against existing normalized sources in sources/nn/ and sources/archive/ to prevent duplicate processing.
 
-## NN Work: Transcribe Audio via External ASR
+### NN Work: Transcribe Audio via External ASR
 slug:: transcribe-audio-via-external-asr
-parent:: @import-and-transcribe-audio-sources
 step_type:: task
 next:: @stage-transcriptions-with-media-link
 condition:: Ingestion queue validated
@@ -72,9 +64,8 @@ tool:: @asr-transcription-engine
 scope:: external
 Convert audio to 16 kHz mono WAV via ffmpeg (chunking long files if needed) and transcribe speech using an external ASR engine (faster-whisper, Whisper API, or whisper.cpp). Generate text transcripts and timestamped SRT subtitle files.
 
-## NN Work: Stage Transcriptions with Media Link
+### NN Work: Stage Transcriptions with Media Link
 slug:: stage-transcriptions-with-media-link
-parent:: @import-and-transcribe-audio-sources
 step_type:: task
 next:: @normalize-sources-via-scanner
 condition:: Transcripts generated
@@ -85,9 +76,8 @@ tool:: @file-editor
 scope:: internal
 Place generated .txt transcriptions into sources/import/ matching the base name of the source audio file to enable automatic same-stem companion media pairing.
 
-## NN Work: Normalize Sources via Scanner
+### NN Work: Normalize Sources via Scanner
 slug:: normalize-sources-via-scanner
-parent:: @import-and-transcribe-audio-sources
 step_type:: task
 next:: @bind-normalized-source-to-target-entity
 condition:: Transcripts staged in sources/import/
@@ -98,9 +88,8 @@ tool:: @nn-sources-scanner
 scope:: internal
 Run the nn-sources scanner to convert staged text into sources/nn/ Markdown files with mandatory provenance frontmatter (source_file, media_file, sha256, normalized_at).
 
-## NN Work: Bind Normalized Source to Target Entity
+### NN Work: Bind Normalized Source to Target Entity
 slug:: bind-normalized-source-to-target-entity
-parent:: @import-and-transcribe-audio-sources
 step_type:: task
 next:: @validate-target-model
 condition:: Normalized sources created
@@ -111,11 +100,9 @@ tool:: @file-editor
 scope:: internal
 Update the sources:: field of the target Element in the active domain model with the normalized source path. Confirm entity mappings with the user when ambiguous.
 
-## NN Work: Validate Target Model
+### NN Work: Validate Target Model
 slug:: validate-target-model
-parent:: @import-and-transcribe-audio-sources
 step_type:: task
-next:: -
 condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
