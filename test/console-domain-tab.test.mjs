@@ -1,5 +1,5 @@
 // @jsdom — the Domain tab: the domaiNN at a glance for someone who does not know it.
-import { describe, it, afterEach } from 'node:test'
+import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
@@ -86,16 +86,60 @@ function kpis(document) {
 }
 
 describe('Domain tab', () => {
-  afterEach(() => {
-    delete global.echarts
-  })
-
   it('is the first tab of the core band', () => {
     const { document } = boot()
     const tabs = [...document.querySelectorAll('.nn-view-tab')].map((b) => b.dataset.tab)
     assert.equal(tabs[0], 'domain')
     assert.equal(document.querySelector('.nn-view-tab[data-tab="domain"]').textContent, 'Domain')
     assert.ok(tabs.indexOf('metamodel') > 0)
+  })
+
+  it('counts content only in Elements and names the derived documents apart (#948)', () => {
+    // The changes ledger and the procedure catalogs are derived documents: the exporter
+    // fabricates them, so counting their elements makes the number follow the change
+    // history instead of the model.
+    const model = {
+      ...MODEL,
+      meta: {
+        ...MODEL.meta,
+        models: [
+          ...MODEL.meta.models,
+          {
+            id: 'usage_procedures',
+            title: 'Usage procedures',
+            blueprint: 'procedures',
+            elementCount: 2,
+            conceptNames: ['Procedure'],
+            ownership: 'derived',
+          },
+        ],
+      },
+      elements: [
+        ...MODEL.elements,
+        {
+          id: 'usage@p1',
+          modelId: 'usage_procedures',
+          concept: 'Procedure',
+          name: 'P1',
+          fields: {},
+        },
+        {
+          id: 'usage@p2',
+          modelId: 'usage_procedures',
+          concept: 'Procedure',
+          name: 'P2',
+          fields: {},
+        },
+      ],
+    }
+    const { document } = bootConsole({ model, schema: SCHEMA })
+
+    assert.equal(kpis(document).Elements, '4', 'only the content elements count')
+
+    const card = [...document.querySelectorAll('#nn-tab-domain .nn-kpi-card')].find(
+      (c) => c.querySelector('.kpi-label').textContent === 'Elements',
+    )
+    assert.match(card.querySelector('.kpi-sub').textContent, /3 in derived documents/)
   })
 
   it('shows the domaiNN in numbers, leaving the change log out of models and elements', () => {
