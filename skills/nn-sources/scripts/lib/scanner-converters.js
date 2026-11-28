@@ -1,6 +1,5 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
 
 /**
  * Strips leading frontmatter delimited by ---.
@@ -1000,41 +999,22 @@ function isDepInstalled(pkgName, basePath) {
 }
 
 /**
- * Checks and installs optional package dependencies required for prompt formats.
+ * Checks that the optional package a prompt format needs is installed. It never installs it.
  * @param {string} ext
- * @param {Record<string, any>} options
  * @param {Record<string, { pkg: string, label: string }>} extDeps
  * @param {string} [skillDir]
  * @returns {Promise<{ ok: boolean, status?: string, reason?: string }>}
  */
-async function ensureDependency(ext, options, extDeps, skillDir) {
+async function ensureDependency(ext, extDeps, skillDir) {
   const dep = extDeps[ext];
   const targetDir = skillDir || path.resolve(__dirname, '../..');
   if (!dep || isDepInstalled(dep.pkg, targetDir)) return { ok: true };
-
-  let install = false;
-  if (options.depPromptCallback) {
-    install = await options.depPromptCallback(ext);
-  } else if (options.autoAcceptPrompt) {
-    install = true;
-  }
-
-  if (!install) {
-    return { ok: false, status: '⚠️ Skipped', reason: `Dependency ${dep.pkg} not installed. Skipped.` };
-  }
-
-  try {
-    console.log(`Installing optional dependency "${dep.pkg}" for ${ext}...`);
-    execSync(`npm install ${dep.pkg}`, { cwd: targetDir, stdio: 'pipe' });
-    console.log(`"${dep.pkg}" installed successfully.`);
-    return { ok: true };
-  } catch (err) {
-    return {
-      ok: false,
-      status: '⚠️ Skipped',
-      reason: `Could not automatically install "${dep.pkg}". To process "${ext}" files, run "npm install ${dep.pkg}" inside "${path.basename(targetDir)}" or convert files to markdown/plain text.`
-    };
-  }
+  // Never installed at runtime: the user installs optional converters.
+  return {
+    ok: false,
+    status: '⚠️ Skipped',
+    reason: `Dependency "${dep.pkg}" is not installed. To process "${ext}" files, run "npm install ${dep.pkg}" inside "${targetDir}" or convert the files to markdown/plain text.`,
+  };
 }
 
 module.exports = {

@@ -158,6 +158,21 @@ async function run() {
     }
   });
 
+  await it('retired option aliases are unknown options and change nothing', () => {
+    const root = tmp();
+    try {
+      put(root, 'sources/import/a.md', '# A\n');
+      for (const flag of ['--impact', '--impact-check', '--inPlace', '--inplace', '--promote-conversation', '--purge', '--remove-source', '--slice']) {
+        const res = spawnSync(process.execPath, [INDEX, flag, 'sources/import/a.md'], { encoding: 'utf8', cwd: root });
+        assert.strictEqual(res.status, 1, `${flag}: ${res.stderr}${res.stdout}`);
+        assert.ok(res.stderr.includes(`unknown option(s): ${flag}`), `${flag}: ${res.stderr}`);
+      }
+      assert.ok(fs.existsSync(path.join(root, 'sources/import/a.md')));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   await it('--flat is gone: the CLI source no longer reads it and --scan ignores it', () => {
     const src = fs.readFileSync(INDEX, 'utf8');
     assert.ok(!/argv\.flat|preserve-layout/.test(src), 'index.js still reads --flat');

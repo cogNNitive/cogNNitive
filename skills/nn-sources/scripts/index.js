@@ -29,15 +29,12 @@ async function main() {
     argv.file ||
     argv.sync ||
     argv['check-impact'] ||
-    argv.impact ||
-    argv['impact-check'] ||
     argv.report ||
     argv.src ||
     argv.dest ||
     argv.name ||
     argv['import-url'] ||
     argv['promote-conv'] ||
-    argv['promote-conversation'] ||
     argv.unlink !== undefined ||
     argv['curate-csv'] ||
     argv.converge ||
@@ -48,19 +45,16 @@ async function main() {
     await handleCliMode(argv);
   } else {
     // An option nobody recognises is an error, not a silent fall into the menu.
-    // The record flags (`--lineage`, `--provenance`, `--check`) are retired.
     const KNOWN_OPTIONS = new Set([
       'apply', 'check-impact', 'cognitivize', 'converge', 'converge-mark', 'curate-csv',
       'dedup', 'dest', 'file', 'format', 'formats', 'gc',
-      'impact', 'impact-check', 'import-url', 'in-place', 'inPlace', 'inplace', 'json',
-      'key', 'name', 'normalize-file', 'paths', 'plan', 'promote-conv',
-      'promote-conversation', 'report', 'scan',
-      'slice', 'slug', 'src', 'sync', 'unlink', 'version', 'y', 'yes',
+      'import-url', 'in-place', 'json',
+      'key', 'name', 'normalize-file', 'paths', 'plan', 'promote-conv', 'report', 'scan',
+      'slug', 'src', 'sync', 'unlink', 'version', 'y', 'yes',
     ]);
     const unknown = Object.keys(argv).filter((key) => key !== '_' && !KNOWN_OPTIONS.has(key));
     if (unknown.length > 0) {
       console.error(`Error: unknown option(s): ${unknown.map((k) => `--${k}`).join(', ')}`);
-      console.error('Lineage records were removed; use `read_lineage` (MCP) or the console for lineage.');
       process.exit(1);
     }
     await handleInteractiveMode();
@@ -152,7 +146,7 @@ async function handleGc(projectDir, argv) {
 
 async function handleCliMode(argv) {
   let projectDir = '';
-  const isInPlace = Boolean(argv['in-place'] || argv.inPlace || argv.inplace);
+  const isInPlace = Boolean(argv['in-place']);
 
   if (isInPlace) {
     projectDir = path.resolve(argv.dest || argv.src || process.cwd());
@@ -194,7 +188,7 @@ async function handleCliMode(argv) {
     await handleGc(projectDir, argv);
   }
 
-  if (argv['check-impact'] || argv.impact || argv['impact-check'] || argv.report) {
+  if (argv['check-impact'] || argv.report) {
     console.log(`Auditing model citations in "${projectDir}"...`);
     const audit = auditModelCitations(projectDir);
     for (const w of audit.warnings) console.log(`⚠️  ${w}`);
@@ -455,8 +449,8 @@ async function handleCliMode(argv) {
     }
   }
 
-  if (argv['promote-conv'] || argv['promote-conversation']) {
-    const sessionTarget = argv['promote-conv'] || argv['promote-conversation'];
+  if (argv['promote-conv']) {
+    const sessionTarget = argv['promote-conv'];
     const sessionFile = path.isAbsolute(sessionTarget) ? sessionTarget : path.join(projectDir, sessionTarget);
     const format = argv.format || 'summary';
     const slug = argv.slug || undefined;

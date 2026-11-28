@@ -94,6 +94,16 @@ async function main() {
     totalPassed += webDownloadResult.passed;
     totalFailed += webDownloadResult.failed;
 
+    const normalizerMetadataTest = require('./unit/test-normalizer-metadata');
+    const normalizerMetadataResult = await normalizerMetadataTest.run();
+    totalPassed += normalizerMetadataResult.passed;
+    totalFailed += normalizerMetadataResult.failed;
+
+    const optionalDepsTest = require('./unit/test-optional-deps');
+    const optionalDepsResult = await optionalDepsTest.run();
+    totalPassed += optionalDepsResult.passed;
+    totalFailed += optionalDepsResult.failed;
+
     const convLifecycleTest = require('./unit/test-conversations-lifecycle');
     const convLifecycleResult = await convLifecycleTest.run();
     totalPassed += convLifecycleResult.passed;
