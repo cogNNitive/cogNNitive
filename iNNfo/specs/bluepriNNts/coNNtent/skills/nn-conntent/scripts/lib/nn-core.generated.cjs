@@ -7383,12 +7383,12 @@ var require_dist = __commonJS({
 });
 
 // iNNfo/packages/nn-core/dist/types/parser.js
-function normalizeConceptType(type) {
+function normalizeConceptType2(type) {
   if (type === "model")
     return "knowledge";
   return type;
 }
-function normalizeFieldType(type) {
+function normalizeFieldType2(type) {
   if (type === "model")
     return "knowledge";
   return type;
@@ -7476,6 +7476,51 @@ var init_types = __esm({
 var init_layout = __esm({
   "iNNfo/packages/nn-core/dist/layout.js"() {
     "use strict";
+  }
+});
+
+// iNNfo/packages/nn-core/dist/path-guard.js
+function isInsideRoot2(rootDir, candidate) {
+  const abs = (0, import_node_path7.resolve)(rootDir, candidate);
+  const rel = (0, import_node_path7.relative)((0, import_node_path7.resolve)(rootDir), abs);
+  return rel !== "" && !rel.startsWith("..") && !(0, import_node_path7.isAbsolute)(rel);
+}
+function isSafeRelativeId(id) {
+  if (!id)
+    return false;
+  const normalized = id.replace(/\\/g, "/");
+  if (normalized.split("/").includes(".."))
+    return false;
+  if (normalized.startsWith("/"))
+    return false;
+  if ((0, import_node_path7.isAbsolute)(id))
+    return false;
+  if (/^[a-zA-Z]:[/\\]/.test(id))
+    return false;
+  if (/^[/\\]{2}/.test(id))
+    return false;
+  return true;
+}
+function isDriveQualified(path2) {
+  return /^\/?[a-zA-Z]:[/\\]/.test(path2);
+}
+function normalizeDrivePath(p) {
+  return p.replace(/\\/g, "/").replace(/^\/(?=[a-zA-Z]:\/)/, "");
+}
+function isDriveContained(rootDir, candidate) {
+  if (!rootDir)
+    return false;
+  const root = normalizeDrivePath(rootDir).replace(/\/+$/, "");
+  if (!isDriveQualified(root) || root.endsWith(":"))
+    return false;
+  const path2 = normalizeDrivePath(candidate);
+  return path2.length > root.length && path2.toLowerCase().startsWith(`${root.toLowerCase()}/`);
+}
+var import_node_path7;
+var init_path_guard = __esm({
+  "iNNfo/packages/nn-core/dist/path-guard.js"() {
+    "use strict";
+    import_node_path7 = require("node:path");
   }
 });
 
@@ -7777,7 +7822,7 @@ function explicitAxes2(cells, rows, cols) {
   const derived = derivedAxes2(cells);
   return sameList2(rows, derived.rows) && sameList2(cols, derived.cols) ? {} : { rows, cols };
 }
-function pruneMatrixAxes(matrix) {
+function pruneMatrixAxes2(matrix) {
   const { rows, cols } = matrixAxes2(matrix);
   const live = matrix.cells.filter((c) => isEvaluatedCellValue2(c.value));
   const keep = explicitAxes2(matrix.cells, rows.filter((r) => live.some((c) => c.row === r)), cols.filter((c) => live.some((cell) => cell.col === c)));
@@ -8715,7 +8760,7 @@ function invalid(template, why) {
     message: `placement "${template}" is invalid: ${why}`
   };
 }
-function parsePlacement(template, opts) {
+function parsePlacement2(template, opts) {
   if (template.trim() === "")
     return invalid(template, "the template is empty");
   if (template.includes("\\"))
@@ -8773,7 +8818,7 @@ function parsePlacement(template, opts) {
 function nonEmpty(v) {
   return typeof v === "string" && v.trim() !== "" ? v.trim() : void 0;
 }
-function readStorage(fields) {
+function readStorage2(fields) {
   const rawMode = nonEmpty(fields["storage"]);
   const container = nonEmpty(fields["container"]);
   const placement = nonEmpty(fields["placement"]);
@@ -8781,7 +8826,7 @@ function readStorage(fields) {
     return void 0;
   const storage = { mode: "compact" };
   if (rawMode) {
-    const mode = STORAGE_MODES.find((m) => m === rawMode.toLowerCase());
+    const mode = STORAGE_MODES2.find((m) => m === rawMode.toLowerCase());
     if (mode)
       storage.mode = mode;
     else
@@ -8793,7 +8838,7 @@ function readStorage(fields) {
     storage.placement = placement;
   return storage;
 }
-function validateStorage(concepts) {
+function validateStorage2(concepts) {
   const diagnostics = [];
   const byName = new Map(concepts.map((c) => [c.name.toLowerCase(), c]));
   const report = (code, concept, property, detail) => {
@@ -8811,7 +8856,7 @@ function validateStorage(concepts) {
       continue;
     const name = concept.name;
     if (storage.unknownMode !== void 0) {
-      report("STORAGE_UNKNOWN_MODE", name, "storage", `storage "${storage.unknownMode}" is not a known mode; use one of: ${STORAGE_MODES.join(", ")}`);
+      report("STORAGE_UNKNOWN_MODE", name, "storage", `storage "${storage.unknownMode}" is not a known mode; use one of: ${STORAGE_MODES2.join(", ")}`);
       continue;
     }
     if (storage.mode === "compact") {
@@ -8825,7 +8870,7 @@ function validateStorage(concepts) {
       report("PLACEMENT_REQUIRED", name, "placement", 'a distributed concept must declare placement:: (for example placement:: "series/{slug}/"); add it');
       continue;
     }
-    const result = parsePlacement(storage.placement, { hasContainer: storage.container !== void 0 });
+    const result = parsePlacement2(storage.placement, { hasContainer: storage.container !== void 0 });
     if (!result.ok) {
       report("PLACEMENT_INVALID", name, "placement", `${result.message}; fix the template`);
       continue;
@@ -8911,11 +8956,11 @@ function validateStorage(concepts) {
   }
   return diagnostics;
 }
-var STORAGE_MODES, LITERAL_RE, RESERVED_LITERALS, SLUG_TOKEN, CONTAINER_TOKEN;
+var STORAGE_MODES2, LITERAL_RE, RESERVED_LITERALS, SLUG_TOKEN, CONTAINER_TOKEN;
 var init_storage = __esm({
   "iNNfo/packages/nn-core/dist/schema/storage.js"() {
     "use strict";
-    STORAGE_MODES = ["compact", "distributed"];
+    STORAGE_MODES2 = ["compact", "distributed"];
     LITERAL_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
     RESERVED_LITERALS = /* @__PURE__ */ new Set(["archive", "staging", "specs", "backups"]);
     SLUG_TOKEN = "{slug}";
@@ -9108,7 +9153,7 @@ function resolveNone2(key, floor, nodes, cutAt, options) {
     }
   };
 }
-function resolve4(loaded, key, strategy, options) {
+function resolve6(loaded, key, strategy, options) {
   if (strategy !== "override" && strategy !== "union" && strategy !== "none" && strategy !== "restrict") {
     return { ok: false, code: "UNSUPPORTED_STRATEGY", strategy };
   }
@@ -9134,23 +9179,23 @@ var init_resolve = __esm({
 });
 
 // iNNfo/packages/nn-core/dist/schema/writePolicy.js
-function isModelClosed(frontmatter) {
-  return frontmatter?.[MODEL_CLOSED_KEY] === true;
+function isModelClosed2(frontmatter) {
+  return frontmatter?.[MODEL_CLOSED_KEY2] === true;
 }
-function parseWritePolicy(raw) {
+function parseWritePolicy2(raw) {
   if (typeof raw !== "string")
     return void 0;
   const value = raw.trim().toLowerCase();
-  return WRITE_POLICIES.find((p) => p === value);
+  return WRITE_POLICIES2.find((p) => p === value);
 }
-function readWritePolicy(fields) {
-  const raw = fields[WRITE_POLICY_KEY];
+function readWritePolicy2(fields) {
+  const raw = fields[WRITE_POLICY_KEY2];
   if (raw === void 0 || raw === null || typeof raw === "string" && raw.trim() === "")
     return void 0;
-  const policy = parseWritePolicy(raw);
+  const policy = parseWritePolicy2(raw);
   return policy ? { policy } : { unknown: String(raw).trim() };
 }
-function validateWritePolicy(concepts) {
+function validateWritePolicy2(concepts) {
   const diagnostics = [];
   for (const concept of concepts) {
     const unknown = concept.writePolicy?.unknown;
@@ -9159,13 +9204,13 @@ function validateWritePolicy(concepts) {
     diagnostics.push({
       code: "WRITE_POLICY_UNKNOWN",
       severity: "error",
-      path: `Concept Definition.${concept.name}.${WRITE_POLICY_KEY}`,
-      message: `WRITE_POLICY_UNKNOWN: concept "${concept.name}" - write_policy "${unknown}" is not a known policy; use one of: ${WRITE_POLICIES.join(", ")}`
+      path: `Concept Definition.${concept.name}.${WRITE_POLICY_KEY2}`,
+      message: `WRITE_POLICY_UNKNOWN: concept "${concept.name}" - write_policy "${unknown}" is not a known policy; use one of: ${WRITE_POLICIES2.join(", ")}`
     });
   }
   return diagnostics;
 }
-function writeOperationOf(op) {
+function writeOperationOf2(op) {
   switch (op) {
     case "add_element":
     case "add_model":
@@ -9192,17 +9237,17 @@ function policyOfAllowed(allowed) {
     return "append-only";
   return "read-only";
 }
-function resolveWritePolicy(input) {
+function resolveWritePolicy2(input) {
   let base;
   let declaredBy;
   if (input.concept) {
     base = input.concept.policy ?? "read-only";
     declaredBy = "concept";
   } else if (input.blueprint !== void 0 && input.blueprint !== null && String(input.blueprint).trim() !== "") {
-    base = parseWritePolicy(input.blueprint) ?? "read-only";
+    base = parseWritePolicy2(input.blueprint) ?? "read-only";
     declaredBy = "blueprint";
   } else {
-    base = DEFAULT_WRITE_POLICY;
+    base = DEFAULT_WRITE_POLICY2;
     declaredBy = "default";
   }
   const scopes = input.scopes ?? [];
@@ -9211,13 +9256,13 @@ function resolveWritePolicy(input) {
     return { policy: base, allowed: ALLOWED[base], declaredBy, unknownScopes, explain: null };
   }
   const nodes = scopes.map((node) => {
-    if (!Object.hasOwn(node.values, WRITE_POLICY_KEY))
+    if (!Object.hasOwn(node.values, WRITE_POLICY_KEY2))
       return { ...node, isolate: false };
-    const raw = node.values[WRITE_POLICY_KEY];
-    const parsed = parseWritePolicy(raw);
+    const raw = node.values[WRITE_POLICY_KEY2];
+    const parsed = parseWritePolicy2(raw);
     if (!parsed)
       unknownScopes.push({ scope: node.id, value: String(raw) });
-    const values = { ...node.values, [WRITE_POLICY_KEY]: [...ALLOWED[parsed ?? "read-only"]] };
+    const values = { ...node.values, [WRITE_POLICY_KEY2]: [...ALLOWED[parsed ?? "read-only"]] };
     return { ...node, isolate: false, values };
   });
   const floor = {
@@ -9225,9 +9270,9 @@ function resolveWritePolicy(input) {
     kind: "floor",
     doc: null,
     isolate: false,
-    values: { [WRITE_POLICY_KEY]: [...ALLOWED[base]] }
+    values: { [WRITE_POLICY_KEY2]: [...ALLOWED[base]] }
   };
-  const folded = resolve4({ floor, nodes }, WRITE_POLICY_KEY, "restrict");
+  const folded = resolve6({ floor, nodes }, WRITE_POLICY_KEY2, "restrict");
   if (!folded.ok) {
     return { policy: "read-only", allowed: [], declaredBy, unknownScopes, explain: null };
   }
@@ -9235,8 +9280,8 @@ function resolveWritePolicy(input) {
   const policy = policyOfAllowed(allowedRaw);
   return { policy, allowed: ALLOWED[policy], declaredBy, unknownScopes, explain: folded.explain };
 }
-function writePolicyViolation(policy, op, concept) {
-  const operation = writeOperationOf(op);
+function writePolicyViolation2(policy, op, concept) {
+  const operation = writeOperationOf2(op);
   if (operation === null || ALLOWED[policy].includes(operation))
     return null;
   return {
@@ -9244,15 +9289,15 @@ function writePolicyViolation(policy, op, concept) {
     message: `WRITE_POLICY_DENIED: concept "${concept}" is ${policy}; "${op}" is a ${operation} and only ${ALLOWED[policy].length === 0 ? "no write" : ALLOWED[policy].join(", ")} is allowed`
   };
 }
-var WRITE_POLICIES, WRITE_POLICY_KEY, DEFAULT_WRITE_POLICY, MODEL_CLOSED_KEY, ALLOWED;
+var WRITE_POLICIES2, WRITE_POLICY_KEY2, DEFAULT_WRITE_POLICY2, MODEL_CLOSED_KEY2, ALLOWED;
 var init_writePolicy = __esm({
   "iNNfo/packages/nn-core/dist/schema/writePolicy.js"() {
     "use strict";
     init_resolve();
-    WRITE_POLICIES = ["mutable", "append-only", "read-only"];
-    WRITE_POLICY_KEY = "write_policy";
-    DEFAULT_WRITE_POLICY = "mutable";
-    MODEL_CLOSED_KEY = "closed";
+    WRITE_POLICIES2 = ["mutable", "append-only", "read-only"];
+    WRITE_POLICY_KEY2 = "write_policy";
+    DEFAULT_WRITE_POLICY2 = "mutable";
+    MODEL_CLOSED_KEY2 = "closed";
     ALLOWED = {
       mutable: ["add", "update", "remove"],
       "append-only": ["add"],
@@ -9267,7 +9312,7 @@ function declaredTransitionsFor2(declared2, concept, fieldName) {
     return void 0;
   return declared2.get(concept.toLowerCase())?.get(fieldName.toLowerCase());
 }
-function buildDeclaredTransitions(concepts) {
+function buildDeclaredTransitions2(concepts) {
   const out = /* @__PURE__ */ new Map();
   for (const concept of concepts) {
     if (!concept.fields)
@@ -9284,7 +9329,7 @@ function buildDeclaredTransitions(concepts) {
   }
   return out;
 }
-function parseTransitions(raw) {
+function parseTransitions2(raw) {
   let value = raw;
   if (typeof raw === "string") {
     const trimmed = raw.trim();
@@ -9315,7 +9360,7 @@ var init_transitions = __esm({
 });
 
 // iNNfo/packages/nn-core/dist/schema/extract.js
-function asString(v) {
+function asString2(v) {
   return typeof v === "string" && v.trim() !== "" ? v : void 0;
 }
 function asStringArray(v) {
@@ -9330,11 +9375,11 @@ function asNumber(v) {
     return Number(v);
   return void 0;
 }
-function asObject(v) {
+function asObject2(v) {
   return v && typeof v === "object" && !Array.isArray(v) ? v : void 0;
 }
 function cleanWikilink(v) {
-  const str3 = asString(v);
+  const str3 = asString2(v);
   if (!str3)
     return void 0;
   const trimmed = str3.trim();
@@ -9344,33 +9389,33 @@ function cleanWikilink(v) {
   }
   return trimmed !== "" ? trimmed : void 0;
 }
-function extractBlueprintSchema(parsed) {
+function extractBlueprintSchema2(parsed) {
   const concepts = [];
   const fieldsByConcept = /* @__PURE__ */ new Map();
   const globalFields = [];
-  for (const el of parsed.elements.get(CONCEPT_DEFINITION) ?? []) {
+  for (const el of parsed.elements.get(CONCEPT_DEFINITION2) ?? []) {
     const parent = cleanWikilink(el.fields["parent"]);
     const concept = {
       name: el.name,
       parent,
-      type: normalizeConceptType(asString(el.fields["type"]) ?? "text"),
-      icon: asString(el.fields["icon"]),
-      color: asString(el.fields["color"]),
+      type: normalizeConceptType2(asString2(el.fields["type"]) ?? "text"),
+      icon: asString2(el.fields["icon"]),
+      color: asString2(el.fields["color"]),
       weight: asNumber(el.fields["weight"])
     };
-    const conceptDescription = asString(el.fields["description"]);
+    const conceptDescription = asString2(el.fields["description"]);
     if (conceptDescription)
       concept.description = conceptDescription;
-    const storage = readStorage(el.fields);
+    const storage = readStorage2(el.fields);
     if (storage)
       concept.storage = storage;
-    const writePolicy = readWritePolicy(el.fields);
+    const writePolicy = readWritePolicy2(el.fields);
     if (writePolicy)
       concept.writePolicy = writePolicy;
     concepts.push(concept);
     fieldsByConcept.set(concept.name, []);
   }
-  for (const el of parsed.elements.get(FIELD_DEFINITION) ?? []) {
+  for (const el of parsed.elements.get(FIELD_DEFINITION2) ?? []) {
     const rawConcept = el.fields["concept"];
     let scope = "concept";
     let targets;
@@ -9394,13 +9439,13 @@ function extractBlueprintSchema(parsed) {
     }
     if (!owner && !targets && scope !== "*")
       continue;
-    const targetBlueprint = asString(el.fields["target_blueprint"]);
+    const targetBlueprint = asString2(el.fields["target_blueprint"]);
     const multiple = el.fields["multiple"] === true || el.fields["multiple"] === "true";
-    const widget = asString(el.fields["widget"]);
-    const widgetConfig = asObject(el.fields["widget_config"]);
+    const widget = asString2(el.fields["widget"]);
+    const widgetConfig = asObject2(el.fields["widget_config"]);
     const field = {
       name: el.name,
-      type: normalizeFieldType(asString(el.fields["type"]) ?? "string"),
+      type: normalizeFieldType2(asString2(el.fields["type"]) ?? "string"),
       options: asStringArray(el.fields["options"]),
       target_concepts: asStringArray(el.fields["target_concepts"]),
       target_blueprint: targetBlueprint,
@@ -9412,13 +9457,13 @@ function extractBlueprintSchema(parsed) {
       field.widget = widget;
     if (widgetConfig)
       field.widgetConfig = widgetConfig;
-    const fieldDescription = asString(el.fields["description"]);
+    const fieldDescription = asString2(el.fields["description"]);
     if (fieldDescription)
       field.description = fieldDescription;
-    const optionsFrom = asString(el.fields["options_from"]);
+    const optionsFrom = asString2(el.fields["options_from"]);
     if (optionsFrom)
       field.options_from = optionsFrom;
-    const transitions = parseTransitions(el.fields["transitions"]);
+    const transitions = parseTransitions2(el.fields["transitions"]);
     if (transitions)
       field.transitions = transitions;
     if (scope === "concept" && owner) {
@@ -9441,23 +9486,23 @@ function extractBlueprintSchema(parsed) {
     if (fields && fields.length > 0)
       concept.fields = fields;
   }
-  const matrices = (parsed.elements.get(MATRIX_DEFINITION) ?? []).map((el) => {
+  const matrices = (parsed.elements.get(MATRIX_DEFINITION2) ?? []).map((el) => {
     const decl = {
       name: el.name,
-      source: asString(el.fields["source"]) ?? "",
-      target: asString(el.fields["target"]) ?? "",
-      params: asString(el.fields["params"]) ?? ""
+      source: asString2(el.fields["source"]) ?? "",
+      target: asString2(el.fields["target"]) ?? "",
+      params: asString2(el.fields["params"]) ?? ""
     };
     const values = asStringArray(el.fields["values"]);
     if (values)
       decl.values = values;
-    const widget = asString(el.fields["widget"]);
+    const widget = asString2(el.fields["widget"]);
     if (widget)
       decl.widgetType = widget;
-    const widgetConfig = asObject(el.fields["widget_config"]);
+    const widgetConfig = asObject2(el.fields["widget_config"]);
     if (widgetConfig)
       decl.widgetConfig = widgetConfig;
-    const description = asString(el.fields["description"]);
+    const description = asString2(el.fields["description"]);
     if (description)
       decl.description = description;
     return decl;
@@ -9484,7 +9529,7 @@ function extractBlueprintSchema(parsed) {
   }
   return result;
 }
-var CONCEPT_DEFINITION, FIELD_DEFINITION, MATRIX_DEFINITION;
+var CONCEPT_DEFINITION2, FIELD_DEFINITION2, MATRIX_DEFINITION2;
 var init_extract = __esm({
   "iNNfo/packages/nn-core/dist/schema/extract.js"() {
     "use strict";
@@ -9493,9 +9538,9 @@ var init_extract = __esm({
     init_storage();
     init_writePolicy();
     init_transitions();
-    CONCEPT_DEFINITION = "Concept Definition";
-    FIELD_DEFINITION = "Field Definition";
-    MATRIX_DEFINITION = "Matrix Definition";
+    CONCEPT_DEFINITION2 = "Concept Definition";
+    FIELD_DEFINITION2 = "Field Definition";
+    MATRIX_DEFINITION2 = "Matrix Definition";
   }
 });
 
@@ -9527,10 +9572,10 @@ function canonicalValue2(v, key) {
     return v.trim();
   return v;
 }
-function canonicalizeDefinition(def) {
+function canonicalizeDefinition2(def) {
   return JSON.stringify(canonicalValue2(def));
 }
-function applyAliasToSchema(schema, alias) {
+function applyAliasToSchema2(schema, alias) {
   if (!alias || !alias.concepts && !alias.fields) {
     return schema;
   }
@@ -9628,7 +9673,7 @@ function expandFieldTargets(concepts, globalFields, sourceLabel, errors, provena
         const key = gf.field.name.toLowerCase();
         const prior = provenance.starField.get(key);
         if (prior) {
-          if (canonicalizeDefinition(prior.def) !== canonicalizeDefinition(gf.field)) {
+          if (canonicalizeDefinition2(prior.def) !== canonicalizeDefinition2(gf.field)) {
             errors.push({
               path: `includes.Field.${gf.field.name}`,
               message: `[COMPOSITION_COLLISION] Field Definition "${gf.field.name}" with concept:: * collision detected between included templates "${prior.source}" and "${sourceLabel}". Use frontmatter \`alias\` to resolve collisions.`,
@@ -9677,7 +9722,7 @@ function mergeDefinition(incoming, incomingSource, kindLabel, seen, target, erro
   const key = incoming.name.toLowerCase();
   const prior = seen.get(key);
   if (prior) {
-    if (canonicalizeDefinition(prior.def) !== canonicalizeDefinition(incoming)) {
+    if (canonicalizeDefinition2(prior.def) !== canonicalizeDefinition2(incoming)) {
       if (!isHost && prior.source !== incomingSource) {
         errors.push({
           path: `includes.${kindLabel}.${incoming.name}`,
@@ -9733,9 +9778,9 @@ function mergeSchemaInto(acc, incoming, incomingSource, provenance, errors, isHo
     }
   }
 }
-function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__PURE__ */ new Set(), _depth = 0, _provenance) {
+function resolveBlueprintSchema2(templateContent, resolveInclude, _seen = /* @__PURE__ */ new Set(), _depth = 0, _provenance) {
   const parsed = parseKnowledge2(templateContent);
-  const local = extractBlueprintSchema(parsed);
+  const local = extractBlueprintSchema2(parsed);
   const includes = parsed.frontmatter?.includes ?? [];
   const selfLabel = String(parsed.frontmatter?.title ?? "this template");
   const errors = [];
@@ -9754,7 +9799,7 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
     }
     attachDeclaredBy(local, provenance, declMetaOf(parsed.frontmatter, selfLabel));
     if (_depth === 0 && includes.length === 0) {
-      errors.push(...validateStorage(local.concepts), ...validateWritePolicy(local.concepts));
+      errors.push(...validateStorage2(local.concepts), ...validateWritePolicy2(local.concepts));
     }
     return { schema: local, errors };
   }
@@ -9790,9 +9835,9 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
       });
       continue;
     }
-    const nested = resolveBlueprintSchema(content, resolveInclude, /* @__PURE__ */ new Set([..._seen, key]), _depth + 1, provenance);
+    const nested = resolveBlueprintSchema2(content, resolveInclude, /* @__PURE__ */ new Set([..._seen, key]), _depth + 1, provenance);
     errors.push(...nested.errors);
-    const aliasedSchema = ref.alias ? applyAliasToSchema(nested.schema, ref.alias) : nested.schema;
+    const aliasedSchema = ref.alias ? applyAliasToSchema2(nested.schema, ref.alias) : nested.schema;
     const includedLabel = String(parseKnowledge2(content).frontmatter?.title ?? ref.name);
     provenance.meta.set(includedLabel, declMetaOf(parseKnowledge2(content).frontmatter, includedLabel, ref.url || ref.name));
     mergeSchemaInto(base, aliasedSchema, includedLabel, provenance, errors, false);
@@ -9827,7 +9872,7 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
   if (_depth === 0) {
     attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel));
     if (!errors.some((e) => e.path.startsWith("includes.") && /could not be resolved/.test(e.message))) {
-      errors.push(...validateStorage(base.concepts), ...validateWritePolicy(base.concepts));
+      errors.push(...validateStorage2(base.concepts), ...validateWritePolicy2(base.concepts));
     }
   }
   return { schema: base, errors };
@@ -9845,7 +9890,7 @@ var init_compose = __esm({
 });
 
 // iNNfo/packages/nn-core/dist/schema/declaredField.js
-function findDeclaredField(schema, conceptType, fieldName) {
+function findDeclaredField2(schema, conceptType, fieldName) {
   const concept = schema?.concepts.find((c) => c.name.toLowerCase() === (conceptType ?? "").toLowerCase());
   const field = concept?.fields?.find((f) => f.name.toLowerCase() === fieldName.toLowerCase());
   if (!field)
@@ -9864,7 +9909,7 @@ function valueKey(v) {
     return "";
   return String(v).trim().toLowerCase();
 }
-function validateFieldValue(def, value, path2) {
+function validateFieldValue2(def, value, path2) {
   const diagnostics = [];
   if (value === void 0 || value === null) {
     return diagnostics;
@@ -9956,13 +10001,13 @@ var init_field_values = __esm({
 });
 
 // iNNfo/packages/nn-core/dist/validator/constants.js
-var RESERVED_CONCEPT_NAMES, WIDGET_CONFIG_KEYS;
+var RESERVED_CONCEPT_NAMES2, WIDGET_CONFIG_KEYS2;
 var init_constants = __esm({
   "iNNfo/packages/nn-core/dist/validator/constants.js"() {
     "use strict";
     init_parser();
-    RESERVED_CONCEPT_NAMES = /* @__PURE__ */ new Set(["Concepts", "Elements", "Markers"]);
-    WIDGET_CONFIG_KEYS = {
+    RESERVED_CONCEPT_NAMES2 = /* @__PURE__ */ new Set(["Concepts", "Elements", "Markers"]);
+    WIDGET_CONFIG_KEYS2 = {
       scale: ["min", "max", "step", "unit"],
       set: ["max_selections"],
       cycle: [],
@@ -9973,7 +10018,7 @@ var init_constants = __esm({
 });
 
 // iNNfo/packages/nn-core/dist/schema/metaschema.js
-function checkElementsAgainstSchema(elementGroups, concepts, opts = {}) {
+function checkElementsAgainstSchema2(elementGroups, concepts, opts = {}) {
   const unknownProperty = opts.unknownProperty ?? "warning";
   const conceptByName = new Map(concepts.map((c) => [c.name.toLowerCase(), c]));
   const diagnostics = [];
@@ -10014,14 +10059,14 @@ function checkElementsAgainstSchema(elementGroups, concepts, opts = {}) {
           }
           continue;
         }
-        const fieldDiags = validateFieldValue(fieldDef, rawVal, `${def.name}.${el.name}.${key}`);
+        const fieldDiags = validateFieldValue2(fieldDef, rawVal, `${def.name}.${el.name}.${key}`);
         diagnostics.push(...fieldDiags);
       }
     }
   }
   return diagnostics;
 }
-var REQUIRED_BY_PRIMITIVE;
+var REQUIRED_BY_PRIMITIVE2;
 var init_metaschema = __esm({
   "iNNfo/packages/nn-core/dist/schema/metaschema.js"() {
     "use strict";
@@ -10030,10 +10075,10 @@ var init_metaschema = __esm({
     init_field_values();
     init_transitions();
     init_constants();
-    REQUIRED_BY_PRIMITIVE = {
-      [CONCEPT_DEFINITION]: ["type"],
-      [FIELD_DEFINITION]: ["concept", "type"],
-      [MATRIX_DEFINITION]: ["source", "target"]
+    REQUIRED_BY_PRIMITIVE2 = {
+      [CONCEPT_DEFINITION2]: ["type"],
+      [FIELD_DEFINITION2]: ["concept", "type"],
+      [MATRIX_DEFINITION2]: ["source", "target"]
     };
   }
 });
@@ -10042,19 +10087,19 @@ var init_metaschema = __esm({
 function normalizeKey(str3) {
   return str3.trim().toLowerCase().replace(/\.(md|markdown)$/i, "").replace(/_(nn|format|f)$/i, "");
 }
-function findCanonicalBlueprint(identifier) {
+function findCanonicalBlueprint2(identifier) {
   if (!identifier)
     return null;
   const rawClean = identifier.trim();
   const lower = rawClean.toLowerCase();
-  if (CANONICAL_BLUEPRINTS[lower]) {
-    return CANONICAL_BLUEPRINTS[lower];
+  if (CANONICAL_BLUEPRINTS2[lower]) {
+    return CANONICAL_BLUEPRINTS2[lower];
   }
   const normalized = normalizeKey(rawClean);
-  if (CANONICAL_BLUEPRINTS[normalized]) {
-    return CANONICAL_BLUEPRINTS[normalized];
+  if (CANONICAL_BLUEPRINTS2[normalized]) {
+    return CANONICAL_BLUEPRINTS2[normalized];
   }
-  for (const tmpl of Object.values(CANONICAL_BLUEPRINTS)) {
+  for (const tmpl of Object.values(CANONICAL_BLUEPRINTS2)) {
     if (tmpl.name.toLowerCase() === lower || normalizeKey(tmpl.name) === normalized) {
       return tmpl;
     }
@@ -10070,23 +10115,23 @@ function findCanonicalBlueprint(identifier) {
   const parentPart = urlParts.length > 1 ? urlParts[urlParts.length - 2] : "";
   if (lastPart) {
     const lastNorm = normalizeKey(lastPart);
-    if (CANONICAL_BLUEPRINTS[lastNorm]) {
-      return CANONICAL_BLUEPRINTS[lastNorm];
+    if (CANONICAL_BLUEPRINTS2[lastNorm]) {
+      return CANONICAL_BLUEPRINTS2[lastNorm];
     }
     if (parentPart) {
       const parentNorm = normalizeKey(parentPart);
-      if (CANONICAL_BLUEPRINTS[parentNorm]) {
-        return CANONICAL_BLUEPRINTS[parentNorm];
+      if (CANONICAL_BLUEPRINTS2[parentNorm]) {
+        return CANONICAL_BLUEPRINTS2[parentNorm];
       }
     }
   }
   const stemMatch = lastPart.match(/^([A-Za-z][A-Za-z0-9_-]*?)_V_\d+-\d+-\d+_NN\.md$/i);
   if (stemMatch) {
     const stemNorm = normalizeKey(stemMatch[1]);
-    if (CANONICAL_BLUEPRINTS[stemNorm]) {
-      return CANONICAL_BLUEPRINTS[stemNorm];
+    if (CANONICAL_BLUEPRINTS2[stemNorm]) {
+      return CANONICAL_BLUEPRINTS2[stemNorm];
     }
-    for (const tmpl of Object.values(CANONICAL_BLUEPRINTS)) {
+    for (const tmpl of Object.values(CANONICAL_BLUEPRINTS2)) {
       if (tmpl.aliases.some((a) => normalizeKey(a) === stemNorm)) {
         return tmpl;
       }
@@ -10094,7 +10139,7 @@ function findCanonicalBlueprint(identifier) {
   }
   return null;
 }
-var INNFO_V_0_5_0_SPEC_CONTENT, DEFINNITION_SPEC_CONTENT, PROCEDURES_SPEC_CONTENT, EXECUTIONS_SPEC_CONTENT, SOURCES_SPEC_CONTENT, ARTIFACTS_SPEC_CONTENT, SIDECAR_SPEC_CONTENT, CHANGES_SPEC_CONTENT, DOMAINN_SPEC_CONTENT, BLANK_SPEC_CONTENT, INNFO_V_0_7_0_SPEC_CONTENT, INNFO_V_0_8_0_SPEC_CONTENT, INNFO_V_0_9_0_SPEC_CONTENT, CANONICAL_BLUEPRINTS;
+var INNFO_V_0_5_0_SPEC_CONTENT, DEFINNITION_SPEC_CONTENT, PROCEDURES_SPEC_CONTENT, EXECUTIONS_SPEC_CONTENT, SOURCES_SPEC_CONTENT, ARTIFACTS_SPEC_CONTENT, SIDECAR_SPEC_CONTENT, CHANGES_SPEC_CONTENT, DOMAINN_SPEC_CONTENT, BLANK_SPEC_CONTENT, INNFO_V_0_7_0_SPEC_CONTENT, INNFO_V_0_8_0_SPEC_CONTENT, INNFO_V_0_9_0_SPEC_CONTENT, CANONICAL_BLUEPRINTS2;
 var init_canonical_registry = __esm({
   "iNNfo/packages/nn-core/dist/schema/canonical-registry.js"() {
     "use strict";
@@ -10111,7 +10156,7 @@ var init_canonical_registry = __esm({
     INNFO_V_0_7_0_SPEC_CONTENT = '---\nspec_version: "V_0-7-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"\nlevel: 1\nparent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"\ntitle: "iNNfo Meta-bluepriNNt Specification"\ndescription: "Level-1 meta-bluepriNNt defining the root primitives (Concept Definition, Field Definition, Matrix Definition), multi-concept targets, multi-valued fields, widgets, concept-level inheritance, per-concept storage declaration (compact or distributed), the unified address grammar, stable element identity via immutable slugs, and the unified NN syntax: `# NN` sections, `## NN` elements, and `key:: value` properties."\nauthor: "innV0 Team"\nstatus: "Draft"\n---\n\n> [!NOTE]\n> This is an **iNNfo document** \u2014 a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).\n\n# iNNfo Meta-bluepriNNt Specification\n\n## A concrete specification for semantic modeling with concepts, elements, fields, markers, and relationships, expressed through the unified NN syntax and a self-describing meta-bluepriNNt\n\n## Philosophy\n\niNNfo is designed around five principles:\n\n1. **Rich specs, lean models**: Specification documents (levels 0\u20132) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.\n2. **Self-describing**: Every iNNfo document is valid Markdown with YAML frontmatter and the unified `NN` syntax. No proprietary tooling required to read it.\n3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives \u2014 `Concept Definition`, `Field Definition`, and `Matrix Definition` \u2014 as ordinary elements in their body. There is no separate declaration format.\n4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system \u2014 hierarchy, evaluable matrices, graph edges, and sequences.\n5. **Stable identity via immutable slugs**: Every entity (element, concept, matrix) possesses an explicit, immutable slug identifier (`slug::`). Display names are decoupled from identity and scoped to their concept, allowing identical display names across distinct concepts. Once assigned, a slug is permanent across renames and edits.\n\n## Objectives\n\n- Define a unified, minimal syntax: `# NN <Concept>`, `## NN <Concept>: <Element>`, immutable `slug::` declarations, and `key:: value` properties.\n- Define the **Metaplantilla Nivel 1**: the root primitives that every level-2 bluepriNNt instantiates.\n- Establish immutable slugs for elements, concepts, and matrices to preserve citations and graph stability across renames (D1).\n- Support cross-concept duplicate display names while scoping sibling display names within each concept (D3).\n- Define extension-less model identity (`model_slug`) and universal `@` addressing grammar for elements, fields, and matrix cells (D4, D5).\n- Enforce slug freezing (`freeze_slugs`) on mutation and domain-wide upgrades (D19).\n- Remove the `concepts:` / `markers:` / `matrices:` frontmatter blocks from level-2 bluepriNNts; their schema is expressed as body elements.\n- Enable machine parsing, validation, and visual rendering of kNNowledge via the parent chain resolver.\n- Maintain full human readability and Git-diffability.\n- Ensure that kNNowledge files are lightweight and never duplicate specification content.\n\n## Unified Syntax\n\niNNfo uses three structural markers. The `NN` token is required and distinguishes iNNfo structure from ordinary Markdown.\n\n| Construct | Syntax | Example |\n|---|---|---|\n| Concept section | `# NN <Concept>` (H1) | `# NN Stakeholders` |\n| Element | `## NN <Concept>: <Element>` (H2) | `## NN Stakeholders: Customer` |\n| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3\u2013H6) | `### NN Layer: Title` |\n| Identity slug | `slug:: <slug>` (first property line) | `slug:: customer` |\n| Property | `key:: value` (consecutive lines) | `importance:: high` |\n\nA **Concept** is a named type declared by a bluepriNNt. A Concept section is introduced by an H1 heading `# NN <Concept>`.\n\nAn **Element** is a single instance of a Concept, declared as an H2 heading `## NN <Concept>: <Element>` within the Concept section. The `<Concept>` token names the owning concept (it MUST match the enclosing section concept for top-level H2 headings).\n\n### Hierarchical Element Headings (Level-3 Documents)\n\nLevel-3 kNNowledge documents may author child elements inline beneath their parent element using deeper Markdown headings (`### NN`, `#### NN`, up to `###### NN`), without requiring separate top-level `# NN <ChildConcept>` sections.\n\n- **Nesting Rules**: A child heading `#{3,6} NN <ChildConcept>: <Element>` attaches to the nearest shallower element heading on the heading stack. The parentage relationship (`ParentConcept -> ChildConcept`) MUST be declared as a valid direct parent-child edge in the governing bluepriNNt\'s `# NN index` (`schema.taxonomy`). Disallowed nesting is rejected by validation (`INVALID_NESTED_CONCEPT`).\n- **Parent Identity**: The child element receives `parentSlug` referencing the parent element\'s slug.\n- **Prose Separation**: Any prose body authored for the parent element belongs exclusively to the parent and concludes immediately before the child\'s heading.\n- **Backward Compatibility**: Flat H2 headings in separate `# NN <ChildConcept>` sections remain 100% valid and supported.\n\nAn **Element Slug** is declared on the line immediately following the `## NN` heading via `slug:: <slug>`. The slug MUST be lowercase kebab-case conforming to `^[a-z0-9]+(?:-[a-z0-9]+)*$`. The slug is immutable: renaming an element modifies its display name in the `## NN` heading but preserves `slug::` unchanged.\n\nA **Field** is a typed key-value property of an Element. Element properties are written on consecutive `key:: value` lines immediately after the `slug::` line (or heading), before any free-form description text.\n\n```markdown\n# NN Stakeholders\n\n## NN Stakeholders: Customer\nslug:: customer\nimportance:: high\nneeds:: [speed, accuracy]\nCustomer description text follows the properties.\n```\n\nProperty values follow a small value grammar:\n\n- Plain text \u2014 `relationship_model:: Dedicated`\n- Quoted text \u2014 `brand_name:: "Acme Inc."`\n- Numbers \u2014 `weight:: 90`\n- Booleans \u2014 `published:: true`\n- Inline arrays \u2014 `options:: [Ideation, MVP, Validation]`\n- Inline objects (JSON) \u2014 `config:: {"a": 1}`\n\nThere is exactly ONE syntax. Older documents that use the legacy `_NN` markers or\nfenced ```yaml blocks are not supported and MUST be migrated to the unified syntax.\n\n## Unified Address Grammar\n\nThere is exactly ONE grammar for pointing at a model, an element, a field, a body or a matrix cell. Every typed reference, citation, change target and tool argument uses it. A title is display text and never resolves: the title of an element can change freely without breaking a single reference.\n\n```\naddress   = model-id [ "@" unit ] / relative\nrelative  = "@" unit                      ; only inside a model document, same model\nmodel-id  = head *( "/" slug )\nhead      = 1*alnum *( ( "-" / "_" ) 1*alnum )\nslug      = 1*lower-alnum *( "-" 1*lower-alnum )\nunit      = element [ "&" ( field / "#body" ) ]\n          / slug "&" slug "&" slug        ; matrix cell: matrix & row & column\n          / "concept:" Name [ "&" field ]\n          / "matrix:" slug\n```\n\n| Target | Syntax | Resolves To |\n|---|---|---|\n| Entire model | `model-id` | The model document root |\n| Element | `model-id@element-slug` | One element instance |\n| Element field | `model-id@element-slug&field` | The value of one field |\n| Element body | `model-id@element-slug&#body` | The prose body of one element |\n| Matrix | `model-id@matrix:matrix-slug` | One matrix definition and table |\n| Matrix cell | `model-id@matrix-slug&row-slug&col-slug` | The cell at row and column |\n| Concept | `model-id@concept:Name` | One concept section; `&field` addresses a concept-level field |\n| Same model | `@element-slug` | An element of the model that contains the reference |\n\n- **Model identity.** A `model-id` is hierarchical and derived, never stored. A compact model (`kNNowledge/<stem>_NN.md`) has the stem without its `_NN` suffix as its id. An instance model (see Storage Declaration) has an id made of its container chain and its own slug, for example `villabotijos-today/intro`. The same slug under two containers is two distinct models.\n- **Reserved head.** `specs` is reserved as the head of a model id: `specs/<family>@concept:<Name>` addresses a bluepriNNt definition, not a model.\n- **Typed fields.** A field whose type is `reference`, `knowledge`, `model` or `address` holds addresses only. A relative address (`@slug`) is the canonical form inside the model that holds the element; an absolute address to the same model is not canonical.\n- **Removed forms.** A model addressed by file path, a change document addressed by heading, a title-qualified wikilink (a title, `::`, then a name inside double brackets) and a bare title are not addresses. They are rejected naming the form and the address that replaces them.\n- **Raw-file citations.** A citation of a raw file under `sources/`, and of any file that is not a model (sidecars, CSV rows, JSON pointers, plain Markdown), keeps its path grammar: `<path>.<md|csv|json>@<unit>`.\n- **Prose wikilinks.** A `[[target]]` wikilink inside Markdown prose is not a typed reference. It still resolves inside its own model by element slug first, then by display name, and a display name shared by elements of different concepts is rejected as ambiguous (`AMBIGUOUS_ELEMENT_NAME`); qualify it by using the element\'s `slug`.\n- **Resolution.** An address resolves exactly or not at all. An unresolved address reports the candidate model ids that share its last segment, and a stale address names its recorded successor when the history holds one.\n\n## Root Primitives (Metaplantilla Nivel 1)\n\nA level-2 **bluepriNNt** is an iNNfo document (level 2) that instantiates the root primitives. Each primitive is a reserved Concept name whose Elements carry the schema of the bluepriNNt.\n\n| Primitive | Reserved Concept | Purpose | Instantiation |\n|---|---|---|---|\n| `Concept Definition` | `# NN Concept Definition` | Declares one Concept of the bluepriNNt | `## NN Concept Definition: <Name>` |\n| `Field Definition` | `# NN Field Definition` | Declares one typed Field of a Concept | `## NN Field Definition: <Name>` |\n| `Matrix Definition` | `# NN Matrix Definition` | Declares one evaluable Matrix | `## NN Matrix Definition: <Name>` |\n\n### Concept Definition\n\nDeclares a Concept. The Element name is the Concept name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `type` | `text` \\| `category` \\| `weight` \\| `list` \\| `steps` \\| `sequence` \\| `knowledge` \\| `model` | Representation of the Concept (required) |\n| `icon` | string | Lucide icon identifier |\n| `color` | string | Theme color |\n| `weight` | number | Display priority (higher = more prominent) |\n| `storage` | `compact` \\| `distributed` | Where the instances of the Concept live. Absent means `compact` |\n| `container` | string | Name of the distributed Concept an instance is stored under. Only for `storage:: distributed` |\n| `placement` | string | Folder template of an instance model. Required for `storage:: distributed`, forbidden otherwise |\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Stakeholders\nslug:: stakeholders\nicon:: users\ntype:: weight\ncolor:: blue\nweight:: 80\n```\n\n#### Storage Declaration\n\nA Concept declares where its instances live. The declaration is per Concept, so one bluepriNNt MAY mix both forms, and it is the only source of truth: no tool infers storage from the shape of a folder.\n\n- `storage:: compact` (the default when the property is absent): the instances are elements of one kNNowledge model.\n- `storage:: distributed`: each instance is the root of its own kNNowledge model, called an **instance model**. The child Concepts of a distributed Concept remain elements of that instance model.\n\n`placement::` is a POSIX path relative to the domaiNN root, ending in `/`. It is made of kebab-case literal segments, exactly one `{slug}` token (the instance slug) and, only when `container::` is declared, `{container}` as the first segment (it expands to the container instance\'s root folder, so containment is physical nesting). A placement MUST NOT contain `..` or a `.`-prefixed segment, MUST NOT use the literals `archive`, `staging`, `specs`, `backups` or `kNNowledge`, and MUST NOT begin with the literal `sources`. A literal after `{slug}` is allowed (`proyectos/{slug}/models/`). The container of a distributed Concept MUST itself be a distributed Concept of the same bluepriNNt, and the chain of containers MUST NOT loop. Two placements of one bluepriNNt MUST NOT be able to match the same folder.\n\n```markdown\n## NN Concept Definition: Series\nslug:: series\ntype:: list\nstorage:: distributed\nplacement:: "series/{slug}/"\n\n## NN Concept Definition: Video\nslug:: video\ntype:: list\nstorage:: distributed\ncontainer:: Series\nplacement:: "{container}/assets/{slug}/"\n```\n\nStorage composes like any other Concept property: a bluepriNNt that `includes` another inherits its declarations unchanged. The declaration changes neither the scope chain nor the way values are inherited.\n\n### Field Definition\n\nDeclares a typed Field of a Concept. The Element name is the Field name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `concept` | string or array | Name of the owning Concept Definition, list of Concepts, or `*` for all non-text concepts (required) |\n| `type` | `string` \\| `number` \\| `boolean` \\| `select` \\| `reference` \\| `markdown_inline` \\| `markdown_file` \\| `image` \\| `file` \\| `video` \\| `audio` \\| `url` \\| `knowledge` \\| `model` \\| `address` \\| `citation` | Field type (required) |\n| `multiple` | boolean | Multi-valued field flag (allowed only on `type:: select`) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Field interaction widget |\n| `widget_config` | object | Widget configuration parameters (JSON object) |\n| `options` | array | Allowed values for `select` fields |\n| `target_concepts` | array | Target concepts for `reference` fields |\n| `description` | string | Human-readable explanation |\n| `target_blueprint` | string | Required bluepriNNt name or URL for fields of type knowledge |\n\n```markdown\n# NN Field Definition\n\n## NN Field Definition: status\nconcept:: Stakeholders\ntype:: select\noptions:: [Ideation, MVP, Validation]\n\n## NN Field Definition: tags\nconcept:: *\ntype:: select\nmultiple:: true\n```\n\n**Reference Fields (`type:: reference`).** Property values for fields declared with `type:: reference` MUST be formatted using WikiLink syntax `[[Target Element]]` (e.g. `location:: [[Sal\xF3n-Comedor]]`). Bare string values without WikiLink delimiters are not parsed as active element-to-element graph references.\n\n**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document\'s `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges \u2014 a diamond is not a cycle.\n\n**Citation Fields (`type:: citation`).** A Field declared `type:: citation` is RESERVED for the changes collection: the ONE allowed citation is `changes.evidence`, the provenance of an applied change. A kNNowledge document MUST NOT declare its own citation Field, and MUST NOT write the reserved `sources::`/`source::` property: a unit declares no provenance of its own, because its history, origin and drift are derived from the applied changes. The fields `type` may take are otherwise unchanged; `address` remains valid everywhere.\n\n**Reserved `sources::`.** `sources::` (and its singular `source::`) is reserved and banned on L3. A kNNowledge document that carries it is INVALID (`SOURCES_FIELD_BANNED`); a document that declares a `type:: citation` field is INVALID (`CITATION_FIELD_BANNED`). Evidence lives in the change that set the value, never in the model.\n\n**Address Fields (`type:: address`).** A Field declared `type:: address` holds one structural address `<target>@<unit>`: `<target>` is a workspace-relative path or a `knowledge_slug`; `<unit>` is `## Heading`, `RowID&col`, `/json/pointer`, `element-slug`, `element-slug&field`, or `matrix&row&col`. Its value MUST resolve to an existing unit; a dangling address is an **error**. `address` is the base of the address grammar: `citation` is an `address` that additionally asserts derivation (evidence), and `knowledge` is an `address` that is traversed. All three share the same parser.\n\n**Qualified Cross-Knowledge References.** A `reference` or `knowledge` Field MAY target an Element in another kNNowledge document in the same domaiNN using the qualified form `[[Document Title :: Element Name]]` or `[[model_slug@element-slug]]`.\n\n### Matrix Definition\n\nDeclares an evaluable Matrix. The Element name is the Matrix name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `source` | string | Source Concept (rows) \u2014 required |\n| `target` | string | Target Concept or reserved pseudo-Concept (columns) \u2014 required |\n| `values` | array | Allowed cell values (empty cell `-` and boolean marker `X` are always accepted) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Cell interaction widget |\n| `widget_config` | object | Widget-specific configuration \u2014 see Widget Configuration |\n| `description` | string | Human-readable explanation |\n\n```markdown\n# NN Matrix Definition\n\n## NN Matrix Definition: problems-value propositions matrix\nslug:: problems-value-propositions\nsource:: Problems\ntarget:: Value propositions\nwidget:: set\nvalues:: [Max, Very High, High]\n```\n\n### Widget Configuration\n\n`widget_config` is an OPTIONAL inline JSON object that parameterizes the cell\ninteraction widget. It MUST be valid JSON on a single line.\n\n| Widget | Key | Type | Default | Description |\n|---|---|---|---|---|\n| `scale` | `min` | number | `0` | Minimum numeric score |\n| | `max` | number | `100` | Maximum numeric score |\n| | `step` | number | `1` | Step increment |\n| | `unit` | string | `""` | Optional display suffix (e.g. `"%"` or `"pts"`) |\n| `set` | `max_selections` | number | `undefined` | Maximum number of simultaneous selections |\n| `cycle` | (none) | | | Cycle through values in order |\n| `boolean` | `true_label` | string | `"X"` | Display text when true |\n| | `false_label` | string | `"-"` | Display text when false |\n| `text` | `max_length` | number | `200` | Character limit for cell input |\n\n### Free Matrices\n\nAn evaluable relationship between two domain Concepts (e.g. `Problems` \xD7 `Value propositions`).\n\n```markdown\n# NN matrices: problems-value propositions matrix\n\n| Problems | Solution A | Solution B |\n|---|---|---|\n| High latency | Max | High |\n| Data loss | Max | Very High |\n```\n\n### Relationship Types Block (Frontmatter)\n\nLevel-2 bluepriNNts MAY declare custom graph edge types in frontmatter under\n`relationship_types:`. A relationship type defines a typed directed connection\nbetween elements.\n\n```yaml\n---\nrelationship_types:\n  depends_on:\n    directed: true\n    label: "Depends on"\n    inverse: "Required by"\n    color: "#e06c75"\n    style: "dashed"\n  influences:\n    directed: true\n    label: "Influences"\n    color: "#61afef"\n    style: "solid"\n---\n```\n\nGraph edges are written in the kNNowledge document\'s element section using `->` syntax:\n\n```markdown\n## NN Work: Deploy\ndepends_on -> [[Build]]\ninfluences -> [[Monitoring]]\n```\n\n### Custom Guidance Headings in BluepriNNts\n\nLevel-2 bluepriNNts MAY include prose documentation sections after the schema definitions.\nThese sections provide human-readable guidance for authors and AI assistants filling out\nkNNowledge documents based on the bluepriNNt.\n\nTo prevent guidance text from being parsed as model elements, bluepriNNt authors MUST use\nregular Markdown headings (without the `NN` token) for guidance sections:\n\n```markdown\n# Concept Guidance Documentation\n\n## Stakeholders\n### Summary\nStakeholders are individuals, groups, or organizations that have an interest in or are affected by the system.\n\n### Identification Strategy\n1. Identify direct users who interact with the system daily.\n2. Identify decision makers who approve funding and strategy.\n3. Identify external parties subject to compliance or regulation.\n\n### Fields Reference\n- `importance`: Relative business impact (high, medium, low).\n- `needs`: Bulleted list of explicit operational requirements.\n```\n\n- Headings starting with `# NN` or `## NN` are **structural** (parsed as schema).\n- Headings starting with `#` or `##` (without `NN`) are **descriptive** (ignored by the schema parser).\n\n## Level 2 BluepriNNt Structure\n\nA level 2 bluepriNNt MUST follow this structure:\n\nFrontmatter:\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/<name>/spec_NN.md"\nlevel: 2\nparent_spec:\n  name: "iNNfo_V_0-5-0"\n  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"\ntitle: "<BluepriNNt Title>"\nblueprint_name: "<blueprint-name>"\nblueprint_version: "V_x-y-z"\nincludes:                        # OPTIONAL \u2014 additive schema composition\n  - name: "<blueprint>"\n    url: "<immutable-URL>"\nrelationship_types:              # OPTIONAL \u2014 custom graph edges\n  ...\n---\n```\n\n### Schema Composition (`includes`)\n\nA level-2 bluepriNNt MAY declare `includes:`, an array of `{name, url}` references to\npeer level-2 bluepriNNts. `includes` composes the schemas of the included bluepriNNts into\nthe including bluepriNNt additively.\n\n#### Collision Rules\n\nWhen two included bluepriNNts (or an included bluepriNNt and the including bluepriNNt) declare a\nDefinition with the same name:\n\n1. If their canonical forms are **identical**, the collision is resolved cleanly: they\n   carry a shared Definition and still compose.\n2. If their canonical forms **differ**, it is a validation ERROR that MUST name\n   both source documents and the Definition.\n\nThe **canonical form** of a Definition is its parsed body with: property order\nnormalized, surrounding whitespace in values trimmed, and set-like arrays\n(`options`, `target_concepts`) treated as order-insensitive. Every\nactual value \u2014 `type`, `source`, `target`, `values`, `weight`,\n`description`, a Concept\'s Field set, etc. \u2014 is significant. This rule applies\nacross the whole `includes` graph (transitively, depth-first, left to right); the\n`includes` cycle check is unaffected (a diamond is not a cycle).\n\nBody:\n\n```markdown\n> [!NOTE]\n> This is an **iNNfo document**...\n\n# NN index\n* [[...]]  (the blueprint\'s root concepts)\n\n# NN Concept Definition\n## NN Concept Definition: <Concept>\nslug:: <concept-slug>\nicon:: <icon>\ntype:: <type>\ncolor:: <color>\nweight:: <n>\n\n# NN Field Definition\n## NN Field Definition: <Field>\nslug:: <field-slug>\nconcept:: <Concept>\ntype:: <type>\noptions:: [...]\ntarget_concepts:: [...]\n\n# NN Matrix Definition\n## NN Matrix Definition: <Matrix>\nslug:: <matrix-slug>\nsource:: <Concept>\ntarget:: <Concept>\nvalues:: [..]\nwidget:: set\n\n# <Blueprint Name>       (prose: Philosophy, Objectives, Specification)\n# Concept Guidance Documentation   (## <Concept> with ### Summary/Description/...)\n```\n\n## Level 3 kNNowledge Structure (Lightweight)\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"\nmodel_slug: "<model-slug>"\nworkspace_id: "<workspace-id>"\nlevel: 3\nparent_spec:\n  name: "<blueprint-name>"\n  url: "<immutable-url>"\nknowledge_version: "V_x-y-z"\ntitle: "..."\n---\n\n> [!NOTE]\n> ...\n# NN index\n...\n# NN Concept\ntags:: [inherited-tag]\n\n## NN Concept: Element\nslug:: <element-slug>\nkey:: value\n...\n```\n\n## DomaiNN Structure\n\nAn iNNfo DomaiNN is a workspace directory containing one or more kNNowledge documents. The entry point is a\n`domaiNN_NN.md` (or root index) file at the DomaiNN root.\n\nStandard directory conventions:\n- `knowledge_dir`: `kNNowledge/`\n- `blueprints_dir`: `specs/bluepriNNts/`\n\n## Immutable Versioning Policy\n\n- **Published specs are frozen.** Once a specification version is released, its file is\n  never modified. Corrections or improvements require a new spec version.\n- **Migrating a kNNowledge document** to a new spec version means creating a new copy of the document\n  adapted to the new version.\n- **Parent chain resolution** always resolves to the version the document was authored\n  against.\n\n## Removed Constructs\n\nThe following are NOT part of iNNfo:\n\n- **FOLDER mode / `_F` markers** \u2014 documents are single files using `NN` markers only.\n- **Hierarchy matrices** \u2014 hierarchy is expressed only through the index block.\n- **`_FORMAT.md` filenames** \u2014 the canonical suffix is `_NN.md`.\n- **`* _NN` element bullets and fenced ```yaml property blocks** \u2014 replaced by the\n  unified `## NN` headings and `key:: value` properties.\n- **Marker Definition and item-markers matrix** \u2014 replaced by typed Field Definitions and concept-level values.\n\n## Metaschema (Self-Description)\n\nThe root primitives are described by the prose tables above **and** expressed\nmechanically, in iNNfo\'s own syntax, by the metaschema below. An application MUST\nbe able to validate any level-2 bluepriNNt by resolving this metaschema and checking\nthe bluepriNNt\'s `\u2026 Definition` elements against it.\n\n### The Metaschema\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Concept Definition\ntype:: list\n\n## NN Concept Definition: Field Definition\ntype:: list\n\n## NN Concept Definition: Matrix Definition\ntype:: list\n\n# NN Field Definition\n\n## NN Field Definition: type\nconcept:: Concept Definition\ntype:: select\noptions:: [text, category, weight, list, steps, sequence, knowledge, model]\ndescription:: Representation of the Concept (required).\n\n## NN Field Definition: icon\nconcept:: Concept Definition\ntype:: string\ndescription:: Lucide icon identifier.\n\n## NN Field Definition: color\nconcept:: Concept Definition\ntype:: string\ndescription:: Theme color.\n\n## NN Field Definition: weight\nconcept:: Concept Definition\ntype:: string\ndescription:: Display priority (higher = more prominent).\n\n## NN Field Definition: storage\nconcept:: Concept Definition\ntype:: select\noptions:: [compact, distributed]\ndescription:: Where the instances of the Concept live. Absent means compact.\n\n## NN Field Definition: container\nconcept:: Concept Definition\ntype:: string\ndescription:: Name of the distributed Concept an instance is stored under.\n\n## NN Field Definition: placement\nconcept:: Concept Definition\ntype:: string\ndescription:: Folder template of an instance model (required when storage is distributed).\n\n## NN Field Definition: concept\nconcept:: Field Definition\ntype:: string\ndescription:: Name of the owning Concept Definition, list of concepts, or * (required).\n\n## NN Field Definition: type\nconcept:: Field Definition\ntype:: select\noptions:: [string, number, boolean, select, reference, markdown_inline, markdown_file, image, file, video, audio, url, knowledge, model, address, citation]\ndescription:: Field type (required).\n\n## NN Field Definition: multiple\nconcept:: Field Definition\ntype:: boolean\ndescription:: Multi-valued field flag (allowed only on select fields).\n\n## NN Field Definition: widget\nconcept:: Field Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Field interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Field Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: options\nconcept:: Field Definition\ntype:: string\ndescription:: Allowed values for select fields (inline array).\n\n## NN Field Definition: target_concepts\nconcept:: Field Definition\ntype:: string\ndescription:: Target concepts for reference fields (inline array).\n\n## NN Field Definition: target_blueprint\nconcept:: Field Definition\ntype:: string\ndescription:: Required blueprint name or URL for fields of type knowledge or model.\n\n## NN Field Definition: description\nconcept:: Field Definition\ntype:: string\ndescription:: Human-readable explanation.\n\n## NN Field Definition: source\nconcept:: Matrix Definition\ntype:: string\ndescription:: Source Concept (rows) \u2014 required.\n\n## NN Field Definition: target\nconcept:: Matrix Definition\ntype:: string\ndescription:: Target Concept or reserved pseudo-Concept (columns) \u2014 required.\n\n## NN Field Definition: values\nconcept:: Matrix Definition\ntype:: string\ndescription:: Allowed cell values (inline array). Empty cell - and boolean marker X are always accepted.\n\n## NN Field Definition: widget\nconcept:: Matrix Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Cell interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Matrix Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: description\nconcept:: Matrix Definition\ntype:: string\ndescription:: Human-readable explanation.\n```\n\n### Bootstrap Axiom\n\nThe metaschema is written in the very syntax it constrains. Its own conformance is\nthe single irreducible axiom of the system: an application **asserts** \u2014 it does\nnot derive \u2014 that the metaschema\'s `Field Definition` elements are valid\n`Field Definition` instances. Every other conformance check in the ecosystem\n(L2 against L1, L3 against L2) is mechanical and follows from it. This mirrors MOF\nbeing defined in MOF and `Ecore.ecore` describing Ecore.\n\n## Self-Description\n\nThis document (`iNNfo_V_0-7-0_NN.md`) is itself a level 1 specification following\ndefiNNition. It declares `parent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"` and defines\nthe root primitives \u2014 plus the mechanical metaschema above \u2014 that every\nlevel-2 bluepriNNt instantiates.\n';
     INNFO_V_0_8_0_SPEC_CONTENT = '---\nspec_version: "V_0-8-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-8-0_NN.md"\nlevel: 1\nparent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"\ntitle: "iNNfo Meta-bluepriNNt Specification"\ndescription: "Level-1 meta-bluepriNNt defining the root primitives (Concept Definition, Field Definition, Matrix Definition), multi-concept targets, multi-valued fields, widgets, concept-level inheritance, per-concept storage declaration (compact or distributed), per-concept write policy (mutable, append-only or read-only), the unified address grammar, stable element identity via immutable slugs, and the unified NN syntax: `# NN` sections, `## NN` elements, and `key:: value` properties."\nauthor: "innV0 Team"\nstatus: "Draft"\n---\n\n> [!NOTE]\n> This is an **iNNfo document** \u2014 a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).\n\n# iNNfo Meta-bluepriNNt Specification\n\n## A concrete specification for semantic modeling with concepts, elements, fields, markers, and relationships, expressed through the unified NN syntax and a self-describing meta-bluepriNNt\n\n## Philosophy\n\niNNfo is designed around five principles:\n\n1. **Rich specs, lean models**: Specification documents (levels 0\u20132) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.\n2. **Self-describing**: Every iNNfo document is valid Markdown with YAML frontmatter and the unified `NN` syntax. No proprietary tooling required to read it.\n3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives \u2014 `Concept Definition`, `Field Definition`, and `Matrix Definition` \u2014 as ordinary elements in their body. There is no separate declaration format.\n4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system \u2014 hierarchy, evaluable matrices, graph edges, and sequences.\n5. **Stable identity via immutable slugs**: Every entity (element, concept, matrix) possesses an explicit, immutable slug identifier (`slug::`). Display names are decoupled from identity and scoped to their concept, allowing identical display names across distinct concepts. Once assigned, a slug is permanent across renames and edits.\n\n## Objectives\n\n- Define a unified, minimal syntax: `# NN <Concept>`, `## NN <Concept>: <Element>`, immutable `slug::` declarations, and `key:: value` properties.\n- Define the **Metaplantilla Nivel 1**: the root primitives that every level-2 bluepriNNt instantiates.\n- Establish immutable slugs for elements, concepts, and matrices to preserve citations and graph stability across renames (D1).\n- Support cross-concept duplicate display names while scoping sibling display names within each concept (D3).\n- Define extension-less model identity (`model_slug`) and universal `@` addressing grammar for elements, fields, and matrix cells (D4, D5).\n- Enforce slug freezing (`freeze_slugs`) on mutation and domain-wide upgrades (D19).\n- Remove the `concepts:` / `markers:` / `matrices:` frontmatter blocks from level-2 bluepriNNts; their schema is expressed as body elements.\n- Enable machine parsing, validation, and visual rendering of kNNowledge via the parent chain resolver.\n- Maintain full human readability and Git-diffability.\n- Ensure that kNNowledge files are lightweight and never duplicate specification content.\n\n## Unified Syntax\n\niNNfo uses three structural markers. The `NN` token is required and distinguishes iNNfo structure from ordinary Markdown.\n\n| Construct | Syntax | Example |\n|---|---|---|\n| Concept section | `# NN <Concept>` (H1) | `# NN Stakeholders` |\n| Element | `## NN <Concept>: <Element>` (H2) | `## NN Stakeholders: Customer` |\n| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3\u2013H6) | `### NN Layer: Title` |\n| Identity slug | `slug:: <slug>` (first property line) | `slug:: customer` |\n| Property | `key:: value` (consecutive lines) | `importance:: high` |\n\nA **Concept** is a named type declared by a bluepriNNt. A Concept section is introduced by an H1 heading `# NN <Concept>`.\n\nAn **Element** is a single instance of a Concept, declared as an H2 heading `## NN <Concept>: <Element>` within the Concept section. The `<Concept>` token names the owning concept (it MUST match the enclosing section concept for top-level H2 headings).\n\n### Hierarchical Element Headings (Level-3 Documents)\n\nLevel-3 kNNowledge documents may author child elements inline beneath their parent element using deeper Markdown headings (`### NN`, `#### NN`, up to `###### NN`), without requiring separate top-level `# NN <ChildConcept>` sections.\n\n- **Nesting Rules**: A child heading `#{3,6} NN <ChildConcept>: <Element>` attaches to the nearest shallower element heading on the heading stack. The parentage relationship (`ParentConcept -> ChildConcept`) MUST be declared as a valid direct parent-child edge in the governing bluepriNNt\'s `# NN index` (`schema.taxonomy`). Disallowed nesting is rejected by validation (`INVALID_NESTED_CONCEPT`).\n- **Parent Identity**: The child element receives `parentSlug` referencing the parent element\'s slug.\n- **Prose Separation**: Any prose body authored for the parent element belongs exclusively to the parent and concludes immediately before the child\'s heading.\n- **Backward Compatibility**: Flat H2 headings in separate `# NN <ChildConcept>` sections remain 100% valid and supported.\n\nAn **Element Slug** is declared on the line immediately following the `## NN` heading via `slug:: <slug>`. The slug MUST be lowercase kebab-case conforming to `^[a-z0-9]+(?:-[a-z0-9]+)*$`. The slug is immutable: renaming an element modifies its display name in the `## NN` heading but preserves `slug::` unchanged.\n\nA **Field** is a typed key-value property of an Element. Element properties are written on consecutive `key:: value` lines immediately after the `slug::` line (or heading), before any free-form description text.\n\n```markdown\n# NN Stakeholders\n\n## NN Stakeholders: Customer\nslug:: customer\nimportance:: high\nneeds:: [speed, accuracy]\nCustomer description text follows the properties.\n```\n\nProperty values follow a small value grammar:\n\n- Plain text \u2014 `relationship_model:: Dedicated`\n- Quoted text \u2014 `brand_name:: "Acme Inc."`\n- Numbers \u2014 `weight:: 90`\n- Booleans \u2014 `published:: true`\n- Inline arrays \u2014 `options:: [Ideation, MVP, Validation]`\n- Inline objects (JSON) \u2014 `config:: {"a": 1}`\n\nThere is exactly ONE syntax. Older documents that use the legacy `_NN` markers or\nfenced ```yaml blocks are not supported and MUST be migrated to the unified syntax.\n\n## Unified Address Grammar\n\nThere is exactly ONE grammar for pointing at a model, an element, a field, a body or a matrix cell. Every typed reference, citation, change target and tool argument uses it. A title is display text and never resolves: the title of an element can change freely without breaking a single reference.\n\n```\naddress   = model-id [ "@" unit ] / relative\nrelative  = "@" unit                      ; only inside a model document, same model\nmodel-id  = head *( "/" slug )\nhead      = 1*alnum *( ( "-" / "_" ) 1*alnum )\nslug      = 1*lower-alnum *( "-" 1*lower-alnum )\nunit      = element [ "&" ( field / "#body" ) ]\n          / slug "&" slug "&" slug        ; matrix cell: matrix & row & column\n          / "concept:" Name [ "&" field ]\n          / "matrix:" slug\n```\n\n| Target | Syntax | Resolves To |\n|---|---|---|\n| Entire model | `model-id` | The model document root |\n| Element | `model-id@element-slug` | One element instance |\n| Element field | `model-id@element-slug&field` | The value of one field |\n| Element body | `model-id@element-slug&#body` | The prose body of one element |\n| Matrix | `model-id@matrix:matrix-slug` | One matrix definition and table |\n| Matrix cell | `model-id@matrix-slug&row-slug&col-slug` | The cell at row and column |\n| Concept | `model-id@concept:Name` | One concept section; `&field` addresses a concept-level field |\n| Same model | `@element-slug` | An element of the model that contains the reference |\n\n- **Model identity.** A `model-id` is hierarchical and derived, never stored. A compact model (`kNNowledge/<stem>_NN.md`) has the stem without its `_NN` suffix as its id. An instance model (see Storage Declaration) has an id made of its container chain and its own slug, for example `villabotijos-today/intro`. The same slug under two containers is two distinct models.\n- **Reserved head.** `specs` is reserved as the head of a model id: `specs/<family>@concept:<Name>` addresses a bluepriNNt definition, not a model.\n- **Typed fields.** A field whose type is `reference`, `knowledge`, `model` or `address` holds addresses only. A relative address (`@slug`) is the canonical form inside the model that holds the element; an absolute address to the same model is not canonical.\n- **Removed forms.** A model addressed by file path, a change document addressed by heading, a title-qualified wikilink (a title, `::`, then a name inside double brackets) and a bare title are not addresses. They are rejected naming the form and the address that replaces them.\n- **Raw-file citations.** A citation of a raw file under `sources/`, and of any file that is not a model (sidecars, CSV rows, JSON pointers, plain Markdown), keeps its path grammar: `<path>.<md|csv|json>@<unit>`.\n- **Prose wikilinks.** A `[[target]]` wikilink inside Markdown prose is not a typed reference. It still resolves inside its own model by element slug first, then by display name, and a display name shared by elements of different concepts is rejected as ambiguous (`AMBIGUOUS_ELEMENT_NAME`); qualify it by using the element\'s `slug`.\n- **Resolution.** An address resolves exactly or not at all. An unresolved address reports the candidate model ids that share its last segment, and a stale address names its recorded successor when the history holds one.\n\n## Root Primitives (Metaplantilla Nivel 1)\n\nA level-2 **bluepriNNt** is an iNNfo document (level 2) that instantiates the root primitives. Each primitive is a reserved Concept name whose Elements carry the schema of the bluepriNNt.\n\n| Primitive | Reserved Concept | Purpose | Instantiation |\n|---|---|---|---|\n| `Concept Definition` | `# NN Concept Definition` | Declares one Concept of the bluepriNNt | `## NN Concept Definition: <Name>` |\n| `Field Definition` | `# NN Field Definition` | Declares one typed Field of a Concept | `## NN Field Definition: <Name>` |\n| `Matrix Definition` | `# NN Matrix Definition` | Declares one evaluable Matrix | `## NN Matrix Definition: <Name>` |\n\n### Concept Definition\n\nDeclares a Concept. The Element name is the Concept name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `type` | `text` \\| `category` \\| `weight` \\| `list` \\| `steps` \\| `sequence` \\| `knowledge` \\| `model` | Representation of the Concept (required) |\n| `icon` | string | Lucide icon identifier |\n| `color` | string | Theme color |\n| `weight` | number | Display priority (higher = more prominent) |\n| `storage` | `compact` \\| `distributed` | Where the instances of the Concept live. Absent means `compact` |\n| `container` | string | Name of the distributed Concept an instance is stored under. Only for `storage:: distributed` |\n| `placement` | string | Folder template of an instance model. Required for `storage:: distributed`, forbidden otherwise |\n| `write_policy` | `mutable` | `append-only` | `read-only` | Which kinds of write the instances of the Concept accept. Absent means the bluepriNNt default, else `mutable` |\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Stakeholders\nslug:: stakeholders\nicon:: users\ntype:: weight\ncolor:: blue\nweight:: 80\n```\n\n#### Storage Declaration\n\nA Concept declares where its instances live. The declaration is per Concept, so one bluepriNNt MAY mix both forms, and it is the only source of truth: no tool infers storage from the shape of a folder.\n\n- `storage:: compact` (the default when the property is absent): the instances are elements of one kNNowledge model.\n- `storage:: distributed`: each instance is the root of its own kNNowledge model, called an **instance model**. The child Concepts of a distributed Concept remain elements of that instance model.\n\n`placement::` is a POSIX path relative to the domaiNN root, ending in `/`. It is made of kebab-case literal segments, exactly one `{slug}` token (the instance slug) and, only when `container::` is declared, `{container}` as the first segment (it expands to the container instance\'s root folder, so containment is physical nesting). A placement MUST NOT contain `..` or a `.`-prefixed segment, MUST NOT use the literals `archive`, `staging`, `specs`, `backups` or `kNNowledge`, and MUST NOT begin with the literal `sources`. A literal after `{slug}` is allowed (`proyectos/{slug}/models/`). The container of a distributed Concept MUST itself be a distributed Concept of the same bluepriNNt, and the chain of containers MUST NOT loop. Two placements of one bluepriNNt MUST NOT be able to match the same folder.\n\n```markdown\n## NN Concept Definition: Series\nslug:: series\ntype:: list\nstorage:: distributed\nplacement:: "series/{slug}/"\n\n## NN Concept Definition: Video\nslug:: video\ntype:: list\nstorage:: distributed\ncontainer:: Series\nplacement:: "{container}/assets/{slug}/"\n```\n\nStorage composes like any other Concept property: a bluepriNNt that `includes` another inherits its declarations unchanged. The declaration changes neither the scope chain nor the way values are inherited.\n\n#### Write Policy\n\nA Concept declares which kinds of write its instances accept. Every write to an instance is one of three kinds: adding an instance, updating one (its fields, text, name or address) or removing one.\n\n- `write_policy:: mutable`: add, update and remove. This is the behavior of a Concept that declares nothing.\n- `write_policy:: append-only`: write once. Instances are added and a value that is still empty may be filled, but a written value is never changed or removed, nor is the instance. Suited to logs, executions and readings.\n- `write_policy:: read-only`: no write. Suited to imported snapshots.\n\nThe policy cascades. A bluepriNNt MAY declare `write_policy` in its frontmatter as the default for the Concepts that declare none, and a Concept declaration overrides that default in either direction. At kNNowledge level, the domaiNN root and its `scope: true` folders MAY declare `write_policy::` in their scope document; such a declaration only keeps or tightens the policy inherited from above (`mutable` > `append-only` > `read-only`), never loosens it, and an isolated scope does not escape it. An unknown value at any level is treated as `read-only`.\n\n```markdown\n## NN Concept Definition: Procedure Execution\nslug:: procedure-execution\ntype:: list\nstorage:: distributed\nplacement:: "executions/{slug}/"\nwrite_policy:: append-only\n```\n\nChanging a Concept\'s write policy is a change to its bluepriNNt, made like any other bluepriNNt change. A tool that writes instances MUST refuse a write the resolved policy does not allow, and MUST NOT write when it cannot read a scope document that could tighten it.\n\n### Field Definition\n\nDeclares a typed Field of a Concept. The Element name is the Field name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `concept` | string or array | Name of the owning Concept Definition, list of Concepts, or `*` for all non-text concepts (required) |\n| `type` | `string` \\| `number` \\| `boolean` \\| `select` \\| `reference` \\| `markdown_inline` \\| `markdown_file` \\| `image` \\| `file` \\| `video` \\| `audio` \\| `url` \\| `knowledge` \\| `model` \\| `address` \\| `citation` | Field type (required) |\n| `multiple` | boolean | Multi-valued field flag (allowed only on `type:: select`) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Field interaction widget |\n| `widget_config` | object | Widget configuration parameters (JSON object) |\n| `options` | array | Allowed values for `select` fields |\n| `target_concepts` | array | Target concepts for `reference` fields |\n| `description` | string | Human-readable explanation |\n| `target_blueprint` | string | Required bluepriNNt name or URL for fields of type knowledge |\n\n```markdown\n# NN Field Definition\n\n## NN Field Definition: status\nconcept:: Stakeholders\ntype:: select\noptions:: [Ideation, MVP, Validation]\n\n## NN Field Definition: tags\nconcept:: *\ntype:: select\nmultiple:: true\n```\n\n**Reference Fields (`type:: reference`).** Property values for fields declared with `type:: reference` MUST be formatted using WikiLink syntax `[[Target Element]]` (e.g. `location:: [[Sal\xF3n-Comedor]]`). Bare string values without WikiLink delimiters are not parsed as active element-to-element graph references.\n\n**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document\'s `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges \u2014 a diamond is not a cycle.\n\n**Citation Fields (`type:: citation`).** A Field declared `type:: citation` is RESERVED for the changes collection: the ONE allowed citation is `changes.evidence`, the provenance of an applied change. A kNNowledge document MUST NOT declare its own citation Field, and MUST NOT write the reserved `sources::`/`source::` property: a unit declares no provenance of its own, because its history, origin and drift are derived from the applied changes. The fields `type` may take are otherwise unchanged; `address` remains valid everywhere.\n\n**Reserved `sources::`.** `sources::` (and its singular `source::`) is reserved and banned on L3. A kNNowledge document that carries it is INVALID (`SOURCES_FIELD_BANNED`); a document that declares a `type:: citation` field is INVALID (`CITATION_FIELD_BANNED`). Evidence lives in the change that set the value, never in the model.\n\n**Address Fields (`type:: address`).** A Field declared `type:: address` holds one structural address `<target>@<unit>`: `<target>` is a workspace-relative path or a `knowledge_slug`; `<unit>` is `## Heading`, `RowID&col`, `/json/pointer`, `element-slug`, `element-slug&field`, or `matrix&row&col`. Its value MUST resolve to an existing unit; a dangling address is an **error**. `address` is the base of the address grammar: `citation` is an `address` that additionally asserts derivation (evidence), and `knowledge` is an `address` that is traversed. All three share the same parser.\n\n**Qualified Cross-Knowledge References.** A `reference` or `knowledge` Field MAY target an Element in another kNNowledge document in the same domaiNN using the qualified form `[[Document Title :: Element Name]]` or `[[model_slug@element-slug]]`.\n\n### Matrix Definition\n\nDeclares an evaluable Matrix. The Element name is the Matrix name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `source` | string | Source Concept (rows) \u2014 required |\n| `target` | string | Target Concept or reserved pseudo-Concept (columns) \u2014 required |\n| `values` | array | Allowed cell values (empty cell `-` and boolean marker `X` are always accepted) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Cell interaction widget |\n| `widget_config` | object | Widget-specific configuration \u2014 see Widget Configuration |\n| `description` | string | Human-readable explanation |\n\n```markdown\n# NN Matrix Definition\n\n## NN Matrix Definition: problems-value propositions matrix\nslug:: problems-value-propositions\nsource:: Problems\ntarget:: Value propositions\nwidget:: set\nvalues:: [Max, Very High, High]\n```\n\n### Widget Configuration\n\n`widget_config` is an OPTIONAL inline JSON object that parameterizes the cell\ninteraction widget. It MUST be valid JSON on a single line.\n\n| Widget | Key | Type | Default | Description |\n|---|---|---|---|---|\n| `scale` | `min` | number | `0` | Minimum numeric score |\n| | `max` | number | `100` | Maximum numeric score |\n| | `step` | number | `1` | Step increment |\n| | `unit` | string | `""` | Optional display suffix (e.g. `"%"` or `"pts"`) |\n| `set` | `max_selections` | number | `undefined` | Maximum number of simultaneous selections |\n| `cycle` | (none) | | | Cycle through values in order |\n| `boolean` | `true_label` | string | `"X"` | Display text when true |\n| | `false_label` | string | `"-"` | Display text when false |\n| `text` | `max_length` | number | `200` | Character limit for cell input |\n\n### Free Matrices\n\nAn evaluable relationship between two domain Concepts (e.g. `Problems` \xD7 `Value propositions`).\n\n```markdown\n# NN matrices: problems-value propositions matrix\n\n| Problems | Solution A | Solution B |\n|---|---|---|\n| High latency | Max | High |\n| Data loss | Max | Very High |\n```\n\n### Relationship Types Block (Frontmatter)\n\nLevel-2 bluepriNNts MAY declare custom graph edge types in frontmatter under\n`relationship_types:`. A relationship type defines a typed directed connection\nbetween elements.\n\n```yaml\n---\nrelationship_types:\n  depends_on:\n    directed: true\n    label: "Depends on"\n    inverse: "Required by"\n    color: "#e06c75"\n    style: "dashed"\n  influences:\n    directed: true\n    label: "Influences"\n    color: "#61afef"\n    style: "solid"\n---\n```\n\nGraph edges are written in the kNNowledge document\'s element section using `->` syntax:\n\n```markdown\n## NN Work: Deploy\ndepends_on -> [[Build]]\ninfluences -> [[Monitoring]]\n```\n\n### Custom Guidance Headings in BluepriNNts\n\nLevel-2 bluepriNNts MAY include prose documentation sections after the schema definitions.\nThese sections provide human-readable guidance for authors and AI assistants filling out\nkNNowledge documents based on the bluepriNNt.\n\nTo prevent guidance text from being parsed as model elements, bluepriNNt authors MUST use\nregular Markdown headings (without the `NN` token) for guidance sections:\n\n```markdown\n# Concept Guidance Documentation\n\n## Stakeholders\n### Summary\nStakeholders are individuals, groups, or organizations that have an interest in or are affected by the system.\n\n### Identification Strategy\n1. Identify direct users who interact with the system daily.\n2. Identify decision makers who approve funding and strategy.\n3. Identify external parties subject to compliance or regulation.\n\n### Fields Reference\n- `importance`: Relative business impact (high, medium, low).\n- `needs`: Bulleted list of explicit operational requirements.\n```\n\n- Headings starting with `# NN` or `## NN` are **structural** (parsed as schema).\n- Headings starting with `#` or `##` (without `NN`) are **descriptive** (ignored by the schema parser).\n\n## Level 2 BluepriNNt Structure\n\nA level 2 bluepriNNt MUST follow this structure:\n\nFrontmatter:\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/<name>/spec_NN.md"\nlevel: 2\nparent_spec:\n  name: "iNNfo_V_0-5-0"\n  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-8-0_NN.md"\ntitle: "<BluepriNNt Title>"\nblueprint_name: "<blueprint-name>"\nblueprint_version: "V_x-y-z"\nincludes:                        # OPTIONAL \u2014 additive schema composition\n  - name: "<blueprint>"\n    url: "<immutable-URL>"\nrelationship_types:              # OPTIONAL \u2014 custom graph edges\n  ...\n---\n```\n\n### Schema Composition (`includes`)\n\nA level-2 bluepriNNt MAY declare `includes:`, an array of `{name, url}` references to\npeer level-2 bluepriNNts. `includes` composes the schemas of the included bluepriNNts into\nthe including bluepriNNt additively.\n\n#### Collision Rules\n\nWhen two included bluepriNNts (or an included bluepriNNt and the including bluepriNNt) declare a\nDefinition with the same name:\n\n1. If their canonical forms are **identical**, the collision is resolved cleanly: they\n   carry a shared Definition and still compose.\n2. If their canonical forms **differ**, it is a validation ERROR that MUST name\n   both source documents and the Definition.\n\nThe **canonical form** of a Definition is its parsed body with: property order\nnormalized, surrounding whitespace in values trimmed, and set-like arrays\n(`options`, `target_concepts`) treated as order-insensitive. Every\nactual value \u2014 `type`, `source`, `target`, `values`, `weight`,\n`description`, a Concept\'s Field set, etc. \u2014 is significant. This rule applies\nacross the whole `includes` graph (transitively, depth-first, left to right); the\n`includes` cycle check is unaffected (a diamond is not a cycle).\n\nBody:\n\n```markdown\n> [!NOTE]\n> This is an **iNNfo document**...\n\n# NN index\n* [[...]]  (the blueprint\'s root concepts)\n\n# NN Concept Definition\n## NN Concept Definition: <Concept>\nslug:: <concept-slug>\nicon:: <icon>\ntype:: <type>\ncolor:: <color>\nweight:: <n>\n\n# NN Field Definition\n## NN Field Definition: <Field>\nslug:: <field-slug>\nconcept:: <Concept>\ntype:: <type>\noptions:: [...]\ntarget_concepts:: [...]\n\n# NN Matrix Definition\n## NN Matrix Definition: <Matrix>\nslug:: <matrix-slug>\nsource:: <Concept>\ntarget:: <Concept>\nvalues:: [..]\nwidget:: set\n\n# <Blueprint Name>       (prose: Philosophy, Objectives, Specification)\n# Concept Guidance Documentation   (## <Concept> with ### Summary/Description/...)\n```\n\n## Level 3 kNNowledge Structure (Lightweight)\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-8-0_NN.md"\nmodel_slug: "<model-slug>"\nworkspace_id: "<workspace-id>"\nlevel: 3\nparent_spec:\n  name: "<blueprint-name>"\n  url: "<immutable-url>"\nknowledge_version: "V_x-y-z"\ntitle: "..."\n---\n\n> [!NOTE]\n> ...\n# NN index\n...\n# NN Concept\ntags:: [inherited-tag]\n\n## NN Concept: Element\nslug:: <element-slug>\nkey:: value\n...\n```\n\n## DomaiNN Structure\n\nAn iNNfo DomaiNN is a workspace directory containing one or more kNNowledge documents. The entry point is a\n`domaiNN_NN.md` (or root index) file at the DomaiNN root.\n\nStandard directory conventions:\n- `knowledge_dir`: `kNNowledge/`\n- `blueprints_dir`: `specs/bluepriNNts/`\n\n## Immutable Versioning Policy\n\n- **Published specs are frozen.** Once a specification version is released, its file is\n  never modified. Corrections or improvements require a new spec version.\n- **Migrating a kNNowledge document** to a new spec version means creating a new copy of the document\n  adapted to the new version.\n- **Parent chain resolution** always resolves to the version the document was authored\n  against.\n\n## Removed Constructs\n\nThe following are NOT part of iNNfo:\n\n- **FOLDER mode / `_F` markers** \u2014 documents are single files using `NN` markers only.\n- **Hierarchy matrices** \u2014 hierarchy is expressed only through the index block.\n- **`_FORMAT.md` filenames** \u2014 the canonical suffix is `_NN.md`.\n- **`* _NN` element bullets and fenced ```yaml property blocks** \u2014 replaced by the\n  unified `## NN` headings and `key:: value` properties.\n- **Marker Definition and item-markers matrix** \u2014 replaced by typed Field Definitions and concept-level values.\n\n## Metaschema (Self-Description)\n\nThe root primitives are described by the prose tables above **and** expressed\nmechanically, in iNNfo\'s own syntax, by the metaschema below. An application MUST\nbe able to validate any level-2 bluepriNNt by resolving this metaschema and checking\nthe bluepriNNt\'s `\u2026 Definition` elements against it.\n\n### The Metaschema\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Concept Definition\ntype:: list\n\n## NN Concept Definition: Field Definition\ntype:: list\n\n## NN Concept Definition: Matrix Definition\ntype:: list\n\n# NN Field Definition\n\n## NN Field Definition: type\nconcept:: Concept Definition\ntype:: select\noptions:: [text, category, weight, list, steps, sequence, knowledge, model]\ndescription:: Representation of the Concept (required).\n\n## NN Field Definition: icon\nconcept:: Concept Definition\ntype:: string\ndescription:: Lucide icon identifier.\n\n## NN Field Definition: color\nconcept:: Concept Definition\ntype:: string\ndescription:: Theme color.\n\n## NN Field Definition: weight\nconcept:: Concept Definition\ntype:: string\ndescription:: Display priority (higher = more prominent).\n\n## NN Field Definition: storage\nconcept:: Concept Definition\ntype:: select\noptions:: [compact, distributed]\ndescription:: Where the instances of the Concept live. Absent means compact.\n\n## NN Field Definition: container\nconcept:: Concept Definition\ntype:: string\ndescription:: Name of the distributed Concept an instance is stored under.\n\n## NN Field Definition: placement\nconcept:: Concept Definition\ntype:: string\ndescription:: Folder template of an instance model (required when storage is distributed).\n\n## NN Field Definition: write_policy\nconcept:: Concept Definition\ntype:: select\noptions:: [mutable, append-only, read-only]\ndescription:: Which kinds of write the instances accept. Absent means the bluepriNNt default, else mutable.\n\n## NN Field Definition: concept\nconcept:: Field Definition\ntype:: string\ndescription:: Name of the owning Concept Definition, list of concepts, or * (required).\n\n## NN Field Definition: type\nconcept:: Field Definition\ntype:: select\noptions:: [string, number, boolean, select, reference, markdown_inline, markdown_file, image, file, video, audio, url, knowledge, model, address, citation]\ndescription:: Field type (required).\n\n## NN Field Definition: multiple\nconcept:: Field Definition\ntype:: boolean\ndescription:: Multi-valued field flag (allowed only on select fields).\n\n## NN Field Definition: widget\nconcept:: Field Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Field interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Field Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: options\nconcept:: Field Definition\ntype:: string\ndescription:: Allowed values for select fields (inline array).\n\n## NN Field Definition: target_concepts\nconcept:: Field Definition\ntype:: string\ndescription:: Target concepts for reference fields (inline array).\n\n## NN Field Definition: target_blueprint\nconcept:: Field Definition\ntype:: string\ndescription:: Required blueprint name or URL for fields of type knowledge or model.\n\n## NN Field Definition: description\nconcept:: Field Definition\ntype:: string\ndescription:: Human-readable explanation.\n\n## NN Field Definition: source\nconcept:: Matrix Definition\ntype:: string\ndescription:: Source Concept (rows) \u2014 required.\n\n## NN Field Definition: target\nconcept:: Matrix Definition\ntype:: string\ndescription:: Target Concept or reserved pseudo-Concept (columns) \u2014 required.\n\n## NN Field Definition: values\nconcept:: Matrix Definition\ntype:: string\ndescription:: Allowed cell values (inline array). Empty cell - and boolean marker X are always accepted.\n\n## NN Field Definition: widget\nconcept:: Matrix Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Cell interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Matrix Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: description\nconcept:: Matrix Definition\ntype:: string\ndescription:: Human-readable explanation.\n```\n\n### Bootstrap Axiom\n\nThe metaschema is written in the very syntax it constrains. Its own conformance is\nthe single irreducible axiom of the system: an application **asserts** \u2014 it does\nnot derive \u2014 that the metaschema\'s `Field Definition` elements are valid\n`Field Definition` instances. Every other conformance check in the ecosystem\n(L2 against L1, L3 against L2) is mechanical and follows from it. This mirrors MOF\nbeing defined in MOF and `Ecore.ecore` describing Ecore.\n\n## Self-Description\n\nThis document (`iNNfo_V_0-8-0_NN.md`) is itself a level 1 specification following\ndefiNNition. It declares `parent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"` and defines\nthe root primitives \u2014 plus the mechanical metaschema above \u2014 that every\nlevel-2 bluepriNNt instantiates.\n';
     INNFO_V_0_9_0_SPEC_CONTENT = '\uFEFF---\nspec_version: "V_0-9-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"\nlevel: 1\nparent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"\ntitle: "iNNfo Meta-bluepriNNt Specification"\ndescription: "Level-1 meta-bluepriNNt defining the root primitives (Concept Definition, Field Definition, Matrix Definition), multi-concept targets, multi-valued fields, widgets, concept-level inheritance, per-concept storage declaration (compact or distributed), per-concept write policy (mutable, append-only or read-only), the unified address grammar, stable element identity via immutable slugs, and the unified NN syntax: `# NN` sections, `## NN` elements, and `key:: value` properties."\nauthor: "innV0 Team"\nstatus: "Draft"\n---\n\n> [!NOTE]\n> This is an **iNNfo document** \xE2\u20AC\u201D a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).\n\n# iNNfo Meta-bluepriNNt Specification\n\n## A concrete specification for semantic modeling with concepts, elements, fields, markers, and relationships, expressed through the unified NN syntax and a self-describing meta-bluepriNNt\n\n## Philosophy\n\niNNfo is designed around five principles:\n\n1. **Rich specs, lean models**: Specification documents (levels 0\xE2\u20AC\u201C2) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.\n2. **Self-describing**: Every iNNfo document is valid Markdown with YAML frontmatter and the unified `NN` syntax. No proprietary tooling required to read it.\n3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives \xE2\u20AC\u201D `Concept Definition`, `Field Definition`, and `Matrix Definition` \xE2\u20AC\u201D as ordinary elements in their body. There is no separate declaration format.\n4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system \xE2\u20AC\u201D hierarchy, evaluable matrices, graph edges, and sequences.\n5. **Stable identity via immutable slugs**: Every entity (element, concept, matrix) possesses an explicit, immutable slug identifier (`slug::`). Display names are decoupled from identity and scoped to their concept, allowing identical display names across distinct concepts. Once assigned, a slug is permanent across renames and edits.\n\n## Objectives\n\n- Define a unified, minimal syntax: `# NN <Concept>`, `## NN <Concept>: <Element>`, immutable `slug::` declarations, and `key:: value` properties.\n- Define the **Metaplantilla Nivel 1**: the root primitives that every level-2 bluepriNNt instantiates.\n- Establish immutable slugs for elements, concepts, and matrices to preserve citations and graph stability across renames (D1).\n- Support cross-concept duplicate display names while scoping sibling display names within each concept (D3).\n- Define extension-less model identity (`model_slug`) and universal `@` addressing grammar for elements, fields, and matrix cells (D4, D5).\n- Enforce slug freezing (`freeze_slugs`) on mutation and domain-wide upgrades (D19).\n- Remove the `concepts:` / `markers:` / `matrices:` frontmatter blocks from level-2 bluepriNNts; their schema is expressed as body elements.\n- Enable machine parsing, validation, and visual rendering of kNNowledge via the parent chain resolver.\n- Maintain full human readability and Git-diffability.\n- Ensure that kNNowledge files are lightweight and never duplicate specification content.\n\n## Unified Syntax\n\niNNfo uses three structural markers. The `NN` token is required and distinguishes iNNfo structure from ordinary Markdown.\n\n| Construct | Syntax | Example |\n|---|---|---|\n| Concept section | `# NN <Concept>` (H1) | `# NN Stakeholders` |\n| Element | `## NN <Concept>: <Element>` (H2) | `## NN Stakeholders: Customer` |\n| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3\xE2\u20AC\u201CH6) | `### NN Layer: Title` |\n| Identity slug | `slug:: <slug>` (first property line) | `slug:: customer` |\n| Property | `key:: value` (consecutive lines) | `importance:: high` |\n\nA **Concept** is a named type declared by a bluepriNNt. A Concept section is introduced by an H1 heading `# NN <Concept>`.\n\nAn **Element** is a single instance of a Concept, declared as an H2 heading `## NN <Concept>: <Element>` within the Concept section. The `<Concept>` token names the owning concept (it MUST match the enclosing section concept for top-level H2 headings).\n\n### Hierarchical Element Headings (Level-3 Documents)\n\nLevel-3 kNNowledge documents may author child elements inline beneath their parent element using deeper Markdown headings (`### NN`, `#### NN`, up to `###### NN`), without requiring separate top-level `# NN <ChildConcept>` sections.\n\n- **Nesting Rules**: A child heading `#{3,6} NN <ChildConcept>: <Element>` attaches to the nearest shallower element heading on the heading stack. The parentage relationship (`ParentConcept -> ChildConcept`) MUST be declared as a valid direct parent-child edge in the governing bluepriNNt\'s `# NN index` (`schema.taxonomy`). Disallowed nesting is rejected by validation (`INVALID_NESTED_CONCEPT`).\n- **Parent Identity**: The child element receives `parentSlug` referencing the parent element\'s slug.\n- **Prose Separation**: Any prose body authored for the parent element belongs exclusively to the parent and concludes immediately before the child\'s heading.\n- **Backward Compatibility**: Flat H2 headings in separate `# NN <ChildConcept>` sections remain 100% valid and supported.\n\nAn **Element Slug** is declared on the line immediately following the `## NN` heading via `slug:: <slug>`. The slug MUST be lowercase kebab-case conforming to `^[a-z0-9]+(?:-[a-z0-9]+)*$`. The slug is immutable: renaming an element modifies its display name in the `## NN` heading but preserves `slug::` unchanged.\n\nA **Field** is a typed key-value property of an Element. Element properties are written on consecutive `key:: value` lines immediately after the `slug::` line (or heading), before any free-form description text.\n\n```markdown\n# NN Stakeholders\n\n## NN Stakeholders: Customer\nslug:: customer\nimportance:: high\nneeds:: [speed, accuracy]\nCustomer description text follows the properties.\n```\n\nProperty values follow a small value grammar:\n\n- Plain text \xE2\u20AC\u201D `relationship_model:: Dedicated`\n- Quoted text \xE2\u20AC\u201D `brand_name:: "Acme Inc."`\n- Numbers \xE2\u20AC\u201D `weight:: 90`\n- Booleans \xE2\u20AC\u201D `published:: true`\n- Inline arrays \xE2\u20AC\u201D `options:: [Ideation, MVP, Validation]`\n- Inline objects (JSON) \xE2\u20AC\u201D `config:: {"a": 1}`\n\nThere is exactly ONE syntax. Older documents that use the legacy `_NN` markers or\nfenced ```yaml blocks are not supported and MUST be migrated to the unified syntax.\n\n## Unified Address Grammar\n\nThere is exactly ONE grammar for pointing at a model, an element, a field, a body or a matrix cell. Every typed reference, citation, change target and tool argument uses it. A title is display text and never resolves: the title of an element can change freely without breaking a single reference.\n\n```\naddress   = model-id [ "@" unit ] / relative\nrelative  = "@" unit                      ; only inside a model document, same model\nmodel-id  = head *( "/" slug )\nhead      = 1*alnum *( ( "-" / "_" ) 1*alnum )\nslug      = 1*lower-alnum *( "-" 1*lower-alnum )\nunit      = element [ "&" ( field / "#body" ) ]\n          / slug "&" slug "&" slug        ; matrix cell: matrix & row & column\n          / "concept:" Name [ "&" field ]\n          / "matrix:" slug\n```\n\n| Target | Syntax | Resolves To |\n|---|---|---|\n| Entire model | `model-id` | The model document root |\n| Element | `model-id@element-slug` | One element instance |\n| Element field | `model-id@element-slug&field` | The value of one field |\n| Element body | `model-id@element-slug&#body` | The prose body of one element |\n| Matrix | `model-id@matrix:matrix-slug` | One matrix definition and table |\n| Matrix cell | `model-id@matrix-slug&row-slug&col-slug` | The cell at row and column |\n| Concept | `model-id@concept:Name` | One concept section; `&field` addresses a concept-level field |\n| Same model | `@element-slug` | An element of the model that contains the reference |\n\n- **Model identity.** A `model-id` is hierarchical and derived, never stored. A compact model (`kNNowledge/<stem>_NN.md`) has the stem without its `_NN` suffix as its id. An instance model (see Storage Declaration) has an id made of its container chain and its own slug, for example `villabotijos-today/intro`. The same slug under two containers is two distinct models.\n- **Reserved head.** `specs` is reserved as the head of a model id: `specs/<family>@concept:<Name>` addresses a bluepriNNt definition, not a model.\n- **Typed fields.** A field whose type is `reference`, `knowledge`, `model` or `address` holds addresses only. A relative address (`@slug`) is the canonical form inside the model that holds the element; an absolute address to the same model is not canonical.\n- **Removed forms.** A model addressed by file path, a change document addressed by heading, a title-qualified wikilink (a title, `::`, then a name inside double brackets) and a bare title are not addresses. They are rejected naming the form and the address that replaces them.\n- **Raw-file citations.** A citation of a raw file under `sources/`, and of any file that is not a model (sidecars, CSV rows, JSON pointers, plain Markdown), keeps its path grammar: `<path>.<md|csv|json>@<unit>`.\n- **Prose wikilinks.** A `[[target]]` wikilink inside Markdown prose is not a typed reference. It still resolves inside its own model by element slug first, then by display name, and a display name shared by elements of different concepts is rejected as ambiguous (`AMBIGUOUS_ELEMENT_NAME`); qualify it by using the element\'s `slug`.\n- **Resolution.** An address resolves exactly or not at all. An unresolved address reports the candidate model ids that share its last segment, and a stale address names its recorded successor when the history holds one.\n\n## Root Primitives (Metaplantilla Nivel 1)\n\nA level-2 **bluepriNNt** is an iNNfo document (level 2) that instantiates the root primitives. Each primitive is a reserved Concept name whose Elements carry the schema of the bluepriNNt.\n\n| Primitive | Reserved Concept | Purpose | Instantiation |\n|---|---|---|---|\n| `Concept Definition` | `# NN Concept Definition` | Declares one Concept of the bluepriNNt | `## NN Concept Definition: <Name>` |\n| `Field Definition` | `# NN Field Definition` | Declares one typed Field of a Concept | `## NN Field Definition: <Name>` |\n| `Matrix Definition` | `# NN Matrix Definition` | Declares one evaluable Matrix | `## NN Matrix Definition: <Name>` |\n\n### Concept Definition\n\nDeclares a Concept. The Element name is the Concept name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `type` | `text` \\| `category` \\| `weight` \\| `list` \\| `steps` \\| `sequence` \\| `knowledge` \\| `model` | Representation of the Concept (required) |\n| `icon` | string | Lucide icon identifier |\n| `color` | string | Theme color |\n| `weight` | number | Display priority (higher = more prominent) |\n| `storage` | `compact` \\| `distributed` | Where the instances of the Concept live. Absent means `compact` |\n| `container` | string | Name of the distributed Concept an instance is stored under. Only for `storage:: distributed` |\n| `placement` | string | Folder template of an instance model. Required for `storage:: distributed`, forbidden otherwise |\n| `write_policy` | `mutable` | `append-only` | `read-only` | Which kinds of write the instances of the Concept accept. Absent means the bluepriNNt default, else `mutable` |\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Stakeholders\nslug:: stakeholders\nicon:: users\ntype:: weight\ncolor:: blue\nweight:: 80\n```\n\n#### Storage Declaration\n\nA Concept declares where its instances live. The declaration is per Concept, so one bluepriNNt MAY mix both forms, and it is the only source of truth: no tool infers storage from the shape of a folder.\n\n- `storage:: compact` (the default when the property is absent): the instances are elements of one kNNowledge model.\n- `storage:: distributed`: each instance is the root of its own kNNowledge model, called an **instance model**. The child Concepts of a distributed Concept remain elements of that instance model.\n\n`placement::` is a POSIX path relative to the domaiNN root, ending in `/`. It is made of kebab-case literal segments, exactly one `{slug}` token (the instance slug) and, only when `container::` is declared, `{container}` as the first segment (it expands to the container instance\'s root folder, so containment is physical nesting). A placement MUST NOT contain `..` or a `.`-prefixed segment, MUST NOT use the literals `archive`, `staging`, `specs`, `backups` or `kNNowledge`, and MUST NOT begin with the literal `sources`. A literal after `{slug}` is allowed (`proyectos/{slug}/models/`). The container of a distributed Concept MUST itself be a distributed Concept of the same bluepriNNt, and the chain of containers MUST NOT loop. Two placements of one bluepriNNt MUST NOT be able to match the same folder.\n\n```markdown\n## NN Concept Definition: Series\nslug:: series\ntype:: list\nstorage:: distributed\nplacement:: "series/{slug}/"\n\n## NN Concept Definition: Video\nslug:: video\ntype:: list\nstorage:: distributed\ncontainer:: Series\nplacement:: "{container}/assets/{slug}/"\n```\n\nStorage composes like any other Concept property: a bluepriNNt that `includes` another inherits its declarations unchanged. The declaration changes neither the scope chain nor the way values are inherited.\n\n#### Write Policy\n\nA Concept declares which kinds of write its instances accept. Every write to an instance is one of three kinds: adding an instance, updating one (its fields, text, name or address) or removing one.\n\n- `write_policy:: mutable`: add, update and remove. This is the behavior of a Concept that declares nothing.\n- `write_policy:: append-only`: write once. Instances are added and a value that is still empty may be filled, but a written value is never changed or removed, nor is the instance. Suited to logs, executions and readings.\n- `write_policy:: read-only`: no write. Suited to imported snapshots.\n\nThe policy cascades. A bluepriNNt MAY declare `write_policy` in its frontmatter as the default for the Concepts that declare none, and a Concept declaration overrides that default in either direction. At kNNowledge level, the domaiNN root and its `scope: true` folders MAY declare `write_policy::` in their scope document; such a declaration only keeps or tightens the policy inherited from above (`mutable` > `append-only` > `read-only`), never loosens it, and an isolated scope does not escape it. An unknown value at any level is treated as `read-only`.\n\n```markdown\n## NN Concept Definition: Procedure Execution\nslug:: procedure-execution\ntype:: list\nstorage:: distributed\nplacement:: "executions/{slug}/"\nwrite_policy:: append-only\n```\n\nChanging a Concept\'s write policy is a change to its bluepriNNt, made like any other bluepriNNt change. A tool that writes instances MUST refuse a write the resolved policy does not allow, and MUST NOT write when it cannot read a scope document that could tighten it.\n\n### Field Definition\n\nDeclares a typed Field of a Concept. The Element name is the Field name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `concept` | string or array | Name of the owning Concept Definition, list of Concepts, or `*` for all non-text concepts (required) |\n| `type` | `string` \\| `number` \\| `boolean` \\| `select` \\| `reference` \\| `markdown_inline` \\| `markdown_file` \\| `image` \\| `file` \\| `video` \\| `audio` \\| `url` \\| `knowledge` \\| `model` \\| `address` \\| `citation` | Field type (required) |\n| `multiple` | boolean | Multi-valued field flag (allowed only on `type:: select`) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Field interaction widget |\n| `widget_config` | object | Widget configuration parameters (JSON object) |\n| `options` | array | Allowed values for `select` fields |\n| `transitions` | object | Declared lifecycle of a `select` field: current value (`""` = unset) to the values it may move to. Every key and target is one of `options`, and every option is a key |\n| `target_concepts` | array | Target concepts for `reference` fields |\n| `description` | string | Human-readable explanation |\n| `target_blueprint` | string | Required bluepriNNt name or URL for fields of type knowledge |\n\n```markdown\n# NN Field Definition\n\n## NN Field Definition: status\nconcept:: Stakeholders\ntype:: select\noptions:: [Ideation, MVP, Validation]\ntransitions:: {"": ["Ideation"], "Ideation": ["MVP", "Validation"], "MVP": ["Validation"], "Validation": []}\n\nA `select` field MAY declare `transitions` as an inline JSON object. The declaration is normative:\nevery key MUST be `""` or one of `options`, every target MUST be one of `options`, and every option\nMUST be a key (a terminal value states `[]` instead of being omitted). At apply, a write that changes\nthe value of such a field MUST follow a declared edge (`TRANSITION_NOT_ALLOWED` otherwise); writing\nthe value the field already holds is always allowed and never checked. An `add_element` writes its\ninitial fields from `""`. Transitions are level 2 only \u2014 no cascade and no override at kNNowledge\nlevel \u2014 and they are a validity rule over new writes, never a schema for history: a model whose\nvalue was set before the declaration stays valid. A field without `transitions` accepts any option.\n\n## NN Field Definition: tags\nconcept:: *\ntype:: select\nmultiple:: true\n```\n\n**Reference Fields (`type:: reference`).** Property values for fields declared with `type:: reference` MUST be formatted using WikiLink syntax `[[Target Element]]` (e.g. `location:: [[Sal\xC3\xB3n-Comedor]]`). Bare string values without WikiLink delimiters are not parsed as active element-to-element graph references.\n\n**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document\'s `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges \xE2\u20AC\u201D a diamond is not a cycle.\n\n**Citation Fields (`type:: citation`).** A Field declared `type:: citation` is RESERVED for the changes collection: the ONE allowed citation is `changes.evidence`, the provenance of an applied change. A kNNowledge document MUST NOT declare its own citation Field, and MUST NOT write the reserved `sources::`/`source::` property: a unit declares no provenance of its own, because its history, origin and drift are derived from the applied changes. The fields `type` may take are otherwise unchanged; `address` remains valid everywhere.\n\n**Reserved `sources::`.** `sources::` (and its singular `source::`) is reserved and banned on L3. A kNNowledge document that carries it is INVALID (`SOURCES_FIELD_BANNED`); a document that declares a `type:: citation` field is INVALID (`CITATION_FIELD_BANNED`). Evidence lives in the change that set the value, never in the model.\n\n**Address Fields (`type:: address`).** A Field declared `type:: address` holds one structural address `<target>@<unit>`: `<target>` is a workspace-relative path or a `knowledge_slug`; `<unit>` is `## Heading`, `RowID&col`, `/json/pointer`, `element-slug`, `element-slug&field`, or `matrix&row&col`. Its value MUST resolve to an existing unit; a dangling address is an **error**. `address` is the base of the address grammar: `citation` is an `address` that additionally asserts derivation (evidence), and `knowledge` is an `address` that is traversed. All three share the same parser.\n\n**Qualified Cross-Knowledge References.** A `reference` or `knowledge` Field MAY target an Element in another kNNowledge document in the same domaiNN using the qualified form `[[Document Title :: Element Name]]` or `[[model_slug@element-slug]]`.\n\n### Matrix Definition\n\nDeclares an evaluable Matrix. The Element name is the Matrix name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `source` | string | Source Concept (rows) \xE2\u20AC\u201D required |\n| `target` | string | Target Concept or reserved pseudo-Concept (columns) \xE2\u20AC\u201D required |\n| `values` | array | Allowed cell values (empty cell `-` and boolean marker `X` are always accepted) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Cell interaction widget |\n| `widget_config` | object | Widget-specific configuration \xE2\u20AC\u201D see Widget Configuration |\n| `description` | string | Human-readable explanation |\n\n```markdown\n# NN Matrix Definition\n\n## NN Matrix Definition: problems-value propositions matrix\nslug:: problems-value-propositions\nsource:: Problems\ntarget:: Value propositions\nwidget:: set\nvalues:: [Max, Very High, High]\n```\n\n### Widget Configuration\n\n`widget_config` is an OPTIONAL inline JSON object that parameterizes the cell\ninteraction widget. It MUST be valid JSON on a single line.\n\n| Widget | Key | Type | Default | Description |\n|---|---|---|---|---|\n| `scale` | `min` | number | `0` | Minimum numeric score |\n| | `max` | number | `100` | Maximum numeric score |\n| | `step` | number | `1` | Step increment |\n| | `unit` | string | `""` | Optional display suffix (e.g. `"%"` or `"pts"`) |\n| `set` | `max_selections` | number | `undefined` | Maximum number of simultaneous selections |\n| `cycle` | (none) | | | Cycle through values in order |\n| `boolean` | `true_label` | string | `"X"` | Display text when true |\n| | `false_label` | string | `"-"` | Display text when false |\n| `text` | `max_length` | number | `200` | Character limit for cell input |\n\n### Free Matrices\n\nAn evaluable relationship between two domain Concepts (e.g. `Problems` \xC3\u2014 `Value propositions`).\n\n```markdown\n# NN matrices: problems-value propositions matrix\n\n| Problems | Solution A | Solution B |\n|---|---|---|\n| High latency | Max | High |\n| Data loss | Max | Very High |\n```\n\n### Relationship Types Block (Frontmatter)\n\nLevel-2 bluepriNNts MAY declare custom graph edge types in frontmatter under\n`relationship_types:`. A relationship type defines a typed directed connection\nbetween elements.\n\n```yaml\n---\nrelationship_types:\n  depends_on:\n    directed: true\n    label: "Depends on"\n    inverse: "Required by"\n    color: "#e06c75"\n    style: "dashed"\n  influences:\n    directed: true\n    label: "Influences"\n    color: "#61afef"\n    style: "solid"\n---\n```\n\nGraph edges are written in the kNNowledge document\'s element section using `->` syntax:\n\n```markdown\n## NN Work: Deploy\ndepends_on -> [[Build]]\ninfluences -> [[Monitoring]]\n```\n\n### Custom Guidance Headings in BluepriNNts\n\nLevel-2 bluepriNNts MAY include prose documentation sections after the schema definitions.\nThese sections provide human-readable guidance for authors and AI assistants filling out\nkNNowledge documents based on the bluepriNNt.\n\nTo prevent guidance text from being parsed as model elements, bluepriNNt authors MUST use\nregular Markdown headings (without the `NN` token) for guidance sections:\n\n```markdown\n# Concept Guidance Documentation\n\n## Stakeholders\n### Summary\nStakeholders are individuals, groups, or organizations that have an interest in or are affected by the system.\n\n### Identification Strategy\n1. Identify direct users who interact with the system daily.\n2. Identify decision makers who approve funding and strategy.\n3. Identify external parties subject to compliance or regulation.\n\n### Fields Reference\n- `importance`: Relative business impact (high, medium, low).\n- `needs`: Bulleted list of explicit operational requirements.\n```\n\n- Headings starting with `# NN` or `## NN` are **structural** (parsed as schema).\n- Headings starting with `#` or `##` (without `NN`) are **descriptive** (ignored by the schema parser).\n\n## Level 2 BluepriNNt Structure\n\nA level 2 bluepriNNt MUST follow this structure:\n\nFrontmatter:\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/<name>/spec_NN.md"\nlevel: 2\nparent_spec:\n  name: "iNNfo_V_0-5-0"\n  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"\ntitle: "<BluepriNNt Title>"\nblueprint_name: "<blueprint-name>"\nblueprint_version: "V_x-y-z"\nincludes:                        # OPTIONAL \xE2\u20AC\u201D additive schema composition\n  - name: "<blueprint>"\n    url: "<immutable-URL>"\nrelationship_types:              # OPTIONAL \xE2\u20AC\u201D custom graph edges\n  ...\n---\n```\n\n### Schema Composition (`includes`)\n\nA level-2 bluepriNNt MAY declare `includes:`, an array of `{name, url}` references to\npeer level-2 bluepriNNts. `includes` composes the schemas of the included bluepriNNts into\nthe including bluepriNNt additively.\n\n#### Collision Rules\n\nWhen two included bluepriNNts (or an included bluepriNNt and the including bluepriNNt) declare a\nDefinition with the same name:\n\n1. If their canonical forms are **identical**, the collision is resolved cleanly: they\n   carry a shared Definition and still compose.\n2. If their canonical forms **differ**, it is a validation ERROR that MUST name\n   both source documents and the Definition.\n\nThe **canonical form** of a Definition is its parsed body with: property order\nnormalized, surrounding whitespace in values trimmed, and set-like arrays\n(`options`, `target_concepts`) treated as order-insensitive. Every\nactual value \xE2\u20AC\u201D `type`, `source`, `target`, `values`, `weight`,\n`description`, a Concept\'s Field set, etc. \xE2\u20AC\u201D is significant. This rule applies\nacross the whole `includes` graph (transitively, depth-first, left to right); the\n`includes` cycle check is unaffected (a diamond is not a cycle).\n\nBody:\n\n```markdown\n> [!NOTE]\n> This is an **iNNfo document**...\n\n# NN index\n* [[...]]  (the blueprint\'s root concepts)\n\n# NN Concept Definition\n## NN Concept Definition: <Concept>\nslug:: <concept-slug>\nicon:: <icon>\ntype:: <type>\ncolor:: <color>\nweight:: <n>\n\n# NN Field Definition\n## NN Field Definition: <Field>\nslug:: <field-slug>\nconcept:: <Concept>\ntype:: <type>\noptions:: [...]\ntarget_concepts:: [...]\n\n# NN Matrix Definition\n## NN Matrix Definition: <Matrix>\nslug:: <matrix-slug>\nsource:: <Concept>\ntarget:: <Concept>\nvalues:: [..]\nwidget:: set\n\n# <Blueprint Name>       (prose: Philosophy, Objectives, Specification)\n# Concept Guidance Documentation   (## <Concept> with ### Summary/Description/...)\n```\n\n## Level 3 kNNowledge Structure (Lightweight)\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"\nmodel_slug: "<model-slug>"\nworkspace_id: "<workspace-id>"\nlevel: 3\nparent_spec:\n  name: "<blueprint-name>"\n  url: "<immutable-url>"\nknowledge_version: "V_x-y-z"\ntitle: "..."\n---\n\n> [!NOTE]\n> ...\n# NN index\n...\n# NN Concept\ntags:: [inherited-tag]\n\n## NN Concept: Element\nslug:: <element-slug>\nkey:: value\n...\n```\n\n## DomaiNN Structure\n\nAn iNNfo DomaiNN is a workspace directory containing one or more kNNowledge documents. The entry point is a\n`domaiNN_NN.md` (or root index) file at the DomaiNN root.\n\nStandard directory conventions:\n- `knowledge_dir`: `kNNowledge/`\n- `blueprints_dir`: `specs/bluepriNNts/`\n\n## Immutable Versioning Policy\n\n- **Published specs are frozen.** Once a specification version is released, its file is\n  never modified. Corrections or improvements require a new spec version.\n- **Migrating a kNNowledge document** to a new spec version means creating a new copy of the document\n  adapted to the new version.\n- **Parent chain resolution** always resolves to the version the document was authored\n  against.\n\n## Removed Constructs\n\nThe following are NOT part of iNNfo:\n\n- **FOLDER mode / `_F` markers** \xE2\u20AC\u201D documents are single files using `NN` markers only.\n- **Hierarchy matrices** \xE2\u20AC\u201D hierarchy is expressed only through the index block.\n- **`_FORMAT.md` filenames** \xE2\u20AC\u201D the canonical suffix is `_NN.md`.\n- **`* _NN` element bullets and fenced ```yaml property blocks** \xE2\u20AC\u201D replaced by the\n  unified `## NN` headings and `key:: value` properties.\n- **Marker Definition and item-markers matrix** \xE2\u20AC\u201D replaced by typed Field Definitions and concept-level values.\n\n## Metaschema (Self-Description)\n\nThe root primitives are described by the prose tables above **and** expressed\nmechanically, in iNNfo\'s own syntax, by the metaschema below. An application MUST\nbe able to validate any level-2 bluepriNNt by resolving this metaschema and checking\nthe bluepriNNt\'s `\xE2\u20AC\xA6 Definition` elements against it.\n\n### The Metaschema\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Concept Definition\ntype:: list\n\n## NN Concept Definition: Field Definition\ntype:: list\n\n## NN Concept Definition: Matrix Definition\ntype:: list\n\n# NN Field Definition\n\n## NN Field Definition: type\nconcept:: Concept Definition\ntype:: select\noptions:: [text, category, weight, list, steps, sequence, knowledge, model]\ndescription:: Representation of the Concept (required).\n\n## NN Field Definition: icon\nconcept:: Concept Definition\ntype:: string\ndescription:: Lucide icon identifier.\n\n## NN Field Definition: color\nconcept:: Concept Definition\ntype:: string\ndescription:: Theme color.\n\n## NN Field Definition: weight\nconcept:: Concept Definition\ntype:: string\ndescription:: Display priority (higher = more prominent).\n\n## NN Field Definition: storage\nconcept:: Concept Definition\ntype:: select\noptions:: [compact, distributed]\ndescription:: Where the instances of the Concept live. Absent means compact.\n\n## NN Field Definition: container\nconcept:: Concept Definition\ntype:: string\ndescription:: Name of the distributed Concept an instance is stored under.\n\n## NN Field Definition: placement\nconcept:: Concept Definition\ntype:: string\ndescription:: Folder template of an instance model (required when storage is distributed).\n\n## NN Field Definition: write_policy\nconcept:: Concept Definition\ntype:: select\noptions:: [mutable, append-only, read-only]\ndescription:: Which kinds of write the instances accept. Absent means the bluepriNNt default, else mutable.\n\n## NN Field Definition: concept\nconcept:: Field Definition\ntype:: string\ndescription:: Name of the owning Concept Definition, list of concepts, or * (required).\n\n## NN Field Definition: type\nconcept:: Field Definition\ntype:: select\noptions:: [string, number, boolean, select, reference, markdown_inline, markdown_file, image, file, video, audio, url, knowledge, model, address, citation]\ndescription:: Field type (required).\n\n## NN Field Definition: multiple\nconcept:: Field Definition\ntype:: boolean\ndescription:: Multi-valued field flag (allowed only on select fields).\n\n## NN Field Definition: widget\nconcept:: Field Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Field interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Field Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: options\nconcept:: Field Definition\ntype:: string\ndescription:: Allowed values for select fields (inline array).\n\n## NN Field Definition: transitions\nconcept:: Field Definition\ntype:: string\ndescription:: Declared lifecycle of a select field (inline JSON object mapping a current value \u2014 "" for unset \u2014 to the values it may move to). Every key and every target is one of options, and every option is a key. A write that changes the value must follow a declared edge; writing the value the field already holds is always allowed. Level 2 only: no cascade and no override at kNNowledge level. A field without transitions accepts any option, as before. Transitions are a validity rule, not a concurrency guard.\n\n## NN Field Definition: target_concepts\nconcept:: Field Definition\ntype:: string\ndescription:: Target concepts for reference fields (inline array).\n\n## NN Field Definition: target_blueprint\nconcept:: Field Definition\ntype:: string\ndescription:: Required blueprint name or URL for fields of type knowledge or model.\n\n## NN Field Definition: description\nconcept:: Field Definition\ntype:: string\ndescription:: Human-readable explanation.\n\n## NN Field Definition: source\nconcept:: Matrix Definition\ntype:: string\ndescription:: Source Concept (rows) \xE2\u20AC\u201D required.\n\n## NN Field Definition: target\nconcept:: Matrix Definition\ntype:: string\ndescription:: Target Concept or reserved pseudo-Concept (columns) \xE2\u20AC\u201D required.\n\n## NN Field Definition: values\nconcept:: Matrix Definition\ntype:: string\ndescription:: Allowed cell values (inline array). Empty cell - and boolean marker X are always accepted.\n\n## NN Field Definition: widget\nconcept:: Matrix Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Cell interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Matrix Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: description\nconcept:: Matrix Definition\ntype:: string\ndescription:: Human-readable explanation.\n```\n\n### Bootstrap Axiom\n\nThe metaschema is written in the very syntax it constrains. Its own conformance is\nthe single irreducible axiom of the system: an application **asserts** \xE2\u20AC\u201D it does\nnot derive \xE2\u20AC\u201D that the metaschema\'s `Field Definition` elements are valid\n`Field Definition` instances. Every other conformance check in the ecosystem\n(L2 against L1, L3 against L2) is mechanical and follows from it. This mirrors MOF\nbeing defined in MOF and `Ecore.ecore` describing Ecore.\n\n## Self-Description\n\nThis document (`iNNfo_V_0-9-0_NN.md`) is itself a level 1 specification following\ndefiNNition. It declares `parent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"` and defines\nthe root primitives \xE2\u20AC\u201D plus the mechanical metaschema above \xE2\u20AC\u201D that every\nlevel-2 bluepriNNt instantiates.\n';
-    CANONICAL_BLUEPRINTS = {
+    CANONICAL_BLUEPRINTS2 = {
       procedures: {
         name: "procedures",
         version: "V_0-7-0",
@@ -11932,7 +11977,7 @@ function checkFrontmatterInvariants(model, d) {
     }
   }
   for (const concept of fm.concepts ?? []) {
-    if (RESERVED_CONCEPT_NAMES.has(concept.name)) {
+    if (RESERVED_CONCEPT_NAMES2.has(concept.name)) {
       d.error(`frontmatter.concepts.${concept.name}`, `Reserved concept name "${concept.name}" \u2014 Concepts, Elements, and Markers are reserved pseudo-concepts and MUST NOT be declared`, {
         code: "RESERVED_CONCEPT_NAME",
         promptHint: `Rename the concept (e.g. "${concept.name}" -> "${concept.name}Catalog"); Concepts, Elements, and Markers are reserved pseudo-concepts and must not be declared as normal concepts.`
@@ -11984,7 +12029,7 @@ function mapGuidanceSources(raw, resolveInclude, seen = /* @__PURE__ */ new Set(
       }
     }
   }
-  for (const concept of extractBlueprintSchema(parsed).concepts) {
+  for (const concept of extractBlueprintSchema2(parsed).concepts) {
     sources.set(concept.name.toLowerCase(), { raw, name: concept.name });
   }
   return sources;
@@ -12052,7 +12097,7 @@ function checkElementGroups(model, templateConcepts, d) {
   return known;
 }
 function checkSchemaConformance(groups, templateConcepts, d) {
-  for (const diag of checkElementsAgainstSchema(groups, templateConcepts, {
+  for (const diag of checkElementsAgainstSchema2(groups, templateConcepts, {
     unknownProperty: "ignore"
   })) {
     d.add({ ...diag, path: `elements.${diag.path}` });
@@ -12080,7 +12125,7 @@ function checkProvenanceBan(model, schema, d, l1Version) {
         }
         if (lower === "conflicts")
           continue;
-        const declared2 = schema ? findDeclaredField(schema, concept, fieldName) : void 0;
+        const declared2 = schema ? findDeclaredField2(schema, concept, fieldName) : void 0;
         if (declared2?.type === "citation" && !(isChangesDocument && lower === "evidence")) {
           d.error(path2, `a "citation" field is banned on L3 (the only allowed citation is changes.evidence): "${fieldName}::"`, { code: "CITATION_FIELD_BANNED" });
         }
@@ -12100,7 +12145,7 @@ function checkConceptFields(model, templateConcepts, d) {
       const fieldDef = fieldByName.get(key.toLowerCase());
       if (!fieldDef)
         continue;
-      const fieldDiags = validateFieldValue(fieldDef, rawVal, `concepts.${conceptDef.name}.${key}`);
+      const fieldDiags = validateFieldValue2(fieldDef, rawVal, `concepts.${conceptDef.name}.${key}`);
       for (const diag of fieldDiags) {
         d.add(diag);
       }
@@ -12254,7 +12299,7 @@ function validateKnowledge(model, template, _formatSpec, resolveIncludeOrOptions
     const { checks: checks2, summary: summary2 } = buildReportMetadata(res2);
     return { ...res2, checks: checks2, summary: summary2 };
   }
-  const composed = resolveBlueprintSchema(template.rawContent, opts.resolveInclude);
+  const composed = resolveBlueprintSchema2(template.rawContent, opts.resolveInclude);
   for (const diag of composed.errors) {
     d.add({ ...diag, path: `parent.${diag.path}` });
   }
@@ -12462,7 +12507,7 @@ function buildRules(declarations) {
   for (const [name, storage] of declarations) {
     if (storage.mode !== "distributed" || storage.placement === void 0)
       continue;
-    const result = parsePlacement(storage.placement, {
+    const result = parsePlacement2(storage.placement, {
       hasContainer: storage.container !== void 0
     });
     if (result.ok) {
@@ -12815,7 +12860,7 @@ ${url ?? ""}`;
     const group = byIdGroups.get(id);
     return group?.length === 1 ? group[0].model : void 0;
   };
-  const resolve12 = (address, from, expect) => {
+  const resolve14 = (address, from, expect) => {
     const parsed = typeof address === "string" ? parseAddress2(address) : address;
     const text = typeof address === "string" ? address.trim() : formatAddress2(address);
     const fail3 = (code, message) => ({
@@ -12898,7 +12943,7 @@ ${url ?? ""}`;
     byId,
     collection,
     byPath: (path2) => pathMap.get(path2),
-    resolve: resolve12,
+    resolve: resolve14,
     placementFor: (concept, id, blueprint) => {
       const declared2 = lookup(blueprint);
       if (!declared2) {
@@ -13159,7 +13204,7 @@ function splitSourceFieldValue2(value) {
   const cleaned = cleanSourceItem2(s);
   return cleaned ? [cleaned] : [];
 }
-function levenshteinDistance(a, b) {
+function levenshteinDistance2(a, b) {
   const an = a.length;
   const bn = b.length;
   if (an === 0)
@@ -13984,7 +14029,7 @@ function setFieldsEntries2(change) {
     return expected === void 0 ? { field, to: value } : { field, to: value, from: expected };
   });
 }
-function addElementFieldsProblems(change) {
+function addElementFieldsProblems2(change) {
   if (change.op !== "add_element" || change.to === void 0)
     return [];
   const to = parseFieldMap(change.to, "to", "add_element");
@@ -15483,27 +15528,27 @@ function isFile2(path2) {
   }
 }
 function isDomainRoot2(dir) {
-  return isFile2((0, import_node_path6.join)(dir, ENTRYPOINT_FILENAME2));
+  return isFile2((0, import_node_path8.join)(dir, ENTRYPOINT_FILENAME2));
 }
 function findDomainRoot2(path2) {
-  let dir = (0, import_node_path6.resolve)(path2);
+  let dir = (0, import_node_path8.resolve)(path2);
   if (isFile2(dir))
-    dir = (0, import_node_path6.dirname)(dir);
+    dir = (0, import_node_path8.dirname)(dir);
   for (; ; ) {
     if (isDomainRoot2(dir))
       return dir;
-    const parent = (0, import_node_path6.dirname)(dir);
+    const parent = (0, import_node_path8.dirname)(dir);
     if (parent === dir)
       return null;
     dir = parent;
   }
 }
-var import_node_fs6, import_node_path6;
+var import_node_fs6, import_node_path8;
 var init_root = __esm({
   "iNNfo/packages/nn-core/dist/scope/root.js"() {
     "use strict";
     import_node_fs6 = require("node:fs");
-    import_node_path6 = require("node:path");
+    import_node_path8 = require("node:path");
     init_contract();
   }
 });
@@ -15552,7 +15597,7 @@ async function collectModels(dir, rootDir, candidates) {
         continue;
       if (dir === rootDir && isDomainChangesDir(entry.name))
         continue;
-      const child = (0, import_node_path7.join)(dir, entry.name);
+      const child = (0, import_node_path9.join)(dir, entry.name);
       if (isDomainRoot2(child))
         continue;
       await collectModels(child, rootDir, candidates);
@@ -15566,8 +15611,8 @@ async function collectModels(dir, rootDir, candidates) {
       continue;
     if (parseName2(entry.name).kind !== "nn")
       continue;
-    const filePath = (0, import_node_path7.join)(dir, entry.name);
-    const relPath = (0, import_node_path7.relative)(rootDir, filePath).split("\\").join("/");
+    const filePath = (0, import_node_path9.join)(dir, entry.name);
+    const relPath = (0, import_node_path9.relative)(rootDir, filePath).split("\\").join("/");
     if (isExcludedPath(relPath))
       continue;
     let frontmatter = null;
@@ -15604,12 +15649,12 @@ async function discoverDomainModels(rootDir) {
   await collectModels(rootDir, rootDir, candidates);
   return candidates.map((c) => ({ input: c.input, path: c.path, version: c.version }));
 }
-var import_promises, import_node_path7, MD_FILE_RE, IGNORED_DIRS, DOMAIN_CHANGES_DIR;
+var import_promises, import_node_path9, MD_FILE_RE, IGNORED_DIRS, DOMAIN_CHANGES_DIR;
 var init_helpers = __esm({
   "iNNfo/packages/nn-core/dist/helpers.js"() {
     "use strict";
     import_promises = require("node:fs/promises");
-    import_node_path7 = require("node:path");
+    import_node_path9 = require("node:path");
     init_parser2();
     init_domain();
     init_contract();
@@ -15652,7 +15697,7 @@ function unknownConceptMessage(conceptName, declaredNames) {
   let best;
   let bestDistance = Infinity;
   for (const name of declaredNames) {
-    const dist = levenshteinDistance(conceptName.toLowerCase(), name.toLowerCase());
+    const dist = levenshteinDistance2(conceptName.toLowerCase(), name.toLowerCase());
     if (dist < bestDistance) {
       bestDistance = dist;
       best = name;
@@ -15748,13 +15793,13 @@ function repinBlueprint(model, args) {
 }
 function closeModel(model) {
   const fm = model.frontmatter;
-  if (isModelClosed(fm)) {
+  if (isModelClosed2(fm)) {
     return {
       success: false,
-      errors: [{ path: MODEL_CLOSED_KEY, message: "MODEL_CLOSED: the model is already closed" }]
+      errors: [{ path: MODEL_CLOSED_KEY2, message: "MODEL_CLOSED: the model is already closed" }]
     };
   }
-  fm[MODEL_CLOSED_KEY] = true;
+  fm[MODEL_CLOSED_KEY2] = true;
   return { success: true };
 }
 function renameFieldKey(model, args) {
@@ -15891,7 +15936,7 @@ function addConcept(model, args) {
   if (!req.ok)
     return req.result;
   const { conceptName } = req.values;
-  if (RESERVED_CONCEPT_NAMES.has(conceptName)) {
+  if (RESERVED_CONCEPT_NAMES2.has(conceptName)) {
     return {
       success: false,
       errors: [
@@ -15902,7 +15947,7 @@ function addConcept(model, args) {
       ]
     };
   }
-  const defs = model.elements.get(CONCEPT_DEFINITION) ?? [];
+  const defs = model.elements.get(CONCEPT_DEFINITION2) ?? [];
   if (defs.some((c) => c.name.toLowerCase() === conceptName.toLowerCase())) {
     return {
       success: false,
@@ -15916,8 +15961,8 @@ function addConcept(model, args) {
     fields["color"] = args.color;
   if (args.weight !== void 0)
     fields["weight"] = args.weight;
-  defs.push({ type: CONCEPT_DEFINITION, name: conceptName, description: "", fields, markers: {} });
-  model.elements.set(CONCEPT_DEFINITION, defs);
+  defs.push({ type: CONCEPT_DEFINITION2, name: conceptName, description: "", fields, markers: {} });
+  model.elements.set(CONCEPT_DEFINITION2, defs);
   return { success: true };
 }
 function addField(model, args) {
@@ -15934,7 +15979,7 @@ function addField(model, args) {
       conceptVal = trimmed;
     }
   }
-  const defs = model.elements.get(CONCEPT_DEFINITION) ?? [];
+  const defs = model.elements.get(CONCEPT_DEFINITION2) ?? [];
   const declaredConceptNames = new Set(defs.map((c) => c.name.toLowerCase()));
   if (conceptVal === "*") {
   } else if (Array.isArray(conceptVal)) {
@@ -15954,7 +15999,7 @@ function addField(model, args) {
       };
     }
   }
-  const fds = model.elements.get(FIELD_DEFINITION) ?? [];
+  const fds = model.elements.get(FIELD_DEFINITION2) ?? [];
   const existingField = fds.find((f) => f.name.toLowerCase() === fieldName.toLowerCase() && JSON.stringify(f.fields["concept"]) === JSON.stringify(conceptVal));
   if (existingField) {
     return {
@@ -16054,7 +16099,7 @@ function addField(model, args) {
         ]
       };
     }
-    const allowed = WIDGET_CONFIG_KEYS[widget] || [];
+    const allowed = WIDGET_CONFIG_KEYS2[widget] || [];
     if (typeof cfg === "object" && cfg !== null) {
       for (const k of Object.keys(cfg)) {
         if (!allowed.includes(k)) {
@@ -16111,8 +16156,8 @@ function addField(model, args) {
   const previous = fds[fds.length - 1];
   if (previous && previous.trailingBlankLine === false)
     previous.trailingBlankLine = true;
-  fds.push({ type: FIELD_DEFINITION, name: fieldName, description: "", fields, markers: {} });
-  model.elements.set(FIELD_DEFINITION, fds);
+  fds.push({ type: FIELD_DEFINITION2, name: fieldName, description: "", fields, markers: {} });
+  model.elements.set(FIELD_DEFINITION2, fds);
   return { success: true };
 }
 function addElement(model, args, schema) {
@@ -16174,7 +16219,7 @@ function addElement(model, args, schema) {
     };
   }
   const initialTo = args.to === void 0 || args.to === null ? void 0 : typeof args.to === "string" ? args.to : JSON.stringify(args.to);
-  const toProblem = addElementFieldsProblems({ op: "add_element", to: initialTo })[0];
+  const toProblem = addElementFieldsProblems2({ op: "add_element", to: initialTo })[0];
   if (toProblem) {
     return {
       success: false,
@@ -16247,7 +16292,7 @@ function addElement(model, args, schema) {
   model.elements.set(conceptName, existingElements);
   return { success: true };
 }
-function matchesElement(e, target) {
+function matchesElement2(e, target) {
   const tLower = target.toLowerCase();
   if (e.name.toLowerCase() === tLower)
     return true;
@@ -16346,11 +16391,11 @@ function updateField(model, args, schema) {
         errors: [{ path: "", message: `Concept "${conceptName}" not found` }]
       };
     }
-    foundElement = existingElements.find((e) => matchesElement(e, elementName));
+    foundElement = existingElements.find((e) => matchesElement2(e, elementName));
     foundConcept = conceptName;
   } else {
     for (const [cName, elements] of model.elements.entries()) {
-      const el = elements.find((e) => matchesElement(e, elementName));
+      const el = elements.find((e) => matchesElement2(e, elementName));
       if (el) {
         foundElement = el;
         foundConcept = cName;
@@ -16396,7 +16441,7 @@ function writeFieldValue(foundElement, foundConcept, fieldName, val, schema) {
   }
   const coercedVal = coerceFieldValue(foundElement.fields[fieldName], parsedVal, fieldDef);
   if (fieldDef) {
-    const diags = validateFieldValue(fieldDef, coercedVal, `${foundConcept}.${fieldName}`);
+    const diags = validateFieldValue2(fieldDef, coercedVal, `${foundConcept}.${fieldName}`);
     const errors = diags.filter((d) => d.severity === "error");
     if (errors.length > 0) {
       return {
@@ -16500,7 +16545,7 @@ function updateMatrixCell(model, args, schema) {
       matrix.cells.push({ row, col, value: val });
     }
   }
-  pruneMatrixAxes(matrix);
+  pruneMatrixAxes2(matrix);
   return { success: true };
 }
 function matrixDeclOf(schema, requested, resolvedName) {
@@ -16561,7 +16606,7 @@ function removeElement(model, args) {
       cascadedCells += initialCount - matrix.cells.length;
       const axisNamesTarget = [...matrix.rows ?? [], ...matrix.cols ?? []].some(namesTarget);
       if (matrix.cells.length !== initialCount || axisNamesTarget)
-        pruneMatrixAxes(matrix);
+        pruneMatrixAxes2(matrix);
     }
   }
   return { success: true, cascadedMatrixCells: cascadedCells };
@@ -16665,10 +16710,10 @@ function updateElementText(model, args) {
         errors: [{ path: "", message: `Concept "${conceptName}" not found` }]
       };
     }
-    foundElement = existingElements.find((e) => matchesElement(e, elementName));
+    foundElement = existingElements.find((e) => matchesElement2(e, elementName));
   } else {
     for (const [, elements] of model.elements.entries()) {
-      const el = elements.find((e) => matchesElement(e, elementName));
+      const el = elements.find((e) => matchesElement2(e, elementName));
       if (el) {
         foundElement = el;
         break;
@@ -16788,7 +16833,7 @@ function updateConceptField(model, args, schema) {
       fieldDef = schema.fields.find((f) => f.name.toLowerCase() === fieldName.toLowerCase() && (!f.concept || f.concept === "*" || (Array.isArray(f.concept) ? f.concept.some((c) => c.toLowerCase() === targetConceptKey.toLowerCase()) : String(f.concept).toLowerCase() === targetConceptKey.toLowerCase())));
     }
     if (fieldDef) {
-      const diags = validateFieldValue(fieldDef, parsedVal, `${targetConceptKey}.${fieldName}`);
+      const diags = validateFieldValue2(fieldDef, parsedVal, `${targetConceptKey}.${fieldName}`);
       const errors = diags.filter((d) => d.severity === "error");
       if (errors.length > 0) {
         return {
@@ -16942,7 +16987,7 @@ function renameConcept(model, args) {
   if (!req.ok)
     return req.result;
   const { conceptName, newName } = req.values;
-  if (RESERVED_CONCEPT_NAMES.has(newName)) {
+  if (RESERVED_CONCEPT_NAMES2.has(newName)) {
     return {
       success: false,
       errors: [
@@ -16957,7 +17002,7 @@ function renameConcept(model, args) {
       success: false,
       errors: [{ path: "", message: "newName must differ from conceptName" }]
     };
-  const defs = model.elements.get(CONCEPT_DEFINITION) ?? [];
+  const defs = model.elements.get(CONCEPT_DEFINITION2) ?? [];
   const def = defs.find((c) => c.name.toLowerCase() === lowerOld);
   if (!def) {
     return {
@@ -16976,15 +17021,15 @@ function renameConcept(model, args) {
     };
   }
   def.name = newName;
-  const fds = model.elements.get(FIELD_DEFINITION) ?? [];
+  const fds = model.elements.get(FIELD_DEFINITION2) ?? [];
   for (const f of fds) {
     if (typeof f.fields["concept"] === "string" && f.fields["concept"].toLowerCase() === lowerOld) {
       f.fields["concept"] = newName;
     }
   }
   if (fds.length > 0)
-    model.elements.set(FIELD_DEFINITION, fds);
-  const mds = model.elements.get(MATRIX_DEFINITION) ?? [];
+    model.elements.set(FIELD_DEFINITION2, fds);
+  const mds = model.elements.get(MATRIX_DEFINITION2) ?? [];
   for (const m of mds) {
     if (typeof m.fields["source"] === "string" && m.fields["source"].toLowerCase() === lowerOld) {
       m.fields["source"] = newName;
@@ -16994,8 +17039,8 @@ function renameConcept(model, args) {
     }
   }
   if (mds.length > 0)
-    model.elements.set(MATRIX_DEFINITION, mds);
-  model.elements.set(CONCEPT_DEFINITION, defs);
+    model.elements.set(MATRIX_DEFINITION2, mds);
+  model.elements.set(CONCEPT_DEFINITION2, defs);
   const nodes = model.elements.get(conceptName);
   if (nodes) {
     for (const node of nodes)
@@ -17047,7 +17092,7 @@ function renameElement(model, args, schema) {
   const existingElements = model.elements.get(conceptName);
   if (!existingElements)
     return { success: false, errors: [{ path: "", message: `Concept "${conceptName}" not found` }] };
-  const element = existingElements.find((e) => matchesElement(e, elementName));
+  const element = existingElements.find((e) => matchesElement2(e, elementName));
   if (!element)
     return {
       success: false,
@@ -17138,7 +17183,7 @@ function generateIndex(model, args) {
       }
     }
   }
-  const conceptDefs = model.elements.get(CONCEPT_DEFINITION);
+  const conceptDefs = model.elements.get(CONCEPT_DEFINITION2);
   if (conceptDefs) {
     for (const cd of conceptDefs) {
       presentConcepts.add(cd.name);
@@ -17429,14 +17474,14 @@ var init_citations = __esm({
 
 // iNNfo/packages/nn-core/dist/cache-dir.js
 function defaultCacheDir2() {
-  return process.env.INNFO_CACHE_DIR ?? (0, import_node_path8.join)((0, import_node_os.tmpdir)(), "innfo-specs");
+  return process.env.INNFO_CACHE_DIR ?? (0, import_node_path10.join)((0, import_node_os.tmpdir)(), "innfo-specs");
 }
-var import_node_os, import_node_path8;
+var import_node_os, import_node_path10;
 var init_cache_dir = __esm({
   "iNNfo/packages/nn-core/dist/cache-dir.js"() {
     "use strict";
     import_node_os = require("node:os");
-    import_node_path8 = require("node:path");
+    import_node_path10 = require("node:path");
   }
 });
 
@@ -17601,44 +17646,54 @@ var init_element_history = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/dist/cognitivize/sidecar.js
+var import_yaml15, SIDECAR_SPEC_URL;
+var init_sidecar = __esm({
+  "iNNfo/packages/nn-core/dist/cognitivize/sidecar.js"() {
+    "use strict";
+    import_yaml15 = __toESM(require_dist(), 1);
+    init_contract();
+    SIDECAR_SPEC_URL = `https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/${SIDECAR_BLUEPRINT}/${SPEC_FILENAME2}`;
+  }
+});
+
 // iNNfo/packages/nn-core/dist/console/files-inventory.js
 var init_files_inventory = __esm({
   "iNNfo/packages/nn-core/dist/console/files-inventory.js"() {
     "use strict";
     init_contract();
+    init_sidecar();
   }
 });
 
 // iNNfo/packages/nn-core/dist/console/fs-source-resolver.js
 function createFsSourceResolver(rootDir) {
-  const rootResolved = (0, import_node_path9.resolve)(rootDir);
+  const rootResolved = (0, import_node_path11.resolve)(rootDir);
   return (refPath, referringPath) => {
     const candidateDirs = [];
     if (referringPath) {
-      const absReferring = (0, import_node_path9.isAbsolute)(referringPath) ? referringPath : (0, import_node_path9.resolve)(rootDir, referringPath);
-      let cur = (0, import_node_path9.dirname)(absReferring);
+      const absReferring = (0, import_node_path11.isAbsolute)(referringPath) ? referringPath : (0, import_node_path11.resolve)(rootDir, referringPath);
+      let cur = (0, import_node_path11.dirname)(absReferring);
       while (true) {
-        const sourcesDir = (0, import_node_path9.join)(cur, "sources");
+        const sourcesDir = (0, import_node_path11.join)(cur, "sources");
         if ((0, import_node_fs7.existsSync)(sourcesDir)) {
           candidateDirs.push(cur);
         }
-        if (cur === rootResolved || (0, import_node_path9.dirname)(cur) === cur) {
+        if (cur === rootResolved || (0, import_node_path11.dirname)(cur) === cur) {
           break;
         }
-        const relToRoot = (0, import_node_path9.relative)(rootResolved, cur);
-        if (relToRoot.startsWith("..")) {
+        if (!isInsideRoot2(rootResolved, cur)) {
           break;
         }
-        cur = (0, import_node_path9.dirname)(cur);
+        cur = (0, import_node_path11.dirname)(cur);
       }
     }
     if (!candidateDirs.includes(rootResolved)) {
       candidateDirs.push(rootResolved);
     }
     for (const dir of candidateDirs) {
-      const abs = (0, import_node_path9.resolve)(dir, refPath);
-      const rel = (0, import_node_path9.relative)(dir, abs);
-      if (rel === "" || rel.startsWith("..") || (0, import_node_path9.isAbsolute)(rel)) {
+      const abs = (0, import_node_path11.resolve)(dir, refPath);
+      if (!isInsideRoot2(dir, abs)) {
         continue;
       }
       if ((0, import_node_fs7.existsSync)(abs)) {
@@ -17655,8 +17710,8 @@ function createFsSourceResolver(rootDir) {
       }
     }
     const primaryDir = candidateDirs[0] ?? rootResolved;
-    const targetAbs = (0, import_node_path9.resolve)(primaryDir, refPath);
-    const targetParent = (0, import_node_path9.dirname)(targetAbs);
+    const targetAbs = (0, import_node_path11.resolve)(primaryDir, refPath);
+    const targetParent = (0, import_node_path11.dirname)(targetAbs);
     const parentExists = (0, import_node_fs7.existsSync)(targetParent);
     if (!parentExists) {
       return { exists: false, parentExists: false };
@@ -17664,13 +17719,13 @@ function createFsSourceResolver(rootDir) {
     let suggestions;
     try {
       const entries = (0, import_node_fs7.readdirSync)(targetParent, { withFileTypes: true });
-      const targetBase = (0, import_node_path9.basename)(refPath);
+      const targetBase = (0, import_node_path11.basename)(refPath);
       const targetStem = targetBase.replace(/\.[^.]+$/, "");
       const files = entries.filter((e) => e.isFile()).map((e) => e.name);
       const maxAllowed = Math.max(1, Math.min(3, Math.floor(targetStem.length / 3)));
       const scored = files.map((name) => {
         const candStem = name.replace(/\.[^.]+$/, "");
-        return { name, dist: levenshteinDistance(targetStem, candStem) };
+        return { name, dist: levenshteinDistance2(targetStem, candStem) };
       }).filter((item) => item.dist > 0 && item.dist <= maxAllowed).sort((a, b) => a.dist - b.dist);
       if (scored.length > 0) {
         suggestions = scored.map((s) => s.name);
@@ -17684,24 +17739,25 @@ function createFsSourceResolver(rootDir) {
     };
   };
 }
-var import_node_fs7, import_node_path9;
+var import_node_fs7, import_node_path11;
 var init_fs_source_resolver = __esm({
   "iNNfo/packages/nn-core/dist/console/fs-source-resolver.js"() {
     "use strict";
     import_node_fs7 = require("node:fs");
-    import_node_path9 = require("node:path");
+    import_node_path11 = require("node:path");
+    init_path_guard();
     init_sourceRef();
   }
 });
 
 // iNNfo/packages/nn-core/dist/console/locate-writer.js
-var import_node_path10, DEV_ROOT_MARKER, DEV_CONSOLE_DIR;
+var import_node_path12, DEV_ROOT_MARKER, DEV_CONSOLE_DIR;
 var init_locate_writer = __esm({
   "iNNfo/packages/nn-core/dist/console/locate-writer.js"() {
     "use strict";
-    import_node_path10 = require("node:path");
-    DEV_ROOT_MARKER = (0, import_node_path10.join)("iNNfo", "specs", "bluepriNNts", "console", "artifact_shell.html");
-    DEV_CONSOLE_DIR = (0, import_node_path10.join)("iNNfo", "specs", "bluepriNNts", "console");
+    import_node_path12 = require("node:path");
+    DEV_ROOT_MARKER = (0, import_node_path12.join)("iNNfo", "specs", "bluepriNNts", "console", "artifact_shell.html");
+    DEV_CONSOLE_DIR = (0, import_node_path12.join)("iNNfo", "specs", "bluepriNNts", "console");
   }
 });
 
@@ -17792,6 +17848,7 @@ var init_payload_builder = __esm({
 var init_schema_resolution = __esm({
   "iNNfo/packages/nn-core/dist/console/schema-resolution.js"() {
     "use strict";
+    init_path_guard();
     init_parser2();
     init_resolver();
     init_canonical_registry();
@@ -17891,17 +17948,6 @@ var init_plan = __esm({
   }
 });
 
-// iNNfo/packages/nn-core/dist/cognitivize/sidecar.js
-var import_yaml15, SIDECAR_SPEC_URL;
-var init_sidecar = __esm({
-  "iNNfo/packages/nn-core/dist/cognitivize/sidecar.js"() {
-    "use strict";
-    import_yaml15 = __toESM(require_dist(), 1);
-    init_contract();
-    SIDECAR_SPEC_URL = `https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/${SIDECAR_BLUEPRINT}/${SPEC_FILENAME2}`;
-  }
-});
-
 // iNNfo/packages/nn-core/dist/writeOnce/fs.js
 var init_fs = __esm({
   "iNNfo/packages/nn-core/dist/writeOnce/fs.js"() {
@@ -17986,6 +18032,7 @@ var init_cognitivize = __esm({
     "use strict";
     init_contract();
     init_fs();
+    init_path_guard();
     init_sidecar();
   }
 });
@@ -18404,9 +18451,9 @@ function warn(message) {
   console.warn(`[ChangesetLock] ${message}`);
 }
 async function acquireLock(rootDir, changesetName, timeoutMs = 6e4) {
-  const lockDir = (0, import_node_path11.join)(rootDir, "changes");
+  const lockDir = (0, import_node_path13.join)(rootDir, "changes");
   await (0, import_promises2.mkdir)(lockDir, { recursive: true });
-  const lockPath = (0, import_node_path11.join)(lockDir, ".lock");
+  const lockPath = (0, import_node_path13.join)(lockDir, ".lock");
   const nonce = (0, import_node_crypto5.randomUUID)();
   const payload = {
     pid: process.pid,
@@ -18451,13 +18498,13 @@ async function acquireLock(rootDir, changesetName, timeoutMs = 6e4) {
   }
   throw busy(lockPath);
 }
-var import_node_crypto5, import_promises2, import_node_path11, ORPHAN_MULTIPLIER, holderAlive, releaseOwned, readStored, busy;
+var import_node_crypto5, import_promises2, import_node_path13, ORPHAN_MULTIPLIER, holderAlive, releaseOwned, readStored, busy;
 var init_lock = __esm({
   "iNNfo/packages/nn-core/dist/changeset/lock.js"() {
     "use strict";
     import_node_crypto5 = require("node:crypto");
     import_promises2 = require("node:fs/promises");
-    import_node_path11 = require("node:path");
+    import_node_path13 = require("node:path");
     ORPHAN_MULTIPLIER = 10;
     holderAlive = (pid) => {
       if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0)
@@ -18847,7 +18894,7 @@ function evaluateBatchDeleteImpact(changes, loadedModels, workspaceModels) {
     let targetName = elementIdent;
     if (model?.elements) {
       for (const [, elements] of model.elements.entries()) {
-        const found = elements.find((e) => e.name.toLowerCase() === elementIdent.toLowerCase() || e.slug && e.slug.toLowerCase() === elementIdent.toLowerCase() || slugify2(e.name).toLowerCase() === elementIdent.toLowerCase());
+        const found = elements.find((e) => matchesElement2(e, elementIdent));
         if (found) {
           targetSlug = found.slug || slugify2(found.name) || found.name;
           targetName = found.name;
@@ -18874,6 +18921,7 @@ var init_impact = __esm({
   "iNNfo/packages/nn-core/dist/changeset/impact.js"() {
     "use strict";
     init_slug();
+    init_mutate();
     init_utils();
   }
 });
@@ -19192,7 +19240,7 @@ async function partitionChangeset(changes, loadedModels, changesDir, modelBaseVe
         if (change.concept && model.elements.has(change.concept)) {
           const list = model.elements.get(change.concept);
           for (const el of list) {
-            if (el.name.toLowerCase() === elementIdent.toLowerCase() || el.slug && el.slug.toLowerCase() === elementIdent.toLowerCase() || slugify2(el.name).toLowerCase() === elementIdent.toLowerCase()) {
+            if (matchesElement2(el, elementIdent)) {
               candidates.push({ concept: change.concept, element: el });
             }
           }
@@ -19202,7 +19250,7 @@ async function partitionChangeset(changes, loadedModels, changesDir, modelBaseVe
             if (change.concept && conceptName === change.concept)
               continue;
             for (const el of elements) {
-              if (el.name.toLowerCase() === elementIdent.toLowerCase() || el.slug && el.slug.toLowerCase() === elementIdent.toLowerCase() || slugify2(el.name).toLowerCase() === elementIdent.toLowerCase()) {
+              if (matchesElement2(el, elementIdent)) {
                 candidates.push({ concept: conceptName, element: el });
               }
             }
@@ -19384,6 +19432,7 @@ var init_conflicts = __esm({
     "use strict";
     init_slug();
     init_sourceRef();
+    init_mutate();
     init_sections();
     init_element_hash();
     init_history();
@@ -19628,15 +19677,15 @@ var init_chain = __esm({
 
 // iNNfo/packages/nn-core/dist/scope/fs-chain.js
 function startDirOf2(path2) {
-  const abs = (0, import_node_path12.resolve)(path2);
+  const abs = (0, import_node_path14.resolve)(path2);
   try {
-    return (0, import_node_fs8.statSync)(abs).isFile() ? (0, import_node_path12.dirname)(abs) : abs;
+    return (0, import_node_fs8.statSync)(abs).isFile() ? (0, import_node_path14.dirname)(abs) : abs;
   } catch {
     return abs;
   }
 }
 function parentOf2(dir) {
-  const parent = (0, import_node_path12.dirname)(dir);
+  const parent = (0, import_node_path14.dirname)(dir);
   return parent === dir ? null : parent;
 }
 function knowledgeDocsOf2(dir) {
@@ -19654,12 +19703,12 @@ function knowledgeDocsOf2(dir) {
   }).sort();
 }
 function posix2(root, path2) {
-  return (0, import_node_path12.relative)(root, path2).split(import_node_path12.sep).join("/");
+  return (0, import_node_path14.relative)(root, path2).split(import_node_path14.sep).join("/");
 }
 function probeDir2(dir, root, failures) {
   const scopeMarkers = [];
   for (const name of knowledgeDocsOf2(dir)) {
-    const path2 = (0, import_node_path12.join)(dir, name);
+    const path2 = (0, import_node_path14.join)(dir, name);
     let text;
     try {
       text = (0, import_node_fs8.readFileSync)(path2, "utf-8");
@@ -19675,7 +19724,12 @@ function probeDir2(dir, root, failures) {
     const problems = [];
     const fm = parseFrontmatter2(text, (message) => problems.push(message));
     if (problems.length > 0) {
-      failures.push({ ok: false, code: "MALFORMED_FRONTMATTER", path: posix2(root, path2), detail: problems.join("; ") });
+      failures.push({
+        ok: false,
+        code: "MALFORMED_FRONTMATTER",
+        path: posix2(root, path2),
+        detail: problems.join("; ")
+      });
       continue;
     }
     if (fm?.["scope"] === true)
@@ -19716,12 +19770,13 @@ function findScopeChain2(path2) {
   }
   return result;
 }
-var import_node_fs8, import_node_path12, NO_MARKERS2;
+var import_node_fs8, import_node_path14, NO_MARKERS2;
 var init_fs_chain = __esm({
   "iNNfo/packages/nn-core/dist/scope/fs-chain.js"() {
     "use strict";
     import_node_fs8 = require("node:fs");
-    import_node_path12 = require("node:path");
+    import_node_path14 = require("node:path");
+    init_path_guard();
     init_contract();
     init_parser2();
     init_chain();
@@ -19785,7 +19840,7 @@ function nodeOf3(base, path2, shown) {
 function loadChain2(chain, opts = {}) {
   const nodes = [];
   for (const link of chain.links) {
-    const node = nodeOf3({ id: link.dir, kind: link.kind, doc: link.valuesDoc, isolate: link.isolate }, link.valuesDoc === null ? null : (0, import_node_path13.join)(chain.root, link.valuesDoc), link.valuesDoc ?? link.dir);
+    const node = nodeOf3({ id: link.dir, kind: link.kind, doc: link.valuesDoc, isolate: link.isolate }, link.valuesDoc === null ? null : (0, import_node_path15.join)(chain.root, link.valuesDoc), link.valuesDoc ?? link.dir);
     if (failed2(node))
       return node;
     nodes.push(node);
@@ -19793,17 +19848,17 @@ function loadChain2(chain, opts = {}) {
   const { floorDoc } = opts;
   if (!floorDoc)
     return { ok: true, loaded: { floor: null, nodes } };
-  const floor = nodeOf3({ id: `bluepriNNt:${floorDoc.label}`, kind: "floor", doc: (0, import_node_path13.basename)(floorDoc.path), isolate: false }, floorDoc.path, (0, import_node_path13.basename)(floorDoc.path));
+  const floor = nodeOf3({ id: `bluepriNNt:${floorDoc.label}`, kind: "floor", doc: (0, import_node_path15.basename)(floorDoc.path), isolate: false }, floorDoc.path, (0, import_node_path15.basename)(floorDoc.path));
   if (failed2(floor))
     return floor;
   return { ok: true, loaded: { floor, nodes } };
 }
-var import_node_fs9, import_node_path13, isPlainObject4, failed2;
+var import_node_fs9, import_node_path15, isPlainObject4, failed2;
 var init_fs_layers = __esm({
   "iNNfo/packages/nn-core/dist/scope/fs-layers.js"() {
     "use strict";
     import_node_fs9 = require("node:fs");
-    import_node_path13 = require("node:path");
+    import_node_path15 = require("node:path");
     init_parser2();
     init_json();
     isPlainObject4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -19884,6 +19939,7 @@ var init_refresh = __esm({
     init_contract();
     init_plan();
     init_fs();
+    init_path_guard();
     init_address2();
   }
 });
@@ -19904,6 +19960,7 @@ var init_dist = __esm({
     "use strict";
     init_types();
     init_layout();
+    init_path_guard();
     init_parser2();
     init_schema();
     init_resolver();
@@ -19992,39 +20049,10 @@ var init_scoped_procedures = __esm({
 });
 
 // iNNfo/packages/nn-mcp/src/tools/path-guard.ts
-function isInsideRoot(rootDir, candidate) {
-  const abs = (0, import_node_path14.resolve)(rootDir, candidate);
-  const rel = (0, import_node_path14.relative)((0, import_node_path14.resolve)(rootDir), abs);
-  return rel !== "" && !rel.startsWith("..") && !(0, import_node_path14.isAbsolute)(rel);
-}
-function isSafeRelativeId(id) {
-  if (!id) return false;
-  const normalized = id.replace(/\\/g, "/");
-  if (normalized.split("/").includes("..")) return false;
-  if (normalized.startsWith("/")) return false;
-  if ((0, import_node_path14.isAbsolute)(id)) return false;
-  if (/^[a-zA-Z]:[/\\]/.test(id)) return false;
-  if (/^[/\\]{2}/.test(id)) return false;
-  return true;
-}
-function isDriveQualified(path2) {
-  return /^\/?[a-zA-Z]:[/\\]/.test(path2);
-}
-function normalizeDrivePath(p) {
-  return p.replace(/\\/g, "/").replace(/^\/(?=[a-zA-Z]:\/)/, "");
-}
-function isDriveContained(rootDir, candidate) {
-  if (!rootDir) return false;
-  const root = normalizeDrivePath(rootDir).replace(/\/+$/, "");
-  if (!isDriveQualified(root) || root.endsWith(":")) return false;
-  const path2 = normalizeDrivePath(candidate);
-  return path2.length > root.length && path2.toLowerCase().startsWith(`${root.toLowerCase()}/`);
-}
-var import_node_path14;
-var init_path_guard = __esm({
+var init_path_guard2 = __esm({
   "iNNfo/packages/nn-mcp/src/tools/path-guard.ts"() {
     "use strict";
-    import_node_path14 = require("node:path");
+    init_dist();
   }
 });
 
@@ -20033,7 +20061,7 @@ function isLocalPath(url) {
   if (!url) return false;
   if (url.startsWith("http://") || url.startsWith("https://")) return false;
   if (url.startsWith("file://")) return true;
-  if ((0, import_node_path15.isAbsolute)(url)) return true;
+  if ((0, import_node_path16.isAbsolute)(url)) return true;
   if (/^[a-zA-Z]:[/\\]/.test(url)) return true;
   if (url.startsWith(".") || url.endsWith(".md") || url.includes("/") || url.includes("\\"))
     return true;
@@ -20055,16 +20083,16 @@ function toLocalFilePath(url, rootDir) {
     return isDriveContained(rootDir, candidate) ? candidate : null;
   }
   if (!rootDir) {
-    return (0, import_node_path15.isAbsolute)(candidate) ? null : candidate;
+    return (0, import_node_path16.isAbsolute)(candidate) ? null : candidate;
   }
-  const resolved = (0, import_node_path15.isAbsolute)(candidate) ? candidate : (0, import_node_path15.join)(rootDir, candidate);
-  return isInsideRoot(rootDir, resolved) ? resolved : null;
+  const resolved = (0, import_node_path16.isAbsolute)(candidate) ? candidate : (0, import_node_path16.join)(rootDir, candidate);
+  return isInsideRoot2(rootDir, resolved) ? resolved : null;
 }
 function resolveAuthToken() {
   const env = process.env.COGNNITIVE_TOKEN;
   if (env && env.trim()) return env.trim();
   try {
-    const credPath = process.env.COGNNITIVE_CREDENTIALS ?? (0, import_node_path15.join)((0, import_node_os2.homedir)(), ".agents", "credentials.json");
+    const credPath = process.env.COGNNITIVE_CREDENTIALS ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "credentials.json");
     const raw = (0, import_node_fs10.readFileSync)(credPath, "utf-8");
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed.token === "string" && parsed.token.trim()) return parsed.token.trim();
@@ -20107,9 +20135,9 @@ function canonicalSpecFilename(requestName, content) {
 }
 function packageCopyFilter(sourceDir) {
   return (src) => {
-    const rel = (0, import_node_path15.relative)(sourceDir, src);
+    const rel = (0, import_node_path16.relative)(sourceDir, src);
     if (!rel) return true;
-    const parts = rel.split(import_node_path15.sep);
+    const parts = rel.split(import_node_path16.sep);
     if (parts.some((p) => p.startsWith(".") || p === "node_modules")) return false;
     return !(parts.length === 1 && /^V_\d/i.test(parts[0]));
   };
@@ -20117,8 +20145,8 @@ function packageCopyFilter(sourceDir) {
 async function writeStagedTree(stagingDir, subdir, files) {
   if (!files) return;
   for (const [rel, content] of Object.entries(files)) {
-    const dest = (0, import_node_path15.join)(stagingDir, subdir, rel);
-    await (0, import_promises3.mkdir)((0, import_node_path15.join)(dest, ".."), { recursive: true });
+    const dest = (0, import_node_path16.join)(stagingDir, subdir, rel);
+    await (0, import_promises3.mkdir)((0, import_node_path16.join)(dest, ".."), { recursive: true });
     await (0, import_promises3.writeFile)(dest, content, "utf-8");
   }
 }
@@ -20128,8 +20156,8 @@ function uniqueSuffix() {
 async function hydrateBlueprintPackageAtomically(rootDir, base, version, payload, opts) {
   const pkg = typeof payload === "string" ? { spec: payload } : payload;
   const verSegment = `V_${normalizeVersion(version).replace(/\./g, "-")}`;
-  const templatesBase = opts?.baseDir ?? (0, import_node_path15.join)(rootDir, "specs", "bluepriNNts");
-  const targetPkgDir = (0, import_node_path15.join)(templatesBase, base, verSegment);
+  const templatesBase = opts?.baseDir ?? (0, import_node_path16.join)(rootDir, "specs", "bluepriNNts");
+  const targetPkgDir = (0, import_node_path16.join)(templatesBase, base, verSegment);
   try {
     const existing = await (0, import_promises3.readdir)(targetPkgDir);
     if (existing.length > 0) {
@@ -20140,17 +20168,17 @@ async function hydrateBlueprintPackageAtomically(rootDir, base, version, payload
       console.warn(`[resolver-node] Failed to inspect package dir ${targetPkgDir}: ${err}`);
     }
   }
-  const baseBlueprintsDir = (0, import_node_path15.join)(templatesBase, base);
+  const baseBlueprintsDir = (0, import_node_path16.join)(templatesBase, base);
   await (0, import_promises3.mkdir)(baseBlueprintsDir, { recursive: true });
-  const stagingDir = (0, import_node_path15.join)(baseBlueprintsDir, `.staging-${uniqueSuffix()}`);
+  const stagingDir = (0, import_node_path16.join)(baseBlueprintsDir, `.staging-${uniqueSuffix()}`);
   await (0, import_promises3.mkdir)(stagingDir, { recursive: true });
   if (pkg.sourceDir) {
     await (0, import_promises3.cp)(pkg.sourceDir, stagingDir, { recursive: true, filter: packageCopyFilter(pkg.sourceDir) });
   }
   const specFileName = SPEC_FILENAME2;
   const namedFileName = `${base}_${verSegment}_NN.md`;
-  await (0, import_promises3.writeFile)((0, import_node_path15.join)(stagingDir, specFileName), pkg.spec, "utf-8");
-  await (0, import_promises3.writeFile)((0, import_node_path15.join)(stagingDir, namedFileName), pkg.spec, "utf-8");
+  await (0, import_promises3.writeFile)((0, import_node_path16.join)(stagingDir, specFileName), pkg.spec, "utf-8");
+  await (0, import_promises3.writeFile)((0, import_node_path16.join)(stagingDir, namedFileName), pkg.spec, "utf-8");
   await writeStagedTree(stagingDir, "procedures", pkg.procedures);
   await writeStagedTree(stagingDir, "samples", pkg.samples);
   await writeStagedTree(stagingDir, "assets", pkg.assets);
@@ -20256,7 +20284,7 @@ async function atomicWriteFile(path2, content) {
 }
 async function saveSpecOnce(specsDir, filename, content) {
   await (0, import_promises3.mkdir)(specsDir, { recursive: true });
-  const path2 = (0, import_node_path15.join)(specsDir, filename);
+  const path2 = (0, import_node_path16.join)(specsDir, filename);
   try {
     await (0, import_promises3.readFile)(path2, "utf-8");
     return;
@@ -20270,10 +20298,10 @@ async function saveSpecOnce(specsDir, filename, content) {
 async function resolveParentChainNode(rootDir, parentUrl, parentName, options = {}) {
   const maxDepth = options.maxDepth ?? MAX_DEPTH_DEFAULT;
   const timeout = options.timeout ?? 1e4;
-  const specsDir = (0, import_node_path15.join)(rootDir, "specs");
+  const specsDir = (0, import_node_path16.join)(rootDir, "specs");
   const cacheDir = options.inPlace === true ? specsDir : options.cacheDir ?? defaultCacheDir2();
   const writeDir = cacheDir;
-  const blueprintsBaseDir = (0, import_node_path15.join)(cacheDir, "bluepriNNts");
+  const blueprintsBaseDir = (0, import_node_path16.join)(cacheDir, "bluepriNNts");
   const specs = /* @__PURE__ */ new Map();
   const chain = [];
   const freshness = /* @__PURE__ */ new Map();
@@ -20346,7 +20374,7 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
       const isCanonicalRemote = isRemote && /raw\.githubusercontent\.com\/cogNNitive\/[^/]+\/(main|v[\d.]+)\//i.test(currentUrl);
       if (!isRemote || isCanonicalRemote) {
         attempted.push(`canonical fallback registry for "${currentName}"`);
-        const canonical = findCanonicalBlueprint(currentName) || (currentUrl ? findCanonicalBlueprint(currentUrl) : null);
+        const canonical = findCanonicalBlueprint2(currentName) || (currentUrl ? findCanonicalBlueprint2(currentUrl) : null);
         if (canonical) {
           content = canonical.specContent;
           resolvedFromLocalTier = true;
@@ -20427,7 +20455,7 @@ async function fetchSpecContent(name, url, specsDir, timeout, cacheDir) {
   const isRemote = url && /^https?:\/\//i.test(url);
   const isCanonicalRemote = isRemote && /raw\.githubusercontent\.com\/cogNNitive\/[^/]+\/(main|v[\d.]+)\//i.test(url);
   if (!isRemote || isCanonicalRemote) {
-    const canonical = findCanonicalBlueprint(name) || (url ? findCanonicalBlueprint(url) : null);
+    const canonical = findCanonicalBlueprint2(name) || (url ? findCanonicalBlueprint2(url) : null);
     if (canonical) return canonical.specContent;
   }
   return null;
@@ -20464,15 +20492,15 @@ async function resolveIncludesInto(specs, specsDir, timeout, seen = /* @__PURE__
     }
   }
 }
-var import_node_crypto6, import_promises3, import_node_fs10, import_node_path15, import_node_url, import_node_os2, MAX_DEPTH_DEFAULT, BlueprintAuthError, stagingCounter, IncompleteSkillsTreeError;
+var import_node_crypto6, import_promises3, import_node_fs10, import_node_path16, import_node_url, import_node_os2, MAX_DEPTH_DEFAULT, BlueprintAuthError, stagingCounter, IncompleteSkillsTreeError;
 var init_resolver_node = __esm({
   "iNNfo/packages/nn-mcp/src/tools/resolver-node.ts"() {
     "use strict";
     import_node_crypto6 = require("node:crypto");
     import_promises3 = require("node:fs/promises");
     import_node_fs10 = require("node:fs");
-    import_node_path15 = require("node:path");
-    init_path_guard();
+    import_node_path16 = require("node:path");
+    init_path_guard2();
     import_node_url = require("node:url");
     import_node_os2 = require("node:os");
     init_dist();
@@ -20505,7 +20533,7 @@ async function loadDeclarations(rootDir, parent) {
   }
   if (content === null) return null;
   try {
-    const { schema } = resolveBlueprintSchema(content);
+    const { schema } = resolveBlueprintSchema2(content);
     return new Map(schema.concepts.flatMap((c) => c.storage ? [[c.name, c.storage]] : []));
   } catch {
     return null;
@@ -20587,14 +20615,14 @@ async function collectDomainFiles(dir, rootDir, relPaths, opts, depth = 0) {
       const skip = opts?.includeSpecs ? ["node_modules", ".git", "dist", ".spec-cache", "backups", "archive"] : ["node_modules", ".git", "dist", ".spec-cache", "specs", "backups", "archive"];
       if (skip.includes(nameLower)) continue;
       if (depth === 0 && !opts?.includeChanges && isDomainChangesDir(entry.name)) continue;
-      const child = (0, import_node_path16.join)(dir, entry.name);
+      const child = (0, import_node_path17.join)(dir, entry.name);
       if (isDomainRoot2(child)) continue;
       await collectDomainFiles(child, rootDir, relPaths, opts, depth + 1);
       continue;
     }
     if (!entry.isFile()) continue;
     if (entry.name.startsWith(".")) continue;
-    const rel = (0, import_node_path16.relative)(rootDir, (0, import_node_path16.join)(dir, entry.name)).replace(/\\/g, "/");
+    const rel = (0, import_node_path17.relative)(rootDir, (0, import_node_path17.join)(dir, entry.name)).replace(/\\/g, "/");
     relPaths.push(rel);
   }
 }
@@ -20631,7 +20659,7 @@ async function findDocument(rootDir, bare, excluded, opts) {
   const lower = bare.toLowerCase();
   const strip = (p) => p.replace(/\.md$/i, "").replace(/(_NN)+$/i, "").toLowerCase();
   const hits = relPaths.filter((rel) => {
-    if (excluded.has((0, import_node_path16.join)(rootDir, rel))) return false;
+    if (excluded.has((0, import_node_path17.join)(rootDir, rel))) return false;
     if (!/\.md$/i.test(rel) && rel.toLowerCase() !== lower) return false;
     const base = rel.split("/").pop() ?? rel;
     if (strip(rel) === lower || !lower.includes("/") && strip(base) === lower) return true;
@@ -20643,9 +20671,9 @@ async function findDocument(rootDir, bare, excluded, opts) {
   });
   if (hits.length === 0) return null;
   if (hits.length > 1) {
-    throw new ModelIdError("DUPLICATE_MODEL_ID", bare, hits.map((h) => (0, import_node_path16.join)(rootDir, h)));
+    throw new ModelIdError("DUPLICATE_MODEL_ID", bare, hits.map((h) => (0, import_node_path17.join)(rootDir, h)));
   }
-  return (0, import_node_path16.join)(rootDir, hits[0]);
+  return (0, import_node_path17.join)(rootDir, hits[0]);
 }
 async function resolveBlueprintWithCache(rootDir, url, name, options) {
   let cache = null;
@@ -20670,17 +20698,17 @@ async function resolveBlueprintWithCache(rootDir, url, name, options) {
   const freshness = cache?.freshness?.get(name) ?? null;
   return { template, cache, resolveInclude, freshness };
 }
-var import_node_path16, import_promises5, ModelIdError;
+var import_node_path17, import_promises5, ModelIdError;
 var init_spec = __esm({
   "iNNfo/packages/nn-mcp/src/tools/spec.ts"() {
     "use strict";
-    import_node_path16 = require("node:path");
+    import_node_path17 = require("node:path");
     init_dist();
     init_scoped_procedures();
     import_promises5 = require("node:fs/promises");
     init_resolver_node();
     init_list_read();
-    init_path_guard();
+    init_path_guard2();
     init_domain_index();
     ModelIdError = class extends Error {
       code;
@@ -20722,7 +20750,7 @@ __export(coNNtent_exports, {
   parseFrontmatter: () => parseFrontmatter,
   parseKnowledge: () => parseKnowledge,
   parseYaml: () => parseYaml,
-  resolve: () => resolve3,
+  resolve: () => resolve4,
   resolveConsoleModulePath: () => resolveConsoleModulePath2,
   resolveProcedures: () => resolveProcedures,
   serializeChangeset: () => serializeChangeset,
@@ -20857,7 +20885,15 @@ function buildScopeChain(startDir, probe, parentOf3) {
 
 // iNNfo/packages/nn-core/src/scope/fs-chain.ts
 var import_node_fs2 = require("node:fs");
+var import_node_path3 = require("node:path");
+
+// iNNfo/packages/nn-core/src/path-guard.ts
 var import_node_path2 = require("node:path");
+function isInsideRoot(rootDir, candidate) {
+  const abs = (0, import_node_path2.resolve)(rootDir, candidate);
+  const rel = (0, import_node_path2.relative)((0, import_node_path2.resolve)(rootDir), abs);
+  return rel !== "" && !rel.startsWith("..") && !(0, import_node_path2.isAbsolute)(rel);
+}
 
 // iNNfo/packages/nn-core/src/parser/slug.ts
 function slugify(name) {
@@ -21939,15 +21975,15 @@ function parseKnowledge(content) {
 // iNNfo/packages/nn-core/src/scope/fs-chain.ts
 var NO_MARKERS = { hasEntrypoint: false, scopeMarkers: [] };
 function startDirOf(path2) {
-  const abs = (0, import_node_path2.resolve)(path2);
+  const abs = (0, import_node_path3.resolve)(path2);
   try {
-    return (0, import_node_fs2.statSync)(abs).isFile() ? (0, import_node_path2.dirname)(abs) : abs;
+    return (0, import_node_fs2.statSync)(abs).isFile() ? (0, import_node_path3.dirname)(abs) : abs;
   } catch {
     return abs;
   }
 }
 function parentOf(dir) {
-  const parent = (0, import_node_path2.dirname)(dir);
+  const parent = (0, import_node_path3.dirname)(dir);
   return parent === dir ? null : parent;
 }
 function knowledgeDocsOf(dir) {
@@ -21964,12 +22000,12 @@ function knowledgeDocsOf(dir) {
   }).sort();
 }
 function posix(root, path2) {
-  return (0, import_node_path2.relative)(root, path2).split(import_node_path2.sep).join("/");
+  return (0, import_node_path3.relative)(root, path2).split(import_node_path3.sep).join("/");
 }
 function probeDir(dir, root, failures) {
   const scopeMarkers = [];
   for (const name of knowledgeDocsOf(dir)) {
-    const path2 = (0, import_node_path2.join)(dir, name);
+    const path2 = (0, import_node_path3.join)(dir, name);
     let text;
     try {
       text = (0, import_node_fs2.readFileSync)(path2, "utf-8");
@@ -21985,7 +22021,12 @@ function probeDir(dir, root, failures) {
     const problems = [];
     const fm = parseFrontmatter(text, (message) => problems.push(message));
     if (problems.length > 0) {
-      failures.push({ ok: false, code: "MALFORMED_FRONTMATTER", path: posix(root, path2), detail: problems.join("; ") });
+      failures.push({
+        ok: false,
+        code: "MALFORMED_FRONTMATTER",
+        path: posix(root, path2),
+        detail: problems.join("; ")
+      });
       continue;
     }
     if (fm?.["scope"] === true) scopeMarkers.push({ path: path2, isolate: fm["isolate"] === true });
@@ -22022,15 +22063,15 @@ function findScopeChain(path2) {
   }
   return result;
 }
-function isInside(base, path2) {
-  const rel = (0, import_node_path2.relative)(base, path2);
-  return rel !== ".." && !rel.startsWith(`..${import_node_path2.sep}`) && !(0, import_node_path2.isAbsolute)(rel);
-}
 function findInChain(chain, target) {
-  const outermost = chain.links.length > 0 ? (0, import_node_path2.resolve)(chain.root, chain.links[0].dir) : chain.root;
-  const candidates = chain.links.map((link) => (0, import_node_path2.resolve)(chain.root, link.dir, target.rel)).reverse();
-  if ((0, import_node_path2.isAbsolute)(target.rel) || !candidates.every((c) => isInside(outermost, c))) {
-    return { ok: false, code: "PATH_OUTSIDE_SCOPE", detail: `"${target.rel}" leaves the scope chain rooted at ${chain.links[0]?.dir || "."}` };
+  const outermost = chain.links.length > 0 ? (0, import_node_path3.resolve)(chain.root, chain.links[0].dir) : chain.root;
+  const candidates = chain.links.map((link) => (0, import_node_path3.resolve)(chain.root, link.dir, target.rel)).reverse();
+  if ((0, import_node_path3.isAbsolute)(target.rel) || !candidates.every((c) => isInsideRoot(outermost, c))) {
+    return {
+      ok: false,
+      code: "PATH_OUTSIDE_SCOPE",
+      detail: `"${target.rel}" leaves the scope chain rooted at ${chain.links[0]?.dir || "."}`
+    };
   }
   const searched = [];
   for (const candidate of candidates) {
@@ -22045,7 +22086,7 @@ function findInChain(chain, target) {
 
 // iNNfo/packages/nn-core/src/scope/fs-layers.ts
 var import_node_fs3 = require("node:fs");
-var import_node_path3 = require("node:path");
+var import_node_path4 = require("node:path");
 
 // iNNfo/packages/nn-core/src/scope/json.ts
 function asJson(value) {
@@ -22098,7 +22139,7 @@ function loadChain(chain, opts = {}) {
   for (const link of chain.links) {
     const node = nodeOf(
       { id: link.dir, kind: link.kind, doc: link.valuesDoc, isolate: link.isolate },
-      link.valuesDoc === null ? null : (0, import_node_path3.join)(chain.root, link.valuesDoc),
+      link.valuesDoc === null ? null : (0, import_node_path4.join)(chain.root, link.valuesDoc),
       link.valuesDoc ?? link.dir
     );
     if (failed(node)) return node;
@@ -22107,9 +22148,9 @@ function loadChain(chain, opts = {}) {
   const { floorDoc } = opts;
   if (!floorDoc) return { ok: true, loaded: { floor: null, nodes } };
   const floor = nodeOf(
-    { id: `bluepriNNt:${floorDoc.label}`, kind: "floor", doc: (0, import_node_path3.basename)(floorDoc.path), isolate: false },
+    { id: `bluepriNNt:${floorDoc.label}`, kind: "floor", doc: (0, import_node_path4.basename)(floorDoc.path), isolate: false },
     floorDoc.path,
-    (0, import_node_path3.basename)(floorDoc.path)
+    (0, import_node_path4.basename)(floorDoc.path)
   );
   if (failed(floor)) return floor;
   return { ok: true, loaded: { floor, nodes } };
@@ -22117,7 +22158,7 @@ function loadChain(chain, opts = {}) {
 
 // iNNfo/packages/nn-core/src/scope/fs-procedures.ts
 var import_node_fs4 = require("node:fs");
-var import_node_path4 = require("node:path");
+var import_node_path5 = require("node:path");
 var PROCEDURES_DIR = "procedures";
 var isPlainObject2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 function procedureDocsOf(dir) {
@@ -22221,7 +22262,7 @@ function loadDirProcedures(dir, scope, docPrefix) {
   } catch {
     names = [];
   }
-  const procedures = names.map((name) => readProcedureDoc((0, import_node_path4.join)(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics)).filter((def) => def !== null);
+  const procedures = names.map((name) => readProcedureDoc((0, import_node_path5.join)(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics)).filter((def) => def !== null);
   return { procedures, diagnostics };
 }
 function loadScopeProcedures(chain, loaded) {
@@ -22229,9 +22270,9 @@ function loadScopeProcedures(chain, loaded) {
   const nodes = loaded.nodes.map((node) => {
     const link = chain.links.find((l) => l.dir === node.id);
     if (!link) return node;
-    const dir = (0, import_node_path4.join)(chain.root, link.dir, PROCEDURES_DIR);
+    const dir = (0, import_node_path5.join)(chain.root, link.dir, PROCEDURES_DIR);
     const procedures = procedureDocsOf(dir).map(
-      (name) => readProcedureDoc((0, import_node_path4.join)(dir, name), name, node.id, [link.dir, PROCEDURES_DIR, name].filter(Boolean).join("/"), diagnostics)
+      (name) => readProcedureDoc((0, import_node_path5.join)(dir, name), name, node.id, [link.dir, PROCEDURES_DIR, name].filter(Boolean).join("/"), diagnostics)
     ).filter((def) => def !== null);
     return procedures.length > 0 ? { ...node, procedures } : node;
   });
@@ -22404,7 +22445,7 @@ function resolveNone(key, floor, nodes, cutAt, options) {
     }
   };
 }
-function resolve3(loaded, key, strategy, options) {
+function resolve4(loaded, key, strategy, options) {
   if (strategy !== "override" && strategy !== "union" && strategy !== "none" && strategy !== "restrict") {
     return { ok: false, code: "UNSUPPORTED_STRATEGY", strategy };
   }
@@ -22550,7 +22591,7 @@ function bindSlots(def, fillSources, visible, floor, selectedIds, diagnostics) {
       const filler = accepted.get(n.id)?.get(slot.name);
       return { id: n.id, kind: n.kind, doc: n.doc, isolate: n.isolate, values: filler === void 0 ? {} : { [slot.name]: filler } };
     };
-    const result = resolve3({ floor: floor ? asNode(floor) : null, nodes: visible.map(asNode) }, slot.name, "override");
+    const result = resolve4({ floor: floor ? asNode(floor) : null, nodes: visible.map(asNode) }, slot.name, "override");
     if (!result.ok) continue;
     if (result.present && result.explain.winner) {
       bindings[slot.name] = { value: result.value, from: result.explain.winner, shadowed: result.explain.overridden };
@@ -22818,7 +22859,7 @@ function elementChain(source, target) {
 
 // iNNfo/packages/nn-core/src/scope/fs-elements.ts
 var import_node_fs5 = require("node:fs");
-var import_node_path5 = require("node:path");
+var import_node_path6 = require("node:path");
 var isPlainObject3 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 var fail2 = (code, detail, searched) => searched ? { ok: false, code, detail, searched } : { ok: false, code, detail };
 function declsOf(frontmatter, doc) {
@@ -22858,8 +22899,8 @@ function open(path2) {
   const found = findScopeChain(path2);
   if (!found.ok) return chainFailure(found);
   const { chain } = found;
-  const abs = (0, import_node_path5.resolve)(path2);
-  const doc = (0, import_node_path5.relative)(chain.root, abs).split(import_node_path5.sep).join("/");
+  const abs = (0, import_node_path6.resolve)(path2);
+  const doc = (0, import_node_path6.relative)(chain.root, abs).split(import_node_path6.sep).join("/");
   let parsed;
   let text;
   try {
@@ -22947,7 +22988,7 @@ function sortedKeys(value) {
 var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 var ABSENT = { id: "absent", present: false, value: null, from: null };
 function observe(floor, nodes, key, strategy) {
-  const r = resolve3({ floor, nodes }, key, strategy);
+  const r = resolve4({ floor, nodes }, key, strategy);
   if (!r.ok) throw new Error(`unreachable: ${strategy} is supported (${r.code})`);
   if (!r.present) return ABSENT;
   return { id: `value:${JSON.stringify(sortedKeys(r.value))}`, present: true, value: r.value, from: r.explain.winner };
@@ -23792,6 +23833,18 @@ function serializeChangeset(doc) {
   return serializeStructural(doc);
 }
 
+// iNNfo/packages/nn-core/src/schema/extract.ts
+var CONCEPT_DEFINITION = "Concept Definition";
+var FIELD_DEFINITION = "Field Definition";
+var MATRIX_DEFINITION = "Matrix Definition";
+
+// iNNfo/packages/nn-core/src/schema/metaschema.ts
+var REQUIRED_BY_PRIMITIVE = {
+  [CONCEPT_DEFINITION]: ["type"],
+  [FIELD_DEFINITION]: ["concept", "type"],
+  [MATRIX_DEFINITION]: ["source", "target"]
+};
+
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var import_node_crypto2 = require("node:crypto");
 var INDEX_FORMAT = 1;
@@ -23800,7 +23853,7 @@ var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto2.createHash)("sha2
 // iNNfo/packages/nn-mcp/src/tools/apply-change.ts
 var import_promises11 = require("node:fs/promises");
 var import_node_crypto7 = require("node:crypto");
-var import_node_path20 = require("node:path");
+var import_node_path21 = require("node:path");
 init_dist();
 init_spec();
 init_domain_index();
@@ -23831,19 +23884,17 @@ function parseTargetAddress(target) {
 }
 function findElementInModel(model, conceptName, elementIdent) {
   if (!elementIdent) return null;
-  const lowerIdent = elementIdent.toLowerCase();
-  const matches = (el) => String(el.name ?? "").toLowerCase() === lowerIdent || el.slug !== void 0 && String(el.slug).toLowerCase() === lowerIdent;
   if (conceptName) {
     const list = model.elements.get(conceptName);
     if (list) {
       for (const el of list) {
-        if (matches(el)) return { concept: conceptName, element: el };
+        if (matchesElement2(el, elementIdent)) return { concept: conceptName, element: el };
       }
     }
   }
   for (const [concept, list] of model.elements.entries()) {
     for (const el of list) {
-      if (matches(el)) return { concept, element: el };
+      if (matchesElement2(el, elementIdent)) return { concept, element: el };
     }
   }
   return null;
@@ -23984,7 +24035,7 @@ async function resolveModelCitation(index, modelId, elementSlug) {
   if (elementSlug && !findElementInModel(model, void 0, elementSlug)) {
     return { ok: false, code: "CITATION_UNRESOLVED", detail: "which does not resolve (UNKNOWN_ANCHOR)" };
   }
-  if (!isModelClosed(model.frontmatter)) {
+  if (!isModelClosed2(model.frontmatter)) {
     return {
       ok: false,
       code: "CITATION_NOT_CLOSED",
@@ -24026,9 +24077,9 @@ function canonicalizeTarget(target, aliases) {
 
 // iNNfo/packages/nn-mcp/src/tools/produce-artifact.ts
 var import_promises7 = require("node:fs/promises");
-var import_node_path17 = require("node:path");
+var import_node_path18 = require("node:path");
 async function artifactTargetProblem(rootDir, rel) {
-  const info = await (0, import_promises7.stat)((0, import_node_path17.join)(rootDir, rel)).catch(() => null);
+  const info = await (0, import_promises7.stat)((0, import_node_path18.join)(rootDir, rel)).catch(() => null);
   if (info?.isFile()) return null;
   if (info?.isDirectory()) {
     return {
@@ -24046,7 +24097,7 @@ async function artifactTargetProblem(rootDir, rel) {
 var import_node_child_process = require("node:child_process");
 var import_promises9 = require("node:fs/promises");
 var import_node_os3 = require("node:os");
-var import_node_path19 = require("node:path");
+var import_node_path20 = require("node:path");
 init_dist();
 init_spec();
 
@@ -24059,7 +24110,7 @@ init_domain_index();
 
 // iNNfo/packages/nn-mcp/src/tools/move-referrers.ts
 var import_promises8 = require("node:fs/promises");
-var import_node_path18 = require("node:path");
+var import_node_path19 = require("node:path");
 init_dist();
 init_domain_index();
 function modelPartOf(token) {
@@ -24094,7 +24145,7 @@ function retargetValue(value, fromId, toId) {
 async function findDanglingReferrers(rootDir, check2, retargets) {
   const addressing = await scanAddressingReferences(rootDir, check2.fromId, {
     files: [check2.fromPath],
-    folders: [(0, import_node_path18.dirname)(check2.fromPath)]
+    folders: [(0, import_node_path19.dirname)(check2.fromPath)]
   });
   const out = [];
   for (const hit of addressing) {
@@ -24118,7 +24169,7 @@ async function scanAddressingReferences(rootDir, id, exclude) {
   const out = [];
   for (const model of discovered) {
     if (exclude.files.includes(model.path)) continue;
-    if (exclude.folders.some((folder) => model.path.startsWith(`${folder}${import_node_path18.sep}`))) continue;
+    if (exclude.folders.some((folder) => model.path.startsWith(`${folder}${import_node_path19.sep}`))) continue;
     const modelId = index.byPath(model.input.path)?.id;
     if (!modelId) continue;
     let parsed;
@@ -24150,7 +24201,7 @@ init_domain_index();
 var CHANGES_SPEC_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/changes/spec_NN.md";
 var CHANGESET_SPEC_VERSION = "V_0-4-0";
 function changesBlueprintVersion() {
-  return findCanonicalBlueprint("changes").version;
+  return findCanonicalBlueprint2("changes").version;
 }
 function fileSegment(value, fallback) {
   const cleaned = value.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
@@ -24158,13 +24209,13 @@ function fileSegment(value, fallback) {
 }
 async function resolveWorkspaceId(rootDir) {
   try {
-    const manifest = await (0, import_promises9.readFile)((0, import_node_path19.join)(rootDir, ENTRYPOINT_FILENAME2), "utf-8");
+    const manifest = await (0, import_promises9.readFile)((0, import_node_path20.join)(rootDir, ENTRYPOINT_FILENAME2), "utf-8");
     const frontmatter = parseFrontmatter2(manifest) ?? {};
     const declared2 = frontmatter["workspace_id"];
     if (typeof declared2 === "string" && declared2.trim() !== "") return declared2.trim();
   } catch {
   }
-  return slugify2((0, import_node_path19.basename)((0, import_node_path19.resolve)(rootDir))) || "domain";
+  return slugify2((0, import_node_path20.basename)((0, import_node_path20.resolve)(rootDir))) || "domain";
 }
 function numberChanges(changes, author) {
   return changes.map((change, index) => ({
@@ -24233,13 +24284,13 @@ async function writeProposedChangeset(rootDir, input) {
     atomic: input.atomic
   });
   const text = serializeChangeset2(document);
-  const changesDir = (0, import_node_path19.join)(rootDir, "changes");
+  const changesDir = (0, import_node_path20.join)(rootDir, "changes");
   await (0, import_promises9.mkdir)(changesDir, { recursive: true });
   const stamp = formatUtcStamp(input.now ?? /* @__PURE__ */ new Date());
   const prefix = `${fileSegment(workspaceId, "domain")}_${fileSegment(author, "agent")}_${stamp}`;
   for (let seq = 1; seq <= MAX_CHANGESETS_PER_SECOND; seq++) {
     const fileName = `${prefix}${seq > 1 ? `-${seq}` : ""}_changes_NN.md`;
-    const absolutePath = (0, import_node_path19.join)(changesDir, fileName);
+    const absolutePath = (0, import_node_path20.join)(changesDir, fileName);
     try {
       await (0, import_promises9.writeFile)(absolutePath, text, { encoding: "utf-8", flag: "wx" });
       return { path: `changes/${fileName}`, absolutePath, document };
@@ -24252,7 +24303,7 @@ async function writeProposedChangeset(rootDir, input) {
 var MAX_CHANGESETS_PER_SECOND = 1e4;
 
 // iNNfo/packages/nn-mcp/src/tools/apply-change.ts
-init_path_guard();
+init_path_guard2();
 
 // iNNfo/packages/nn-mcp/src/tools/knowledge-io.ts
 var import_promises10 = require("node:fs/promises");
@@ -24272,6 +24323,7 @@ async function loadKnowledge(filePath) {
 }
 
 // iNNfo/packages/nn-mcp/src/tools/validate.ts
+init_path_guard2();
 init_dist();
 init_domain_index();
 
@@ -24366,11 +24418,11 @@ async function findAllWorkspaceModelFiles(dir, ignore, rootDir) {
       const lowerDir = entry.name.toLowerCase();
       if (entry.name.startsWith(".") || ignore.has(lowerDir) || lowerDir === "changes" || lowerDir === "archive")
         continue;
-      const sub = await findAllWorkspaceModelFiles((0, import_node_path20.join)(dir, entry.name), ignore, rootDir);
+      const sub = await findAllWorkspaceModelFiles((0, import_node_path21.join)(dir, entry.name), ignore, rootDir);
       results.push(...sub);
     } else if (entry.isFile() && isNNName2(entry.name) && entry.name.toLowerCase() !== "index.md" && !entry.name.endsWith("_changes_NN.md")) {
-      const filePath = (0, import_node_path20.join)(dir, entry.name);
-      const relPath = (0, import_node_path20.relative)(rootDir, filePath).split("\\").join("/");
+      const filePath = (0, import_node_path21.join)(dir, entry.name);
+      const relPath = (0, import_node_path21.relative)(rootDir, filePath).split("\\").join("/");
       if (isExcludedPath(relPath) || relPath.startsWith("changes/") || relPath.includes("/archive/") || relPath.startsWith("archive/"))
         continue;
       results.push(filePath);
@@ -24497,7 +24549,7 @@ function hasUnfrozenElements(model) {
   return false;
 }
 async function artifactAlreadyRecorded(rootDir, rel) {
-  for (const { name, doc } of readChangesDir2((0, import_node_path20.join)(rootDir, "changes"), isNNName2)) {
+  for (const { name, doc } of readChangesDir2((0, import_node_path21.join)(rootDir, "changes"), isNNName2)) {
     if (doc === null) continue;
     const changeset = changesetLikeOf2(`changes/${name}`, doc);
     for (const change of doc.changes) {
@@ -24509,13 +24561,11 @@ async function artifactAlreadyRecorded(rootDir, rel) {
   return false;
 }
 function elementByLabel(model, label) {
-  const wanted = String(label ?? "").trim().toLowerCase();
+  const wanted = String(label ?? "").trim();
   if (!wanted) return void 0;
   for (const [, elements] of model.elements) {
     for (const el of elements) {
-      if ((el.slug ?? "").toLowerCase() === wanted) return el;
-      if ((el.name ?? "").toLowerCase() === wanted) return el;
-      if (slugifyHeading2(el.name ?? "").toLowerCase() === wanted) return el;
+      if (matchesElement2(el, wanted)) return el;
     }
   }
   return void 0;
@@ -24585,7 +24635,7 @@ async function evidenceShas(rootDir, evidence, modelFiles = /* @__PURE__ */ new 
     const modelFile = modelFiles.get(item);
     const filePath = evidencePath(item) ?? item;
     try {
-      const bytes = await (0, import_promises11.readFile)(modelFile ?? (0, import_node_path20.join)(rootDir, filePath));
+      const bytes = await (0, import_promises11.readFile)(modelFile ?? (0, import_node_path21.join)(rootDir, filePath));
       shas.push((0, import_node_crypto7.createHash)("sha256").update(bytes).digest("hex"));
     } catch {
       return void 0;
@@ -24607,8 +24657,8 @@ async function latestAppliedAt(changesDir) {
   return latest;
 }
 async function executeChangesetApply(rootDir, changesetPathInput) {
-  const resolvedChangesetPath = (0, import_node_path20.isAbsolute)(changesetPathInput) ? changesetPathInput : (0, import_node_path20.join)(rootDir, changesetPathInput);
-  if (!isInsideRoot(rootDir, resolvedChangesetPath)) {
+  const resolvedChangesetPath = (0, import_node_path21.isAbsolute)(changesetPathInput) ? changesetPathInput : (0, import_node_path21.join)(rootDir, changesetPathInput);
+  if (!isInsideRoot2(rootDir, resolvedChangesetPath)) {
     return {
       success: false,
       changesetPath: changesetPathInput,
@@ -24623,8 +24673,8 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       ]
     };
   }
-  const changesetStem = displayStem2((0, import_node_path20.basename)(resolvedChangesetPath));
-  const relChangesetPath = (0, import_node_path20.relative)(rootDir, resolvedChangesetPath).replace(/\\/g, "/");
+  const changesetStem = displayStem2((0, import_node_path21.basename)(resolvedChangesetPath));
+  const relChangesetPath = (0, import_node_path21.relative)(rootDir, resolvedChangesetPath).replace(/\\/g, "/");
   const lockHandle = await acquireLock(rootDir, changesetStem);
   try {
     let rawChangeset;
@@ -24976,8 +25026,8 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         );
       }
       if (placed.folder === "kNNowledge/") continue;
-      const filePath = (0, import_node_path20.join)(rootDir, placed.folder, placed.file);
-      if (!isInsideRoot(rootDir, filePath)) {
+      const filePath = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
+      if (!isInsideRoot2(rootDir, filePath)) {
         return rejectProposal(
           "ADD_MODEL_INVALID_TARGET",
           change.target,
@@ -25133,8 +25183,8 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           change.id
         );
       }
-      const path2 = (0, import_node_path20.join)(rootDir, placed.folder, placed.file);
-      if (!isInsideRoot(rootDir, path2)) {
+      const path2 = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
+      if (!isInsideRoot2(rootDir, path2)) {
         return rejectProposal(
           "EXTRACT_INVALID_TARGET",
           toId,
@@ -25146,12 +25196,12 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         (s) => s.isFile(),
         () => false
       );
-      const occupiedFolder = await (0, import_promises11.stat)((0, import_node_path20.dirname)(path2)).then(
+      const occupiedFolder = await (0, import_promises11.stat)((0, import_node_path21.dirname)(path2)).then(
         (s) => s.isDirectory(),
         () => false
       );
       if (occupiedById || occupiedFolder) {
-        const where = occupiedById ? `instance "${toId}" already exists` : `"${(0, import_node_path20.relative)(rootDir, (0, import_node_path20.dirname)(path2)).replace(/\\/g, "/")}/" already exists`;
+        const where = occupiedById ? `instance "${toId}" already exists` : `"${(0, import_node_path21.relative)(rootDir, (0, import_node_path21.dirname)(path2)).replace(/\\/g, "/")}/" already exists`;
         blockedChanges.set(change.id, {
           code: occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED",
           message: `${occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED"}: ${where}, so extracting into "${toId}" would write into it; remove the registry copy with remove_element instead`
@@ -25226,7 +25276,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
     }
     for (const change of csDoc.changes) {
-      const problem = setFieldsProblems(change)[0] ?? addElementFieldsProblems(change)[0];
+      const problem = setFieldsProblems(change)[0] ?? addElementFieldsProblems2(change)[0];
       if (problem) {
         return rejectProposal(
           problem.code,
@@ -25304,7 +25354,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       if (change.op !== "produce_artifact") continue;
       const rel = change.target.replace(/\\/g, "/");
       const segments = rel.split("/");
-      if (!isSafeRelativeId(rel) || (0, import_node_path20.isAbsolute)(rel) || segments.includes("..") || !isInsideRoot(rootDir, (0, import_node_path20.join)(rootDir, rel))) {
+      if (!isSafeRelativeId(rel) || (0, import_node_path21.isAbsolute)(rel) || segments.includes("..") || !isInsideRoot2(rootDir, (0, import_node_path21.join)(rootDir, rel))) {
         return rejectProposal(
           "ARTIFACT_INVALID_PATH",
           rel,
@@ -25374,7 +25424,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
     }
     if (needsKnowledgeDir) {
-      const kDir = await (0, import_promises11.stat)((0, import_node_path20.join)(rootDir, "kNNowledge")).catch(() => null);
+      const kDir = await (0, import_promises11.stat)((0, import_node_path21.join)(rootDir, "kNNowledge")).catch(() => null);
       if (!kDir || !kDir.isDirectory()) {
         return rejectPhase1(
           "DOMAIN_LAYOUT_INVALID",
@@ -25452,8 +25502,8 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           change.id
         );
       }
-      const toPath = (0, import_node_path20.join)(rootDir, placed.folder, placed.file);
-      if (!isInsideRoot(rootDir, toPath)) {
+      const toPath = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
+      if (!isInsideRoot2(rootDir, toPath)) {
         return rejectProposal(
           "MOVE_INVALID_TARGET",
           toId,
@@ -25461,8 +25511,8 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           change.id
         );
       }
-      const fromDir = (0, import_node_path20.dirname)(fromPath);
-      const toDir = (0, import_node_path20.dirname)(toPath);
+      const fromDir = (0, import_node_path21.dirname)(fromPath);
+      const toDir = (0, import_node_path21.dirname)(toPath);
       if (toDir !== fromDir) {
         if (await (0, import_promises11.stat)(toDir).then(
           () => true,
@@ -25471,7 +25521,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           return rejectPhase1(
             "MOVE_DESTINATION_OCCUPIED",
             toId,
-            `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path20.relative)(rootDir, toDir)}", which already exists`
+            `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path21.relative)(rootDir, toDir)}", which already exists`
           );
         }
       } else if (toPath !== fromPath && await (0, import_promises11.stat)(toPath).then(
@@ -25519,11 +25569,10 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       if (!path2) {
         return rejectPhase1("MODEL_NOT_FOUND", id, `remove_model target "${id}" has no file`);
       }
-      const folder = (0, import_node_path20.dirname)(target.path);
+      const folder = (0, import_node_path21.resolve)(rootDir, (0, import_node_path21.dirname)(target.path));
       const children = domainIndex.models.filter((m) => {
         if (m.id === id) return false;
-        const inside = (0, import_node_path20.relative)(folder, m.path);
-        return inside !== "" && !inside.startsWith("..") && !(0, import_node_path20.isAbsolute)(inside);
+        return isInsideRoot2(folder, (0, import_node_path21.resolve)(rootDir, m.path));
       }).map((m) => m.id);
       if (children.length > 0) {
         return rejectProposal(
@@ -25539,9 +25588,9 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       if (entry.schema === void 0) {
         try {
           const { template: schemaBlueprint, resolveInclude: schemaInclude } = await resolveBlueprintForKnowledge(rootDir, entry.model);
-          entry.schema = schemaBlueprint ? resolveBlueprintSchema(schemaBlueprint.rawContent, schemaInclude).schema : null;
+          entry.schema = schemaBlueprint ? resolveBlueprintSchema2(schemaBlueprint.rawContent, schemaInclude).schema : null;
           const blueprintFm = schemaBlueprint?.frontmatter;
-          entry.blueprintWritePolicy = blueprintFm?.[WRITE_POLICY_KEY];
+          entry.blueprintWritePolicy = blueprintFm?.[WRITE_POLICY_KEY2];
         } catch {
           entry.schema = null;
         }
@@ -25566,12 +25615,12 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       const names = args.concepts.length > 0 ? [...new Set(args.concepts)] : [""];
       for (const conceptName of names) {
         const declared2 = conceptName ? schema?.concepts.find((c) => c.name.toLowerCase() === conceptName.toLowerCase()) : void 0;
-        const effective = resolveWritePolicy({
+        const effective = resolveWritePolicy2({
           blueprint: args.blueprintPolicy,
           concept: declared2?.writePolicy,
           scopes: scopes.scopes
         });
-        const violation = writePolicyViolation(
+        const violation = writePolicyViolation2(
           effective.policy,
           change.op,
           declared2?.name ?? (conceptName || modelSlug)
@@ -25610,7 +25659,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
             `change "${change.id}": bluepriNNt "${blueprintName}" could not be resolved from "${blueprintUrl}"${detail}`
           );
         }
-        const composed = resolveBlueprintSchema(
+        const composed = resolveBlueprintSchema2(
           resolvedBlueprint.template.rawContent,
           resolvedBlueprint.resolveInclude
         );
@@ -25627,7 +25676,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
             change,
             concepts: [plan.root.concept],
             schema: composed.schema,
-            blueprintPolicy: resolvedBlueprint.template.frontmatter?.[WRITE_POLICY_KEY],
+            blueprintPolicy: resolvedBlueprint.template.frontmatter?.[WRITE_POLICY_KEY2],
             scopes: writeScopesAt(plan.path),
             modelSlug: cleanId
           });
@@ -25643,8 +25692,8 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           blueprintFrontmatter: resolvedBlueprint.template.frontmatter,
           ...plan?.root ? { root: plan.root } : {}
         });
-        const filePath = plan ? plan.path : (0, import_node_path20.join)(rootDir, "kNNowledge", `${cleanId}_NN.md`);
-        if (!isInsideRoot(rootDir, filePath)) {
+        const filePath = plan ? plan.path : (0, import_node_path21.join)(rootDir, "kNNowledge", `${cleanId}_NN.md`);
+        if (!isInsideRoot2(rootDir, filePath)) {
           return rejectPhase1(
             "ADD_MODEL_INVALID_TARGET",
             change.target,
@@ -25684,7 +25733,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         }
         if (!modelFile) {
           const { index: di } = await nodeIndex();
-          const stem = di.models.find((m) => displayStem2((0, import_node_path20.basename)(m.path)) === modelSlug);
+          const stem = di.models.find((m) => displayStem2((0, import_node_path21.basename)(m.path)) === modelSlug);
           if (stem) {
             return {
               success: false,
@@ -25763,7 +25812,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       const allFiles = await findAllWorkspaceModelFiles(rootDir, DEFAULT_WORKSPACE_IGNORE, rootDir);
       const unreadableCandidates = [];
       for (const f of allFiles) {
-        const fStem = displayStem2((0, import_node_path20.basename)(f)).toLowerCase();
+        const fStem = displayStem2((0, import_node_path21.basename)(f)).toLowerCase();
         if (workspaceModels.has(fStem)) continue;
         try {
           const m = await loadKnowledge(f);
@@ -25773,7 +25822,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           }
         } catch (err) {
           unreadableCandidates.push({
-            path: (0, import_node_path20.relative)(rootDir, f).split("\\").join("/"),
+            path: (0, import_node_path21.relative)(rootDir, f).split("\\").join("/"),
             detail: err instanceof Error ? err.message : String(err)
           });
         }
@@ -25835,12 +25884,12 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         modelBaseVersions.set(v.model.frontmatter.knowledge_slug.toLowerCase(), v.baseVersion);
       }
     }
-    const changesDir = (0, import_node_path20.join)(rootDir, "changes");
+    const changesDir = (0, import_node_path21.join)(rootDir, "changes");
     const declaredTransitionsByModel = /* @__PURE__ */ new Map();
     for (const [modelKey, entry] of loadedModels) {
       const schema = await schemaFor(entry);
       if (!schema) continue;
-      declaredTransitionsByModel.set(modelKey, buildDeclaredTransitions(schema.concepts));
+      declaredTransitionsByModel.set(modelKey, buildDeclaredTransitions2(schema.concepts));
     }
     const declaredTransitions = mergeTransitions(declaredTransitionsByModel);
     const partition = await partitionChangeset(
@@ -25988,7 +26037,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       const { modelSlug, parts, remainder } = parseTargetAddress(change.target);
       const entry = loadedModels.get(modelSlug.toLowerCase());
       if (!entry) continue;
-      if ((writeOperationOf(change.op) !== null || change.op === "close_model") && isModelClosed(entry.model.frontmatter)) {
+      if ((writeOperationOf2(change.op) !== null || change.op === "close_model") && isModelClosed2(entry.model.frontmatter)) {
         return recordRejection(
           [
             {
@@ -26080,7 +26129,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
             `change "${change.id}": bluepriNNt "${plan.blueprintName}" could not be resolved from "${plan.blueprintUrl}"`
           );
         }
-        const composed = resolveBlueprintSchema(
+        const composed = resolveBlueprintSchema2(
           extractedBlueprint.template.rawContent,
           extractedBlueprint.resolveInclude
         );
@@ -26167,7 +26216,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
       const mutationArgs = mutationArgsForChange(change, entry.model, renameSchema);
       if (change.op === "add_element" && change.to !== void 0) mutationArgs.to = change.to;
-      const writeOperation = writeOperationOf(change.op);
+      const writeOperation = writeOperationOf2(change.op);
       if (writeOperation !== null) {
         const policySchema = renameSchema ?? await schemaFor(entry);
         const elementIdent = String(mutationArgs.elementName ?? "") || parseTargetAddress(change.target).remainder.split("&")[0].trim();
@@ -26272,7 +26321,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       for (const [concept, nodes] of entry.model.elements) {
         for (const node of nodes) if (node.slug) elements.push({ concept, slug: node.slug });
       }
-      const rel = (0, import_node_path20.relative)(rootDir, entry.plannedPath ?? entry.filePath).replace(/\\/g, "/");
+      const rel = (0, import_node_path21.relative)(rootDir, entry.plannedPath ?? entry.filePath).replace(/\\/g, "/");
       const findings = fileLocalDiagnostics(
         { path: rel, frontmatter: entry.model.frontmatter, elements },
         declarations
@@ -26329,7 +26378,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         );
         if (present) break;
         missing.push(current);
-        const parent = (0, import_node_path20.dirname)(current);
+        const parent = (0, import_node_path21.dirname)(current);
         if (parent === current) break;
         current = parent;
       }
@@ -26354,11 +26403,11 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
     const performedMoves = [];
     const rollbackPersistence = async () => {
       for (const move of [...performedMoves].reverse()) {
-        const oldDir = (0, import_node_path20.dirname)(move.fromPath);
-        const newDir = (0, import_node_path20.dirname)(move.toPath);
+        const oldDir = (0, import_node_path21.dirname)(move.fromPath);
+        const newDir = (0, import_node_path21.dirname)(move.toPath);
         try {
           if (oldDir !== newDir) await (0, import_promises11.rename)(newDir, oldDir);
-          const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path20.join)(oldDir, (0, import_node_path20.basename)(move.toPath));
+          const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path21.join)(oldDir, (0, import_node_path21.basename)(move.toPath));
           if (movedFile !== move.fromPath) await (0, import_promises11.rename)(movedFile, move.fromPath);
         } catch (rollbackErr) {
           console.warn(
@@ -26368,17 +26417,17 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
       for (const [, entry] of loadedModels) {
         if (!entry.created) continue;
-        const stem = displayStem2((0, import_node_path20.basename)(entry.filePath));
+        const stem = displayStem2((0, import_node_path21.basename)(entry.filePath));
         await (0, import_promises11.rm)(entry.filePath, { force: true }).catch(() => {
         });
-        await (0, import_promises11.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
+        await (0, import_promises11.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
         });
       }
       for (const [filePath, originalText] of originalModelsBackup) {
         if (!persistedFiles.has(filePath)) continue;
         try {
-          const stem = displayStem2((0, import_node_path20.basename)(filePath));
-          const stagingPath = (0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.rollback.tmp`);
+          const stem = displayStem2((0, import_node_path21.basename)(filePath));
+          const stagingPath = (0, import_node_path21.join)((0, import_node_path21.dirname)(filePath), `${stem}.rollback.tmp`);
           await writeAndSync(stagingPath, originalText);
           await persistAtomic(stagingPath, filePath);
         } catch (rollbackErr) {
@@ -26388,10 +26437,10 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       for (const [, entry] of loadedModels) {
         for (const filePath of [entry.filePath, entry.movedFrom, entry.plannedPath]) {
           if (!filePath) continue;
-          const stem = displayStem2((0, import_node_path20.basename)(filePath));
-          await (0, import_promises11.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
+          const stem = displayStem2((0, import_node_path21.basename)(filePath));
+          await (0, import_promises11.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
           });
-          await (0, import_promises11.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
+          await (0, import_promises11.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
           });
         }
       }
@@ -26405,13 +26454,13 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         const entry = loadedModels.get(plan.fromId.toLowerCase());
         if (!entry || entry.filePath === plan.toPath) continue;
         const oldPath = entry.filePath;
-        const oldDir = (0, import_node_path20.dirname)(oldPath);
-        const newDir = (0, import_node_path20.dirname)(plan.toPath);
+        const oldDir = (0, import_node_path21.dirname)(oldPath);
+        const newDir = (0, import_node_path21.dirname)(plan.toPath);
         if (oldDir !== newDir) {
-          await ensureDirectory((0, import_node_path20.dirname)(newDir));
+          await ensureDirectory((0, import_node_path21.dirname)(newDir));
           await (0, import_promises11.rename)(oldDir, newDir);
         }
-        const relocated = oldDir === newDir ? oldPath : (0, import_node_path20.join)(newDir, (0, import_node_path20.basename)(oldPath));
+        const relocated = oldDir === newDir ? oldPath : (0, import_node_path21.join)(newDir, (0, import_node_path21.basename)(oldPath));
         if (relocated !== plan.toPath) await (0, import_promises11.rename)(relocated, plan.toPath);
         performedMoves.push({ fromPath: oldPath, toPath: plan.toPath });
         entry.filePath = plan.toPath;
@@ -26421,9 +26470,9 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         if (!entry.mutated) continue;
         modelsTransitionMap[entry.movedTo ?? entry.modelSlug] = entry.created ? { result_version: entry.nextVersion } : { base_version: entry.baseVersion, result_version: entry.nextVersion };
         const modelFile = entry.filePath;
-        const modelStem = displayStem2((0, import_node_path20.basename)(modelFile));
-        const stagingPath = (0, import_node_path20.join)((0, import_node_path20.dirname)(modelFile), `${modelStem}.tmp`);
-        await ensureDirectory((0, import_node_path20.dirname)(modelFile));
+        const modelStem = displayStem2((0, import_node_path21.basename)(modelFile));
+        const stagingPath = (0, import_node_path21.join)((0, import_node_path21.dirname)(modelFile), `${modelStem}.tmp`);
+        await ensureDirectory((0, import_node_path21.dirname)(modelFile));
         const serialized = serializeKnowledge2(entry.model);
         await writeAndSync(stagingPath, serialized);
         await persistAtomic(stagingPath, modelFile);
@@ -26434,9 +26483,9 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         if (!entry.removed) continue;
         await (0, import_promises11.rm)(entry.filePath, { force: true });
         persistedFiles.add(entry.filePath);
-        const knowledgeRoot = (0, import_node_path20.join)(rootDir, "kNNowledge");
-        let dir = (0, import_node_path20.dirname)(entry.filePath);
-        while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot(rootDir, dir)) {
+        const knowledgeRoot = (0, import_node_path21.join)(rootDir, "kNNowledge");
+        let dir = (0, import_node_path21.dirname)(entry.filePath);
+        while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot2(rootDir, dir)) {
           const left = await (0, import_promises11.readdir)(dir).catch(() => null);
           if (!left || left.length > 0) break;
           if (!await (0, import_promises11.rmdir)(dir).then(
@@ -26444,7 +26493,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
             () => false
           ))
             break;
-          dir = (0, import_node_path20.dirname)(dir);
+          dir = (0, import_node_path21.dirname)(dir);
         }
       }
     } catch (err) {
@@ -26458,7 +26507,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       cleanSubset.filter((c) => !isNonMutating(c.op)).map((c) => recordedIdOf(c.id))
     ).size;
     const overallStatus = cleanAppliedCount === totalActionable ? "applied" : "partially_applied";
-    const batchId = displayStem2((0, import_node_path20.basename)(resolvedChangesetPath));
+    const batchId = displayStem2((0, import_node_path21.basename)(resolvedChangesetPath));
     csDoc.frontmatter.status = overallStatus;
     csDoc.frontmatter.models = modelsTransitionMap;
     const latest = await latestAppliedAt(changesDir);
@@ -26502,9 +26551,9 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
     else delete csDoc.frontmatter.evidence_sha256;
     const serializedCs = writeBack(recordedDocument());
     try {
-      const csStaging = (0, import_node_path20.join)(
-        (0, import_node_path20.dirname)(resolvedChangesetPath),
-        `${(0, import_node_path20.basename)(resolvedChangesetPath)}.tmp`
+      const csStaging = (0, import_node_path21.join)(
+        (0, import_node_path21.dirname)(resolvedChangesetPath),
+        `${(0, import_node_path21.basename)(resolvedChangesetPath)}.tmp`
       );
       await writeAndSync(csStaging, serializedCs);
       await persistAtomic(csStaging, resolvedChangesetPath);
@@ -26533,17 +26582,17 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
 // iNNfo/packages/nn-core/src/console/locate-writer.ts
 var import_node_fs11 = require("node:fs");
 var import_node_os4 = require("node:os");
-var import_node_path21 = require("node:path");
+var import_node_path22 = require("node:path");
 var import_node_url2 = require("node:url");
-var DEV_ROOT_MARKER2 = (0, import_node_path21.join)("iNNfo", "specs", "bluepriNNts", "console", "artifact_shell.html");
+var DEV_ROOT_MARKER2 = (0, import_node_path22.join)("iNNfo", "specs", "bluepriNNts", "console", "artifact_shell.html");
 var EXPORT_MODULE = "export-console.mjs";
 var NO_OPEN_ENV = "INNFO_CONSOLE_NO_OPEN";
 function devCheckoutRoot(opts = {}) {
   const requires = opts.requires ?? [];
-  let dir = opts.startDir ?? (0, import_node_path21.dirname)((0, import_node_url2.fileURLToPath)(__nnImportMetaUrl));
+  let dir = opts.startDir ?? (0, import_node_path22.dirname)((0, import_node_url2.fileURLToPath)(__nnImportMetaUrl));
   for (; ; ) {
-    if ((0, import_node_fs11.existsSync)((0, import_node_path21.join)(dir, DEV_ROOT_MARKER2)) && requires.every((rel) => (0, import_node_fs11.existsSync)((0, import_node_path21.join)(dir, rel)))) return dir;
-    const parent = (0, import_node_path21.dirname)(dir);
+    if ((0, import_node_fs11.existsSync)((0, import_node_path22.join)(dir, DEV_ROOT_MARKER2)) && requires.every((rel) => (0, import_node_fs11.existsSync)((0, import_node_path22.join)(dir, rel)))) return dir;
+    const parent = (0, import_node_path22.dirname)(dir);
     if (parent === dir) return null;
     dir = parent;
   }
@@ -26551,13 +26600,13 @@ function devCheckoutRoot(opts = {}) {
 function resolveConsoleModulePath2(opts = {}) {
   const env = opts.env ?? process.env;
   const candidates = [];
-  if (env.INNFO_CONSOLE_DIR) candidates.push((0, import_node_path21.join)(env.INNFO_CONSOLE_DIR, EXPORT_MODULE));
-  const devRoot = opts.devRoot === void 0 ? devCheckoutRoot({ requires: [(0, import_node_path21.join)("scripts", EXPORT_MODULE)] }) : opts.devRoot;
-  if (devRoot && (0, import_node_fs11.existsSync)((0, import_node_path21.join)(devRoot, DEV_ROOT_MARKER2))) candidates.push((0, import_node_path21.join)(devRoot, "scripts", EXPORT_MODULE));
-  candidates.push((0, import_node_path21.join)(opts.home ?? (0, import_node_os4.homedir)(), ".agents", "console", EXPORT_MODULE));
+  if (env.INNFO_CONSOLE_DIR) candidates.push((0, import_node_path22.join)(env.INNFO_CONSOLE_DIR, EXPORT_MODULE));
+  const devRoot = opts.devRoot === void 0 ? devCheckoutRoot({ requires: [(0, import_node_path22.join)("scripts", EXPORT_MODULE)] }) : opts.devRoot;
+  if (devRoot && (0, import_node_fs11.existsSync)((0, import_node_path22.join)(devRoot, DEV_ROOT_MARKER2))) candidates.push((0, import_node_path22.join)(devRoot, "scripts", EXPORT_MODULE));
+  candidates.push((0, import_node_path22.join)(opts.home ?? (0, import_node_os4.homedir)(), ".agents", "console", EXPORT_MODULE));
   return candidates.find((candidate) => (0, import_node_fs11.existsSync)(candidate)) ?? null;
 }
-var DEV_CONSOLE_DIR2 = (0, import_node_path21.join)("iNNfo", "specs", "bluepriNNts", "console");
+var DEV_CONSOLE_DIR2 = (0, import_node_path22.join)("iNNfo", "specs", "bluepriNNts", "console");
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   NO_OPEN_ENV,

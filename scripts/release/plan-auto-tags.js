@@ -8,6 +8,10 @@
  * - Every key ships when a commit touched its `changePaths` since its latest tag, and the
  *   bump comes from those commits: a breaking change is major, any `feat` is minor, any other
  *   conventional type is patch. No key carries an authored version any more.
+ * - A breaking change on a `0.x` key raises the minor instead of the major: `0.64.2` becomes
+ *   `0.65.0`, never `1.0.0`. A 0.x series makes no stability promise, so the breaking digit
+ *   there is the minor one, and `1.0.0` stays a deliberate act rather than something a `!` in a
+ *   subject line spends on the project's behalf. Past `1.0.0` the rule is ordinary semver again.
  * - A commit whose subject is not `type(scope)?!?: description` fails the plan instead of
  *   defaulting to patch: a guess publishes a version nobody chose. `conventional-commit.js`
  *   holds the grammar and the accepted types.
@@ -80,7 +84,9 @@ function bumpFor(messages) {
 
 function bump(version, kind) {
   const [major, minor, patch] = version.split('.').map(Number);
-  if (kind === 'major') return `${major + 1}.0.0`;
+  // A 0.x series makes no stability promise: the breaking digit is the minor one, so a breaking
+  // change raises it instead of spending 1.0.0. Past 1.0.0 this is ordinary semver.
+  if (kind === 'major') return major === 0 ? `${major}.${minor + 1}.0` : `${major + 1}.0.0`;
   if (kind === 'minor') return `${major}.${minor + 1}.0`;
   return `${major}.${minor}.${patch + 1}`;
 }
@@ -190,6 +196,7 @@ if (require.main === module) {
 
 module.exports = {
   planAutoTags,
+  bump,
   bumpFor,
   readRepoState,
   latestVersion,
