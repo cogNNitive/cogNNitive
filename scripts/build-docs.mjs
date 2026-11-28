@@ -13,11 +13,11 @@ const docsRoot = process.env.INNFO_DOCS_OUT
   ? path.resolve(process.env.INNFO_DOCS_OUT)
   : path.join(repoRoot, 'docs');
 
-console.log('ðŸš€ [cogNNitive Build Docs] Starting workspace build orchestration...');
+console.log('🚀 [cogNNitive Build Docs] Starting workspace build orchestration...');
 console.log(`   Output root: ${docsRoot}`);
 
 function run(cmd, desc) {
-  console.log(`\nâ–¶ ${desc} (${cmd})...`);
+  console.log(`\n▶ ${desc} (${cmd})...`);
   try {
     const binDir = path.join(repoRoot, 'node_modules', '.bin');
     const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
@@ -25,7 +25,7 @@ function run(cmd, desc) {
     const env = { ...process.env, [pathKey]: pathEnv, NODE_OPTIONS: process.env.NODE_OPTIONS || '--max-old-space-size=4096' };
     execSync(cmd, { cwd: repoRoot, stdio: 'inherit', env });
   } catch (err) {
-    console.error(`\nâŒ ${desc} failed.`);
+    console.error(`\n❌ ${desc} failed.`);
     process.exit(1);
   }
 }
@@ -45,18 +45,18 @@ run('npm --workspace=@cognnitive/nn-mcp run build', 'Build @cognnitive/nn-mcp');
 // 3b. Stage the Level-2 blueprint catalog so it is reachable at a canonical
 // same-origin URL for the browser editor and non-monorepo workspaces (AD-3,
 // tier 1): https://cognnitive.com/innfo/blueprints/catalog.json
-console.log('\nâ–¶ Staging blueprint catalog into docs/innfo/blueprints/catalog.json...');
+console.log('\n▶ Staging blueprint catalog into docs/innfo/blueprints/catalog.json...');
 const catalogSrc = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'catalog.json');
 const catalogTargetDir = path.join(docsRoot, 'innfo', 'blueprints');
 if (!fs.existsSync(catalogSrc)) {
-  console.error(`âŒ Blueprint catalog not found at: ${catalogSrc}. Run scripts/blueprint-catalog.mjs first.`);
+  console.error(`❌ Blueprint catalog not found at: ${catalogSrc}. Run scripts/blueprint-catalog.mjs first.`);
   process.exit(1);
 }
 fs.mkdirSync(catalogTargetDir, { recursive: true });
 // Generate in place (not copy) so `release_tag` is computed per entry from the
 // tags available at build time (CI `site` checks out with fetch-depth: 0).
 run(`node scripts/blueprint-catalog.mjs --out "${path.join(catalogTargetDir, 'catalog.json')}"`, 'Generate and stage the blueprint catalog');
-console.log('âœ… Staged docs/innfo/blueprints/catalog.json');
+console.log('✅ Staged docs/innfo/blueprints/catalog.json');
 
 // 3c. Derive docs-facts generated regions (the MCP tool facts in
 // skills/nn-innfo/SKILL.md) from their canonical sources, so a committed
@@ -73,5 +73,5 @@ if (fs.existsSync(manifestNextSrc)) {
   console.log('✅ Staged docs/update/manifest-next.md');
 }
 
-console.log('\nðŸŽ‰ [cogNNitive Build Docs] All artifacts built and staged successfully.');
+console.log('\n🎉 [cogNNitive Build Docs] All artifacts built and staged successfully.');
 
