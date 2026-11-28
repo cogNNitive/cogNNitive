@@ -1083,7 +1083,10 @@ describe('procedure runner UX (standalone console)', () => {
       const file = new dom.window.File(['# From disk'], 'sop-draft.md', { type: 'text/markdown' })
       Object.defineProperty(picker, 'files', { value: [file], configurable: true })
       picker.dispatchEvent(new doc.defaultView.Event('change', { bubbles: true }))
-      await new Promise((r) => setTimeout(r, 20))
+      const deadline = Date.now() + 2000
+      while (editorOf('sop').value !== '# From disk' && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 5))
+      }
       assert.equal(editorOf('sop').value, '# From disk')
       assert.equal(container.querySelector('[data-proc-output-name="sop"]').value, 'sop-draft.md')
       assert.equal(doneButton().disabled, false)

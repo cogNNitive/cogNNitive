@@ -787,9 +787,15 @@ function neverCommitted(root, branch) {
   return !entries.some((subject) => /^commit/.test(subject))
 }
 
+/** Branch namespaces managed by `sweep` and `stop` (script sessions + T3 Code worktrees). */
+const MANAGED_BRANCH_PREFIXES = ['session/', 't3/']
+const MANAGED_BRANCH_RE = /^(?:session|t3)\/.+$/
+
 function stop(argv) {
+  const explicitBranch = option(argv, '--branch')
   const refusal = stopSession(repoRoot(argv), sessionId(argv), {
     force: argv.includes('--force'),
+    branch: explicitBranch,
   })
   if (refusal) {
     console.error(refusal)
@@ -802,14 +808,18 @@ function stop(argv) {
  * of exiting, so `sweep` can skip one session and carry on with the rest.
  * @param {string} root - repository root
  * @param {string} id - session id (branch suffix)
- * @param {{ force?: boolean, registeredPath?: string|null }} [options] -
+ * @param {{ force?: boolean, registeredPath?: string|null, branch?: string|null }} [options] -
  *   `registeredPath` is the worktree path git reports. Guessing it as
  *   `<parent>/cogNNitive-<id>` deletes the wrong directory the moment a worktree
  *   was created anywhere else, which is what #721 reported.
  * @returns {string | null}
  */
-function stopSession(root, id, { force = false, registeredPath = null } = {}) {
-  const branch = `session/${id}`
+function stopSession(
+  root,
+  id,
+  { force = false, registeredPath = null, branch: explicitBranch = null } = {},
+) {
+  const branch = explicitBranch || `session/${id}`
   // The path git reports for this branch, before falling back to a reconstruction.
   // Guessing `<parent>/cogNNitive-<id>` finds nothing the moment the worktree lives
   // anywhere else, and the old code still printed `removed` for that guessed path
@@ -884,43 +894,49 @@ function sweep(argv) {
   const root = repoRoot(argv)
   const isAncestor = (branch, ref) => tryGit(['merge-base', '--is-ancestor', branch, ref], root).ok
 
-  // 1. Scan registered worktrees
+  // 1. Scan registered worktrees (`session/*` and T3 Code `t3/*`)
   const out = tryGit(['worktree', 'list', '--porcelain'], root).out
   const blocks = out.split(/\r?\n\r?\n/)
   for (const block of blocks) {
     const wm = block.match(/^worktree (.+)$/m)
-    const bm = block.match(/^branch refs\/heads\/(session\/.+)$/m)
-    if (wm && bm) {
+    const bm = block.match(/^branch refs\/heads\/(.+)$/m)
+    if (wm && bm && MANAGED_BRANCH_RE.test(bm[1])) {
       const target = wm[1]
       const branch = bm[1]
-      const id = branch.replace(/^session\//, '')
+      const id = branch.replace(/^(?:session|t3)\//, '')
       if (INTEGRATION_REFS.some((ref) => isAncestor(branch, ref))) {
         console.log(`sweeping merged session worktree: ${branch} (${target})`)
         // The path git reports, not a reconstructed one (#721).
-        const refusal = stopSession(root, id, { registeredPath: target })
+        const refusal = stopSession(root, id, { registeredPath: target, branch })
         if (refusal) console.error(`skipped ${branch}: ${refusal}`)
       }
     }
   }
 
-  // 2. Scan remaining local session/* branches that are already merged
-  const rawBranches = tryGit(['branch', '--list', 'session/*'], root).out
-  const branches = rawBranches
-    .split(/\r?\n/)
-    .map((b) => b.trim().replace(/^\*\s*/, ''))
-    .filter(Boolean)
-  for (const branch of branches) {
-    if (INTEGRATION_REFS.some((ref) => isAncestor(branch, ref))) {
-      console.log(`deleting merged local branch: ${branch}`)
-      // `-d` checks against the primary's HEAD, which may not be main; ancestry
-      // of main or origin/main was proven just above.
-      tryGit(['branch', '-D', branch], root)
+  // 2. Scan remaining local managed branches (`session/*`, `t3/*`) already merged.
+  //    Strip both `*` (current branch) and `+` (checked out in a linked worktree) prefixes;
+  //    skip any branch still attached to a worktree that step 1 kept (e.g. dirty or 0-commit).
+  const activeBranches = new Set(readWorktrees(root).map((w) => w.branch))
+  for (const prefix of MANAGED_BRANCH_PREFIXES) {
+    const rawBranches = tryGit(['branch', '--list', `${prefix}*`], root).out
+    const branches = rawBranches
+      .split(/\r?\n/)
+      .map((b) => b.trim().replace(/^[*+]\s*/, ''))
+      .filter(Boolean)
+    for (const branch of branches) {
+      if (activeBranches.has(branch)) continue
+      if (INTEGRATION_REFS.some((ref) => isAncestor(branch, ref))) {
+        console.log(`deleting merged local branch: ${branch}`)
+        // `-d` checks against the primary's HEAD, which may not be main; ancestry
+        // of main or origin/main was proven just above.
+        tryGit(['branch', '-D', branch], root)
+      }
     }
   }
 }
 
 const USAGE =
-  'usage: nn-session.mjs start|list|status|relink|stop|sweep [--id <id>] [--no-install] [--full-install] [--force] [--root <path>] [--prs <file>] [--assert-linked]'
+  'usage: nn-session.mjs start|list|status|relink|stop|sweep [--id <id>] [--branch <branch>] [--no-install] [--full-install] [--force] [--root <path>] [--prs <file>] [--assert-linked]'
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]

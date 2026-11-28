@@ -437,6 +437,47 @@ async function testBlueprintVersionsSurviveARepublish() {
   console.log('PASS: blueprint versions.json survives a republish and the publish stays a no-op');
 }
 
+async function testReleaseOwnedFilesAreNotCountedAsSiteRemovals() {
+  const bareDir = mkTmpDir('bare-repo-');
+  initBareRepo(bareDir);
+  initInitialCommit(bareDir, {
+    'docs/index.html': '<h1>Site</h1>',
+    'docs/.nojekyll': '',
+    'docs/innfo/cdn/nn-mcp-v0.60.0.bundle.js': '// release-owned',
+    'docs/innfo/cdn/manifest.json': '{"latest":"0.60.0"}',
+  });
+
+  const repoRoot = mkTmpDir('source-repo-');
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8');
+
+  const tmpRoot = mkTmpDir('tmp-root-');
+  const logs = [];
+  const logger = { log: (...args) => logs.push(args.join(' ')) };
+
+  try {
+    const res = await runPublish(
+      {
+        repoRoot,
+        docsRoot: path.join(repoRoot, 'docs'),
+        targetRepo: 'test/repo',
+        token: 'fake_secret_token',
+        skipDistribution: true,
+      },
+      { tmpRoot, remoteUrl: bareDir, logger }
+    );
+    assert.strictEqual(res.siteDiff.removed.length, 0, 'release-owned CDN paths must not count as removed');
+    assert.strictEqual(res.siteDiff.identical, true);
+    assert.ok(!logs.some((l) => /removed/.test(l)), `should not log misleading removals: ${logs.join('\n')}`);
+  } finally {
+    fs.rmSync(bareDir, { recursive: true, force: true });
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+
+  console.log('PASS: release-owned files are excluded from siteDiff removals and logs');
+}
+
 async function runAll() {
   try {
     await testFullPublishAndPreserveNojekyll();
@@ -446,6 +487,7 @@ async function runAll() {
     await testLargeRemovalIsRefusedBeforePush();
     await testUpstreamRacePublishesNothingStale();
     await testBlueprintVersionsSurviveARepublish();
+    await testReleaseOwnedFilesAreNotCountedAsSiteRemovals();
     console.log('\nAll publish-web integration tests passed! ✨');
   } catch (err) {
     console.error(`\npublish-web tests FAILED: ${err.message}`);

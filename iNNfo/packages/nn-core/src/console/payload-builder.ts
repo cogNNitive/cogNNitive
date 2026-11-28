@@ -6,6 +6,7 @@ import { parseFrontmatter, parseKnowledge, slugify, splitSourceFieldValue } from
 import { computeSha256 } from '../validator/crypto.js'
 import { findCanonicalBlueprint } from '../schema/canonical-registry.js'
 import { natureOfBlueprint } from '../schema/nature.js'
+import type { BlueprintStructure } from '../schema/nature.js'
 import { coreBlueprintKey, displayStem, parentSpecNameOf } from '../naming/contract.js'
 import type { SourceResolver } from '../index.js'
 import {
@@ -137,6 +138,13 @@ export interface ConsolePayloadMeta {
    * when the blueprint declares no `nature` (change A).
    */
   ownership?: 'authored' | 'derived'
+  /**
+   * The blueprint's declared `nature.structure` (`catalog` | `members` |
+   * `projection`), present only when the blueprint declares a collection. Absent
+   * means the model is content: the console's Knowledge view shows it, and the
+   * Structure view shows the ones that declare it.
+   */
+  structure?: BlueprintStructure
 }
 
 export interface ConsolePayload {
@@ -571,8 +579,8 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
         ? normalizedSource
         : `kNNowledge/${normalizedSource}`
 
-  const ownership =
-    natureOfBlueprint(coreBlueprintKey(parentSpecNameOf(fm)))?.ownership ?? 'authored'
+  const blueprintNature = natureOfBlueprint(coreBlueprintKey(parentSpecNameOf(fm)))
+  const ownership = blueprintNature?.ownership ?? 'authored'
   const meta: ConsolePayloadMeta = {
     modelId,
     title,
@@ -582,6 +590,12 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
     generated: genTime,
     changesBlueprintVersion: findCanonicalBlueprint('changes')?.version ?? '',
     ownership,
+  }
+
+  // A blueprint that declares no `nature` is content: absent, not `null`, so the
+  // payload distinguishes "declares no collection" from any declared structure.
+  if (blueprintNature) {
+    meta.structure = blueprintNature.structure
   }
 
   if (template) {
