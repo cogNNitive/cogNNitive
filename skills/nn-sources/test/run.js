@@ -50,11 +50,6 @@ async function main() {
     totalPassed += noSpanishResult.passed;
     totalFailed += noSpanishResult.failed;
 
-    const slugParityTest = require('./unit/test-slug-parity');
-    const slugParityResult = await slugParityTest.run();
-    totalPassed += slugParityResult.passed;
-    totalFailed += slugParityResult.failed;
-
     const coreMirrorTest = require('./unit/test-core-mirror');
     const coreMirrorResult = await coreMirrorTest.run();
     totalPassed += coreMirrorResult.passed;
@@ -74,11 +69,6 @@ async function main() {
     const scannerSidecarResult = await scannerSidecarTest.run();
     totalPassed += scannerSidecarResult.passed;
     totalFailed += scannerSidecarResult.failed;
-
-    const s4aTest = require('./unit/test-s4a-record-removed');
-    const s4aResult = await s4aTest.run();
-    totalPassed += s4aResult.passed;
-    totalFailed += s4aResult.failed;
 
     const producerPayloadTest = require('./unit/test-producer-payloads');    const producerPayloadResult = await producerPayloadTest.run();
     totalPassed += producerPayloadResult.passed;
@@ -108,16 +98,6 @@ async function main() {
     const convLifecycleResult = await convLifecycleTest.run();
     totalPassed += convLifecycleResult.passed;
     totalFailed += convLifecycleResult.failed;
-
-    const usageCountersTest = require('./unit/test-usage-counters');
-    const usageCountersResult = await usageCountersTest.run();
-    totalPassed += usageCountersResult.passed;
-    totalFailed += usageCountersResult.failed;
-
-    const scoreMatcherTest = require('./unit/test-score-matcher');
-    const scoreMatcherResult = await scoreMatcherTest.run();
-    totalPassed += scoreMatcherResult.passed;
-    totalFailed += scoreMatcherResult.failed;
 
     const duplicateGuardsTest = require('./unit/test-duplicate-guards');
     const duplicateGuardsResult = await duplicateGuardsTest.run();

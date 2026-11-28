@@ -589,23 +589,6 @@ Select the citation and export format for the deliverable:
 
 ---
 
-#### 3c. Scored Source-to-Element Matching + Review Queue
-
-When normalized sources must be mapped to Level 3 model elements (as the change `evidence`), score deterministically first and spend LLM attention on doubtful pairs only:
-
-1. **Score outside the hot loop**: run `scorePairs(sources, elements, { threshold })` from `scripts/lib/score-matcher.js` over every normalized source against the candidate elements. Scoring is a pure token-set similarity — zero LLM calls, zero context cost. `DEFAULT_THRESHOLD = 0.7`; change it only with measured fixture evidence showing systematic misclassification.
-2. **Link confident pairs automatically**: every pair scoring at or above threshold links immediately; record `{ sourceId, elementId, score }` alongside the element's `evidence::` pointer.
-3. **Queue everything else — never silently exclude**: a source scoring below threshold for every element enters the review queue as `{ sourceId, candidates, reason, status: pending }` (`reason` is `below-threshold`, `no-overlap`, or `no-elements`; at most 3 top candidates). An unmatched source is queued, never dropped.
-4. **Review doubtful pairs with the user**: present queued pairs top-candidates-first and confirm or reject each one:
-   - `[a] (Recommended) Confirm link` — record the link together with the decision.
-   - `[b] Reject link` — record the rejection; the source stays traceable, never silently excluded.
-   - Undecided pairs stay `pending` across sessions — ending a review session never treats them as excluded.
-
-   (Notice: You can select one option or a combination (e.g. A and B) when several pairs are confirmed in one pass.)
-5. **Record the cost**: bulk scoring is deterministic (no LLM call to record); each LLM review turn is recorded as one `match`-intent call via the `usage-counters.js` convention (`scripts/lib/usage-counters.js`, JSONL append, OS temp directory by default). `match` calls MUST NOT carry raw sources — candidates only.
-
----
-
 ### 4. Citation & Lineage Protocol
 
 Derived deliverables are generated in a single pass directly to `artifacts/[Deliverable_Name]_<YYYYMMDDTHHmmssZ>.md` (a new write-once family member: an existing file is never overwritten) without intermediate `_draft.md` files or non-standard `<!-- cite: ... -->` HTML comments:
@@ -663,4 +646,3 @@ At the end of transformation:
 4. **Saved Procedure Proactive Check**: When starting `nn-sources` or `nn`, check for existing procedures in `procedures/` and offer them as runnable options to the user before starting standard ingestion.
 4a. **Provenance Through Changes**: every produced artifact is recorded with a `produce_artifact` change; element provenance is the applied change's `evidence`. There is no record to refresh.
 5. **Prose Description in Level 3 Models**: The description of an element in a Level 3 model must NEVER be formatted as a `description::` property field. It must always be written as free-form Markdown prose below the `key:: value` fields list, separated from them by a blank line.
-6. **Scored Matching, Never Silent Exclusion**: normalized sources map to model elements through `scorePairs` (`scripts/lib/score-matcher.js`, threshold 0.7); below-threshold pairs enter the review queue with a recorded decision, and undecided pairs stay queued across sessions.
