@@ -7422,6 +7422,7 @@ __export(index_exports, {
   loadChain: () => loadChain,
   loadChangesetRecords: () => loadChangesetRecords,
   mimeTypeFromPath: () => mimeTypeFromPath,
+  natureOfBlueprint: () => natureOfBlueprint,
   normalizeToolId: () => normalizeToolId,
   parentSpecNameOf: () => parentSpecNameOf,
   parseAndValidateSidecar: () => parseAndValidateSidecar,
@@ -9213,7 +9214,9 @@ var CORE_BLUEPRINT_NATURE = {
   sources: { structure: "catalog", ownership: "derived" },
   artifacts: { structure: "catalog", ownership: "derived" },
   procedures: { structure: "catalog", ownership: "derived" },
-  changes: { structure: "members", ownership: "derived" }
+  changes: { structure: "members", ownership: "derived" },
+  executions: { structure: "members", ownership: "authored" },
+  sidecar: { structure: "members", ownership: "derived" }
 };
 function natureOfBlueprint(blueprintName) {
   return CORE_BLUEPRINT_NATURE[blueprintName];
@@ -15124,7 +15127,8 @@ function buildConsolePayload(options) {
   const genTime = generated || (/* @__PURE__ */ new Date()).toISOString();
   const normalizedSource = modelPath ? modelPath.split("\\").join("/").replace(/^models\//i, "kNNowledge/").replace(/^.*?\/(kNNowledge\/)/i, "$1") : fm.title ? `kNNowledge/${slugify(fm.title)}_NN.md` : "kNNowledge/Model_NN.md";
   const sourceFile = modelPath && (modelPath.includes("/") || modelPath.includes("\\")) ? normalizedSource : normalizedSource.startsWith("kNNowledge/") ? normalizedSource : `kNNowledge/${normalizedSource}`;
-  const ownership = natureOfBlueprint(coreBlueprintKey(parentSpecNameOf(fm)))?.ownership ?? "authored";
+  const blueprintNature = natureOfBlueprint(coreBlueprintKey(parentSpecNameOf(fm)));
+  const ownership = blueprintNature?.ownership ?? "authored";
   const meta = {
     modelId,
     title,
@@ -15135,6 +15139,9 @@ function buildConsolePayload(options) {
     changesBlueprintVersion: findCanonicalBlueprint("changes")?.version ?? "",
     ownership
   };
+  if (blueprintNature) {
+    meta.structure = blueprintNature.structure;
+  }
   if (template) {
     meta.template = template;
   }
@@ -15673,6 +15680,7 @@ function auditModelRecords(log, models) {
   loadChain,
   loadChangesetRecords,
   mimeTypeFromPath,
+  natureOfBlueprint,
   normalizeToolId,
   parentSpecNameOf,
   parseAndValidateSidecar,
