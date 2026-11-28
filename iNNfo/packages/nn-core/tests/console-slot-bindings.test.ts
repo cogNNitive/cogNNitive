@@ -1,11 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { buildConsoleSchemaSlot, bindSlotEntries, resolveConsoleSchema } from '../src/index.js'
 import type { ConsoleSlotBinding } from '../src/index.js'
 
-/** The repository root, so a blueprint resolves from the checkout and not the machine's install. */
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+/**
+ * The folder the bluepriNNt packages live in (`<root>/specs/bluepriNNts`), so a blueprint
+ * resolves from the checkout and never from the machine's install: a CI runner has no
+ * `~/.agents/bluepriNNts`, and the canonical registry does not carry `coNNtent`, so relying on
+ * either would pass on a developer machine and fail there.
+ */
+const blueprintsRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..', 'iNNfo')
+
+/** A `globalDir` with no packages, so the install tier cannot stand in for the checkout. */
+const emptyInstall = resolve(blueprintsRoot, '..', 'no-installed-bluepriNNts')
 
 /**
  * `procedure-slot-navigation` — console-payload-builder.
@@ -117,29 +125,42 @@ describe('buildConsoleSchemaSlot carries bound procedure entries', () => {
 describe('a blueprint procedure binds against its package floor', () => {
   it('resolves the slot bindings of a procedure shipped by a package', async () => {
     const res = await resolveConsoleSchema({
-      rootDir: repoRoot,
+      rootDir: blueprintsRoot,
       parentName: 'coNNtent',
       parentUrl: undefined,
-      globalDir: undefined,
+      globalDir: emptyInstall,
     })
 
+    // The package's own folder supplies the definition a run would resolve.
     const usage = res.procedures.find((p) => p.id === 'usage')
     expect(usage?.def).toBeDefined()
-    expect(usage?.def?.slots.map((s) => s.name)).toContain('episode')
+    expect(usage?.def?.doc).toBe('procedures/usage_procedures_NN.md')
   })
 
-  it('leaves an entry bare when the package floor cannot be read', async () => {
+  it('carries the definition of a procedure that declares slots', async () => {
     const res = await resolveConsoleSchema({
-      rootDir: repoRoot,
+      rootDir: blueprintsRoot,
       parentName: 'coNNtent',
       parentUrl: undefined,
-      globalDir: undefined,
+      globalDir: emptyInstall,
     })
 
-    // Every listed entry either carries its own definition or none; a definition is never
-    // invented for an entry the package does not ship.
-    for (const p of res.procedures) {
-      if (p.def) expect(p.def.scope).toBeTruthy()
-    }
+    const visuals = res.procedures.find((p) => p.id === 'draft-scene-visuals')
+    expect(visuals?.def?.slots.map((s) => s.name)).toEqual(
+      expect.arrayContaining(['series_profile', 'presenter_recipe']),
+    )
+  })
+
+  it('answers a package it cannot read with no definitions rather than a guess', async () => {
+    // A blueprint name that resolves nowhere: the listing answers, and no definition is
+    // invented for an entry no package ships.
+    const res = await resolveConsoleSchema({
+      rootDir: blueprintsRoot,
+      parentName: 'no-such-blueprint-anywhere',
+      parentUrl: undefined,
+      globalDir: emptyInstall,
+    })
+
+    expect(res.procedures).toEqual([])
   })
 })

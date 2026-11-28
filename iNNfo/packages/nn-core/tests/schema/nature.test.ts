@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { parseNature, natureOfBlueprint } from '../../src/schema/nature.js'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { CORE_BLUEPRINT_NATURE, parseNature, natureOfBlueprint } from '../../src/schema/nature.js'
+import { parseFrontmatter } from '../../src/index.js'
 
 describe('parseNature', () => {
   it('returns no nature and no diagnostics when the block is absent', () => {
@@ -46,8 +50,40 @@ describe('natureOfBlueprint', () => {
     expect(natureOfBlueprint('changes')).toEqual({ structure: 'members', ownership: 'derived' })
   })
 
+  it('declares the executions and sidecar collections as members', () => {
+    // `executions` is authored and still structure: the split is the declaration,
+    // never the ownership.
+    expect(natureOfBlueprint('executions')).toEqual({ structure: 'members', ownership: 'authored' })
+    expect(natureOfBlueprint('sidecar')).toEqual({ structure: 'members', ownership: 'derived' })
+  })
+
   it('returns undefined for undeclared or domain-local blueprints', () => {
     expect(natureOfBlueprint('workspace')).toBeUndefined()
     expect(natureOfBlueprint('business')).toBeUndefined()
+    // The container and the starting point are not units: declaring them structure
+    // would leave the Knowledge view of a scratch domain empty.
+    expect(natureOfBlueprint('domaiNN')).toBeUndefined()
+    expect(natureOfBlueprint('blank')).toBeUndefined()
+  })
+
+  it('mirrors every core blueprint that declares nature in its frontmatter', () => {
+    // The frontmatter is the single source of truth; this map is its compiled
+    // projection. A blueprint declaring a nature the map does not carry (or the
+    // reverse) is drift, and it is exactly how the two lists would diverge.
+    const root = join(dirname(fileURLToPath(import.meta.url)), '../../../../..')
+    const blueprintsDir = join(root, 'iNNfo', 'specs', 'bluepriNNts')
+    const declared: Record<string, { structure: string; ownership: string }> = {}
+    for (const entry of readdirSync(blueprintsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const specPath = join(blueprintsDir, entry.name, 'spec_NN.md')
+      if (!existsSync(specPath)) continue
+      const parsed = parseNature(parseFrontmatter(readFileSync(specPath, 'utf8')))
+      expect(parsed.diagnostics, `${entry.name} declares an invalid nature`).toEqual([])
+      if (parsed.nature) declared[entry.name] = parsed.nature
+    }
+    expect(Object.keys(declared).sort()).toEqual(Object.keys(CORE_BLUEPRINT_NATURE).sort())
+    for (const [name, nature] of Object.entries(declared)) {
+      expect(natureOfBlueprint(name), `${name} drifted from its frontmatter`).toEqual(nature)
+    }
   })
 })

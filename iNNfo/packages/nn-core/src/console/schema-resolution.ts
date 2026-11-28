@@ -176,11 +176,19 @@ function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
   // run resolves against when the domaiNN declares no override. Attaching them here gives the
   // console the same floor the scoped listing reports, so a slot's binding is resolved against
   // the definitions that would actually run.
+  //
+  // The scope id is derived from the blueprint's own name, never from `res.dir`: a path would
+  // carry the exporting machine inside the payload and make the artifact differ between them.
   if (res.dir) {
     const floorDir = join(res.dir, 'procedures')
     if (existsSync(floorDir)) {
       try {
-        const { procedures } = loadDirProcedures(floorDir, `bluepriNNt:${res.dir}`, 'procedures')
+        const blueprintKey = basename(res.dir)
+        const { procedures } = loadDirProcedures(
+          floorDir,
+          `bluepriNNt:${blueprintKey}`,
+          'procedures',
+        )
         const byDoc = new Map(procedures.map((def) => [def.doc, def]))
         for (const entry of list) {
           const stem = basename(entry.path).replace(/\.[^.]+$/, '')
