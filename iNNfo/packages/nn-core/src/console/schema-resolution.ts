@@ -26,6 +26,7 @@ import { parseFrontmatter, parseKnowledge } from '../parser/index.js'
 import { resolveBlueprintPackage, parseSpecName, normalizeVersion } from '../resolver.js'
 import { findCanonicalBlueprint } from '../schema/canonical-registry.js'
 import { resolveBlueprintSchema } from '../schema/compose.js'
+import { loadDirProcedures } from '../scope/fs-procedures.js'
 import type { BlueprintSchema } from '../schema/extract.js'
 
 export interface ResolveConsoleSchemaOptions {
@@ -43,6 +44,12 @@ export interface ConsoleProcedure {
   id: string
   name: string
   path: string
+  /**
+   * The `ProcedureDef` the package's own `procedures/` folder declares for this entry, when it
+   * could be read. The console carries it so a slot's binding can be resolved against the same
+   * floor the scoped listing reports, without the exporter depending on nn-mcp.
+   */
+  def?: { scope: string; doc: string; slots: readonly unknown[] }
 }
 
 export interface ConsoleCatalog {
@@ -162,6 +169,32 @@ function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
         name: 'Getting started',
         path: 'procedures/usage_procedures_NN.md',
       })
+    }
+  }
+
+  // The package's own `procedures/` folder is the floor of the scope chain: the definitions a
+  // run resolves against when the domaiNN declares no override. Attaching them here gives the
+  // console the same floor the scoped listing reports, so a slot's binding is resolved against
+  // the definitions that would actually run.
+  if (res.dir) {
+    const floorDir = join(res.dir, 'procedures')
+    if (existsSync(floorDir)) {
+      try {
+        const { procedures } = loadDirProcedures(floorDir, `bluepriNNt:${res.dir}`, 'procedures')
+        const byDoc = new Map(procedures.map((def) => [def.doc, def]))
+        for (const entry of list) {
+          const stem = basename(entry.path).replace(/\.[^.]+$/, '')
+          const def =
+            byDoc.get(entry.path) ??
+            procedures.find((d) => basename(d.doc) === basename(entry.path)) ??
+            procedures.find((d) => d.id === entry.id) ??
+            procedures.find((d) => basename(d.doc).startsWith(stem))
+          if (def) entry.def = { scope: def.scope, doc: def.doc, slots: def.slots }
+        }
+      } catch {
+        // An unreadable floor leaves the entries bare: a binding the listing would not report is
+        // never invented.
+      }
     }
   }
   return list

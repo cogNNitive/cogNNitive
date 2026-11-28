@@ -1515,14 +1515,18 @@ export function attachProcedureSlotBindings({ root, entries, helper }) {
   const byId = new Map((resolution.procedures || []).map((p) => [p.def.id, p]))
   const inputs = []
   for (const entry of entries) {
+    // The package's own definition is the floor of the chain: resolve its slots against the
+    // scope fills, so the console reports the binding the scoped listing would report. An entry
+    // whose definition could not be read keeps its declarations and names no binding.
     const resolved = byId.get(entry.id)
-    if (!resolved) continue
+    const slots = resolved?.def.slots ?? entry.def?.slots
+    if (!slots) continue
     inputs.push({
       // The declarations were parsed from the procedure document by
       // `collectProcedureRuns`, so the binding sits beside the shape the form renders.
       path: entry.path,
       slots: slotDeclarationsOf({ slots: entry.slots ?? [] }),
-      bindings: resolved.bindings,
+      bindings: resolved?.bindings ?? {},
     })
   }
   if (inputs.length === 0) return untouched()

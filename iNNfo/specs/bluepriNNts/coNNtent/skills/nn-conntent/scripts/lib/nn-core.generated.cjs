@@ -17970,6 +17970,35 @@ var init_payload_builder = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/dist/scope/json.js
+function asJson2(value) {
+  if (value === null || typeof value === "boolean" || typeof value === "string")
+    return value;
+  if (typeof value === "number")
+    return Number.isFinite(value) ? value : String(value);
+  if (Array.isArray(value))
+    return value.map(asJson2);
+  if (typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, asJson2(v)]));
+  }
+  return String(value);
+}
+var init_json = __esm({
+  "iNNfo/packages/nn-core/dist/scope/json.js"() {
+    "use strict";
+  }
+});
+
+// iNNfo/packages/nn-core/dist/scope/fs-procedures.js
+var init_fs_procedures = __esm({
+  "iNNfo/packages/nn-core/dist/scope/fs-procedures.js"() {
+    "use strict";
+    init_contract();
+    init_parser2();
+    init_json();
+  }
+});
+
 // iNNfo/packages/nn-core/dist/console/schema-resolution.js
 var init_schema_resolution = __esm({
   "iNNfo/packages/nn-core/dist/console/schema-resolution.js"() {
@@ -17979,6 +18008,7 @@ var init_schema_resolution = __esm({
     init_resolver();
     init_canonical_registry();
     init_compose();
+    init_fs_procedures();
   }
 });
 
@@ -18212,25 +18242,6 @@ var init_fs_chain = __esm({
   }
 });
 
-// iNNfo/packages/nn-core/dist/scope/json.js
-function asJson2(value) {
-  if (value === null || typeof value === "boolean" || typeof value === "string")
-    return value;
-  if (typeof value === "number")
-    return Number.isFinite(value) ? value : String(value);
-  if (Array.isArray(value))
-    return value.map(asJson2);
-  if (typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, asJson2(v)]));
-  }
-  return String(value);
-}
-var init_json = __esm({
-  "iNNfo/packages/nn-core/dist/scope/json.js"() {
-    "use strict";
-  }
-});
-
 // iNNfo/packages/nn-core/dist/scope/fs-layers.js
 function fillsOf2(frontmatter) {
   const raw = isPlainObject4(frontmatter) ? frontmatter["fills"] : void 0;
@@ -18290,16 +18301,6 @@ var init_fs_layers = __esm({
     init_json();
     isPlainObject4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
     failed2 = (n) => "ok" in n;
-  }
-});
-
-// iNNfo/packages/nn-core/dist/scope/fs-procedures.js
-var init_fs_procedures = __esm({
-  "iNNfo/packages/nn-core/dist/scope/fs-procedures.js"() {
-    "use strict";
-    init_contract();
-    init_parser2();
-    init_json();
   }
 });
 

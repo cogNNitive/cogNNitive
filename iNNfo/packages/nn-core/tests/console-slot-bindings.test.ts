@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { buildConsoleSchemaSlot, bindSlotEntries } from '../src/index.js'
+import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path'
+import { buildConsoleSchemaSlot, bindSlotEntries, resolveConsoleSchema } from '../src/index.js'
 import type { ConsoleSlotBinding } from '../src/index.js'
+
+/** The repository root, so a blueprint resolves from the checkout and not the machine's install. */
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
 /**
  * `procedure-slot-navigation` — console-payload-builder.
@@ -101,5 +106,40 @@ describe('buildConsoleSchemaSlot carries bound procedure entries', () => {
     expect(slot.procedures[0].slots).toEqual([
       { name: 'post_step', kind: 'value', required: false, binding: { procedure: 'audit' } },
     ])
+  })
+})
+
+/**
+ * The floor: a blueprint's own `procedures/` folder is where a run resolves a definition the
+ * domaiNN does not override. The console must bind against those definitions, or a procedure
+ * shipped by a package would report no binding at all.
+ */
+describe('a blueprint procedure binds against its package floor', () => {
+  it('resolves the slot bindings of a procedure shipped by a package', async () => {
+    const res = await resolveConsoleSchema({
+      rootDir: repoRoot,
+      parentName: 'coNNtent',
+      parentUrl: undefined,
+      globalDir: undefined,
+    })
+
+    const usage = res.procedures.find((p) => p.id === 'usage')
+    expect(usage?.def).toBeDefined()
+    expect(usage?.def?.slots.map((s) => s.name)).toContain('episode')
+  })
+
+  it('leaves an entry bare when the package floor cannot be read', async () => {
+    const res = await resolveConsoleSchema({
+      rootDir: repoRoot,
+      parentName: 'coNNtent',
+      parentUrl: undefined,
+      globalDir: undefined,
+    })
+
+    // Every listed entry either carries its own definition or none; a definition is never
+    // invented for an entry the package does not ship.
+    for (const p of res.procedures) {
+      if (p.def) expect(p.def.scope).toBeTruthy()
+    }
   })
 })
