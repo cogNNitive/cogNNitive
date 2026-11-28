@@ -175,6 +175,15 @@ describe('apply_change enforces the concept write policy', () => {
     expect(await modelText()).toBe(MODEL)
   })
 
+  it('fails closed when the declared bluepriNNt cannot be resolved', async () => {
+    // No setup(): the model names ops_V_0-2-0 but its file is not there, so the policy
+    // the bluepriNNt might declare is unknown and nothing is written.
+    const res = await apply(UPDATE_LOG)
+    expect(res.success).toBe(false)
+    expect(res.errors?.map((e) => e.code)).toContain('WRITE_POLICY_UNRESOLVED')
+    expect(await modelText()).toBe(MODEL)
+  })
+
   it('accepts an addition on an append-only concept', async () => {
     await setup()
     const res = await apply(ADD_LOG)
