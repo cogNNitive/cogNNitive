@@ -275,6 +275,13 @@ gate on every PR to provide it. The cheap fix is arithmetic, not machinery.
   than `MERGEABLE`, and #759 only merged because the old ruleset required none — and
   `git rev-list --count origin/<branch>..origin/main` is `0` (a green head four commits behind
   is not ready either).
+  A third assertion makes green mean *yours*: `git diff origin/main --stat` lists only files the
+  PR declares. A branch that also rewrote a test to match its own rewritten behaviour is green
+  against a contract `main` does not have — the test passes and measures nothing. Read the
+  comparison from the remote (`git show origin/main:<path>`), never from the checkout: a session
+  worktree carries the branch's own rewrite and reads as if it were `main`. Measured 2026-11-28:
+  three rounds of diagnosis on one renderer, wrong every time the evidence came from the working
+  tree instead of `origin/main`.
 - **The backlog is a single-writer surface.** Only the PR that lands a batch edits its row, and
   it edits it last, so a conflict is one line and not a rebase of the whole file.
 - **A conflicted generated artifact means rebase + `npm run regen`**, never a hand-resolved
