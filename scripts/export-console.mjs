@@ -1638,9 +1638,20 @@ function fillRunSlots(text, params, runId) {
   )
 }
 
-/** A domain-relative file path that stays inside `root`, or null. */
+/**
+ * A domain-relative file path that stays inside `root`, or null: the containment rule of
+ * nn-mcp's `resolveArtifactPath` (relative, no escape, never a `*_NN.md` model), plus symlink
+ * resolution. Kept local because this script carries no runtime dependency on nn-mcp.
+ */
 function insideRoot(root, path) {
-  if (typeof path !== 'string' || !path.trim() || isAbsolute(path) || /\{[^}]*\}/.test(path))
+  payloadHelper ??= loadPayloadHelper(resolveConsoleDir())
+  if (
+    typeof path !== 'string' ||
+    !path.trim() ||
+    isAbsolute(path) ||
+    /\{[^}]*\}/.test(path) ||
+    payloadHelper.isNNName(path.trim())
+  )
     return null
   const abs = resolve(root, path)
   const rel = relative(root, abs)
@@ -1668,13 +1679,19 @@ export function embedRunArtifacts(root, graph, record, budget = { left: EMBED_TO
     const row = record.artifacts?.[slug]
     if (!row || (row.status !== 'produced' && row.status !== 'validated')) continue
     if (row.kind && row.kind !== 'file') continue
+    // The order nn-mcp's `artifactPathCandidate` resolves: the recorded value, the declared
+    // `at`, then the file a `verify: file:` check names.
     const verify = typeof def.verify === 'string' ? /^file:\s*(.+)$/.exec(def.verify.trim()) : null
+    const at =
+      typeof def.at === 'string' ? fillRunSlots(def.at, record.params, record.id).trim() : ''
     const path =
       typeof row.value === 'string' && row.value.trim()
         ? row.value.trim()
-        : verify
-          ? fillRunSlots(verify[1].trim(), record.params, null)
-          : ''
+        : at
+          ? at
+          : verify
+            ? fillRunSlots(verify[1].trim(), record.params, record.id)
+            : ''
     if (!path) continue
     const shown = path.replace(/\\/g, '/')
     const abs = insideRoot(root, path)
@@ -1816,16 +1833,38 @@ async function buildExportDomainIndex(root, models, schemaResolutions) {
   )
 }
 
-/** Atomic replace: write `<file>.tmp`, then rename it over `file`. */
-async function writeFileAtomic(file, text) {
+/**
+ * Atomic replace: write `<file>.tmp`, then rename it over `file`.
+ * On Windows, handles transient EPERM/EBUSY/EACCES locks with backoff retries (#188, Decision D23).
+ * A copy fallback is deliberately refused: it abandons atomicity and can leave a half-written console.
+ */
+export async function writeFileAtomic(file, text, options = {}) {
   await mkdir(dirname(file), { recursive: true })
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+  const maxRetries = options.maxRetries ?? 5
+  const renameFn = options.rename ?? rename
+  const sleepFn = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
   try {
     await writeFile(tmp, text, 'utf-8')
-    await rename(tmp, file)
   } catch (err) {
     await rm(tmp, { force: true }).catch(() => {})
     throw err
+  }
+  let attempt = 0
+  while (true) {
+    try {
+      await renameFn(tmp, file)
+      return
+    } catch (err) {
+      const isLockError = err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES'
+      if (isLockError && attempt < maxRetries) {
+        attempt++
+        await sleepFn(attempt * 25)
+        continue
+      }
+      await rm(tmp, { force: true }).catch(() => {})
+      throw err
+    }
   }
 }
 

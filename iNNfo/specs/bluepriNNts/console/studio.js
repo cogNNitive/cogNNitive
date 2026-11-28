@@ -1,5 +1,5 @@
 /* global module: writable */
-/* global echarts */
+/* global Chart */
 ;(function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory(require('./ui-kit.js'))
@@ -72,7 +72,11 @@
           var vLabel = String(keys[k])
           var v = raw[keys[k]]
           if (!Array.isArray(v)) {
-            invalid.push({ id: id, label: label, detail: 'variant "' + vLabel + '" is not an array' })
+            invalid.push({
+              id: id,
+              label: label,
+              detail: 'variant "' + vLabel + '" is not an array',
+            })
             return
           }
           variants.push({ label: vLabel, values: v })
@@ -88,13 +92,19 @@
             invalid.push({
               id: id,
               label: label,
-              detail: 'non-pure series value at index ' + i + ' in variant "' + variants[vi].label + '"',
+              detail:
+                'non-pure series value at index ' + i + ' in variant "' + variants[vi].label + '"',
             })
             return
           }
         }
       }
-      var n = Math.max.apply(null, variants.map(function (v) { return v.values.length }))
+      var n = Math.max.apply(
+        null,
+        variants.map(function (v) {
+          return v.values.length
+        }),
+      )
       var xs = []
       for (var xi = 0; xi < (Number.isFinite(n) ? n : 0); xi++) xs.push(xi)
       charts.push({
@@ -105,7 +115,12 @@
         count: Number.isFinite(n) ? n : 0,
       })
     })
-    return { ok: missing.length === 0 && invalid.length === 0, charts: charts, missing: missing, invalid: invalid }
+    return {
+      ok: missing.length === 0 && invalid.length === 0,
+      charts: charts,
+      missing: missing,
+      invalid: invalid,
+    }
   }
 
   function monthAxis(meta, count) {
@@ -122,60 +137,572 @@
     return labels
   }
 
-  // ---- Charts (ECharts) ----------------------------------------------------
-  // The one chart entry point for built-in tabs and custom views: it takes a plain
-  // ECharts option and applies the console defaults (white background, palette).
-  var CHART_PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#0891b2', '#db2777', '#65a30d']
+  // ---- Charts (Chart.js) and diagrams (SVG) --------------------------------
+  // Two entry points for built-in tabs and custom views, neither of them an emulation of
+  // another library:
+  // - renderChart(host, config, opts) draws a native Chart.js config ({ type, data, options }).
+  // - renderGraph(host, spec, opts) draws a node-and-edge diagram as SVG from the small spec
+  //   documented on it.
+  var CHART_PALETTE = [
+    '#2563eb',
+    '#dc2626',
+    '#16a34a',
+    '#f59e0b',
+    '#7c3aed',
+    '#0891b2',
+    '#db2777',
+    '#65a30d',
+  ]
 
   function chartLibrary() {
-    if (typeof echarts !== 'undefined') return echarts
-    return (typeof self !== 'undefined' && self.echarts) || null
+    if (typeof Chart !== 'undefined') return Chart
+    return (typeof self !== 'undefined' && self.Chart) || null
   }
 
   function warnChartLibraryMissing() {
     if (typeof console !== 'undefined' && console.warn)
-      console.warn('nn-console: ECharts unavailable — charts need the vendored console bundle')
+      console.warn(
+        'nn-console: Chart library unavailable — charts need the vendored console bundle',
+      )
   }
 
-  function renderChart(host, option, opts) {
+  /** The chart types this page can draw: the controllers Chart.js has registered. */
+  function chartTypes(lib) {
+    var items = lib.registry && lib.registry.controllers && lib.registry.controllers.items
+    return items ? Object.keys(items) : []
+  }
+
+  /** Replaces the host's content with a visible error and returns it, ready to throw. */
+  function chartError(host, message) {
+    var doc = host.ownerDocument || document
+    host.innerHTML = ''
+    var p = doc.createElement('p')
+    p.className = 'nn-chart-error'
+    p.setAttribute('role', 'alert')
+    p.textContent = message
+    host.appendChild(p)
+    return new Error(message)
+  }
+
+  function disposeChart(lib, host) {
+    if (host.__nnChartObserver) {
+      host.__nnChartObserver.disconnect()
+      host.__nnChartObserver = null
+    }
+    var canvas = host.querySelector && host.querySelector('canvas')
+    var previous = canvas && lib.getChart ? lib.getChart(canvas) : null
+    if (previous) previous.destroy()
+  }
+
+  /**
+   * The element under a click, deepest first: a treemap cell inside its group, a bar, a
+   * point. Resolved from the elements' own geometry (`inRange`), so every chart type picks
+   * the same way. Returns { item, datasetIndex, index } or null.
+   */
+  function pickAt(chart, canvas, event) {
+    var box = canvas.getBoundingClientRect()
+    var sx = box.width ? chart.width / box.width : 1
+    var sy = box.height ? chart.height / box.height : 1
+    var x = (event.clientX - box.left) * sx
+    var y = (event.clientY - box.top) * sy
+    var best = null
+    ;(chart.data.datasets || []).forEach(function (ds, di) {
+      var meta = chart.getDatasetMeta(di)
+      if (!meta || meta.hidden) return
+      ;(meta.data || []).forEach(function (cell, i) {
+        if (!cell || typeof cell.inRange !== 'function' || !cell.inRange(x, y, true)) return
+        var area =
+          typeof cell.width === 'number' && typeof cell.height === 'number'
+            ? Math.abs(cell.width * cell.height)
+            : 0
+        if (!best || area < best.area) best = { cell: cell, area: area, di: di, i: i }
+      })
+    })
+    if (!best) return null
+    var raw = best.cell.$context ? best.cell.$context.raw : null
+    var ds = chart.data.datasets[best.di]
+    var item = raw && raw._data ? raw._data : ds && ds.data ? ds.data[best.i] : raw
+    return { item: item, datasetIndex: best.di, index: best.i }
+  }
+
+  /**
+   * Draws a native Chart.js config into `host` on a fresh canvas and returns the Chart.
+   * The console sizes the canvas itself (a hidden tab has no size to respond to): `opts`
+   * takes `width` and `height` in px, else the host's size, else 960x400. A dataset with no
+   * colour takes the console palette. `opts.onPick(item, hit)` is called with the data item
+   * of the element clicked (a treemap cell's own record, a bar's value). A type Chart.js has
+   * not registered is an error shown in the host and thrown, never another type.
+   */
+  function renderChart(host, config, opts) {
     if (!host) return null
+    var o = opts || {}
     var lib = chartLibrary()
     if (!lib) {
       warnChartLibraryMissing()
       return null
     }
-    var o = opts || {}
-    var previous = lib.getInstanceByDom(host)
-    if (previous) previous.dispose()
-    if (host.__nnChartObserver) {
-      host.__nnChartObserver.disconnect()
-      host.__nnChartObserver = null
+    if (!isObject(config) || typeof config.type !== 'string' || !config.type) {
+      throw chartError(
+        host,
+        'nn-console: renderChart takes a Chart.js config { type, data, options }',
+      )
     }
-    // A host in a hidden tab has no size yet: start from a fallback size and let the
-    // resize observer measure the real one ('auto') once the tab is shown.
+    var types = chartTypes(lib)
+    if (types.indexOf(config.type) === -1) {
+      throw chartError(
+        host,
+        'nn-console: chart type "' +
+          config.type +
+          '" is not available; this console draws ' +
+          types.join(', '),
+      )
+    }
+    disposeChart(lib, host)
+    var doc = host.ownerDocument || document
+    var canvas = doc.createElement('canvas')
+    host.innerHTML = ''
+    host.appendChild(canvas)
     var autoWidth = o.width === undefined
     var autoHeight = o.height === undefined
-    var chart = lib.init(host, null, {
-      renderer: o.renderer || 'svg',
-      width: autoWidth ? (host.clientWidth ? undefined : 960) : o.width,
-      height: autoHeight ? (host.clientHeight ? undefined : 400) : o.height,
+    canvas.width = autoWidth ? host.clientWidth || 960 : o.width
+    canvas.height = autoHeight ? host.clientHeight || 400 : o.height
+    canvas.style.backgroundColor = '#ffffff'
+    if (!autoHeight) canvas.style.height = o.height + 'px'
+    if (!autoWidth) canvas.style.width = o.width + 'px'
+
+    var options = isObject(config.options) ? config.options : {}
+    if (options.responsive === undefined) options.responsive = false
+    if (options.maintainAspectRatio === undefined) options.maintainAspectRatio = false
+    if (options.animation === undefined) options.animation = false
+    config.options = options
+    ;((config.data && config.data.datasets) || []).forEach(function (ds, i) {
+      var color = CHART_PALETTE[i % CHART_PALETTE.length]
+      if (ds.borderColor === undefined) ds.borderColor = color
+      if (ds.backgroundColor === undefined) ds.backgroundColor = color
     })
-    var merged = {}
-    Object.keys(option || {}).forEach(function (key) {
-      merged[key] = option[key]
-    })
-    if (merged.backgroundColor === undefined) merged.backgroundColor = '#ffffff'
-    if (merged.color === undefined) merged.color = CHART_PALETTE
-    chart.setOption(merged)
+
+    var chart = new lib(canvas, config)
+    if (typeof o.onPick === 'function') {
+      canvas.addEventListener('click', function (event) {
+        var hit = pickAt(chart, canvas, event)
+        if (hit) o.onPick(hit.item, hit)
+      })
+    }
     if (typeof ResizeObserver !== 'undefined' && (autoWidth || autoHeight)) {
       host.__nnChartObserver = new ResizeObserver(function () {
-        if (!chart.isDisposed() && host.clientWidth) {
-          chart.resize({ width: autoWidth ? 'auto' : o.width, height: autoHeight ? 'auto' : o.height })
-        }
+        if (chart.canvas && host.clientWidth) chart.resize()
       })
       host.__nnChartObserver.observe(host)
     }
     return chart
+  }
+
+  var SVG_NS = 'http://www.w3.org/2000/svg'
+
+  function svgEl(doc, tag, attrs) {
+    var node = doc.createElementNS(SVG_NS, tag)
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (attrs[k] !== undefined && attrs[k] !== null) node.setAttribute(k, String(attrs[k]))
+    })
+    return node
+  }
+
+  function dashOf(kind) {
+    if (kind === 'dashed') return '5,5'
+    if (kind === 'dotted') return '2,2'
+    return undefined
+  }
+
+  function circularPositions(nodes, width, height) {
+    var pos = {}
+    var centre =
+      nodes.filter(function (n) {
+        return n.center
+      })[0] || nodes[0]
+    var others = nodes.filter(function (n) {
+      return n !== centre
+    })
+    var radius = Math.max(60, Math.min(width, height) / 2 - 50)
+    if (centre) pos[centre.id] = { x: width / 2, y: height / 2 }
+    others.forEach(function (n, i) {
+      var angle = (2 * Math.PI * i) / (others.length || 1) - Math.PI / 2
+      pos[n.id] = {
+        x: width / 2 + radius * Math.cos(angle),
+        y: height / 2 + radius * Math.sin(angle),
+      }
+    })
+    return pos
+  }
+
+  function drawRectNode(doc, g, node, p) {
+    var w = node.width || 120
+    var h = node.height || 40
+    var x = p.x - w / 2
+    var y = p.y - h / 2
+    var stroke = node.stroke || '#3b82f6'
+    g.appendChild(
+      svgEl(doc, 'rect', {
+        x: x,
+        y: y,
+        width: w,
+        height: h,
+        rx: 6,
+        fill: node.fill || '#ffffff',
+        stroke: stroke,
+        'stroke-width': node.strokeWidth !== undefined ? node.strokeWidth : 1,
+        'stroke-dasharray': dashOf(node.dash),
+        opacity: node.opacity !== undefined && node.opacity !== 1 ? node.opacity : undefined,
+      }),
+    )
+    var lines = Array.isArray(node.lines) ? node.lines : []
+    if (node.header) {
+      // A band in the stroke colour with the name in it, then one line per entry below.
+      g.appendChild(
+        svgEl(doc, 'path', {
+          d:
+            'M ' +
+            x +
+            ' ' +
+            (y + 6) +
+            ' Q ' +
+            x +
+            ' ' +
+            y +
+            ' ' +
+            (x + 6) +
+            ' ' +
+            y +
+            ' L ' +
+            (x + w - 6) +
+            ' ' +
+            y +
+            ' Q ' +
+            (x + w) +
+            ' ' +
+            y +
+            ' ' +
+            (x + w) +
+            ' ' +
+            (y + 6) +
+            ' L ' +
+            (x + w) +
+            ' ' +
+            (y + 26) +
+            ' L ' +
+            x +
+            ' ' +
+            (y + 26) +
+            ' Z',
+          fill: stroke,
+        }),
+      )
+      var head = svgEl(doc, 'text', {
+        class: 'nn-graph-header',
+        x: x + 8,
+        y: y + 17,
+        'font-size': 12,
+        'font-weight': 600,
+        fill: '#ffffff',
+      })
+      head.textContent = node.header
+      g.appendChild(head)
+      var body = svgEl(doc, 'text', {
+        class: 'nn-graph-lines',
+        x: x + 8,
+        y: y + 42,
+        'font-size': 11,
+        fill: '#374151',
+      })
+      lines.forEach(function (line, i) {
+        var span = svgEl(doc, 'tspan', { x: x + 8, dy: i === 0 ? 0 : 16 })
+        span.textContent = line
+        body.appendChild(span)
+      })
+      g.appendChild(body)
+      return
+    }
+    var titles = Array.isArray(node.title) ? node.title : node.title ? [node.title] : []
+    if (!titles.length && !node.sub) titles = [node.label || node.id]
+    var text = svgEl(doc, 'text', {
+      class: 'nn-graph-title',
+      x: x + 8,
+      y: node.sub ? y + 18 : y + h / 2 + 4,
+      'font-size': 12,
+      'font-weight': node.sub ? 600 : 400,
+      fill: node.color || '#111827',
+    })
+    titles.forEach(function (t, i) {
+      var span = svgEl(doc, 'tspan', { x: x + 8, dy: i === 0 ? 0 : 15 })
+      span.textContent = t
+      text.appendChild(span)
+    })
+    g.appendChild(text)
+    if (node.sub) {
+      var sub = svgEl(doc, 'text', {
+        class: 'nn-graph-sub',
+        x: x + 8,
+        y: y + 18 + titles.length * 15,
+        'font-size': 10,
+        fill: node.subColor || '#6b7280',
+      })
+      sub.textContent = node.sub
+      g.appendChild(sub)
+    }
+    if (node.ring) {
+      var halo = svgEl(doc, 'rect', {
+        class: 'nn-graph-ring',
+        x: x - 4,
+        y: y - 4,
+        width: w + 8,
+        height: h + 8,
+        rx: 8,
+        fill: 'none',
+        stroke: '#2563eb',
+        'stroke-width': 2.5,
+      })
+      halo.style.pointerEvents = 'none'
+      g.appendChild(halo)
+    }
+  }
+
+  function drawCircleNode(doc, g, node, p) {
+    var r = node.r || (node.center ? 24 : 15)
+    g.appendChild(
+      svgEl(doc, 'circle', {
+        cx: p.x,
+        cy: p.y,
+        r: r,
+        fill: node.fill || '#ffffff',
+        stroke: node.stroke || '#3b82f6',
+        'stroke-width': node.strokeWidth || (node.center ? 3 : 1),
+      }),
+    )
+    var label = svgEl(doc, 'text', {
+      class: 'nn-graph-title',
+      x: p.x,
+      y: p.y + r + 14,
+      'font-size': 11,
+      'font-weight': node.center ? 600 : 400,
+      'text-anchor': 'middle',
+      fill: '#1f2937',
+    })
+    label.textContent = node.label || node.id
+    g.appendChild(label)
+  }
+
+  /** A filled arrowhead at `to`, drawn as a path (an svg marker would need a page-wide id). */
+  function arrowHead(doc, back, to, edge) {
+    var dx = to.x - back.x
+    var dy = to.y - back.y
+    var len = Math.sqrt(dx * dx + dy * dy) || 1
+    var ux = dx / len
+    var uy = dy / len
+    var size = 8
+    var bx = to.x - ux * size
+    var by = to.y - uy * size
+    return svgEl(doc, 'path', {
+      class: 'nn-graph-arrow',
+      d:
+        'M ' +
+        to.x +
+        ' ' +
+        to.y +
+        ' L ' +
+        (bx - uy * size * 0.5) +
+        ' ' +
+        (by + ux * size * 0.5) +
+        ' L ' +
+        (bx + uy * size * 0.5) +
+        ' ' +
+        (by - ux * size * 0.5) +
+        ' Z',
+      fill: edge.color || '#94a3b8',
+      opacity: edge.opacity !== undefined && edge.opacity !== 1 ? edge.opacity : undefined,
+    })
+  }
+
+  function drawEdgeLabel(doc, parent, edge, a, b) {
+    var mx = (a.x + b.x) / 2
+    var my = (a.y + b.y) / 2
+    var g = svgEl(doc, 'g', { class: 'nn-graph-edge-label' })
+    var len = edge.label.length * 6 + 12
+    g.appendChild(
+      svgEl(doc, 'rect', {
+        x: mx - len / 2,
+        y: my - 8,
+        width: len,
+        height: 16,
+        rx: 4,
+        fill: edge.labelBackground || '#ffffff',
+        stroke: '#cbd5e1',
+        'stroke-width': 1,
+      }),
+    )
+    var text = svgEl(doc, 'text', {
+      x: mx,
+      y: my + 3,
+      'font-size': 10,
+      'font-weight': 500,
+      'text-anchor': 'middle',
+      fill: edge.labelColor || '#475569',
+    })
+    text.textContent = edge.label
+    g.appendChild(text)
+    parent.appendChild(g)
+  }
+
+  function drawMark(doc, svg, mark) {
+    var w = mark.width || 38
+    var h = mark.height || 13
+    var g = svgEl(doc, 'g', { class: 'nn-graph-' + mark.kind })
+    g.style.pointerEvents = 'none'
+    if (mark.kind === 'badge') {
+      g.appendChild(
+        svgEl(doc, 'rect', {
+          x: mark.x - w / 2,
+          y: mark.y - h / 2,
+          width: w,
+          height: h,
+          rx: 3,
+          fill: mark.color || '#2563eb',
+        }),
+      )
+      var text = svgEl(doc, 'text', {
+        x: mark.x,
+        y: mark.y + 3,
+        'font-size': 8,
+        'font-weight': 700,
+        'text-anchor': 'middle',
+        fill: mark.textColor || '#ffffff',
+      })
+      text.textContent = mark.text || ''
+      g.appendChild(text)
+    } else {
+      g.appendChild(
+        svgEl(doc, 'rect', {
+          x: mark.x - w / 2,
+          y: mark.y - h / 2,
+          width: w,
+          height: h,
+          rx: 8,
+          fill: 'none',
+          stroke: mark.color || '#2563eb',
+          'stroke-width': mark.strokeWidth || 2.5,
+        }),
+      )
+    }
+    svg.appendChild(g)
+  }
+
+  /**
+   * Draws a node-and-edge diagram into `host` as SVG and returns the svg element. Calling it
+   * again on the same host replaces the drawing.
+   *
+   * spec = { width?, height?, layout?: 'circular', nodes, edges?, marks? }, all in px.
+   *   node: { id, x, y, shape?: 'rect' | 'circle', width?, height?, r?, center?,
+   *           fill?, stroke?, strokeWidth?, dash?: 'dashed' | 'dotted', opacity?,
+   *           header?, lines?: string[]   (a coloured band with the name, then lines)
+   *           title?: string | string[], sub?, color?, subColor?   (bold lines, a sub line)
+   *           label?   (a circle's caption), tooltip?, ring?, className?, attrs? }
+   *     Under layout 'circular' the `center` node sits in the middle and the rest around it.
+   *   edge: { source, target, from?: [x, y], to?: [x, y], color?, width?, dash?, opacity?,
+   *           curveness?, label?, labelColor?, labelBackground? }
+   *     Drawn between the node centres unless `from` and `to` are given.
+   *   mark: { kind: 'ring' | 'badge', x, y, width?, height?, color?, strokeWidth?, text? }
+   * opts.onPick(node) is called with the spec node that was clicked.
+   */
+  function renderGraph(host, spec, opts) {
+    if (!host) return null
+    var o = opts || {}
+    var s = spec || {}
+    var doc = host.ownerDocument || document
+    var width = s.width || host.clientWidth || 960
+    var height = Math.max(200, s.height || host.clientHeight || 450)
+    var nodes = Array.isArray(s.nodes) ? s.nodes : []
+    var pos = {}
+    if (s.layout === 'circular') pos = circularPositions(nodes, width, height)
+    else
+      nodes.forEach(function (n) {
+        pos[n.id] = { x: Number(n.x) || 0, y: Number(n.y) || 0 }
+      })
+
+    host.innerHTML = ''
+    var svg = svgEl(doc, 'svg', {
+      width: width,
+      height: height,
+      viewBox: '0 0 ' + width + ' ' + height,
+      class: 'nn-svg-graph',
+    })
+    svg.style.display = 'block'
+    svg.style.width = '100%'
+    svg.style.height = '100%'
+    svg.style.overflow = 'visible'
+    var edgesG = svgEl(doc, 'g', { class: 'nn-graph-links' })
+    ;(Array.isArray(s.edges) ? s.edges : []).forEach(function (edge) {
+      var a = pos[edge.source]
+      var b = pos[edge.target]
+      if (!a || !b) return
+      var from = edge.from ? { x: edge.from[0], y: edge.from[1] } : a
+      var to = edge.to ? { x: edge.to[0], y: edge.to[1] } : b
+      var d = 'M ' + from.x + ' ' + from.y + ' L ' + to.x + ' ' + to.y
+      // The arrowhead points along the last stretch of the line: from the curve's control
+      // point, or from the start of a straight one.
+      var back = from
+      if (edge.curveness) {
+        back = {
+          x: (from.x + to.x) / 2 - (to.y - from.y) * edge.curveness,
+          y: (from.y + to.y) / 2 + (to.x - from.x) * edge.curveness,
+        }
+        d = 'M ' + from.x + ' ' + from.y + ' Q ' + back.x + ' ' + back.y + ' ' + to.x + ' ' + to.y
+      }
+      edgesG.appendChild(
+        svgEl(doc, 'path', {
+          class: 'nn-graph-edge',
+          'data-source': edge.source,
+          'data-target': edge.target,
+          d: d,
+          fill: 'none',
+          stroke: edge.color || '#94a3b8',
+          'stroke-width': edge.width || 1.5,
+          'stroke-dasharray': dashOf(edge.dash),
+          opacity: edge.opacity !== undefined && edge.opacity !== 1 ? edge.opacity : undefined,
+        }),
+      )
+      edgesG.appendChild(arrowHead(doc, back, to, edge))
+      if (edge.label) drawEdgeLabel(doc, edgesG, edge, a, b)
+    })
+    svg.appendChild(edgesG)
+
+    var nodesG = svgEl(doc, 'g', { class: 'nn-graph-nodes' })
+    nodes.forEach(function (node) {
+      var p = pos[node.id]
+      if (!p) return
+      var g = svgEl(doc, 'g', {
+        class: 'nn-graph-node' + (node.className ? ' ' + node.className : ''),
+        'data-node-id': node.id,
+      })
+      Object.keys(node.attrs || {}).forEach(function (k) {
+        g.setAttribute(k, String(node.attrs[k]))
+      })
+      if (node.shape === 'circle') drawCircleNode(doc, g, node, p)
+      else drawRectNode(doc, g, node, p)
+      var tip = svgEl(doc, 'title')
+      tip.textContent = node.tooltip || node.label || node.id
+      g.appendChild(tip)
+      if (typeof o.onPick === 'function') {
+        g.style.cursor = 'pointer'
+        g.addEventListener('click', function () {
+          o.onPick(node)
+        })
+      }
+      nodesG.appendChild(g)
+    })
+    svg.appendChild(nodesG)
+    ;(Array.isArray(s.marks) ? s.marks : []).forEach(function (mark) {
+      drawMark(doc, svg, mark)
+    })
+    host.appendChild(svg)
+    return svg
   }
 
   function renderCharts(host, model, meta) {
@@ -193,8 +720,7 @@
       warnChartLibraryMissing()
       return
     }
-    var windowCount =
-      (Number(meta && meta.months) || 0) + (Number(meta && meta.historyMonths) || 0)
+    var windowCount = (Number(meta && meta.months) || 0) + (Number(meta && meta.historyMonths) || 0)
     compiled.charts.forEach(function (chart) {
       var section = el('section', 'nn-chart')
       if (!section) return
@@ -208,26 +734,26 @@
         renderChart(
           canvas,
           {
-            tooltip: { trigger: 'axis' },
-            legend: { show: true, top: 0 },
-            grid: { left: 48, right: 16, top: 32, bottom: 32 },
-            xAxis: {
-              type: 'category',
-              data: chart.xs.map(function (x) {
+            type: 'line',
+            data: {
+              labels: chart.xs.map(function (x) {
                 return labels[x] != null ? labels[x] : String(x)
               }),
+              datasets: chart.variants.map(function (variant) {
+                return {
+                  label: variant.label,
+                  data: variant.values,
+                  borderWidth: 2,
+                  pointRadius: 0,
+                  spanGaps: false,
+                }
+              }),
             },
-            yAxis: { type: 'value' },
-            series: chart.variants.map(function (variant) {
-              return {
-                type: 'line',
-                name: variant.label,
-                data: variant.values,
-                connectNulls: false,
-                showSymbol: false,
-                lineStyle: { width: 2 },
-              }
-            }),
+            options: {
+              interaction: { mode: 'index', intersect: false },
+              plugins: { legend: { display: true, position: 'top' } },
+              scales: { x: { grid: { display: false } } },
+            },
           },
           { height: 240 },
         )
@@ -289,7 +815,9 @@
     memo[memoKey] = null
 
     var val = 0
-    var isVar = row.variable || (!row.formula && (row.base != null || row.metricValue != null || row.val != null))
+    var isVar =
+      row.variable ||
+      (!row.formula && (row.base != null || row.metricValue != null || row.val != null))
 
     if (isVar) {
       var growth = growthState[row.id] || row.growth || { mode: 'fixed', factor: 0 }
@@ -307,7 +835,15 @@
     } else if (Array.isArray(row.history) && m < row.history.length && row.history[m] !== null) {
       val = Number(row.history[m]) || 0
     } else if (row.formula) {
-      val = parseAndEvalFormula(String(row.formula).trim(), m, rowMap, overrides, memo, growthState, historyCount)
+      val = parseAndEvalFormula(
+        String(row.formula).trim(),
+        m,
+        rowMap,
+        overrides,
+        memo,
+        growthState,
+        historyCount,
+      )
       var gRow = growthState[row.id] || row.growth || { mode: 'fixed', factor: 0 }
       var factorRow = Number(gRow.factor) || 0
       if (gRow.mode === 'compound' && factorRow) {
@@ -328,7 +864,12 @@
   function parseAndEvalFormula(formula, m, rowMap, overrides, memo, growthState, historyCount) {
     if (!formula || /^<.*>$/.test(formula)) return 0
     var cleaned = formula.replace(/\s+[xX]\s+/g, ' * ')
-    var tokens = cleaned.split(/(\s*[+\-*/]\s*)/).map(function (s) { return s.trim() }).filter(Boolean)
+    var tokens = cleaned
+      .split(/(\s*[+\-*/]\s*)/)
+      .map(function (s) {
+        return s.trim()
+      })
+      .filter(Boolean)
     if (!tokens.length) return 0
 
     function resolveOperand(token) {
@@ -337,8 +878,17 @@
       var norm = normalizeKey(token)
       var targetRow = rowMap[norm]
       if (targetRow) {
-        var operandVal = evaluateFormulaTree(targetRow, m, rowMap, overrides, memo, growthState, historyCount)
-        if (!targetRow.formula && String(targetRow.metricUnit || '').trim() === '%') operandVal = operandVal / 100
+        var operandVal = evaluateFormulaTree(
+          targetRow,
+          m,
+          rowMap,
+          overrides,
+          memo,
+          growthState,
+          historyCount,
+        )
+        if (!targetRow.formula && String(targetRow.metricUnit || '').trim() === '%')
+          operandVal = operandVal / 100
         return operandVal
       }
       warnUnresolvedOperand(token, formula)
@@ -389,24 +939,40 @@
       header.push(labels[m] != null ? labels[m] : 'Month ' + (m + 1))
     }
     header.push('Total')
-    lines.push(header.map(function (s) { return '"' + String(s).replace(/"/g, '""') + '"' }).join(','))
+    lines.push(
+      header
+        .map(function (s) {
+          return '"' + String(s).replace(/"/g, '""') + '"'
+        })
+        .join(','),
+    )
 
     rows.forEach(function (r) {
       var g = r.growth || { mode: 'fixed', factor: 0 }
       var vals = rowValues[r.id] || []
-      var sum = vals.reduce(function (a, b) { return a + b }, 0)
+      var sum = vals.reduce(function (a, b) {
+        return a + b
+      }, 0)
       var rowLine = [
         r.grp || '',
         r.label || r.id,
         r.metricType || '',
         r.metricUnit || '',
-        g.mode + (g.factor ? ' (' + g.factor + ')' : '')
+        g.mode + (g.factor ? ' (' + g.factor + ')' : ''),
       ]
       for (var i = 0; i < totalMonths; i++) {
-        rowLine.push(vals[i] != null && Number.isFinite(vals[i]) ? Math.round(vals[i] * 100) / 100 : '')
+        rowLine.push(
+          vals[i] != null && Number.isFinite(vals[i]) ? Math.round(vals[i] * 100) / 100 : '',
+        )
       }
       rowLine.push(Number.isFinite(sum) ? Math.round(sum * 100) / 100 : '')
-      lines.push(rowLine.map(function (s) { return '"' + String(s).replace(/"/g, '""') + '"' }).join(','))
+      lines.push(
+        rowLine
+          .map(function (s) {
+            return '"' + String(s).replace(/"/g, '""') + '"'
+          })
+          .join(','),
+      )
     })
 
     if (typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
@@ -416,7 +982,9 @@
       a.href = url
       a.download = (meta.slug || 'timeline') + '_projection.csv'
       a.click()
-      setTimeout(function () { URL.revokeObjectURL(url) }, 1000)
+      setTimeout(function () {
+        URL.revokeObjectURL(url)
+      }, 1000)
     }
   }
 
@@ -436,7 +1004,10 @@
     }
 
     var metricType = (row && (row.metricType || row.type)) || ''
-    var isCost = metricType === 'cost' || metricType === 'expense' || /cost|churn|cpa|cac|expense|churn/i.test((row && (row.id || row.label)) || '')
+    var isCost =
+      metricType === 'cost' ||
+      metricType === 'expense' ||
+      /cost|churn|cpa|cac|expense|churn/i.test((row && (row.id || row.label)) || '')
 
     var effectiveMin = Math.min(0, minVal)
     var effectiveMax = Math.max(0.0001, maxVal)
@@ -456,7 +1027,19 @@
     }
   }
 
-  function renderStudioView(host, model, meta, rows, totalMonths, labels, rowMap, overrides, growthState, historyCount, onStateChange) {
+  function renderStudioView(
+    host,
+    model,
+    meta,
+    rows,
+    totalMonths,
+    labels,
+    rowMap,
+    overrides,
+    growthState,
+    historyCount,
+    onStateChange,
+  ) {
     var studioHost = host
     if (!studioHost) return
 
@@ -479,23 +1062,49 @@
     var studioWrap = el('div', 'nn-studio-layout')
 
     var kpisWrap = el('div', 'nn-studio-kpis')
-    
-    var revRow = rows.filter(function (r) { return /revenue|ingreso/i.test(r.metricType || r.id || r.label) })[0]
-    var costRow = rows.filter(function (r) { return /expense|cost|gasto/i.test(r.metricType || r.id || r.label) })[0]
-    var netRow = rows.filter(function (r) { return /result|net|ebit|beneficio/i.test(r.metricType || r.id || r.label) })[0] || rows[0]
+
+    var revRow = rows.filter(function (r) {
+      return /revenue|ingreso/i.test(r.metricType || r.id || r.label)
+    })[0]
+    var costRow = rows.filter(function (r) {
+      return /expense|cost|gasto/i.test(r.metricType || r.id || r.label)
+    })[0]
+    var netRow =
+      rows.filter(function (r) {
+        return /result|net|ebit|beneficio/i.test(r.metricType || r.id || r.label)
+      })[0] || rows[0]
 
     var kpiList = []
     if (netRow && rowValues[netRow.id]) {
-      var netSum = rowValues[netRow.id].reduce(function (a, b) { return a + b }, 0)
-      kpiList.push({ label: 'Net Result (Year 1)', val: formatGridNumber(netSum), unit: netRow.metricUnit || 'USD', isHighlight: true })
+      var netSum = rowValues[netRow.id].reduce(function (a, b) {
+        return a + b
+      }, 0)
+      kpiList.push({
+        label: 'Net Result (Year 1)',
+        val: formatGridNumber(netSum),
+        unit: netRow.metricUnit || 'USD',
+        isHighlight: true,
+      })
     }
     if (revRow && rowValues[revRow.id]) {
-      var revSum = rowValues[revRow.id].reduce(function (a, b) { return a + b }, 0)
-      kpiList.push({ label: 'Total Revenue', val: formatGridNumber(revSum), unit: revRow.metricUnit || 'USD' })
+      var revSum = rowValues[revRow.id].reduce(function (a, b) {
+        return a + b
+      }, 0)
+      kpiList.push({
+        label: 'Total Revenue',
+        val: formatGridNumber(revSum),
+        unit: revRow.metricUnit || 'USD',
+      })
     }
     if (costRow && rowValues[costRow.id]) {
-      var costSum = rowValues[costRow.id].reduce(function (a, b) { return a + b }, 0)
-      kpiList.push({ label: 'Total Expenses', val: formatGridNumber(costSum), unit: costRow.metricUnit || 'USD' })
+      var costSum = rowValues[costRow.id].reduce(function (a, b) {
+        return a + b
+      }, 0)
+      kpiList.push({
+        label: 'Total Expenses',
+        val: formatGridNumber(costSum),
+        unit: costRow.metricUnit || 'USD',
+      })
     }
 
     kpiList.forEach(function (kpi) {
@@ -517,7 +1126,9 @@
     leftCol.appendChild(leftHdr)
 
     var varRows = rows.filter(function (r) {
-      return r.variable || (!r.formula && (r.metricValue != null || r.val != null || r.base != null))
+      return (
+        r.variable || (!r.formula && (r.metricValue != null || r.val != null || r.base != null))
+      )
     })
 
     if (!varRows.length) {
@@ -527,14 +1138,31 @@
     var sliderCardsWrap = el('div', 'nn-studio-sliders-wrap')
 
     varRows.forEach(function (r) {
-      var baseVal = r.metricValue !== undefined ? Number(r.metricValue) : (r.val !== undefined ? Number(r.val) : (r.base !== undefined ? Number(r.base) : 0))
-      var currVal = overrides[r.id] !== undefined ? (typeof overrides[r.id] === 'number' ? overrides[r.id] : overrides[r.id][0]) : baseVal
+      var baseVal =
+        r.metricValue !== undefined
+          ? Number(r.metricValue)
+          : r.val !== undefined
+            ? Number(r.val)
+            : r.base !== undefined
+              ? Number(r.base)
+              : 0
+      var currVal =
+        overrides[r.id] !== undefined
+          ? typeof overrides[r.id] === 'number'
+            ? overrides[r.id]
+            : overrides[r.id][0]
+          : baseVal
       if (currVal === undefined || isNaN(currVal)) currVal = baseVal
 
-      var minVal = baseVal > 0 ? Math.floor(baseVal * 0.2) : (baseVal < 0 ? Math.floor(baseVal * 2.5) : 0)
-      var maxVal = baseVal > 0 ? Math.ceil(baseVal * 2.5) : (baseVal < 0 ? Math.ceil(baseVal * 0.2) : 100)
-      if (minVal === maxVal) { minVal = 0; maxVal = 100; }
-      var step = baseVal > 1000 ? 100 : (baseVal > 100 ? 10 : (baseVal > 10 ? 1 : 0.1))
+      var minVal =
+        baseVal > 0 ? Math.floor(baseVal * 0.2) : baseVal < 0 ? Math.floor(baseVal * 2.5) : 0
+      var maxVal =
+        baseVal > 0 ? Math.ceil(baseVal * 2.5) : baseVal < 0 ? Math.ceil(baseVal * 0.2) : 100
+      if (minVal === maxVal) {
+        minVal = 0
+        maxVal = 100
+      }
+      var step = baseVal > 1000 ? 100 : baseVal > 100 ? 10 : baseVal > 10 ? 1 : 0.1
 
       var card = el('div', 'nn-slider-card')
       var cardTop = el('div', 'nn-slider-card-top')
@@ -665,7 +1293,13 @@
         dotEl.setAttribute('r', '3.5')
         dotEl.setAttribute('fill', c)
         var tip = document.createElementNS('http://www.w3.org/2000/svg', 'title')
-        tip.textContent = (labels[mi] || ('M' + (mi + 1))) + ' ' + (pr.label || pr.id) + ': ' + formatGridNumber(v) + (pr.metricUnit ? ' ' + pr.metricUnit : '')
+        tip.textContent =
+          (labels[mi] || 'M' + (mi + 1)) +
+          ' ' +
+          (pr.label || pr.id) +
+          ': ' +
+          formatGridNumber(v) +
+          (pr.metricUnit ? ' ' + pr.metricUnit : '')
         dotEl.appendChild(tip)
         svg.appendChild(dotEl)
       })
@@ -728,9 +1362,22 @@
       }
       if (r.formula) {
         var cleaned = String(r.formula).replace(/\s+[xX]\s+/g, ' * ')
-        var tokens = cleaned.split(/(\s*[+\-*/]\s*)/).map(function (s) { return s.trim() }).filter(Boolean)
+        var tokens = cleaned
+          .split(/(\s*[+\-*/]\s*)/)
+          .map(function (s) {
+            return s.trim()
+          })
+          .filter(Boolean)
         tokens.forEach(function (tok) {
-          if (!tok || !isNaN(Number(tok)) || tok === '+' || tok === '-' || tok === '*' || tok === '/') return
+          if (
+            !tok ||
+            !isNaN(Number(tok)) ||
+            tok === '+' ||
+            tok === '-' ||
+            tok === '*' ||
+            tok === '/'
+          )
+            return
           var norm = normalizeKey(tok)
           var targetRow = rowMap[norm]
           if (targetRow && depIds.indexOf(targetRow.id) === -1) {
@@ -747,7 +1394,9 @@
       var queue = [startRowId]
       var visited = {}
       var byId = {}
-      rows.forEach(function (r) { if (r && r.id) byId[r.id] = r })
+      rows.forEach(function (r) {
+        if (r && r.id) byId[r.id] = r
+      })
 
       while (queue.length > 0) {
         var currId = queue.shift()
@@ -781,7 +1430,9 @@
 
     function renderView() {
       var rowValues = recalculate()
-      var activeDepSet = focusedDependencyRowId ? getTransitiveDependencySet(focusedDependencyRowId) : null
+      var activeDepSet = focusedDependencyRowId
+        ? getTransitiveDependencySet(focusedDependencyRowId)
+        : null
       host.innerHTML = ''
 
       var gridHeader = el('div', 'nn-timeline-header')
@@ -791,7 +1442,9 @@
       if (resetBtn) {
         resetBtn.setAttribute('type', 'button')
         resetBtn.addEventListener('click', function () {
-          Object.keys(overrides).forEach(function (k) { delete overrides[k] })
+          Object.keys(overrides).forEach(function (k) {
+            delete overrides[k]
+          })
           rows.forEach(function (r) {
             var g = r.growth || { mode: 'fixed', factor: 0 }
             growthState[r.id] = { mode: g.mode || 'fixed', factor: g.factor != null ? g.factor : 0 }
@@ -813,11 +1466,19 @@
       if (gridHeader) host.appendChild(gridHeader)
 
       if (focusedDependencyRowId) {
-        var focusedRow = rows.filter(function (r) { return r.id === focusedDependencyRowId })[0]
+        var focusedRow = rows.filter(function (r) {
+          return r.id === focusedDependencyRowId
+        })[0]
         if (focusedRow) {
           var filterBanner = el('div', 'nn-timeline-filter-banner')
           var bannerText = el('span', 'nn-filter-banner-text')
-          bannerText.innerHTML = UI.icon('target', 14) + ' <span>Showing dependency tree for: <strong>' + escapeHtml(focusedRow.label || focusedRow.id) + '</strong> (' + Object.keys(activeDepSet).length + ' items)</span>'
+          bannerText.innerHTML =
+            UI.icon('target', 14) +
+            ' <span>Showing dependency tree for: <strong>' +
+            escapeHtml(focusedRow.label || focusedRow.id) +
+            '</strong> (' +
+            Object.keys(activeDepSet).length +
+            ' items)</span>'
           var clearBtn = el('button', 'nn-filter-banner-clear')
           clearBtn.setAttribute('type', 'button')
           clearBtn.innerHTML = UI.icon('close', 12) + ' <span>Clear Filter</span>'
@@ -841,7 +1502,11 @@
       trHead.appendChild(el('th', 'th-unit', 'Unit'))
       for (var m = 0; m < totalMonths; m++) {
         var isHist = m < historyCount
-        var thM = el('th', 'th-month' + (isHist ? ' hist-col' : ''), labels[m] != null ? labels[m] : 'M' + (m + 1))
+        var thM = el(
+          'th',
+          'th-month' + (isHist ? ' hist-col' : ''),
+          labels[m] != null ? labels[m] : 'M' + (m + 1),
+        )
         if (isHist) thM.setAttribute('title', 'Historical / Measured month')
         trHead.appendChild(thM)
       }
@@ -852,7 +1517,13 @@
       var tbody = el('tbody')
 
       function renderRowItem(r, isPinned) {
-        var tr = el('tr', 'nn-timeline-row' + (r.variable ? ' is-var' : '') + (isPinned ? ' is-pinned' : '') + (focusedDependencyRowId === r.id ? ' is-focus-root' : ''))
+        var tr = el(
+          'tr',
+          'nn-timeline-row' +
+            (r.variable ? ' is-var' : '') +
+            (isPinned ? ' is-pinned' : '') +
+            (focusedDependencyRowId === r.id ? ' is-focus-root' : ''),
+        )
         var tdMetric = el('td', 'td-sticky td-metric')
 
         var actionsSpan = el('span', 'nn-row-actions')
@@ -871,7 +1542,10 @@
         var isChartThis = !!expandedChartRowIds[r.id]
         var chartBtn = el('button', 'nn-row-btn nn-chart-btn' + (isChartThis ? ' active' : ''))
         chartBtn.setAttribute('type', 'button')
-        chartBtn.setAttribute('title', isChartThis ? 'Hide inline monthly chart' : 'Show inline monthly chart')
+        chartBtn.setAttribute(
+          'title',
+          isChartThis ? 'Hide inline monthly chart' : 'Show inline monthly chart',
+        )
         chartBtn.innerHTML = UI.icon('chart', 12)
         chartBtn.addEventListener('click', function (e) {
           e.stopPropagation()
@@ -885,19 +1559,31 @@
           var isFocusThis = focusedDependencyRowId === r.id
           var filterBtn = el('button', 'nn-row-btn nn-filter-btn' + (isFocusThis ? ' active' : ''))
           filterBtn.setAttribute('type', 'button')
-          filterBtn.setAttribute('title', isFocusThis ? 'Clear dependency tree filter' : 'Filter grid to show only dependencies of ' + (r.label || r.id))
+          filterBtn.setAttribute(
+            'title',
+            isFocusThis
+              ? 'Clear dependency tree filter'
+              : 'Filter grid to show only dependencies of ' + (r.label || r.id),
+          )
           filterBtn.innerHTML = UI.icon('target', 12)
           filterBtn.addEventListener('click', function (e) {
             e.stopPropagation()
-            focusedDependencyRowId = (focusedDependencyRowId === r.id ? null : r.id)
+            focusedDependencyRowId = focusedDependencyRowId === r.id ? null : r.id
             renderView()
           })
           actionsSpan.appendChild(filterBtn)
         }
         tdMetric.appendChild(actionsSpan)
 
-        var markerSvg = r.variable ? UI.icon('star', 11) : r.source === 'derived' ? UI.icon('derived', 11) : UI.icon('calc', 11)
-        var markerSpan = el('span', 'nn-row-marker marker-' + (r.variable ? 'var' : r.source === 'derived' ? 'der' : 'calc'))
+        var markerSvg = r.variable
+          ? UI.icon('star', 11)
+          : r.source === 'derived'
+            ? UI.icon('derived', 11)
+            : UI.icon('calc', 11)
+        var markerSpan = el(
+          'span',
+          'nn-row-marker marker-' + (r.variable ? 'var' : r.source === 'derived' ? 'der' : 'calc'),
+        )
         markerSpan.innerHTML = markerSvg
         var nameSpan =
           UI && typeof UI.Ku === 'function'
@@ -933,7 +1619,7 @@
         selGrow.appendChild(optAdd)
         selGrow.addEventListener('change', function (e) {
           growthState[r.id].mode = e.target.value
-          if (inpFactor) inpFactor.disabled = (e.target.value === 'fixed')
+          if (inpFactor) inpFactor.disabled = e.target.value === 'fixed'
           onStateChange()
         })
         tdRule.appendChild(selGrow)
@@ -961,11 +1647,17 @@
           var tdVal = el('td', 'td-num' + (isHistCell ? ' hist-cell' : ''))
 
           if (r.variable && !isHistCell) {
-            var isOverridden = overrides[r.id] && (typeof overrides[r.id] === 'number' || overrides[r.id][mi] !== undefined)
+            var isOverridden =
+              overrides[r.id] &&
+              (typeof overrides[r.id] === 'number' || overrides[r.id][mi] !== undefined)
             var inpVar = el('input', 'nn-var-input' + (isOverridden ? ' overridden' : ''))
             inpVar.type = 'number'
             inpVar.step = 'any'
-            inpVar.value = isOverridden ? (typeof overrides[r.id] === 'number' ? String(overrides[r.id]) : String(overrides[r.id][mi])) : String(Math.round(val * 100) / 100)
+            inpVar.value = isOverridden
+              ? typeof overrides[r.id] === 'number'
+                ? String(overrides[r.id])
+                : String(overrides[r.id][mi])
+              : String(Math.round(val * 100) / 100)
             inpVar.dataset.row = r.id
             inpVar.dataset.m = String(mi)
             inpVar.addEventListener('change', function (e) {
@@ -983,9 +1675,10 @@
         }
 
         var isResultOrRev = r.metricType === 'result' || r.metricType === 'revenue'
-        var totalFormatted = r.growth && r.growth.mode === 'fixed' && !isResultOrRev && r.variable
-          ? formatGridNumber(vals[0]) + ' (avg)'
-          : formatGridNumber(sum)
+        var totalFormatted =
+          r.growth && r.growth.mode === 'fixed' && !isResultOrRev && r.variable
+            ? formatGridNumber(vals[0]) + ' (avg)'
+            : formatGridNumber(sum)
         tr.appendChild(el('td', 'td-num td-total', totalFormatted))
 
         tbody.appendChild(tr)
@@ -994,17 +1687,32 @@
           var trChart = el('tr', 'nn-timeline-chart-row')
           var tdChartSticky = el('td', 'td-sticky')
           var chartLabel = el('span', 'nn-chart-row-label')
-          chartLabel.innerHTML = UI.icon('chart', 12) + ' <span>Monthly: ' + escapeHtml(r.label || r.id) + '</span>'
+          chartLabel.innerHTML =
+            UI.icon('chart', 12) + ' <span>Monthly: ' + escapeHtml(r.label || r.id) + '</span>'
           tdChartSticky.appendChild(chartLabel)
           trChart.appendChild(tdChartSticky)
 
-          var finiteVals = vals.filter(function (v) { return Number.isFinite(v) })
-          var maxAbs = Math.max.apply(null, finiteVals.map(function (v) { return Math.abs(v) })) || 1
+          var finiteVals = vals.filter(function (v) {
+            return Number.isFinite(v)
+          })
+          var maxAbs =
+            Math.max.apply(
+              null,
+              finiteVals.map(function (v) {
+                return Math.abs(v)
+              }),
+            ) || 1
           var minReal = finiteVals.length ? Math.min.apply(null, finiteVals) : NaN
           var maxReal = finiteVals.length ? Math.max.apply(null, finiteVals) : NaN
 
           var tdChartRule = el('td', 'td-rule')
-          tdChartRule.appendChild(el('span', 'nn-chart-range', 'Range: ' + formatGridNumber(minReal) + ' .. ' + formatGridNumber(maxReal)))
+          tdChartRule.appendChild(
+            el(
+              'span',
+              'nn-chart-range',
+              'Range: ' + formatGridNumber(minReal) + ' .. ' + formatGridNumber(maxReal),
+            ),
+          )
           trChart.appendChild(tdChartRule)
 
           trChart.appendChild(el('td', 'td-unit', r.metricUnit || ''))
@@ -1014,13 +1722,21 @@
             var isHistCol = ci < historyCount
             var tdCell = el('td', 'td-chart-cell' + (isHistCol ? ' hist-cell' : ''))
             var barWrap = el('div', 'nn-mini-bar-wrap')
-            barWrap.setAttribute('title', (labels[ci] || ('M' + (ci + 1))) + ': ' + formatGridNumber(cVal) + (r.metricUnit ? ' ' + r.metricUnit : ''))
+            barWrap.setAttribute(
+              'title',
+              (labels[ci] || 'M' + (ci + 1)) +
+                ': ' +
+                formatGridNumber(cVal) +
+                (r.metricUnit ? ' ' + r.metricUnit : ''),
+            )
 
             var cResolved = Number.isFinite(cVal)
             var heightPct = cResolved ? Math.max(4, Math.round((Math.abs(cVal) / maxAbs) * 100)) : 4
             var bar = el('div', 'nn-mini-bar' + (cResolved && cVal < 0 ? ' negative' : ''))
             bar.style.height = heightPct + '%'
-            bar.style.backgroundColor = cResolved ? getSemanticBarColor(cVal, minReal, maxReal, r) : '#cbd5e1'
+            bar.style.backgroundColor = cResolved
+              ? getSemanticBarColor(cVal, minReal, maxReal, r)
+              : '#cbd5e1'
 
             var valLabel = el('span', 'nn-mini-bar-val', formatGridNumber(cVal))
             barWrap.appendChild(bar)
@@ -1032,8 +1748,11 @@
           var tdChartTotal = el('td', 'td-total td-chart-total')
           var firstVal = vals[0] || 0
           var lastVal = vals[totalMonths - 1] || 0
-          var deltaPct = firstVal !== 0 ? Math.round(((lastVal - firstVal) / Math.abs(firstVal)) * 100) : 0
-          var trendLabel = Number.isFinite(deltaPct) ? (deltaPct >= 0 ? '+' : '') + deltaPct + '% trend' : '- trend'
+          var deltaPct =
+            firstVal !== 0 ? Math.round(((lastVal - firstVal) / Math.abs(firstVal)) * 100) : 0
+          var trendLabel = Number.isFinite(deltaPct)
+            ? (deltaPct >= 0 ? '+' : '') + deltaPct + '% trend'
+            : '- trend'
           tdChartTotal.appendChild(el('div', 'nn-mini-total', trendLabel))
           trChart.appendChild(tdChartTotal)
 
@@ -1051,7 +1770,8 @@
         var tdPinnedHdr = el('td')
         tdPinnedHdr.setAttribute('colspan', String(totalMonths + 4))
         var pinnedBadge = el('span', 'nn-grp-badge')
-        pinnedBadge.innerHTML = UI.icon('pin', 12) + ' <span>PINNED METRICS (' + pinnedRows.length + ')</span>'
+        pinnedBadge.innerHTML =
+          UI.icon('pin', 12) + ' <span>PINNED METRICS (' + pinnedRows.length + ')</span>'
         tdPinnedHdr.appendChild(pinnedBadge)
         trPinnedHdr.appendChild(tdPinnedHdr)
         tbody.appendChild(trPinnedHdr)
@@ -1094,17 +1814,42 @@
 
     function onStateChange() {
       renderView()
-      renderStudioView(studioHost, model, meta, rows, totalMonths, labels, rowMap, overrides, growthState, historyCount, onStateChange)
+      renderStudioView(
+        studioHost,
+        model,
+        meta,
+        rows,
+        totalMonths,
+        labels,
+        rowMap,
+        overrides,
+        growthState,
+        historyCount,
+        onStateChange,
+      )
     }
 
     renderView()
-    renderStudioView(studioHost, model, meta, rows, totalMonths, labels, rowMap, overrides, growthState, historyCount, onStateChange)
+    renderStudioView(
+      studioHost,
+      model,
+      meta,
+      rows,
+      totalMonths,
+      labels,
+      rowMap,
+      overrides,
+      growthState,
+      historyCount,
+      onStateChange,
+    )
   }
 
   return {
     compileChartSeries: compileChartSeries,
     monthAxis: monthAxis,
     renderChart: renderChart,
+    renderGraph: renderGraph,
     renderCharts: renderCharts,
     renderTimelineGrid: renderTimelineGrid,
     formatGridNumber: formatGridNumber,

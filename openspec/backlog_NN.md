@@ -91,11 +91,11 @@ batch:: b4e-okf-export
 value:: M
 effort:: M
 risk:: M
-status:: open
+status:: shipped
 lane:: heavy
-verdict:: current
+verdict:: obsolete
 ref:: #807
-evidence:: The coNNtent blueprint's procedures/ folder now holds configure_cascade, create_character, create_series and usage (checked 2026-11-22), but neither draft-scene-visuals nor produce-video exists. PR #807 was merged on 2026-11-22 and ships both (coNNtent V_0-31-0, merge f431b8a70), so what remains is a smoke run of the shipped procedure, not the shipping itself. The old video-template requirement on generate_video_script_procedures_NN.md survives only in the archive (openspec/changes/archive/2026-11-10-conntent-blueprint-redesign/specs/conntent-template/spec.md); openspec/specs/ no longer exists.
+evidence:: Shipped and archived 2026-11-28: the blueprint declares both ids (iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md:22-25) and ships procedures/draft_scene_visuals_procedures_NN.md and procedures/produce_video_procedures_NN.md, and test/blueprint-procedures.test.mjs resolves the folder. PR #807 (merge f431b8a70) shipped both on V_0-31-0; the blueprint is now V_0-32-7. The residual smoke run stays unverified: nothing recorded here proves a real series ran end to end.
 done_when:: The coNNtent blueprint declares and ships a procedures/ folder with two generic procedures promoted from video_NN: draft-scene-visuals (cleaned of series, language, vendor and machine specifics, and carrying the pre-draft gate that clean screenshots and rendered HyperFrames clips must exist under assets/<slug>/media/ before the draft JSON or build-draft-html.mjs) and produce-video (a router that lists series through their scope documents and hands off to the procedure each series declares). select-news is not shipped here: it moves to the iNNbox_NN domain, which specializes in acquiring sources. A test asserts the folder is declared and every shipped procedure resolves, and the blueprint version is bumped and repinned. Open decisions before the change: procedure language, file naming against the video-template requirement, and whether the gate also becomes a hard check in build-draft-html.mjs.
 batch:: b5d-conntent-procedures
 
@@ -103,10 +103,10 @@ batch:: b5d-conntent-procedures
 value:: H
 effort:: S
 risk:: H
-status:: open
+status:: shipped
 lane:: heavy
-verdict:: current
-evidence:: ON HOLD — waits for the blueprints-distribution decision. `coNNtent` is the only shipped blueprint absent from `manifest/source.yaml` (which lists domaiNN, changes, sidecar, sources, artifacts, procedures, executions and blank), while `catalog.json` already declares `embedded_skills: ["nn-conntent"]` and `skills-manager.js:1640` already infers the package. So the installer half exists and only the declaration is missing; today `update` and `status` never see coNNtent, which is how the 2026-11-25 episode ran against a stale embedded skill.
+verdict:: obsolete
+evidence:: Shipped 2026-11-26 in e79cbb7ce ("feat(manifest): declare coNNtent as a blueprint unit and drop the frozen section"): `manifest/source.yaml:85-88` declares coNNtent with `ref_key: blueprints`, so the manifest renderer, `status` and `update` all see it. The "explicit package marker" clause is subsumed rather than missing: the manifest entry plus the unit's own `blueprint.json` are the marker, and `installEmbeddedSkills` already projects `coNNtent/skills/nn-conntent`. The declaration is pinned by `verify-inventory.test.js:186-211`, which asserts `source.yaml` declares exactly the 9 Core bluepriNNts.
 done_when:: coNNtent is declared with an explicit package marker, `status` reports it, and a test asserts the declaration matches `catalog.json`'s `embedded_skills`.
 batch:: b6-on-hold-blueprints
 
@@ -114,11 +114,12 @@ batch:: b6-on-hold-blueprints
 value:: H
 effort:: M
 risk:: H
-status:: open
+status:: shipped
 lane:: heavy
-verdict:: current
-evidence:: ON HOLD — this is the decision the Grill session owns. One `blueprints-v*` tag ships 22 directories, so a coNNtent typo cuts a release that names the other 21. A per-blueprint key with content-sha pins was analysed as the alternative (openspec/analysis/2026-11-25-conntent-boundaries.md, P4) and carries a real cost: it fragments the one-number version story.
+verdict:: obsolete
+evidence:: DECIDED 2026-11-28 by the maintainer grill. The shape, in one sentence: one `blueprints-v*` key keeps naming the release, and the granularity moves into a per-unit pin, so each blueprint carries its own tag and commit and the pin is the tag of the release that last changed that unit, which does not move while its bytes do not change. Verified consequences: `release-keys.js` does not change (`blueprints` keeps `iNNfo/specs` + `manifest/source.yaml`, with `catalog.json` still excluded); `makeReleaseTagResolver` must return the oldest tag of the contiguous run whose per-unit tree equals HEAD instead of the newest matching one (`blueprint-catalog.mjs:144-151`, current behaviour pinned by `blueprint-catalog.test.mjs:226`); `stampCatalog` (`blueprint-versions.js:238-254`) must stamp only the units the release moved; `writeVersionLists` must skip the upsert for an unchanged unit; `assemble-manifest` (`assemble-manifest.js:327-337`) must retain the previous ref and commit per blueprint, and its regression guard must read the highest previous blueprint version instead of `prev.blueprints[0]`; `channel-drift` keeps its key list and becomes the enforcement. The per-PR bump is the companion rule: a PR that changes a tracked file under `iNNfo/specs/bluepriNNts/<name>/` must also change `blueprint.json`'s version. Accepted cost: the batch tag stops guaranteeing a combination, so a manifest may name `procedures@A` + `domaiNN@B`, and the manifest and catalog stop being uniform. No `depends_on` is introduced: nothing declares cross-unit compatibility today (`catalog.json` has no such field and `assertBlueprintCompatibility` validates name and version inside one unit). The seven blocked items were re-checked against the code: `conntent-manifest-membership`, `blueprint-package-resolver` and `workspace-frozen-blueprints-render` were already shipped or obsolete; `blueprint-mirror-freshness` and `component-html-single-source` unblock unchanged; `blueprint-status-repair` shrinks to its test; `channel-drift-gate-shape` becomes this decision's gate. Execution moves to `blueprints-per-unit-pins`. Reopens only on (a) a real cross-unit incompatibility incident, solved with `depends_on` and never with per-blueprint keys, or (b) a consumer that needs to address one unit by its own tag. A slow or failed single `blueprints` leg does not reopen it.
 done_when:: the session records which shape wins, and the release table, the manifest renderer and `scripts/release/release-keys.js` agree with it.
+ref:: #1010
 batch:: b6-on-hold-blueprints
 
 ## NN Item: blueprint-mirror-freshness
@@ -128,8 +129,8 @@ risk:: M
 status:: open
 lane:: heavy
 verdict:: current
-evidence:: ON HOLD. `run-release.js` copies the release paths into a fresh clone of cogNNitive-web and `scripts/lib/publish-web-tree.js` `copyDistributionPath` removes the destination first, so the second tree is a mirror and not an edit surface. Nothing compares the two after a release; a post-release diff of `cogNNitive@tag` against `cogNNitive-web@tag` costs about 30 lines and catches a mirror that silently stopped updating.
-done_when:: a post-release check diffs the mirrored paths and fails naming the first divergent file.
+evidence:: UNBLOCKED 2026-11-28 by the `blueprints-release-granularity` decision. `run-release.js` copies the release paths into a fresh clone of cogNNitive-web and `scripts/lib/publish-web-tree.js` `copyDistributionPath` removes the destination first, so the second tree is a mirror and not an edit surface. Nothing compares the two after a release; a post-release diff of `cogNNitive@tag` against `cogNNitive-web@tag` costs about 30 lines and catches a mirror that silently stopped updating.
+done_when:: a post-release check diffs the mirrored paths and fails naming the first divergent file, and once pins are per unit it also compares each blueprint at its own pin, not only at the batch tag.
 batch:: b6-on-hold-blueprints
 
 ## NN Item: blueprint-status-repair
@@ -139,7 +140,7 @@ risk:: M
 status:: open
 lane:: heavy
 verdict:: current
-evidence:: ON HOLD. `skills-manager.js:1875-1889` prints `outdated` for a blueprint in `state.blueprints` and no command to fix it, while the skills loop prints one. The line is easy; which command is correct depends on how a blueprint becomes a distributable unit.
+evidence:: UNBLOCKED 2026-11-28 by the `blueprints-release-granularity` decision. Half of it already shipped: an outdated blueprint now prints `repair: update --blueprint <name>` (`skills-manager.js:2821`) and `blueprintVerdict` repeats the command in `detail` (`blueprint-provenance.js:602`), so the `1875-1889` loop this item named no longer exists as written. What is missing is the gate, not the line: no test asserts the pairing (a search for `repair:` across the test files returns nothing), and the three row kinds — manifest blueprint, catalog blueprint, untracked blueprint — reach their `detail` by three different paths.
 done_when:: every `outdated` line in `status` is followed by the exact command that repairs it, and a test pins that pairing.
 batch:: b6-on-hold-blueprints
 
@@ -147,10 +148,10 @@ batch:: b6-on-hold-blueprints
 value:: M
 effort:: S
 risk:: M
-status:: open
+status:: retired
 lane:: heavy
-verdict:: current
-evidence:: ON HOLD. `manifest/source.yaml:86-90` declares `workspace` under `frozen_blueprints` and it is never rendered into the manifest: `assemble-manifest.js:323` iterates only `blueprints`. Whether a frozen entry belongs in the manifest at all is part of the same packaging decision.
+verdict:: obsolete
+evidence:: Retired 2026-11-28. The concept was removed instead of rendered: e79cbb7ce ("feat(manifest): declare coNNtent as a blueprint unit and drop the frozen section") deleted `frozen_blueprints` from `manifest/source.yaml`, and the assembler never iterated it anyway (`assemble-manifest.js:323` reads `source.blueprints`). `frozen` no longer appears in `source.yaml`, `assemble-manifest.js` or `channel-drift.js`, so the item's second completion branch is the one that happened and there is nothing left to render.
 done_when:: the manifest either carries every frozen blueprint or the concept is removed from `source.yaml` and from the assembler.
 batch:: b6-on-hold-blueprints
 
@@ -158,10 +159,10 @@ batch:: b6-on-hold-blueprints
 value:: M
 effort:: M
 risk:: M
-status:: open
+status:: shipped
 lane:: heavy
-verdict:: current
-evidence:: ON HOLD. Two orphan path constants: `catalog.mjs:20-28` points at `~/.agents/catalog/` and `compile.mjs:48-52` at `~/.agents/library/`, and no installer code creates either. The analysed fix is one resolver that fails loudly with both candidate paths, which depends on where a unit is installed.
+verdict:: obsolete
+evidence:: Shipped inside the coNNtent unit: `findBlueprintPackage` (`iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/video-scope.mjs:84-98`) tries four candidate layouts and throws `BlueprintPackageNotFoundError(candidates)`, which names every path it tried — exactly the analysed fix. `catalog.mjs:16,128` and `compile.mjs:41,68` both import it, `pipeline.mjs` too, and no `~/.agents/catalog` or `~/.agents/library` path survives anywhere outside `node_modules`. What is left is that the resolver lives inside one blueprint's embedded skill instead of a shared module, which is a coNNtent packaging question and not this item.
 done_when:: one function answers "the blueprint package directory", both call sites use it, and no `~/.agents/{catalog,library}` path remains outside the installer.
 batch:: b6-on-hold-blueprints
 
@@ -172,7 +173,7 @@ risk:: L
 status:: open
 lane:: heavy
 verdict:: current
-evidence:: ON HOLD. Six component HTML files under `library/components/` are byte-identical to `slots/*.html` with no equality test, so one edit to either copy forks them silently. The fix (generate one from the other plus a byte-equality test) is mechanical; which side is the source belongs to the packaging decision.
+evidence:: UNBLOCKED 2026-11-28 by the `blueprints-release-granularity` decision. The packaging choice it waited for is answered: the unit is the blueprint directory and the embedded skill is a projection of it (`installEmbeddedSkills` copies `<unit>/skills/<name>`), so both copies ship inside one unit and neither side is "the distributable". The six pairs are `library/components/<name>/index.html` against `skills/nn-conntent/slots/<name>.html`, confirmed for b-roll, caption, lower-third, quote, title and watermark. Which side is generated stays a coNNtent-internal call, not a release-shape one.
 done_when:: a test asserts byte equality for every component/slot pair, and one side is generated rather than edited.
 batch:: b6-on-hold-blueprints
 
@@ -183,8 +184,19 @@ risk:: M
 status:: open
 lane:: heavy
 verdict:: current
-evidence:: ON HOLD. `scripts/release/channel-drift.js`, shipped blocking in #884, asserts that every released manifest entry still resolves to the commit it records. It passes vacuously today because the committed snapshot carries no released pin; if pins become per-unit content shas the gate has to be rewritten, so relaxing it to advisory now would be undone.
-done_when:: the gate fails on a deliberately moved pin in a fixture, or the pin shape it reads is retired together with it.
+evidence:: UNBLOCKED and reshaped 2026-11-28 by the `blueprints-release-granularity` decision. It is no longer "rewrite it if pins become per-unit shas, or relax it to advisory": per-unit pins are the decision, so this gate becomes their enforcement. Two facts constrain the shape. It passes vacuously today because the committed snapshot carries no released pin. And `RELEASE_TAG_RE` (`scripts/release/channel-drift.js:28`) hardcodes the five key names, which stays correct because no key is added — the work is not the regex but the per-entry assertion.
+done_when:: the gate fails on a deliberately moved pin in a fixture, one per failure kind — an entry pinned to a tag that is not the release that last changed that unit, a tag whose tree does not carry the entry's bytes, and a released entry with no commit — and CI runs it blocking.
+batch:: b6-on-hold-blueprints
+
+## NN Item: blueprints-per-unit-pins
+value:: H
+effort:: M
+risk:: H
+status:: open
+lane:: heavy
+verdict:: current
+evidence:: The execution of `blueprints-release-granularity`, decided 2026-11-28. Five places move one rule. (1) `makeReleaseTagResolver` (`blueprint-catalog.mjs:137-152`) returns the newest tag whose per-unit tree matches HEAD, which for an unchanged unit is always the last tag; it must return the oldest tag of that contiguous run, i.e. the release that last changed the unit, and its test (`blueprint-catalog.test.mjs:225-227`) asserts the opposite today. (2) `stampCatalog` (`blueprint-versions.js:238-254`) writes the batch tag into all 23 entries and must write only the moved ones, driven by the same changed set. (3) `writeVersionLists`/`upsertVersion` (`blueprint-versions.js:139-154,211-215`) replaces the recorded commit when a version is re-released and must leave an unchanged unit's entry alone, or `versions.json` names a different release than the manifest pin. (4) `assemble-manifest` (`assemble-manifest.js:323-348`) gives every blueprint entry `releaseTag`/`contentSha` and must retain the previous ref and commit for an unchanged unit, with the regression guard (`:187-193,214-221`) reading the highest previous blueprint version instead of `prev.blueprints[0]`. (5) One backfill pass computes the 23 pins under the new rule. `release-keys.js` and `plan-auto-tags.js` do not change: one key, one leg, one tag. The per-PR bump is the companion rule, because a byte-level fix moves the pin without changing what `blueprintVerdict` compares (`blueprint-provenance.js:578`).
+done_when:: a release that changes only coNNtent moves only coNNtent's manifest pin and catalog `release_tag` while the other units keep theirs; `versions.json` for an unchanged unit still names the release that last changed it; a PR that edits a blueprint directory without bumping its `blueprint_version` fails `spec-integrity`; and `node scripts/release/plan-auto-tags.js` still plans one `blueprints-v*` tag for that commit.
 batch:: b6-on-hold-blueprints
 
 ## NN Item: a2ui-d2-edit-projection
@@ -201,20 +213,20 @@ done_when:: one exported pure function turns `(schema, model, anchor)` into an e
 value:: M
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
-evidence:: The 2026-11-27 review restated the boundary: a knowledge unit's shape is owned by the bluepriNNt and validated through the schema (`fieldDefOf`, `review.js:56-71`), so the rule is authority, not authorship - a non-authoritative presentation of an edit form is allowed, an input to the model or its validator is not. Today that rule lives only in the review, where the next agent will not read it.
+verdict:: obsolete
+evidence:: Shipped 2026-11-28 as Rule G in `.agents/skills/nn-console-kit/SKILL.md` section 1 (Architectural Invariants), the file an agent reads before changing the console. The rule states the boundary as authority, not authorship: the schema owns the shape, a non-authoritative presentation is allowed, and an input to the model or its validator is not.
 done_when:: the rule appears where an agent reads before proposing a change (the console/MCP contract or the `apply_change` documentation) and names the boundary in one sentence.
 
 ## NN Item: a2ui-d9-no-renderer-in-bundle
 value:: M
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
-evidence:: Static A2UI JSON can ride a payload slot: the exporter already embeds export-time view data (`collectViewData`, `console-views.mjs:539`) and JSON data islands sit outside the executable-script set the CSP hashes (`console-views.mjs:688`). What the bundle cannot take is a renderer and a live loop: no official renderer is a classic-script Preact+htm UMD, view scripts must compile as classic scripts (`console-views.mjs:486-497`), and a `file://` page has no agent for the return channel. The size argument against it is stale - the budget is 30 MB warn / 100 MB fail (`console-views.mjs:819`), not 5/15.
+verdict:: obsolete
+evidence:: Shipped 2026-11-28 as Rule F in `.agents/skills/nn-console-kit/SKILL.md` section 1 (Architectural Invariants), beside the bundle guardrails it belongs with. The rule allows an inert A2UI descriptor in a payload slot and forbids a renderer, a catalog generated from `ui-kit.js` and a live return channel inside the bundle; `npm run check:console-bundle` passes.
 done_when:: the console invariants state that A2UI may arrive as inert JSON but never as a renderer or a live loop, and `npm run check:console-bundle` still passes.
 
 ## NN Item: step-request-interactive-input
@@ -241,12 +253,12 @@ order:: 54
 lane:: heavy
 items:: coNNtent-procedures
 risk:: M
-state:: in-progress
+state:: done
 
 
 ## NN Batch: b6-on-hold-blueprints
 order:: 53
 lane:: heavy
-items:: conntent-manifest-membership, blueprints-release-granularity, blueprint-mirror-freshness, blueprint-status-repair, workspace-frozen-blueprints-render, blueprint-package-resolver, component-html-single-source, channel-drift-gate-shape
+items:: blueprints-per-unit-pins, channel-drift-gate-shape, blueprint-mirror-freshness, blueprint-status-repair, component-html-single-source
 risk:: H
 state:: planned

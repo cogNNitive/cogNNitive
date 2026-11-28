@@ -1,5 +1,6 @@
 export * from './types/index.js'
 export * from './layout.js'
+export { isInsideRoot, isSafeRelativeId, isDriveQualified, isDriveContained } from './path-guard.js'
 
 export {
   parseYaml,
@@ -222,6 +223,7 @@ export {
   subtreeOf,
   updateReferenceString,
   updateWikiLinks,
+  matchesElement,
 } from './mutate.js'
 export type { ExtractedSubtree, MutationResult, ReplayOperation, ReplayResult } from './mutate.js'
 export { envelope, envelopeList, envelopeVersion, ENVELOPE_MAJOR } from './envelope.js'
