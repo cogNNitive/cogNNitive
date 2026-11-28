@@ -90,7 +90,7 @@ describe('registerView contract', () => {
 
   it('rejects the reserved built-in ids', () => {
     const registry = nnConsole.createViewRegistry()
-    for (const id of ['explorer', 'matrices', 'review']) {
+    for (const id of ['explorer', 'structure', 'matrices', 'review']) {
       assert.throws(() => registry.register(def({ id })), /reserved/, id)
     }
   })
