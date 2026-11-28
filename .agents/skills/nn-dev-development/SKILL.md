@@ -95,6 +95,11 @@ node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirt
   `node_modules/.bin` is thin here (only `tsc`/`tsup`): run the tools by module path,
   `node node_modules/vitest/vitest.mjs run <file>` and
   `node node_modules/prettier/bin/prettier.cjs`.
+- **`dist/` is not versioned, so an old worktree fails like a broken branch.** A checkout that
+  has not built `nn-core` / `nn-mcp` reports `No matching export in dist/index.js for import
+  "matchesElement"` and `nn-mcp build artifact not found`, both of which read as the PR's fault
+  and neither of which is. Build them (`npm run build` in each package) before believing a red
+  `verify` in a worktree you did not create: measured 2026-11-28 twice in one session.
 - **Commit early, push early.** `wip:<id>: <reason>` checkpoints are fine on the session
   branch; squash them before landing. Pushing `session/*` skips the heavy local gate:
   the PR's CI is the gate.
@@ -234,6 +239,13 @@ Gentle-AI's ODD runs the agent; this repository narrows it:
   `iNNfo/packages/nn-core` still needs `node scripts/build-core-mirrors.mjs` and
   `node scripts/export-console.mjs test/fixtures/testlab --domain --no-open` to see its effect
   locally — the fixture embeds a CSP hash of the bundle — but the lane is what commits them.
+  **A fixture that differs on regenerate is not proof it must be committed.** The export stamps
+  `generated` and `citationsResolvedAt`; `test/console-export.test.mjs` normalises them, so a PR
+  that touches the exporter can regenerate a byte-different fixture and still need no commit.
+  Run `node --test test/console-export.test.mjs test/testlab-coverage.test.mjs` before deciding:
+  green against the committed fixture means nothing to regenerate, whatever the byte count says.
+  Measured 2026-11-28: a 4-byte difference read as stale content, and the real cause was the two
+  timestamps.
   A conflicted generated artifact is resolved with `node scripts/regen.js`, never by hand: the
   CC hooks refuse `checkout --theirs` and `restore --worktree` on it. **Regenerating needs a real
   install in that worktree.** Measured 2026-11-25 on #875: a directory junction to the primary's
