@@ -14,7 +14,14 @@ import type { ChangeItem, ChangeOp, ChangeStatus } from '../changeset/types.js'
 import type { ModelId } from '../address/index.js'
 import { splitEvidence } from '../changeset/evidence.js'
 import { compareChanges } from './order.js'
-import { elementKeyOf, foldChanges, rekeyKey, type FoldResult, type Rekey, type SourceMove } from './fold.js'
+import {
+  elementKeyOf,
+  foldChanges,
+  rekeyKey,
+  type FoldResult,
+  type Rekey,
+  type SourceMove,
+} from './fold.js'
 import { unitsFromFold, type UnitState } from './units.js'
 
 /** One change as the log exposes it: the change plus its changeset context. */
