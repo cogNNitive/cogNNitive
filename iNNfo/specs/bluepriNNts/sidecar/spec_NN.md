@@ -17,6 +17,9 @@ relationship_types:
     enabled: false
   sequence:
     enabled: false
+nature:
+  structure: members
+  ownership: derived
 ---
 
 # NN index

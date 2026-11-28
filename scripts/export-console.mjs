@@ -2737,6 +2737,11 @@ export async function writeConsole(opts = {}) {
         sources: (payload.model.meta && payload.model.meta.sources) || [],
         changeCount: changeCount,
         ownership: (payload.model.meta && payload.model.meta.ownership) || 'authored',
+        // Present only when the model's blueprint declares a `nature` collection:
+        // the discriminator the console's Knowledge and Structure views split on.
+        ...(payload.model.meta && payload.model.meta.structure
+          ? { structure: payload.model.meta.structure }
+          : {}),
         conceptNames: Array.from(modelConcepts),
         // Every concept the model's bluepriNNt declares, with or without elements.
         declaredConcepts: Array.from(
@@ -2825,6 +2830,11 @@ export async function writeConsole(opts = {}) {
   if (Array.isArray(payloadChangesets) && payloadChangesets.length > 0) {
     const CHANGES_MODEL_ID = 'changes'
     const CHANGES_MODEL_TITLE = 'Changes'
+    // The one source of truth for the collection's declared nature, read from the
+    // blueprint (the synthetic summary never goes through the per-model payload).
+    const changesNature = payloadHelper.natureOfBlueprint
+      ? payloadHelper.natureOfBlueprint(CHANGES_MODEL_ID)
+      : undefined
     let changeUnitCount = 0
     for (const cs of payloadChangesets) {
       const batch = (String(cs.path).split('/').pop() || '').replace(/\.[^/.]+$/, '')
@@ -2904,6 +2914,9 @@ export async function writeConsole(opts = {}) {
         sources: [],
         changeCount: changeUnitCount,
         ownership: 'derived',
+        // The `changes` summary is synthetic: it never goes through the per-model
+        // payload, so its declared structure is read from the same one source.
+        ...(changesNature ? { structure: changesNature.structure } : {}),
         conceptNames: ['Change'],
         elementCount: changeUnitCount,
         storage: { kind: 'compact' },

@@ -41,6 +41,11 @@ export {
 export { latestOfFamily } from '../writeOnce/plan.js'
 export { writeOnce } from '../writeOnce/fs.js'
 export { hashParsedElement } from './element-hash.js'
+// The declared `nature` of a blueprint: the exporter reads it for a collection it
+// materializes itself (the synthetic `changes` summary), so the declaration stays in
+// the blueprint frontmatter instead of a second list in the exporter.
+export { natureOfBlueprint } from '../schema/nature.js'
+export type { BlueprintNature, BlueprintStructure } from '../schema/nature.js'
 
 // The domain index is the single source of model ids: the exporter addresses each
 // model by its index id (a hierarchical `<container>/<slug>` for a distributed

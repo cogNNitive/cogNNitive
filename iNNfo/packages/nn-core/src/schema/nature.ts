@@ -92,13 +92,17 @@ export function parseNature(frontmatter: Record<string, unknown>): ParsedNature 
  * collection, mirroring each Level-2 blueprint's frontmatter `nature`. It is data,
  * so the surfacing predicate stays pure and browser-safe. Domain-local blueprints
  * are absent here: their nature is resolved at runtime by the blueprint resolver.
- * `changes` is deliberately absent (surfacing it is change B, not this one).
+ * A blueprint that declares no `nature` is content, not structure: `domaiNN` (the
+ * container) and `blank` (the starting point) stay undeclared on purpose, so a
+ * domain created from scratch still has a Knowledge view.
  */
 export const CORE_BLUEPRINT_NATURE: Readonly<Record<string, BlueprintNature>> = {
   sources: { structure: 'catalog', ownership: 'derived' },
   artifacts: { structure: 'catalog', ownership: 'derived' },
   procedures: { structure: 'catalog', ownership: 'derived' },
   changes: { structure: 'members', ownership: 'derived' },
+  executions: { structure: 'members', ownership: 'authored' },
+  sidecar: { structure: 'members', ownership: 'derived' },
 }
 
 /** The nature a core blueprint declares, or `undefined` when it declares none. */
