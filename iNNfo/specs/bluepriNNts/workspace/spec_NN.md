@@ -7,7 +7,7 @@ parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
 title: "Workspace Specification App"
-template_version: "V_0-12-0"
+template_version: "V_0-12-1"
 relationship_types:
   hierarchy:
     enabled: true
