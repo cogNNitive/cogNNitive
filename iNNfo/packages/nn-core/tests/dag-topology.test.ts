@@ -61,8 +61,8 @@ parent_spec:
 knowledge_version: V_0-1-0
 title: Root Workspace
 ---
-# NN kNNowledge
-## NN kNNowledge: Primary Business
+# NN Models
+## NN Models: Primary Business
 path:: kNNowledge/business_NN.md
 
 # NN Sources
@@ -214,8 +214,8 @@ parent_spec:
 knowledge_version: V_0-1-0
 title: Root
 ---
-# NN kNNowledge
-## NN kNNowledge: Model A
+# NN Models
+## NN Models: Model A
 path:: kNNowledge/a_NN.md
 `,
       'kNNowledge/a_NN.md': `---
@@ -252,8 +252,8 @@ parent_spec:
 knowledge_version: V_0-1-0
 title: Depth 0
 ---
-# NN kNNowledge
-## NN kNNowledge: D1
+# NN Models
+## NN Models: D1
 path:: depth1.md
 `,
     }
@@ -268,8 +268,8 @@ parent_spec:
 knowledge_version: V_0-1-0
 title: Depth ${i}
 ---
-# NN kNNowledge
-## NN kNNowledge: Next
+# NN Models
+## NN Models: Next
 path:: depth${i + 1}.md
 `
     }

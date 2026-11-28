@@ -7,7 +7,7 @@ export const OWNERSHIP_MARKER = '<!-- nn:auto -->'
 export interface DiscoveredModel {
   /** Workspace-relative path, exactly as it should be written into `path::`. */
   path: string
-  /** Element name for `## NN kNNowledge: <name>` — derived from frontmatter `title`, else the filename. */
+  /** Element name for `## NN Models: <name>` — derived from frontmatter `title`, else the filename. */
   name: string
   /** Resolved `parent_spec.name`, written as `template:: [[<template>]]`. */
   template?: string
@@ -33,12 +33,12 @@ export interface ManifestChange {
   reason?: string
 }
 
-/** `# NN kNNowledge` — the section header, exactly one `#`. */
-const SECTION_HEADER_RE = /^#\s+NN\s+kNNowledge\s*$/
+/** `# NN kNNowledge` or legacy `# NN Models` — the section header, exactly one `#`. */
+const SECTION_HEADER_RE = /^#\s+NN\s+(?:kNNowledge|Models)\s*$/
 /** Any level-1 heading (single `#`, not `##`) — terminates a section. */
 const TOP_HEADER_RE = /^#(?!#)\s/
-/** `## NN kNNowledge: <name>` — one entry heading. */
-const ENTRY_HEADER_RE = /^##\s+NN\s+kNNowledge:\s*(.+?)\s*$/
+/** `## NN kNNowledge: <name>` or legacy `## NN Models: <name>` — one entry heading. */
+const ENTRY_HEADER_RE = /^##\s+NN\s+(?:kNNowledge|Models):\s*(.+?)\s*$/
 
 /**
  * Section header and entry heading of each catalog section. The label is the
@@ -60,6 +60,12 @@ const CATALOG_SECTIONS: Record<CatalogKind, { header: RegExp; entry: RegExp; lab
     entry: /^##\s+NN\s+Artifacts:\s*(.+?)\s*$/,
     label: 'Artifacts',
   },
+}
+
+interface SectionInfo {
+  headerIdx: number
+  endIdx: number
+  kind: 'kNNowledge' | 'Models'
 }
 
 /** A located section: its header line and the line where the next top heading starts. */
@@ -111,10 +117,12 @@ function sectionEnd(lines: string[], headerIdx: number): number {
   return lines.length
 }
 
-function findModelsSection(lines: string[]): SectionRange | null {
+function findModelsSection(lines: string[]): SectionInfo | null {
   const headerIdx = lines.findIndex((l) => SECTION_HEADER_RE.test(stripCR(l)))
   if (headerIdx === -1) return null
-  return { headerIdx, endIdx: sectionEnd(lines, headerIdx) }
+  const headerText = stripCR(lines[headerIdx])
+  const kind: 'kNNowledge' | 'Models' = /Models/i.test(headerText) ? 'Models' : 'kNNowledge'
+  return { headerIdx, endIdx: sectionEnd(lines, headerIdx), kind }
 }
 
 function findCatalogSection(lines: string[], kind: CatalogKind): SectionRange | null {
@@ -169,7 +177,16 @@ function locateEntries(
   })
 }
 
-function buildEntryBlockLines(model: DiscoveredModel): string[] {
+function buildEntryBlockLines(
+  model: DiscoveredModel,
+  kind: 'kNNowledge' | 'Models' = 'kNNowledge',
+): string[] {
+  if (kind === 'Models') {
+    const block = [`## NN Models: ${model.name}`, OWNERSHIP_MARKER, `path:: ${model.path}`]
+    if (model.template) block.push(`template:: [[${model.template}]]`)
+    block.push('status:: active')
+    return block
+  }
   const block = [`## NN kNNowledge: ${model.name}`, OWNERSHIP_MARKER, `path:: ${model.path}`]
   if (model.template) block.push(`blueprint:: [[${model.template}]]`)
   block.push('status:: active')
@@ -214,7 +231,7 @@ function insertEntryBlocks(lines: string[], insertIdx: number, blockLines: strin
  * documents. Never reorders, never regroups, never deletes.
  *
  * The `workspace` bluepriNNt declares four sections and all four are owned:
- * `# NN kNNowledge` is an inventory of discovered models
+ * `# NN kNNowledge` (legacy `# NN Models`) is an inventory of discovered models
  * with a `status::` lifecycle, and `# NN Sources`, `# NN Procedures`,
  * `# NN Artifacts` are single pointers to the catalog document of their kind,
  * with no lifecycle and never created when absent.
@@ -359,12 +376,12 @@ export function reconcileManifest(
     if (rescanSection) {
       const blockLines: string[] = []
       for (const d of toAdd) {
-        blockLines.push('', ...buildEntryBlockLines(d))
+        blockLines.push('', ...buildEntryBlockLines(d, rescanSection.kind))
       }
       insertEntryBlocks(rescanLines, rescanSection.endIdx, blockLines)
       content = rescanLines.join('\n')
     } else {
-      // No `# NN kNNowledge` section at all: append the canonical
+      // No `# NN kNNowledge` or `# NN Models` section at all: append the canonical
       // `# NN kNNowledge` section at EOF, preceded by exactly one blank line.
       let base = content
       if (base.length > 0) {
@@ -373,7 +390,7 @@ export function reconcileManifest(
       }
       const sectionLines = ['# NN kNNowledge']
       for (const d of toAdd) {
-        sectionLines.push('', ...buildEntryBlockLines(d))
+        sectionLines.push('', ...buildEntryBlockLines(d, 'kNNowledge'))
       }
       content = base + sectionLines.join('\n') + '\n'
     }
