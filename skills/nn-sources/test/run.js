@@ -99,6 +99,11 @@ async function main() {
     totalPassed += unlinkResult.passed;
     totalFailed += unlinkResult.failed;
 
+    const webDownloadTest = require('./unit/test-web-download');
+    const webDownloadResult = await webDownloadTest.run();
+    totalPassed += webDownloadResult.passed;
+    totalFailed += webDownloadResult.failed;
+
     const convLifecycleTest = require('./unit/test-conversations-lifecycle');
     const convLifecycleResult = await convLifecycleTest.run();
     totalPassed += convLifecycleResult.passed;
