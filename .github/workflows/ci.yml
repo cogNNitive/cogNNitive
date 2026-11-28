@@ -62,11 +62,23 @@ jobs:
       - name: Build MCP packages for facts check
         run: npm --workspace=@cognnitive/nn-core run build && npm --workspace=@cognnitive/nn-mcp run build:dist
 
+      # Feature PRs carry hand-written sources only; derived artifacts (bundles,
+      # mirrors, catalog, TestLab console fixture, docs master) belong to `chore/regen`
+      # on `main`. Materialize them in-workspace here so every suite tests this PR's
+      # fresh build without requiring the PR branch to commit generated blobs.
+      - name: Materialize derived artifacts in workspace (feature PR)
+        if: github.event_name == 'pull_request' && github.head_ref != 'chore/regen'
+        run: |
+          node scripts/regen.js
+          node scripts/blueprint-catalog.mjs
+
       # Offline and deterministic: no network, no release tags, no token. Each
       # step logs to .verify-logs/; a failing step's tail is shown in a log group.
       # session/** pushes get the fast tier (all guards, drift checks and quick suites;
       # see SLOW_SUITES in verify.js). dev, main, PRs and releases run the full gate.
       - name: Run Deterministic Verification
+        env:
+          NN_PR_DERIVED_IN_WORKSPACE: ${{ github.event_name == 'pull_request' && github.head_ref != 'chore/regen' && '1' || '' }}
         run: node scripts/verify.js ${{ startsWith(github.ref, 'refs/heads/session/') && github.event_name == 'push' && '--fast' || '' }}
 
       - name: Upload verify logs
@@ -196,6 +208,15 @@ jobs:
 
       - name: Typecheck (nn-mcp)
         run: npm --workspace=@cognnitive/nn-mcp run typecheck
+
+      # Materialize derived artifacts in-workspace after lint/format checks so core
+      # and nn-mcp unit tests exercise this PR's freshly built mirrors and catalog
+      # without requiring feature PRs to commit generated files.
+      - name: Materialize derived artifacts in workspace (feature PR)
+        if: github.event_name == 'pull_request' && github.head_ref != 'chore/regen'
+        run: |
+          node scripts/regen.js
+          node scripts/blueprint-catalog.mjs
 
       - name: Unit tests + coverage (core)
         run: npm --workspace=@cognnitive/nn-core run test:coverage

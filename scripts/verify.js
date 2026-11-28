@@ -262,15 +262,20 @@ function checkDocsFactsDriftAtRef(repoRoot, ref, deps = {}) {
     ['generate-docs-facts.mjs', 'MCP tool facts region'],
   ];
 
+  const prWorkspaceDerived = process.env.NN_PR_DERIVED_IN_WORKSPACE === '1';
+
   for (const [scriptName, label] of generatorChecks) {
+    const checkArgs = prWorkspaceDerived
+      ? [path.join(scriptsDir, scriptName), '--check']
+      : [path.join(scriptsDir, scriptName), '--check', '--against', ref];
     try {
-      exec(process.execPath, [path.join(scriptsDir, scriptName), '--check', '--against', ref], {
+      exec(process.execPath, checkArgs, {
         cwd: repoRoot,
         encoding: 'utf-8',
       });
     } catch (err) {
       failures.push(
-        `${label} (${scriptName} --check --against ${ref}) is stale:\n${(err.stdout || '') + (err.stderr || err.message || '')}`,
+        `${label} (${scriptName} --check${prWorkspaceDerived ? '' : ` --against ${ref}`}) is stale:\n${(err.stdout || '') + (err.stderr || err.message || '')}`,
       );
     }
   }
