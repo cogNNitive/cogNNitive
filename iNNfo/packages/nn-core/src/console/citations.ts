@@ -46,6 +46,11 @@ export interface ResolvedCitation {
   version?: string
   /** The applied change the citation derives from (evidence index / target lookup). */
   changeId?: string
+  /**
+   * The path the citation names, when a recorded `move_source` chain resolved it at
+   * another one (move-source-relink). `path` then carries the current location.
+   */
+  movedFrom?: string
   error?: 'MALFORMED' | 'DANGLING_FILE' | 'UNKNOWN_ANCHOR' | 'ELEMENT_NOT_FOUND' | 'MODEL_NOT_FOUND'
 }
 
@@ -233,10 +238,14 @@ export function resolveCitation(
   if (!resolved || !resolved.exists) {
     return { path: ref.filePath, anchor, exists: false, field, origin: 'document', error: 'DANGLING_FILE' }
   }
+  // A recorded `move_source` resolved this citation at another path: report where the
+  // file is now, and name the path the citation still carries.
+  const currentPath = resolved.movedTo ?? ref.filePath
+  const moved = currentPath !== ref.filePath ? { movedFrom: ref.filePath } : {}
 
   const content = resolved.content
   if (!content) {
-    return { path: ref.filePath, href: ref.filePath, anchor, exists: true, field, origin: 'document' }
+    return { path: currentPath, href: currentPath, anchor, exists: true, field, origin: 'document', ...moved }
   }
 
   const fm = parseFrontmatter(content) as
@@ -259,12 +268,13 @@ export function resolveCitation(
     if (!unitResult) {
       const fmOnly = classifyFromFrontmatter(fm)
       return {
-        path: ref.filePath,
+        path: currentPath,
         anchor,
         exists: true,
         field,
         origin: fmOnly.origin,
         ...(fmOnly.author ? { author: fmOnly.author } : {}),
+        ...moved,
         error: 'UNKNOWN_ANCHOR',
       }
     }
@@ -274,12 +284,13 @@ export function resolveCitation(
     if (!section) {
       const fmOnly = classifyFromFrontmatter(fm)
       return {
-        path: ref.filePath,
+        path: currentPath,
         anchor,
         exists: true,
         field,
         origin: fmOnly.origin,
         ...(fmOnly.author ? { author: fmOnly.author } : {}),
+        ...moved,
         error: 'UNKNOWN_ANCHOR',
       }
     }
@@ -290,13 +301,14 @@ export function resolveCitation(
   const classified = classifyOrigin(content, fm, ref)
 
   return {
-    path: ref.filePath,
-    href: ref.filePath,
+    path: currentPath,
+    href: currentPath,
     anchor,
     exists: true,
     field,
     origin: classified.origin,
     ...(classified.author ? { author: classified.author } : {}),
+    ...moved,
     ...(excerpt ? { excerpt: excerpt.text, ...(excerpt.truncated ? { truncated: true } : {}) } : {}),
     ...(sha256 ? { sha256 } : {}),
     ...(mediaSha256 ? { media_sha256: mediaSha256 } : {}),

@@ -25,6 +25,12 @@ export interface SourceResolution {
   content?: string
   parentExists?: boolean
   suggestions?: string[]
+  /**
+   * The path a recorded `move_source` chain resolves this one to, when the citation
+   * still spells an older path (move-source-relink). Set only when the recorded
+   * destination exists: the resolution of a citation whose own path is gone.
+   */
+  movedTo?: string
 }
 
 /**
@@ -144,6 +150,9 @@ export function validateCitations(
       })
       continue
     }
+
+    const moved = movedSourceDiagnostic(cit, resolved, path, site)
+    if (moved) diagnostics.push(moved)
 
     if (cit.slug && resolved.headings && !resolved.headings.includes(cit.slug)) {
       diagnostics.push({
@@ -280,6 +289,33 @@ function formatDanglingMessage(ref: SourceRef, resolved?: SourceResolution | nul
   return msg
 }
 
+/**
+ * The diagnostic of a citation that still names a path a recorded `move_source`
+ * changed (move-source-relink): the citation is resolved at the recorded
+ * destination, and the move is named instead of `KU_DANGLING_FILE`. Nothing is
+ * rewritten — the diagnostic is the request to update the citing document.
+ */
+function movedSourceDiagnostic(
+  ref: SourceRef,
+  resolved: SourceResolution | null | undefined,
+  path: string,
+  site: CitationSite,
+): CitationDiagnostic | null {
+  const movedTo = resolved?.exists ? resolved.movedTo : undefined
+  if (!movedTo || movedTo === ref.filePath) return null
+  return {
+    path,
+    message:
+      `Source reference "${ref.filePath}" moved to "${movedTo}" (recorded move): ` +
+      `the citation resolves there, but it still carries the previous path — update it`,
+    severity: 'warning',
+    code: 'KU_SOURCE_MOVED',
+    meta: { movedFrom: ref.filePath, movedTo },
+    site,
+    target: ref.filePath,
+  }
+}
+
 function suggestCanonical(
   resolved: { headings?: string[]; content?: string },
   ref: { filePath: string; slug?: string },
@@ -314,6 +350,8 @@ function validateUnitPointer(
     })
     return
   }
+  const moved = movedSourceDiagnostic(ref, resolved, path, site)
+  if (moved) diagnostics.push(moved)
   switch (unit.kind) {
     case 'header':
       validateHeaderUnit(ref, unit.slug, unit.level, subunits, resolved, path, diagnostics, site)

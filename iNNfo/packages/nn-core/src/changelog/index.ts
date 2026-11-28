@@ -14,7 +14,7 @@ import type { ChangeItem, ChangeOp, ChangeStatus } from '../changeset/types.js'
 import type { ModelId } from '../address/index.js'
 import { splitEvidence } from '../changeset/evidence.js'
 import { compareChanges } from './order.js'
-import { elementKeyOf, foldChanges, rekeyKey, type FoldResult, type Rekey } from './fold.js'
+import { elementKeyOf, foldChanges, rekeyKey, type FoldResult, type Rekey, type SourceMove } from './fold.js'
 import { unitsFromFold, type UnitState } from './units.js'
 
 /** One change as the log exposes it: the change plus its changeset context. */
@@ -147,6 +147,18 @@ export interface ChangeLog {
    * slug sets that moved, in canonical order.
    */
   readonly rekeys: readonly Rekey[]
+  /**
+   * The recorded source moves (`move_source`), in canonical order. A move is a
+   * register, never a rewrite: citations resolve through it, sealed evidence maps
+   * stay historical.
+   */
+  readonly sourceMoves: readonly SourceMove[]
+  /**
+   * The path this one became, following the recorded `move_source` chain forward
+   * (`undefined` for a path no recorded move names). The current location of a
+   * citation that still spells an older path.
+   */
+  resolveSourceMove(path: string): string | undefined
 }
 
 /**
@@ -320,6 +332,28 @@ class ChangeLogImpl implements ChangeLog {
     return this.fold.rekeys
   }
 
+  get sourceMoves(): readonly SourceMove[] {
+    return this.fold.sourceMoves
+  }
+
+  /**
+   * Walks the chain forward: the first recorded move a path matches renames it, and
+   * a later move of the new path keeps going, so a chained move yields the current
+   * location. An unmoved path answers `undefined`, never itself.
+   */
+  resolveSourceMove(path: string): string | undefined {
+    const wanted = String(path ?? '').trim()
+    if (!wanted) return undefined
+    let current = wanted
+    let moved = false
+    for (const move of this.fold.sourceMoves) {
+      if (current !== move.from) continue
+      current = move.to
+      moved = true
+    }
+    return moved ? current : undefined
+  }
+
   /** Canonical position of a change: its index in the sorted `all` list. */
   private orderOf(change: LoggedChange): number {
     return this.orderIndex.get(change) ?? -1
@@ -355,6 +389,7 @@ export {
   type FoldUnitKind,
   type Rekey,
   type Relink,
+  type SourceMove,
 } from './fold.js'
 export { unitsFromFold, type UnitState } from './units.js'
 export {

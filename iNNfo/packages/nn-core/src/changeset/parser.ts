@@ -5,6 +5,7 @@ import {
   isChangeOp,
   isChangeStatus,
   moveModelProblems,
+  moveSourceProblems,
   removeModelProblems,
   reviewGateProblems,
 } from './types.js'
@@ -305,6 +306,10 @@ export function parseChangeset(rawContent: string): ChangesetDocument {
   const moveProblems = changes.flatMap(moveModelProblems)
   if (moveProblems.length > 0) {
     throw new Error(`Invalid move_model change: ${moveProblems.join('; ')}`)
+  }
+  const sourceMoveProblems = changes.flatMap(moveSourceProblems)
+  if (sourceMoveProblems.length > 0) {
+    throw new Error(`Invalid move_source change: ${sourceMoveProblems.join('; ')}`)
   }
   const extractProblems = changes.flatMap(extractInstanceProblems)
   if (extractProblems.length > 0) {

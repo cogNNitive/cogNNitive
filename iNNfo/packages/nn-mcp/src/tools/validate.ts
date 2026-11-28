@@ -356,7 +356,11 @@ export async function collectWorkspaceDiagnostics(
   // Cross-model address references (resolved through the domain index) + `sources::` Citations,
   // the latter resolved against real files under the workspace root. One read
   // per file: content backs headings AND the unit checks (rows/columns/fields).
-  const resolveSource: SourceResolver = createFsSourceResolver(rootDir)
+  const resolveSource: SourceResolver = createFsSourceResolver(rootDir, {
+    // The change log is the register: a citation that spells a moved source's
+    // previous path resolves at the current one (move-source-relink).
+    moves: log.sourceMoves,
+  })
   // Parse-level errors name an element the graph DROPPED (today only a repeated
   // slug). A host that reads the graph must report the loss: silent omission is
   // the failure mode this pass exists to prevent. Warnings and info stay with

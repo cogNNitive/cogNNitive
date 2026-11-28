@@ -160,6 +160,22 @@ export async function partitionChangeset(
       continue
     }
 
+    // move_source addresses a workspace path, not a model (move-source-relink): the
+    // caller blocks it when the previous path has no file or the destination is taken,
+    // and there is no element precondition to evaluate.
+    if (change.op === 'move_source') {
+      const blockedMove = blockedChanges?.get(change.id)
+      if (blockedMove) {
+        conflictDiagnostics.set(change.id, blockedMove)
+        change.status = 'conflict'
+        change.resolution = blockedMove.message
+        conflictedSubset.push(change)
+      } else {
+        cleanSubset.push(change)
+      }
+      continue
+    }
+
     // 0. Changes the caller blocked up front (add_model conflicts and their dependants)
     const blocked = blockedChanges?.get(change.id)
     if (blocked) {
