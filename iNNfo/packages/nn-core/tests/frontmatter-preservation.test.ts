@@ -92,3 +92,22 @@ describe('constructed frontmatter emit escapes its values (S3)', () => {
     expect(reparsed.frontmatter.blueprint_version).toBe('V_0-2-1')
   })
 })
+
+describe('constructed frontmatter emit keeps keys it does not model', () => {
+  it('round-trips knowledge_dir, last_saved, mode and template after a mutation', () => {
+    const model = parseKnowledge(
+      BLUEPRINT.replace(
+        'blueprint_name: "accounting"\n',
+        'blueprint_name: "accounting"\nknowledge_dir: "kNNowledge/"\nlast_saved: "2026-11-28"\nmode: "FILE"\ntemplate:\n  name: "t"\n',
+      ),
+    )
+    model.frontmatter.blueprint_version = 'V_0-2-1'
+
+    const reparsed = parseKnowledge(serializeKnowledge(model))
+
+    expect(reparsed.frontmatter.knowledge_dir).toBe('kNNowledge/')
+    expect(reparsed.frontmatter.last_saved).toBe('2026-11-28')
+    expect(reparsed.frontmatter.mode).toBe('FILE')
+    expect(reparsed.frontmatter.template).toEqual({ name: 't' })
+  })
+})

@@ -124,17 +124,10 @@ const CONSTRUCTED_FRONTMATTER_KEYS = new Set([
   'workspace_id',
   'level',
   'parent_spec',
-  'parent',
   'knowledge_version',
   'blueprint_version',
   'blueprint_name',
-  'knowledge_dir',
-  'blueprints_dir',
   'title',
-  'mode',
-  'template',
-  'last_saved',
-  'last_updated',
   'matrices',
   'concepts',
 ])
@@ -176,36 +169,13 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
       lines.push('parent_spec:')
       lines.push(`  name: ${q(fm.parent_spec.name)}`)
       lines.push(`  url: ${q(fm.parent_spec.url)}`)
-    } else if (fm.parent !== undefined) {
-      const val = fm.parent
-      if (typeof val === 'string') {
-        lines.push(`parent: ${q(val)}`)
-      } else {
-        lines.push(yamlStringify({ parent: val }).trim())
-      }
     }
     if (fm.knowledge_version) {
       lines.push(`knowledge_version: ${q(fm.knowledge_version)}`)
     }
     if (fm.blueprint_version) lines.push(`blueprint_version: ${q(fm.blueprint_version)}`)
     if (fm.blueprint_name) lines.push(`blueprint_name: ${q(fm.blueprint_name)}`)
-    if (fm.knowledge_dir) lines.push(`knowledge_dir: ${q(fm.knowledge_dir)}`)
-    if (fm.blueprints_dir) lines.push(`blueprints_dir: ${q(fm.blueprints_dir)}`)
     if (fm.title) lines.push(`title: ${q(fm.title)}`)
-    if (fm.mode) lines.push(`mode: ${q(fm.mode)}`)
-    if (fm.template !== undefined) {
-      const val = fm.template
-      lines.push(yamlStringify({ template: val }).trim())
-    }
-    // `parent` is already emitted above, in the `else if` paired with
-    // `parent_spec`. A second unconditional emit here produced a duplicate
-    // `parent:` key (invalid YAML) whenever the frontmatter carried `parent`.
-    if (fm.last_saved !== undefined) {
-      lines.push(`last_saved: ${q(fm.last_saved)}`)
-    }
-    if (fm.last_updated !== undefined) {
-      lines.push(`last_updated: ${q(fm.last_updated)}`)
-    }
 
     // Matrix declarations
     const matrices = fm.matrices as
