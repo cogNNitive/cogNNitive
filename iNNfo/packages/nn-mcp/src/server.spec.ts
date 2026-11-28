@@ -771,6 +771,31 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       expect(textOf(result as CallToolResult)).toContain('Unresolved template')
     })
 
+    it.each([
+      ['a ../ blueprint name', { blueprint_name: '../../escaped' }, 'blueprint name'],
+      [
+        'an absolute blueprint name',
+        { blueprint_name: resolve(tmpdir(), 'escaped') },
+        'blueprint name',
+      ],
+      ['a ../ target_dir', { blueprint_name: 'business', target_dir: '../escaped' }, 'target_dir'],
+      [
+        'an absolute target_dir outside the domain',
+        { blueprint_name: 'business', target_dir: resolve(tmpdir(), 'nn-escaped-target') },
+        'target_dir',
+      ],
+    ])('hydrate_blueprint refuses %s with UNSAFE_PATH', async (_label, args, field) => {
+      const result = await client.callTool({
+        name: 'hydrate_blueprint',
+        arguments: { ...args, domain: rootDir },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.parse(textOf(result as CallToolResult))).toMatchObject({
+        code: 'UNSAFE_PATH',
+        field,
+      })
+    })
+
     it('hydrate_blueprint reports BLUEPRINT_NOT_INSTALLED with the install command for a catalog blueprint', async () => {
       // The root carries a catalog so the tool can name the blueprint instead of
       // guessing; nothing is installed, so the read-only contract is what answers.

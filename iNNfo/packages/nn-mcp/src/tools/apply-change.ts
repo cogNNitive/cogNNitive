@@ -609,6 +609,9 @@ async function evidenceShas(
     if (lower === 'decision' || lower === 'unknown') return undefined
     const modelFile = modelFiles.get(item)
     const filePath = evidencePath(item) ?? item
+    // An evidence path is changeset text: a file outside the domain is never read or hashed.
+    if (!modelFile && (!isSafeRelativeId(filePath) || !isInsideRoot(rootDir, filePath)))
+      return undefined
     try {
       const bytes = await readFile(modelFile ?? join(rootDir, filePath))
       shas.push(createHash('sha256').update(bytes).digest('hex'))

@@ -38,6 +38,7 @@ import {
   listBlueprintSkills,
   ModelIdError,
 } from './tools/spec.js'
+import { UnsafePathError } from './tools/path-guard.js'
 import {
   validateKnowledge,
   validateKnowledgeUrl,
@@ -1503,6 +1504,20 @@ async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<Ca
             code: err.code,
             blueprint: err.blueprint,
             installCommand: err.installCommand,
+            message: err.message,
+          }),
+          null,
+          2,
+        ),
+      )
+    }
+    if (err instanceof UnsafePathError) {
+      return errorResult(
+        JSON.stringify(
+          envelope('innfo-hydrate-blueprint', {
+            ok: false,
+            code: err.code,
+            field: err.what,
             message: err.message,
           }),
           null,

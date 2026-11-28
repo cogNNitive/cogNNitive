@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, mkdir, writeFile, rename, rm, cp } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join, isAbsolute, relative, sep } from 'node:path'
-import { isInsideRoot, isDriveQualified, isDriveContained } from './path-guard.js'
+import { assertSafeName, isInsideRoot, isDriveQualified, isDriveContained } from './path-guard.js'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import {
@@ -146,7 +146,8 @@ export function resolveAuthToken(): string | null {
       process.env.COGNNITIVE_CREDENTIALS ?? join(homedir(), '.agents', 'credentials.json')
     const raw = readFileSync(credPath, 'utf-8')
     const parsed = JSON.parse(raw) as { token?: unknown }
-    if (parsed && typeof parsed.token === 'string' && parsed.token.trim()) return parsed.token.trim()
+    if (parsed && typeof parsed.token === 'string' && parsed.token.trim())
+      return parsed.token.trim()
   } catch {
     // No credentials file or unreadable JSON — treated as "no token".
   }
@@ -302,9 +303,14 @@ export async function hydrateBlueprintPackageAtomically(
   opts?: { baseDir?: string },
 ): Promise<string> {
   const pkg: TemplatePackagePayload = typeof payload === 'string' ? { spec: payload } : payload
-  const verSegment = `V_${normalizeVersion(version).replace(/\./g, '-')}`
+  // The name and version come from document frontmatter: neither may climb out of the
+  // bluepriNNts directory it is joined to.
+  const verSegment = assertSafeName(
+    `V_${normalizeVersion(version).replace(/\./g, '-')}`,
+    'blueprint version',
+  )
   const templatesBase = opts?.baseDir ?? join(rootDir, 'specs', 'bluepriNNts')
-  const targetPkgDir = join(templatesBase, base, verSegment)
+  const targetPkgDir = join(templatesBase, assertSafeName(base, 'blueprint name'), verSegment)
 
   // Write-once immutability check
   try {
@@ -328,7 +334,10 @@ export async function hydrateBlueprintPackageAtomically(
   await mkdir(stagingDir, { recursive: true })
 
   if (pkg.sourceDir) {
-    await cp(pkg.sourceDir, stagingDir, { recursive: true, filter: packageCopyFilter(pkg.sourceDir) })
+    await cp(pkg.sourceDir, stagingDir, {
+      recursive: true,
+      filter: packageCopyFilter(pkg.sourceDir),
+    })
   }
   const specFileName = SPEC_FILENAME
   const namedFileName = `${base}_${verSegment}_NN.md`
@@ -442,12 +451,16 @@ export async function fetchBlueprintPackageFromRemote(
         entries = Array.isArray(listing) ? listing : []
       } catch (err) {
         if (opts.strict && (opts.nested || !/HTTP 404/.test(String(err)))) {
-          throw new IncompleteSkillsTreeError(`listing ${dirInRepo}/${name} failed: ${redactToken(String(err), token)}`)
+          throw new IncompleteSkillsTreeError(
+            `listing ${dirInRepo}/${name} failed: ${redactToken(String(err), token)}`,
+          )
         }
         /* v8 ignore start */
         // log + continue: fetchSubdir is best effort — a missing subdirectory is
         // simply absent from the payload.
-        console.warn(`[resolver-node] Failed to list subdir ${dirInRepo}/${name}: ${redactToken(String(err), token)}`)
+        console.warn(
+          `[resolver-node] Failed to list subdir ${dirInRepo}/${name}: ${redactToken(String(err), token)}`,
+        )
         return undefined
         /* v8 ignore stop */
       }
@@ -465,12 +478,16 @@ export async function fetchBlueprintPackageFromRemote(
           out[entry.name] = await download(`${rawBase}/${name}/${entry.name}`, timeout, authHeaders)
         } catch (err) {
           if (opts.strict) {
-            throw new IncompleteSkillsTreeError(`fetching ${name}/${entry.name} failed: ${redactToken(String(err), token)}`)
+            throw new IncompleteSkillsTreeError(
+              `fetching ${name}/${entry.name} failed: ${redactToken(String(err), token)}`,
+            )
           }
           /* v8 ignore start */
           // log + continue: an unfetchable asset is skipped — the package
           // hydrates without it.
-          console.warn(`[resolver-node] Failed to fetch asset ${name}/${entry.name}: ${redactToken(String(err), token)}`)
+          console.warn(
+            `[resolver-node] Failed to fetch asset ${name}/${entry.name}: ${redactToken(String(err), token)}`,
+          )
           /* v8 ignore stop */
         }
       }
@@ -524,8 +541,9 @@ export async function saveSpecOnce(
   filename: string,
   content: string,
 ): Promise<void> {
+  // The file name derives from a frontmatter `parent_spec.name`: one segment, never a path.
+  const path = join(specsDir, assertSafeName(filename, 'spec file name'))
   await mkdir(specsDir, { recursive: true })
-  const path = join(specsDir, filename)
   try {
     await readFile(path, 'utf-8')
     return // already present — leave the existing file as authoritative

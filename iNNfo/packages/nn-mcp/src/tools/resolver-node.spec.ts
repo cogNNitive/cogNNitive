@@ -6,6 +6,7 @@ import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
 import {
   resolveParentChainNode,
   saveSpecOnce,
+  hydrateBlueprintPackageAtomically,
   fetchBlueprintPackageFromRemote,
   defaultCacheDir,
   resolveAuthToken,
@@ -501,10 +502,7 @@ describe('NodeSpecResolver', () => {
         '# Skill\n',
       )
       expect(
-        await readFile(
-          join(pkgPath, 'skills', 'nn-conntent', 'scripts', 'lib', 'x.mjs'),
-          'utf-8',
-        ),
+        await readFile(join(pkgPath, 'skills', 'nn-conntent', 'scripts', 'lib', 'x.mjs'), 'utf-8'),
       ).toContain('export const x')
       // atomic: no staging dir is left beside the final version dir
       const siblings = await readdir(join(pkgPath, '..'))
@@ -1171,5 +1169,30 @@ describe('bearer auth, token resolution, and redaction', () => {
         token: 'tok-secret-value',
       }),
     ).rejects.toBeInstanceOf(BlueprintAuthError)
+  })
+})
+
+describe('names from arguments or frontmatter stay inside their directory', () => {
+  const base = join(tmpdir(), 'nn-resolver-names')
+  afterEach(() => rmWithRetry(base))
+
+  it.each(['../escaped_NN.md', '..', '.', 'sub/escaped_NN.md', join(tmpdir(), 'abs_NN.md')])(
+    'saveSpecOnce refuses %s and writes nothing',
+    async (name) => {
+      await expect(saveSpecOnce(join(base, 'specs'), name, 'x')).rejects.toMatchObject({
+        code: 'UNSAFE_PATH',
+      })
+      expect(existsSync(join(base, 'escaped_NN.md'))).toBe(false)
+    },
+  )
+
+  it.each([
+    ['../../escaped', '0.1.0'],
+    ['business', '../../escaped'],
+  ])('hydrateBlueprintPackageAtomically refuses name %s at version %s', async (name, version) => {
+    await expect(
+      hydrateBlueprintPackageAtomically(base, name, version, '# spec'),
+    ).rejects.toMatchObject({ code: 'UNSAFE_PATH' })
+    expect(existsSync(join(base, 'escaped'))).toBe(false)
   })
 })
