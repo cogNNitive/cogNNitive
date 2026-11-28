@@ -17,7 +17,7 @@ const curateCsv = require('./lib/curate-csv');
 const gc = require('./lib/gc');
 const convergence = require('./lib/convergence-delta');
 const producerPayload = require('./lib/producer-payload');
-const { sidecarPathOf } = require('./lib/nn-core.generated.cjs');
+const { unlinkSource } = require('./lib/unlink');
 
 async function main() {
   const argv = minimist(process.argv.slice(2));
@@ -38,9 +38,7 @@ async function main() {
     argv['import-url'] ||
     argv['promote-conv'] ||
     argv['promote-conversation'] ||
-    argv.unlink ||
-    argv.purge ||
-    argv['remove-source'] ||
+    argv.unlink !== undefined ||
     argv['curate-csv'] ||
     argv.converge ||
     argv['converge-mark'] ||
@@ -56,7 +54,7 @@ async function main() {
       'dedup', 'dest', 'file', 'format', 'formats', 'gc',
       'impact', 'impact-check', 'import-url', 'in-place', 'inPlace', 'inplace', 'json',
       'key', 'name', 'normalize-file', 'paths', 'plan', 'promote-conv',
-      'promote-conversation', 'purge', 'remove-source', 'report', 'scan',
+      'promote-conversation', 'report', 'scan',
       'slice', 'slug', 'src', 'sync', 'unlink', 'version', 'y', 'yes',
     ]);
     const unknown = Object.keys(argv).filter((key) => key !== '_' && !KNOWN_OPTIONS.has(key));
@@ -478,99 +476,22 @@ async function handleCliMode(argv) {
     }
   }
 
-  if (argv.unlink || argv.purge || argv['remove-source']) {
-    const target = argv.unlink || argv.purge || argv['remove-source'];
-    console.log(`Unlinking/purging source "${target}" from workspace "${projectDir}"...`);
-    const { deleted } = unlinkSource(projectDir, target);
-    if (deleted.length === 0) {
-      console.log(`No files matched "${target}".`);
+  if (argv.unlink !== undefined) {
+    const target = argv.unlink;
+    const result = unlinkSource(projectDir, target, { yes: Boolean(argv.yes) });
+    if (result.error) {
+      console.error(result.error);
+      process.exit(2);
+    }
+    if (!argv.yes) {
+      console.log(`Unlink dry run for "${target}" (${result.matches.length} file(s)). Nothing was deleted:`);
+      for (const m of result.matches) console.log(`  ${m}`);
+      console.log(`\nTo delete them: --unlink "${target}" --yes`);
     } else {
-      console.log(`Deleted ${deleted.length} file(s)/folder(s):`);
-      for (const d of deleted) {
-        console.log(`  - ${path.relative(projectDir, d).replace(/\\/g, '/')}`);
-      }
+      console.log(`Deleted ${result.deleted.length} file(s):`);
+      for (const d of result.deleted) console.log(`  - ${d}`);
     }
   }
-}
-
-function unlinkSource(projectDir, targetPattern) {
-  if (!targetPattern || typeof targetPattern !== 'string') {
-    return { deleted: [] };
-  }
-
-  const cleanPattern = targetPattern.replace(/\\/g, '/').replace(/^sources\/(import|conversations)\//, '');
-  const baseTarget = path.basename(cleanPattern).replace(/\.[^.]+$/, '');
-
-  const slugifyHelper = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const baseSlug = slugifyHelper(baseTarget);
-
-  const deleted = [];
-  const sourcesDir = path.join(projectDir, 'sources');
-
-  const checkAndDelete = (filePath) => {
-    if (fs.existsSync(filePath)) {
-      try {
-        const stat = fs.statSync(filePath);
-        if (stat.isFile()) {
-          fs.unlinkSync(filePath);
-          deleted.push(filePath);
-          // A raw file and its co-located sidecar go together: no orphaned sidecar is left behind.
-          const sidecar = sidecarPathOf(filePath);
-          if (fs.existsSync(sidecar)) {
-            fs.unlinkSync(sidecar);
-            deleted.push(sidecar);
-          }
-        } else if (stat.isDirectory()) {
-          fs.rmSync(filePath, { recursive: true, force: true });
-          deleted.push(filePath);
-        }
-      } catch (err) {
-        console.warn(`Warning: Could not delete ${filePath}: ${err.message}`);
-      }
-    }
-  };
-
-  const walkAndRemove = (dir) => {
-    if (!fs.existsSync(dir)) return;
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-    for (const ent of entries) {
-      const full = path.join(dir, ent.name);
-      if (ent.isDirectory()) {
-        const dName = ent.name.toLowerCase();
-        if (dName === baseTarget.toLowerCase() || (baseSlug && dName === baseSlug)) {
-          checkAndDelete(full);
-        } else {
-          walkAndRemove(full);
-        }
-      } else if (ent.isFile()) {
-        const fName = ent.name.toLowerCase();
-        const fStem = path.basename(ent.name, path.extname(ent.name)).toLowerCase();
-        const fSlug = slugifyHelper(fStem);
-        if (
-          fName === cleanPattern.toLowerCase() ||
-          fStem === baseTarget.toLowerCase() ||
-          (baseSlug && fSlug === baseSlug)
-        ) {
-          checkAndDelete(full);
-        }
-      }
-    }
-  };
-
-  walkAndRemove(sourcesDir);
-
-  const assetsDir = path.join(projectDir, 'assets');
-  if (fs.existsSync(assetsDir)) {
-    const assetEntries = fs.readdirSync(assetsDir, { withFileTypes: true });
-    for (const ent of assetEntries) {
-      const aName = ent.name.toLowerCase();
-      if (aName.includes(baseTarget.toLowerCase()) || (baseSlug && aName.includes(baseSlug))) {
-        checkAndDelete(path.join(assetsDir, ent.name));
-      }
-    }
-  }
-
-  return { deleted };
 }
 
 async function handleInteractiveMode() {

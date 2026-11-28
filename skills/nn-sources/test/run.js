@@ -94,6 +94,11 @@ async function main() {
     totalPassed += webImportResult.passed;
     totalFailed += webImportResult.failed;
 
+    const unlinkTest = require('./unit/test-unlink');
+    const unlinkResult = await unlinkTest.run();
+    totalPassed += unlinkResult.passed;
+    totalFailed += unlinkResult.failed;
+
     const convLifecycleTest = require('./unit/test-conversations-lifecycle');
     const convLifecycleResult = await convLifecycleTest.run();
     totalPassed += convLifecycleResult.passed;

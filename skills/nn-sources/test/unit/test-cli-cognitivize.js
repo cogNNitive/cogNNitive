@@ -142,7 +142,11 @@ async function run() {
       assert.strictEqual(cli(['--src', root, '--scan']).status, 0);
       assert.ok(fs.existsSync(path.join(root, 'sources/import/old.md_sidecar_NN.md')));
 
-      const res = cli(['--src', root, '--unlink', 'sources/import/old.md']);
+      const dry = cli(['--src', root, '--unlink', 'sources/import/old.md']);
+      assert.strictEqual(dry.status, 0, dry.stderr + dry.stdout);
+      assert.ok(fs.existsSync(path.join(root, 'sources/import/old.md')), 'without --yes nothing is deleted');
+
+      const res = cli(['--src', root, '--unlink', 'sources/import/old.md', '--yes']);
       assert.strictEqual(res.status, 0, res.stderr + res.stdout);
       assert.ok(!fs.existsSync(path.join(root, 'sources/import/old.md')), 'raw file removed');
       assert.ok(!fs.existsSync(path.join(root, 'sources/import/old.md_sidecar_NN.md')), 'its sidecar is removed with it');

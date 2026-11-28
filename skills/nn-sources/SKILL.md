@@ -516,18 +516,20 @@ node scripts/extract.js "<file>"
 
 Prints only the extracted plain text to stdout (no frontmatter, no heading noise). The format is detected from the file extension (or forced with `--format pdf|docx|xlsx|doc|txt|md|csv|json|html`). The script lives inside the skill folder, so `pdf-parse`/`mammoth`/`xlsx` resolve against the skill's own `node_modules` — no `NODE_PATH` needed.
 
-#### 2h. Atomic Source Unlink & Purge Protocol (`--unlink`)
+#### 2h. Source Unlink (`--unlink`)
 
 When a user requests to remove, delete, or unlink a source completely from the workspace:
-1. **Consent Gate**: Never delete files unilaterally. List the full cascade of files (matching raw files under `sources/`, each with its co-located sidecar, and cached assets under `assets/`) and request confirmation: `[a] (Recommended) Confirm purge | [x] Cancel`. The command itself deletes immediately, so the consent must be obtained first. To retire only superseded members of a write-once family, prefer the consent-gated `--gc` (§2a-bis).
-2. **Deterministic Purge Execution**:
+1. **Name one source exactly.** The target is either the exact workspace-relative path of a raw file under `sources/import/` or `sources/conversations/`, or a source id (a basename such as `report.pdf`, or a family key such as `report`) that matches exactly one family. Nothing is matched by substring. An empty, unknown or ambiguous target is refused with a message and deletes nothing (an ambiguous id lists the candidate paths). Directories are never removed.
+2. **Dry run, then consent.** Without `--yes` the command only lists what it would delete:
    ```bash
-   node scripts/index.js --unlink "<path-or-stem>" --src "<workspace-dir>"
+   node scripts/index.js --unlink "<path-or-id>" --src "<workspace-dir>"
    ```
-3. **Automated Cascade Cleanup**:
-   - Removes the matching raw source file(s) under `sources/` together with each file's co-located sidecar, so no orphaned sidecar is left behind.
-   - Removes matching assets in `assets/` (by stem or slug).
-   - Re-scans and recomputes the projection in memory, so a dangling reference is reported, never cached.
+   Show that list and request confirmation: `[a] (Recommended) Confirm unlink | [x] Cancel`. To retire only superseded members of a write-once family, prefer the consent-gated `--gc` (§2a-bis).
+3. **Delete on confirmation:**
+   ```bash
+   node scripts/index.js --unlink "<path-or-id>" --src "<workspace-dir>" --yes
+   ```
+   It removes the raw file, the other members of its write-once family (same folder, key and extension, e.g. `<key>_<YYYYMMDDTHHmmssZ>.<ext>`), and each member's co-located sidecar, so no orphaned sidecar is left behind. Nothing under `assets/` is touched.
 
 #### 2i. Replacing a Domain Created with the Retired Layout
 
