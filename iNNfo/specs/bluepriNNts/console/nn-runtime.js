@@ -7193,9 +7193,7 @@
       kpiCard(
         'Elements',
         String(elements.length),
-        derivedElements > 0
-          ? derivedElements + ' in derived documents'
-          : 'cards of content models',
+        derivedElements > 0 ? derivedElements + ' in derived documents' : 'cards of content models',
       ),
     )
     kpis.appendChild(

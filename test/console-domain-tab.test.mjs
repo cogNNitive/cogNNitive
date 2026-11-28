@@ -120,8 +120,20 @@ describe('Domain tab', () => {
       },
       elements: [
         ...MODEL.elements,
-        { id: 'usage@p1', modelId: 'usage_procedures', concept: 'Procedure', name: 'P1', fields: {} },
-        { id: 'usage@p2', modelId: 'usage_procedures', concept: 'Procedure', name: 'P2', fields: {} },
+        {
+          id: 'usage@p1',
+          modelId: 'usage_procedures',
+          concept: 'Procedure',
+          name: 'P1',
+          fields: {},
+        },
+        {
+          id: 'usage@p2',
+          modelId: 'usage_procedures',
+          concept: 'Procedure',
+          name: 'P2',
+          fields: {},
+        },
       ],
     }
     const { document } = bootConsole({ model, schema: SCHEMA })
