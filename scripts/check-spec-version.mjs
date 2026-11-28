@@ -68,7 +68,7 @@ const FORMAT_VERSION_RE = /V_\d+-\d+-\d+/g
 // Canonical spec hosting moved to the public distribution host
 // (cogNNitive/cogNNitive-web) by the public-web-repository-split change.
 const GITHUB_RAW_URL_RE =
-  /https:\/\/raw\.githubusercontent\.com\/cogNNitive\/cogNNitive-web\/(?:main|v[\d.]+)\/iNNfo\/([^\s"'`)\]]+)/g
+  /https:\/\/raw\.githubusercontent\.com\/cogNNitive\/cogNNitive-web\/(?:main|v[\d.]+)\/iNNfo\/([^\s"'`)\]\\]+)/g
 
 // Any reference tying a canonical spec path to the private monorepo is legacy:
 // both the pre-rename `cogNNitive/iNNfo` slug and the `cogNNitive/cogNNitive`

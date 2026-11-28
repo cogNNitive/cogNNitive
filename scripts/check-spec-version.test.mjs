@@ -83,6 +83,8 @@ function scanOne(urls) {
 
 function testMissingFileUnderExistingDirIsReported() {
   assert.deepStrictEqual(scanOne(['specs/missing_NN.md']), ['specs/missing_NN.md'])
+  // A Markdown hard line break (`\`) right after the URL is not part of the path.
+  assert.deepStrictEqual(scanOne(['specs/missing_NN.md\\']), ['specs/missing_NN.md'])
   console.log('✔ Test 3: a URL to a missing file under an existing directory is reported')
 }
 
@@ -93,6 +95,7 @@ function testExistingTargetsAreAccepted() {
       'samples/folder',
       'samples/folder/',
       'specs/real_NN.md` (code span)',
+      'specs/real_NN.md\\',
     ]),
     [],
   )
