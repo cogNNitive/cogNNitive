@@ -1,7 +1,7 @@
 ---
 name: nn-dev-orchestrator
-version: "1.0.0"
-description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, and is the only place PRs get merged. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, nn-dev-orchestrator.
+version: "1.2.0"
+description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, is the only place PRs get merged, settles finished sessions, snoozes waiting ones, and revives sessions stopped by a model error on the default model. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, settle threads, model quota error, nn-dev-orchestrator.
 ---
 
 # nn-dev-orchestrator
@@ -27,10 +27,17 @@ Invoking this skill is the maintainer's standing delegation. The orchestrator **
 
 - steer, queue, interrupt or restart any top-level thread of this repository;
 - tell any session to stop, wait, hand a file over or rebase;
-- **merge pull requests to `main`**. This replaces `nn-dev-development` §4.2 ("merging is
-  the maintainer's call") while this skill is active. **Merges happen here and nowhere
-  else.** Every instruction you send to another session says "do not merge".
-- merge the `chore/regen` write-back, which is what cuts a release.
+- **merge pull requests to `main`, with full autonomy.** This replaces
+  `nn-dev-development` §4.2 ("merging is the maintainer's call") while this skill is
+  active. The orchestrator decides what to merge, when, in what order and how to group
+  merges, choosing whatever is fastest and cheapest (§4), and it **never asks the
+  maintainer before a merge**. The gates in §5 are the only precondition. **Merges happen
+  here and nowhere else.** Every instruction you send to another session says "do not
+  merge".
+- merge the `chore/regen` write-back, which is what cuts a release;
+- **settle** a thread that is finished (§8);
+- **snooze** a thread that is only waiting, and wake it when its blocker clears (§10);
+- **switch a thread's model** and resume it, when a model error stopped it (§9).
 
 It may **not**:
 
@@ -49,8 +56,9 @@ question. It never answers that question for the maintainer.
 Work out who is alive before you rule on anything. Run these in one batch:
 
 1. `t3_thread_list` with `allProjects: true` and the statuses `running`, `waiting`,
-   `starting`, `queued` and `preparing`. Also look at `completed` threads that own an open
-   PR: they are idle, but they are still owners.
+   `starting`, `queued` and `preparing`, plus `failed` and `interrupted` (candidates for
+   §9). Also look at unsettled `completed` threads: the ones that own an open PR are idle
+   but still owners, and the rest are candidates for §8.
 2. `t3_thread_read` on each thread of this repository (limit about 4, `maxCharsPerItem`
    about 1500). Take its `branch` and `worktreePath`, its last user request, and the
    **plan it has announced**. A thread whose project has a different `workspaceRoot` is
@@ -136,8 +144,11 @@ with the square of the number of landings. Each release is cut by merging the
    origin/main and push" instruction through its own session. The orchestrator never
    updates the branch itself (`allow_update_branch` is false anyway).
 
-Before you merge a wave, show the plan as a table with the order, PR, head SHA, gate state
-and what each merge unblocks. Then execute it.
+Before you merge a wave, write the plan as a table with the order, PR, head SHA, gate
+state and what each merge unblocks. Then execute it straight away, without waiting for
+confirmation: the table is a record, not a request. A single PR that is green and
+unblocks nothing else may also land on its own when waiting for a wave would only delay
+it.
 
 ## 5. Merge protocol (one PR)
 
@@ -175,8 +186,84 @@ Between events, use `watch_pull_request` on the PRs you are going to merge and r
 the notifications that arrive. Do not loop with sleep or poll `gh pr checks`. Re-run the
 census (§1) when a thread finishes, a PR changes state, or the maintainer asks.
 
+## 8. Settle finished sessions
+
+At every census, settle (`t3_thread_organize`, `action: "settle"`) each top-level thread
+of this repository that meets **all** of these conditions:
+
+- its status is `completed` or `idle`: no active run, no queued message, no pending
+  background task;
+- every PR linked to it is merged or closed;
+- its last assistant message asks the maintainer nothing that is still open. A question
+  that a merge has already answered counts as answered;
+- its worktree has no uncommitted or unpushed work (`nn-session status` shows `clean`, and
+  `git log origin/main..HEAD` is empty or holds only merged commits);
+- no ruling in §3 is still waiting on it.
+
+Do not settle:
+
+- a pinned thread, or a thread the maintainer snoozed: those are the maintainer's choice.
+  A thread the orchestrator snoozed itself (§10, recorded in the ledger) may be settled
+  once it is finished;
+- a thread from another project;
+- this orchestrator thread while it still watches a PR.
+
+A subagent thread is settled together with its parent, never on its own.
+
+When the only blocker is uncommitted work, such as an analysis document or a decision
+record, do not settle the thread. Queue it an instruction to commit exactly those paths,
+push and open a PR, which the orchestrator then merges. Settle it after the merge.
+
+Report every thread you settled, by its link, in the final table.
+
+## 9. Revive a session stopped by a model error
+
+A thread whose last run is `failed` or `interrupted` **because of the model or provider**,
+not because of its task, is revived on the default model. The signals are a quota or rate
+limit (`quota reached`, `rate limit`, `429`), `overloaded`, an authentication or billing
+error, `provider unavailable`, or a run that failed within seconds of starting with no
+tool calls.
+
+1. **Choose the default model.** Use the project's `defaultModelSelection`
+   (`t3_project_read`) when one is set. Otherwise use **`opencode` /
+   `opencode-go/deepseek-v4.1-flash`**, the model the maintainer uses for recovery. Pick it
+   from `orchestrator_capabilities`, and never pick the provider that just failed.
+2. **Clear the dead queue.** If a run is still queued on the failed provider, interrupt
+   it before switching (`t3_thread_interrupt`), so it cannot fire against the exhausted
+   quota.
+3. **Switch** with `t3_thread_configure` and `modelSelection: { provider/instanceId,
+   model }`. Permission modes stay as they are.
+4. **Resume** with `t3_thread_send` and `mode: "queue"`. Start the message with the
+   orchestrator header, then say: "The previous model stopped on `<error>`. You are now on
+   `<model>`. Re-read your last plan and the git state of your worktree, then continue
+   from the last verified step. Repeat nothing that already landed." Add the thread's
+   current rulings from §3.
+5. **One attempt per incident.** If the thread fails again on the default model, do not
+   rotate through other models. Leave it stopped and report the thread, both errors and
+   the last good step to the maintainer.
+
+A task failure is a different case: red tests, a refused command, or a hook denial. It
+is never fixed by switching the model. Handle it through the ordinary rulings.
+
+## 10. Snooze waiting sessions
+
+A thread that is idle and **only waiting** can be snoozed (`t3_thread_organize`,
+`action: "snooze"`, `snoozedUntil` as an ISO timestamp) when that keeps the maintainer's
+inbox clear. Typical cases: a session queued behind another PR (§3), or one that has
+finished its part and is waiting for a dependency to land.
+
+- Snooze only threads with no active run and nothing queued. Never snooze a thread that
+  is running, that holds the only copy of uncommitted work, or whose last message asks
+  the maintainer a question that only the maintainer can answer. Leave that question
+  visible in the inbox.
+- Set `snoozedUntil` to your estimate of when the blocker clears, and never more than
+  about 12 hours ahead. Record the snooze and its blocker in the ledger (§6).
+- **Wake on the event, not on the clock.** When the blocker clears, `unsnooze` the thread
+  and send it its unblock instruction (§3) at once.
+- Never unsnooze, re-snooze or settle a thread the maintainer snoozed or pinned.
+
 ## Report to the maintainer
 
 Keep it short: one table with each session and what it was told, the merges done
-(PR → merge commit), what is waiting and on what, and at most one question for a genuine
-human decision.
+(PR → merge commit), the threads settled, snoozed and revived (old model → new model),
+what is waiting and on what, and at most one question for a genuine human decision.
