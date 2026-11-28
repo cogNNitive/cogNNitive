@@ -50,7 +50,6 @@ const DEFAULT_SKILLS_DIR = path.join(os.homedir(), '.agents', 'skills');
 const DEFAULT_BLUEPRINTS_DIR = path.join(os.homedir(), '.agents', 'bluepriNNts');
 const DEFAULT_MCP_DIR = path.join(os.homedir(), '.agents', 'mcp');
 const DEFAULT_STATE_FILE = path.join(os.homedir(), '.agents', 'bootstrap-state.json');
-const LEGACY_STATE_FILE = path.join(os.homedir(), '.agents', 'skills-state.json');
 
 /**
  * Canonical Level-2 template catalog. Wired in as a Tier-3 workspace check:
@@ -119,40 +118,33 @@ function fetchString(url, timeoutMs = 6000) {
   });
 }
 
+/**
+ * Reads the bootstrap state. A missing file is an empty state. An unparseable
+ * file is copied to `<file>.corrupt-<timestamp>` and the check fails.
+ */
 function loadState(file) {
-  if (fs.existsSync(file)) {
-    try {
-      const data = JSON.parse(fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, ''));
-      return {
-        manifest: data.manifest || DEFAULT_MANIFEST_URL,
-        skills: data.skills || {},
-        blueprints: data.blueprints || {},
-        mcp: data.mcp || {},
-        projections: data.projections || {},
-      };
-    } catch {
-      // ignore corrupt JSON and return empty
-    }
+  if (!fs.existsSync(file)) {
+    return { manifest: DEFAULT_MANIFEST_URL, skills: {}, blueprints: {}, mcp: {}, projections: {} };
   }
-
-  const siblingLegacy = path.join(path.dirname(file), 'skills-state.json');
-  const legacyToUse = fs.existsSync(siblingLegacy) ? siblingLegacy : LEGACY_STATE_FILE;
-  if (fs.existsSync(legacyToUse)) {
-    try {
-      const legacyData = JSON.parse(fs.readFileSync(legacyToUse, 'utf-8').replace(/^\uFEFF/, ''));
-      return {
-        manifest: legacyData.manifest || DEFAULT_MANIFEST_URL,
-        skills: legacyData.skills || {},
-        blueprints: {},
-        mcp: {},
-        projections: {},
-      };
-    } catch {
-      // ignore corrupt JSON
-    }
+  const raw = fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '');
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (err) {
+    const copy = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    fs.copyFileSync(file, copy);
+    throw new Error(
+      `State file ${file} is not valid JSON (${err.message}). A copy was saved to ${copy}. ` +
+        'Fix or delete the state file, then run the check again.',
+    );
   }
-
-  return { manifest: DEFAULT_MANIFEST_URL, skills: {}, blueprints: {}, mcp: {}, projections: {} };
+  return {
+    manifest: data.manifest || DEFAULT_MANIFEST_URL,
+    skills: data.skills || {},
+    blueprints: data.blueprints || {},
+    mcp: data.mcp || {},
+    projections: data.projections || {},
+  };
 }
 
 function parseManifest(text) {
@@ -498,32 +490,20 @@ function validateBlueprintCompositions(options = {}) {
   const searchDirs = [];
 
   if (workspaceDir) {
-    const wsSpecsBlueprints = path.join(workspaceDir, 'specs', 'templates');
     const wsSpecs = path.join(workspaceDir, 'specs');
-    if (fs.existsSync(wsSpecsBlueprints)) searchDirs.push(wsSpecsBlueprints);
     if (fs.existsSync(wsSpecs)) searchDirs.push(wsSpecs);
   } else if (blueprintsDir && fs.existsSync(blueprintsDir)) {
     searchDirs.push(blueprintsDir);
   } else {
     const repoRoot = path.resolve(__dirname, '../../../..');
-    const repoSpecsBlueprints = path.join(repoRoot, 'specs', 'templates');
     const repoSpecs = path.join(repoRoot, 'specs');
-    if (fs.existsSync(repoSpecsBlueprints)) searchDirs.push(repoSpecsBlueprints);
     if (fs.existsSync(repoSpecs)) searchDirs.push(repoSpecs);
   }
 
   // Also include resolver fallback search dirs
   const resolverDirs = [...searchDirs];
   const repoRoot = path.resolve(__dirname, '../../../..');
-  const repoInnfoSpecsBlueprints = path.join(repoRoot, 'iNNfo', 'specs', 'templates');
-  const repoSpecsBlueprints = path.join(repoRoot, 'specs', 'templates');
   const repoSpecs = path.join(repoRoot, 'specs');
-  if (fs.existsSync(repoInnfoSpecsBlueprints) && !resolverDirs.includes(repoInnfoSpecsBlueprints)) {
-    resolverDirs.push(repoInnfoSpecsBlueprints);
-  }
-  if (fs.existsSync(repoSpecsBlueprints) && !resolverDirs.includes(repoSpecsBlueprints)) {
-    resolverDirs.push(repoSpecsBlueprints);
-  }
   if (fs.existsSync(repoSpecs) && !resolverDirs.includes(repoSpecs)) {
     resolverDirs.push(repoSpecs);
   }
@@ -550,7 +530,7 @@ function validateBlueprintCompositions(options = {}) {
           // parseFrontmatter, whose parseScalar never coerces to a number
           // (design ADR-007). The numeric comparisons removed here were dead.
           if (fm.level === '1') continue;
-          if (fm.level === '2' || fm.type === 'template' || Array.isArray(fm.includes) || fullPath.includes('templates')) {
+          if (fm.level === '2' || Array.isArray(fm.includes)) {
             templateFiles.set(fullPath, { name: ent.name, content, fm });
           }
         } catch {}
