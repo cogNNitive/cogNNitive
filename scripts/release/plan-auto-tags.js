@@ -73,12 +73,52 @@ function generatedUnder(key, cwd) {
   return [...new Set([...explicit, ...tracked.filter((f) => sharedArtifactLabel(f) !== null)])].sort();
 }
 
-/** @param {string[]} messages full commit messages @returns {'major'|'minor'|'patch'} */
-function bumpFor(messages) {
-  if (messages.some((m) => /^[a-z]+(\([^)]*\))?!:/.test(m) || /^BREAKING[ -]CHANGE:/m.test(m))) {
-    return 'major';
-  }
-  if (messages.some((m) => /^feat(\([^)]*\))?:/.test(m))) return 'minor';
+/**
+ * The scopes a release key answers to. A `!` narrows the break to the scope it names, so a
+ * commit that breaks `nn-mcp` but edits two files under `skills/` no longer spends a
+ * `skills` major — which is exactly how `skills-v5.0.0` was minted on 2026-11-28 without
+ * anyone deciding to promise a new stability line.
+ */
+const KEY_SCOPES = {
+  blueprints: ['blueprints', 'blueprint'],
+  skills: ['skills', 'skill'],
+  'nn-mcp': ['nn-mcp', 'mcp'],
+  'nn-console': ['nn-console', 'console'],
+};
+
+/**
+ * True when a `!` in this subject escalates the given key. No scope means the author did
+ * not narrow the break, so it applies to every key the commit reached; a named scope
+ * applies only to its own key.
+ * @param {string} message
+ * @param {string} key
+ * @returns {boolean}
+ */
+function bangEscalates(message, key) {
+  const match = message.match(/^[a-z]+(?:\(([^)\s]+)\))?!/);
+  if (!match) return false;
+  const scope = match[1];
+  if (!scope) return true;
+  const aliases = KEY_SCOPES[key] ?? [key];
+  return aliases.includes(scope.toLowerCase());
+}
+
+/**
+ * @param {string[]} messages full commit messages
+ * @param {string|null} [key] the release key these commits belong to. Omit it to ask only
+ *   about the subject shape, where any `!` counts as breaking.
+ * @returns {'major'|'minor'|'patch'}
+ */
+function bumpFor(messages, key = null) {
+  const breaking = messages.some(
+    (m) =>
+      /^BREAKING[ -]CHANGE:/m.test(m) ||
+      (key === null ? /^[a-z]+(\([^)]*\))?!:/.test(m) : bangEscalates(m, key)),
+  );
+  if (breaking) return 'major';
+  // A `feat` still raises the minor when its break belongs to another key: the scope moved
+  // the severity, not the type.
+  if (messages.some((m) => /^feat(\([^)]*\))?!?:/.test(m))) return 'minor';
   return 'patch';
 }
 
@@ -125,7 +165,7 @@ function planAutoTags({ tags, commitsSinceTag }) {
     const commits = commitsSinceTag[key] ?? [];
     if (commits.length === 0) continue;
     assertConventionalCommits(key, commits);
-    const version = latest ? bump(latest, bumpFor(commits.map((c) => c.message))) : '0.1.0';
+    const version = latest ? bump(latest, bumpFor(commits.map((c) => c.message), key)) : '0.1.0';
     plan.push({ key, version, tag: `${key}-v${version}` });
   }
   return plan;

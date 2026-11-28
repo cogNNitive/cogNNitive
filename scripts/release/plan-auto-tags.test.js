@@ -30,6 +30,22 @@ test('bumpFor: feat is minor, fix is patch, bang or BREAKING CHANGE is major', (
   assert.strictEqual(bumpFor(['fix: a\n\nBREAKING CHANGE: gone']), 'major');
 });
 
+test('a bang escalates only the key its scope names (#skills-v5.0.0)', () => {
+  // The incident: two `!` subjects that were breaking for nn-mcp and for blueprints edited
+  // files under `skills/`, and the unscoped rule spent a `skills` major nobody chose.
+  assert.strictEqual(
+    bumpFor(['refactor(nn-mcp)!: a', 'refactor(blueprint)!: b'], 'skills'),
+    'patch',
+  );
+  assert.strictEqual(bumpFor(['refactor(nn-mcp)!: a'], 'nn-mcp'), 'major');
+  assert.strictEqual(bumpFor(['refactor(blueprint)!: a'], 'blueprints'), 'major');
+  assert.strictEqual(bumpFor(['refactor(skills)!: a'], 'skills'), 'major');
+  // No scope means the author did not narrow it, so it still escalates everywhere it reached.
+  assert.strictEqual(bumpFor(['refactor!: a'], 'skills'), 'major');
+  // A feature that touches the key stays a minor even when it is marked breaking elsewhere.
+  assert.strictEqual(bumpFor(['feat(core)!: a'], 'skills'), 'minor');
+})
+
 test('nothing changed: no tags', () => {
   const plan = planAutoTags({
     tags: ['skills-v1.2.0', 'blueprints-v0.5.0', 'nn-mcp-v0.9.0', 'nn-console-v0.3.0'],
