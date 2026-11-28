@@ -24,8 +24,8 @@ const { checkNodeEngines } = require('./lib/node-engine-check.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
-const isRelease = args.includes('--release') || args.includes('-r');
-const isPrePush = args.includes('--pre-push') || args.includes('--all') || args.includes('-p') || isRelease;
+const isRelease = args.includes('--release');
+const isPrePush = args.includes('--pre-push') || isRelease;
 
 console.log('🩺 [nn-dev-check-integrity] Running deterministic integrity gate...');
 
@@ -57,10 +57,11 @@ try {
 console.log('\n[Group 1c] Tag/pin freshness (skills & blueprints ↔ manifest/source.yaml):');
 try {
   const { checkTagPinFreshness, structuralChanges } = require('./lib/tag-pin-freshness.js');
-  // Prefer the batched-merge range; fall back to the branch-vs-main range.
-  const range = execSync('git rev-parse --verify --quiet origin/main', { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-    ? 'origin/main...HEAD'
-    : 'HEAD~1...HEAD';
+  // The range is the branch against origin/main. Without that ref there is nothing to
+  // compare, and the step fails instead of passing unchecked.
+  const hasMain = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'origin/main'], { cwd: repoRoot }).status === 0;
+  if (!hasMain) throw new Error('origin/main is missing; run `git fetch origin main`');
+  const range = 'origin/main...HEAD';
   const changed = execSync(`git diff --name-only ${range}`, { cwd: repoRoot, encoding: 'utf8' })
     .split('\n')
     .map((l) => l.trim())
@@ -84,7 +85,8 @@ try {
       : '  ✅ No skill/blueprint changes in this diff.',
   );
 } catch (e) {
-  console.log(`  ℹ️ Tag/pin freshness check skipped: ${e.message}`);
+  console.error(`❌ Tag/pin freshness could not run: ${e.message}`);
+  process.exit(1);
 }
 
 // Step 2c: Node Engine Compatibility (Group 9 — automated bullets)
