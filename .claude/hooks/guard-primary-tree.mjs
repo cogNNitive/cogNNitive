@@ -20,8 +20,9 @@
  * Handles both the Claude Code and Antigravity PreToolUse payload shapes.
  * Exit 2 blocks; exit 0 allows.
  */
-import { statSync, existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { resolve } from 'node:path'
+// Resolved next to this file, so it is the same commit's copy in every checkout.
+import { isPrimaryCheckout } from '../../scripts/guard-primary-checkout.mjs'
 
 const WRITE_TOOLS = new Set([
   'Edit', 'Write', 'MultiEdit', 'NotebookEdit', // Claude Code
@@ -53,27 +54,6 @@ function normalize(payload) {
     command: args.CommandLine,
     cwd: args.Cwd || ws,
     targetPath: firstString(args.TargetFile, args.AbsolutePath, args.path, args.target),
-  }
-}
-
-function findGitDir(start) {
-  let dir = resolve(start)
-  for (;;) {
-    const dotgit = join(dir, '.git')
-    if (existsSync(dotgit)) return dotgit
-    const parent = dirname(dir)
-    if (parent === dir) return null
-    dir = parent
-  }
-}
-
-function isPrimaryCheckout(start) {
-  const dotgit = findGitDir(start)
-  if (!dotgit) return false
-  try {
-    return statSync(dotgit).isDirectory()
-  } catch {
-    return false
   }
 }
 

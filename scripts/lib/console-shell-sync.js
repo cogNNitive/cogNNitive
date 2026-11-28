@@ -30,8 +30,6 @@ const BLOCK_RE = new RegExp(
  */
 const JSDELIVR_PIN_RE = /@(?:nn|innfo)-console-v(\d+\.\d+\.\d+)/g;
 const CONSOLE_PIN_PREFIX = '@nn-console-v';
-/** A stamped export may still point at the pre-cutover bundle file name. */
-const LEGACY_BUNDLE_NAME_RE = /\/nn-console\.bundle\.js/g;
 
 function escapeRe(s) {
   return s.replace(/[/\\^$*+?.()|[\]{}]/g, '\\$&');
@@ -53,8 +51,7 @@ function syncShellContent(content, version) {
   if (!BLOCK_RE.test(content)) return null;
   return content.replace(BLOCK_RE, (block) =>
     block
-      // Re-pinning a stamped export also moves it to the cutover file name and family.
-      .replace(LEGACY_BUNDLE_NAME_RE, '/nn-console.bundle.js')
+      // Re-pinning a stamped export also moves it to the canonical family.
       .replace(JSDELIVR_PIN_RE, `${CONSOLE_PIN_PREFIX}${version}`),
   );
 }
