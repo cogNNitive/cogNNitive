@@ -70,7 +70,9 @@ var CORE_BLUEPRINT_NATURE = {
   sources: { structure: "catalog", ownership: "derived" },
   artifacts: { structure: "catalog", ownership: "derived" },
   procedures: { structure: "catalog", ownership: "derived" },
-  changes: { structure: "members", ownership: "derived" }
+  changes: { structure: "members", ownership: "derived" },
+  executions: { structure: "members", ownership: "authored" },
+  sidecar: { structure: "members", ownership: "derived" }
 };
 function natureOfBlueprint(blueprintName) {
   return CORE_BLUEPRINT_NATURE[blueprintName];
