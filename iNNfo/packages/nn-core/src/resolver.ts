@@ -64,10 +64,6 @@ export function getFormatSpec(cache: SpecCache): SpecDocument | undefined {
   return getSpecForLevel(cache, 1)
 }
 
-export function getDefiNNe(cache: SpecCache): SpecDocument | undefined {
-  return getSpecForLevel(cache, 0)
-}
-
 interface TemplateCandidate {
   filePath: string
   source: 'workspace' | 'global' | 'skill'

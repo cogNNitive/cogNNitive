@@ -47,7 +47,6 @@ export {
   CANONICAL_BLUEPRINTS,
   findCanonicalBlueprint,
   getCanonicalSpecContent,
-  listCanonicalBlueprints,
 } from './schema/index.js'
 export type {
   BlueprintSchema,
@@ -65,7 +64,6 @@ export {
   getSpecForLevel,
   getBlueprint,
   getFormatSpec,
-  getDefiNNe,
   SpecResolutionError,
   resolveBlueprintPath,
   getBlueprintSearchPaths,
@@ -144,7 +142,6 @@ export type {
 } from './sourceRef.js'
 export { serializeKnowledgeUnitRef, slugifyUnitHeading, normalizeName } from './sourceRef.js'
 export type { KnowledgeUnit, HeaderUnit, RowUnit, PointerUnit } from './sourceRef.js'
-export { unitLabel } from './sourceRef.js'
 export { assertNever } from './assertNever.js'
 export { resolveJsonPointer, isJsonPointer } from './jsonPointer.js'
 export type { JsonPointerResult } from './jsonPointer.js'
@@ -236,9 +233,8 @@ export {
   normalizeBaselinePath,
 } from './validator/baseline.js'
 export type { ValidationBaseline, BaselineEntry, BaselineDiff } from './validator/baseline.js'
-export { deriveMatrixWidgetType, normalizeMatrixDecl, scaleRangeFor } from './matrix.js'
+export { deriveMatrixWidgetType, normalizeMatrixDecl } from './matrix.js'
 export type { MatrixWidgetType } from './matrix.js'
-export { mergeKnowledge } from './merge.js'
 export * from './console/index.js'
 export * from './changelog/index.js'
 export * from './changelog/load.js'

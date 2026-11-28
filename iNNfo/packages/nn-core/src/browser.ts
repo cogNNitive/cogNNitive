@@ -24,7 +24,6 @@ export {
   CANONICAL_BLUEPRINTS,
   findCanonicalBlueprint,
   getCanonicalSpecContent,
-  listCanonicalBlueprints,
 } from './schema/index.js'
 export type {
   BlueprintSchema,
@@ -86,7 +85,6 @@ export type {
 } from './sourceRef.js'
 export { serializeKnowledgeUnitRef, slugifyUnitHeading, normalizeName } from './sourceRef.js'
 export type { KnowledgeUnit, HeaderUnit, RowUnit, PointerUnit } from './sourceRef.js'
-export { unitLabel } from './sourceRef.js'
 export { assertNever } from './assertNever.js'
 export { resolveJsonPointer, isJsonPointer } from './jsonPointer.js'
 export type { JsonPointerResult } from './jsonPointer.js'
@@ -105,9 +103,8 @@ export { scanSections } from './querySections.js'
 export type { SectionFields } from './querySections.js'
 export { applyMutation, updateReferenceString } from './mutate.js'
 export type { MutationResult } from './mutate.js'
-export { deriveMatrixWidgetType, normalizeMatrixDecl, scaleRangeFor } from './matrix.js'
+export { deriveMatrixWidgetType, normalizeMatrixDecl } from './matrix.js'
 export type { MatrixWidgetType } from './matrix.js'
-export { mergeKnowledge } from './merge.js'
 export * from './identity.js'
 export * from './metamodel.js'
 export * from './fs-types.js'
@@ -149,13 +146,7 @@ export {
   type FreshnessField,
   type TemplateResolution,
 } from './workspace/integrity/report.js'
-export {
-  getSpecForLevel,
-  getBlueprint,
-  getFormatSpec,
-  getDefiNNe,
-  SpecResolutionError,
-} from './resolver.js'
+export { getSpecForLevel, getBlueprint, getFormatSpec, SpecResolutionError } from './resolver.js'
 export type { SpecResolver } from './resolver.js'
 export * from './changelog/index.js'
 export * from './changelog/load.js'

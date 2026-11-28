@@ -3,12 +3,12 @@ import {
   resolveBlueprintSchema,
   checkWidgetConfig,
   checkElementsAgainstSchema,
-  scaleRangeFor,
   validateDocument,
   validateKnowledge,
   parseKnowledge,
   normalizeSingleKnowledge,
 } from '../src/index'
+import { scaleRangeFor } from '../src/matrix'
 import type { SpecDocument } from '../src/index'
 
 const BASE_A = `---

@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import {
   findCanonicalBlueprint,
   getCanonicalSpecContent,
-  listCanonicalBlueprints,
   CANONICAL_BLUEPRINTS,
   resolveBlueprintSchema,
   extractMetaschema,
   validateBlueprintAgainstMetaschema,
 } from '../src/index'
+import { listCanonicalBlueprints } from '../src/schema/canonical-registry'
 
 const specsRoot = join(import.meta.dirname!, '..', '..', '..', 'specs')
 
