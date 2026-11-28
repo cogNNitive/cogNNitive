@@ -2129,7 +2129,7 @@ var require_skills_commands = __commonJS({
     }
     function loadState(file) {
       if (!fs.existsSync(file)) return emptyState();
-      const raw = fs.readFileSync(file, "utf-8").replace(/^﻿/, "");
+      const raw = fs.readFileSync(file, "utf-8").replace(/^\uFEFF/, "");
       let data;
       try {
         data = JSON.parse(raw);

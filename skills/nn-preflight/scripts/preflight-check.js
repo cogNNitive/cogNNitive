@@ -126,7 +126,7 @@ function loadState(file) {
   if (!fs.existsSync(file)) {
     return { manifest: DEFAULT_MANIFEST_URL, skills: {}, blueprints: {}, mcp: {}, projections: {} };
   }
-  const raw = fs.readFileSync(file, 'utf-8').replace(/^﻿/, '');
+  const raw = fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '');
   let data;
   try {
     data = JSON.parse(raw);
