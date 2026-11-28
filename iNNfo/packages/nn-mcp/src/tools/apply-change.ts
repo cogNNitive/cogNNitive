@@ -57,6 +57,8 @@ import {
   addElementFieldsProblems,
   elementSlugProblems,
   setFieldsEntries,
+  moveSourceProblems,
+  loadSourceMoves,
   compactExecutionFacts,
   evidencePath,
   evidencePaths,
@@ -939,7 +941,11 @@ export async function executeChangesetApply(
     // artifact resolves. The literal tokens `decision` and `unknown` are not citations and
     // are accepted without resolution. One unresolved evidence rejects the whole changeset,
     // writes nothing and releases the lock â€” the same all-or-nothing shape as PROPOSAL_TAMPERED.
-    const citationResolver = createFsSourceResolver(rootDir)
+    const citationResolver = createFsSourceResolver(rootDir, {
+      // A recorded move is the register: evidence that still spells the previous path of
+      // a moved source resolves at the current one (move-source-relink).
+      moves: loadSourceMoves(rootDir),
+    })
     /** Files of the closed models cited as evidence, by citation, for `evidence_sha256`. */
     const citedModelFiles = new Map<string, string>()
     let citationIndex: Awaited<ReturnType<typeof buildNodeDomainIndex>> | null = null
@@ -1437,7 +1443,12 @@ export async function executeChangesetApply(
     }
 
     for (const [index, change] of csDoc.changes.entries()) {
-      if (isNonMutating(change.op) || change.op === 'add_model' || change.op === 'produce_artifact')
+      if (
+        isNonMutating(change.op) ||
+        change.op === 'add_model' ||
+        change.op === 'produce_artifact' ||
+        change.op === 'move_source'
+      )
         continue
       const targetModel = parseTargetAddress(change.target).modelSlug
       const createdAt = addModelIndex.get(targetModel.toLowerCase())
@@ -1623,6 +1634,79 @@ export async function executeChangesetApply(
       }
     }
 
+    /**
+     * `move_source` plans (move-source-relink): the previous path, the new one, and
+     * both absolute. A move is a register AND the relocation, so the previous path
+     * must hold a file when the change is recorded and the destination must be free.
+     * A change that cannot satisfy both is reported as a conflict, so no move record
+     * is written for it.
+     */
+    interface SourceMovePlan {
+      changeId: string
+      from: string
+      to: string
+      fromPath: string
+      toPath: string
+    }
+    const sourceMovePlans = new Map<string, SourceMovePlan>()
+    for (const change of csDoc.changes) {
+      if (change.op !== 'move_source') continue
+      const problem = moveSourceProblems(change)[0]
+      if (problem !== undefined) {
+        return rejectProposal('MOVE_SOURCE_INVALID_TARGET', change.target, problem, change.id)
+      }
+      const from = change.target.trim()
+      const to = String(change.to ?? '').trim()
+      const fromPath = join(rootDir, from)
+      const toPath = join(rootDir, to)
+      if (!isInsideRoot(rootDir, fromPath) || !isInsideRoot(rootDir, toPath)) {
+        return rejectProposal(
+          'MOVE_SOURCE_INVALID_TARGET',
+          change.target,
+          `change "${change.id}" moves a path outside the domain`,
+          change.id,
+        )
+      }
+      // Two moves of one path, or two moves onto one path, cannot both land: the
+      // second would rename what the first already relocated.
+      const clash = [...sourceMovePlans.values()].find(
+        (plan) => plan.from === from || plan.to === to,
+      )
+      if (clash) {
+        return rejectProposal(
+          'MOVE_SOURCE_DUPLICATE',
+          change.target,
+          `change "${change.id}" moves "${from}" to "${to}", which change "${clash.changeId}" already moves`,
+          change.id,
+        )
+      }
+      const source = await stat(fromPath).then(
+        (s) => s.isFile(),
+        () => false,
+      )
+      if (!source) {
+        blockedChanges.set(change.id, {
+          code: 'MOVE_SOURCE_MISSING_FILE',
+          message:
+            `MOVE_SOURCE_MISSING_FILE: "${from}" has no file on disk, so no move from it is recorded; ` +
+            `a typo cannot manufacture a move`,
+        })
+        continue
+      }
+      const occupied = await stat(toPath).then(
+        () => true,
+        () => false,
+      )
+      if (occupied) {
+        blockedChanges.set(change.id, {
+          code: 'MOVE_SOURCE_DESTINATION_EXISTS',
+          message: `MOVE_SOURCE_DESTINATION_EXISTS: "${to}" already exists; a move never overwrites a file`,
+        })
+        continue
+      }
+      sourceMovePlans.set(change.id, { changeId: change.id, from, to, fromPath, toPath })
+    }
+
     let needsKnowledgeDir = false
     for (const change of csDoc.changes) {
       if (change.op !== 'add_model') continue
@@ -1650,7 +1734,12 @@ export async function executeChangesetApply(
           message: `MODEL_EXISTS: model "${change.target}" already exists; add_model never overwrites or repairs a model`,
         })
         for (const other of csDoc.changes) {
-          if (other.id === change.id || isNonMutating(other.op) || other.op === 'produce_artifact')
+          if (
+            other.id === change.id ||
+            isNonMutating(other.op) ||
+            other.op === 'produce_artifact' ||
+            other.op === 'move_source'
+          )
             continue
           if (parseTargetAddress(other.target).modelSlug.toLowerCase() !== key) continue
           blockedChanges.set(other.id, {
@@ -1948,7 +2037,12 @@ export async function executeChangesetApply(
     }
 
     for (const change of csDoc.changes) {
-      if (change.op === 'comment' || change.op === 'produce_artifact') continue
+      if (
+        change.op === 'comment' ||
+        change.op === 'produce_artifact' ||
+        change.op === 'move_source'
+      )
+        continue
       const { modelSlug } = parseTargetAddress(change.target)
       if (!modelSlug) continue
       // A model whose add_model conflicted is never loaded: nothing may touch it.
@@ -2431,6 +2525,21 @@ export async function executeChangesetApply(
       if (change.op === 'produce_artifact') {
         change.status = 'applied'
         change.resolution = `Recorded artifact ${change.target}`
+        continue
+      }
+      // A recorded source move carries its own mutation: Phase 2 renames the file
+      // inside the same rollback, so the register and the filesystem never disagree.
+      if (change.op === 'move_source') {
+        const plan = sourceMovePlans.get(change.id)
+        if (!plan) {
+          return rejectPhase1(
+            'MOVE_SOURCE_INVALID_TARGET',
+            change.target,
+            `change "${change.id}" has no move plan`,
+          )
+        }
+        change.status = 'applied'
+        change.resolution = `Moved source "${plan.from}" to "${plan.to}"`
         continue
       }
       const { modelSlug, parts, remainder } = parseTargetAddress(change.target)
@@ -2917,6 +3026,8 @@ export async function executeChangesetApply(
 
     /** Moves this run performed, in order: rollback reverses them. */
     const performedMoves: Array<{ fromPath: string; toPath: string }> = []
+    /** Source files this run relocated (`move_source`): rollback renames each one back. */
+    const performedSourceMoves: Array<{ fromPath: string; toPath: string }> = []
 
     // A failure while persisting must rollback all touched models (created AND modified),
     // guaranteeing cross-model atomicity and leaving no orphan staging files (#188).
@@ -2933,6 +3044,17 @@ export async function executeChangesetApply(
         } catch (rollbackErr) {
           console.warn(
             `[apply-change] Failed to reverse the move of "${move.fromPath}": ${rollbackErr}`,
+          )
+        }
+      }
+      // 0b. Reverse every source relocation. A single file moves, so the reversal is
+      // the rename back; the folders this run created are pruned in step 4.
+      for (const move of [...performedSourceMoves].reverse()) {
+        try {
+          await rename(move.toPath, move.fromPath)
+        } catch (rollbackErr) {
+          console.warn(
+            `[apply-change] Failed to reverse the source move of "${move.fromPath}": ${rollbackErr}`,
           )
         }
       }
@@ -2990,6 +3112,14 @@ export async function executeChangesetApply(
         performedMoves.push({ fromPath: oldPath, toPath: plan.toPath })
         entry.filePath = plan.toPath
         entry.movedFrom = oldPath
+      }
+
+      // A recorded source move relocates its file here, after every model move and
+      // before any model write: the register and the filesystem travel together.
+      for (const plan of sourceMovePlans.values()) {
+        await ensureDirectory(dirname(plan.toPath))
+        await rename(plan.fromPath, plan.toPath)
+        performedSourceMoves.push({ fromPath: plan.fromPath, toPath: plan.toPath })
       }
 
       for (const [, entry] of loadedModels) {

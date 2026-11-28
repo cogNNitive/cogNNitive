@@ -19,6 +19,7 @@ export const CHANGE_OPS = [
   'comment',
   'add_model',
   'move_model',
+  'move_source',
   'remove_model',
   'extract_instance',
   'freeze_slugs',
@@ -273,6 +274,66 @@ export function moveModelProblems(change: ChangeItem): string[] {
   if (!to) problems.push(`change "${id}": move_model requires "to" (the new instance model id)`)
   else if (!bareModelId(to) || to.startsWith('/')) {
     problems.push(`change "${id}": move_model "to" must be the new instance model id`)
+  }
+  return problems
+}
+
+/**
+ * Structural problems of one `move_source` change, as human-readable messages
+ * naming the change id. `move_source` records a source move: `target` is the
+ * previous workspace path, `to` the new one, and nothing else.
+ */
+export function moveSourceProblems(change: ChangeItem): string[] {
+  if (change.op !== 'move_source') return []
+  const problems: string[] = []
+  const id = change.id
+
+  const unsafe = (value: string): string | undefined => {
+    if (value === '') return 'is empty'
+    if (value.startsWith('/')) return 'starts at the domain root'
+    if (/^[a-zA-Z]:/.test(value)) return 'is absolute'
+    if (value.includes('\\')) return 'uses a backslash (write the path with "/")'
+    if (value.includes('..')) return 'escapes the domain'
+    if (value.includes('@') || value.includes('&'))
+      return 'addresses an element or a field, not a file'
+    return undefined
+  }
+
+  const target = String(change.target ?? '').trim()
+  const targetProblem = unsafe(target)
+  if (targetProblem !== undefined) {
+    problems.push(`change "${id}": move_source target (the previous path) ${targetProblem}`)
+  }
+  const to = String(change.to ?? '').trim()
+  if (!to) {
+    problems.push(`change "${id}": move_source requires "to" (the new path)`)
+  } else {
+    const toProblem = unsafe(to)
+    if (toProblem !== undefined) {
+      problems.push(`change "${id}": move_source "to" ${toProblem}`)
+    } else if (to === target) {
+      problems.push(`change "${id}": move_source "to" is the same path as target`)
+    }
+  }
+  if (change.from !== undefined) {
+    problems.push(
+      `change "${id}": move_source must not carry "from"; the previous path is target and the new one is "to"`,
+    )
+  }
+  for (const key of [
+    'base_hash',
+    'concept',
+    'name',
+    'knowledge_version',
+    'blueprint_name',
+    'blueprint_url',
+    'slug',
+    'fields',
+    'seed',
+  ] as const) {
+    if (change[key] !== undefined) {
+      problems.push(`change "${id}": move_source must not carry "${key}"`)
+    }
   }
   return problems
 }

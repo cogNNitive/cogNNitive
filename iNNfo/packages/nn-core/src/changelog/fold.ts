@@ -47,6 +47,22 @@ export interface Rekey {
 }
 
 /**
+ * A `move_source` recorded as a path change: the file that was at `from` is recorded
+ * at `to` from `order` on (move-source-relink). Unlike a rekey, nothing is re-keyed
+ * here — a source has no unit identity — and no recorded target is ever rewritten:
+ * citations resolve through this chain, the evidence maps of sealed changesets stay
+ * historical.
+ */
+export interface SourceMove {
+  readonly from: string
+  readonly to: string
+  /** Position of the change in the canonical order. */
+  readonly order: number
+  /** The change that carried the move. */
+  readonly change?: LoggedChange
+}
+
+/**
  * Re-keys one unit key through a move or an extraction. The model part is the
  * prefix before `@`; a descendant instance shares the prefix. When the model slug
  * changes, the root element's slug changes with it (`old@old-slug...` ->
@@ -117,6 +133,8 @@ export interface FoldResult {
   readonly relinks: Map<string, Relink[]>
   /** `move_model` identity changes, in canonical order. */
   readonly rekeys: readonly Rekey[]
+  /** `move_source` path changes, in canonical order. */
+  readonly sourceMoves: readonly SourceMove[]
 }
 
 /**
@@ -197,6 +215,7 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
   const models = new Map<string, LoggedChange>()
   const relinks = new Map<string, Relink[]>()
   const rekeys: Rekey[] = []
+  const sourceMoves: SourceMove[] = []
 
   const addRelink = (model: string, from: string, to: string, order: number): void => {
     if (!from || !to) return
@@ -350,6 +369,15 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
         }
         return
       }
+      case 'move_source': {
+        // The recorded pair stays as written (the seal is immutable); consumers
+        // follow the chain instead of rewriting a sealed evidence map.
+        const from = String(change.target ?? '').trim()
+        const to = String(change.to ?? '').trim()
+        if (!from || !to || from === to) return
+        sourceMoves.push({ from, to, order, change })
+        return
+      }
       case 'remove_model': {
         // A removed model is terminal only while nothing re-creates the id: the
         // model map is last-wins, exactly like `elements`. Its units, epochs and
@@ -385,7 +413,7 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
     }
   })
 
-  return { units, cleared, tombstones, epochs, elements, models, relinks, rekeys }
+  return { units, cleared, tombstones, epochs, elements, models, relinks, rekeys, sourceMoves }
 }
 
 /**

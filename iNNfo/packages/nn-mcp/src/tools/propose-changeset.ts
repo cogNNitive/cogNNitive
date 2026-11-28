@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import {
@@ -21,6 +21,7 @@ import {
   formatUtcStamp,
   slugify,
   createFsSourceResolver,
+  loadSourceMoves,
   splitEvidence,
   isChangesetPath,
   isSidecarName,
@@ -305,6 +306,14 @@ function requiredKeyProblems(change: ChangeItem, label: string): string[] {
     case 'comment':
       need('notes')
       break
+    case 'move_source':
+      // The previous path is `target` and the new one is `to`; the path checks and the
+      // on-disk guards run later, once the shape is known.
+      need('to', ' (the new path)')
+      if (target.includes('@') || target.includes('&')) {
+        problems.push(`${label}: move_source target must be the previous file path`)
+      }
+      break
     case 'freeze_slugs':
       if (target.includes('@') || target.includes('&')) {
         problems.push(`${label}: freeze_slugs target must be a bare model id`)
@@ -500,6 +509,8 @@ export async function validateProposal(
     if (change.op === 'comment' && !change.target.includes('@')) continue
     // produce_artifact addresses a workspace path, never a model.
     if (change.op === 'produce_artifact') continue
+    // move_source addresses two workspace paths, never a model (move-source-relink).
+    if (change.op === 'move_source') continue
     if (created.has(key)) continue
     if ((createdLater.get(key) ?? -1) > index) {
       errors.push({
@@ -523,7 +534,11 @@ export async function validateProposal(
 
   // Evidence citations must resolve now, not only at apply time (same rule as apply_change).
   // The changeset will live in `changes/`, so relative anchors resolve from there.
-  const citationResolver = createFsSourceResolver(rootDir)
+  const citationResolver = createFsSourceResolver(rootDir, {
+    // A recorded move is the register: evidence that still spells the previous path of
+    // a moved source resolves at the current one (move-source-relink).
+    moves: loadSourceMoves(rootDir),
+  })
   const futureChangesetPath = join(rootDir, 'changes', 'proposal_changes_NN.md')
   let citationIndex: Awaited<ReturnType<typeof buildNodeDomainIndex>> | null = null
   for (const [index, change] of operations.entries()) {
@@ -659,6 +674,42 @@ export async function validateProposal(
         path: label,
         code: problem.code,
         message: `${problem.code}: ${problem.message}`,
+      })
+    }
+  }
+  if (errors.length > 0) return errors
+
+  // move_source: the previous path holds a file today and the destination is free —
+  // the same guards apply enforces, so a typo is refused before the proposal is written
+  // and no move record can describe a file that never existed.
+  for (const [index, change] of operations.entries()) {
+    if (change.op !== 'move_source') continue
+    const label = `operations[${index}]`
+    const from = String(change.target).trim()
+    const to = String(change.to ?? '').trim()
+    const source = await stat(join(rootDir, from)).then(
+      (s) => s.isFile(),
+      () => false,
+    )
+    if (!source) {
+      errors.push({
+        path: `${label}.target`,
+        code: 'MOVE_SOURCE_MISSING_FILE',
+        message:
+          `MOVE_SOURCE_MISSING_FILE: "${from}" has no file on disk; a move is recorded for a file ` +
+          `that exists, so a typo cannot manufacture one`,
+      })
+      continue
+    }
+    const occupied = await stat(join(rootDir, to)).then(
+      () => true,
+      () => false,
+    )
+    if (occupied) {
+      errors.push({
+        path: `${label}.to`,
+        code: 'MOVE_SOURCE_DESTINATION_EXISTS',
+        message: `MOVE_SOURCE_DESTINATION_EXISTS: "${to}" already exists; a move never overwrites a file`,
       })
     }
   }

@@ -30,6 +30,7 @@ import {
   type CatalogSource,
   type LayoutDiagnostic,
   type ProvenanceReport,
+  type ReferenceDiagnostic,
 } from '@cognnitive/nn-core'
 import type { SpecCache } from '@cognnitive/nn-core'
 import { checkDomainProvenance } from './provenance-strict.js'
@@ -87,6 +88,12 @@ interface CheckContext {
    * artifact projection. Never outlives the call.
    */
   lineage?: DomainLineage
+  /**
+   * The unfiltered workspace diagnostics of this call, kept so the report can answer a
+   * domain-level question (which documents still cite a moved source) from the same
+   * single pass. Never outlives the call.
+   */
+  workspaceDiagnostics?: ReferenceDiagnostic[]
 }
 
 /** The call's post-self-heal domain index, built on first use. */
@@ -293,6 +300,7 @@ async function validateAll(
     index,
     lineage: domainLineageOf(ctx),
   })
+  ctx.workspaceDiagnostics = workspaceDiags
 
   const out = new Map<string, { errors: IntegrityDiagnostic[]; warnings: IntegrityDiagnostic[] }>()
   for (const model of models) {
@@ -377,6 +385,52 @@ async function provenanceWithArtifacts(
 }
 
 /**
+ * One recorded source move, and every document whose citations still name the
+ * previous path (move-source-relink): those citations resolve at the new path, and
+ * this is the list of documents that still need editing.
+ */
+export interface SourceMoveReport {
+  /** The previous path, exactly as the applied change recorded it. */
+  from: string
+  /** Where the recorded chain resolves it now. */
+  to: string
+  /** Citing documents that still carry the previous path. */
+  documents: Array<{ path: string; unit?: string }>
+}
+
+/**
+ * Builds the `sourceMoves` section from the workspace pass this call already ran:
+ * every `KU_SOURCE_MOVED` diagnostic names one citation still spelling an old path.
+ * A move nothing cites any more is not reported, and a domain with no recorded move
+ * reports nothing at all.
+ */
+function sourceMovesReport(ctx: CheckContext): SourceMoveReport[] {
+  const log = domainLineageOf(ctx).log
+  if (log.sourceMoves.length === 0) return []
+  const citing = new Map<string, Array<{ path: string; unit?: string }>>()
+  for (const diagnostic of ctx.workspaceDiagnostics ?? []) {
+    if (diagnostic.code !== 'KU_SOURCE_MOVED') continue
+    const movedFrom = diagnostic.meta?.movedFrom
+    if (typeof movedFrom !== 'string') continue
+    const hash = diagnostic.path.indexOf('#')
+    const entry =
+      hash === -1
+        ? { path: diagnostic.path }
+        : { path: diagnostic.path.slice(0, hash), unit: diagnostic.path.slice(hash + 1) }
+    const bucket = citing.get(movedFrom)
+    if (bucket) bucket.push(entry)
+    else citing.set(movedFrom, [entry])
+  }
+  const report: SourceMoveReport[] = []
+  for (const move of log.sourceMoves) {
+    const documents = citing.get(move.from) ?? []
+    if (documents.length === 0) continue
+    report.push({ from: move.from, to: log.resolveSourceMove(move.from) ?? move.to, documents })
+  }
+  return report
+}
+
+/**
  * Run the workspace integrity check. Returns the builder's consolidated
  * report. With `summaryOnly`, `models` carries only rows with validation
  * errors or `upgrade-available` (capped at 25) and `layout.diagnostics` is capped
@@ -402,6 +456,12 @@ export async function checkWorkspace(
      * never in a model's `errors`.
      */
     layout: { ok: boolean; diagnostics: LayoutDiagnostic[] }
+    /**
+     * Recorded source moves (`move_source`) whose previous path is still spelled by
+     * some document's citation: the register resolves them, and this names the
+     * documents that need updating.
+     */
+    sourceMoves: SourceMoveReport[]
   }
 > {
   const ctx: CheckContext = {
@@ -423,6 +483,7 @@ export async function checkWorkspace(
       ok: layoutDiagnostics.every((d) => d.severity !== 'error'),
       diagnostics: layoutDiagnostics,
     },
+    sourceMoves: sourceMovesReport(ctx),
   }
 
   if (!options.summaryOnly) return report

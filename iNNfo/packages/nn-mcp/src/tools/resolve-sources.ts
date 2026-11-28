@@ -14,6 +14,7 @@ import {
   KNOWN_AGENT_TOOL_IDS,
   createFsSourceResolver,
   loadChangeLog,
+  loadSourceMoves,
   splitEvidence,
   matchesElement,
 } from '@cognnitive/nn-core'
@@ -88,7 +89,10 @@ export async function resolveSources(
   }
 
   const fieldNames = await resolveFieldNames(rootDir, model, element, input.fieldName)
-  const resolver = createFsSourceResolver(rootDir)
+  // A citation that still spells the previous path of a recorded `move_source`
+  // resolves at the current one (move-source-relink), so the answer says where the
+  // file is now instead of reporting it dangling.
+  const resolver = createFsSourceResolver(rootDir, { moves: loadSourceMoves(rootDir) })
 
   const results: ResolvedCitation[] = []
   for (const fieldName of fieldNames) {
@@ -137,7 +141,7 @@ async function resolveTargetEvidence(
     modelPath = null
   }
 
-  const resolver = createFsSourceResolver(rootDir)
+  const resolver = createFsSourceResolver(rootDir, { moves: log.sourceMoves })
   const label = unitLabelOf(target)
   const citations: ResolvedCitation[] = []
   for (const item of origin.evidenceItems ?? splitEvidence(origin.evidence)) {
