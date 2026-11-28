@@ -18,6 +18,7 @@ const {
   parseManifest,
   scanWorkspaceSources,
   validateBlueprintCompositions,
+  loadState,
 } = require('./preflight-check');
 
 const preflightScript = path.join(__dirname, 'preflight-check.js');
@@ -1105,8 +1106,7 @@ agent-bootstrap:
       const specsDir = path.join(tmpDir, 'specs');
       fs.mkdirSync(specsDir, { recursive: true });
 
-      // Would qualify for inclusion via `type: template` if the level check did not
-      // short-circuit first — proves the skip, not just an unrelated non-match.
+      // The level check short-circuits before any other key is read.
       fs.writeFileSync(
         path.join(specsDir, 'skip_me_NN.md'),
         '---\nlevel: 1\ntype: template\n---\n# NN index\n* [[SkippedConcept]]\n',
@@ -2440,6 +2440,53 @@ agent-bootstrap:
       console.log('✔ current and unreleased catalog entries are reported without blocking');
     } finally {
       await server.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  // Test 44: an unparseable state file is set aside and the check fails naming both
+  // paths; a sibling skills-state.json is never read (the legacy fallback is gone).
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-corrupt-state-'));
+    const stateFile = path.join(tmpDir, 'bootstrap-state.json');
+    const corruptBytes = '{ "skills": ';
+    fs.writeFileSync(stateFile, corruptBytes, 'utf-8');
+    const options = {
+      json: true,
+      skillsDir: path.join(tmpDir, 'skills'),
+      blueprintsDir: path.join(tmpDir, 'blueprints'),
+      mcpDir: path.join(tmpDir, 'mcp'),
+      stateFile,
+      homedir: path.join(tmpDir, 'home'),
+      manifestUrl: 'http://127.0.0.1:9/manifest.md',
+      freshnessUrl: 'http://127.0.0.1:9/freshness.json',
+      catalogUrl: 'http://127.0.0.1:9/catalog.json',
+    };
+    try {
+      let caught = null;
+      try {
+        await runCheck(options);
+      } catch (err) {
+        caught = err;
+      }
+      assert.ok(caught, 'a corrupt state file must fail the check');
+      const copies = fs.readdirSync(tmpDir).filter((f) => f.startsWith('bootstrap-state.json.corrupt-'));
+      assert.strictEqual(copies.length, 1, 'the corrupt state file is copied aside once');
+      const copy = path.join(tmpDir, copies[0]);
+      assert.strictEqual(fs.readFileSync(copy, 'utf-8'), corruptBytes);
+      assert.strictEqual(fs.readFileSync(stateFile, 'utf-8'), corruptBytes, 'the state file is untouched');
+      assert.ok(caught.message.includes(stateFile), caught.message);
+      assert.ok(caught.message.includes(copy), caught.message);
+
+      fs.rmSync(stateFile, { force: true });
+      fs.writeFileSync(
+        path.join(tmpDir, 'skills-state.json'),
+        JSON.stringify({ skills: { 'nn-legacy': { commit: 'a'.repeat(40) } } }),
+        'utf-8',
+      );
+      assert.deepStrictEqual(loadState(stateFile).skills, {}, 'a sibling skills-state.json is not read');
+      console.log('✔ a corrupt state file is set aside and the check fails; legacy state is ignored');
+    } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   }

@@ -161,7 +161,8 @@ agent-bootstrap:
     }
   }
 
-  // 3. Legacy state file migration: skills-state.json -> bootstrap-state.json
+  // 3. An unparseable state file is set aside and the command fails; a sibling
+  //    skills-state.json is never read (the legacy migration is gone).
   {
     const manifest = `---
 agent-bootstrap:
@@ -169,49 +170,64 @@ agent-bootstrap:
   skills: []
 ---
 # Manifest`
-    const server = await serveManifestOnce(manifest)
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'actioNN-test-'))
-    const legacyStateFile = path.join(tmpDir, 'skills-state.json')
     const targetStateFile = path.join(tmpDir, 'bootstrap-state.json')
+    const corruptBytes = '{ "skills": { "pinned": '
+    fs.writeFileSync(targetStateFile, corruptBytes, 'utf-8')
+    const statusArgs = [
+      managerScript,
+      'status',
+      '--skills-dir',
+      tmpDir,
+      '--blueprints-dir',
+      path.join(tmpDir, 'bluepriNNts'),
+      '--mcp-dir',
+      path.join(tmpDir, 'mcp'),
+      '--state',
+      targetStateFile,
+    ]
 
-    const legacyContent = {
-      manifest: server.url,
-      skills: {
-        'nn-router': { commit: 'd60a7109315820085ab127b70412992db6986c88', version: '3.2' },
-      },
-    }
-    fs.writeFileSync(legacyStateFile, JSON.stringify(legacyContent, null, 2), 'utf-8')
-
+    let server = await serveManifestOnce(manifest)
     try {
-      const res = await spawnAsync(
-        [
-          managerScript,
-          'status',
-          '--skills-dir',
-          tmpDir,
-          '--blueprints-dir',
-          path.join(tmpDir, 'bluepriNNts'),
-          '--state',
-          targetStateFile,
-        ],
-        {
-          env: { ...process.env, SM_MANIFEST_URL: server.url },
-        },
-      )
+      const res = await spawnAsync(statusArgs, {
+        env: { ...process.env, SM_MANIFEST_URL: server.url },
+      })
+      assert.notStrictEqual(res.status, 0, 'a corrupt state file must fail the command')
+      const copies = fs
+        .readdirSync(tmpDir)
+        .filter((f) => f.startsWith('bootstrap-state.json.corrupt-'))
+      assert.strictEqual(copies.length, 1, 'the corrupt state file is copied aside once')
+      const copy = path.join(tmpDir, copies[0])
+      assert.strictEqual(fs.readFileSync(copy, 'utf-8'), corruptBytes, 'the copy keeps the bytes')
       assert.strictEqual(
-        res.status,
-        0,
-        `Status execution should succeed. Got stderr: ${res.stderr}`,
+        fs.readFileSync(targetStateFile, 'utf-8'),
+        corruptBytes,
+        'the corrupt state file is never overwritten',
       )
-      assert(
-        fs.existsSync(targetStateFile),
-        'bootstrap-state.json should be created after loading legacy state',
-      )
+      const output = `${res.stdout}\n${res.stderr}`
+      assert.ok(output.includes(targetStateFile), `the message names the state file: ${output}`)
+      assert.ok(output.includes(copy), `the message names the copy: ${output}`)
+      console.log('✔ Corrupt state file is set aside and the command fails')
+    } finally {
+      await server.close()
+    }
 
-      const migrated = JSON.parse(fs.readFileSync(targetStateFile, 'utf-8'))
-      assert(migrated.skills['nn-router'], 'Migrated state should contain skills from legacy state')
-      assert(migrated.blueprints, 'Migrated state should contain blueprints object')
-      console.log('✔ Legacy state file migration test passed')
+    fs.rmSync(targetStateFile, { force: true })
+    const legacyContent = {
+      skills: { 'nn-router': { commit: 'd60a7109315820085ab127b70412992db6986c88' } },
+    }
+    fs.writeFileSync(path.join(tmpDir, 'skills-state.json'), JSON.stringify(legacyContent), 'utf-8')
+    server = await serveManifestOnce(manifest)
+    try {
+      const res = await spawnAsync(statusArgs, {
+        env: { ...process.env, SM_MANIFEST_URL: server.url },
+      })
+      assert.strictEqual(res.status, 0, `Status should succeed. Got stderr: ${res.stderr}`)
+      if (fs.existsSync(targetStateFile)) {
+        const state = JSON.parse(fs.readFileSync(targetStateFile, 'utf-8'))
+        assert.ok(!state.skills['nn-router'], 'a sibling skills-state.json is not migrated')
+      }
+      console.log('✔ A sibling skills-state.json is ignored')
     } finally {
       await server.close()
       fs.rmSync(tmpDir, { recursive: true, force: true })
@@ -883,60 +899,6 @@ agent-bootstrap:
     }
   }
 
-  // 8d. D10: a pre-cutover `innfo-mcp` state entry, legacy bundle file and
-  //     user-config key migrate to `nn-mcp`; re-running is a no-op.
-  {
-    const { migrateLegacyMcpState } = require('./lib/skills-commands.js')
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'actioNN-test-mcp-migrate-'))
-    const mcpDir = path.join(tmpDir, 'mcp')
-    fs.mkdirSync(mcpDir, { recursive: true })
-    fs.writeFileSync(path.join(mcpDir, 'innfo-mcp.bundle.js'), '// legacy bundle\n')
-
-    const state = { mcp: { 'innfo-mcp': { commit: 'abc', version: '0.29.0' } } }
-    assert.strictEqual(
-      migrateLegacyMcpState(state, mcpDir),
-      true,
-      'first migration must report a change',
-    )
-    assert.deepStrictEqual(
-      state.mcp['nn-mcp'],
-      { commit: 'abc', version: '0.29.0' },
-      'the state entry moves to nn-mcp',
-    )
-    assert.ok(!state.mcp['innfo-mcp'], 'the legacy state entry is gone')
-    assert.ok(fs.existsSync(path.join(mcpDir, 'nn-mcp.bundle.js')), 'the legacy bundle is renamed')
-    assert.ok(
-      !fs.existsSync(path.join(mcpDir, 'innfo-mcp.bundle.js')),
-      'the legacy bundle is deleted',
-    )
-    assert.strictEqual(
-      migrateLegacyMcpState(state, mcpDir),
-      false,
-      'second migration changes nothing',
-    )
-
-    const { registerMcpForOpenCode } = require('./lib/mcp-config-adapter.js')
-    const configFile = path.join(tmpDir, 'opencode.json')
-    fs.writeFileSync(
-      configFile,
-      JSON.stringify({
-        mcp: { 'innfo-mcp': { type: 'local', command: ['node', 'x'], cwd: '.', enabled: true } },
-      }),
-      'utf-8',
-    )
-    registerMcpForOpenCode({
-      configFile,
-      serverName: 'nn-mcp',
-      bundlePath: path.join(mcpDir, 'nn-mcp.bundle.js'),
-    })
-    const cfg = JSON.parse(fs.readFileSync(configFile, 'utf-8'))
-    assert.ok(!cfg.mcp['innfo-mcp'], 'the legacy config key is removed')
-    assert.ok(cfg.mcp['nn-mcp'], 'the nn-mcp config key is registered')
-
-    fs.rmSync(tmpDir, { recursive: true, force: true })
-    console.log('✔ D10 legacy innfo-mcp state/bundle/config migration is idempotent')
-  }
-
   // 9. ADR-2 Ownership and unmanaged link/dir handling
   {
     const { projectSkillsToAgents } = require('./lib/skills-commands.js')
@@ -1378,7 +1340,7 @@ agent-bootstrap:
 
   // 11b. Session tarball cache: repeated (repo, commit) fetches download one archive,
   //      a distinct commit downloads again, resetTarballCache() re-enables a fresh
-  //      download, and a download failure keeps withRetiredHint behavior. Mocks as in
+  //      download. Mocks as in
   //      blocks 10/11 (patch github-client before a fresh load of skills-commands).
   {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'actioNN-test-tarball-'))
@@ -1416,24 +1378,7 @@ agent-bootstrap:
       await fetchRepoCommitTarball(item)
       assert.strictEqual(downloads.length, 3, 'resetTarballCache re-enables a fresh download')
 
-      // A failed download is surfaced through withRetiredHint for retired repos.
-      require(githubClientPath).downloadFile = async () => {
-        throw new Error('Failed to download https://codeload.github.com/x, status: 404')
-      }
-      delete require.cache[commandsPath]
-      const { fetchRepoCommitTarball: fetchRetired } = require('./lib/skills-commands.js')
-      let caught = null
-      try {
-        await fetchRetired({ name: 'z', repo: 'cogNNitive/cogNNitive', commit: 'c'.repeat(40) })
-      } catch (err) {
-        caught = err
-      }
-      assert.ok(
-        caught && /retired repo/.test(caught.message),
-        'download failure on a retired repo keeps the migration hint',
-      )
-
-      console.log('✔ Session tarball cache dedup + resetTarballCache + retired-hint test passed')
+      console.log('✔ Session tarball cache dedup + resetTarballCache test passed')
     } finally {
       require(githubClientPath).downloadFile = realDownload
       delete require.cache[commandsPath]
