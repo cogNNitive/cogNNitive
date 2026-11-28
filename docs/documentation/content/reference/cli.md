@@ -24,7 +24,7 @@ node skills/nn-sources/scripts/index.js <flags> --src <project-dir>
 | `--curate-csv <path> --key <column> [--dedup]` | Produce a citation-ready RFC-4180 CSV with a unique first-column key under `artifacts/curated/`. |
 | `--converge <family> [--plan]` / `--converge-mark <family> --version <V_x-y-z>` | Compare the two newest members of a timestamped source family and emit a read-only proposal, optionally as a `propose_changeset` payload; mark a proposal applied. |
 | `--gc [--json]` / `--gc --apply --yes --paths <paths>` | List superseded, uncited write-once family members (dry run), or delete the confirmed paths. |
-| `--unlink <path-or-stem>` | Remove a source, its co-located sidecar, and matching assets. Consent-gated. |
+| `--unlink <path-or-stem>` | Remove one exact source (path under `sources/import/` or `sources/conversations/`, or a unique source id), its write-once family members and their sidecars. Prints a dry run unless `--yes` is passed. |
 | `--promote-conv <file> --format full` | Promote a session transcript into `sources/conversations/`. |
 
 The skill also ships `skills/nn-sources/scripts/extract.js` for quick text extraction without ingestion:

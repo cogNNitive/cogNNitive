@@ -7,7 +7,7 @@ knowledge_version: "V_0-6-0"
 title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
 ---
 
-> There is no in-place migration of an old domain. A current domaiNN is upgraded (bluepriNNt versions); an old or broken domain is replaced by a new domain that imports the old one as a Source. The skill `nn-upgrade` owns consent, backup and recovery; THIS procedure owns the step tables and the legacy detector.
+> There is no in-place migration of an old domain. A current domaiNN is upgraded (bluepriNNt versions); an old or broken domain is replaced by a new domain that imports the old one as a Source. The skill `nn-update` owns consent, backup and recovery; THIS procedure owns the step tables and the legacy detector.
 
 # NN Procedure
 
@@ -64,7 +64,7 @@ tool:: @ai-agent
 executor:: agent
 scope:: internal
 Create a new domain and import the old one as a Source:
-1. Run `node skills/nn-upgrade/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>`. The old tree is copied byte-identically under the new domain's `sources/`; the old directory is never modified.
+1. Run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>`. The old tree is copied byte-identically under the new domain's `sources/`; the old directory is never modified.
 2. Derive the new domain's content from that Source with agent changesets that cite it, then validate the new domain with `innfo-mcp`.
 
 ### NN Work: Back Up Before Upgrade
@@ -78,7 +78,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Entered when adopted bluepriNNt versions are available; the user must have consented before anything is written. Run `node skills/nn-upgrade/scripts/backup-workspace.js --workspace-dir <dir>`: a timestamped copy outside the workspace with a SHA-256 manifest. No write happens before this backup exists.
+Entered when adopted bluepriNNt versions are available; the user must have consented before anything is written. Run `node skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>`: a timestamped copy outside the workspace with a SHA-256 manifest. No write happens before this backup exists.
 
 ### NN Work: Analyze Upgrade Impact
 slug:: analyze-upgrade-impact

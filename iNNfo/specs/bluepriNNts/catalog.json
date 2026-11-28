@@ -379,7 +379,7 @@
     },
     "workspace": {
       "name": "workspace",
-      "adopted": "V_0-12-0",
+      "adopted": "V_0-12-1",
       "tier": "free",
       "access": "public",
       "when_to_use": null,
@@ -387,7 +387,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-12-0",
+          "blueprint_version": "V_0-12-1",
           "spec_version": "V_0-5-0",
           "title": "Workspace Specification App",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md"

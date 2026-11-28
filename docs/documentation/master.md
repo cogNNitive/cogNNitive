@@ -3562,8 +3562,8 @@ stateDiagram-v2
     nn --> nn_sources: [s] Sources
     nn --> nn_innfo: [m] Model · [p] Procedures
     nn --> nn_site_generator: [r] site/deliverable · visual artifact
-    nn_preflight --> nn_upgrade: upgrade-available
-    nn_upgrade --> nn_innfo: MARKERS_REMOVED recipe
+    nn_preflight --> nn_update: upgrade-available
+    nn_update --> nn_innfo: MARKERS_REMOVED recipe
     nn_innfo --> nn_sources: ingestion step
     nn_innfo --> nn_site_generator: styled console
 ```
@@ -3758,7 +3758,7 @@ node skills/nn-sources/scripts/index.js <flags> --src <project-dir>
 | `--curate-csv <path> --key <column> [--dedup]` | Produce a citation-ready RFC-4180 CSV with a unique first-column key under `artifacts/curated/`. |
 | `--converge <family> [--plan]` / `--converge-mark <family> --version <V_x-y-z>` | Compare the two newest members of a timestamped source family and emit a read-only proposal, optionally as a `propose_changeset` payload; mark a proposal applied. |
 | `--gc [--json]` / `--gc --apply --yes --paths <paths>` | List superseded, uncited write-once family members (dry run), or delete the confirmed paths. |
-| `--unlink <path-or-stem>` | Remove a source, its co-located sidecar, and matching assets. Consent-gated. |
+| `--unlink <path-or-stem>` | Remove one exact source (path under `sources/import/` or `sources/conversations/`, or a unique source id), its write-once family members and their sidecars. Prints a dry run unless `--yes` is passed. |
 | `--promote-conv <file> --format full` | Promote a session transcript into `sources/conversations/`. |
 
 The skill also ships `skills/nn-sources/scripts/extract.js` for quick text extraction without ingestion:
@@ -4081,7 +4081,7 @@ node scripts/index.js <flag> [--src "<project-dir>"]
 | `--converge <family> [--json] [--plan]` | Produce a read-only convergence proposal for a timestamped source family. |
 | `--converge-mark <family> --version <v>` | Mark a convergence proposal applied so re-running is a no-op. |
 | `--promote-conv "<file>" --format full` | Promote a session transcript into `sources/conversations/`. |
-| `--unlink "<path-or-stem>"` | Consent-gated purge of a source, its sidecar, and matching assets. |
+| `--unlink "<path-or-stem>"` | Removes one exact source, its family members and sidecars; a dry run unless `--yes` is passed. |
 | `--gc [--apply --yes --paths <p,...>]` | Dry-run list (or consent-gated delete) of superseded, uncited family members. |
 
 For quick text extraction without ingestion:
