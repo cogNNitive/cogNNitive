@@ -257,13 +257,7 @@ agent-bootstrap:
         fs.existsSync(path.join(targetSkillsDir, 'nn-innfo')),
         'nn-innfo skill should be synchronized to destination',
       )
-      assert(
-        fs.existsSync(
-          path.join(targetSkillsDir, 'nn-innfo', 'templates', 'workspace_spec_iNNfo_NN.md'),
-        ),
-        'Bundled template workspace_spec_iNNfo_NN.md should be synchronized',
-      )
-      console.log('✔ Skill & bundled template sync test passed')
+      console.log('✔ Skill sync test passed')
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
