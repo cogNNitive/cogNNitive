@@ -98,6 +98,54 @@ describe('Domain tab', () => {
     assert.ok(tabs.indexOf('metamodel') > 0)
   })
 
+  it('counts content only in Elements and names the derived documents apart (#948)', () => {
+    // The changes ledger and the procedure catalogs are derived documents: the exporter
+    // fabricates them, so counting their elements makes the number follow the change
+    // history instead of the model.
+    const model = {
+      ...MODEL,
+      meta: {
+        ...MODEL.meta,
+        models: [
+          ...MODEL.meta.models,
+          {
+            id: 'usage_procedures',
+            title: 'Usage procedures',
+            blueprint: 'procedures',
+            elementCount: 2,
+            conceptNames: ['Procedure'],
+            ownership: 'derived',
+          },
+        ],
+      },
+      elements: [
+        ...MODEL.elements,
+        {
+          id: 'usage@p1',
+          modelId: 'usage_procedures',
+          concept: 'Procedure',
+          name: 'P1',
+          fields: {},
+        },
+        {
+          id: 'usage@p2',
+          modelId: 'usage_procedures',
+          concept: 'Procedure',
+          name: 'P2',
+          fields: {},
+        },
+      ],
+    }
+    const { document } = bootConsole({ model, schema: SCHEMA })
+
+    assert.equal(kpis(document).Elements, '4', 'only the content elements count')
+
+    const card = [...document.querySelectorAll('#nn-tab-domain .nn-kpi-card')].find(
+      (c) => c.querySelector('.kpi-label').textContent === 'Elements',
+    )
+    assert.match(card.querySelector('.kpi-sub').textContent, /3 in derived documents/)
+  })
+
   it('shows the domaiNN in numbers, leaving the change log out of models and elements', () => {
     const { document } = boot()
     assert.deepEqual(kpis(document), {
