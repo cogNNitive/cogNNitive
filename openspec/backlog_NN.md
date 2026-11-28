@@ -201,20 +201,20 @@ done_when:: one exported pure function turns `(schema, model, anchor)` into an e
 value:: M
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
-evidence:: The 2026-11-27 review restated the boundary: a knowledge unit's shape is owned by the bluepriNNt and validated through the schema (`fieldDefOf`, `review.js:56-71`), so the rule is authority, not authorship - a non-authoritative presentation of an edit form is allowed, an input to the model or its validator is not. Today that rule lives only in the review, where the next agent will not read it.
+verdict:: obsolete
+evidence:: Shipped 2026-11-28 as Rule G in `.agents/skills/nn-console-kit/SKILL.md` section 1 (Architectural Invariants), the file an agent reads before changing the console. The rule states the boundary as authority, not authorship: the schema owns the shape, a non-authoritative presentation is allowed, and an input to the model or its validator is not.
 done_when:: the rule appears where an agent reads before proposing a change (the console/MCP contract or the `apply_change` documentation) and names the boundary in one sentence.
 
 ## NN Item: a2ui-d9-no-renderer-in-bundle
 value:: M
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
-evidence:: Static A2UI JSON can ride a payload slot: the exporter already embeds export-time view data (`collectViewData`, `console-views.mjs:539`) and JSON data islands sit outside the executable-script set the CSP hashes (`console-views.mjs:688`). What the bundle cannot take is a renderer and a live loop: no official renderer is a classic-script Preact+htm UMD, view scripts must compile as classic scripts (`console-views.mjs:486-497`), and a `file://` page has no agent for the return channel. The size argument against it is stale - the budget is 30 MB warn / 100 MB fail (`console-views.mjs:819`), not 5/15.
+verdict:: obsolete
+evidence:: Shipped 2026-11-28 as Rule F in `.agents/skills/nn-console-kit/SKILL.md` section 1 (Architectural Invariants), beside the bundle guardrails it belongs with. The rule allows an inert A2UI descriptor in a payload slot and forbids a renderer, a catalog generated from `ui-kit.js` and a live return channel inside the bundle; `npm run check:console-bundle` passes.
 done_when:: the console invariants state that A2UI may arrive as inert JSON but never as a renderer or a live loop, and `npm run check:console-bundle` still passes.
 
 ## NN Item: step-request-interactive-input

@@ -335,6 +335,10 @@ tag, `blueprints` first:
 | `nn-mcp` | `iNNfo/packages/nn-mcp/src` and `test` | same |
 | `nn-console` | `iNNfo/specs/bluepriNNts/console`, `scripts/export-console.mjs`, `scripts/console-views.mjs` | same |
 
+A breaking change on a `0.x` key raises the **minor** (`0.64.2` → `0.65.0`), never the major: that
+series makes no stability promise, and `1.0.0` stays a deliberate act instead of something a `!` in
+a subject line spends. Past `1.0.0` the rule is ordinary semver.
+
 **The write-back pull request is opened with `REGEN_PR_TOKEN`, a maintainer identity.** It used to
 be opened with `GITHUB_TOKEN`, which authored it as `app/github-actions`: GitHub holds that
 author's `pull_request` run for approval, so the five required checks never reported, the ruleset

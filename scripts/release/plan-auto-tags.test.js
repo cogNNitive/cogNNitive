@@ -8,6 +8,7 @@ const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const {
   planAutoTags,
+  bump,
   bumpFor,
   readRepoState,
   pathspecsFor,
@@ -226,6 +227,41 @@ test('the breaking marker and the BREAKING CHANGE footer still plan a major', ()
     },
   });
   assert.deepStrictEqual(footer.map((p) => p.tag), ['skills-v2.0.0']);
+});
+
+test('a breaking change on a 0.x key raises the minor, not the major', () => {
+  // 1.0.0 is a promise the project makes, not one a `!` in a subject line spends for it. This is
+  // the rule that keeps a breaking refactor on `nn-mcp 0.64.2` shipping 0.65.0 instead of 1.0.0.
+  assert.strictEqual(bump('0.64.2', 'major'), '0.65.0');
+  assert.strictEqual(bump('0.64.2', 'minor'), '0.65.0');
+  assert.strictEqual(bump('0.64.2', 'patch'), '0.64.3');
+
+  // Past 1.0.0 the ordinary semver rule applies again.
+  assert.strictEqual(bump('1.4.2', 'major'), '2.0.0');
+
+  const bang = planAutoTags({
+    tags: ['nn-mcp-v0.64.2'],
+    commitsSinceTag: {
+      ...noChanges,
+      'nn-mcp': [commit('a1', 'refactor(nn-mcp)!: make hydration read-only')],
+    },
+  });
+  assert.deepStrictEqual(bang.map((p) => p.tag), ['nn-mcp-v0.65.0']);
+
+  const footer = planAutoTags({
+    tags: ['nn-mcp-v0.64.2'],
+    commitsSinceTag: {
+      ...noChanges,
+      'nn-mcp': [commit('b1', 'fix(nn-mcp): a\n\nBREAKING CHANGE: the frozen shims are gone')],
+    },
+  });
+  assert.deepStrictEqual(footer.map((p) => p.tag), ['nn-mcp-v0.65.0']);
+
+  const atOne = planAutoTags({
+    tags: ['nn-mcp-v1.4.2'],
+    commitsSinceTag: { ...noChanges, 'nn-mcp': [commit('c1', 'feat(nn-mcp)!: break it')] },
+  });
+  assert.deepStrictEqual(atOne.map((p) => p.tag), ['nn-mcp-v2.0.0']);
 });
 
 test('a non-conventional subject fails the plan instead of publishing a patch', () => {

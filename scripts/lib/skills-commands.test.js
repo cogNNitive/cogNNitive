@@ -15,7 +15,11 @@ const path = require('node:path')
 const http = require('node:http')
 const { spawn } = require('node:child_process')
 const { digestTree } = require('./blueprint-provenance.js')
-const { assertBlueprintCompatibility, installBlueprintAtCommit } = require('./skills-commands.js')
+const {
+  assertBlueprintCompatibility,
+  getEngineVersion,
+  installBlueprintAtCommit,
+} = require('./skills-commands.js')
 
 const managerScript = path.join(__dirname, '..', 'skills-manager.js')
 const COMMIT = '1111111111111111111111111111111111111111'
@@ -438,7 +442,10 @@ test('assertBlueprintCompatibility accepts compatible engine requirements', () =
       path.join(tmp, 'blueprint.json'),
       JSON.stringify({
         name: 'compat-bp',
-        requires: { engine: '^0.60.0' },
+        // Derived from the engine the repository carries, not hardcoded. `^0.60.0` covers only
+        // 0.60.x, so the fixture went stale the moment the engine left that line: it turned a
+        // release bump into a red gate on a test that asserts nothing about the version itself.
+        requires: { engine: `^${getEngineVersion()}` },
         format_version: 'V_0-5-0',
       }),
     )
