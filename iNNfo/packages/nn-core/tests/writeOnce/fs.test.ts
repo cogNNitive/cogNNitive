@@ -141,6 +141,11 @@ describe('writeOnce', () => {
       code: 'OUTSIDE_ROOT',
     })
   })
+
+  it('accepts a directory inside the root whose name starts with two dots', async () => {
+    const r = await writeOnce(root, { ...TARGET, dir: '..cache' }, 'A', { now: at('2026-10-02T10:15:00Z') })
+    expect(r).toEqual({ status: 'written', path: '..cache/report_20261002T101500Z.md' })
+  })
 })
 
 describe('applyGc', () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { writeFile, readFile, unlink, mkdir } from 'node:fs/promises'
+import { writeFile, readFile, unlink, mkdir, link, rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LockHandle, LockPayload } from './types.js'
 
@@ -16,7 +16,23 @@ import type { LockHandle, LockPayload } from './types.js'
  * - A holder that is alive is never broken for age alone inside `timeoutMs * ORPHAN_MULTIPLIER`,
  *   because an apply can legitimately outlive the stale window on a large changeset. Past that
  *   multiple the pid belongs to another process, and the lock is orphaned.
+ *
+ * Two more close the races between concurrent acquirers (2026-11-28):
+ *
+ * - The lock file never exists empty or half-written. The payload is written to a unique temp
+ *   file and published with `link(temp, .lock)`, which fails with EEXIST while the lock is held.
+ *   An unreadable file is therefore foreign or torn, and it is only broken once it is older than
+ *   `UNREADABLE_GRACE_MS`, so a peer still writing through a non-link fallback is never robbed.
+ * - A stale lock is broken under an exclusive `.lock.break` token by renaming it to a unique tombstone and
+ *   discarding it only when the tombstone still holds the exact payload judged stale. When it
+ *   does not, a peer published a fresh lock in between, and the tombstone is linked back.
  */
+
+/** How old an unreadable lock file must be before it counts as a torn write and not a live one. */
+const UNREADABLE_GRACE_MS = 2000
+
+/** How old a breaker's `.lock.break` token must be before it is read as left by a dead breaker. */
+const BREAK_TOKEN_STALE_MS = 10000
 
 /**
  * How long past `timeoutMs` a lock held by a live process is still honoured before it is read
@@ -56,18 +72,78 @@ const releaseOwned = (lockPath: string, nonce: string): (() => Promise<void>) =>
 }
 
 type StoredLock =
-  { kind: 'ok'; value: Record<string, unknown> } | { kind: 'missing' } | { kind: 'unreadable' }
+  | { kind: 'ok'; value: Record<string, unknown>; raw: string }
+  | { kind: 'missing' }
+  | { kind: 'unreadable'; raw: string | null; ageMs: number }
+
+const errCode = (err: unknown): string | undefined => (err as { code?: string })?.code
 
 const readStored = async (lockPath: string): Promise<StoredLock> => {
+  let raw: string | null = null
   try {
-    const parsed = JSON.parse(await readFile(lockPath, 'utf8')) as unknown
+    raw = await readFile(lockPath, 'utf8')
+    const parsed = JSON.parse(raw) as unknown
     return parsed !== null && typeof parsed === 'object'
-      ? { kind: 'ok', value: parsed as Record<string, unknown> }
-      : { kind: 'ok', value: {} }
+      ? { kind: 'ok', value: parsed as Record<string, unknown>, raw }
+      : { kind: 'ok', value: {}, raw }
   } catch (err: unknown) {
-    return (err as { code?: string })?.code === 'ENOENT'
-      ? { kind: 'missing' }
-      : { kind: 'unreadable' }
+    if (errCode(err) === 'ENOENT') return { kind: 'missing' }
+    try {
+      return { kind: 'unreadable', raw, ageMs: Date.now() - (await stat(lockPath)).mtimeMs }
+    } catch (statErr: unknown) {
+      // Vanished between the read and the stat, or cannot be inspected: never break it blind.
+      return errCode(statErr) === 'ENOENT'
+        ? { kind: 'missing' }
+        : { kind: 'unreadable', raw, ageMs: 0 }
+    }
+  }
+}
+
+/**
+ * Breaks the lock judged stale, and only that one: `observedRaw` is the exact text it held when
+ * it was judged. Breakers are serialized by an exclusive `.lock.break` token: only its holder
+ * moves the lock, so a lock cannot change between the holder's check and its rename except by
+ * its own (dead or orphaned) owner. The rename to a unique tombstone plus the re-read is the
+ * check that the file moved is still the payload judged stale; anything else is linked back.
+ * Returns whether this caller discarded it.
+ */
+const breakStale = async (lockPath: string, observedRaw: string | null): Promise<boolean> => {
+  if (observedRaw === null) return false
+  const tokenPath = `${lockPath}.break`
+  const token = randomUUID()
+  try {
+    await writeFile(tokenPath, token, { flag: 'wx' })
+  } catch (err: unknown) {
+    if (errCode(err) !== 'EEXIST') return false
+    // A breaker takes milliseconds; a token this old was left by one that died.
+    const tokenAge = await stat(tokenPath).then(
+      (st) => Date.now() - st.mtimeMs,
+      () => 0,
+    )
+    if (tokenAge > BREAK_TOKEN_STALE_MS) await unlink(tokenPath).catch(() => undefined)
+    return false
+  }
+  try {
+    const now = await readFile(lockPath, 'utf8').catch(() => null)
+    if (now !== observedRaw) return false // a peer broke and replaced it since we looked
+    const tombstone = `${lockPath}.${token}.stale`
+    try {
+      await rename(lockPath, tombstone)
+    } catch {
+      return false // vanished or busy
+    }
+    const moved = await readFile(tombstone, 'utf8').catch(() => null)
+    if (moved !== observedRaw) {
+      // Not the payload judged stale: put it back unless the path is taken again.
+      await link(tombstone, lockPath).catch(() => undefined)
+      await unlink(tombstone).catch(() => undefined)
+      return false
+    }
+    await unlink(tombstone).catch(() => undefined)
+    return true
+  } finally {
+    const held = await readFile(tokenPath, 'utf8').catch(() => null)
+    if (held === token) await unlink(tokenPath).catch(() => undefined)
   }
 }
 
@@ -107,13 +183,28 @@ export async function acquireLock(
   const payloadStr = JSON.stringify(payload)
   const handle = (): LockHandle => ({ lockPath, payload, release: releaseOwned(lockPath, nonce) })
 
+  const tempPath = `${lockPath}.${nonce}.tmp`
   const tryCreate = async (): Promise<boolean> => {
+    await writeFile(tempPath, payloadStr, { flag: 'wx' })
     try {
-      await writeFile(lockPath, payloadStr, { flag: 'wx' })
+      await link(tempPath, lockPath)
       return true
     } catch (err: unknown) {
-      if ((err as { code?: string })?.code === 'EEXIST') return false
-      throw err
+      if (errCode(err) === 'EEXIST') return false
+      if (!['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV'].includes(errCode(err) ?? '')) {
+        throw err
+      }
+      // No hard links on this filesystem: exclusive create. Its empty-file window is covered by
+      // UNREADABLE_GRACE_MS on the reading side.
+      try {
+        await writeFile(lockPath, payloadStr, { flag: 'wx' })
+        return true
+      } catch (wxErr: unknown) {
+        if (errCode(wxErr) === 'EEXIST') return false
+        throw wxErr
+      }
+    } finally {
+      await unlink(tempPath).catch(() => undefined)
     }
   }
 
@@ -130,22 +221,25 @@ export async function acquireLock(
 
   const value = stored.kind === 'ok' ? stored.value : null
   const age =
-    value && typeof value.timestamp === 'number'
-      ? Date.now() - value.timestamp
-      : Number.POSITIVE_INFINITY
+    stored.kind === 'unreadable'
+      ? stored.ageMs
+      : value && typeof value.timestamp === 'number'
+        ? Date.now() - value.timestamp
+        : Number.POSITIVE_INFINITY
   const alive = value !== null && holderAlive(value.pid)
   const breakable =
-    value === null || // unreadable or non-object payload: a writer died mid-write
-    typeof value.timestamp !== 'number' || // parseable but nameless: cannot be reasoned about
-    !alive || // the holder is gone
-    age > timeoutMs * ORPHAN_MULTIPLIER // the pid belongs to another process now
+    stored.kind === 'unreadable'
+      ? age > UNREADABLE_GRACE_MS // torn write, unless a peer is still writing it
+      : typeof value!.timestamp !== 'number' || // parseable but nameless: cannot be reasoned about
+        !alive || // the holder is gone
+        age > timeoutMs * ORPHAN_MULTIPLIER // the pid belongs to another process now
   if (breakable) {
     warn(
       alive
         ? `Breaking orphaned lock at ${lockPath} held by pid ${String(value?.pid)} for changeset ${String(value?.changeset)} (age: ${Math.round(age)}ms)`
         : `Breaking lock at ${lockPath} whose holder is gone (pid ${String(value?.pid)}, age: ${Math.round(age)}ms)`,
     )
-    await unlink(lockPath).catch(() => undefined)
+    await breakStale(lockPath, stored.raw)
     if (await tryCreate()) return handle()
   }
 

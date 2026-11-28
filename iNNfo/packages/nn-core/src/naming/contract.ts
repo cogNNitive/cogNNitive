@@ -287,11 +287,10 @@ export function checkPathBudget(
   return { ok: true }
 }
 
-/** Reads `frontmatter.parent_spec.name`, tolerating a bare-string `parent_spec`. */
+/** Reads `frontmatter.parent_spec.name`. */
 export function parentSpecNameOf(frontmatter: Record<string, unknown>): string | undefined {
   const parentSpec = frontmatter['parent_spec']
   if (!parentSpec) return undefined
-  if (typeof parentSpec === 'string') return parentSpec
   if (typeof parentSpec === 'object') {
     const name = (parentSpec as { name?: unknown }).name
     return typeof name === 'string' ? name : undefined

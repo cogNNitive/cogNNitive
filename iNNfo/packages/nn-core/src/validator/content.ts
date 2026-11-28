@@ -183,38 +183,24 @@ export function validateFormatContent(
   })
 
   // 3. version present
-  const isV030 = fm.spec_version === 'V_0-3-0' || (!fm.spec_version && fm.level === 3 && fm.knowledge_version !== undefined)
   const hasKnowledgeVersion = typeof fm.knowledge_version === 'string' && fm.knowledge_version.length > 0
-  const hasModelVersion = typeof fm.model_version === 'string' && fm.model_version.length > 0
-
-  if (isV030 && hasModelVersion) {
+  if (fm.level === 3) {
     checks.push({
       id: 'fm-version',
       label: 'Knowledge version declared',
-      description: 'V_0-3-0 documents must declare knowledge_version',
-      category: 'frontmatter',
-      severity: 'error',
-      passed: false,
-      message: 'Legacy frontmatter key "model_version" detected. Expected "knowledge_version". Create a new domain and import this one as a Source (nn-update --import-as-source).',
-    })
-  } else if (fm.level === 3) {
-    const versionDeclared = isV030 ? hasKnowledgeVersion : (hasKnowledgeVersion || hasModelVersion)
-    checks.push({
-      id: 'fm-version',
-      label: 'Knowledge/model version declared',
       description: 'knowledge_version field must be present',
       category: 'frontmatter',
       severity: 'error',
-      passed: versionDeclared,
-      message: versionDeclared ? undefined : 'Missing knowledge_version',
+      passed: hasKnowledgeVersion,
+      message: hasKnowledgeVersion ? undefined : 'Missing knowledge_version',
     })
   }
 
   // 4. version format
-  const activeVersion = fm.knowledge_version ?? fm.blueprint_version ?? fm.model_version
+  const activeVersion = fm.knowledge_version ?? fm.blueprint_version
   const hasAnyVersion = typeof activeVersion === 'string' && activeVersion.length > 0
-  const versionFormatOk = hasAnyVersion && (VERSION_RE.test(activeVersion as string) || /^\d+\.\d+\.\d+/.test(activeVersion as string))
-  if (hasAnyVersion && fm.level === 3 && !isV030) {
+  const versionFormatOk = hasAnyVersion && (VERSION_RE.test(activeVersion as string) || /^d+.d+.d+/.test(activeVersion as string))
+  if (hasAnyVersion && fm.level === 3) {
     checks.push({
       id: 'fm-version-format',
       label: 'Version follows V_MAJOR-MINOR-PATCH',
@@ -330,7 +316,7 @@ export function validateFormatContent(
     })
 
     // Check for deprecated type:: model keyword
-    if (isV030 || fm.level === 2) {
+    if (fm.level === 2) {
       for (const el of parsed.elements.get(CONCEPT_DEFINITION) ?? []) {
         if (el.fields['type'] === 'model') {
           checks.push({

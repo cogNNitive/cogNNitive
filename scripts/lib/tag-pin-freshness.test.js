@@ -22,9 +22,9 @@ function testBlueprintSpecChangeWithoutManifestFails() {
   assert.deepStrictEqual(r.triggered.blueprints, ['iNNfo/specs/bluepriNNts/business/spec_NN.md']);
 }
 
-function testLegacyTemplatesRootStillCovered() {
+function testRetiredTemplatesRootIsNotABlueprint() {
   const r = checkTagPinFreshness(['iNNfo/specs/templates/business/spec_NN.md']);
-  assert.strictEqual(r.ok, false, 'legacy templates/ root must still be covered');
+  assert.deepStrictEqual(r.triggered.blueprints, [], 'the retired templates/ root is not a blueprint spec');
 }
 
 function testManifestTouchedPasses() {
@@ -98,7 +98,7 @@ function runAll() {
   testAddedSkillWithManifestPasses();
   testSkillsChangeWithoutManifestFails();
   testBlueprintSpecChangeWithoutManifestFails();
-  testLegacyTemplatesRootStillCovered();
+  testRetiredTemplatesRootIsNotABlueprint();
   testManifestTouchedPasses();
   testUnrelatedChangePasses();
   testBackslashPathsNormalized();

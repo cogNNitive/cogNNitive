@@ -64,10 +64,6 @@ export function getFormatSpec(cache: SpecCache): SpecDocument | undefined {
   return getSpecForLevel(cache, 1)
 }
 
-export function getDefiNNe(cache: SpecCache): SpecDocument | undefined {
-  return getSpecForLevel(cache, 0)
-}
-
 interface TemplateCandidate {
   filePath: string
   source: 'workspace' | 'global' | 'skill'
@@ -280,7 +276,7 @@ async function getMarkdownFiles(dir: string): Promise<string[]> {
 /** Normalized version (dots) declared by a spec document's own frontmatter, if any. */
 export function versionFromFrontmatter(content: string): string | undefined {
   const fm = parseFrontmatter(content)
-  const v = fm?.spec_version ?? fm?.specification_version
+  const v = fm?.spec_version
   return v ? normalizeVersion(String(v)) : undefined
 }
 

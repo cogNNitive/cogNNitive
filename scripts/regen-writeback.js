@@ -35,6 +35,8 @@ const {
  * `git add -A` would have staged only what sits under `scripts/`.
  */
 const repoRoot = path.resolve(__dirname, '..')
+// On Windows npm is a .cmd shim: execFileSync cannot spawn it without a shell (ENOENT/EINVAL).
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 /**
  * Body of the write-back pull request.
@@ -58,7 +60,8 @@ const PULL_REQUEST_BODY = [
 
 /** Runs a command in the repository, inheriting stdio so its output reaches the CI log. */
 function run(command, args) {
-  execFileSync(command, args, { cwd: repoRoot, stdio: 'inherit', shell: false })
+  const shell = process.platform === 'win32' && command === npm
+  execFileSync(command, args, { cwd: repoRoot, stdio: 'inherit', shell })
 }
 
 /**
@@ -70,9 +73,9 @@ function run(command, args) {
  */
 function regenerate() {
   run('node', ['scripts/release/write-pending-versions.js'])
-  run('npm', ['run', 'sync:versions'])
-  run('npm', ['install', '--package-lock-only'])
-  run('npm', ['run', 'regen'])
+  run(npm, ['run', 'sync:versions'])
+  run(npm, ['install', '--package-lock-only'])
+  run(npm, ['run', 'regen'])
 }
 
 /**

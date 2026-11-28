@@ -44,6 +44,12 @@ async function runImportAsSource(legacyDir, newDomainDir, options = {}) {
     throw new Error(`Source legacy domain directory not found: ${srcDir}`)
   }
 
+  // The copy walks the old tree, so a target inside it would copy itself forever.
+  const rel = path.relative(srcDir, targetDir)
+  if (!rel.startsWith('..') && !path.isAbsolute(rel)) {
+    throw new Error(`The new domain directory must not be inside the old domain: ${targetDir}`)
+  }
+
   if (fs.existsSync(targetDir) && fs.readdirSync(targetDir).length > 0) {
     throw new Error(`Target directory is not empty: ${targetDir}`)
   }
@@ -63,11 +69,12 @@ async function runImportAsSource(legacyDir, newDomainDir, options = {}) {
     fs.renameSync(`${target}.tmp`, target)
   }
 
-  // Copy the old domain tree under sources/import/<old-domain-folder> (excluding .git / node_modules)
+  // Copy the old domain tree byte-identically under sources/import/<old-domain-folder>.
+  // Only version control and installed dependencies are left out.
   function copyTree(src, dest) {
     const entries = fs.readdirSync(src, { withFileTypes: true })
     for (const entry of entries) {
-      if (['.git', 'node_modules', 'dist', 'coverage', 'backups'].includes(entry.name)) continue
+      if (entry.name === '.git' || entry.name === 'node_modules') continue
       const srcFull = path.join(src, entry.name)
       const destFull = path.join(dest, entry.name)
       if (entry.isDirectory()) {
@@ -87,7 +94,8 @@ async function runImportAsSource(legacyDir, newDomainDir, options = {}) {
   console.log('           Import Legacy Domain as Read-Only Source         ')
   console.log('════════════════════════════════════════════════════════════')
   console.log(`New Canonical domaiNN created at: ${targetDir}`)
-  console.log(`Legacy domain imported into:      ${importDir}\n`)
+  console.log(`Legacy domain imported into:      ${importDir}`)
+  console.log('Every file was copied except .git and node_modules.\n')
   console.log('Your legacy files remain unchanged as an archival source.')
   console.log('Next: derive add_model / add_element changes that cite the import through evidence,')
   console.log('propose them with propose_changeset, review the console, then apply_change.')

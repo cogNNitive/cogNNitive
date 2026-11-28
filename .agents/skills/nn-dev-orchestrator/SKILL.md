@@ -1,6 +1,6 @@
 ---
 name: nn-dev-orchestrator
-version: "1.2.0"
+version: "1.3.0"
 description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, is the only place PRs get merged, settles finished sessions, snoozes waiting ones, and revives sessions stopped by a model error on the default model. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, settle threads, model quota error, nn-dev-orchestrator.
 ---
 
@@ -140,9 +140,14 @@ with the square of the number of landings. Each release is cut by merging the
    release.
 4. **Contracts first.** When two sessions must agree on a contract, land the contract PR
    first and start both sides from that commit.
-5. **Behind is not ready.** A PR that is behind `main` after a wave merge gets a "merge
-   origin/main and push" instruction through its own session. The orchestrator never
-   updates the branch itself (`allow_update_branch` is false anyway).
+5. **Behind is fine when disjoint.** The ruleset does not require branches to be up to
+   date (`strict_required_status_checks_policy: false`). Requiring 0 behind would force
+   a rebase and a new CI run on every PR after every merge, and that cost is exactly what
+   waves exist to avoid. A PR that is behind `main` can still merge when **none** of the
+   files it changes was changed on `main` since its merge base (the §5 disjointness
+   check). If they overlap, the PR gets a "merge origin/main and push" instruction through
+   its own session and merges on the new green head. The orchestrator never updates the
+   branch itself (`allow_update_branch` is false anyway).
 
 Before you merge a wave, write the plan as a table with the order, PR, head SHA, gate
 state and what each merge unblocks. Then execute it straight away, without waiting for
@@ -157,14 +162,19 @@ Run all of this again right before each merge:
 ```powershell
 gh pr view <n> --json headRefOid,mergeable,mergeStateStatus,isDraft
 gh pr checks <n>                                     # verify, quality, site, spec-integrity, ui-smoke: all pass
-git fetch origin; git rev-list --count origin/<head>..origin/main   # must be 0
+git fetch origin; $mb = git merge-base origin/main origin/<head>
+git diff --name-only $mb origin/main   # files main changed since the base
+git diff --name-only $mb origin/<head> # files the PR changes; the two lists must not intersect
 gh pr merge <n> --merge --match-head-commit <full 40-char head sha>
 gh pr view <n> --json state,mergeCommit
 ```
 
 - The PR must be ready, not a draft, `CLEAN`/`MERGEABLE`, with all five required checks
-  `pass` **on that exact head**, 0 commits behind, and its owning session must not be
-  pushing right now. A head that moved during your check means you start over.
+  `pass` **on that exact head**, either 0 commits behind or disjoint from everything that
+  landed since its base (§4.5), and its owning session must not be pushing right now. A
+  PR that moves a gated artifact (the console bundle, the testlab fixture,
+  `skills-manager.js`, the mcp bundle) must be 0 behind whenever another PR moved the
+  same artifact since its base. A head that moved during your check means you start over.
 - Always use `--merge`, never `--squash` or `--rebase`. The ruleset allows only merge, and
   `nn-session sweep` needs the branch to be an ancestor of `main`.
 - `chore/regen` arrives with no PR checks (it is opened with `GITHUB_TOKEN`). Follow

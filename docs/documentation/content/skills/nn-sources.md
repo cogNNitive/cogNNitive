@@ -111,7 +111,7 @@ node scripts/index.js <flag> [--src "<project-dir>"]
 | `--converge <family> [--json] [--plan]` | Produce a read-only convergence proposal for a timestamped source family. |
 | `--converge-mark <family> --version <v>` | Mark a convergence proposal applied so re-running is a no-op. |
 | `--promote-conv "<file>" --format full` | Promote a session transcript into `sources/conversations/`. |
-| `--unlink "<path-or-stem>"` | Consent-gated purge of a source, its sidecar, and matching assets. |
+| `--unlink "<path-or-stem>"` | Removes one exact source, its family members and sidecars; a dry run unless `--yes` is passed. |
 | `--gc [--apply --yes --paths <p,...>]` | Dry-run list (or consent-gated delete) of superseded, uncited family members. |
 
 For quick text extraction without ingestion:

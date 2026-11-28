@@ -229,7 +229,6 @@ function checkPathBudget(absPath, platform) {
 function parentSpecNameOf(frontmatter) {
   const parentSpec = frontmatter["parent_spec"];
   if (!parentSpec) return void 0;
-  if (typeof parentSpec === "string") return parentSpec;
   if (typeof parentSpec === "object") {
     const name = parentSpec.name;
     return typeof name === "string" ? name : void 0;

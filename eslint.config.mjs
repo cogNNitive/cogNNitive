@@ -16,9 +16,7 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/node_modules/**',
-      '**/e2e-reports/**',
       '**/test-results/**',
-      '**/playwright-report/**',
       '**/*.snap',
       'archive/**',
       'docs/**',

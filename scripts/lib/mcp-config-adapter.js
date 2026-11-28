@@ -98,10 +98,6 @@ function registerMcpForOpenCode({ configFile, serverName = 'nn-mcp', bundlePath 
   const targetCommand = ['node', bundlePath];
   const targetCwd = path.dirname(bundlePath);
 
-  if (serverName === 'nn-mcp' && config.mcp['innfo-mcp']) {
-    delete config.mcp['innfo-mcp'];
-  }
-
   if (
     existing &&
     existing.type === 'local' &&
@@ -158,10 +154,6 @@ function registerMcpServersFormat({ agent, configFile, serverName = 'nn-mcp', bu
 
   if (!config.mcpServers || typeof config.mcpServers !== 'object' || Array.isArray(config.mcpServers)) {
     config.mcpServers = {};
-  }
-
-  if (serverName === 'nn-mcp' && config.mcpServers['innfo-mcp']) {
-    delete config.mcpServers['innfo-mcp'];
   }
 
   const targetCwd = path.dirname(bundlePath);
@@ -370,16 +362,6 @@ function updateHermesYaml(content, serverName = 'nn-mcp', bundlePath) {
       servers.push(currentServer);
     }
 
-    // Legacy cleanup: remove innfo-mcp when serverName === 'nn-mcp'
-    let filteredServers = servers;
-    if (serverName === 'nn-mcp') {
-      const hasLegacy = servers.some(s => s.name === 'innfo-mcp');
-      if (hasLegacy) {
-        filteredServers = servers.filter(s => s.name !== 'innfo-mcp');
-        changed = true;
-      }
-    }
-
     function parseServerProperties(serverLines) {
       let command = null;
       let args = [];
@@ -405,7 +387,7 @@ function updateHermesYaml(content, serverName = 'nn-mcp', bundlePath) {
       return { command, args, enabled };
     }
 
-    const existing = filteredServers.find(s => s.name === serverName);
+    const existing = servers.find(s => s.name === serverName);
     let targetUpToDate = false;
     if (existing) {
       const parsed = parseServerProperties(existing.lines);
@@ -423,7 +405,7 @@ function updateHermesYaml(content, serverName = 'nn-mcp', bundlePath) {
       const newMcpLines = ['mcp_servers:'];
       let serverAdded = false;
 
-      for (const s of filteredServers) {
+      for (const s of servers) {
         if (s.name === serverName) {
           newMcpLines.push(...targetServerBlock);
           serverAdded = true;

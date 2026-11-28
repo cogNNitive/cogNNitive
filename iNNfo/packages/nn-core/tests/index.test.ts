@@ -1661,35 +1661,6 @@ describe('asset storage convention', () => {
 /* ── FR-007: FOLDER mode rejection ──────────────────────────── */
 
 describe('FOLDER mode rejection (FR-007)', () => {
-  it('parseKnowledge emits a warning for FOLDER mode', () => {
-    const content = [
-      '---',
-      'spec_version: "V_0-1-3"',
-      'level: 3',
-      'blueprint_version: "V_0-1-1"',
-      'knowledge_version: "V_0-0-1"',
-      'title: "Test"',
-      'parent_spec:',
-      '  name: "test_V_0-1-1"',
-      '  url: "https://example.com/test"',
-      'mode: FOLDER',
-      '---',
-      '',
-      '# NN index',
-      '* [[TestEl]]',
-      '',
-      '# NN Components',
-      '',
-      '## NN Components: TestEl',
-      '  A test.',
-      '',
-    ].join('\n')
-
-    const model = parseKnowledge(content)
-    expect(model.parseWarnings).toBeDefined()
-    expect(model.parseWarnings!.some((w) => w.includes('FOLDER'))).toBe(true)
-  })
-
   it('validateFormatContent reports error for FOLDER mode', async () => {
     const { validateFormatContent } = await import('../src/validator')
     const content = [
@@ -1723,7 +1694,8 @@ describe('FOLDER mode rejection (FR-007)', () => {
     expect(folderCheck!.message).toContain('FOLDER')
   })
 
-  it('validateKnowledge reports error for FOLDER mode', () => {
+  it('validateDocument reports FOLDER mode exactly once', async () => {
+    const { validateDocument } = await import('../src/validator/document')
     const content = [
       '---',
       'spec_version: "V_0-1-3"',
@@ -1747,11 +1719,10 @@ describe('FOLDER mode rejection (FR-007)', () => {
       '',
     ].join('\n')
 
-    const model = parseKnowledge(content)
-    const result = validateKnowledge(model, null, null)
-    const folderError = result.errors.find((e) => e.message.includes('FOLDER'))
-    expect(folderError).toBeDefined()
-    expect(folderError!.severity).toBe('error')
+    const result = validateDocument(content, { fileName: 'test_NN.md', template: null, formatSpec: null })
+    const folderErrors = result.errors.filter((e) => e.message.includes('FOLDER'))
+    expect(folderErrors).toHaveLength(1)
+    expect(parseKnowledge(content).parseWarnings ?? []).toEqual([])
   })
 
   it('reports warnings for undocumented or incomplete parent concepts', () => {

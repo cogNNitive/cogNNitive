@@ -83,7 +83,6 @@ export {
   CANONICAL_BLUEPRINTS,
   findCanonicalBlueprint,
   getCanonicalSpecContent,
-  listCanonicalBlueprints,
 } from './canonical-registry.js'
 export type { CanonicalBlueprint } from './canonical-registry.js'
 
