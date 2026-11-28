@@ -14,7 +14,7 @@ language and how a series or scene uses it. The `Define a Character` wizard in
 `usage_procedures_NN.md` decides who the character is; this procedure states what is written
 where. A character is used through the cascade fields `character`, `pose` and `background`
 and through `avatar` Layers; it adds no field of its own to a document. Each step declares
-exactly one tool: `agent`, `engine`, `console` or `human`. Engine commands are relative to the
+its `executor`: `agent`, `engine` or `human` (a person deciding, or acting in the console section the step names). Engine commands are relative to the
 installed `nn-conntent` skill folder (`skills/nn-conntent/` in the coNNtent bluepriNNt package).
 
 # NN Procedure

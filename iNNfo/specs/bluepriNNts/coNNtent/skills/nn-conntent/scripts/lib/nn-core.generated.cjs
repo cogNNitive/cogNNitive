@@ -18007,6 +18007,13 @@ var init_graph2 = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/dist/procedure/document.js
+var init_document2 = __esm({
+  "iNNfo/packages/nn-core/dist/procedure/document.js"() {
+    "use strict";
+  }
+});
+
 // iNNfo/packages/nn-core/dist/procedure/fold.js
 var init_fold2 = __esm({
   "iNNfo/packages/nn-core/dist/procedure/fold.js"() {
@@ -18048,6 +18055,7 @@ var init_procedure = __esm({
   "iNNfo/packages/nn-core/dist/procedure/index.js"() {
     "use strict";
     init_graph2();
+    init_document2();
     init_fold2();
     init_run();
     init_attempts();

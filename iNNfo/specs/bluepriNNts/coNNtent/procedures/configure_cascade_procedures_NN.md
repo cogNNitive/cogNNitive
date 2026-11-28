@@ -12,8 +12,7 @@ title: "Configure Cascade Parameters"
 How to set a render or delivery parameter at the right level of the Universal Parameter
 Cascade (`layer > scene > video > kind > series > domain > blueprint`). Every field named
 here is a Field Definition of the coNNtent bluepriNNt, and a field may be set only on the
-concepts its `concept::` lists. Each step declares exactly one tool: `agent`, `engine`,
-`console` or `human`. Engine commands are relative to the installed `nn-conntent` skill
+concepts its `concept::` lists. Each step declares its `executor`: `agent`, `engine` or `human` (a person deciding, or acting in the console section the step names). Engine commands are relative to the installed `nn-conntent` skill
 folder (`skills/nn-conntent/` in the coNNtent bluepriNNt package).
 
 # NN Procedure

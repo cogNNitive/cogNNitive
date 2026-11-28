@@ -13,8 +13,7 @@ The field-level authoring guide for a coNNtent Series document. The `Create a Se
 wizard in `usage_procedures_NN.md` decides what the series is; this procedure states how
 each decision is written so the document validates against the coNNtent bluepriNNt. Every
 field named here is a Field Definition of the bluepriNNt: never write a field the bluepriNNt
-does not define. Each step declares exactly one tool: `agent`, `engine`, `console` or
-`human`. Engine commands are relative to the installed `nn-conntent` skill folder
+does not define. Each step declares its `executor`: `agent`, `engine` or `human` (a person deciding, or acting in the console section the step names). Engine commands are relative to the installed `nn-conntent` skill folder
 (`skills/nn-conntent/` in the coNNtent bluepriNNt package).
 
 # NN Procedure

@@ -20,8 +20,7 @@ over the presenter. The visual material is captured and rendered first, and a me
 stops the draft until every file exists, so the review is about material that already exists
 and never about promises. A series adopts this procedure by filling its slots in the `fills:`
 of its scope document, or replaces it by shipping its own `draft-scene-visuals` under
-`series/<s>/procedures/`. Each step declares exactly one tool: `agent`, `engine`, `console`
-or `human`.
+`series/<s>/procedures/`. Each step declares its `executor`: `agent`, `engine` or `human` (a person deciding, or acting in the console section the step names).
 
 # NN Procedure
 

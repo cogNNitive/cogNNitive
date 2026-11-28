@@ -14,7 +14,7 @@ procedure is a router: it clarifies the goal, lists the series of the domaiNN th
 scope documents, reads the procedure the chosen series declares and hands the run off to it.
 It never assumes or invents a parameter, writes no kNNowledge document and spends nothing:
 every spend happens inside the procedure it hands off to, behind that procedure's own gates.
-Each step declares exactly one tool: `agent`, `engine`, `console` or `human`.
+Each step declares its `executor`: `agent`, `engine` or `human` (a person deciding, or acting in the console section the step names).
 
 # NN Procedure
 
