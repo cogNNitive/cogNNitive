@@ -14,7 +14,7 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true })
 })
 
-function touch(path: string, content = '# NN Models\n'): void {
+function touch(path: string, content = '# NN kNNowledge\n'): void {
   mkdirSync(join(path, '..'), { recursive: true })
   writeFileSync(path, content, 'utf-8')
 }

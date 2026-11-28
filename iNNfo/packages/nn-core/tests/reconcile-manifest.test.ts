@@ -110,12 +110,12 @@ describe('discoverModels: isReconcilableModel', () => {
 describe('reconcileManifest', () => {
   it('no-op-is-byte-identical: returns the EXACT SAME string reference when manifest already in sync', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Business Model',
+      '## NN kNNowledge: Business Model',
       OWNERSHIP_MARKER,
       'path:: startups/acme_business_NN.md',
-      'template:: [[business_V_0-2-0]]',
+      'blueprint:: [[business_V_0-2-0]]',
       'status:: active',
       '',
     ].join('\n')
@@ -144,11 +144,11 @@ describe('reconcileManifest', () => {
       '# NN Workspace\r\n' +
       'The Acme workspace.\r\n' +
       '\r\n' +
-      '# NN Models\r\n' +
+      '# NN kNNowledge\r\n' +
       '\r\n' +
-      '## NN Models: Legacy System\r\n' +
+      '## NN kNNowledge: Legacy System\r\n' +
       '  path::   ./Legacy_System_NN.md  \r\n' +
-      '  template:: [[legacy_V_0-1-0]]\r\n' +
+      '  blueprint:: [[legacy_V_0-1-0]]\r\n' +
       '  status:: active\r\n' +
       '  author:: Ada Lovelace\r\n'
 
@@ -167,9 +167,9 @@ describe('reconcileManifest', () => {
 
   it('adds-new-model-at-end: appended block carries the marker and existing order is unchanged', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Alpha',
+      '## NN kNNowledge: Alpha',
       OWNERSHIP_MARKER,
       'path:: alpha_NN.md',
       'status:: active',
@@ -184,20 +184,20 @@ describe('reconcileManifest', () => {
     const result = reconcileManifest(manifestContent, discovered)
 
     expect(result.changes).toEqual([{ kind: 'added', path: 'beta_NN.md', name: 'Beta' }])
-    const alphaIdx = result.content.indexOf('## NN Models: Alpha')
-    const betaIdx = result.content.indexOf('## NN Models: Beta')
+    const alphaIdx = result.content.indexOf('## NN kNNowledge: Alpha')
+    const betaIdx = result.content.indexOf('## NN kNNowledge: Beta')
     expect(alphaIdx).toBeGreaterThan(-1)
     expect(betaIdx).toBeGreaterThan(alphaIdx)
     expect(result.content).toContain(
-      `## NN Models: Beta\n${OWNERSHIP_MARKER}\npath:: beta_NN.md\ntemplate:: [[business_V_0-2-0]]\nstatus:: active`,
+      `## NN kNNowledge: Beta\n${OWNERSHIP_MARKER}\npath:: beta_NN.md\nblueprint:: [[business_V_0-2-0]]\nstatus:: active`,
     )
   })
 
   it('archives-deleted-owned-entry: owned entry whose file is gone flips to archived and is retained', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Gone Model',
+      '## NN kNNowledge: Gone Model',
       OWNERSHIP_MARKER,
       'path:: gone_NN.md',
       'status:: active',
@@ -207,16 +207,16 @@ describe('reconcileManifest', () => {
     const result = reconcileManifest(manifestContent, [])
 
     expect(result.changes).toEqual([{ kind: 'archived', path: 'gone_NN.md', name: 'Gone Model' }])
-    expect(result.content).toContain('## NN Models: Gone Model')
+    expect(result.content).toContain('## NN kNNowledge: Gone Model')
     expect(result.content).toContain('status:: archived')
     expect(result.content).not.toContain('status:: active')
   })
 
   it('never-touches-unowned-entry: hand-authored entry whose file is gone is left completely unmodified', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Manual Entry',
+      '## NN kNNowledge: Manual Entry',
       'path:: manual_NN.md',
       'status:: active',
       '',
@@ -237,14 +237,14 @@ describe('reconcileManifest', () => {
 
   it('reactivates-only-tool-archives: owned+archived+file-back reactivates; hand-authored+archived+file-back stays untouched', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Owned Archived',
+      '## NN kNNowledge: Owned Archived',
       OWNERSHIP_MARKER,
       'path:: owned_NN.md',
       'status:: archived',
       '',
-      '## NN Models: Manual Archived',
+      '## NN kNNowledge: Manual Archived',
       'path:: manual_NN.md',
       'status:: archived',
       '',
@@ -268,22 +268,22 @@ describe('reconcileManifest', () => {
     ])
 
     const ownedBlock = result.content.slice(
-      result.content.indexOf('## NN Models: Owned Archived'),
-      result.content.indexOf('## NN Models: Manual Archived'),
+      result.content.indexOf('## NN kNNowledge: Owned Archived'),
+      result.content.indexOf('## NN kNNowledge: Manual Archived'),
     )
     expect(ownedBlock).toContain('status:: active')
 
     const manualBlock = result.content.slice(
-      result.content.indexOf('## NN Models: Manual Archived'),
+      result.content.indexOf('## NN kNNowledge: Manual Archived'),
     )
     expect(manualBlock).toContain('status:: archived')
   })
 
   it('path-matching-is-normalized: casing/prefix differences match, no duplicate entry', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Acme Business',
+      '## NN kNNowledge: Acme Business',
       OWNERSHIP_MARKER,
       'path:: ./startups/acme_business_NN.md',
       'status:: active',
@@ -298,7 +298,7 @@ describe('reconcileManifest', () => {
 
     expect(result.changes).toEqual([])
     expect(Object.is(result.content, manifestContent)).toBe(true)
-    expect(result.content.match(/## NN Models:/g)?.length).toBe(1)
+    expect(result.content.match(/## NN kNNowledge:/g)?.length).toBe(1)
   })
 
   it('creates-section-when-absent: appends a fresh section at EOF, leaving prior content untouched', () => {
@@ -347,7 +347,7 @@ describe('reconcileManifest', () => {
     expect(result.changes).toEqual([{ kind: 'added', path: 'new_NN.md', name: 'New Model' }])
     expect(result.content).toContain('## NN kNNowledge: New Model')
     expect(result.content).toContain('blueprint:: [[analysis]]')
-    expect(result.content).not.toContain('# NN Models')
+    expect(result.content.match(/^# NN kNNowledge$/gm)).toHaveLength(1)
   })
 
   it('keeps cognnitive documents in the model set: the record role is retired', () => {
@@ -365,9 +365,9 @@ describe('reconcileManifest', () => {
     expect(reconcilable.map((c) => c.path)).toEqual(['acme_cogNNitive_NN.md'])
   })
 
-  it('regression: catalog apps never become ## NN Models entries', () => {
+  it('regression: catalog apps never become ## NN kNNowledge entries', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
       '# NN Procedures',
       '',
@@ -404,14 +404,14 @@ describe('reconcileManifest', () => {
     const result = reconcileManifest(manifestContent, discovered, catalogs)
     expect(result.changes).toEqual([])
     expect(result.content).toBe(manifestContent)
-    expect(result.content).not.toContain('## NN Models:')
+    expect(result.content).not.toContain('## NN kNNowledge:')
   })
 
   it('idempotent: running reconcileManifest twice produces zero further changes and identical content', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Alpha',
+      '## NN kNNowledge: Alpha',
       OWNERSHIP_MARKER,
       'path:: alpha_NN.md',
       'status:: active',
@@ -433,9 +433,9 @@ describe('reconcileManifest', () => {
 
   it('round-trip-through-parser: the spliced output re-parses as well-formed elements with the expected fields', () => {
     const manifestContent = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Alpha',
+      '## NN kNNowledge: Alpha',
       OWNERSHIP_MARKER,
       'path:: alpha_NN.md',
       'status:: active',
@@ -449,13 +449,13 @@ describe('reconcileManifest', () => {
 
     const result = reconcileManifest(manifestContent, discovered)
     const reparsed = parseKnowledge(result.content)
-    const entries = reparsed.elements.get('Models') ?? []
+    const entries = reparsed.elements.get('kNNowledge') ?? []
 
     expect(entries).toHaveLength(2)
     const beta = entries.find((e) => e.name === 'Beta')
     expect(beta?.fields.path).toBe('beta_NN.md')
     expect(beta?.fields.status).toBe('active')
-    expect(beta?.fields.template).toBe('[[business_V_0-2-0]]')
+    expect(beta?.fields.blueprint).toBe('[[business_V_0-2-0]]')
   })
 })
 
@@ -710,5 +710,17 @@ describe('reconcileManifest: catalog sections', () => {
     expect(
       result.content.endsWith(manifestContent.slice(manifestContent.indexOf('# NN Templates'))),
     ).toBe(true)
+  })
+})
+
+describe('reconcileManifest reads only the # NN kNNowledge inventory', () => {
+  it('does not treat a retired # NN Models section as the inventory', () => {
+    const manifestContent = ['# NN Models', '', '## NN Models: Business Model', ''].join('\n')
+    const result = reconcileManifest(manifestContent, [
+      { path: 'startups/acme_business_NN.md', name: 'Business Model', template: 'business_V_0-2-0' },
+    ])
+    expect(result.content).toContain('# NN kNNowledge')
+    expect(result.content).toContain('## NN kNNowledge: Business Model')
+    expect(result.content).toContain('blueprint:: [[business_V_0-2-0]]')
   })
 })
