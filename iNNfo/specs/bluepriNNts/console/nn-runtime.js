@@ -2190,7 +2190,16 @@
     return out
   }
 
-  function renderRail(doc, concepts, counts, draftCountsByConcept, onSelect, state, activeQuery) {
+  function renderRail(
+    doc,
+    concepts,
+    counts,
+    draftCountsByConcept,
+    onSelect,
+    state,
+    activeQuery,
+    scopedModels,
+  ) {
     var rail = doc.getElementById('nn-rail')
     if (!rail) return
     rail.innerHTML = ''
@@ -2240,8 +2249,14 @@
       return { names: out, counts: counts }
     }
 
-    var models =
-      state && state.meta && Array.isArray(state.meta.models) && state.meta.models.length > 1
+    // `scopedModels` is the tab's own slice of the domaiNN (Knowledge shows content,
+    // Structure shows the declared collections). When the caller passes one, it is
+    // authoritative — even a single model keeps its row, because the tab was chosen.
+    var models = Array.isArray(scopedModels)
+      ? scopedModels.length
+        ? scopedModels
+        : null
+      : state && state.meta && Array.isArray(state.meta.models) && state.meta.models.length > 1
         ? state.meta.models
         : null
 
@@ -4000,7 +4015,21 @@
      renders as the #nn-view-errors notice (a throw inside a <script> is
      otherwise visible only in devtools). */
   var VIEW_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
-  var RESERVED_VIEW_IDS = ['explorer', 'matrices', 'review']
+  var RESERVED_VIEW_IDS = ['explorer', 'structure', 'matrices', 'review']
+  // The Structure tab renders the Knowledge explorer over the other half of the
+  // domaiNN: the models whose blueprint declares a `nature` collection. It shares the
+  // explorer panel, the rail and every filter; only the model slice differs.
+  var STRUCTURE_VIEW_ID = 'structure'
+
+  /** True when the domaiNN has at least one model whose blueprint declares a collection. */
+  function declaresStructure(models) {
+    return (
+      Array.isArray(models) &&
+      models.some(function (m) {
+        return !!(m && m.structure)
+      })
+    )
+  }
   var ICON_NAME_RE = /^[a-z0-9-]+$/
   var VIEW_KINDS = ['editable', 'readonly']
   // The frame has no scripts and no same-origin access, so a meta-refresh
@@ -4367,6 +4396,21 @@
         title: 'Knowledge',
         icon: 'explorer',
         order: 20,
+        tone: 'core',
+        panelId: 'nn-tab-explorer',
+      })
+    }
+    // Structure is Knowledge over the declared collections: same panel, same filters,
+    // the other half of `meta.models[]`. It exists only when there is one.
+    if (
+      declaresStructure(meta && meta.models) &&
+      ((Array.isArray(model && model.elements) && model.elements.length > 0) || shell.explorer)
+    ) {
+      views.push({
+        id: STRUCTURE_VIEW_ID,
+        title: 'Structure',
+        icon: 'layers',
+        order: 21,
         tone: 'core',
         panelId: 'nn-tab-explorer',
       })
@@ -5006,6 +5050,13 @@
       var prev = current
       current = tabId
       var domainOpen = tabId === 'domain' || inDomain(tabId)
+      // Two tabs may own the same panel (Knowledge and Structure share the explorer),
+      // so the lit set is decided first and applied once: toggling per tab would let
+      // the later tab switch the shared panel off again.
+      var litPanels = {}
+      tabs.forEach(function (t) {
+        if (t.id === tabId) litPanels[t.panelId] = true
+      })
       tabs.forEach(function (t) {
         var btn = nav.querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
         var panel = doc.getElementById(t.panelId)
@@ -5022,7 +5073,7 @@
           sub.classList.toggle('tab-active', t.id === tabId)
           sub.setAttribute('aria-current', t.id === tabId ? 'page' : 'false')
         }
-        if (panel) panel.classList.toggle('active', t.id === tabId)
+        if (panel) panel.classList.toggle('active', !!litPanels[t.panelId])
       })
       if (subnav) subnav.style.display = domainOpen ? 'flex' : 'none'
       var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
@@ -5030,10 +5081,20 @@
       if (!scopedView && doc.querySelector) {
         var railAside = doc.querySelector('aside.nn-rail')
         if (railAside) {
-          railAside.style.display = tabId === 'explorer' ? '' : 'none'
+          railAside.style.display =
+            tabId === 'explorer' || tabId === STRUCTURE_VIEW_ID ? '' : 'none'
         }
       }
       if (prev) hook(prev, 'onHide')
+      // Knowledge and Structure are the same explorer over two model slices: the
+      // rendered cards belong to the tab that was showing, so switching re-renders.
+      if (
+        opts.onRefresh &&
+        (tabId === 'explorer' || tabId === STRUCTURE_VIEW_ID) &&
+        (prev === 'explorer' || prev === STRUCTURE_VIEW_ID)
+      ) {
+        opts.onRefresh()
+      }
       if (tabId === 'review' && opts.state)
         renderReviewTab(doc, opts.state, opts.config, opts.onRefresh)
       if (next.external) {
@@ -5041,12 +5102,15 @@
         else mountView(next)
       }
       if (!scopedView && doc.querySelector) {
-        // The search/filter bar acts on the Knowledge explorer and on any view that
+        // The search/filter bar acts on the Knowledge explorer, on Structure (the
+        // same explorer over the declared collections) and on any view that
         // subscribes to the global filter (ctx.filter.onChange / onFilter). On every
         // other tab it is a control that does nothing, so it is not drawn there.
         // Decided after the mount, because a view subscribes while it mounts.
         var toolbar = doc.querySelector('.nn-toolbar')
-        if (toolbar) toolbar.style.display = tabId === 'explorer' || usesFilter(tabId) ? '' : 'none'
+        if (toolbar)
+          toolbar.style.display =
+            tabId === 'explorer' || tabId === STRUCTURE_VIEW_ID || usesFilter(tabId) ? '' : 'none'
       }
       var nextHash = buildViewHash(tabId, opts.getQuery ? opts.getQuery() : '')
       if (!fromHash && doc.location && doc.location.hash !== nextHash) {
@@ -10534,6 +10598,30 @@
       draftListeners = []
     })
 
+    // Knowledge shows content; Structure shows the models whose blueprint declares a
+    // `nature` collection. Both halves are slices of `meta.models[]`, so a blueprint is
+    // classified once, in its frontmatter, and the console keeps no list of its own.
+    function structureTabActive() {
+      return !!(tabs && typeof tabs.current === 'function' && tabs.current() === STRUCTURE_VIEW_ID)
+    }
+
+    function scopedModelsOf(structural) {
+      var list = Array.isArray(meta.models) ? meta.models : []
+      if (!list.length) return null
+      return list.filter(function (m) {
+        return !!m && Boolean(m.structure) === structural
+      })
+    }
+
+    function modelIdSetOf(models) {
+      var set = {}
+      ;(Array.isArray(models) ? models : []).forEach(function (m) {
+        var id = String((m && (m.id || m.filePath)) || '')
+        if (id) set[id] = true
+      })
+      return set
+    }
+
     function updateDraftSurfaces() {
       var currentDrafts = state.store.drafts()
       var n = currentDrafts.length
@@ -10552,7 +10640,16 @@
       renderReviewTab(active, state, config, function () {
         refresh(activeSearchQuery)
       })
-      renderRail(active, concepts, counts, draftCountsOf(currentDrafts), selectRailToken, state)
+      renderRail(
+        active,
+        concepts,
+        counts,
+        draftCountsOf(currentDrafts),
+        selectRailToken,
+        state,
+        undefined,
+        scopedModelsOf(structureTabActive()),
+      )
     }
 
     // A listener may propose or remove drafts, which re-enters this function.
@@ -10607,7 +10704,24 @@
         schema: state.schema,
       }
 
-      var filteredElements = filterElements(elements, activeSearchQuery || '', filterCtx)
+      // The tab picks the half of the domaiNN this render belongs to: Knowledge the
+      // content models, Structure the declared collections. Only a model the payload
+      // positively classifies is moved between the views; an element whose model is
+      // absent from `meta.models[]` stays where it is instead of vanishing.
+      var structuralTab = structureTabActive()
+      var railModels = scopedModelsOf(structuralTab)
+      var excludedIds = null
+      if (Array.isArray(meta.models) && meta.models.length) {
+        excludedIds = modelIdSetOf(scopedModelsOf(!structuralTab))
+      }
+      var visibleElements = excludedIds
+        ? elements.filter(function (e) {
+            var owner = String((e && (e.modelId || e.modelFile)) || '')
+            return !owner || !excludedIds[owner]
+          })
+        : elements
+
+      var filteredElements = filterElements(visibleElements, activeSearchQuery || '', filterCtx)
       lastFilteredElements = filteredElements
       if (tabs && typeof tabs.notifyFilter === 'function') {
         tabs.notifyFilter(filteredElements, activeSearchQuery || '')
@@ -10712,7 +10826,16 @@
       mountNavbarActions(active, state)
       applyUnsentSignal(active, currentDrafts.length)
       setUnloadGuard(activeWindow, currentDrafts.length > 0)
-      renderRail(active, concepts, counts, draftCountsByConcept, selectRailToken, state)
+      renderRail(
+        active,
+        concepts,
+        counts,
+        draftCountsByConcept,
+        selectRailToken,
+        state,
+        undefined,
+        railModels,
+      )
       if (!scopedView) {
         renderConceptGuide(
           active,

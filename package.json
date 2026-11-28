@@ -41,7 +41,10 @@
     "check:procedures-runnable": "node scripts/check-procedures-runnable.mjs",
     "regen": "node scripts/regen.js",
     "check:regen": "node scripts/regen.js --check",
-    "verify:fast": "node scripts/verify.js --fast"
+    "verify:fast": "node scripts/verify.js --fast",
+    "test:console": "node --test test/console-*.test.mjs && npm --workspace=@cognnitive/nn-core exec -- vitest run tests/console-",
+    "pr:board": "node scripts/pr-board.mjs",
+    "worktree:setup": "node scripts/worktree-setup.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
