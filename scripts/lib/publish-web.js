@@ -11,7 +11,13 @@ const { diffTrees, collectTree } = require('./publish-diff.js');
 const { assertNotDestructive } = require('./publish-web-diff-guard.js');
 const { assertNoSource } = require('./publish-web-guard.js');
 const { buildGitAuthEnv, runGit, PublishError } = require('./publish-web-git.js');
-const { replaceSiteTree, copyDistributionPath, assertNoReleaseOwnedInArtifact } = require('./publish-web-tree.js');
+const {
+  DEFAULT_PRESERVE,
+  isReleaseOwnedPath,
+  replaceSiteTree,
+  copyDistributionPath,
+  assertNoReleaseOwnedInArtifact,
+} = require('./publish-web-tree.js');
 const { DISTRIBUTION_PATHS } = require('../release/release-keys.js');
 const { versionFilePaths } = require('../release/blueprint-versions.js');
 
@@ -80,9 +86,23 @@ async function runPublish(config, options = {}) {
       }
     }
 
-    // 2. Site: diff and replace
+    // 2. Site: diff and replace (filter out preserved/release-owned paths that replaceSiteTree keeps,
+    //    so logs and the destructive-diff guard measure only real site removals, never CDN/manifest assets).
     const targetTree = path.join(work, subdir);
-    const siteDiff = diffTrees(docsRoot, fs.existsSync(targetTree) ? targetTree : path.join(work, '__absent__'));
+    const rawSiteDiff = diffTrees(docsRoot, fs.existsSync(targetTree) ? targetTree : path.join(work, '__absent__'));
+    const preservedSet = new Set(DEFAULT_PRESERVE);
+    const effectiveRemoved = rawSiteDiff.removed.filter(
+      (rel) => !preservedSet.has(rel) && !isReleaseOwnedPath(rel)
+    );
+    const siteDiff = {
+      added: rawSiteDiff.added,
+      modified: rawSiteDiff.modified,
+      removed: effectiveRemoved,
+      identical:
+        rawSiteDiff.added.length === 0 &&
+        rawSiteDiff.modified.length === 0 &&
+        effectiveRemoved.length === 0,
+    };
 
     // A publish that empties or guts the site is never legitimate. Checked against the
     // built artifact and the computed removals before `replaceSiteTree` deletes anything.
