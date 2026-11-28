@@ -9,8 +9,8 @@ title: "TestLab Verification Procedures"
 
 # NN Procedure
 
-## NN Procedure: Verify Changeset Lineage
-slug:: verify-changeset-lineage
+## NN Procedure: TestLab Guided Verification
+slug:: testlab-guided-verification
 category:: audit
 summary:: Walk through the generated domain console and confirm that Element 1B of the coverage model shows its changeset lineage.
 inputs_required:: The TestLab Coverage Model and its generated domain console
