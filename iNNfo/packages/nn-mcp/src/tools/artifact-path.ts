@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
 import { fail, slotValuesOf, substitute } from './procedure-state.js'
 import type { FoldedRun, ToolError } from './procedure-state.js'
@@ -41,9 +41,11 @@ export function artifactPathCandidate(
 
 /**
  * Checks `candidate` against the containment rule and returns its domain-relative POSIX form.
- * `ARTIFACT_PATH_OUTSIDE_DOMAIN` for an absolute path, a `..` segment or anything that resolves
- * outside `root`. A `*_NN.md` target is allowed: `at` is a declared path and a procedure's
- * deliverable may be a model file.
+ * `ARTIFACT_PATH_OUTSIDE_DOMAIN` for an absolute path, a `..` segment, anything that resolves
+ * outside `root`, or a path that leaves it through a link inside it. A `*_NN.md` target is
+ * allowed: `at` is a declared path and a procedure's deliverable may be a model file; an
+ * existing model is refused at the write site (`run-outputs.ts`), not here, because a run may
+ * legitimately read one.
  */
 export function resolveArtifactPath(
   root: string,
@@ -51,13 +53,30 @@ export function resolveArtifactPath(
   candidate: string,
 ): { path: string } | ToolError {
   const path = candidate.trim().replace(/\\/g, '/')
-  if (!isSafeRelativeId(path) || !isInsideRoot(root, path))
+  if (!isSafeRelativeId(path) || !isInsideRoot(root, path) || !isReallyInside(root, path))
     return fail(
       'ARTIFACT_PATH_OUTSIDE_DOMAIN',
       `Artifact "${artifact}" path "${path}" is not a relative path inside the domaiNN.`,
       { artifact, path },
     )
   return { path }
+}
+
+/**
+ * True when `path`, read as `root`-relative, stays inside `root` once links are resolved.
+ *
+ * `isInsideRoot` compares strings, so a link or junction inside the domaiNN that points
+ * elsewhere passes it and the write follows the link out. The deepest existing ancestor is
+ * resolved instead: a deliverable the run has not written yet is proven through the folder
+ * that will hold it. The domain root is the caller's premise and must exist.
+ */
+function isReallyInside(root: string, path: string): boolean {
+  const realRoot = realpathSync(root)
+  let probe = join(root, ...path.split('/'))
+  while (!statSync(probe, { throwIfNoEntry: false }) && dirname(probe) !== probe)
+    probe = dirname(probe)
+  const real = realpathSync(probe)
+  return real === realRoot || isInsideRoot(realRoot, real)
 }
 
 /**
