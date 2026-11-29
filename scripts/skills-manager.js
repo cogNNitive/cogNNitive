@@ -16,7 +16,7 @@ const commands = require('./lib/skills-commands.js');
 /**
  * Parses CLI command line arguments into structured SkillManagerArgs.
  * @param {string[]} argv
- * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null }}
+ * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null }}
  */
 function parseArgs(argv) {
   const args = {
@@ -159,6 +159,7 @@ async function main() {
     commit: args.commit,
     sha256: args.sha256,
     blueprint: args.blueprint,
+    blueprintFile: args.blueprintFile,
   };
 
   try {

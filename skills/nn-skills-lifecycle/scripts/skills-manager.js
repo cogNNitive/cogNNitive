@@ -10246,8 +10246,10 @@ var require_skills_commands = __commonJS({
         const { name, version } = item;
         const verdict = verdicts.get(name);
         const catalogEntry = item.kind === "dir" ? findCatalogEntry(catalog, name) : null;
+        const provenance = item.kind === "dir" ? readProvenance(args.blueprintsDir, name) : { entry: null };
         let status;
-        if (verdict && verdict.recorded) status = verdict.status;
+        if (provenance.entry && provenance.entry.source === "file") status = "installed from file, no update source";
+        else if (verdict && verdict.recorded) status = verdict.status;
         else if (!catalogEntry) status = unmatchedCatalogStatus(catalog);
         else status = "unknown";
         rows.push({
@@ -10257,7 +10259,7 @@ var require_skills_commands = __commonJS({
           installed: verdict && verdict.installed ? verdict.installed : version || "-",
           status
         });
-        if (verdict && verdict.detail)
+        if (verdict && verdict.detail && !(provenance.entry && provenance.entry.source === "file"))
           blueprintDetails.push(`${untrackedDisplayName(item)}: ${verdict.detail}`);
       }
       printStatusTable(rows);
@@ -11621,7 +11623,8 @@ async function main() {
     path: args.path,
     commit: args.commit,
     sha256: args.sha256,
-    blueprint: args.blueprint
+    blueprint: args.blueprint,
+    blueprintFile: args.blueprintFile
   };
   try {
     if (command === "bootstrap") await commands.cmdBootstrap(resolvedArgs);
