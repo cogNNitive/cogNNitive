@@ -67,6 +67,19 @@ Work out who is alive before you rule on anything. Run these in one batch:
    followed by `node scripts/nn-session.mjs status --prs temp/prs.json` gives the dirty
    files, the last write and the PR for every worktree.
 
+**Attribute a PR by branch and worktree, never by author.** Every session in this
+repository pushes under the maintainer's single GitHub account, so `--author "@me"`
+returns *every* session's PRs to *every* session, and an author filter cannot tell them
+apart. `t3_thread_list` gives each thread its `branch` and `worktreePath`; match those
+against `headRefName` and the worktree list. When a handoff names a session as the owner
+of something, this is the only check that settles it.
+
+Observed 2026-11-29: a PR was handed to the wrong session twice, both times because the
+author looked like the recipient's. The receiving session was right to refuse; it held
+`git worktree list` evidence that the branch belonged to another worktree. When two
+sessions disagree about ownership, the worktree list and the PR's `headRefName` are the
+tiebreakers, and the referee should say so before asking anyone to act.
+
 The announced plan matters as much as the diff. Collisions start before a PR exists. Two
 sessions that both plan to edit `verify.js` will collide, even if neither has pushed yet.
 
