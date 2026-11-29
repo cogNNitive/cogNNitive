@@ -197,18 +197,19 @@ blueprints:
         'blank',
         'changes',
         'coNNtent',
+        'distribution',
         'domaiNN',
         'executions',
         'procedures',
         'sidecar',
         'sources',
       ].sort(),
-      'manifest/source.yaml must declare exactly the 9 Core bluepriNNts',
+      'manifest/source.yaml must declare exactly the 10 Core bluepriNNts',
     )
     // A blueprint is a unit (2026-11-26): the frozen section promised entries the manifest
     // never rendered, so it is gone rather than left as an unfulfilled intention.
     assert.strictEqual(doc.frozen_blueprints, undefined, 'frozen_blueprints is removed')
-    console.log('✔ source.yaml declares exactly the 9 Core bluepriNNts')
+    console.log('✔ source.yaml declares exactly the 10 Core bluepriNNts')
   }
 
   // 8. Real repo: catalog.json carries the enriched metadata and Core/free tiers
@@ -445,8 +446,8 @@ blueprints:
     }
     assert.strictEqual(
       pinned.length,
-      23,
-      `expected 23 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
+      24,
+      `expected 24 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
     )
     console.log('✔ Every published blueprint ships a blueprint.json that agrees with its spec')
   }
