@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
+import { createRequire } from 'node:module'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import {
@@ -19,7 +20,17 @@ import { collectWorkspaceDiagnostics, collectDriftDiagnostics } from '../src/too
  * the link visibly after the next refresh, and restoring the slug must clear it.
  */
 
-const SKILL_CLI = path.resolve(import.meta.dirname!, '..', '..', '..', '..', 'skills', 'nn-sources', 'scripts', 'index.js')
+const SKILL_CLI = path.resolve(
+  import.meta.dirname!,
+  '..',
+  '..',
+  '..',
+  '..',
+  'skills',
+  'nn-sources',
+  'scripts',
+  'index.js',
+)
 const MIRROR_ADDRESS = 'sources/sync/org/organization_NN.md@gerente'
 
 const sha256 = (bytes: string | Buffer): string => createHash('sha256').update(bytes).digest('hex')
@@ -139,8 +150,15 @@ const put = (base: string, rel: string, content: string): void => {
 const read = (base: string, rel: string): string => fs.readFileSync(path.join(base, rel), 'utf-8')
 
 /** Runs `nn-sources --sync org` and returns the printed `propose_changeset` payload, if any. */
-function sync(): { status: number | null; stdout: string; payload: { tool: string; arguments: { operations: Array<Record<string, string>> } } | null } {
-  const run = spawnSync(process.execPath, [SKILL_CLI, '--src', root, '--sync', 'org'], { encoding: 'utf-8' })
+function sync(): {
+  status: number | null
+  stdout: string
+  payload: { tool: string; arguments: { operations: Array<Record<string, string>> } } | null
+} {
+  requireSkillInstall()
+  const run = spawnSync(process.execPath, [SKILL_CLI, '--src', root, '--sync', 'org'], {
+    encoding: 'utf-8',
+  })
   const out = run.stdout
   const start = out.indexOf('{')
   const end = out.lastIndexOf('}')
@@ -148,15 +166,55 @@ function sync(): { status: number | null; stdout: string; payload: { tool: strin
   return { status: run.status, stdout: out + run.stderr, payload }
 }
 
+const SKILL_DIR = path.dirname(SKILL_CLI)
+const requireFromSkill = createRequire(path.join(SKILL_DIR, 'index.js'))
+
+/**
+ * `skills/nn-sources` is a separate npm project, outside the root `workspaces`, so a worktree
+ * that ran only the root install has no dependencies here and the CLI exits 1 for a reason the
+ * assertion cannot see. Name the missing module and the install command instead of reporting
+ * `expected 1 to be +0` and sending the reader after a sync-engine bug that does not exist.
+ */
+function requireSkillInstall(): void {
+  let declared: string[]
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, 'package.json'), 'utf-8')) as {
+      dependencies?: Record<string, string>
+    }
+    declared = Object.keys(manifest.dependencies ?? {})
+  } catch {
+    // No manifest means no skill checkout to diagnose; the spawn reports that on its own.
+    return
+  }
+  const missing = declared.filter((name) => {
+    try {
+      requireFromSkill.resolve(name)
+      return false
+    } catch {
+      return true
+    }
+  })
+  if (missing.length === 0) return
+  throw new Error(
+    `The nn-sources CLI cannot load ${missing.join(', ')}: skills/nn-sources is a separate npm project and the root install does not provision it. Run \`npm ci --prefix skills/nn-sources\` (or \`npm run worktree:setup\`) in this checkout.`,
+  )
+}
+
 const referenceErrors = async (): Promise<ReferenceDiagnostic[]> =>
-  (await collectWorkspaceDiagnostics(root, cache)).filter((d) => d.code?.startsWith('REF_') || d.code === 'ADDRESS_MALFORMED')
+  (await collectWorkspaceDiagnostics(root, cache)).filter(
+    (d) => d.code?.startsWith('REF_') || d.code === 'ADDRESS_MALFORMED',
+  )
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-sync-e2e-root-'))
   origin = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-sync-e2e-origin-'))
   put(origin, 'organization_NN.md', organization('Gerente'))
   put(origin, 'changes/org_agent_20261010T120000Z_changes_NN.md', CHANGESET)
-  put(root, 'domaiNN_NN.md', '---\nlevel: 3\nblueprint_version: "V_0-1-0"\ntitle: "Procedures domain"\n---\n\n# NN index\n\n* [Procedures](./kNNowledge/procedures_NN.md)\n')
+  put(
+    root,
+    'domaiNN_NN.md',
+    '---\nlevel: 3\nblueprint_version: "V_0-1-0"\ntitle: "Procedures domain"\n---\n\n# NN index\n\n* [Procedures](./kNNowledge/procedures_NN.md)\n',
+  )
   put(root, 'kNNowledge/procedures_NN.md', CONSUMER_MODEL)
   put(root, 'sources/sources_NN.md', CATALOG(origin))
 })
@@ -205,7 +263,9 @@ describe('domain synchronization end to end', () => {
     put(origin, 'organization_NN.md', organization('Gerente'))
     const restored = sync()
     expect(restored.status, restored.stdout).toBe(0)
-    expect(restored.payload!.arguments.operations[0]!.notes).toContain(`${afterRename} -> ${beforeRename}`)
+    expect(restored.payload!.arguments.operations[0]!.notes).toContain(
+      `${afterRename} -> ${beforeRename}`,
+    )
     expect(await referenceErrors()).toEqual([])
 
     // 5. The consumer's own models were never touched and nothing was written to changes/.
@@ -214,7 +274,8 @@ describe('domain synchronization end to end', () => {
   })
 
   it('keeps a changeset copied under sources/ out of the change log', () => {
-    expect(sync().status).toBe(0)
+    const run = sync()
+    expect(run.status, run.stdout).toBe(0)
     // The origin's changeset is not mirrored; a hand-copied one must not count either.
     put(root, 'sources/sync/org/org_agent_20261010T120000Z_changes_NN.md', CHANGESET)
     put(root, 'sources/import/org/org_agent_20261010T120000Z_changes_NN.md', CHANGESET)
@@ -275,7 +336,9 @@ evidence:: ${EVIDENCE}
   })
 
   it('stays silent when the evidence file is unchanged', async () => {
-    expect((await collectDriftDiagnostics(root)).map((d) => d.code)).not.toContain('EVIDENCE_SOURCE_CHANGED')
+    expect((await collectDriftDiagnostics(root)).map((d) => d.code)).not.toContain(
+      'EVIDENCE_SOURCE_CHANGED',
+    )
   })
 })
 
@@ -310,15 +373,21 @@ evidence:: ${evidence}
     )
 
   it('accepts a mirrored element as the evidence of a consumer unit', async () => {
-    expect(sync().status).toBe(0)
+    const run = sync()
+    expect(run.status, run.stdout).toBe(0)
     put(root, 'changes/cites-mirror_changes_NN.md', mirrorEvidenceChangeset(MIRROR_EVIDENCE))
 
     expect(await evidenceCodes()).toEqual([])
   })
 
   it('reports a mirrored element that the origin does not declare', async () => {
-    expect(sync().status).toBe(0)
-    put(root, 'changes/cites-mirror_changes_NN.md', mirrorEvidenceChangeset('sources/sync/org/organization_NN.md@nobody'))
+    const run = sync()
+    expect(run.status, run.stdout).toBe(0)
+    put(
+      root,
+      'changes/cites-mirror_changes_NN.md',
+      mirrorEvidenceChangeset('sources/sync/org/organization_NN.md@nobody'),
+    )
 
     const codes = (await evidenceCodes()).map((d) => d.code)
     expect(codes).toEqual(['KU_UNKNOWN_ELEMENT_SLUG'])

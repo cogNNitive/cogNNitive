@@ -26,6 +26,22 @@ cp -r nn-sources ~/.agents/skills/
 
 Dependencies (`mammoth`, `minimist`, `prompts`) are installed automatically by the agent on first use — it detects the missing `node_modules/` directory and runs `npm install` inside the skill folder.
 
+### Working on the cogNNitive repository
+
+`skills/nn-sources` is its own npm project. It is **not** in the root `workspaces`
+(`iNNfo/packages/*`), so a root `npm install` in a fresh checkout or worktree never
+provisions it, and no agent auto-install runs there. Install it yourself:
+
+```bash
+npm ci --prefix skills/nn-sources
+# or, for a whole fresh worktree (root install + this one + the package builds):
+npm run worktree:setup
+```
+
+CI runs the first command in its own step. Skipping it locally is not silent: the
+`nn-mcp` end-to-end suites spawn this CLI and fail with
+`Cannot find module 'minimist'`, which the test now reports by name.
+
 ### Requirements
 
 - **Node.js 18+** — Required for the CLI tool. The agent checks availability at runtime.
@@ -55,6 +71,10 @@ nn-sources/
 This skill follows the same pattern used by `anthropics/skills` (the most popular skill repository, 156k GitHub stars): scripts live inside the skill folder, and the agent resolves missing dependencies at runtime.
 
 When the agent executes `node scripts/index.js` and encounters a `MODULE_NOT_FOUND` error, it runs `npm install` in the skill directory. The `package.json` exists to make this a single install command rather than installing each dependency individually. No `node_modules/` is committed to the repository — the `.gitignore` at the repo root excludes `skills/*/node_modules/`.
+
+That runtime auto-install belongs to an agent using the skill, not to a checkout of this
+repository: the root install covers `iNNfo/packages/*` only. In the repository, use
+`npm ci --prefix skills/nn-sources` (see [Installation](#working-on-the-cognnitive-repository)).
 
 ## Supported formats
 
