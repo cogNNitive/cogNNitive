@@ -53,6 +53,12 @@ jobs:
   #    typecheck, drift guards, test suites). Offline.
   verify:
     runs-on: ubuntu-latest
+    # `failure_class` is how the `regen` lane learns that a red `verify` is derived-artifact
+    # drift and not a broken test (scripts/lib/verify-failure-class.js owns the verdict and
+    # the file it is read from). A job output survives the job failing, which is the whole
+    # reason `regen` can be admitted below.
+    outputs:
+      failure_class: ${{ steps.failure-class.outputs.failure_class }}
     steps:
       # fetch-depth: 0 gives this job full history, which the local-history
       # guards (template immutability) read. Local only; no remote lookups.
@@ -102,6 +108,26 @@ jobs:
         env:
           NN_PR_DERIVED_IN_WORKSPACE: ${{ github.event_name == 'pull_request' && github.head_ref != 'chore/regen' && '1' || '' }}
         run: node scripts/verify.js ${{ startsWith(github.ref, 'refs/heads/session/') && github.event_name == 'push' && '--fast' || '' }}
+
+      # The class the `regen` job gates on. `always()` because this is the interesting case
+      # when the gate failed; an absent or unexpected value becomes `other`, which keeps the
+      # lane skipped rather than repairing on a guess.
+      - name: Record the verify failure class
+        id: failure-class
+        if: always()
+        run: |
+          set -euo pipefail
+          file=.verify-logs/failure-class.txt
+          class=other
+          if [ -f "$file" ]; then
+            class=$(tr -d '[:space:]' < "$file")
+          fi
+          case "$class" in
+            none|derived-artifact-drift|other) ;;
+            *) class=other ;;
+          esac
+          echo "failure_class=$class" >> "$GITHUB_OUTPUT"
+          echo "verify failure class: $class"
 
       - name: Upload verify logs
         if: failure()
@@ -288,6 +314,9 @@ jobs:
     # matrix turns a collision into a sequence. The condition re-states the gates this
     # job really depends on, because `needs` alone would also skip it when `release`
     # is skipped (no new tag) or red (one leg failed) — neither stops the docs deploy.
+    # `needs.verify.result == 'success'` is load-bearing now that `regen` may run on a red
+    # `verify`: publishing the docs of a tree whose gate failed is exactly the silent release
+    # this line prevents, and `needs.regen.result` cannot stand in for it.
     needs: [verify, site, quality, spec-integrity, regen, release]
     if: >-
       !cancelled() &&
@@ -366,7 +395,26 @@ jobs:
   #    `pending`, and `auto-tag` refuses to plan while the write-back is still a proposal.
   regen:
     needs: [verify, quality, spec-integrity]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # `always()`, because a failed `verify` would otherwise skip the only job that can repair
+    # derived-artifact drift. That skip is the deadlock measured on 2026-11-29: `main` went red
+    # on a merge that composed artifacts no run had seen, `regen` never ran, and the repair was
+    # two manual fix-forwards (#1070, #1071).
+    #
+    # The lane is admitted for exactly ONE failure mode — `derived-artifact-drift`, which
+    # `verify` reports only when the regen gate is the only step that failed. A red test, lint
+    # or guard leaves the class at `other` and keeps the lane skipped; `quality` and
+    # `spec-integrity` must still be green. This is not a blanket "ignore verify".
+    #
+    # A green lane on a red `main` is not a release: `auto-tag` and `publish-web` still require
+    # `needs.verify.result == 'success'`, so neither proceeds on the strength of `regen` alone.
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.quality.result == 'success' &&
+      needs.spec-integrity.result == 'success' &&
+      (needs.verify.result == 'success' ||
+       needs.verify.outputs.failure_class == 'derived-artifact-drift')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -449,6 +497,10 @@ jobs:
     # guard has to opt back in with `always()` rather than inherit the skip. On a manual run
     # the other gates still have to be green; only `regen` is legitimately absent. The checkout
     # below always reads the current `main`, so there is no stale tree to plan from.
+    #
+    # Since `regen` now runs for derived-artifact drift on a red `verify`, this condition must
+    # keep reading `verify` itself: a green lane is evidence that the drift was repaired, not
+    # that the tree is releasable. A red `verify` means no tag, however healthy `regen` looks.
     if: >-
       always() &&
       github.ref == 'refs/heads/main' &&

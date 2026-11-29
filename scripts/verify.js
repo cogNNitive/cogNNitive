@@ -40,6 +40,13 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { freshnessGuard } = require('./lib/freshness-guards.js');
 const { runStep, runStepAsync } = require('./lib/verify-reporter.js');
+const {
+  FAILURE_CLASS,
+  classifyVerifyFailures,
+  driftSummary,
+  failureClassLine,
+  writeFailureClass,
+} = require('./lib/verify-failure-class.js');
 
 // Ensure local node_modules/.bin is accessible on PATH for standalone node invocations
 const binDir = path.join(__dirname, '..', 'node_modules', '.bin');
@@ -629,6 +636,30 @@ function buildSteps(repoRoot, options = {}) {
       args: ['scripts/regen.js', '--check', '--tolerant'],
     });
   }
+  // 5e. Artifact-lane exhaustiveness: every generator in the repository must write into a
+  //     declared lane — lane-owned (regenerated on `main`) or must-commit (the branch
+  //     carries it). `SHARED_ARTIFACTS` is a closed list and nothing forced a new
+  //     generator into it, which is how `canonical-registry.ts` lived months outside every
+  //     category and composed itself into five red `main` pushes on 2026-11-29. Static and
+  //     offline: it reads declarations and tracked paths, so it fits the fast tier.
+  steps.push({
+    id: 'artifact-lanes',
+    desc: 'Generator Outputs Are Classified (artifact lanes)',
+    run: inline(() => {
+      const { checkArtifactExhaustiveness } = require('./check-artifact-exhaustiveness.mjs');
+      const res = checkArtifactExhaustiveness({ repoRoot });
+      if (res.ok) {
+        const { generators, outputs, mustCommit } = res.checked;
+        return {
+          ok: true,
+          lines: [
+            `${generators} generator(s) and ${outputs} declared output(s) are classified; ${mustCommit} must-commit entr${mustCommit === 1 ? 'y' : 'ies'}.`,
+          ],
+        };
+      }
+      return { ok: false, lines: res.errors.map((e) => `  - ${e}`) };
+    }),
+  });
   // 5d. Workflow reachability: a gate can be correct and unreachable. On 2026-11-29 the
   //     release lane's `allow_major` input existed and `plan-auto-tags.js` honoured it, but
   //     `auto-tag.if` was push-only, so a manual dispatch never reached the plan. Every unit
@@ -756,11 +787,13 @@ async function runVerification(options = {}) {
   }
   const jobs = options.jobs || resolveJobs();
   console.log(`▶ ${steps.length} steps, ${jobs} job(s).`);
+  const logDir = path.join(repoRoot, '.verify-logs');
   let ok;
+  let failed = [];
   try {
-    ({ ok } = await runSteps(steps, {
+    ({ ok, failed } = await runSteps(steps, {
       jobs,
-      logDir: path.join(repoRoot, '.verify-logs'),
+      logDir,
       verbose: options.verbose === true,
       ci: Boolean(process.env.GITHUB_ACTIONS),
       cwd: repoRoot,
@@ -771,6 +804,13 @@ async function runVerification(options = {}) {
     if (previousOffline === undefined) delete process.env.NN_OFFLINE;
     else process.env.NN_OFFLINE = previousOffline;
   }
+  // The class is written even on success, so a class from an earlier run can never be read
+  // back. `main` red on this ONE reason is what the `regen` lane may repair; every other
+  // failure keeps it skipped. ci.yml reads the file, never this console output.
+  const failureClass = classifyVerifyFailures(failed);
+  writeFailureClass({ logDir, className: failureClass });
+  if (failureClass === FAILURE_CLASS.drift) console.log(`\n${driftSummary()}`);
+  console.log(failureClassLine(failureClass));
   if (ok) console.log('\n✅ [cogNNitive Verify] All deterministic pre-checks passed.');
   return ok;
 }

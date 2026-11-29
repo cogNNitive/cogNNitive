@@ -22,7 +22,10 @@
  * Checks per workflow:
  *   R1 a `workflow_dispatch` input read by a job the dispatch event cannot reach;
  *   R2 a push-only job that carries escape-hatch language for a held action;
- *   R3 a job whose `needs` include a dispatch-skipped dependency and which lacks `always()`.
+ *   R3 a job whose `needs` include a dispatch-skipped dependency and which lacks `always()`;
+ *   R4 a job that depends on `regen` without requiring `verify` success itself. `regen` is
+ *      allowed to run on a `verify` that failed for derived-artifact drift alone, so a
+ *      dependant that trusts `regen` instead of the gate would release a red `main`.
  */
 
 import fs from 'node:fs'
@@ -162,6 +165,19 @@ export function checkWorkflowReachability(repoRoot) {
       if (claimsEscape && !reachable) {
         errors.push(
           `${file}: job \`${name}\` describes a manual escape hatch but its \`if:\` cannot be triggered by workflow_dispatch`,
+        )
+      }
+
+      // R4: `regen` runs on a `verify` that failed for derived-artifact drift alone. A job
+      // that waits for `regen` and does not also require `verify` success would go ahead on a
+      // red `main` — a release or a docs publish off the back of a repair, not a gate.
+      if (
+        needsOf(block).includes('regen') &&
+        !/needs\.verify\.result\s*==\s*'success'/.test(jobIf)
+      ) {
+        errors.push(
+          `${file}: job \`${name}\` depends on \`regen\`, which may run on a red derived-artifact-only \`verify\`, ` +
+            "and its `if:` does not require `needs.verify.result == 'success'`, so it could proceed on a main the gate rejected",
         )
       }
     }
