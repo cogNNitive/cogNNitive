@@ -53,7 +53,11 @@ describe('S1b: draft count stays live without reload', () => {
     const { document, res } = bootConsole()
     res.controller.enable()
     const card = document.querySelector('#nn-content [data-element-id="ecto-1"]')
-    assert.equal(card.querySelector('[data-nn-component="reviewed-toggle"]'), null, 'no reviewed mark')
+    assert.equal(
+      card.querySelector('[data-nn-component="reviewed-toggle"]'),
+      null,
+      'no reviewed mark',
+    )
 
     addCommentDraft(document)
 

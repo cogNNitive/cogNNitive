@@ -214,7 +214,9 @@ describe('business_V_0-2-0 â€” collision is still an ERROR (REQ-B4)', () =>
 
 describe('Ghostbusters_V_0-2-0 â€” sample validates against the composed umbrella', () => {
   it('parsing the sample against the resolved umbrella yields no "not defined in template" errors', () => {
-    const modelContent = readSpec('bluepriNNts/business/samples/Ghostbusters_V_0-2-0_business_NN.md')
+    const modelContent = readSpec(
+      'bluepriNNts/business/samples/Ghostbusters_V_0-2-0_business_NN.md',
+    )
     const model = parseKnowledge(modelContent)
     const template = {
       name: 'business_V_0-2-0',
@@ -293,7 +295,10 @@ metricType:: revenue
       rawContent: BUSINESS_V024,
     }
     const result = validateKnowledge(parsedModel, template, null, resolver)
-    expect(result.errors.filter((e) => e.severity === 'error'), JSON.stringify(result.errors)).toEqual([])
+    expect(
+      result.errors.filter((e) => e.severity === 'error'),
+      JSON.stringify(result.errors),
+    ).toEqual([])
     expect(result.valid).toBe(true)
   })
 })

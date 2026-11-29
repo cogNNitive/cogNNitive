@@ -12,9 +12,18 @@
  *   the empty host (which Node resolves to localhost).
  */
 function isLoopbackHost(host) {
-  if (host === undefined || host === null || host === '') return true;
-  const h = String(host).toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '::1' || h === '0:0:0:0:0:0:0:1' || h === '::' || h === '0.0.0.0' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+  if (host === undefined || host === null || host === '') return true
+  const h = String(host)
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+  return (
+    h === 'localhost' ||
+    h === '::1' ||
+    h === '0:0:0:0:0:0:0:1' ||
+    h === '::' ||
+    h === '0.0.0.0' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)
+  )
 }
 
-module.exports = { isLoopbackHost };
+module.exports = { isLoopbackHost }

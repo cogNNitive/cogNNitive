@@ -81,7 +81,12 @@ export default tseslint.config(
   {
     // Node-context config and script files (including template-owned
     // Node scripts under specs/).
-    files: ['**/*.config.{js,ts,mjs}', 'scripts/**/*.{js,mjs,ts}', 'iNNfo/specs/**/scripts/**/*.js', '**/*.mjs'],
+    files: [
+      '**/*.config.{js,ts,mjs}',
+      'scripts/**/*.{js,mjs,ts}',
+      'iNNfo/specs/**/scripts/**/*.js',
+      '**/*.mjs',
+    ],
     languageOptions: {
       globals: {
         process: 'readonly',

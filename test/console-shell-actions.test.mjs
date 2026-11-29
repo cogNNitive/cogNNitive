@@ -25,7 +25,11 @@ describe('console shell actions', () => {
       )
       const inline = group.querySelector('.nn-navbar-actions-inner')
       assert.ok(inline, 'the inline row exists')
-      assert.equal(inline.querySelectorAll('.nn-navbar-action-btn').length, 2, 'both actions stay in the row')
+      assert.equal(
+        inline.querySelectorAll('.nn-navbar-action-btn').length,
+        2,
+        'both actions stay in the row',
+      )
 
       const toggle = group.querySelector('.nn-navbar-actions-toggle')
       assert.ok(toggle, 'a collapse trigger exists')
@@ -37,7 +41,9 @@ describe('console shell actions', () => {
       assert.equal(menu.getAttribute('role'), 'menu')
       assert.equal(menu.getAttribute('data-open'), 'false', 'the menu starts closed')
       assert.deepEqual(
-        Array.from(menu.querySelectorAll('[role="menuitem"]')).map((b) => b.getAttribute('data-nn-menu')),
+        Array.from(menu.querySelectorAll('[role="menuitem"]')).map((b) =>
+          b.getAttribute('data-nn-menu'),
+        ),
         ['save-snapshot', 'copy-agent-prompt'],
         'the menu carries every action',
       )
@@ -62,12 +68,19 @@ describe('console shell actions', () => {
       toggle.click()
       group.querySelector('[data-nn-menu="save-snapshot"]').click()
       assert.deepEqual(calls, ['save'], 'the menu item calls the same handler')
-      assert.equal(group.querySelector('.nn-navbar-actions-menu').getAttribute('data-open'), 'false', 'using an item closes the menu')
+      assert.equal(
+        group.querySelector('.nn-navbar-actions-menu').getAttribute('data-open'),
+        'false',
+        'using an item closes the menu',
+      )
     })
 
     it('badges the trigger while drafts are unsent', () => {
       const group = UI.TopBarActions({ draftsCount: 3 }, { doc })
-      assert.equal(group.querySelector('.nn-navbar-actions-toggle .nn-badge-count').textContent, '3')
+      assert.equal(
+        group.querySelector('.nn-navbar-actions-toggle .nn-badge-count').textContent,
+        '3',
+      )
     })
   })
 
@@ -80,7 +93,10 @@ describe('console shell actions', () => {
 
     it('renders the current values as removable chips', () => {
       const root = editor({ values: ['alpha', 'beta'] })
-      assert.deepEqual(Array.from(root.querySelectorAll('.nn-chip')).map((c) => c.textContent.replace('×', '')), ['alpha', 'beta'])
+      assert.deepEqual(
+        Array.from(root.querySelectorAll('.nn-chip')).map((c) => c.textContent.replace('×', '')),
+        ['alpha', 'beta'],
+      )
       assert.equal(root.querySelector('.nn-chip-remove').getAttribute('aria-label'), 'Remove alpha')
     })
 
@@ -89,7 +105,9 @@ describe('console shell actions', () => {
       const root = editor({ values: ['alpha'], onChange: (v) => seen.push(v) })
       const input = root.querySelector('.nn-chip-input')
       input.value = 'gamma'
-      input.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      input.dispatchEvent(
+        new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
       assert.deepEqual(seen, [['alpha', 'gamma']], 'onChange receives every value')
       assert.equal(input.value, '', 'the input clears after adding')
       assert.equal(root.querySelectorAll('.nn-chip').length, 2)
@@ -100,7 +118,10 @@ describe('console shell actions', () => {
       const root = editor({ values: ['alpha', 'beta'], onChange: (v) => seen.push(v) })
       root.querySelectorAll('.nn-chip-remove')[0].click()
       assert.deepEqual(seen, [['beta']])
-      assert.deepEqual(Array.from(root.querySelectorAll('.nn-chip')).map((c) => c.textContent.replace('×', '')), ['beta'])
+      assert.deepEqual(
+        Array.from(root.querySelectorAll('.nn-chip')).map((c) => c.textContent.replace('×', '')),
+        ['beta'],
+      )
     })
 
     it('ignores an empty or repeated value', () => {
@@ -108,9 +129,13 @@ describe('console shell actions', () => {
       const root = editor({ values: ['alpha'], onChange: (v) => seen.push(v) })
       const input = root.querySelector('.nn-chip-input')
       input.value = '   '
-      input.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      input.dispatchEvent(
+        new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
       input.value = 'ALPHA'
-      input.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      input.dispatchEvent(
+        new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
       assert.deepEqual(seen, [], 'nothing changed, nothing reported')
       assert.equal(root.querySelectorAll('.nn-chip').length, 1)
     })
@@ -120,7 +145,10 @@ describe('console shell actions', () => {
       const input = root.querySelector('.nn-chip-input')
       const listId = input.getAttribute('list')
       assert.ok(listId, 'the input points at a datalist')
-      assert.deepEqual(Array.from(doc.getElementById(listId).querySelectorAll('option')).map((o) => o.value), ['red', 'green'])
+      assert.deepEqual(
+        Array.from(doc.getElementById(listId).querySelectorAll('option')).map((o) => o.value),
+        ['red', 'green'],
+      )
       assert.match(root.textContent, /No values/, 'an empty editor says so')
     })
 

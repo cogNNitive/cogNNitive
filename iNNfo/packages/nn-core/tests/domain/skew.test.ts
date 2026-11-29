@@ -52,7 +52,9 @@ describe('versionSkew (version-uniformity-check; design A14, A-16)', () => {
 
   it('truncates long path lists in the message with an ellipsis', () => {
     const [d] = versionSkew([...pinned(5, 'coNNtent_V_0-14-1'), at(5, 'coNNtent_V_0-13-6')])
-    expect(d.message).toContain('V_0-14-1 (5: kNNowledge/m00_NN.md, kNNowledge/m01_NN.md, kNNowledge/m02_NN.md...)')
+    expect(d.message).toContain(
+      'V_0-14-1 (5: kNNowledge/m00_NN.md, kNNowledge/m01_NN.md, kNNowledge/m02_NN.md...)',
+    )
   })
 
   it('lists a bare name as unpinned and incomparable', () => {
@@ -71,14 +73,20 @@ describe('versionSkew (version-uniformity-check; design A14, A-16)', () => {
       at(2, 'coNNtent_V_0-14-1', { url: '../local/coNNtent_spec_NN.md' }),
     ]
     const [d] = versionSkew(models)
-    expect(d.meta?.incomparable).toEqual([{ path: 'kNNowledge/m02_NN.md', reason: 'unclassifiable-url' }])
+    expect(d.meta?.incomparable).toEqual([
+      { path: 'kNNowledge/m02_NN.md', reason: 'unclassifiable-url' },
+    ])
     expect(versionSkew(models.slice(0, 2))).toEqual([])
   })
 
   it('treats different bluepriNNts as different concepts', () => {
     const models = [at(0, 'villabotijos-today_V_0-1-0'), at(1, 'innteresante_V_0-1-0')]
     expect(versionSkew(models)).toEqual([])
-    const same = [at(0, 'villabotijos-today_V_0-1-0'), at(1, 'villabotijos-today_V_0-2-0'), at(2, 'innteresante_V_0-1-0')]
+    const same = [
+      at(0, 'villabotijos-today_V_0-1-0'),
+      at(1, 'villabotijos-today_V_0-2-0'),
+      at(2, 'innteresante_V_0-1-0'),
+    ]
     const findings = versionSkew(same)
     expect(findings).toHaveLength(1)
     expect(findings[0].meta?.blueprint).toBe('villabotijos-today')
@@ -117,16 +125,23 @@ describe('versionSkew (version-uniformity-check; design A14, A-16)', () => {
 
 describe('buildDomainIndex reports version skew', () => {
   it('adds one BLUEPRINT_VERSION_SKEW with the instance concepts', () => {
-    const old = model('series/x/assets/a/a_coNNtent_NN.md', [['Video', 'a']], { name: 'coNNtent_V_0-14-0' })
+    const old = model('series/x/assets/a/a_coNNtent_NN.md', [['Video', 'a']], {
+      name: 'coNNtent_V_0-14-0',
+    })
     const index = buildDomainIndex([seriesModel('x'), old, videoModel('x', 'b')], resolver)
     const skew = index.diagnostics.filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')
     expect(skew).toHaveLength(1)
     expect(skew[0].meta).toMatchObject({ blueprint: 'coNNtent', concepts: ['Series', 'Video'] })
-    expect(index.collection('Video').find((m) => m.slug === 'a')?.flags).toEqual(['BLUEPRINT_VERSION_SKEW'])
+    expect(index.collection('Video').find((m) => m.slug === 'a')?.flags).toEqual([
+      'BLUEPRINT_VERSION_SKEW',
+    ])
   })
 
   it('stays silent for a uniform domaiNN', () => {
-    const index = buildDomainIndex([seriesModel('x'), videoModel('x', 'a'), videoModel('x', 'b')], resolver)
+    const index = buildDomainIndex(
+      [seriesModel('x'), videoModel('x', 'a'), videoModel('x', 'b')],
+      resolver,
+    )
     expect(index.diagnostics).toEqual([])
   })
 })

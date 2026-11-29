@@ -25,12 +25,7 @@ export interface LineageModelInput {
  * `versionStatus.ts` untouched until the preflight rename lands.
  */
 export type LineageStatus =
-  | 'current'
-  | 'update-available'
-  | 'ahead'
-  | 'unlisted'
-  | 'unpinned'
-  | 'unknown'
+  'current' | 'update-available' | 'ahead' | 'unlisted' | 'unpinned' | 'unknown'
 
 /** One model's classification against the catalog, in audit order. */
 export interface LineageAuditEntry {

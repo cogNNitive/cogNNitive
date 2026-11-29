@@ -10,17 +10,17 @@
  * Excluded at any depth: `node_modules/` and `.bak-*` entries.
  */
 
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
+const crypto = require('crypto')
+const fs = require('fs')
+const path = require('path')
 
 /**
  * @param {string} relPosix
  * @returns {boolean}
  */
 function isExcluded(relPosix) {
-  const parts = relPosix.split('/');
-  return parts.includes('node_modules') || parts.some((p) => p.startsWith('.bak-'));
+  const parts = relPosix.split('/')
+  return parts.includes('node_modules') || parts.some((p) => p.startsWith('.bak-'))
 }
 
 /**
@@ -30,17 +30,17 @@ function isExcluded(relPosix) {
  * @returns {void}
  */
 function walk(dir, rel, out) {
-  let entries;
+  let entries
   try {
-    entries = fs.readdirSync(path.join(dir, rel), { withFileTypes: true });
+    entries = fs.readdirSync(path.join(dir, rel), { withFileTypes: true })
   } catch {
-    return;
+    return
   }
   for (const entry of entries) {
-    const relPosix = rel ? `${rel}/${entry.name}` : entry.name;
-    if (isExcluded(relPosix)) continue;
-    if (entry.isDirectory()) walk(dir, relPosix, out);
-    else if (entry.isFile()) out.push(relPosix);
+    const relPosix = rel ? `${rel}/${entry.name}` : entry.name
+    if (isExcluded(relPosix)) continue
+    if (entry.isDirectory()) walk(dir, relPosix, out)
+    else if (entry.isFile()) out.push(relPosix)
   }
 }
 
@@ -52,19 +52,22 @@ function walk(dir, rel, out) {
  */
 function hashSkillDir(dir) {
   /** @type {Record<string, string>} */
-  const files = {};
-  if (!fs.existsSync(dir)) return files;
+  const files = {}
+  if (!fs.existsSync(dir)) return files
   /** @type {string[]} */
-  const list = [];
-  walk(dir, '', list);
+  const list = []
+  walk(dir, '', list)
   for (const rel of list.sort()) {
     try {
-      files[rel] = crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, rel))).digest('hex');
+      files[rel] = crypto
+        .createHash('sha256')
+        .update(fs.readFileSync(path.join(dir, rel)))
+        .digest('hex')
     } catch {
       // unreadable file: skip rather than crash a status report
     }
   }
-  return files;
+  return files
 }
 
 /**
@@ -74,28 +77,28 @@ function hashSkillDir(dir) {
  * @returns {{ modified: boolean, changed: string[], added: string[], removed: string[] }}
  */
 function diffSkillDir(dir, recorded) {
-  const current = hashSkillDir(dir);
+  const current = hashSkillDir(dir)
   /** @type {Record<string, string>} */
-  const rec = recorded || {};
+  const rec = recorded || {}
   /** @type {string[]} */
-  const changed = [];
+  const changed = []
   /** @type {string[]} */
-  const added = [];
+  const added = []
   /** @type {string[]} */
-  const removed = [];
+  const removed = []
   for (const [rel, hash] of Object.entries(current)) {
-    if (!(rel in rec)) added.push(rel);
-    else if (rec[rel] !== hash) changed.push(rel);
+    if (!(rel in rec)) added.push(rel)
+    else if (rec[rel] !== hash) changed.push(rel)
   }
   for (const rel of Object.keys(rec)) {
-    if (!(rel in current)) removed.push(rel);
+    if (!(rel in current)) removed.push(rel)
   }
   return {
     modified: changed.length + added.length + removed.length > 0,
     changed: changed.sort(),
     added: added.sort(),
     removed: removed.sort(),
-  };
+  }
 }
 
-module.exports = { hashSkillDir, diffSkillDir };
+module.exports = { hashSkillDir, diffSkillDir }

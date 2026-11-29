@@ -1,11 +1,11 @@
-'use strict';
+'use strict'
 
-const test = require('node:test');
-const assert = require('node:assert');
-const { execFileSync } = require('node:child_process');
-const { mkdirSync, mkdtempSync, writeFileSync } = require('node:fs');
-const { tmpdir } = require('node:os');
-const { join, resolve } = require('node:path');
+const test = require('node:test')
+const assert = require('node:assert')
+const { execFileSync } = require('node:child_process')
+const { mkdirSync, mkdtempSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join, resolve } = require('node:path')
 const {
   planAutoTags,
   partitionPlanByApproval,
@@ -14,22 +14,22 @@ const {
   readRepoState,
   pathspecsFor,
   generatedUnder,
-} = require('./plan-auto-tags.js');
-const { NonConventionalCommitError } = require('./conventional-commit.js');
+} = require('./plan-auto-tags.js')
+const { NonConventionalCommitError } = require('./conventional-commit.js')
 
-const repoRoot = resolve(__dirname, '..', '..');
+const repoRoot = resolve(__dirname, '..', '..')
 
-const noChanges = { skills: [], blueprints: [], 'nn-mcp': [], 'nn-console': [] };
+const noChanges = { skills: [], blueprints: [], 'nn-mcp': [], 'nn-console': [] }
 
 /** A commit entry as `readRepoState` returns it: the guard needs the SHA to name it. */
-const commit = (sha, message) => ({ sha, message });
+const commit = (sha, message) => ({ sha, message })
 
 test('bumpFor: feat is minor, fix is patch, bang or BREAKING CHANGE is major', () => {
-  assert.strictEqual(bumpFor(['fix(x): a', 'docs: b']), 'patch');
-  assert.strictEqual(bumpFor(['fix(x): a', 'feat(y): b']), 'minor');
-  assert.strictEqual(bumpFor(['feat(y)!: b']), 'major');
-  assert.strictEqual(bumpFor(['fix: a\n\nBREAKING CHANGE: gone']), 'major');
-});
+  assert.strictEqual(bumpFor(['fix(x): a', 'docs: b']), 'patch')
+  assert.strictEqual(bumpFor(['fix(x): a', 'feat(y): b']), 'minor')
+  assert.strictEqual(bumpFor(['feat(y)!: b']), 'major')
+  assert.strictEqual(bumpFor(['fix: a\n\nBREAKING CHANGE: gone']), 'major')
+})
 
 test('a bang escalates only the key its scope names (#skills-v5.0.0)', () => {
   // The incident: two `!` subjects that were breaking for nn-mcp and for blueprints edited
@@ -37,23 +37,23 @@ test('a bang escalates only the key its scope names (#skills-v5.0.0)', () => {
   assert.strictEqual(
     bumpFor(['refactor(nn-mcp)!: a', 'refactor(blueprint)!: b'], 'skills'),
     'patch',
-  );
-  assert.strictEqual(bumpFor(['refactor(nn-mcp)!: a'], 'nn-mcp'), 'major');
-  assert.strictEqual(bumpFor(['refactor(blueprint)!: a'], 'blueprints'), 'major');
-  assert.strictEqual(bumpFor(['refactor(skills)!: a'], 'skills'), 'major');
+  )
+  assert.strictEqual(bumpFor(['refactor(nn-mcp)!: a'], 'nn-mcp'), 'major')
+  assert.strictEqual(bumpFor(['refactor(blueprint)!: a'], 'blueprints'), 'major')
+  assert.strictEqual(bumpFor(['refactor(skills)!: a'], 'skills'), 'major')
   // No scope means the author did not narrow it, so it still escalates everywhere it reached.
-  assert.strictEqual(bumpFor(['refactor!: a'], 'skills'), 'major');
+  assert.strictEqual(bumpFor(['refactor!: a'], 'skills'), 'major')
   // A feature that touches the key stays a minor even when it is marked breaking elsewhere.
-  assert.strictEqual(bumpFor(['feat(core)!: a'], 'skills'), 'minor');
+  assert.strictEqual(bumpFor(['feat(core)!: a'], 'skills'), 'minor')
 })
 
 test('nothing changed: no tags', () => {
   const plan = planAutoTags({
     tags: ['skills-v1.2.0', 'blueprints-v0.5.0', 'nn-mcp-v0.9.0', 'nn-console-v0.3.0'],
     commitsSinceTag: noChanges,
-  });
-  assert.deepStrictEqual(plan, []);
-});
+  })
+  assert.deepStrictEqual(plan, [])
+})
 
 test('every key bumps from its commits, blueprints first', () => {
   const plan = planAutoTags({
@@ -65,14 +65,12 @@ test('every key bumps from its commits, blueprints first', () => {
       'nn-mcp': [commit('a3', 'feat(nn-mcp): c')],
       'nn-console': [commit('a4', 'fix(console): d')],
     },
-  });
-  assert.deepStrictEqual(plan.map((p) => p.tag), [
-    'blueprints-v0.6.0',
-    'skills-v1.2.1',
-    'nn-mcp-v0.10.0',
-    'nn-console-v0.3.1',
-  ]);
-});
+  })
+  assert.deepStrictEqual(
+    plan.map((p) => p.tag),
+    ['blueprints-v0.6.0', 'skills-v1.2.1', 'nn-mcp-v0.10.0', 'nn-console-v0.3.1'],
+  )
+})
 
 test('no key carries an authored version: a silent package.json cannot skip a release', () => {
   // The hand bump used to be the only trigger for nn-mcp and nn-console, and a PR that forgot
@@ -80,9 +78,12 @@ test('no key carries an authored version: a silent package.json cannot skip a re
   const plan = planAutoTags({
     tags: ['nn-mcp-v0.49.4'],
     commitsSinceTag: { ...noChanges, 'nn-mcp': [commit('a1', 'fix(nn-mcp): a fix')] },
-  });
-  assert.deepStrictEqual(plan.map((p) => p.tag), ['nn-mcp-v0.49.5']);
-});
+  })
+  assert.deepStrictEqual(
+    plan.map((p) => p.tag),
+    ['nn-mcp-v0.49.5'],
+  )
+})
 
 test('blueprints always ships first so a new blueprint has a pin before the others', () => {
   const plan = planAutoTags({
@@ -92,74 +93,91 @@ test('blueprints always ships first so a new blueprint has a pin before the othe
       skills: [commit('a1', 'fix: a')],
       blueprints: [commit('a2', 'fix: b')],
     },
-  });
-  assert.strictEqual(plan[0].key, 'blueprints');
-});
+  })
+  assert.strictEqual(plan[0].key, 'blueprints')
+})
 
 test('the highest existing tag wins, not the most recent one in the list', () => {
   const plan = planAutoTags({
     tags: ['skills-v2.0.0', 'skills-v10.1.0', 'skills-v9.0.0'],
     commitsSinceTag: { ...noChanges, skills: [commit('a1', 'fix: a')] },
-  });
-  assert.deepStrictEqual(plan.map((p) => p.tag), ['skills-v10.1.1']);
-});
+  })
+  assert.deepStrictEqual(
+    plan.map((p) => p.tag),
+    ['skills-v10.1.1'],
+  )
+})
 
 test('generatedUnder finds every generated file inside a content key', () => {
   const bp = generatedUnder('blueprints', repoRoot)
-  assert.ok(bp.includes('iNNfo/specs/bluepriNNts/catalog.json'), 'the tag-derived catalog');
-  assert.ok(bp.includes('iNNfo/specs/bluepriNNts/console/nn-console.bundle.js'), 'the console bundle');
-  assert.ok(bp.includes('iNNfo/specs/bluepriNNts/console/package.json'), 'the console version mirror');
+  assert.ok(bp.includes('iNNfo/specs/bluepriNNts/catalog.json'), 'the tag-derived catalog')
   assert.ok(
-    bp.includes('iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/nn-core.generated.cjs'),
+    bp.includes('iNNfo/specs/bluepriNNts/console/nn-console.bundle.js'),
+    'the console bundle',
+  )
+  assert.ok(
+    bp.includes('iNNfo/specs/bluepriNNts/console/package.json'),
+    'the console version mirror',
+  )
+  assert.ok(
+    bp.includes(
+      'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/nn-core.generated.cjs',
+    ),
     'a core mirror nested inside the blueprints tree',
-  );
+  )
 
   const skills = generatedUnder('skills', repoRoot)
-  assert.ok(skills.includes('skills/nn-sources/scripts/lib/nn-core.generated.cjs'), 'a skill core mirror');
+  assert.ok(
+    skills.includes('skills/nn-sources/scripts/lib/nn-core.generated.cjs'),
+    'a skill core mirror',
+  )
   assert.equal(
     skills.some((p) => p.startsWith('iNNfo/')),
     false,
     'a key only excludes what lives inside its own distribution paths',
-  );
-});
+  )
+})
 
 test('a commit that only rewrites generated files plans nothing for any content key', () => {
   // The lane this guards: regen and sync:versions rewrite the mirrors on `main`, and if a
   // rewrite counted as a change, the release it belongs to would be cut again on every pass.
-  const repo = mkdtempSync(join(tmpdir(), 'plan-tags-generated-'));
+  const repo = mkdtempSync(join(tmpdir(), 'plan-tags-generated-'))
   const git = (...args) =>
-    execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-q');
-  git('config', 'user.email', 'plan-tags@example.com');
-  git('config', 'user.name', 'plan-tags');
+    execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  git('init', '-q')
+  git('config', 'user.email', 'plan-tags@example.com')
+  git('config', 'user.name', 'plan-tags')
 
-  const skillDir = join(repo, 'skills', 'nn-demo', 'scripts', 'lib');
-  mkdirSync(skillDir, { recursive: true });
-  writeFileSync(join(skillDir, 'nn-core.generated.cjs'), 'module.exports = 1\n');
-  writeFileSync(join(repo, 'skills', 'nn-demo', 'package.json'), '{"name":"nn-demo"}\n');
-  git('add', '-A');
-  git('commit', '-qm', 'chore(skills): sync the generated mirrors');
+  const skillDir = join(repo, 'skills', 'nn-demo', 'scripts', 'lib')
+  mkdirSync(skillDir, { recursive: true })
+  writeFileSync(join(skillDir, 'nn-core.generated.cjs'), 'module.exports = 1\n')
+  writeFileSync(join(repo, 'skills', 'nn-demo', 'package.json'), '{"name":"nn-demo"}\n')
+  git('add', '-A')
+  git('commit', '-qm', 'chore(skills): sync the generated mirrors')
 
   const state = readRepoState(repo)
-  assert.deepStrictEqual(state.commitsSinceTag.skills, []);
+  assert.deepStrictEqual(state.commitsSinceTag.skills, [])
 
-  writeFileSync(join(repo, 'skills', 'nn-demo', 'SKILL.md'), '# demo\n');
-  git('add', '-A');
-  git('commit', '-qm', 'feat(skills): a real skill change');
+  writeFileSync(join(repo, 'skills', 'nn-demo', 'SKILL.md'), '# demo\n')
+  git('add', '-A')
+  git('commit', '-qm', 'feat(skills): a real skill change')
 
   assert.deepStrictEqual(
     readRepoState(repo).commitsSinceTag.skills.map((c) => c.message),
     ['feat(skills): a real skill change'],
-  );
-});
+  )
+})
 
 test('a content key with no tag yet starts at 0.1.0', () => {
   const plan = planAutoTags({
     tags: [],
     commitsSinceTag: { ...noChanges, skills: [commit('a1', 'fix: a')] },
-  });
-  assert.deepStrictEqual(plan.map((p) => p.tag), ['skills-v0.1.0']);
-});
+  })
+  assert.deepStrictEqual(
+    plan.map((p) => p.tag),
+    ['skills-v0.1.0'],
+  )
+})
 
 test('pathspecsFor excludes the tag-derived catalog from the blueprints change set', () => {
   assert.deepStrictEqual(pathspecsFor('blueprints'), [
@@ -168,46 +186,46 @@ test('pathspecsFor excludes the tag-derived catalog from the blueprints change s
     // other key until a blueprints release pins it.
     'manifest/source.yaml',
     ':(exclude)iNNfo/specs/bluepriNNts/catalog.json',
-  ]);
-  assert.deepStrictEqual(pathspecsFor('skills'), ['skills']);
-});
+  ])
+  assert.deepStrictEqual(pathspecsFor('skills'), ['skills'])
+})
 
 test('nn-mcp changes include nn-core, because the published bundle embeds it', () => {
   // A core change that never released nn-mcp would ship the fix to main and leave every
   // consumer on the old bundle: the bundle is generated, so it cannot be the trigger itself.
-  const paths = pathspecsFor('nn-mcp');
-  assert.ok(paths.includes('iNNfo/packages/nn-mcp/src'));
-  assert.ok(paths.includes('iNNfo/packages/nn-core/src'));
-});
+  const paths = pathspecsFor('nn-mcp')
+  assert.ok(paths.includes('iNNfo/packages/nn-mcp/src'))
+  assert.ok(paths.includes('iNNfo/packages/nn-core/src'))
+})
 
 test('a commit that only restamps the generated catalog is not a blueprint change', () => {
   // The catalog's release_tag is read from the tags themselves, so counting a restamp as a
   // blueprint change makes the release a trigger for the next release: restamp, tag, a
   // different restamp, tag. This test is the guard that keeps that lane from existing.
-  const repo = mkdtempSync(join(tmpdir(), 'plan-tags-'));
+  const repo = mkdtempSync(join(tmpdir(), 'plan-tags-'))
   const git = (...args) =>
-    execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-q');
-  git('config', 'user.email', 'plan-tags@example.com');
-  git('config', 'user.name', 'plan-tags');
+    execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  git('init', '-q')
+  git('config', 'user.email', 'plan-tags@example.com')
+  git('config', 'user.name', 'plan-tags')
 
-  const specDir = join(repo, 'iNNfo', 'specs', 'bluepriNNts');
-  mkdirSync(specDir, { recursive: true });
-  writeFileSync(join(specDir, 'catalog.json'), '{}\n');
-  git('add', '-A');
-  git('commit', '-qm', 'chore(blueprints): restamp the catalog');
+  const specDir = join(repo, 'iNNfo', 'specs', 'bluepriNNts')
+  mkdirSync(specDir, { recursive: true })
+  writeFileSync(join(specDir, 'catalog.json'), '{}\n')
+  git('add', '-A')
+  git('commit', '-qm', 'chore(blueprints): restamp the catalog')
 
-  assert.deepStrictEqual(readRepoState(repo).commitsSinceTag.blueprints, []);
+  assert.deepStrictEqual(readRepoState(repo).commitsSinceTag.blueprints, [])
 
-  writeFileSync(join(specDir, 'domaiNN_NN.md'), '# spec\n');
-  git('add', '-A');
-  git('commit', '-qm', 'feat(blueprints): real content change');
+  writeFileSync(join(specDir, 'domaiNN_NN.md'), '# spec\n')
+  git('add', '-A')
+  git('commit', '-qm', 'feat(blueprints): real content change')
 
   assert.deepStrictEqual(
     readRepoState(repo).commitsSinceTag.blueprints.map((c) => c.message),
     ['feat(blueprints): real content change'],
-  );
-});
+  )
+})
 
 test('a normal feat/fix/chore plan is unchanged: minor for a feat, patch for anything else', () => {
   const patchOnly = planAutoTags({
@@ -216,8 +234,11 @@ test('a normal feat/fix/chore plan is unchanged: minor for a feat, patch for any
       ...noChanges,
       skills: [commit('a1', 'fix(skills): a'), commit('a2', 'chore(skills): b')],
     },
-  });
-  assert.deepStrictEqual(patchOnly.map((p) => p.tag), ['skills-v1.2.1']);
+  })
+  assert.deepStrictEqual(
+    patchOnly.map((p) => p.tag),
+    ['skills-v1.2.1'],
+  )
 
   const withFeat = planAutoTags({
     tags: ['skills-v1.2.0'],
@@ -225,16 +246,25 @@ test('a normal feat/fix/chore plan is unchanged: minor for a feat, patch for any
       ...noChanges,
       skills: [commit('b1', 'fix(skills): a'), commit('b2', 'feat(skills): b')],
     },
-  });
-  assert.deepStrictEqual(withFeat.map((p) => p.tag), ['skills-v1.3.0']);
-});
+  })
+  assert.deepStrictEqual(
+    withFeat.map((p) => p.tag),
+    ['skills-v1.3.0'],
+  )
+})
 
 test('the breaking marker and the BREAKING CHANGE footer still plan a major', () => {
   const bang = planAutoTags({
     tags: ['skills-v1.2.0'],
-    commitsSinceTag: { ...noChanges, skills: [commit('a1', 'feat(skills)!: drop the entry point')] },
-  });
-  assert.deepStrictEqual(bang.map((p) => p.tag), ['skills-v2.0.0']);
+    commitsSinceTag: {
+      ...noChanges,
+      skills: [commit('a1', 'feat(skills)!: drop the entry point')],
+    },
+  })
+  assert.deepStrictEqual(
+    bang.map((p) => p.tag),
+    ['skills-v2.0.0'],
+  )
 
   const footer = planAutoTags({
     tags: ['skills-v1.2.0'],
@@ -242,19 +272,22 @@ test('the breaking marker and the BREAKING CHANGE footer still plan a major', ()
       ...noChanges,
       skills: [commit('b1', 'fix(skills): a\n\nBREAKING CHANGE: the old shape is gone')],
     },
-  });
-  assert.deepStrictEqual(footer.map((p) => p.tag), ['skills-v2.0.0']);
-});
+  })
+  assert.deepStrictEqual(
+    footer.map((p) => p.tag),
+    ['skills-v2.0.0'],
+  )
+})
 
 test('a breaking change on a 0.x key raises the minor, not the major', () => {
   // 1.0.0 is a promise the project makes, not one a `!` in a subject line spends for it. This is
   // the rule that keeps a breaking refactor on `nn-mcp 0.64.2` shipping 0.65.0 instead of 1.0.0.
-  assert.strictEqual(bump('0.64.2', 'major'), '0.65.0');
-  assert.strictEqual(bump('0.64.2', 'minor'), '0.65.0');
-  assert.strictEqual(bump('0.64.2', 'patch'), '0.64.3');
+  assert.strictEqual(bump('0.64.2', 'major'), '0.65.0')
+  assert.strictEqual(bump('0.64.2', 'minor'), '0.65.0')
+  assert.strictEqual(bump('0.64.2', 'patch'), '0.64.3')
 
   // Past 1.0.0 the ordinary semver rule applies again.
-  assert.strictEqual(bump('1.4.2', 'major'), '2.0.0');
+  assert.strictEqual(bump('1.4.2', 'major'), '2.0.0')
 
   const bang = planAutoTags({
     tags: ['nn-mcp-v0.64.2'],
@@ -262,8 +295,11 @@ test('a breaking change on a 0.x key raises the minor, not the major', () => {
       ...noChanges,
       'nn-mcp': [commit('a1', 'refactor(nn-mcp)!: make hydration read-only')],
     },
-  });
-  assert.deepStrictEqual(bang.map((p) => p.tag), ['nn-mcp-v0.65.0']);
+  })
+  assert.deepStrictEqual(
+    bang.map((p) => p.tag),
+    ['nn-mcp-v0.65.0'],
+  )
 
   const footer = planAutoTags({
     tags: ['nn-mcp-v0.64.2'],
@@ -271,15 +307,21 @@ test('a breaking change on a 0.x key raises the minor, not the major', () => {
       ...noChanges,
       'nn-mcp': [commit('b1', 'fix(nn-mcp): a\n\nBREAKING CHANGE: the frozen shims are gone')],
     },
-  });
-  assert.deepStrictEqual(footer.map((p) => p.tag), ['nn-mcp-v0.65.0']);
+  })
+  assert.deepStrictEqual(
+    footer.map((p) => p.tag),
+    ['nn-mcp-v0.65.0'],
+  )
 
   const atOne = planAutoTags({
     tags: ['nn-mcp-v1.4.2'],
     commitsSinceTag: { ...noChanges, 'nn-mcp': [commit('c1', 'feat(nn-mcp)!: break it')] },
-  });
-  assert.deepStrictEqual(atOne.map((p) => p.tag), ['nn-mcp-v2.0.0']);
-});
+  })
+  assert.deepStrictEqual(
+    atOne.map((p) => p.tag),
+    ['nn-mcp-v2.0.0'],
+  )
+})
 
 test('a non-conventional subject fails the plan instead of publishing a patch', () => {
   // The bug this closes: an unrecognized subject fell through to `patch`, so a wrong version
@@ -291,15 +333,15 @@ test('a non-conventional subject fails the plan instead of publishing a patch', 
         commitsSinceTag: { ...noChanges, skills: [commit('3f2a1b9', 'updated the skill')] },
       }),
     (err) => {
-      assert.strictEqual(err.name, 'NonConventionalCommitError');
-      assert.match(err.message, /3f2a1b9/);
-      assert.match(err.message, /updated the skill/);
-      assert.match(err.message, /accepted types: feat, fix, chore/);
-      assert.match(err.message, /expected subject: type\(scope\)\?!/);
-      return true;
+      assert.strictEqual(err.name, 'NonConventionalCommitError')
+      assert.match(err.message, /3f2a1b9/)
+      assert.match(err.message, /updated the skill/)
+      assert.match(err.message, /accepted types: feat, fix, chore/)
+      assert.match(err.message, /expected subject: type\(scope\)\?!/)
+      return true
     },
-  );
-});
+  )
+})
 
 test('the guard names every offending commit, not just the first', () => {
   assert.throws(
@@ -316,40 +358,40 @@ test('the guard names every offending commit, not just the first', () => {
         },
       }),
     (err) => {
-      assert.strictEqual(err instanceof NonConventionalCommitError, true);
-      assert.match(err.message, /aaaaaaa/);
-      assert.match(err.message, /ccccccc/);
-      assert.doesNotMatch(err.message, /bbbbbbb/);
-      assert.match(err.message, /2 commit\(s\)/);
-      return true;
+      assert.strictEqual(err instanceof NonConventionalCommitError, true)
+      assert.match(err.message, /aaaaaaa/)
+      assert.match(err.message, /ccccccc/)
+      assert.doesNotMatch(err.message, /bbbbbbb/)
+      assert.match(err.message, /2 commit\(s\)/)
+      return true
     },
-  );
-});
+  )
+})
 
 test('a real commit with an unreadable subject fails the plan naming its SHA and subject', () => {
-  const repo = mkdtempSync(join(tmpdir(), 'plan-tags-guard-'));
+  const repo = mkdtempSync(join(tmpdir(), 'plan-tags-guard-'))
   const git = (...args) =>
-    execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-q');
-  git('config', 'user.email', 'plan-tags@example.com');
-  git('config', 'user.name', 'plan-tags');
+    execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  git('init', '-q')
+  git('config', 'user.email', 'plan-tags@example.com')
+  git('config', 'user.name', 'plan-tags')
 
-  mkdirSync(join(repo, 'skills', 'nn-demo'), { recursive: true });
-  writeFileSync(join(repo, 'skills', 'nn-demo', 'SKILL.md'), '# demo\n');
-  git('add', '-A');
-  git('commit', '-qm', 'Add the demo skill');
-  const sha = git('rev-parse', '--short=7', 'HEAD').trim();
+  mkdirSync(join(repo, 'skills', 'nn-demo'), { recursive: true })
+  writeFileSync(join(repo, 'skills', 'nn-demo', 'SKILL.md'), '# demo\n')
+  git('add', '-A')
+  git('commit', '-qm', 'Add the demo skill')
+  const sha = git('rev-parse', '--short=7', 'HEAD').trim()
 
   assert.throws(
     () => planAutoTags(readRepoState(repo)),
     (err) => {
-      assert.strictEqual(err instanceof NonConventionalCommitError, true);
-      assert.match(err.message, new RegExp(sha));
-      assert.match(err.message, /Add the demo skill/);
-      return true;
+      assert.strictEqual(err instanceof NonConventionalCommitError, true)
+      assert.match(err.message, new RegExp(sha))
+      assert.match(err.message, /Add the demo skill/)
+      return true
     },
-  );
-});
+  )
+})
 
 // ── Major holds ────────────────────────────────────────────────────────────────────────────
 // A major is the one irreversible step in the lane. The two that shipped by accident
@@ -380,7 +422,10 @@ test('a 0.x key never trips the hold: bump() spends its minor digit, not the maj
   const plan = [{ key: 'nn-core', version: '0.65.0', tag: 'nn-core-v0.65.0' }]
   const { approved, held, pending } = partitionPlanByApproval(plan)
   assert.strictEqual(pending, false)
-  assert.deepStrictEqual(approved.map((p) => p.tag), ["nn-core-v0.65.0"])
+  assert.deepStrictEqual(
+    approved.map((p) => p.tag),
+    ['nn-core-v0.65.0'],
+  )
   assert.deepStrictEqual(held, [])
 })
 
@@ -388,7 +433,10 @@ test('hold: false releases a major deliberately, leaving nothing pending', () =>
   const plan = [{ key: 'nn-mcp', version: '1.0.0', tag: 'nn-mcp-v1.0.0' }]
   const { approved, held, pending } = partitionPlanByApproval(plan, { hold: false })
   assert.strictEqual(pending, false)
-  assert.deepStrictEqual(approved.map((p) => p.tag), ['nn-mcp-v1.0.0'])
+  assert.deepStrictEqual(
+    approved.map((p) => p.tag),
+    ['nn-mcp-v1.0.0'],
+  )
   assert.deepStrictEqual(held, [])
 })
 
@@ -423,12 +471,12 @@ test('the CLI writes tags and pending_major to GITHUB_OUTPUT, and exits 0 on a h
   git('add', '.')
   git('commit', '-q', '-m', 'feat(skills)!: break it')
 
-  const run = execFileSync(process.execPath, [join(__dirname, "plan-auto-tags.js")], {
+  const run = execFileSync(process.execPath, [join(__dirname, 'plan-auto-tags.js')], {
     cwd: repo,
     encoding: 'utf8',
     env: { ...process.env, GITHUB_OUTPUT: outFile, RELEASE_ALLOW_MAJOR: '' },
   })
-  const written = require("node:fs").readFileSync(outFile, "utf8")
+  const written = require('node:fs').readFileSync(outFile, 'utf8')
   assert.match(run, /^\[\]\s*$/m, 'the held major must not appear in tags')
   assert.match(written, /^tags=\[\]$/m)
   assert.match(written, /^pending_major=true$/m)

@@ -4,8 +4,21 @@ import { hashParsedElement } from '../../src/console/element-hash.js'
 import type { ChangeItem } from '../../src/changeset/types.js'
 import type { ParsedKnowledge } from '../../src/types/index.js'
 
-function createMockModel(slug: string, elementsMap: Record<string, Record<string, unknown>>): ParsedKnowledge {
-  const elements = new Map<string, Array<{ type: string; name: string; slug?: string; fields: Record<string, unknown>; markers: Record<string, unknown>; description?: string }>>()
+function createMockModel(
+  slug: string,
+  elementsMap: Record<string, Record<string, unknown>>,
+): ParsedKnowledge {
+  const elements = new Map<
+    string,
+    Array<{
+      type: string
+      name: string
+      slug?: string
+      fields: Record<string, unknown>
+      markers: Record<string, unknown>
+      description?: string
+    }>
+  >()
   const list = Object.entries(elementsMap).map(([name, fields]) => ({
     type: 'concept',
     name,
@@ -36,7 +49,17 @@ function createMockMultiConceptModel(
   slug: string,
   conceptMap: Record<string, Record<string, Record<string, unknown>>>,
 ): ParsedKnowledge {
-  const elements = new Map<string, Array<{ type: string; name: string; slug?: string; fields: Record<string, unknown>; markers: Record<string, unknown>; description?: string }>>()
+  const elements = new Map<
+    string,
+    Array<{
+      type: string
+      name: string
+      slug?: string
+      fields: Record<string, unknown>
+      markers: Record<string, unknown>
+      description?: string
+    }>
+  >()
   for (const [conceptName, elMap] of Object.entries(conceptMap)) {
     const list = Object.entries(elMap).map(([name, fields]) => ({
       type: conceptName,
@@ -157,9 +180,7 @@ describe('2D: Conflict Partitioning Coordinator (partitionChangeset)', () => {
       },
     ]
 
-    const refConflicts = new Map<string, string>([
-      ['del1', 'REFERENCED_BY: client@app&depends_on'],
-    ])
+    const refConflicts = new Map<string, string>([['del1', 'REFERENCED_BY: client@app&depends_on']])
 
     const result = await partitionChangeset(
       changes,

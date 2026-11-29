@@ -10,14 +10,22 @@ import type { ScopeNode } from './types.js'
  */
 const DOC = 'docs/plan_NN.md'
 
-const el = (concept: string, title: string, fields: ScopeElement['fields'] = {}, slug?: string): ScopeElement => ({
+const el = (
+  concept: string,
+  title: string,
+  fields: ScopeElement['fields'] = {},
+  slug?: string,
+): ScopeElement => ({
   concept,
   title,
   slug: slug ?? title.toLowerCase().replace(/\s+/g, '-'),
   fields,
 })
 
-const source = (elements: ScopeElement[], overrides: Partial<ElementSource> = {}): ElementSource => ({
+const source = (
+  elements: ScopeElement[],
+  overrides: Partial<ElementSource> = {},
+): ElementSource => ({
   doc: DOC,
   decls: [{ concept: 'Outer' }, { concept: 'Inner' }],
   elements,
@@ -51,19 +59,30 @@ describe('elementChain: nodes', () => {
       el('Outer', 'Second'),
       el('Inner', 'Late'),
     ])
-    expect(chainOf(src, 'Inner', 'early').map((n) => n.id)).toEqual([`${DOC}#Outer/first`, `${DOC}#Inner/early`])
-    expect(chainOf(src, 'Inner', 'late').map((n) => n.id)).toEqual([`${DOC}#Outer/second`, `${DOC}#Inner/late`])
+    expect(chainOf(src, 'Inner', 'early').map((n) => n.id)).toEqual([
+      `${DOC}#Outer/first`,
+      `${DOC}#Inner/early`,
+    ])
+    expect(chainOf(src, 'Inner', 'late').map((n) => n.id)).toEqual([
+      `${DOC}#Outer/second`,
+      `${DOC}#Inner/late`,
+    ])
   })
 
   it('an unlisted concept is neither a node nor a parent', () => {
     const src = source([el('Outer', 'One'), el('Inner', 'Mid'), el('Leaf', 'Deep')])
-    expect(chainOf(src, 'Inner', 'mid').map((n) => n.kind)).toEqual(['element:Outer', 'element:Inner'])
+    expect(chainOf(src, 'Inner', 'mid').map((n) => n.kind)).toEqual([
+      'element:Outer',
+      'element:Inner',
+    ])
     const r = elementChain(src, { concept: 'Leaf', slug: 'deep' })
     expect(r).toMatchObject({ ok: false, code: 'UNKNOWN_ELEMENT' })
   })
 
   it('values are the element fields, without slug and isolate', () => {
-    const src = source([el('Outer', 'One', { colour: 'red', size: 3, slug: 'one', isolate: false })])
+    const src = source([
+      el('Outer', 'One', { colour: 'red', size: 3, slug: 'one', isolate: false }),
+    ])
     const [node] = chainOf(src, 'Outer', 'one')
     expect(node.values).toEqual({ colour: 'red', size: 3 })
     expect(Object.hasOwn(node.values, 'slug')).toBe(false)
@@ -84,20 +103,36 @@ describe('elementChain: isolate', () => {
 })
 
 describe('elementChain: parent address', () => {
-  const withRef = (ref: ElementSource['elements'][number]['fields'][string] | undefined, extra: ScopeElement[] = []) =>
-    source([el('Inner', 'Early', ref === undefined ? {} : { outer_ref: ref }), el('Outer', 'Target'), ...extra], {
-      decls: [{ concept: 'Outer' }, { concept: 'Inner', parent: 'outer_ref' }],
-    })
+  const withRef = (
+    ref: ElementSource['elements'][number]['fields'][string] | undefined,
+    extra: ScopeElement[] = [],
+  ) =>
+    source(
+      [
+        el('Inner', 'Early', ref === undefined ? {} : { outer_ref: ref }),
+        el('Outer', 'Target'),
+        ...extra,
+      ],
+      {
+        decls: [{ concept: 'Outer' }, { concept: 'Inner', parent: 'outer_ref' }],
+      },
+    )
 
   it('resolves an @slug address whatever the document order', () => {
     const src = withRef('@target')
-    expect(chainOf(src, 'Inner', 'early').map((n) => n.id)).toEqual([`${DOC}#Outer/target`, `${DOC}#Inner/early`])
+    expect(chainOf(src, 'Inner', 'early').map((n) => n.id)).toEqual([
+      `${DOC}#Outer/target`,
+      `${DOC}#Inner/early`,
+    ])
   })
 
   it('an address names the parent even when a nearer outer element exists', () => {
-    const src = source([el('Outer', 'Far'), el('Outer', 'Near'), el('Inner', 'Leaf', { outer_ref: '@far' })], {
-      decls: [{ concept: 'Outer' }, { concept: 'Inner', parent: 'outer_ref' }],
-    })
+    const src = source(
+      [el('Outer', 'Far'), el('Outer', 'Near'), el('Inner', 'Leaf', { outer_ref: '@far' })],
+      {
+        decls: [{ concept: 'Outer' }, { concept: 'Inner', parent: 'outer_ref' }],
+      },
+    )
     expect(chainOf(src, 'Inner', 'leaf')[0].id).toBe(`${DOC}#Outer/far`)
   })
 
@@ -138,7 +173,9 @@ describe('elementChain: declarations and targets', () => {
   })
 
   it('a malformed declaration list is INVALID_SCOPE_DECLARATION', () => {
-    const dup = source([el('Outer', 'One')], { decls: [{ concept: 'Outer' }, { concept: 'Outer' }] })
+    const dup = source([el('Outer', 'One')], {
+      decls: [{ concept: 'Outer' }, { concept: 'Outer' }],
+    })
     expect(elementChain(dup, { concept: 'Outer', slug: 'one' })).toMatchObject({
       ok: false,
       code: 'INVALID_SCOPE_DECLARATION',
@@ -152,7 +189,10 @@ describe('elementChain: declarations and targets', () => {
 
   it('a target that matches no element is UNKNOWN_ELEMENT', () => {
     const src = source([el('Outer', 'One')])
-    expect(elementChain(src, { concept: 'Outer', slug: 'nope' })).toMatchObject({ ok: false, code: 'UNKNOWN_ELEMENT' })
+    expect(elementChain(src, { concept: 'Outer', slug: 'nope' })).toMatchObject({
+      ok: false,
+      code: 'UNKNOWN_ELEMENT',
+    })
   })
 
   it('a slug shared by two elements of the concept is AMBIGUOUS_ELEMENT', () => {
@@ -164,7 +204,10 @@ describe('elementChain: declarations and targets', () => {
   })
 
   it('is deterministic and JSON-safe, and does not mutate its input', () => {
-    const src = source([el('Outer', 'One', { colour: 'red', tags: ['a', 'b'] }), el('Inner', 'Leaf')])
+    const src = source([
+      el('Outer', 'One', { colour: 'red', tags: ['a', 'b'] }),
+      el('Inner', 'Leaf'),
+    ])
     const before = JSON.stringify(src)
     const a = elementChain(src, { concept: 'Inner', slug: 'leaf' })
     const b = elementChain(src, { concept: 'Inner', slug: 'leaf' })
@@ -184,9 +227,18 @@ describe('element nodes in the fold', () => {
     isolate,
     values,
   })
-  const floor: ScopeNode = { id: 'bluepriNNt:demo', kind: 'floor', doc: 'defaults_NN.md', isolate: false, values: { level: 'floor' } }
+  const floor: ScopeNode = {
+    id: 'bluepriNNt:demo',
+    kind: 'floor',
+    doc: 'defaults_NN.md',
+    isolate: false,
+    values: { level: 'floor' },
+  }
 
-  const src = source([el('Outer', 'One', { level: 'outer' }), el('Inner', 'Leaf', { level: 'inner' })])
+  const src = source([
+    el('Outer', 'One', { level: 'outer' }),
+    el('Inner', 'Leaf', { level: 'inner' }),
+  ])
 
   it('the innermost element wins and the folder scope it displaces is reported', () => {
     const folderNodes = [folder('', { level: 'root' }), folder('group', { level: 'group' })]
@@ -195,12 +247,21 @@ describe('element nodes in the fold', () => {
     if (!r.ok) throw new Error(r.code)
     expect(r.value).toBe('inner')
     expect(r.explain.winner).toEqual({ scope: `${DOC}#Inner/leaf`, doc: DOC })
-    expect(r.explain.overridden.map((c) => c.scope)).toEqual([`${DOC}#Outer/one`, 'group', '', 'bluepriNNt:demo'])
+    expect(r.explain.overridden.map((c) => c.scope)).toEqual([
+      `${DOC}#Outer/one`,
+      'group',
+      '',
+      'bluepriNNt:demo',
+    ])
   })
 
   it('an element without the key inherits it from the folder scope that has it', () => {
     const plain = source([el('Outer', 'One'), el('Inner', 'Leaf')])
-    const nodes = [folder('', { level: 'root' }), folder('group', { level: 'group' }), ...chainOf(plain, 'Inner', 'leaf')]
+    const nodes = [
+      folder('', { level: 'root' }),
+      folder('group', { level: 'group' }),
+      ...chainOf(plain, 'Inner', 'leaf'),
+    ]
     const r = resolve({ floor, nodes }, 'level', 'override')
     if (!r.ok) throw new Error(r.code)
     expect(r.value).toBe('group')
@@ -209,7 +270,11 @@ describe('element nodes in the fold', () => {
 
   it('an isolated element hides the folder nodes but not the floor', () => {
     const iso = source([el('Outer', 'One', { isolate: true }), el('Inner', 'Leaf')])
-    const nodes = [folder('', { level: 'root', only_root: 'x' }), folder('group', { level: 'group' }), ...chainOf(iso, 'Inner', 'leaf')]
+    const nodes = [
+      folder('', { level: 'root', only_root: 'x' }),
+      folder('group', { level: 'group' }),
+      ...chainOf(iso, 'Inner', 'leaf'),
+    ]
     const hidden = resolve({ floor, nodes }, 'only_root', 'override')
     if (!hidden.ok) throw new Error(hidden.code)
     expect(hidden.present).toBe(false)

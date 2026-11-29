@@ -108,7 +108,11 @@ async function writeDomain(root) {
   await mkdir(join(root, 'sources'), { recursive: true })
   await writeFile(join(root, 'models', 'business_V_1-0-0_NN.md'), MODEL, 'utf-8')
   await writeFile(join(root, 'changes', 'dom_prov_1_changes_NN.md'), CHANGES, 'utf-8')
-  await writeFile(join(root, 'sources', 'brief.md'), `# Brief\n\n## Overview\n${'Enterprise context. '.repeat(80)}\n`, 'utf-8')
+  await writeFile(
+    join(root, 'sources', 'brief.md'),
+    `# Brief\n\n## Overview\n${'Enterprise context. '.repeat(80)}\n`,
+    'utf-8',
+  )
 }
 
 describe('an exported payload keeps history and drops provenance (b12)', () => {
@@ -140,7 +144,11 @@ describe('an exported payload keeps history and drops provenance (b12)', () => {
       'every recorded change ships on the element, for the Changes tab',
     )
     assert.equal(el.history[0].notes, 'Moved the summary to the applied value.')
-    assert.equal(slot.elements.find((e) => e.slug === 'startup').history, undefined, 'an unchanged element carries none')
+    assert.equal(
+      slot.elements.find((e) => e.slug === 'startup').history,
+      undefined,
+      'an unchanged element carries none',
+    )
   })
 
   it('attaches no per-element provenance map', () => {
@@ -152,7 +160,11 @@ describe('an exported payload keeps history and drops provenance (b12)', () => {
       )
     }
     // This domain declares no matrix, so no other producer can put the key back.
-    assert.equal(island.includes('"provenance"'), false, 'the model slot carries no provenance key at all')
+    assert.equal(
+      island.includes('"provenance"'),
+      false,
+      'the model slot carries no provenance key at all',
+    )
   })
 
   it('renders the Changes tab from the exported history', () => {
@@ -172,9 +184,19 @@ describe('an exported payload keeps history and drops provenance (b12)', () => {
     tab.dispatchEvent(new window.Event('click', { bubbles: true }))
 
     const panel = modal.querySelector('[data-tab="history"]')
-    const sheets = [...panel.querySelectorAll('[data-nn-change-sheet]')].map((n) => n.getAttribute('data-change-id'))
-    assert.deepEqual(sheets, el.history.map((h) => h.id), 'one change sheet per exported history entry')
-    assert.equal(panel.querySelectorAll('.nn-history-empty').length, 0, 'the panel is not the empty state')
+    const sheets = [...panel.querySelectorAll('[data-nn-change-sheet]')].map((n) =>
+      n.getAttribute('data-change-id'),
+    )
+    assert.deepEqual(
+      sheets,
+      el.history.map((h) => h.id),
+      'one change sheet per exported history entry',
+    )
+    assert.equal(
+      panel.querySelectorAll('.nn-history-empty').length,
+      0,
+      'the panel is not the empty state',
+    )
   })
 
   it('renders the per-field value history from the exported history', () => {
@@ -193,7 +215,11 @@ describe('an exported payload keeps history and drops provenance (b12)', () => {
       'a field modal lists the change that touched that field',
     )
     const other = open('budget').querySelector('[data-tab="history"]')
-    assert.equal(other.querySelectorAll('[data-nn-change-sheet]').length, 0, 'a field with no change lists none')
+    assert.equal(
+      other.querySelectorAll('[data-nn-change-sheet]').length,
+      0,
+      'a field with no change lists none',
+    )
     assert.equal(
       other.querySelector('.nn-history-empty')?.textContent,
       'No recorded changes for this field.',
@@ -265,7 +291,10 @@ notes:: "Budget revision ${i + 1} recorded so the per-element history has real w
       if (!Array.isArray(el.history)) continue
       assert.ok(el.history.length <= 12, `${el.name}: history is capped at 12`)
       if (el.historyTotal !== undefined) {
-        assert.ok(el.historyTotal >= el.history.length, `${el.name}: historyTotal covers the kept hops`)
+        assert.ok(
+          el.historyTotal >= el.history.length,
+          `${el.name}: historyTotal covers the kept hops`,
+        )
       }
     }
 
@@ -303,7 +332,9 @@ notes:: "Budget revision ${i + 1} recorded so the per-element history has real w
     assert.match(degraded.stderr, new RegExp(`exported degraded \\(strip-citations\\+history\\)`))
     assert.match(degraded.stderr, /the history of \d+ elements/)
 
-    const written = JSON.parse(modelIsland(await readFile(join(root, 'domaiNN_console.html'), 'utf-8')))
+    const written = JSON.parse(
+      modelIsland(await readFile(join(root, 'domaiNN_console.html'), 'utf-8')),
+    )
     const el = written.elements.find((e) => e.slug === 'enterprise')
     assert.ok(el, 'the element is still in the payload')
     assert.equal(el.citations, undefined, 'the resolved citations are the first thing dropped')
@@ -390,7 +421,11 @@ describe('an exported payload ships no matrix provenance (b17)', () => {
   it('carries the cell value and no per-cell provenance map', () => {
     const matrix = slot.matrices.find((m) => m.name === 'Impact Matrix')
     assert.ok(matrix, 'the matrix is embedded')
-    assert.equal(matrix.cells.Enterprise.Startup, 'high', 'the cell keeps the value the Matrices view renders')
+    assert.equal(
+      matrix.cells.Enterprise.Startup,
+      'high',
+      'the cell keeps the value the Matrices view renders',
+    )
     assert.equal(
       Object.prototype.hasOwnProperty.call(matrix, 'provenance'),
       false,
@@ -403,7 +438,11 @@ describe('an exported payload ships no matrix provenance (b17)', () => {
     )
     // This domain DOES hold a matrix with an applied cell change, so the byte-level
     // check is real: no producer can put the key back unnoticed.
-    assert.equal(island.includes('"provenance"'), false, 'the model slot carries no provenance key at all')
+    assert.equal(
+      island.includes('"provenance"'),
+      false,
+      'the model slot carries no provenance key at all',
+    )
   })
 })
 

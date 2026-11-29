@@ -39,10 +39,7 @@ export interface SourceResolution {
  * whether the file exists and, when cheap to compute, its heading slugs and/or
  * raw content (content unlocks row/column/field checks and precise `@` suggestions).
  */
-export type SourceResolver = (
-  refPath: string,
-  referringPath?: string,
-) => SourceResolution | null
+export type SourceResolver = (refPath: string, referringPath?: string) => SourceResolution | null
 
 export interface CitationSite {
   value: string
@@ -366,7 +363,16 @@ function validateUnitPointer(
       validateElementUnit(ref, unit.slug, subunits, resolved, path, diagnostics, site)
       return
     case 'matrix':
-      validateMatrixUnit(ref, unit.matrixSlug, unit.rowSlug, unit.colSlug, resolved, path, diagnostics, site)
+      validateMatrixUnit(
+        ref,
+        unit.matrixSlug,
+        unit.rowSlug,
+        unit.colSlug,
+        resolved,
+        path,
+        diagnostics,
+        site,
+      )
       return
     default:
       return assertNever(unit, 'knowledge unit kind')

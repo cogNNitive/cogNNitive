@@ -138,18 +138,26 @@ export function parseAddress(input: string): Address | AddressError {
       ? removedForm(raw, 'title-qualified reference', '[[Title :: Name]]')
       : removedForm(raw, 'wikilink reference', '[[Name]]')
   }
-  if (raw.includes(' :: ')) return removedForm(raw, 'title-qualified reference', '[[Title :: Name]]')
+  if (raw.includes(' :: '))
+    return removedForm(raw, 'title-qualified reference', '[[Title :: Name]]')
 
-  if (URL_RE.test(raw) || raw.startsWith('/') || raw.startsWith('\\') || WINDOWS_ABSOLUTE_RE.test(raw)) {
+  if (
+    URL_RE.test(raw) ||
+    raw.startsWith('/') ||
+    raw.startsWith('\\') ||
+    WINDOWS_ABSOLUTE_RE.test(raw)
+  ) {
     return malformed(raw, 'a model address (URLs and absolute paths are not addresses)')
   }
-  if (LINE_ANCHOR_RE.test(raw)) return malformed(raw, 'a model address (line anchors are not addresses)')
+  if (LINE_ANCHOR_RE.test(raw))
+    return malformed(raw, 'a model address (line anchors are not addresses)')
 
   const at = raw.indexOf('@')
   const modelPart = at === -1 ? raw : raw.slice(0, at)
   const rest = at === -1 ? null : raw.slice(at + 1)
 
-  if (modelPart.includes('\\')) return malformed(modelPart, 'a model id (path separators are not allowed)')
+  if (modelPart.includes('\\'))
+    return malformed(modelPart, 'a model id (path separators are not allowed)')
   if (modelPart.split('/').includes('..')) return malformed('..', 'a model-id segment')
 
   if (SOURCE_EXTENSION_RE.test(modelPart)) return parseSourceClass(modelPart, raw)

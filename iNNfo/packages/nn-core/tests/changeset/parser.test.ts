@@ -356,7 +356,12 @@ describe('move_model (distributed-storage S6b)', () => {
         status: 'proposed',
       },
       changes: [
-        { id: 'c-01', op: 'move_model', target: 'villabotijos-today/intro', to: 'villabotijos-today/welcome' },
+        {
+          id: 'c-01',
+          op: 'move_model',
+          target: 'villabotijos-today/intro',
+          to: 'villabotijos-today/welcome',
+        },
       ],
     }
     doc.frontmatter.proposal_sha = computeProposalSha(doc.changes)
@@ -411,7 +416,12 @@ describe('remove_model (recorded model removal)', () => {
         status: 'proposed',
       },
       changes: [
-        { id: 'c-01', op: 'remove_model', target: 'villabotijos-today/intro', evidence: 'decision' },
+        {
+          id: 'c-01',
+          op: 'remove_model',
+          target: 'villabotijos-today/intro',
+          evidence: 'decision',
+        },
       ],
     }
     doc.frontmatter.proposal_sha = computeProposalSha(doc.changes)
@@ -429,7 +439,12 @@ describe('remove_model (recorded model removal)', () => {
   })
 
   it('rejects a remove_model that carries an element payload or a destination', () => {
-    for (const extra of ['to:: somewhere/else', 'from:: villabotijos-today/intro@intro', 'name:: Intro', 'slug:: intro']) {
+    for (const extra of [
+      'to:: somewhere/else',
+      'from:: villabotijos-today/intro@intro',
+      'name:: Intro',
+      'slug:: intro',
+    ]) {
       const body = `${header}## NN Change: c-01\nop:: remove_model\ntarget:: villabotijos-today/intro\n${extra}\nevidence:: decision\n`
       expect(() => parseChangeset(body), extra).toThrow(/remove_model/)
     }

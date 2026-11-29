@@ -20,13 +20,9 @@ export {
 export { parseAddress, formatAddress, isAddressError } from './address/index.js'
 export { versionSkew } from './domain/skew.js'
 
-export {
-  createFsSourceResolver,
-} from './console/fs-source-resolver.js'
+export { createFsSourceResolver } from './console/fs-source-resolver.js'
 
-export {
-  validateCitations,
-} from './validator/workspaceSources.js'
+export { validateCitations } from './validator/workspaceSources.js'
 
 export {
   projectLineage,
@@ -41,9 +37,7 @@ export {
   type LineageView,
 } from './lineage/project.js'
 
-export {
-  readLineageSnapshot,
-} from './lineage/fs-snapshot.js'
+export { readLineageSnapshot } from './lineage/fs-snapshot.js'
 
 export { buildChangeLog } from './changelog/load.js'
 export { isRegenerableView } from './naming/contract.js'
@@ -54,6 +48,11 @@ export * from './writeOnce/index.js'
 
 export * from './cognitivize/index.js'
 
-export { readSynchronizations, refreshSynchronization, removeOrphanMirrors, SOURCES_CATALOG_FILE } from './sync/index.js'
+export {
+  readSynchronizations,
+  refreshSynchronization,
+  removeOrphanMirrors,
+  SOURCES_CATALOG_FILE,
+} from './sync/index.js'
 
 export { resolveJsonPointer, isJsonPointer } from './jsonPointer.js'

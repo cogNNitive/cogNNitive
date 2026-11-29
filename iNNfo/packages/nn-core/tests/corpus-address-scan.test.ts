@@ -92,7 +92,16 @@ function wikilinkTypedFields(text: string): TypedField[] {
  */
 const INTENTIONAL_DANGLING = new Map<string, string>([
   [
-    join('iNNfo', 'packages', 'nn-core', 'tests', 'fixtures', 'programas-golden', 'kNNowledge', 'tutorias_NN.md'),
+    join(
+      'iNNfo',
+      'packages',
+      'nn-core',
+      'tests',
+      'fixtures',
+      'programas-golden',
+      'kNNowledge',
+      'tutorias_NN.md',
+    ),
     'programa-fantasma', // scope/elements.spec.ts: UNKNOWN_PARENT_ELEMENT
   ],
 ])
@@ -158,7 +167,10 @@ describe('corpus scan: every shipped sample and fixture model uses addresses (S7
       const name = file.split(sep).pop() ?? ''
       if (/_scope_NN\.md$/.test(name)) return true
       // `<slug>_coNNtent_<series>_NN.md` carried the series name in the instance stem.
-      return /_coNNtent_[a-z0-9][a-z0-9-]*_NN\.md$/.test(name) && !/^[a-z0-9-]+_coNNtent_NN\.md$/.test(name)
+      return (
+        /_coNNtent_[a-z0-9][a-z0-9-]*_NN\.md$/.test(name) &&
+        !/^[a-z0-9-]+_coNNtent_NN\.md$/.test(name)
+      )
     })
     expect(retired.map((f) => relative(REPO_ROOT, f))).toEqual([])
   })

@@ -44,7 +44,11 @@ describe('4.2: update_matrix_cell honours the declared matrix values', () => {
     } as BlueprintSchema
   }
 
-  const update = (model: ReturnType<typeof parseKnowledge>, value: string, schema?: BlueprintSchema) =>
+  const update = (
+    model: ReturnType<typeof parseKnowledge>,
+    value: string,
+    schema?: BlueprintSchema,
+  ) =>
     applyMutation(
       model,
       'update_matrix_cell',
@@ -54,18 +58,30 @@ describe('4.2: update_matrix_cell honours the declared matrix values', () => {
 
   it('rejects a value the blueprint does not declare', () => {
     const model = parseKnowledge(MODEL_WITH_MATRIX)
-    const result = update(model, 'Made Up Synergy', swotSchema(['High Synergy', 'Moderate Synergy']))
+    const result = update(
+      model,
+      'Made Up Synergy',
+      swotSchema(['High Synergy', 'Moderate Synergy']),
+    )
     expect(result.success).toBe(false)
     expect(result.errors?.[0]?.message).toContain('not declared by matrix "SWOT Matrix"')
     expect(result.errors?.[0]?.message).toContain('"High Synergy"')
-    expect(model.matrices[0].cells.find((c) => c.col === 'Market Expansion')?.value).toBe('High Synergy')
+    expect(model.matrices[0].cells.find((c) => c.col === 'Market Expansion')?.value).toBe(
+      'High Synergy',
+    )
   })
 
   it('accepts a declared value, case-insensitively', () => {
     const model = parseKnowledge(MODEL_WITH_MATRIX)
-    const result = update(model, 'moderate synergy', swotSchema(['High Synergy', 'Moderate Synergy']))
+    const result = update(
+      model,
+      'moderate synergy',
+      swotSchema(['High Synergy', 'Moderate Synergy']),
+    )
     expect(result.success).toBe(true)
-    expect(model.matrices[0].cells.find((c) => c.col === 'Market Expansion')?.value).toBe('moderate synergy')
+    expect(model.matrices[0].cells.find((c) => c.col === 'Market Expansion')?.value).toBe(
+      'moderate synergy',
+    )
   })
 
   it('always accepts the two empty-cell conventions', () => {

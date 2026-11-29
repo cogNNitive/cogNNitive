@@ -39,7 +39,8 @@ title: "Test"
     const diagsScale = validateBlueprintAgainstMetaschema(bpScale, iNNfo)
     expect(
       diagsScale.some(
-        (d) => d.severity === 'error' && d.message.includes('scale') && d.message.includes('number'),
+        (d) =>
+          d.severity === 'error' && d.message.includes('scale') && d.message.includes('number'),
       ),
     ).toBe(true)
 
@@ -54,11 +55,9 @@ title: "Test"
   widget:: boolean
 `
     const diagsBool = validateBlueprintAgainstMetaschema(bpBool, iNNfo)
-    expect(
-      diagsBool.some(
-        (d) => d.severity === 'error' && d.message.includes('boolean'),
-      ),
-    ).toBe(true)
+    expect(diagsBool.some((d) => d.severity === 'error' && d.message.includes('boolean'))).toBe(
+      true,
+    )
 
     // cycle on non-select or multi-valued or no options
     const bpCycle = `---
@@ -73,11 +72,7 @@ title: "Test"
   options:: [a, b]
 `
     const diagsCycle = validateBlueprintAgainstMetaschema(bpCycle, iNNfo)
-    expect(
-      diagsCycle.some(
-        (d) => d.severity === 'error' && d.message.includes('cycle'),
-      ),
-    ).toBe(true)
+    expect(diagsCycle.some((d) => d.severity === 'error' && d.message.includes('cycle'))).toBe(true)
 
     // set on non-multi select
     const bpSet = `---
@@ -91,11 +86,7 @@ title: "Test"
   widget:: set
 `
     const diagsSet = validateBlueprintAgainstMetaschema(bpSet, iNNfo)
-    expect(
-      diagsSet.some(
-        (d) => d.severity === 'error' && d.message.includes('set'),
-      ),
-    ).toBe(true)
+    expect(diagsSet.some((d) => d.severity === 'error' && d.message.includes('set'))).toBe(true)
   })
 
   it('reports unknown widget_config key as ERROR', () => {
@@ -110,9 +101,7 @@ title: "Test"
   widget_config:: {"min":0,"max":100,"step":5,"unknown_key":"bad"}
 `
     const diags = validateBlueprintAgainstMetaschema(blueprint, iNNfo)
-    const err = diags.find(
-      (d) => d.severity === 'error' && d.message.includes('unknown_key'),
-    )
+    const err = diags.find((d) => d.severity === 'error' && d.message.includes('unknown_key'))
     expect(err).toBeDefined()
   })
 
@@ -128,11 +117,7 @@ title: "Test"
   widget_config:: {"max":100}
 `
     const diagsMin = validateBlueprintAgainstMetaschema(bpMissingMin, iNNfo)
-    expect(
-      diagsMin.some(
-        (d) => d.severity === 'error' && d.message.includes('min'),
-      ),
-    ).toBe(true)
+    expect(diagsMin.some((d) => d.severity === 'error' && d.message.includes('min'))).toBe(true)
 
     const bpBadRange = `---
 title: "Test"

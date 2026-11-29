@@ -15,7 +15,21 @@ import { join } from 'node:path'
 import { bootConsole, nnConsole, consoleDir } from './helpers/console-boot.mjs'
 
 const VIEW_FILE = join(consoleDir, '..', 'coNNtent', 'assets', 'console-view-conntent.js')
-const FIELD_DEFINITIONS = JSON.parse(readFileSync(join(consoleDir, '..', 'coNNtent', 'skills', 'nn-conntent', 'scripts', 'lib', 'field-registry.generated.json'), 'utf8')).fields
+const FIELD_DEFINITIONS = JSON.parse(
+  readFileSync(
+    join(
+      consoleDir,
+      '..',
+      'coNNtent',
+      'skills',
+      'nn-conntent',
+      'scripts',
+      'lib',
+      'field-registry.generated.json',
+    ),
+    'utf8',
+  ),
+).fields
 
 const HASH = 'a'.repeat(64)
 const PREVIEW_HASH = 'b'.repeat(64)
@@ -23,7 +37,15 @@ const PREVIEW_HASH = 'b'.repeat(64)
 const MODEL = {
   meta: { title: 'Probe', modelId: 'e_probe', changesBlueprintVersion: 'V_0-8-1' },
   elements: [
-    { id: 'e_probe@v', concept: 'Video', name: 'Probe Episode', slug: 'v', modelId: 'e_probe', fields: {}, hash: 'fedcba9876543210' },
+    {
+      id: 'e_probe@v',
+      concept: 'Video',
+      name: 'Probe Episode',
+      slug: 'v',
+      modelId: 'e_probe',
+      fields: {},
+      hash: 'fedcba9876543210',
+    },
     {
       id: 'e_probe@one',
       concept: 'Scene',
@@ -71,7 +93,10 @@ const VIEW_DATA = {
                 previewHash: PREVIEW_HASH,
                 stale: true,
                 planHash: HASH,
-                fields: { voice: { value: 'series-voice', source: 'series' }, transition: { value: 'fade', source: 'domain' } },
+                fields: {
+                  voice: { value: 'series-voice', source: 'series' },
+                  transition: { value: 'fade', source: 'domain' },
+                },
                 sources: [
                   { name: 'voice', source: 'series', value: 'series-voice', type: 'string' },
                   { name: 'transition', source: 'domain', value: 'fade', type: 'select' },
@@ -79,7 +104,14 @@ const VIEW_DATA = {
                 still: 'series/s/episodes/e/media/one.png',
                 audio: '.cognnitive/cache/video/tts/one.mp3',
                 layers: [
-                  { slug: 'one-bg', type: 'media', style: '', text: '', asset: 'media/one.png', assetKind: 'image' },
+                  {
+                    slug: 'one-bg',
+                    type: 'media',
+                    style: '',
+                    text: '',
+                    asset: 'media/one.png',
+                    assetKind: 'image',
+                  },
                 ],
                 gates: [{ gate: 'script', scene: 'one', state: 'open' }],
               },
@@ -107,7 +139,9 @@ const VIEW_DATA = {
       },
     ],
   },
-  pending: [{ series: 's', episode: 'e', gate: 'script', scene: 'one', state: 'open', notes: null }],
+  pending: [
+    { series: 's', episode: 'e', gate: 'script', scene: 'one', state: 'open', notes: null },
+  ],
 }
 
 function bootConntent({ viewData = VIEW_DATA, model = MODEL } = {}) {
@@ -166,15 +200,31 @@ test('a scene card shows its still, audio, layers and field origins', () => {
   const thumb = scene.querySelector('[data-nn-media-open]')
   assert.ok(thumb, 'the media thumbnail opens the lightbox')
   assert.equal(thumb.querySelector('img').getAttribute('src'), 'series/s/episodes/e/media/one.png')
-  assert.equal(scene.querySelector('[data-nn-narration-audio]').getAttribute('src'), '.cognnitive/cache/video/tts/one.mp3')
+  assert.equal(
+    scene.querySelector('[data-nn-narration-audio]').getAttribute('src'),
+    '.cognnitive/cache/video/tts/one.mp3',
+  )
   assert.match(scene.querySelector('[data-nn-layer="one-bg"]').textContent, /media/)
   const voiceSource = scene.querySelector('[data-nn-settings="Scene"] [data-nn-setting="voice"]')
   assert.ok(voiceSource, 'the inherited voice is listed')
   assert.match(voiceSource.textContent, /series-voice/, 'the inherited value is shown')
-  const transitionSource = scene.querySelector('[data-nn-settings="Scene"] [data-nn-setting="transition"]')
-  assert.ok(transitionSource.querySelector('.nn-field-select'), 'a select value renders with the select widget')
-  assert.equal(transitionSource.querySelector('[data-nn-source-from="domain"]').textContent, 'Domain', 'the origin badge is visible')
-  assert.match(transitionSource.textContent, /transition/, 'the field name is not replaced by the origin')
+  const transitionSource = scene.querySelector(
+    '[data-nn-settings="Scene"] [data-nn-setting="transition"]',
+  )
+  assert.ok(
+    transitionSource.querySelector('.nn-field-select'),
+    'a select value renders with the select widget',
+  )
+  assert.equal(
+    transitionSource.querySelector('[data-nn-source-from="domain"]').textContent,
+    'Domain',
+    'the origin badge is visible',
+  )
+  assert.match(
+    transitionSource.textContent,
+    /transition/,
+    'the field name is not replaced by the origin',
+  )
   assert.ok(scene.querySelector('[data-nn-edit-setting="kind"]'), 'local fields are editable too')
 })
 
@@ -214,7 +264,11 @@ test('an approved scene offers no approve control', () => {
   viewData.pending = []
   const { document } = bootConntent({ viewData })
   const card = document.querySelector('[data-nn-scene="one"]')
-  assert.equal(card.querySelector('[data-nn-verdict="approved"]'), null, 'no approve on an approved scene')
+  assert.equal(
+    card.querySelector('[data-nn-verdict="approved"]'),
+    null,
+    'no approve on an approved scene',
+  )
   assert.match(card.textContent, /Approved for script/)
 })
 
@@ -224,11 +278,19 @@ test('the episode shows gate state, field source and deliveries', () => {
   assert.ok(card.querySelector('[data-nn-gate-state="open"]'), 'the gate state is visible')
   const voice = card.querySelector('[data-nn-settings="Video"] [data-nn-setting="voice"]')
   assert.match(voice.textContent, /episode-voice/)
-  assert.match(voice.textContent, /Episode/, 'episode configuration does not borrow the first scene')
+  assert.match(
+    voice.textContent,
+    /Episode/,
+    'episode configuration does not borrow the first scene',
+  )
   const v1 = card.querySelector('[data-nn-delivery="v1"]')
   assert.ok(v1.getAttribute('data-nn-superseded') !== null, 'v1 is marked superseded')
   assert.match(v1.textContent, /superseded/)
-  assert.match(v1.textContent, /series\/s\/episodes\/e\/deliveries\/v1/, 'the folder is copyable text')
+  assert.match(
+    v1.textContent,
+    /series\/s\/episodes\/e\/deliveries\/v1/,
+    'the folder is copyable text',
+  )
   const link = v1.querySelector('a[href="series/s/episodes/e/deliveries/v1/e_delivery.html"]')
   assert.ok(link, 'v1 links to its delivery page by relative path')
   const v2 = card.querySelector('[data-nn-delivery="v2"]')
@@ -252,7 +314,10 @@ test('the view never writes the review field and offers no Deliver button', () =
   assert.doesNotMatch(code, /field:\s*'review'/, 'a verdict is not a review:: write')
   const { document } = bootConntent()
   const buttons = [...document.querySelectorAll('button')].map((b) => b.textContent)
-  assert.equal(buttons.some((text) => /^Deliver(?: episode)?$/i.test(text)), false)
+  assert.equal(
+    buttons.some((text) => /^Deliver(?: episode)?$/i.test(text)),
+    false,
+  )
   assert.equal(document.body.textContent.includes('Clean orphans'), false)
 })
 
@@ -296,7 +361,8 @@ test('conntent-delivery renders read-only episode panel with sibling relative me
   const { document } = booted
   assert.equal(document.querySelector('#nn-rail'), null, 'no rail')
   assert.equal(document.querySelector('#nn-tab-explorer'), null, 'no explorer')
-  const deliveryEl = document.querySelector('[data-nn-delivery-view]') || document.querySelector('.nn-delivery-view')
+  const deliveryEl =
+    document.querySelector('[data-nn-delivery-view]') || document.querySelector('.nn-delivery-view')
   assert.ok(deliveryEl, 'delivery view container is rendered')
   assert.match(deliveryEl.textContent, /Probe Episode/)
   assert.match(deliveryEl.textContent, /v1/)
@@ -304,8 +370,16 @@ test('conntent-delivery renders read-only episode panel with sibling relative me
   assert.ok(players.length > 0, 'at least one player exists')
   const src = players[0].getAttribute('src')
   assert.match(src, /^\.\//, 'media path starts with ./')
-  assert.equal(deliveryEl.querySelectorAll('button[data-nn-verdict]').length, 0, 'no verdict buttons')
-  assert.equal(deliveryEl.querySelectorAll('textarea.nn-narration').length, 0, 'no editable narration')
+  assert.equal(
+    deliveryEl.querySelectorAll('button[data-nn-verdict]').length,
+    0,
+    'no verdict buttons',
+  )
+  assert.equal(
+    deliveryEl.querySelectorAll('textarea.nn-narration').length,
+    0,
+    'no editable narration',
+  )
   assert.equal(draftsOf(booted).length, 0, 'no drafts created')
   assert.equal(deliveryEl.querySelector('[data-nn-subsection="config"]'), null, 'config omitted')
   assert.equal(deliveryEl.querySelector('[data-nn-subsection="status"]'), null, 'status omitted')
@@ -368,8 +442,9 @@ test('editing a components slot opens the component picker dialog with slot filt
   const booted = bootConntent({ viewData: componentViewData })
   const { document, dom } = booted
 
-  const openBtn = document.querySelector('[data-nn-picker="components"][data-nn-slot="title"]') ||
-                  document.querySelector('[data-nn-component-slot="title"]')
+  const openBtn =
+    document.querySelector('[data-nn-picker="components"][data-nn-slot="title"]') ||
+    document.querySelector('[data-nn-component-slot="title"]')
   assert.ok(openBtn, 'picker trigger button exists for title slot')
   openBtn.click()
 
@@ -378,7 +453,11 @@ test('editing a components slot opens the component picker dialog with slot filt
 
   const items = dialog.querySelectorAll('[data-nn-component-item]')
   assert.equal(items.length, 3, 'only 3 title components listed')
-  assert.equal(dialog.querySelector('[data-nn-component="plain"]'), null, 'quote component not listed')
+  assert.equal(
+    dialog.querySelector('[data-nn-component="plain"]'),
+    null,
+    'quote component not listed',
+  )
 
   const domainBoxed = dialog.querySelector('[data-nn-component="boxed"][data-nn-level="domain"]')
   assert.ok(domainBoxed.hasAttribute('data-nn-shadowed'), 'domain entry is marked shadowed')
@@ -397,6 +476,9 @@ test('editing a components slot opens the component picker dialog with slot filt
   assert.ok(document.querySelector('[data-nn-component-picker]'))
   const event = new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
   document.dispatchEvent(event)
-  assert.equal(document.querySelector('[data-nn-component-picker]'), null, 'dialog closed by Escape')
+  assert.equal(
+    document.querySelector('[data-nn-component-picker]'),
+    null,
+    'dialog closed by Escape',
+  )
 })
-

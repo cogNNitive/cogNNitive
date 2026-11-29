@@ -4,7 +4,10 @@
  */
 
 import { blueprintNameOf } from '../naming/contract.js'
-import { parsePinnedUrl, parseUnversionedBlueprintName } from '../workspace/integrity/versionStatus.js'
+import {
+  parsePinnedUrl,
+  parseUnversionedBlueprintName,
+} from '../workspace/integrity/versionStatus.js'
 import { byText, parentSpecOf } from './classify.js'
 import { layoutDiagnostic } from './placement.js'
 import type { LayoutDiagnostic } from './types.js'
@@ -21,7 +24,8 @@ type Incomparable = 'unpinned' | 'unclassifiable-url'
 const VERSION_TOKEN_RE = /_(V_\d+-\d+-\d+)$/i
 
 /** The `V_x-y-z` token a `parent_spec` name pins, or null for a bare name. */
-export const versionTokenOf = (name: string): string | null => VERSION_TOKEN_RE.exec(name.trim())?.[1] ?? null
+export const versionTokenOf = (name: string): string | null =>
+  VERSION_TOKEN_RE.exec(name.trim())?.[1] ?? null
 
 const MESSAGE_PATHS = 3
 const META_PATHS = 10
@@ -41,8 +45,10 @@ function pinOf(m: SkewModel): {
   const key = blueprint.toLowerCase()
   const token = versionTokenOf(name)
   if (!token) return { blueprint, key, version: 'unpinned', incomparable: 'unpinned' }
-  const classifiable = !url?.trim() || parsePinnedUrl(url) !== null || parseUnversionedBlueprintName(url) !== null
-  if (!classifiable) return { blueprint, key, version: 'unclassifiable-url', incomparable: 'unclassifiable-url' }
+  const classifiable =
+    !url?.trim() || parsePinnedUrl(url) !== null || parseUnversionedBlueprintName(url) !== null
+  if (!classifiable)
+    return { blueprint, key, version: 'unclassifiable-url', incomparable: 'unclassifiable-url' }
   return { blueprint, key, version: token.toUpperCase() }
 }
 
@@ -56,14 +62,24 @@ export function versionSkew(models: readonly SkewModel[]): LayoutDiagnostic[] {
     string,
     {
       blueprint: string
-      members: { path: string; version: string; incomparable?: Incomparable; concepts: readonly string[] }[]
+      members: {
+        path: string
+        version: string
+        incomparable?: Incomparable
+        concepts: readonly string[]
+      }[]
     }
   >()
   for (const m of models) {
     const pin = pinOf(m)
     if (!pin) continue
     const group = groups.get(pin.key) ?? { blueprint: pin.blueprint, members: [] }
-    group.members.push({ path: m.path, version: pin.version, incomparable: pin.incomparable, concepts: m.concepts ?? [] })
+    group.members.push({
+      path: m.path,
+      version: pin.version,
+      incomparable: pin.incomparable,
+      concepts: m.concepts ?? [],
+    })
     groups.set(pin.key, group)
   }
 
@@ -71,7 +87,8 @@ export function versionSkew(models: readonly SkewModel[]): LayoutDiagnostic[] {
   for (const [key, { blueprint, members }] of [...groups].sort(([a], [b]) => byText(a, b))) {
     void key
     const byVersion = new Map<string, string[]>()
-    for (const { version, path } of members) byVersion.set(version, [...(byVersion.get(version) ?? []), path])
+    for (const { version, path } of members)
+      byVersion.set(version, [...(byVersion.get(version) ?? []), path])
     if (byVersion.size < 2) continue
 
     const versions = [...byVersion]

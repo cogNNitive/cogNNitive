@@ -15,7 +15,12 @@ describe('validateCitations', () => {
       const lines = content.split('\n')
       const headings = lines
         .filter((l) => l.startsWith('#'))
-        .map((l) => l.replace(/^#+\s*/, '').toLowerCase().replace(/\s+/g, '-'))
+        .map((l) =>
+          l
+            .replace(/^#+\s*/, '')
+            .toLowerCase()
+            .replace(/\s+/g, '-'),
+        )
       return { exists: true, headings, content }
     }
 
@@ -235,8 +240,8 @@ describe('validateCitations: a mirror element address (federated lineage)', () =
   })
 
   it('keeps a plain sources/ heading citation unchanged', () => {
-    expect(validateCitations([site('sources/import/guide.md@## Overview')], resolver).map((d) => d.code)).toEqual([
-      'KU_DANGLING_FILE',
-    ])
+    expect(
+      validateCitations([site('sources/import/guide.md@## Overview')], resolver).map((d) => d.code),
+    ).toEqual(['KU_DANGLING_FILE'])
   })
 })

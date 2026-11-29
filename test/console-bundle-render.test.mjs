@@ -20,7 +20,13 @@ const pkg = JSON.parse(readFileSync(join(consoleDir, 'package.json'), 'utf8'))
 
 // The minimal shell the runtime boots against: the slots it parses plus the three
 // containers it mounts into. No entries, so the boot stays a wiring check.
-function shellHtml(model = { meta: { title: 'T', modelId: 't', modelVersion: 'V_1-0-0' }, elements: [], matrices: [] }) {
+function shellHtml(
+  model = {
+    meta: { title: 'T', modelId: 't', modelVersion: 'V_1-0-0' },
+    elements: [],
+    matrices: [],
+  },
+) {
   return `<!doctype html><html><head></head><body>
   <div id="nn-layout">
     <nav id="nn-rail"></nav>
@@ -52,7 +58,11 @@ const SHELL = shellHtml()
 // jsdom has no Compression Streams and no Response; a browser has both, so the window
 // borrows Node's (`streams: false` models a browser without them).
 function bootBundle(html = SHELL, { hash = '', before, streams = true } = {}) {
-  const dom = new JSDOM(html, { url: 'http://localhost/' + hash, runScripts: 'dangerously', pretendToBeVisual: true })
+  const dom = new JSDOM(html, {
+    url: 'http://localhost/' + hash,
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+  })
   const win = dom.window
   win.__innfoNoAutoBoot = true
   if (streams) {
@@ -99,16 +109,24 @@ describe('committed nn-console.bundle.js', () => {
     assert.ok(composed, 'the bundle header names its composed sources')
     assert.deepEqual(composed[1].split(', '), declared)
 
-    const markers = [...bundle.matchAll(/\/\* ===== (\S+) \(defines (\S+)\) ===== \*\//g)].map(m => [m[1], m[2]])
+    const markers = [...bundle.matchAll(/\/\* ===== (\S+) \(defines (\S+)\) ===== \*\//g)].map(
+      (m) => [m[1], m[2]],
+    )
     assert.deepEqual(markers, SOURCES, 'one body marker per source, in composition order')
 
     for (const [, globalName] of markers) {
-      assert.notEqual(ctx.win[globalName], undefined, `${globalName} is defined by the executed bundle`)
+      assert.notEqual(
+        ctx.win[globalName],
+        undefined,
+        `${globalName} is defined by the executed bundle`,
+      )
     }
   })
 
   it('boots the console', () => {
-    const res = ctx.win.nnConsole.boot(ctx.document, { modelText: decodedModelTextOf(ctx.document) })
+    const res = ctx.win.nnConsole.boot(ctx.document, {
+      modelText: decodedModelTextOf(ctx.document),
+    })
     assert.equal(res.ok, true)
     assert.equal(res.elements, 0)
   })
@@ -133,7 +151,9 @@ describe('committed nn-console.bundle.js', () => {
   it('renders one markdown body through the console renderer', () => {
     const host = ctx.document.getElementById('nn-content')
     const value = '## Goal\n\nA **fast** body with <img src=x onerror=1>'
-    host.appendChild(ctx.win.nnUI.FieldValue({ name: 'description', value, type: 'markdown' }, ctx.document))
+    host.appendChild(
+      ctx.win.nnUI.FieldValue({ name: 'description', value, type: 'markdown' }, ctx.document),
+    )
 
     const rendered = host.querySelector('.nn-field-markdown')
     assert.ok(rendered, 'a markdown-typed field renders as markdown')
@@ -145,9 +165,15 @@ describe('committed nn-console.bundle.js', () => {
   })
 
   it('ships the version banner of the package it belongs to', () => {
-    const banners = [...bundle.matchAll(/^ \* Version ([\d.]+)\. Regenerate on every console release\.$/gm)]
+    const banners = [
+      ...bundle.matchAll(/^ \* Version ([\d.]+)\. Regenerate on every console release\.$/gm),
+    ]
     assert.equal(banners.length, 1, 'exactly one generated version banner')
-    assert.equal(banners[0][1], pkg.version, `banner version matches console/package.json (${pkg.version})`)
+    assert.equal(
+      banners[0][1],
+      pkg.version,
+      `banner version matches console/package.json (${pkg.version})`,
+    )
   })
 
   it('reports that same release as its runtime identity, with no second literal to drift', () => {
@@ -156,14 +182,30 @@ describe('committed nn-console.bundle.js', () => {
 
     // One declaration, injected at compose time from console/package.json: a source
     // literal elsewhere could only disagree with the banner above.
-    const declared = [...bundle.matchAll(/^\s*var CONSOLE_VERSION = (.+)$/gm)].map((m) => m[1].trim())
+    const declared = [...bundle.matchAll(/^\s*var CONSOLE_VERSION = (.+)$/gm)].map((m) =>
+      m[1].trim(),
+    )
     assert.equal(declared.length, 1, 'the runtime declares its version once')
-    assert.equal(declared[0], `'${pkg.version}'`, 'the composed bundle carries the package version literally')
-    assert.equal(bundle.includes('__NN_CONSOLE_RELEASE_VERSION__'), false, 'the compose-time marker never ships')
+    assert.equal(
+      declared[0],
+      `'${pkg.version}'`,
+      'the composed bundle carries the package version literally',
+    )
+    assert.equal(
+      bundle.includes('__NN_CONSOLE_RELEASE_VERSION__'),
+      false,
+      'the compose-time marker never ships',
+    )
 
     // The exported provenance keeps reading that one constant.
-    assert.ok(bundle.includes('artifact_version: CONSOLE_VERSION'), 'artifact_version is the runtime identity')
-    assert.ok(bundle.includes("viewer: 'nn-console@' + CONSOLE_VERSION"), 'viewer names the same identity')
+    assert.ok(
+      bundle.includes('artifact_version: CONSOLE_VERSION'),
+      'artifact_version is the runtime identity',
+    )
+    assert.ok(
+      bundle.includes("viewer: 'nn-console@' + CONSOLE_VERSION"),
+      'viewer names the same identity',
+    )
   })
 })
 
@@ -253,12 +295,20 @@ describe('a deep link does not mount the whole list', () => {
     assert.equal(ctx.document.getElementById('el-does-not-exist'), null)
 
     ctx.win.nnConsole.focusElementCard(ctx.document, 'does-not-exist')
-    assert.equal(cards(ctx.document).length, PAGE, 'an unknown id mounts nothing and does not crash')
+    assert.equal(
+      cards(ctx.document).length,
+      PAGE,
+      'an unknown id mounts nothing and does not crash',
+    )
   })
 
   it('a search still reaches an element the window has not mounted', () => {
     const ctx = bootWide('#el-' + FOCUS_ID)
-    assert.equal(ctx.document.getElementById('el-e200'), null, 'the match starts outside the window')
+    assert.equal(
+      ctx.document.getElementById('el-e200'),
+      null,
+      'the match starts outside the window',
+    )
 
     const search = ctx.document.getElementById('nn-search')
     search.value = 'Element 200'
@@ -284,7 +334,10 @@ function urlClaims(win) {
 describe('a refresh after a deep-link boot never loses the element the URL names', () => {
   it('clears the consumed focus from the address bar instead of naming an unmounted card', () => {
     const ctx = bootWide('#el-' + FOCUS_ID)
-    assert.ok(ctx.document.getElementById('el-' + FOCUS_ID), 'the deep link still lands on its card')
+    assert.ok(
+      ctx.document.getElementById('el-' + FOCUS_ID),
+      'the deep link still lands on its card',
+    )
     assert.equal(
       urlClaims(ctx.win),
       null,
@@ -295,15 +348,27 @@ describe('a refresh after a deep-link boot never loses the element the URL names
     // the first page only, because the focus id was consumed.
     ctx.document.__nnConsoleState.refreshUi()
     assert.equal(cards(ctx.document).length, PAGE, 'the refresh mounts the first page')
-    assert.equal(ctx.document.getElementById('el-' + FOCUS_ID), null, 'and the focused card is gone again')
-    assert.equal(urlClaims(ctx.win), null, 'while the address bar names nothing: URL and cards agree')
+    assert.equal(
+      ctx.document.getElementById('el-' + FOCUS_ID),
+      null,
+      'and the focused card is gone again',
+    )
+    assert.equal(
+      urlClaims(ctx.win),
+      null,
+      'while the address bar names nothing: URL and cards agree',
+    )
   })
 
   it('reloads from that address bar onto the first page with nothing claimed', () => {
     const first = bootWide('#el-' + FOCUS_ID)
     const reloaded = bootWide(first.win.location.hash)
     assert.equal(urlClaims(reloaded.win), null, 'the reloaded page names no element')
-    assert.equal(reloaded.document.getElementById('el-' + FOCUS_ID), null, 'so it mounts no card the URL could claim')
+    assert.equal(
+      reloaded.document.getElementById('el-' + FOCUS_ID),
+      null,
+      'so it mounts no card the URL could claim',
+    )
     assert.equal(cards(reloaded.document).length, PAGE, 'one page, as a plain boot')
   })
 })
@@ -358,6 +423,9 @@ describe('the committed bundle decodes the compressed model slot at boot', () =>
     const html = shellHtml(small).replace(/(id="nn-model">)[^<]*/, '$1bm90IGRlZmxhdGU=')
     const ctx = bootBundle(html, { before: selfBooting })
     await until(() => ctx.document.getElementById('nn-boot-error'), 'the boot error')
-    assert.match(ctx.document.getElementById('nn-boot-error').textContent, /nn-model slot holds corrupt compressed data/)
+    assert.match(
+      ctx.document.getElementById('nn-boot-error').textContent,
+      /nn-model slot holds corrupt compressed data/,
+    )
   })
 })

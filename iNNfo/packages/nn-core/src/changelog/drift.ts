@@ -115,7 +115,8 @@ function fileUnits(modelId: string, model: ParsedKnowledge): Map<string, string>
   for (const [concept, fields] of Object.entries(model.conceptFields ?? {})) {
     for (const [field, value] of Object.entries(fields)) {
       const canonical = canonicalFromValue(value)
-      if (canonical !== '') units.set(`${modelId}@concept:${slugifyHeading(concept)}&${field}`, canonical)
+      if (canonical !== '')
+        units.set(`${modelId}@concept:${slugifyHeading(concept)}&${field}`, canonical)
     }
   }
 
@@ -253,9 +254,15 @@ export function checkProvenance(
   }
 
   for (const entry of models) {
-    if (!touched.has(entry.modelId) && !log.identities(entry.modelId as ModelId).some((former) => touched.has(former))) continue
+    if (
+      !touched.has(entry.modelId) &&
+      !log.identities(entry.modelId as ModelId).some((former) => touched.has(former))
+    )
+      continue
     const units = fileUnits(entry.modelId, entry.model)
-    const live = new Map([...log.units(entry.modelId)].map((unit) => [normalizeConceptKey(unit.key), unit]))
+    const live = new Map(
+      [...log.units(entry.modelId)].map((unit) => [normalizeConceptKey(unit.key), unit]),
+    )
     const cleared = new Set([...log.cleared].map(normalizeConceptKey))
 
     for (const [key, actual] of units) {

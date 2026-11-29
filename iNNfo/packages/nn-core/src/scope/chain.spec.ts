@@ -74,7 +74,9 @@ describe('buildScopeChain', () => {
   })
 
   it('carries the values document of a root that holds a scope marker', () => {
-    const tree: Tree = { '/pf': { hasEntrypoint: true, scopeMarkers: [marker('/pf/values_NN.md')] } }
+    const tree: Tree = {
+      '/pf': { hasEntrypoint: true, scopeMarkers: [marker('/pf/values_NN.md')] },
+    }
     const chain = okChain(build(tree, '/pf/docs'))
     expect(chain.links[0]).toEqual({
       dir: '/pf',

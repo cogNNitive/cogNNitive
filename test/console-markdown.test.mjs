@@ -34,7 +34,10 @@ describe('nnUI.Markdown (safe subset)', () => {
 
   it('separates fenced blocks from adjacent paragraphs without blank lines', () => {
     const root = render('Before\n```\ncode\n```\nAfter')
-    assert.deepEqual([...root.children].map(node => node.tagName), ['P', 'PRE', 'P'])
+    assert.deepEqual(
+      [...root.children].map((node) => node.tagName),
+      ['P', 'PRE', 'P'],
+    )
     assert.equal(root.querySelector('pre > code').textContent, 'code')
     assert.equal(root.lastChild.textContent, 'After')
   })
@@ -54,11 +57,16 @@ describe('nnUI.Markdown (safe subset)', () => {
     const root = render('```bad`info\nplain')
     assert.equal(root.querySelector('pre'), null)
     assert.match(root.textContent, /plain/)
-    assert.equal(render('~~~has`backtick\ncode\n~~~').querySelector('pre > code')?.textContent, 'code')
+    assert.equal(
+      render('~~~has`backtick\ncode\n~~~').querySelector('pre > code')?.textContent,
+      'code',
+    )
   })
 
   it('renders the subset as structure', () => {
-    const root = render('## Goal\n\n- **fast**\n- *cheap*\n\n1. one\n2. two\n\nplain `code` and _em_')
+    const root = render(
+      '## Goal\n\n- **fast**\n- *cheap*\n\n1. one\n2. two\n\nplain `code` and _em_',
+    )
     assert.equal(root.querySelector('h2').textContent, 'Goal')
     assert.equal(root.querySelectorAll('ul > li').length, 2)
     assert.equal(root.querySelector('strong').textContent, 'fast')
@@ -93,7 +101,9 @@ describe('nnUI.Markdown (safe subset)', () => {
   })
 
   it('HTML inside headings, lists, quotes and links stays inert too', () => {
-    const root = render('# <img src=x onerror=1>\n\n- <script>1</script>\n\n> <b>q</b>\n\n[<img src=x>](https://e.com)')
+    const root = render(
+      '# <img src=x onerror=1>\n\n- <script>1</script>\n\n> <b>q</b>\n\n[<img src=x>](https://e.com)',
+    )
     assert.equal(root.querySelector('img'), null)
     assert.equal(root.querySelector('script'), null)
     assert.equal(root.querySelector('b'), null)
@@ -121,7 +131,10 @@ describe('nnUI.Markdown (safe subset)', () => {
     assert.equal(a.getAttribute('href'), 'https://example.com/x')
     assert.equal(a.getAttribute('target'), '_blank')
     assert.equal(a.getAttribute('rel'), 'noopener noreferrer')
-    assert.equal(render('[rel](sources/a.md)').querySelector('a').getAttribute('href'), 'sources/a.md')
+    assert.equal(
+      render('[rel](sources/a.md)').querySelector('a').getAttribute('href'),
+      'sources/a.md',
+    )
   })
 
   it('the renderer source has no HTML sink', () => {
@@ -130,7 +143,13 @@ describe('nnUI.Markdown (safe subset)', () => {
     const end = src.indexOf('// ---- end Markdown ----')
     assert.ok(start !== -1 && end > start, 'renderer markers present')
     const body = src.slice(start, end)
-    for (const sink of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'DOMParser']) {
+    for (const sink of [
+      'innerHTML',
+      'outerHTML',
+      'insertAdjacentHTML',
+      'document.write',
+      'DOMParser',
+    ]) {
       assert.equal(body.includes(sink), false, `renderer must not use ${sink}`)
     }
   })

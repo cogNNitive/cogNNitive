@@ -408,4 +408,3 @@ slug:: main-avatar
     expect(sceneNode!.childIds).toContain(layerNode!.id)
   })
 })
-

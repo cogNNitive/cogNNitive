@@ -19,7 +19,10 @@ describe('parseTargetAddress on the unified address grammar', () => {
       modelSlug: 'm',
       parts: ['concept:goal', 'owner'],
     })
-    expect(parseTargetAddress('m@swot&r1&c1')).toMatchObject({ modelSlug: 'm', parts: ['swot', 'r1', 'c1'] })
+    expect(parseTargetAddress('m@swot&r1&c1')).toMatchObject({
+      modelSlug: 'm',
+      parts: ['swot', 'r1', 'c1'],
+    })
     expect(parseTargetAddress('m')).toEqual({ modelSlug: 'm', remainder: '', parts: [] })
     expect(parseTargetAddress('m@swot&r1&c1').error).toBeUndefined()
   })
@@ -33,12 +36,18 @@ describe('parseTargetAddress on the unified address grammar', () => {
 
   it('reports a wikilink value as a removed form', () => {
     expect(parseTargetAddress('[[Goal 1]]').error?.removed).toBe('wikilink reference')
-    expect(parseTargetAddress('[[Plan :: Goal 1]]').error?.removed).toBe('title-qualified reference')
+    expect(parseTargetAddress('[[Plan :: Goal 1]]').error?.removed).toBe(
+      'title-qualified reference',
+    )
   })
 
   it('keeps splitting a legacy display-name target so existing callers still resolve it, and flags it', () => {
     const r = parseTargetAddress('m@Goal 1&owner')
-    expect(r).toMatchObject({ modelSlug: 'm', remainder: 'Goal 1&owner', parts: ['Goal 1', 'owner'] })
+    expect(r).toMatchObject({
+      modelSlug: 'm',
+      remainder: 'Goal 1&owner',
+      parts: ['Goal 1', 'owner'],
+    })
     expect(r.error?.code).toBe('ADDRESS_MALFORMED')
   })
 })
@@ -84,8 +93,10 @@ describe('mutationArgsForChange on the lineage operations', () => {
     expect(
       args({ op: 'rename_field', target: 'series', from: 'synopsis', to: 'overview' }),
     ).toEqual({ from: 'synopsis', to: 'overview', conceptName: undefined })
-    expect(
-      args({ op: 'set_field_default', target: 'series', name: 'spoiler', to: 'no' }),
-    ).toEqual({ fieldName: 'spoiler', to: 'no', conceptName: undefined })
+    expect(args({ op: 'set_field_default', target: 'series', name: 'spoiler', to: 'no' })).toEqual({
+      fieldName: 'spoiler',
+      to: 'no',
+      conceptName: undefined,
+    })
   })
 })

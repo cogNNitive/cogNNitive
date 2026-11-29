@@ -46,9 +46,7 @@ describe('consoleOutputPath', () => {
         episode: 'gas-pump',
         version: 2,
       }),
-    ).toBe(
-      'series/botijos-today/episodes/gas-pump/deliveries/v2/gas-pump_delivery.html',
-    )
+    ).toBe('series/botijos-today/episodes/gas-pump/deliveries/v2/gas-pump_delivery.html')
 
     expect(
       consoleOutputPath({
@@ -58,9 +56,6 @@ describe('consoleOutputPath', () => {
           version: 'v2',
         },
       }),
-    ).toBe(
-      'series/botijos-today/episodes/gas-pump/deliveries/v2/gas-pump_delivery.html',
-    )
+    ).toBe('series/botijos-today/episodes/gas-pump/deliveries/v2/gas-pump_delivery.html')
   })
 })
-

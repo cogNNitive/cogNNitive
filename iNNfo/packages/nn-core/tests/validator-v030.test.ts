@@ -70,7 +70,9 @@ title: "Legacy Key Document"
 ## NN domaiNN: Main
 `
     const report = validateFormatContent(legacyDoc, 'main_NN.md')
-    const versionCheck = report.checks.find((c) => c.id === 'fm-version' || c.id === 'fm-legacy-key')
+    const versionCheck = report.checks.find(
+      (c) => c.id === 'fm-version' || c.id === 'fm-legacy-key',
+    )
     expect(versionCheck?.passed).toBe(false)
   })
 
@@ -88,7 +90,11 @@ type:: model
 `
     const report = validateFormatContent(legacyBp, 'legacy_bp_NN.md')
     // In V_0-3-0, type:: model is retired
-    const hasError = report.checks.some((c) => !c.passed && (c.message?.includes('model') || c.id.includes('type') || c.severity === 'error'))
+    const hasError = report.checks.some(
+      (c) =>
+        !c.passed &&
+        (c.message?.includes('model') || c.id.includes('type') || c.severity === 'error'),
+    )
     expect(hasError).toBe(true)
   })
 

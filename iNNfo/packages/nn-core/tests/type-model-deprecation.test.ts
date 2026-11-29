@@ -85,7 +85,10 @@ type:: text
 concept:: Task
 type:: model
 `
-    const result = validateDocument(markdown, { fileName: 'test_bluepriNNt_NN.md', expectedLevel: 2 })
+    const result = validateDocument(markdown, {
+      fileName: 'test_bluepriNNt_NN.md',
+      expectedLevel: 2,
+    })
     const warning = result.warnings.find((w) => w.path === 'format.FIELD_TYPE_MODEL_DEPRECATED')
     expect(warning).toBeDefined()
     expect(warning?.severity).toBe('warning')

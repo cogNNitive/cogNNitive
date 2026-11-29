@@ -54,16 +54,17 @@ const CANONICAL_DOMAIN_FM = {
   level: 3,
   blueprint_version: 'V_0-1-0',
   knowledge_version: '0.1.0',
-  parent_spec: { name: 'domaiNN_V_0-1-0_NN.md', url: 'https://cognnitive.com/innfo/specs/bluepriNNts/domaiNN/V_0-1-0/spec_NN.md' },
+  parent_spec: {
+    name: 'domaiNN_V_0-1-0_NN.md',
+    url: 'https://cognnitive.com/innfo/specs/bluepriNNts/domaiNN/V_0-1-0/spec_NN.md',
+  },
   title: 'Test DomaiNN',
 }
 
 describe('Task 7.3: Canonical DomaiNN Entrypoint Resolution', () => {
   it('loads exact-name domaiNN_NN.md as primary entrypoint with no legacy warnings', async () => {
     const entryContent = md(CANONICAL_DOMAIN_FM, '\n# NN domaiNN\n## NN domaiNN: Test\n')
-    const dir = fakeDir('root', [
-      ['domaiNN_NN.md', fakeFile('domaiNN_NN.md', entryContent)],
-    ])
+    const dir = fakeDir('root', [['domaiNN_NN.md', fakeFile('domaiNN_NN.md', entryContent)]])
 
     const result = await recursiveParse(dir)
     expect(result.entrypointPath).toBe(CANONICAL_DOMAIN_ENTRYPOINT)
@@ -81,7 +82,14 @@ describe('Task 7.3: Canonical DomaiNN Entrypoint Resolution', () => {
 
     const result = await recursiveParse(dir)
     expect(result.entrypointPath).toBeUndefined()
-    expect(result.issues.some((i) => i.message.includes('No domaiNN_NN.md found') || i.message.includes('No index.md found') || i.code === 'MISSING_ENTRYPOINT')).toBe(true)
+    expect(
+      result.issues.some(
+        (i) =>
+          i.message.includes('No domaiNN_NN.md found') ||
+          i.message.includes('No index.md found') ||
+          i.code === 'MISSING_ENTRYPOINT',
+      ),
+    ).toBe(true)
   })
 
   it('does not detect or intercept a workspace_01.md domain: it is just a missing-entrypoint root scan', async () => {
@@ -91,9 +99,7 @@ describe('Task 7.3: Canonical DomaiNN Entrypoint Resolution', () => {
       parent_spec: { name: 'workspace_spec_NN.md', url: 'https://example.com' },
       title: 'Old Workspace',
     })
-    const dir = fakeDir('root', [
-      ['workspace_01.md', fakeFile('workspace_01.md', legacyContent)],
-    ])
+    const dir = fakeDir('root', [['workspace_01.md', fakeFile('workspace_01.md', legacyContent)]])
 
     const result = await recursiveParse(dir)
     expect('isLegacy' in result).toBe(false)
@@ -106,7 +112,16 @@ describe('Task 7.3: Canonical DomaiNN Entrypoint Resolution', () => {
 
   it('does NOT treat index.md as an entrypoint; scans root .md files with a missing-entrypoint warning issue', async () => {
     const indexContent = md({ title: 'Index' }, '\n# NN index\n* [[doc1_NN.md]]\n')
-    const docContent = md({ title: 'Doc 1', level: 3, blueprint_version: 'V_0-1-0', knowledge_version: '0.1.0', parent_spec: { name: 'custom', url: '' } }, '\n# NN custom\n')
+    const docContent = md(
+      {
+        title: 'Doc 1',
+        level: 3,
+        blueprint_version: 'V_0-1-0',
+        knowledge_version: '0.1.0',
+        parent_spec: { name: 'custom', url: '' },
+      },
+      '\n# NN custom\n',
+    )
     const dir = fakeDir('root', [
       ['index.md', fakeFile('index.md', indexContent)],
       ['doc1_NN.md', fakeFile('doc1_NN.md', docContent)],
@@ -114,14 +129,25 @@ describe('Task 7.3: Canonical DomaiNN Entrypoint Resolution', () => {
 
     const result = await recursiveParse(dir)
     expect(result.entrypointPath).not.toBe('index.md')
-    expect(result.issues.some((i) => i.message.includes('domaiNN_NN.md') || i.message.includes('Missing') || i.message.includes('standalone') || i.message.includes('No domaiNN_NN.md'))).toBe(true)
+    expect(
+      result.issues.some(
+        (i) =>
+          i.message.includes('domaiNN_NN.md') ||
+          i.message.includes('Missing') ||
+          i.message.includes('standalone') ||
+          i.message.includes('No domaiNN_NN.md'),
+      ),
+    ).toBe(true)
   })
 })
 
 describe('Retired layout folders carry no legacy signal', () => {
   const entry = md(CANONICAL_DOMAIN_FM, '\n# NN domaiNN\n## NN domaiNN: Test\n')
   const retiredSources = fakeDir('sources', [
-    ['nn', fakeDir('nn', [['raw_sidecar_NN.md', fakeFile('raw_sidecar_NN.md', md({ title: 'Raw' }))]])],
+    [
+      'nn',
+      fakeDir('nn', [['raw_sidecar_NN.md', fakeFile('raw_sidecar_NN.md', md({ title: 'Raw' }))]]),
+    ],
   ])
 
   it('parses the domain with no legacy issue and no legacy report', async () => {

@@ -145,7 +145,9 @@ describe('a banned L3 field is cleared through a sealed changeset', () => {
     parsed.frontmatter.status = 'applied'
 
     const applied = parseChangeset(serializeChangeset(parsed))
-    const log = buildChangeLogFromChangesets([changesetLikeOf('changes/clear_changes_NN.md', applied)])
+    const log = buildChangeLogFromChangesets([
+      changesetLikeOf('changes/clear_changes_NN.md', applied),
+    ])
 
     expect(log.all.map((c) => c.op)).toEqual(['update_field'])
     expect(log.cleared.has(TARGET)).toBe(true)

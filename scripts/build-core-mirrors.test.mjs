@@ -57,11 +57,26 @@ async function runTests() {
         assert.ok(fs.existsSync(t.file), `bundle written: ${path.basename(t.file)}`)
         const mod = require(t.file)
         if (t.name === 'trannsform') {
-          for (const fn of ['slugifyHeading', 'parseCitation', 'createFsSourceResolver', 'validateCitations', 'projectLineage']) {
+          for (const fn of [
+            'slugifyHeading',
+            'parseCitation',
+            'createFsSourceResolver',
+            'validateCitations',
+            'projectLineage',
+          ]) {
             assert.strictEqual(typeof mod[fn], 'function', `nn-sources mirror exports ${fn}`)
           }
         } else if (t.name === 'coNNtent') {
-          for (const fn of ['findDomainRoot', 'resolve', 'findScopeChain', 'loadChain', 'loadElementChain', 'elementChain', 'driftReport', 'resolveProcedures']) {
+          for (const fn of [
+            'findDomainRoot',
+            'resolve',
+            'findScopeChain',
+            'loadChain',
+            'loadElementChain',
+            'elementChain',
+            'driftReport',
+            'resolveProcedures',
+          ]) {
             assert.strictEqual(typeof mod[fn], 'function', `coNNtent scope mirror exports ${fn}`)
           }
         }
@@ -115,13 +130,26 @@ async function runTests() {
       fs.mkdirSync(path.join(tmp, 'scripts'))
       const copy = path.join(tmp, 'scripts', 'build-core-mirrors.mjs')
       fs.copyFileSync(BUILDER, copy)
-      for (const args of [['--check', '--target', 'coNNtent'], ['--target', 'coNNtent']]) {
+      for (const args of [
+        ['--check', '--target', 'coNNtent'],
+        ['--target', 'coNNtent'],
+      ]) {
         const res = spawnSync(process.execPath, [copy, ...args], {
           encoding: 'utf-8',
           cwd: path.join(SCRIPT_DIR, '..'),
         })
         assert.strictEqual(res.status, 1, `${args.join(' ')}: ${res.stdout}${res.stderr}`)
-        const missingOut = path.join(tmp, 'iNNfo', 'specs', 'bluepriNNts', 'coNNtent', 'skills', 'nn-conntent', 'scripts', 'lib')
+        const missingOut = path.join(
+          tmp,
+          'iNNfo',
+          'specs',
+          'bluepriNNts',
+          'coNNtent',
+          'skills',
+          'nn-conntent',
+          'scripts',
+          'lib',
+        )
         assert.ok(res.stderr.includes(missingOut), res.stderr)
         assert.strictEqual(fs.existsSync(path.join(tmp, 'iNNfo')), false, 'nothing written')
       }

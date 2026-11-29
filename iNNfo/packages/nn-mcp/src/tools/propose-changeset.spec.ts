@@ -73,7 +73,11 @@ beforeEach(async () => {
     '---\nspec_version: "V_0-3-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNition_V_0-1-0"\n  url: "specs/defiNNition_V_0-1-0_NN.md"\n---\n',
     'utf-8',
   )
-  await writeFile(join(specsDir, 'defiNNition_V_0-1-0_NN.md'), '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNition"\n---\n', 'utf-8')
+  await writeFile(
+    join(specsDir, 'defiNNition_V_0-1-0_NN.md'),
+    '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNition"\n---\n',
+    'utf-8',
+  )
   await writeFile(join(specsDir, 'strategy_V_0-2-0_NN.md'), BLUEPRINT, 'utf-8')
   await writeFile(join(knowledgeDir, 'strategy_NN.md'), LIVE_MODEL, 'utf-8')
 })
@@ -107,7 +111,11 @@ describe('propose_changeset writes a sealed proposed changeset', () => {
 
     expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toBe(before)
     expect(result.console?.path).toBe(consolePath)
-    expect(result.next_steps?.approve).toEqual({ reply: 'OK', tool: 'apply_change', changeset: result.changeset })
+    expect(result.next_steps?.approve).toEqual({
+      reply: 'OK',
+      tool: 'apply_change',
+      changeset: result.changeset,
+    })
   })
 
   it('the written proposal applies and is never PROPOSAL_TAMPERED', async () => {
@@ -116,17 +124,26 @@ describe('propose_changeset writes a sealed proposed changeset', () => {
     expect(applied.errors?.some((e) => e.code === 'PROPOSAL_TAMPERED') ?? false).toBe(false)
     expect(applied.success).toBe(true)
     expect(applied.status).toBe('applied')
-    expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toContain('Accelerate clean energy')
+    expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toContain(
+      'Accelerate clean energy',
+    )
   })
 
   it('names the file after the manifest workspace_id when the manifest declares one', async () => {
-    await writeFile(join(root, 'domaiNN_NN.md'), '---\nlevel: 3\nworkspace_id: "acme-ws"\n---\n', 'utf-8')
+    await writeFile(
+      join(root, 'domaiNN_NN.md'),
+      '---\nlevel: 3\nworkspace_id: "acme-ws"\n---\n',
+      'utf-8',
+    )
     const result = await propose([UPDATE], { author: 'planner' })
     expect(result.changeset).toMatch(/^changes\/acme-ws_planner_/)
   })
 
   it('assigns ids in order and keeps the author', async () => {
-    const result = await propose([UPDATE, { op: 'comment', target: 'strategy@Vision', notes: 'check', author: 'reviewer' }])
+    const result = await propose([
+      UPDATE,
+      { op: 'comment', target: 'strategy@Vision', notes: 'check', author: 'reviewer' },
+    ])
     const doc = parseChangeset(await readFile(join(root, result.changeset!), 'utf-8'))
     expect(doc.changes.map((c) => [c.id, c.author])).toEqual([
       ['c-01', 'tester'],
@@ -142,7 +159,9 @@ describe('proposal validation before write', () => {
   }
 
   it('an unknown target model returns an error naming it and writes nothing', async () => {
-    const result = await propose([{ op: 'update_field', target: 'ghost@vision&statement', to: 'x' }])
+    const result = await propose([
+      { op: 'update_field', target: 'ghost@vision&statement', to: 'x' },
+    ])
     expect(result.success).toBe(false)
     expect(result.errors?.[0].code).toBe('MODEL_NOT_FOUND')
     expect(result.errors?.[0].message).toContain('ghost')
@@ -159,7 +178,12 @@ describe('proposal validation before write', () => {
 
   it('add_model on an existing model returns MODEL_EXISTS and writes nothing', async () => {
     const result = await propose([
-      { op: 'add_model', target: 'strategy', blueprint_name: 'strategy_V_0-2-0', blueprint_url: 'specs/strategy_V_0-2-0_NN.md' },
+      {
+        op: 'add_model',
+        target: 'strategy',
+        blueprint_name: 'strategy_V_0-2-0',
+        blueprint_url: 'specs/strategy_V_0-2-0_NN.md',
+      },
     ])
     expect(result.success).toBe(false)
     expect(result.errors?.[0].code).toBe('MODEL_EXISTS')
@@ -167,7 +191,12 @@ describe('proposal validation before write', () => {
   })
 
   it('a duplicate add_model returns an error and writes nothing', async () => {
-    const add = { op: 'add_model', target: 'acme', blueprint_name: 'strategy_V_0-2-0', blueprint_url: 'specs/strategy_V_0-2-0_NN.md' }
+    const add = {
+      op: 'add_model',
+      target: 'acme',
+      blueprint_name: 'strategy_V_0-2-0',
+      blueprint_url: 'specs/strategy_V_0-2-0_NN.md',
+    }
     const result = await propose([add, add])
     expect(result.success).toBe(false)
     expect(result.errors?.some((e) => e.code === 'ADD_MODEL_DUPLICATE')).toBe(true)
@@ -203,7 +232,9 @@ describe('proposal validation before write', () => {
     ])
     expect(missing.success).toBe(false)
     expect(
-      missing.errors?.some((e) => e.code === 'INVALID_OPERATION' && /requires "to"/.test(e.message)),
+      missing.errors?.some(
+        (e) => e.code === 'INVALID_OPERATION' && /requires "to"/.test(e.message),
+      ),
     ).toBe(true)
   })
 
@@ -217,7 +248,8 @@ describe('proposal validation before write', () => {
     expect(result.success).toBe(false)
     expect(
       result.errors?.some(
-        (e) => e.code === 'INVALID_OPERATION' && /sources/.test(e.message) && /evidence/.test(e.message),
+        (e) =>
+          e.code === 'INVALID_OPERATION' && /sources/.test(e.message) && /evidence/.test(e.message),
       ),
     ).toBe(true)
     await nothingWritten()
@@ -234,7 +266,12 @@ describe('proposal validation before write', () => {
   })
 
   it('add_model then add_element on the new id is written, and a later add_model is ordered', async () => {
-    const add = { op: 'add_model', target: 'acme', blueprint_name: 'strategy_V_0-2-0', blueprint_url: 'specs/strategy_V_0-2-0_NN.md' }
+    const add = {
+      op: 'add_model',
+      target: 'acme',
+      blueprint_name: 'strategy_V_0-2-0',
+      blueprint_url: 'specs/strategy_V_0-2-0_NN.md',
+    }
     const element = { op: 'add_element', target: 'acme@Work', concept: 'Work', name: 'Pillar' }
 
     const early = await propose([element, add])
@@ -245,7 +282,9 @@ describe('proposal validation before write', () => {
     expect(ok.success).toBe(true)
     const applied = await applyChange(root, ok.changeset!)
     expect(applied.status).toBe('applied')
-    expect(await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8')).toContain('## NN Work: Pillar')
+    expect(await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8')).toContain(
+      '## NN Work: Pillar',
+    )
   })
 
   describe('add_model canonical id aliasing within one changeset', () => {
@@ -261,20 +300,29 @@ describe('proposal validation before write', () => {
       ['the canonical id', 'acme_V_0-1-0', 'acme_strategy@Work'],
       ['the unsuffixed id', 'acme', 'acme@Work'],
       ['the canonical id of an unsuffixed id', 'acme', 'acme_strategy@Work'],
-    ])('a follow-up add_element targeting %s lands in the created model', async (_label, modelId, elementTarget) => {
-      const ok = await propose([addFor(modelId), { op: 'add_element', target: elementTarget, concept: 'Work', name: 'Pillar' }])
-      expect(ok.success).toBe(true)
-      const applied = await applyChange(root, ok.changeset!)
-      expect(applied.status).toBe('applied')
-      expect(applied.createdModels).toEqual(['acme_strategy'])
-      expect(Object.keys(applied.models ?? {})).toEqual(['acme_strategy'])
-      const written = await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8')
-      expect(written).toContain('## NN Work: Pillar')
-      expect(written).toContain('knowledge_slug: "acme-strategy"')
-    })
+    ])(
+      'a follow-up add_element targeting %s lands in the created model',
+      async (_label, modelId, elementTarget) => {
+        const ok = await propose([
+          addFor(modelId),
+          { op: 'add_element', target: elementTarget, concept: 'Work', name: 'Pillar' },
+        ])
+        expect(ok.success).toBe(true)
+        const applied = await applyChange(root, ok.changeset!)
+        expect(applied.status).toBe('applied')
+        expect(applied.createdModels).toEqual(['acme_strategy'])
+        expect(Object.keys(applied.models ?? {})).toEqual(['acme_strategy'])
+        const written = await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8')
+        expect(written).toContain('## NN Work: Pillar')
+        expect(written).toContain('knowledge_slug: "acme-strategy"')
+      },
+    )
 
     it('the alias also enforces ordering: an element before its add_model is still ADD_MODEL_ORDER', async () => {
-      const early = await propose([{ op: 'add_element', target: 'acme_strategy@Work', concept: 'Work', name: 'Pillar' }, addFor('acme')])
+      const early = await propose([
+        { op: 'add_element', target: 'acme_strategy@Work', concept: 'Work', name: 'Pillar' },
+        addFor('acme'),
+      ])
       expect(early.errors?.[0].code).toBe('ADD_MODEL_ORDER')
     })
 
@@ -306,7 +354,10 @@ describe('single proposed-changeset writer', () => {
 
   it('two proposals in the same second get distinct files', async () => {
     const now = new Date('2026-10-14T12:00:00Z')
-    const input = { changes: [{ id: 'x', op: 'comment' as const, target: 'strategy@Vision', notes: 'n' }], now }
+    const input = {
+      changes: [{ id: 'x', op: 'comment' as const, target: 'strategy@Vision', notes: 'n' }],
+      now,
+    }
     const a = await writeProposedChangeset(root, input)
     const b = await writeProposedChangeset(root, input)
     expect(a.path).not.toBe(b.path)
@@ -314,7 +365,10 @@ describe('single proposed-changeset writer', () => {
 
   it('a burst past 60 proposals in one second keeps the real stamp and numbers them', async () => {
     const now = new Date('2026-10-14T12:00:00Z')
-    const input = { changes: [{ id: 'x', op: 'comment' as const, target: 'strategy@Vision', notes: 'n' }], now }
+    const input = {
+      changes: [{ id: 'x', op: 'comment' as const, target: 'strategy@Vision', notes: 'n' }],
+      now,
+    }
     const paths: string[] = []
     for (let i = 0; i < 75; i++) paths.push((await writeProposedChangeset(root, input)).path)
     expect(new Set(paths).size).toBe(75)
@@ -339,7 +393,11 @@ describe('proposal next_steps', () => {
     const failing: ConsoleWriter = async () => {
       throw new Error('disk full')
     }
-    const result = await proposeChangeset(root, { operations: [UPDATE], open: false }, { writer: failing })
+    const result = await proposeChangeset(
+      root,
+      { operations: [UPDATE], open: false },
+      { writer: failing },
+    )
     expect(result.success).toBe(true)
     expect(result.console?.status).toBe('failed')
     expect(result.next_steps!.notice).toContain('could not be regenerated')

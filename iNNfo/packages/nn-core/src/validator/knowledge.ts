@@ -151,10 +151,7 @@ export function validateKnowledge(
   for (const diag of composed.errors) {
     d.add({ ...diag, path: `parent.${diag.path}` })
   }
-  const {
-    concepts: templateConcepts,
-    matrices: templateMatrices,
-  } = composed.schema
+  const { concepts: templateConcepts, matrices: templateMatrices } = composed.schema
 
   checkBlueprintDocumentation(templateConcepts, template.rawContent || '', d, opts.resolveInclude)
 
@@ -163,7 +160,8 @@ export function validateKnowledge(
   // The L1 the bluepriNNt pins decides whether the provenance ban applies: a
   // document pinned to an older L1 stays valid under that L1.
   const blueprintL1 = String(
-    (template.frontmatter as { parent_spec?: { name?: string } } | undefined)?.parent_spec?.name ?? '',
+    (template.frontmatter as { parent_spec?: { name?: string } } | undefined)?.parent_spec?.name ??
+      '',
   )
   checkProvenanceBan(model, composed.schema, d, blueprintL1)
   checkConceptFields(model, templateConcepts, d)

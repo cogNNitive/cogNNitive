@@ -1,6 +1,10 @@
 import type { Concept, MatrixDecl, ParsedKnowledge } from '../types/index.js'
 import type { Diagnostics } from '../diagnostics.js'
-import { checkElementsAgainstSchema, extractBlueprintSchema, findDeclaredField } from '../schema/index.js'
+import {
+  checkElementsAgainstSchema,
+  extractBlueprintSchema,
+  findDeclaredField,
+} from '../schema/index.js'
 import type { BlueprintSchema, IncludeResolver } from '../schema/index.js'
 import { parseKnowledge } from '../parser/index.js'
 import { validateFieldValue } from '../schema/field-values.js'
@@ -165,7 +169,8 @@ function parseBlueprintCached(raw: string): ReturnType<typeof parseKnowledge> {
   const hit = parseCache.get(raw)
   if (hit) return hit
   const parsed = parseKnowledge(raw)
-  if (parseCache.size >= PARSE_CACHE_LIMIT) parseCache.delete(parseCache.keys().next().value as string)
+  if (parseCache.size >= PARSE_CACHE_LIMIT)
+    parseCache.delete(parseCache.keys().next().value as string)
   parseCache.set(raw, parsed)
   return parsed
 }
@@ -193,7 +198,12 @@ function mapGuidanceSources(
       const renames = new Map(
         Object.entries(ref.alias?.concepts ?? {}).map(([from, to]) => [from.toLowerCase(), to]),
       )
-      for (const [name, source] of mapGuidanceSources(content, resolveInclude, new Set([...seen, key]), depth + 1)) {
+      for (const [name, source] of mapGuidanceSources(
+        content,
+        resolveInclude,
+        new Set([...seen, key]),
+        depth + 1,
+      )) {
         sources.set((renames.get(name) ?? name).toLowerCase(), source)
       }
     }
@@ -231,7 +241,10 @@ export function checkBlueprintDocumentation(
   const incomplete: Array<{ name: string; missing: string[] }> = []
 
   for (const concept of templateConcepts) {
-    const source = definers?.get(concept.name.toLowerCase()) ?? { raw: templateRawContent, name: concept.name }
+    const source = definers?.get(concept.name.toLowerCase()) ?? {
+      raw: templateRawContent,
+      name: concept.name,
+    }
     const section = sectionsOf(source.raw).find((s) => s.title === source.name)
     const missing = section
       ? REQUIRED_GUIDANCE_H3S.filter((req) => !section.subheadings.includes(req))
@@ -394,9 +407,13 @@ export function checkProvenanceBan(
         const lower = fieldName.toLowerCase()
         const path = `${concept}#${el.name}.${fieldName}`
         if (lower === 'sources' || lower === 'source') {
-          d.error(path, `"${fieldName}::" is banned on L3; provenance is the applied change's evidence`, {
-            code: 'SOURCES_FIELD_BANNED',
-          })
+          d.error(
+            path,
+            `"${fieldName}::" is banned on L3; provenance is the applied change's evidence`,
+            {
+              code: 'SOURCES_FIELD_BANNED',
+            },
+          )
           continue
         }
         if (lower === 'conflicts') continue

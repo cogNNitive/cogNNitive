@@ -44,7 +44,8 @@ describe('nnUI.DraftList', () => {
       proposed: 'new',
     },
   ]
-  const sheets = (root: HTMLElement) => root.querySelectorAll('article[data-nn-component="element-card"]')
+  const sheets = (root: HTMLElement) =>
+    root.querySelectorAll('article[data-nn-component="element-card"]')
 
   it('renders one change sheet per draft with a Discard control', () => {
     const onDelete = vi.fn()
@@ -69,7 +70,14 @@ describe('nnUI.DraftList', () => {
   it('renders no citation icon without onCitation, so a dead icon never appears', () => {
     const list = UI.DraftList({
       drafts: [
-        { id: 'fb-8', element_id: 'el-a', kind: 'comment', base_hash: 'h1', comment: 'c', sources: 'sources/a.md' },
+        {
+          id: 'fb-8',
+          element_id: 'el-a',
+          kind: 'comment',
+          base_hash: 'h1',
+          comment: 'c',
+          sources: 'sources/a.md',
+        },
       ],
       byId,
     })
@@ -147,7 +155,8 @@ describe('nnUI.ChangeHistory', () => {
       ],
     },
   ]
-  const sheets = (root: HTMLElement) => root.querySelectorAll('article[data-nn-component="element-card"]')
+  const sheets = (root: HTMLElement) =>
+    root.querySelectorAll('article[data-nn-component="element-card"]')
 
   it('renders Applied and Not applied sheets, skips other blocks, no StatusBadge', () => {
     const history = UI.ChangeHistory({ changes, byId }, {})
@@ -156,7 +165,9 @@ describe('nnUI.ChangeHistory', () => {
     expect(cards.length).toBe(2)
     expect(cards[0].getAttribute('data-change-state')).toBe('applied')
     expect(cards[0].querySelector('.nn-change-sheet-state')!.textContent).toBe('Applied')
-    expect(cards[0].querySelector('.nn-card-badges')!.textContent).toContain('Edit `owner` of `Goal 1`')
+    expect(cards[0].querySelector('.nn-card-badges')!.textContent).toContain(
+      'Edit `owner` of `Goal 1`',
+    )
     // The applied block keeps the changeset columns: from and to are two rows.
     expect(cards[0].textContent).toContain('from')
     expect(cards[0].textContent).toContain('Ana')
@@ -173,7 +184,9 @@ describe('nnUI.ChangeHistory', () => {
 
   it('falls back to the slug in the title when the element is unknown', () => {
     const history = UI.ChangeHistory({ changes, byId: {} }, {})
-    expect(history.querySelector('.nn-card-badges')!.textContent).toContain('Edit `owner` of `goal-1`')
+    expect(history.querySelector('.nn-card-badges')!.textContent).toContain(
+      'Edit `owner` of `goal-1`',
+    )
   })
 
   it('renders evidence sources as a clickable citation on applied and pending sheets', () => {
@@ -196,9 +209,7 @@ describe('nnUI.ChangeHistory', () => {
     ]
     const history = UI.ChangeHistory({ changes: withSource, byId }, { onCitation })
     openSheets(history)
-    const cite = history.querySelector(
-      '[data-nn-component="citation-icon"]',
-    ) as HTMLButtonElement
+    const cite = history.querySelector('[data-nn-component="citation-icon"]') as HTMLButtonElement
     expect(cite).not.toBeNull()
     expect(history.textContent).toContain('sources/report.pdf#p3')
     cite.click()
@@ -209,7 +220,14 @@ describe('nnUI.ChangeHistory', () => {
     const list = UI.DraftList(
       {
         drafts: [
-          { id: 'fb-9', element_id: 'goal-1', kind: 'comment', base_hash: 'h', comment: 'c', sources: 'sources/a.md' },
+          {
+            id: 'fb-9',
+            element_id: 'goal-1',
+            kind: 'comment',
+            base_hash: 'h',
+            comment: 'c',
+            sources: 'sources/a.md',
+          },
         ],
         byId,
       },
@@ -226,7 +244,9 @@ describe('nnUI.ChangeHistory', () => {
           {
             status: 'conflict',
             resolution: 'VALIDATION_FAILED: bad',
-            changes: [{ id: 'c-01', op: 'update_field', target: 'm@goal-1&owner', status: 'conflict' }],
+            changes: [
+              { id: 'c-01', op: 'update_field', target: 'm@goal-1&owner', status: 'conflict' },
+            ],
           },
         ],
         byId,
@@ -278,7 +298,6 @@ describe('nnUI.ChangeHistory', () => {
     expect((globalThis as any).__pwned2).toBeUndefined()
   })
 })
-
 
 describe('nnUI.AnnotationPopover', () => {
   it('is a modal dialog with the requested kind options only', () => {
@@ -349,7 +368,12 @@ describe('nnUI.StatusBadge', () => {
     expect(count.getAttribute('data-status')).toBe('local')
     expect(count.textContent).toBe('2')
 
-    const labelled = UI.StatusBadge({ status: 'local', count: 1, label: 'Unsent', title: '1 unsent' })
+    const labelled = UI.StatusBadge({
+      status: 'local',
+      count: 1,
+      label: 'Unsent',
+      title: '1 unsent',
+    })
     expect(labelled.getAttribute('data-status')).toBe('local')
     expect(labelled.textContent).toBe('Unsent')
     expect(labelled.getAttribute('title')).toBe('1 unsent')
@@ -408,7 +432,14 @@ describe('nnUI.ElementCard applied history', () => {
 
     // The review controller opens the modal with the element's history, on the Changes tab.
     const modal = UI.EditModal(
-      { title: 'E', fieldName: 'owner', type: 'string', value: 'Bea', history, startTab: 'history' },
+      {
+        title: 'E',
+        fieldName: 'owner',
+        type: 'string',
+        value: 'Bea',
+        history,
+        startTab: 'history',
+      },
       {},
     )
     const changes = modal.querySelector('.nn-modal-tab-panel[data-tab="history"]') as HTMLElement
@@ -443,7 +474,10 @@ describe('nnUI.RailProgress', () => {
 describe('nnUI.Toast', () => {
   it('renders a dismissable, temp card with a title and a body', () => {
     const onClose = vi.fn()
-    const t = UI.Toast({ title: 'Change recorded', body: 'Not applied yet.' }, { doc: document, onClose })
+    const t = UI.Toast(
+      { title: 'Change recorded', body: 'Not applied yet.' },
+      { doc: document, onClose },
+    )
     expect(comp(t)).toBe('toast')
     expect(t.getAttribute('role')).toBe('status')
     expect(t.querySelector('.nn-change-toast-title')!.textContent).toBe('Change recorded')

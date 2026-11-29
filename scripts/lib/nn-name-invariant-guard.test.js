@@ -7,32 +7,35 @@
  * injected, so no file on disk is touched. Seeded violations prove the guard red.
  */
 
-const assert = require('node:assert');
-const {
-  checkNnNameInvariantGuard,
-  isCarvedOut,
-} = require('./nn-name-invariant-guard.js');
+const assert = require('node:assert')
+const { checkNnNameInvariantGuard, isCarvedOut } = require('./nn-name-invariant-guard.js')
 
-const doc = (bp) => `---\nlevel: 3\nparent_spec:\n  name: "${bp}"\n  url: "https://example.com/${bp}"\n---\n\n# NN Summary\n`;
+const doc = (bp) =>
+  `---\nlevel: 3\nparent_spec:\n  name: "${bp}"\n  url: "https://example.com/${bp}"\n---\n\n# NN Summary\n`
 
 function run(files, extra = {}) {
   return checkNnNameInvariantGuard({
     files: Object.keys(files),
     readFile: (f) => files[f],
     ...extra,
-  });
+  })
 }
 
 function main() {
-  console.log('Running nn-name-invariant-guard unit tests...');
+  console.log('Running nn-name-invariant-guard unit tests...')
 
   // 1. A seeded non-frozen violation is an ERROR naming the file and the expected form.
   {
-    const r = run({ 'kNNowledge/Client_NN.md': doc('business') });
-    assert.strictEqual(r.ok, false, 'a violation must fail');
-    assert.ok(r.errors.some((e) => e.includes('kNNowledge/Client_NN.md') && e.includes('Client_business_NN.md')), r.errors.join('; '));
+    const r = run({ 'kNNowledge/Client_NN.md': doc('business') })
+    assert.strictEqual(r.ok, false, 'a violation must fail')
+    assert.ok(
+      r.errors.some(
+        (e) => e.includes('kNNowledge/Client_NN.md') && e.includes('Client_business_NN.md'),
+      ),
+      r.errors.join('; '),
+    )
   }
-  console.log('✔ a seeded violation is an error with the expected form');
+  console.log('✔ a seeded violation is an error with the expected form')
 
   // 2. Conforming names, structural exceptions, and non-document files pass.
   {
@@ -44,81 +47,110 @@ function main() {
       'bluepriNNts/sidecar/spec_NN.md': doc('sidecar'),
       'sources/import/a.csv_sidecar_NN.md': doc('sidecar'),
       'kNNowledge/Versioned_business_NN.md': doc('business_V_0-2-3'),
-    });
-    assert.strictEqual(r.ok, true, r.errors.join('; '));
+    })
+    assert.strictEqual(r.ok, true, r.errors.join('; '))
   }
-  console.log('✔ conforming names and structural exceptions pass; a versioned parent_spec resolves to its blueprint');
+  console.log(
+    '✔ conforming names and structural exceptions pass; a versioned parent_spec resolves to its blueprint',
+  )
 
   // 3. A version token in a new name is a violation even when the blueprint ends the stem.
   {
-    const r = run({ 'kNNowledge/Client_V_1-0-0_business_NN.md': doc('business') });
-    assert.strictEqual(r.ok, false);
-    assert.ok(r.errors.some((e) => e.includes('Client_business_NN.md')), r.errors.join('; '));
+    const r = run({ 'kNNowledge/Client_V_1-0-0_business_NN.md': doc('business') })
+    assert.strictEqual(r.ok, false)
+    assert.ok(
+      r.errors.some((e) => e.includes('Client_business_NN.md')),
+      r.errors.join('; '),
+    )
   }
-  console.log('✔ a _V_ token in a new name fails');
+  console.log('✔ a _V_ token in a new name fails')
 
   // 4. Frozen carve-out: published `_V_` specs and the legacy root workspace_spec_NN.md.
   {
     const files = {
-      'iNNfo/specs/bluepriNNts/business/samples/Ghostbusters_V_0-2-3_business_NN.md': doc('business'),
+      'iNNfo/specs/bluepriNNts/business/samples/Ghostbusters_V_0-2-3_business_NN.md':
+        doc('business'),
       'iNNfo/specs/bluepriNNts/workspace_spec_NN.md': '---\nlevel: 2\n---\n',
-    };
-    const r = run(files);
-    assert.strictEqual(r.ok, true, r.errors.join('; '));
-    assert.deepStrictEqual([...r.carvedOut].sort(), Object.keys(files).sort());
+    }
+    const r = run(files)
+    assert.strictEqual(r.ok, true, r.errors.join('; '))
+    assert.deepStrictEqual([...r.carvedOut].sort(), Object.keys(files).sort())
   }
-  console.log('✔ frozen paths are carved out and reported, not failed');
+  console.log('✔ frozen paths are carved out and reported, not failed')
 
   // 4b. The samples and use-cases trees are no longer carved out: a retired name there is a violation.
   {
     const r = run({
       'docs/innfo/samples/x/Ghostbusters_Operations_V_1-0-0_NN.md': doc('business'),
       'docs/cognitive_nn/use-cases/a/Client_NN.md': doc('business'),
-    });
-    assert.strictEqual(r.ok, false, 'sample/use-case violations must fail once the carve-out is removed');
-    assert.strictEqual(r.carvedOut.length, 0, 'no sample/use-case path may be carved out');
+    })
+    assert.strictEqual(
+      r.ok,
+      false,
+      'sample/use-case violations must fail once the carve-out is removed',
+    )
+    assert.strictEqual(r.carvedOut.length, 0, 'no sample/use-case path may be carved out')
   }
-  console.log('✔ sample and use-case trees are guarded, not carved out');
+  console.log('✔ sample and use-case trees are guarded, not carved out')
 
   // 5. Package procedures (including workspace) are not carved out and must follow the suffix rule.
   {
-    assert.strictEqual(isCarvedOut('iNNfo/specs/bluepriNNts/workspace/procedures/a_NN.md'), false);
-    assert.strictEqual(isCarvedOut('iNNfo/specs/bluepriNNts/video/procedures/generate_video_script_NN.md'), false);
-    const r = run({ 'iNNfo/specs/bluepriNNts/workspace/procedures/reconcile_artifact_feedback_NN.md': doc('procedures') });
-    assert.strictEqual(r.ok, false);
+    assert.strictEqual(isCarvedOut('iNNfo/specs/bluepriNNts/workspace/procedures/a_NN.md'), false)
+    assert.strictEqual(
+      isCarvedOut('iNNfo/specs/bluepriNNts/video/procedures/generate_video_script_NN.md'),
+      false,
+    )
+    const r = run({
+      'iNNfo/specs/bluepriNNts/workspace/procedures/reconcile_artifact_feedback_NN.md':
+        doc('procedures'),
+    })
+    assert.strictEqual(r.ok, false)
   }
-  console.log('✔ package procedures are not carved out');
+  console.log('✔ package procedures are not carved out')
 
   // 5b. Blueprint package `defaults/` baseline documents are carved out: they are named
   //     by the blueprint spec (`video-defaults_NN.md`), not by the `_NN` invariant.
   {
-    assert.strictEqual(isCarvedOut('iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md'), true);
-    const r = run({ 'iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md': doc('coNNtent') });
-    assert.strictEqual(r.ok, true, r.errors.join('; '));
-    assert.deepStrictEqual(r.carvedOut, ['iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md']);
+    assert.strictEqual(
+      isCarvedOut('iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md'),
+      true,
+    )
+    const r = run({
+      'iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md': doc('coNNtent'),
+    })
+    assert.strictEqual(r.ok, true, r.errors.join('; '))
+    assert.deepStrictEqual(r.carvedOut, [
+      'iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md',
+    ])
   }
-  console.log('✔ blueprint package defaults/ documents are carved out');
+  console.log('✔ blueprint package defaults/ documents are carved out')
 
   // 6. The carve-out is fixed: no function reads a frozen folder list from a manifest.
   {
-    assert.strictEqual(require('./nn-name-invariant-guard.js').frozenBlueprintDirs, undefined, 'frozenBlueprintDirs is removed');
-    const r = run({ 'iNNfo/specs/bluepriNNts/cogNNitive/samples/workspace_NN.md': doc('workspace_spec') });
-    assert.strictEqual(r.ok, false, 'a blueprint folder is never carved out');
-    assert.strictEqual(r.carvedOut.length, 0);
+    assert.strictEqual(
+      require('./nn-name-invariant-guard.js').frozenBlueprintDirs,
+      undefined,
+      'frozenBlueprintDirs is removed',
+    )
+    const r = run({
+      'iNNfo/specs/bluepriNNts/cogNNitive/samples/workspace_NN.md': doc('workspace_spec'),
+    })
+    assert.strictEqual(r.ok, false, 'a blueprint folder is never carved out')
+    assert.strictEqual(r.carvedOut.length, 0)
   }
-  console.log('✔ no folder is carved out by a manifest declaration');
+  console.log('✔ no folder is carved out by a manifest declaration')
 
   // 7. Test directories are out of scope; a file with no parent_spec is only judged on the version rule.
   {
     const r = run({
       'iNNfo/packages/nn-core/tests/fixtures/Client_NN.md': doc('business'),
       'skills/nn-innfo/templates/workspace_spec_NN.md': '---\nlevel: 2\n---\n',
-    });
-    assert.strictEqual(r.ok, true, r.errors.join('; '));
+    })
+    assert.strictEqual(r.ok, true, r.errors.join('; '))
   }
-  console.log('✔ test directories are out of scope; a missing parent_spec is not judged');
+  console.log('✔ test directories are out of scope; a missing parent_spec is not judged')
 
-  console.log('All nn-name-invariant-guard unit tests passed successfully!\n');
+  console.log('All nn-name-invariant-guard unit tests passed successfully!\n')
 }
 
-main();
+main()

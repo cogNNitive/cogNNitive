@@ -116,9 +116,7 @@ describe('syncWorkspaceManifest', () => {
     )
 
     const result = await syncWorkspaceManifest(rootDir, { dry_run: true })
-    expect(result.changes).toEqual([
-      expect.objectContaining({ path: 'acme_cogNNitive_NN.md' }),
-    ])
+    expect(result.changes).toEqual([expect.objectContaining({ path: 'acme_cogNNitive_NN.md' })])
     expect(result.changes.every((change) => change.path !== 'domaiNN_NN.md')).toBe(true)
   })
 
@@ -148,23 +146,38 @@ describe('syncWorkspaceManifest', () => {
     await mkdir(join(rootDir, 'procedures'), { recursive: true })
     await writeFile(
       join(rootDir, 'procedures', 'procedures_NN.md'),
-      ['---', 'level: 3', 'parent_spec:', '  name: "procedures"', 'title: "Procedures Catalog"', '---'].join(
-        '\n',
-      ),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "procedures"',
+        'title: "Procedures Catalog"',
+        '---',
+      ].join('\n'),
       'utf-8',
     )
     await writeFile(
       join(rootDir, 'procedures', 'generar_guion_video_V_0-1-0_procedures_NN.md'),
-      ['---', 'level: 3', 'parent_spec:', '  name: "procedures"', 'title: "Generar guion"', '---'].join(
-        '\n',
-      ),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "procedures"',
+        'title: "Generar guion"',
+        '---',
+      ].join('\n'),
       'utf-8',
     )
     await writeFile(
       join(rootDir, 'sources_NN.md'),
-      ['---', 'level: 3', 'parent_spec:', '  name: "sources"', 'title: "Sources Catalog"', '---'].join(
-        '\n',
-      ),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "sources"',
+        'title: "Sources Catalog"',
+        '---',
+      ].join('\n'),
       'utf-8',
     )
 
@@ -194,7 +207,10 @@ describe('syncWorkspaceManifest', () => {
         message: expect.stringContaining('status'),
       },
     ])
-    expect(result.changes.map((c) => c.path).sort()).toEqual(['alpha/status_NN.md', 'beta/status_NN.md'])
+    expect(result.changes.map((c) => c.path).sort()).toEqual([
+      'alpha/status_NN.md',
+      'beta/status_NN.md',
+    ])
   })
 
   it('reports no collisions when every model id is unique', async () => {
@@ -209,7 +225,11 @@ describe('syncWorkspaceManifest', () => {
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
     await mkdir(join(rootDir, 'sources', 'import', 'old-domain'), { recursive: true })
     await writeFile(join(rootDir, 'sources', 'import', 'foo_NN.md'), modelFrontmatter(), 'utf-8')
-    await writeFile(join(rootDir, 'sources', 'import', 'old-domain', 'bar_NN.md'), modelFrontmatter(), 'utf-8')
+    await writeFile(
+      join(rootDir, 'sources', 'import', 'old-domain', 'bar_NN.md'),
+      modelFrontmatter(),
+      'utf-8',
+    )
 
     const result = await syncWorkspaceManifest(rootDir, { dry_run: true })
 
@@ -222,8 +242,16 @@ describe('syncWorkspaceManifest', () => {
     await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
     await mkdir(join(rootDir, 'vendor', 'inner'), { recursive: true })
-    await writeFile(join(rootDir, 'vendor', 'inner', 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
-    await writeFile(join(rootDir, 'vendor', 'inner', 'inner_business_NN.md'), modelFrontmatter(), 'utf-8')
+    await writeFile(
+      join(rootDir, 'vendor', 'inner', 'domaiNN_NN.md'),
+      ['# NN Models', ''].join('\n'),
+      'utf-8',
+    )
+    await writeFile(
+      join(rootDir, 'vendor', 'inner', 'inner_business_NN.md'),
+      modelFrontmatter(),
+      'utf-8',
+    )
 
     const result = await syncWorkspaceManifest(rootDir, { dry_run: true })
 
@@ -284,12 +312,23 @@ describe('syncWorkspaceManifest', () => {
     '',
   ].join('\n')
 
-  async function writeCatalog(relPath: string, parentSpecName: string, title: string): Promise<void> {
+  async function writeCatalog(
+    relPath: string,
+    parentSpecName: string,
+    title: string,
+  ): Promise<void> {
     const slash = relPath.lastIndexOf('/')
     await mkdir(join(rootDir, slash < 0 ? '' : relPath.slice(0, slash)), { recursive: true })
     await writeFile(
       join(rootDir, relPath),
-      ['---', 'level: 3', 'parent_spec:', `  name: "${parentSpecName}"`, `title: "${title}"`, '---'].join('\n'),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        `  name: "${parentSpecName}"`,
+        `title: "${title}"`,
+        '---',
+      ].join('\n'),
       'utf-8',
     )
   }
@@ -314,13 +353,25 @@ describe('syncWorkspaceManifest', () => {
     expect(result.written).toBe(true)
     const updated = await readFile(join(rootDir, 'domaiNN_NN.md'), 'utf-8')
     expect(updated).toContain('## NN kNNowledge: Acme Business Model')
-    expect(updated.endsWith(FOUR_SECTION_MANIFEST.slice(FOUR_SECTION_MANIFEST.indexOf('# NN Sources')))).toBe(true)
+    expect(
+      updated.endsWith(FOUR_SECTION_MANIFEST.slice(FOUR_SECTION_MANIFEST.indexOf('# NN Sources'))),
+    ).toBe(true)
   })
 
   it('adds the missing catalog pointer inside the section the manifest already declares', async () => {
     await writeFile(
       join(rootDir, 'domaiNN_NN.md'),
-      ['# NN kNNowledge', '', '# NN Sources', '', '# NN Artifacts', '', '## NN Artifacts: Old', 'path:: artifacts/old_artifacts_NN.md', ''].join('\n'),
+      [
+        '# NN kNNowledge',
+        '',
+        '# NN Sources',
+        '',
+        '# NN Artifacts',
+        '',
+        '## NN Artifacts: Old',
+        'path:: artifacts/old_artifacts_NN.md',
+        '',
+      ].join('\n'),
       'utf-8',
     )
     await writeCatalog('sources/sources_NN.md', 'sources', 'Sources Catalog')

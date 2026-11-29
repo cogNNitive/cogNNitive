@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  serializeConsoleSlot,
-  buildConsoleSchemaSlot,
-  computeSha256,
-} from '../src/index.js'
+import { serializeConsoleSlot, buildConsoleSchemaSlot, computeSha256 } from '../src/index.js'
 
 describe('Console Slot Serializer & Schema Slot Builder', () => {
   it('serializeConsoleSlot escapes < character without literal < in output', () => {
@@ -54,10 +50,7 @@ describe('Console Slot Serializer & Schema Slot Builder', () => {
     ]
 
     const slotFromElements = buildConsoleSchemaSlot(undefined, elements)
-    expect(slotFromElements.concepts).toEqual([
-      { name: 'Mission' },
-      { name: 'Service' },
-    ])
+    expect(slotFromElements.concepts).toEqual([{ name: 'Mission' }, { name: 'Service' }])
     expect(slotFromElements.fields).toEqual([])
     expect(slotFromElements.markers).toEqual([])
     expect(slotFromElements.matrices).toEqual([])

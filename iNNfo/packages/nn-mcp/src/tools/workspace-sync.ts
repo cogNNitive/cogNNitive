@@ -10,8 +10,17 @@ import {
   displayStem,
   isDomainChangesDir,
 } from '@cognnitive/nn-core'
-import type { DiscoveredCatalog, DiscoveredModel, ManifestChange, CandidateFile } from '@cognnitive/nn-core'
-import { buildNodeDomainIndex, duplicateIdCollisions, type ModelIdCollisionDiagnostic } from './domain-index.js'
+import type {
+  DiscoveredCatalog,
+  DiscoveredModel,
+  ManifestChange,
+  CandidateFile,
+} from '@cognnitive/nn-core'
+import {
+  buildNodeDomainIndex,
+  duplicateIdCollisions,
+  type ModelIdCollisionDiagnostic,
+} from './domain-index.js'
 
 /**
  * sync_workspace_manifest — the headless (MCP) caller of `reconcileManifest`
@@ -211,4 +220,3 @@ export async function syncWorkspaceManifest(
 }
 
 export const syncDomainManifest = syncWorkspaceManifest
-

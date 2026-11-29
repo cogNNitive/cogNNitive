@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-'use strict';
+'use strict'
 
 /**
  * `npm run regen`: rewrites every committed derived artifact in one command, so a
@@ -27,14 +27,18 @@
  *    fields moved (`withoutStamps`, shared with scripts/lib/console-fixture-freshness.js).
  */
 
-const { spawnSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const { FRESHNESS_GUARDS } = require('./lib/freshness-guards.js');
-const { checkRegen, parseRegenMode } = require('./lib/regen-gate.js');
-const { withoutStamps, FIXTURE_DOMAIN, CONSOLE_FILE } = require('./lib/console-fixture-freshness.js');
+const { spawnSync } = require('child_process')
+const fs = require('fs')
+const path = require('path')
+const { FRESHNESS_GUARDS } = require('./lib/freshness-guards.js')
+const { checkRegen, parseRegenMode } = require('./lib/regen-gate.js')
+const {
+  withoutStamps,
+  FIXTURE_DOMAIN,
+  CONSOLE_FILE,
+} = require('./lib/console-fixture-freshness.js')
 
-const repoRoot = path.join(__dirname, '..');
+const repoRoot = path.join(__dirname, '..')
 
 // The primary checkout is read-only: regen rewrites every committed derived artifact in
 // every mode, `--check` included, because the check half runs the same generators to
@@ -44,12 +48,12 @@ const guardRun = spawnSync(
   process.execPath,
   [path.join(__dirname, 'guard-primary-checkout.mjs'), 'regen'],
   { stdio: 'inherit' },
-);
-if (guardRun.status !== 0) process.exit(1);
+)
+if (guardRun.status !== 0) process.exit(1)
 
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const mode = parseRegenMode(process.argv.slice(2));
-const isCheck = mode === 'check';
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+const mode = parseRegenMode(process.argv.slice(2))
+const isCheck = mode === 'check'
 
 /**
  * Guard ids no regeneration pass may run.
@@ -63,22 +67,30 @@ const isCheck = mode === 'check';
  * it with `release_tag` normalised away), and a blueprint addition regenerates it in the PR that
  * adds it: `verify` fails until it does.
  */
-const WRITE_SKIPS = new Set(['blueprint-catalog']);
+const WRITE_SKIPS = new Set(['blueprint-catalog'])
 
 /** Runs a command; `quiet` captures its output instead of inheriting it. */
 function exec(cmd, args, quiet = false) {
-  const res = spawnSync(cmd, args, { cwd: repoRoot, encoding: 'utf8', stdio: quiet ? 'pipe' : 'inherit', shell: process.platform === 'win32' && cmd === npm });
-  return { status: res.status ?? 1, output: (res.stdout || '') + (res.stderr || '') + (res.error ? String(res.error) : '') };
+  const res = spawnSync(cmd, args, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    stdio: quiet ? 'pipe' : 'inherit',
+    shell: process.platform === 'win32' && cmd === npm,
+  })
+  return {
+    status: res.status ?? 1,
+    output: (res.stdout || '') + (res.stderr || '') + (res.error ? String(res.error) : ''),
+  }
 }
 
 /** @returns {number} exit status */
 function run(cmd, args) {
-  return exec(cmd, args).status;
+  return exec(cmd, args).status
 }
 
 function fail(what) {
-  console.error(`regen: ${what} failed.`);
-  process.exit(1);
+  console.error(`regen: ${what} failed.`)
+  process.exit(1)
 }
 
 /**
@@ -88,43 +100,50 @@ function fail(what) {
  * @returns {{ status: number, output: string }}
  */
 function syncConsoleFixture() {
-  const fixture = path.join(repoRoot, FIXTURE_DOMAIN.split('/').join(path.sep), CONSOLE_FILE);
-  const before = fs.existsSync(fixture) ? fs.readFileSync(fixture, 'utf8') : null;
-  const res = exec(process.execPath, ['scripts/export-console.mjs', FIXTURE_DOMAIN, '--domain', '--no-open'], true);
-  if (res.status !== 0) return { status: 1, output: `regen: console fixture export failed.\n${res.output}` };
-  if (before === null) return { status: 0, output: '' };
-  const after = fs.readFileSync(fixture, 'utf8');
+  const fixture = path.join(repoRoot, FIXTURE_DOMAIN.split('/').join(path.sep), CONSOLE_FILE)
+  const before = fs.existsSync(fixture) ? fs.readFileSync(fixture, 'utf8') : null
+  const res = exec(
+    process.execPath,
+    ['scripts/export-console.mjs', FIXTURE_DOMAIN, '--domain', '--no-open'],
+    true,
+  )
+  if (res.status !== 0)
+    return { status: 1, output: `regen: console fixture export failed.\n${res.output}` }
+  if (before === null) return { status: 0, output: '' }
+  const after = fs.readFileSync(fixture, 'utf8')
   // `meta.generated`, `citationsResolvedAt` and each swept file's `mtime` move on every
   // export and carry no content: the fixture's own freshness check masks them for the
   // same reason, and restamping here would dirty a 1.3 MB file on every run.
-  if (withoutStamps(before) === withoutStamps(after)) fs.writeFileSync(fixture, before);
-  return { status: 0, output: '' };
+  if (withoutStamps(before) === withoutStamps(after)) fs.writeFileSync(fixture, before)
+  return { status: 0, output: '' }
 }
 
 /** Staged copies of generated or authored sources that live in a second location. */
 function syncCopies() {
-  const catalogSrc = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'catalog.json');
-  const catalogDst = path.join(repoRoot, 'docs', 'innfo', 'blueprints', 'catalog.json');
+  const catalogSrc = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'catalog.json')
+  const catalogDst = path.join(repoRoot, 'docs', 'innfo', 'blueprints', 'catalog.json')
   if (fs.existsSync(catalogSrc)) {
-    fs.mkdirSync(path.dirname(catalogDst), { recursive: true });
-    fs.copyFileSync(catalogSrc, catalogDst);
+    fs.mkdirSync(path.dirname(catalogDst), { recursive: true })
+    fs.copyFileSync(catalogSrc, catalogDst)
   }
-  const manifestNextSrc = path.join(repoRoot, 'docs', 'use', 'manifest-next.md');
-  const manifestNextDst = path.join(repoRoot, 'docs', 'update', 'manifest-next.md');
+  const manifestNextSrc = path.join(repoRoot, 'docs', 'use', 'manifest-next.md')
+  const manifestNextDst = path.join(repoRoot, 'docs', 'update', 'manifest-next.md')
   if (fs.existsSync(manifestNextSrc)) {
-    fs.mkdirSync(path.dirname(manifestNextDst), { recursive: true });
-    fs.copyFileSync(manifestNextSrc, manifestNextDst);
+    fs.mkdirSync(path.dirname(manifestNextDst), { recursive: true })
+    fs.copyFileSync(manifestNextSrc, manifestNextDst)
   }
 }
 
 // A missing generator would silently drop the artifact it rebuilds: refuse before any build.
-const missingScripts = FRESHNESS_GUARDS.map((g) => path.join(repoRoot, g.script)).filter((p) => !fs.existsSync(p));
+const missingScripts = FRESHNESS_GUARDS.map((g) => path.join(repoRoot, g.script)).filter(
+  (p) => !fs.existsSync(p),
+)
 if (missingScripts.length > 0) {
-  console.error(`regen: missing freshness-guard script(s):\n  ${missingScripts.join('\n  ')}`);
-  process.exit(1);
+  console.error(`regen: missing freshness-guard script(s):\n  ${missingScripts.join('\n  ')}`)
+  process.exit(1)
 }
 
-const guards = FRESHNESS_GUARDS.filter((g) => !WRITE_SKIPS.has(g.id));
+const guards = FRESHNESS_GUARDS.filter((g) => !WRITE_SKIPS.has(g.id))
 const generate = [
   ...guards.map((g) => [g.script]),
   ['scripts/generate-docs-facts.mjs'],
@@ -132,14 +151,14 @@ const generate = [
   ['scripts/generate-video-parameters-doc.mjs'],
   // Last: it concatenates the pages those two generators just rewrote.
   ['scripts/generate-docs-master.mjs'],
-];
+]
 const check = [
   ...guards.map((g) => [g.script, ...g.args]),
   ['scripts/generate-docs-facts.mjs', '--check'],
   ['scripts/generate-vocabulary-doc.mjs', '--check'],
   ['scripts/generate-video-parameters-doc.mjs', '--check'],
   ['scripts/generate-docs-master.mjs', '--check'],
-];
+]
 
 /**
  * One full pass: every generator, then every `--check`, repeated until they agree.
@@ -147,44 +166,45 @@ const check = [
  * @returns {{ status: number, output: string }}
  */
 function runPass() {
-  let summary = '';
+  let summary = ''
   for (let pass = 1; pass <= 3; pass++) {
     for (const args of generate) {
-      const res = exec(process.execPath, args, true);
-      if (res.status !== 0) return { status: 1, output: `regen: ${args[0]} failed.\n${res.output}` };
+      const res = exec(process.execPath, args, true)
+      if (res.status !== 0) return { status: 1, output: `regen: ${args[0]} failed.\n${res.output}` }
     }
-    const results = check.map((args) => ({ args, ...exec(process.execPath, args, true) }));
-    const stale = results.filter((r) => r.status !== 0);
+    const results = check.map((args) => ({ args, ...exec(process.execPath, args, true) }))
+    const stale = results.filter((r) => r.status !== 0)
     if (stale.length === 0) {
-      syncCopies();
-      const fixture = syncConsoleFixture();
-      if (fixture.status !== 0) return fixture;
-      return { status: 0, output: `regen: all derived artifacts fresh (pass ${pass}).` };
+      syncCopies()
+      const fixture = syncConsoleFixture()
+      if (fixture.status !== 0) return fixture
+      return { status: 0, output: `regen: all derived artifacts fresh (pass ${pass}).` }
     }
-    const details = stale.map((r) => `--- ${r.args[0]}\n${r.output.trim()}`).join('\n');
-    summary = `${stale.length} stale after 3 passes:\n${details}`;
-    if (pass < 3) console.log(`regen: pass ${pass} left ${stale.length} stale:\n${details}`);
+    const details = stale.map((r) => `--- ${r.args[0]}\n${r.output.trim()}`).join('\n')
+    summary = `${stale.length} stale after 3 passes:\n${details}`
+    if (pass < 3) console.log(`regen: pass ${pass} left ${stale.length} stale:\n${details}`)
   }
-  return { status: 1, output: `regen: ${summary}` };
+  return { status: 1, output: `regen: ${summary}` }
 }
 
-if (run(npm, ['--workspace=@cognnitive/nn-core', 'run', 'build']) !== 0) fail('nn-core build');
-if (run(npm, ['--workspace=@cognnitive/nn-mcp', 'run', 'build:dist']) !== 0) fail('nn-mcp build:dist');
+if (run(npm, ['--workspace=@cognnitive/nn-core', 'run', 'build']) !== 0) fail('nn-core build')
+if (run(npm, ['--workspace=@cognnitive/nn-mcp', 'run', 'build:dist']) !== 0)
+  fail('nn-mcp build:dist')
 
 if (isCheck) {
-  console.log('regen: regenerating every derived artifact, then diffing against HEAD...');
+  console.log('regen: regenerating every derived artifact, then diffing against HEAD...')
   const gate = checkRegen({
     root: repoRoot,
     runPass,
     tolerant: process.argv.includes('--tolerant'),
-  });
-  console.log(gate.message);
-  process.exit(gate.ok ? 0 : 1);
+  })
+  console.log(gate.message)
+  process.exit(gate.ok ? 0 : 1)
 }
 
-const pass = runPass();
+const pass = runPass()
 if (pass.status !== 0) {
-  console.error(pass.output);
-  process.exit(1);
+  console.error(pass.output)
+  process.exit(1)
 }
-console.log(`${pass.output} Review with: git status --short`);
+console.log(`${pass.output} Review with: git status --short`)

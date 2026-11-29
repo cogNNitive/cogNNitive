@@ -40,7 +40,9 @@ describe('resolveCitation — media_sha256 provenance', () => {
       filePath === 'sources/import/photo.md'
         ? {
             exists: true,
-            content: ['---', 'sha256: "abc123"', '---', '', '## Capture', 'A photo.', ''].join('\n'),
+            content: ['---', 'sha256: "abc123"', '---', '', '## Capture', 'A photo.', ''].join(
+              '\n',
+            ),
           }
         : { exists: false }
 

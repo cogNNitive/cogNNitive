@@ -30,7 +30,9 @@ export function scanSections(content: string): SectionFields[] {
     }
     const conceptName = h.concept
       ? h.concept.replace(/^NN\s+/i, '').trim()
-      : (h.level > 1 ? currentH1Concept : undefined)
+      : h.level > 1
+        ? currentH1Concept
+        : undefined
     const conceptSlug = conceptName ? slugifyHeading(conceptName) : undefined
 
     // Nearest-section ownership (shared with validation): a parent Concept
@@ -47,6 +49,14 @@ export function scanSections(content: string): SectionFields[] {
       fields.set(name, splitBracketList(raw))
       rawFields.set(name, raw)
     }
-    return { slug: h.slug, level: h.level, text: h.text, concept: conceptName, conceptSlug, fields, rawFields }
+    return {
+      slug: h.slug,
+      level: h.level,
+      text: h.text,
+      concept: conceptName,
+      conceptSlug,
+      fields,
+      rawFields,
+    }
   })
 }

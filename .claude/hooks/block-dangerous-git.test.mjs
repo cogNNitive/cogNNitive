@@ -12,19 +12,19 @@
  * source would match the patterns and the hook would block any shell command
  * that reads or writes it.
  */
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
 
-const HOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'block-dangerous-git.mjs');
-const G = 'g' + 'it';
-const HARD = '--' + 'hard';
+const HOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'block-dangerous-git.mjs')
+const G = 'g' + 'it'
+const HARD = '--' + 'hard'
 
 const run = (cmd) =>
   spawnSync('node', [HOOK], {
     input: JSON.stringify({ tool_input: { command: cmd } }),
     encoding: 'utf8',
-  }).status;
+  }).status
 
 const mustBlock = [
   `${G} reset ${HARD} HEAD~1`,
@@ -43,7 +43,7 @@ const mustBlock = [
   `${G} stash list && ${G} stash pop`,
   `${G} stash list || ${G} stash drop`,
   `echo x | ${G} clean -f --dry-run-not`,
-];
+]
 
 const mustAllow = [
   `${G} push origin dev`,
@@ -70,25 +70,25 @@ const mustAllow = [
   `${G} clean -n && echo done`,
   `${G} stash list | head -5`,
   `ls -n && ${G} clean -n`,
-];
+]
 
-let failures = 0;
+let failures = 0
 
-console.log('MUST BLOCK (expect exit 2):');
+console.log('MUST BLOCK (expect exit 2):')
 for (const cmd of mustBlock) {
-  const status = run(cmd);
-  const ok = status === 2;
-  if (!ok) failures++;
-  console.log(`  ${ok ? 'ok  ' : 'FAIL'} exit=${status}  ${cmd}`);
+  const status = run(cmd)
+  const ok = status === 2
+  if (!ok) failures++
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} exit=${status}  ${cmd}`)
 }
 
-console.log('\nMUST ALLOW (expect exit 0):');
+console.log('\nMUST ALLOW (expect exit 0):')
 for (const cmd of mustAllow) {
-  const status = run(cmd);
-  const ok = status === 0;
-  if (!ok) failures++;
-  console.log(`  ${ok ? 'ok  ' : 'FAIL'} exit=${status}  ${cmd}`);
+  const status = run(cmd)
+  const ok = status === 0
+  if (!ok) failures++
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} exit=${status}  ${cmd}`)
 }
 
-console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`)
+process.exit(failures === 0 ? 0 : 1)

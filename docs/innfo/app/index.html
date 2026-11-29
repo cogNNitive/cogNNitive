@@ -8,7 +8,10 @@
       name="description"
       content="The hosted iNNfo web app was retired. cogNNitive now uses the domain console, a self-contained HTML file generated locally."
     />
-    <meta name="generator" content="https://github.com/cogNNitive/cogNNitive/tree/main/skills/nn-site-generator" />
+    <meta
+      name="generator"
+      content="https://github.com/cogNNitive/cogNNitive/tree/main/skills/nn-site-generator"
+    />
     <meta name="robots" content="noindex, follow" />
     <link rel="canonical" href="https://cognnitive.com/innfo/app/" />
     <link rel="icon" type="image/svg+xml" href="/innfo/favicon.svg" />
@@ -33,7 +36,13 @@
         --radius: 10px;
       }
 
-      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
       body {
         font-family: var(--sans);
         font-size: 16px;
@@ -42,8 +51,12 @@
         background: var(--canvas-inert);
         -webkit-font-smoothing: antialiased;
       }
-      a { color: var(--brand); }
-      a:hover { color: var(--brand-light); }
+      a {
+        color: var(--brand);
+      }
+      a:hover {
+        color: var(--brand-light);
+      }
 
       .header {
         background: var(--canvas);
@@ -58,12 +71,31 @@
         justify-content: space-between;
         gap: 16px;
       }
-      .brand { font-weight: 800; font-size: 20px; text-decoration: none; color: var(--brand); }
-      .nav { display: flex; gap: 16px; font-size: 14px; font-weight: 600; }
-      .nav a { text-decoration: none; color: var(--ink-muted); }
-      .nav a:hover { color: var(--brand); }
+      .brand {
+        font-weight: 800;
+        font-size: 20px;
+        text-decoration: none;
+        color: var(--brand);
+      }
+      .nav {
+        display: flex;
+        gap: 16px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .nav a {
+        text-decoration: none;
+        color: var(--ink-muted);
+      }
+      .nav a:hover {
+        color: var(--brand);
+      }
 
-      main { max-width: 720px; margin: 0 auto; padding: 48px 24px 64px; }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 48px 24px 64px;
+      }
       .eyebrow {
         display: inline-block;
         font-family: var(--mono);
@@ -76,10 +108,24 @@
         padding: 4px 10px;
         border-radius: 999px;
       }
-      h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 16px 0; letter-spacing: -0.02em; }
-      h2 { font-size: 20px; margin: 40px 0 12px; }
-      p { margin-bottom: 16px; color: var(--ink); }
-      .lede { font-size: 18px; color: var(--ink-muted); }
+      h1 {
+        font-size: clamp(28px, 6vw, 40px);
+        line-height: 1.15;
+        margin: 16px 0;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 40px 0 12px;
+      }
+      p {
+        margin-bottom: 16px;
+        color: var(--ink);
+      }
+      .lede {
+        font-size: 18px;
+        color: var(--ink-muted);
+      }
       code {
         font-family: var(--mono);
         font-size: 0.9em;
@@ -89,7 +135,11 @@
         overflow-wrap: anywhere;
       }
 
-      .cards { display: grid; gap: 12px; list-style: none; }
+      .cards {
+        display: grid;
+        gap: 12px;
+        list-style: none;
+      }
       .cards a {
         display: block;
         background: var(--canvas);
@@ -99,11 +149,24 @@
         text-decoration: none;
         color: var(--ink);
       }
-      .cards a:hover { border-color: var(--brand); }
-      .cards strong { display: block; color: var(--brand); }
-      .cards span { color: var(--ink-muted); font-size: 14px; }
+      .cards a:hover {
+        border-color: var(--brand);
+      }
+      .cards strong {
+        display: block;
+        color: var(--brand);
+      }
+      .cards span {
+        color: var(--ink-muted);
+        font-size: 14px;
+      }
 
-      .actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px; }
+      .actions {
+        margin-top: 32px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
       .btn {
         display: inline-block;
         padding: 12px 20px;
@@ -113,11 +176,27 @@
         background: var(--brand);
         color: #fff;
       }
-      .btn:hover { background: var(--brand-light); color: #fff; }
-      .btn.secondary { background: var(--canvas); color: var(--brand); border: 1px solid var(--brand); }
-      .btn.secondary:hover { background: var(--brand-subtle); color: var(--brand); }
+      .btn:hover {
+        background: var(--brand-light);
+        color: #fff;
+      }
+      .btn.secondary {
+        background: var(--canvas);
+        color: var(--brand);
+        border: 1px solid var(--brand);
+      }
+      .btn.secondary:hover {
+        background: var(--brand-subtle);
+        color: var(--brand);
+      }
 
-      footer { max-width: 720px; margin: 0 auto; padding: 0 24px 40px; font-size: 14px; color: var(--ink-muted); }
+      footer {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 0 24px 40px;
+        font-size: 14px;
+        color: var(--ink-muted);
+      }
     </style>
   </head>
   <body>
@@ -141,9 +220,9 @@
       <h2>What replaces it</h2>
       <p>
         The domain console is one self-contained HTML file, <code>domaiNN_console.html</code>,
-        generated locally from your workspace. Open it by double-clicking; it runs offline.
-        Changes are reviewed in the console and applied through changesets, so every edit stays
-        traceable in your plain-text files.
+        generated locally from your workspace. Open it by double-clicking; it runs offline. Changes
+        are reviewed in the console and applied through changesets, so every edit stays traceable in
+        your plain-text files.
       </p>
 
       <h2>How to get one</h2>

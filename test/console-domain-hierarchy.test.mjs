@@ -105,7 +105,12 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     const state = {
       meta: {
         models: [
-          { id: 'business-model', title: 'Business Model', filePath: 'business_model.md', elementCount: 1 },
+          {
+            id: 'business-model',
+            title: 'Business Model',
+            filePath: 'business_model.md',
+            elementCount: 1,
+          },
           { id: 'analysis', title: 'Analysis', filePath: 'analysis.md', elementCount: 1 },
         ],
       },
@@ -162,7 +167,12 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     const state = {
       meta: {
         models: [
-          { id: 'business-model', title: 'Business Model', filePath: 'business_model.md', elementCount: 1 },
+          {
+            id: 'business-model',
+            title: 'Business Model',
+            filePath: 'business_model.md',
+            elementCount: 1,
+          },
           { id: 'analysis', title: 'Analysis', filePath: 'analysis.md', elementCount: 1 },
         ],
       },
@@ -217,9 +227,21 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     const state = {
       meta: {
         models: [
-          { id: 'a1', title: 'Episode A', filePath: 'a1.md', elementCount: 2, blueprint: 'coNNtent' },
+          {
+            id: 'a1',
+            title: 'Episode A',
+            filePath: 'a1.md',
+            elementCount: 2,
+            blueprint: 'coNNtent',
+          },
           { id: 'b1', title: 'Series B', filePath: 'b1.md', elementCount: 1, blueprint: 'video' },
-          { id: 'a2', title: 'Episode B', filePath: 'a2.md', elementCount: 3, blueprint: 'coNNtent' },
+          {
+            id: 'a2',
+            title: 'Episode B',
+            filePath: 'a2.md',
+            elementCount: 3,
+            blueprint: 'coNNtent',
+          },
         ],
       },
       elements: [],
@@ -250,9 +272,16 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
 
     // A model nested inside a group still drives the model: facet.
     let selectedFilter = null
-    nnConsole.renderRail(document, [], {}, {}, (v) => {
-      selectedFilter = v
-    }, state)
+    nnConsole.renderRail(
+      document,
+      [],
+      {},
+      {},
+      (v) => {
+        selectedFilter = v
+      },
+      state,
+    )
     const items = document.getElementById('nn-rail').querySelectorAll('[data-model]')
     items[0].click()
     assert.equal(selectedFilter, 'model:a1')
@@ -276,8 +305,20 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     const state = {
       meta: {
         models: [
-          { id: 'm1', title: 'One', filePath: 'm1.md', elementCount: 1, blueprint: 'business-model' },
-          { id: 'm2', title: 'Two', filePath: 'm2.md', elementCount: 1, blueprint: 'business-model' },
+          {
+            id: 'm1',
+            title: 'One',
+            filePath: 'm1.md',
+            elementCount: 1,
+            blueprint: 'business-model',
+          },
+          {
+            id: 'm2',
+            title: 'Two',
+            filePath: 'm2.md',
+            elementCount: 1,
+            blueprint: 'business-model',
+          },
         ],
       },
       elements: [],
@@ -309,10 +350,22 @@ describe('Hostile text renders as text, never as markup', () => {
     const document = boot('<nav id="nn-rail"></nav>')
     const hostileConcept = '<script>x()</script>'
     const state = {
-      meta: { models: [{ id: 'm1', title: HOSTILE_IMG, filePath: 'm1.md', elementCount: 1 }, { id: 'm2', title: 'Two', filePath: 'm2.md', elementCount: 1 }] },
+      meta: {
+        models: [
+          { id: 'm1', title: HOSTILE_IMG, filePath: 'm1.md', elementCount: 1 },
+          { id: 'm2', title: 'Two', filePath: 'm2.md', elementCount: 1 },
+        ],
+      },
       elements: [{ id: 'e1', concept: hostileConcept, modelId: 'm1' }],
     }
-    nnConsole.renderRail(document, [{ name: hostileConcept }], { [hostileConcept]: 1 }, {}, () => {}, state)
+    nnConsole.renderRail(
+      document,
+      [{ name: hostileConcept }],
+      { [hostileConcept]: 1 },
+      {},
+      () => {},
+      state,
+    )
 
     const rail = document.getElementById('nn-rail')
     assert.equal(rail.querySelector('img'), null)
@@ -356,8 +409,21 @@ describe('Hostile text renders as text, never as markup', () => {
     const document = boot('<nav id="nn-rail"></nav>')
     const state = {
       // Two models: the hierarchical rail (the one that paints inline dot colors) only renders from 2 models up.
-      meta: { models: [{ id: 'm1', title: 'One', filePath: 'm1.md', elementCount: '1</span><img src=x onerror=1>' }, { id: 'm2', title: 'Two', filePath: 'm2.md', elementCount: 1 }] },
-      elements: [{ id: 'e1', concept: 'Risks', modelId: 'm1' }, { id: 'e2', concept: 'Risks', modelId: 'm2' }],
+      meta: {
+        models: [
+          {
+            id: 'm1',
+            title: 'One',
+            filePath: 'm1.md',
+            elementCount: '1</span><img src=x onerror=1>',
+          },
+          { id: 'm2', title: 'Two', filePath: 'm2.md', elementCount: 1 },
+        ],
+      },
+      elements: [
+        { id: 'e1', concept: 'Risks', modelId: 'm1' },
+        { id: 'e2', concept: 'Risks', modelId: 'm2' },
+      ],
     }
     const color = 'red"><img src=x onerror=1>'
     nnConsole.renderRail(document, [{ name: 'Risks', color }], { Risks: 1 }, {}, () => {}, state)
@@ -370,8 +436,15 @@ describe('Hostile text renders as text, never as markup', () => {
   })
 
   test('search token and operator value in the filter pills are inert', () => {
-    const document = boot('<input id="nn-search" /><div id="nn-filter-facets"></div><div id="nn-active-filters"></div>')
-    nnConsole.renderFilterBar(document, { meta: { models: [] }, elements: [] }, () => {}, `"${HOSTILE_SVG}" tags:<b>x</b>`)
+    const document = boot(
+      '<input id="nn-search" /><div id="nn-filter-facets"></div><div id="nn-active-filters"></div>',
+    )
+    nnConsole.renderFilterBar(
+      document,
+      { meta: { models: [] }, elements: [] },
+      () => {},
+      `"${HOSTILE_SVG}" tags:<b>x</b>`,
+    )
 
     const pills = document.getElementById('nn-active-filters')
     assert.ok(pills.children.length > 0, 'pills rendered')

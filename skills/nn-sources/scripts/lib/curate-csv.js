@@ -15,10 +15,10 @@
  * nn-core mirror).
  */
 
-const fs = require('fs');
-const path = require('path');
-const { parseCsv } = require('./scanner-converters');
-const { cognitivize, parseName, writeOnce } = require('./nn-core.generated.cjs');
+const fs = require('fs')
+const path = require('path')
+const { parseCsv } = require('./scanner-converters')
+const { cognitivize, parseName, writeOnce } = require('./nn-core.generated.cjs')
 
 /**
  * Quote a CSV cell only when RFC-4180 requires it.
@@ -26,8 +26,8 @@ const { cognitivize, parseName, writeOnce } = require('./nn-core.generated.cjs')
  * @returns {string}
  */
 function serializeCell(value) {
-  const s = value === undefined || value === null ? '' : String(value);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const s = value === undefined || value === null ? '' : String(value)
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 /**
@@ -37,7 +37,7 @@ function serializeCell(value) {
  * @returns {string}
  */
 function serializeCsv(rows) {
-  return rows.map((row) => row.map(serializeCell).join(',')).join('\n') + '\n';
+  return rows.map((row) => row.map(serializeCell).join(',')).join('\n') + '\n'
 }
 
 /**
@@ -51,59 +51,65 @@ function serializeCsv(rows) {
  * @throws {Error} On malformed/empty CSV, unknown key column, or unsafe key without `dedup`.
  */
 function curateCsvContent(content, options = {}) {
-  const { rows: parsed, malformed } = parseCsv(content);
-  if (malformed) throw new Error('Malformed CSV: unbalanced quotes.');
-  const records = parsed.filter((r) => r.some((cell) => cell !== ''));
-  if (records.length === 0) throw new Error('Empty CSV: no header row.');
+  const { rows: parsed, malformed } = parseCsv(content)
+  if (malformed) throw new Error('Malformed CSV: unbalanced quotes.')
+  const records = parsed.filter((r) => r.some((cell) => cell !== ''))
+  if (records.length === 0) throw new Error('Empty CSV: no header row.')
 
-  const header = records[0].map((h) => h.trim());
-  const data = records.slice(1);
+  const header = records[0].map((h) => h.trim())
+  const data = records.slice(1)
 
-  let keyIndex = 0;
+  let keyIndex = 0
   if (options.key) {
-    keyIndex = header.findIndex((h) => h === String(options.key).trim());
+    keyIndex = header.findIndex((h) => h === String(options.key).trim())
     if (keyIndex === -1) {
-      throw new Error(`Key column "${options.key}" not found. Columns: ${header.join(', ')}`);
+      throw new Error(`Key column "${options.key}" not found. Columns: ${header.join(', ')}`)
     }
   }
-  const keyName = header[keyIndex] || header[0];
+  const keyName = header[keyIndex] || header[0]
 
-  const seen = new Set();
-  const duplicateKeys = [];
-  let emptyKeyRows = 0;
+  const seen = new Set()
+  const duplicateKeys = []
+  let emptyKeyRows = 0
   for (const row of data) {
-    const k = (row[keyIndex] ?? '').trim();
-    if (k === '') { emptyKeyRows++; continue; }
-    if (seen.has(k)) duplicateKeys.push(k);
-    else seen.add(k);
+    const k = (row[keyIndex] ?? '').trim()
+    if (k === '') {
+      emptyKeyRows++
+      continue
+    }
+    if (seen.has(k)) duplicateKeys.push(k)
+    else seen.add(k)
   }
 
   if ((emptyKeyRows > 0 || duplicateKeys.length > 0) && !options.dedup) {
-    const parts = [];
-    if (emptyKeyRows > 0) parts.push(`${emptyKeyRows} row(s) with an empty key`);
+    const parts = []
+    if (emptyKeyRows > 0) parts.push(`${emptyKeyRows} row(s) with an empty key`)
     if (duplicateKeys.length > 0) {
-      const sample = [...new Set(duplicateKeys)].slice(0, 10).join(', ');
-      parts.push(`${duplicateKeys.length} duplicate key(s): ${sample}`);
+      const sample = [...new Set(duplicateKeys)].slice(0, 10).join(', ')
+      parts.push(`${duplicateKeys.length} duplicate key(s): ${sample}`)
     }
     throw new Error(
       `Key column "${keyName}" is not citation-safe (${parts.join('; ')}). ` +
-      'Re-run with --dedup to collapse duplicates and drop empty-key rows.',
-    );
+        'Re-run with --dedup to collapse duplicates and drop empty-key rows.',
+    )
   }
 
   // Key column first; remaining columns keep their original order.
-  const order = [keyIndex, ...header.map((_, i) => i).filter((i) => i !== keyIndex)];
-  const reorderedHeader = order.map((i) => header[i]);
+  const order = [keyIndex, ...header.map((_, i) => i).filter((i) => i !== keyIndex)]
+  const reorderedHeader = order.map((i) => header[i])
 
-  const seenKeys = new Set();
-  let collapsed = 0;
-  const outRows = [];
+  const seenKeys = new Set()
+  let collapsed = 0
+  const outRows = []
   for (const row of data) {
-    const k = (row[keyIndex] ?? '').trim();
-    if (k === '') continue;
-    if (seenKeys.has(k)) { collapsed++; continue; }
-    seenKeys.add(k);
-    outRows.push(order.map((i) => (row[i] ?? '').trim()));
+    const k = (row[keyIndex] ?? '').trim()
+    if (k === '') continue
+    if (seenKeys.has(k)) {
+      collapsed++
+      continue
+    }
+    seenKeys.add(k)
+    outRows.push(order.map((i) => (row[i] ?? '').trim()))
   }
 
   return {
@@ -115,7 +121,7 @@ function curateCsvContent(content, options = {}) {
     collapsed,
     droppedEmptyKey: emptyKeyRows,
     duplicateKeys: [...new Set(duplicateKeys)],
-  };
+  }
 }
 
 /**
@@ -128,36 +134,36 @@ function curateCsvContent(content, options = {}) {
  * @returns {Promise<{ outputPath: string, relOutput: string, citationExample: string } & ReturnType<typeof curateCsvContent>>}
  */
 async function curateCsvFile(input, options = {}) {
-  const projectDir = path.resolve(options.projectDir || process.cwd());
-  const absInput = path.resolve(input);
-  if (!fs.existsSync(absInput)) throw new Error(`CSV not found: ${absInput}`);
+  const projectDir = path.resolve(options.projectDir || process.cwd())
+  const absInput = path.resolve(input)
+  if (!fs.existsSync(absInput)) throw new Error(`CSV not found: ${absInput}`)
 
-  const curated = curateCsvContent(fs.readFileSync(absInput, 'utf8'), options);
+  const curated = curateCsvContent(fs.readFileSync(absInput, 'utf8'), options)
 
   // A raw file inside the workspace is cognitivized first, so the artifact's hash guard has a current sidecar to check.
-  const relInput = path.relative(projectDir, absInput).replace(/\\/g, '/');
-  const insideProject = relInput !== '' && !relInput.startsWith('..') && !path.isAbsolute(relInput);
-  if (insideProject) await cognitivize(projectDir, relInput);
+  const relInput = path.relative(projectDir, absInput).replace(/\\/g, '/')
+  const insideProject = relInput !== '' && !relInput.startsWith('..') && !path.isAbsolute(relInput)
+  if (insideProject) await cognitivize(projectDir, relInput)
 
-  const parsed = parseName(path.basename(absInput));
-  const key = parsed.kind === 'file' ? parsed.key : path.basename(absInput, path.extname(absInput));
+  const parsed = parseName(path.basename(absInput))
+  const key = parsed.kind === 'file' ? parsed.key : path.basename(absInput, path.extname(absInput))
   const written = await writeOnce(
     projectDir,
     { dir: 'artifacts/curated', key, ext: 'csv' },
     serializeCsv(curated.rows),
     { inputs: insideProject ? [relInput] : [] },
-  );
+  )
   // Provenance is the applied change: the sidecar records bytes, never an upstream key.
-  await cognitivize(projectDir, written.path);
+  await cognitivize(projectDir, written.path)
 
-  const firstKey = curated.rows[1] ? curated.rows[1][0] : '<key>';
+  const firstKey = curated.rows[1] ? curated.rows[1][0] : '<key>'
 
   return {
     outputPath: path.join(projectDir, written.path),
     relOutput: written.path,
     citationExample: `${written.path}@${firstKey}`,
     ...curated,
-  };
+  }
 }
 
-module.exports = { curateCsvContent, curateCsvFile, serializeCsv, serializeCell };
+module.exports = { curateCsvContent, curateCsvFile, serializeCsv, serializeCell }

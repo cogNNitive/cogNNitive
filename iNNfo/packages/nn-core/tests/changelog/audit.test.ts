@@ -3,10 +3,7 @@ import { parseKnowledge } from '../../src/parser/index.js'
 import { buildChangeLogFromChangesets } from '../../src/changelog/load.js'
 import type { ChangeLike, ChangesetLike } from '../../src/changelog/load.js'
 import { checkProvenance } from '../../src/changelog/drift.js'
-import {
-  auditModelRecords,
-  type RecordedModel,
-} from '../../src/changelog/audit.js'
+import { auditModelRecords, type RecordedModel } from '../../src/changelog/audit.js'
 
 /**
  * The recordless-model audit (issue #587): a model written as a raw file and
@@ -28,7 +25,9 @@ function logOf(
       path: `changes/t_20260101T0001${String(stamp).padStart(2, '0')}Z_changes_NN.md`,
       status: cs.status ?? 'applied',
       author: 'agent',
-      changes: cs.changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c)),
+      changes: cs.changes.map((c) =>
+        c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+      ),
     }
   })
   return buildChangeLogFromChangesets(records)

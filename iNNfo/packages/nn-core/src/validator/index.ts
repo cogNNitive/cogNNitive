@@ -8,10 +8,7 @@ export { checkRemovedMarkerConstructs } from './removed-constructs.js'
 export { validateReferences, validateElementFieldReferences } from './references.js'
 export type { ReferenceDiagnostic, SubmodelResolver } from './references.js'
 export { validateTaxonomyHierarchy } from './hierarchy.js'
-export {
-  domainIndexOfResult,
-  validateWorkspaceReferences,
-} from './workspaceReferences.js'
+export { domainIndexOfResult, validateWorkspaceReferences } from './workspaceReferences.js'
 export { validateWorkspaceSources, validateCitations } from './workspaceSources.js'
 export {
   validatePackageManifest,

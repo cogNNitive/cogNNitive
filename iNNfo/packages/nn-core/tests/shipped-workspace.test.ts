@@ -44,7 +44,10 @@ function nodeHandle(dirPath: string, name = ''): DirectoryHandleLike {
       for (const entry of readdirSync(dirPath, { withFileTypes: true })) {
         if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
         const full = join(dirPath, entry.name)
-        yield [entry.name, entry.isDirectory() ? nodeHandle(full, entry.name) : nodeFileHandle(full, entry.name)]
+        yield [
+          entry.name,
+          entry.isDirectory() ? nodeHandle(full, entry.name) : nodeFileHandle(full, entry.name),
+        ]
       }
     },
     async getDirectoryHandle(childName: string) {
@@ -96,7 +99,11 @@ describe('the shipped sample workspace', () => {
 
   async function openWorkspace() {
     return recursiveParse(nodeHandle(WS), undefined, {
-      resolveBlueprintSchema: ({ frontmatter }: { frontmatter?: { parent_spec?: { name?: string } } }) => {
+      resolveBlueprintSchema: ({
+        frontmatter,
+      }: {
+        frontmatter?: { parent_spec?: { name?: string } }
+      }) => {
         const declared = frontmatter?.parent_spec?.name
         if (!declared) return null
         const key = declared.toLowerCase()

@@ -26,7 +26,6 @@ function elementNode(fields: Record<string, unknown>): KnowledgeNode {
   }
 }
 
-
 // H2/H3: the serialized `sources::` form written by the mutation engine must
 // round-trip through the citation reader byte-identically, and this MUST NOT
 // change serialization of any other field type (design.md Decision 1).
@@ -127,11 +126,7 @@ describe('corpus round-trip: parse -> serialize is a fixed point for every real 
       const full = join(dir, entry.name)
       if (entry.isDirectory()) {
         out.push(...findSampleModels(full))
-      } else if (
-        entry.isFile() &&
-        entry.name.endsWith('_NN.md') &&
-        basename(dir) === 'samples'
-      ) {
+      } else if (entry.isFile() && entry.name.endsWith('_NN.md') && basename(dir) === 'samples') {
         out.push(full)
       }
     }

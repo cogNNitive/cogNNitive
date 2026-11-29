@@ -69,12 +69,7 @@ export function basename(path: string): string {
  * visited files, map lookups, and cycle detection across Windows/POSIX environments.
  */
 export function normalizePathKey(filePath: string): string {
-  return filePath
-    .replace(/\\/g, '/')
-    .replace(/\/+/g, '/')
-    .replace(/^\.\//, '')
-    .trim()
-    .toLowerCase()
+  return filePath.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\.\//, '').trim().toLowerCase()
 }
 
 /**
@@ -116,7 +111,10 @@ export function resolveSubmodelPath(refPath: string, referringPath?: string): st
   }
 
   // Workspace-relative path: clean leading './' or '/'
-  const segments = cleaned.replace(/^\.?\//, '').split('/').filter(Boolean)
+  const segments = cleaned
+    .replace(/^\.?\//, '')
+    .split('/')
+    .filter(Boolean)
   const resultSegments: string[] = []
   for (const seg of segments) {
     if (seg === '.') continue
@@ -128,4 +126,3 @@ export function resolveSubmodelPath(refPath: string, referringPath?: string): st
   }
   return resultSegments.join('/')
 }
-

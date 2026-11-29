@@ -21,33 +21,33 @@
  * announced the right version (backlog item `nn-mcp-bundle-reproducibility`).
  */
 
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 
-const defaultRepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const defaultRepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-export const BUNDLE_REL = path.join('iNNfo', 'packages', 'nn-mcp', 'bin', 'nn-mcp.bundle.js');
-const PACKAGE_REL = path.join('iNNfo', 'packages', 'nn-mcp', 'package.json');
-const PACKAGE_DIR_REL = path.join('iNNfo', 'packages', 'nn-mcp');
+export const BUNDLE_REL = path.join('iNNfo', 'packages', 'nn-mcp', 'bin', 'nn-mcp.bundle.js')
+const PACKAGE_REL = path.join('iNNfo', 'packages', 'nn-mcp', 'package.json')
+const PACKAGE_DIR_REL = path.join('iNNfo', 'packages', 'nn-mcp')
 
 /** Read by iNNfo/packages/nn-mcp/tsup.config.ts: build the bin bundle only, into this directory. */
-const BUNDLE_ONLY_ENV = 'INNFO_MCP_BUNDLE_ONLY';
-const BUNDLE_OUT_DIR_ENV = 'INNFO_MCP_BUNDLE_OUT_DIR';
+const BUNDLE_ONLY_ENV = 'INNFO_MCP_BUNDLE_ONLY'
+const BUNDLE_OUT_DIR_ENV = 'INNFO_MCP_BUNDLE_OUT_DIR'
 
 /** The server announces itself once; the anchor survives minification. */
-const EMBEDDED_VERSION_RE = /name:"nn-mcp",version:"([^"]+)"/;
+const EMBEDDED_VERSION_RE = /name:"nn-mcp",version:"([^"]+)"/
 
 /**
  * @param {string} text
  * @returns {string | null}
  */
 export function readEmbeddedVersion(text) {
-  const m = text.match(EMBEDDED_VERSION_RE);
-  return m ? m[1] : null;
+  const m = text.match(EMBEDDED_VERSION_RE)
+  return m ? m[1] : null
 }
 
 /**
@@ -57,10 +57,10 @@ export function readEmbeddedVersion(text) {
  * @returns {string} absolute path to the CLI entry point
  */
 function tsupCli() {
-  const require = createRequire(import.meta.url);
-  const pkgPath = require.resolve('tsup/package.json');
-  const { bin } = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-  return path.join(path.dirname(pkgPath), bin.tsup);
+  const require = createRequire(import.meta.url)
+  const pkgPath = require.resolve('tsup/package.json')
+  const { bin } = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+  return path.join(path.dirname(pkgPath), bin.tsup)
 }
 
 /**
@@ -80,11 +80,11 @@ export function buildBundle(repoRoot, outDir, options = {}) {
       [BUNDLE_ONLY_ENV]: '1',
       [BUNDLE_OUT_DIR_ENV]: outDir,
     },
-  });
+  })
   if (options.quiet && res.status !== 0) {
-    process.stderr.write(`${res.stdout ?? ''}${res.stderr ?? ''}`);
+    process.stderr.write(`${res.stdout ?? ''}${res.stderr ?? ''}`)
   }
-  return res.status ?? 1;
+  return res.status ?? 1
 }
 
 /**
@@ -94,11 +94,11 @@ export function buildBundle(repoRoot, outDir, options = {}) {
  * @returns {number}
  */
 function firstDifference(a, b) {
-  const shared = Math.min(a.length, b.length);
+  const shared = Math.min(a.length, b.length)
   for (let i = 0; i < shared; i++) {
-    if (a[i] !== b[i]) return i;
+    if (a[i] !== b[i]) return i
   }
-  return a.length === b.length ? -1 : shared;
+  return a.length === b.length ? -1 : shared
 }
 
 /**
@@ -111,33 +111,33 @@ function firstDifference(a, b) {
  * @returns {{ ok: boolean, embedded?: string | null, error?: string }}
  */
 function checkBundleShape(bytes, expected) {
-  const text = bytes.toString('utf8');
+  const text = bytes.toString('utf8')
 
-  const splitImport = text.match(/from\s*['"]\.\/(chunk|spec)-[^'"]+['"]/);
+  const splitImport = text.match(/from\s*['"]\.\/(chunk|spec)-[^'"]+['"]/)
   if (splitImport) {
     return {
       ok: false,
       error:
         `MCP bundle is code-split (${splitImport[0]}). ` +
         'Set splitting:false on the bin config in iNNfo/packages/nn-mcp/tsup.config.ts.',
-    };
+    }
   }
 
-  const embedded = readEmbeddedVersion(text);
+  const embedded = readEmbeddedVersion(text)
   if (embedded === null) {
     return {
       ok: false,
       embedded,
       error:
         'MCP bundle carries no `name:"nn-mcp",version:"..."` announcement, so its build provenance cannot be verified.',
-    };
+    }
   }
 
   if (embedded !== expected) {
-    return { ok: false, embedded };
+    return { ok: false, embedded }
   }
 
-  return { ok: true, embedded };
+  return { ok: true, embedded }
 }
 
 /**
@@ -156,103 +156,114 @@ function checkBundleShape(bytes, expected) {
  * }}
  */
 export function checkMcpBundle(options = {}) {
-  const repoRoot = options.repoRoot || defaultRepoRoot;
-  const bundlePath = path.join(repoRoot, BUNDLE_REL);
-  const packagePath = path.join(repoRoot, PACKAGE_REL);
+  const repoRoot = options.repoRoot || defaultRepoRoot
+  const bundlePath = path.join(repoRoot, BUNDLE_REL)
+  const packagePath = path.join(repoRoot, PACKAGE_REL)
 
   if (!fs.existsSync(bundlePath)) {
-    return { ok: false, error: `MCP bundle not found at: ${bundlePath}` };
+    return { ok: false, error: `MCP bundle not found at: ${bundlePath}` }
   }
   if (!fs.existsSync(packagePath)) {
-    return { ok: false, error: `nn-mcp package.json not found at: ${packagePath}` };
+    return { ok: false, error: `nn-mcp package.json not found at: ${packagePath}` }
   }
 
-  const expected = JSON.parse(fs.readFileSync(packagePath, 'utf8')).version;
+  const expected = JSON.parse(fs.readFileSync(packagePath, 'utf8')).version
   if (!expected) {
-    return { ok: false, error: `No version in ${packagePath}` };
+    return { ok: false, error: `No version in ${packagePath}` }
   }
 
-  const bytes = fs.readFileSync(bundlePath);
-  const shape = checkBundleShape(bytes, expected);
+  const bytes = fs.readFileSync(bundlePath)
+  const shape = checkBundleShape(bytes, expected)
   if (!shape.ok) {
-    return { ok: false, expected, embedded: shape.embedded, error: shape.error };
+    return { ok: false, expected, embedded: shape.embedded, error: shape.error }
   }
 
-  const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-mcp-bundle-check-'));
+  const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-mcp-bundle-check-'))
   try {
-    const status = buildBundle(repoRoot, freshDir, { quiet: true });
+    const status = buildBundle(repoRoot, freshDir, { quiet: true })
     if (status !== 0) {
       return {
         ok: false,
         expected,
         embedded: shape.embedded,
-        error: 'the bundle did not build, so its bytes cannot be compared with the committed artifact',
-      };
+        error:
+          'the bundle did not build, so its bytes cannot be compared with the committed artifact',
+      }
     }
-    const fresh = fs.readFileSync(path.join(freshDir, 'nn-mcp.bundle.js'));
-    const offset = firstDifference(bytes, fresh);
+    const fresh = fs.readFileSync(path.join(freshDir, 'nn-mcp.bundle.js'))
+    const offset = firstDifference(bytes, fresh)
     if (offset !== -1) {
       return {
         ok: false,
         expected,
         embedded: shape.embedded,
         drift: { offset, committedSize: bytes.length, freshSize: fresh.length },
-      };
+      }
     }
-    return { ok: true, expected, embedded: shape.embedded };
+    return { ok: true, expected, embedded: shape.embedded }
   } finally {
-    fs.rmSync(freshDir, { recursive: true, force: true });
+    fs.rmSync(freshDir, { recursive: true, force: true })
   }
 }
 
 /** @returns {number} exit status */
 export function buildMcpBundle(repoRoot = defaultRepoRoot) {
-  return buildBundle(repoRoot, path.join(repoRoot, PACKAGE_DIR_REL, 'bin'));
+  return buildBundle(repoRoot, path.join(repoRoot, PACKAGE_DIR_REL, 'bin'))
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const check = process.argv.includes('--check');
-  const repoRoot = process.env.INNFO_REPO_ROOT ? path.resolve(process.env.INNFO_REPO_ROOT) : defaultRepoRoot;
+  const check = process.argv.includes('--check')
+  const repoRoot = process.env.INNFO_REPO_ROOT
+    ? path.resolve(process.env.INNFO_REPO_ROOT)
+    : defaultRepoRoot
 
   if (check) {
-    const res = checkMcpBundle({ repoRoot });
+    const res = checkMcpBundle({ repoRoot })
     if (!res.ok) {
       if (res.drift) {
-        const { offset, committedSize, freshSize } = res.drift;
+        const { offset, committedSize, freshSize } = res.drift
         console.error(
           `MCP bundle does not match a fresh build of its source: it announces ${res.embedded} (matching ` +
             `package.json) but the bytes diverge at offset ${offset} ` +
             `(committed ${committedSize} bytes, fresh build ${freshSize} bytes). ` +
             'Rebuild it with `node scripts/build-mcp-bundle.mjs` (or `npm run regen`) before releasing.',
-        );
-      } else if (res.expected !== undefined && res.embedded !== null && res.embedded !== undefined) {
+        )
+      } else if (
+        res.expected !== undefined &&
+        res.embedded !== null &&
+        res.embedded !== undefined
+      ) {
         console.error(
           `MCP bundle is stale: package.json is ${res.expected} but the committed bundle announces ${res.embedded}. ` +
             'Rebuild it with `node scripts/build-mcp-bundle.mjs` (or `npm run regen`) before releasing.',
-        );
+        )
       } else {
-        console.error(`MCP bundle freshness: ${res.error}`);
+        console.error(`MCP bundle freshness: ${res.error}`)
       }
-      process.exit(1);
+      process.exit(1)
     }
-    console.log(`MCP bundle freshness: OK — announces ${res.expected} and matches a fresh build byte for byte.`);
-    process.exit(0);
+    console.log(
+      `MCP bundle freshness: OK — announces ${res.expected} and matches a fresh build byte for byte.`,
+    )
+    process.exit(0)
   }
 
-  const status = buildMcpBundle(repoRoot);
+  const status = buildMcpBundle(repoRoot)
   if (status !== 0) {
-    console.error('build-mcp-bundle: the nn-mcp bundle build failed.');
-    process.exit(1);
+    console.error('build-mcp-bundle: the nn-mcp bundle build failed.')
+    process.exit(1)
   }
   // The bundle on disk IS the fresh build, so only the rules readable from its
   // bytes need re-checking here; a byte comparison against a second build would
   // double the cost of every `regen` for no new information.
-  const expected = JSON.parse(fs.readFileSync(path.join(repoRoot, PACKAGE_REL), 'utf8')).version;
-  const shape = checkBundleShape(fs.readFileSync(path.join(repoRoot, BUNDLE_REL)), expected);
+  const expected = JSON.parse(fs.readFileSync(path.join(repoRoot, PACKAGE_REL), 'utf8')).version
+  const shape = checkBundleShape(fs.readFileSync(path.join(repoRoot, BUNDLE_REL)), expected)
   if (!shape.ok) {
-    console.error(`build-mcp-bundle: rebuilt bundle still does not match package.json (${expected}). ${shape.error ?? `announces ${shape.embedded}`}`);
-    process.exit(1);
+    console.error(
+      `build-mcp-bundle: rebuilt bundle still does not match package.json (${expected}). ${shape.error ?? `announces ${shape.embedded}`}`,
+    )
+    process.exit(1)
   }
-  console.log(`Rebuilt MCP bundle -> announces ${expected} (matches package.json).`);
-  process.exit(0);
+  console.log(`Rebuilt MCP bundle -> announces ${expected} (matches package.json).`)
+  process.exit(0)
 }

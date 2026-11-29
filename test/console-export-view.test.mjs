@@ -10,7 +10,12 @@ import { promisify } from 'node:util'
 import { runExportConsole } from '../scripts/export-console.mjs'
 import { CONSOLE_SIZE_BUDGET } from '../scripts/console-views.mjs'
 import { JSDOM } from 'jsdom'
-import { decodedModelTextOf, lendCompressionStreams, modelOf as modelOfHtml, pageBooted } from './helpers/console-slots.mjs'
+import {
+  decodedModelTextOf,
+  lendCompressionStreams,
+  modelOf as modelOfHtml,
+  pageBooted,
+} from './helpers/console-slots.mjs'
 
 const execFileAsync = promisify(execFile)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -23,10 +28,14 @@ const scriptPath = resolve(here, '..', 'scripts', 'export-console.mjs')
 async function runCli(args, env) {
   if (env) {
     try {
-      const { stdout, stderr } = await execFileAsync(process.execPath, [scriptPath, ...args, '--no-open'], {
-        maxBuffer: 64 * 1024 * 1024,
-        env: { ...process.env, ...env },
-      })
+      const { stdout, stderr } = await execFileAsync(
+        process.execPath,
+        [scriptPath, ...args, '--no-open'],
+        {
+          maxBuffer: 64 * 1024 * 1024,
+          env: { ...process.env, ...env },
+        },
+      )
       return { code: 0, stdout, stderr }
     } catch (err) {
       return { code: err.code ?? 1, stdout: err.stdout ?? '', stderr: err.stderr ?? '' }
@@ -39,9 +48,13 @@ async function runCli(args, env) {
 /** Real CLI subprocess, kept as an exit-code/wiring smoke test. */
 async function runCliSubprocess(args) {
   try {
-    const { stdout, stderr } = await execFileAsync(process.execPath, [scriptPath, ...args, '--no-open'], {
-      maxBuffer: 64 * 1024 * 1024,
-    })
+    const { stdout, stderr } = await execFileAsync(
+      process.execPath,
+      [scriptPath, ...args, '--no-open'],
+      {
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    )
     return { code: 0, stdout, stderr }
   } catch (err) {
     return { code: err.code ?? 1, stdout: err.stdout ?? '', stderr: err.stderr ?? '' }
@@ -147,9 +160,14 @@ describe('export-console size budget and --view (S2c2)', () => {
       assert.equal(res.code, 0, res.stderr)
       assert.match(
         res.stderr,
-        new RegExp(`WARNING: \\[export-console\\] console is larger than ${warnBytes} B; size: total \\d+ B`),
+        new RegExp(
+          `WARNING: \\[export-console\\] console is larger than ${warnBytes} B; size: total \\d+ B`,
+        ),
       )
-      assert.ok(Number(/views (\d+) B/.exec(res.stderr)[1]) >= warnBytes + OVER, 'the views part carries the padding')
+      assert.ok(
+        Number(/views (\d+) B/.exec(res.stderr)[1]) >= warnBytes + OVER,
+        'the views part carries the padding',
+      )
       assert.equal(existsSync(domainFile()), true)
     })
 
@@ -163,7 +181,10 @@ describe('export-console size budget and --view (S2c2)', () => {
           `console is larger than ${failBytes} B; size: total \\d+ B \\(bundle \\d+ B, models \\d+ B, views \\d+ B\\)`,
         ),
       )
-      assert.ok(Number(/views (\d+) B/.exec(res.stderr)[1]) >= failBytes + OVER, 'the views part carries the padding')
+      assert.ok(
+        Number(/views (\d+) B/.exec(res.stderr)[1]) >= failBytes + OVER,
+        'the views part carries the padding',
+      )
       await untouched()
     })
 
@@ -228,7 +249,10 @@ describe('export-console size budget and --view (S2c2)', () => {
 
     it('exits 2 with a clear message when --view has no value', async () => {
       await addView('alpha', editableView('Alpha'))
-      for (const argv of [[root, '--view'], [root, '--view', '--all']]) {
+      for (const argv of [
+        [root, '--view'],
+        [root, '--view', '--all'],
+      ]) {
         const res = await runCli(argv)
         assert.equal(res.code, 2, res.stdout + res.stderr)
         assert.match(res.stderr, /--view needs a view id/)
@@ -240,7 +264,11 @@ describe('export-console size budget and --view (S2c2)', () => {
       await addView('alpha', editableView('Alpha'))
       // Freeze the generated stamp so two runs produce identical bytes.
       const preload = join(root, 'freeze-date.mjs')
-      await writeFile(preload, 'Date.prototype.toISOString = () => "2026-01-01T00:00:00.000Z"\n', 'utf-8')
+      await writeFile(
+        preload,
+        'Date.prototype.toISOString = () => "2026-01-01T00:00:00.000Z"\n',
+        'utf-8',
+      )
       const env = { NODE_OPTIONS: `--import=${pathToFileURL(preload).href}` }
       const first = await runCli([root, '--view', 'alpha'], env)
       assert.equal(first.code, 0, first.stderr)
@@ -263,7 +291,11 @@ describe('export-console size budget and --view (S2c2)', () => {
       assert.equal(outputs.length, 1)
       assert.match(basename(outputs[0]), /^alpha_view_.+\.html$/)
       assert.equal(existsSync(domainFile()), false, 'no domain file')
-      assert.deepEqual((await readdir(join(root, 'artifacts'))).sort(), ['alpha_view'], 'no per-model console')
+      assert.deepEqual(
+        (await readdir(join(root, 'artifacts'))).sort(),
+        ['alpha_view'],
+        'no per-model console',
+      )
       const html = await readFile(outputs[0], 'utf-8')
       assert.equal(html.match(/data-nn-view="/g).length, 1)
       assert.ok(html.includes('data-nn-view="alpha"'))
@@ -271,7 +303,10 @@ describe('export-console size budget and --view (S2c2)', () => {
       assert.equal(html.match(/nn-console\.bundle\.js — single-file console runtime/g).length, 1)
       const header = html.match(/<!-- nn-views[\s\S]*?-->/)[0]
       assert.equal(header.split('\n').filter((l) => /sha256:/.test(l)).length, 1)
-      assert.match(header, /^alpha domaiNN domaiNN:consoles\/views\/alpha\.js sha256:[0-9a-f]{12}$/m)
+      assert.match(
+        header,
+        /^alpha domaiNN domaiNN:consoles\/views\/alpha\.js sha256:[0-9a-f]{12}$/m,
+      )
       assert.doesNotMatch(header, /beta/)
     })
 
@@ -285,22 +320,39 @@ describe('export-console size budget and --view (S2c2)', () => {
       const doc = scoped.window.document
       const tabs = [...doc.querySelectorAll('#nn-view-tabs [data-tab]')].map((b) => b.dataset.tab)
       assert.deepEqual(tabs, ['beta'], 'no built-in tab, only the scoped view')
-      assert.equal(doc.getElementById('nn-tab-explorer')?.classList.contains('active') ?? false, false)
+      assert.equal(
+        doc.getElementById('nn-tab-explorer')?.classList.contains('active') ?? false,
+        false,
+      )
       assert.match(doc.getElementById('nn-tab-beta').textContent, /Beta mounted/)
       assert.equal(doc.getElementById('nn-view-errors'), null)
       assert.deepEqual(modelOf(scoped).meta.consoleScope, { view: 'beta' })
 
       const ctx = scoped.window.__ctx
-      ctx.store.propose({ kind: 'comment', elementId: modelOf(scoped).elements[0].id, comment: 'scoped note' })
+      ctx.store.propose({
+        kind: 'comment',
+        elementId: modelOf(scoped).elements[0].id,
+        comment: 'scoped note',
+      })
       const scopedKeys = Object.keys(scoped.window.localStorage)
       assert.equal(scopedKeys.length, 1)
       // The store key is the stable domain id (root name + short root-path hash) plus the scope.
-      assert.match(scopedKeys[0], new RegExp(`:${basename(root)}-[0-9a-f]{8}::view:beta$`), scopedKeys[0])
+      assert.match(
+        scopedKeys[0],
+        new RegExp(`:${basename(root)}-[0-9a-f]{8}::view:beta$`),
+        scopedKeys[0],
+      )
 
       const composed = ctx.changeset.compose('tester')
       assert.equal(composed.ok, true, String(composed.errors))
-      assert.match(composed.changesetFilename, new RegExp(`^${basename(root).toLowerCase()}-beta_tester_.+_changes_NN\\.md$`))
-      assert.ok(composed.changesetText.includes(`title: "${basename(root)} Domain - Beta"`), composed.changesetText)
+      assert.match(
+        composed.changesetFilename,
+        new RegExp(`^${basename(root).toLowerCase()}-beta_tester_.+_changes_NN\\.md$`),
+      )
+      assert.ok(
+        composed.changesetText.includes(`title: "${basename(root)} Domain - Beta"`),
+        composed.changesetText,
+      )
       assert.match(composed.changesetText, /scoped note/)
 
       // The domain console of the same workspace keeps the unscoped key. It
@@ -308,10 +360,18 @@ describe('export-console size budget and --view (S2c2)', () => {
       const domain = await boot(await readFile(domainFile(), 'utf-8'))
       assert.equal(modelOf(domain).meta.consoleScope, undefined)
       domain.window.document.querySelector('#nn-view-tabs [data-tab="beta"]').click()
-      domain.window.__ctx.store.propose({ kind: 'comment', elementId: modelOf(domain).elements[0].id, comment: 'domain note' })
+      domain.window.__ctx.store.propose({
+        kind: 'comment',
+        elementId: modelOf(domain).elements[0].id,
+        comment: 'domain note',
+      })
       const domainKeys = Object.keys(domain.window.localStorage)
       assert.equal(domainKeys.length, 1)
-      assert.equal(domainKeys[0], scopedKeys[0].replace('::view:beta', ''), 'the domain key is the unscoped one')
+      assert.equal(
+        domainKeys[0],
+        scopedKeys[0].replace('::view:beta', ''),
+        'the domain key is the unscoped one',
+      )
     })
   })
 
@@ -331,13 +391,19 @@ describe('export-console size budget and --view (S2c2)', () => {
       assert.deepEqual(active, ['beta'])
       scoped.window.location.hash = '#q=Other'
       scoped.window.dispatchEvent(new scoped.window.Event('hashchange'))
-      assert.deepEqual([...doc.querySelectorAll('.nn-view-tab.active')].map((b) => b.dataset.tab), ['beta'])
+      assert.deepEqual(
+        [...doc.querySelectorAll('.nn-view-tab.active')].map((b) => b.dataset.tab),
+        ['beta'],
+      )
 
       // Focusing an element card has nothing to focus in a scoped console.
       const id = modelOf(scoped).elements[0].id
       assert.doesNotThrow(() => scoped.window.nnConsole.focusElementCard(doc, id))
       assert.equal(doc.querySelector('.nn-highlight'), null)
-      assert.deepEqual([...doc.querySelectorAll('.nn-view-tab.active')].map((b) => b.dataset.tab), ['beta'])
+      assert.deepEqual(
+        [...doc.querySelectorAll('.nn-view-tab.active')].map((b) => b.dataset.tab),
+        ['beta'],
+      )
     })
 
     it('keeps the export feedback and the changeset working', async () => {
@@ -345,9 +411,16 @@ describe('export-console size budget and --view (S2c2)', () => {
       assert.equal((await runCli([root, '--view', 'beta'])).code, 0)
       const scoped = await boot(await readFile((await viewOutputs('beta'))[0], 'utf-8'))
       const doc = scoped.window.document
-      scoped.window.__ctx.store.propose({ kind: 'comment', elementId: modelOf(scoped).elements[0].id, comment: 'keep me' })
+      scoped.window.__ctx.store.propose({
+        kind: 'comment',
+        elementId: modelOf(scoped).elements[0].id,
+        comment: 'keep me',
+      })
       doc.getElementById('nn-feedback-open').click()
-      assert.match(doc.querySelector('#nn-feedback-modal [data-nn="instructions"]').textContent, /Review 1 unsent/)
+      assert.match(
+        doc.querySelector('#nn-feedback-modal [data-nn="instructions"]').textContent,
+        /Review 1 unsent/,
+      )
       assert.match(doc.querySelector('.nn-banner-drafts').textContent, /unsent: 1/)
       assert.equal(scoped.window.__ctx.changeset.compose('tester').ok, true)
     })
@@ -358,7 +431,10 @@ describe('export-console size budget and --view (S2c2)', () => {
       const domain = await boot(await readFile(domainFile(), 'utf-8'), '#q=Enterprise')
       const doc = domain.window.document
       for (const sel of EXPLORER_ONLY) assert.ok(doc.querySelector(sel), sel)
-      assert.equal(doc.querySelector('#nn-view-tabs [data-tab="explorer"]').classList.contains('active'), true)
+      assert.equal(
+        doc.querySelector('#nn-view-tabs [data-tab="explorer"]').classList.contains('active'),
+        true,
+      )
       const id = modelOf(domain).elements[0].id
       domain.window.nnConsole.focusElementCard(doc, id)
       assert.ok(doc.querySelector('.nn-highlight'), 'the explorer card is highlighted')
@@ -386,7 +462,8 @@ describe('export-console size budget and --view (S2c2)', () => {
       const domain = await boot(await readFile(domainFile(), 'utf-8'))
       const win = domain.window
       const elementId = modelOf(domain).elements[0].id
-      for (const id of ['alpha', 'beta']) win.document.querySelector(`#nn-view-tabs [data-tab="${id}"]`).click()
+      for (const id of ['alpha', 'beta'])
+        win.document.querySelector(`#nn-view-tabs [data-tab="${id}"]`).click()
       const byTitle = (title) => win.__ctxs.filter((c) => c.title === title).pop().ctx
 
       // Two views, one console: both drafts land in the same store and the same changeset.
@@ -418,8 +495,14 @@ describe('export-console size budget and --view (S2c2)', () => {
       const alphaKey = keys.find((k) => k.endsWith('::view:alpha'))
       const betaKey = keys.find((k) => k.endsWith('::view:beta'))
       assert.ok(alphaKey && betaKey && alphaKey !== betaKey)
-      assert.deepEqual(storedDrafts(win, alphaKey).map((d) => d.comment), ['scoped alpha only'])
-      assert.deepEqual(storedDrafts(win, betaKey).map((d) => d.comment), ['scoped beta only'])
+      assert.deepEqual(
+        storedDrafts(win, alphaKey).map((d) => d.comment),
+        ['scoped alpha only'],
+      )
+      assert.deepEqual(
+        storedDrafts(win, betaKey).map((d) => d.comment),
+        ['scoped beta only'],
+      )
       assert.equal(storedDrafts(win, domainKey).length, 2, 'the domain drafts are untouched')
       assert.equal(alphaCtx.changeset.count(), 1)
       assert.equal(betaCtx.changeset.count(), 1)

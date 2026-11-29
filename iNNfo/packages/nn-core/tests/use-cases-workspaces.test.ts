@@ -37,7 +37,10 @@ function nodeHandle(dirPath: string, name = ''): DirectoryHandleLike {
       for (const entry of readdirSync(dirPath, { withFileTypes: true })) {
         if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
         const full = join(dirPath, entry.name)
-        yield [entry.name, entry.isDirectory() ? nodeHandle(full, entry.name) : nodeFileHandle(full, entry.name)]
+        yield [
+          entry.name,
+          entry.isDirectory() ? nodeHandle(full, entry.name) : nodeFileHandle(full, entry.name),
+        ]
       }
     },
     async getDirectoryHandle(childName: string) {
@@ -93,7 +96,11 @@ describe('Canonical Use Case Workspaces', () => {
 
       it('parses recursively with no error or fatal diagnostics', async () => {
         const parsed = await recursiveParse(nodeHandle(wsPath), undefined, {
-          resolveBlueprintSchema: ({ frontmatter }: { frontmatter?: { parent_spec?: { name?: string } } }) => {
+          resolveBlueprintSchema: ({
+            frontmatter,
+          }: {
+            frontmatter?: { parent_spec?: { name?: string } }
+          }) => {
             const declared = frontmatter?.parent_spec?.name
             if (!declared) return null
             const key = declared.toLowerCase()

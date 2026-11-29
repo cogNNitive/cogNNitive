@@ -16,7 +16,12 @@ const FILES_PAYLOAD = {
       sha256: 'a'.repeat(64),
       mimeType: 'text/markdown',
       mtime: '2026-11-01T10:00:00.000Z',
-      sidecar: { path: 'sources/import/spec.md_sidecar_NN.md', exists: true, valid: true, sha256Matches: true },
+      sidecar: {
+        path: 'sources/import/spec.md_sidecar_NN.md',
+        exists: true,
+        valid: true,
+        sha256Matches: true,
+      },
       citationsCount: 1,
       excerptCount: 1,
       changesCount: 0,
@@ -94,7 +99,9 @@ const FILES_MODEL = {
   elements: [
     {
       ...MODEL.elements[0],
-      citations: { source: [{ path: 'sources/import/spec.md', excerpt: 'Engine specification details.' }] },
+      citations: {
+        source: [{ path: 'sources/import/spec.md', excerpt: 'Engine specification details.' }],
+      },
     },
   ],
   changes: [
@@ -153,7 +160,10 @@ describe('Files tab runtime', () => {
     assert.ok(panel.querySelector('.nn-origins-table'), 'origins table renders')
     assert.ok(panel.querySelector('.nn-origins-table').textContent.includes('org'))
     assert.equal(panel.querySelector('.nn-watch-table'), null, 'no watch roots table')
-    assert.ok(!/Watch roots|Watch Folders|Imported Domains/.test(panel.textContent), 'no legacy wording')
+    assert.ok(
+      !/Watch roots|Watch Folders|Imported Domains/.test(panel.textContent),
+      'no legacy wording',
+    )
     assert.ok(panel.querySelector('.nn-integrity-alert'), 'integrity signals render')
   })
 
@@ -198,7 +208,10 @@ describe('Files tab runtime', () => {
       changesCount: 0,
       uncited: false,
     }
-    const withLoose = { ...FILES_MODEL, files: { ...FILES_PAYLOAD, inventory: [...FILES_PAYLOAD.inventory, loose] } }
+    const withLoose = {
+      ...FILES_MODEL,
+      files: { ...FILES_PAYLOAD, inventory: [...FILES_PAYLOAD.inventory, loose] },
+    }
     assert.ok(headersOf(withLoose).some((h) => h.includes('Unclassified')))
   })
 
@@ -230,7 +243,11 @@ describe('Files tab runtime', () => {
     assert.ok(pipeline.textContent.includes('Origins'))
     assert.ok(pipeline.textContent.includes('Artifacts'))
     const changeStage = [...stages].find((s) => s.textContent.includes('Changes'))
-    assert.equal(changeStage.querySelectorAll('.nn-pipeline-node').length, 1, 'changes come from the domain changesets')
+    assert.equal(
+      changeStage.querySelectorAll('.nn-pipeline-node').length,
+      1,
+      'changes come from the domain changesets',
+    )
     assert.ok(changeStage.textContent.includes('Initial change'), 'the changeset title is shown')
 
     // Nodes are badges, never cards: units keep the canonical Ku badge.
@@ -238,7 +255,10 @@ describe('Files tab runtime', () => {
       .find((s) => s.textContent.includes('Units'))
       .querySelectorAll('.nn-pipeline-node')
     assert.ok(unitNodes.length > 0, 'units stage has nodes')
-    assert.ok(unitNodes[0].querySelector('.nn-ku-wrap [data-nn-component="ku-unit"]'), 'unit nodes use the Ku badge')
+    assert.ok(
+      unitNodes[0].querySelector('.nn-ku-wrap [data-nn-component="ku-unit"]'),
+      'unit nodes use the Ku badge',
+    )
     const unitKebab = unitNodes[0].querySelector('.nn-ku-more')
     assert.ok(unitKebab, 'unit nodes expose the official Ku affordance')
     unitKebab.click()
@@ -261,10 +281,20 @@ describe('Files tab runtime', () => {
       n.textContent.includes('summary.html'),
     )
     assert.ok(artifactNode && !artifactNode.classList.contains('dimmed'), 'lineage link stays lit')
-    assert.equal(artifactNode.style.order, '-1', 'connected node in artifact stage floats to top (-1)')
-    assert.ok(artifactNode.classList.contains('nn-pipeline-connected'), 'connected node gets connected class')
+    assert.equal(
+      artifactNode.style.order,
+      '-1',
+      'connected node in artifact stage floats to top (-1)',
+    )
+    assert.ok(
+      artifactNode.classList.contains('nn-pipeline-connected'),
+      'connected node gets connected class',
+    )
     sourceNode.click()
-    assert.ok(!sourceNode.classList.contains('nn-pipeline-selected'), 'second click clears the selection')
+    assert.ok(
+      !sourceNode.classList.contains('nn-pipeline-selected'),
+      'second click clears the selection',
+    )
     assert.equal(sourceNode.style.order, '', 'clearing restores natural order')
     assert.equal(artifactNode.style.order, '', 'clearing restores connected node order')
   })
@@ -276,7 +306,9 @@ describe('Files tab runtime', () => {
     const panel = document.getElementById('nn-tab-files')
     assert.equal(panel.querySelector('.nn-origins-table'), null, 'no origins card')
     document.getElementById('nn-files-mode-pipeline').click()
-    const stages = [...document.getElementById('nn-files-pipeline').querySelectorAll('.nn-pipeline-stage')]
+    const stages = [
+      ...document.getElementById('nn-files-pipeline').querySelectorAll('.nn-pipeline-stage'),
+    ]
     assert.equal(stages.length, 4)
     assert.ok(!stages.some((st) => st.textContent.includes('Origins')))
   })
@@ -290,8 +322,14 @@ describe('Files tab runtime', () => {
     assert.ok(originNode, 'one node per origin')
     originNode.click()
     const lit = (path) => pipeline.querySelector('.nn-pipeline-node[data-node="file:' + path + '"]')
-    assert.ok(lit('sources/import/spec.md').classList.contains('nn-pipeline-connected'), 'attributed file is connected')
-    assert.ok(!lit('sources/import/orphan.txt').classList.contains('nn-pipeline-connected'), 'other files are not')
+    assert.ok(
+      lit('sources/import/spec.md').classList.contains('nn-pipeline-connected'),
+      'attributed file is connected',
+    )
+    assert.ok(
+      !lit('sources/import/orphan.txt').classList.contains('nn-pipeline-connected'),
+      'other files are not',
+    )
   })
 
   it('shows the Files tab for origins only', () => {
@@ -312,10 +350,14 @@ describe('Files tab runtime', () => {
     assert.ok(unitNode.classList.contains('nn-pipeline-selected'), 'unit node is selected')
     const moreBtn = unitNode.querySelector('[data-ku-more]')
     assert.ok(moreBtn, 'kebab button exists')
-    const beforeModal = document.querySelector('dialog[open], .nn-modal, [data-nn-component="edit-modal"], [data-nn-component="ku-info-panel"]')
+    const beforeModal = document.querySelector(
+      'dialog[open], .nn-modal, [data-nn-component="edit-modal"], [data-nn-component="ku-info-panel"]',
+    )
     assert.equal(beforeModal, null, 'no modal before clicking kebab')
     moreBtn.click()
-    const modal = document.querySelector('dialog[open], .nn-modal, [data-nn-component="edit-modal"], [data-nn-component="ku-info-panel"]')
+    const modal = document.querySelector(
+      'dialog[open], .nn-modal, [data-nn-component="edit-modal"], [data-nn-component="ku-info-panel"]',
+    )
     assert.ok(modal, 'modal is opened after clicking kebab')
   })
 
@@ -326,25 +368,33 @@ describe('Files tab runtime', () => {
     const pipeline = document.getElementById('nn-files-pipeline')
 
     // Origins badge check
-    const originBadge = pipeline.querySelector('.nn-pipeline-stage:nth-child(1) .nn-ku[data-ku-kind="origin"]')
+    const originBadge = pipeline.querySelector(
+      '.nn-pipeline-stage:nth-child(1) .nn-ku[data-ku-kind="origin"]',
+    )
     assert.ok(originBadge, 'origins stage uses data-ku-kind="origin"')
     assert.equal(originBadge.getAttribute('data-ku-nature'), 'container')
     assert.ok(originBadge.querySelector('.nn-ku-icon'), 'origin badge has icon')
 
     // Sources badge check
-    const sourceBadge = pipeline.querySelector('.nn-pipeline-stage:nth-child(2) .nn-ku[data-ku-kind="source"]')
+    const sourceBadge = pipeline.querySelector(
+      '.nn-pipeline-stage:nth-child(2) .nn-ku[data-ku-kind="source"]',
+    )
     assert.ok(sourceBadge, 'sources stage uses data-ku-kind="source"')
     assert.equal(sourceBadge.getAttribute('data-ku-nature'), 'content')
     assert.ok(sourceBadge.querySelector('.nn-ku-icon'), 'source badge has icon')
 
     // Changes badge check
-    const changeBadge = pipeline.querySelector('.nn-pipeline-stage:nth-child(3) .nn-ku[data-ku-kind="change"]')
+    const changeBadge = pipeline.querySelector(
+      '.nn-pipeline-stage:nth-child(3) .nn-ku[data-ku-kind="change"]',
+    )
     assert.ok(changeBadge, 'changes stage uses data-ku-kind="change"')
     assert.equal(changeBadge.getAttribute('data-ku-nature'), 'container')
     assert.ok(changeBadge.querySelector('.nn-ku-icon'), 'change badge has icon')
 
     // Artifacts badge check
-    const artifactBadge = pipeline.querySelector('.nn-pipeline-stage:nth-child(5) .nn-ku[data-ku-kind="artifact"]')
+    const artifactBadge = pipeline.querySelector(
+      '.nn-pipeline-stage:nth-child(5) .nn-ku[data-ku-kind="artifact"]',
+    )
     assert.ok(artifactBadge, 'artifacts stage uses data-ku-kind="artifact"')
     assert.equal(artifactBadge.getAttribute('data-ku-nature'), 'content')
     assert.ok(artifactBadge.querySelector('.nn-ku-icon'), 'artifact badge has icon')
@@ -357,6 +407,9 @@ describe('Files tab runtime', () => {
     const panel = document.getElementById('nn-tab-files')
     assert.ok(panel.classList.contains('active'), 'files tab activates from the hash')
     const detail = document.getElementById('nn-files-detail')
-    assert.ok(detail.textContent.includes('sources/import/orphan.txt'), 'the deep-linked file is selected')
+    assert.ok(
+      detail.textContent.includes('sources/import/orphan.txt'),
+      'the deep-linked file is selected',
+    )
   })
 })

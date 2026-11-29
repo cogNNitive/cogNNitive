@@ -7446,7 +7446,9 @@ function parseYaml(yamlStr, onError) {
   try {
     return (0, import_yaml.parse)(sanitized) || {};
   } catch (err) {
-    onError?.(`Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`);
+    onError?.(
+      `Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`
+    );
     return {};
   }
 }
@@ -10354,9 +10356,7 @@ function buildLineageChangeset(input) {
   }
   for (const mapping of input.mappings ?? []) {
     if (!modelCarriesField(input.model, mapping.from, mapping.concept)) {
-      skipped.push(
-        `mapping ${mapping.from} -> ${mapping.to}: no element carries "${mapping.from}"`
-      );
+      skipped.push(`mapping ${mapping.from} -> ${mapping.to}: no element carries "${mapping.from}"`);
       continue;
     }
     changes.push({

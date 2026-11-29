@@ -7,7 +7,9 @@ function key(changeset: string, index: number, appliedAt?: string): ChangeOrderK
 
 describe('changeStamp', () => {
   it('parses the UTC stamp from a changeset filename', () => {
-    expect(changeStamp('changes/acme_agent_20261010T120000Z_changes_NN.md')).toBe('20261010T120000Z')
+    expect(changeStamp('changes/acme_agent_20261010T120000Z_changes_NN.md')).toBe(
+      '20261010T120000Z',
+    )
   })
 
   it('returns an empty stamp when the filename carries none', () => {
@@ -24,14 +26,30 @@ describe('changeStamp', () => {
 
 describe('compareChanges', () => {
   it('orders by applied_at first', () => {
-    const early = key('changes/z_agent_20261010T130000Z_changes_NN.md', 0, '2026-10-10T12:00:00.000Z')
-    const late = key('changes/a_agent_20261010T120000Z_changes_NN.md', 0, '2026-10-10T13:00:00.000Z')
+    const early = key(
+      'changes/z_agent_20261010T130000Z_changes_NN.md',
+      0,
+      '2026-10-10T12:00:00.000Z',
+    )
+    const late = key(
+      'changes/a_agent_20261010T120000Z_changes_NN.md',
+      0,
+      '2026-10-10T13:00:00.000Z',
+    )
     expect([late, early].sort(compareChanges)).toEqual([early, late])
   })
 
   it('breaks an applied_at tie with the filename UTC stamp, not the author or filename order', () => {
-    const stampEarly = key('changes/zz_agent_20261010T120000Z_changes_NN.md', 0, '2026-10-10T12:00:00.000Z')
-    const stampLate = key('changes/aa_agent_20261010T130000Z_changes_NN.md', 0, '2026-10-10T12:00:00.000Z')
+    const stampEarly = key(
+      'changes/zz_agent_20261010T120000Z_changes_NN.md',
+      0,
+      '2026-10-10T12:00:00.000Z',
+    )
+    const stampLate = key(
+      'changes/aa_agent_20261010T130000Z_changes_NN.md',
+      0,
+      '2026-10-10T12:00:00.000Z',
+    )
     expect([stampLate, stampEarly].sort(compareChanges)).toEqual([stampEarly, stampLate])
   })
 
@@ -51,7 +69,11 @@ describe('compareChanges', () => {
 
   it('treats a missing applied_at as the earliest', () => {
     const missing = key('changes/z_agent_20261010T120000Z_changes_NN.md', 0)
-    const stamped = key('changes/a_agent_20261010T110000Z_changes_NN.md', 0, '2026-10-10T12:00:00.000Z')
+    const stamped = key(
+      'changes/a_agent_20261010T110000Z_changes_NN.md',
+      0,
+      '2026-10-10T12:00:00.000Z',
+    )
     expect(compareChanges(missing, stamped)).toBeLessThan(0)
   })
 

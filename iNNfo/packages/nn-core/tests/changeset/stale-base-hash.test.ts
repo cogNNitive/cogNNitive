@@ -68,7 +68,9 @@ describe('Task 3.6: Pre-change base_hash precondition check and review mark chan
     expect(conflictedSubset[0].status).toBe('conflict')
     expect(conflictDiagnostics.get('c-01')?.code).toBe('STALE_BASE_HASH')
     expect(conflictedSubset[0].resolution).toContain('PRECONDITION_FAILED')
-    expect(conflictedSubset[0].resolution).toContain('base_hash old-stale-hash-01 does not match current')
+    expect(conflictedSubset[0].resolution).toContain(
+      'base_hash old-stale-hash-01 does not match current',
+    )
   })
 
   it('validates applicable change when base_hash matches the new markers-free hash', async () => {

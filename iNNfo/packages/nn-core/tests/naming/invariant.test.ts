@@ -36,7 +36,9 @@ describe('checkNameInvariant', () => {
     expect(checkNameInvariant('kNNowledge/Client_V_1-0-0_business_NN.md', 'business')).toEqual({
       expected: 'Client_business_NN.md',
     })
-    expect(checkNameInvariant('kNNowledge/Client_V_1-0-0_NN.md')).toEqual({ expected: 'Client_NN.md' })
+    expect(checkNameInvariant('kNNowledge/Client_V_1-0-0_NN.md')).toEqual({
+      expected: 'Client_NN.md',
+    })
   })
 
   it.each([

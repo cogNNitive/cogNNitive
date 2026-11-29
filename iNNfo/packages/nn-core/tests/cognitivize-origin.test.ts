@@ -26,7 +26,9 @@ const external = (name: string, content: string): string => {
   return p
 }
 const sidecarOf = (rel: string): Record<string, unknown> =>
-  parseFrontmatter(fs.readFileSync(path.join(root, sidecarPathOf(rel)), 'utf8')) as unknown as Record<string, unknown>
+  parseFrontmatter(
+    fs.readFileSync(path.join(root, sidecarPathOf(rel)), 'utf8'),
+  ) as unknown as Record<string, unknown>
 
 const origin = {
   synchronization: 'org',
@@ -41,7 +43,10 @@ describe('importRaw with dir and origin', () => {
       dir: 'sources/import/org/docs',
       origin,
     })
-    expect(r).toMatchObject({ status: 'imported', path: 'sources/import/org/docs/README_20261002T101500Z.md' })
+    expect(r).toMatchObject({
+      status: 'imported',
+      path: 'sources/import/org/docs/README_20261002T101500Z.md',
+    })
     expect(sidecarOf(r.path)).toMatchObject({
       synchronization: 'org',
       origin_uri: '/shares/org',
@@ -51,8 +56,16 @@ describe('importRaw with dir and origin', () => {
   })
 
   it('keeps the same name in two directories distinct', async () => {
-    const a = await importRaw(root, external('README.md', 'a'), { now: NOW, dir: 'sources/import/org/a', origin })
-    const b = await importRaw(root, external('README.md', 'b'), { now: NOW, dir: 'sources/import/org/c', origin })
+    const a = await importRaw(root, external('README.md', 'a'), {
+      now: NOW,
+      dir: 'sources/import/org/a',
+      origin,
+    })
+    const b = await importRaw(root, external('README.md', 'b'), {
+      now: NOW,
+      dir: 'sources/import/org/c',
+      origin,
+    })
     expect(a.path).not.toBe(b.path)
     expect(fs.existsSync(path.join(root, a.path))).toBe(true)
     expect(fs.existsSync(path.join(root, b.path))).toBe(true)
@@ -62,7 +75,8 @@ describe('importRaw with dir and origin', () => {
     const r = await importRaw(root, external('notes.md', '# n'), { now: NOW })
     expect(r.path).toBe('sources/import/notes_20261002T101500Z.md')
     const fm = sidecarOf(r.path)
-    for (const k of ['synchronization', 'origin_uri', 'origin_path', 'retrieved_at']) expect(fm).not.toHaveProperty(k)
+    for (const k of ['synchronization', 'origin_uri', 'origin_path', 'retrieved_at'])
+      expect(fm).not.toHaveProperty(k)
   })
 
   it('never lets a normalizer put source_url or downloaded_at into the sidecar', async () => {
@@ -79,7 +93,11 @@ describe('importRaw with dir and origin', () => {
   })
 
   it('still rejects an _NN document', async () => {
-    const r = await importRaw(root, external('x_business_NN.md', '# x'), { now: NOW, dir: 'sources/import/org', origin })
+    const r = await importRaw(root, external('x_business_NN.md', '# x'), {
+      now: NOW,
+      dir: 'sources/import/org',
+      origin,
+    })
     expect(r).toMatchObject({ status: 'rejected', reason: 'nn-document' })
   })
 })

@@ -12,10 +12,18 @@
  * surface the verdict and ask the user reuse/adjust/from-scratch.
  */
 
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const { buildChangeLog, parseCitation, readLineageSnapshot, isNNName, isSidecarName, isExcludedPath, rawPathOfSidecar } = require('./nn-core.generated.cjs');
+const fs = require('fs')
+const path = require('path')
+const crypto = require('crypto')
+const {
+  buildChangeLog,
+  parseCitation,
+  readLineageSnapshot,
+  isNNName,
+  isSidecarName,
+  isExcludedPath,
+  rawPathOfSidecar,
+} = require('./nn-core.generated.cjs')
 
 /** Canonicalize whitespace + ordering for structural comparison. */
 function canonicalize(text) {
@@ -24,14 +32,14 @@ function canonicalize(text) {
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{2,}/g, '\n')
     .trim()
-    .toLowerCase();
+    .toLowerCase()
 }
 
 /** Tokenize a canonicalized text into an ordered token array. */
 function tokenize(text) {
   return canonicalize(text)
     .split(/[^a-z0-9]+/)
-    .filter(Boolean);
+    .filter(Boolean)
 }
 
 /**
@@ -40,37 +48,37 @@ function tokenize(text) {
  * vocabulary dominates over layout.
  */
 function structuralSimilarity(a, b) {
-  const ta = tokenize(a);
-  const tb = tokenize(b);
-  if (ta.length === 0 || tb.length === 0) return 0;
-  const setA = new Set(ta);
-  let shared = 0;
-  const seen = new Set();
+  const ta = tokenize(a)
+  const tb = tokenize(b)
+  if (ta.length === 0 || tb.length === 0) return 0
+  const setA = new Set(ta)
+  let shared = 0
+  const seen = new Set()
   for (const t of tb) {
     if (setA.has(t) && !seen.has(t)) {
-      shared++;
-      seen.add(t);
+      shared++
+      seen.add(t)
     }
   }
-  const union = new Set([...ta, ...tb]);
-  return shared / union.size;
+  const union = new Set([...ta, ...tb])
+  return shared / union.size
 }
 
 /** sha256 of a file's bytes. */
 function computeFileHash(filePath) {
-  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex')
 }
 
 /** Strips frontmatter delimited by --- to isolate the normalized markdown body. */
 function extractNormalizedBody(content) {
-  if (!content || typeof content !== 'string') return '';
+  if (!content || typeof content !== 'string') return ''
   if (content.startsWith('---\n') || content.startsWith('---\r\n')) {
-    const endIdx = content.indexOf('\n---', 3);
+    const endIdx = content.indexOf('\n---', 3)
     if (endIdx !== -1) {
-      return content.slice(endIdx + 4).trim();
+      return content.slice(endIdx + 4).trim()
     }
   }
-  return content.trim();
+  return content.trim()
 }
 
 /**
@@ -85,29 +93,32 @@ function extractNormalizedBody(content) {
  * @returns {{ exact: Array<string>, near: Array<{ path: string, score: number }> }}
  */
 function detectDuplicates(incomingPath, corpus, opts = {}) {
-  const { contentLoader = (p) => fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null, nearThreshold = 0.5 } = opts;
-  const rawIncoming = contentLoader(incomingPath) ?? '';
-  const incomingBody = extractNormalizedBody(rawIncoming);
-  const newHash = crypto.createHash('sha256').update(incomingBody, 'utf8').digest('hex');
-  const newContent = canonicalize(incomingBody);
-  const exact = [];
-  const near = [];
+  const {
+    contentLoader = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null),
+    nearThreshold = 0.5,
+  } = opts
+  const rawIncoming = contentLoader(incomingPath) ?? ''
+  const incomingBody = extractNormalizedBody(rawIncoming)
+  const newHash = crypto.createHash('sha256').update(incomingBody, 'utf8').digest('hex')
+  const newContent = canonicalize(incomingBody)
+  const exact = []
+  const near = []
   for (const item of corpus) {
-    if (!item || !item.path) continue;
-    const rawItem = contentLoader(item.path) ?? '';
-    const itemBody = extractNormalizedBody(rawItem);
-    const itemHash = crypto.createHash('sha256').update(itemBody, 'utf8').digest('hex');
+    if (!item || !item.path) continue
+    const rawItem = contentLoader(item.path) ?? ''
+    const itemBody = extractNormalizedBody(rawItem)
+    const itemHash = crypto.createHash('sha256').update(itemBody, 'utf8').digest('hex')
     if (itemHash === newHash) {
-      exact.push(item.path);
-      continue;
+      exact.push(item.path)
+      continue
     }
-    if (!newContent) continue;
-    const other = canonicalize(itemBody);
-    if (!other) continue;
-    const score = structuralSimilarity(newContent, other);
-    if (score >= nearThreshold) near.push({ path: item.path, score: Math.round(score * 100) / 100 });
+    if (!newContent) continue
+    const other = canonicalize(itemBody)
+    if (!other) continue
+    const score = structuralSimilarity(newContent, other)
+    if (score >= nearThreshold) near.push({ path: item.path, score: Math.round(score * 100) / 100 })
   }
-  return { exact, near };
+  return { exact, near }
 }
 
 /**
@@ -120,42 +131,46 @@ function detectDuplicates(incomingPath, corpus, opts = {}) {
  * @returns {Array<{ file: string, title?: string, date?: string, excerpt?: string }>}
  */
 function searchConversationHistory(workspaceRoot, query = {}) {
-  const convDir = path.join(workspaceRoot, 'conversations');
-  if (!fs.existsSync(convDir)) return [];
-  const terms = [];
-  if (query.fileName) terms.push(query.fileName.toLowerCase().replace(/\.md$/, ''));
-  if (query.topic) terms.push(query.topic.toLowerCase());
-  if (query.sourceRef) terms.push(String(query.sourceRef).toLowerCase());
-  const haystacks = terms.filter(Boolean);
-  if (haystacks.length === 0) return [];
+  const convDir = path.join(workspaceRoot, 'conversations')
+  if (!fs.existsSync(convDir)) return []
+  const terms = []
+  if (query.fileName) terms.push(query.fileName.toLowerCase().replace(/\.md$/, ''))
+  if (query.topic) terms.push(query.topic.toLowerCase())
+  if (query.sourceRef) terms.push(String(query.sourceRef).toLowerCase())
+  const haystacks = terms.filter(Boolean)
+  if (haystacks.length === 0) return []
 
-  const hits = [];
+  const hits = []
   const files = fs
     .readdirSync(convDir, { withFileTypes: true })
     .filter((e) => e.isFile() && /\.md$/i.test(e.name))
-    .map((e) => path.join(convDir, e.name));
+    .map((e) => path.join(convDir, e.name))
   for (const f of files) {
-    const text = fs.readFileSync(f, 'utf8');
-    const lower = text.toLowerCase();
-    const matched = haystacks.filter((t) => lower.includes(t));
-    if (matched.length === 0) continue;
-    const title = (text.match(/^#\s+(.+)$/m) || [])[1];
-    const date = (f.match(/(\d{4}-\d{2}-\d{2})/) || [])[1];
-    const lines = text.split('\n');
-    let excerpt = '';
+    const text = fs.readFileSync(f, 'utf8')
+    const lower = text.toLowerCase()
+    const matched = haystacks.filter((t) => lower.includes(t))
+    if (matched.length === 0) continue
+    const title = (text.match(/^#\s+(.+)$/m) || [])[1]
+    const date = (f.match(/(\d{4}-\d{2}-\d{2})/) || [])[1]
+    const lines = text.split('\n')
+    let excerpt = ''
     for (let i = 0; i < lines.length; i++) {
       if (matched.some((t) => lines[i].toLowerCase().includes(t))) {
-        excerpt = lines.slice(Math.max(0, i - 1), i + 2).join(' ').trim().slice(0, 200);
-        break;
+        excerpt = lines
+          .slice(Math.max(0, i - 1), i + 2)
+          .join(' ')
+          .trim()
+          .slice(0, 200)
+        break
       }
     }
-    hits.push({ file: path.relative(workspaceRoot, f).replace(/\\/g, '/'), title, date, excerpt });
+    hits.push({ file: path.relative(workspaceRoot, f).replace(/\\/g, '/'), title, date, excerpt })
   }
-  return hits;
+  return hits
 }
 
 /** Extensions whose raw bytes are readable as text, so the near-duplicate guard can compare them. */
-const TEXT_EXTENSIONS = new Set(['.md', '.txt', '.csv', '.json', '.html', '.htm', '.srt', '.vtt']);
+const TEXT_EXTENSIONS = new Set(['.md', '.txt', '.csv', '.json', '.html', '.htm', '.srt', '.vtt'])
 
 /**
  * Conversation-history hits for a source, over both transcript roots: the
@@ -168,18 +183,18 @@ const TEXT_EXTENSIONS = new Set(['.md', '.txt', '.csv', '.json', '.html', '.htm'
  * @returns {Array<{ file: string, title?: string, date?: string, excerpt?: string }>}
  */
 function collectHistoryHits(workspaceRoot, relPath, query) {
-  const hits = [];
-  const seen = new Set();
+  const hits = []
+  const seen = new Set()
   for (const root of ['', 'sources']) {
-    const base = root ? path.join(workspaceRoot, root) : workspaceRoot;
+    const base = root ? path.join(workspaceRoot, root) : workspaceRoot
     for (const hit of searchConversationHistory(base, query)) {
-      const file = root ? `${root}/${hit.file}` : hit.file;
-      if (file === relPath || seen.has(file)) continue;
-      seen.add(file);
-      hits.push({ ...hit, file });
+      const file = root ? `${root}/${hit.file}` : hit.file
+      if (file === relPath || seen.has(file)) continue
+      seen.add(file)
+      hits.push({ ...hit, file })
     }
   }
-  return hits;
+  return hits
 }
 
 /**
@@ -209,46 +224,48 @@ function collectHistoryHits(workspaceRoot, relPath, query) {
  * }}
  */
 function guardIncomingSource(workspaceRoot, incoming, opts = {}) {
-  const { nearThreshold = 0.5, batch = [], history = true } = opts;
-  const absPath = typeof incoming === 'string' ? incoming : incoming.absPath;
+  const { nearThreshold = 0.5, batch = [], history = true } = opts
+  const absPath = typeof incoming === 'string' ? incoming : incoming.absPath
   const relPath = String(
     typeof incoming === 'string' ? path.relative(workspaceRoot, incoming) : incoming.relPath,
-  ).replace(/\\/g, '/');
-  const index = opts.index || indexWorkspaceSources(workspaceRoot);
+  ).replace(/\\/g, '/')
+  const index = opts.index || indexWorkspaceSources(workspaceRoot)
 
-  const rawHash = computeFileHash(absPath);
-  const exact = new Set();
+  const rawHash = computeFileHash(absPath)
+  const exact = new Set()
   for (const entry of index.sources) {
-    if (entry.relativePath === relPath) continue;
-    if (entry.rawSha256 && entry.rawSha256 === rawHash) exact.add(entry.primaryPath || entry.relativePath);
+    if (entry.relativePath === relPath) continue
+    if (entry.rawSha256 && entry.rawSha256 === rawHash)
+      exact.add(entry.primaryPath || entry.relativePath)
   }
   for (const prev of batch) {
-    if (!prev || prev.relativePath === relPath) continue;
-    if (prev.rawSha256 && prev.rawSha256 === rawHash) exact.add(prev.primaryPath || prev.relativePath);
+    if (!prev || prev.relativePath === relPath) continue
+    if (prev.rawSha256 && prev.rawSha256 === rawHash)
+      exact.add(prev.primaryPath || prev.relativePath)
   }
 
-  let near = [];
+  let near = []
   if (TEXT_EXTENSIONS.has(path.extname(absPath).toLowerCase())) {
-    const canonical = new Map();
-    const corpus = [];
+    const canonical = new Map()
+    const corpus = []
     for (const entry of index.sources) {
-      if (entry.relativePath === relPath) continue;
-      const readable = TEXT_EXTENSIONS.has(path.extname(entry.fullPath).toLowerCase());
-      const corpusPath = readable ? entry.fullPath : path.join(workspaceRoot, entry.sidecarPath);
-      canonical.set(corpusPath, entry.primaryPath || entry.relativePath);
-      corpus.push({ path: corpusPath });
+      if (entry.relativePath === relPath) continue
+      const readable = TEXT_EXTENSIONS.has(path.extname(entry.fullPath).toLowerCase())
+      const corpusPath = readable ? entry.fullPath : path.join(workspaceRoot, entry.sidecarPath)
+      canonical.set(corpusPath, entry.primaryPath || entry.relativePath)
+      corpus.push({ path: corpusPath })
     }
-    const found = detectDuplicates(absPath, corpus, { nearThreshold });
-    for (const p of found.exact) exact.add(canonical.get(p) || p);
-    const seenNear = new Set();
+    const found = detectDuplicates(absPath, corpus, { nearThreshold })
+    for (const p of found.exact) exact.add(canonical.get(p) || p)
+    const seenNear = new Set()
     near = found.near
       .map((n) => ({ path: canonical.get(n.path) || n.path, score: n.score }))
       .filter((n) => {
-        if (exact.has(n.path) || seenNear.has(n.path)) return false;
-        seenNear.add(n.path);
-        return true;
+        if (exact.has(n.path) || seenNear.has(n.path)) return false
+        seenNear.add(n.path)
+        return true
       })
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => b.score - a.score)
   }
 
   const historyHits = history
@@ -257,13 +274,13 @@ function guardIncomingSource(workspaceRoot, incoming, opts = {}) {
         topic: path.basename(relPath, path.extname(relPath)),
         sourceRef: relPath,
       })
-    : [];
+    : []
 
   return {
     flagged: exact.size > 0 || near.length > 0 || historyHits.length > 0,
     duplicate: { exact: [...exact], near },
     history: historyHits,
-  };
+  }
 }
 
 /**
@@ -275,7 +292,7 @@ function guardIncomingSource(workspaceRoot, incoming, opts = {}) {
  * @returns {'reuse'|'adjust'}
  */
 function defaultDuplicateDecision(verdict) {
-  return verdict && verdict.duplicate && verdict.duplicate.exact.length > 0 ? 'reuse' : 'adjust';
+  return verdict && verdict.duplicate && verdict.duplicate.exact.length > 0 ? 'reuse' : 'adjust'
 }
 
 /**
@@ -300,39 +317,39 @@ function defaultDuplicateDecision(verdict) {
  * }}
  */
 function indexWorkspaceSources(workspaceRoot, opts = {}) {
-  const allEntries = [];
+  const allEntries = []
 
   function walk(dir) {
-    let entries;
+    let entries
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = fs.readdirSync(dir, { withFileTypes: true })
     } catch {
-      return;
+      return
     }
     for (const ent of entries) {
-      if (ent.name.startsWith('.')) continue;
-      const full = path.join(dir, ent.name);
-      const relPath = path.relative(workspaceRoot, full).replace(/\\/g, '/');
-      if (isExcludedPath(relPath)) continue;
+      if (ent.name.startsWith('.')) continue
+      const full = path.join(dir, ent.name)
+      const relPath = path.relative(workspaceRoot, full).replace(/\\/g, '/')
+      if (isExcludedPath(relPath)) continue
       if (ent.isDirectory()) {
-        walk(full);
-        continue;
+        walk(full)
+        continue
       }
-      if (!ent.isFile() || !isSidecarName(ent.name)) continue;
+      if (!ent.isFile() || !isSidecarName(ent.name)) continue
 
-      const rawRel = rawPathOfSidecar(relPath);
-      const rawFull = rawRel ? path.join(workspaceRoot, rawRel) : null;
-      if (!rawRel || !rawFull || !fs.existsSync(rawFull)) continue;
-      let content = '';
+      const rawRel = rawPathOfSidecar(relPath)
+      const rawFull = rawRel ? path.join(workspaceRoot, rawRel) : null
+      if (!rawRel || !rawFull || !fs.existsSync(rawFull)) continue
+      let content = ''
       try {
-        content = fs.readFileSync(full, 'utf8');
+        content = fs.readFileSync(full, 'utf8')
       } catch {
-        continue;
+        continue
       }
 
-      const body = extractNormalizedBody(content);
-      const bodyHash = body ? crypto.createHash('sha256').update(body, 'utf8').digest('hex') : null;
-      const shaMatch = content.match(/^sha256:\s*"?([a-f0-9]{64})"?\s*$/m);
+      const body = extractNormalizedBody(content)
+      const bodyHash = body ? crypto.createHash('sha256').update(body, 'utf8').digest('hex') : null
+      const shaMatch = content.match(/^sha256:\s*"?([a-f0-9]{64})"?\s*$/m)
 
       allEntries.push({
         fullPath: rawFull,
@@ -344,60 +361,65 @@ function indexWorkspaceSources(workspaceRoot, opts = {}) {
         isCanonical: false,
         primaryPath: '',
         aliases: [],
-      });
+      })
     }
   }
 
-  walk(workspaceRoot);
-  allEntries.sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0));
+  walk(workspaceRoot)
+  allEntries.sort((a, b) =>
+    a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0,
+  )
 
   // Union entries that share a raw hash or a non-empty normalized-body hash.
-  const parent = allEntries.map((_, i) => i);
-  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  const firstSeen = new Map();
+  const parent = allEntries.map((_, i) => i)
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+  const firstSeen = new Map()
   allEntries.forEach((entry, i) => {
-    for (const key of [entry.rawSha256 && `raw:${entry.rawSha256}`, entry.bodySha256 && `body:${entry.bodySha256}`]) {
-      if (!key) continue;
-      if (firstSeen.has(key)) parent[find(i)] = find(firstSeen.get(key));
-      else firstSeen.set(key, i);
+    for (const key of [
+      entry.rawSha256 && `raw:${entry.rawSha256}`,
+      entry.bodySha256 && `body:${entry.bodySha256}`,
+    ]) {
+      if (!key) continue
+      if (firstSeen.has(key)) parent[find(i)] = find(firstSeen.get(key))
+      else firstSeen.set(key, i)
     }
-  });
-  const groups = new Map();
+  })
+  const groups = new Map()
   allEntries.forEach((entry, i) => {
-    const root = find(i);
-    if (!groups.has(root)) groups.set(root, []);
-    groups.get(root).push(entry);
-  });
+    const root = find(i)
+    if (!groups.has(root)) groups.set(root, [])
+    groups.get(root).push(entry)
+  })
 
-  const byHash = new Map();
-  const byPath = new Map();
-  const canonicalSources = [];
-  const aliases = [];
+  const byHash = new Map()
+  const byPath = new Map()
+  const canonicalSources = []
+  const aliases = []
 
   for (const group of groups.values()) {
     group.sort(
       (a, b) =>
         a.relativePath.length - b.relativePath.length ||
         (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0),
-    );
-    const primary = group[0];
-    const groupId = primary.rawSha256 || primary.bodySha256 || primary.relativePath;
-    for (const entry of group) entry.sha256 = groupId;
-    byHash.set(groupId, group);
+    )
+    const primary = group[0]
+    const groupId = primary.rawSha256 || primary.bodySha256 || primary.relativePath
+    for (const entry of group) entry.sha256 = groupId
+    byHash.set(groupId, group)
 
-    primary.isCanonical = true;
-    primary.primaryPath = primary.relativePath;
-    canonicalSources.push(primary);
-    byPath.set(primary.relativePath, primary);
-    byPath.set(primary.sidecarPath, primary);
+    primary.isCanonical = true
+    primary.primaryPath = primary.relativePath
+    canonicalSources.push(primary)
+    byPath.set(primary.relativePath, primary)
+    byPath.set(primary.sidecarPath, primary)
 
     for (let i = 1; i < group.length; i++) {
-      const alias = group[i];
-      alias.primaryPath = primary.relativePath;
-      primary.aliases.push(alias.relativePath);
-      aliases.push(alias);
-      byPath.set(alias.relativePath, alias);
-      byPath.set(alias.sidecarPath, alias);
+      const alias = group[i]
+      alias.primaryPath = primary.relativePath
+      primary.aliases.push(alias.relativePath)
+      aliases.push(alias)
+      byPath.set(alias.relativePath, alias)
+      byPath.set(alias.sidecarPath, alias)
     }
   }
 
@@ -407,7 +429,7 @@ function indexWorkspaceSources(workspaceRoot, opts = {}) {
     aliases,
     byHash,
     byPath,
-  };
+  }
 }
 
 /**
@@ -443,72 +465,81 @@ function indexWorkspaceSources(workspaceRoot, opts = {}) {
  * }}
  */
 function auditUncitedSources(workspaceRoot, opts = {}) {
-  const index = indexWorkspaceSources(workspaceRoot, opts);
-  const modelsDir = path.join(workspaceRoot, 'kNNowledge');
+  const index = indexWorkspaceSources(workspaceRoot, opts)
+  const modelsDir = path.join(workspaceRoot, 'kNNowledge')
 
-  const citedHashes = new Set();
-  const citedPaths = new Set();
-  const modelCitations = new Map();
+  const citedHashes = new Set()
+  const citedPaths = new Set()
+  const modelCitations = new Map()
 
   // Evidence of applied changes cites a source too (change-provenance: consumers
   // read the log). All-time: a superseded citation still protects the source.
-  const evidenceCited = new Set();
+  const evidenceCited = new Set()
   try {
-    const snapshot = readLineageSnapshot(workspaceRoot);
+    const snapshot = readLineageSnapshot(workspaceRoot)
     for (const [citation] of buildChangeLog(snapshot).evidence('all-time')) {
-      const cit = parseCitation(citation);
-      evidenceCited.add(cit ? cit.filePath : String(citation).split('@')[0].trim());
+      const cit = parseCitation(citation)
+      evidenceCited.add(cit ? cit.filePath : String(citation).split('@')[0].trim())
     }
   } catch {
     // A workspace without changes simply has no evidence citations.
   }
 
   if (fs.existsSync(modelsDir)) {
-    const modelFiles = [];
+    const modelFiles = []
     function walkModels(dir) {
-      let entries;
-      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      let entries
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true })
+      } catch {
+        return
+      }
       for (const ent of entries) {
-        if (ent.name.startsWith('.')) continue;
-        const full = path.join(dir, ent.name);
-        if (ent.isDirectory()) walkModels(full);
-        else if (ent.isFile() && isNNName(ent.name) && !isSidecarName(ent.name)) modelFiles.push(full);
+        if (ent.name.startsWith('.')) continue
+        const full = path.join(dir, ent.name)
+        if (ent.isDirectory()) walkModels(full)
+        else if (ent.isFile() && isNNName(ent.name) && !isSidecarName(ent.name))
+          modelFiles.push(full)
       }
     }
-    walkModels(modelsDir);
+    walkModels(modelsDir)
 
     for (const mFile of modelFiles) {
-      const relModel = path.relative(workspaceRoot, mFile).replace(/\\/g, '/');
-      let content = '';
-      try { content = fs.readFileSync(mFile, 'utf8'); } catch { continue; }
+      const relModel = path.relative(workspaceRoot, mFile).replace(/\\/g, '/')
+      let content = ''
+      try {
+        content = fs.readFileSync(mFile, 'utf8')
+      } catch {
+        continue
+      }
 
-      const refRegex = /^\s*sources::\s*(.+?)\s*$/gm;
-      let m;
+      const refRegex = /^\s*sources::\s*(.+?)\s*$/gm
+      let m
       while ((m = refRegex.exec(content)) !== null) {
-        const raw = m[1].trim();
-        const bracket = raw.match(/^\[(.*)\]$/s);
-        const parts = bracket ? bracket[1].split(',') : [raw];
+        const raw = m[1].trim()
+        const bracket = raw.match(/^\[(.*)\]$/s)
+        const parts = bracket ? bracket[1].split(',') : [raw]
         for (const p of parts) {
-          const cit = parseCitation(p);
-          if (!cit || cit.kind !== 'source') continue;
+          const cit = parseCitation(p)
+          if (!cit || cit.kind !== 'source') continue
 
-          const match = index.byPath.get(cit.filePath);
+          const match = index.byPath.get(cit.filePath)
 
           if (match) {
-            citedHashes.add(match.sha256);
-            citedPaths.add(match.relativePath);
+            citedHashes.add(match.sha256)
+            citedPaths.add(match.relativePath)
             if (!modelCitations.has(match.sha256)) {
-              modelCitations.set(match.sha256, new Set());
+              modelCitations.set(match.sha256, new Set())
             }
-            modelCitations.get(match.sha256).add(relModel);
+            modelCitations.get(match.sha256).add(relModel)
           }
         }
       }
     }
   }
 
-  const uncitedSources = [];
-  const citedSources = [];
+  const uncitedSources = []
+  const citedSources = []
 
   for (const canon of index.canonicalSources) {
     if (citedHashes.has(canon.sha256) || evidenceCited.has(canon.relativePath)) {
@@ -518,14 +549,14 @@ function auditUncitedSources(workspaceRoot, opts = {}) {
         sha256: canon.sha256,
         citedByModels: Array.from(modelCitations.get(canon.sha256) || []),
         aliases: canon.aliases,
-      });
+      })
     } else {
       uncitedSources.push({
         path: canon.relativePath,
         sidecarPath: canon.sidecarPath,
         sha256: canon.sha256,
         aliases: canon.aliases,
-      });
+      })
     }
   }
 
@@ -533,7 +564,7 @@ function auditUncitedSources(workspaceRoot, opts = {}) {
     aliasPath: a.relativePath,
     canonicalPath: a.primaryPath,
     sha256: a.sha256,
-  }));
+  }))
 
   return {
     totalSources: index.sources.length,
@@ -544,7 +575,7 @@ function auditUncitedSources(workspaceRoot, opts = {}) {
     uncitedSources,
     citedSources,
     aliasMappings,
-  };
+  }
 }
 
 module.exports = {
@@ -558,4 +589,4 @@ module.exports = {
   defaultDuplicateDecision,
   indexWorkspaceSources,
   auditUncitedSources,
-};
+}

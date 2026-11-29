@@ -37,8 +37,14 @@ describe('isChangesetPath', () => {
 describe('ChangeLog', () => {
   it('lists every status in canonical order for the review UI', () => {
     const log = buildChangeLogFromChangesets([
-      changeset({ path: 'changes/b_agent_20261010T130000Z_changes_NN.md', changes: [change({ id: 'c-b' })] }),
-      changeset({ path: 'changes/a_agent_20261010T120000Z_changes_NN.md', changes: [change({ id: 'c-a' })] }),
+      changeset({
+        path: 'changes/b_agent_20261010T130000Z_changes_NN.md',
+        changes: [change({ id: 'c-b' })],
+      }),
+      changeset({
+        path: 'changes/a_agent_20261010T120000Z_changes_NN.md',
+        changes: [change({ id: 'c-a' })],
+      }),
     ])
     expect(log.all.map((c) => c.id)).toEqual(['c-a', 'c-b'])
   })
@@ -96,7 +102,9 @@ describe('ChangeLog', () => {
   it('prefers the stamped resolved_target over the authored target', () => {
     const log = buildChangeLogFromChangesets([
       changeset({
-        changes: [change({ id: 'c-01', target: 'm@Alpha&owner', resolved_target: 'm@alpha&owner' })],
+        changes: [
+          change({ id: 'c-01', target: 'm@Alpha&owner', resolved_target: 'm@alpha&owner' }),
+        ],
       }),
     ])
     expect(log.history('m@alpha&owner').map((c) => c.id)).toEqual(['c-01'])
@@ -151,10 +159,7 @@ describe('ChangeLog', () => {
   it('has no origin for a cleared unit (a value that does not exist has none)', () => {
     const log = buildChangeLogFromChangesets([
       changeset({
-        changes: [
-          change({ id: 'c-01', to: 'Ana' }),
-          change({ id: 'c-02', to: '' }),
-        ],
+        changes: [change({ id: 'c-01', to: 'Ana' }), change({ id: 'c-02', to: '' })],
       }),
     ])
     expect(log.origin('m@goal-1&owner')).toBeUndefined()
@@ -162,7 +167,8 @@ describe('ChangeLog', () => {
     expect(log.history('m@goal-1&owner').map((c) => c.id)).toEqual(['c-01', 'c-02'])
   })
 
-  it('builds from a filesystem snapshot', () => {    const log = buildChangeLog([
+  it('builds from a filesystem snapshot', () => {
+    const log = buildChangeLog([
       {
         path: 'changes/dom_agent_20261010T120000Z_changes_NN.md',
         content: `---

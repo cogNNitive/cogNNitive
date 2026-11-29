@@ -27,7 +27,7 @@
  * @returns {RegExp}
  */
 function openMarkerPattern(name) {
-  return new RegExp(`<!--\\s*generated:${name}\\b[^>]*-->`);
+  return new RegExp(`<!--\\s*generated:${name}\\b[^>]*-->`)
 }
 
 /**
@@ -35,7 +35,7 @@ function openMarkerPattern(name) {
  * @returns {string}
  */
 function closeMarker(name) {
-  return `<!-- /generated:${name} -->`;
+  return `<!-- /generated:${name} -->`
 }
 
 /**
@@ -50,23 +50,23 @@ function closeMarker(name) {
  * @throws {Error} When the open or close marker is missing.
  */
 export function replaceRegion(content, name, body) {
-  const openRe = openMarkerPattern(name);
-  const openMatch = openRe.exec(content);
+  const openRe = openMarkerPattern(name)
+  const openMatch = openRe.exec(content)
   if (!openMatch) {
-    throw new Error(`missing region marker: generated:${name}`);
+    throw new Error(`missing region marker: generated:${name}`)
   }
 
-  const close = closeMarker(name);
-  const bodyStart = openMatch.index + openMatch[0].length;
-  const closeIndex = content.indexOf(close, bodyStart);
+  const close = closeMarker(name)
+  const bodyStart = openMatch.index + openMatch[0].length
+  const closeIndex = content.indexOf(close, bodyStart)
   if (closeIndex === -1) {
-    throw new Error(`missing closing region marker: /generated:${name}`);
+    throw new Error(`missing closing region marker: /generated:${name}`)
   }
 
-  const before = content.slice(0, bodyStart);
-  const after = content.slice(closeIndex);
-  const trimmedBody = body.trim();
-  return `${before}\n${trimmedBody}\n${after}`;
+  const before = content.slice(0, bodyStart)
+  const after = content.slice(closeIndex)
+  const trimmedBody = body.trim()
+  return `${before}\n${trimmedBody}\n${after}`
 }
 
 /**
@@ -80,7 +80,7 @@ export function stripGeneratedRegions(content) {
   return content.replace(
     /<!--\s*generated:([\w-]+)\b[^>]*-->[\s\S]*?<!--\s*\/generated:\1\s*-->/g,
     (_full, name) => `<!-- generated:${name} --><!-- /generated:${name} -->`,
-  );
+  )
 }
 
 /**
@@ -94,7 +94,7 @@ function escapeTableCell(text) {
   return String(text ?? '')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/\|/g, '\\|');
+    .replace(/\|/g, '\\|')
 }
 
 /**
@@ -104,11 +104,15 @@ function escapeTableCell(text) {
  * @returns {string}
  */
 export function renderMcpToolsRegion(tools) {
-  const rows = tools.map(
-    (tool) => `| \`${tool.name}\` | ${escapeTableCell(tool.description)} |`,
-  );
-  const lines = [`**${tools.length}** tools`, '', '| Tool | Description |', '|------|-------------|', ...rows];
-  return lines.join('\n');
+  const rows = tools.map((tool) => `| \`${tool.name}\` | ${escapeTableCell(tool.description)} |`)
+  const lines = [
+    `**${tools.length}** tools`,
+    '',
+    '| Tool | Description |',
+    '|------|-------------|',
+    ...rows,
+  ]
+  return lines.join('\n')
 }
 
 /**
@@ -125,15 +129,15 @@ export function renderSkillsCatalogRegion(skills) {
   const rows = skills.map(
     (skill) =>
       `| [\`${skill.name}\`](skills/${skill.name}.md) | \`${skill.version}\` | ${escapeTableCell(skill.description)} |`,
-  );
+  )
   const lines = [
     `**${skills.length}** skills`,
     '',
     '| Skill | Version | Description |',
     '|-------|---------|-------------|',
     ...rows,
-  ];
-  return lines.join('\n');
+  ]
+  return lines.join('\n')
 }
 
 /**
@@ -147,24 +151,27 @@ export function renderSkillsCatalogRegion(skills) {
  * @returns {{ ok: boolean, missingPages: string[], extraPages: string[] }}
  */
 export function checkSkillPageSet(pageNames, skillNames) {
-  const pageSet = new Set(pageNames);
-  const skillSet = new Set(skillNames);
-  const missingPages = skillNames.filter((name) => !pageSet.has(name));
-  const extraPages = pageNames.filter((name) => !skillSet.has(name));
-  return { ok: missingPages.length === 0 && extraPages.length === 0, missingPages, extraPages };
+  const pageSet = new Set(pageNames)
+  const skillSet = new Set(skillNames)
+  const missingPages = skillNames.filter((name) => !pageSet.has(name))
+  const extraPages = pageNames.filter((name) => !skillSet.has(name))
+  return { ok: missingPages.length === 0 && extraPages.length === 0, missingPages, extraPages }
 }
 
 const NUMBER_WORDS =
-  'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty';
+  'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty'
 
 // Matches a hand-typed tool count anywhere it might have been reintroduced,
 // e.g. "seven semantic tools" or "9 MCP tools" (design "Interfaces / Contracts").
-const TOOL_COUNT_RE = new RegExp(`\\b(\\d+|${NUMBER_WORDS})\\s+(semantic\\s+|MCP\\s+)?tools\\b`, 'i');
+const TOOL_COUNT_RE = new RegExp(
+  `\\b(\\d+|${NUMBER_WORDS})\\s+(semantic\\s+|MCP\\s+)?tools\\b`,
+  'i',
+)
 
 // A registered skill name followed by a version literal on the same line,
 // e.g. "nn-innfo (V_0-5-7)" — versions must come from manifest/source.yaml,
 // never be hand-typed alongside the skill name (design "Interfaces / Contracts").
-const VERSION_LITERAL_RE = /(?<!\w)V_\d+-\d+-\d+/;
+const VERSION_LITERAL_RE = /(?<!\w)V_\d+-\d+-\d+/
 
 /**
  * Scans a set of already-loaded files for hand-typed facts that must instead
@@ -180,32 +187,42 @@ const VERSION_LITERAL_RE = /(?<!\w)V_\d+-\d+-\d+/;
  * @returns {Array<{ path: string, line: number, rule: 'tool-count' | 'skill-version', excerpt: string }>}
  */
 export function findHandTypedFacts(files, options = {}) {
-  const skillNames = options.skillNames ?? [];
-  const violations = [];
+  const skillNames = options.skillNames ?? []
+  const violations = []
 
   for (const file of files) {
-    const stripped = stripGeneratedRegions(file.content);
-    const lines = stripped.split(/\r?\n/);
+    const stripped = stripGeneratedRegions(file.content)
+    const lines = stripped.split(/\r?\n/)
 
     lines.forEach((line, index) => {
       if (TOOL_COUNT_RE.test(line)) {
-        violations.push({ path: file.path, line: index + 1, rule: 'tool-count', excerpt: line.trim() });
+        violations.push({
+          path: file.path,
+          line: index + 1,
+          rule: 'tool-count',
+          excerpt: line.trim(),
+        })
       }
 
       if (VERSION_LITERAL_RE.test(line)) {
         const hasSkillName = skillNames.some((name) => {
-          const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const skillPattern = new RegExp(`(?:^|[^\\w-])${escaped}(?:[^\\w-]|$)`, 'i');
-          return skillPattern.test(line);
-        });
+          const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          const skillPattern = new RegExp(`(?:^|[^\\w-])${escaped}(?:[^\\w-]|$)`, 'i')
+          return skillPattern.test(line)
+        })
         if (hasSkillName) {
-          violations.push({ path: file.path, line: index + 1, rule: 'skill-version', excerpt: line.trim() });
+          violations.push({
+            path: file.path,
+            line: index + 1,
+            rule: 'skill-version',
+            excerpt: line.trim(),
+          })
         }
       }
-    });
+    })
   }
 
-  return violations;
+  return violations
 }
 
 /**
@@ -220,7 +237,7 @@ export function normalizeOutput(text) {
   const lines = text
     .replace(/\r\n/g, '\n')
     .split('\n')
-    .map((line) => line.replace(/[ \t]+$/, ''));
-  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  return lines.join('\n') + '\n';
+    .map((line) => line.replace(/[ \t]+$/, ''))
+  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
+  return lines.join('\n') + '\n'
 }

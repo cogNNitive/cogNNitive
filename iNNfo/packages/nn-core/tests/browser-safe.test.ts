@@ -14,9 +14,12 @@ describe('address module is browser-safe', () => {
     expect(files.sort()).toEqual(['format.ts', 'grammar.ts', 'index.ts', 'parse.ts'])
   })
 
-  it.each(['format.ts', 'grammar.ts', 'index.ts', 'parse.ts'])('%s imports no node built-in', (file) => {
-    expect(readFileSync(join(dir, file), 'utf8')).not.toMatch(FORBIDDEN_IMPORT_RE)
-  })
+  it.each(['format.ts', 'grammar.ts', 'index.ts', 'parse.ts'])(
+    '%s imports no node built-in',
+    (file) => {
+      expect(readFileSync(join(dir, file), 'utf8')).not.toMatch(FORBIDDEN_IMPORT_RE)
+    },
+  )
 
   it('flags a node import when one is present', () => {
     expect("import { join } from 'node:path'").toMatch(FORBIDDEN_IMPORT_RE)
@@ -37,7 +40,11 @@ describe('domain module is browser-safe', () => {
   const expected = ['classify.ts', 'index.ts', 'placement.ts', 'skew.ts', 'types.ts']
 
   it('contains the expected sources', () => {
-    expect(readdirSync(dir).filter((f) => f.endsWith('.ts')).sort()).toEqual(expected)
+    expect(
+      readdirSync(dir)
+        .filter((f) => f.endsWith('.ts'))
+        .sort(),
+    ).toEqual(expected)
   })
 
   it.each(expected)('%s imports no node built-in', (file) => {
@@ -90,7 +97,8 @@ describe('address grammar is exported from every entry point', () => {
 
   it('node entry', async () => {
     const entry = await import('../src/index')
-    for (const name of [...names, 'parseCitationResult', 'resolveUnitPathResult']) expect(entry).toHaveProperty(name)
+    for (const name of [...names, 'parseCitationResult', 'resolveUnitPathResult'])
+      expect(entry).toHaveProperty(name)
   })
 
   it('trannsform primitives entry', async () => {

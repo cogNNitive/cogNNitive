@@ -64,7 +64,8 @@ async function recordsOf(text: string) {
   return loadChangesetRecords(dir)
 }
 
-const sheets = (root: HTMLElement) => root.querySelectorAll('article[data-nn-component="element-card"]')
+const sheets = (root: HTMLElement) =>
+  root.querySelectorAll('article[data-nn-component="element-card"]')
 
 describe('console: set_fields change cards', () => {
   it('renders an applied set_fields as one card listing each field -> value, never the JSON', async () => {
@@ -86,7 +87,9 @@ describe('console: set_fields change cards', () => {
     // A change sheet builds its body on first expand, so both sides are expanded
     // before comparing: otherwise the comparison would only see the sheet heads.
     for (const root of [inherited, perChange]) {
-      root.querySelectorAll('[data-nn-component="element-card"]').forEach((card: any) => card.setOpen?.(true))
+      root
+        .querySelectorAll('[data-nn-component="element-card"]')
+        .forEach((card: any) => card.setOpen?.(true))
     }
     expect(inherited.textContent).toBe(perChange.textContent)
     expect(inherited.textContent).toContain(AT)
@@ -94,7 +97,10 @@ describe('console: set_fields change cards', () => {
 
   it('offers Revert per field of an applied set_fields', async () => {
     const onRevert = vi.fn()
-    const history = UI.ChangeHistory({ changes: await recordsOf(INHERITED), byId: {} }, { onRevert })
+    const history = UI.ChangeHistory(
+      { changes: await recordsOf(INHERITED), byId: {} },
+      { onRevert },
+    )
     const reverts = history.querySelectorAll('[data-nn="revert"]')
     expect(reverts.length).toBe(2)
     ;(reverts[1] as HTMLButtonElement).click()

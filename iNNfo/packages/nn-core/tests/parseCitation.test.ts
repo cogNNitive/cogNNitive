@@ -23,7 +23,9 @@ describe('parseCitation', () => {
     })
 
     it('rejects a kNNowledge model heading citation (model-by-path is a removed form)', () => {
-      expect(parseCitation('kNNowledge/Client_NN.md@## NN Stakeholders: Enterprise Clients')).toBeNull()
+      expect(
+        parseCitation('kNNowledge/Client_NN.md@## NN Stakeholders: Enterprise Clients'),
+      ).toBeNull()
     })
 
     it('parses artifacts/ markdown heading citation', () => {
@@ -231,7 +233,10 @@ describe('resolveUnitPath', () => {
   })
 
   it('treats retired prefixes as plain paths (they dangle later, not here)', () => {
-    expect(resolveUnitPath('sources/import/a.md')).toEqual({ filePath: 'sources/import/a.md', kind: 'source' })
+    expect(resolveUnitPath('sources/import/a.md')).toEqual({
+      filePath: 'sources/import/a.md',
+      kind: 'source',
+    })
     expect(resolveUnitPath('models/x.md')).toEqual({ filePath: 'models/x.md', kind: 'source' })
     expect(resolveUnitPath('sources/archive/m/V1/m.md')).toEqual({
       filePath: 'sources/archive/m/V1/m.md',

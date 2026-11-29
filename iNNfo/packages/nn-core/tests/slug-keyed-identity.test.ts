@@ -24,7 +24,11 @@ slug:: gancho-presenter-a
 slug:: gancho-presenter-b
 `
     const r = normalizeSingleKnowledge(md, 'intro_coNNtent_NN.md', 'intro_coNNtent')
-    expect(elementsOf(r).map((n) => n.slug).sort()).toEqual(['gancho-presenter-a', 'gancho-presenter-b'])
+    expect(
+      elementsOf(r)
+        .map((n) => n.slug)
+        .sort(),
+    ).toEqual(['gancho-presenter-a', 'gancho-presenter-b'])
     expect(r.issues.filter((i) => i.severity === 'error' || i.severity === undefined)).toEqual([])
   })
 
@@ -52,8 +56,12 @@ slug:: same
 ## NN Scene: Gancho
 slug:: 00-gancho
 `
-    const a = normalizeSingleKnowledge(md, 'a_NN.md', 'a', undefined, { modelId: 'villabotijos-today/pepper-mapache' })
-    const b = normalizeSingleKnowledge(md, 'b_NN.md', 'b', undefined, { modelId: 'innteresante/intro' })
+    const a = normalizeSingleKnowledge(md, 'a_NN.md', 'a', undefined, {
+      modelId: 'villabotijos-today/pepper-mapache',
+    })
+    const b = normalizeSingleKnowledge(md, 'b_NN.md', 'b', undefined, {
+      modelId: 'innteresante/intro',
+    })
     expect(elementsOf(a).map((n) => n.id)).toEqual(['villabotijos-today/pepper-mapache@00-gancho'])
     expect(elementsOf(b).map((n) => n.id)).toEqual(['innteresante/intro@00-gancho'])
   })

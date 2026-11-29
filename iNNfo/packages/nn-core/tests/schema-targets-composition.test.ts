@@ -193,7 +193,10 @@ includes:
     const { errors } = resolveBlueprintSchema(ROOT, resolver)
     expect(
       errors.some(
-        (e) => e.severity === 'error' && e.message.includes('COMPOSITION_COLLISION') && e.message.includes('tags'),
+        (e) =>
+          e.severity === 'error' &&
+          e.message.includes('COMPOSITION_COLLISION') &&
+          e.message.includes('tags'),
       ),
     ).toBe(true)
   })

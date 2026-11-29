@@ -4,16 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const runtimePath = join(
-  here,
-  '..',
-  '..',
-  '..',
-  'specs',
-  'bluepriNNts',
-  'console',
-  'nn-runtime.js',
-)
+const runtimePath = join(here, '..', '..', '..', 'specs', 'bluepriNNts', 'console', 'nn-runtime.js')
 
 // nodeRequire aliases Node's require so the browser-first UMD bundle loads in tests.
 const nodeRequire = createRequire(import.meta.url)

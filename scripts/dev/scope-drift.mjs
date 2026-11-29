@@ -39,7 +39,16 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const CORE_DIST = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'iNNfo', 'packages', 'nn-core', 'dist', 'index.js')
+const CORE_DIST = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'iNNfo',
+  'packages',
+  'nn-core',
+  'dist',
+  'index.js',
+)
 const USAGE =
   'usage: node scripts/dev/scope-drift.mjs <domain-dir> [--unit leaf|doc] [--keys a,b] [--ignore slug,title] [--none a,b] [--all] [--json]'
 /** Directories never scanned, at any depth. */
@@ -51,12 +60,20 @@ const die = (message, code) => {
   console.error(message)
   process.exit(code)
 }
-const list = (value) => (value ? value.split(',').map((s) => s.trim()).filter(Boolean) : undefined)
+const list = (value) =>
+  value
+    ? value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : undefined
 
 /** One line for a structured nn-core failure: the code, then whatever names the culprit. */
 function describe(failure) {
   const where = failure.path ? ` (${failure.path})` : ''
-  const detail = failure.detail ?? (failure.markers ? `${failure.dir || '.'}: ${failure.markers.join(', ')}` : '')
+  const detail =
+    failure.detail ??
+    (failure.markers ? `${failure.dir || '.'}: ${failure.markers.join(', ')}` : '')
   return `${failure.code}${where}${detail ? `: ${detail}` : ''}`
 }
 
@@ -81,14 +98,19 @@ try {
   if (positionals.length !== 1) die(USAGE, 2)
   if (opts.unit !== 'leaf' && opts.unit !== 'doc') die(`--unit must be leaf or doc\n${USAGE}`, 2)
   const dir = resolve(positionals[0])
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) die(`not a directory: ${positionals[0]}\n${USAGE}`, 2)
-  if (!existsSync(CORE_DIST)) die('nn-core is not built: npm --workspace=@cognnitive/nn-core run build', 2)
+  if (!existsSync(dir) || !statSync(dir).isDirectory())
+    die(`not a directory: ${positionals[0]}\n${USAGE}`, 2)
+  if (!existsSync(CORE_DIST))
+    die('nn-core is not built: npm --workspace=@cognnitive/nn-core run build', 2)
   const core = await import(pathToFileURL(CORE_DIST).href)
 
   const found = core.findScopeChain(dir)
   if (!found.ok) {
     if (found.code === 'NO_DOMAIN_ROOT') {
-      die(`${found.code}: no domaiNN_NN.md in the ancestry of ${dir}\nsearched:\n${found.searched.map((d) => `  ${d}`).join('\n')}`, 1)
+      die(
+        `${found.code}: no domaiNN_NN.md in the ancestry of ${dir}\nsearched:\n${found.searched.map((d) => `  ${d}`).join('\n')}`,
+        1,
+      )
     }
     die(`${describe(found)}\n(while locating the scope chain of ${dir})`, 2)
   }
@@ -107,7 +129,10 @@ try {
           (SKIPPED_ROOT_DIRS.has(name) && start === root) ||
           core.isDomainRoot(full)
         if (!skipped) out.push(...declaringDocs(full))
-      } else if (entry.name.endsWith('.md') && /^scope_elements:/m.test(readFileSync(full, 'utf-8'))) {
+      } else if (
+        entry.name.endsWith('.md') &&
+        /^scope_elements:/m.test(readFileSync(full, 'utf-8'))
+      ) {
         out.push(full)
       }
     }
@@ -134,7 +159,8 @@ try {
     const parents = new Set(placed.flatMap((nodes) => nodes.slice(0, -1).map((n) => n.id)))
     for (const nodes of placed) {
       const leaf = nodes[nodes.length - 1]
-      if (!parents.has(leaf.id)) chains.push({ unit: opts.unit === 'doc' ? loaded.doc : leaf.id, nodes })
+      if (!parents.has(leaf.id))
+        chains.push({ unit: opts.unit === 'doc' ? loaded.doc : leaf.id, nodes })
     }
   }
 
@@ -148,7 +174,9 @@ try {
   })
 
   if (problems.length > 0) {
-    console.error(`${problems.length} element(s) left out:\n${problems.map((p) => `  ${p}`).join('\n')}`)
+    console.error(
+      `${problems.length} element(s) left out:\n${problems.map((p) => `  ${p}`).join('\n')}`,
+    )
   }
   if (opts.json) {
     console.log(JSON.stringify(report, null, 2))
@@ -157,16 +185,25 @@ try {
 
   const show = (v) => JSON.stringify(v)
   const noneSet = new Set(noneKeys)
-  const rows = report.rows.filter((r) => opts.all || noneSet.has(r.key) || r.baseline.from?.scope === r.scope)
+  const rows = report.rows.filter(
+    (r) => opts.all || noneSet.has(r.key) || r.baseline.from?.scope === r.scope,
+  )
   console.log(`domaiNN ${root}`)
-  console.log(`${chains.length} chain(s), unit = ${opts.unit}, ${rows.length} of ${report.rows.length} row(s)`)
+  console.log(
+    `${chains.length} chain(s), unit = ${opts.unit}, ${rows.length} of ${report.rows.length} row(s)`,
+  )
   for (const r of rows) {
     const baseline = r.baseline.present ? show(r.baseline.value) : '(absent)'
     const variants = r.variants.map((v) => `${show(v.value)} x${v.units}`).join(', ')
     const tag = r.units.uniform ? ' uniform' : ''
-    console.log(`${r.scope || '(root)'} | ${r.key} | baseline ${baseline} | ${r.units.deviating}/${r.units.total}${tag}${variants ? ` | ${variants}` : ''}`)
+    console.log(
+      `${r.scope || '(root)'} | ${r.key} | baseline ${baseline} | ${r.units.deviating}/${r.units.total}${tag}${variants ? ` | ${variants}` : ''}`,
+    )
   }
   for (const s of report.skipped) console.log(`skipped: ${s.key} (${s.reason})`)
 } catch (error) {
-  die(`unexpected error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`, 2)
+  die(
+    `unexpected error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+    2,
+  )
 }

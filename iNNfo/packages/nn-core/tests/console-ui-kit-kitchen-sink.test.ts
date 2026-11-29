@@ -28,7 +28,10 @@ describe('console ui-kit kitchen sink', () => {
   it('the fixture boots offline with no fetch and no module system', () => {
     const js = readFileSync(sinkJsPath, 'utf8')
     expect(js).not.toContain('fetch(')
-    const html = readFileSync(join(import.meta.dirname!, 'fixtures', 'console-kitchen-sink', 'index.html'), 'utf8')
+    const html = readFileSync(
+      join(import.meta.dirname!, 'fixtures', 'console-kitchen-sink', 'index.html'),
+      'utf8',
+    )
     expect(html).not.toContain('type="module"')
     expect(html).toContain('ui-kit.js')
   })
@@ -63,7 +66,9 @@ describe('console ui-kit kitchen sink', () => {
       root.appendChild(UI.DraftList({ drafts: [], byId: {} }))
       root.appendChild(UI.AnnotationPopover({ label: 'f', kinds: ['comment'] }, {}))
       root.appendChild(UI.RailProgress({ total: 2, pending: 1 }))
-      root.appendChild(UI.Toast({ title: 'Change recorded', body: 'Not applied yet.' }, { doc: document }))
+      root.appendChild(
+        UI.Toast({ title: 'Change recorded', body: 'Not applied yet.' }, { doc: document }),
+      )
       root.appendChild(UI.Markdown('## Title\n\n- **bold** and [safe](https://example.com)'))
       for (const name of IMPLEMENTED) {
         expect(

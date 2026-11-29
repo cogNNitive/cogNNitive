@@ -22,15 +22,22 @@ export default async function run() {
     validateWorkspaceReferences,
     extractBlueprintSchemaFromContent,
   } = await loadCore()
-  const s = createScenario('S06', 'Workspace manifest reconciliation',
-    'A user adds a model file by hand and expects the workspace index to notice — without losing their own edits.')
+  const s = createScenario(
+    'S06',
+    'Workspace manifest reconciliation',
+    'A user adds a model file by hand and expects the workspace index to notice — without losing their own edits.',
+  )
 
   try {
     const manifest = await readFile(join(WS, 'domaiNN_NN.md'), 'utf-8')
 
     // No change discovered => the manifest must come back untouched.
     const noop = reconcileManifest(manifest, [
-      { path: 'kNNowledge/Acme_analysis_NN.md', name: 'Acme Operational Analysis', template: 'analysis' },
+      {
+        path: 'kNNowledge/Acme_analysis_NN.md',
+        name: 'Acme Operational Analysis',
+        template: 'analysis',
+      },
     ])
     s.expect(
       'Reconciling an already-correct manifest changes nothing',
@@ -41,8 +48,16 @@ export default async function run() {
 
     // A newly added file is appended.
     const added = reconcileManifest(manifest, [
-      { path: 'kNNowledge/Acme_analysis_NN.md', name: 'Acme Operational Analysis', template: 'analysis' },
-      { path: 'kNNowledge/Acme_metrics_NN.md', name: 'Acme Operational Metrics', template: 'metrics' },
+      {
+        path: 'kNNowledge/Acme_analysis_NN.md',
+        name: 'Acme Operational Analysis',
+        template: 'analysis',
+      },
+      {
+        path: 'kNNowledge/Acme_metrics_NN.md',
+        name: 'Acme Operational Metrics',
+        template: 'metrics',
+      },
     ])
     s.expect(
       'A newly added model file is registered in the manifest',
@@ -60,7 +75,11 @@ export default async function run() {
 
     // A human-authored entry whose file disappeared must NOT be rewritten.
     const removed = reconcileManifest(added.content, [
-      { path: 'kNNowledge/Acme_metrics_NN.md', name: 'Acme Operational Metrics', template: 'metrics' },
+      {
+        path: 'kNNowledge/Acme_metrics_NN.md',
+        name: 'Acme Operational Metrics',
+        template: 'metrics',
+      },
     ])
     s.expect(
       'A human-owned entry whose file is gone is reported, never silently deleted',
@@ -74,10 +93,15 @@ export default async function run() {
 
     // The host supplies template schemas; here they come off disk.
     const analysisSchema = extractBlueprintSchemaFromContent(
-      await readFile(join(WS, '..', '..', '..', '..', 'iNNfo', 'specs', 'bluepriNNts', 'analysis', 'spec_NN.md'), 'utf-8'),
+      await readFile(
+        join(WS, '..', '..', '..', '..', 'iNNfo', 'specs', 'bluepriNNts', 'analysis', 'spec_NN.md'),
+        'utf-8',
+      ),
     )
     const index = buildWorkspaceIndex(parsed, (node) =>
-      String(node?.frontmatter?.parent_spec?.name ?? '').startsWith('analysis') ? analysisSchema : null,
+      String(node?.frontmatter?.parent_spec?.name ?? '').startsWith('analysis')
+        ? analysisSchema
+        : null,
     )
 
     s.observe(
@@ -87,14 +111,20 @@ export default async function run() {
 
     s.expect(
       'Workspace-wide reference validation runs clean on a coherent workspace',
-      validateWorkspaceReferences(parsed, index).map((d) => ({ code: d.code, severity: d.severity, message: d.message })),
+      validateWorkspaceReferences(parsed, index).map((d) => ({
+        code: d.code,
+        severity: d.severity,
+        message: d.message,
+      })),
       (d) => d.filter((x) => x.severity === 'error').length === 0,
       'no dangling cross-model references',
     )
 
     s.observe(
       'Models the workspace scan discovered',
-      Object.values(parsed.nodes).filter((n) => n.kind === 'model').map((n) => n.source?.path ?? n.name),
+      Object.values(parsed.nodes)
+        .filter((n) => n.kind === 'model')
+        .map((n) => n.source?.path ?? n.name),
     )
   } catch (err) {
     s.crash('scenario execution', err)

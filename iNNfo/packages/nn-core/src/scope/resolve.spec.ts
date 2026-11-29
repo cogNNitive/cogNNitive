@@ -3,7 +3,11 @@ import { resolve } from './resolve.js'
 import type { LoadedChain, Resolution } from './resolve.js'
 import type { JsonValue, ScopeNode } from './types.js'
 
-function node(id: string, values: Record<string, JsonValue> = {}, extra: Partial<ScopeNode> = {}): ScopeNode {
+function node(
+  id: string,
+  values: Record<string, JsonValue> = {},
+  extra: Partial<ScopeNode> = {},
+): ScopeNode {
   return {
     id,
     kind: id === '' ? 'root' : 'scope',
@@ -70,7 +74,9 @@ describe('resolve with override', () => {
   })
 
   it('uses the floor when no scope declares the key and names it as supplier', () => {
-    const r = ok(resolve(chain([portfolio, alpha], floor({ health: 'green' })), 'health', 'override'))
+    const r = ok(
+      resolve(chain([portfolio, alpha], floor({ health: 'green' })), 'health', 'override'),
+    )
     expect(r.present).toBe(true)
     expect(r.value).toBe('green')
     expect(r.explain.winner).toEqual({ scope: 'floor:defaults', doc: 'defaults/defaults_NN.md' })
@@ -85,11 +91,17 @@ describe('resolve with override', () => {
   })
 
   it('is explicitly absent when nothing supplies the key', () => {
-    const r = ok(resolve(chain([portfolio, alpha], floor({ health: 'green' })), 'owner', 'override'))
+    const r = ok(
+      resolve(chain([portfolio, alpha], floor({ health: 'green' })), 'owner', 'override'),
+    )
     expect(r.present).toBe(false)
     expect(r.value).toBeNull()
     expect(r.explain.winner).toBeNull()
-    expect(r.explain.consulted.map((s) => s.scope)).toEqual(['floor:defaults', '', 'programs/alpha'])
+    expect(r.explain.consulted.map((s) => s.scope)).toEqual([
+      'floor:defaults',
+      '',
+      'programs/alpha',
+    ])
   })
 
   it('lists the overridden candidates with the scope that displaced them, nearest first', () => {
@@ -115,7 +127,9 @@ describe('resolve with override', () => {
   it('honours the nearest isolate when several are present', () => {
     const far = node('far', { priority: 'x' }, { isolate: true })
     const near = node('near', {}, { isolate: true })
-    const r = ok(resolve(chain([far, node('mid', { priority: 'y' }), near]), 'priority', 'override'))
+    const r = ok(
+      resolve(chain([far, node('mid', { priority: 'y' }), near]), 'priority', 'override'),
+    )
     expect(r.present).toBe(false)
     expect(r.explain.cutAt).toBe('near')
   })
@@ -127,7 +141,9 @@ describe('resolve with override', () => {
 
 describe('resolve with union', () => {
   const portfolio = node('', { glossary: ['risk=any threat', 'issue=something broken'] })
-  const alpha = node('programs/alpha', { glossary: ['milestone=a checkpoint', 'risk=schedule threat'] })
+  const alpha = node('programs/alpha', {
+    glossary: ['milestone=a checkpoint', 'risk=schedule threat'],
+  })
 
   it('accumulates entries across the chain', () => {
     const r = ok(resolve(chain([portfolio, alpha]), 'glossary', 'union'))
@@ -151,7 +167,13 @@ describe('resolve with union', () => {
   })
 
   it('orders entries by supplying scope, outermost first, then declaration order', () => {
-    const r = ok(resolve(chain([portfolio, alpha], floor({ glossary: ['floor=lowest'] })), 'glossary', 'union'))
+    const r = ok(
+      resolve(
+        chain([portfolio, alpha], floor({ glossary: ['floor=lowest'] })),
+        'glossary',
+        'union',
+      ),
+    )
     expect((r.value as Array<{ name: string }>).map((e) => e.name)).toEqual([
       'floor',
       'issue',
@@ -230,7 +252,9 @@ describe('resolve with none', () => {
   it('never takes the floor as a source, but lists its declaration', () => {
     const r = ok(resolve(chain([order], floor({ price: '10' })), 'price', 'none'))
     expect(r.present).toBe(false)
-    expect(r.explain.notInherited).toEqual([{ scope: 'floor:defaults', doc: 'defaults/defaults_NN.md', value: '10' }])
+    expect(r.explain.notInherited).toEqual([
+      { scope: 'floor:defaults', doc: 'defaults/defaults_NN.md', value: '10' },
+    ])
   })
 
   it('reads only the target after an isolate cut and lists the visible ancestors', () => {
@@ -306,13 +330,20 @@ describe('resolve with restrict', () => {
     expect(r.value).toEqual(['model-b'])
     expect(r.explain.winner?.scope).toBe('series/ep')
     expect(r.explain.overridden).toEqual([
-      { scope: 'series', doc: 'series/marker_NN.md', value: ['model-b', 'model-c', 'model-d'], by: 'series/ep' },
+      {
+        scope: 'series',
+        doc: 'series/marker_NN.md',
+        value: ['model-b', 'model-c', 'model-d'],
+        by: 'series/ep',
+      },
       { scope: '', doc: 'root_NN.md', value: ['model-a', 'model-b', 'model-c'], by: 'series/ep' },
     ])
   })
 
   it('inner scope cannot broaden the allowlist (widening is intersected)', () => {
-    const wideningChild = node('series/wide', { allowedModels: ['model-a', 'model-b', 'unauthorized-model'] })
+    const wideningChild = node('series/wide', {
+      allowedModels: ['model-a', 'model-b', 'unauthorized-model'],
+    })
     const r = ok(resolve(chain([root, wideningChild]), 'allowedModels', 'restrict'))
     expect(r.present).toBe(true)
     expect(r.value).toEqual(['model-a', 'model-b'])
@@ -336,7 +367,13 @@ describe('resolve with restrict', () => {
 
   it('falls back to floor when no node declares key', () => {
     const emptyRoot = node('')
-    const r = ok(resolve(chain([emptyRoot], floor({ allowedModels: ['floor-model'] })), 'allowedModels', 'restrict'))
+    const r = ok(
+      resolve(
+        chain([emptyRoot], floor({ allowedModels: ['floor-model'] })),
+        'allowedModels',
+        'restrict',
+      ),
+    )
     expect(r.present).toBe(true)
     expect(r.value).toEqual(['floor-model'])
     expect(r.explain.winner?.scope).toBe('floor:defaults')
@@ -358,7 +395,9 @@ describe('resolve with restrict', () => {
 
   it('is deterministic, does not mutate input and round-trips JSON', () => {
     const input = deepFreeze(chain([root, series], floor({ allowedModels: ['floor-model'] })))
-    expect(ok(resolve(input, 'allowedModels', 'restrict'))).toStrictEqual(ok(resolve(input, 'allowedModels', 'restrict')))
+    expect(ok(resolve(input, 'allowedModels', 'restrict'))).toStrictEqual(
+      ok(resolve(input, 'allowedModels', 'restrict')),
+    )
     roundTrips(ok(resolve(input, 'allowedModels', 'restrict')))
   })
 })
@@ -376,13 +415,18 @@ describe('resolve contract', () => {
         floor({ health: 'green' }),
       ),
     )
-    expect(resolve(input, 'priority', 'override')).toStrictEqual(resolve(input, 'priority', 'override'))
+    expect(resolve(input, 'priority', 'override')).toStrictEqual(
+      resolve(input, 'priority', 'override'),
+    )
     expect(resolve(input, 'glossary', 'union')).toStrictEqual(resolve(input, 'glossary', 'union'))
   })
 
   it('returns JSON-safe results for every outcome', () => {
     const input = chain(
-      [node('', { priority: 'medium', glossary: ['a=1', 'bad'] }), node('x', { priority: 'high', glossary: ['a=2'] })],
+      [
+        node('', { priority: 'medium', glossary: ['a=1', 'bad'] }),
+        node('x', { priority: 'high', glossary: ['a=2'] }),
+      ],
       floor({ health: 'green' }),
     )
     roundTrips(resolve(input, 'priority', 'override'))

@@ -15,20 +15,31 @@ import { loadCore } from '../lib/core.mjs'
 const WS = join(SIM, 'fixtures', 'acme')
 
 export default async function run() {
-  const { recursiveParse, validateWorkspaceSources, parseCsvTable, extractHeadings, parseCitation } =
-    await loadCore()
-  const s = createScenario('S05', 'Tabular source ingestion & row-level citations',
-    'An analyst imports a cost table and cites one SKU row from a model assumption.')
+  const {
+    recursiveParse,
+    validateWorkspaceSources,
+    parseCsvTable,
+    extractHeadings,
+    parseCitation,
+  } = await loadCore()
+  const s = createScenario(
+    'S05',
+    'Tabular source ingestion & row-level citations',
+    'An analyst imports a cost table and cites one SKU row from a model assumption.',
+  )
 
   const resolve = (overrideCsv) => (refPath) => {
     const full = join(WS, refPath)
     if (!existsSync(full)) return { exists: false }
-    const content = refPath.endsWith('.csv') && overrideCsv ? overrideCsv : readFileSync(full, 'utf-8')
+    const content =
+      refPath.endsWith('.csv') && overrideCsv ? overrideCsv : readFileSync(full, 'utf-8')
     return { exists: true, content, headings: extractHeadings(content).map((h) => h.slug) }
   }
 
   try {
-    const csv = parseCsvTable(readFileSync(join(WS, 'sources', 'import', 'unit-costs.csv'), 'utf-8'))
+    const csv = parseCsvTable(
+      readFileSync(join(WS, 'sources', 'import', 'unit-costs.csv'), 'utf-8'),
+    )
     s.expect(
       'The imported table parses with a usable key column',
       { columns: csv.columns ?? csv.headers, rowCount: (csv.rows ?? []).length },
@@ -58,7 +69,10 @@ export default async function run() {
       .join('\n')
     s.expect(
       'Deleting the cited row upstream is reported',
-      validateWorkspaceSources(parsed, resolve(withoutRow)).map((d) => ({ code: d.code, severity: d.severity })),
+      validateWorkspaceSources(parsed, resolve(withoutRow)).map((d) => ({
+        code: d.code,
+        severity: d.severity,
+      })),
       (d) => d.some((x) => x.code === 'KU_UNKNOWN_ROW' && x.severity === 'error'),
       'KU_UNKNOWN_ROW error — the citation no longer resolves',
     )

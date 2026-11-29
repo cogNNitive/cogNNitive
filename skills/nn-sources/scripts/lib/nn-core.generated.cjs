@@ -7857,15 +7857,18 @@ function parseAddress(input) {
   if (raw.startsWith("[[") || raw.endsWith("]]")) {
     return raw.includes("::") ? removedForm(raw, "title-qualified reference", "[[Title :: Name]]") : removedForm(raw, "wikilink reference", "[[Name]]");
   }
-  if (raw.includes(" :: ")) return removedForm(raw, "title-qualified reference", "[[Title :: Name]]");
+  if (raw.includes(" :: "))
+    return removedForm(raw, "title-qualified reference", "[[Title :: Name]]");
   if (URL_RE.test(raw) || raw.startsWith("/") || raw.startsWith("\\") || WINDOWS_ABSOLUTE_RE.test(raw)) {
     return malformed(raw, "a model address (URLs and absolute paths are not addresses)");
   }
-  if (LINE_ANCHOR_RE.test(raw)) return malformed(raw, "a model address (line anchors are not addresses)");
+  if (LINE_ANCHOR_RE.test(raw))
+    return malformed(raw, "a model address (line anchors are not addresses)");
   const at = raw.indexOf("@");
   const modelPart = at === -1 ? raw : raw.slice(0, at);
   const rest = at === -1 ? null : raw.slice(at + 1);
-  if (modelPart.includes("\\")) return malformed(modelPart, "a model id (path separators are not allowed)");
+  if (modelPart.includes("\\"))
+    return malformed(modelPart, "a model id (path separators are not allowed)");
   if (modelPart.split("/").includes("..")) return malformed("..", "a model-id segment");
   if (SOURCE_EXTENSION_RE.test(modelPart)) return parseSourceClass(modelPart, raw);
   if (modelPart === RESERVED_HEAD) {
@@ -7907,7 +7910,10 @@ function formatUnit(unit) {
     case "cell":
       return [unit.matrix, unit.row, unit.col].map((s) => check(s, SLUG_RE, "a lowercase slug")).join("&");
     case "concept":
-      return withField(`${CONCEPT_PREFIX}${check(unit.concept, CONCEPT_RE, "a concept name")}`, unit.field);
+      return withField(
+        `${CONCEPT_PREFIX}${check(unit.concept, CONCEPT_RE, "a concept name")}`,
+        unit.field
+      );
     case "matrix":
       return `${MATRIX_PREFIX}${check(unit.matrix, SLUG_RE, "a lowercase slug")}`;
   }
@@ -8210,7 +8216,10 @@ function resolveUnitPathResult(rawPath) {
   if (removed) return { ok: false, error: removed };
   return {
     ok: true,
-    value: { filePath: forward, kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source" }
+    value: {
+      filePath: forward,
+      kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source"
+    }
   };
 }
 function resolveUnitPath(rawPath) {
@@ -8248,7 +8257,12 @@ function parseModelUnitRef(raw) {
         subunits: unit.field === void 0 ? [] : [unit.field]
       };
     case "body":
-      return { ...base, slug: unit.slug, unit: { kind: "element", slug: unit.slug }, subunits: ["#body"] };
+      return {
+        ...base,
+        slug: unit.slug,
+        unit: { kind: "element", slug: unit.slug },
+        subunits: ["#body"]
+      };
     case "cell":
       return {
         ...base,
@@ -8257,7 +8271,12 @@ function parseModelUnitRef(raw) {
         subunits: [unit.row, unit.col]
       };
     case "matrix":
-      return { ...base, slug: unit.matrix, unit: { kind: "matrix", matrixSlug: unit.matrix }, subunits: [] };
+      return {
+        ...base,
+        slug: unit.matrix,
+        unit: { kind: "matrix", matrixSlug: unit.matrix },
+        subunits: []
+      };
     case "concept": {
       const slug = slugifyHeading(unit.concept);
       return {
@@ -8302,7 +8321,8 @@ function parseKnowledgeUnitRef(input) {
   if (!SOURCE_FILE_RE.test(clean.slice(0, at))) return parseModelUnitRef(clean);
   const resolved = resolveUnitPath(clean.slice(0, at));
   if (!resolved) return null;
-  if (/\.json$/i.test(resolved.filePath)) return parsePointerRef(resolved, clean.slice(at + 1), clean);
+  if (/\.json$/i.test(resolved.filePath))
+    return parsePointerRef(resolved, clean.slice(at + 1), clean);
   const rawSegments = clean.slice(at + 1).split("&");
   if (rawSegments.some((s) => s.trim() === "")) return null;
   const decoded = [];
@@ -8440,7 +8460,8 @@ function pinOf(m) {
   const token = versionTokenOf(name);
   if (!token) return { blueprint, key, version: "unpinned", incomparable: "unpinned" };
   const classifiable = !url?.trim() || parsePinnedUrl(url) !== null || parseUnversionedBlueprintName(url) !== null;
-  if (!classifiable) return { blueprint, key, version: "unclassifiable-url", incomparable: "unclassifiable-url" };
+  if (!classifiable)
+    return { blueprint, key, version: "unclassifiable-url", incomparable: "unclassifiable-url" };
   return { blueprint, key, version: token.toUpperCase() };
 }
 function versionSkew(models) {
@@ -8449,14 +8470,20 @@ function versionSkew(models) {
     const pin = pinOf(m);
     if (!pin) continue;
     const group = groups.get(pin.key) ?? { blueprint: pin.blueprint, members: [] };
-    group.members.push({ path: m.path, version: pin.version, incomparable: pin.incomparable, concepts: m.concepts ?? [] });
+    group.members.push({
+      path: m.path,
+      version: pin.version,
+      incomparable: pin.incomparable,
+      concepts: m.concepts ?? []
+    });
     groups.set(pin.key, group);
   }
   const findings = [];
   for (const [key, { blueprint, members }] of [...groups].sort(([a], [b]) => byText(a, b))) {
     void key;
     const byVersion = /* @__PURE__ */ new Map();
-    for (const { version, path: path6 } of members) byVersion.set(version, [...byVersion.get(version) ?? [], path6]);
+    for (const { version, path: path6 } of members)
+      byVersion.set(version, [...byVersion.get(version) ?? [], path6]);
     if (byVersion.size < 2) continue;
     const versions = [...byVersion].map(([version, paths]) => ({ version, count: paths.length, paths: [...paths].sort(byText) })).sort((a, b) => b.count - a.count || byText(a.version, b.version));
     const concepts = [...new Set(members.flatMap((m) => m.concepts))].sort(byText);
@@ -8995,7 +9022,9 @@ function parseYaml(yamlStr, onError) {
   try {
     return (0, import_yaml.parse)(sanitized) || {};
   } catch (err) {
-    onError?.(`Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`);
+    onError?.(
+      `Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`
+    );
     return {};
   }
 }
@@ -10425,7 +10454,10 @@ function foldChanges(changes) {
           if (key !== oldPrefix && !key.startsWith(`${oldPrefix}&`)) continue;
           const unit = units.get(key);
           units.delete(key);
-          units.set(`${newPrefix}${key.slice(oldPrefix.length)}`, { ...unit, key: `${newPrefix}${key.slice(oldPrefix.length)}` });
+          units.set(`${newPrefix}${key.slice(oldPrefix.length)}`, {
+            ...unit,
+            key: `${newPrefix}${key.slice(oldPrefix.length)}`
+          });
         }
         addRelink(model, oldName, newName, order);
         return;
@@ -11385,7 +11417,16 @@ function validateUnitPointer(ref, referringPath, path6, resolver, diagnostics, c
       validateElementUnit(ref, unit.slug, subunits, resolved, path6, diagnostics, site);
       return;
     case "matrix":
-      validateMatrixUnit(ref, unit.matrixSlug, unit.rowSlug, unit.colSlug, resolved, path6, diagnostics, site);
+      validateMatrixUnit(
+        ref,
+        unit.matrixSlug,
+        unit.rowSlug,
+        unit.colSlug,
+        resolved,
+        path6,
+        diagnostics,
+        site
+      );
       return;
     default:
       return assertNever(unit, "knowledge unit kind");
@@ -11915,7 +11956,11 @@ async function guardInputs(root, inputs) {
     const raw = await readOrNull(resolveInside(root, input));
     const actual = raw === null ? "(missing)" : sha256Hex(raw);
     if (recorded !== actual) {
-      throw new WriteOnceError("HASH_MISMATCH", toPosix(input), "raw bytes differ from the sidecar sha256; cognitivize it again");
+      throw new WriteOnceError(
+        "HASH_MISMATCH",
+        toPosix(input),
+        "raw bytes differ from the sidecar sha256; cognitivize it again"
+      );
     }
   }
 }
@@ -11942,7 +11987,11 @@ function budgetOrThrow(root, rel, platform) {
   const abs = resolveInside(root, rel);
   const budget = checkPathBudget(abs, platform);
   if (!budget.ok) {
-    throw new WriteOnceError("PATH_TOO_LONG", toPosix(rel), `${budget.length} characters exceeds the ${budget.limit} limit`);
+    throw new WriteOnceError(
+      "PATH_TOO_LONG",
+      toPosix(rel),
+      `${budget.length} characters exceeds the ${budget.limit} limit`
+    );
   }
 }
 async function writeOnce(root, t, bytes, o = {}) {

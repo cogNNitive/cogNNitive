@@ -93,11 +93,15 @@ tags:: [core]
     expect(result.valid).toBe(false)
 
     // Check that errors name the concept and Field
-    const tagError = result.errors.find((e) => e.path?.includes('Goals') && e.path?.includes('tags'))
+    const tagError = result.errors.find(
+      (e) => e.path?.includes('Goals') && e.path?.includes('tags'),
+    )
     expect(tagError).toBeDefined()
     expect(tagError?.message).toContain('invalid-tag')
 
-    const healthError = result.errors.find((e) => e.path?.includes('Goals') && e.path?.includes('health'))
+    const healthError = result.errors.find(
+      (e) => e.path?.includes('Goals') && e.path?.includes('health'),
+    )
     expect(healthError).toBeDefined()
     expect(healthError?.message).toContain('disaster')
   })
@@ -119,7 +123,9 @@ score:: 105
     const result = validateKnowledge(parsed, templateWithFields, null)
     expect(result.valid).toBe(false)
 
-    const scoreError = result.errors.find((e) => e.path?.includes('Goals') && e.path?.includes('score'))
+    const scoreError = result.errors.find(
+      (e) => e.path?.includes('Goals') && e.path?.includes('score'),
+    )
     expect(scoreError).toBeDefined()
     expect(scoreError?.message).toContain('105')
   })
@@ -141,7 +147,9 @@ health:: disaster
 `
     const parsed = parseKnowledge(doc)
     const result = validateKnowledge(parsed, templateWithFields, null)
-    const healthErrors = result.errors.filter((e) => e.path?.includes('Goals') && e.path?.includes('health'))
+    const healthErrors = result.errors.filter(
+      (e) => e.path?.includes('Goals') && e.path?.includes('health'),
+    )
     // Exactly one error for the concept-level invalid value, not one per element
     expect(healthErrors).toHaveLength(1)
   })

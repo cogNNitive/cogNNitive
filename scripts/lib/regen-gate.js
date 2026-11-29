@@ -1,4 +1,4 @@
-'use strict';
+'use strict'
 
 /**
  * scripts/lib/regen-gate.js
@@ -18,8 +18,8 @@
  * scratch file never reddens the gate.
  */
 
-const { execFileSync } = require('node:child_process');
-const { sharedArtifactLabel } = require('./shared-artifacts.js');
+const { execFileSync } = require('node:child_process')
+const { sharedArtifactLabel } = require('./shared-artifacts.js')
 
 /**
  * Reads the mode out of the command line. `--check` means "run the pass, then compare";
@@ -30,7 +30,7 @@ const { sharedArtifactLabel } = require('./shared-artifacts.js');
  * @returns {'write' | 'check'}
  */
 function parseRegenMode(argv) {
-  return argv.includes('--check') ? 'check' : 'write';
+  return argv.includes('--check') ? 'check' : 'write'
 }
 
 /**
@@ -43,12 +43,16 @@ function git(root, args) {
   try {
     return {
       ok: true,
-      stdout: execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+      stdout: execFileSync('git', args, {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
       error: '',
-    };
+    }
   } catch (err) {
-    const output = `${(err.stdout || '') + (err.stderr || '')}`.trim() || err.message || String(err);
-    return { ok: false, stdout: '', error: output };
+    const output = `${(err.stdout || '') + (err.stderr || '')}`.trim() || err.message || String(err)
+    return { ok: false, stdout: '', error: output }
   }
 }
 
@@ -61,19 +65,19 @@ function git(root, args) {
  * @returns {{ ok: boolean, paths: string[], error: string }} `error` is empty on success.
  */
 function listChangedPaths({ root }) {
-  const res = git(root, ['diff', '--name-only', 'HEAD']);
+  const res = git(root, ['diff', '--name-only', 'HEAD'])
   if (!res.ok) {
     return {
       ok: false,
       paths: [],
       error: `could not diff the working tree against HEAD (${root}): ${res.error}`,
-    };
+    }
   }
   const paths = res.stdout
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter(Boolean);
-  return { ok: true, paths: [...new Set(paths)].sort(), error: '' };
+    .filter(Boolean)
+  return { ok: true, paths: [...new Set(paths)].sort(), error: '' }
 }
 
 /**
@@ -88,7 +92,7 @@ function formatFailure(paths) {
     ...paths.map((p) => `  - ${p}`),
     'fix: npm run regen && commit the regenerated files',
     '     (or revert the source change that moved them before committing)',
-  ].join('\n');
+  ].join('\n')
 }
 
 /**
@@ -113,16 +117,20 @@ function formatFailure(paths) {
  * @returns {{ ok: boolean, paths: string[], allowed?: string[], message: string }}
  */
 function checkRegen({ root, runPass = null, listChanged = listChangedPaths, tolerant = false }) {
-  const before = listChanged({ root });
+  const before = listChanged({ root })
   if (!before.ok) {
-    return { ok: false, paths: [], message: `regen: ${before.error}\nfix: run this inside the git work tree` };
+    return {
+      ok: false,
+      paths: [],
+      message: `regen: ${before.error}\nfix: run this inside the git work tree`,
+    }
   }
-  const alreadyDirty = new Set(before.paths);
+  const alreadyDirty = new Set(before.paths)
 
-  let pass = { status: 0, output: '' };
+  let pass = { status: 0, output: '' }
   if (runPass) {
-    const res = runPass();
-    pass = { status: res.status, output: res.output || '' };
+    const res = runPass()
+    pass = { status: res.status, output: res.output || '' }
   }
   if (pass.status !== 0) {
     return {
@@ -135,21 +143,25 @@ function checkRegen({ root, runPass = null, listChanged = listChangedPaths, tole
       ]
         .filter(Boolean)
         .join('\n'),
-    };
+    }
   }
 
-  const after = listChanged({ root });
+  const after = listChanged({ root })
   if (!after.ok) {
-    return { ok: false, paths: [], message: `regen: ${after.error}\nfix: run this inside the git work tree` };
+    return {
+      ok: false,
+      paths: [],
+      message: `regen: ${after.error}\nfix: run this inside the git work tree`,
+    }
   }
-  const moved = after.paths.filter((p) => !alreadyDirty.has(p));
+  const moved = after.paths.filter((p) => !alreadyDirty.has(p))
   if (moved.length > 0) {
     if (!tolerant) {
-      return { ok: false, paths: moved, message: formatFailure(moved) };
+      return { ok: false, paths: moved, message: formatFailure(moved) }
     }
-    const allowed = moved.filter((p) => sharedArtifactLabel(p) !== null);
-    const foreign = moved.filter((p) => sharedArtifactLabel(p) === null);
-    if (foreign.length > 0) return { ok: false, paths: foreign, message: formatFailure(foreign) };
+    const allowed = moved.filter((p) => sharedArtifactLabel(p) !== null)
+    const foreign = moved.filter((p) => sharedArtifactLabel(p) === null)
+    if (foreign.length > 0) return { ok: false, paths: foreign, message: formatFailure(foreign) }
     return {
       ok: true,
       paths: [],
@@ -159,14 +171,17 @@ function checkRegen({ root, runPass = null, listChanged = listChangedPaths, tole
         '`main` after the merge, so they are not part of the branch:',
         ...allowed.map((p) => `  - ${p} (${sharedArtifactLabel(p)})`),
       ].join('\n'),
-    };
+    }
   }
-  const leading = alreadyDirty.size > 0 ? ` (${alreadyDirty.size} path(s) were already modified and left alone)` : '';
+  const leading =
+    alreadyDirty.size > 0
+      ? ` (${alreadyDirty.size} path(s) were already modified and left alone)`
+      : ''
   return {
     ok: true,
     paths: [],
     message: `regen: clean — every committed derived artifact reproduces from its source (nothing moved)${leading}.`,
-  };
+  }
 }
 
 module.exports = {
@@ -174,4 +189,4 @@ module.exports = {
   listChangedPaths,
   formatFailure,
   checkRegen,
-};
+}

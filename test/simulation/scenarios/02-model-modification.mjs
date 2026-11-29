@@ -14,9 +14,13 @@ const MODEL = join(SIM, 'fixtures', 'acme', 'kNNowledge', 'Acme_analysis_NN.md')
 const TEMPLATE = join(ROOT, 'iNNfo', 'specs', 'bluepriNNts', 'analysis', 'spec_NN.md')
 
 export default async function run() {
-  const { parseKnowledge, serializeKnowledge, applyMutation, extractBlueprintSchemaFromContent } = await loadCore()
-  const s = createScenario('S02', 'Modifying a model', 
-    'A user adds a risk, edits it, renames an assumption other elements reference, and deletes a stale entry — expecting the file to stay coherent.')
+  const { parseKnowledge, serializeKnowledge, applyMutation, extractBlueprintSchemaFromContent } =
+    await loadCore()
+  const s = createScenario(
+    'S02',
+    'Modifying a model',
+    'A user adds a risk, edits it, renames an assumption other elements reference, and deletes a stale entry — expecting the file to stay coherent.',
+  )
 
   try {
     const original = await readFile(MODEL, 'utf-8')
@@ -25,20 +29,32 @@ export default async function run() {
 
     s.expect(
       'Model loads with its elements addressable by concept',
-      { concepts: [...model.elements.keys()], assumptions: model.elements.get('Assumptions')?.map((n) => n.name) },
+      {
+        concepts: [...model.elements.keys()],
+        assumptions: model.elements.get('Assumptions')?.map((n) => n.name),
+      },
       (v) => v.assumptions?.includes('Demand Grows In Q4'),
       'concepts and elements are indexed the way the editor tree shows them',
     )
 
     // --- Add an element -----------------------------------------------------
-    const added = applyMutation(model, 'add_element', {
-      conceptName: 'Risks',
-      elementName: 'Warehouse Overtime Cost',
-      description: 'Peak-season throughput forces paid overtime beyond budget.',
-    }, schema)
+    const added = applyMutation(
+      model,
+      'add_element',
+      {
+        conceptName: 'Risks',
+        elementName: 'Warehouse Overtime Cost',
+        description: 'Peak-season throughput forces paid overtime beyond budget.',
+      },
+      schema,
+    )
     s.expect(
       'Adding an element succeeds and lands under the right concept',
-      { success: added.success, errors: added.errors, risks: model.elements.get('Risks')?.map((n) => n.name) },
+      {
+        success: added.success,
+        errors: added.errors,
+        risks: model.elements.get('Risks')?.map((n) => n.name),
+      },
       (v) => v.success && v.risks?.includes('Warehouse Overtime Cost'),
       'the new risk is present, no error',
     )
@@ -48,23 +64,36 @@ export default async function run() {
     // (recursiveParse silently drops the losing element), not by applyMutation.
     // Observed on a throwaway parse so the later steps keep a clean model.
     const dupProbe = parseKnowledge(original)
-    const dup = applyMutation(dupProbe, 'add_element', {
-      conceptName: 'Keys',
-      elementName: 'Supplier Concentration',
-      description: 'Same name under a different concept.',
-    }, schema)
-    s.observe('applyMutation accepts a duplicate element name; uniqueness is enforced later by the workspace parser', {
-      success: dup.success,
-      errors: dup.errors,
-    })
+    const dup = applyMutation(
+      dupProbe,
+      'add_element',
+      {
+        conceptName: 'Keys',
+        elementName: 'Supplier Concentration',
+        description: 'Same name under a different concept.',
+      },
+      schema,
+    )
+    s.observe(
+      'applyMutation accepts a duplicate element name; uniqueness is enforced later by the workspace parser',
+      {
+        success: dup.success,
+        errors: dup.errors,
+      },
+    )
 
     // --- Update a field -----------------------------------------------------
-    const updated = applyMutation(model, 'update_field', {
-      conceptName: 'Risks',
-      elementName: 'Warehouse Overtime Cost',
-      fieldName: 'tags',
-      value: '[operations, cost]',
-    }, schema)
+    const updated = applyMutation(
+      model,
+      'update_field',
+      {
+        conceptName: 'Risks',
+        elementName: 'Warehouse Overtime Cost',
+        fieldName: 'tags',
+        value: '[operations, cost]',
+      },
+      schema,
+    )
     s.expect(
       'Updating a field on an existing element succeeds',
       { success: updated.success, errors: updated.errors },
@@ -73,9 +102,17 @@ export default async function run() {
     )
 
     // --- Update a field on a NON-existent element ---------------------------
-    const ghost = applyMutation(model, 'update_field', {
-      conceptName: 'Risks', elementName: 'Does Not Exist', fieldName: 'tags', value: '[x]',
-    }, schema)
+    const ghost = applyMutation(
+      model,
+      'update_field',
+      {
+        conceptName: 'Risks',
+        elementName: 'Does Not Exist',
+        fieldName: 'tags',
+        value: '[x]',
+      },
+      schema,
+    )
     s.expect(
       'Editing a non-existent element fails loudly instead of silently creating one',
       { success: ghost.success, errors: ghost.errors },
@@ -85,9 +122,16 @@ export default async function run() {
 
     // --- Rename an element that is referenced by a matrix -------------------
     const beforeMatrix = JSON.parse(JSON.stringify(model.matrices))
-    const renamed = applyMutation(model, 'rename_element', {
-      conceptName: 'Assumptions', elementName: 'Demand Grows In Q4', newName: 'Q4 Demand Growth',
-    }, schema)
+    const renamed = applyMutation(
+      model,
+      'rename_element',
+      {
+        conceptName: 'Assumptions',
+        elementName: 'Demand Grows In Q4',
+        newName: 'Q4 Demand Growth',
+      },
+      schema,
+    )
     s.expect(
       'Renaming an element also repoints the matrices that name it',
       {
@@ -108,11 +152,16 @@ export default async function run() {
     )
 
     // --- A typo in the concept name --------------------------------------
-    const typo = applyMutation(model, 'add_element', {
-      conceptName: 'Rsiks',
-      elementName: 'Typo Probe',
-      description: 'Concept name deliberately misspelled.',
-    }, schema)
+    const typo = applyMutation(
+      model,
+      'add_element',
+      {
+        conceptName: 'Rsiks',
+        elementName: 'Typo Probe',
+        description: 'Concept name deliberately misspelled.',
+      },
+      schema,
+    )
     s.expect(
       'A misspelled concept name is refused rather than silently creating a new concept',
       { success: typo.success, errors: typo.errors, concepts: [...model.elements.keys()] },
@@ -141,7 +190,12 @@ export default async function run() {
     )
 
     // --- Remove an element --------------------------------------------------
-    const removed = applyMutation(model, 'remove_element', { conceptName: 'Risks', elementName: 'Warehouse Overtime Cost' }, schema)
+    const removed = applyMutation(
+      model,
+      'remove_element',
+      { conceptName: 'Risks', elementName: 'Warehouse Overtime Cost' },
+      schema,
+    )
     s.expect(
       'Removing an element succeeds and it disappears from the model',
       { success: removed.success, risks: model.elements.get('Risks')?.map((n) => n.name) },
@@ -154,12 +208,19 @@ export default async function run() {
     const bad = applyMutation(model, 'not_a_real_op', {}, schema)
     s.expect(
       'An unknown operation is rejected and leaves the model untouched',
-      { success: bad.success, errors: bad.errors, unchanged: serializeKnowledge(model) === snapshot },
+      {
+        success: bad.success,
+        errors: bad.errors,
+        unchanged: serializeKnowledge(model) === snapshot,
+      },
       (v) => v.success === false && v.unchanged === true,
       'failed mutations are atomic — the document is byte-identical afterwards',
     )
 
-    s.observe('Fixture file on disk was never written', 'the simulation mutates in memory only; fixtures/acme stays pristine')
+    s.observe(
+      'Fixture file on disk was never written',
+      'the simulation mutates in memory only; fixtures/acme stays pristine',
+    )
   } catch (err) {
     s.crash('scenario execution', err)
   }

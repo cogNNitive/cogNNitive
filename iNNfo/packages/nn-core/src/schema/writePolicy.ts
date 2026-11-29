@@ -78,7 +78,8 @@ export interface ConceptWritePolicy {
 /** Reads `write_policy::` from a Concept Definition's fields; `undefined` when absent. */
 export function readWritePolicy(fields: Record<string, unknown>): ConceptWritePolicy | undefined {
   const raw = fields[WRITE_POLICY_KEY]
-  if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) return undefined
+  if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === ''))
+    return undefined
   const policy = parseWritePolicy(raw)
   return policy ? { policy } : { unknown: String(raw).trim() }
 }
@@ -167,7 +168,11 @@ export function resolveWritePolicy(input: WritePolicyInput): WritePolicyResoluti
   if (input.concept) {
     base = input.concept.policy ?? 'read-only'
     declaredBy = 'concept'
-  } else if (input.blueprint !== undefined && input.blueprint !== null && String(input.blueprint).trim() !== '') {
+  } else if (
+    input.blueprint !== undefined &&
+    input.blueprint !== null &&
+    String(input.blueprint).trim() !== ''
+  ) {
     base = parseWritePolicy(input.blueprint) ?? 'read-only'
     declaredBy = 'blueprint'
   } else {

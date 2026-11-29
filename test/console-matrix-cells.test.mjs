@@ -6,13 +6,14 @@ import { bootConsole } from './helpers/console-boot.mjs'
 // edit modal and records a draft that exports as an `update_matrix_cell` change
 // addressed by `model@matrix&row&col`.
 const MATRIX_MODEL = {
-  meta: { title: 'Matrix Lab', modelId: 'matrix-lab', modelVersion: 'V_1-0-0', changesBlueprintVersion: 'V_0-3-0' },
-  elements: [
-    { id: 'a1', concept: 'Fleet', name: 'Ecto-1', fields: {}, hash: '0123456789abcdef' },
-  ],
-  matrices: [
-    { name: 'Coverage', rows: ['r1'], cols: ['c1'], cells: { r1: { c1: 'old' } } },
-  ],
+  meta: {
+    title: 'Matrix Lab',
+    modelId: 'matrix-lab',
+    modelVersion: 'V_1-0-0',
+    changesBlueprintVersion: 'V_0-3-0',
+  },
+  elements: [{ id: 'a1', concept: 'Fleet', name: 'Ecto-1', fields: {}, hash: '0123456789abcdef' }],
+  matrices: [{ name: 'Coverage', rows: ['r1'], cols: ['c1'], cells: { r1: { c1: 'old' } } }],
 }
 
 function boot() {
@@ -49,7 +50,9 @@ describe('console matrix cell review editing', () => {
     // No review mode: decoration follows the render event. Re-dispatch it so the
     // already-rendered tree gets its anchors.
     document.dispatchEvent(
-      new dom.window.Event('nn:rendered', { detail: { root: document.getElementById('nn-content') || document } }),
+      new dom.window.Event('nn:rendered', {
+        detail: { root: document.getElementById('nn-content') || document },
+      }),
     )
 
     const anchor = td.querySelector('[data-nn-ctl="matrix-cell-anchor"]')
@@ -80,21 +83,32 @@ describe('console matrix cell review editing', () => {
     const { document, dom } = bootConsole({
       model: {
         ...MATRIX_MODEL,
-        matrices: [{ name: 'Coverage', rows: ['r1'], cols: ['c1', 'c2'], cells: { r1: { c1: 'old' } } }],
+        matrices: [
+          { name: 'Coverage', rows: ['r1'], cols: ['c1', 'c2'], cells: { r1: { c1: 'old' } } },
+        ],
       },
       schema: { concepts: [{ name: 'Fleet' }] },
       config: { needs: ['feedback-export', 'matrix-grids'] },
     })
     document.dispatchEvent(
-      new dom.window.Event('nn:rendered', { detail: { root: document.getElementById('nn-content') || document } }),
+      new dom.window.Event('nn:rendered', {
+        detail: { root: document.getElementById('nn-content') || document },
+      }),
     )
     const empty = document.querySelector('td.nn-matrix-cell-empty')
     assert.ok(empty, 'the c2 cell is empty')
     assert.equal(empty.getAttribute('role'), 'button')
     assert.equal(empty.getAttribute('tabindex'), '0')
-    assert.equal(document.querySelector('[data-nn-component="edit-modal"]'), null, 'nothing is open yet')
+    assert.equal(
+      document.querySelector('[data-nn-component="edit-modal"]'),
+      null,
+      'nothing is open yet',
+    )
     empty.click()
-    assert.ok(document.querySelector('[data-nn-component="edit-modal"]'), 'a click on the cell opens the modal')
+    assert.ok(
+      document.querySelector('[data-nn-component="edit-modal"]'),
+      'a click on the cell opens the modal',
+    )
   })
 
   it('targets the model that owns the matrix, not the domain id', () => {
@@ -125,7 +139,9 @@ describe('console matrix cell review editing', () => {
     // No review mode: decoration follows the render event. Re-dispatch it so the
     // already-rendered tree gets its anchors.
     document.dispatchEvent(
-      new dom.window.Event('nn:rendered', { detail: { root: document.getElementById('nn-content') || document } }),
+      new dom.window.Event('nn:rendered', {
+        detail: { root: document.getElementById('nn-content') || document },
+      }),
     )
     td.querySelector('[data-nn-ctl="matrix-cell-anchor"]').click()
     const modal = document.querySelector('[data-nn-component="edit-modal"]')
@@ -158,7 +174,9 @@ function editCell(env, matrixName, row, col) {
   // No review mode: decoration follows the render event. Re-dispatch it so the
   // already-rendered tree gets its anchors.
   document.dispatchEvent(
-    new env.dom.window.Event('nn:rendered', { detail: { root: document.getElementById('nn-content') || document } }),
+    new env.dom.window.Event('nn:rendered', {
+      detail: { root: document.getElementById('nn-content') || document },
+    }),
   )
   const td = document.querySelector(
     `td[data-matrix="${matrixName}"][data-row="${row}"][data-col="${col}"]`,
@@ -176,7 +194,10 @@ describe('constrained matrix cell editor', () => {
     const modal = editCell(env, 'Journey map', 'r1', 'c1')
     const select = modal.querySelector('select[data-nn-widget="select"]')
     assert.ok(select, 'a select replaces the free-text input')
-    assert.deepEqual([...select.options].map((o) => o.value), ['', 'Max', 'High', 'Low'])
+    assert.deepEqual(
+      [...select.options].map((o) => o.value),
+      ['', 'Max', 'High', 'Low'],
+    )
     assert.equal(select.value, 'High', 'the current value is preselected')
     select.value = 'Low'
     modal.querySelector('.nn-edit-btn-save').click()
@@ -188,13 +209,22 @@ describe('constrained matrix cell editor', () => {
       { name: 'Journey map', rows: ['r1'], cols: ['c1'], cells: { r1: { c1: 'Odd' } } },
       { matrices: [{ name: 'Journey map', widgetType: 'scale', values: ['Max', 'Low'] }] },
     )
-    const select = editCell(env, 'Journey map', 'r1', 'c1').querySelector('select[data-nn-widget="select"]')
+    const select = editCell(env, 'Journey map', 'r1', 'c1').querySelector(
+      'select[data-nn-widget="select"]',
+    )
     assert.equal(select.value, 'Odd')
   })
 
   it('proposes true from a boolean matrix column', () => {
     const env = bootWith(
-      { name: 'Flags', source: 'Fleet', target: 'Status', rows: ['r1'], cols: ['active'], cells: { r1: { active: '' } } },
+      {
+        name: 'Flags',
+        source: 'Fleet',
+        target: 'Status',
+        rows: ['r1'],
+        cols: ['active'],
+        cells: { r1: { active: '' } },
+      },
       { matrices: [{ name: 'Flags', widgetType: 'boolean' }] },
     )
     const modal = editCell(env, 'Flags', 'r1', 'active')
@@ -232,7 +262,14 @@ describe('constrained matrix cell editor', () => {
 describe('a matrix targeting markers is not special', () => {
   it('offers no marker-driven checkbox (the construct is retired)', () => {
     const env = bootWith(
-      { name: 'Flags', source: 'Fleet', target: 'markers', rows: ['r1'], cols: ['active'], cells: { r1: { active: '' } } },
+      {
+        name: 'Flags',
+        source: 'Fleet',
+        target: 'markers',
+        rows: ['r1'],
+        cols: ['active'],
+        cells: { r1: { active: '' } },
+      },
       { markers: [{ name: 'Active', widgetType: 'boolean' }] },
     )
     const modal = editCell(env, 'Flags', 'r1', 'active')

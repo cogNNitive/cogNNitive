@@ -7,7 +7,15 @@ import { JSDOM } from 'jsdom'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
-const viewPath = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'metrics', 'assets', 'console-view-timeline.js')
+const viewPath = join(
+  repoRoot,
+  'iNNfo',
+  'specs',
+  'bluepriNNts',
+  'metrics',
+  'assets',
+  'console-view-timeline.js',
+)
 
 function loadView() {
   const code = readFileSync(viewPath, 'utf8')
@@ -56,8 +64,23 @@ describe('metrics timeline view (bluepriNNt)', () => {
       payload: {
         model: {
           elements: [
-            { id: 'scenario-1', concept: 'Scenario', name: 'Year 1', fields: { scenarioMonths: '36' }, modelId: 'm1', modelTitle: 'Metrics' },
-            { id: 'metrics-revenue', concept: 'Metrics', name: 'Revenue', fields: { metricValue: '100', metricType: 'revenue', metricUnit: 'USD' }, relations: [], modelId: 'm1', modelTitle: 'Metrics' },
+            {
+              id: 'scenario-1',
+              concept: 'Scenario',
+              name: 'Year 1',
+              fields: { scenarioMonths: '36' },
+              modelId: 'm1',
+              modelTitle: 'Metrics',
+            },
+            {
+              id: 'metrics-revenue',
+              concept: 'Metrics',
+              name: 'Revenue',
+              fields: { metricValue: '100', metricType: 'revenue', metricUnit: 'USD' },
+              relations: [],
+              modelId: 'm1',
+              modelTitle: 'Metrics',
+            },
           ],
         },
       },
@@ -77,7 +100,9 @@ describe('metrics timeline view (bluepriNNt)', () => {
     const def = loadView()
     const ctx = {
       container,
-      payload: { model: { elements: [{ id: 'x', concept: 'Stakeholders', name: 'Bob', fields: {} }] } },
+      payload: {
+        model: { elements: [{ id: 'x', concept: 'Stakeholders', name: 'Bob', fields: {} }] },
+      },
       modal: { edit() {} },
     }
     def.mount(ctx)
@@ -95,18 +120,61 @@ describe('metrics timeline view (bluepriNNt)', () => {
       rows: ['Year 1 Baseline', 'Regional Expansion'],
       cols: ['Monthly Net Result', 'Monthly Containment Revenue', 'Vault Expansion Capex'],
       cells: {
-        'Year 1 Baseline': { 'Monthly Net Result': 'Includes', 'Monthly Containment Revenue': 'Includes', 'Vault Expansion Capex': '-' },
-        'Regional Expansion': { 'Monthly Net Result': 'Includes', 'Monthly Containment Revenue': 'Includes', 'Vault Expansion Capex': 'Includes' },
+        'Year 1 Baseline': {
+          'Monthly Net Result': 'Includes',
+          'Monthly Containment Revenue': 'Includes',
+          'Vault Expansion Capex': '-',
+        },
+        'Regional Expansion': {
+          'Monthly Net Result': 'Includes',
+          'Monthly Containment Revenue': 'Includes',
+          'Vault Expansion Capex': 'Includes',
+        },
       },
     }
 
     function metricsElements() {
       return [
-        { id: 'scenario-year-1', concept: 'Scenario', name: 'Year 1 Baseline', fields: { scenarioMonths: '12', scenarioType: 'historical' }, modelId: 'm1', modelTitle: 'Metrics' },
-        { id: 'scenario-regional', concept: 'Scenario', name: 'Regional Expansion', fields: { scenarioMonths: '36', scenarioType: 'projection' }, modelId: 'm1', modelTitle: 'Metrics' },
-        { id: 'metrics-net', concept: 'Metrics', name: 'Monthly Net Result', fields: { metricValue: '10', metricUnit: 'USD' }, modelId: 'm1', modelTitle: 'Metrics' },
-        { id: 'metrics-revenue', concept: 'Metrics', name: 'Monthly Containment Revenue', fields: { metricValue: '100', metricUnit: 'USD' }, modelId: 'm1', modelTitle: 'Metrics' },
-        { id: 'metrics-capex', concept: 'Metrics', name: 'Vault Expansion Capex', fields: { metricValue: '500', metricUnit: 'USD' }, modelId: 'm1', modelTitle: 'Metrics' },
+        {
+          id: 'scenario-year-1',
+          concept: 'Scenario',
+          name: 'Year 1 Baseline',
+          fields: { scenarioMonths: '12', scenarioType: 'historical' },
+          modelId: 'm1',
+          modelTitle: 'Metrics',
+        },
+        {
+          id: 'scenario-regional',
+          concept: 'Scenario',
+          name: 'Regional Expansion',
+          fields: { scenarioMonths: '36', scenarioType: 'projection' },
+          modelId: 'm1',
+          modelTitle: 'Metrics',
+        },
+        {
+          id: 'metrics-net',
+          concept: 'Metrics',
+          name: 'Monthly Net Result',
+          fields: { metricValue: '10', metricUnit: 'USD' },
+          modelId: 'm1',
+          modelTitle: 'Metrics',
+        },
+        {
+          id: 'metrics-revenue',
+          concept: 'Metrics',
+          name: 'Monthly Containment Revenue',
+          fields: { metricValue: '100', metricUnit: 'USD' },
+          modelId: 'm1',
+          modelTitle: 'Metrics',
+        },
+        {
+          id: 'metrics-capex',
+          concept: 'Metrics',
+          name: 'Vault Expansion Capex',
+          fields: { metricValue: '500', metricUnit: 'USD' },
+          modelId: 'm1',
+          modelTitle: 'Metrics',
+        },
       ]
     }
 
@@ -120,12 +188,18 @@ describe('metrics timeline view (bluepriNNt)', () => {
     it('renders one series per scenario, each with its own horizon', () => {
       mountWith([SCENARIO_MATRIX])
       assert.equal(gridCalls.length, 2, 'two scenarios produce two grids')
-      assert.deepEqual(gridCalls.map((c) => c.meta.months), [12, 36], 'each series keeps its own horizon, not the widest one')
+      assert.deepEqual(
+        gridCalls.map((c) => c.meta.months),
+        [12, 36],
+        'each series keeps its own horizon, not the widest one',
+      )
     })
 
     it('names each series with its model and scenario, so the variants are distinguishable', () => {
       mountWith([SCENARIO_MATRIX])
-      const headings = Array.from(container.querySelectorAll('.nn-timeline-title')).map((h) => h.textContent)
+      const headings = Array.from(container.querySelectorAll('.nn-timeline-title')).map(
+        (h) => h.textContent,
+      )
       assert.deepEqual(headings, ['Metrics — Year 1 Baseline', 'Metrics — Regional Expansion'])
     })
 
@@ -133,7 +207,10 @@ describe('metrics timeline view (bluepriNNt)', () => {
       mountWith([SCENARIO_MATRIX])
       assert.deepEqual(
         gridCalls.map((c) => c.model.rows.map((r) => r.label)),
-        [['Monthly Net Result', 'Monthly Containment Revenue'], ['Monthly Net Result', 'Monthly Containment Revenue', 'Vault Expansion Capex']],
+        [
+          ['Monthly Net Result', 'Monthly Containment Revenue'],
+          ['Monthly Net Result', 'Monthly Containment Revenue', 'Vault Expansion Capex'],
+        ],
         'a non-Includes cell keeps that row out of the scenario',
       )
     })
@@ -145,8 +222,15 @@ describe('metrics timeline view (bluepriNNt)', () => {
       }
       mountWith([partial])
       assert.equal(gridCalls.length, 2)
-      assert.deepEqual(gridCalls[0].model.rows.map((r) => r.label), ['Monthly Net Result'])
-      assert.deepEqual(gridCalls[1].model.rows.map((r) => r.label).length, 3, 'an unknown scenario falls back to every row')
+      assert.deepEqual(
+        gridCalls[0].model.rows.map((r) => r.label),
+        ['Monthly Net Result'],
+      )
+      assert.deepEqual(
+        gridCalls[1].model.rows.map((r) => r.label).length,
+        3,
+        'an unknown scenario falls back to every row',
+      )
     })
 
     it('keeps every row when the includes would leave the series empty', () => {
@@ -155,20 +239,31 @@ describe('metrics timeline view (bluepriNNt)', () => {
         cells: { 'Year 1 Baseline': { 'Unrelated Metric': 'Includes' } },
       }
       mountWith([empty])
-      assert.equal(gridCalls[0].model.rows.length, 3, 'an empty selection never renders an empty grid')
+      assert.equal(
+        gridCalls[0].model.rows.length,
+        3,
+        'an empty selection never renders an empty grid',
+      )
     })
 
     it('still renders one series per scenario when the payload carries no matrices', () => {
       mountWith(null)
       assert.equal(gridCalls.length, 2, 'variants do not depend on the matrix')
-      assert.deepEqual(gridCalls.map((c) => c.meta.months), [12, 36])
+      assert.deepEqual(
+        gridCalls.map((c) => c.meta.months),
+        [12, 36],
+      )
       assert.deepEqual(gridCalls[0].model.rows.length, 3)
     })
 
     it('ignores matrices whose axes are not Scenario to Metrics', () => {
       mountWith([{ ...SCENARIO_MATRIX, source: 'Metrics', target: 'Metrics' }])
       assert.equal(gridCalls.length, 2)
-      assert.deepEqual(gridCalls[0].model.rows.length, 3, 'a metrics-dependencies matrix never filters rows')
+      assert.deepEqual(
+        gridCalls[0].model.rows.length,
+        3,
+        'a metrics-dependencies matrix never filters rows',
+      )
     })
 
     it('keeps a single scenario as one unnamed series, unchanged', () => {
@@ -178,17 +273,39 @@ describe('metrics timeline view (bluepriNNt)', () => {
         payload: {
           model: {
             elements: [
-              { id: 's1', concept: 'Scenario', name: 'Year 1', fields: { scenarioMonths: '24', startYear: '2026', startMonth: '3' }, modelId: 'm1', modelTitle: 'Metrics' },
-              { id: 'm-1', concept: 'Metrics', name: 'Revenue', fields: { metricValue: '1' }, modelId: 'm1', modelTitle: 'Metrics' },
+              {
+                id: 's1',
+                concept: 'Scenario',
+                name: 'Year 1',
+                fields: { scenarioMonths: '24', startYear: '2026', startMonth: '3' },
+                modelId: 'm1',
+                modelTitle: 'Metrics',
+              },
+              {
+                id: 'm-1',
+                concept: 'Metrics',
+                name: 'Revenue',
+                fields: { metricValue: '1' },
+                modelId: 'm1',
+                modelTitle: 'Metrics',
+              },
             ],
           },
         },
         modal: { edit() {} },
       })
       assert.equal(gridCalls.length, 1)
-      assert.equal(container.querySelector('.nn-timeline-title'), null, 'one series renders without a heading')
+      assert.equal(
+        container.querySelector('.nn-timeline-title'),
+        null,
+        'one series renders without a heading',
+      )
       assert.deepEqual(gridCalls[0].meta, { months: 24, startYear: 2026, startMonth: 3 })
-      assert.equal(container.querySelector('button.nn-btn-csv'), null, 'a single variant offers no all-variant export')
+      assert.equal(
+        container.querySelector('button.nn-btn-csv'),
+        null,
+        'a single variant offers no all-variant export',
+      )
     })
 
     // ── an empty horizon is not zero months ─────────────────────────
@@ -199,8 +316,22 @@ describe('metrics timeline view (bluepriNNt)', () => {
         payload: {
           model: {
             elements: [
-              { id: 's1', concept: 'Scenario', name: 'No horizon', fields: { scenarioMonths: '' }, modelId: 'm1', modelTitle: 'Metrics' },
-              { id: 'm-1', concept: 'Metrics', name: 'Revenue', fields: { metricValue: '1' }, modelId: 'm1', modelTitle: 'Metrics' },
+              {
+                id: 's1',
+                concept: 'Scenario',
+                name: 'No horizon',
+                fields: { scenarioMonths: '' },
+                modelId: 'm1',
+                modelTitle: 'Metrics',
+              },
+              {
+                id: 'm-1',
+                concept: 'Metrics',
+                name: 'Revenue',
+                fields: { metricValue: '1' },
+                modelId: 'm1',
+                modelTitle: 'Metrics',
+              },
             ],
           },
         },
@@ -213,7 +344,9 @@ describe('metrics timeline view (bluepriNNt)', () => {
     // ── comparison cards ────────────────────────────────────────────
     it('summarises each variant beside its grid: type, horizon, row count and exclusive rows', () => {
       mountWith([SCENARIO_MATRIX])
-      const summaries = Array.from(container.querySelectorAll('.nn-timeline-summary')).map((p) => p.textContent)
+      const summaries = Array.from(container.querySelectorAll('.nn-timeline-summary')).map(
+        (p) => p.textContent,
+      )
       assert.equal(summaries.length, 2, 'one summary per variant')
       assert.match(summaries[0], /historical/, 'the first card names its scenario type')
       assert.match(summaries[0], /12 months/)
@@ -222,11 +355,18 @@ describe('metrics timeline view (bluepriNNt)', () => {
       assert.match(summaries[1], /projection/)
       assert.match(summaries[1], /36 months/)
       assert.match(summaries[1], /3 rows/)
-      assert.match(summaries[1], /exclusive: Vault Expansion Capex/i, 'a row only this variant carries is called out')
+      assert.match(
+        summaries[1],
+        /exclusive: Vault Expansion Capex/i,
+        'a row only this variant carries is called out',
+      )
     })
 
-    it('omits the exclusive clause when every variant carries the same rows', () => {      mountWith([{ ...SCENARIO_MATRIX, cells: {} }])
-      const summaries = Array.from(container.querySelectorAll('.nn-timeline-summary')).map((p) => p.textContent)
+    it('omits the exclusive clause when every variant carries the same rows', () => {
+      mountWith([{ ...SCENARIO_MATRIX, cells: {} }])
+      const summaries = Array.from(container.querySelectorAll('.nn-timeline-summary')).map(
+        (p) => p.textContent,
+      )
       assert.equal(summaries.length, 2)
       assert.doesNotMatch(summaries[0], /exclusive/i)
       assert.doesNotMatch(summaries[1], /exclusive/i)
@@ -239,7 +379,11 @@ describe('metrics timeline view (bluepriNNt)', () => {
       const realBlob = global.Blob
       const realCreate = global.URL.createObjectURL
       const realRevoke = global.URL.revokeObjectURL
-      global.Blob = class { constructor(parts) { blobs.push(parts.join('')) } }
+      global.Blob = class {
+        constructor(parts) {
+          blobs.push(parts.join(''))
+        }
+      }
       global.URL.createObjectURL = () => 'blob:variants'
       global.URL.revokeObjectURL = () => {}
       const origCreateElement = doc.createElement.bind(doc)
@@ -254,7 +398,11 @@ describe('metrics timeline view (bluepriNNt)', () => {
         return el
       }
       try {
-        def.mount({ container, payload: { model: { elements: metricsElements(), matrices: [SCENARIO_MATRIX] } }, modal: { edit() {} } })
+        def.mount({
+          container,
+          payload: { model: { elements: metricsElements(), matrices: [SCENARIO_MATRIX] } },
+          modal: { edit() {} },
+        })
         const button = container.querySelector('button.nn-btn-csv')
         assert.ok(button, 'the view offers the all-variant export')
         assert.match(button.textContent, /all variants/i)
@@ -273,7 +421,11 @@ describe('metrics timeline view (bluepriNNt)', () => {
         assert.match(csv, /"Regional Expansion"/)
         assert.match(csv, /"Metrics","Monthly Net Result"/)
         assert.match(csv, /"Vault Expansion Capex"/, 'a row of the wider variant is in the file')
-        assert.doesNotMatch(csv, /"0","0"/, 'a scenario without a start month leaves the cell empty, not zero')
+        assert.doesNotMatch(
+          csv,
+          /"0","0"/,
+          'a scenario without a start month leaves the cell empty, not zero',
+        )
       } finally {
         global.Blob = realBlob
         global.URL.createObjectURL = realCreate

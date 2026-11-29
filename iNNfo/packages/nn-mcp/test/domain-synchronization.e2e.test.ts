@@ -19,7 +19,17 @@ import { collectWorkspaceDiagnostics, collectDriftDiagnostics } from '../src/too
  * the link visibly after the next refresh, and restoring the slug must clear it.
  */
 
-const SKILL_CLI = path.resolve(import.meta.dirname!, '..', '..', '..', '..', 'skills', 'nn-sources', 'scripts', 'index.js')
+const SKILL_CLI = path.resolve(
+  import.meta.dirname!,
+  '..',
+  '..',
+  '..',
+  '..',
+  'skills',
+  'nn-sources',
+  'scripts',
+  'index.js',
+)
 const MIRROR_ADDRESS = 'sources/sync/org/organization_NN.md@gerente'
 
 const sha256 = (bytes: string | Buffer): string => createHash('sha256').update(bytes).digest('hex')
@@ -139,8 +149,14 @@ const put = (base: string, rel: string, content: string): void => {
 const read = (base: string, rel: string): string => fs.readFileSync(path.join(base, rel), 'utf-8')
 
 /** Runs `nn-sources --sync org` and returns the printed `propose_changeset` payload, if any. */
-function sync(): { status: number | null; stdout: string; payload: { tool: string; arguments: { operations: Array<Record<string, string>> } } | null } {
-  const run = spawnSync(process.execPath, [SKILL_CLI, '--src', root, '--sync', 'org'], { encoding: 'utf-8' })
+function sync(): {
+  status: number | null
+  stdout: string
+  payload: { tool: string; arguments: { operations: Array<Record<string, string>> } } | null
+} {
+  const run = spawnSync(process.execPath, [SKILL_CLI, '--src', root, '--sync', 'org'], {
+    encoding: 'utf-8',
+  })
   const out = run.stdout
   const start = out.indexOf('{')
   const end = out.lastIndexOf('}')
@@ -149,14 +165,20 @@ function sync(): { status: number | null; stdout: string; payload: { tool: strin
 }
 
 const referenceErrors = async (): Promise<ReferenceDiagnostic[]> =>
-  (await collectWorkspaceDiagnostics(root, cache)).filter((d) => d.code?.startsWith('REF_') || d.code === 'ADDRESS_MALFORMED')
+  (await collectWorkspaceDiagnostics(root, cache)).filter(
+    (d) => d.code?.startsWith('REF_') || d.code === 'ADDRESS_MALFORMED',
+  )
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-sync-e2e-root-'))
   origin = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-sync-e2e-origin-'))
   put(origin, 'organization_NN.md', organization('Gerente'))
   put(origin, 'changes/org_agent_20261010T120000Z_changes_NN.md', CHANGESET)
-  put(root, 'domaiNN_NN.md', '---\nlevel: 3\nblueprint_version: "V_0-1-0"\ntitle: "Procedures domain"\n---\n\n# NN index\n\n* [Procedures](./kNNowledge/procedures_NN.md)\n')
+  put(
+    root,
+    'domaiNN_NN.md',
+    '---\nlevel: 3\nblueprint_version: "V_0-1-0"\ntitle: "Procedures domain"\n---\n\n# NN index\n\n* [Procedures](./kNNowledge/procedures_NN.md)\n',
+  )
   put(root, 'kNNowledge/procedures_NN.md', CONSUMER_MODEL)
   put(root, 'sources/sources_NN.md', CATALOG(origin))
 })
@@ -205,7 +227,9 @@ describe('domain synchronization end to end', () => {
     put(origin, 'organization_NN.md', organization('Gerente'))
     const restored = sync()
     expect(restored.status, restored.stdout).toBe(0)
-    expect(restored.payload!.arguments.operations[0]!.notes).toContain(`${afterRename} -> ${beforeRename}`)
+    expect(restored.payload!.arguments.operations[0]!.notes).toContain(
+      `${afterRename} -> ${beforeRename}`,
+    )
     expect(await referenceErrors()).toEqual([])
 
     // 5. The consumer's own models were never touched and nothing was written to changes/.
@@ -275,7 +299,9 @@ evidence:: ${EVIDENCE}
   })
 
   it('stays silent when the evidence file is unchanged', async () => {
-    expect((await collectDriftDiagnostics(root)).map((d) => d.code)).not.toContain('EVIDENCE_SOURCE_CHANGED')
+    expect((await collectDriftDiagnostics(root)).map((d) => d.code)).not.toContain(
+      'EVIDENCE_SOURCE_CHANGED',
+    )
   })
 })
 
@@ -318,7 +344,11 @@ evidence:: ${evidence}
 
   it('reports a mirrored element that the origin does not declare', async () => {
     expect(sync().status).toBe(0)
-    put(root, 'changes/cites-mirror_changes_NN.md', mirrorEvidenceChangeset('sources/sync/org/organization_NN.md@nobody'))
+    put(
+      root,
+      'changes/cites-mirror_changes_NN.md',
+      mirrorEvidenceChangeset('sources/sync/org/organization_NN.md@nobody'),
+    )
 
     const codes = (await evidenceCodes()).map((d) => d.code)
     expect(codes).toEqual(['KU_UNKNOWN_ELEMENT_SLUG'])

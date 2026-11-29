@@ -55,7 +55,9 @@ note:: this should stay prose!
     })
     expect(parsed.conceptFields!['Goals']['note']).toBeUndefined()
     // Prose after the property block is preserved in rawSections or parse output
-    expect(parsed.rawSections?.['Goals'] || parsed.rawContent).toContain('note:: this should stay prose!')
+    expect(parsed.rawSections?.['Goals'] || parsed.rawContent).toContain(
+      'note:: this should stay prose!',
+    )
   })
 
   it('raises CONCEPT_FIELD_AFTER_PROSE warning when a key:: value line appears after prose in concept prologue', () => {

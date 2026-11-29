@@ -1,6 +1,6 @@
-const fs = require('fs');
-const path = require('path');
-const core = require('./scanner-core');
+const fs = require('fs')
+const path = require('path')
+const core = require('./scanner-core')
 
 /**
  * Standard workspace subdirectories created under a new project.
@@ -13,10 +13,10 @@ const WORKSPACE_DIRS = [
   'artifacts',
   'kNNowledge',
   'procedures',
-];
+]
 
 /** Text policy: no EOL conversion, so raw-byte hashes survive a checkout on any platform. */
-const TEXT_POLICY_LINE = '* -text';
+const TEXT_POLICY_LINE = '* -text'
 
 /**
  * Ensure the domaiNN root `.gitattributes` carries the `* -text` policy,
@@ -25,11 +25,11 @@ const TEXT_POLICY_LINE = '* -text';
  * @param {string} projectDir
  */
 function ensureTextPolicy(projectDir) {
-  const file = path.join(projectDir, '.gitattributes');
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  if (existing.split(/\r?\n/).includes(TEXT_POLICY_LINE)) return;
-  const separator = existing === '' || existing.endsWith('\n') ? '' : '\n';
-  fs.writeFileSync(file, `${existing}${separator}${TEXT_POLICY_LINE}\n`, 'utf8');
+  const file = path.join(projectDir, '.gitattributes')
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+  if (existing.split(/\r?\n/).includes(TEXT_POLICY_LINE)) return
+  const separator = existing === '' || existing.endsWith('\n') ? '' : '\n'
+  fs.writeFileSync(file, `${existing}${separator}${TEXT_POLICY_LINE}\n`, 'utf8')
 }
 
 const TRANNSFORM_README = `# Transform
@@ -38,7 +38,7 @@ Transform (traNNsform) is a tool to structure and process unstructured documents
 1. Place files in \`sources/import/\`.
 2. Scan to cognitivize them in place (a co-located \`_sidecar_NN.md\` next to each file).
 3. Record every artifact with a produce_artifact change (propose_changeset).
-`;
+`
 
 /**
  * Generate AGENTS.md instructions content for session start in a workspace.
@@ -63,7 +63,7 @@ At the beginning of every interactive session in this workspace, AI coding agent
 - **Recommended Option First**: In all menus or option lists, present the \`(Recommended)\` option first based on domain state.
 - **Optimistic Execution & Informative Grace**: Proceed immediately on safe, standard, non-destructive actions while clearly announcing intent and providing an easy interruption path.
 - **Conversations as Reference & Source**: Continuously log session turns and auto-promote to \`sources/conversations/\` at session completion (the user can opt out).
-`;
+`
 }
 
 /**
@@ -84,29 +84,29 @@ At the beginning of every interactive session in this workspace, AI coding agent
  * @returns {{ projectDir: string, importDir: string, copiedCount: number, agentsMdPath: string }}
  */
 function bootstrapProject(srcDir, destParentDir, projectName, options = {}) {
-  const inPlace = Boolean(options.inPlace);
+  const inPlace = Boolean(options.inPlace)
   const projectDir = inPlace
     ? path.resolve(destParentDir || process.cwd())
-    : path.join(destParentDir, projectName);
-  const effectiveProjectName = projectName || path.basename(projectDir);
-  const importDir = path.join(projectDir, 'sources', 'import');
-  const overwriteAgents = Boolean(options.overwriteAgents);
+    : path.join(destParentDir, projectName)
+  const effectiveProjectName = projectName || path.basename(projectDir)
+  const importDir = path.join(projectDir, 'sources', 'import')
+  const overwriteAgents = Boolean(options.overwriteAgents)
 
-  fs.mkdirSync(projectDir, { recursive: true });
-  for (const d of WORKSPACE_DIRS) fs.mkdirSync(path.join(projectDir, d), { recursive: true });
+  fs.mkdirSync(projectDir, { recursive: true })
+  for (const d of WORKSPACE_DIRS) fs.mkdirSync(path.join(projectDir, d), { recursive: true })
 
   if (effectiveProjectName.toLowerCase() === 'trannsform') {
-    fs.writeFileSync(path.join(projectDir, 'README.md'), TRANNSFORM_README, 'utf8');
+    fs.writeFileSync(path.join(projectDir, 'README.md'), TRANNSFORM_README, 'utf8')
   }
 
-  ensureTextPolicy(projectDir);
+  ensureTextPolicy(projectDir)
 
-  const agentsMdPath = path.join(projectDir, 'AGENTS.md');
+  const agentsMdPath = path.join(projectDir, 'AGENTS.md')
   if (!fs.existsSync(agentsMdPath) || overwriteAgents) {
-    fs.writeFileSync(agentsMdPath, generateAgentsMd(effectiveProjectName), 'utf8');
+    fs.writeFileSync(agentsMdPath, generateAgentsMd(effectiveProjectName), 'utf8')
   }
 
-  const domainnPath = path.join(projectDir, 'domaiNN_NN.md');
+  const domainnPath = path.join(projectDir, 'domaiNN_NN.md')
   if (!fs.existsSync(domainnPath)) {
     const domainnContent =
       `---\n` +
@@ -121,25 +121,21 @@ function bootstrapProject(srcDir, destParentDir, projectName, options = {}) {
       `Operational domaiNN container for ${effectiveProjectName}.\n` +
       `knowledge_dir:: kNNowledge/\n` +
       `sources_dir:: sources/\n\n` +
-      `# NN kNNowledge\n`;
-    fs.writeFileSync(domainnPath, domainnContent, 'utf8');
+      `# NN kNNowledge\n`
+    fs.writeFileSync(domainnPath, domainnContent, 'utf8')
   }
 
-  let copiedCount = 0;
-  if (
-    srcDir &&
-    fs.existsSync(srcDir) &&
-    path.resolve(srcDir) !== path.resolve(importDir)
-  ) {
+  let copiedCount = 0
+  if (srcDir && fs.existsSync(srcDir) && path.resolve(srcDir) !== path.resolve(importDir)) {
     for (const { absPath, relPath } of core.walkOriginal(srcDir)) {
-      const destPath = path.join(importDir, relPath);
-      fs.mkdirSync(path.dirname(destPath), { recursive: true });
-      fs.copyFileSync(absPath, destPath);
-      copiedCount++;
+      const destPath = path.join(importDir, relPath)
+      fs.mkdirSync(path.dirname(destPath), { recursive: true })
+      fs.copyFileSync(absPath, destPath)
+      copiedCount++
     }
   }
 
-  return { projectDir, importDir, copiedCount, agentsMdPath };
+  return { projectDir, importDir, copiedCount, agentsMdPath }
 }
 
-module.exports = { bootstrapProject, generateAgentsMd, WORKSPACE_DIRS };
+module.exports = { bootstrapProject, generateAgentsMd, WORKSPACE_DIRS }

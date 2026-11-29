@@ -114,10 +114,10 @@ describe('validateWorkspaceSources', () => {
   })
 
   it('reports distinct message when parent directory does not exist', () => {
-    const diags = validateWorkspaceSources(
-      resultWith('missing_folder/report.md#summary'),
-      () => ({ exists: false, parentExists: false }),
-    )
+    const diags = validateWorkspaceSources(resultWith('missing_folder/report.md#summary'), () => ({
+      exists: false,
+      parentExists: false,
+    }))
     expect(diags).toHaveLength(1)
     expect(diags[0].severity).toBe('error')
     expect(diags[0].code).toBe('KU_DANGLING_FILE')
@@ -125,10 +125,11 @@ describe('validateWorkspaceSources', () => {
   })
 
   it('includes suggestions when resolver provides fuzzy matches', () => {
-    const diags = validateWorkspaceSources(
-      resultWith('annual_repots.md#intro'),
-      () => ({ exists: false, parentExists: true, suggestions: ['annual_reports.md'] }),
-    )
+    const diags = validateWorkspaceSources(resultWith('annual_repots.md#intro'), () => ({
+      exists: false,
+      parentExists: true,
+      suggestions: ['annual_reports.md'],
+    }))
     expect(diags).toHaveLength(1)
     expect(diags[0].severity).toBe('error')
     expect(diags[0].code).toBe('KU_DANGLING_FILE')
@@ -143,10 +144,11 @@ describe('validateWorkspaceSources', () => {
     expect(diagsParent[0].code).toBe('KU_DANGLING_FILE')
     expect(diagsParent[0].message).toContain('parent directory does not exist')
 
-    const diagsSugg = validateWorkspaceSources(
-      resultWith('annual_repots.md@## Section'),
-      () => ({ exists: false, parentExists: true, suggestions: ['annual_reports.md'] }),
-    )
+    const diagsSugg = validateWorkspaceSources(resultWith('annual_repots.md@## Section'), () => ({
+      exists: false,
+      parentExists: true,
+      suggestions: ['annual_reports.md'],
+    }))
     expect(diagsSugg[0].code).toBe('KU_DANGLING_FILE')
     expect(diagsSugg[0].message).toContain("did you mean 'annual_reports.md'?")
   })
@@ -203,11 +205,17 @@ describe('validateWorkspaceSources knowledge-unit pointers', () => {
   })
 
   it('errors unknown row-id, unknown column, and duplicate/empty keys with stable codes', () => {
-    const row = validateWorkspaceSources(resultWith('sources/import/m.csv@999'), contentResolver(csv))
+    const row = validateWorkspaceSources(
+      resultWith('sources/import/m.csv@999'),
+      contentResolver(csv),
+    )
     expect(row).toHaveLength(1)
     expect(row[0]).toMatchObject({ severity: 'error', code: 'KU_UNKNOWN_ROW' })
 
-    const col = validateWorkspaceSources(resultWith('sources/import/m.csv@104&nope'), contentResolver(csv))
+    const col = validateWorkspaceSources(
+      resultWith('sources/import/m.csv@104&nope'),
+      contentResolver(csv),
+    )
     expect(col).toHaveLength(1)
     expect(col[0]).toMatchObject({ severity: 'error', code: 'KU_UNKNOWN_COLUMN' })
 
@@ -236,14 +244,20 @@ describe('validateWorkspaceSources knowledge-unit pointers', () => {
 
   it('degrades to existence-only without content (no false positives)', () => {
     const diags = validateWorkspaceSources(
-      resultWith(['sources/import/g.md@## NN Person: Dr. Egon Spengler&compensation', 'sources/import/m.csv@104&mrr_usd']),
+      resultWith([
+        'sources/import/g.md@## NN Person: Dr. Egon Spengler&compensation',
+        'sources/import/m.csv@104&mrr_usd',
+      ]),
       resolver({ 'sources/import/g.md': true, 'sources/import/m.csv': true }),
     )
     expect(diags).toEqual([])
   })
 
   it('suggests the level-precise canonical form for legacy refs when content is available', () => {
-    const diags = validateWorkspaceSources(resultWith('g.md#overview'), contentResolver({ 'g.md': MD_FIXTURE }))
+    const diags = validateWorkspaceSources(
+      resultWith('g.md#overview'),
+      contentResolver({ 'g.md': MD_FIXTURE }),
+    )
     const deprecation = diags.find((d) => d.code === 'KU_DEPRECATED_HASH')
     expect(deprecation?.message).toContain('@#overview')
   })
@@ -420,8 +434,6 @@ conflicts:: [present.md#intro]
 })
 
 describe('validateWorkspaceSources — LEGACY_DERIVATION_KEY (D3)', () => {
-
-
   it('stays silent for the frozen cogNNitive ModelRecords schema', () => {
     const diags = validateWorkspaceSources(
       resultWithSchema('Models', 'derived_from', 'kNNowledge/other.md', COGNNITIVE_SCHEMA),
@@ -453,10 +465,7 @@ describe('validateWorkspaceSources — single citation edge updates', () => {
   })
 
   it('reports KU_DANGLING_FILE for dangling file-level bare paths', () => {
-    const diags = validateWorkspaceSources(
-      resultWith('villabotijos-today/missing'),
-      resolver({}),
-    )
+    const diags = validateWorkspaceSources(resultWith('villabotijos-today/missing'), resolver({}))
     expect(diags).toHaveLength(1)
     expect(diags[0].code).toBe('KU_DANGLING_FILE')
   })

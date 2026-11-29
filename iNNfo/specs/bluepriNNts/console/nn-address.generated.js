@@ -229,15 +229,18 @@ var nnAddress = (() => {
     if (raw.startsWith("[[") || raw.endsWith("]]")) {
       return raw.includes("::") ? removedForm(raw, "title-qualified reference", "[[Title :: Name]]") : removedForm(raw, "wikilink reference", "[[Name]]");
     }
-    if (raw.includes(" :: ")) return removedForm(raw, "title-qualified reference", "[[Title :: Name]]");
+    if (raw.includes(" :: "))
+      return removedForm(raw, "title-qualified reference", "[[Title :: Name]]");
     if (URL_RE.test(raw) || raw.startsWith("/") || raw.startsWith("\\") || WINDOWS_ABSOLUTE_RE.test(raw)) {
       return malformed(raw, "a model address (URLs and absolute paths are not addresses)");
     }
-    if (LINE_ANCHOR_RE.test(raw)) return malformed(raw, "a model address (line anchors are not addresses)");
+    if (LINE_ANCHOR_RE.test(raw))
+      return malformed(raw, "a model address (line anchors are not addresses)");
     const at = raw.indexOf("@");
     const modelPart = at === -1 ? raw : raw.slice(0, at);
     const rest = at === -1 ? null : raw.slice(at + 1);
-    if (modelPart.includes("\\")) return malformed(modelPart, "a model id (path separators are not allowed)");
+    if (modelPart.includes("\\"))
+      return malformed(modelPart, "a model id (path separators are not allowed)");
     if (modelPart.split("/").includes("..")) return malformed("..", "a model-id segment");
     if (SOURCE_EXTENSION_RE.test(modelPart)) return parseSourceClass(modelPart, raw);
     if (modelPart === RESERVED_HEAD) {
@@ -400,7 +403,10 @@ var nnAddress = (() => {
     if (removed) return { ok: false, error: removed };
     return {
       ok: true,
-      value: { filePath: forward, kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source" }
+      value: {
+        filePath: forward,
+        kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source"
+      }
     };
   }
   function resolveUnitPath(rawPath) {
@@ -438,7 +444,12 @@ var nnAddress = (() => {
           subunits: unit.field === void 0 ? [] : [unit.field]
         };
       case "body":
-        return { ...base, slug: unit.slug, unit: { kind: "element", slug: unit.slug }, subunits: ["#body"] };
+        return {
+          ...base,
+          slug: unit.slug,
+          unit: { kind: "element", slug: unit.slug },
+          subunits: ["#body"]
+        };
       case "cell":
         return {
           ...base,
@@ -447,7 +458,12 @@ var nnAddress = (() => {
           subunits: [unit.row, unit.col]
         };
       case "matrix":
-        return { ...base, slug: unit.matrix, unit: { kind: "matrix", matrixSlug: unit.matrix }, subunits: [] };
+        return {
+          ...base,
+          slug: unit.matrix,
+          unit: { kind: "matrix", matrixSlug: unit.matrix },
+          subunits: []
+        };
       case "concept": {
         const slug = slugifyHeading(unit.concept);
         return {
@@ -492,7 +508,8 @@ var nnAddress = (() => {
     if (!SOURCE_FILE_RE.test(clean.slice(0, at))) return parseModelUnitRef(clean);
     const resolved = resolveUnitPath(clean.slice(0, at));
     if (!resolved) return null;
-    if (/\.json$/i.test(resolved.filePath)) return parsePointerRef(resolved, clean.slice(at + 1), clean);
+    if (/\.json$/i.test(resolved.filePath))
+      return parsePointerRef(resolved, clean.slice(at + 1), clean);
     const rawSegments = clean.slice(at + 1).split("&");
     if (rawSegments.some((s) => s.trim() === "")) return null;
     const decoded = [];

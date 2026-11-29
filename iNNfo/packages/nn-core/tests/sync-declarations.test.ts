@@ -21,13 +21,27 @@ const catalog = (...blocks: string[]) =>
   ].join('\n')
 
 const block = (name: string, fields: Record<string, string>) =>
-  [`## NN Synchronization: ${name}`, ...Object.entries(fields).map(([k, v]) => `${k}:: ${v}`), ''].join('\n')
+  [
+    `## NN Synchronization: ${name}`,
+    ...Object.entries(fields).map(([k, v]) => `${k}:: ${v}`),
+    '',
+  ].join('\n')
 
 describe('readSynchronizations', () => {
   it('returns the declared synchronizations', () => {
     const text = catalog(
-      block('Organization', { alias: 'org', origin_uri: '../organization', kind: 'folder', state: 'active' }),
-      block('Handbook', { alias: 'handbook', origin_uri: 'https://example.com/h.pdf', kind: 'file', state: 'paused' }),
+      block('Organization', {
+        alias: 'org',
+        origin_uri: '../organization',
+        kind: 'folder',
+        state: 'active',
+      }),
+      block('Handbook', {
+        alias: 'handbook',
+        origin_uri: 'https://example.com/h.pdf',
+        kind: 'file',
+        state: 'paused',
+      }),
     )
     expect(readSynchronizations(text)).toEqual({
       synchronizations: [
@@ -39,7 +53,9 @@ describe('readSynchronizations', () => {
   })
 
   it('defaults state to active', () => {
-    const text = catalog(block('Organization', { alias: 'org', origin_uri: '../o', kind: 'folder' }))
+    const text = catalog(
+      block('Organization', { alias: 'org', origin_uri: '../o', kind: 'folder' }),
+    )
     expect(readSynchronizations(text).synchronizations[0].state).toBe('active')
   })
 

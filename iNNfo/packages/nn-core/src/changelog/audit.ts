@@ -64,7 +64,11 @@ export function auditModelRecords(
     const modelId = canonicalUnitModelId(entry.modelId)
     if (!modelId) continue
     if (recorded.has(modelId)) continue
-    if (log.identities(modelId as ModelId).some((former) => recorded.has(canonicalUnitModelId(former)))) {
+    if (
+      log
+        .identities(modelId as ModelId)
+        .some((former) => recorded.has(canonicalUnitModelId(former)))
+    ) {
       continue
     }
     const where = entry.path ? ` (${entry.path})` : ''

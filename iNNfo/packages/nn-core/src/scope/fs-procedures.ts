@@ -41,7 +41,8 @@ function slotOf(raw: unknown): SlotDecl | null {
 function forkOf(raw: unknown): ForkRecord | null {
   if (!isPlainObject(raw)) return null
   const { procedure, scope, version } = raw
-  if (typeof procedure !== 'string' || typeof scope !== 'string' || typeof version !== 'string') return null
+  if (typeof procedure !== 'string' || typeof scope !== 'string' || typeof version !== 'string')
+    return null
   return { procedure, scope, version }
 }
 
@@ -112,12 +113,19 @@ function readProcedureDoc(
   const declared = frontmatter['slots']
   if (declared !== undefined) {
     if (!Array.isArray(declared)) {
-      invalid('INVALID_SLOT_DECL', `"slots" of procedure "${id}" in ${docPath} must be a list of { name, kind, required }.`)
+      invalid(
+        'INVALID_SLOT_DECL',
+        `"slots" of procedure "${id}" in ${docPath} must be a list of { name, kind, required }.`,
+      )
     } else {
       for (const raw of declared) {
         const slot = slotOf(raw)
         if (slot) slots.push(slot)
-        else invalid('INVALID_SLOT_DECL', `Procedure "${id}" in ${docPath} declares a slot that is not { name, kind: value | procedure, required }: ${JSON.stringify(raw)}.`)
+        else
+          invalid(
+            'INVALID_SLOT_DECL',
+            `Procedure "${id}" in ${docPath} declares a slot that is not { name, kind: value | procedure, required }: ${JSON.stringify(raw)}.`,
+          )
       }
     }
   }
@@ -128,13 +136,20 @@ function readProcedureDoc(
     id,
     scope,
     doc: docPath,
-    version: typeof frontmatter['knowledge_version'] === 'string' ? frontmatter['knowledge_version'] : null,
+    version:
+      typeof frontmatter['knowledge_version'] === 'string'
+        ? frontmatter['knowledge_version']
+        : null,
     slots,
   }
   if (frontmatter['fork_of'] !== undefined) {
     const fork = forkOf(frontmatter['fork_of'])
     if (fork) def.forkOf = fork
-    else invalid('INVALID_FORK_RECORD', `"fork_of" of procedure "${id}" in ${docPath} must be { procedure, scope, version }: ${JSON.stringify(frontmatter['fork_of'])}.`)
+    else
+      invalid(
+        'INVALID_FORK_RECORD',
+        `"fork_of" of procedure "${id}" in ${docPath} must be { procedure, scope, version }: ${JSON.stringify(frontmatter['fork_of'])}.`,
+      )
   }
   return def
 }
@@ -163,7 +178,9 @@ export function loadDirProcedures(
     names = []
   }
   const procedures = names
-    .map((name) => readProcedureDoc(join(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics))
+    .map((name) =>
+      readProcedureDoc(join(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics),
+    )
     .filter((def): def is ProcedureDef => def !== null)
   return { procedures, diagnostics }
 }
@@ -187,7 +204,13 @@ export function loadScopeProcedures(
     const dir = join(chain.root, link.dir, PROCEDURES_DIR)
     const procedures = procedureDocsOf(dir)
       .map((name) =>
-        readProcedureDoc(join(dir, name), name, node.id, [link.dir, PROCEDURES_DIR, name].filter(Boolean).join('/'), diagnostics),
+        readProcedureDoc(
+          join(dir, name),
+          name,
+          node.id,
+          [link.dir, PROCEDURES_DIR, name].filter(Boolean).join('/'),
+          diagnostics,
+        ),
       )
       .filter((def): def is ProcedureDef => def !== null)
     return procedures.length > 0 ? { ...node, procedures } : node

@@ -86,7 +86,8 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== ''
 
 function parseInput(input: unknown): Parsed | ToolFailure {
-  if (!isPlainObject(input)) return invalid('the input must be an object with path, key and strategy')
+  if (!isPlainObject(input))
+    return invalid('the input must be an object with path, key and strategy')
   const { path, key, strategy, target } = input
   if (!nonEmpty(path) || path.includes('\0')) return invalid('path must be a non-empty string')
   if (!nonEmpty(key)) return invalid('key must be a non-empty string')
@@ -128,7 +129,11 @@ export function scrub(text: string, rootDir: string, replacement = ''): string {
   const flags = process.platform === 'win32' ? 'gi' : 'g'
   let out = text
   for (const prefix of new Set([root, realOrSelf(root)])) {
-    for (const variant of new Set([prefix, prefix.replaceAll('\\', '/'), prefix.replaceAll('/', '\\')])) {
+    for (const variant of new Set([
+      prefix,
+      prefix.replaceAll('\\', '/'),
+      prefix.replaceAll('/', '\\'),
+    ])) {
       const escaped = variant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       out = out.replace(new RegExp(`${escaped}[\\\\/]?`, flags), () => replacement)
     }
@@ -140,7 +145,10 @@ export function scrub(text: string, rootDir: string, replacement = ''): string {
  * The scope chain of a document or scope directory, bounded by the server root. Shared by
  * the scope tools: every failure is a `ToolFailure` with domain-relative text.
  */
-export function locateChain(rootDir: string, path: string): { ok: true; chain: ScopeChain; abs: string } | ToolFailure {
+export function locateChain(
+  rootDir: string,
+  path: string,
+): { ok: true; chain: ScopeChain; abs: string } | ToolFailure {
   const abs = resolvePath(rootDir, path)
   if (!insideRoot(rootDir, abs)) {
     return { ok: false, code: 'PATH_OUTSIDE_SCOPE', detail: `${path} is outside the domain root` }
@@ -149,15 +157,28 @@ export function locateChain(rootDir: string, path: string): { ok: true; chain: S
   const found = findScopeChain(abs)
   if (!found.ok) {
     if (found.code === 'NO_DOMAIN_ROOT') {
-      return { ok: false, code: 'NO_DOMAIN_ROOT', detail: 'no domaiNN_NN.md in the ancestry', searched: found.searched }
+      return {
+        ok: false,
+        code: 'NO_DOMAIN_ROOT',
+        detail: 'no domaiNN_NN.md in the ancestry',
+        searched: found.searched,
+      }
     }
     if (found.code === 'DUPLICATE_SCOPE_MARKER') {
-      return { ok: false, code: 'DUPLICATE_SCOPE_MARKER', detail: `${found.dir || '.'} holds more than one scope marker: ${found.markers.join(', ')}` }
+      return {
+        ok: false,
+        code: 'DUPLICATE_SCOPE_MARKER',
+        detail: `${found.dir || '.'} holds more than one scope marker: ${found.markers.join(', ')}`,
+      }
     }
     return { ok: false, code: found.code, detail: scrub(found.detail, rootDir), path: found.path }
   }
   if (!within(realOrSelf(resolvePath(rootDir)), realOrSelf(found.chain.root))) {
-    return { ok: false, code: 'PATH_OUTSIDE_SCOPE', detail: `${path} belongs to a domaiNN that is not inside the domain root` }
+    return {
+      ok: false,
+      code: 'PATH_OUTSIDE_SCOPE',
+      detail: `${path} belongs to a domaiNN that is not inside the domain root`,
+    }
   }
   return { ok: true, chain: found.chain, abs }
 }
@@ -174,15 +195,29 @@ async function run(rootDir: string, input: unknown, opts: PackageOptions): Promi
   const floor = await locateFloor(found.chain, opts)
   if (!floor.ok) return floor
 
-  const element = loadElementChain(abs, parsed.target, floor.floorDoc ? { floorDoc: floor.floorDoc } : {})
+  const element = loadElementChain(
+    abs,
+    parsed.target,
+    floor.floorDoc ? { floorDoc: floor.floorDoc } : {},
+  )
   if (!element.ok) {
     const { ok, code, detail, searched, path } = element
-    return { ok, code, detail: scrub(detail, rootDir), ...(searched ? { searched } : {}), ...(path ? { path } : {}) }
+    return {
+      ok,
+      code,
+      detail: scrub(detail, rootDir),
+      ...(searched ? { searched } : {}),
+      ...(path ? { path } : {}),
+    }
   }
 
   const resolution = resolve(element.loaded, parsed.key, parsed.strategy)
   if (!resolution.ok) {
-    return { ok: false, code: resolution.code, detail: `unsupported strategy "${resolution.strategy}"` }
+    return {
+      ok: false,
+      code: resolution.code,
+      detail: `unsupported strategy "${resolution.strategy}"`,
+    }
   }
   return { ok: true, loaded: element.loaded, resolution }
 }

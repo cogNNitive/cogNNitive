@@ -503,14 +503,19 @@ export function resolveUnitPathResult(rawPath: string): UnitPathResult {
     if (RAW_AREA_RE.test(forward)) return fail()
     const address = parseAddress(pathOnly)
     if (isAddressError(address)) return { ok: false, error: address }
-    return address.kind === 'model' ? { ok: true, value: { filePath: pathOnly, kind: 'model' } } : fail()
+    return address.kind === 'model'
+      ? { ok: true, value: { filePath: pathOnly, kind: 'model' } }
+      : fail()
   }
   if (/^[a-zA-Z]:[/\\]/.test(pathOnly) || pathOnly.startsWith('/')) return fail()
   const removed = removedPathForm(trimmed)
   if (removed) return { ok: false, error: removed }
   return {
     ok: true,
-    value: { filePath: forward, kind: roleOf({ path: forward }) === 'knowledge' ? 'model' : 'source' },
+    value: {
+      filePath: forward,
+      kind: roleOf({ path: forward }) === 'knowledge' ? 'model' : 'source',
+    },
   }
 }
 
@@ -560,7 +565,12 @@ function parseModelUnitRef(raw: string): SourceRef | null {
         subunits: unit.field === undefined ? [] : [unit.field],
       }
     case 'body':
-      return { ...base, slug: unit.slug, unit: { kind: 'element', slug: unit.slug }, subunits: ['#body'] }
+      return {
+        ...base,
+        slug: unit.slug,
+        unit: { kind: 'element', slug: unit.slug },
+        subunits: ['#body'],
+      }
     case 'cell':
       return {
         ...base,
@@ -569,7 +579,12 @@ function parseModelUnitRef(raw: string): SourceRef | null {
         subunits: [unit.row, unit.col],
       }
     case 'matrix':
-      return { ...base, slug: unit.matrix, unit: { kind: 'matrix', matrixSlug: unit.matrix }, subunits: [] }
+      return {
+        ...base,
+        slug: unit.matrix,
+        unit: { kind: 'matrix', matrixSlug: unit.matrix },
+        subunits: [],
+      }
     case 'concept': {
       const slug = slugifyHeading(unit.concept)
       return {
@@ -639,7 +654,8 @@ export function parseKnowledgeUnitRef(input: string): SourceRef | null {
   if (!SOURCE_FILE_RE.test(clean.slice(0, at))) return parseModelUnitRef(clean)
   const resolved = resolveUnitPath(clean.slice(0, at))
   if (!resolved) return null
-  if (/\.json$/i.test(resolved.filePath)) return parsePointerRef(resolved, clean.slice(at + 1), clean)
+  if (/\.json$/i.test(resolved.filePath))
+    return parsePointerRef(resolved, clean.slice(at + 1), clean)
   const rawSegments = clean.slice(at + 1).split('&')
   if (rawSegments.some((s) => s.trim() === '')) return null
   const decoded: string[] = []
@@ -723,7 +739,6 @@ export function serializeKnowledgeUnitRef(
   const tail = subunits.map((s) => normalizeName(s)).filter((s) => s !== '')
   return tail.length > 0 ? `${filePath}@${head}&${tail.join('&')}` : `${filePath}@${head}`
 }
-
 
 /**
  * Split a `key::` field value into matchable items. Bracketed lists split on

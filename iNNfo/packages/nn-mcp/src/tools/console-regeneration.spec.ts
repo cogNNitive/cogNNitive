@@ -49,7 +49,11 @@ describe('resolveConsoleModulePath', () => {
     const opts = { env: {}, home: join(sandbox, 'home'), devRoot: repo }
     expect(resolveConsoleModulePath(opts)).toBeNull()
     await mkdir(join(repo, 'iNNfo', 'specs', 'bluepriNNts', 'console'), { recursive: true })
-    await writeFile(join(repo, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'artifact_shell.html'), '<html>', 'utf-8')
+    await writeFile(
+      join(repo, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'artifact_shell.html'),
+      '<html>',
+      'utf-8',
+    )
     expect(resolveConsoleModulePath(opts)).toBe(join(repo, 'scripts', 'export-console.mjs'))
   })
 
@@ -149,7 +153,11 @@ describe('regenerateConsole with the real shared writer', () => {
     const second = await regenerateConsole(domain, { open: false })
     expect(second.status).toBe('unchanged')
 
-    await writeFile(model, MODEL_FRONTMATTER + MODEL_BODY + '\n## NN Vision: Second\n  slug:: second\n', 'utf-8')
+    await writeFile(
+      model,
+      MODEL_FRONTMATTER + MODEL_BODY + '\n## NN Vision: Second\n  slug:: second\n',
+      'utf-8',
+    )
     const third = await regenerateConsole(domain, { open: false })
     expect(third.status).toBe('written')
     expect(launches).toEqual([])
@@ -158,10 +166,16 @@ describe('regenerateConsole with the real shared writer', () => {
   it('writes a model-scoped console at the stable per-model path', async () => {
     const domain = join(sandbox, 'domain')
     await mkdir(join(domain, 'kNNowledge'), { recursive: true })
-    await writeFile(join(domain, 'kNNowledge', 'strategy_NN.md'), MODEL_FRONTMATTER + MODEL_BODY, 'utf-8')
+    await writeFile(
+      join(domain, 'kNNowledge', 'strategy_NN.md'),
+      MODEL_FRONTMATTER + MODEL_BODY,
+      'utf-8',
+    )
     const outcome = await regenerateConsole(domain, { open: false, scope: { model: 'strategy' } })
     expect(outcome.status).toBe('written')
-    expect(outcome.path).toBe(join(domain, 'artifacts', 'strategy_console', 'strategy_console.html'))
+    expect(outcome.path).toBe(
+      join(domain, 'artifacts', 'strategy_console', 'strategy_console.html'),
+    )
   })
 })
 
@@ -172,7 +186,9 @@ describe('buildNextSteps', () => {
     const outcome = writtenOutcome()
     const steps = buildNextSteps('proposal', { console: outcome, changeset })
     const n = steps.notice
-    const order = [changeset, 'regenerated', 'browser tab', 'reply OK'].map((needle) => n.indexOf(needle))
+    const order = [changeset, 'regenerated', 'browser tab', 'reply OK'].map((needle) =>
+      n.indexOf(needle),
+    )
     expect(order.every((i) => i >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(steps.approve).toEqual({ reply: 'OK', tool: 'apply_change', changeset })
@@ -190,7 +206,11 @@ describe('buildNextSteps', () => {
   })
 
   it('apply notice lists the conflicted change ids', () => {
-    const steps = buildNextSteps('apply', { console: writtenOutcome(), changeset, conflicted: ['c-02', 'c-05'] })
+    const steps = buildNextSteps('apply', {
+      console: writtenOutcome(),
+      changeset,
+      conflicted: ['c-02', 'c-05'],
+    })
     expect(steps.notice).toContain('c-02, c-05')
   })
 
@@ -229,7 +249,9 @@ describe('applyWithConsole', () => {
 
   it('leaves conflict and rejected results without a console field', async () => {
     for (const status of ['conflict', 'rejected']) {
-      const payload = await applyWithConsole(sandbox, async () => ({ success: false, status }), { writer: stubWriter })
+      const payload = await applyWithConsole(sandbox, async () => ({ success: false, status }), {
+        writer: stubWriter,
+      })
       expect(payload.console).toBeUndefined()
       expect(payload.next_steps).toBeUndefined()
     }
@@ -239,7 +261,12 @@ describe('applyWithConsole', () => {
     for (const status of ['applied', 'partially_applied']) {
       const payload = await applyWithConsole(
         sandbox,
-        async () => ({ success: true, status, changeset: 'changes/x_changes_NN.md', appliedCount: 2 }),
+        async () => ({
+          success: true,
+          status,
+          changeset: 'changes/x_changes_NN.md',
+          appliedCount: 2,
+        }),
         { writer: stubWriter },
       )
       expect(payload.status).toBe(status)
@@ -255,7 +282,12 @@ describe('applyWithConsole', () => {
     }
     const payload = await applyWithConsole(
       sandbox,
-      async () => ({ success: true, status: 'applied', changeset: 'changes/x_changes_NN.md', appliedCount: 1 }),
+      async () => ({
+        success: true,
+        status: 'applied',
+        changeset: 'changes/x_changes_NN.md',
+        appliedCount: 1,
+      }),
       { writer },
     )
     expect(payload.success).toBe(true)

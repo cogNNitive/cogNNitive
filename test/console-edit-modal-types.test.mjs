@@ -91,7 +91,11 @@ describe('Edit Modal Value Type Safety (S3b P0-2)', () => {
       assert.equal(values[0], '', 'the blank option is first')
       assert.ok(values.includes('legacy'), 'the unknown current value has its own option')
       const extra = [...select.querySelectorAll('option')].find((o) => o.value === 'legacy')
-      assert.equal(extra.getAttribute('data-not-in-options'), 'true', 'marked as not in the options')
+      assert.equal(
+        extra.getAttribute('data-not-in-options'),
+        'true',
+        'marked as not in the options',
+      )
       assert.equal(select.value, 'legacy')
       t.save()
       assert.equal(t.getSaved().proposed, 'legacy')
@@ -190,11 +194,21 @@ describe('Edit Modal Value Type Safety (S3b P0-2)', () => {
 describe('Markdown and reference widgets (S3b groups 10-11)', () => {
   it('a markdown_inline field edits in a textarea and proposes the text verbatim', () => {
     const text = 'line one\n**line** two'
-    const t = mount({ title: 'Edit brief', fieldName: 'brief', type: 'markdown_inline', value: text })
+    const t = mount({
+      title: 'Edit brief',
+      fieldName: 'brief',
+      type: 'markdown_inline',
+      value: text,
+    })
     assert.equal(t.widget().tagName, 'TEXTAREA')
     t.save()
     assert.equal(t.getSaved().proposed, text)
-    const edited = mount({ title: 'Edit brief', fieldName: 'brief', type: 'markdown_inline', value: text })
+    const edited = mount({
+      title: 'Edit brief',
+      fieldName: 'brief',
+      type: 'markdown_inline',
+      value: text,
+    })
     edited.widget().value = 'changed\n\n# H'
     edited.save()
     assert.equal(edited.getSaved().proposed, 'changed\n\n# H')
@@ -206,23 +220,52 @@ describe('Markdown and reference widgets (S3b groups 10-11)', () => {
       { address: 'villabotijos-today/intro', title: 'Intro' },
       { address: 'villabotijos-today/pepper-mapache', title: 'El mapache fuera de la ley' },
     ]
-    const t = mount({ title: 'Edit sequel', fieldName: 'sequel', type: 'reference', value: 'villabotijos-today/intro', candidates })
+    const t = mount({
+      title: 'Edit sequel',
+      fieldName: 'sequel',
+      type: 'reference',
+      value: 'villabotijos-today/intro',
+      candidates,
+    })
     assert.deepEqual(
       [...t.modal.querySelectorAll('[data-nn-reference-option]')].map((o) => o.textContent),
-      ['Intro - innteresante/intro', 'Intro - villabotijos-today/intro', 'El mapache fuera de la ley - villabotijos-today/pepper-mapache'],
+      [
+        'Intro - innteresante/intro',
+        'Intro - villabotijos-today/intro',
+        'El mapache fuera de la ley - villabotijos-today/pepper-mapache',
+      ],
     )
     t.save()
-    assert.equal(t.getSaved().proposed, 'villabotijos-today/intro', 'an unchanged value proposes the original address')
-    const changed = mount({ title: 'Edit sequel', fieldName: 'sequel', type: 'reference', value: 'villabotijos-today/intro', candidates })
+    assert.equal(
+      t.getSaved().proposed,
+      'villabotijos-today/intro',
+      'an unchanged value proposes the original address',
+    )
+    const changed = mount({
+      title: 'Edit sequel',
+      fieldName: 'sequel',
+      type: 'reference',
+      value: 'villabotijos-today/intro',
+      candidates,
+    })
     changed.modal.querySelector('.nn-edit-reference input').value = 'innteresante/intro'
     changed.save()
-    assert.equal(changed.getSaved().proposed, 'innteresante/intro', 'the selected address is what is stored')
-    const blank = mount({ title: 'Edit sequel', fieldName: 'sequel', type: 'reference', value: 'villabotijos-today/intro', candidates })
+    assert.equal(
+      changed.getSaved().proposed,
+      'innteresante/intro',
+      'the selected address is what is stored',
+    )
+    const blank = mount({
+      title: 'Edit sequel',
+      fieldName: 'sequel',
+      type: 'reference',
+      value: 'villabotijos-today/intro',
+      candidates,
+    })
     blank.modal.querySelector('.nn-edit-reference input').value = ''
     blank.save()
     assert.equal(blank.getSaved().proposed, '', 'a blank value clears the reference')
   })
-
 
   it('a reference only accepts an address among the candidates', () => {
     const candidates = [
@@ -230,7 +273,13 @@ describe('Markdown and reference widgets (S3b groups 10-11)', () => {
       { address: 'villabotijos-today/intro', title: 'Intro' },
     ]
     const typed = (text) => {
-      const t = mount({ title: 'Edit sequel', fieldName: 'sequel', type: 'reference', value: 'villabotijos-today/intro', candidates })
+      const t = mount({
+        title: 'Edit sequel',
+        fieldName: 'sequel',
+        type: 'reference',
+        value: 'villabotijos-today/intro',
+        candidates,
+      })
       t.modal.querySelector('.nn-edit-reference input').value = text
       t.save()
       return t

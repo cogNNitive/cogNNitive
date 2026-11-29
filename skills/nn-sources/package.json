@@ -10,6 +10,7 @@
     "test:promotion": "pwsh -ExecutionPolicy Bypass -File test/test-promotion-e2e.ps1"
   },
   "dependencies": {
+    "cognnitive": "file:../..",
     "mammoth": "^1.13.0",
     "minimist": "^1.2.8",
     "pdf-parse": "^1.1.4",

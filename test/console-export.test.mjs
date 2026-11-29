@@ -9,7 +9,11 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { consoleHtml, consoleBundle, consoleMembers } from './helpers/console-artifacts.mjs'
 import { runExportConsole } from '../scripts/export-console.mjs'
-import { checkConsoleFixtureFreshness, REGEN_COMMAND, withoutStamps } from '../scripts/lib/console-fixture-freshness.js'
+import {
+  checkConsoleFixtureFreshness,
+  REGEN_COMMAND,
+  withoutStamps,
+} from '../scripts/lib/console-fixture-freshness.js'
 import { CONSOLE_SIZE_BUDGET } from '../scripts/console-views.mjs'
 import { JSDOM } from 'jsdom'
 import {
@@ -34,10 +38,14 @@ const scriptPath = resolve(here, '..', 'scripts', 'export-console.mjs')
 async function runCli(args, opts = {}) {
   if (opts.env || opts.subprocess) {
     try {
-      const { stdout, stderr } = await execFileAsync(process.execPath, [scriptPath, ...args, '--no-open'], {
-        cwd: opts.cwd || process.cwd(),
-        env: { ...process.env, ...opts.env },
-      })
+      const { stdout, stderr } = await execFileAsync(
+        process.execPath,
+        [scriptPath, ...args, '--no-open'],
+        {
+          cwd: opts.cwd || process.cwd(),
+          env: { ...process.env, ...opts.env },
+        },
+      )
       return { code: 0, stdout, stderr }
     } catch (err) {
       return {
@@ -89,7 +97,12 @@ level: 3
   })
 
   const consoleSrc = resolve(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console')
-  const ASSETS = ['artifact_shell.html', 'nn-console.bundle.js', 'console-payload.generated.cjs', 'nn-ui.css']
+  const ASSETS = [
+    'artifact_shell.html',
+    'nn-console.bundle.js',
+    'console-payload.generated.cjs',
+    'nn-ui.css',
+  ]
   /**
    * A console asset folder holding the repo files (so a test can edit a copy of the
    * stylesheet), optionally dropping the current shell name or adding the legacy one.
@@ -114,13 +127,24 @@ level: 3
     assert.equal(existsSync(consoleBundle(tempDir, 'business_V_1-0-0')), false, 'no sibling bundle')
 
     const htmlContent = await readFile(htmlPath, 'utf-8')
-    assert.equal(/<script[^>]*\ssrc=/.test(htmlContent), false, 'self-contained: no external script')
+    assert.equal(
+      /<script[^>]*\ssrc=/.test(htmlContent),
+      false,
+      'self-contained: no external script',
+    )
     assert.ok(htmlContent.includes('single-file console runtime'), 'bundle inlined')
     assert.match(htmlContent, /<style>[\s\S]*--nn-bg[\s\S]*<\/style>/, 'css inlined')
     assert.match(htmlContent, /<script type="application\/json" id="nn-config">/)
     assert.match(htmlContent, /<script type="application\/json" id="nn-schema">/)
-    assert.ok(htmlContent.includes(`<script type="${CONSOLE_MODEL_SLOT_TYPE}" id="nn-model">`), 'compressed model slot')
-    assert.match(htmlContent, /<script type="application\/json" id="nn-drafts">\s*\{\}\s*<\/script>/, 'empty drafts slot')
+    assert.ok(
+      htmlContent.includes(`<script type="${CONSOLE_MODEL_SLOT_TYPE}" id="nn-model">`),
+      'compressed model slot',
+    )
+    assert.match(
+      htmlContent,
+      /<script type="application\/json" id="nn-drafts">\s*\{\}\s*<\/script>/,
+      'empty drafts slot',
+    )
     assert.match(htmlContent, /id="nn-tab-review"/)
   })
 
@@ -181,12 +205,20 @@ level: 3
     const tabsNav = doc.getElementById('nn-view-tabs')
     assert.ok(tabsNav)
     const reviewTabBtn = tabsNav.querySelector('[data-tab="review"]')
-    assert.equal(reviewTabBtn, null, 'Review is reached from the floating review dock, not the tab strip')
+    assert.equal(
+      reviewTabBtn,
+      null,
+      'Review is reached from the floating review dock, not the tab strip',
+    )
   })
 
   it('contains no fallbackBuildPayload symbol in export-console.mjs source', async () => {
     const src = await readFile(scriptPath, 'utf-8')
-    assert.equal(src.includes('fallbackBuildPayload'), false, 'fallbackBuildPayload must be completely removed')
+    assert.equal(
+      src.includes('fallbackBuildPayload'),
+      false,
+      'fallbackBuildPayload must be completely removed',
+    )
   })
 
   it('escapes < character in slot output without literal <', async () => {
@@ -216,7 +248,10 @@ level: 3
     const slotBody = slotTextOf(htmlContent, 'nn-model')
     assert.ok(slotBody)
     assert.match(slotBody, /^[A-Za-z0-9+/=\s]+$/, 'the slot body is base64')
-    assert.ok(JSON.stringify(modelOf(htmlContent)).includes('</script>'), 'the decoded model keeps the markup as text')
+    assert.ok(
+      JSON.stringify(modelOf(htmlContent)).includes('</script>'),
+      'the decoded model keeps the markup as text',
+    )
   })
 
   it('ignores any feedback-ledger.jsonl: a domain with one exports the same bytes', async () => {
@@ -260,7 +295,11 @@ level: 3
     // Write a source file
     const sourcesDir = join(tempDir, 'sources')
     await mkdir(sourcesDir, { recursive: true })
-    await writeFile(join(sourcesDir, 'brief.md'), '# Project Brief\n\n## Overview\nEnterprise context\n', 'utf8')
+    await writeFile(
+      join(sourcesDir, 'brief.md'),
+      '# Project Brief\n\n## Overview\nEnterprise context\n',
+      'utf8',
+    )
 
     const citedModel = `---
 title: "Cited Model"
@@ -296,7 +335,10 @@ level: 3
         env: { INNFO_CONSOLE_DIR: emptyConsoleDir },
       })
       assert.notEqual(res.code, 0, 'CLI should exit with non-zero when mirror missing')
-      assert.ok(res.stderr.includes('console-payload.generated.cjs') || res.stdout.includes('console-payload.generated.cjs'))
+      assert.ok(
+        res.stderr.includes('console-payload.generated.cjs') ||
+          res.stdout.includes('console-payload.generated.cjs'),
+      )
     } finally {
       await rm(emptyConsoleDir, { recursive: true, force: true })
     }
@@ -308,7 +350,10 @@ level: 3
       const repoConsoleDir = resolve(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console')
       const shellContent = await readFile(join(repoConsoleDir, 'artifact_shell.html'), 'utf-8')
       const bundleContent = await readFile(join(repoConsoleDir, 'nn-console.bundle.js'), 'utf-8')
-      const mirrorContent = await readFile(join(repoConsoleDir, 'console-payload.generated.cjs'), 'utf-8')
+      const mirrorContent = await readFile(
+        join(repoConsoleDir, 'console-payload.generated.cjs'),
+        'utf-8',
+      )
       const cssContent = await readFile(join(repoConsoleDir, 'nn-ui.css'), 'utf-8')
 
       await writeFile(join(standaloneDir, 'artifact_shell.html'), shellContent, 'utf-8')
@@ -329,12 +374,25 @@ level: 3
   })
 
   it('never lists a seeded sidecar or staging file as a model; a cogNNitive document is knowledge', async () => {
-    const doc = (parent) => `---\ntitle: "X"\nlevel: 3\nparent_spec:\n  name: "${parent}"\n---\n\n# NN Item\n`
+    const doc = (parent) =>
+      `---\ntitle: "X"\nlevel: 3\nparent_spec:\n  name: "${parent}"\n---\n\n# NN Item\n`
     await mkdir(join(tempDir, 'sources', 'import'), { recursive: true })
     await mkdir(join(tempDir, 'staging'), { recursive: true })
-    await writeFile(join(tempDir, 'sources', 'import', 'report.pdf_sidecar_NN.md'), doc('sidecar'), 'utf-8')
-    await writeFile(join(tempDir, 'sources', 'import', 'prices.csv_sidecar_NN.md'), doc('business_V_0-2-0'), 'utf-8')
-    await writeFile(join(tempDir, 'staging', 'Draft_business_NN.md'), doc('business_V_0-2-0'), 'utf-8')
+    await writeFile(
+      join(tempDir, 'sources', 'import', 'report.pdf_sidecar_NN.md'),
+      doc('sidecar'),
+      'utf-8',
+    )
+    await writeFile(
+      join(tempDir, 'sources', 'import', 'prices.csv_sidecar_NN.md'),
+      doc('business_V_0-2-0'),
+      'utf-8',
+    )
+    await writeFile(
+      join(tempDir, 'staging', 'Draft_business_NN.md'),
+      doc('business_V_0-2-0'),
+      'utf-8',
+    )
     await writeFile(join(tempDir, 'Acme_cogNNitive_NN.md'), doc('cogNNitive'), 'utf-8')
 
     const res = await runCli([tempDir, '--list'])
@@ -361,7 +419,11 @@ level: 3
   slug:: example
   name:: "Example"
 `
-    await writeFile(join(tempDir, 'models', 'parent_test_V_1-0-0_NN.md'), modelWithParentSpec, 'utf-8')
+    await writeFile(
+      join(tempDir, 'models', 'parent_test_V_1-0-0_NN.md'),
+      modelWithParentSpec,
+      'utf-8',
+    )
     const res = await runCli([tempDir, '--all'])
     assert.equal(res.code, 0)
     assert.ok(res.stderr.includes('WARNING: [export-console] Schema resolution for parent_spec'))
@@ -410,10 +472,18 @@ level: 3
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const second = await runCli([tempDir, '--domain'])
       assert.equal(second.code, 0)
-      assert.equal(second.stderr.match(/leftover from an earlier export/g)?.length, 1, 'warned once')
+      assert.equal(
+        second.stderr.match(/leftover from an earlier export/g)?.length,
+        1,
+        'warned once',
+      )
       assert.match(second.stderr, /nn-console\.bundle\.js and nn-ui\.css/)
       assert.match(second.stderr, /not removed/)
-      assert.deepEqual((await rootFiles()).sort(), ['domaiNN_console.html', 'nn-console.bundle.js', 'nn-ui.css'])
+      assert.deepEqual((await rootFiles()).sort(), [
+        'domaiNN_console.html',
+        'nn-console.bundle.js',
+        'nn-ui.css',
+      ])
       assert.equal(await readFile(join(tempDir, 'nn-console.bundle.js'), 'utf-8'), '// old sibling')
       assert.equal(await readFile(join(tempDir, 'nn-ui.css'), 'utf-8'), '/* old css */')
     })
@@ -440,18 +510,29 @@ level: 3
 
     it('lists every view in the header and tags its script', async () => {
       await addView('pipeline')
-      await addView('console-view-timeline', PIPELINE.replace('Pipeline', 'Timeline'), metricsViews())
+      await addView(
+        'console-view-timeline',
+        PIPELINE.replace('Pipeline', 'Timeline'),
+        metricsViews(),
+      )
       await writeFile(join(tempDir, 'models', 'm_V_1-0-0_NN.md'), METRICS_MODEL, 'utf-8')
       const res = await runCli([tempDir, '--domain'])
       assert.equal(res.code, 0, res.stderr)
       const html = await readFile(domainFile(), 'utf-8')
       const header = html.match(/<!-- nn-views[\s\S]*?-->/)[0]
-      assert.match(header, /^pipeline domaiNN domaiNN:consoles\/views\/pipeline\.js sha256:[0-9a-f]{12}$/m)
+      assert.match(
+        header,
+        /^pipeline domaiNN domaiNN:consoles\/views\/pipeline\.js sha256:[0-9a-f]{12}$/m,
+      )
       assert.match(
         header,
         /^timeline bluepriNNt bluepriNNt:metrics\/assets\/console-view-timeline\.js sha256:[0-9a-f]{12}$/m,
       )
-      assert.ok(html.includes('data-nn-view="pipeline" data-nn-view-source="domaiNN:consoles/views/pipeline.js"'))
+      assert.ok(
+        html.includes(
+          'data-nn-view="pipeline" data-nn-view-source="domaiNN:consoles/views/pipeline.js"',
+        ),
+      )
       assert.ok(html.includes('data-nn-view="timeline"'))
     })
 
@@ -496,7 +577,11 @@ scenarioMonths:: 12
       const slot = modelOf(html)
       const summary = slot.meta.models.find((s) => s.blueprint === 'metrics')
       assert.ok(summary, JSON.stringify(slot.meta.models))
-      assert.equal(summary.projection, undefined, 'projection is view-derived, not exporter-derived')
+      assert.equal(
+        summary.projection,
+        undefined,
+        'projection is view-derived, not exporter-derived',
+      )
       assert.match(summary.sha256, /^[0-9a-f]{64}$/, 'meta.models entry carries the model sha256')
     })
 
@@ -558,10 +643,17 @@ scenarioMonths:: 12
       assert.ok(tabs.includes('timeline'), JSON.stringify(tabs))
       assert.equal(tabs.includes('canonical'), false)
       assert.equal(tabs.includes('studio'), false)
-      assert.equal(tabs.includes('review'), false, 'Changes lives in the review dock, not the tab strip')
+      assert.equal(
+        tabs.includes('review'),
+        false,
+        'Changes lives in the review dock, not the tab strip',
+      )
       doc.querySelector('#nn-view-tabs [data-tab="timeline"]').click()
       const panel = doc.getElementById('nn-tab-timeline')
-      assert.ok(panel.querySelector('.nn-timeline-table'), 'timeline grid rendered into its own panel')
+      assert.ok(
+        panel.querySelector('.nn-timeline-table'),
+        'timeline grid rendered into its own panel',
+      )
       assert.equal(doc.getElementById('nn-timeline-grid'), null, 'no global timeline host id')
     })
 
@@ -587,13 +679,22 @@ scenarioMonths:: 12
       await pageBooted(dom)
       const doc = dom.window.document
       const tabs = [...doc.querySelectorAll('#nn-view-tabs [data-tab]')].map((b) => b.dataset.tab)
-      assert.ok(tabs.indexOf('pipeline') >= 0 && tabs.indexOf('other') > tabs.indexOf('pipeline'), 'tabs come from the registry, ordered')
-      assert.ok(tabs.indexOf('explorer') < tabs.indexOf('pipeline'), 'core tabs precede domain custom tabs')
+      assert.ok(
+        tabs.indexOf('pipeline') >= 0 && tabs.indexOf('other') > tabs.indexOf('pipeline'),
+        'tabs come from the registry, ordered',
+      )
+      assert.ok(
+        tabs.indexOf('explorer') < tabs.indexOf('pipeline'),
+        'core tabs precede domain custom tabs',
+      )
       assert.equal(doc.getElementById('nn-view-errors'), null, 'no registration errors')
       // The whole-domaiNN console lands on Domain (maintainer decision, 2026-11-24).
       assert.equal(doc.querySelector('#nn-view-tabs .nn-view-tab.active').dataset.tab, 'domain')
       doc.querySelector('#nn-view-tabs [data-tab="pipeline"]').click()
-      assert.match(doc.getElementById('nn-tab-pipeline').textContent, /pipeline mounted with 2 elements/)
+      assert.match(
+        doc.getElementById('nn-tab-pipeline').textContent,
+        /pipeline mounted with 2 elements/,
+      )
     })
 
     it('fails before writing when a view is not a classic script', async () => {
@@ -602,7 +703,11 @@ scenarioMonths:: 12
       assert.notEqual(res.code, 0)
       assert.match(res.stderr, /domaiNN:consoles\/views\/esm\.js.*ES module syntax/)
       assert.equal(existsSync(domainFile()), false)
-      assert.equal(existsSync(join(tempDir, 'artifacts')), false, 'no per-model console is written either')
+      assert.equal(
+        existsSync(join(tempDir, 'artifacts')),
+        false,
+        'no per-model console is written either',
+      )
     })
 
     it('fails naming both sources when a bluepriNNt and a domaiNN view share an id', async () => {
@@ -619,13 +724,22 @@ scenarioMonths:: 12
 
     describe('validates everything before the first write', () => {
       const consoleSrc = resolve(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console')
-      const ASSETS = ['artifact_shell.html', 'nn-console.bundle.js', 'console-payload.generated.cjs', 'nn-ui.css']
+      const ASSETS = [
+        'artifact_shell.html',
+        'nn-console.bundle.js',
+        'console-payload.generated.cjs',
+        'nn-ui.css',
+      ]
       const assetsWith = async (name, { shell = (s) => s, omit = [] } = {}) => {
         const dir = join(tempDir, name)
         await mkdir(dir, { recursive: true })
         for (const file of ASSETS.filter((f) => !omit.includes(f))) {
           const text = await readFile(join(consoleSrc, file), 'utf-8')
-          await writeFile(join(dir, file), file === 'artifact_shell.html' ? shell(text) : text, 'utf-8')
+          await writeFile(
+            join(dir, file),
+            file === 'artifact_shell.html' ? shell(text) : text,
+            'utf-8',
+          )
         }
         return { INNFO_CONSOLE_DIR: dir }
       }
@@ -635,7 +749,9 @@ scenarioMonths:: 12
       }
 
       it('rejects a shell without the stylesheet link', async () => {
-        const env = await assetsWith('no-css', { shell: (s) => s.replace(/<link rel="stylesheet" href="\.\/nn-ui\.css" ?\/>/, '') })
+        const env = await assetsWith('no-css', {
+          shell: (s) => s.replace(/<link rel="stylesheet" href="\.\/nn-ui\.css" ?\/>/, ''),
+        })
         const res = await runCli([tempDir, '--domain'], { env })
         assert.notEqual(res.code, 0)
         assert.match(res.stderr, /stylesheet link/)
@@ -643,7 +759,9 @@ scenarioMonths:: 12
       })
 
       it('rejects a shell without the viewport meta', async () => {
-        const env = await assetsWith('no-meta', { shell: (s) => s.replace(/<meta name="viewport"[^>]*>/, '') })
+        const env = await assetsWith('no-meta', {
+          shell: (s) => s.replace(/<meta name="viewport"[^>]*>/, ''),
+        })
         const res = await runCli([tempDir, '--domain'], { env })
         assert.notEqual(res.code, 0)
         assert.match(res.stderr, /viewport meta/)
@@ -651,7 +769,9 @@ scenarioMonths:: 12
       })
 
       it('rejects a shell without the nn:console-shell block', async () => {
-        const env = await assetsWith('no-block', { shell: (s) => s.replace('<!-- nn:console-shell:end -->', '') })
+        const env = await assetsWith('no-block', {
+          shell: (s) => s.replace('<!-- nn:console-shell:end -->', ''),
+        })
         const res = await runCli([tempDir, '--domain'], { env })
         assert.notEqual(res.code, 0)
         assert.match(res.stderr, /bundle script tags/)
@@ -689,7 +809,10 @@ scenarioMonths:: 12
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const second = await readFile(domainFile(), 'utf-8')
       assert.equal(stripStamp(second), stripStamp(first))
-      assert.ok(withDecodedModel(first).includes('"generated"'), 'the stamp convention is still present')
+      assert.ok(
+        withDecodedModel(first).includes('"generated"'),
+        'the stamp convention is still present',
+      )
     })
   })
 
@@ -751,7 +874,9 @@ scenarioMonths:: 12
         'each model is identified by its repository-relative path',
       )
       assert.deepEqual(
-        [...new Set(slot.elements.map((el) => el.modelFile))].filter((p) => p.endsWith('dup_V_1-0-0_NN.md')).sort(),
+        [...new Set(slot.elements.map((el) => el.modelFile))]
+          .filter((p) => p.endsWith('dup_V_1-0-0_NN.md'))
+          .sort(),
         ['a/dup_V_1-0-0_NN.md', 'b/dup_V_1-0-0_NN.md'],
         'each element names its model by the same path',
       )
@@ -762,25 +887,39 @@ scenarioMonths:: 12
 
       const stale = await runCli([tempDir, '--stale'])
       assert.equal(stale.code, 0, stale.stderr)
-      assert.match(stale.stdout, /All models are fresh/, 'nothing is stale when only the names collide')
+      assert.match(
+        stale.stdout,
+        /All models are fresh/,
+        'nothing is stale when only the names collide',
+      )
     })
 
     it('still resolves a console whose entry carries the bare file name', async () => {
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const file = join(tempDir, 'domaiNN_console.html')
       const html = await readFile(file, 'utf-8')
-      assert.ok(withDecodedModel(html).includes('"filePath":"models/business_V_1-0-0_NN.md"'), 'the payload names the model by path')
+      assert.ok(
+        withDecodedModel(html).includes('"filePath":"models/business_V_1-0-0_NN.md"'),
+        'the payload names the model by path',
+      )
 
       // A console exported before the change (or a hand-written fixture) carries the bare name.
       const legacy = rewriteModelText(html, (json) =>
-        json.replace('"filePath":"models/business_V_1-0-0_NN.md"', '"filePath":"business_V_1-0-0_NN.md"'),
+        json.replace(
+          '"filePath":"models/business_V_1-0-0_NN.md"',
+          '"filePath":"business_V_1-0-0_NN.md"',
+        ),
       )
       assert.notEqual(legacy, html, 'the entry was rewritten to the bare file name')
       await writeFile(file, legacy, 'utf-8')
 
       const status = await runCli([tempDir, '--status'])
       assert.equal(status.code, 0)
-      assert.match(status.stdout, /models\/business_V_1-0-0_NN\.md \[fresh\]/, 'the basename form still resolves')
+      assert.match(
+        status.stdout,
+        /models\/business_V_1-0-0_NN\.md \[fresh\]/,
+        'the basename form still resolves',
+      )
       assert.match(status.stdout, /Domain console: .* \[fresh\]/)
     })
   })
@@ -808,16 +947,27 @@ scenarioMonths:: 12
       assert.equal(res.code, 0, res.stderr)
       assert.doesNotMatch(res.stdout, /All models are fresh/)
       assert.match(res.stdout, /Exported 1 console artifact\(s\)/)
-      assert.match(await readFile(domainFile(), 'utf-8'), /pipeline v2/, 'the console was rewritten')
+      assert.match(
+        await readFile(domainFile(), 'utf-8'),
+        /pipeline v2/,
+        'the console was rewritten',
+      )
     })
 
     it('re-exports the console with --stale when only the stylesheet changed', async () => {
       const env = await assetDir('stale-css')
       assert.equal((await runCli([tempDir, '--domain'], { env })).code, 0)
-      assert.match((await runCli([tempDir, '--status'], { env })).stdout, /Domain console: .* \[fresh\]/)
+      assert.match(
+        (await runCli([tempDir, '--status'], { env })).stdout,
+        /Domain console: .* \[fresh\]/,
+      )
 
       const cssPath = join(tempDir, 'stale-css', 'nn-ui.css')
-      await writeFile(cssPath, `${await readFile(cssPath, 'utf-8')}\n.nn-mark-43 { color: #123456; }\n`, 'utf-8')
+      await writeFile(
+        cssPath,
+        `${await readFile(cssPath, 'utf-8')}\n.nn-mark-43 { color: #123456; }\n`,
+        'utf-8',
+      )
       const res = await runCli([tempDir, '--stale'], { env })
       assert.equal(res.code, 0, res.stderr)
       assert.doesNotMatch(res.stdout, /All models are fresh/)
@@ -860,7 +1010,11 @@ scenarioMonths:: 12
       await addChangeset()
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const modelPath = join(tempDir, 'models', 'business_V_1-0-0_NN.md')
-      await writeFile(modelPath, `${await readFile(modelPath, 'utf-8')}\n  extra:: value\n`, 'utf-8')
+      await writeFile(
+        modelPath,
+        `${await readFile(modelPath, 'utf-8')}\n  extra:: value\n`,
+        'utf-8',
+      )
 
       assert.match(
         (await runCli([tempDir, '--status'])).stdout,
@@ -874,8 +1028,7 @@ scenarioMonths:: 12
 
   describe('Changes collection in the domain payload', () => {
     const domainFile = () => join(tempDir, 'domaiNN_console.html')
-    const modelSlot = async () =>
-      modelOf(await readFile(domainFile(), 'utf-8'))
+    const modelSlot = async () => modelOf(await readFile(domainFile(), 'utf-8'))
 
     const changeset = (status, title) =>
       `---\nspec_version: "V_0-4-0"\nlevel: 3\nparent_spec:\n  name: changes\n  url: "https://example.test/changes/spec_NN.md"\nblueprint_version: "V_0-2-0"\nstatus: ${status}\ntitle: "${title}"\n---\n\n# NN Change\n\n## NN Change: c-01\nop:: comment\ntarget:: Business Model@enterprise&tagline\nnotes:: "note"\nevidence:: sources/brief.md@## Overview\n`
@@ -886,8 +1039,16 @@ scenarioMonths:: 12
       assert.deepEqual((await modelSlot()).changes, [])
 
       await mkdir(join(tempDir, 'changes'), { recursive: true })
-      await writeFile(join(tempDir, 'changes', 'a_reviewer_1_changes_NN.md'), changeset('proposed', 'A'), 'utf-8')
-      await writeFile(join(tempDir, 'changes', 'b_reviewer_2_changes_NN.md'), changeset('applied', 'B'), 'utf-8')
+      await writeFile(
+        join(tempDir, 'changes', 'a_reviewer_1_changes_NN.md'),
+        changeset('proposed', 'A'),
+        'utf-8',
+      )
+      await writeFile(
+        join(tempDir, 'changes', 'b_reviewer_2_changes_NN.md'),
+        changeset('applied', 'B'),
+        'utf-8',
+      )
 
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const model = await modelSlot()
@@ -902,8 +1063,7 @@ scenarioMonths:: 12
 
   describe('D14 remainder: every model, history, source index, embed threshold, size budget', () => {
     const domainFile = () => join(tempDir, 'domaiNN_console.html')
-    const modelSlot = async () =>
-      modelOf(await readFile(domainFile(), 'utf-8'))
+    const modelSlot = async () => modelOf(await readFile(domainFile(), 'utf-8'))
 
     it('embeds every model of the domaiNN in the domain payload', async () => {
       await writeFile(
@@ -961,7 +1121,13 @@ scenarioMonths:: 12
       const slot = await modelSlot()
       assert.deepEqual(
         slot.meta.models.map((m) => m.filePath).sort(),
-        ['<changes>', 'artifacts_NN.md', 'models/business_V_1-0-0_NN.md', 'procedures_NN.md', 'sources_NN.md'],
+        [
+          '<changes>',
+          'artifacts_NN.md',
+          'models/business_V_1-0-0_NN.md',
+          'procedures_NN.md',
+          'sources_NN.md',
+        ],
         'the allowlisted catalogs join the model set; the changes collection is a model while the entrypoint and the changeset document stay out',
       )
       assert.ok(
@@ -989,7 +1155,10 @@ scenarioMonths:: 12
       const slot = await modelSlot()
       const el = slot.elements.find((e) => e.slug === 'enterprise')
       assert.ok(el, 'the enterprise element is embedded')
-      assert.ok(Array.isArray(el.history) && el.history.length >= 1, 'history is embedded on the element')
+      assert.ok(
+        Array.isArray(el.history) && el.history.length >= 1,
+        'history is embedded on the element',
+      )
       assert.equal(el.history[0].op, 'comment')
       assert.equal(el.history[0].notes, 'a note')
       assert.equal(
@@ -1001,7 +1170,11 @@ scenarioMonths:: 12
 
     it('embeds the per-element source index and the model file-level source', async () => {
       await mkdir(join(tempDir, 'sources'), { recursive: true })
-      await writeFile(join(tempDir, 'sources', 'brief.md'), '# Brief\n\n## Overview\nEnterprise context\n', 'utf8')
+      await writeFile(
+        join(tempDir, 'sources', 'brief.md'),
+        '# Brief\n\n## Overview\nEnterprise context\n',
+        'utf8',
+      )
       await writeFile(
         join(tempDir, 'models', 'cited_V_1-0-0_NN.md'),
         `---\ntitle: "Cited"\nknowledge_version: "V_1-0-0"\nlevel: 3\n---\n\n# NN Concept\n## NN Concept: Enterprise Plan\n  slug:: enterprise-plan\n  sources:: "sources/brief.md#overview"\n\n  Details.\n`,
@@ -1010,17 +1183,28 @@ scenarioMonths:: 12
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const slot = await modelSlot()
       const el = slot.elements.find((e) => e.slug === 'enterprise-plan')
-      assert.ok(el && el.citations && Array.isArray(el.citations.sources), 'source index embedded on the element')
+      assert.ok(
+        el && el.citations && Array.isArray(el.citations.sources),
+        'source index embedded on the element',
+      )
       assert.equal(el.citations.sources[0].path, 'sources/brief.md')
       assert.ok(el.citations.sources[0].excerpt.includes('Enterprise context'))
       const cited = slot.meta.models.find((m) => m.filePath === 'models/cited_V_1-0-0_NN.md')
-      assert.deepEqual(cited.sources, ['kNNowledge/cited_V_1-0-0_NN.md'], 'the model file-level source is embedded')
+      assert.deepEqual(
+        cited.sources,
+        ['kNNowledge/cited_V_1-0-0_NN.md'],
+        'the model file-level source is embedded',
+      )
     })
 
     it('links a source above the excerpt threshold instead of embedding its full body', async () => {
       await mkdir(join(tempDir, 'sources'), { recursive: true })
       const longBody = 'A'.repeat(1200)
-      await writeFile(join(tempDir, 'sources', 'long.md'), `# Long\n\n## Section\n${longBody}\n`, 'utf8')
+      await writeFile(
+        join(tempDir, 'sources', 'long.md'),
+        `# Long\n\n## Section\n${longBody}\n`,
+        'utf8',
+      )
       await writeFile(
         join(tempDir, 'models', 'longref_V_1-0-0_NN.md'),
         `---\ntitle: "LongRef"\nknowledge_version: "V_1-0-0"\nlevel: 3\n---\n\n# NN Concept\n## NN Concept: Big\n  slug:: big\n  sources:: "sources/long.md#section"\n`,
@@ -1039,7 +1223,11 @@ scenarioMonths:: 12
     it('fails an oversized export through the size budget and writes no artifact', async () => {
       const viewsDir = join(tempDir, 'consoles', 'views')
       await mkdir(viewsDir, { recursive: true })
-      await writeFile(join(viewsDir, 'huge.js'), `/* ${'x'.repeat(CONSOLE_SIZE_BUDGET.failBytes + 1_000_000)} */\n`, 'utf-8')
+      await writeFile(
+        join(viewsDir, 'huge.js'),
+        `/* ${'x'.repeat(CONSOLE_SIZE_BUDGET.failBytes + 1_000_000)} */\n`,
+        'utf-8',
+      )
       const res = await runCli([tempDir, '--domain'])
       assert.notEqual(res.code, 0, 'an oversized export must fail')
       assert.match(res.stderr, new RegExp(`larger than ${CONSOLE_SIZE_BUDGET.failBytes} B`))
@@ -1047,9 +1235,6 @@ scenarioMonths:: 12
     })
   })
 })
-
-
-
 
 describe('domain console schema slot carries marker and matrix definitions (S3b P1-11)', () => {
   let root
@@ -1147,16 +1332,34 @@ parent_spec:
     root = await mkdtemp(join(tmpdir(), 'nn-shadowed-procs-'))
     const specs = join(root, 'specs', 'bluepriNNts')
     for (const [name, procs] of [
-      ['alpha', [{ id: 'check', name: 'Alpha check', path: 'procedures/check_alpha_NN.md' }, { id: 'only-alpha', name: 'Only alpha', path: 'procedures/only_alpha_NN.md' }]],
+      [
+        'alpha',
+        [
+          { id: 'check', name: 'Alpha check', path: 'procedures/check_alpha_NN.md' },
+          { id: 'only-alpha', name: 'Only alpha', path: 'procedures/only_alpha_NN.md' },
+        ],
+      ],
       ['beta', [{ id: 'check', name: 'Beta check', path: 'procedures/check_beta_NN.md' }]],
     ]) {
       await mkdir(join(specs, name), { recursive: true })
       await writeFile(join(specs, name, 'spec_NN.md'), blueprint(name, procs), 'utf-8')
     }
     await mkdir(join(root, 'models'), { recursive: true })
-    await writeFile(join(root, 'models', 'a1_alpha_V_1-0-0_NN.md'), model('alpha_V_0-1-0', 'A1'), 'utf-8')
-    await writeFile(join(root, 'models', 'a2_alpha_V_1-0-0_NN.md'), model('alpha_V_0-1-0', 'A2'), 'utf-8')
-    await writeFile(join(root, 'models', 'b1_beta_V_1-0-0_NN.md'), model('beta_V_0-1-0', 'B1'), 'utf-8')
+    await writeFile(
+      join(root, 'models', 'a1_alpha_V_1-0-0_NN.md'),
+      model('alpha_V_0-1-0', 'A1'),
+      'utf-8',
+    )
+    await writeFile(
+      join(root, 'models', 'a2_alpha_V_1-0-0_NN.md'),
+      model('alpha_V_0-1-0', 'A2'),
+      'utf-8',
+    )
+    await writeFile(
+      join(root, 'models', 'b1_beta_V_1-0-0_NN.md'),
+      model('beta_V_0-1-0', 'B1'),
+      'utf-8',
+    )
   })
   after(() => rm(root, { recursive: true, force: true }))
 
@@ -1179,9 +1382,14 @@ parent_spec:
     const res = await runCli([root, '--domain'])
     assert.equal(res.code, 0, res.stderr)
     const html = await readFile(join(root, 'domaiNN_console.html'), 'utf-8')
-    const procs = JSON.parse(html.match(/<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/)[1]).procedures
+    const procs = JSON.parse(
+      html.match(/<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/)[1],
+    ).procedures
     const only = procs.filter((p) => p.id === 'only-alpha')
-    assert.deepEqual(only.map((p) => p.status), ['selected'])
+    assert.deepEqual(
+      only.map((p) => p.status),
+      ['selected'],
+    )
     assert.equal(procs.filter((p) => p.status === 'selected').length, 2)
     assert.equal(procs.length, 3)
   })
@@ -1243,7 +1451,14 @@ level: 3
   })
 
   it('refuses a flag whose value is missing, naming the flag', async () => {
-    for (const flag of ['--filter', '--template', '--blueprint', '--title', '--new-view', '--view']) {
+    for (const flag of [
+      '--filter',
+      '--template',
+      '--blueprint',
+      '--title',
+      '--new-view',
+      '--view',
+    ]) {
       const res = await runCli([root, flag], { subprocess: true })
       assert.equal(res.code, 2, `${flag}: ${res.stdout}${res.stderr}`)
       assert.ok(res.stderr.includes(flag), `${flag}: the message names the flag`)
@@ -1260,7 +1475,11 @@ level: 3
     const scoped = await runCli([root, 'business'], { subprocess: true })
     assert.equal(scoped.code, 0, scoped.stderr)
     assert.match(scoped.stdout, /Exported 1 console artifact\(s\)/)
-    assert.equal(existsSync(join(root, 'domaiNN_console.html')), false, 'a model scope writes no domain file')
+    assert.equal(
+      existsSync(join(root, 'domaiNN_console.html')),
+      false,
+      'a model scope writes no domain file',
+    )
   })
 })
 
@@ -1316,7 +1535,8 @@ level: 3
 }
 `
 
-  const LEAK_FIELD = /^(cost|costs|budget|budgets|spend|ledger|prompt|image_prompt|prompts|negative_prompt)$/i
+  const LEAK_FIELD =
+    /^(cost|costs|budget|budgets|spend|ledger|prompt|image_prompt|prompts|negative_prompt)$/i
   const LEAK_VALUE = ['$100k', '42 USD', 'a lighthouse at dusk', 'L-77']
   const VIEW_DATA_LEAK = ['SENTINEL-COST', 'SENTINEL-BUDGET', 'SENTINEL-LEDGER', 'SENTINEL-PROMPT']
   const slot = (html, id) => (id === 'nn-model' ? modelOf(html) : JSON.parse(slotTextOf(html, id)))
@@ -1346,7 +1566,11 @@ level: 3
       'the cost concept element is dropped',
     )
     const { probe } = slot(html, 'nn-view-data')
-    assert.deepEqual(Object.keys(probe).sort(), ['keep', 'nested'], 'the facts that are not operating data stay')
+    assert.deepEqual(
+      Object.keys(probe).sort(),
+      ['keep', 'nested'],
+      'the facts that are not operating data stay',
+    )
     assert.deepEqual(probe.nested, {}, 'the nested operating data is dropped')
     for (const value of [...LEAK_VALUE, ...VIEW_DATA_LEAK]) {
       assert.equal(withDecodedModel(html).includes(value), false, `${value} is not in the page`)
@@ -1365,7 +1589,11 @@ level: 3
       'ledger',
     ])
     for (const value of [...LEAK_VALUE, ...VIEW_DATA_LEAK]) {
-      assert.equal(withDecodedModel(plainHtml).includes(value), true, `${value} is exported when nothing marks the page a delivery`)
+      assert.equal(
+        withDecodedModel(plainHtml).includes(value),
+        true,
+        `${value} is exported when nothing marks the page a delivery`,
+      )
     }
 
     const delivery = await writeConsole({
@@ -1390,7 +1618,11 @@ level: 3
       open: false,
     })
     assert.equal(res.status, 'written')
-    assert.equal(res.path, join(staging, `${MODEL_ID}_console.html`), 'the staged copy is the file that was written')
+    assert.equal(
+      res.path,
+      join(staging, `${MODEL_ID}_console.html`),
+      'the staged copy is the file that was written',
+    )
     assertOperatingDataDropped(await readFile(res.path, 'utf-8'))
   })
 
@@ -1465,8 +1697,18 @@ level: 3
     const kept = {
       written: await writeConsole({ rootDir: root, scope: { models: [MODEL_ID] }, open: false }),
       unchanged: await writeConsole({ rootDir: root, scope: { models: [MODEL_ID] }, open: false }),
-      opened: await writeConsole({ rootDir: root, open: true, openCooldownMinutes: 10, launcher: async () => {} }),
-      alreadyOpen: await writeConsole({ rootDir: root, open: true, openCooldownMinutes: 10, launcher: async () => {} }),
+      opened: await writeConsole({
+        rootDir: root,
+        open: true,
+        openCooldownMinutes: 10,
+        launcher: async () => {},
+      }),
+      alreadyOpen: await writeConsole({
+        rootDir: root,
+        open: true,
+        openCooldownMinutes: 10,
+        launcher: async () => {},
+      }),
       openError: await writeConsole({
         rootDir: root,
         scope: { models: [MODEL_ID], outFile: 'probe-open.html' },
@@ -1484,7 +1726,14 @@ level: 3
     // Every path returned what it claims to have done.
     assert.deepEqual(
       Object.fromEntries(Object.entries(kept).map(([path, res]) => [path, res.status])),
-      { written: 'written', unchanged: 'unchanged', opened: 'written', alreadyOpen: 'unchanged', openError: 'written', error: 'error' },
+      {
+        written: 'written',
+        unchanged: 'unchanged',
+        opened: 'written',
+        alreadyOpen: 'unchanged',
+        openError: 'written',
+        error: 'error',
+      },
     )
     assert.equal(kept.opened.opened, true)
     assert.equal(kept.alreadyOpen.alreadyOpen, true)
@@ -1548,7 +1797,11 @@ level: 3
 
     assert.equal(res.exitCode, 0, res.stderr)
     assert.ok(during, 'the injection point ran during the export')
-    assert.deepEqual(during, original, 'no console or process writer is replaced while the export runs')
+    assert.deepEqual(
+      during,
+      original,
+      'no console or process writer is replaced while the export runs',
+    )
     assert.deepEqual(writers(), original, 'and none outlives it')
     assert.match(res.stdout, /✔ domaiNN_console\.html/)
     assert.match(
@@ -1569,7 +1822,11 @@ level: 3
       res.stderr,
       /^WARNING: \[export-console\] nn-console\.bundle\.js and nn-ui\.css .*leftover/m,
     )
-    assert.doesNotMatch(res.stdout, /WARNING: \[export-console\]/, 'warnings never reach the stdout half')
+    assert.doesNotMatch(
+      res.stdout,
+      /WARNING: \[export-console\]/,
+      'warnings never reach the stdout half',
+    )
     assert.deepEqual(writers(), original)
   })
 })
@@ -1596,7 +1853,9 @@ describe('domain console identity is checkout-independent (b18 console-domain-id
 
   /** The `nn-schema` slot of an exported console. */
   const schemaOf = (html) => {
-    const island = html.match(/<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/)
+    const island = html.match(
+      /<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/,
+    )
     assert.ok(island, 'the page carries the schema island')
     return JSON.parse(island[1])
   }
@@ -1760,7 +2019,8 @@ slug:: intake
     const work = schema.concepts.find((c) => c.name === 'Work')
     assert.ok(work, 'the repository blueprint supplied the Work concept')
     assert.ok(
-      Array.isArray(work.fields) && work.fields.some((f) => f.declaredBy?.family === 'procedures-app'),
+      Array.isArray(work.fields) &&
+        work.fields.some((f) => f.declaredBy?.family === 'procedures-app'),
       `Work carries the blueprint's own fields: ${JSON.stringify(work).slice(0, 200)}`,
     )
     assert.deepEqual(
@@ -1847,7 +2107,10 @@ slug:: enterprise
     assert.equal(stale.ok, false, 'a console its domain outgrew is stale')
     assert.match(stale.message, /is stale/, stale.message)
     assert.match(stale.message, /first difference at line \d+/)
-    assert.ok(stale.message.includes(`    ${REGEN_COMMAND}`), `the message names the exact command: ${stale.message}`)
+    assert.ok(
+      stale.message.includes(`    ${REGEN_COMMAND}`),
+      `the message names the exact command: ${stale.message}`,
+    )
 
     // Regenerating is what turns the check green, and nothing else.
     const regen = await runCli([domain, '--domain'])

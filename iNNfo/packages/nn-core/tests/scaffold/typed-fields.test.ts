@@ -11,12 +11,18 @@ import {
 
 const BLUEPRINTS_DIR = join(import.meta.dirname!, '..', '..', '..', '..', 'specs', 'bluepriNNts')
 
-const readBlueprint = (name: string): string => readFileSync(join(BLUEPRINTS_DIR, name, 'spec_NN.md'), 'utf-8')
+const readBlueprint = (name: string): string =>
+  readFileSync(join(BLUEPRINTS_DIR, name, 'spec_NN.md'), 'utf-8')
 const resolveInclude = (ref: { name: string }): string | null =>
   existsSync(join(BLUEPRINTS_DIR, ref.name, 'spec_NN.md')) ? readBlueprint(ref.name) : null
 
 function validateScaffold(name: string, doc: string) {
-  return validateKnowledge(parseKnowledge(doc), parseKnowledge(readBlueprint(name)) as never, null, resolveInclude).errors
+  return validateKnowledge(
+    parseKnowledge(doc),
+    parseKnowledge(readBlueprint(name)) as never,
+    null,
+    resolveInclude,
+  ).errors
 }
 
 /** Full hygiene + schema pass, exactly what the MCP validate tool runs. */
@@ -75,7 +81,9 @@ describe('scaffold: every shipped bluepriNNt yields a self-valid starter documen
     it(`${name}: scaffold only warns about a text concept's placeholder element when no list concept exists`, () => {
       const { composed, doc } = scaffoldFor(name)
       if (composed.errors.length > 0) return
-      const elementWarnings = auditScaffold(name, doc).warnings.filter((w) => w.path.startsWith('elements.'))
+      const elementWarnings = auditScaffold(name, doc).warnings.filter((w) =>
+        w.path.startsWith('elements.'),
+      )
       const hasListConcept = composed.schema.concepts.some((c) => c.type !== 'text')
       if (hasListConcept) expect(elementWarnings).toEqual([])
     })

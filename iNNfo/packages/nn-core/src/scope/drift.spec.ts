@@ -25,7 +25,10 @@ const leaf = (id: string, values: Record<string, JsonValue> = {}) => node(`group
 
 const rowOf = (report: DriftReport, scope: string, key: string): DriftRow => {
   const row = report.rows.find((r) => r.scope === scope && r.key === key)
-  if (!row) throw new Error(`no row for ${scope} / ${key}: ${JSON.stringify(report.rows.map((r) => [r.scope, r.key]))}`)
+  if (!row)
+    throw new Error(
+      `no row for ${scope} / ${key}: ${JSON.stringify(report.rows.map((r) => [r.scope, r.key]))}`,
+    )
   return row
 }
 
@@ -43,7 +46,11 @@ describe('driftReport: deviating units', () => {
   it('counts 5 of 8 units deviating from the baseline of their scope, with the variants', () => {
     const report = driftReport({ floor: null, chains: eightUnits() })
     const row = rowOf(report, 'group', 'volume')
-    expect(row.baseline).toEqual({ present: true, value: 0.4, from: { scope: 'group', doc: 'group.md' } })
+    expect(row.baseline).toEqual({
+      present: true,
+      value: 0.4,
+      from: { scope: 'group', doc: 'group.md' },
+    })
     expect(row.units).toEqual({ total: 8, deviating: 5, uniform: false })
     expect(row.variants).toEqual([
       { value: 0.06, units: 4, from: { scope: 'group/u0', doc: 'group/u0.md' } },
@@ -123,13 +130,17 @@ describe('driftReport: keys, floor and isolate', () => {
 
   it('compares only the requested keys, minus the ignored ones', () => {
     const group = GROUP({ volume: 0.4, title: 'T' })
-    const chains = [{ unit: 'a', nodes: [ROOT, group, leaf('a', { volume: 1, title: 'A', extra: 1 })] }]
+    const chains = [
+      { unit: 'a', nodes: [ROOT, group, leaf('a', { volume: 1, title: 'A', extra: 1 })] },
+    ]
     expect(new Set(driftReport({ floor: null, chains }).rows.map((r) => r.key))).toEqual(
       new Set(['volume', 'title', 'extra']),
     )
-    expect(new Set(driftReport({ floor: null, chains, keys: ['volume', 'title'] }).rows.map((r) => r.key))).toEqual(
-      new Set(['volume', 'title']),
-    )
+    expect(
+      new Set(
+        driftReport({ floor: null, chains, keys: ['volume', 'title'] }).rows.map((r) => r.key),
+      ),
+    ).toEqual(new Set(['volume', 'title']))
     expect(
       new Set(driftReport({ floor: null, chains, ignore: ['title'] }).rows.map((r) => r.key)),
     ).toEqual(new Set(['volume', 'extra']))
@@ -140,7 +151,11 @@ describe('driftReport: keys, floor and isolate', () => {
       { unit: 'a', nodes: [ROOT, leaf('a', { transition: 'fade' })] },
       { unit: 'b', nodes: [ROOT, leaf('b')] },
     ]
-    const row = rowOf(driftReport({ floor: floorOf({ transition: 'none' }), chains }), '', 'transition')
+    const row = rowOf(
+      driftReport({ floor: floorOf({ transition: 'none' }), chains }),
+      '',
+      'transition',
+    )
     expect(row.baseline).toEqual({
       present: true,
       value: 'none',
@@ -161,20 +176,33 @@ describe('driftReport: keys, floor and isolate', () => {
   })
 
   it('skips a union key visibly instead of omitting it', () => {
-    const report = driftReport({ floor: null, chains: eightUnits(), strategies: { volume: 'union' } })
+    const report = driftReport({
+      floor: null,
+      chains: eightUnits(),
+      strategies: { volume: 'union' },
+    })
     expect(report.rows).toEqual([])
     expect(report.skipped).toEqual([{ key: 'volume', reason: 'strategy union is not compared' }])
   })
 
   it('skips a key with an unsupported strategy with its own reason', () => {
-    const report = driftReport({ floor: null, chains: eightUnits(), strategies: { volume: 'sideways' } })
+    const report = driftReport({
+      floor: null,
+      chains: eightUnits(),
+      strategies: { volume: 'sideways' },
+    })
     expect(report.skipped).toEqual([{ key: 'volume', reason: 'unsupported strategy sideways' }])
   })
 })
 
 describe('driftReport: none keys', () => {
   const orders = (): DriftChain[] =>
-    [['a', '84'], ['b', '84'], ['c', '90'], ['d', null]].map(([id, price]) => ({
+    [
+      ['a', '84'],
+      ['b', '84'],
+      ['c', '90'],
+      ['d', null],
+    ].map(([id, price]) => ({
       unit: `u${id}`,
       nodes: [ROOT, GROUP({ price: '84' }), leaf(`u${id}`, price === null ? {} : { price })],
     }))
@@ -192,15 +220,26 @@ describe('driftReport: none keys', () => {
   })
 
   it('does not count a unit omitting the value as inheriting the scope value', () => {
-    const row = rowOf(driftReport({ floor: null, chains: orders(), strategies: { price: 'none' } }), 'group', 'price')
+    const row = rowOf(
+      driftReport({ floor: null, chains: orders(), strategies: { price: 'none' } }),
+      'group',
+      'price',
+    )
     expect(row.variants.some((v) => v.units === 1 && v.value === '84')).toBe(false)
     const asOverride = rowOf(driftReport({ floor: null, chains: orders() }), 'group', 'price')
     expect(asOverride.baseline.value).toBe('84')
   })
 
   it('reports a hoistable repetition: every unit holds the same own value', () => {
-    const chains: DriftChain[] = [0, 1, 2].map((i) => ({ unit: `u${i}`, nodes: [ROOT, GROUP(), leaf(`u${i}`, { price: '84' })] }))
-    const row = rowOf(driftReport({ floor: null, chains, strategies: { price: 'none' } }), 'group', 'price')
+    const chains: DriftChain[] = [0, 1, 2].map((i) => ({
+      unit: `u${i}`,
+      nodes: [ROOT, GROUP(), leaf(`u${i}`, { price: '84' })],
+    }))
+    const row = rowOf(
+      driftReport({ floor: null, chains, strategies: { price: 'none' } }),
+      'group',
+      'price',
+    )
     expect(row.units).toEqual({ total: 3, deviating: 3, uniform: true })
   })
 })

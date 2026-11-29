@@ -89,7 +89,11 @@ describe('FieldValue (type-aware read rendering)', () => {
   it('renders video and audio fields as native media players', () => {
     const document = dom()
     const video = UI.FieldValue({ name: 'clip', value: 'sources/import/demo.mp4', type: 'video' })
-    const audio = UI.FieldValue({ name: 'interview', value: 'sources/import/interview.mp3', type: 'audio' })
+    const audio = UI.FieldValue({
+      name: 'interview',
+      value: 'sources/import/interview.mp3',
+      type: 'audio',
+    })
     document.body.appendChild(video)
     document.body.appendChild(audio)
     const v = video.querySelector('video.nn-field-media')
@@ -119,7 +123,11 @@ describe('FieldValue (type-aware read rendering)', () => {
     const row = UI.FieldRow({ name: 'clip', value: 'javascript:alert(1)', type: 'video' })
     assert.equal(row.querySelector('video'), null)
     assert.match(row.textContent, /javascript:alert\(1\)/)
-    const remote = UI.FieldValue({ name: 'clip', value: 'https://example.com/v.mp4', type: 'video' })
+    const remote = UI.FieldValue({
+      name: 'clip',
+      value: 'https://example.com/v.mp4',
+      type: 'video',
+    })
     assert.equal(remote.querySelector('video').getAttribute('src'), 'https://example.com/v.mp4')
   })
 
@@ -143,7 +151,11 @@ describe('FieldValue (type-aware read rendering)', () => {
 
   it('renders knowledge fields as a document pill, stripping wikilink brackets', () => {
     const document = dom()
-    const node = UI.FieldValue({ name: 'system', value: '[[kNNowledge/billing_NN.md]]', type: 'knowledge' })
+    const node = UI.FieldValue({
+      name: 'system',
+      value: '[[kNNowledge/billing_NN.md]]',
+      type: 'knowledge',
+    })
     document.body.appendChild(node)
     assert.ok(node.classList.contains('nn-file-pill'))
     assert.match(node.textContent, /kNNowledge\/billing_NN\.md/)
@@ -209,15 +221,18 @@ describe('Console type-aware rendering + field detail + incoming + metamodel', (
     const card = document.querySelector('#nn-content .nn-card[data-element-id="a"]')
     const inc = card.querySelector('.nn-card-incoming')
     assert.ok(inc, 'incoming section present')
-    assert.match(inc.querySelector('.nn-card-incoming-label').textContent, /Incoming relations \(1\)/)
+    assert.match(
+      inc.querySelector('.nn-card-incoming-label').textContent,
+      /Incoming relations \(1\)/,
+    )
     assert.match(inc.textContent, /Slimer/)
   })
 
   it('opens the field-detail dialog on a table-cell double-click', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
-    document.querySelector('.nn-viewmode-btn[data-mode="table"]').dispatchEvent(
-      new document.defaultView.Event('click', { bubbles: true }),
-    )
+    document
+      .querySelector('.nn-viewmode-btn[data-mode="table"]')
+      .dispatchEvent(new document.defaultView.Event('click', { bubbles: true }))
     const idx = [...document.querySelectorAll('.nn-element-table thead th')].findIndex(
       (th) => th.getAttribute('data-sort-key') === 'active',
     )

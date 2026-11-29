@@ -44,7 +44,10 @@ export interface NodeDomainIndex {
  * workspace/global package tiers). Null when no local copy exists. Exported for
  * `validate_knowledge`'s single-file layout pass (A10).
  */
-export async function loadDeclarations(rootDir: string, parent: { name: string; url?: string }): Promise<Declarations | null> {
+export async function loadDeclarations(
+  rootDir: string,
+  parent: { name: string; url?: string },
+): Promise<Declarations | null> {
   let content: string | null = null
   const local = parent.url && isLocalPath(parent.url) ? toLocalFilePath(parent.url, rootDir) : null
   if (local) content = await readFile(local, 'utf-8').catch(() => null)
@@ -55,7 +58,11 @@ export async function loadDeclarations(rootDir: string, parent: { name: string; 
   if (content === null) return null
   try {
     const { schema } = resolveBlueprintSchema(content)
-    return new Map(schema.concepts.flatMap((c): Array<[string, Storage]> => (c.storage ? [[c.name, c.storage]] : [])))
+    return new Map(
+      schema.concepts.flatMap((c): Array<[string, Storage]> =>
+        c.storage ? [[c.name, c.storage]] : [],
+      ),
+    )
   } catch {
     return null
   }
@@ -63,7 +70,10 @@ export async function loadDeclarations(rootDir: string, parent: { name: string; 
 
 const keyOf = (name: string, url?: string) => `${name}\n${url ?? ''}`
 
-export async function buildNodeDomainIndex(rootDir: string, opts: NodeDomainIndexOptions = {}): Promise<NodeDomainIndex> {
+export async function buildNodeDomainIndex(
+  rootDir: string,
+  opts: NodeDomainIndexOptions = {},
+): Promise<NodeDomainIndex> {
   const discovered = await discoverDomainModels(rootDir)
 
   // Warm-up: resolve each distinct (name, url) once, so the port below can be synchronous.
@@ -74,7 +84,8 @@ export async function buildNodeDomainIndex(rootDir: string, opts: NodeDomainInde
     const spec = input.frontmatter['parent_spec']
     const name = typeof spec === 'string' ? spec : (spec as { name?: unknown } | undefined)?.name
     if (typeof name !== 'string' || name === '') continue
-    const url = typeof spec === 'object' && spec !== null ? (spec as { url?: unknown }).url : undefined
+    const url =
+      typeof spec === 'object' && spec !== null ? (spec as { url?: unknown }).url : undefined
     const parent = { name, url: typeof url === 'string' ? url : undefined }
     const key = keyOf(parent.name, parent.url)
     if (!warmed.has(key)) {
@@ -104,7 +115,7 @@ export async function buildNodeDomainIndex(rootDir: string, opts: NodeDomainInde
   }
 }
 
-/** A model id carried by several files, in the shape `sync_domain_manifest` reports. */export interface ModelIdCollisionDiagnostic {
+/** A model id carried by several files, in the shape `sync_domain_manifest` reports. */ export interface ModelIdCollisionDiagnostic {
   code: 'MODEL_ID_COLLISION'
   severity: 'info' | 'warning'
   id: string

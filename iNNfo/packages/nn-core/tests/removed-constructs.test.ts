@@ -143,7 +143,9 @@ knowledge_version: "V_0-1-0"
     const markersRemoved = errors.filter((c) => c.code === 'MARKERS_REMOVED')
     expect(markersRemoved).toHaveLength(1)
     // No generic matrix warnings or errors about item-markers matrix
-    const matrixErrors = errors.filter((c) => c.id !== 'MARKERS_REMOVED' && c.message?.includes('item-markers matrix'))
+    const matrixErrors = errors.filter(
+      (c) => c.id !== 'MARKERS_REMOVED' && c.message?.includes('item-markers matrix'),
+    )
     expect(matrixErrors).toHaveLength(0)
   })
 })

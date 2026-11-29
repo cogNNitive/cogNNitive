@@ -26,7 +26,10 @@ describe('registerView contract', () => {
     const registry = nnConsole.createViewRegistry()
     let mounts = 0
     registry.register(def({ mount: () => mounts++ }))
-    assert.deepEqual(registry.list().map((v) => v.id), ['pipeline'])
+    assert.deepEqual(
+      registry.list().map((v) => v.id),
+      ['pipeline'],
+    )
     assert.equal(mounts, 0)
   })
 
@@ -264,7 +267,10 @@ describe('duplicate and invalid view ids', () => {
       () => registry.registrar('pipeline', 'domaiNN:b.js')(def({ id: undefined, title: 'Second' })),
       /duplicate/,
     )
-    assert.deepEqual(registry.list().map((v) => v.title), ['First'])
+    assert.deepEqual(
+      registry.list().map((v) => v.title),
+      ['First'],
+    )
     const { document } = bootConsole({ registry })
     const tabs = document.querySelectorAll('.nn-view-tab[data-tab="pipeline"]')
     assert.equal(tabs.length, 1)
@@ -347,7 +353,10 @@ describe('panel id collisions', () => {
       assert.equal(mounts, 0)
       assert.equal(panel.innerHTML, '<p id="legacy-content">legacy</p>')
       assert.equal(document.querySelector(`.nn-view-tab[data-tab="${id}"]`), null)
-      assert.match(document.getElementById('nn-view-errors').textContent, new RegExp(`${id}.*panel`))
+      assert.match(
+        document.getElementById('nn-view-errors').textContent,
+        new RegExp(`${id}.*panel`),
+      )
     })
   }
 })
@@ -400,7 +409,11 @@ describe('booting twice on one document', () => {
     const registry = nnConsole.createViewRegistry()
     registry.register(failing())
     const model = { ...MODEL, rows: [{}], meta: { ...MODEL.meta, months: 3 } }
-    const { document } = bootConsole({ registry, model, config: { needs: [], defaultView: 'pipeline' } })
+    const { document } = bootConsole({
+      registry,
+      model,
+      config: { needs: [], defaultView: 'pipeline' },
+    })
     const before = document.querySelectorAll('#nn-view-errors p').length
     assert.equal(before, 1)
     nnConsole.boot(document, { registry })
@@ -419,7 +432,10 @@ describe('booting twice on one document', () => {
         const live = new Set()
         const add = win.addEventListener.bind(win)
         const remove = win.removeEventListener.bind(win)
-        win.addEventListener = (type, fn, o) => (type === 'hashchange' && live.add(fn), add(type, fn, o))
+        win.addEventListener = (type, fn, o) => (
+          type === 'hashchange' && live.add(fn),
+          add(type, fn, o)
+        )
         win.removeEventListener = (type, fn, o) => (live.delete(fn), remove(type, fn, o))
         win.__live = live
       },

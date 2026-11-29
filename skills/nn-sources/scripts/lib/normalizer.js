@@ -8,41 +8,52 @@
  *  - every other format gets the normalized markdown body of its converter.
  */
 
-const fs = require('fs');
-const path = require('path');
-const converters = require('./scanner-converters');
-const { parseFrontmatterFields } = require('./scanner-core');
-const { TEXT_NATIVE_FORMATS } = require('./nn-core.generated.cjs');
+const fs = require('fs')
+const path = require('path')
+const converters = require('./scanner-converters')
+const { parseFrontmatterFields } = require('./scanner-core')
+const { TEXT_NATIVE_FORMATS } = require('./nn-core.generated.cjs')
 
 const TRANNNSFORM_VERSION = (() => {
   try {
-    return JSON.parse(fs.readFileSync(path.join(__dirname, '../..', 'package.json'), 'utf8')).version || '1.0.0';
+    return (
+      JSON.parse(fs.readFileSync(path.join(__dirname, '../..', 'package.json'), 'utf8')).version ||
+      '1.0.0'
+    )
   } catch {
-    return '1.0.0';
+    return '1.0.0'
   }
-})();
+})()
 
-const CONVERSATIONS_PREFIX = 'sources/conversations/';
+const CONVERSATIONS_PREFIX = 'sources/conversations/'
 
 /** Origin and descriptive keys carried from a web import or a raw markdown file into the sidecar. */
 const METADATA_KEYS = [
-  'source_type', 'session_id', 'origin_transcript',
-  'origin_uri', 'retrieved_at', 'synchronization',
-  'title', 'description', 'author', 'tags',
-];
+  'source_type',
+  'session_id',
+  'origin_transcript',
+  'origin_uri',
+  'retrieved_at',
+  'synchronization',
+  'title',
+  'description',
+  'author',
+  'tags',
+]
 
 /**
  * @param {Record<string, any>} from
  * @returns {Record<string, any>}
  */
 function pickMetadata(from) {
-  const out = {};
+  const out = {}
   for (const key of METADATA_KEYS) {
-    if (from[key] !== undefined && from[key] !== '') out[key] = from[key];
+    if (from[key] !== undefined && from[key] !== '') out[key] = from[key]
   }
-  if (from.canonical && typeof from.canonical === 'object') out.canonical = from.canonical;
-  if (Array.isArray(from.cited_works) && from.cited_works.length > 0) out.cited_works = from.cited_works;
-  return out;
+  if (from.canonical && typeof from.canonical === 'object') out.canonical = from.canonical
+  if (Array.isArray(from.cited_works) && from.cited_works.length > 0)
+    out.cited_works = from.cited_works
+  return out
 }
 
 /**
@@ -61,13 +72,13 @@ const BACKEND_BY_EXT = {
   '.srt': 'subtitles-to-markdown',
   '.vtt': 'subtitles-to-markdown',
   '.txt': 'text-reflow',
-};
+}
 
 /** Why a backend is limited, when it is. Absent when the extractor is not lossy. */
 const BACKEND_REASON_BY_EXT = {
   '.pdf': 'text layer only; scanned pages produce no text',
   '.html': 'structural tags stripped; no layout or reading order',
-};
+}
 
 /**
  * Conversion keys written into the sidecar frontmatter. `backend` and
@@ -82,14 +93,14 @@ const BACKEND_REASON_BY_EXT = {
  * @returns {Record<string, string>}
  */
 function conversionMetadata(ext, { partial = false, note } = {}) {
-  const key = ext.startsWith('.') ? ext : `.${ext}`;
-  const backend = BACKEND_BY_EXT[key];
-  if (!backend) return {};
-  const out = { backend };
-  if (BACKEND_REASON_BY_EXT[key]) out.backend_reason = BACKEND_REASON_BY_EXT[key];
-  out.quality = partial ? 'fair' : 'good';
-  if (partial && note) out.quality_reason = note;
-  return out;
+  const key = ext.startsWith('.') ? ext : `.${ext}`
+  const backend = BACKEND_BY_EXT[key]
+  if (!backend) return {}
+  const out = { backend }
+  if (BACKEND_REASON_BY_EXT[key]) out.backend_reason = BACKEND_REASON_BY_EXT[key]
+  out.quality = partial ? 'fair' : 'good'
+  if (partial && note) out.quality_reason = note
+  return out
 }
 
 /**
@@ -99,50 +110,54 @@ function conversionMetadata(ext, { partial = false, note } = {}) {
  */
 function createNormalizer({ projectDir, webImportMeta = {}, notes = new Map() }) {
   return async function normalize({ path: rel, ext, bytes }) {
-    const dotExt = `.${ext}`;
-    const abs = path.join(projectDir, rel);
-    const baseName = path.basename(rel, path.extname(rel));
-    const normalizedBy = `traNNsform v${TRANNNSFORM_VERSION}`;
+    const dotExt = `.${ext}`
+    const abs = path.join(projectDir, rel)
+    const baseName = path.basename(rel, path.extname(rel))
+    const normalizedBy = `traNNsform v${TRANNNSFORM_VERSION}`
 
     // Metadata: the import's own, over what the raw markdown frontmatter declares.
-    const incoming = ext === 'md' ? pickMetadata(parseFrontmatterFields(Buffer.from(bytes).toString('utf8'))) : {};
+    const incoming =
+      ext === 'md' ? pickMetadata(parseFrontmatterFields(Buffer.from(bytes).toString('utf8'))) : {}
     // Import metadata is keyed by the workspace-relative path or by the path inside its source tree.
-    const imported = webImportMeta[rel] || webImportMeta[rel.replace(/^sources\/(?:import|conversations)\//, '')] || {};
-    const metadata = { ...incoming, ...pickMetadata(imported) };
+    const imported =
+      webImportMeta[rel] ||
+      webImportMeta[rel.replace(/^sources\/(?:import|conversations)\//, '')] ||
+      {}
+    const metadata = { ...incoming, ...pickMetadata(imported) }
 
     if (rel.startsWith(CONVERSATIONS_PREFIX) && ext === 'md' && !metadata.source_type) {
-      metadata.source_type = 'conversation_transcript';
+      metadata.source_type = 'conversation_transcript'
     }
 
-    if (TEXT_NATIVE_FORMATS.has(ext)) return { body: '', normalizedBy, metadata };
+    if (TEXT_NATIVE_FORMATS.has(ext)) return { body: '', normalizedBy, metadata }
 
     if (dotExt in converters.PROMPT_CONVERTERS) {
-      const result = await converters.PROMPT_CONVERTERS[dotExt](abs, baseName);
+      const result = await converters.PROMPT_CONVERTERS[dotExt](abs, baseName)
       if (dotExt === '.pdf' && result.info) {
-        if (result.info.Title && !metadata.title) metadata.title = result.info.Title;
-        if (result.info.Author && !metadata.author) metadata.author = result.info.Author;
+        if (result.info.Title && !metadata.title) metadata.title = result.info.Title
+        if (result.info.Author && !metadata.author) metadata.author = result.info.Author
       }
-      if (result.partial) notes.set(rel, { partial: true, note: result.note });
-      const conversion = conversionMetadata(dotExt, result);
-      return { body: result.body, normalizedBy, metadata: { ...metadata, ...conversion } };
+      if (result.partial) notes.set(rel, { partial: true, note: result.note })
+      const conversion = conversionMetadata(dotExt, result)
+      return { body: result.body, normalizedBy, metadata: { ...metadata, ...conversion } }
     }
 
-    const body = converters.convertOkFormat(dotExt, abs, baseName);
+    const body = converters.convertOkFormat(dotExt, abs, baseName)
     // The HTML branch returns a bare string (D1), so the incomplete-extraction signal is
     // derived here, next to the `notes` map the PDF branch already writes to.
-    let partial = false;
-    let note;
+    let partial = false
+    let note
     if (dotExt === '.html' || dotExt === '.htm') {
-      const reason = converters.looksPartial(body);
+      const reason = converters.looksPartial(body)
       if (reason) {
-        partial = true;
-        note = reason;
-        notes.set(rel, { partial: true, note: reason });
+        partial = true
+        note = reason
+        notes.set(rel, { partial: true, note: reason })
       }
     }
-    const conversion = conversionMetadata(dotExt, { partial, note });
-    return { body, normalizedBy, metadata: { ...metadata, ...conversion } };
-  };
+    const conversion = conversionMetadata(dotExt, { partial, note })
+    return { body, normalizedBy, metadata: { ...metadata, ...conversion } }
+  }
 }
 
-module.exports = { createNormalizer, TRANNNSFORM_VERSION, conversionMetadata };
+module.exports = { createNormalizer, TRANNNSFORM_VERSION, conversionMetadata }

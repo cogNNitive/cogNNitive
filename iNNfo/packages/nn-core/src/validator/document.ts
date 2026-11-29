@@ -1,4 +1,9 @@
-import type { SpecDocument, ValidationCheck, ValidationError, ValidationReport } from '../types/index.js'
+import type {
+  SpecDocument,
+  ValidationCheck,
+  ValidationError,
+  ValidationReport,
+} from '../types/index.js'
 import type { IncludeResolver } from '../schema/index.js'
 import { parseKnowledge } from '../parser/index.js'
 import { hasBom } from '../parser/markdown.js'
@@ -83,17 +88,15 @@ export function validateDocument(
   let schema: DocumentValidation['schema'] = null
   const parsed = parseKnowledge(content)
   const level = parsed.frontmatter?.level
-  if ((level === 2 || level === 3) && (opts.template !== undefined || opts.formatSpec !== undefined)) {
-    const result = validateKnowledge(
-      parsed,
-      opts.template ?? null,
-      opts.formatSpec ?? null,
-      {
-        resolveInclude: opts.resolveInclude,
-        resolveSubmodel: opts.resolveSubmodel,
-        referringPath: opts.referringPath ?? opts.fileName,
-      },
-    )
+  if (
+    (level === 2 || level === 3) &&
+    (opts.template !== undefined || opts.formatSpec !== undefined)
+  ) {
+    const result = validateKnowledge(parsed, opts.template ?? null, opts.formatSpec ?? null, {
+      resolveInclude: opts.resolveInclude,
+      resolveSubmodel: opts.resolveSubmodel,
+      referringPath: opts.referringPath ?? opts.fileName,
+    })
     schema = result
     d.errors.push(...result.errors)
     d.warnings.push(...result.warnings)

@@ -18,7 +18,9 @@ export interface ElementSlugProblem {
  * The slug is compared lowercased and trimmed, the form batch slug resolution assigns.
  * `add_model` is skipped: it refuses any `slug` on its own (`addModelProblems`).
  */
-export function elementSlugProblems(change: Pick<ChangeItem, 'id' | 'op' | 'slug'>): ElementSlugProblem[] {
+export function elementSlugProblems(
+  change: Pick<ChangeItem, 'id' | 'op' | 'slug'>,
+): ElementSlugProblem[] {
   if (change.op === 'add_model' || typeof change.slug !== 'string') return []
   const slug = change.slug.trim().toLowerCase()
   if (slug === '' || SLUG_RE.test(slug)) return []
@@ -128,7 +130,8 @@ export function resolveBatchSlugs(
     const modelSlug = extractModelSlug(change.target)
     const modelClaimed = getModelSet(modelSlug)
 
-    const explicitSlug = typeof change.slug === 'string' && change.slug.trim() ? change.slug.trim() : undefined
+    const explicitSlug =
+      typeof change.slug === 'string' && change.slug.trim() ? change.slug.trim() : undefined
     const rawCandidate = explicitSlug ?? (change.name ? slugify(change.name) : '')
 
     if (!rawCandidate || !rawCandidate.trim()) {
@@ -165,7 +168,8 @@ export function resolveBatchSlugs(
           const targetExact = `${modelSlug}@${candidate}`
 
           if (next.target.startsWith(targetPrefixWithAmp)) {
-            next.target = `${modelSlug}@${resolved}&` + next.target.slice(targetPrefixWithAmp.length)
+            next.target =
+              `${modelSlug}@${resolved}&` + next.target.slice(targetPrefixWithAmp.length)
           } else if (next.target === targetExact) {
             next.target = `${modelSlug}@${resolved}`
           } else if (next.target.startsWith(`${candidate}&`)) {

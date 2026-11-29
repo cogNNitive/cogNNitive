@@ -137,7 +137,14 @@ describe('export-console asset rebasing (S3b review follow-ups)', () => {
   it('a draft original is the document text, not the rebased display value', () => {
     const registry = nnConsole.createViewRegistry()
     let ctx
-    registry.register({ id: 'probe', title: 'probe', icon: 'chart', order: 20, kind: 'editable', mount: (c) => (ctx = c) })
+    registry.register({
+      id: 'probe',
+      title: 'probe',
+      icon: 'chart',
+      order: 20,
+      kind: 'editable',
+      mount: (c) => (ctx = c),
+    })
     const booted = bootConsole({ registry, model: deep, schema })
     const { document } = booted
     document.querySelector('.nn-view-tab[data-tab="probe"]').click()
@@ -146,11 +153,20 @@ describe('export-console asset rebasing (S3b review follow-ups)', () => {
     assert.equal(ctx.modal, undefined, 'views cannot reach the modal slot')
     const modal = openUnitModal(booted, { elementId: id, field: 'demo' })
     assert.equal(modal.field, 'demo')
-    assert.equal(modal.el.querySelector('input').value, 'sources/plain.mp4', 'the editor shows the document text')
+    assert.equal(
+      modal.el.querySelector('input').value,
+      'sources/plain.mp4',
+      'the editor shows the document text',
+    )
     submitEdit(modal, 'sources/other.mp4')
-    const stored = Object.keys(window.localStorage).map((k) => window.localStorage.getItem(k)).join('|')
+    const stored = Object.keys(window.localStorage)
+      .map((k) => window.localStorage.getItem(k))
+      .join('|')
     assert.ok(stored.includes('"original":"sources/plain.mp4"'), 'draft original matches the file')
-    assert.ok(!stored.includes('../../sources/plain.mp4'), 'the rebased value never reaches the draft')
+    assert.ok(
+      !stored.includes('../../sources/plain.mp4'),
+      'the rebased value never reaches the draft',
+    )
   })
 })
 
@@ -199,7 +215,11 @@ describe('export-console element-relative image assets (#182)', () => {
     await writeFile(join(dir, 'spec_NN.md'), IMG_BLUEPRINT, 'utf-8')
     await mkdir(join(root, 'kNNowledge', 'assets', 'foto-uno', 'evidence'), { recursive: true })
     await writeFile(join(root, 'kNNowledge', 'gallery_NN.md'), IMG_MODEL, 'utf-8')
-    await writeFile(join(root, 'kNNowledge', 'assets', 'foto-uno', 'evidence', 'foo.jpg'), 'x', 'utf-8')
+    await writeFile(
+      join(root, 'kNNowledge', 'assets', 'foto-uno', 'evidence', 'foo.jpg'),
+      'x',
+      'utf-8',
+    )
     await execFileAsync(process.execPath, [scriptPath, root, '--domain', '--no-open'])
     model = slotOf(await readFile(join(root, 'domaiNN_console.html'), 'utf-8'), 'nn-model')
   })
@@ -233,7 +253,10 @@ describe('export-console isInsideRoot follows symlinks (#171 item 6)', () => {
     await mkdir(join(root, 'models'), { recursive: true })
     await writeFile(
       join(root, 'models', 'gallery_NN.md'),
-      IMG_MODEL.replace('evidence/foo.jpg', 'linked/secret.jpg').replace('evidence/absent.jpg', 'linked/absent.jpg'),
+      IMG_MODEL.replace('evidence/foo.jpg', 'linked/secret.jpg').replace(
+        'evidence/absent.jpg',
+        'linked/absent.jpg',
+      ),
       'utf-8',
     )
     await writeFile(join(outside, 'secret.jpg'), 'x', 'utf-8')

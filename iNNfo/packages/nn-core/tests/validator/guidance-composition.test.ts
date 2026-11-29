@@ -62,12 +62,19 @@ const MODEL = [
   '',
 ].join('\n')
 
-const BETA_INCOMPLETE = { concepts: [{ name: 'Beta', missing: ['Description', 'Methodologies', 'Prompts'] }] }
+const BETA_INCOMPLETE = {
+  concepts: [{ name: 'Beta', missing: ['Description', 'Methodologies', 'Prompts'] }],
+}
 
 const resolveChild = (ref: { name: string }): string | null => (ref.name === 'child' ? CHILD : null)
 
 function guidanceWarning(parentRaw: string, resolve: typeof resolveChild | undefined) {
-  const result = validateKnowledge(parseKnowledge(MODEL), parseKnowledge(parentRaw) as never, null, resolve)
+  const result = validateKnowledge(
+    parseKnowledge(MODEL),
+    parseKnowledge(parentRaw) as never,
+    null,
+    resolve,
+  )
   return result.warnings.find((w) => w.code === 'PARENT_CONCEPT_GUIDANCE_INCOMPLETE')
 }
 
@@ -79,13 +86,18 @@ describe('guidance check is composition-aware', () => {
 
   it('does not accept guidance for an included concept that only the host happens to carry', () => {
     // The parent documents Beta fully, but Beta is DEFINED by the child, whose guidance is incomplete.
-    expect(guidanceWarning(PARENT + '\n' + guidance('Beta', ALL), resolveChild)?.meta).toEqual(BETA_INCOMPLETE)
+    expect(guidanceWarning(PARENT + '\n' + guidance('Beta', ALL), resolveChild)?.meta).toEqual(
+      BETA_INCOMPLETE,
+    )
   })
 
   it('still requires the exact H2 title and all four H3s (completeness is unchanged)', () => {
     const lowercase = CHILD.replace('## Alpha', '## alpha')
     const w = guidanceWarning(PARENT, (ref) => (ref.name === 'child' ? lowercase : null))
-    expect((w?.meta as { concepts: Array<{ name: string }> }).concepts.map((c) => c.name)).toEqual(['Alpha', 'Beta'])
+    expect((w?.meta as { concepts: Array<{ name: string }> }).concepts.map((c) => c.name)).toEqual([
+      'Alpha',
+      'Beta',
+    ])
   })
 
   it('without an include resolver only the top-level blueprint is evaluated', () => {
@@ -109,12 +121,19 @@ describe('guidance check on the shipped business bluepriNNt', () => {
     existsSync(join(dir, ref.name, 'spec_NN.md')) ? read(ref.name) : null
 
   it('reports no incomplete guidance: every composed concept documents itself', () => {
-    const result = validateKnowledge(parseKnowledge(MODEL), parseKnowledge(read('business')) as never, null, resolveInclude)
+    const result = validateKnowledge(
+      parseKnowledge(MODEL),
+      parseKnowledge(read('business')) as never,
+      null,
+      resolveInclude,
+    )
     const w = result.warnings.find((x) => x.code === 'PARENT_CONCEPT_GUIDANCE_INCOMPLETE')
     // business-model, analysis and projects gained the missing sections, so the
     // shipped business blueprint is a clean composition.
     expect(w).toBeUndefined()
     // sanity: the composed schema really is large, so the clean result is meaningful
-    expect(resolveBlueprintSchema(read('business'), resolveInclude).schema.concepts.length).toBeGreaterThan(40)
+    expect(
+      resolveBlueprintSchema(read('business'), resolveInclude).schema.concepts.length,
+    ).toBeGreaterThan(40)
   })
 })

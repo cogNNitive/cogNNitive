@@ -47,16 +47,63 @@ describe('rail concept rows are scoped to their own model', () => {
       modelId: 'rail-lab',
       modelVersion: 'V_1-0-0',
       models: [
-        { id: 'series/a/one_coNNtent', title: 'One', filePath: 'one.md', elementCount: 2, blueprint: 'coNNtent' },
-        { id: 'series/b/two_coNNtent', title: 'Two', filePath: 'two.md', elementCount: 3, blueprint: 'coNNtent' },
+        {
+          id: 'series/a/one_coNNtent',
+          title: 'One',
+          filePath: 'one.md',
+          elementCount: 2,
+          blueprint: 'coNNtent',
+        },
+        {
+          id: 'series/b/two_coNNtent',
+          title: 'Two',
+          filePath: 'two.md',
+          elementCount: 3,
+          blueprint: 'coNNtent',
+        },
       ],
     },
     elements: [
-      { id: 'a1', concept: 'Video', name: 'A video', modelId: 'series/a/one_coNNtent', fields: {}, hash: '0'.repeat(16) },
-      { id: 'a2', concept: 'Scene', name: 'A scene', modelId: 'series/a/one_coNNtent', fields: {}, hash: '0'.repeat(16) },
-      { id: 'b1', concept: 'Video', name: 'B video 1', modelId: 'series/b/two_coNNtent', fields: {}, hash: '0'.repeat(16) },
-      { id: 'b2', concept: 'Video', name: 'B video 2', modelId: 'series/b/two_coNNtent', fields: {}, hash: '0'.repeat(16) },
-      { id: 'b3', concept: 'Video', name: 'B video 3', modelId: 'series/b/two_coNNtent', fields: {}, hash: '0'.repeat(16) },
+      {
+        id: 'a1',
+        concept: 'Video',
+        name: 'A video',
+        modelId: 'series/a/one_coNNtent',
+        fields: {},
+        hash: '0'.repeat(16),
+      },
+      {
+        id: 'a2',
+        concept: 'Scene',
+        name: 'A scene',
+        modelId: 'series/a/one_coNNtent',
+        fields: {},
+        hash: '0'.repeat(16),
+      },
+      {
+        id: 'b1',
+        concept: 'Video',
+        name: 'B video 1',
+        modelId: 'series/b/two_coNNtent',
+        fields: {},
+        hash: '0'.repeat(16),
+      },
+      {
+        id: 'b2',
+        concept: 'Video',
+        name: 'B video 2',
+        modelId: 'series/b/two_coNNtent',
+        fields: {},
+        hash: '0'.repeat(16),
+      },
+      {
+        id: 'b3',
+        concept: 'Video',
+        name: 'B video 3',
+        modelId: 'series/b/two_coNNtent',
+        fields: {},
+        hash: '0'.repeat(16),
+      },
     ],
     matrices: [],
   }
@@ -107,9 +154,7 @@ describe('rail concept rows are scoped to their own model', () => {
     assert.equal(cards(), 2, "model A's two elements")
 
     // The model row owns the model facet.
-    document
-      .querySelector('#nn-rail summary[data-model="series/a/one_coNNtent"]')
-      .click()
+    document.querySelector('#nn-rail summary[data-model="series/a/one_coNNtent"]').click()
     assert.equal(search.value, '')
     assert.equal(cards(), 5, 'every element is back')
   })
@@ -131,10 +176,7 @@ describe('rail and facets render knowledge units', () => {
     const { document } = bootConsole({
       model: MODEL,
       schema: {
-        concepts: [
-          { name: 'Alpha', icon: 'swords' },
-          { name: 'Beta' },
-        ],
+        concepts: [{ name: 'Alpha', icon: 'swords' }, { name: 'Beta' }],
       },
     })
     const railBadge = document.querySelector('#nn-rail [data-ku-kind="section"]')
@@ -149,7 +191,12 @@ describe('rail and facets render knowledge units', () => {
 })
 
 describe('field facet: tags: is exact membership (AND), | is any-of', () => {
-  const el = (id, tags, fields = {}) => ({ id, concept: 'C', name: id, fields: { ...fields, tags } })
+  const el = (id, tags, fields = {}) => ({
+    id,
+    concept: 'C',
+    name: id,
+    fields: { ...fields, tags },
+  })
   const ids = (list, q) => nnConsole.filterElements(list, q).map((e) => e.id)
 
   it('repeated tags: tokens narrow with AND', () => {
@@ -184,7 +231,13 @@ describe('field facet: tags: is exact membership (AND), | is any-of', () => {
 
   it('matches inherited concept-level values', () => {
     const list = [
-      { id: 'I', concept: 'C', name: 'I', fields: {}, inherited: { tags: { value: ['core'], from: 'C' } } },
+      {
+        id: 'I',
+        concept: 'C',
+        name: 'I',
+        fields: {},
+        inherited: { tags: { value: ['core'], from: 'C' } },
+      },
     ]
     assert.deepEqual(ids(list, 'tags:core'), ['I'])
   })
@@ -208,13 +261,21 @@ describe('field facet: tags: is exact membership (AND), | is any-of', () => {
 })
 
 describe('element and dynamic field qualifiers', () => {
-  const el = (id, name, fields = {}, relations = []) => ({ id, name, concept: 'Device', fields, relations })
+  const el = (id, name, fields = {}, relations = []) => ({
+    id,
+    name,
+    concept: 'Device',
+    fields,
+    relations,
+  })
   const ids = (list, q) => nnConsole.filterElements(list, q).map((e) => e.id)
 
   const items = [
     el('ecto-1', 'Ghost Mobile', { role: 'Interceptor', priority: 5, year: '1984' }),
     el('trap-1', 'Muon Trap', { role: 'Containment', priority: 3, year: '1984' }),
-    el('pack-1', 'Proton Pack', { priority: 2, year: '1983' }, [{ field: 'assignedTo', targetLabel: 'Peter' }]),
+    el('pack-1', 'Proton Pack', { priority: 2, year: '1983' }, [
+      { field: 'assignedTo', targetLabel: 'Peter' },
+    ]),
   ]
 
   it('filters by element id or name', () => {
@@ -253,7 +314,9 @@ describe('element and dynamic field qualifiers', () => {
 
   it('supports explicit OR and parentheses grouping (x OR y) AND z', () => {
     // (role:Interceptor OR role:Containment) AND priority:>3 -> only ecto-1 (priority 5, trap-1 is priority 3)
-    assert.deepEqual(ids(items, '(role:Interceptor OR role:Containment) AND priority:>3'), ['ecto-1'])
+    assert.deepEqual(ids(items, '(role:Interceptor OR role:Containment) AND priority:>3'), [
+      'ecto-1',
+    ])
     // role:Interceptor OR role:Containment without priority constraint -> ecto-1, trap-1
     assert.deepEqual(ids(items, 'role:Interceptor OR role:Containment'), ['ecto-1', 'trap-1'])
     // (year:1984 OR year:1983) AND priority:<=3 -> trap-1, pack-1
@@ -266,11 +329,19 @@ describe('filter help and field facet values (S4/U4)', () => {
     const MODEL = {
       meta: { title: 'Rail Lab', modelId: 'rail-lab', modelVersion: 'V_1-0-0' },
       elements: [
-        { id: 'a', concept: 'C', name: 'A', fields: { tags: ['ai', 'pricing'] }, hash: '0'.repeat(16) },
+        {
+          id: 'a',
+          concept: 'C',
+          name: 'A',
+          fields: { tags: ['ai', 'pricing'] },
+          hash: '0'.repeat(16),
+        },
       ],
       matrices: [],
     }
-    const schema = { concepts: [{ name: 'C', fields: [{ name: 'tags', type: 'select', multiple: true }] }] }
+    const schema = {
+      concepts: [{ name: 'C', fields: [{ name: 'tags', type: 'select', multiple: true }] }],
+    }
     const { document } = bootConsole({ model: MODEL, schema })
     const toolbar = document.querySelector('.nn-toolbar')
     // The shell fixture already provides the filter hosts; reuse them (creating a
@@ -289,7 +360,11 @@ describe('filter help and field facet values (S4/U4)', () => {
     // tooltip (a segmented control, asserted in the dedicated test below where two
     // clauses make the connector render).
     assert.equal(document.querySelector('[data-nn-filter-help]'), null, 'no visible help block')
-    assert.doesNotMatch(toolbar.textContent || '', /combine with AND/, 'the sentence is out of the UI')
+    assert.doesNotMatch(
+      toolbar.textContent || '',
+      /combine with AND/,
+      'the sentence is out of the UI',
+    )
 
     // Level 1: only the FIELD name. Its values appear only after choosing it.
     const fieldsWrap = Array.from(host.querySelectorAll('.nn-facet-dropdown')).find((w) =>
@@ -301,7 +376,11 @@ describe('filter help and field facet values (S4/U4)', () => {
     const firstField = fieldsWrap.querySelector('.nn-facet-menu .nn-facet-item')
     assert.ok(firstField, 'a field row in the first step')
     assert.match(firstField.textContent, /tags/)
-    assert.doesNotMatch(host.textContent, /pricing/, 'values are not listed before picking the field')
+    assert.doesNotMatch(
+      host.textContent,
+      /pricing/,
+      'values are not listed before picking the field',
+    )
     firstField.dispatchEvent(new document.defaultView.Event('click', { bubbles: true }))
     assert.match(host.textContent, /ai/, 'the tags value is listed after picking the field')
     assert.match(host.textContent, /pricing/, 'every value of the multi-valued field is listed')
@@ -315,7 +394,9 @@ describe('filter help and field facet values (S4/U4)', () => {
       ],
       matrices: [],
     }
-    const schema = { concepts: [{ name: 'C', fields: [{ name: 'tags', type: 'select', multiple: true }] }] }
+    const schema = {
+      concepts: [{ name: 'C', fields: [{ name: 'tags', type: 'select', multiple: true }] }],
+    }
     const { document } = bootConsole({ model: MODEL, schema })
     // The connector and the addressed pills live in the active-filters host, which
     // the shell fixture provides.
@@ -340,7 +421,11 @@ describe('filter help and field facet values (S4/U4)', () => {
       /combine with AND/i,
       'the AND/OR explanation lives on the tooltip',
     )
-    assert.doesNotMatch(active.textContent || '', /combine with AND/i, 'and not in the visible text')
+    assert.doesNotMatch(
+      active.textContent || '',
+      /combine with AND/i,
+      'and not in the visible text',
+    )
 
     const buttons = Array.from(toggle.querySelectorAll('.nn-op-btn'))
     assert.equal(buttons.length, 2, 'one button per connector value')
@@ -348,8 +433,10 @@ describe('filter help and field facet values (S4/U4)', () => {
 
     const orBtn = buttons.find((b) => b.textContent === 'OR')
     orBtn.dispatchEvent(new document.defaultView.Event('click', { bubbles: true }))
-    assert.equal(nextQuery, '(tags:ai OR role:Interceptor)', 'clicking the opposite option rewrites the query')
+    assert.equal(
+      nextQuery,
+      '(tags:ai OR role:Interceptor)',
+      'clicking the opposite option rewrites the query',
+    )
   })
 })
-
-

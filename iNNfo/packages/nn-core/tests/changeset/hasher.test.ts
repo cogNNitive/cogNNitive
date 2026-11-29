@@ -115,10 +115,7 @@ describe('Proposal Hasher', () => {
     // Tampered proposal
     const tamperedDoc: ChangesetDocument = {
       ...doc,
-      changes: [
-        { ...sampleChanges[0], to: 'Tampered malicious value' },
-        sampleChanges[1],
-      ],
+      changes: [{ ...sampleChanges[0], to: 'Tampered malicious value' }, sampleChanges[1]],
     }
     expect(verifyProposalSha(tamperedDoc)).toBe(false)
   })
@@ -181,8 +178,16 @@ describe('Proposal Hasher', () => {
   it('excludes the per-change execution facts (applied_at, batch) from the seal', () => {
     const baseSha = computeProposalSha(sampleChanges)
     const annotated: ChangeItem[] = [
-      { ...sampleChanges[0], applied_at: '2026-10-23T10:00:00.000Z', batch: 'ws_agent_1_changes_NN' },
-      { ...sampleChanges[1], applied_at: '2026-10-23T10:00:00.000Z', batch: 'ws_agent_1_changes_NN' },
+      {
+        ...sampleChanges[0],
+        applied_at: '2026-10-23T10:00:00.000Z',
+        batch: 'ws_agent_1_changes_NN',
+      },
+      {
+        ...sampleChanges[1],
+        applied_at: '2026-10-23T10:00:00.000Z',
+        batch: 'ws_agent_1_changes_NN',
+      },
     ]
     expect(computeProposalSha(annotated)).toBe(baseSha)
   })

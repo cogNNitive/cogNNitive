@@ -14,17 +14,17 @@
  * disagree about what a series declares. Read-only: it never writes.
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /** One `key:: value` field of a document body, or null. */
 export function fieldOf(text, name) {
-  return text ? (text.match(new RegExp(`^${name}:: (.+)$`, 'm'))?.[1].trim() ?? null) : null;
+  return text ? (text.match(new RegExp(`^${name}:: (.+)$`, 'm'))?.[1].trim() ?? null) : null
 }
 
 function readIf(root, rel) {
-  const file = join(root, rel);
-  return existsSync(file) ? readFileSync(file, 'utf-8') : null;
+  const file = join(root, rel)
+  return existsSync(file) ? readFileSync(file, 'utf-8') : null
 }
 
 /**
@@ -35,38 +35,47 @@ function readIf(root, rel) {
  *   voice: string|null, voiceCounts: Record<string, number>, source: string|null }}
  */
 export function seriesValues(root, series) {
-  const dir = join('series', series);
-  const marker = readIf(root, join(dir, `${series}_video-script_NN.md`));
-  const template = readIf(root, join(dir, 'script_template.md')) ?? '';
+  const dir = join('series', series)
+  const marker = readIf(root, join(dir, `${series}_video-script_NN.md`))
+  const template = readIf(root, join(dir, 'script_template.md')) ?? ''
 
-  const entries = existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [];
-  const seriesDoc = entries.find((f) => f.endsWith('_video_NN.md'));
-  const docText = seriesDoc ? (readIf(root, join(dir, seriesDoc)) ?? '') : '';
-  const voices = [...docText.matchAll(/^voice_id:: (.+)$/gm)].map((m) => m[1].trim());
+  const entries = existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : []
+  const seriesDoc = entries.find((f) => f.endsWith('_video_NN.md'))
+  const docText = seriesDoc ? (readIf(root, join(dir, seriesDoc)) ?? '') : ''
+  const voices = [...docText.matchAll(/^voice_id:: (.+)$/gm)].map((m) => m[1].trim())
   const voiceCounts = voices.reduce((acc, voice) => {
-    acc[voice] = (acc[voice] || 0) + 1;
-    return acc;
-  }, /** @type {Record<string, number>} */ ({}));
-  const majority = Object.entries(voiceCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    acc[voice] = (acc[voice] || 0) + 1
+    return acc
+  }, /** @type {Record<string, number>} */ ({}))
+  const majority = Object.entries(voiceCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 
-  const fromMarker = (name) => fieldOf(marker, name);
+  const fromMarker = (name) => fieldOf(marker, name)
   const markerValues = {
     music: fromMarker('music'),
     volume: fromMarker('music_volume'),
     transition: fromMarker('transition'),
     voice: fromMarker('voice_id'),
-  };
-  const markerHit = Object.values(markerValues).some((v) => v !== null);
+  }
+  const markerHit = Object.values(markerValues).some((v) => v !== null)
 
-  const music = markerValues.music ?? fieldOf(template, 'music');
-  const volumeRaw = markerValues.volume ?? fieldOf(template, 'music_volume');
-  const volume = volumeRaw === null || volumeRaw === undefined || volumeRaw === '' ? null : Number(volumeRaw);
-  const transition = markerValues.transition ?? fieldOf(template, 'transition');
-  const voice = markerValues.voice ?? majority;
+  const music = markerValues.music ?? fieldOf(template, 'music')
+  const volumeRaw = markerValues.volume ?? fieldOf(template, 'music_volume')
+  const volume =
+    volumeRaw === null || volumeRaw === undefined || volumeRaw === '' ? null : Number(volumeRaw)
+  const transition = markerValues.transition ?? fieldOf(template, 'transition')
+  const voice = markerValues.voice ?? majority
 
-  let source = null;
-  if (markerHit) source = 'scope marker';
-  else if (music !== null || volume !== null || transition !== null || voice !== null) source = 'script_template.md';
+  let source = null
+  if (markerHit) source = 'scope marker'
+  else if (music !== null || volume !== null || transition !== null || voice !== null)
+    source = 'script_template.md'
 
-  return { music, volume: Number.isFinite(volume) ? volume : null, transition, voice, voiceCounts, source };
+  return {
+    music,
+    volume: Number.isFinite(volume) ? volume : null,
+    transition,
+    voice,
+    voiceCounts,
+    source,
+  }
 }

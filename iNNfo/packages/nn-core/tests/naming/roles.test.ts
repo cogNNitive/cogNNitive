@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { roleOf, isExcludedPath, familyOf, compareMembers, isProcedureDocument } from '../../src/naming/contract.js'
+import {
+  roleOf,
+  isExcludedPath,
+  familyOf,
+  compareMembers,
+  isProcedureDocument,
+} from '../../src/naming/contract.js'
 
 describe('roleOf', () => {
   it('derives structural roles from the basename', () => {
@@ -9,26 +15,38 @@ describe('roleOf', () => {
 
   it('returns sidecar regardless of folder, level, or parent_spec', () => {
     expect(roleOf({ path: 'sources/import/prices.csv_sidecar_NN.md' })).toBe('sidecar')
-    expect(roleOf({ path: 'kNNowledge/prices.csv_sidecar_NN.md', parentSpecName: 'business' })).toBe('sidecar')
+    expect(
+      roleOf({ path: 'kNNowledge/prices.csv_sidecar_NN.md', parentSpecName: 'business' }),
+    ).toBe('sidecar')
   })
 
   it('maps catalog and record blueprints to their roles', () => {
-    expect(roleOf({ path: 'x/Acme_cogNNitive_NN.md', parentSpecName: 'cognnitive_V_0-1-0' })).toBe('knowledge')
+    expect(roleOf({ path: 'x/Acme_cogNNitive_NN.md', parentSpecName: 'cognnitive_V_0-1-0' })).toBe(
+      'knowledge',
+    )
     expect(roleOf({ path: 'sources/sources_NN.md', parentSpecName: 'sources' })).toBe('catalog')
     expect(roleOf({ path: 'artifacts_NN.md', parentSpecName: 'artifacts' })).toBe('catalog')
     expect(roleOf({ path: 'workspace_NN.md', parentSpecName: 'workspace' })).toBe('catalog')
-    expect(roleOf({ path: 'procedures/procedures_NN.md', parentSpecName: 'procedures' })).toBe('catalog')
+    expect(roleOf({ path: 'procedures/procedures_NN.md', parentSpecName: 'procedures' })).toBe(
+      'catalog',
+    )
   })
 
   it('treats a procedures document that is not the catalog as a procedure', () => {
-    expect(roleOf({ path: 'procedures/generate_video_script_procedures_NN.md', parentSpecName: 'procedures' })).toBe(
-      'procedure',
-    )
+    expect(
+      roleOf({
+        path: 'procedures/generate_video_script_procedures_NN.md',
+        parentSpecName: 'procedures',
+      }),
+    ).toBe('procedure')
   })
 
   it('classifies an L3 changes document as a changeset, never knowledge', () => {
     expect(
-      roleOf({ path: 'changes/ws_agent_20261013T120000Z_changes_NN.md', parentSpecName: 'changes' }),
+      roleOf({
+        path: 'changes/ws_agent_20261013T120000Z_changes_NN.md',
+        parentSpecName: 'changes',
+      }),
     ).toBe('changeset')
     expect(roleOf({ path: 'anywhere/x_changes_NN.md', parentSpecName: 'changes_V_0-2-0' })).toBe(
       'changeset',
@@ -36,7 +54,9 @@ describe('roleOf', () => {
   })
 
   it('treats any other _NN.md document as knowledge', () => {
-    expect(roleOf({ path: 'kNNowledge/Client_business_NN.md', parentSpecName: 'business' })).toBe('knowledge')
+    expect(roleOf({ path: 'kNNowledge/Client_business_NN.md', parentSpecName: 'business' })).toBe(
+      'knowledge',
+    )
     expect(roleOf({ path: 'kNNowledge/Client_business_NN.md' })).toBe('knowledge')
   })
 
@@ -143,7 +163,11 @@ describe('compareMembers', () => {
 
 describe('isProcedureDocument (the one procedure-document rule, L2.5.2)', () => {
   it('accepts a non-sidecar _NN.md whose stem ends in _procedures, and agrees with roleOf', () => {
-    for (const path of ['x/status-report_procedures_NN.md', 'import_and_transcribe_audio_procedures_NN.md', 'A_Procedures_NN.md']) {
+    for (const path of [
+      'x/status-report_procedures_NN.md',
+      'import_and_transcribe_audio_procedures_NN.md',
+      'A_Procedures_NN.md',
+    ]) {
       expect(isProcedureDocument(path)).toBe(true)
       expect(roleOf({ path, parentSpecName: 'procedures' })).toBe('procedure')
     }

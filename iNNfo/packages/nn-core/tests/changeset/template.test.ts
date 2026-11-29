@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  parseKnowledge,
-  resolveBlueprintSchema,
-  validateKnowledge,
-} from '../../src/index.js'
+import { parseKnowledge, resolveBlueprintSchema, validateKnowledge } from '../../src/index.js'
 import type { SpecDocument } from '../../src/index.js'
 
 const specsRoot = join(import.meta.dirname!, '..', '..', '..', '..', 'specs')
@@ -53,7 +49,8 @@ describe('changes blueprint — Level 3 template', () => {
     expect(evidence!.type).toBe('citation')
   })
 
-  it('validates a changeset holding update_concept_field and remove_matrix without invalid-op diagnostics', () => {    const changesetContent = `---
+  it('validates a changeset holding update_concept_field and remove_matrix without invalid-op diagnostics', () => {
+    const changesetContent = `---
 spec_version: "V_0-4-0"
 level: 3
 knowledge_version: "V_0-1-0"

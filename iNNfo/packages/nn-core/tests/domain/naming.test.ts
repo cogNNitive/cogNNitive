@@ -32,7 +32,10 @@ describe('instance model file name (nn-naming-contract)', () => {
   })
 
   it('gives the same role to the same bytes at two paths (placement is not role)', () => {
-    const compact = roleOf({ path: 'kNNowledge/intro_coNNtent_NN.md', parentSpecName: 'coNNtent_V_0-15-0' })
+    const compact = roleOf({
+      path: 'kNNowledge/intro_coNNtent_NN.md',
+      parentSpecName: 'coNNtent_V_0-15-0',
+    })
     const instance = roleOf({
       path: 'series/x/assets/intro/intro_coNNtent_NN.md',
       parentSpecName: 'coNNtent_V_0-15-0',

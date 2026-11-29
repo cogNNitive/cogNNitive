@@ -58,9 +58,7 @@ export interface LineageChangesetResult {
  * target pin yields no `repin_blueprint`, a mapping whose field no element
  * carries is reported in `skipped` instead of producing a no-op change.
  */
-export function buildLineageChangeset(
-  input: BuildLineageChangesetInput,
-): LineageChangesetResult {
+export function buildLineageChangeset(input: BuildLineageChangesetInput): LineageChangesetResult {
   if (!input.evidence || !input.evidence.trim()) {
     throw new Error('buildLineageChangeset: every generated change needs evidence')
   }
@@ -73,9 +71,7 @@ export function buildLineageChangeset(
   const fm = input.model.frontmatter as Record<string, any>
   const currentPin = fm.parent_spec ?? {}
   const targetVersion =
-    input.target.version ??
-    String(input.target.name).match(/V_\d+-\d+-\d+/)?.[0] ??
-    null
+    input.target.version ?? String(input.target.name).match(/V_\d+-\d+-\d+/)?.[0] ?? null
 
   if (
     String(currentPin.name ?? '').toLowerCase() !== input.target.name.toLowerCase() ||
@@ -95,9 +91,7 @@ export function buildLineageChangeset(
 
   for (const mapping of input.mappings ?? []) {
     if (!modelCarriesField(input.model, mapping.from, mapping.concept)) {
-      skipped.push(
-        `mapping ${mapping.from} -> ${mapping.to}: no element carries "${mapping.from}"`,
-      )
+      skipped.push(`mapping ${mapping.from} -> ${mapping.to}: no element carries "${mapping.from}"`)
       continue
     }
     changes.push({

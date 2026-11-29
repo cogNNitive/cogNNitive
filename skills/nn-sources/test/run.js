@@ -11,180 +11,181 @@
  *   node test/run.js integration  # integration tests only
  */
 
-const path = require('path');
+const path = require('path')
 
-const TEST_DIR = __dirname;
+const TEST_DIR = __dirname
 
 function printBanner(title) {
-  console.log('');
-  console.log('═'.repeat(50));
-  console.log(`  ${title}`);
-  console.log('═'.repeat(50));
+  console.log('')
+  console.log('═'.repeat(50))
+  console.log(`  ${title}`)
+  console.log('═'.repeat(50))
 }
 
 async function main() {
-  const mode = process.argv[2] || 'all';
-  let totalPassed = 0;
-  let totalFailed = 0;
+  const mode = process.argv[2] || 'all'
+  let totalPassed = 0
+  let totalFailed = 0
 
   if (mode === 'all' || mode === 'unit') {
-    printBanner('Unit Tests');
+    printBanner('Unit Tests')
 
-    const configTest = require('./unit/test-config');
-    const configResult = await configTest.run();
-    totalPassed += configResult.passed;
-    totalFailed += configResult.failed;
+    const configTest = require('./unit/test-config')
+    const configResult = await configTest.run()
+    totalPassed += configResult.passed
+    totalFailed += configResult.failed
 
-    const bootstrapTest = require('./unit/test-bootstrap-recursive');
-    const bootstrapResult = await bootstrapTest.run();
-    totalPassed += bootstrapResult.passed;
-    totalFailed += bootstrapResult.failed;
+    const bootstrapTest = require('./unit/test-bootstrap-recursive')
+    const bootstrapResult = await bootstrapTest.run()
+    totalPassed += bootstrapResult.passed
+    totalFailed += bootstrapResult.failed
 
-    const bootstrapInplaceTest = require('./unit/test-bootstrap-inplace');
-    const bootstrapInplaceResult = await bootstrapInplaceTest.run();
-    totalPassed += bootstrapInplaceResult.passed;
-    totalFailed += bootstrapInplaceResult.failed;
+    const bootstrapInplaceTest = require('./unit/test-bootstrap-inplace')
+    const bootstrapInplaceResult = await bootstrapInplaceTest.run()
+    totalPassed += bootstrapInplaceResult.passed
+    totalFailed += bootstrapInplaceResult.failed
 
-    const noSpanishTest = require('./unit/test-no-spanish');
-    const noSpanishResult = await noSpanishTest.run();
-    totalPassed += noSpanishResult.passed;
-    totalFailed += noSpanishResult.failed;
+    const noSpanishTest = require('./unit/test-no-spanish')
+    const noSpanishResult = await noSpanishTest.run()
+    totalPassed += noSpanishResult.passed
+    totalFailed += noSpanishResult.failed
 
-    const coreMirrorTest = require('./unit/test-core-mirror');
-    const coreMirrorResult = await coreMirrorTest.run();
-    totalPassed += coreMirrorResult.passed;
-    totalFailed += coreMirrorResult.failed;
+    const coreMirrorTest = require('./unit/test-core-mirror')
+    const coreMirrorResult = await coreMirrorTest.run()
+    totalPassed += coreMirrorResult.passed
+    totalFailed += coreMirrorResult.failed
 
-    const sidecarDiscoveryTest = require('./unit/test-sidecar-discovery');
-    const sidecarDiscoveryResult = await sidecarDiscoveryTest.run();
-    totalPassed += sidecarDiscoveryResult.passed;
-    totalFailed += sidecarDiscoveryResult.failed;
+    const sidecarDiscoveryTest = require('./unit/test-sidecar-discovery')
+    const sidecarDiscoveryResult = await sidecarDiscoveryTest.run()
+    totalPassed += sidecarDiscoveryResult.passed
+    totalFailed += sidecarDiscoveryResult.failed
 
-    const scannerTest = require('./unit/test-scanner');
-    const scannerResult = await scannerTest.run();
-    totalPassed += scannerResult.passed;
-    totalFailed += scannerResult.failed;
+    const scannerTest = require('./unit/test-scanner')
+    const scannerResult = await scannerTest.run()
+    totalPassed += scannerResult.passed
+    totalFailed += scannerResult.failed
 
-    const scannerSidecarTest = require('./unit/test-scanner-sidecar');
-    const scannerSidecarResult = await scannerSidecarTest.run();
-    totalPassed += scannerSidecarResult.passed;
-    totalFailed += scannerSidecarResult.failed;
+    const scannerSidecarTest = require('./unit/test-scanner-sidecar')
+    const scannerSidecarResult = await scannerSidecarTest.run()
+    totalPassed += scannerSidecarResult.passed
+    totalFailed += scannerSidecarResult.failed
 
-    const producerPayloadTest = require('./unit/test-producer-payloads');    const producerPayloadResult = await producerPayloadTest.run();
-    totalPassed += producerPayloadResult.passed;
-    totalFailed += producerPayloadResult.failed;
+    const producerPayloadTest = require('./unit/test-producer-payloads')
+    const producerPayloadResult = await producerPayloadTest.run()
+    totalPassed += producerPayloadResult.passed
+    totalFailed += producerPayloadResult.failed
 
-    const evidenceConsumersTest = require('./unit/test-evidence-index-consumers');
-    const evidenceConsumersResult = await evidenceConsumersTest.run();
-    totalPassed += evidenceConsumersResult.passed;
-    totalFailed += evidenceConsumersResult.failed;
+    const evidenceConsumersTest = require('./unit/test-evidence-index-consumers')
+    const evidenceConsumersResult = await evidenceConsumersTest.run()
+    totalPassed += evidenceConsumersResult.passed
+    totalFailed += evidenceConsumersResult.failed
 
-    const webImportTest = require('./unit/test-web-import');
-    const webImportResult = await webImportTest.run();
-    totalPassed += webImportResult.passed;
-    totalFailed += webImportResult.failed;
+    const webImportTest = require('./unit/test-web-import')
+    const webImportResult = await webImportTest.run()
+    totalPassed += webImportResult.passed
+    totalFailed += webImportResult.failed
 
-    const unlinkTest = require('./unit/test-unlink');
-    const unlinkResult = await unlinkTest.run();
-    totalPassed += unlinkResult.passed;
-    totalFailed += unlinkResult.failed;
+    const unlinkTest = require('./unit/test-unlink')
+    const unlinkResult = await unlinkTest.run()
+    totalPassed += unlinkResult.passed
+    totalFailed += unlinkResult.failed
 
-    const webDownloadTest = require('./unit/test-web-download');
-    const webDownloadResult = await webDownloadTest.run();
-    totalPassed += webDownloadResult.passed;
-    totalFailed += webDownloadResult.failed;
+    const webDownloadTest = require('./unit/test-web-download')
+    const webDownloadResult = await webDownloadTest.run()
+    totalPassed += webDownloadResult.passed
+    totalFailed += webDownloadResult.failed
 
-    const normalizerMetadataTest = require('./unit/test-normalizer-metadata');
-    const normalizerMetadataResult = await normalizerMetadataTest.run();
-    totalPassed += normalizerMetadataResult.passed;
-    totalFailed += normalizerMetadataResult.failed;
+    const normalizerMetadataTest = require('./unit/test-normalizer-metadata')
+    const normalizerMetadataResult = await normalizerMetadataTest.run()
+    totalPassed += normalizerMetadataResult.passed
+    totalFailed += normalizerMetadataResult.failed
 
-    const optionalDepsTest = require('./unit/test-optional-deps');
-    const optionalDepsResult = await optionalDepsTest.run();
-    totalPassed += optionalDepsResult.passed;
-    totalFailed += optionalDepsResult.failed;
+    const optionalDepsTest = require('./unit/test-optional-deps')
+    const optionalDepsResult = await optionalDepsTest.run()
+    totalPassed += optionalDepsResult.passed
+    totalFailed += optionalDepsResult.failed
 
-    const convLifecycleTest = require('./unit/test-conversations-lifecycle');
-    const convLifecycleResult = await convLifecycleTest.run();
-    totalPassed += convLifecycleResult.passed;
-    totalFailed += convLifecycleResult.failed;
+    const convLifecycleTest = require('./unit/test-conversations-lifecycle')
+    const convLifecycleResult = await convLifecycleTest.run()
+    totalPassed += convLifecycleResult.passed
+    totalFailed += convLifecycleResult.failed
 
-    const duplicateGuardsTest = require('./unit/test-duplicate-guards');
-    const duplicateGuardsResult = await duplicateGuardsTest.run();
-    totalPassed += duplicateGuardsResult.passed;
-    totalFailed += duplicateGuardsResult.failed;
+    const duplicateGuardsTest = require('./unit/test-duplicate-guards')
+    const duplicateGuardsResult = await duplicateGuardsTest.run()
+    totalPassed += duplicateGuardsResult.passed
+    totalFailed += duplicateGuardsResult.failed
 
-    const duplicateBodyHashTest = require('./unit/test-duplicate-body-hash');
-    const duplicateBodyHashResult = await duplicateBodyHashTest.run();
-    totalPassed += duplicateBodyHashResult.passed;
-    totalFailed += duplicateBodyHashResult.failed;
+    const duplicateBodyHashTest = require('./unit/test-duplicate-body-hash')
+    const duplicateBodyHashResult = await duplicateBodyHashTest.run()
+    totalPassed += duplicateBodyHashResult.passed
+    totalFailed += duplicateBodyHashResult.failed
 
-    const importGuardsTest = require('./unit/test-import-guards');
-    const importGuardsResult = await importGuardsTest.run();
-    totalPassed += importGuardsResult.passed;
-    totalFailed += importGuardsResult.failed;
+    const importGuardsTest = require('./unit/test-import-guards')
+    const importGuardsResult = await importGuardsTest.run()
+    totalPassed += importGuardsResult.passed
+    totalFailed += importGuardsResult.failed
 
-    const impactCheckerTest = require('./unit/test-impact-checker');
-    const impactCheckerResult = await impactCheckerTest.run();
-    totalPassed += impactCheckerResult.passed;
-    totalFailed += impactCheckerResult.failed;
+    const impactCheckerTest = require('./unit/test-impact-checker')
+    const impactCheckerResult = await impactCheckerTest.run()
+    totalPassed += impactCheckerResult.passed
+    totalFailed += impactCheckerResult.failed
 
-    const importInPlaceTest = require('./unit/test-import-in-place');
-    const importInPlaceResult = await importInPlaceTest.run();
-    totalPassed += importInPlaceResult.passed;
-    totalFailed += importInPlaceResult.failed;
+    const importInPlaceTest = require('./unit/test-import-in-place')
+    const importInPlaceResult = await importInPlaceTest.run()
+    totalPassed += importInPlaceResult.passed
+    totalFailed += importInPlaceResult.failed
 
-    const cliCognitivizeTest = require('./unit/test-cli-cognitivize');
-    const cliCognitivizeResult = await cliCognitivizeTest.run();
-    totalPassed += cliCognitivizeResult.passed;
-    totalFailed += cliCognitivizeResult.failed;
+    const cliCognitivizeTest = require('./unit/test-cli-cognitivize')
+    const cliCognitivizeResult = await cliCognitivizeTest.run()
+    totalPassed += cliCognitivizeResult.passed
+    totalFailed += cliCognitivizeResult.failed
 
-    const syncTest = require('./unit/test-sync');
-    const syncResult = await syncTest.run();
-    totalPassed += syncResult.passed;
-    totalFailed += syncResult.failed;
+    const syncTest = require('./unit/test-sync')
+    const syncResult = await syncTest.run()
+    totalPassed += syncResult.passed
+    totalFailed += syncResult.failed
 
-    const watchDigestStoreTest = require('./unit/test-watch-digest-store');
-    const watchDigestStoreResult = await watchDigestStoreTest.run();
-    totalPassed += watchDigestStoreResult.passed;
-    totalFailed += watchDigestStoreResult.failed;
+    const watchDigestStoreTest = require('./unit/test-watch-digest-store')
+    const watchDigestStoreResult = await watchDigestStoreTest.run()
+    totalPassed += watchDigestStoreResult.passed
+    totalFailed += watchDigestStoreResult.failed
 
-    const pdfReflowTest = require('./unit/test-pdf-reflow');
-    const pdfReflowResult = await pdfReflowTest.run();
-    totalPassed += pdfReflowResult.passed;
-    totalFailed += pdfReflowResult.failed;
+    const pdfReflowTest = require('./unit/test-pdf-reflow')
+    const pdfReflowResult = await pdfReflowTest.run()
+    totalPassed += pdfReflowResult.passed
+    totalFailed += pdfReflowResult.failed
 
-    const pdfLayoutTest = require('./unit/test-pdf-layout');
-    const pdfLayoutResult = await pdfLayoutTest.run();
-    totalPassed += pdfLayoutResult.passed;
-    totalFailed += pdfLayoutResult.failed;
+    const pdfLayoutTest = require('./unit/test-pdf-layout')
+    const pdfLayoutResult = await pdfLayoutTest.run()
+    totalPassed += pdfLayoutResult.passed
+    totalFailed += pdfLayoutResult.failed
   }
 
   if (mode === 'all' || mode === 'integration') {
-    printBanner('Integration Tests');
+    printBanner('Integration Tests')
 
     try {
-      const integrationScript = path.join(TEST_DIR, 'test.ps1');
-      console.log(`  To run integration tests on Windows:`);
-      console.log(`  pwsh -ExecutionPolicy Bypass -File "${integrationScript}"`);
-      console.log('');
-      console.log('  (Integration tests are skipped in the Node runner —');
-      console.log('   they require PowerShell and a clean test environment.)');
+      const integrationScript = path.join(TEST_DIR, 'test.ps1')
+      console.log(`  To run integration tests on Windows:`)
+      console.log(`  pwsh -ExecutionPolicy Bypass -File "${integrationScript}"`)
+      console.log('')
+      console.log('  (Integration tests are skipped in the Node runner —')
+      console.log('   they require PowerShell and a clean test environment.)')
     } catch (e) {
-      console.log(`  SKIP: Integration tests not available on this platform`);
+      console.log(`  SKIP: Integration tests not available on this platform`)
     }
   }
 
-  console.log('');
-  console.log('═'.repeat(50));
-  console.log(`  Result: ${totalPassed} passed, ${totalFailed} failed`);
-  console.log('═'.repeat(50));
-  console.log('');
+  console.log('')
+  console.log('═'.repeat(50))
+  console.log(`  Result: ${totalPassed} passed, ${totalFailed} failed`)
+  console.log('═'.repeat(50))
+  console.log('')
 
-  process.exit(totalFailed > 0 ? 1 : 0);
+  process.exit(totalFailed > 0 ? 1 : 0)
 }
 
-main().catch(err => {
-  console.error('Test runner crashed:', err);
-  process.exit(1);
-});
+main().catch((err) => {
+  console.error('Test runner crashed:', err)
+  process.exit(1)
+})

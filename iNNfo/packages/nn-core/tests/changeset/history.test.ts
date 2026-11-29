@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { join } from 'node:path'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { checkStaleTarget as checkStale, loadStalenessHistory } from '../../src/changeset/history.js'
+import {
+  checkStaleTarget as checkStale,
+  loadStalenessHistory,
+} from '../../src/changeset/history.js'
 
 async function checkStaleTarget(dir: string, model: string, element: string, base: string) {
   return checkStale(await loadStalenessHistory(dir), model, element, base)
@@ -130,8 +133,12 @@ describe('2C: History Reverse-Scan & Staleness Check (checkStaleTarget)', () => 
       ],
     )
 
-    expect((await checkStaleTarget(tmpDir, 'innteresante/intro', '00-gancho', 'V_0-1-0')).stale).toBe(false)
-    expect((await checkStaleTarget(tmpDir, 'villabotijos-today/intro', '00-gancho', 'V_0-1-0')).stale).toBe(true)
+    expect(
+      (await checkStaleTarget(tmpDir, 'innteresante/intro', '00-gancho', 'V_0-1-0')).stale,
+    ).toBe(false)
+    expect(
+      (await checkStaleTarget(tmpDir, 'villabotijos-today/intro', '00-gancho', 'V_0-1-0')).stale,
+    ).toBe(true)
   })
 
   it('follows the identity chain: a removal under the old id stales a change on the new id', async () => {
@@ -165,7 +172,9 @@ describe('2C: History Reverse-Scan & Staleness Check (checkStaleTarget)', () => 
       ],
     )
 
-    expect((await checkStaleTarget(tmpDir, 'innteresante/welcome', '00-gancho', 'V_0-1-0')).stale).toBe(true)
+    expect(
+      (await checkStaleTarget(tmpDir, 'innteresante/welcome', '00-gancho', 'V_0-1-0')).stale,
+    ).toBe(true)
   })
 
   it('a pending change authored against a renamed instance names the new id', async () => {
@@ -190,25 +199,21 @@ describe('2C: History Reverse-Scan & Staleness Check (checkStaleTarget)', () => 
     expect(result.code).toBe('STALE_TARGET_MOVED')
     expect(result.message).toContain('innteresante/welcome')
     // A different instance with the same slug is never dragged along.
-    expect((await checkStaleTarget(tmpDir, 'innteresante/pitch', '00-gancho', 'V_0-1-0')).stale).toBe(false)
+    expect(
+      (await checkStaleTarget(tmpDir, 'innteresante/pitch', '00-gancho', 'V_0-1-0')).stale,
+    ).toBe(false)
   })
 
   it('sees a deletion whatever the changeset count and filename order', async () => {
     // 56 changesets; the deletion sorts first by filename
-    await makeAppliedChangeset(
-      '2026-01-01-00-delete_changes_NN.md',
-      'core',
-      'V_0-1-1',
-      'V_0-1-2',
-      [
-        {
-          id: 'c0',
-          op: 'remove_element',
-          target: 'core@cache',
-          status: 'applied',
-        },
-      ],
-    )
+    await makeAppliedChangeset('2026-01-01-00-delete_changes_NN.md', 'core', 'V_0-1-1', 'V_0-1-2', [
+      {
+        id: 'c0',
+        op: 'remove_element',
+        target: 'core@cache',
+        status: 'applied',
+      },
+    ])
 
     for (let i = 1; i <= 55; i++) {
       const pad = String(i).padStart(2, '0')

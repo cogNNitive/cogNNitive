@@ -30,7 +30,9 @@ export function consoleMembers(root, stem) {
 /** The latest console HTML for a stem, or a non-existent placeholder path when there is none. */
 export function consoleHtml(root, stem) {
   const all = consoleMembers(root, stem)
-  return all.length > 0 ? all[all.length - 1] : join(root, 'artifacts', `${stem}_console`, `${stem}_console.html`)
+  return all.length > 0
+    ? all[all.length - 1]
+    : join(root, 'artifacts', `${stem}_console`, `${stem}_console.html`)
 }
 
 /** The latest vendored bundle in a console folder, or a non-existent placeholder path. */

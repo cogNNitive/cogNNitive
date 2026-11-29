@@ -1,17 +1,22 @@
 import { describe, it, expect } from 'vitest'
-import { splitEvidence, EVIDENCE_KEYWORDS, evidenceKeywordInList } from '../../src/changeset/evidence.js'
+import {
+  splitEvidence,
+  EVIDENCE_KEYWORDS,
+  evidenceKeywordInList,
+} from '../../src/changeset/evidence.js'
 
 describe('splitEvidence', () => {
   it('splits a bracketed list in order', () => {
-    expect(splitEvidence('[sources/import/a.md@## One, kNNowledge/x_NN.md@## NN Goal: A]')).toEqual([
-      'sources/import/a.md@## One',
-      'kNNowledge/x_NN.md@## NN Goal: A',
-    ])
+    expect(splitEvidence('[sources/import/a.md@## One, kNNowledge/x_NN.md@## NN Goal: A]')).toEqual(
+      ['sources/import/a.md@## One', 'kNNowledge/x_NN.md@## NN Goal: A'],
+    )
   })
 
   it('keeps a single citation as a one-item list', () => {
     expect(splitEvidence('sources/import/a.md@## Needs')).toEqual(['sources/import/a.md@## Needs'])
-    expect(splitEvidence('[sources/import/a.md@## Needs]')).toEqual(['sources/import/a.md@## Needs'])
+    expect(splitEvidence('[sources/import/a.md@## Needs]')).toEqual([
+      'sources/import/a.md@## Needs',
+    ])
   })
 
   it('accepts a bare path, a csv row and a json pointer', () => {
@@ -37,8 +42,12 @@ describe('splitEvidence', () => {
   })
 
   it('rejects a keyword inside a list with EVIDENCE_KEYWORD_IN_LIST', () => {
-    expect(() => splitEvidence('[decision, sources/import/a.md]')).toThrow(/EVIDENCE_KEYWORD_IN_LIST/)
-    expect(() => splitEvidence('[sources/import/a.md, unknown]')).toThrow(/EVIDENCE_KEYWORD_IN_LIST/)
+    expect(() => splitEvidence('[decision, sources/import/a.md]')).toThrow(
+      /EVIDENCE_KEYWORD_IN_LIST/,
+    )
+    expect(() => splitEvidence('[sources/import/a.md, unknown]')).toThrow(
+      /EVIDENCE_KEYWORD_IN_LIST/,
+    )
   })
 
   it('detects a keyword in a list without throwing', () => {

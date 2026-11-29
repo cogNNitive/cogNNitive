@@ -43,13 +43,30 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     const templates = listCanonicalBlueprints()
     const names = templates.map((t) => t.name)
 
-    for (const core of ['domaiNN', 'changes', 'sidecar', 'sources', 'artifacts', 'procedures', 'blank']) {
+    for (const core of [
+      'domaiNN',
+      'changes',
+      'sidecar',
+      'sources',
+      'artifacts',
+      'procedures',
+      'blank',
+    ]) {
       expect(names, `${core} must be bundled`).toContain(core)
     }
     expect(names).toContain('defiNNition')
     expect(names).toContain('innfo')
 
-    for (const removed of ['business', 'business-model', 'organization', 'metrics', 'workspace', 'cogNNitive', 'analysis', 'projects']) {
+    for (const removed of [
+      'business',
+      'business-model',
+      'organization',
+      'metrics',
+      'workspace',
+      'cogNNitive',
+      'analysis',
+      'projects',
+    ]) {
       expect(names, `${removed} must NOT be bundled`).not.toContain(removed)
     }
   })
@@ -204,7 +221,9 @@ describe('Canonical Template Registry & Offline Fallback', () => {
       const mirror = getCanonicalSpecContent(template)!
 
       expect(mirror, `${template} mirror exists`).not.toBeNull()
-      expect(mirror, `${template} mirror carries a V_0 spec_version`).toContain('spec_version: "V_0-')
+      expect(mirror, `${template} mirror carries a V_0 spec_version`).toContain(
+        'spec_version: "V_0-',
+      )
       expect(fieldNameTypes(mirror), `${template} field name=type drift`).toEqual(
         fieldNameTypes(disk),
       )
@@ -256,10 +275,12 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     const v07 = () => l1('0-7-0')
     const STORAGE_PROPS = ['storage', 'container', 'placement']
     const asTemplate = (content: string) =>
-      ['---', 'level: 2', 'title: Metaschema', '---', '', extractMetaschema(content)!, ''].join('\n')
+      ['---', 'level: 2', 'title: Metaschema', '---', '', extractMetaschema(content)!, ''].join(
+        '\n',
+      )
     const conceptDefinitionFields = (content: string) =>
-      resolveBlueprintSchema(asTemplate(content)).schema.concepts
-        .find((c) => c.name === 'Concept Definition')!
+      resolveBlueprintSchema(asTemplate(content))
+        .schema.concepts.find((c) => c.name === 'Concept Definition')!
         .fields!.map((f) => f.name)
 
     const l2 = (props: string) =>
@@ -285,7 +306,8 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     it('declares storage, container and placement as Concept Definition properties', () => {
       const names = conceptDefinitionFields(v07())
       for (const prop of STORAGE_PROPS) expect(names, prop).toContain(prop)
-      for (const prop of STORAGE_PROPS) expect(conceptDefinitionFields(l1('0-6-0')), prop).not.toContain(prop)
+      for (const prop of STORAGE_PROPS)
+        expect(conceptDefinitionFields(l1('0-6-0')), prop).not.toContain(prop)
     })
 
     it('documents the properties and the unified address grammar', () => {
@@ -311,7 +333,9 @@ describe('Canonical Template Registry & Offline Fallback', () => {
 
     it('rejects a storage value outside compact and distributed', () => {
       const diags = validateBlueprintAgainstMetaschema(l2('storage:: scattered'), v07())
-      expect(diags.some((d) => d.severity === 'error' && d.path === 'Concept Definition.Series.storage')).toBe(true)
+      expect(
+        diags.some((d) => d.severity === 'error' && d.path === 'Concept Definition.Series.storage'),
+      ).toBe(true)
     })
 
     it('stays a fixpoint: the metaschema validates against itself', () => {
@@ -324,9 +348,22 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     const l1 = (v: string) => readFileSync(join(specsRoot, `iNNfo_V_${v}_NN.md`), 'utf-8')
     const v08 = () => l1('0-8-0')
     const asTemplate = (content: string) =>
-      ['---', 'level: 2', 'title: Metaschema', '---', '', extractMetaschema(content)!, ''].join('\n')
+      ['---', 'level: 2', 'title: Metaschema', '---', '', extractMetaschema(content)!, ''].join(
+        '\n',
+      )
     const l2 = (props: string) =>
-      ['---', 'level: 2', 'title: "Policy L2"', '---', '', '# NN Concept Definition', '## NN Concept Definition: Log', 'type:: list', props, ''].join('\n')
+      [
+        '---',
+        'level: 2',
+        'title: "Policy L2"',
+        '---',
+        '',
+        '# NN Concept Definition',
+        '## NN Concept Definition: Log',
+        'type:: list',
+        props,
+        '',
+      ].join('\n')
     const unknown = (content: string) =>
       validateBlueprintAgainstMetaschema(l2('write_policy:: append-only'), content)
         .filter((d) => /not declared on Concept Definition/.test(d.message))
@@ -354,7 +391,11 @@ describe('Canonical Template Registry & Offline Fallback', () => {
 
     it('rejects a write_policy value outside the three policies', () => {
       const diags = validateBlueprintAgainstMetaschema(l2('write_policy:: sometimes'), v08())
-      expect(diags.some((d) => d.severity === 'error' && d.path === 'Concept Definition.Log.write_policy')).toBe(true)
+      expect(
+        diags.some(
+          (d) => d.severity === 'error' && d.path === 'Concept Definition.Log.write_policy',
+        ),
+      ).toBe(true)
     })
 
     it('stays a fixpoint: the metaschema validates against itself', () => {
@@ -435,8 +476,10 @@ describe('the L1 released with distributed storage resolves offline', () => {
     const meta = extractMetaschema(content!)
     expect(meta).not.toBeNull()
     const asTemplate = ['---', 'level: 2', 'title: Metaschema', '---', '', meta!, ''].join('\n')
-    expect(validateBlueprintAgainstMetaschema(asTemplate, content!).filter((d) => d.severity === 'error')).toEqual([])
+    expect(
+      validateBlueprintAgainstMetaschema(asTemplate, content!).filter(
+        (d) => d.severity === 'error',
+      ),
+    ).toEqual([])
   })
 })
-
-

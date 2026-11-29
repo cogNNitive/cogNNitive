@@ -135,7 +135,11 @@ describe('S3b parity (groups 9-12) on a real export', () => {
     await mkdir(join(root, 'sources', 'nn'), { recursive: true })
     await writeFile(join(root, 'sources', 'demo.mp4'), 'x', 'utf-8')
     await writeFile(join(root, 'sources', 'voiceover.m4a'), 'x', 'utf-8')
-    await writeFile(join(root, 'sources', 'nn', 'interview.md'), '# Interview\n\n## Clients\nAcme buys.\n', 'utf-8')
+    await writeFile(
+      join(root, 'sources', 'nn', 'interview.md'),
+      '# Interview\n\n## Clients\nAcme buys.\n',
+      'utf-8',
+    )
     await execFileAsync(process.execPath, [scriptPath, root, '--domain', '--no-open'])
     const html = await readFile(join(root, 'domaiNN_console.html'), 'utf-8')
     schema = slotOf(html, 'nn-schema')
@@ -210,7 +214,11 @@ describe('S3b parity (groups 9-12) on a real export', () => {
       )
       const modal = openUnitModal(booted, { elementId: idOf('Alpha'), field: 'stage' }).el
       assert.ok(modal.querySelector('select[data-nn-widget="select"]'))
-      assert.equal(modal.querySelector('input[type="text"]'), null, 'no free-text input for a select')
+      assert.equal(
+        modal.querySelector('input[type="text"]'),
+        null,
+        'no free-text input for a select',
+      )
     })
 
     it('reference candidates come from the target concepts of the collection, by address', () => {
@@ -218,25 +226,41 @@ describe('S3b parity (groups 9-12) on a real export', () => {
       const { document, idOf } = booted
       const window = document.defaultView
       const modal = openUnitModal(booted, { elementId: idOf('Alpha'), field: 'owner' }).el
-      const options = [...modal.querySelectorAll('[data-nn-reference-option]')].map((o) => o.textContent)
+      const options = [...modal.querySelectorAll('[data-nn-reference-option]')].map(
+        (o) => o.textContent,
+      )
       // Every Person in the domaiNN, titled and addressed (a range, not a bare name).
-      assert.ok(options.some((t) => /^Ana - /.test(t)), 'Ana is offered with her address')
-      assert.ok(options.some((t) => /^Ben - /.test(t)), 'Ben is offered with his address')
+      assert.ok(
+        options.some((t) => /^Ana - /.test(t)),
+        'Ana is offered with her address',
+      )
+      assert.ok(
+        options.some((t) => /^Ben - /.test(t)),
+        'Ben is offered with his address',
+      )
       assert.ok(!options.some((t) => /^Alpha - /.test(t)), 'an Initiative is not a Person')
       const input = modal.querySelector('.nn-edit-reference input')
-      const ben = [...modal.querySelectorAll('[data-nn-reference-option]')].find((o) => /^Ben - /.test(o.textContent))
+      const ben = [...modal.querySelectorAll('[data-nn-reference-option]')].find((o) =>
+        /^Ben - /.test(o.textContent),
+      )
       ben.dispatchEvent(new window.Event('click', { bubbles: true }))
       // Same model: the relative form of the address is what gets written.
       assert.equal(input.value, '@ben')
-      modal.querySelector('.nn-edit-btn-save').dispatchEvent(new window.Event('click', { bubbles: true }))
-      const stored = Object.keys(window.localStorage).map((k) => window.localStorage.getItem(k)).join('|')
+      modal
+        .querySelector('.nn-edit-btn-save')
+        .dispatchEvent(new window.Event('click', { bubbles: true }))
+      const stored = Object.keys(window.localStorage)
+        .map((k) => window.localStorage.getItem(k))
+        .join('|')
       assert.ok(stored.includes('@ben'), 'the draft stores the address, not the title')
     })
 
     it('a reference with no declared targets offers every concept of the collection', () => {
       const booted = boot()
       const modal = openUnitModal(booted, { elementId: booted.idOf('Alpha'), field: 'peer' })
-      const options = [...modal.el.querySelectorAll('[data-nn-reference-option]')].map((o) => o.textContent)
+      const options = [...modal.el.querySelectorAll('[data-nn-reference-option]')].map(
+        (o) => o.textContent,
+      )
       assert.ok(options.some((t) => /^Alpha - /.test(t)))
       assert.ok(options.some((t) => /^Beta - /.test(t)))
       assert.ok(options.some((t) => /^Ana - /.test(t)))
@@ -247,16 +271,22 @@ describe('S3b parity (groups 9-12) on a real export', () => {
 
     it('a declared video renders a player, and so does a remote declared video', () => {
       const { document } = boot()
-      const srcs = [...document.querySelectorAll('video.nn-field-media')].map((v) => v.getAttribute('src'))
+      const srcs = [...document.querySelectorAll('video.nn-field-media')].map((v) =>
+        v.getAttribute('src'),
+      )
       assert.ok(srcs.includes('./sources/demo.mp4'))
       assert.ok(srcs.includes('https://example.com/v.mp4'))
     })
 
     it('a declared audio field renders an audio element, not a video one', () => {
       const { document } = boot()
-      const audios = [...document.querySelectorAll('audio.nn-field-media')].map((a) => a.getAttribute('src'))
+      const audios = [...document.querySelectorAll('audio.nn-field-media')].map((a) =>
+        a.getAttribute('src'),
+      )
       assert.ok(audios.includes('./sources/voiceover.m4a'), audios.join(','))
-      const videos = [...document.querySelectorAll('video.nn-field-media')].map((v) => v.getAttribute('src'))
+      const videos = [...document.querySelectorAll('video.nn-field-media')].map((v) =>
+        v.getAttribute('src'),
+      )
       assert.ok(!videos.includes('./sources/voiceover.m4a'), 'audio must not render as video')
     })
   })
@@ -276,12 +306,20 @@ describe('S3b parity (groups 9-12) on a real export', () => {
       [...document.querySelectorAll('#nn-content [data-nn-component="element-card"]')].map((c) =>
         c.getAttribute('data-element-id'),
       )
-    const cardOf = (document, id) => document.querySelector(`#nn-content article[data-element-id="${id}"]`)
+    const cardOf = (document, id) =>
+      document.querySelector(`#nn-content article[data-element-id="${id}"]`)
 
     it('shows the tag chips from effective tags and none when empty', () => {
       const { document, idOf } = boot()
-      const chips = [...cardOf(document, idOf('Alpha')).querySelectorAll('[data-nn-component="tag-row"] [data-tag]')]
-      assert.deepEqual(chips.map((c) => c.getAttribute('data-tag')), ['ai', 'pricing', 'core'])
+      const chips = [
+        ...cardOf(document, idOf('Alpha')).querySelectorAll(
+          '[data-nn-component="tag-row"] [data-tag]',
+        ),
+      ]
+      assert.deepEqual(
+        chips.map((c) => c.getAttribute('data-tag')),
+        ['ai', 'pricing', 'core'],
+      )
       assert.equal(
         cardOf(document, idOf('Ana')).querySelector('[data-nn-component="tag-row"] [data-tag]'),
         null,
@@ -310,7 +348,11 @@ describe('S3b parity (groups 9-12) on a real export', () => {
       const pricingId = model_.meta.models.find((m) => m.filePath === 'models/pricing_NN.md').id
       assert.equal(document.getElementById('nn-search').value, `model:${pricingId}`)
       assert.ok(cards(document).length > 0)
-      assert.ok(cards(document).every((id) => model_.elements.find((e) => e.id === id).modelId === pricingId))
+      assert.ok(
+        cards(document).every(
+          (id) => model_.elements.find((e) => e.id === id).modelId === pricingId,
+        ),
+      )
     })
 
     it('an unknown model is inert and offers no create or bind control', () => {
@@ -320,7 +362,10 @@ describe('S3b parity (groups 9-12) on a real export', () => {
       const before = document.getElementById('nn-search').value
       assert.doesNotThrow(() => pill.click())
       assert.equal(document.getElementById('nn-search').value, before)
-      assert.equal(document.querySelector('[data-nn-ctl="knowledge-create"], [data-nn-ctl="knowledge-bind"]'), null)
+      assert.equal(
+        document.querySelector('[data-nn-ctl="knowledge-create"], [data-nn-ctl="knowledge-bind"]'),
+        null,
+      )
     })
 
     it('the citation dialog offers Open original for a resolved entry', () => {
@@ -349,7 +394,14 @@ describe('Open original: unsafe and unresolved entries get no link', () => {
       model: {
         meta: { title: 'M', modelId: 'm', modelVersion: 'V_1-0-0' },
         elements: [
-          { id: 'e1', concept: 'Fleet', name: 'E1', fields: {}, hash: '0123456789abcdef', citations: { sources: entries } },
+          {
+            id: 'e1',
+            concept: 'Fleet',
+            name: 'E1',
+            fields: {},
+            hash: '0123456789abcdef',
+            citations: { sources: entries },
+          },
         ],
         matrices: [],
       },

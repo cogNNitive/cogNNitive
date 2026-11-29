@@ -12,10 +12,16 @@ assert.strictEqual(checkMinVersion({ name: 'm', version: '0.12.0', min_version: 
 assert.strictEqual(checkMinVersion({ name: 'm', version: '0.12.0', min_version: '0.11.0' }), null)
 
 // above the pinned version is rejected, naming the field
-assert.ok(/exceeds the pinned version/.test(checkMinVersion({ name: 'm', version: '0.12.0', min_version: '0.13.0' })))
+assert.ok(
+  /exceeds the pinned version/.test(
+    checkMinVersion({ name: 'm', version: '0.12.0', min_version: '0.13.0' }),
+  ),
+)
 
 // non-semver is rejected
-assert.ok(/not a valid semver/.test(checkMinVersion({ name: 'm', version: '0.12.0', min_version: 'abc' })))
+assert.ok(
+  /not a valid semver/.test(checkMinVersion({ name: 'm', version: '0.12.0', min_version: 'abc' })),
+)
 
 // semver comparison
 assert.strictEqual(compareSemver('0.12.0', '0.12.0'), 0)

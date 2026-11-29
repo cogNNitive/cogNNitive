@@ -18,11 +18,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(here, '..')
 
 const require = createRequire(import.meta.url)
-const {
-  SOURCES,
-  buildConsoleBundle,
-  checkConsoleBundle,
-} = require('./lib/console-bundle.js')
+const { SOURCES, buildConsoleBundle, checkConsoleBundle } = require('./lib/console-bundle.js')
 const { getConsoleReleaseInfo } = require('./lib/console-release-info.js')
 
 const isCheck = process.argv.includes('--check')
@@ -30,7 +26,9 @@ const isCheck = process.argv.includes('--check')
 if (isCheck) {
   const result = checkConsoleBundle(repoRoot)
   if (!result.ok) {
-    console.error('Console bundle drift detected:\n' + result.errors.map(e => `  - ${e}`).join('\n'))
+    console.error(
+      'Console bundle drift detected:\n' + result.errors.map((e) => `  - ${e}`).join('\n'),
+    )
     process.exit(1)
   }
   console.log('Console bundle is fresh and matches sources.')

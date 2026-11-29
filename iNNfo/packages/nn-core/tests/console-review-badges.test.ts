@@ -1,9 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { createConsoleEnv, shellPath, encodeModelSlot, decodedModelText, MODEL_SLOT_RE } from './helpers/console-review-env'
-
-
+import {
+  createConsoleEnv,
+  shellPath,
+  encodeModelSlot,
+  decodedModelText,
+  MODEL_SLOT_RE,
+} from './helpers/console-review-env'
 
 const env = createConsoleEnv()
 
@@ -43,10 +47,7 @@ function renderModelConsole(model = buildModel()): void {
       /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
       `$1${JSON.stringify(sampleSchema)}$2`,
     )
-    .replace(
-      MODEL_SLOT_RE,
-      `$1${encodeModelSlot(model)}$2`,
-    )
+    .replace(MODEL_SLOT_RE, `$1${encodeModelSlot(model)}$2`)
     .replace(
       /(<script type="application\/json" id="nn-config">)[\s\S]*?(<\/script>)/,
       '$1{"needs":["feedback-export","concept-rail","fulltext-search"]}$2',
@@ -73,9 +74,7 @@ function seedDrafts(drafts: any[]) {
 
 function changeBadges(): HTMLElement[] {
   return Array.from(
-    env.document.querySelectorAll(
-      '[data-nn-change-state] [data-nn-component="status-badge"]',
-    ),
+    env.document.querySelectorAll('[data-nn-change-state] [data-nn-component="status-badge"]'),
   ) as HTMLElement[]
 }
 

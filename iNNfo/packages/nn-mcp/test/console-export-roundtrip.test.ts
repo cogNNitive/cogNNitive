@@ -3,7 +3,12 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { rm, mkdir, writeFile, readFile } from 'node:fs/promises'
 import { applyChange } from '../src/tools/apply-change.js'
-import { buildConsolePayload, parseChangeset, readChangeAuthor, extractHeadings } from '@cognnitive/nn-core'
+import {
+  buildConsolePayload,
+  parseChangeset,
+  readChangeAuthor,
+  extractHeadings,
+} from '@cognnitive/nn-core'
 
 /**
  * Console -> apply contract: a changeset exported by the console runtime must
@@ -103,7 +108,8 @@ describe('console export round trip', () => {
         modelTitle: 'Strategy Review Board',
         modelId,
         // The real payload meta: it carries the changes bluepriNNt version the export stamps.
-        meta: buildConsolePayload({ content: MODEL_FILE, path: 'kNNowledge/strategy_NN.md' }).model.meta,
+        meta: buildConsolePayload({ content: MODEL_FILE, path: 'kNNowledge/strategy_NN.md' }).model
+          .meta,
         store: { drafts: () => drafts },
       },
       'tester',
@@ -112,7 +118,10 @@ describe('console export round trip', () => {
     return composed.text
   }
 
-  function visionCorrection(vision: { id: string; slug?: string; concept: string; name: string }, baseHash: string): Draft {
+  function visionCorrection(
+    vision: { id: string; slug?: string; concept: string; name: string },
+    baseHash: string,
+  ): Draft {
     return {
       id: 'fb-001',
       kind: 'correction',
@@ -181,10 +190,18 @@ describe('console export round trip', () => {
     const doc = parseChangeset(text)
     // A new draft exports as add_element plus ONE set_fields for its fields (they
     // share the draft's evidence): a change carries no inline `fields`.
-    expect(doc.changes.map((c) => c.op)).toEqual(['update_field', 'remove_element', 'add_element', 'set_fields'])
+    expect(doc.changes.map((c) => c.op)).toEqual([
+      'update_field',
+      'remove_element',
+      'add_element',
+      'set_fields',
+    ])
     expect(doc.changes[0].target).toBe(`${modelId}@${vision.slug}&statement`)
     expect(doc.changes[3].target).toBe(`${modelId}@mission`)
-    expect(JSON.parse(doc.changes[3].to!)).toEqual({ statement: 'Serve everyone', target_year: '2031' })
+    expect(JSON.parse(doc.changes[3].to!)).toEqual({
+      statement: 'Serve everyone',
+      target_year: '2031',
+    })
     expect(doc.changes[3].from).toBeUndefined()
 
     await writeFile(join(changesDir, 'tester_changes_NN.md'), text, 'utf-8')
@@ -258,7 +275,10 @@ describe('console export round trip', () => {
     expect(result.appliedCount).toBe(1)
 
     const live = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
-    const visionBlock = live.slice(live.indexOf('## NN Work: Vision'), live.indexOf('## NN Work: Legacy Plan'))
+    const visionBlock = live.slice(
+      live.indexOf('## NN Work: Vision'),
+      live.indexOf('## NN Work: Legacy Plan'),
+    )
     expect(visionBlock).not.toMatch(/^statement::/m)
     expect(visionBlock).toContain('target_year:: 2030')
     // The untouched element is byte-identical.
@@ -267,7 +287,16 @@ describe('console export round trip', () => {
 
   it('exports a new draft without concept or name as a comment', () => {
     const text = exportChangeset(
-      [{ id: 'fb-001', kind: 'new', element_id: 'x', base_hash: '0123456789abcdef', concept: '', element: '' }],
+      [
+        {
+          id: 'fb-001',
+          kind: 'new',
+          element_id: 'x',
+          base_hash: '0123456789abcdef',
+          concept: '',
+          element: '',
+        },
+      ],
       'strategy',
     )
     expect(parseChangeset(text).changes.map((c) => c.op)).toEqual(['comment'])

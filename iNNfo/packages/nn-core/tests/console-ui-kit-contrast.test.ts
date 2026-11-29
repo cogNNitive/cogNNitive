@@ -63,7 +63,9 @@ describe('console ui-kit contrast', () => {
       const v = UI.TOKEN_VALUES[theme]
       for (const [fg, bg] of TEXT_PAIRS) {
         const r = ratio(v[fg], v[bg])
-        expect(r, `pair ${fg} on ${bg} in "${theme}" is ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
+        expect(r, `pair ${fg} on ${bg} in "${theme}" is ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+          4.5,
+        )
       }
     }
   })
@@ -85,7 +87,10 @@ describe('console ui-kit contrast', () => {
         const tint = v[`--nn-concept-${slot}-bg`]
         expect(tint, `--nn-concept-${slot}-bg in "${theme}" must exist`).toBeTruthy()
         const r = ratio(v['--nn-text'], tint)
-        expect(r, `text on concept-${slot}-bg in "${theme}" is ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
+        expect(
+          r,
+          `text on concept-${slot}-bg in "${theme}" is ${r.toFixed(2)}:1`,
+        ).toBeGreaterThanOrEqual(4.5)
       }
     }
   })

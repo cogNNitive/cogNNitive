@@ -205,7 +205,11 @@ parent_component:: [[CloudApp]]
       const parsedModel = parseKnowledge(modelContent)
       const templateConcepts: Concept[] = [
         { name: 'Solutions', type: 'category' },
-        { name: 'Features', type: 'text', fields: [{ name: 'parent_component', type: 'reference' }] },
+        {
+          name: 'Features',
+          type: 'text',
+          fields: [{ name: 'parent_component', type: 'reference' }],
+        },
       ]
       // Template taxonomy says Features is child of Solutions
       const templateTaxonomy: TaxonomyEdge[] = [

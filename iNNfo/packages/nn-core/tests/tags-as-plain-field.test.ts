@@ -110,11 +110,9 @@ Some description.
     // When validated against blueprint with unknownProperty: 'error', treats tags exactly like any other undeclared property
     const template = { rawContent: blueprintWithoutTagsMd }
     const composed = resolveBlueprintSchema(template.rawContent)
-    const diags = checkElementsAgainstSchema(
-      [['Task', [el]]],
-      composed.schema.concepts,
-      { unknownProperty: 'error' },
-    )
+    const diags = checkElementsAgainstSchema([['Task', [el]]], composed.schema.concepts, {
+      unknownProperty: 'error',
+    })
     const tagDiag = diags.find((d) => d.message.includes('Property "tags" is not declared on Task'))
     expect(tagDiag).toBeDefined()
   })
@@ -197,6 +195,3 @@ slug:: task-b
     expect((elA as any).tags).toBeUndefined()
   })
 })
-
-
-

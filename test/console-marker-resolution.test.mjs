@@ -14,7 +14,11 @@ const review = require(join(consoleDir, 'review.js'))
 describe('review markers resolve to the model and matrix the author named', () => {
   describe('resolveKnowledgeModel', () => {
     it('resolves an unambiguous bare name', () => {
-      const meta = { models: [{ id: 'acme-business', title: 'Acme', filePath: 'kNNowledge/Acme_business_NN.md' }] }
+      const meta = {
+        models: [
+          { id: 'acme-business', title: 'Acme', filePath: 'kNNowledge/Acme_business_NN.md' },
+        ],
+      }
       assert.equal(runtime.resolveKnowledgeModel(meta, '[[Acme]]').id, 'acme-business')
     })
 
@@ -35,14 +39,22 @@ describe('review markers resolve to the model and matrix the author named', () =
           { id: 'brand', title: 'Acme Business', filePath: 'kNNowledge/Acme_business_NN.md' },
         ],
       }
-      assert.equal(runtime.resolveKnowledgeModel(meta, '[[Acme_business]]'), null, 'a name two models answer to resolves to nothing')
+      assert.equal(
+        runtime.resolveKnowledgeModel(meta, '[[Acme_business]]'),
+        null,
+        'a name two models answer to resolves to nothing',
+      )
     })
 
     it('still resolves a nested path that names exactly one model', () => {
       const meta = {
         models: [
           { id: 'acme_business', title: 'Ledger', filePath: 'kNNowledge/Ledger_business_NN.md' },
-          { id: 'brand', title: 'Acme Business', filePath: 'kNNowledge/archive/Acme_business_NN.md' },
+          {
+            id: 'brand',
+            title: 'Acme Business',
+            filePath: 'kNNowledge/archive/Acme_business_NN.md',
+          },
         ],
       }
       assert.equal(
@@ -53,7 +65,9 @@ describe('review markers resolve to the model and matrix the author named', () =
     })
 
     it('returns null for an unknown or empty value', () => {
-      const meta = { models: [{ id: 'acme', title: 'Acme', filePath: 'kNNowledge/Acme_business_NN.md' }] }
+      const meta = {
+        models: [{ id: 'acme', title: 'Acme', filePath: 'kNNowledge/Acme_business_NN.md' }],
+      }
       assert.equal(runtime.resolveKnowledgeModel(meta, '[[Nope]]'), null)
       assert.equal(runtime.resolveKnowledgeModel(meta, ''), null)
     })
@@ -62,8 +76,18 @@ describe('review markers resolve to the model and matrix the author named', () =
   describe('matrixCellDef', () => {
     const schema = {
       matrices: [
-        { name: 'Metrics Dependencies', source: 'Metrics', target: 'Metrics', values: ['Includes'] },
-        { name: 'Metrics Dependencies', source: 'Scenario', target: 'Stakeholders', values: ['Blocks'] },
+        {
+          name: 'Metrics Dependencies',
+          source: 'Metrics',
+          target: 'Metrics',
+          values: ['Includes'],
+        },
+        {
+          name: 'Metrics Dependencies',
+          source: 'Scenario',
+          target: 'Stakeholders',
+          values: ['Blocks'],
+        },
       ],
     }
 
@@ -78,7 +102,9 @@ describe('review markers resolve to the model and matrix the author named', () =
     })
 
     it('returns a single declaration and null when nothing declares the matrix', () => {
-      const single = { matrices: [{ name: 'Only Matrix', target: 'Metrics', values: ['Includes'] }] }
+      const single = {
+        matrices: [{ name: 'Only Matrix', target: 'Metrics', values: ['Includes'] }],
+      }
       assert.equal(review.matrixCellDef(single, 'Only Matrix').name, 'Only Matrix')
       assert.equal(review.matrixCellDef(single, 'Absent Matrix'), null)
       assert.equal(review.matrixCellDef(null, 'Only Matrix'), null)

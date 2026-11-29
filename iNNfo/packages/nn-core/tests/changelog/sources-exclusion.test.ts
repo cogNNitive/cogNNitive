@@ -44,7 +44,9 @@ describe('changesets copied under the root sources/ folder', () => {
       { path: 'sources/import/org/x_agent_20261010T120000Z_changes_NN.md', content: CHANGESET },
     ])
     expect(log.all).toEqual([])
-    const real = buildChangeLog([{ path: 'changes/x_agent_20261010T120000Z_changes_NN.md', content: CHANGESET }])
+    const real = buildChangeLog([
+      { path: 'changes/x_agent_20261010T120000Z_changes_NN.md', content: CHANGESET },
+    ])
     expect(real.all.map((c) => c.id)).toEqual(['c-01'])
   })
 })

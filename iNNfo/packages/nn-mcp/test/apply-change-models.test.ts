@@ -101,7 +101,11 @@ beforeEach(async () => {
     '---\nspec_version: "V_0-3-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNition_V_0-1-0"\n  url: "specs/defiNNition_V_0-1-0_NN.md"\n---\n',
     'utf-8',
   )
-  await writeFile(join(specsDir, 'defiNNition_V_0-1-0_NN.md'), '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNition"\n---\n', 'utf-8')
+  await writeFile(
+    join(specsDir, 'defiNNition_V_0-1-0_NN.md'),
+    '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNition"\n---\n',
+    'utf-8',
+  )
   await writeFile(join(specsDir, 'strategy_V_0-2-0_NN.md'), BLUEPRINT, 'utf-8')
   await writeFile(join(knowledgeDir, 'strategy_NN.md'), LIVE_MODEL, 'utf-8')
 })
@@ -122,13 +126,17 @@ describe('add_model: model creation', () => {
     expect(res.createdModels).toEqual(['acme_strategy'])
     expect(await kFiles()).toEqual(['acme_strategy_NN.md', 'strategy_NN.md'])
 
-    const created = parseKnowledge(await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8'))
+    const created = parseKnowledge(
+      await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8'),
+    )
     expect(created.frontmatter.title).toBe('ACME Strategy')
     expect(created.frontmatter.parent_spec?.name).toBe(BLUEPRINT_NAME)
     const blueprint = parseKnowledge(BLUEPRINT)
     expect(coreValidate(created, blueprint as never, null, () => null).valid).toBe(true)
 
-    expect(res.models!.acme_strategy).toEqual({ result_version: String(created.frontmatter.knowledge_version) })
+    expect(res.models!.acme_strategy).toEqual({
+      result_version: String(created.frontmatter.knowledge_version),
+    })
     expect(res.models!.acme_strategy).not.toHaveProperty('base_version')
     const applied = parseChangeset(await readFile(join(root, cs), 'utf-8'))
     expect(applied.frontmatter.models!.acme_strategy).not.toHaveProperty('base_version')
@@ -144,7 +152,9 @@ describe('add_model: model creation', () => {
     const cs = await writeCs([{ ...ADD_ACME, knowledge_version: 'V_9-9-9' }])
     const res = await applyChange(root, cs)
     expect(res.success).toBe(true)
-    expect(await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8')).toContain('knowledge_version: "V_9-9-9"')
+    expect(await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8')).toContain(
+      'knowledge_version: "V_9-9-9"',
+    )
   })
 
   it('an existing model conflicts: MODEL_EXISTS, dependants conflicted, file untouched', async () => {
@@ -202,7 +212,9 @@ describe('add_model: model creation', () => {
   })
 
   it('an unresolvable bluepriNNt writes nothing', async () => {
-    const cs = await writeCs([{ ...ADD_ACME, blueprint_name: 'ghost_V_0-1-0', blueprint_url: 'specs/ghost_V_0-1-0_NN.md' }])
+    const cs = await writeCs([
+      { ...ADD_ACME, blueprint_name: 'ghost_V_0-1-0', blueprint_url: 'specs/ghost_V_0-1-0_NN.md' },
+    ])
     const res = await applyChange(root, cs)
     expect(res.success).toBe(false)
     expect(res.status).toBe('rejected')
@@ -231,7 +243,9 @@ describe('add_model: model creation', () => {
     'rejects a nested model id "%s" without touching kNNowledge/',
     async (target) => {
       const before = await kFiles()
-      const cs = await writeCs([{ ...ADD_ACME, target }], 'nested_changes_NN.md').catch((err) => err as Error)
+      const cs = await writeCs([{ ...ADD_ACME, target }], 'nested_changes_NN.md').catch(
+        (err) => err as Error,
+      )
       if (cs instanceof Error) {
         expect(cs.message).toMatch(/plain model id/)
       } else {
@@ -261,7 +275,15 @@ describe('add_model: model creation', () => {
 describe('add_element: concept conformance at mutation time', () => {
   it('an undeclared concept fails in the mutation with the unknown-concept error', async () => {
     const before = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
-    const cs = await writeCs([{ id: 'c-01', op: 'add_element', target: 'strategy@Unicorn', concept: 'Unicorn', name: 'Sparkle' }])
+    const cs = await writeCs([
+      {
+        id: 'c-01',
+        op: 'add_element',
+        target: 'strategy@Unicorn',
+        concept: 'Unicorn',
+        name: 'Sparkle',
+      },
+    ])
     const res = await applyChange(root, cs)
 
     expect(res.success).toBe(false)
@@ -274,7 +296,15 @@ describe('add_element: concept conformance at mutation time', () => {
   })
 
   it('a declared concept applies in any case', async () => {
-    const cs = await writeCs([{ id: 'c-01', op: 'add_element', target: 'strategy@work', concept: 'work', name: 'Second Pillar' }])
+    const cs = await writeCs([
+      {
+        id: 'c-01',
+        op: 'add_element',
+        target: 'strategy@work',
+        concept: 'work',
+        name: 'Second Pillar',
+      },
+    ])
     const res = await applyChange(root, cs)
     expect(res.success).toBe(true)
     const text = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
@@ -285,10 +315,15 @@ describe('add_element: concept conformance at mutation time', () => {
   it('an unresolvable bluepriNNt rejects add_element with BLUEPRINT_UNRESOLVED', async () => {
     await writeFile(
       join(knowledgeDir, 'orphan_NN.md'),
-      LIVE_MODEL.replace(BLUEPRINT_NAME, 'ghost_V_0-1-0').replace(BLUEPRINT_URL, 'specs/ghost_V_0-1-0_NN.md'),
+      LIVE_MODEL.replace(BLUEPRINT_NAME, 'ghost_V_0-1-0').replace(
+        BLUEPRINT_URL,
+        'specs/ghost_V_0-1-0_NN.md',
+      ),
       'utf-8',
     )
-    const cs = await writeCs([{ id: 'c-01', op: 'add_element', target: 'orphan@Work', concept: 'Work', name: 'X' }])
+    const cs = await writeCs([
+      { id: 'c-01', op: 'add_element', target: 'orphan@Work', concept: 'Work', name: 'X' },
+    ])
     const res = await applyChange(root, cs)
     expect(res.success).toBe(false)
     expect(res.errors![0].code).toBe('BLUEPRINT_UNRESOLVED')
@@ -296,12 +331,20 @@ describe('add_element: concept conformance at mutation time', () => {
 })
 
 describe('add_model: manifest reconciliation after commit', () => {
-  const writer: ConsoleWriter = async () => ({ path: join(root, 'domaiNN_console.html'), status: 'written', opened: false })
+  const writer: ConsoleWriter = async () => ({
+    path: join(root, 'domaiNN_console.html'),
+    status: 'written',
+    opened: false,
+  })
 
   it('syncs the manifest non-dry after a commit that created a model', async () => {
     const cs = await writeCs([ADD_ACME])
     const syncManifest = vi.fn(async () => ({ written: true, manifest_path: 'domaiNN_NN.md' }))
-    const payload = await applyWithConsole(root, () => applyChange(root, cs), { writer, open: false, syncManifest })
+    const payload = await applyWithConsole(root, () => applyChange(root, cs), {
+      writer,
+      open: false,
+      syncManifest,
+    })
 
     expect(syncManifest).toHaveBeenCalledWith(root, { dry_run: false })
     expect(payload.manifest).toEqual({ written: true, manifest_path: 'domaiNN_NN.md' })
@@ -313,7 +356,11 @@ describe('add_model: manifest reconciliation after commit', () => {
     const syncManifest = vi.fn(async () => {
       throw new Error('manifest locked')
     })
-    const payload = await applyWithConsole(root, () => applyChange(root, cs), { writer, open: false, syncManifest })
+    const payload = await applyWithConsole(root, () => applyChange(root, cs), {
+      writer,
+      open: false,
+      syncManifest,
+    })
 
     expect(payload.success).toBe(true)
     expect(payload.status).toBe('applied')
@@ -323,10 +370,20 @@ describe('add_model: manifest reconciliation after commit', () => {
 
   it('does not sync when no model was created', async () => {
     const cs = await writeCs([
-      { id: 'c-01', op: 'update_field', target: 'strategy@Vision&statement', from: 'Accelerate green energy', to: 'Accelerate clean energy' },
+      {
+        id: 'c-01',
+        op: 'update_field',
+        target: 'strategy@Vision&statement',
+        from: 'Accelerate green energy',
+        to: 'Accelerate clean energy',
+      },
     ])
     const syncManifest = vi.fn(async () => ({}))
-    const payload = await applyWithConsole(root, () => applyChange(root, cs), { writer, open: false, syncManifest })
+    const payload = await applyWithConsole(root, () => applyChange(root, cs), {
+      writer,
+      open: false,
+      syncManifest,
+    })
     expect(payload.status).toBe('applied')
     expect(syncManifest).not.toHaveBeenCalled()
     expect(payload).not.toHaveProperty('manifest')
@@ -334,20 +391,32 @@ describe('add_model: manifest reconciliation after commit', () => {
 
   it('the default reconciler runs against a domain without a manifest without failing', async () => {
     const cs = await writeCs([ADD_ACME])
-    const payload = await applyWithConsole(root, () => applyChange(root, cs), { writer, open: false })
+    const payload = await applyWithConsole(root, () => applyChange(root, cs), {
+      writer,
+      open: false,
+    })
     expect(payload.status).toBe('applied')
     expect((payload.manifest as { written: boolean }).written).toBe(false)
   })
 })
 
 describe('remove_model: manifest reconciliation after commit', () => {
-  const writer: ConsoleWriter = async () => ({ path: join(root, 'domaiNN_console.html'), status: 'written', opened: false })
+  const writer: ConsoleWriter = async () => ({
+    path: join(root, 'domaiNN_console.html'),
+    status: 'written',
+    opened: false,
+  })
 
   it('syncs the manifest non-dry after a commit that removed a model', async () => {
     const syncManifest = vi.fn(async () => ({ written: true, manifest_path: 'domaiNN_NN.md' }))
     const payload = await applyWithConsole(
       root,
-      async () => ({ success: true, status: 'applied', changeset: 'changes/x_changes_NN.md', removedModels: ['villabotijos-today/intro'] }),
+      async () => ({
+        success: true,
+        status: 'applied',
+        changeset: 'changes/x_changes_NN.md',
+        removedModels: ['villabotijos-today/intro'],
+      }),
       { writer, open: false, syncManifest },
     )
 
@@ -359,7 +428,12 @@ describe('remove_model: manifest reconciliation after commit', () => {
     const syncManifest = vi.fn(async () => ({ written: true, manifest_path: 'domaiNN_NN.md' }))
     await applyWithConsole(
       root,
-      async () => ({ success: true, status: 'applied', createdModels: ['a'], removedModels: ['b'] }),
+      async () => ({
+        success: true,
+        status: 'applied',
+        createdModels: ['a'],
+        removedModels: ['b'],
+      }),
       { writer, open: false, syncManifest },
     )
     expect(syncManifest).toHaveBeenCalledTimes(1)

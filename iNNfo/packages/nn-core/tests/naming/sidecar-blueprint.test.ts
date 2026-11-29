@@ -18,7 +18,10 @@ function read(rel: string): string {
 
 describe('sidecar bluepriNNt', () => {
   it('is a Level 2 bluepriNNt conforming to the iNNfo meta-spec', () => {
-    const fm = parseKnowledge(fs.readFileSync(SPEC_PATH, 'utf-8')).frontmatter as Record<string, any>
+    const fm = parseKnowledge(fs.readFileSync(SPEC_PATH, 'utf-8')).frontmatter as Record<
+      string,
+      any
+    >
     expect(fm.level).toBe(2)
     expect(fm.parent_spec?.name).toBe('iNNfo_V_0-6-0')
     expect(fm.blueprint_version).toMatch(/^V_\d+-\d+-\d+$/)
@@ -57,7 +60,9 @@ describe('sidecar bluepriNNt', () => {
   })
 
   it('is registered in manifest/source.yaml, the canonical registry, the catalog, and vocabulary.json', () => {
-    expect(read('manifest/source.yaml')).toMatch(/- name: sidecar\n\s+repo: [^\n]+\n\s+path: iNNfo\/specs\/bluepriNNts\/sidecar\/spec_NN\.md/)
+    expect(read('manifest/source.yaml')).toMatch(
+      /- name: sidecar\n\s+repo: [^\n]+\n\s+path: iNNfo\/specs\/bluepriNNts\/sidecar\/spec_NN\.md/,
+    )
 
     const catalog = JSON.parse(read('iNNfo/specs/bluepriNNts/catalog.json'))
     expect(Object.keys(catalog.blueprints)).toContain('sidecar')

@@ -3,7 +3,12 @@ import { join } from 'node:path'
 import { rm, mkdir, writeFile, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { applyChange } from '../src/tools/apply-change.js'
-import { computeProposalSha, serializeChangeset, parseChangeset, verifyProposalSha } from '@cognnitive/nn-core'
+import {
+  computeProposalSha,
+  serializeChangeset,
+  parseChangeset,
+  verifyProposalSha,
+} from '@cognnitive/nn-core'
 import type { ChangesetDocument, ChangeItem } from '@cognnitive/nn-core'
 
 // Linux-safe rejection paths of the two-phase changeset engine: none of these
@@ -153,7 +158,9 @@ describe('Two-Phase Changeset Rejection Paths (cross-platform)', () => {
     const res = await applyChange(csRoot, 'changes/tampered_changes_NN.md')
     expect(res.success).toBe(false)
     expect(
-      res.errors?.some((e) => e.code === 'PROPOSAL_TAMPERED' || /PROPOSAL_TAMPERED/.test(e.message)),
+      res.errors?.some(
+        (e) => e.code === 'PROPOSAL_TAMPERED' || /PROPOSAL_TAMPERED/.test(e.message),
+      ),
     ).toBe(true)
     const live = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
     expect(live).toContain('Accelerate green energy')
@@ -268,9 +275,9 @@ describe('Two-Phase Changeset Rejection Paths (cross-platform)', () => {
     const res = await applyChange(csRoot, 'changes/ws_agent_match_changes_NN.md')
     expect(res.success).toBe(true)
     expect(res.appliedCount).toBe(0)
-    expect(res.warnings?.some((w) => /already applied with matching model versions/.test(w.message))).toBe(
-      true,
-    )
+    expect(
+      res.warnings?.some((w) => /already applied with matching model versions/.test(w.message)),
+    ).toBe(true)
     expect(existsSync(join(knowledgeDir, 'archive'))).toBe(false)
   })
 
@@ -329,7 +336,9 @@ describe('Two-Phase Changeset Rejection Paths (cross-platform)', () => {
     const res = await applyChange(csRoot, '../outside_changes_NN.md')
     expect(res.success).toBe(false)
     expect(res.status).toBe('rejected')
-    expect(res.errors?.some((e) => /must resolve inside the workspace root/.test(e.message))).toBe(true)
+    expect(res.errors?.some((e) => /must resolve inside the workspace root/.test(e.message))).toBe(
+      true,
+    )
   })
 
   it('Unsafe id: bare op with a traversal id is rejected before filename interpolation', async () => {
@@ -363,7 +372,10 @@ describe('Two-Phase Changeset Rejection Paths (cross-platform)', () => {
     expect(res.status).toBe('rejected')
     expect(
       res.errors?.some(
-        (e) => e.code === 'CITATION_UNRESOLVED' && /c-01/.test(e.message) && /missing\.md/.test(e.message),
+        (e) =>
+          e.code === 'CITATION_UNRESOLVED' &&
+          /c-01/.test(e.message) &&
+          /missing\.md/.test(e.message),
       ),
     ).toBe(true)
 
@@ -428,9 +440,9 @@ describe('Two-Phase Changeset Rejection Paths (cross-platform)', () => {
     const res = await applyChange(csRoot, 'changes/ws_agent_no_evidence_changes_NN.md')
     expect(res.success).toBe(false)
     expect(res.status).toBe('rejected')
-    expect(
-      res.errors?.some((e) => e.code === 'EVIDENCE_REQUIRED' && /c-01/.test(e.message)),
-    ).toBe(true)
+    expect(res.errors?.some((e) => e.code === 'EVIDENCE_REQUIRED' && /c-01/.test(e.message))).toBe(
+      true,
+    )
     // The file stays byte-identical; no model is written.
     expect(await readFile(csFile, 'utf-8')).toBe(serialized)
   })

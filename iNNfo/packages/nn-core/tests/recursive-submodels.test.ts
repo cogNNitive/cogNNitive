@@ -69,16 +69,18 @@ describe('Recursive Submodels & Specification Alignment (Phase 4 nn-core)', () =
       expect(resolveSubmodelPath('./tokens_NN.md', 'kNNowledge/subsystems/auth_NN.md')).toBe(
         'kNNowledge/subsystems/tokens_NN.md',
       )
-      expect(resolveSubmodelPath('../common/logger_NN.md', 'kNNowledge/subsystems/auth_NN.md')).toBe(
-        'kNNowledge/common/logger_NN.md',
-      )
+      expect(
+        resolveSubmodelPath('../common/logger_NN.md', 'kNNowledge/subsystems/auth_NN.md'),
+      ).toBe('kNNowledge/common/logger_NN.md')
       expect(resolveSubmodelPath('[[../shared/config_NN.md]]', 'kNNowledge/system_NN.md')).toBe(
         'shared/config_NN.md',
       )
     })
 
     it('resolves canonical workspace-relative paths', () => {
-      expect(resolveSubmodelPath('kNNowledge/auth_NN.md', 'domaiNN_NN.md')).toBe('kNNowledge/auth_NN.md')
+      expect(resolveSubmodelPath('kNNowledge/auth_NN.md', 'domaiNN_NN.md')).toBe(
+        'kNNowledge/auth_NN.md',
+      )
       expect(resolveSubmodelPath('[[kNNowledge/auth_NN.md]]')).toBe('kNNowledge/auth_NN.md')
     })
   })
@@ -518,7 +520,9 @@ submodel_file:: [[kNNowledge/payment_01.md]]
         {
           name: 'Startup',
           type: 'text',
-          fields: [{ name: 'business_model', type: 'knowledge', target_blueprint: 'business_V_0-1-0' }],
+          fields: [
+            { name: 'business_model', type: 'knowledge', target_blueprint: 'business_V_0-1-0' },
+          ],
         },
       ],
       markers: [],
@@ -534,7 +538,9 @@ submodel_file:: [[kNNowledge/payment_01.md]]
         {
           name: 'Startup',
           type: 'text',
-          fields: [{ name: 'business_model', type: 'knowledge', target_blueprint: 'business_V_0-1-0' }],
+          fields: [
+            { name: 'business_model', type: 'knowledge', target_blueprint: 'business_V_0-1-0' },
+          ],
         },
       ],
       markers: [],
@@ -542,7 +548,9 @@ submodel_file:: [[kNNowledge/payment_01.md]]
       taxonomy: [],
     }
 
-    function makeResolver(templatesByName: Record<string, BlueprintSchema>): BlueprintSchemaResolver {
+    function makeResolver(
+      templatesByName: Record<string, BlueprintSchema>,
+    ): BlueprintSchemaResolver {
       return ({ frontmatter }) => {
         const name = (frontmatter as { parent_spec?: { name?: string } } | undefined)?.parent_spec
           ?.name

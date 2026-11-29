@@ -114,10 +114,7 @@ async function writeWorkspace(): Promise<{ alphaPath: string; betaPath: string }
   const betaPath = join(modelsDir, 'beta_V_0-1-0_linked_test_NN.md')
   await writeFile(
     alphaPath,
-    modelContent(
-      'Alpha',
-      '## NN Roles: RoleA\nlinked:: beta_V_0-1-0_linked_test@ghost-element\n',
-    ),
+    modelContent('Alpha', '## NN Roles: RoleA\nlinked:: beta_V_0-1-0_linked_test@ghost-element\n'),
     'utf-8',
   )
   await writeFile(betaPath, modelContent('Beta', '## NN Roles: RoleB\n'), 'utf-8')
@@ -199,14 +196,9 @@ describe('collectWorkspaceDiagnostics / filterDiagnosticsForModel (AD-4 split)',
       betaPath,
       modelContent(
         'Beta',
-        [
-          '## NN Roles: Twin',
-          'slug:: twin',
-          '',
-          '## NN Roles: Twin Two',
-          'slug:: twin',
-          '',
-        ].join('\n'),
+        ['## NN Roles: Twin', 'slug:: twin', '', '## NN Roles: Twin Two', 'slug:: twin', ''].join(
+          '\n',
+        ),
       ),
       'utf-8',
     )
@@ -225,7 +217,11 @@ describe('collectWorkspaceDiagnostics / filterDiagnosticsForModel (AD-4 split)',
     const unresolved = diagnostics.filter((d) => d.code === 'SCHEMA_UNRESOLVED')
     expect(unresolved.length).toBeGreaterThan(0)
     expect(unresolved.every((d) => d.severity === 'warning')).toBe(true)
-    expect(unresolved.some((d) => d.path === betaPath || d.path.endsWith('beta_V_0-1-0_linked_test_NN.md'))).toBe(true)
+    expect(
+      unresolved.some(
+        (d) => d.path === betaPath || d.path.endsWith('beta_V_0-1-0_linked_test_NN.md'),
+      ),
+    ).toBe(true)
 
     // With the bluepriNNt cached there is nothing to report.
     const resolved = await collectWorkspaceDiagnostics(rootDir, buildCache())
@@ -264,9 +260,7 @@ describe('collectWorkspaceDiagnostics / filterDiagnosticsForModel (AD-4 split)',
       undefined,
       true,
     )
-    const alphaOwned = alpha.errors.some((e) =>
-      e.message.includes('REF_ELEMENT_NOT_FOUND'),
-    )
+    const alphaOwned = alpha.errors.some((e) => e.message.includes('REF_ELEMENT_NOT_FOUND'))
     const betaOwned = beta.errors.some((e) => e.message.includes('REF_ELEMENT_NOT_FOUND'))
     expect(alphaOwned).toBe(true)
     expect(betaOwned).toBe(false)

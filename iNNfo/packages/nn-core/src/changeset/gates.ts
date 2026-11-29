@@ -113,7 +113,8 @@ export function reviewGateProvenanceProblems(
   if (!changes.some((c) => c.op === 'review_gate')) return []
 
   const problems: string[] = []
-  const authorKind = typeof frontmatter.author_kind === 'string' ? frontmatter.author_kind.trim() : ''
+  const authorKind =
+    typeof frontmatter.author_kind === 'string' ? frontmatter.author_kind.trim() : ''
   const origin = typeof frontmatter.origin === 'string' ? frontmatter.origin.trim() : ''
   if (authorKind !== 'human' || origin !== 'console') {
     problems.push(

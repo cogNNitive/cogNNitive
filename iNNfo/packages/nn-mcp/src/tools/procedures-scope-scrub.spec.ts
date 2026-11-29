@@ -13,7 +13,9 @@ vi.mock('node:fs', async (importOriginal) => {
     ...actual,
     readFileSync: ((path: unknown, ...rest: unknown[]) => {
       if (String(path).includes('unreadable_procedures_NN.md')) {
-        throw Object.assign(new Error(`EACCES: permission denied, open '${String(path)}'`), { code: 'EACCES' })
+        throw Object.assign(new Error(`EACCES: permission denied, open '${String(path)}'`), {
+          code: 'EACCES',
+        })
       }
       return (actual.readFileSync as (...a: unknown[]) => unknown)(path, ...rest)
     }) as typeof actual.readFileSync,
@@ -22,7 +24,16 @@ vi.mock('node:fs', async (importOriginal) => {
 
 import { listBlueprintProcedures } from './spec'
 
-const FIX = resolve(import.meta.dirname!, '..', '..', '..', 'nn-core', 'tests', 'fixtures', 'scoped-portfolio')
+const FIX = resolve(
+  import.meta.dirname!,
+  '..',
+  '..',
+  '..',
+  'nn-core',
+  'tests',
+  'fixtures',
+  'scoped-portfolio',
+)
 const P1 = 'programs/alpha/projects/p1/p1_NN.md'
 
 let scratch: string
@@ -56,7 +67,8 @@ describe('listBlueprintProcedures({ path }): diagnostics carry no absolute path'
 
     const text = JSON.stringify(r)
     for (const abs of [dir, globalDir, scratch]) {
-      for (const form of [abs, abs.replaceAll('\\', '/'), abs.replaceAll('\\', '\\\\')]) expect(text).not.toContain(form)
+      for (const form of [abs, abs.replaceAll('\\', '/'), abs.replaceAll('\\', '\\\\')])
+        expect(text).not.toContain(form)
     }
     expect(text).toContain('EACCES')
   })

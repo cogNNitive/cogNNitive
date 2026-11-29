@@ -76,10 +76,12 @@ export function compactExecutionFacts(
     const status = change.status ?? fm.status
     if (status === 'applied') delete change.resolution
     const target = recordedTargets.get(change.id) ?? change.target
-    if (change.resolved_target !== undefined && change.resolved_target === target) delete change.resolved_target
+    if (change.resolved_target !== undefined && change.resolved_target === target)
+      delete change.resolved_target
     if (change.evidence_sha256 !== undefined) {
       const inherited = inheritedEvidenceShas(change.evidence, fm.evidence_sha256)
-      if (inherited && inherited.join(',') === change.evidence_sha256.join(',')) delete change.evidence_sha256
+      if (inherited && inherited.join(',') === change.evidence_sha256.join(','))
+        delete change.evidence_sha256
     }
     return change
   })

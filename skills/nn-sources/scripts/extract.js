@@ -17,10 +17,10 @@
  * node_modules — no NODE_PATH is needed.
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('fs')
+const path = require('path')
 
-const scanner = require('./scanner');
+const scanner = require('./scanner')
 
 const FORMAT_BY_EXT = {
   '.pdf': 'pdf',
@@ -34,9 +34,9 @@ const FORMAT_BY_EXT = {
   '.html': 'html',
   '.htm': 'html',
   '.doc': 'doc',
-};
+}
 
-const FORMAT_ALIASES = { xls: 'xlsx', htm: 'html', markdown: 'md' };
+const FORMAT_ALIASES = { xls: 'xlsx', htm: 'html', markdown: 'md' }
 
 const USAGE = `Usage: node scripts/extract.js <file> [--format pdf|docx|xlsx|doc|txt|md|csv|json|html]
 
@@ -44,89 +44,91 @@ Extracts plain text from a single file without running a full ingestion scan.
 Format is detected from the file extension when --format is omitted.
 
 The script lives inside the skill folder, so require('pdf-parse') (mammoth,
-xlsx) resolves against the skill's own node_modules — no NODE_PATH is needed.`;
+xlsx) resolves against the skill's own node_modules — no NODE_PATH is needed.`
 
 function readUtf8(filePath) {
-  return fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+  return fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '')
 }
 
 function stripHeading(body) {
-  return body.replace(/^# [^\n]*\n\n/, '');
+  return body.replace(/^# [^\n]*\n\n/, '')
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const filePath = args[0];
+  const args = process.argv.slice(2)
+  const filePath = args[0]
 
   if (!filePath) {
-    console.error(USAGE);
-    process.exit(1);
+    console.error(USAGE)
+    process.exit(1)
   }
   if (!fs.existsSync(filePath)) {
-    console.error(`extract.js: file not found: ${filePath}`);
-    process.exit(1);
+    console.error(`extract.js: file not found: ${filePath}`)
+    process.exit(1)
   }
 
-  let format = null;
+  let format = null
   for (let i = 1; i < args.length; i++) {
     if (args[i] === '--format' && args[i + 1]) {
-      format = args[i + 1].toLowerCase().replace(/^\./, '');
+      format = args[i + 1].toLowerCase().replace(/^\./, '')
     }
   }
   if (!format) {
-    format = FORMAT_BY_EXT[path.extname(filePath).toLowerCase()];
+    format = FORMAT_BY_EXT[path.extname(filePath).toLowerCase()]
   }
   if (format && FORMAT_ALIASES[format]) {
-    format = FORMAT_ALIASES[format];
+    format = FORMAT_ALIASES[format]
   }
   if (!format) {
-    console.error(`extract.js: cannot detect format for "${filePath}". Pass --format pdf|docx|xlsx|txt|md|csv|json|html.`);
-    process.exit(1);
+    console.error(
+      `extract.js: cannot detect format for "${filePath}". Pass --format pdf|docx|xlsx|txt|md|csv|json|html.`,
+    )
+    process.exit(1)
   }
 
-  const baseName = path.basename(filePath, path.extname(filePath));
+  const baseName = path.basename(filePath, path.extname(filePath))
 
   try {
     switch (format) {
       case 'doc':
-        throw new Error("Legacy .doc is not supported — convert it to .docx, or provide the .txt");
+        throw new Error('Legacy .doc is not supported — convert it to .docx, or provide the .txt')
       case 'pdf': {
-        const result = await scanner.convertPdf(filePath, baseName);
+        const result = await scanner.convertPdf(filePath, baseName)
         if (result.partial) {
-          throw new Error(`PDF text extraction failed: ${result.note}`);
+          throw new Error(`PDF text extraction failed: ${result.note}`)
         }
-        console.log(stripHeading(result.body));
-        break;
+        console.log(stripHeading(result.body))
+        break
       }
       case 'docx': {
-        const result = await scanner.convertDocx(filePath);
-        console.log(result.body);
-        break;
+        const result = await scanner.convertDocx(filePath)
+        console.log(result.body)
+        break
       }
       case 'xlsx': {
-        const result = scanner.convertXlsx(filePath, baseName);
-        console.log(stripHeading(result.body));
-        break;
+        const result = scanner.convertXlsx(filePath, baseName)
+        console.log(stripHeading(result.body))
+        break
       }
       case 'md':
-        console.log(scanner.stripFrontmatter(readUtf8(filePath)));
-        break;
+        console.log(scanner.stripFrontmatter(readUtf8(filePath)))
+        break
       case 'html':
-        console.log(scanner.htmlToPlainText(readUtf8(filePath)));
-        break;
+        console.log(scanner.htmlToPlainText(readUtf8(filePath)))
+        break
       case 'txt':
       case 'csv':
       case 'json':
-        console.log(readUtf8(filePath));
-        break;
+        console.log(readUtf8(filePath))
+        break
       default:
-        console.error(`extract.js: unsupported format "${format}".`);
-        process.exit(1);
+        console.error(`extract.js: unsupported format "${format}".`)
+        process.exit(1)
     }
   } catch (err) {
-    console.error(`extract.js: ${err.message}`);
-    process.exit(1);
+    console.error(`extract.js: ${err.message}`)
+    process.exit(1)
   }
 }
 
-main();
+main()

@@ -69,12 +69,7 @@ export interface SourceMove {
  * `new@new-slug...`). An extraction carries a slug set instead: only those
  * elements move and each keeps its own slug.
  */
-export function rekeyKey(
-  key: string,
-  from: string,
-  to: string,
-  slugs?: readonly string[],
-): string {
+export function rekeyKey(key: string, from: string, to: string, slugs?: readonly string[]): string {
   const at = key.indexOf('@')
   const model = at === -1 ? key : key.slice(0, at)
   const rest = at === -1 ? '' : key.slice(at)
@@ -148,9 +143,7 @@ export function canonicalValue(raw: string | undefined): string {
   if (parsed === null || parsed === undefined) return ''
   if (typeof parsed === 'string') return parsed
   if (Array.isArray(parsed)) {
-    return `[${parsed
-      .map((v) => (typeof v === 'string' ? v : String(v)))
-      .join(', ')}]`
+    return `[${parsed.map((v) => (typeof v === 'string' ? v : String(v))).join(', ')}]`
   }
   if (typeof parsed === 'number' || typeof parsed === 'boolean') return String(parsed)
   return JSON.stringify(parsed)
@@ -283,7 +276,10 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
           if (key !== oldPrefix && !key.startsWith(`${oldPrefix}&`)) continue
           const unit = units.get(key)!
           units.delete(key)
-          units.set(`${newPrefix}${key.slice(oldPrefix.length)}`, { ...unit, key: `${newPrefix}${key.slice(oldPrefix.length)}` })
+          units.set(`${newPrefix}${key.slice(oldPrefix.length)}`, {
+            ...unit,
+            key: `${newPrefix}${key.slice(oldPrefix.length)}`,
+          })
         }
         addRelink(model, oldName, newName, order)
         return
@@ -327,7 +323,9 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
           tombstones[i] = {
             ...tombstone,
             target,
-            ...(tombstone.resolvedTarget !== undefined ? { resolvedTarget: rekey(tombstone.resolvedTarget) } : {}),
+            ...(tombstone.resolvedTarget !== undefined
+              ? { resolvedTarget: rekey(tombstone.resolvedTarget) }
+              : {}),
           }
         }
         rekeys.push({
@@ -352,7 +350,11 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
             continue
           }
           const cell = splitUnitKey(unitKey)
-          if (cell.parts.length >= 3 && cell.model === model && (cell.parts[1] === slug || cell.parts[2] === slug)) {
+          if (
+            cell.parts.length >= 3 &&
+            cell.model === model &&
+            (cell.parts[1] === slug || cell.parts[2] === slug)
+          ) {
             units.delete(unitKey)
           }
         }
@@ -427,9 +429,10 @@ export function applyRelinks(unit: FoldedUnit, relinks: readonly Relink[]): stri
   if (later.length === 0) return unit.value
   let value = unit.value
   for (const relink of later) {
-    value = unit.kind === 'field'
-      ? updateReferenceString(value, relink.from, relink.to)
-      : updateWikiLinks(value, relink.from, relink.to)
+    value =
+      unit.kind === 'field'
+        ? updateReferenceString(value, relink.from, relink.to)
+        : updateWikiLinks(value, relink.from, relink.to)
   }
   return value
 }

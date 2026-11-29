@@ -10,7 +10,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     ...actual,
     readdir: ((path: string, ...rest: unknown[]) => {
       if (String(path).endsWith('defaults')) {
-        return Promise.reject(Object.assign(new Error(`EACCES: permission denied, scandir '${path}'`), { code: 'EACCES' }))
+        return Promise.reject(
+          Object.assign(new Error(`EACCES: permission denied, scandir '${path}'`), {
+            code: 'EACCES',
+          }),
+        )
       }
       return (actual.readdir as (...a: unknown[]) => unknown)(path, ...rest)
     }) as typeof actual.readdir,
@@ -19,7 +23,16 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 import { resolveEffective } from './resolve-effective'
 
-const FIX = resolve(import.meta.dirname!, '..', '..', '..', 'nn-core', 'tests', 'fixtures', 'scoped-portfolio')
+const FIX = resolve(
+  import.meta.dirname!,
+  '..',
+  '..',
+  '..',
+  'nn-core',
+  'tests',
+  'fixtures',
+  'scoped-portfolio',
+)
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'nn-floor-doc-')))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -33,7 +46,11 @@ describe('locateFloor I/O failures', () => {
     const isolated = { globalDir: join(scratch, 'global'), skillsDir: join(scratch, 'skills') }
     mkdirSync(isolated.globalDir)
     mkdirSync(isolated.skillsDir)
-    const r = await resolveEffective(dir, { path: 'programs/alpha/projects/p1/p1_NN.md', key: 'health', strategy: 'override' }, isolated)
+    const r = await resolveEffective(
+      dir,
+      { path: 'programs/alpha/projects/p1/p1_NN.md', key: 'health', strategy: 'override' },
+      isolated,
+    )
     expect(r).toMatchObject({ ok: false, code: 'FLOOR_UNREADABLE' })
     expect(JSON.stringify(r)).not.toContain(dir.replaceAll('\\', '\\\\'))
     expect(JSON.stringify(r)).not.toContain(dir)

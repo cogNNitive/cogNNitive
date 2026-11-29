@@ -36,7 +36,8 @@ const put = (base: string, rel: string, content: string | Uint8Array): void => {
   fs.writeFileSync(path.join(base, rel), content)
 }
 const exists = (rel: string): boolean => fs.existsSync(path.join(root, rel))
-const list = (rel: string): string[] => (exists(rel) ? fs.readdirSync(path.join(root, rel)).sort() : [])
+const list = (rel: string): string[] =>
+  exists(rel) ? fs.readdirSync(path.join(root, rel)).sort() : []
 const decl = (over: Partial<Synchronization> = {}): Synchronization => ({
   alias: 'org',
   origin,
@@ -45,14 +46,20 @@ const decl = (over: Partial<Synchronization> = {}): Synchronization => ({
   ...over,
 })
 const sidecarFm = (rel: string): Record<string, unknown> =>
-  parseFrontmatter(fs.readFileSync(path.join(root, sidecarPathOf(rel)), 'utf8')) as unknown as Record<string, unknown>
+  parseFrontmatter(
+    fs.readFileSync(path.join(root, sidecarPathOf(rel)), 'utf8'),
+  ) as unknown as Record<string, unknown>
 
 describe('a) origin filter and landing split', () => {
   it('a domain origin mirrors only models and skips raw files and non-model _NN.md', async () => {
     put(origin, 'domaiNN_NN.md', '# entry\n')
     put(origin, 'organization_NN.md', model())
     put(origin, 'kNNowledge/people_NN.md', model())
-    put(origin, 'changes/x_changes_NN.md', '---\nlevel: 3\nparent_spec:\n  name: changes_V_0-1-0\n---\n')
+    put(
+      origin,
+      'changes/x_changes_NN.md',
+      '---\nlevel: 3\nparent_spec:\n  name: changes_V_0-1-0\n---\n',
+    )
     put(origin, 'sources/import/raw.md', '# raw')
     put(origin, 'data/raw.csv', 'a,b')
     const r = await refreshSynchronization(root, decl(), { now: T1 })
@@ -69,7 +76,9 @@ describe('a) origin filter and landing split', () => {
     put(origin, 'docs/other_NN.md', '# not a model')
     await refreshSynchronization(root, decl(), { now: T1 })
     expect(list('sources/sync/org')).toEqual(['organization_NN.md'])
-    const landed = list('sources/import/org/docs').filter((n) => n.startsWith('notes_') && !n.includes('_NN'))
+    const landed = list('sources/import/org/docs').filter(
+      (n) => n.startsWith('notes_') && !n.includes('_NN'),
+    )
     expect(landed).toHaveLength(1)
     expect(list('sources/import/org/docs').some((n) => n.startsWith('other'))).toBe(false)
     expect(sidecarFm(`sources/import/org/docs/${landed[0]}`)).toMatchObject({
@@ -136,7 +145,9 @@ describe('c) unchanged, paused, unreachable', () => {
 describe('d) self-loop and symlinks', () => {
   it('refuses an origin inside the consumer and a consumer inside the origin', async () => {
     put(root, 'shared/organization_NN.md', model())
-    await expect(refreshSynchronization(root, decl({ origin: path.join(root, 'shared') }))).rejects.toThrow(/inside/)
+    await expect(
+      refreshSynchronization(root, decl({ origin: path.join(root, 'shared') })),
+    ).rejects.toThrow(/inside/)
     const inner = path.join(origin, 'consumer')
     fs.mkdirSync(inner)
     await expect(refreshSynchronization(inner, decl())).rejects.toThrow(/inside/)
@@ -164,11 +175,16 @@ describe('e) raw files', () => {
     put(origin, 'a/README.pdf', 'one')
     put(origin, 'b/README.pdf', 'two')
     await refreshSynchronization(root, decl(), { now: T1, normalizer })
-    const landed = (dir: string): string[] => list(`sources/import/org/${dir}`).filter((n) => n.endsWith('.pdf'))
+    const landed = (dir: string): string[] =>
+      list(`sources/import/org/${dir}`).filter((n) => n.endsWith('.pdf'))
     expect(landed('a')).toHaveLength(1)
     expect(landed('b')).toHaveLength(1)
-    expect(sidecarFm(`sources/import/org/a/${landed('a')[0]}`)).toMatchObject({ origin_path: 'a/README.pdf' })
-    expect(sidecarFm(`sources/import/org/b/${landed('b')[0]}`)).toMatchObject({ origin_path: 'b/README.pdf' })
+    expect(sidecarFm(`sources/import/org/a/${landed('a')[0]}`)).toMatchObject({
+      origin_path: 'a/README.pdf',
+    })
+    expect(sidecarFm(`sources/import/org/b/${landed('b')[0]}`)).toMatchObject({
+      origin_path: 'b/README.pdf',
+    })
 
     const same = await refreshSynchronization(root, decl(), { now: T2, normalizer })
     expect(same.status).toBe('unchanged')
@@ -178,7 +194,9 @@ describe('e) raw files', () => {
     const changed = await refreshSynchronization(root, decl(), { now: T3, normalizer })
     expect(changed.status).toBe('refreshed')
     expect(landed('a')).toHaveLength(2)
-    expect(changed.files).toEqual([{ path: 'a/README.pdf', before: sha('one'), after: sha('one-changed') }])
+    expect(changed.files).toEqual([
+      { path: 'a/README.pdf', before: sha('one'), after: sha('one-changed') },
+    ])
   })
 })
 
@@ -186,10 +204,14 @@ describe('f) result and orphans', () => {
   it('reports before/after sha256 and differing digests', async () => {
     put(origin, 'organization_NN.md', model('v1'))
     const first = await refreshSynchronization(root, decl(), { now: T1 })
-    expect(first.files).toEqual([{ path: 'organization_NN.md', before: null, after: sha(model('v1')) }])
+    expect(first.files).toEqual([
+      { path: 'organization_NN.md', before: null, after: sha(model('v1')) },
+    ])
     put(origin, 'organization_NN.md', model('v2'))
     const second = await refreshSynchronization(root, decl(), { now: T2 })
-    expect(second.files).toEqual([{ path: 'organization_NN.md', before: sha(model('v1')), after: sha(model('v2')) }])
+    expect(second.files).toEqual([
+      { path: 'organization_NN.md', before: sha(model('v1')), after: sha(model('v2')) },
+    ])
     expect(second.digestBefore).toBe(first.digestAfter)
     expect(second.digestAfter).not.toBe(second.digestBefore)
   })
@@ -215,7 +237,9 @@ describe('plan before write', () => {
   it('writes nothing when a planned path exceeds the path budget', async () => {
     put(origin, `${'d'.repeat(120)}/${'e'.repeat(120)}/organization_NN.md`, model())
     put(origin, 'ok_NN.md', model())
-    await expect(refreshSynchronization(root, decl(), { now: T1, platform: 'win32' })).rejects.toThrow(/exceeds/)
+    await expect(
+      refreshSynchronization(root, decl(), { now: T1, platform: 'win32' }),
+    ).rejects.toThrow(/exceeds/)
     expect(exists('sources/sync')).toBe(false)
   })
 })

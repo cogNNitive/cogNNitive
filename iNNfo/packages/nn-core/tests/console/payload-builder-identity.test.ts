@@ -31,7 +31,8 @@ slug:: element-2a
 | Element 1A | high |
 `
 
-const PLACEMENT_PATH = 'series/villabotijos-today/assets/pepper-mapache/pepper-mapache_coNNtent_NN.md'
+const PLACEMENT_PATH =
+  'series/villabotijos-today/assets/pepper-mapache/pepper-mapache_coNNtent_NN.md'
 
 describe('payload modelId is the domain index id', () => {
   it('uses the id the caller passes, not a path', () => {
@@ -61,7 +62,11 @@ describe('payload modelId is the domain index id', () => {
 describe('the collections slot', () => {
   it('carries the collection members the caller resolved from the index', () => {
     const collections = {
-      Video: ['innteresante/intro', 'villabotijos-today/intro', 'villabotijos-today/pepper-mapache'],
+      Video: [
+        'innteresante/intro',
+        'villabotijos-today/intro',
+        'villabotijos-today/pepper-mapache',
+      ],
       Series: ['innteresante', 'villabotijos-today'],
     }
     const payload = buildConsolePayload({
@@ -104,7 +109,9 @@ ${element(videos[1], 'pepper-mapache')}`
     const b = buildConsolePayload({ content: compact, modelId: 'villabotijos-today/registry' })
 
     const view = (payload: ReturnType<typeof buildConsolePayload>) =>
-      payload.model.elements.map((e) => ({ name: e.name, status: e.fields.status })).sort((x, y) => x.name.localeCompare(y.name))
+      payload.model.elements
+        .map((e) => ({ name: e.name, status: e.fields.status }))
+        .sort((x, y) => x.name.localeCompare(y.name))
 
     expect(view(a)[0]).toEqual({ name: 'Intro', status: 'draft' })
     expect(view(b)).toContainEqual(view(a)[0])

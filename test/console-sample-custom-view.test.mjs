@@ -19,9 +19,13 @@ const VIEW_ID = 'missing-descriptions'
 /** Real CLI subprocess, kept as an exit-code/wiring smoke test. */
 async function runCliSubprocess(args) {
   try {
-    const { stdout, stderr } = await execFileAsync(process.execPath, [scriptPath, ...args, '--no-open'], {
-      maxBuffer: 64 * 1024 * 1024,
-    })
+    const { stdout, stderr } = await execFileAsync(
+      process.execPath,
+      [scriptPath, ...args, '--no-open'],
+      {
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    )
     return { code: 0, stdout, stderr }
   } catch (err) {
     return { code: err.code ?? 1, stdout: err.stdout ?? '', stderr: err.stderr ?? '' }
@@ -88,7 +92,13 @@ describe('sample custom view (test/_samples_nn/consoles/views/missing-descriptio
 
   it('is exported by --domain and listed in the header', () => {
     const header = html.match(/<!-- nn-views[\s\S]*?-->/)[0]
-    assert.match(header, new RegExp(`^${VIEW_ID} domaiNN domaiNN:consoles/views/${VIEW_ID}\\.js sha256:[0-9a-f]{12}$`, 'm'))
+    assert.match(
+      header,
+      new RegExp(
+        `^${VIEW_ID} domaiNN domaiNN:consoles/views/${VIEW_ID}\\.js sha256:[0-9a-f]{12}$`,
+        'm',
+      ),
+    )
   })
 
   it('registers under its file slug and lists elements without a description', async () => {
@@ -147,7 +157,10 @@ describe('sample custom view (test/_samples_nn/consoles/views/missing-descriptio
     assert.match(text, new RegExp(`title: "[^"]+ - Missing descriptions"`))
     // The target is the model address (the console id is `<model id>@<element slug>`), not the console id.
     const modelAddress = id.slice(0, id.lastIndexOf('@'))
-    assert.ok(text.includes(`target:: ${modelAddress}@`), 'the change targets the element in its model')
+    assert.ok(
+      text.includes(`target:: ${modelAddress}@`),
+      'the change targets the element in its model',
+    )
     assert.equal(text.match(/A proposed description./g).length, 1, 'one proposal')
   })
 
@@ -166,7 +179,9 @@ describe('sample custom view (test/_samples_nn/consoles/views/missing-descriptio
     input.value = 'Second.'
     button.click()
     button.click()
-    const stored = JSON.parse(dom.window.localStorage.getItem(Object.keys(dom.window.localStorage)[0]))
+    const stored = JSON.parse(
+      dom.window.localStorage.getItem(Object.keys(dom.window.localStorage)[0]),
+    )
     assert.equal(stored.drafts.length, 1)
     assert.equal(stored.drafts[0].proposed, 'First.')
   })

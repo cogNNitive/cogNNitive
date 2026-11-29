@@ -12,7 +12,17 @@ function createMockModelWithMatrix(
   elementNames: string[],
   matrixCells: Array<{ row: string; col: string; value: string }> = [],
 ): ParsedKnowledge {
-  const elements = new Map<string, Array<{ type: string; name: string; slug?: string; fields: Record<string, unknown>; markers: Record<string, unknown>; description?: string }>>()
+  const elements = new Map<
+    string,
+    Array<{
+      type: string
+      name: string
+      slug?: string
+      fields: Record<string, unknown>
+      markers: Record<string, unknown>
+      description?: string
+    }>
+  >()
   const list = elementNames.map((name) => ({
     type: 'concept',
     name,
@@ -47,7 +57,9 @@ function createMockModelWithMatrix(
 /* ── impact keyed by hierarchical id (distributed-storage S6c) ─────────────── */
 
 function instanceModel(id: string, slug: string, elementNames: string[]) {
-  const model = createMockModelWithMatrix(slug, elementNames, [{ row: '00-gancho', col: 'read', value: 'yes' }])
+  const model = createMockModelWithMatrix(slug, elementNames, [
+    { row: '00-gancho', col: 'read', value: 'yes' },
+  ])
   // Instance models carry the root slug, not the model id, in `knowledge_slug`.
   model.frontmatter.knowledge_slug = slug
   return { id, model }
@@ -79,7 +91,9 @@ describe('impact keyed by hierarchical id (distributed-storage S6c)', () => {
       loadedModels,
       workspace,
     )
-    expect(againstB.referenceConflicts.get('del-b')).toContain('REFERENCED_BY: innteresante/pitch@section&related')
+    expect(againstB.referenceConflicts.get('del-b')).toContain(
+      'REFERENCED_BY: innteresante/pitch@section&related',
+    )
   })
 
   it('a same-model reference is matched on the full address, and cascaded cells stay within the model', () => {
@@ -92,18 +106,24 @@ describe('impact keyed by hierarchical id (distributed-storage S6c)', () => {
       loadedModels,
       new Map(loadedModels),
     )
-    expect(result.referenceConflicts.get('del')).toContain('REFERENCED_BY: villabotijos-today/intro@other&related')
+    expect(result.referenceConflicts.get('del')).toContain(
+      'REFERENCED_BY: villabotijos-today/intro@other&related',
+    )
     expect(result.matrixCascades.get('del')).toHaveLength(1)
   })
 })
 
 describe('2B: Delete Impact, Matrix Cascade & Reference Scanning', () => {
   it('computeMatrixCascade finds cells matching target element on row or col', () => {
-    const model = createMockModelWithMatrix('auth-mod', ['auth', 'billing'], [
-      { row: 'auth', col: 'read', value: 'allow' },
-      { row: 'auth', col: 'write', value: 'deny' },
-      { row: 'billing', col: 'read', value: 'allow' },
-    ])
+    const model = createMockModelWithMatrix(
+      'auth-mod',
+      ['auth', 'billing'],
+      [
+        { row: 'auth', col: 'read', value: 'allow' },
+        { row: 'auth', col: 'write', value: 'deny' },
+        { row: 'billing', col: 'read', value: 'allow' },
+      ],
+    )
 
     const cascade = computeMatrixCascade(model, 'auth', 'Auth')
     expect(cascade).toHaveLength(2)
@@ -174,9 +194,11 @@ describe('2B: Delete Impact, Matrix Cascade & Reference Scanning', () => {
     const clientEl = modelA.elements.get('concept')![0]
     clientEl.fields['target_service'] = 'model-b@core'
 
-    const modelB = createMockModelWithMatrix('model-b', ['core'], [
-      { row: 'core', col: 'read', value: 'yes' },
-    ])
+    const modelB = createMockModelWithMatrix(
+      'model-b',
+      ['core'],
+      [{ row: 'core', col: 'read', value: 'yes' }],
+    )
 
     const loadedModels = new Map<string, ParsedKnowledge>([
       ['model-a', modelA],

@@ -46,7 +46,7 @@ test('a verdict exports as review_gate with human console provenance', () => {
   assert.match(text, /^verdict:: approved$/m)
   assert.match(text, new RegExp('^reviewed_hash:: ' + HASH + '$', 'm'))
   assert.doesNotMatch(text, /^evidence::/m, 'a verdict carries no evidence citation')
-});
+})
 
 test('preview carries the scene slice hash as plan_hash', () => {
   const draft = nnConsole.verdictDraft({
@@ -58,7 +58,7 @@ test('preview carries the scene slice hash as plan_hash', () => {
   })
   const text = exportText([draft])
   assert.match(text, new RegExp('^plan_hash:: ' + SLICE + '$', 'm'))
-});
+})
 
 test('budget carries the episode plan hash as both hashes', () => {
   const draft = nnConsole.verdictDraft({
@@ -70,7 +70,7 @@ test('budget carries the episode plan hash as both hashes', () => {
   const text = exportText([draft])
   assert.match(text, new RegExp('^reviewed_hash:: ' + HASH + '$', 'm'))
   assert.match(text, new RegExp('^plan_hash:: ' + HASH + '$', 'm'))
-});
+})
 
 test('a preview verdict without a slice hash is refused before writing', () => {
   const draft = nnConsole.verdictDraft({
@@ -82,18 +82,18 @@ test('a preview verdict without a slice hash is refused before writing', () => {
   const res = nnConsole.composeChangesetExport(stateWith([draft]), 'Ana')
   assert.equal(res.ok, false)
   assert.match(res.errors.join(' '), /plan_hash/)
-});
+})
 
 test('the default pseudonym is refused and a named reviewer is required', () => {
   const draft = nnConsole.verdictDraft({ gate: 'script', target: 's/e@one', reviewed_hash: HASH })
   const res = nnConsole.composeChangesetExport(stateWith([draft]), '')
   assert.equal(res.ok, false)
   assert.match(res.errors.join(' '), /Reviewer identifier is required/)
-});
+})
 
 test('a non-verdict export carries no provenance markers', () => {
   const text = exportText([{ id: 'c-01', element_slug: 'one', field: 'title', proposed: 'X' }])
   assert.doesNotMatch(text, /^author_kind:/m)
   assert.doesNotMatch(text, /^origin:/m)
   assert.match(text, /^op:: update_field$/m)
-});
+})

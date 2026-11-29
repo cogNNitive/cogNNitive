@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { explainEffective, resolveEffective } from './resolve-effective'
@@ -61,33 +69,80 @@ function portfolioWithPackage(defaults: string[]): string {
 
 describe('resolve_effective over folder scopes', () => {
   it('returns the nearest value, its winner and the overridden candidates', async () => {
-    const r = ok(await resolveEffective(FIX, { path: P1, key: 'priority', strategy: 'override' }, isolated))
-    expect(r).toMatchObject({ ok: true, key: 'priority', strategy: 'override', present: true, value: 'high' })
-    expect(r.winner).toEqual({ scope: 'programs/alpha/projects/p1', doc: 'programs/alpha/projects/p1/p1_NN.md' })
-    expect(r.trace.overridden.map((c) => [c.scope, c.value, c.by])).toEqual([['', 'medium', 'programs/alpha/projects/p1']])
+    const r = ok(
+      await resolveEffective(FIX, { path: P1, key: 'priority', strategy: 'override' }, isolated),
+    )
+    expect(r).toMatchObject({
+      ok: true,
+      key: 'priority',
+      strategy: 'override',
+      present: true,
+      value: 'high',
+    })
+    expect(r.winner).toEqual({
+      scope: 'programs/alpha/projects/p1',
+      doc: 'programs/alpha/projects/p1/p1_NN.md',
+    })
+    expect(r.trace.overridden.map((c) => [c.scope, c.value, c.by])).toEqual([
+      ['', 'medium', 'programs/alpha/projects/p1'],
+    ])
   })
 
   it('inherits from the root for a scope that declares nothing', async () => {
-    const r = ok(await resolveEffective(FIX, { path: 'programs/alpha/alpha_NN.md', key: 'priority', strategy: 'override' }, isolated))
+    const r = ok(
+      await resolveEffective(
+        FIX,
+        { path: 'programs/alpha/alpha_NN.md', key: 'priority', strategy: 'override' },
+        isolated,
+      ),
+    )
     expect(r.value).toBe('medium')
     expect(r.winner?.scope).toBe('')
   })
 
   it('accepts an absolute path inside the domain and a scope directory', async () => {
-    const byFile = ok(await resolveEffective(FIX, { path: join(FIX, P1), key: 'priority', strategy: 'override' }, isolated))
-    const byDir = ok(await resolveEffective(FIX, { path: join(FIX, 'programs', 'alpha', 'projects', 'p1'), key: 'priority', strategy: 'override' }, isolated))
+    const byFile = ok(
+      await resolveEffective(
+        FIX,
+        { path: join(FIX, P1), key: 'priority', strategy: 'override' },
+        isolated,
+      ),
+    )
+    const byDir = ok(
+      await resolveEffective(
+        FIX,
+        {
+          path: join(FIX, 'programs', 'alpha', 'projects', 'p1'),
+          key: 'priority',
+          strategy: 'override',
+        },
+        isolated,
+      ),
+    )
     expect(byFile.value).toBe('high')
     expect(byDir.value).toBe('high')
   })
 
   it('unions named entries across the chain', async () => {
-    const r = ok(await resolveEffective(FIX, { path: 'programs/alpha/alpha_NN.md', key: 'glossary', strategy: 'union' }, isolated))
+    const r = ok(
+      await resolveEffective(
+        FIX,
+        { path: 'programs/alpha/alpha_NN.md', key: 'glossary', strategy: 'union' },
+        isolated,
+      ),
+    )
     expect(r.winner).toBeNull()
     expect(r.trace.entries?.map((e) => e.name).sort()).toEqual(['issue', 'milestone', 'risk'])
   })
 
   it('stops at an isolate: the parent value is not inherited', async () => {
-    const r = ok(await resolveEffective(FIX, { path: 'programs/legacy/legacy_NN.md', key: 'priority', strategy: 'override' }, isolated))
+    const r = ok(
+      await resolveEffective(
+        FIX,
+        { path: 'programs/legacy/legacy_NN.md', key: 'priority', strategy: 'override' },
+        isolated,
+      ),
+    )
     expect(r.present).toBe(false)
     expect(r.trace.cutAt).toBe('programs/legacy')
   })
@@ -96,23 +151,52 @@ describe('resolve_effective over folder scopes', () => {
 describe('resolve_effective over element scopes', () => {
   it('resolves a scene value declared on the scene, naming the series it overrides', async () => {
     const r = ok(
-      await resolveEffective(GOLD, { path: SCRIPT, key: 'music_volume', strategy: 'override', target: { concept: 'Scene', slug: '02-noticia' } }, isolated),
+      await resolveEffective(
+        GOLD,
+        {
+          path: SCRIPT,
+          key: 'music_volume',
+          strategy: 'override',
+          target: { concept: 'Scene', slug: '02-noticia' },
+        },
+        isolated,
+      ),
     )
     expect(r.value).toBe(0.06)
     expect(r.winner?.scope).toBe(`${SCRIPT}#Scene/02-noticia`)
-    expect(r.trace.overridden.map((c) => [c.scope, c.value])).toEqual([['series/innteresante', 0.4]])
+    expect(r.trace.overridden.map((c) => [c.scope, c.value])).toEqual([
+      ['series/innteresante', 0.4],
+    ])
   })
 
   it('falls through to the series for a scene that declares nothing', async () => {
     const r = ok(
-      await resolveEffective(GOLD, { path: SCRIPT, key: 'music_volume', strategy: 'override', target: { concept: 'Scene', slug: '03-cierre' } }, isolated),
+      await resolveEffective(
+        GOLD,
+        {
+          path: SCRIPT,
+          key: 'music_volume',
+          strategy: 'override',
+          target: { concept: 'Scene', slug: '03-cierre' },
+        },
+        isolated,
+      ),
     )
     expect([r.value, r.winner?.scope]).toEqual([0.4, 'series/innteresante'])
   })
 
   it('leaves an omitted none value absent and lists the root under notInherited', async () => {
     const r = ok(
-      await resolveEffective(ELFIX, { path: TUTORIAS, key: 'precio_hora_tutoria', strategy: 'none', target: { concept: PRESTACION, slug: 'pedido-001' } }, isolated),
+      await resolveEffective(
+        ELFIX,
+        {
+          path: TUTORIAS,
+          key: 'precio_hora_tutoria',
+          strategy: 'none',
+          target: { concept: PRESTACION, slug: 'pedido-001' },
+        },
+        isolated,
+      ),
     )
     expect(r.present).toBe(false)
     expect(r.winner).toBeNull()
@@ -122,7 +206,16 @@ describe('resolve_effective over element scopes', () => {
 
   it('returns the own none value of an element that declares one', async () => {
     const r = ok(
-      await resolveEffective(ELFIX, { path: TUTORIAS, key: 'precio_hora_tutoria', strategy: 'none', target: { concept: PRESTACION, slug: 'pedido-002' } }, isolated),
+      await resolveEffective(
+        ELFIX,
+        {
+          path: TUTORIAS,
+          key: 'precio_hora_tutoria',
+          strategy: 'none',
+          target: { concept: PRESTACION, slug: 'pedido-002' },
+        },
+        isolated,
+      ),
     )
     expect([r.present, r.value]).toEqual([true, '90'])
   })
@@ -149,7 +242,13 @@ describe('storage is orthogonal to the scope chain (distributed-storage S5a)', (
   })
 
   it('an instance model inherits from the series scope through its own folder', async () => {
-    const r = ok(await resolveEffective(GOLD, { path: SCRIPT, key: 'voice_id', strategy: 'override' }, isolated))
+    const r = ok(
+      await resolveEffective(
+        GOLD,
+        { path: SCRIPT, key: 'voice_id', strategy: 'override' },
+        isolated,
+      ),
+    )
     // The supplier is the SERIES scope, not the instance model: distributing a
     // concept moves the file, never the chain.
     expect(r.present).toBe(true)
@@ -158,9 +257,27 @@ describe('storage is orthogonal to the scope chain (distributed-storage S5a)', (
   })
 
   it('instances of different series never share a supplier', async () => {
-    const other = 'series/villabotijos-today/assets/boa-constrictor-suelta/boa-constrictor-suelta_coNNtent_NN.md'
-    const a = ok(await resolveEffective(GOLD, { path: SCRIPT, key: 'music_volume', strategy: 'override', target: { concept: 'Scene', slug: '03-cierre' } }, isolated))
-    const b = ok(await resolveEffective(GOLD, { path: other, key: 'music_volume', strategy: 'override' }, isolated))
+    const other =
+      'series/villabotijos-today/assets/boa-constrictor-suelta/boa-constrictor-suelta_coNNtent_NN.md'
+    const a = ok(
+      await resolveEffective(
+        GOLD,
+        {
+          path: SCRIPT,
+          key: 'music_volume',
+          strategy: 'override',
+          target: { concept: 'Scene', slug: '03-cierre' },
+        },
+        isolated,
+      ),
+    )
+    const b = ok(
+      await resolveEffective(
+        GOLD,
+        { path: other, key: 'music_volume', strategy: 'override' },
+        isolated,
+      ),
+    )
     // Membership in a collection adds, removes and reorders nothing: each clone
     // resolves against its own series.
     expect(a.winner?.scope).toBe('series/innteresante')
@@ -169,7 +286,11 @@ describe('storage is orthogonal to the scope chain (distributed-storage S5a)', (
 
   it('a folder holding instance models without scope: true is not in the chain', async () => {
     const r = okExplain(
-      await explainEffective(GOLD, { path: SCRIPT, key: 'voice_id', strategy: 'override' }, isolated),
+      await explainEffective(
+        GOLD,
+        { path: SCRIPT, key: 'voice_id', strategy: 'override' },
+        isolated,
+      ),
     )
     const ids = r.chain.map((c) => c.id)
     // The instance folder is a LOOKUP location, never a supplier: it joins the
@@ -182,28 +303,40 @@ describe('storage is orthogonal to the scope chain (distributed-storage S5a)', (
 describe('the floor', () => {
   it('falls back to the single defaults document of the package named by parent_spec', async () => {
     const dir = portfolioWithPackage(['settings-defaults_NN.md'])
-    const r = ok(await resolveEffective(dir, { path: P1, key: 'health', strategy: 'override' }, isolated))
+    const r = ok(
+      await resolveEffective(dir, { path: P1, key: 'health', strategy: 'override' }, isolated),
+    )
     expect(r).toMatchObject({ present: true, value: 'green' })
     expect(r.winner).toEqual({ scope: 'bluepriNNt:settings', doc: 'settings-defaults_NN.md' })
   })
 
   it('is absent, not an error, when the package has no defaults or cannot be resolved', async () => {
-    const none = ok(await resolveEffective(FIX, { path: P1, key: 'health', strategy: 'override' }, isolated))
+    const none = ok(
+      await resolveEffective(FIX, { path: P1, key: 'health', strategy: 'override' }, isolated),
+    )
     expect([none.present, none.winner]).toEqual([false, null])
     const dir = portfolioWithPackage([])
-    const empty = ok(await resolveEffective(dir, { path: P1, key: 'health', strategy: 'override' }, isolated))
+    const empty = ok(
+      await resolveEffective(dir, { path: P1, key: 'health', strategy: 'override' }, isolated),
+    )
     expect(empty.present).toBe(false)
   })
 
   it('is a structured error when the package holds more than one defaults document', async () => {
     const dir = portfolioWithPackage(['one_NN.md', 'two_NN.md'])
-    const r = await resolveEffective(dir, { path: P1, key: 'health', strategy: 'override' }, isolated)
+    const r = await resolveEffective(
+      dir,
+      { path: P1, key: 'health', strategy: 'override' },
+      isolated,
+    )
     expect(r).toMatchObject({ ok: false, code: 'AMBIGUOUS_FLOOR' })
   })
 
   it('is never an ancestor value for none', async () => {
     const dir = portfolioWithPackage(['settings-defaults_NN.md'])
-    const r = ok(await resolveEffective(dir, { path: P1, key: 'health', strategy: 'none' }, isolated))
+    const r = ok(
+      await resolveEffective(dir, { path: P1, key: 'health', strategy: 'none' }, isolated),
+    )
     expect(r.present).toBe(false)
     expect(r.trace.notInherited?.map((c) => c.scope)).toEqual(['bluepriNNt:settings'])
   })
@@ -225,16 +358,36 @@ describe('explain', () => {
 
   it('reports the floor supplier and element nodes', async () => {
     const dir = portfolioWithPackage(['settings-defaults_NN.md'])
-    const e = okExplain(await explainEffective(dir, { path: P1, key: 'health', strategy: 'override' }, isolated))
+    const e = okExplain(
+      await explainEffective(dir, { path: P1, key: 'health', strategy: 'override' }, isolated),
+    )
     expect(e.floor).toEqual({ scope: 'bluepriNNt:settings', doc: 'settings-defaults_NN.md' })
     const el = okExplain(
-      await explainEffective(ELFIX, { path: TUTORIAS, key: 'idioma', strategy: 'override', target: { concept: PRESTACION, slug: 'pedido-002' } }, isolated),
+      await explainEffective(
+        ELFIX,
+        {
+          path: TUTORIAS,
+          key: 'idioma',
+          strategy: 'override',
+          target: { concept: PRESTACION, slug: 'pedido-002' },
+        },
+        isolated,
+      ),
     )
-    expect(el.chain.map((n) => n.kind)).toEqual(['root', 'element:Programa', `element:${PRESTACION}`])
+    expect(el.chain.map((n) => n.kind)).toEqual([
+      'root',
+      'element:Programa',
+      `element:${PRESTACION}`,
+    ])
   })
 
   it('keeps none traces equal between the two tools', async () => {
-    const input = { path: TUTORIAS, key: 'precio_hora_tutoria', strategy: 'none', target: { concept: PRESTACION, slug: 'pedido-001' } }
+    const input = {
+      path: TUTORIAS,
+      key: 'precio_hora_tutoria',
+      strategy: 'none',
+      target: { concept: PRESTACION, slug: 'pedido-001' },
+    }
     const a = ok(await resolveEffective(ELFIX, input, isolated))
     const b = okExplain(await explainEffective(ELFIX, input, isolated))
     expect(b.trace).toEqual(a.trace)
@@ -254,27 +407,62 @@ describe('structured errors', () => {
   })
 
   it('PATH_OUTSIDE_SCOPE refuses a path outside the server domain root, absolute or by traversal', async () => {
-    for (const path of [GOLD, join(FIX, '..', 'video-golden', 'domaiNN_NN.md'), '../video-golden/domaiNN_NN.md']) {
+    for (const path of [
+      GOLD,
+      join(FIX, '..', 'video-golden', 'domaiNN_NN.md'),
+      '../video-golden/domaiNN_NN.md',
+    ]) {
       const r = await resolveEffective(FIX, { path, key: 'k', strategy: 'override' }, isolated)
       expect(r).toMatchObject({ ok: false, code: 'PATH_OUTSIDE_SCOPE' })
     }
   })
 
   it('UNSUPPORTED_STRATEGY names the strategy and does not fall back', async () => {
-    const r = await resolveEffective(FIX, { path: P1, key: 'priority', strategy: 'bogus' as any }, isolated)
+    const r = await resolveEffective(
+      FIX,
+      { path: P1, key: 'priority', strategy: 'bogus' as any },
+      isolated,
+    )
     expect(r).toMatchObject({ ok: false, code: 'UNSUPPORTED_STRATEGY' })
     expect(!r.ok && r.detail).toContain('bogus')
   })
 
   it('reports element errors from the element adapter', async () => {
-    const unknown = await resolveEffective(ELFIX, { path: TUTORIAS, key: 'k', strategy: 'override', target: { concept: PRESTACION, slug: 'pedido-999' } }, isolated)
+    const unknown = await resolveEffective(
+      ELFIX,
+      {
+        path: TUTORIAS,
+        key: 'k',
+        strategy: 'override',
+        target: { concept: PRESTACION, slug: 'pedido-999' },
+      },
+      isolated,
+    )
     expect(unknown).toMatchObject({ ok: false, code: 'UNKNOWN_ELEMENT' })
-    const noParent = await resolveEffective(ELFIX, { path: TUTORIAS, key: 'k', strategy: 'override', target: { concept: PRESTACION, slug: 'pedido-003' } }, isolated)
+    const noParent = await resolveEffective(
+      ELFIX,
+      {
+        path: TUTORIAS,
+        key: 'k',
+        strategy: 'override',
+        target: { concept: PRESTACION, slug: 'pedido-003' },
+      },
+      isolated,
+    )
     expect(noParent).toMatchObject({ ok: false, code: 'UNKNOWN_PARENT_ELEMENT' })
   })
 
   it('UNREADABLE_DOCUMENT for a missing document when an element is targeted', async () => {
-    const r = await resolveEffective(ELFIX, { path: 'kNNowledge/missing_NN.md', key: 'k', strategy: 'override', target: { concept: 'Programa', slug: 'x' } }, isolated)
+    const r = await resolveEffective(
+      ELFIX,
+      {
+        path: 'kNNowledge/missing_NN.md',
+        key: 'k',
+        strategy: 'override',
+        target: { concept: 'Programa', slug: 'x' },
+      },
+      isolated,
+    )
     expect(r).toMatchObject({ ok: false, code: 'UNREADABLE_DOCUMENT' })
   })
 
@@ -284,7 +472,11 @@ describe('structured errors', () => {
     writeFileSync(join(dir, 'domaiNN_NN.md'), '---\ntitle: t\n---\n# t\n')
     writeFileSync(join(dir, 'prog', 'p_NN.md'), '---\nscope: [unclosed\n---\n# NN Settings\n')
     writeFileSync(join(dir, 'prog', 'a_NN.md'), '# NN Note\n')
-    const r = await resolveEffective(dir, { path: 'prog/a_NN.md', key: 'k', strategy: 'override' }, isolated)
+    const r = await resolveEffective(
+      dir,
+      { path: 'prog/a_NN.md', key: 'k', strategy: 'override' },
+      isolated,
+    )
     expect(r).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER', path: 'prog/p_NN.md' })
   })
 
@@ -298,7 +490,10 @@ describe('structured errors', () => {
     ['a missing strategy', { path: P1, key: 'k' }],
     ['a non-string strategy', { path: P1, key: 'k', strategy: 7 }],
     ['an array target', { path: P1, key: 'k', strategy: 'override', target: [] }],
-    ['a target without slug', { path: P1, key: 'k', strategy: 'override', target: { concept: 'Scene' } }],
+    [
+      'a target without slug',
+      { path: P1, key: 'k', strategy: 'override', target: { concept: 'Scene' } },
+    ],
     ['a NUL in the path', { path: 'a\0b', key: 'k', strategy: 'override' }],
   ])('never throws on %s', async (_label, input) => {
     for (const tool of [resolveEffective, explainEffective]) {
@@ -315,7 +510,11 @@ describe('containment', () => {
     mkdirSync(join(outer, 'inner', 'sub'), { recursive: true })
     writeFileSync(join(outer, 'domaiNN_NN.md'), '---\ntitle: outer\n---\n# outer\n')
     writeFileSync(join(outer, 'inner', 'sub', 'a_NN.md'), '# NN Note\n')
-    const r = await resolveEffective(join(outer, 'inner'), { path: 'sub/a_NN.md', key: 'k', strategy: 'override' }, isolated)
+    const r = await resolveEffective(
+      join(outer, 'inner'),
+      { path: 'sub/a_NN.md', key: 'k', strategy: 'override' },
+      isolated,
+    )
     expect(r).toMatchObject({ ok: false, code: 'PATH_OUTSIDE_SCOPE' })
   })
 
@@ -332,16 +531,23 @@ describe('containment', () => {
       if ((error as NodeJS.ErrnoException).code === 'EPERM') return ctx.skip()
       throw error
     }
-    const r = await resolveEffective(dom, { path: 'link/x_NN.md', key: 'k', strategy: 'override' }, isolated)
+    const r = await resolveEffective(
+      dom,
+      { path: 'link/x_NN.md', key: 'k', strategy: 'override' },
+      isolated,
+    )
     expect(r).toMatchObject({ ok: false, code: 'PATH_OUTSIDE_SCOPE' })
   })
 
-  it.skipIf(process.platform !== 'win32')('PATH_OUTSIDE_SCOPE for another drive or a UNC path', async () => {
-    for (const path of ['Z:\\elsewhere\\a_NN.md', '\\\\server\\share\\a_NN.md']) {
-      const r = await resolveEffective(FIX, { path, key: 'k', strategy: 'override' }, isolated)
-      expect(r).toMatchObject({ ok: false, code: 'PATH_OUTSIDE_SCOPE' })
-    }
-  })
+  it.skipIf(process.platform !== 'win32')(
+    'PATH_OUTSIDE_SCOPE for another drive or a UNC path',
+    async () => {
+      for (const path of ['Z:\\elsewhere\\a_NN.md', '\\\\server\\share\\a_NN.md']) {
+        const r = await resolveEffective(FIX, { path, key: 'k', strategy: 'override' }, isolated)
+        expect(r).toMatchObject({ ok: false, code: 'PATH_OUTSIDE_SCOPE' })
+      }
+    },
+  )
 })
 
 describe('floor errors', () => {
@@ -349,21 +555,40 @@ describe('floor errors', () => {
     const dir = join(scratch, `parent-${Math.random().toString(36).slice(2)}`)
     mkdirSync(join(dir, 'prog'), { recursive: true })
     writeFileSync(join(dir, 'domaiNN_NN.md'), '---\ntitle: t\n---\n# t\n')
-    writeFileSync(join(dir, 'prog', 'p_NN.md'), `---\nparent_spec:\n  name: ${JSON.stringify(name)}\nscope: true\n---\n# NN Settings\n`)
+    writeFileSync(
+      join(dir, 'prog', 'p_NN.md'),
+      `---\nparent_spec:\n  name: ${JSON.stringify(name)}\nscope: true\n---\n# NN Settings\n`,
+    )
     return dir
   }
 
-  it.each(['../evil', '..\\evil', 'a/b', 'a\\b', '..'])('INVALID_PARENT_SPEC for parent_spec name %s', async (name) => {
-    const dir = domainWithParent(name)
-    const r = await resolveEffective(dir, { path: 'prog/p_NN.md', key: 'k', strategy: 'override' }, isolated)
-    expect(r).toMatchObject({ ok: false, code: 'INVALID_PARENT_SPEC', path: 'prog/p_NN.md' })
-    expect(JSON.stringify(r)).not.toContain(dir.replaceAll('\\', '\\\\'))
-  })
+  it.each(['../evil', '..\\evil', 'a/b', 'a\\b', '..'])(
+    'INVALID_PARENT_SPEC for parent_spec name %s',
+    async (name) => {
+      const dir = domainWithParent(name)
+      const r = await resolveEffective(
+        dir,
+        { path: 'prog/p_NN.md', key: 'k', strategy: 'override' },
+        isolated,
+      )
+      expect(r).toMatchObject({ ok: false, code: 'INVALID_PARENT_SPEC', path: 'prog/p_NN.md' })
+      expect(JSON.stringify(r)).not.toContain(dir.replaceAll('\\', '\\\\'))
+    },
+  )
 })
 
 describe('no absolute paths in failures', () => {
   it('UNREADABLE_DOCUMENT carries no absolute machine path', async () => {
-    const r = await resolveEffective(ELFIX, { path: 'kNNowledge/missing_NN.md', key: 'k', strategy: 'override', target: { concept: 'Programa', slug: 'x' } }, isolated)
+    const r = await resolveEffective(
+      ELFIX,
+      {
+        path: 'kNNowledge/missing_NN.md',
+        key: 'k',
+        strategy: 'override',
+        target: { concept: 'Programa', slug: 'x' },
+      },
+      isolated,
+    )
     expect(r).toMatchObject({ ok: false, code: 'UNREADABLE_DOCUMENT' })
     const text = JSON.stringify(r)
     expect(text).not.toContain(ELFIX.replaceAll('\\', '\\\\'))
@@ -386,7 +611,12 @@ describe('no absolute paths in failures', () => {
 
 describe('input and element parity', () => {
   it('keeps element-target traces equal between explain and resolve_effective', async () => {
-    const input = { path: SCRIPT, key: 'music_volume', strategy: 'override', target: { concept: 'Scene', slug: '02-noticia' } }
+    const input = {
+      path: SCRIPT,
+      key: 'music_volume',
+      strategy: 'override',
+      target: { concept: 'Scene', slug: '02-noticia' },
+    }
     const a = ok(await resolveEffective(GOLD, input, isolated))
     const b = okExplain(await explainEffective(GOLD, input, isolated))
     expect(b.trace).toEqual(a.trace)
@@ -399,14 +629,25 @@ describe('input and element parity', () => {
     ['an empty concept', { concept: '', slug: 's' }],
   ])('INVALID_ARGUMENT for %s', async (_label, target) => {
     for (const tool of [resolveEffective, explainEffective]) {
-      const r = await tool(FIX, { path: P1, key: 'k', strategy: 'override', target } as never, isolated)
+      const r = await tool(
+        FIX,
+        { path: P1, key: 'k', strategy: 'override', target } as never,
+        isolated,
+      )
       expect(r).toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' })
     }
   })
 
-  it.each([['an array', []], ['a number', 5], ['undefined', undefined]])('INVALID_ARGUMENT for %s as the whole input', async (_label, input) => {
+  it.each([
+    ['an array', []],
+    ['a number', 5],
+    ['undefined', undefined],
+  ])('INVALID_ARGUMENT for %s as the whole input', async (_label, input) => {
     for (const tool of [resolveEffective, explainEffective]) {
-      expect(await tool(FIX, input as never, isolated)).toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' })
+      expect(await tool(FIX, input as never, isolated)).toMatchObject({
+        ok: false,
+        code: 'INVALID_ARGUMENT',
+      })
     }
   })
 })
@@ -418,8 +659,26 @@ describe('serialization', () => {
       resolveEffective(FIX, { path: P1, key: 'priority', strategy: 'override' }, isolated),
       explainEffective(FIX, { path: P1, key: 'priority', strategy: 'override' }, isolated),
       resolveEffective(dir, { path: P1, key: 'health', strategy: 'override' }, isolated),
-      explainEffective(GOLD, { path: SCRIPT, key: 'music_volume', strategy: 'override', target: { concept: 'Scene', slug: '02-noticia' } }, isolated),
-      resolveEffective(ELFIX, { path: TUTORIAS, key: 'precio_hora_tutoria', strategy: 'none', target: { concept: PRESTACION, slug: 'pedido-001' } }, isolated),
+      explainEffective(
+        GOLD,
+        {
+          path: SCRIPT,
+          key: 'music_volume',
+          strategy: 'override',
+          target: { concept: 'Scene', slug: '02-noticia' },
+        },
+        isolated,
+      ),
+      resolveEffective(
+        ELFIX,
+        {
+          path: TUTORIAS,
+          key: 'precio_hora_tutoria',
+          strategy: 'none',
+          target: { concept: PRESTACION, slug: 'pedido-001' },
+        },
+        isolated,
+      ),
       resolveEffective(FIX, { path: P1, key: 'priority', strategy: 'restrict' }, isolated),
       resolveEffective(FIX, { path: GOLD, key: 'k', strategy: 'override' }, isolated),
     ]
@@ -429,7 +688,16 @@ describe('serialization', () => {
   })
 
   it('carries no absolute machine path in a success response', async () => {
-    const r = await explainEffective(GOLD, { path: join(GOLD, SCRIPT), key: 'music_volume', strategy: 'override', target: { concept: 'Scene', slug: '02-noticia' } }, isolated)
+    const r = await explainEffective(
+      GOLD,
+      {
+        path: join(GOLD, SCRIPT),
+        key: 'music_volume',
+        strategy: 'override',
+        target: { concept: 'Scene', slug: '02-noticia' },
+      },
+      isolated,
+    )
     expect(JSON.stringify(r)).not.toContain(GOLD.replaceAll('\\', '\\\\'))
     expect(JSON.stringify(r)).not.toContain(GOLD)
   })

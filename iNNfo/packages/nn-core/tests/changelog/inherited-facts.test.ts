@@ -39,7 +39,10 @@ ${body}
 const INHERITED = text(
   `status: applied\napplied_at: ${AT}\nbatch: ${STEM}\nevidence_sha256:\n  sources/r.csv: ${SHA}`,
   ['c-01', 'c-02', 'c-03']
-    .map((id, i) => `## NN Change: ${id}\nop:: update_field\ntarget:: m@goal&f${i}\nto:: v${i}\nevidence:: sources/r.csv@${i + 1}`)
+    .map(
+      (id, i) =>
+        `## NN Change: ${id}\nop:: update_field\ntarget:: m@goal&f${i}\nto:: v${i}\nevidence:: sources/r.csv@${i + 1}`,
+    )
     .join('\n\n'),
 )
 
@@ -73,7 +76,10 @@ describe('the change log resolves inherited execution facts', () => {
   })
 
   it('resolves a pre-existing per-change changeset to the values it carries', () => {
-    const own = PER_CHANGE.replace(`## NN Change: c-01\n`, `## NN Change: c-01\nauthor:: ana\n`).replace(
+    const own = PER_CHANGE.replace(
+      `## NN Change: c-01\n`,
+      `## NN Change: c-01\nauthor:: ana\n`,
+    ).replace(
       `evidence_sha256:: [${SHA}]\napplied_at:: ${AT}\nbatch:: ${STEM}`,
       `evidence_sha256:: [${OTHER_SHA}]\napplied_at:: ${AT}\nbatch:: other`,
     )
@@ -83,8 +89,13 @@ describe('the change log resolves inherited execution facts', () => {
   })
 
   it('resolves a change without resolved_target to its target in an old changeset', () => {
-    const old = text('status: applied', '## NN Change: c-01\nop:: add_element\ntarget:: m@Grow\nconcept:: Goal\nname:: Grow\nevidence:: decision')
-    const log = buildChangeLog([{ path: 'changes/old_a_20261001T000000Z_changes_NN.md', content: old }])
+    const old = text(
+      'status: applied',
+      '## NN Change: c-01\nop:: add_element\ntarget:: m@Grow\nconcept:: Goal\nname:: Grow\nevidence:: decision',
+    )
+    const log = buildChangeLog([
+      { path: 'changes/old_a_20261001T000000Z_changes_NN.md', content: old },
+    ])
     expect(log.all[0]!.resolvedTarget).toBe('m@Grow')
     expect(log.all[0]!.batch).toBeUndefined()
   })
@@ -92,11 +103,17 @@ describe('the change log resolves inherited execution facts', () => {
   it('orders inherited and per-change changesets the same way', () => {
     const inherited = buildChangeLog([
       { path: `changes/${STEM}_NN.md`, content: INHERITED },
-      { path: 'changes/dom_juan_20261023T090000Z_changes_NN.md', content: INHERITED.replace(AT, '2026-10-23T09:00:00.000Z') },
+      {
+        path: 'changes/dom_juan_20261023T090000Z_changes_NN.md',
+        content: INHERITED.replace(AT, '2026-10-23T09:00:00.000Z'),
+      },
     ])
     const perChange = buildChangeLog([
       { path: `changes/${STEM}_NN.md`, content: PER_CHANGE },
-      { path: 'changes/dom_juan_20261023T090000Z_changes_NN.md', content: PER_CHANGE.replaceAll(AT, '2026-10-23T09:00:00.000Z') },
+      {
+        path: 'changes/dom_juan_20261023T090000Z_changes_NN.md',
+        content: PER_CHANGE.replaceAll(AT, '2026-10-23T09:00:00.000Z'),
+      },
     ])
     const key = (c: { changeset: string; id: string }) => `${c.changeset}#${c.id}`
     expect(inherited.all.map(key)).toEqual(perChange.all.map(key))
@@ -105,7 +122,10 @@ describe('the change log resolves inherited execution facts', () => {
 })
 
 describe('compactExecutionFacts', () => {
-  const base = (status: ChangesetDocument['frontmatter']['status'], changes: ChangeItem[]): ChangesetDocument => ({
+  const base = (
+    status: ChangesetDocument['frontmatter']['status'],
+    changes: ChangeItem[],
+  ): ChangesetDocument => ({
     frontmatter: {
       spec_version: 'V_0-4-0',
       level: 3,
@@ -123,20 +143,59 @@ describe('compactExecutionFacts', () => {
 
   it('drops every fact a change inherits', () => {
     const doc = base('applied', [
-      { id: 'c-01', op: 'update_field', target: 'm@g&f', to: 'x', status: 'applied', resolution: 'Applied successfully', resolved_target: 'm@g&f', ...facts },
+      {
+        id: 'c-01',
+        op: 'update_field',
+        target: 'm@g&f',
+        to: 'x',
+        status: 'applied',
+        resolution: 'Applied successfully',
+        resolved_target: 'm@g&f',
+        ...facts,
+      },
     ])
     const [change] = compactExecutionFacts(doc, new Map([['c-01', 'm@g&f']])).changes
-    for (const key of ['applied_at', 'batch', 'status', 'resolution', 'resolved_target', 'evidence_sha256'] as const) {
+    for (const key of [
+      'applied_at',
+      'batch',
+      'status',
+      'resolution',
+      'resolved_target',
+      'evidence_sha256',
+    ] as const) {
       expect(change![key], key).toBeUndefined()
     }
   })
 
   it('keeps the facts that differ in a partially applied changeset', () => {
     const doc = base('partially_applied', [
-      { id: 'c-01', op: 'update_field', target: 'm@g&f', to: 'x', status: 'conflict', resolution: 'PRECONDITION_FAILED: x', ...facts },
-      { id: 'c-02', op: 'update_field', target: 'm@Goal Name&f', to: 'y', status: 'applied', resolution: 'Applied successfully', resolved_target: 'm@goal-name&f', ...facts },
+      {
+        id: 'c-01',
+        op: 'update_field',
+        target: 'm@g&f',
+        to: 'x',
+        status: 'conflict',
+        resolution: 'PRECONDITION_FAILED: x',
+        ...facts,
+      },
+      {
+        id: 'c-02',
+        op: 'update_field',
+        target: 'm@Goal Name&f',
+        to: 'y',
+        status: 'applied',
+        resolution: 'Applied successfully',
+        resolved_target: 'm@goal-name&f',
+        ...facts,
+      },
     ])
-    const [conflicted, resolved] = compactExecutionFacts(doc, new Map([['c-01', 'm@g&f'], ['c-02', 'm@Goal Name&f']])).changes
+    const [conflicted, resolved] = compactExecutionFacts(
+      doc,
+      new Map([
+        ['c-01', 'm@g&f'],
+        ['c-02', 'm@Goal Name&f'],
+      ]),
+    ).changes
     expect(conflicted).toMatchObject({ status: 'conflict', resolution: 'PRECONDITION_FAILED: x' })
     expect(resolved).toMatchObject({ status: 'applied', resolved_target: 'm@goal-name&f' })
     expect(resolved!.resolution).toBeUndefined()
@@ -145,7 +204,16 @@ describe('compactExecutionFacts', () => {
 
   it('keeps a per-change sha for a cited path the frontmatter map does not carry', () => {
     const doc = base('applied', [
-      { id: 'c-01', op: 'update_field', target: 'm@g&f', to: 'x', status: 'applied', ...facts, evidence: 'sources/other.md', evidence_sha256: [OTHER_SHA] },
+      {
+        id: 'c-01',
+        op: 'update_field',
+        target: 'm@g&f',
+        to: 'x',
+        status: 'applied',
+        ...facts,
+        evidence: 'sources/other.md',
+        evidence_sha256: [OTHER_SHA],
+      },
     ])
     expect(compactExecutionFacts(doc, new Map()).changes[0]!.evidence_sha256).toEqual([OTHER_SHA])
   })
@@ -153,8 +221,17 @@ describe('compactExecutionFacts', () => {
 
 describe('frontmatter execution facts and the seal', () => {
   it('writes applied_at, batch and the evidence map without breaking the seal', () => {
-    const change: ChangeItem = { id: 'c-01', op: 'update_field', target: 'm@g&f', to: 'x', evidence: 'sources/r.csv@1' }
-    const proposed = text(`status: proposed\nproposal_sha: ${computeProposalSha([change])}`, '## NN Change: c-01\nop:: update_field\ntarget:: m@g&f\nto:: x\nevidence:: sources/r.csv@1\n')
+    const change: ChangeItem = {
+      id: 'c-01',
+      op: 'update_field',
+      target: 'm@g&f',
+      to: 'x',
+      evidence: 'sources/r.csv@1',
+    }
+    const proposed = text(
+      `status: proposed\nproposal_sha: ${computeProposalSha([change])}`,
+      '## NN Change: c-01\nop:: update_field\ntarget:: m@g&f\nto:: x\nevidence:: sources/r.csv@1\n',
+    )
     const doc = parseChangeset(proposed)
     doc.frontmatter.status = 'applied'
     doc.frontmatter.applied_at = AT

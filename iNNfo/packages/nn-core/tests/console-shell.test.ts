@@ -60,14 +60,20 @@ describe('needs-registry.json (capability pins)', () => {
   })
 
   it('registers the feedback-export capability with required anchors', () => {
-    const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as Record<string, { description: string; anchors: string[][] }>
+    const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as Record<
+      string,
+      { description: string; anchors: string[][] }
+    >
     expect(registry['feedback-export']).toBeDefined()
     expect(registry['feedback-export'].description.length).toBeGreaterThan(0)
     expect(Array.isArray(registry['feedback-export'].anchors)).toBe(true)
   })
 
   it('registers the charts capability with anchors and optional renderer', () => {
-    const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as Record<string, { description?: string; renderer?: string; anchors: string[][] }>
+    const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as Record<
+      string,
+      { description?: string; renderer?: string; anchors: string[][] }
+    >
     expect(registry['charts']).toBeDefined()
     expect(registry['charts'].description).toBeDefined()
     expect(registry['charts'].renderer).toBeDefined()
@@ -107,7 +113,14 @@ describe('nn-console.bundle.js (single-file distribution)', () => {
   it('matches the runtime version stamp', () => {
     // Single source of truth for console version is iNNfo/specs/bluepriNNts/console/package.json (AD-6).
     const repoRoot = join(here, '..', '..', '..', '..')
-    const consolePkgPath = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'package.json')
+    const consolePkgPath = join(
+      repoRoot,
+      'iNNfo',
+      'specs',
+      'bluepriNNts',
+      'console',
+      'package.json',
+    )
     const consolePkg = JSON.parse(readFileSync(consolePkgPath, 'utf8'))
     const declared = consolePkg.version
 

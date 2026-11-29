@@ -10,8 +10,8 @@
  * previous filesystem behavior instead of failing.
  */
 
-const { execSync } = require('node:child_process');
-const path = require('node:path');
+const { execSync } = require('node:child_process')
+const path = require('node:path')
 
 /**
  * Runs `git ls-files -co --exclude-standard` in the given checkout.
@@ -23,7 +23,7 @@ function defaultRunGit(repoRoot) {
     cwd: repoRoot,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  })
 }
 
 /**
@@ -34,18 +34,18 @@ function defaultRunGit(repoRoot) {
  *   git is unavailable / not a checkout.
  */
 function collectGitVisible(repoRoot, options = {}) {
-  const runGit = options.runGit || defaultRunGit;
+  const runGit = options.runGit || defaultRunGit
   try {
-    const out = runGit(repoRoot);
-    const set = new Set();
+    const out = runGit(repoRoot)
+    const set = new Set()
     for (const line of String(out).split('\n')) {
-      const rel = line.trim();
-      if (rel) set.add(path.resolve(repoRoot, rel).replace(/\\/g, '/'));
+      const rel = line.trim()
+      if (rel) set.add(path.resolve(repoRoot, rel).replace(/\\/g, '/'))
     }
-    return set;
+    return set
   } catch {
-    return null;
+    return null
   }
 }
 
-module.exports = { collectGitVisible, defaultRunGit };
+module.exports = { collectGitVisible, defaultRunGit }

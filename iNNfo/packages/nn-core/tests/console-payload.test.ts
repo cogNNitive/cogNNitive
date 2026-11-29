@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  buildConsolePayload,
-  computeSha256,
-} from '../src/index.js'
+import { buildConsolePayload, computeSha256 } from '../src/index.js'
 
 describe('Console Payload Builder', () => {
   const modelWithRelationsAndMatrices = `---
@@ -114,7 +111,6 @@ lead:: [[NonExistentElement]]
       },
     })
   })
-
 
   it('emits schema slot as array shape', () => {
     const payload = buildConsolePayload({

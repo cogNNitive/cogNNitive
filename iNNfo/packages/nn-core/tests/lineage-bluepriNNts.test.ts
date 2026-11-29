@@ -11,7 +11,8 @@ const DOMAINN_SPEC_PATH = path.join(DOMAINN_DIR, 'spec_NN.md')
 const ARTIFACTS_SPEC_PATH = path.join(ARTIFACTS_DIR, 'spec_NN.md')
 
 const blueprintVersionOf = (dir: string): string =>
-  (JSON.parse(fs.readFileSync(path.join(dir, 'blueprint.json'), 'utf-8')) as { version: string }).version
+  (JSON.parse(fs.readFileSync(path.join(dir, 'blueprint.json'), 'utf-8')) as { version: string })
+    .version
 
 describe('Lineage single-edge bluepriNNt schemas and contracts (S6)', () => {
   it('asserts domaiNN bluepriNNt has no kNNowledge.derived_from and matches blueprint.json version', () => {
@@ -21,9 +22,7 @@ describe('Lineage single-edge bluepriNNt schemas and contracts (S6)', () => {
     expect((parsed.frontmatter as any)?.blueprint_version).toBe(blueprintVersionOf(DOMAINN_DIR))
 
     const fieldNodes =
-      parsed.elements.get('NN Field Definition') ||
-      parsed.elements.get('Field Definition') ||
-      []
+      parsed.elements.get('NN Field Definition') || parsed.elements.get('Field Definition') || []
     const knowledgeFields = fieldNodes
       .filter((f) => f.fields.concept?.value === 'kNNowledge')
       .map((f) => f.name)
@@ -38,9 +37,7 @@ describe('Lineage single-edge bluepriNNt schemas and contracts (S6)', () => {
     expect((parsed.frontmatter as any)?.blueprint_version).toBe(blueprintVersionOf(ARTIFACTS_DIR))
 
     const fieldNodes =
-      parsed.elements.get('NN Field Definition') ||
-      parsed.elements.get('Field Definition') ||
-      []
+      parsed.elements.get('NN Field Definition') || parsed.elements.get('Field Definition') || []
     const artifactFields = fieldNodes
       .filter((f) => f.fields.concept?.value === 'Artifact')
       .map((f) => f.name)

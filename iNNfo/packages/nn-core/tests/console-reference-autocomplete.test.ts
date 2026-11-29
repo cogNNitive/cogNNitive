@@ -128,6 +128,8 @@ describe('the editor message names the title and the address', () => {
   })
 
   it('accepts an exact address', () => {
-    expect(UI.referenceError('innteresante/intro', UI.referenceCandidates(index(), ['Video'], ''))).toBe('')
+    expect(
+      UI.referenceError('innteresante/intro', UI.referenceCandidates(index(), ['Video'], '')),
+    ).toBe('')
   })
 })

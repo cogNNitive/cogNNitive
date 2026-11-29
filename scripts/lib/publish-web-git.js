@@ -4,17 +4,17 @@
  * Secure Git execution and credential redaction for the public-web publishing pipeline.
  */
 
-const { execFileSync } = require('node:child_process');
+const { execFileSync } = require('node:child_process')
 
 class PublishError extends Error {
   constructor(message, originalError = null) {
-    super(message);
-    this.name = 'PublishError';
-    this.originalError = originalError;
+    super(message)
+    this.name = 'PublishError'
+    this.originalError = originalError
     /** @type {string} */
-    this.redactedMessage = '';
+    this.redactedMessage = ''
     /** @type {string} */
-    this.rawMessage = '';
+    this.rawMessage = ''
   }
 }
 
@@ -32,11 +32,11 @@ function buildGitAuthEnv(token) {
         GIT_TERMINAL_PROMPT: '0',
       },
       secrets: [],
-    };
+    }
   }
 
-  const base64 = Buffer.from(`x-access-token:${token}`).toString('base64');
-  const header = `AUTHORIZATION: basic ${base64}`;
+  const base64 = Buffer.from(`x-access-token:${token}`).toString('base64')
+  const header = `AUTHORIZATION: basic ${base64}`
 
   return {
     env: {
@@ -46,7 +46,7 @@ function buildGitAuthEnv(token) {
       GIT_TERMINAL_PROMPT: '0',
     },
     secrets: [token, base64, header],
-  };
+  }
 }
 
 /**
@@ -57,16 +57,16 @@ function buildGitAuthEnv(token) {
  * @returns {string}
  */
 function redact(text, secrets = []) {
-  if (!text) return '';
-  let result = String(text);
+  if (!text) return ''
+  let result = String(text)
   const sortedSecrets = [...secrets]
     .filter((s) => s && typeof s === 'string')
-    .sort((a, b) => b.length - a.length);
+    .sort((a, b) => b.length - a.length)
 
   for (const secret of sortedSecrets) {
-    result = result.split(secret).join('***');
+    result = result.split(secret).join('***')
   }
-  return result;
+  return result
 }
 
 /**
@@ -80,12 +80,12 @@ function redact(text, secrets = []) {
  * @returns {string}
  */
 function runGit(args, options = {}) {
-  const { cwd, env = {}, secrets = [] } = options;
+  const { cwd, env = {}, secrets = [] } = options
 
   if (process.env.GITHUB_ACTIONS === 'true') {
     for (const secret of secrets) {
       if (secret && secret.length > 3) {
-        process.stdout.write(`::add-mask::${secret}\n`);
+        process.stdout.write(`::add-mask::${secret}\n`)
       }
     }
   }
@@ -96,14 +96,14 @@ function runGit(args, options = {}) {
       env: { ...process.env, ...env },
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    return stdout ? stdout.trim() : '';
+    })
+    return stdout ? stdout.trim() : ''
   } catch (err) {
-    const rawMsg = (err.stderr || err.stdout || err.message || String(err)).trim();
-    const redactedMsg = redact(rawMsg, secrets);
-    const pubErr = new PublishError(`git ${args[0]} failed: ${redactedMsg}`, err);
-    pubErr.redactedMessage = redactedMsg;
-    throw pubErr;
+    const rawMsg = (err.stderr || err.stdout || err.message || String(err)).trim()
+    const redactedMsg = redact(rawMsg, secrets)
+    const pubErr = new PublishError(`git ${args[0]} failed: ${redactedMsg}`, err)
+    pubErr.redactedMessage = redactedMsg
+    throw pubErr
   }
 }
 
@@ -112,4 +112,4 @@ module.exports = {
   buildGitAuthEnv,
   redact,
   runGit,
-};
+}

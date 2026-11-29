@@ -33,5 +33,8 @@ export function model(
 export const seriesModel = (slug: string) =>
   model(`series/${slug}/${slug}_coNNtent_NN.md`, [['Series', slug]])
 
-export const videoModel = (series: string, slug: string, extra: ReadonlyArray<[string, string]> = []) =>
-  model(`series/${series}/assets/${slug}/${slug}_coNNtent_NN.md`, [['Video', slug], ...extra])
+export const videoModel = (
+  series: string,
+  slug: string,
+  extra: ReadonlyArray<[string, string]> = [],
+) => model(`series/${series}/assets/${slug}/${slug}_coNNtent_NN.md`, [['Video', slug], ...extra])

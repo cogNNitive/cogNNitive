@@ -45,7 +45,13 @@ export function createScenario(id, title, intent) {
     },
     /** Record a step with no expectation — an observation for the report. */
     observe(label, actual, note) {
-      steps.push({ label, expectation: note ?? null, actual: preview(actual), outcome: 'OBSERVED', error: null })
+      steps.push({
+        label,
+        expectation: note ?? null,
+        actual: preview(actual),
+        outcome: 'OBSERVED',
+        error: null,
+      })
     },
     /** Record an unexpected throw so one broken step does not kill the run. */
     crash(label, err) {

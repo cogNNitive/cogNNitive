@@ -114,7 +114,14 @@ describe('console-review-tab (one Changes tab)', () => {
       author: 'ana',
       appliedAt: '2026-10-03T00:00:00Z',
       changes: [
-        { id: 'c-02', op: 'update_field', target: 'm@e1&owner', from: 'X', to: 'Y', status: 'applied' },
+        {
+          id: 'c-02',
+          op: 'update_field',
+          target: 'm@e1&owner',
+          from: 'X',
+          to: 'Y',
+          status: 'applied',
+        },
       ],
     }
     const older = {
@@ -122,13 +129,22 @@ describe('console-review-tab (one Changes tab)', () => {
       author: 'ana',
       appliedAt: '2026-10-01T00:00:00Z',
       changes: [
-        { id: 'c-01', op: 'update_field', target: 'm@e1&owner', from: 'A', to: 'B', status: 'applied' },
+        {
+          id: 'c-01',
+          op: 'update_field',
+          target: 'm@e1&owner',
+          from: 'A',
+          to: 'B',
+          status: 'applied',
+        },
       ],
     }
     const tab = renderTab({ store, elements: ELEMENTS, changes: [newer, older] })
     // One sheet per applied block, newest first: read the from/to rows.
     const sheets = Array.from(
-      tab.querySelectorAll('[data-nn-component="change-history"] article[data-nn-component="element-card"]'),
+      tab.querySelectorAll(
+        '[data-nn-component="change-history"] article[data-nn-component="element-card"]',
+      ),
     ) as HTMLElement[]
     expect(sheets.length).toBe(2)
     expect(sheets[0].textContent).toContain('X')
@@ -208,7 +224,11 @@ describe('console-review-tab (one Changes tab)', () => {
       },
     ]
     const tab = renderTab({ store, elements: ELEMENTS, changes: cited })
-    ;(tab.querySelector('[data-nn-component="change-history"] [data-nn-component="citation-icon"]') as HTMLButtonElement).click()
+    ;(
+      tab.querySelector(
+        '[data-nn-component="change-history"] [data-nn-component="citation-icon"]',
+      ) as HTMLButtonElement
+    ).click()
     expect(dialog.showModal).toHaveBeenCalledTimes(1)
     // The source splits into a path and an anchor; nothing was checked, so no status is claimed.
     const labels = Array.from(dialog.querySelectorAll('dt')).map((n: any) => n.textContent)

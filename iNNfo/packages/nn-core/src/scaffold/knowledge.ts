@@ -110,9 +110,7 @@ export function scaffoldBodyFromSchema(schema: ScaffoldSchema, root?: ScaffoldRo
         continue
       }
       const hint =
-        f.type === 'select' && f.options && f.options.length > 0
-          ? f.options[0]
-          : `<${f.type}>`
+        f.type === 'select' && f.options && f.options.length > 0 ? f.options[0] : `<${f.type}>`
       lines.push(`${f.name}:: ${hint}`)
     }
     lines.push('')
@@ -147,7 +145,8 @@ export function resolveScaffoldSpec(
   const parent = blueprintFrontmatter?.parent_spec
   if (parent && typeof parent === 'object') {
     const { name, url } = parent as { name?: unknown; url?: unknown }
-    const version = typeof name === 'string' ? /_(V_\d+-\d+-\d+)$/i.exec(name.trim())?.[1] : undefined
+    const version =
+      typeof name === 'string' ? /_(V_\d+-\d+-\d+)$/i.exec(name.trim())?.[1] : undefined
     if (version && typeof url === 'string' && url.trim() !== '') return { version, url: url.trim() }
   }
   throw new Error(

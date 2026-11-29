@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  buildConsolePayload,
-  groupCitationsByField,
-  citationFieldsFor,
-} from '../src/index.js'
+import { buildConsolePayload, groupCitationsByField, citationFieldsFor } from '../src/index.js'
 import type { ResolvedCitation } from '../src/index.js'
 
 describe('Console Citations', () => {

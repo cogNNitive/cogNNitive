@@ -43,17 +43,29 @@ describe('resolveBlueprintPackage: flat global install version', () => {
   })
 
   it('reports blueprint_version when no version is requested', async () => {
-    const pkg = await resolveBlueprintPackage(rootDir, 'fixturebp', undefined, { globalDir, skillsDir })
+    const pkg = await resolveBlueprintPackage(rootDir, 'fixturebp', undefined, {
+      globalDir,
+      skillsDir,
+    })
     expect(pkg?.tier).toBe('global-cache')
     expect(pkg?.version).toBe('1.2.0')
   })
 
   it('still reports the requested version when a request names either axis', async () => {
-    const byPackage = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_1-2-0', { globalDir, skillsDir })
+    const byPackage = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_1-2-0', {
+      globalDir,
+      skillsDir,
+    })
     expect(byPackage?.version).toBe('1.2.0')
-    const bySpec = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_0-5-0', { globalDir, skillsDir })
+    const bySpec = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_0-5-0', {
+      globalDir,
+      skillsDir,
+    })
     expect(bySpec?.version).toBe('0.5.0')
-    const other = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_9-9-9', { globalDir, skillsDir })
+    const other = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_9-9-9', {
+      globalDir,
+      skillsDir,
+    })
     expect(other).toBeNull()
   })
 })

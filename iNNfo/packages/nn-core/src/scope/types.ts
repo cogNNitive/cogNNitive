@@ -1,5 +1,6 @@
 /** Plain JSON data. Everything the scope module returns is made of these. */
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+export type JsonValue =
+  null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 
 /**
  * One link of a folder chain. Directory and document names are in the caller's

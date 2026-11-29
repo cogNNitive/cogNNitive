@@ -55,7 +55,11 @@ describe('adapters never throw on a document that cannot be read', () => {
       links: [{ dir: '', valuesDoc: 'unreadable_NN.md', kind: 'root', isolate: false }],
       cutAt: null,
     }
-    expect(loadChain(chain)).toMatchObject({ ok: false, code: 'UNREADABLE_DOCUMENT', path: 'unreadable_NN.md' })
+    expect(loadChain(chain)).toMatchObject({
+      ok: false,
+      code: 'UNREADABLE_DOCUMENT',
+      path: 'unreadable_NN.md',
+    })
   })
 
   it('loadScopeProcedures reports UNREADABLE_DOCUMENT as a diagnostic and keeps the other procedures', () => {

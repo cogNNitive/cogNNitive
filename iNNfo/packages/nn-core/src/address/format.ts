@@ -19,7 +19,9 @@ function formatModel(model: string): string {
   return model
     .split('/')
     .map((segment, i) =>
-      i === 0 ? check(segment, HEAD_RE, 'a valid model-id head') : check(segment, SLUG_RE, 'a lowercase slug'),
+      i === 0
+        ? check(segment, HEAD_RE, 'a valid model-id head')
+        : check(segment, SLUG_RE, 'a lowercase slug'),
     )
     .join('/')
 }
@@ -35,9 +37,14 @@ function formatUnit(unit: Unit): string {
     case 'body':
       return `${check(unit.slug, SLUG_RE, 'a lowercase slug')}&${BODY_MARKER}`
     case 'cell':
-      return [unit.matrix, unit.row, unit.col].map((s) => check(s, SLUG_RE, 'a lowercase slug')).join('&')
+      return [unit.matrix, unit.row, unit.col]
+        .map((s) => check(s, SLUG_RE, 'a lowercase slug'))
+        .join('&')
     case 'concept':
-      return withField(`${CONCEPT_PREFIX}${check(unit.concept, CONCEPT_RE, 'a concept name')}`, unit.field)
+      return withField(
+        `${CONCEPT_PREFIX}${check(unit.concept, CONCEPT_RE, 'a concept name')}`,
+        unit.field,
+      )
     case 'matrix':
       return `${MATRIX_PREFIX}${check(unit.matrix, SLUG_RE, 'a lowercase slug')}`
   }

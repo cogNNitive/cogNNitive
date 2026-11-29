@@ -10,12 +10,7 @@ import {
   extractHeadings,
 } from '../index.js'
 import { assertNever } from '../assertNever.js'
-import type {
-  SourceResolver,
-  ResolvedUnit,
-  SourceRef,
-  HeadingInfo,
-} from '../index.js'
+import type { SourceResolver, ResolvedUnit, SourceRef, HeadingInfo } from '../index.js'
 
 /** Hard cap on a returned excerpt's character length. */
 export const EXCERPT_CHAR_CAP = 500
@@ -27,7 +22,12 @@ export type CitationOrigin = 'agent' | 'human' | 'document'
 export const CHANGE_CONCEPT = 'NN Change'
 
 /** Known agent author ids, including the generic `agent` default that changesets use. */
-export const KNOWN_AGENT_TOOL_IDS: readonly string[] = ['agent', 'ClaudeCode', 'OpenCode', 'Antigravity']
+export const KNOWN_AGENT_TOOL_IDS: readonly string[] = [
+  'agent',
+  'ClaudeCode',
+  'OpenCode',
+  'Antigravity',
+]
 
 export interface ResolvedCitation {
   path: string
@@ -126,10 +126,12 @@ export function readChangeAuthor(
  * Classify citation from frontmatter metadata. A file-level flag never decides
  * the origin: every non-change anchor is a plain `document`.
  */
-export function classifyFromFrontmatter(_fm: {
-  source_type?: string
-  author?: string
-} | null): { origin: CitationOrigin; author?: string } {
+export function classifyFromFrontmatter(
+  _fm: {
+    source_type?: string
+    author?: string
+  } | null,
+): { origin: CitationOrigin; author?: string } {
   return { origin: 'document' }
 }
 
@@ -199,7 +201,10 @@ export function capExcerpt(text: string): { text: string; truncated: boolean } {
   return { text: text.slice(0, EXCERPT_CHAR_CAP), truncated: true }
 }
 
-export function extractExcerpt(content: string, unit: ResolvedUnit): { text: string; truncated: boolean } {
+export function extractExcerpt(
+  content: string,
+  unit: ResolvedUnit,
+): { text: string; truncated: boolean } {
   const lines = content.split('\n')
   switch (unit.kind) {
     case 'section':
@@ -236,7 +241,14 @@ export function resolveCitation(
   const anchor = anchorOf(ref)
   const resolved = resolver(ref.filePath, modelPath)
   if (!resolved || !resolved.exists) {
-    return { path: ref.filePath, anchor, exists: false, field, origin: 'document', error: 'DANGLING_FILE' }
+    return {
+      path: ref.filePath,
+      anchor,
+      exists: false,
+      field,
+      origin: 'document',
+      error: 'DANGLING_FILE',
+    }
   }
   // A recorded `move_source` resolved this citation at another path: report where the
   // file is now, and name the path the citation still carries.
@@ -245,19 +257,25 @@ export function resolveCitation(
 
   const content = resolved.content
   if (!content) {
-    return { path: currentPath, href: currentPath, anchor, exists: true, field, origin: 'document', ...moved }
+    return {
+      path: currentPath,
+      href: currentPath,
+      anchor,
+      exists: true,
+      field,
+      origin: 'document',
+      ...moved,
+    }
   }
 
-  const fm = parseFrontmatter(content) as
-    | {
-        sha256?: string
-        media_sha256?: string
-        version?: string
-        knowledge_version?: string
-        source_type?: string
-        author?: string
-      }
-    | null
+  const fm = parseFrontmatter(content) as {
+    sha256?: string
+    media_sha256?: string
+    version?: string
+    knowledge_version?: string
+    source_type?: string
+    author?: string
+  } | null
   const sha256 = fm?.sha256
   const mediaSha256 = fm?.media_sha256
   const version = fm?.version ?? fm?.knowledge_version
@@ -309,7 +327,9 @@ export function resolveCitation(
     origin: classified.origin,
     ...(classified.author ? { author: classified.author } : {}),
     ...moved,
-    ...(excerpt ? { excerpt: excerpt.text, ...(excerpt.truncated ? { truncated: true } : {}) } : {}),
+    ...(excerpt
+      ? { excerpt: excerpt.text, ...(excerpt.truncated ? { truncated: true } : {}) }
+      : {}),
     ...(sha256 ? { sha256 } : {}),
     ...(mediaSha256 ? { media_sha256: mediaSha256 } : {}),
     ...(version ? { version } : {}),
@@ -392,4 +412,3 @@ export function citationFieldsFor(
 
   return Array.from(result)
 }
-

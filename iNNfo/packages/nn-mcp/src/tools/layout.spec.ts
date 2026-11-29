@@ -54,7 +54,14 @@ const VIDEO_BLUEPRINT = [
 const SERIES_BLUEPRINT_REL = BLUEPRINT_REL
 
 /** Level 0/1 the bluepriNNt pins, so `validate_knowledge` resolves the chain locally. */
-const LEVEL0_CONTENT = ['---', 'spec_version: "V_0-1-0"', 'level: 0', 'title: "defiNNe"', '---', ''].join('\n')
+const LEVEL0_CONTENT = [
+  '---',
+  'spec_version: "V_0-1-0"',
+  'level: 0',
+  'title: "defiNNe"',
+  '---',
+  '',
+].join('\n')
 const LEVEL1_CONTENT = [
   '---',
   'spec_version: "V_0-7-0"',
@@ -97,7 +104,10 @@ function videoModel(options: {
   series?: string
   body?: string
 }): string {
-  const slug = options.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const slug = options.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
   return [
     '---',
     'level: 3',
@@ -120,10 +130,7 @@ function videoModel(options: {
 
 /** A model pinning a DIFFERENT version of the same bluepriNNt name (skew fixture). */
 function videoModelPinning(version: string, title: string): string {
-  return videoModel({ title }).replace(
-    'name: "coNNtent_V_0-1-0"',
-    `name: "coNNtent_${version}"`,
-  )
+  return videoModel({ title }).replace('name: "coNNtent_V_0-1-0"', `name: "coNNtent_${version}"`)
 }
 
 async function write(relPath: string, content: string): Promise<string> {
@@ -152,7 +159,10 @@ describe('check_domain layout (distributed-storage S4a)', () => {
   })
 
   it('is present, carries no collisions field, and reports a skew as an error with meta', async () => {
-    await write('series/villabotijos-today/assets/intro/intro_coNNtent_NN.md', videoModel({ title: 'Intro' }))
+    await write(
+      'series/villabotijos-today/assets/intro/intro_coNNtent_NN.md',
+      videoModel({ title: 'Intro' }),
+    )
     await write('series/x/assets/one/one_coNNtent_NN.md', videoModelPinning('V_0-2-0', 'One'))
 
     const report = await checkWorkspace(rootDir, { offline: true })
@@ -169,9 +179,15 @@ describe('check_domain layout (distributed-storage S4a)', () => {
   })
 
   it('is ok when every model of a bluepriNNt shares one pin', async () => {
-    await write('series/villabotijos-today/villabotijos-today_coNNtent_NN.md', seriesModel('villabotijos-today'))
+    await write(
+      'series/villabotijos-today/villabotijos-today_coNNtent_NN.md',
+      seriesModel('villabotijos-today'),
+    )
     await write('series/x/x_coNNtent_NN.md', seriesModel('x'))
-    await write('series/villabotijos-today/assets/intro/intro_coNNtent_NN.md', videoModel({ title: 'Intro' }))
+    await write(
+      'series/villabotijos-today/assets/intro/intro_coNNtent_NN.md',
+      videoModel({ title: 'Intro' }),
+    )
     await write('series/x/assets/one/one_coNNtent_NN.md', videoModel({ title: 'One' }))
 
     const report = await checkWorkspace(rootDir, { offline: true })
@@ -231,7 +247,10 @@ describe('check_domain layout (distributed-storage S4a)', () => {
     for (let i = 0; i < 30; i++) {
       const rel = `series/x/assets/v${String(i).padStart(2, '0')}/v${String(i).padStart(2, '0')}_coNNtent_NN.md`
       paths.push(await write(rel, videoModel({ title: `Video ${i}` })))
-      await write(`series/x/assets/v${String(i).padStart(2, '0')}/wrong_name_NN.md`, videoModel({ title: `Wrong ${i}` }))
+      await write(
+        `series/x/assets/v${String(i).padStart(2, '0')}/wrong_name_NN.md`,
+        videoModel({ title: `Wrong ${i}` }),
+      )
     }
     const before = sha256(await readFile(paths[0], 'utf-8'))
 
@@ -286,7 +305,9 @@ describe('validate_knowledge and layout (distributed-storage S4a)', () => {
     const result = await validateKnowledge(rootDir, 'x/intro', undefined, undefined, true, {
       checkFreshness: false,
     })
-    const skew = [...result.errors, ...result.warnings].filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')
+    const skew = [...result.errors, ...result.warnings].filter(
+      (d) => d.code === 'BLUEPRINT_VERSION_SKEW',
+    )
     expect(skew).toHaveLength(1)
     expect(skew[0].filePath).toContain('intro_coNNtent_NN.md')
   })
@@ -295,10 +316,19 @@ describe('validate_knowledge and layout (distributed-storage S4a)', () => {
     await write('a/dup_coNNtent_NN.md', videoModel({ title: 'A' }))
     await write('b/dup_coNNtent_NN.md', videoModel({ title: 'B' }))
 
-    const single = await validateKnowledge(rootDir, 'a/dup_coNNtent_NN.md', undefined, undefined, false, {
-      checkFreshness: false,
-    })
-    expect([...single.errors, ...single.warnings].map((d) => d.code)).not.toContain('DUPLICATE_MODEL_ID')
+    const single = await validateKnowledge(
+      rootDir,
+      'a/dup_coNNtent_NN.md',
+      undefined,
+      undefined,
+      false,
+      {
+        checkFreshness: false,
+      },
+    )
+    expect([...single.errors, ...single.warnings].map((d) => d.code)).not.toContain(
+      'DUPLICATE_MODEL_ID',
+    )
 
     const report = await checkWorkspace(rootDir, { offline: true })
     expect(report.layout.diagnostics.map((d) => d.code)).toContain('DUPLICATE_MODEL_ID')

@@ -27,9 +27,7 @@ describe('Unified KU Inspector Modal - Element Sheet View', () => {
         sibling: '@element-2b',
         status: 'published',
       },
-      relations: [
-        { field: 'sibling', target: 'element-2b', targetConcept: 'Concept 2' },
-      ],
+      relations: [{ field: 'sibling', target: 'element-2b', targetConcept: 'Concept 2' }],
     }
 
     const byId = {
@@ -114,7 +112,11 @@ describe('Unified KU Inspector Modal - Element Sheet View', () => {
     // Must contain field inspector box, NOT the full element card
     const fieldBox = viewPanel.querySelector('.nn-field-view-box')
     assert.ok(fieldBox, 'Field inspector box mounted in View panel')
-    assert.equal(viewPanel.querySelector('[data-nn-component="element-card"]'), null, 'ElementCard not rendered for field view')
+    assert.equal(
+      viewPanel.querySelector('[data-nn-component="element-card"]'),
+      null,
+      'ElementCard not rendered for field view',
+    )
 
     // Must show current value
     const text = viewPanel.textContent
@@ -163,9 +165,19 @@ describe('Unified KU Inspector Modal - Element Sheet View', () => {
     assert.equal(allModals.length, 2, 'Two modals exist simultaneously in DOM (stacked layer)')
 
     const childModal = allModals[1]
-    assert.equal(childModal.getAttribute('data-nested-modal'), 'true', 'Child modal has data-nested-modal')
-    assert.ok(childModal.classList.contains('nn-modal-nested'), 'Child modal has class nn-modal-nested')
-    assert.equal(childModal.querySelector('.nn-edit-modal-head h2').textContent, 'Element 1A \u2192 summary')
+    assert.equal(
+      childModal.getAttribute('data-nested-modal'),
+      'true',
+      'Child modal has data-nested-modal',
+    )
+    assert.ok(
+      childModal.classList.contains('nn-modal-nested'),
+      'Child modal has class nn-modal-nested',
+    )
+    assert.equal(
+      childModal.querySelector('.nn-edit-modal-head h2').textContent,
+      'Element 1A \u2192 summary',
+    )
 
     // Close child modal
     const closeBtn = childModal.querySelector('.nn-edit-modal-close')
@@ -174,6 +186,9 @@ describe('Unified KU Inspector Modal - Element Sheet View', () => {
     const remainingModals = document.querySelectorAll('dialog[data-nn-component="edit-modal"]')
     assert.equal(remainingModals.length, 1, 'Child modal removed, exactly 1 modal remains')
     assert.equal(remainingModals[0], elModal, 'Parent element modal is preserved intact')
-    assert.equal(remainingModals[0].querySelector('.nn-edit-modal-head h2').textContent, 'Element 1A')
+    assert.equal(
+      remainingModals[0].querySelector('.nn-edit-modal-head h2').textContent,
+      'Element 1A',
+    )
   })
 })

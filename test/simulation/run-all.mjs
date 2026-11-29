@@ -29,7 +29,9 @@ for (const file of files) {
 }
 
 const { counts, outFile } = writeReport(scenarios, join(here, 'results', 'report.md'))
-process.stdout.write(`\n${counts.PASS} passed · ${counts.FAIL} failed · ${counts.OBSERVED} observed\n`)
+process.stdout.write(
+  `\n${counts.PASS} passed · ${counts.FAIL} failed · ${counts.OBSERVED} observed\n`,
+)
 process.stdout.write(`report: ${outFile}\n`)
 
 for (const s of scenarios) {

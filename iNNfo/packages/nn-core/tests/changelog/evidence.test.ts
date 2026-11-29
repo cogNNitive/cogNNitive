@@ -58,13 +58,23 @@ describe('evidence index', () => {
       changeset({
         changes: [
           change({ id: 'c-01', to: 'Ana', evidence: 'sources/a.md' }),
-          change({ id: 'c-02', op: 'remove_element', target: 'm@goal-1', evidence: 'sources/a.md' }),
+          change({
+            id: 'c-02',
+            op: 'remove_element',
+            target: 'm@goal-1',
+            evidence: 'sources/a.md',
+          }),
         ],
       }),
     ])
 
     expect(log.evidence('live').has('sources/a.md')).toBe(false)
-    expect(log.evidence('all-time').get('sources/a.md')?.map((s) => s.changeId)).toEqual(['c-01', 'c-02'])
+    expect(
+      log
+        .evidence('all-time')
+        .get('sources/a.md')
+        ?.map((s) => s.changeId),
+    ).toEqual(['c-01', 'c-02'])
   })
 
   it('indexes every cited item of a list and carries the positional sha list', () => {
@@ -96,7 +106,15 @@ describe('evidence index', () => {
   it('keeps the creation evidence of a live element and drops it with the element', () => {
     const alive = buildChangeLogFromChangesets([
       changeset({
-        changes: [change({ id: 'c-01', op: 'add_element', target: 'm@goal-1', name: 'Goal 1', evidence: 'sources/a.md' })],
+        changes: [
+          change({
+            id: 'c-01',
+            op: 'add_element',
+            target: 'm@goal-1',
+            name: 'Goal 1',
+            evidence: 'sources/a.md',
+          }),
+        ],
       }),
     ])
     expect(alive.evidence('live').get('sources/a.md')?.[0].changeId).toBe('c-01')
@@ -104,13 +122,29 @@ describe('evidence index', () => {
     const removed = buildChangeLogFromChangesets([
       changeset({
         changes: [
-          change({ id: 'c-01', op: 'add_element', target: 'm@goal-1', name: 'Goal 1', evidence: 'sources/a.md' }),
-          change({ id: 'c-02', op: 'remove_element', target: 'm@goal-1', evidence: 'sources/a.md' }),
+          change({
+            id: 'c-01',
+            op: 'add_element',
+            target: 'm@goal-1',
+            name: 'Goal 1',
+            evidence: 'sources/a.md',
+          }),
+          change({
+            id: 'c-02',
+            op: 'remove_element',
+            target: 'm@goal-1',
+            evidence: 'sources/a.md',
+          }),
         ],
       }),
     ])
     expect(removed.evidence('live').has('sources/a.md')).toBe(false)
-    expect(removed.evidence('all-time').get('sources/a.md')?.map((s) => s.changeId)).toEqual(['c-01', 'c-02'])
+    expect(
+      removed
+        .evidence('all-time')
+        .get('sources/a.md')
+        ?.map((s) => s.changeId),
+    ).toEqual(['c-01', 'c-02'])
   })
 
   it('applies the epoch cut: a reused slug does not inherit the previous evidence', () => {
@@ -123,8 +157,19 @@ describe('evidence index', () => {
         path: 'changes/dom_agent_20261010T130000Z_changes_NN.md',
         appliedAt: '2026-10-10T13:00:00.000Z',
         changes: [
-          change({ id: 'c-02', op: 'remove_element', target: 'm@goal-1', evidence: 'sources/a.md' }),
-          change({ id: 'c-03', op: 'add_element', target: 'm@goal-1', name: 'Goal 1', evidence: 'sources/b.md' }),
+          change({
+            id: 'c-02',
+            op: 'remove_element',
+            target: 'm@goal-1',
+            evidence: 'sources/a.md',
+          }),
+          change({
+            id: 'c-03',
+            op: 'add_element',
+            target: 'm@goal-1',
+            name: 'Goal 1',
+            evidence: 'sources/b.md',
+          }),
         ],
       }),
     ])

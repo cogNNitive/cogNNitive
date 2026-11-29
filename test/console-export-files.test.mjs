@@ -7,7 +7,11 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve as resolvePath } from 'node:path'
 import { JSDOM } from 'jsdom'
-import { runExportConsole, collectWorkspaceFiles, decodeConsoleModelText } from '../scripts/export-console.mjs'
+import {
+  runExportConsole,
+  collectWorkspaceFiles,
+  decodeConsoleModelText,
+} from '../scripts/export-console.mjs'
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 
@@ -76,14 +80,22 @@ level: 3
     )
 
     // An uncited imported source with no sidecar.
-    await writeFile(join(tempDir, 'sources', 'import', 'orphan.txt'), 'Uncited source document.', 'utf8')
+    await writeFile(
+      join(tempDir, 'sources', 'import', 'orphan.txt'),
+      'Uncited source document.',
+      'utf8',
+    )
 
     // A binary asset nested under sources/ must stay an asset and never be inlined.
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0x80])
     await writeFile(join(tempDir, 'sources', 'assets', 'arch.png'), png)
 
     await writeFile(join(tempDir, 'evidence', 'bench.csv'), 'metric,value\nlatency,10ms', 'utf8')
-    await writeFile(join(tempDir, 'artifacts', 'summary.html'), '<html><body>Summary [[core-engine]]</body></html>', 'utf8')
+    await writeFile(
+      join(tempDir, 'artifacts', 'summary.html'),
+      '<html><body>Summary [[core-engine]]</body></html>',
+      'utf8',
+    )
 
     const changeContent = `---
 blueprint: changes
@@ -97,7 +109,11 @@ blueprint_version: "1.0.0"
   evidence:: evidence/bench.csv
   notes:: Added core engine
 `
-    await writeFile(join(tempDir, 'changes', '2026-10-01-initial_changes_NN.md'), changeContent, 'utf8')
+    await writeFile(
+      join(tempDir, 'changes', '2026-10-01-initial_changes_NN.md'),
+      changeContent,
+      'utf8',
+    )
   })
 
   afterEach(async () => {
@@ -111,7 +127,11 @@ blueprint_version: "1.0.0"
   async function seedSameNamedSources() {
     await mkdir(join(tempDir, 'sources', 'import', 'alpha'), { recursive: true })
     await mkdir(join(tempDir, 'sources', 'import', 'beta'), { recursive: true })
-    await writeFile(join(tempDir, 'sources', 'import', 'alpha', 'spec.md'), '# Alpha spec\n', 'utf8')
+    await writeFile(
+      join(tempDir, 'sources', 'import', 'alpha', 'spec.md'),
+      '# Alpha spec\n',
+      'utf8',
+    )
     await writeFile(join(tempDir, 'sources', 'import', 'beta', 'spec.md'), '# Beta spec\n', 'utf8')
   }
 
@@ -199,7 +219,11 @@ blueprint_version: "1.0.0"
 
   it('builds origins from the Synchronization catalog and the mirror files', async () => {
     await mkdir(join(tempDir, 'sources', 'sync', 'org'), { recursive: true })
-    await writeFile(join(tempDir, 'sources', 'sync', 'org', 'organization_NN.md'), '# Organization\n', 'utf8')
+    await writeFile(
+      join(tempDir, 'sources', 'sync', 'org', 'organization_NN.md'),
+      '# Organization\n',
+      'utf8',
+    )
     await writeFile(
       join(tempDir, 'sources', 'sources_NN.md'),
       [
@@ -241,7 +265,11 @@ blueprint_version: "1.0.0"
     assert.equal(mirror.category, 'source')
     assert.equal(mirror.sidecar, undefined, 'a mirror has no sidecar by design')
     // Only orphan.txt: the mirror and the catalog are models, exempt from sidecars.
-    assert.equal(files.stats.sidecarMissingCount, 1, 'mirrored models and the catalog are not sidecar gaps')
+    assert.equal(
+      files.stats.sidecarMissingCount,
+      1,
+      'mirrored models and the catalog are not sidecar gaps',
+    )
   })
 
   it('bounds preview snippets per file and globally', async () => {
@@ -251,7 +279,10 @@ blueprint_version: "1.0.0"
     const bigEntry = files.inventory.find((e) => e.path === 'sources/import/big.md')
     assert.ok(bigEntry.snippet, 'text files keep a bounded preview')
     assert.equal(bigEntry.snippetTruncated, true)
-    assert.ok(bigEntry.snippet.length <= 500, `preview must stay within the excerpt cap, got ${bigEntry.snippet.length}`)
+    assert.ok(
+      bigEntry.snippet.length <= 500,
+      `preview must stay within the excerpt cap, got ${bigEntry.snippet.length}`,
+    )
   })
 
   it('cuts a preview between code points instead of emitting a replacement glyph', async () => {
@@ -261,7 +292,11 @@ blueprint_version: "1.0.0"
     const files = await collectWorkspaceFiles(tempDir, { elements: [], changesets: [] })
     const entry = files.inventory.find((e) => e.path === 'sources/import/multibyte.md')
     assert.ok(entry, 'multibyte.md should be in the inventory')
-    assert.equal(entry.snippet.includes('\uFFFD'), false, 'a cut inside a code point must not emit U+FFFD')
+    assert.equal(
+      entry.snippet.includes('\uFFFD'),
+      false,
+      'a cut inside a code point must not emit U+FFFD',
+    )
     assert.equal(entry.snippet, 'a'.repeat(499), 'the incomplete trailing sequence is withheld')
     assert.equal(entry.snippetTruncated, true)
   })
@@ -272,7 +307,11 @@ blueprint_version: "1.0.0"
     const files = await collectWorkspaceFiles(tempDir, { elements: [], changesets: [] })
     const entry = files.inventory.find((e) => e.path === 'sources/import/boundary.md')
     assert.ok(entry, 'boundary.md should be in the inventory')
-    assert.equal(entry.snippet, 'a'.repeat(500), 'a cut on a code-point boundary keeps the whole prefix')
+    assert.equal(
+      entry.snippet,
+      'a'.repeat(500),
+      'a cut on a code-point boundary keeps the whole prefix',
+    )
     assert.equal(entry.snippet.includes('\uFFFD'), false)
     assert.equal(entry.snippetTruncated, true)
   })
@@ -327,7 +366,9 @@ blueprint_version: "1.0.0"
   })
 
   it('supports --no-files flag to omit files precomputation', async () => {
-    const res = await runExportConsole([tempDir, '--domain', '--no-files', '--no-open'], { open: false })
+    const res = await runExportConsole([tempDir, '--domain', '--no-files', '--no-open'], {
+      open: false,
+    })
     assert.equal(res.exitCode, 0)
 
     const html = await readFile(join(tempDir, 'domaiNN_console.html'), 'utf8')
@@ -337,11 +378,16 @@ blueprint_version: "1.0.0"
   })
 
   it('includes files inventory on --filter scoped builds', async () => {
-    const res = await runExportConsole([tempDir, '--filter', 'system', '--no-open'], { open: false })
+    const res = await runExportConsole([tempDir, '--filter', 'system', '--no-open'], {
+      open: false,
+    })
     assert.equal(res.exitCode, 0, `filter export failed: ${res.stderr}`)
 
     const scopedHtmlPath = join(tempDir, 'artifacts', 'system_console', 'system_console.html')
-    assert.ok(existsSync(scopedHtmlPath), 'artifacts/system_console/system_console.html should exist')
+    assert.ok(
+      existsSync(scopedHtmlPath),
+      'artifacts/system_console/system_console.html should exist',
+    )
 
     const html = await readFile(scopedHtmlPath, 'utf8')
     const dom = new JSDOM(html)
@@ -392,7 +438,9 @@ blueprint_version: "1.0.0"
       assert.equal(res.exitCode, 0, `the export must still succeed: ${res.stderr}`)
       assert.match(
         res.stderr,
-        new RegExp(`WARNING: \\[export-console\\] cannot read directory .*kNNowledge[\\\\/]closed: EACCES`),
+        new RegExp(
+          `WARNING: \\[export-console\\] cannot read directory .*kNNowledge[\\\\/]closed: EACCES`,
+        ),
         'the warning must name the directory and the failed operation',
       )
       assert.doesNotMatch(res.stdout, /ghost_NN\.md/, 'the unreadable model is still not listed')
@@ -497,7 +545,11 @@ blueprint_version: "1.0.0"
         changesets: [],
         onWarning: (message) => healthyWarnings.push(message),
       })
-      assert.deepEqual(healthyWarnings, [], 'a complete scan of a healthy workspace warns about nothing')
+      assert.deepEqual(
+        healthyWarnings,
+        [],
+        'a complete scan of a healthy workspace warns about nothing',
+      )
 
       const blocked = join(tempDir, 'sources', 'import')
       for (const code of ['ENOENT', 'ENOTDIR']) {

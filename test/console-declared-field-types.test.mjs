@@ -124,7 +124,10 @@ describe('P0-1 declared field types reach the console (end to end)', () => {
     schema.fields.filter((f) => f.concept === concept && f.name === name)
 
   it('exports one flat entry per (concept, name) with type, options and target_concepts', () => {
-    assert.ok(Array.isArray(schema.fields) && schema.fields.length > 0, 'fields is a non-empty array')
+    assert.ok(
+      Array.isArray(schema.fields) && schema.fields.length > 0,
+      'fields is a non-empty array',
+    )
     assert.equal(fieldsOf('Vehicle', 'status').length, 1)
     assert.deepEqual(fieldsOf('Vehicle', 'status')[0].options, ['active', 'retired'])
     assert.equal(fieldsOf('Ghost', 'status')[0].type, 'select')
@@ -163,7 +166,7 @@ describe('P0-1 declared field types reach the console (end to end)', () => {
     assert.ok(pills.includes('free'), 'Ghost.status renders as a select pill')
   })
 
-  it('opens the modal with each concept\'s own definition for a shared field name', () => {
+  it("opens the modal with each concept's own definition for a shared field name", () => {
     const booted = bootExport()
     const { idOf } = booted
     // Each open stacks a new modal; the helper returns the topmost one, which is

@@ -43,16 +43,16 @@
  *   node scripts/check-openspec-deltas.mjs --json   # machine-readable result
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
-const CHANGES_ROOT = path.join(REPO_ROOT, 'openspec', 'changes');
-const ARCHIVE_DIR = 'archive';
-const DELTA_SECTIONS = new Set(['ADDED', 'MODIFIED']);
-const NORMATIVE_RE = /\b(SHALL|MUST)\b/;
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = path.resolve(SCRIPT_DIR, '..')
+const CHANGES_ROOT = path.join(REPO_ROOT, 'openspec', 'changes')
+const ARCHIVE_DIR = 'archive'
+const DELTA_SECTIONS = new Set(['ADDED', 'MODIFIED'])
+const NORMATIVE_RE = /\b(SHALL|MUST)\b/
 
 /**
  * Splits a delta spec into ADDED/MODIFIED requirement blocks.
@@ -62,47 +62,47 @@ const NORMATIVE_RE = /\b(SHALL|MUST)\b/;
  *   body: Array<{ text: string, line: number }> }>}
  */
 export function parseDeltaBlocks(content) {
-  const lines = content.split('\n').map((line) => line.replace(/\r$/, ''));
+  const lines = content.split('\n').map((line) => line.replace(/\r$/, ''))
   /** @type {Array<{ section: string, name: string, line: number, body: Array<{ text: string, line: number }> }>} */
-  const blocks = [];
+  const blocks = []
   /** @type {null | { section: string, name: string, line: number, body: Array<{ text: string, line: number }> }} */
-  let current = null;
-  let section = null;
+  let current = null
+  let section = null
 
   const flush = () => {
-    if (current) blocks.push(current);
-    current = null;
-  };
+    if (current) blocks.push(current)
+    current = null
+  }
 
   for (let i = 0; i < lines.length; i++) {
-    const text = lines[i];
-    const sectionMatch = text.match(/^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\s*$/i);
+    const text = lines[i]
+    const sectionMatch = text.match(/^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\s*$/i)
     if (sectionMatch) {
-      flush();
-      section = sectionMatch[1].toUpperCase();
-      continue;
+      flush()
+      section = sectionMatch[1].toUpperCase()
+      continue
     }
     if (/^##\s+/.test(text)) {
-      flush();
-      section = null;
-      continue;
+      flush()
+      section = null
+      continue
     }
-    const requirementMatch = text.match(/^###\s+Requirement:\s*(.*)$/);
+    const requirementMatch = text.match(/^###\s+Requirement:\s*(.*)$/)
     if (section && requirementMatch) {
-      flush();
-      current = { section, name: requirementMatch[1].trim(), line: i + 1, body: [] };
-      continue;
+      flush()
+      current = { section, name: requirementMatch[1].trim(), line: i + 1, body: [] }
+      continue
     }
     if (current) {
       if (/^###\s+/.test(text)) {
-        flush();
-        continue;
+        flush()
+        continue
       }
-      current.body.push({ text, line: i + 1 });
+      current.body.push({ text, line: i + 1 })
     }
   }
-  flush();
-  return blocks;
+  flush()
+  return blocks
 }
 
 /**
@@ -113,13 +113,13 @@ export function parseDeltaBlocks(content) {
  */
 export function extractRequirementText(body) {
   for (const { text, line } of body) {
-    if (/^####\s+/.test(text)) return {};
-    const trimmed = text.trim();
-    if (trimmed.length === 0) continue;
-    if (/^\*\*[^*]+\*\*:/.test(trimmed)) continue;
-    return { text: trimmed, line };
+    if (/^####\s+/.test(text)) return {}
+    const trimmed = text.trim()
+    if (trimmed.length === 0) continue
+    if (/^\*\*[^*]+\*\*:/.test(trimmed)) continue
+    return { text: trimmed, line }
   }
-  return {};
+  return {}
 }
 
 /**
@@ -130,12 +130,12 @@ export function extractRequirementText(body) {
  * @returns {string}
  */
 function paragraphBeforeScenarios(body) {
-  const out = [];
+  const out = []
   for (const { text } of body) {
-    if (/^####\s+/.test(text)) break;
-    out.push(text);
+    if (/^####\s+/.test(text)) break
+    out.push(text)
   }
-  return out.join(' ');
+  return out.join(' ')
 }
 
 /**
@@ -145,8 +145,8 @@ function paragraphBeforeScenarios(body) {
  * @returns {Array<{ file: string, line: number, message: string }>}
  */
 export function checkDeltaSpecContent(content, relPath = 'spec.md') {
-  const issues = [];
-  let normalized = content;
+  const issues = []
+  let normalized = content
   if (normalized.charCodeAt(0) === 0xfeff) {
     // openspec's section parser anchors on "## " at position 0, so a BOM makes
     // every header invisible and the whole change reports "No delta sections
@@ -157,21 +157,21 @@ export function checkDeltaSpecContent(content, relPath = 'spec.md') {
       message:
         'file starts with a UTF-8 BOM; openspec cannot match the section headers ' +
         '(reports "No delta sections found"). Save it as UTF-8 without BOM.',
-    });
-    normalized = normalized.slice(1);
+    })
+    normalized = normalized.slice(1)
   }
   for (const block of parseDeltaBlocks(normalized)) {
-    if (!DELTA_SECTIONS.has(block.section)) continue;
-    const { text, line } = extractRequirementText(block.body);
+    if (!DELTA_SECTIONS.has(block.section)) continue
+    const { text, line } = extractRequirementText(block.body)
     if (!text) {
       issues.push({
         file: relPath,
         line: block.line,
         message: `${block.section} "${block.name}" is missing requirement text`,
-      });
+      })
     } else if (!NORMATIVE_RE.test(text)) {
-      const paragraph = paragraphBeforeScenarios(block.body);
-      const wrapped = NORMATIVE_RE.test(paragraph);
+      const paragraph = paragraphBeforeScenarios(block.body)
+      const wrapped = NORMATIVE_RE.test(paragraph)
       issues.push({
         file: relPath,
         line: block.line,
@@ -180,19 +180,19 @@ export function checkDeltaSpecContent(content, relPath = 'spec.md') {
             `requirement body (line ${line}). openspec 1.2.0 reads ONLY that line, so unwrap ` +
             'the requirement sentence onto one physical line.'
           : `${block.section} "${block.name}" must contain SHALL or MUST`,
-      });
+      })
     }
 
-    const scenarioCount = block.body.filter(({ text: t }) => /^####\s+/.test(t)).length;
+    const scenarioCount = block.body.filter(({ text: t }) => /^####\s+/.test(t)).length
     if (scenarioCount < 1) {
       issues.push({
         file: relPath,
         line: block.line,
         message: `${block.section} "${block.name}" must include at least one scenario`,
-      });
+      })
     }
   }
-  return issues;
+  return issues
 }
 
 /**
@@ -201,23 +201,23 @@ export function checkDeltaSpecContent(content, relPath = 'spec.md') {
  * @returns {string[]} absolute paths
  */
 export function findDeltaSpecFiles(changesRoot = CHANGES_ROOT) {
-  if (!fs.existsSync(changesRoot)) return [];
-  const files = [];
+  if (!fs.existsSync(changesRoot)) return []
+  const files = []
   for (const change of fs.readdirSync(changesRoot, { withFileTypes: true })) {
-    if (!change.isDirectory() || change.name === ARCHIVE_DIR) continue;
-    const specsDir = path.join(changesRoot, change.name, 'specs');
-    if (!fs.existsSync(specsDir)) continue;
+    if (!change.isDirectory() || change.name === ARCHIVE_DIR) continue
+    const specsDir = path.join(changesRoot, change.name, 'specs')
+    if (!fs.existsSync(specsDir)) continue
     for (const spec of fs.readdirSync(specsDir, { withFileTypes: true })) {
-      if (!spec.isDirectory()) continue;
-      const specFile = path.join(specsDir, spec.name, 'spec.md');
-      if (fs.existsSync(specFile)) files.push(specFile);
+      if (!spec.isDirectory()) continue
+      const specFile = path.join(specsDir, spec.name, 'spec.md')
+      if (fs.existsSync(specFile)) files.push(specFile)
     }
   }
-  return files.sort();
+  return files.sort()
 }
 
 /** What an active change may hold: its delta specs and the CLI's metadata file. */
-const ALLOWED_CHANGE_ENTRIES = new Set(['specs', '.openspec.yaml']);
+const ALLOWED_CHANGE_ENTRIES = new Set(['specs', '.openspec.yaml'])
 
 /**
  * An active change holds only its delta specs. Planning and progress live in one
@@ -228,20 +228,21 @@ const ALLOWED_CHANGE_ENTRIES = new Set(['specs', '.openspec.yaml']);
  * @returns {Array<{ file: string, line: number, message: string }>}
  */
 export function findExtraChangeEntries(changesRoot) {
-  if (!fs.existsSync(changesRoot)) return [];
-  const issues = [];
+  if (!fs.existsSync(changesRoot)) return []
+  const issues = []
   for (const change of fs.readdirSync(changesRoot, { withFileTypes: true })) {
-    if (!change.isDirectory() || change.name === ARCHIVE_DIR) continue;
+    if (!change.isDirectory() || change.name === ARCHIVE_DIR) continue
     for (const entry of fs.readdirSync(path.join(changesRoot, change.name))) {
-      if (ALLOWED_CHANGE_ENTRIES.has(entry)) continue;
+      if (ALLOWED_CHANGE_ENTRIES.has(entry)) continue
       issues.push({
         file: `${change.name}/${entry}`,
         line: 0,
-        message: 'an active change holds only its delta specs under specs/; track plan and progress in odd/tasks/<feature>.md',
-      });
+        message:
+          'an active change holds only its delta specs under specs/; track plan and progress in odd/tasks/<feature>.md',
+      })
     }
   }
-  return issues.sort((a, b) => a.file.localeCompare(b.file));
+  return issues.sort((a, b) => a.file.localeCompare(b.file))
 }
 
 /**
@@ -249,34 +250,34 @@ export function findExtraChangeEntries(changesRoot) {
  * @returns {{ ok: boolean, scanned: number, issues: Array<{ file: string, line: number, message: string }> }}
  */
 export function checkOpenSpecDeltas(options = {}) {
-  const changesRoot = options.changesRoot ?? CHANGES_ROOT;
+  const changesRoot = options.changesRoot ?? CHANGES_ROOT
   // Diagnostics stay repo-relative in the real run and readable in fixtures.
-  const projectRoot = path.resolve(changesRoot, '..', '..');
-  const files = findDeltaSpecFiles(changesRoot);
-  const issues = findExtraChangeEntries(changesRoot);
+  const projectRoot = path.resolve(changesRoot, '..', '..')
+  const files = findDeltaSpecFiles(changesRoot)
+  const issues = findExtraChangeEntries(changesRoot)
   for (const file of files) {
-    const relPath = path.relative(projectRoot, file).split(path.sep).join('/');
-    issues.push(...checkDeltaSpecContent(fs.readFileSync(file, 'utf8'), relPath));
+    const relPath = path.relative(projectRoot, file).split(path.sep).join('/')
+    issues.push(...checkDeltaSpecContent(fs.readFileSync(file, 'utf8'), relPath))
   }
-  return { ok: issues.length === 0, scanned: files.length, issues };
+  return { ok: issues.length === 0, scanned: files.length, issues }
 }
 
 function main(argv) {
-  const json = argv.includes('--json');
-  const result = checkOpenSpecDeltas();
+  const json = argv.includes('--json')
+  const result = checkOpenSpecDeltas()
   if (json) {
-    console.log(JSON.stringify(result, null, 2));
+    console.log(JSON.stringify(result, null, 2))
   } else if (result.ok) {
-    console.log(`openspec deltas OK: ${result.scanned} delta spec file(s) checked.`);
+    console.log(`openspec deltas OK: ${result.scanned} delta spec file(s) checked.`)
   } else {
     for (const issue of result.issues) {
-      console.error(`${issue.file}:${issue.line}: ${issue.message}`);
+      console.error(`${issue.file}:${issue.line}: ${issue.message}`)
     }
-    console.error(`\n${result.issues.length} issue(s) across ${result.scanned} delta spec file(s).`);
+    console.error(`\n${result.issues.length} issue(s) across ${result.scanned} delta spec file(s).`)
   }
-  process.exitCode = result.ok ? 0 : 1;
+  process.exitCode = result.ok ? 0 : 1
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2));
+  main(process.argv.slice(2))
 }

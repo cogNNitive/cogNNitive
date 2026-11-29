@@ -1,5 +1,10 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { formatUtcStamp, nextStamp, checkPathBudget, formatMemberName } from '../../src/naming/contract.js'
+import {
+  formatUtcStamp,
+  nextStamp,
+  checkPathBudget,
+  formatMemberName,
+} from '../../src/naming/contract.js'
 
 describe('formatUtcStamp', () => {
   const originalTz = process.env.TZ
@@ -35,16 +40,28 @@ describe('nextStamp', () => {
   })
 
   it('keeps seq 1 when the latest member is older', () => {
-    expect(nextStamp(at, { stamp: '20261002T101459Z', seq: 1 })).toEqual({ stamp: '20261002T101500Z', seq: 1 })
+    expect(nextStamp(at, { stamp: '20261002T101459Z', seq: 1 })).toEqual({
+      stamp: '20261002T101500Z',
+      seq: 1,
+    })
   })
 
   it('bumps seq when the latest member shares the second', () => {
-    expect(nextStamp(at, { stamp: '20261002T101500Z', seq: 1 })).toEqual({ stamp: '20261002T101500Z', seq: 2 })
-    expect(nextStamp(at, { stamp: '20261002T101500Z', seq: 2 })).toEqual({ stamp: '20261002T101500Z', seq: 3 })
+    expect(nextStamp(at, { stamp: '20261002T101500Z', seq: 1 })).toEqual({
+      stamp: '20261002T101500Z',
+      seq: 2,
+    })
+    expect(nextStamp(at, { stamp: '20261002T101500Z', seq: 2 })).toEqual({
+      stamp: '20261002T101500Z',
+      seq: 3,
+    })
   })
 
   it('clamps to the latest stamp on a skewed (slow) clock and still sorts after it', () => {
-    expect(nextStamp(at, { stamp: '20261002T101530Z', seq: 4 })).toEqual({ stamp: '20261002T101530Z', seq: 5 })
+    expect(nextStamp(at, { stamp: '20261002T101530Z', seq: 4 })).toEqual({
+      stamp: '20261002T101530Z',
+      seq: 5,
+    })
   })
 })
 

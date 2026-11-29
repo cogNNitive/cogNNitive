@@ -113,7 +113,9 @@ describe('runQuery over Markdown sections', () => {
   })
 
   it('matches scalars case-insensitively', () => {
-    const q = parseKnowledgeQuery('sources/import/g.md?relationship_model=anchor commercial client')!
+    const q = parseKnowledgeQuery(
+      'sources/import/g.md?relationship_model=anchor commercial client',
+    )!
     const result = runQuery(q, files)
     expect(result.uris).toEqual(['sources/import/g.md@## NN Stakeholders: Dana Barrett'])
   })
@@ -126,13 +128,17 @@ describe('runQuery over Markdown sections', () => {
 
   it('scopes matching to the requested concept', () => {
     const qStakeholders = parseKnowledgeQuery('sources/import/g.md@concept:stakeholders?tags=vip')!
-    expect(runQuery(qStakeholders, files).uris).toEqual(['sources/import/g.md@## NN Stakeholders: Dana Barrett'])
+    expect(runQuery(qStakeholders, files).uris).toEqual([
+      'sources/import/g.md@## NN Stakeholders: Dana Barrett',
+    ])
 
     const qPersonVip = parseKnowledgeQuery('sources/import/g.md@concept:person?tags=vip')!
     expect(runQuery(qPersonVip, files).uris).toEqual([])
 
     const qPersonFounder = parseKnowledgeQuery('sources/import/g.md@concept:person?tags=founder')!
-    expect(runQuery(qPersonFounder, files).uris).toEqual(['sources/import/g.md@## NN Person: Dr. Egon Spengler'])
+    expect(runQuery(qPersonFounder, files).uris).toEqual([
+      'sources/import/g.md@## NN Person: Dr. Egon Spengler',
+    ])
   })
 
   it('never matches prose outside key:: fields', () => {

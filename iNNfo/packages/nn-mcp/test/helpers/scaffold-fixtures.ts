@@ -23,4 +23,5 @@ export const REFERENCE_URL = 'https://example.com/reftpl_V_0-1-0_NN.md'
 export const BLANK_URL =
   'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/blank/spec_NN.md'
 
-export const golden = (name: 'business' | 'businessV999' | 'ref' | 'blank'): string => read(`${name}.golden.md`)
+export const golden = (name: 'business' | 'businessV999' | 'ref' | 'blank'): string =>
+  read(`${name}.golden.md`)

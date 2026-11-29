@@ -25,7 +25,8 @@ function findModelDocuments(dir: string): string[] {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) found.push(...findModelDocuments(full))
     // Sidecars are machine-written by `cognitivize`, never loaded or saved through the serializer.
-    else if (entry.name.endsWith('_NN.md') && rawPathOfSidecar(entry.name) === null) found.push(full)
+    else if (entry.name.endsWith('_NN.md') && rawPathOfSidecar(entry.name) === null)
+      found.push(full)
   }
   return found
 }
@@ -33,9 +34,9 @@ function findModelDocuments(dir: string): string[] {
 /** Every shipped document: the sample workspace, plus each template's own samples. */
 function corpus(): string[] {
   const samples = findModelDocuments(join(REPO_ROOT, 'test', '_samples_nn'))
-  const templateSamples = findModelDocuments(join(REPO_ROOT, 'iNNfo', 'specs', 'bluepriNNts')).filter(
-    (f) => /[\\/]samples[\\/]/.test(f),
-  )
+  const templateSamples = findModelDocuments(
+    join(REPO_ROOT, 'iNNfo', 'specs', 'bluepriNNts'),
+  ).filter((f) => /[\\/]samples[\\/]/.test(f))
   return [...samples, ...templateSamples]
 }
 
@@ -63,7 +64,13 @@ function fieldLineIndex(lines: string[], element: string, field: string): number
   if (headings.length !== 1) return -1
   const found: number[] = []
   for (let i = headings[0] + 1; i < lines.length && !lines[i].startsWith('#'); i++) {
-    if (lines[i].trim().toLowerCase().startsWith(field.toLowerCase() + '::')) found.push(i)
+    if (
+      lines[i]
+        .trim()
+        .toLowerCase()
+        .startsWith(field.toLowerCase() + '::')
+    )
+      found.push(i)
   }
   return found.length === 1 ? found[0] : -1
 }
@@ -117,7 +124,9 @@ describe('round-trip fidelity over the shipped corpus', () => {
       // The freeze itself may only add `slug::` lines.
       const stripSlugs = (lines: string[]) => lines.filter((l) => !isSlugLine(l)).join('\n')
       if (stripSlugs(baseline) !== stripSlugs(original.split('\n'))) {
-        failures.push(`${name} - freeze_slugs changed more than slug lines: ${firstDifference(stripSlugs(original.split('\n')), stripSlugs(baseline))}`)
+        failures.push(
+          `${name} - freeze_slugs changed more than slug lines: ${firstDifference(stripSlugs(original.split('\n')), stripSlugs(baseline))}`,
+        )
         continue
       }
 
@@ -157,7 +166,9 @@ describe('round-trip fidelity over the shipped corpus', () => {
       const expected = baseline.filter((_, i) => i !== target!.index).join('\n')
       const serialized = serializeKnowledge(model)
       if (serialized !== expected) {
-        failures.push(`${name} - clearing ${target.field}: ${firstDifference(expected, serialized)}`)
+        failures.push(
+          `${name} - clearing ${target.field}: ${firstDifference(expected, serialized)}`,
+        )
       }
     }
     expect(failures).toEqual([])

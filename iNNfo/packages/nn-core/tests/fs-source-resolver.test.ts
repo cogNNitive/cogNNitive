@@ -23,8 +23,16 @@ describe('createFsSourceResolver', () => {
       mkdirSync(rootSourcesDir, { recursive: true })
       mkdirSync(subSourcesDir, { recursive: true })
 
-      writeFileSync(join(rootSourcesDir, 'root-source.md'), '# Root Source\n\n## Overview\nRoot content\n', 'utf8')
-      writeFileSync(join(subSourcesDir, 'sub-source.md'), '# Sub Source\n\n## Details\nSub content\n', 'utf8')
+      writeFileSync(
+        join(rootSourcesDir, 'root-source.md'),
+        '# Root Source\n\n## Overview\nRoot content\n',
+        'utf8',
+      )
+      writeFileSync(
+        join(subSourcesDir, 'sub-source.md'),
+        '# Sub Source\n\n## Details\nSub content\n',
+        'utf8',
+      )
 
       const resolver = createFsSourceResolver(tempDir)
 

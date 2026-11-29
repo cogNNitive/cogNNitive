@@ -5,13 +5,9 @@
     "defiNNition": {
       "canonical": true,
       "level": 0,
-      "aliases": [
-        "defiNNe"
-      ],
+      "aliases": ["defiNNe"],
       "sense": "Level-0 meta-specification language (formerly defiNNe)",
-      "excludes": [
-        "ordinary-english-definition"
-      ]
+      "excludes": ["ordinary-english-definition"]
     },
     "iNNfo": {
       "canonical": true,
@@ -24,33 +20,21 @@
       "canonical": true,
       "aliases": [],
       "sense": "A value of the `tags` Field, an ordinary multi-valued select Field; there is no reserved `tags` property and no Marker primitive",
-      "excludes": [
-        "git-tag",
-        "release-tag",
-        "html-tag"
-      ]
+      "excludes": ["git-tag", "release-tag", "html-tag"]
     },
     "meta-bluepriNNt": {
       "canonical": true,
       "level": 1,
-      "aliases": [
-        "meta-template"
-      ],
+      "aliases": ["meta-template"],
       "sense": "Level-1 specification describing the structure of bluepriNNts",
       "excludes": []
     },
     "bluepriNNt": {
       "canonical": true,
       "level": 2,
-      "aliases": [
-        "app",
-        "template"
-      ],
+      "aliases": ["app", "template"],
       "sense": "Level-2 domain schema specification file (formerly Template / App; e.g. specs/bluepriNNts/business/spec_NN.md)",
-      "excludes": [
-        "vue-sfc-template",
-        "generic-english"
-      ],
+      "excludes": ["vue-sfc-template", "generic-english"],
       "stable_identifiers": [
         "specs/bluepriNNts/",
         "blueprint_version",
@@ -62,26 +46,17 @@
     "kNNowledge": {
       "canonical": true,
       "level": 3,
-      "aliases": [
-        "model"
-      ],
+      "aliases": ["model"],
       "sense": "Level-3 domain data model (formerly Model). Uncountable noun. The version lives in the `knowledge_version` frontmatter, never in the filename (`_V_` names are retired).",
       "uncountable": true,
       "plural_rule": "N kNNowledge documents",
-      "distinct_senses": [
-        "knowledge unit"
-      ],
-      "excludes": [
-        "llm-model",
-        "statistical-model"
-      ]
+      "distinct_senses": ["knowledge unit"],
+      "excludes": ["llm-model", "statistical-model"]
     },
     "domaiNN": {
       "canonical": true,
       "level": 3,
-      "aliases": [
-        "workspace"
-      ],
+      "aliases": ["workspace"],
       "sense": "Container of kNNowledge, bluepriNNts, sources, procedures and related assets (formerly Workspace). A domaiNN is itself a kNNowledge document.",
       "self_knowledge_relation": true,
       "excludes": [
@@ -96,107 +71,68 @@
       "canonical": true,
       "aliases": [],
       "sense": "Storage form in which every instance of a concept is an element of one kNNowledge document. A concept with no `storage` declaration is compact. A kNNowledge-level concept, not a new level: the document that holds the elements is an ordinary kNNowledge document.",
-      "excludes": [
-        "compressed-storage",
-        "database-storage"
-      ]
+      "excludes": ["compressed-storage", "database-storage"]
     },
     "distributed storage": {
       "canonical": true,
       "aliases": [],
       "sense": "Storage form in which each instance of a concept is the root element of its own kNNowledge document, called an instance model, in its own folder placed by the concept's placement rule. Declared with `storage:: distributed`. A kNNowledge-level concept, not a new level.",
-      "excludes": [
-        "distributed-database",
-        "object-storage"
-      ]
+      "excludes": ["distributed-database", "object-storage"]
     },
     "instance model": {
       "canonical": true,
       "aliases": [],
       "sense": "A kNNowledge document that is itself one instance of a distributed concept: its root element is that concept and its `slug::` equals its folder slug. Addressed by a hierarchical id. It is a kNNowledge document, not a new level.",
-      "excludes": [
-        "instance-in-an-object-model"
-      ]
+      "excludes": ["instance-in-an-object-model"]
     },
     "collection": {
       "canonical": true,
       "aliases": [],
       "sense": "The domaiNN-wide set of instances of one concept, ordered by id and identical whatever the storage form: instance models and compact elements are members alike. Same word and one meaning as the `members` collection of the `changes` bluepriNNt: the set of units of one kind, grouped by the concept or document that defines them. A kNNowledge-level concept, not a new level.",
-      "excludes": [
-        "data-structure-collection",
-        "database-table"
-      ]
+      "excludes": ["data-structure-collection", "database-table"]
     },
     "placement rule": {
       "canonical": true,
       "aliases": [],
       "sense": "The `placement::` path pattern a distributed concept declares: where each of its instance models lives relative to the domaiNN root, with exactly one `{slug}` and an optional leading `{container}`. It says where an instance lives, never what it inherits. A kNNowledge-level declaration, not a new level.",
-      "excludes": [
-        "css-placement",
-        "ad-placement"
-      ]
+      "excludes": ["css-placement", "ad-placement"]
     },
     "write policy": {
       "canonical": true,
       "aliases": [],
       "sense": "The `write_policy` a concept declares: which kinds of write its instances accept. `mutable` accepts adding, updating and removing; `append-only` accepts adding instances and filling values that are still empty, never overwriting or removing; `read-only` accepts none. Declared on the Concept Definition or as a bluepriNNt default, and only tightened by the domaiNN scope chain. A kNNowledge-level rule, not a new level.",
-      "excludes": [
-        "file-permissions",
-        "access-control"
-      ]
+      "excludes": ["file-permissions", "access-control"]
     },
     "synchronization": {
       "canonical": true,
       "aliases": [],
       "sense": "A concept of the sources catalog that declares an origin (a file, a folder or a URL) landed into a domaiNN on demand by `nn-sources --sync [alias]`. Models land as mirrors, other files as sources. A kNNowledge-level concept, not a new level.",
-      "excludes": [
-        "sync_domain_manifest",
-        "file-sync-daemon"
-      ]
+      "excludes": ["sync_domain_manifest", "file-sync-daemon"]
     },
     "mirror": {
       "canonical": true,
       "aliases": [],
       "sense": "A read-only copy of an origin's kNNowledge document under `sources/sync/<alias>/`, replaced in place on each synchronization. A consumer addresses its elements with a `reference` path such as `sources/sync/org/organization_NN.md@manager`. Never a model of the consumer domaiNN.",
-      "excludes": [
-        "git-mirror",
-        "network-mirror"
-      ]
+      "excludes": ["git-mirror", "network-mirror"]
     },
     "hierarchical id": {
       "canonical": true,
-      "aliases": [
-        "model id"
-      ],
+      "aliases": ["model id"],
       "sense": "The identity of a kNNowledge document, derived only from its own path and the declarations of its bluepriNNt: the stem without `_NN` for a compact model, or a container chain plus slug (`<container-id>/<slug>`) for an instance model. A stem, a title and a path are never ids. A kNNowledge-level concept, not a new level.",
-      "excludes": [
-        "database-id",
-        "uuid"
-      ]
+      "excludes": ["database-id", "uuid"]
     },
     "title": {
       "canonical": true,
       "aliases": [],
       "sense": "The human label of a kNNowledge document or element. Display-only: it never resolves an address, and two documents may share a title without conflict. Addressing always uses the hierarchical id and the element slug.",
-      "excludes": [
-        "html-title",
-        "frontmatter-property"
-      ]
+      "excludes": ["html-title", "frontmatter-property"]
     },
     "ageNNt": {
       "canonical": true,
-      "aliases": [
-        "actioNN"
-      ],
+      "aliases": ["actioNN"],
       "sense": "Skill ecosystem, execution engine, and dynamic AI persona framework for cogNNitive",
-      "excludes": [
-        "generic-agent",
-        "subagent-runtime"
-      ],
-      "stable_identifiers": [
-        "skills/",
-        "scripts/skills-manager.js"
-      ],
+      "excludes": ["generic-agent", "subagent-runtime"],
+      "stable_identifiers": ["skills/", "scripts/skills-manager.js"],
       "planned_migrations": [
         "actioNN/skills/ -> skills/ in monorepo root (done 2026-09-16)",
         "actioNN URL references"
@@ -204,101 +140,55 @@
     },
     "referenced skill": {
       "canonical": true,
-      "aliases": [
-        "external skill"
-      ],
+      "aliases": ["external skill"],
       "sense": "A third-party agent skill a bluepriNNt declares in its frontmatter `skills:` array, pinned to a commit with an SPDX license, and fetched from its upstream repo at install time (never vendored, never fetched at runtime). Its guarantee is bounded to reproducible + license-declared; the maintainer does not vouch for the author. Distinct from an embedded skill, which is vendored and curated.",
-      "excludes": [
-        "embedded skill",
-        "vendored skill"
-      ],
-      "stable_identifiers": [
-        "install-external"
-      ]
+      "excludes": ["embedded skill", "vendored skill"],
+      "stable_identifiers": ["install-external"]
     },
     "sidecar": {
       "canonical": true,
       "level": 3,
       "sense": "Co-located <file>.<ext>_sidecar_NN.md document that carries a file's hash, size, metadata and, for binary files, a normalized body. A concept, not a new level: a kNNowledge-level document that is never a model and is never mirrored into a separate `sources/nn/` tree (that tree is retired).",
-      "excludes": [
-        "motorcycle-sidecar",
-        "sidecar-container"
-      ],
-      "stable_identifiers": [
-        "_sidecar_NN.md",
-        "bluepriNNts/sidecar/"
-      ]
+      "excludes": ["motorcycle-sidecar", "sidecar-container"],
+      "stable_identifiers": ["_sidecar_NN.md", "bluepriNNts/sidecar/"]
     },
     "cognitivize": {
       "canonical": true,
       "sense": "Operation that creates or refreshes a sidecar in place, leaving the original file untouched. One @cognnitive/nn-core operation (cognitivize), surfaced through the nn-sources CLI (--cognitivize <file|dir>) and the nn-mcp tool; raw imports land verbatim in sources/import/ and are cognitivized there.",
       "excludes": [],
-      "stable_identifiers": [
-        "cognitivize",
-        "--cognitivize"
-      ]
+      "stable_identifiers": ["cognitivize", "--cognitivize"]
     },
     "artifacts": {
       "canonical": true,
       "sense": "The single write destination for every producer output (consoles, reports, curated CSVs, briefs). Replaces the retired `export/` folder: one rename, no fallback. A non-_NN.md file is an artifact lineage node only if it is a timestamped write-once family member or declares upstream sources.",
-      "excludes": [
-        "git-artifacts",
-        "build-artifacts"
-      ],
-      "stable_identifiers": [
-        "artifacts/"
-      ]
+      "excludes": ["git-artifacts", "build-artifacts"],
+      "stable_identifiers": ["artifacts/"]
     },
     "write-once": {
       "canonical": true,
       "sense": "Producer rule: each output is a new family member named with a UTC suffix _YYYYMMDDTHHmmssZ (with -2, -3... same-second tie-breaks) placed before the extension; existing bytes are never overwritten, and latest-of-family is resolved by name. GC only proposes deletions and deletes only with explicit user consent.",
-      "excludes": [
-        "write-once-memory"
-      ],
-      "stable_identifiers": [
-        "writeOnce",
-        "latestOfFamily",
-        "planGc",
-        "applyGc"
-      ]
+      "excludes": ["write-once-memory"],
+      "stable_identifiers": ["writeOnce", "latestOfFamily", "planGc", "applyGc"]
     },
     "assistant": {
       "canonical": true,
-      "aliases": [
-        "coach",
-        "architecture coach"
-      ],
+      "aliases": ["coach", "architecture coach"],
       "sense": "Interactive architecture mentor and modeling guide persona in iNNfo",
-      "excludes": [
-        "system-prompt-generic"
-      ],
+      "excludes": ["system-prompt-generic"],
       "stable_identifiers": [],
       "planned_migrations": []
     },
     "console": {
       "canonical": true,
       "sense": "User-facing UI that shows and reviews a domaiNN: the domain console (`domaiNN_console.html`, one per domaiNN) whose specialized surfaces are views shown as tabs. Replaces the retired Vue \"editor\" and the retired hosted web app.",
-      "excludes": [
-        "terminal-console",
-        "browser-dev-console",
-        "game-console"
-      ],
-      "stable_identifiers": [
-        "domaiNN_console.html",
-        "nn-console.bundle.js"
-      ]
+      "excludes": ["terminal-console", "browser-dev-console", "game-console"],
+      "stable_identifiers": ["domaiNN_console.html", "nn-console.bundle.js"]
     },
     "lineage": {
       "canonical": true,
       "sense": "The computed view of a domaiNN: the inventory of sources, models, artifacts and changes, with edges derived from the applied changes (live evidence by default, all-time on request). Nothing is persisted, so there is nothing to drift.",
-      "excludes": [
-        "lineage-cache"
-      ],
-      "stable_identifiers": [
-        "read_lineage",
-        "projectLineage",
-        "checkProvenance"
-      ]
+      "excludes": ["lineage-cache"],
+      "stable_identifiers": ["read_lineage", "projectLineage", "checkProvenance"]
     }
   },
   "retired_identifiers": [

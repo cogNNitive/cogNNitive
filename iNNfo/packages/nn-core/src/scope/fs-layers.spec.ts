@@ -13,7 +13,10 @@ const FIX = fileURLToPath(new URL('../../tests/fixtures/scoped-portfolio', impor
 const FLOOR = {
   label: 'settings',
   path: fileURLToPath(
-    new URL('../../tests/fixtures/scoped-portfolio-blueprint/defaults/settings-defaults_NN.md', import.meta.url),
+    new URL(
+      '../../tests/fixtures/scoped-portfolio-blueprint/defaults/settings-defaults_NN.md',
+      import.meta.url,
+    ),
   ),
 }
 
@@ -49,7 +52,9 @@ describe('loadChain over the scoped-portfolio fixture', () => {
       glossary: ['risk=any threat', 'issue=something broken'],
       owner: 'portfolio-office',
     })
-    expect(nodes[1].values).toEqual({ glossary: ['milestone=a dated checkpoint', 'risk=schedule threat'] })
+    expect(nodes[1].values).toEqual({
+      glossary: ['milestone=a dated checkpoint', 'risk=schedule threat'],
+    })
     expect(nodes[2].values).toEqual({ priority: 'high' })
   })
 
@@ -85,16 +90,22 @@ describe('loadChain over the scoped-portfolio fixture', () => {
       doc: 'programs/alpha/projects/p1/p1_NN.md',
     })
 
-    const alphaLoaded = loadOk(chainOf(join(FIX, 'programs', 'alpha', 'status_NN.md')), { floorDoc: FLOOR })
+    const alphaLoaded = loadOk(chainOf(join(FIX, 'programs', 'alpha', 'status_NN.md')), {
+      floorDoc: FLOOR,
+    })
     const inherited = valueOf(resolve(alphaLoaded, 'priority', 'override'))
     expect(inherited.value).toBe('medium')
     expect(inherited.explain.winner).toEqual({ scope: '', doc: 'portfolio_settings_NN.md' })
 
-    expect(valueOf(resolve(loaded, 'health', 'override')).explain.winner?.scope).toBe('bluepriNNt:settings')
+    expect(valueOf(resolve(loaded, 'health', 'override')).explain.winner?.scope).toBe(
+      'bluepriNNt:settings',
+    )
   })
 
   it('does not inherit across an isolate: the floor answers instead of the portfolio', () => {
-    const legacy = loadOk(chainOf(join(FIX, 'programs', 'legacy', 'legacy_NN.md')), { floorDoc: FLOOR })
+    const legacy = loadOk(chainOf(join(FIX, 'programs', 'legacy', 'legacy_NN.md')), {
+      floorDoc: FLOOR,
+    })
     const r = valueOf(resolve(legacy, 'priority', 'override'))
     expect(r.value).toBe('none')
     expect(r.explain.winner?.scope).toBe('bluepriNNt:settings')
@@ -102,7 +113,9 @@ describe('loadChain over the scoped-portfolio fixture', () => {
   })
 
   it('unions the glossary across the chain with the nearer entry shadowing the farther', () => {
-    const loaded = loadOk(chainOf(join(FIX, 'programs', 'alpha', 'status_NN.md')), { floorDoc: FLOOR })
+    const loaded = loadOk(chainOf(join(FIX, 'programs', 'alpha', 'status_NN.md')), {
+      floorDoc: FLOOR,
+    })
     const r = valueOf(resolve(loaded, 'glossary', 'union'))
     expect(r.value).toEqual([
       { name: 'floor', value: 'lowest layer' },
@@ -118,7 +131,13 @@ describe('loadChain over the scoped-portfolio fixture', () => {
       ...loaded,
       nodes: [
         ...loaded.nodes,
-        { id: 'programs/alpha/projects/p1#now', kind: 'element', doc: null, isolate: false, values: { priority: 'urgent' } },
+        {
+          id: 'programs/alpha/projects/p1#now',
+          kind: 'element',
+          doc: null,
+          isolate: false,
+          values: { priority: 'urgent' },
+        },
       ],
     }
     const r = valueOf(resolve(extended, 'priority', 'override'))
@@ -176,12 +195,21 @@ describe('loadChain over a temporary tree', () => {
     write('acme/domaiNN_NN.md', '# acme\n')
     write('acme/g/g_NN.md', marker('\nJust prose, no element.\n'))
     const { nodes } = loadOk(chainOf(write('acme/g/x_NN.md', '# NN Note\n')))
-    expect(nodes[1]).toEqual({ id: 'g', kind: 'scope', doc: 'g/g_NN.md', isolate: false, values: {} })
+    expect(nodes[1]).toEqual({
+      id: 'g',
+      kind: 'scope',
+      doc: 'g/g_NN.md',
+      isolate: false,
+      values: {},
+    })
   })
 
   it('reads a `__proto__` procedure key in fills as plain data', () => {
     write('acme/domaiNN_NN.md', '# acme\n')
-    write('acme/g/g_NN.md', '---\nlevel: 3\nscope: true\nfills:\n  __proto__:\n    slot: x\n  real:\n    slot: y\n---\n\nprose\n')
+    write(
+      'acme/g/g_NN.md',
+      '---\nlevel: 3\nscope: true\nfills:\n  __proto__:\n    slot: x\n  real:\n    slot: y\n---\n\nprose\n',
+    )
     const { nodes } = loadOk(chainOf(write('acme/g/x_NN.md', '# NN Note\n')))
     const fills = nodes[1].fills ?? {}
     expect(Object.keys(fills).sort()).toEqual(['__proto__', 'real'])

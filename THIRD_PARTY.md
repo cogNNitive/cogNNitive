@@ -43,6 +43,7 @@ tooling is not distributed and is not listed.
 | bytes | 3.1.2 | MIT | allow | nn-mcp | Copyright (c) 2012-2014 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2015 Jed Watson <jed.watson@me.com> |
 | call-bind-apply-helpers | 1.0.2 | MIT | allow | nn-mcp | Copyright (c) 2024 Jordan Harband |
 | call-bound | 1.0.4 | MIT | allow | nn-mcp | Copyright (c) 2024 Jordan Harband |
+| cognnitive | 1.0.0 | MIT | allow | nn-sources | Copyright (c) 2026 cogNNitive |
 | content-disposition | 1.1.0 | MIT | allow | nn-mcp | Copyright (c) 2014-2017 Douglas Christopher Wilson |
 | content-type | 1.0.5 | MIT | allow | nn-mcp | Copyright (c) 2015 Douglas Christopher Wilson |
 | content-type | 2.1.0 | MIT | allow | nn-mcp | Copyright (c) 2015 Douglas Christopher Wilson |
@@ -160,9 +161,9 @@ tooling is not distributed and is not listed.
 Each distinct license text shipped by the packages above, listed once with the packages that use it.
 Copyright lines are in the table above and in each package.
 
-### @hono/node-server@2.1.3, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1 and 32 more
+### @hono/node-server@2.1.3, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1 and 33 more
 
-Applies to: @hono/node-server@2.1.3, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1, call-bind-apply-helpers@1.0.2, call-bound@1.0.4, dunder-proto@1.0.1, es-define-property@1.0.1, es-errors@1.3.0, es-object-atoms@1.1.2, eventsource-parser@3.1.1, express-rate-limit@8.7.1, fast-deep-equal@3.1.3, get-intrinsic@1.3.0, get-proto@1.0.1, gopd@1.2.0, has-symbols@1.1.0, hasown@2.0.4, hono@4.13.13, json-schema-traverse@1.0.0, math-intrinsics@1.1.0, merge-descriptors@2.0.0, object-inspect@1.13.4, path-key@3.1.1, pkce-challenge@5.0.1, prompts@2.4.2, safer-buffer@2.1.2, shebang-command@2.0.0, shebang-regex@3.0.0, side-channel@1.1.1, side-channel-list@1.0.1, side-channel-map@1.0.1, side-channel-weakmap@1.0.2, sisteransi@1.0.5, toidentifier@1.0.1, zod@3.25.76.
+Applies to: @hono/node-server@2.1.3, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1, call-bind-apply-helpers@1.0.2, call-bound@1.0.4, cognnitive@1.0.0, dunder-proto@1.0.1, es-define-property@1.0.1, es-errors@1.3.0, es-object-atoms@1.1.2, eventsource-parser@3.1.1, express-rate-limit@8.7.1, fast-deep-equal@3.1.3, get-intrinsic@1.3.0, get-proto@1.0.1, gopd@1.2.0, has-symbols@1.1.0, hasown@2.0.4, hono@4.13.13, json-schema-traverse@1.0.0, math-intrinsics@1.1.0, merge-descriptors@2.0.0, object-inspect@1.13.4, path-key@3.1.1, pkce-challenge@5.0.1, prompts@2.4.2, safer-buffer@2.1.2, shebang-command@2.0.0, shebang-regex@3.0.0, side-channel@1.1.1, side-channel-list@1.0.1, side-channel-map@1.0.1, side-channel-weakmap@1.0.2, sisteransi@1.0.5, toidentifier@1.0.1, zod@3.25.76.
 
 ```text
 MIT License

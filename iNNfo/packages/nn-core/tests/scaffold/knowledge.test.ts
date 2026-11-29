@@ -93,7 +93,9 @@ describe('scaffoldKnowledgeDocument: spec_version follows the bluepriNNt parent_
     })
     const fm = parseKnowledge(out).frontmatter as unknown as Record<string, unknown>
     expect(fm.spec_version).toBe('V_0-6-0')
-    expect(fm.spec_url).toBe('https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md')
+    expect(fm.spec_url).toBe(
+      'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md',
+    )
   })
 
   it('takes them from a local stub parent_spec too', () => {
@@ -125,7 +127,9 @@ describe('inferKnowledgeVersion', () => {
     expect(inferKnowledgeVersion('V_3-0-0', { blueprint_version: 'V_0-2-0' })).toBe('V_3-0-0')
   })
   it('infers blueprint_version, then spec_version, from the parent', () => {
-    expect(inferKnowledgeVersion(undefined, { blueprint_version: 'V_0-2-0', spec_version: 'V_0-4-0' })).toBe('V_0-2-0')
+    expect(
+      inferKnowledgeVersion(undefined, { blueprint_version: 'V_0-2-0', spec_version: 'V_0-4-0' }),
+    ).toBe('V_0-2-0')
     expect(inferKnowledgeVersion(undefined, { spec_version: 'V_0-4-0' })).toBe('V_0-4-0')
   })
   it('falls back to V_0-1-0 when nothing resolves', () => {

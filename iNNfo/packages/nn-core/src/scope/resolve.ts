@@ -70,7 +70,10 @@ const supplierOf = (n: ScopeNode): Supplier => ({ scope: n.id, doc: n.doc })
 const declares = (n: ScopeNode, key: string): boolean => Object.hasOwn(n.values, key)
 
 /** Nodes the fold may read: from the nearest isolate inward. */
-export function visibleNodes(nodes: readonly ScopeNode[]): { nodes: readonly ScopeNode[]; cutAt: string | null } {
+export function visibleNodes(nodes: readonly ScopeNode[]): {
+  nodes: readonly ScopeNode[]
+  cutAt: string | null
+} {
   for (let i = nodes.length - 1; i >= 0; i--) {
     if (nodes[i].isolate) return { nodes: nodes.slice(i), cutAt: nodes[i].id }
   }
@@ -158,18 +161,32 @@ function resolveOverride(
     strategy: 'override',
     present: true,
     value: winnerNode.values[key],
-    explain: { v: 1, key, strategy: 'override', consulted, cutAt, winner: supplierOf(winnerNode), overridden },
+    explain: {
+      v: 1,
+      key,
+      strategy: 'override',
+      consulted,
+      cutAt,
+      winner: supplierOf(winnerNode),
+      overridden,
+    },
   }
 }
 
 function toStringList(raw: JsonValue): string[] {
   if (Array.isArray(raw)) {
-    return raw.map(String).map((s) => s.trim()).filter((s) => s.length > 0)
+    return raw
+      .map(String)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
   }
   if (typeof raw === 'string') {
     let text = raw.trim()
     if (text.startsWith('[') && text.endsWith(']')) text = text.slice(1, -1)
-    return text.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
+    return text
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
   }
   return []
 }
@@ -215,7 +232,15 @@ function resolveRestrict(
     strategy: 'restrict',
     present: true,
     value: allowed,
-    explain: { v: 1, key, strategy: 'restrict', consulted, cutAt, winner: supplierOf(winnerNode), overridden },
+    explain: {
+      v: 1,
+      key,
+      strategy: 'restrict',
+      consulted,
+      cutAt,
+      winner: supplierOf(winnerNode),
+      overridden,
+    },
   }
 }
 
@@ -256,7 +281,17 @@ function resolveUnion(
     strategy: 'union',
     present,
     value: kept.map((c) => ({ name: c.name, value: c.value })),
-    explain: { v: 1, key, strategy: 'union', consulted, cutAt, winner: null, overridden: [], entries, skipped },
+    explain: {
+      v: 1,
+      key,
+      strategy: 'union',
+      consulted,
+      cutAt,
+      winner: null,
+      overridden: [],
+      entries,
+      skipped,
+    },
   }
 }
 
@@ -322,7 +357,12 @@ export function resolve(
   strategy: string,
   options?: ResolveOptions,
 ): Resolution {
-  if (strategy !== 'override' && strategy !== 'union' && strategy !== 'none' && strategy !== 'restrict') {
+  if (
+    strategy !== 'override' &&
+    strategy !== 'union' &&
+    strategy !== 'none' &&
+    strategy !== 'restrict'
+  ) {
     return { ok: false, code: 'UNSUPPORTED_STRATEGY', strategy }
   }
   const { nodes, cutAt } = visibleNodes(loaded.nodes)

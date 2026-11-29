@@ -46,13 +46,15 @@ export type ElementErrorCode =
   | 'AMBIGUOUS_PARENT_ELEMENT'
 
 export type ElementChainResult =
-  | { ok: true; nodes: ScopeNode[] }
-  | { ok: false; code: ElementErrorCode; detail: string }
+  { ok: true; nodes: ScopeNode[] } | { ok: false; code: ElementErrorCode; detail: string }
 
 /** Fields that identify or mark an element rather than carry a value. */
 const RESERVED_FIELDS = new Set(['slug', 'isolate'])
 
-const fail = (code: ElementErrorCode, detail: string): { ok: false; code: ElementErrorCode; detail: string } => ({
+const fail = (
+  code: ElementErrorCode,
+  detail: string,
+): { ok: false; code: ElementErrorCode; detail: string } => ({
   ok: false,
   code,
   detail,
@@ -65,7 +67,13 @@ function nodeOf(doc: string, e: ScopeElement): ScopeNode {
   for (const [key, value] of Object.entries(e.fields)) {
     if (!RESERVED_FIELDS.has(key)) values[key] = value
   }
-  return { id: idOf(doc, e), kind: `element:${e.concept}`, doc, isolate: e.fields.isolate === true, values }
+  return {
+    id: idOf(doc, e),
+    kind: `element:${e.concept}`,
+    doc,
+    isolate: e.fields.isolate === true,
+    values,
+  }
 }
 
 function checkDecls(decls: readonly ElementScopeDecl[]): string | null {
@@ -74,7 +82,10 @@ function checkDecls(decls: readonly ElementScopeDecl[]): string | null {
     if (typeof d.concept !== 'string' || d.concept.trim() === '') return `entry ${i} has no concept`
     if (seen.has(d.concept)) return `concept ${d.concept} is listed twice`
     seen.add(d.concept)
-    if (d.parent !== undefined && (i === 0 || typeof d.parent !== 'string' || d.parent.trim() === '')) {
+    if (
+      d.parent !== undefined &&
+      (i === 0 || typeof d.parent !== 'string' || d.parent.trim() === '')
+    ) {
       return i === 0
         ? `${d.concept} is the first listed concept and cannot name a parent field`
         : `${d.concept} has an empty parent field`
@@ -102,22 +113,35 @@ function parentIndex(source: ElementSource, index: number, declIndex: number): P
   const field = decl.parent
   const raw = child.fields[field]
   const parsed = typeof raw === 'string' ? parseAddress(raw.trim()) : null
-  if (parsed === null) return fail('UNKNOWN_PARENT_ELEMENT', `${label}: field ${field} is not an @<slug> address`)
+  if (parsed === null)
+    return fail('UNKNOWN_PARENT_ELEMENT', `${label}: field ${field} is not an @<slug> address`)
   if (isAddressError(parsed)) {
-    return fail('UNKNOWN_PARENT_ELEMENT', `${label}: field ${field} is not an @<slug> address (${parsed.message})`)
+    return fail(
+      'UNKNOWN_PARENT_ELEMENT',
+      `${label}: field ${field} is not an @<slug> address (${parsed.message})`,
+    )
   }
   if (parsed.kind !== 'unit' || parsed.model !== null || parsed.unit.kind !== 'element') {
-    return fail('UNKNOWN_PARENT_ELEMENT', `${label}: field ${field} is not an @<slug> address of this document`)
+    return fail(
+      'UNKNOWN_PARENT_ELEMENT',
+      `${label}: field ${field} is not an @<slug> address of this document`,
+    )
   }
   const slug = parsed.unit.slug
   const candidates = source.elements
     .map((e, i) => ({ e, i }))
     .filter(({ e }) => e.concept === parentConcept && e.slug === slug)
   if (candidates.length === 0) {
-    return fail('UNKNOWN_PARENT_ELEMENT', `${label}: field ${field} names no ${parentConcept} with slug "${slug}"`)
+    return fail(
+      'UNKNOWN_PARENT_ELEMENT',
+      `${label}: field ${field} names no ${parentConcept} with slug "${slug}"`,
+    )
   }
   if (candidates.length > 1) {
-    return fail('AMBIGUOUS_PARENT_ELEMENT', `${label}: field ${field} matches ${candidates.length} ${parentConcept} elements with slug "${slug}"`)
+    return fail(
+      'AMBIGUOUS_PARENT_ELEMENT',
+      `${label}: field ${field} matches ${candidates.length} ${parentConcept} elements with slug "${slug}"`,
+    )
   }
   return { ok: true, index: candidates[0].i }
 }
@@ -130,23 +154,35 @@ function parentIndex(source: ElementSource, index: number, declIndex: number): P
  */
 export function elementChain(source: ElementSource, target: ElementTarget): ElementChainResult {
   if (source.scopeFlag === true && source.decls.length > 0) {
-    return fail('AMBIGUOUS_SCOPE_DECLARATION', `${source.doc} declares both scope: true and scope_elements`)
+    return fail(
+      'AMBIGUOUS_SCOPE_DECLARATION',
+      `${source.doc} declares both scope: true and scope_elements`,
+    )
   }
   const invalid = checkDecls(source.decls)
   if (invalid) return fail('INVALID_SCOPE_DECLARATION', `${source.doc}: ${invalid}`)
 
   const declIndex = source.decls.findIndex((d) => d.concept === target.concept)
   if (declIndex === -1) {
-    return fail('UNKNOWN_ELEMENT', `${target.concept} is not a scope element concept of ${source.doc}`)
+    return fail(
+      'UNKNOWN_ELEMENT',
+      `${target.concept} is not a scope element concept of ${source.doc}`,
+    )
   }
   const matches = source.elements
     .map((e, i) => ({ e, i }))
     .filter(({ e }) => e.concept === target.concept && e.slug === target.slug)
   if (matches.length === 0) {
-    return fail('UNKNOWN_ELEMENT', `${source.doc} has no ${target.concept} element with slug ${target.slug}`)
+    return fail(
+      'UNKNOWN_ELEMENT',
+      `${source.doc} has no ${target.concept} element with slug ${target.slug}`,
+    )
   }
   if (matches.length > 1) {
-    return fail('AMBIGUOUS_ELEMENT', `${source.doc} has ${matches.length} ${target.concept} elements with slug ${target.slug}`)
+    return fail(
+      'AMBIGUOUS_ELEMENT',
+      `${source.doc} has ${matches.length} ${target.concept} elements with slug ${target.slug}`,
+    )
   }
 
   const nodes: ScopeNode[] = []
