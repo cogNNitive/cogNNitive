@@ -22,6 +22,7 @@ const {
   WRITE_BACK_BRANCH,
   WRITE_BACK_SUBJECT,
   planPullRequest,
+  pullRequestBody,
   regenOutputs,
   writeBack,
   writeBackAuthorRefusal,
@@ -39,24 +40,48 @@ const repoRoot = path.resolve(__dirname, '..')
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 /**
- * Body of the write-back pull request.
+ * Computes what this write-back merge would release.
  *
- * It states the one thing a maintainer has to do with it — merge it, then the tag follows — and
- * the one thing that must not happen — tagging while it is open.
+ * Deliberately a preview, never the tagging itself: this runs while the branch is being proposed,
+ * so a throw has to become text in the body instead of failing the lane. The tagger recomputes
+ * the same plan from the same helpers when the merge lands; if the two ever disagree, the tagger
+ * is right and this table is the thing that was stale.
+ *
+ * @returns {{ plan: Array<{key: string, version: string, tag: string}>, latestByKey: Record<string, string|null>, planError: string|null }}
  */
-const PULL_REQUEST_BODY = [
-  'Derived artifacts and the pending release versions belong to `main`, and `regen` no longer',
-  'pushes them there: this pull request carries the write-back instead.',
-  '',
-  '- Every push to `main` rebuilds this branch from that tip, so this pull request is refreshed in',
-  '  place rather than duplicated.',
-  '- `auto-tag` is skipped while it is open (`regen` reports `pending=true`), because the tag must',
-  '  point at the tree that carries the versions.',
-  '- Merging it is the push that lets `regen` find nothing left to write and `auto-tag` plan and',
-  '  tag that commit.',
-  '',
-  'Nothing here is hand-written: it is the output of `node scripts/regen-writeback.js`.',
-].join('\n')
+function releasePreview() {
+  try {
+    const { planAutoTags, readRepoState, latestVersion } = require('./release/plan-auto-tags.js')
+    const { tags, commitsSinceTag } = readRepoState(repoRoot)
+    const plan = planAutoTags({ tags, commitsSinceTag })
+    /** @type {Record<string, string|null>} */
+    const latestByKey = {}
+    for (const entry of plan) latestByKey[entry.key] = latestVersion(tags, entry.key)
+    return { plan, latestByKey, planError: null }
+  } catch (error) {
+    return { plan: [], latestByKey: {}, planError: (error && error.message) || String(error) }
+  }
+}
+
+/**
+ * Updates an existing write-back pull request's body when the release preview moved.
+ *
+ * The branch is force-pushed on every run, but the body was written once, at open time, and
+ * stayed frozen at the plan of that first run. Re-rendering it here is what keeps the table
+ * honest across a wave: a maintainer reading it sees the tags the next merge would cut now.
+ *
+ * @param {number} number
+ * @param {string} body
+ */
+function refreshPullRequestBody(number, body) {
+  gh(['pr', 'edit', String(number), '--body', body])
+}
+
+/**
+ * Body of the write-back pull request; kept as the constant default for callers that have no
+ * plan yet (and for the tests that pin its standing text).
+ */
+const PULL_REQUEST_BODY = pullRequestBody()
 
 /** Runs a command in the repository, inheriting stdio so its output reaches the CI log. */
 function run(command, args) {
@@ -152,7 +177,7 @@ function pullRequestAuthor(number) {
  * @param {string} branch
  * @returns {number|null}
  */
-function createPullRequest(branch) {
+function createPullRequest(branch, body) {
   try {
     gh([
       'pr',
@@ -164,7 +189,7 @@ function createPullRequest(branch) {
       '--title',
       WRITE_BACK_SUBJECT,
       '--body',
-      PULL_REQUEST_BODY,
+      body,
     ])
   } catch (error) {
     const existing = openPullRequestNumber(branch)
@@ -216,7 +241,14 @@ function main() {
   // answers "no pending change" and "a stale pull request is still open" without one.
   const openNumber = result.replaced === null ? null : openPullRequestNumber(WRITE_BACK_BRANCH)
   const action = planPullRequest({ hasPending, openNumber })
-  const number = action === 'reuse' ? openNumber : createPullRequest(result.branch)
+
+  // The table travels with the pull request from the moment it exists: the merge is the release,
+  // so what it cuts has to be readable before somebody merges it.
+  const preview = releasePreview()
+  const body = pullRequestBody(preview)
+
+  const number = action === 'reuse' ? openNumber : createPullRequest(result.branch, body)
+  if (action === 'reuse' && number !== null) refreshPullRequestBody(number, body)
 
   // The job must not finish green behind a pull request that can never land. A write-back
   // authored by the automation arrives with no checks at all: the ruleset refuses the merge and

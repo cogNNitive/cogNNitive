@@ -33,7 +33,9 @@ const {
   isStalePushRejection,
   leaseArgument,
   planPullRequest,
+  pullRequestBody,
   regenOutputs,
+  releaseTable,
   remoteBranchSha,
   writeBack,
   writeBackAuthorRefusal,
@@ -401,4 +403,58 @@ test('the workflow wires the lane: pending gates auto-tag, and nothing pushes to
   )
   // The reason the whole change exists: no automated direct push to main is left in the pipeline.
   assert.doesNotMatch(workflow, /HEAD:main/, 'nothing in CI may push to main')
+})
+
+// ── The release preview on the write-back pull request ────────────────────────
+// The merge of `chore/regen` IS the release. Before this, the body said nothing about what it
+// would cut, so a maintainer merged blind and a `major` could ship unnoticed (skills-v5.0.0,
+// nn-mcp-v1.0.0).
+
+test('releaseTable renders one row per key, from the tag that exists to the tag it would cut', () => {
+  const table = releaseTable({
+    plan: [
+      { key: 'skills', version: '5.1.2', tag: 'skills-v5.1.2' },
+      { key: 'nn-mcp', version: '0.70.0', tag: 'nn-mcp-v0.70.0' },
+    ],
+    latestByKey: { skills: '5.1.1', 'nn-mcp': '0.69.1' },
+  })
+  assert.match(table, /\| key \| next tag \|/)
+  assert.match(table, /`skills` \| skills-v5\.1\.1 → `skills-v5\.1\.2`/)
+  assert.match(table, /`nn-mcp` \| nn-mcp-v0\.69\.1 → `nn-mcp-v0\.70\.0`/)
+})
+
+test('releaseTable names an unreleased key instead of inventing a previous version', () => {
+  const table = releaseTable({
+    plan: [{ key: 'nn-console', version: '0.1.0', tag: 'nn-console-v0.1.0' }],
+    latestByKey: { 'nn-console': null },
+  })
+  assert.match(table, /\(unreleased\) → `nn-console-v0\.1\.0`/)
+  assert.doesNotMatch(table, /undefined|null/, 'a missing tag must never leak a raw null')
+})
+
+test('releaseTable says plainly that an empty plan releases nothing', () => {
+  assert.match(releaseTable({ plan: [] }), /releases nothing/)
+})
+
+test('pullRequestBody carries the preview, and keeps the standing explanation', () => {
+  const body = pullRequestBody({
+    plan: [{ key: 'skills', version: '5.1.2', tag: 'skills-v5.1.2' }],
+    latestByKey: { skills: '5.1.1' },
+  })
+  assert.match(body, /## This merge releases/)
+  assert.match(body, /skills-v5\.1\.1 → `skills-v5\.1\.2`/)
+  // The rules a maintainer relies on must survive alongside the table.
+  assert.match(body, /regen` reports `pending=true`/)
+  assert.match(body, /Merging it is the push that lets `regen` find nothing left to write/)
+})
+
+test('a plan that throws is surfaced as a refusal, never as "nothing to release"', () => {
+  const body = pullRequestBody({ planError: 'NonConventionalCommitError: bad subject' })
+  assert.match(body, /must not be taken on trust/)
+  assert.match(body, /NonConventionalCommitError: bad subject/)
+  assert.doesNotMatch(
+    body,
+    /releases nothing/,
+    'a throw means the plan is unknown, which is the opposite of an empty plan',
+  )
 })
