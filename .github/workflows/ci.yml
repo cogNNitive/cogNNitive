@@ -21,6 +21,10 @@ on:
         description: 'Cut major release tags too. A major is irreversible once published, so the lane holds it until someone asks explicitly.'
         type: boolean
         default: false
+      dry_run:
+        description: 'Rehearse the release: evaluate every planned tag and report what would happen, creating and pushing nothing.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -484,7 +488,21 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Rehearse the tags (dry run)
+        # Always rehearsed, never demanded: this reports what the next step is about to do, so a
+        # conflict shows up as a readable summary line before anything is created. It cannot
+        # block the real run — a dry run that gate-keeps would just be the real run with extra
+        # steps, and its refusals are already fatal in `push-release-tags.mjs` itself.
+        if: github.event.inputs.dry_run == 'true' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          TAGS: ${{ steps.plan.outputs.tags }}
+          RELEASE_TARGET_SHA: ${{ steps.plan.outputs.sha }}
+          PUSH_RELEASE_TAGS_DRY_RUN: '1'
+        run: node scripts/release/push-release-tags.mjs
+
       - name: Create and push tags
+        if: github.event.inputs.dry_run != 'true'
         env:
           TAGS: ${{ steps.plan.outputs.tags }}
           # Not GITHUB_SHA: a step cannot override a default variable, so `env: GITHUB_SHA:`
@@ -495,7 +513,9 @@ jobs:
 
   release:
     needs: auto-tag
-    if: needs.auto-tag.outputs.tags != '[]' && needs.auto-tag.outputs.tags != ''
+    if: >-
+      needs.auto-tag.outputs.tags != '[]' && needs.auto-tag.outputs.tags != '' &&
+      github.event.inputs.dry_run != 'true'
     strategy:
       max-parallel: 1
       matrix:

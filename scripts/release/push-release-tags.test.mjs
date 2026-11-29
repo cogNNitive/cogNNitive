@@ -226,3 +226,144 @@ describe('push-release-tags: one atomic push, idempotent, never moves a tag', ()
     assert.match(readFileSync(summary, 'utf-8'), /- `a-v1\.0\.0`/)
   })
 })
+
+describe('push-release-tags: the dry run', () => {
+  let dir, remote, work, summary
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'push-tags-dry-'))
+    remote = join(dir, 'remote.git')
+    work = join(dir, 'work')
+    summary = join(dir, 'summary.md')
+    writeFileSync(summary, '')
+    git(dir, 'init', '--bare', '-q', remote)
+    git(dir, 'clone', '-q', remote, work)
+    git(work, 'config', 'user.email', 't@example.invalid')
+    git(work, 'config', 'user.name', 'test')
+    writeFileSync(join(work, 'file.txt'), 'x\n')
+    git(work, 'add', '.')
+    git(work, 'commit', '-q', '-m', 'chore: init')
+    git(work, 'push', '-q', 'origin', 'HEAD:main')
+  })
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  function runDry(tags) {
+    return spawnSync(process.execPath, [SCRIPT], {
+      cwd: work,
+      encoding: 'utf-8',
+      env: {
+        ...process.env,
+        TAGS: JSON.stringify(tags),
+        RELEASE_TARGET_SHA: git(work, 'rev-parse', 'HEAD').trim(),
+        PUSH_RELEASE_TAGS_DRY_RUN: '1',
+        GITHUB_STEP_SUMMARY: summary,
+        PUSH_RELEASE_TAGS_DELAY_MS: '0',
+      },
+    })
+  }
+
+  it('creates no local tag and pushes no remote tag', () => {
+    // The failure mode worth pinning is a tag that actually landed. Asserting against a real
+    // bare remote, not a mock, is what makes this meaningful.
+    runDry(['nn-mcp-v0.39.0'])
+
+    assert.equal(git(work, 'tag', '--list').trim(), '', 'a dry run must not create a local tag')
+    assert.equal(
+      git(dir, 'ls-remote', '--tags', remote).trim(),
+      '',
+      'a dry run must not push a tag',
+    )
+  })
+
+  it('reports what the real run would do, in a summary a human can tell apart', () => {
+    runDry(['nn-mcp-v0.39.0'])
+    const reported = readFileSync(summary, 'utf-8')
+    assert.match(reported, /DRY RUN/, 'the summary must announce itself as a rehearsal')
+    assert.match(reported, /no tag was created or pushed/)
+    assert.match(reported, /nn-mcp-v0\.39\.0/)
+    assert.match(reported, /would be created/)
+    assert.match(reported, /did not tag/)
+    // The real summary is a bare bullet list of tag names; a rehearsal must never look like it.
+    assert.doesNotMatch(reported, /^- `nn-mcp-v0\.39\.0`$/m)
+  })
+
+  it('reports a refusal the real run would hit, and still exits 0', () => {
+    writeFileSync(join(work, 'other.txt'), 'y\n')
+    git(work, 'add', '.')
+    git(work, 'commit', '-q', '-m', 'chore: move on')
+    git(work, 'push', '-q', 'origin', 'HEAD:main')
+
+    // A tag already published at a different commit: the real run would refuse the whole batch.
+    git(work, 'tag', '-a', 'taken-v1.0.0', '-m', 'release: taken-v1.0.0', 'HEAD~1')
+    git(work, 'push', '-q', 'origin', 'refs/tags/taken-v1.0.0')
+    git(work, 'tag', '-d', 'taken-v1.0.0')
+
+    const head = git(work, 'rev-parse', 'HEAD').trim()
+
+    const res = spawnSync(process.execPath, [SCRIPT], {
+      cwd: work,
+      encoding: 'utf-8',
+      env: {
+        ...process.env,
+        TAGS: '["taken-v1.0.0"]',
+        RELEASE_TARGET_SHA: head,
+        PUSH_RELEASE_TAGS_DRY_RUN: '1',
+        GITHUB_STEP_SUMMARY: summary,
+        PUSH_RELEASE_TAGS_DELAY_MS: '0',
+      },
+    })
+
+    // The rehearsal succeeded at its job: it told you the real run would fail. Reddening here
+    // would hide the report behind a red X and call it a broken dry run.
+    assert.equal(res.status, 0, res.stderr)
+    assert.match(readFileSync(summary, 'utf-8'), /real run would FAIL/)
+  })
+})
+
+describe('push-release-tags: the workflow wires the dry run', () => {
+  /** The YAML text that follows `marker`, up to the next sibling step or job. */
+  function blockAfter(source, marker) {
+    const at = source.indexOf(marker)
+    if (at < 0) return ''
+    const rest = source.slice(at + marker.length)
+    const stop = rest.search(/\n {2,6}- name: |\n {2}[a-z-]+:\n/)
+    return stop < 0 ? rest : rest.slice(0, stop)
+  }
+  const workflow = readFileSync(
+    join(import.meta.dirname, '..', '..', '.github', 'workflows', 'ci.yml'),
+    'utf-8',
+  )
+
+  it('the rehearsal runs before the real push', () => {
+    // Ordering is the whole value: a rehearsal after the push reports on tags that already
+    // exist. This is the reachability property in workflow form — a dry run that is wired in
+    // the wrong order is a dry run that cannot prevent anything.
+    const rehearse = workflow.indexOf('Rehearse the tags (dry run)')
+    const create = workflow.indexOf('- name: Create and push tags')
+    assert.ok(rehearse > 0, 'the rehearsal step must exist')
+    assert.ok(create > 0, 'the push step must exist')
+    assert.ok(rehearse < create, 'the rehearsal must run before the push')
+  })
+
+  it('a dry_run dispatch skips the real push and the release matrix', () => {
+    // `spec()` shapes: the YAML has comment lines between `name:` and `if:`, so a tight
+    // whitespace pattern is brittle. The property is positional, not textual: the push step
+    // must carry a dry_run guard, and so must the release matrix.
+    const pushStep = blockAfter(workflow, '- name: Create and push tags')
+    assert.match(pushStep, /dry_run != 'true'/, 'the push must be skipped on a dry run')
+
+    const releaseJob = blockAfter(workflow, '  release:')
+    assert.match(releaseJob, /dry_run != 'true'/, 'the release matrix must be skipped on a dry run')
+  })
+
+  it('the rehearsal cannot block the real run', () => {
+    const step = blockAfter(workflow, '- name: Rehearse the tags (dry run)')
+    assert.match(step, /continue-on-error: true/, 'a rehearsal must not take the release down')
+  })
+  it('dry_run is a declared boolean input', () => {
+    assert.match(workflow, /dry_run:[\s\S]{0,300}?type: boolean/)
+  })
+})
