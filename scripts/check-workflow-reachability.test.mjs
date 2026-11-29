@@ -60,9 +60,15 @@ test('admitting dispatch without always() is still unreachable through the skipp
 
 test('conditionAdmitsEvent models the push gate without an expression evaluator', () => {
   assert.equal(conditionAdmitsEvent("github.event_name == 'push'", 'workflow_dispatch'), false)
-  assert.equal(conditionAdmitsEvent("always() && github.event_name == 'push'", 'workflow_dispatch'), true)
   assert.equal(
-    conditionAdmitsEvent("(github.event_name == 'push' || github.event_name == 'workflow_dispatch')", 'workflow_dispatch'),
+    conditionAdmitsEvent("always() && github.event_name == 'push'", 'workflow_dispatch'),
+    true,
+  )
+  assert.equal(
+    conditionAdmitsEvent(
+      "(github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+      'workflow_dispatch',
+    ),
     true,
   )
   assert.equal(conditionAdmitsEvent('', 'workflow_dispatch'), true)

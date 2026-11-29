@@ -109,7 +109,12 @@ export function checkWorkflowReachability(repoRoot) {
   let checked = 0
 
   if (!fs.existsSync(dir)) {
-    return { ok: true, checked: 0, errors: [], lines: ['No .github/workflows directory; nothing to check.'] }
+    return {
+      ok: true,
+      checked: 0,
+      errors: [],
+      lines: ['No .github/workflows directory; nothing to check.'],
+    }
   }
 
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'))) {
@@ -130,7 +135,8 @@ export function checkWorkflowReachability(repoRoot) {
         .map((s) => s.trim())
         .filter(Boolean)
     const optsBackIn = (block) => /\balways\s*\(\s*\)/.test(jobField(block, 'if'))
-    const dispatchSkips = (dep) => !conditionAdmitsEvent(jobField(jobs.get(dep) || '', 'if'), 'workflow_dispatch')
+    const dispatchSkips = (dep) =>
+      !conditionAdmitsEvent(jobField(jobs.get(dep) || '', 'if'), 'workflow_dispatch')
 
     for (const [name, block] of jobs) {
       const jobIf = jobField(block, 'if')
@@ -170,7 +176,10 @@ export function checkWorkflowReachability(repoRoot) {
   return { ok: true, checked, errors, lines }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
+) {
   const res = checkWorkflowReachability(path.resolve(here, '..'))
   for (const line of res.lines) console.log(line)
   process.exit(res.ok ? 0 : 1)
