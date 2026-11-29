@@ -51,7 +51,7 @@ S13 — The machine contract for an agent is the manifest served beside the land
 | --- | --- | --- | --- | --- |
 | T0 | S11 | inline (engine fix + test) | done — no code change needed; behaviour already present, pinned by `nn-mcp/src/tools/procedure-floor.spec.ts` (4/4 green first run, no RED observed) | pending commit |
 | T1 | S2 S3 S4 S5 S6 S7 S8 | delegated, split per unit (script, procedure, renderer, guards) | in progress — U1, U2, U2b, U3 done; U4 pending | `d052ca83d`, `1a5bb8862`, `f0eb1bca1`, this PR |
-| T2 | S12 | inline (installer path + tests) | pending | — |
+| T2 | S12 | inline (installer path + tests) | in PR #1066; status label missing | — |
 | T3 | S9 S10 | delegated (registry, catalog, `check_domain`) | pending | — |
 | T4 | S1 S13 | delegated (landing render + served manifest) | pending | — |
 | T5 | S1 | coNNtent applies T1–T4, publishes to its own library, leaves the shared tag | pending | — |
@@ -100,3 +100,7 @@ Note: `manifest/source.yaml` cannot be formatted by prettier (it fails to parse 
 L12 (2026-11-29): asked why the four obligations "were already approved" but not implemented — they were never approved and never written. `docs/innfo/template-package-spec.md` documented the directory layout and said nothing about `manifest/source.yaml`, `usage_procedures_NN.md` or `catalog.json`; the knowledge lived only in gate failures. Section 6 now states all four, each with the gate that enforces it, and names the hardcoded count in `verify-inventory.test.js` as the one obligation a generator could remove.
 
 L13 (2026-11-29): S7 corrected before writing U4. "Every conditional field exercised" was unimplementable as written: `conditional_fields` appears nowhere in `nn-core` (0 matches) and only in `iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/build-field-registry.mjs`, so it is a package-local convention, not schema. The spec now enforces what the engine can judge (concept coverage, every `select` option) and exercises conditional fields only when the package declares them.
+
+L14 (2026-11-29): T2 is PR #1066. Three gates rejected the first attempts: bundling nn-core grew skills-manager.js from 164 KB to 1.47 MB and warned about import.meta in CJS, so the bundle now carries a narrow mirror (scripts/build-package-verifier-mirror.mjs, 270 KB) and lands at 467 KB; prettier grew scripts/skills-manager.js to 207 lines and broke the strictly-under-200 guard, so it stays unformatted as it already was on main (193 lines); the generated mirror entered tsconfig.scripts.json and raised 17 type errors, so its banner carries @ts-nocheck because generated code types live in the engine. The lock record only gains source when it is set, so older records keep their exact shape.
+
+L15 (2026-11-29): audit against origin/main. Merged: T0, U1, U2, U2b, U3, U4a, the docs section and the S7 correction (#1054, #1059). In PR: T2 (#1066). Not started: T3 library registry (no libraries.json exists), S10 update-in-core, the S12 status label, S13 landing, T5 coNNtent leaving the shared tag. S5 and S6 are procedure steps with no code behind them, and validateSampleCoverage has no caller.
