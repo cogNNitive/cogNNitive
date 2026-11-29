@@ -12743,7 +12743,7 @@ var init_skew = __esm({
 function buildDomainIndex(inputs, declarations) {
   const diagnostics = [];
   const resolved = /* @__PURE__ */ new Map();
-  const lookup = (name, url) => {
+  const lookup2 = (name, url) => {
     const key = `${name}
 ${url ?? ""}`;
     if (!resolved.has(key)) {
@@ -12757,7 +12757,7 @@ ${url ?? ""}`;
     const { name, url } = parentSpecOf(input.frontmatter);
     if (roleOf2({ path: basenameOf(input.path), parentSpecName: name }) !== "knowledge")
       continue;
-    const declared2 = name ? lookup(name, url) : null;
+    const declared2 = name ? lookup2(name, url) : null;
     if (!declared2) {
       const subject = name ? `bluepriNNt "${name}" cannot be resolved` : "it pins no bluepriNNt (parent_spec.name is missing)";
       diagnostics.push(layoutDiagnostic("MODEL_UNADDRESSABLE", `${input.path} - ${subject}, so the model has no id; pin a resolvable bluepriNNt`, [input.path]));
@@ -12908,7 +12908,7 @@ ${url ?? ""}`;
     byPath: (path3) => pathMap.get(path3),
     resolve: resolve15,
     placementFor: (concept, id, blueprint) => {
-      const declared2 = lookup(blueprint);
+      const declared2 = lookup2(blueprint);
       if (!declared2) {
         return layoutDiagnostic("MODEL_UNADDRESSABLE", `bluepriNNt "${blueprint}" cannot be resolved - no placement can be computed; pin a resolvable bluepriNNt`, []);
       }
@@ -20227,10 +20227,117 @@ var init_scoped_procedures = __esm({
 });
 
 // iNNfo/packages/nn-mcp/src/tools/path-guard.ts
+function assertSafeName(name, what) {
+  if (!SAFE_NAME.test(name) || name === "." || name === "..") throw new UnsafePathError(what, name);
+  return name;
+}
+var SAFE_NAME, UnsafePathError;
 var init_path_guard2 = __esm({
   "iNNfo/packages/nn-mcp/src/tools/path-guard.ts"() {
     "use strict";
     init_dist();
+    SAFE_NAME = /^[A-Za-z0-9._-]+$/;
+    UnsafePathError = class extends Error {
+      constructor(what, value) {
+        super(`Refusing ${what} "${value}": it must stay inside its directory.`);
+        this.what = what;
+        this.value = value;
+        this.name = "UnsafePathError";
+      }
+      what;
+      value;
+      code = "UNSAFE_PATH";
+    };
+  }
+});
+
+// iNNfo/packages/nn-mcp/src/tools/safe-fetch.ts
+function forbiddenAddress(address) {
+  const v4 = address.startsWith("::ffff:") ? address.slice("::ffff:".length) : address;
+  if ((0, import_node_net.isIP)(v4) === 4) return v4 === "0.0.0.0" || v4.startsWith("169.254.");
+  const v6 = address.toLowerCase();
+  return v6 === "::" || /^fe[89ab][0-9a-f]:/.test(v6) || v6 === "fd00:ec2::254";
+}
+async function checkUrl(raw) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new FetchRefusedError("URL_SCHEME_REFUSED", `"${raw}" is not an absolute URL.`);
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:")
+    throw new FetchRefusedError(
+      "URL_SCHEME_REFUSED",
+      `only http and https are fetched, not ${url.protocol}`
+    );
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const addresses = (0, import_node_net.isIP)(host) ? [host] : await (0, import_promises3.lookup)(host, { all: true }).then(
+    (found) => found.map((a) => a.address),
+    () => []
+  );
+  const bad = addresses.find(forbiddenAddress);
+  if (bad !== void 0 || host.toLowerCase() === "metadata.google.internal")
+    throw new FetchRefusedError(
+      "URL_HOST_REFUSED",
+      `${url.hostname} resolves to a link-local or metadata address.`
+    );
+  return url;
+}
+async function readCapped(resp, maxBytes) {
+  const tooLarge = () => new FetchRefusedError("URL_TOO_LARGE", `the body is larger than ${maxBytes} bytes.`);
+  if (!resp.body) {
+    const text = await resp.text();
+    if (Buffer.byteLength(text, "utf-8") > maxBytes) throw tooLarge();
+    return text;
+  }
+  const reader = resp.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => void 0);
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf-8");
+}
+async function fetchText(raw, opts) {
+  const signal = AbortSignal.timeout(opts.timeoutMs);
+  let current = raw;
+  for (let hop = 0; ; hop++) {
+    const url = await checkUrl(current);
+    const resp = await fetch(current, { signal, headers: opts.headers, redirect: "manual" });
+    const location = resp.status >= 300 && resp.status < 400 ? resp.headers?.get("location") : null;
+    if (location) {
+      if (hop >= MAX_REDIRECTS)
+        throw new FetchRefusedError("URL_REDIRECTS", `more than ${MAX_REDIRECTS} redirects.`);
+      current = new URL(location, url).href;
+      continue;
+    }
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+    return readCapped(resp, opts.maxBytes ?? MAX_FETCH_BYTES);
+  }
+}
+var import_promises3, import_node_net, MAX_FETCH_BYTES, MAX_REDIRECTS, FetchRefusedError;
+var init_safe_fetch = __esm({
+  "iNNfo/packages/nn-mcp/src/tools/safe-fetch.ts"() {
+    "use strict";
+    import_promises3 = require("node:dns/promises");
+    import_node_net = require("node:net");
+    MAX_FETCH_BYTES = 5 * 1024 * 1024;
+    MAX_REDIRECTS = 3;
+    FetchRefusedError = class extends Error {
+      constructor(code, message) {
+        super(`${code}: ${message}`);
+        this.code = code;
+        this.name = "FetchRefusedError";
+      }
+      code;
+    };
   }
 });
 
@@ -20273,7 +20380,8 @@ function resolveAuthToken() {
     const credPath = process.env.COGNNITIVE_CREDENTIALS ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "credentials.json");
     const raw = (0, import_node_fs10.readFileSync)(credPath, "utf-8");
     const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.token === "string" && parsed.token.trim()) return parsed.token.trim();
+    if (parsed && typeof parsed.token === "string" && parsed.token.trim())
+      return parsed.token.trim();
   } catch {
   }
   return null;
@@ -20283,15 +20391,7 @@ function redactToken(text, token) {
   return text.split(token).join("***");
 }
 async function download(url, timeout, headers) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
-  try {
-    const resp = await fetch(url, { signal: controller.signal, headers });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
-    return await resp.text();
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchText(url, { timeoutMs: timeout, headers });
 }
 function sha256(content) {
   return (0, import_node_crypto6.createHash)("sha256").update(content, "utf-8").digest("hex");
@@ -20324,8 +20424,8 @@ async function writeStagedTree(stagingDir, subdir, files) {
   if (!files) return;
   for (const [rel, content] of Object.entries(files)) {
     const dest = (0, import_node_path16.join)(stagingDir, subdir, rel);
-    await (0, import_promises3.mkdir)((0, import_node_path16.join)(dest, ".."), { recursive: true });
-    await (0, import_promises3.writeFile)(dest, content, "utf-8");
+    await (0, import_promises4.mkdir)((0, import_node_path16.join)(dest, ".."), { recursive: true });
+    await (0, import_promises4.writeFile)(dest, content, "utf-8");
   }
 }
 function uniqueSuffix() {
@@ -20333,11 +20433,14 @@ function uniqueSuffix() {
 }
 async function hydrateBlueprintPackageAtomically(rootDir, base, version, payload, opts) {
   const pkg = typeof payload === "string" ? { spec: payload } : payload;
-  const verSegment = `V_${normalizeVersion(version).replace(/\./g, "-")}`;
+  const verSegment = assertSafeName(
+    `V_${normalizeVersion(version).replace(/\./g, "-")}`,
+    "blueprint version"
+  );
   const templatesBase = opts?.baseDir ?? (0, import_node_path16.join)(rootDir, "specs", "bluepriNNts");
-  const targetPkgDir = (0, import_node_path16.join)(templatesBase, base, verSegment);
+  const targetPkgDir = (0, import_node_path16.join)(templatesBase, assertSafeName(base, "blueprint name"), verSegment);
   try {
-    const existing = await (0, import_promises3.readdir)(targetPkgDir);
+    const existing = await (0, import_promises4.readdir)(targetPkgDir);
     if (existing.length > 0) {
       return targetPkgDir;
     }
@@ -20347,28 +20450,31 @@ async function hydrateBlueprintPackageAtomically(rootDir, base, version, payload
     }
   }
   const baseBlueprintsDir = (0, import_node_path16.join)(templatesBase, base);
-  await (0, import_promises3.mkdir)(baseBlueprintsDir, { recursive: true });
+  await (0, import_promises4.mkdir)(baseBlueprintsDir, { recursive: true });
   const stagingDir = (0, import_node_path16.join)(baseBlueprintsDir, `.staging-${uniqueSuffix()}`);
-  await (0, import_promises3.mkdir)(stagingDir, { recursive: true });
+  await (0, import_promises4.mkdir)(stagingDir, { recursive: true });
   if (pkg.sourceDir) {
-    await (0, import_promises3.cp)(pkg.sourceDir, stagingDir, { recursive: true, filter: packageCopyFilter(pkg.sourceDir) });
+    await (0, import_promises4.cp)(pkg.sourceDir, stagingDir, {
+      recursive: true,
+      filter: packageCopyFilter(pkg.sourceDir)
+    });
   }
   const specFileName = SPEC_FILENAME2;
   const namedFileName = `${base}_${verSegment}_NN.md`;
-  await (0, import_promises3.writeFile)((0, import_node_path16.join)(stagingDir, specFileName), pkg.spec, "utf-8");
-  await (0, import_promises3.writeFile)((0, import_node_path16.join)(stagingDir, namedFileName), pkg.spec, "utf-8");
+  await (0, import_promises4.writeFile)((0, import_node_path16.join)(stagingDir, specFileName), pkg.spec, "utf-8");
+  await (0, import_promises4.writeFile)((0, import_node_path16.join)(stagingDir, namedFileName), pkg.spec, "utf-8");
   await writeStagedTree(stagingDir, "procedures", pkg.procedures);
   await writeStagedTree(stagingDir, "samples", pkg.samples);
   await writeStagedTree(stagingDir, "assets", pkg.assets);
   await writeStagedTree(stagingDir, "skills", pkg.skills);
   try {
-    await (0, import_promises3.rename)(stagingDir, targetPkgDir);
+    await (0, import_promises4.rename)(stagingDir, targetPkgDir);
   } catch (err) {
     console.warn(`[resolver-node] Staging rename failed (${err}); falling back to copy`);
     try {
-      await (0, import_promises3.mkdir)(targetPkgDir, { recursive: true });
-      await (0, import_promises3.cp)(stagingDir, targetPkgDir, { recursive: true });
-      await (0, import_promises3.rm)(stagingDir, { recursive: true, force: true }).catch(() => {
+      await (0, import_promises4.mkdir)(targetPkgDir, { recursive: true });
+      await (0, import_promises4.cp)(stagingDir, targetPkgDir, { recursive: true });
+      await (0, import_promises4.rm)(stagingDir, { recursive: true, force: true }).catch(() => {
       });
     } catch (err2) {
       console.warn(`[resolver-node] Copy fallback failed for ${targetPkgDir}: ${err2}`);
@@ -20408,9 +20514,13 @@ async function fetchBlueprintPackageFromRemote(base, version, options = {}) {
         entries = Array.isArray(listing) ? listing : [];
       } catch (err) {
         if (opts.strict && (opts.nested || !/HTTP 404/.test(String(err)))) {
-          throw new IncompleteSkillsTreeError(`listing ${dirInRepo}/${name} failed: ${redactToken(String(err), token)}`);
+          throw new IncompleteSkillsTreeError(
+            `listing ${dirInRepo}/${name} failed: ${redactToken(String(err), token)}`
+          );
         }
-        console.warn(`[resolver-node] Failed to list subdir ${dirInRepo}/${name}: ${redactToken(String(err), token)}`);
+        console.warn(
+          `[resolver-node] Failed to list subdir ${dirInRepo}/${name}: ${redactToken(String(err), token)}`
+        );
         return void 0;
       }
       const out = {};
@@ -20427,9 +20537,13 @@ async function fetchBlueprintPackageFromRemote(base, version, options = {}) {
           out[entry.name] = await download(`${rawBase}/${name}/${entry.name}`, timeout, authHeaders);
         } catch (err) {
           if (opts.strict) {
-            throw new IncompleteSkillsTreeError(`fetching ${name}/${entry.name} failed: ${redactToken(String(err), token)}`);
+            throw new IncompleteSkillsTreeError(
+              `fetching ${name}/${entry.name} failed: ${redactToken(String(err), token)}`
+            );
           }
-          console.warn(`[resolver-node] Failed to fetch asset ${name}/${entry.name}: ${redactToken(String(err), token)}`);
+          console.warn(
+            `[resolver-node] Failed to fetch asset ${name}/${entry.name}: ${redactToken(String(err), token)}`
+          );
         }
       }
       return Object.keys(out).length > 0 ? out : void 0;
@@ -20457,14 +20571,14 @@ async function fetchBlueprintPackageFromRemote(base, version, options = {}) {
 }
 async function atomicWriteFile(path3, content) {
   const tmpPath = `${path3}.tmp-${uniqueSuffix()}`;
-  await (0, import_promises3.writeFile)(tmpPath, content, "utf-8");
-  await (0, import_promises3.rename)(tmpPath, path3);
+  await (0, import_promises4.writeFile)(tmpPath, content, "utf-8");
+  await (0, import_promises4.rename)(tmpPath, path3);
 }
 async function saveSpecOnce(specsDir, filename, content) {
-  await (0, import_promises3.mkdir)(specsDir, { recursive: true });
-  const path3 = (0, import_node_path16.join)(specsDir, filename);
+  const path3 = (0, import_node_path16.join)(specsDir, assertSafeName(filename, "spec file name"));
+  await (0, import_promises4.mkdir)(specsDir, { recursive: true });
   try {
-    await (0, import_promises3.readFile)(path3, "utf-8");
+    await (0, import_promises4.readFile)(path3, "utf-8");
     return;
   } catch (err) {
     if (err?.code !== "ENOENT") {
@@ -20477,7 +20591,7 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
   const maxDepth = options.maxDepth ?? MAX_DEPTH_DEFAULT;
   const timeout = options.timeout ?? 1e4;
   const specsDir = (0, import_node_path16.join)(rootDir, "specs");
-  const cacheDir = options.inPlace === true ? specsDir : options.cacheDir ?? defaultCacheDir2();
+  const cacheDir = options.cacheDir ?? defaultCacheDir2();
   const writeDir = cacheDir;
   const blueprintsBaseDir = (0, import_node_path16.join)(cacheDir, "bluepriNNts");
   const specs = /* @__PURE__ */ new Map();
@@ -20486,7 +20600,7 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
   let currentUrl = parentUrl;
   let currentName = parentName;
   let depth = 0;
-  await (0, import_promises3.mkdir)(writeDir, { recursive: true });
+  await (0, import_promises4.mkdir)(writeDir, { recursive: true });
   while (currentUrl && currentName && depth < maxDepth) {
     let content = null;
     let resolvedFromLocalTier = false;
@@ -20495,7 +20609,7 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
     if (localPath) {
       attempted.push(`local path "${localPath}"`);
       try {
-        content = await (0, import_promises3.readFile)(localPath, "utf-8");
+        content = await (0, import_promises4.readFile)(localPath, "utf-8");
         const specName = canonicalSpecFilename(currentName, content);
         await saveSpecOnce(writeDir, `${specName}_NN.md`, content).catch(() => {
         });
@@ -20508,7 +20622,7 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
       attempted.push(`4-tier package resolver for "${currentName}" in "${specsDir}"`);
       const pkg = await resolveBlueprintPackage(rootDir, currentName, void 0, options);
       if (pkg) {
-        content = await (0, import_promises3.readFile)(pkg.specFilePath, "utf-8");
+        content = await (0, import_promises4.readFile)(pkg.specFilePath, "utf-8");
         resolvedFromLocalTier = true;
       }
     }
@@ -20516,7 +20630,7 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
       attempted.push(`temp cache dir "${cacheDir}"`);
       const hit = await findLocalSpec(cacheDir, currentName);
       if (hit) {
-        content = await (0, import_promises3.readFile)(hit, "utf-8").catch(() => null);
+        content = await (0, import_promises4.readFile)(hit, "utf-8").catch(() => null);
       }
     }
     if (content === null && /^https?:\/\//i.test(currentUrl)) {
@@ -20604,18 +20718,18 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
 async function fetchSpecContent(name, url, specsDir, timeout, cacheDir) {
   const localPath = url && isLocalPath(url) ? toLocalFilePath(url, specsDir.replace(/[/\\]specs[/\\]?$/, "")) : null;
   if (localPath) {
-    const direct = await (0, import_promises3.readFile)(localPath, "utf-8").catch(() => null);
+    const direct = await (0, import_promises4.readFile)(localPath, "utf-8").catch(() => null);
     if (direct !== null) return direct;
   }
   const local = await findLocalSpec(specsDir, name);
-  if (local) return (0, import_promises3.readFile)(local, "utf-8").catch(() => null);
+  if (local) return (0, import_promises4.readFile)(local, "utf-8").catch(() => null);
   if (cacheDir && cacheDir !== specsDir) {
     const hit = await findLocalSpec(cacheDir, name);
-    if (hit) return (0, import_promises3.readFile)(hit, "utf-8").catch(() => null);
+    if (hit) return (0, import_promises4.readFile)(hit, "utf-8").catch(() => null);
   }
   const rootDir = specsDir.replace(/[/\\]specs[/\\]?$/, "");
   const pkg = await resolveBlueprintPackage(rootDir, name).catch(() => null);
-  if (pkg) return (0, import_promises3.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
+  if (pkg) return (0, import_promises4.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
   if (url && /^https?:\/\//i.test(url)) {
     try {
       const content = await download(url, timeout);
@@ -20670,15 +20784,16 @@ async function resolveIncludesInto(specs, specsDir, timeout, seen = /* @__PURE__
     }
   }
 }
-var import_node_crypto6, import_promises3, import_node_fs10, import_node_path16, import_node_url, import_node_os2, MAX_DEPTH_DEFAULT, BlueprintAuthError, stagingCounter, IncompleteSkillsTreeError;
+var import_node_crypto6, import_promises4, import_node_fs10, import_node_path16, import_node_url, import_node_os2, MAX_DEPTH_DEFAULT, BlueprintAuthError, stagingCounter, IncompleteSkillsTreeError;
 var init_resolver_node = __esm({
   "iNNfo/packages/nn-mcp/src/tools/resolver-node.ts"() {
     "use strict";
     import_node_crypto6 = require("node:crypto");
-    import_promises3 = require("node:fs/promises");
+    import_promises4 = require("node:fs/promises");
     import_node_fs10 = require("node:fs");
     import_node_path16 = require("node:path");
     init_path_guard2();
+    init_safe_fetch();
     import_node_url = require("node:url");
     import_node_os2 = require("node:os");
     init_dist();
@@ -20704,10 +20819,10 @@ var init_resolver_node = __esm({
 async function loadDeclarations(rootDir, parent) {
   let content = null;
   const local = parent.url && isLocalPath(parent.url) ? toLocalFilePath(parent.url, rootDir) : null;
-  if (local) content = await (0, import_promises4.readFile)(local, "utf-8").catch(() => null);
+  if (local) content = await (0, import_promises5.readFile)(local, "utf-8").catch(() => null);
   if (content === null) {
     const pkg = await resolveBlueprintPackage(rootDir, parent.name).catch(() => null);
-    if (pkg) content = await (0, import_promises4.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
+    if (pkg) content = await (0, import_promises5.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
   }
   if (content === null) return null;
   try {
@@ -20752,11 +20867,11 @@ async function buildNodeDomainIndex(rootDir, opts = {}) {
     }
   };
 }
-var import_promises4, keyOf;
+var import_promises5, keyOf;
 var init_domain_index = __esm({
   "iNNfo/packages/nn-mcp/src/tools/domain-index.ts"() {
     "use strict";
-    import_promises4 = require("node:fs/promises");
+    import_promises5 = require("node:fs/promises");
     init_dist();
     init_resolver_node();
     keyOf = (name, url) => `${name}
@@ -20785,7 +20900,7 @@ var init_list_read = __esm({
 // iNNfo/packages/nn-mcp/src/tools/spec.ts
 async function collectDomainFiles(dir, rootDir, relPaths, opts, depth = 0) {
   if (depth > 8) return;
-  const entries = await (0, import_promises5.readdir)(dir, { withFileTypes: true }).catch(() => []);
+  const entries = await (0, import_promises6.readdir)(dir, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     const nameLower = entry.name.toLowerCase();
     if (entry.isDirectory()) {
@@ -20823,7 +20938,11 @@ async function findKnowledgeFile(rootDir, id, opts) {
       if (path3) return path3;
     }
     if (sameText.length > 0) {
-      throw new ModelIdError("DUPLICATE_MODEL_ID", id, sameText.map((m) => m.path));
+      throw new ModelIdError(
+        "DUPLICATE_MODEL_ID",
+        id,
+        sameText.map((m) => m.path)
+      );
     }
     const modelPaths = new Set(discovered.map((d) => d.path));
     return await findDocument(rootDir, bare, modelPaths, { includeSpecs: opts?.includeSpecs });
@@ -20849,7 +20968,11 @@ async function findDocument(rootDir, bare, excluded, opts) {
   });
   if (hits.length === 0) return null;
   if (hits.length > 1) {
-    throw new ModelIdError("DUPLICATE_MODEL_ID", bare, hits.map((h) => (0, import_node_path17.join)(rootDir, h)));
+    throw new ModelIdError(
+      "DUPLICATE_MODEL_ID",
+      bare,
+      hits.map((h) => (0, import_node_path17.join)(rootDir, h))
+    );
   }
   return (0, import_node_path17.join)(rootDir, hits[0]);
 }
@@ -20876,14 +20999,14 @@ async function resolveBlueprintWithCache(rootDir, url, name, options) {
   const freshness = cache?.freshness?.get(name) ?? null;
   return { template, cache, resolveInclude, freshness };
 }
-var import_node_path17, import_promises5, ModelIdError;
+var import_node_path17, import_promises6, ModelIdError;
 var init_spec = __esm({
   "iNNfo/packages/nn-mcp/src/tools/spec.ts"() {
     "use strict";
     import_node_path17 = require("node:path");
     init_dist();
     init_scoped_procedures();
-    import_promises5 = require("node:fs/promises");
+    import_promises6 = require("node:fs/promises");
     init_resolver_node();
     init_list_read();
     init_path_guard2();
@@ -24055,7 +24178,7 @@ var INDEX_FORMAT = 1;
 var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto2.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
 
 // iNNfo/packages/nn-mcp/src/tools/apply-change.ts
-var import_promises11 = require("node:fs/promises");
+var import_promises12 = require("node:fs/promises");
 var import_node_crypto7 = require("node:crypto");
 var import_node_path21 = require("node:path");
 init_dist();
@@ -24063,7 +24186,7 @@ init_spec();
 init_domain_index();
 
 // iNNfo/packages/nn-mcp/src/tools/model-citation.ts
-var import_promises6 = require("node:fs/promises");
+var import_promises7 = require("node:fs/promises");
 init_dist();
 
 // iNNfo/packages/nn-mcp/src/tools/change-args.ts
@@ -24232,7 +24355,7 @@ async function resolveModelCitation(index, modelId, elementSlug) {
   if (!path3) return { ok: false, code: "CITATION_UNRESOLVED", detail: `which does not resolve (MODEL_NOT_FOUND)` };
   let model;
   try {
-    model = parseKnowledge2(await (0, import_promises6.readFile)(path3, "utf-8"));
+    model = parseKnowledge2(await (0, import_promises7.readFile)(path3, "utf-8"));
   } catch {
     return { ok: false, code: "CITATION_UNRESOLVED", detail: "which does not resolve (UNREADABLE)" };
   }
@@ -24280,10 +24403,10 @@ function canonicalizeTarget(target, aliases) {
 }
 
 // iNNfo/packages/nn-mcp/src/tools/produce-artifact.ts
-var import_promises7 = require("node:fs/promises");
+var import_promises8 = require("node:fs/promises");
 var import_node_path18 = require("node:path");
 async function artifactTargetProblem(rootDir, rel) {
-  const info = await (0, import_promises7.stat)((0, import_node_path18.join)(rootDir, rel)).catch(() => null);
+  const info = await (0, import_promises8.stat)((0, import_node_path18.join)(rootDir, rel)).catch(() => null);
   if (info?.isFile()) return null;
   if (info?.isDirectory()) {
     return {
@@ -24299,7 +24422,7 @@ async function artifactTargetProblem(rootDir, rel) {
 
 // iNNfo/packages/nn-mcp/src/tools/propose-changeset.ts
 var import_node_child_process = require("node:child_process");
-var import_promises9 = require("node:fs/promises");
+var import_promises10 = require("node:fs/promises");
 var import_node_os3 = require("node:os");
 var import_node_path20 = require("node:path");
 init_dist();
@@ -24313,7 +24436,7 @@ init_dist();
 init_domain_index();
 
 // iNNfo/packages/nn-mcp/src/tools/move-referrers.ts
-var import_promises8 = require("node:fs/promises");
+var import_promises9 = require("node:fs/promises");
 var import_node_path19 = require("node:path");
 init_dist();
 init_domain_index();
@@ -24378,7 +24501,7 @@ async function scanAddressingReferences(rootDir, id, exclude) {
     if (!modelId) continue;
     let parsed;
     try {
-      parsed = parseKnowledge2(await (0, import_promises8.readFile)(model.path, "utf-8"));
+      parsed = parseKnowledge2(await (0, import_promises9.readFile)(model.path, "utf-8"));
     } catch {
       continue;
     }
@@ -24413,7 +24536,7 @@ function fileSegment(value, fallback) {
 }
 async function resolveWorkspaceId(rootDir) {
   try {
-    const manifest = await (0, import_promises9.readFile)((0, import_node_path20.join)(rootDir, ENTRYPOINT_FILENAME2), "utf-8");
+    const manifest = await (0, import_promises10.readFile)((0, import_node_path20.join)(rootDir, ENTRYPOINT_FILENAME2), "utf-8");
     const frontmatter = parseFrontmatter2(manifest) ?? {};
     const declared2 = frontmatter["workspace_id"];
     if (typeof declared2 === "string" && declared2.trim() !== "") return declared2.trim();
@@ -24489,14 +24612,14 @@ async function writeProposedChangeset(rootDir, input) {
   });
   const text = serializeChangeset2(document);
   const changesDir = (0, import_node_path20.join)(rootDir, "changes");
-  await (0, import_promises9.mkdir)(changesDir, { recursive: true });
+  await (0, import_promises10.mkdir)(changesDir, { recursive: true });
   const stamp = formatUtcStamp(input.now ?? /* @__PURE__ */ new Date());
   const prefix = `${fileSegment(workspaceId, "domain")}_${fileSegment(author, "agent")}_${stamp}`;
   for (let seq = 1; seq <= MAX_CHANGESETS_PER_SECOND; seq++) {
     const fileName = `${prefix}${seq > 1 ? `-${seq}` : ""}_changes_NN.md`;
     const absolutePath = (0, import_node_path20.join)(changesDir, fileName);
     try {
-      await (0, import_promises9.writeFile)(absolutePath, text, { encoding: "utf-8", flag: "wx" });
+      await (0, import_promises10.writeFile)(absolutePath, text, { encoding: "utf-8", flag: "wx" });
       return { path: `changes/${fileName}`, absolutePath, document };
     } catch (err) {
       if (err?.code !== "EEXIST") throw err;
@@ -24510,7 +24633,7 @@ var MAX_CHANGESETS_PER_SECOND = 1e4;
 init_path_guard2();
 
 // iNNfo/packages/nn-mcp/src/tools/knowledge-io.ts
-var import_promises10 = require("node:fs/promises");
+var import_promises11 = require("node:fs/promises");
 init_dist();
 init_spec();
 async function resolveBlueprintForKnowledge(rootDir, model) {
@@ -24522,12 +24645,13 @@ async function resolveBlueprintForKnowledge(rootDir, model) {
   return { template: null, resolveInclude: () => null };
 }
 async function loadKnowledge(filePath) {
-  const content = await (0, import_promises10.readFile)(filePath, "utf-8");
+  const content = await (0, import_promises11.readFile)(filePath, "utf-8");
   return parseKnowledge2(content);
 }
 
 // iNNfo/packages/nn-mcp/src/tools/validate.ts
 init_path_guard2();
+init_safe_fetch();
 init_dist();
 init_domain_index();
 
@@ -24616,7 +24740,7 @@ function computeNewVersion(current, args) {
 }
 async function findAllWorkspaceModelFiles(dir, ignore, rootDir) {
   const results = [];
-  const entries = await (0, import_promises11.readdir)(dir, { withFileTypes: true }).catch(() => []);
+  const entries = await (0, import_promises12.readdir)(dir, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     if (entry.isDirectory()) {
       const lowerDir = entry.name.toLowerCase();
@@ -24635,7 +24759,7 @@ async function findAllWorkspaceModelFiles(dir, ignore, rootDir) {
   return results;
 }
 async function writeAndSync(filePath, data) {
-  const handle = await (0, import_promises11.open)(filePath, "w");
+  const handle = await (0, import_promises12.open)(filePath, "w");
   try {
     await handle.writeFile(data, "utf-8");
     await handle.sync();
@@ -24648,7 +24772,7 @@ async function persistAtomic(stagingPath, livePath) {
   let attempt = 0;
   while (true) {
     try {
-      await (0, import_promises11.rename)(stagingPath, livePath);
+      await (0, import_promises12.rename)(stagingPath, livePath);
       return;
     } catch (err) {
       const isLockError = err.code === "EPERM" || err.code === "EBUSY" || err.code === "EACCES";
@@ -24657,7 +24781,7 @@ async function persistAtomic(stagingPath, livePath) {
         await new Promise((r) => setTimeout(r, attempt * 25));
         continue;
       }
-      await (0, import_promises11.rm)(stagingPath, { force: true }).catch(() => {
+      await (0, import_promises12.rm)(stagingPath, { force: true }).catch(() => {
       });
       throw err;
     }
@@ -24838,8 +24962,10 @@ async function evidenceShas(rootDir, evidence, modelFiles = /* @__PURE__ */ new 
     if (lower === "decision" || lower === "unknown") return void 0;
     const modelFile = modelFiles.get(item);
     const filePath = evidencePath(item) ?? item;
+    if (!modelFile && (!isSafeRelativeId(filePath) || !isInsideRoot2(rootDir, filePath)))
+      return void 0;
     try {
-      const bytes = await (0, import_promises11.readFile)(modelFile ?? (0, import_node_path21.join)(rootDir, filePath));
+      const bytes = await (0, import_promises12.readFile)(modelFile ?? (0, import_node_path21.join)(rootDir, filePath));
       shas.push((0, import_node_crypto7.createHash)("sha256").update(bytes).digest("hex"));
     } catch {
       return void 0;
@@ -24883,7 +25009,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
   try {
     let rawChangeset;
     try {
-      rawChangeset = await (0, import_promises11.readFile)(resolvedChangesetPath, "utf-8");
+      rawChangeset = await (0, import_promises12.readFile)(resolvedChangesetPath, "utf-8");
     } catch (err) {
       return {
         success: false,
@@ -24929,7 +25055,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         }
         const text = writeBack(fresh);
         if (!altersNormativeLines(rawChangeset, text)) {
-          await (0, import_promises11.writeFile)(resolvedChangesetPath, text, "utf-8");
+          await (0, import_promises12.writeFile)(resolvedChangesetPath, text, "utf-8");
         }
       } catch (err) {
         if (persist)
@@ -25036,7 +25162,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           break;
         }
         try {
-          const liveRaw = await (0, import_promises11.readFile)(modelFile, "utf-8");
+          const liveRaw = await (0, import_promises12.readFile)(modelFile, "utf-8");
           const liveModel = parseKnowledge2(liveRaw);
           const liveVersion = String(
             liveModel.frontmatter.knowledge_version ?? liveModel.frontmatter.blueprint_version ?? ""
@@ -25400,11 +25526,11 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           change.id
         );
       }
-      const occupiedById = domainIndex.byId(toId) !== void 0 || await (0, import_promises11.stat)(path3).then(
+      const occupiedById = domainIndex.byId(toId) !== void 0 || await (0, import_promises12.stat)(path3).then(
         (s) => s.isFile(),
         () => false
       );
-      const occupiedFolder = await (0, import_promises11.stat)((0, import_node_path21.dirname)(path3)).then(
+      const occupiedFolder = await (0, import_promises12.stat)((0, import_node_path21.dirname)(path3)).then(
         (s) => s.isDirectory(),
         () => false
       );
@@ -25624,7 +25750,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           change.id
         );
       }
-      const source = await (0, import_promises11.stat)(fromPath).then(
+      const source = await (0, import_promises12.stat)(fromPath).then(
         (s) => s.isFile(),
         () => false
       );
@@ -25635,7 +25761,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         });
         continue;
       }
-      const occupied = await (0, import_promises11.stat)(toPath).then(
+      const occupied = await (0, import_promises12.stat)(toPath).then(
         () => true,
         () => false
       );
@@ -25661,7 +25787,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         else throw err;
       }
       if (!exists && plan) {
-        exists = await (0, import_promises11.stat)(plan.path).then(
+        exists = await (0, import_promises12.stat)(plan.path).then(
           (s) => s.isFile(),
           () => false
         );
@@ -25686,7 +25812,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
     }
     if (needsKnowledgeDir) {
-      const kDir = await (0, import_promises11.stat)((0, import_node_path21.join)(rootDir, "kNNowledge")).catch(() => null);
+      const kDir = await (0, import_promises12.stat)((0, import_node_path21.join)(rootDir, "kNNowledge")).catch(() => null);
       if (!kDir || !kDir.isDirectory()) {
         return rejectPhase1(
           "DOMAIN_LAYOUT_INVALID",
@@ -25776,7 +25902,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       const fromDir = (0, import_node_path21.dirname)(fromPath);
       const toDir = (0, import_node_path21.dirname)(toPath);
       if (toDir !== fromDir) {
-        if (await (0, import_promises11.stat)(toDir).then(
+        if (await (0, import_promises12.stat)(toDir).then(
           () => true,
           () => false
         )) {
@@ -25786,7 +25912,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
             `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path21.relative)(rootDir, toDir)}", which already exists`
           );
         }
-      } else if (toPath !== fromPath && await (0, import_promises11.stat)(toPath).then(
+      } else if (toPath !== fromPath && await (0, import_promises12.stat)(toPath).then(
         () => true,
         () => false
       )) {
@@ -25846,6 +25972,10 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
       removePlans.set(change.id, { changeId: change.id, id, path: path3 });
     }
+    const declaresBlueprint = (model) => {
+      const parent = model.frontmatter.parent_spec;
+      return Boolean(parent?.name && parent?.url);
+    };
     const schemaFor = async (entry) => {
       if (entry.schema === void 0) {
         try {
@@ -25853,8 +25983,12 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           entry.schema = schemaBlueprint ? resolveBlueprintSchema2(schemaBlueprint.rawContent, schemaInclude).schema : null;
           const blueprintFm = schemaBlueprint?.frontmatter;
           entry.blueprintWritePolicy = blueprintFm?.[WRITE_POLICY_KEY2];
-        } catch {
+          if (!schemaBlueprint && declaresBlueprint(entry.model))
+            entry.blueprintUnresolved = "the declared bluepriNNt did not resolve";
+        } catch (err) {
           entry.schema = null;
+          if (declaresBlueprint(entry.model))
+            entry.blueprintUnresolved = err instanceof Error ? err.message : String(err);
         }
       }
       return entry.schema ?? void 0;
@@ -25867,6 +26001,13 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
     };
     const writePolicyRejection = async (args) => {
       const { change, schema, scopes, modelSlug } = args;
+      if (args.blueprintUnresolved !== void 0) {
+        return rejectPhase1(
+          "WRITE_POLICY_UNRESOLVED",
+          change.target,
+          `change "${change.id}": the bluepriNNt of model "${modelSlug}" could not be resolved (${args.blueprintUnresolved}), so its write policy cannot be resolved`
+        );
+      }
       if (!scopes.ok) {
         return rejectPhase1(
           "WRITE_POLICY_UNRESOLVED",
@@ -26223,7 +26364,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           ]
         };
       }
-      await (0, import_promises11.writeFile)(resolvedChangesetPath, serializedCs2, "utf-8");
+      await (0, import_promises12.writeFile)(resolvedChangesetPath, serializedCs2, "utf-8");
       return {
         success: false,
         changesetPath: relChangesetPath,
@@ -26332,6 +26473,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           concepts: change.op === "extract_instance" ? extracted ? [extracted] : [] : conceptsIn(entry.model),
           schema: await schemaFor(entry),
           blueprintPolicy: entry.blueprintWritePolicy,
+          blueprintUnresolved: entry.blueprintUnresolved,
           scopes: writeScopesFor(entry),
           modelSlug: entry.modelSlug
         });
@@ -26508,6 +26650,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           concepts: conceptName ? [conceptName] : [],
           schema: policySchema,
           blueprintPolicy: entry.blueprintWritePolicy,
+          blueprintUnresolved: entry.blueprintUnresolved,
           scopes: writeScopesFor(entry),
           modelSlug: entry.modelSlug
         });
@@ -26630,7 +26773,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
     const modelsTransitionMap = {};
     for (const [, entry] of loadedModels) {
       if (!entry.created) continue;
-      if (await (0, import_promises11.stat)(entry.filePath).then(
+      if (await (0, import_promises12.stat)(entry.filePath).then(
         () => true,
         () => false
       )) {
@@ -26648,7 +26791,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       const missing = [];
       let current = dir;
       for (; ; ) {
-        const present = await (0, import_promises11.stat)(current).then(
+        const present = await (0, import_promises12.stat)(current).then(
           (s) => s.isDirectory(),
           () => false
         );
@@ -26659,14 +26802,14 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         current = parent;
       }
       for (const path3 of missing.reverse()) {
-        await (0, import_promises11.mkdir)(path3);
+        await (0, import_promises12.mkdir)(path3);
         createdDirectories.push(path3);
       }
     };
     for (const [, entry] of loadedModels) {
       if ((entry.mutated || entry.removed) && !entry.created) {
         try {
-          const content = await (0, import_promises11.readFile)(entry.filePath, "utf-8");
+          const content = await (0, import_promises12.readFile)(entry.filePath, "utf-8");
           originalModelsBackup.set(entry.filePath, content);
         } catch (err) {
           if (err?.code === "ENOENT") continue;
@@ -26683,9 +26826,9 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         const oldDir = (0, import_node_path21.dirname)(move.fromPath);
         const newDir = (0, import_node_path21.dirname)(move.toPath);
         try {
-          if (oldDir !== newDir) await (0, import_promises11.rename)(newDir, oldDir);
+          if (oldDir !== newDir) await (0, import_promises12.rename)(newDir, oldDir);
           const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path21.join)(oldDir, (0, import_node_path21.basename)(move.toPath));
-          if (movedFile !== move.fromPath) await (0, import_promises11.rename)(movedFile, move.fromPath);
+          if (movedFile !== move.fromPath) await (0, import_promises12.rename)(movedFile, move.fromPath);
         } catch (rollbackErr) {
           console.warn(
             `[apply-change] Failed to reverse the move of "${move.fromPath}": ${rollbackErr}`
@@ -26694,7 +26837,7 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
       for (const move of [...performedSourceMoves].reverse()) {
         try {
-          await (0, import_promises11.rename)(move.toPath, move.fromPath);
+          await (0, import_promises12.rename)(move.toPath, move.fromPath);
         } catch (rollbackErr) {
           console.warn(
             `[apply-change] Failed to reverse the source move of "${move.fromPath}": ${rollbackErr}`
@@ -26704,9 +26847,9 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       for (const [, entry] of loadedModels) {
         if (!entry.created) continue;
         const stem = displayStem2((0, import_node_path21.basename)(entry.filePath));
-        await (0, import_promises11.rm)(entry.filePath, { force: true }).catch(() => {
+        await (0, import_promises12.rm)(entry.filePath, { force: true }).catch(() => {
         });
-        await (0, import_promises11.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
+        await (0, import_promises12.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
         });
       }
       for (const [filePath, originalText] of originalModelsBackup) {
@@ -26724,14 +26867,14 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         for (const filePath of [entry.filePath, entry.movedFrom, entry.plannedPath]) {
           if (!filePath) continue;
           const stem = displayStem2((0, import_node_path21.basename)(filePath));
-          await (0, import_promises11.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
+          await (0, import_promises12.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
           });
-          await (0, import_promises11.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
+          await (0, import_promises12.rm)((0, import_node_path21.join)((0, import_node_path21.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
           });
         }
       }
       for (const path3 of [...createdDirectories].sort((a, b) => b.length - a.length)) {
-        await (0, import_promises11.rmdir)(path3).catch(() => {
+        await (0, import_promises12.rmdir)(path3).catch(() => {
         });
       }
     };
@@ -26744,17 +26887,17 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         const newDir = (0, import_node_path21.dirname)(plan.toPath);
         if (oldDir !== newDir) {
           await ensureDirectory((0, import_node_path21.dirname)(newDir));
-          await (0, import_promises11.rename)(oldDir, newDir);
+          await (0, import_promises12.rename)(oldDir, newDir);
         }
         const relocated = oldDir === newDir ? oldPath : (0, import_node_path21.join)(newDir, (0, import_node_path21.basename)(oldPath));
-        if (relocated !== plan.toPath) await (0, import_promises11.rename)(relocated, plan.toPath);
+        if (relocated !== plan.toPath) await (0, import_promises12.rename)(relocated, plan.toPath);
         performedMoves.push({ fromPath: oldPath, toPath: plan.toPath });
         entry.filePath = plan.toPath;
         entry.movedFrom = oldPath;
       }
       for (const plan of sourceMovePlans.values()) {
         await ensureDirectory((0, import_node_path21.dirname)(plan.toPath));
-        await (0, import_promises11.rename)(plan.fromPath, plan.toPath);
+        await (0, import_promises12.rename)(plan.fromPath, plan.toPath);
         performedSourceMoves.push({ fromPath: plan.fromPath, toPath: plan.toPath });
       }
       for (const [, entry] of loadedModels) {
@@ -26772,14 +26915,14 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
       for (const [, entry] of loadedModels) {
         if (!entry.removed) continue;
-        await (0, import_promises11.rm)(entry.filePath, { force: true });
+        await (0, import_promises12.rm)(entry.filePath, { force: true });
         persistedFiles.add(entry.filePath);
         const knowledgeRoot = (0, import_node_path21.join)(rootDir, "kNNowledge");
         let dir = (0, import_node_path21.dirname)(entry.filePath);
         while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot2(rootDir, dir)) {
-          const left = await (0, import_promises11.readdir)(dir).catch(() => null);
+          const left = await (0, import_promises12.readdir)(dir).catch(() => null);
           if (!left || left.length > 0) break;
-          if (!await (0, import_promises11.rmdir)(dir).then(
+          if (!await (0, import_promises12.rmdir)(dir).then(
             () => true,
             () => false
           ))
