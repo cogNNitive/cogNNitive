@@ -1,6 +1,6 @@
 ---
 name: nn-dev-orchestrator
-version: "1.4.0"
+version: "1.5.0"
 description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, is the only place PRs get merged, settles finished sessions, snoozes waiting ones, and revives sessions stopped by a model error on the default model. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, settle threads, model quota error, nn-dev-orchestrator.
 ---
 
@@ -103,6 +103,47 @@ they share:
 `node scripts/pr-overlap.mjs --prs temp/prs.json --branch <head>` answers the question
 for one PR against the others (exit 1 = BLOCKING). Plans have no diff yet, so classify
 them by hand from the files the thread names.
+
+### 2.1 `pr-overlap` is not the census
+
+`pr-overlap` compares **open PRs only**. Three live writers are invisible to it, and each
+of them can be the one holding the file you are about to claim:
+
+- a worktree with **uncommitted** work — no PR exists yet, so there is nothing to compare;
+- a PR that **merged minutes ago** — its changes are on `main` but it is no longer open, so
+  your branch can collide with code that already landed;
+- a **conflicted** PR — GitHub creates no `pull_request` run when it cannot build the test
+  merge commit, so there is no CI and no visible signal at all.
+
+So run `node scripts/nn-session.mjs status --prs temp/prs.json` **before** `pr-overlap`,
+and treat a dirty worktree as a live writer with the same BLOCKING weight as an open PR.
+"Clean" from `pr-overlap` means "no open PR shares this file", never "nobody is writing
+it".
+
+The same blindness makes **your own branch state** unreliable as evidence about other
+sessions. A file you committed on your own branch is not another session's uncommitted
+work, and a SHA shared with another worktree does not imply shared content. When a handoff
+or a report names someone as the owner of a dirty file, confirm it with
+`git -C <worktree> status --short -- <path>` across the census before acting on it. If no
+worktree reports it dirty, the premise is wrong and the message should be corrected rather
+than relayed.
+
+### 2.2 One hot file, two sessions: compare the intent, not the diff
+
+When two sessions genuinely own the same hand-written file, a conflict is not a merge
+problem to resolve mechanically — it is a signal that the two wrote different answers to
+the same question. Resolve it by intent:
+
+1. Read what each side set out to change, from its commit message and the thread report.
+2. Decide which version the file should carry. Often the later one already covers the
+   earlier one's ground.
+3. Rebase the loser rather than merging, then re-apply **only the parts the winner does
+   not already cover**. Delete the duplicated prose instead of both versions coexisting.
+
+Measured 2026-11-29: two sessions independently hardened §8 of this skill against
+unverified settle claims, from the same incident, within the same hour. A mechanical
+conflict resolution would have left the same rule stated twice in two voices. Rebasing and
+diffing the intent kept one statement of the rule and only the genuinely new material.
 
 ## 3. Rulings
 
@@ -327,8 +368,73 @@ finished its part and is waiting for a dependency to land.
   and send it its unblock instruction (§3) at once.
 - Never unsnooze, re-snooze or settle a thread the maintainer snoozed or pinned.
 
+## 11. Ask the maintainer for a decision
+
+Any time a ruling needs a human product decision — an item blocked until someone decides,
+a new task that appeared mid-run, a contract change, a scope question — **present it as a
+decision, not as a status line.** Writing "needs your decision" in a report is a way of
+dropping it: the maintainer cannot act on a sentence, only on options.
+
+1. **Name the decision in one sentence.** What is blocked and what about it is the
+   maintainer's to choose. If you cannot say it in one sentence, it is two decisions.
+2. **State what you already know**, so the choice is informed rather than a quiz: what the
+   blocker was, whether it still holds, and what you verified. A decision resting on a
+   stale premise is worse than no decision.
+3. **Give 2 to 4 options.** Put the one you would pick first and say why in the label, for
+   example "Release it now (recommended)". Each option gets a description of its
+   consequence, not a restatement of its name.
+4. **Say what each option costs.** More work in parallel is more risk of two sessions
+   colliding; doing nothing is a cost too, and should be phrased as such.
+5. **Batch independent decisions** into one prompt rather than a sequence of them. Use
+   whatever structured choice the runtime offers; fall back to plain text with the options
+   numbered when it offers none.
+6. **Never fold a decision into a report and move on.** If the answer is not yours to give
+   and nothing else can be done meanwhile, that prompt is the turn's output.
+
+The same rule governs new tasks that surface from a run: a list of leftovers with no
+owner is a decision about where each one goes, so present the list with options — open a
+session, file an issue, or defer — rather than leaving it as prose.
+
+A thread's own request for a ruling gets the same treatment. When a session reports a
+blocker and asks whether to proceed, a verdict is a decision: answer it with what you
+verified and what it should do next, not with silence or with "continue".
+
+## 12. Release the deferrals before you settle
+
+§8 requires the work a session *claims* to exist on `origin/main`. This section covers the
+complement: the work it said it **could not do**. A merged PR proves the session's own
+commits landed; it proves nothing about what the session was told not to touch.
+
+1. **Collect.** Grep the final assistant message for the deferral markers: `Skipped`,
+   `Deferred`, `not done`, `didn't`, `could not`, `blocked`, `out of scope`, `pending`,
+   `left`, `still needs`, plus any "X is unchanged because Y" line.
+2. **Classify each one.** Either someone else's unit did it, an existing gate already
+   covers it, or **nobody owns it**. Decide which by checking the tree, not the prose (§1).
+3. **Route it.** Send an unowned item to the thread that owns that surface (§3). When no
+   thread can own it, open one issue that groups the residue with its evidence, and link
+   it in the ledger. Do not settle while an item is unclassified.
+4. **Then settle**, and name in the report where each deferral went.
+
+Settling a thread whose deferrals were never released is how work disappears: the thread
+looks finished, the PR is merged, and the leftover belongs to nobody.
+
+Measured 2026-11-29: four audit threads were settled on a green-PR checklist. Two had
+reported leftovers in their final message and both left items with no owner — a source
+comment citing two deleted files, a guard listing a file that no longer exists, and a
+compatibility alias the audit was meant to remove. All three survived on `main` because
+the threads looked finished.
+
 ## Report to the maintainer
 
 Keep it short: one table with each session and what it was told, the merges done
 (PR → merge commit), the threads settled, snoozed and revived (old model → new model),
 what is waiting and on what, and at most one question for a genuine human decision.
+
+A settled thread's row also carries its released deferrals and where each one went (§12),
+or "none" when there were no deferrals. That column is what makes a settlement auditable
+later than the turn that performed it.
+
+Do not report "everything is done" on the strength of merges. Report the merges, then the
+deferrals and their owners, then the open decisions. A batch with three unowned items is
+more honestly reported as "landed, with three leftovers that need a home" than as
+"finished".
