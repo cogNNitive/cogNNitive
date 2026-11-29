@@ -6,9 +6,7 @@ metadata:
   source_type: "original"
   mcp: "nn-mcp"
 license: MIT
-bundled_blueprints:
-  - name: workspace_spec_iNNfo_NN
-    path: templates/workspace_spec_iNNfo_NN.md
+bundled_blueprints: []
 description: |
   Domain skill for creating, editing, validating, scaffolding, or discussing iNNfo models, apps, specializations, samples, or specification files. Includes the conversational Model Creation Wizard and Architecture Assistant. Triggers: innfo, iNNfo, info, /nn-innfo, model, modelo, template, plantilla, spec, wizard, *_NN.md.
   This includes but is not limited to:
@@ -1029,8 +1027,6 @@ Surgical work (few elements of one concept) MUST read bounded slices through exi
 | `coach` | SHALL be few calls but MAY consume up to half the session budget |
 | `surgical` / `verify` | SHALL form the majority of calls at a fraction of the cost each |
 | `match` | MUST NOT carry raw sources |
-
-Each session MUST record per-intent call and token counts via the `usage-counters.js` convention: caller-side JSONL append of `{ ts, intent, inputTokens, outputTokens }`, defaulting to the OS temp directory (session-scoped, never the workspace tree — an explicit workspace path is opt-in only). One promotion per change MUST be benchmarked before versus after, recording per-intent call/token totals and the measured reduction.
 
 ---
 

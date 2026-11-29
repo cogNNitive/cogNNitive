@@ -30,7 +30,7 @@ var __commonJS = (cb, mod) => function __require() {
 var define_NN_ENGINE_FACTS_default;
 var init_define_NN_ENGINE_FACTS = __esm({
   "<define:__NN_ENGINE_FACTS__>"() {
-    define_NN_ENGINE_FACTS_default = { engineVersion: "0.67.0", formatVersions: ["V_0-1-0", "V_0-2-0", "V_0-2-1", "V_0-2-2", "V_0-3-0", "V_0-4-0", "V_0-5-0", "V_0-6-0", "V_0-7-0", "V_0-8-0", "V_0-9-0"] };
+    define_NN_ENGINE_FACTS_default = { engineVersion: "0.68.1", formatVersions: ["V_0-1-0", "V_0-2-0", "V_0-2-1", "V_0-2-2", "V_0-3-0", "V_0-4-0", "V_0-5-0", "V_0-6-0", "V_0-7-0", "V_0-8-0", "V_0-9-0"] };
   }
 });
 
@@ -788,9 +788,6 @@ var require_mcp_config_adapter = __commonJS({
       const existing = config.mcp[serverName];
       const targetCommand = ["node", bundlePath];
       const targetCwd = path2.dirname(bundlePath);
-      if (serverName === "nn-mcp" && config.mcp["innfo-mcp"]) {
-        delete config.mcp["innfo-mcp"];
-      }
       if (existing && existing.type === "local" && existing.enabled === true && Array.isArray(existing.command) && existing.command.length === 2 && existing.command[0] === "node" && existing.command[1] === bundlePath && existing.cwd === targetCwd) {
         return { agent: "opencode", file: configFile, updated: false };
       }
@@ -821,9 +818,6 @@ var require_mcp_config_adapter = __commonJS({
       }
       if (!config.mcpServers || typeof config.mcpServers !== "object" || Array.isArray(config.mcpServers)) {
         config.mcpServers = {};
-      }
-      if (serverName === "nn-mcp" && config.mcpServers["innfo-mcp"]) {
-        delete config.mcpServers["innfo-mcp"];
       }
       const targetCwd = path2.dirname(bundlePath);
       const existing = config.mcpServers[serverName];
@@ -998,15 +992,7 @@ var require_mcp_config_adapter = __commonJS({
           currentServer.lines = mcpLines.slice(currentServer.start, currentServer.end);
           servers.push(currentServer);
         }
-        let filteredServers = servers;
-        if (serverName === "nn-mcp") {
-          const hasLegacy = servers.some((s) => s.name === "innfo-mcp");
-          if (hasLegacy) {
-            filteredServers = servers.filter((s) => s.name !== "innfo-mcp");
-            changed = true;
-          }
-        }
-        const existing = filteredServers.find((s) => s.name === serverName);
+        const existing = servers.find((s) => s.name === serverName);
         let targetUpToDate = false;
         if (existing) {
           const parsed = parseServerProperties2(existing.lines);
@@ -1017,7 +1003,7 @@ var require_mcp_config_adapter = __commonJS({
         if (!targetUpToDate || changed) {
           const newMcpLines = ["mcp_servers:"];
           let serverAdded = false;
-          for (const s of filteredServers) {
+          for (const s of servers) {
             if (s.name === serverName) {
               newMcpLines.push(...targetServerBlock);
               serverAdded = true;
@@ -2102,14 +2088,11 @@ var require_skills_commands = __commonJS({
     }
     var DEFAULT_MANIFEST_URL = "https://cognnitive.com/use/manifest.md";
     var FALLBACK_MANIFEST_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/docs/use/manifest.md";
-    var RETIRED_SKILL_REPOS = ["cogNNitive/cogNNitive"];
-    var RETIRED_REPO_NOTICE = 'Your install points at the retired repo cogNNitive/cogNNitive (404). Back up ~/.agents/bootstrap-state.json and ~/.agents/skills/, then re-bootstrap: tell your agent "I want to use https://cognnitive.com/use". Do NOT downgrade to older public pins \u2014 they lack skills-manager.js.';
     var DEFAULT_SKILLS_DIR = path2.join(os.homedir(), ".agents", "skills");
     var DEFAULT_BLUEPRINTS_DIR = path2.join(os.homedir(), ".agents", "bluepriNNts");
     var DEFAULT_MCP_DIR = path2.join(os.homedir(), ".agents", "mcp");
     var DEFAULT_CONSOLE_DIR = path2.join(os.homedir(), ".agents", "console");
     var DEFAULT_STATE_FILE = path2.join(os.homedir(), ".agents", "bootstrap-state.json");
-    var LEGACY_STATE_FILE = path2.join(os.homedir(), ".agents", "skills-state.json");
     function getManifestUrl() {
       return process.env.SM_MANIFEST_URL || DEFAULT_MANIFEST_URL;
     }
@@ -2144,94 +2127,31 @@ var require_skills_commands = __commonJS({
         cli: {}
       };
     }
-    function migrateLegacyMcpState(state, mcpDir) {
-      let changed = false;
-      if (state && state.mcp && state.mcp["innfo-mcp"]) {
-        if (!state.mcp["nn-mcp"]) {
-          state.mcp["nn-mcp"] = state.mcp["innfo-mcp"];
-        }
-        delete state.mcp["innfo-mcp"];
-        changed = true;
-      }
-      if (mcpDir) {
-        const legacyBundle = path2.join(mcpDir, "innfo-mcp.bundle.js");
-        const newBundle = path2.join(mcpDir, "nn-mcp.bundle.js");
-        if (fs.existsSync(legacyBundle)) {
-          try {
-            if (!fs.existsSync(newBundle)) {
-              fs.renameSync(legacyBundle, newBundle);
-            } else {
-              fs.rmSync(legacyBundle, { force: true });
-            }
-            changed = true;
-          } catch (_) {
-          }
-        }
-      }
-      return changed;
-    }
     function loadState(file) {
-      if (fs.existsSync(file)) {
-        try {
-          const raw = fs.readFileSync(file, "utf-8").replace(/^\uFEFF/, "");
-          const data = JSON.parse(raw);
-          const state = {
-            manifest: data.manifest || getManifestUrl(),
-            skills: data.skills || {},
-            blueprints: data.blueprints || {},
-            mcp: data.mcp || {},
-            console: data.console || {},
-            projections: data.projections || {},
-            cli: data.cli || {}
-          };
-          migrateLegacyMcpState(state);
-          return state;
-        } catch (err) {
-          return emptyState();
-        }
+      if (!fs.existsSync(file)) return emptyState();
+      const raw = fs.readFileSync(file, "utf-8").replace(/^\uFEFF/, "");
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (err) {
+        const copy = `${file}.corrupt-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}`;
+        fs.copyFileSync(file, copy);
+        throw new Error(
+          `State file ${file} is not valid JSON (${err.message}). A copy was saved to ${copy}. Fix or delete the state file, then run the command again.`
+        );
       }
-      const siblingLegacy = path2.join(path2.dirname(file), "skills-state.json");
-      const legacyFileToUse = fs.existsSync(siblingLegacy) ? siblingLegacy : LEGACY_STATE_FILE;
-      if (fs.existsSync(legacyFileToUse)) {
-        try {
-          const legacyRaw = fs.readFileSync(legacyFileToUse, "utf-8").replace(/^\uFEFF/, "");
-          const legacyData = JSON.parse(legacyRaw);
-          const state = {
-            manifest: legacyData.manifest || getManifestUrl(),
-            skills: legacyData.skills || {},
-            blueprints: {},
-            mcp: {},
-            console: {},
-            projections: {},
-            cli: {}
-          };
-          saveState(file, state);
-          return state;
-        } catch (err) {
-          return emptyState();
-        }
-      }
-      return emptyState();
+      return {
+        manifest: data.manifest || getManifestUrl(),
+        skills: data.skills || {},
+        blueprints: data.blueprints || {},
+        mcp: data.mcp || {},
+        console: data.console || {},
+        projections: data.projections || {},
+        cli: data.cli || {}
+      };
     }
     function saveState(file, state) {
       saveJsonAtomic(file, state, 2);
-    }
-    function isRetiredPin(item) {
-      return !!item && RETIRED_SKILL_REPOS.includes(item.repo);
-    }
-    function warnOnRetiredPins(pins) {
-      if ((pins || []).some(isRetiredPin)) {
-        console.log(`
-NOTICE (retired repo): ${RETIRED_REPO_NOTICE}
-`);
-      }
-    }
-    function withRetiredHint(item, err) {
-      if (isRetiredPin(item) && /status:\s*404|Failed to (fetch|download).*404/.test(err.message)) {
-        return new Error(`${err.message}
-${RETIRED_REPO_NOTICE}`);
-      }
-      return err;
     }
     function runTar(args, cwd) {
       return spawnSync("tar", args, { cwd, encoding: "utf-8" });
@@ -2276,11 +2196,7 @@ ${RETIRED_REPO_NOTICE}`);
         const safe = key.replace(/[^a-zA-Z0-9@._-]/g, "_");
         const tarball = path2.join(dir, `${safe}.tar.gz`);
         const url = `https://codeload.github.com/${item.repo}/tar.gz/${item.commit}`;
-        try {
-          await downloadFile(url, tarball);
-        } catch (err) {
-          throw withRetiredHint(item, err);
-        }
+        await downloadFile(url, tarball);
         return tarball;
       })();
       tarballCache.set(key, promise);
@@ -2668,7 +2584,6 @@ ${RETIRED_REPO_NOTICE}`);
     async function cmdStatus(args) {
       const manifestRaw = await fetchManifestString();
       const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
-      warnOnRetiredPins([...skills, ...blueprints]);
       const state = loadState(args.stateFile);
       const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
       const rows = [];
@@ -2869,7 +2784,6 @@ modified locally (hand-edited copy, version unchanged): ${modifiedSkills.join(",
       const state = loadState(args.stateFile);
       const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
       const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
-      migrateLegacyMcpState(state, mcpDir);
       const toInstallSkills = skills.filter(
         (skill) => !fs.existsSync(path2.join(args.skillsDir, skill.name))
       );
@@ -3328,7 +3242,6 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       const state = loadState(args.stateFile);
       const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
       const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
-      migrateLegacyMcpState(state, mcpDir);
       const manifestNames = new Set(blueprints.map((t) => t.name));
       const untrackedUpdate = untrackedInstalledBlueprints(args.blueprintsDir, state, manifestNames);
       const verdicts = await collectBlueprintVerdicts(args.blueprintsDir, [
@@ -3648,7 +3561,6 @@ ${skillsToSync.map((s) => `  - ${s}`).join("\n")}
       const state = loadState(args.stateFile);
       const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
       const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
-      migrateLegacyMcpState(state, mcpDir);
       fs.mkdirSync(args.skillsDir, { recursive: true });
       fs.mkdirSync(args.blueprintsDir, { recursive: true });
       fs.mkdirSync(mcpDir, { recursive: true });
@@ -3989,7 +3901,6 @@ Projected skills to agent directories:`);
       DEFAULT_MCP_DIR,
       DEFAULT_CONSOLE_DIR,
       DEFAULT_STATE_FILE,
-      LEGACY_STATE_FILE,
       getManifestUrl,
       statusRef,
       requestFor,
@@ -4000,7 +3911,6 @@ Projected skills to agent directories:`);
       emptyState,
       loadState,
       saveState,
-      migrateLegacyMcpState,
       runTar,
       extractTarball,
       findRepoRoot,
@@ -4041,11 +3951,7 @@ Projected skills to agent directories:`);
       DEFAULT_CATALOG_PATH,
       cmdUpdate,
       cmdSync,
-      cmdBootstrap,
-      RETIRED_SKILL_REPOS,
-      RETIRED_REPO_NOTICE,
-      isRetiredPin,
-      withRetiredHint
+      cmdBootstrap
     };
   }
 });

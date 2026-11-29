@@ -25,7 +25,7 @@ export { parseFrontmatter, parseKnowledge, parseYaml } from '../parser/index.js'
 export { foldRun, procedureGraph, runModelOf } from '../procedure/index.js'
 // The procedure scope chain: the exporter resolves each procedure's slot bindings
 // through the same core the runner reads, so the console never re-derives them.
-export { findScopeChain, loadChain, resolveProcedures } from '../scope/index.js'
+export { findScopeChain, loadChain, loadDirProcedures, resolveProcedures } from '../scope/index.js'
 // The sources catalog's Synchronization elements feed the exporter's origins.
 export { readSynchronizations } from '../sync/declarations.js'
 // Naming-contract predicates for scripts that load only the console payload mirror.
@@ -44,6 +44,11 @@ export {
 export { latestOfFamily } from '../writeOnce/plan.js'
 export { writeOnce } from '../writeOnce/fs.js'
 export { hashParsedElement } from './element-hash.js'
+// The declared `nature` of a blueprint: the exporter reads it for a collection it
+// materializes itself (the synthetic `changes` summary), so the declaration stays in
+// the blueprint frontmatter instead of a second list in the exporter.
+export { natureOfBlueprint } from '../schema/nature.js'
+export type { BlueprintNature, BlueprintStructure } from '../schema/nature.js'
 
 // The domain index is the single source of model ids: the exporter addresses each
 // model by its index id (a hierarchical `<container>/<slug>` for a distributed

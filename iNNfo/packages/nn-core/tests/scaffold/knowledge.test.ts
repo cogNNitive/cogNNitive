@@ -108,16 +108,15 @@ describe('scaffoldKnowledgeDocument: spec_version follows the bluepriNNt parent_
     expect(fm.spec_url).toBe('https://example.com/iNNfo_V_0-3-0_NN.md')
   })
 
-  it('keeps the V_0-4-0 fallback only when the bluepriNNt declares no parent_spec', () => {
-    const out = scaffoldKnowledgeDocument({
-      id: 'Acme_business',
-      blueprintName: 'business',
-      blueprintUrl: BUSINESS_URL,
-      blueprintFrontmatter: { blueprint_version: 'V_0-2-0' },
-    })
-    const fm = parseKnowledge(out).frontmatter as unknown as Record<string, unknown>
-    expect(fm.spec_version).toBe('V_0-4-0')
-    expect(String(fm.spec_url)).toContain('iNNfo_V_0-4-0_NN.md')
+  it('refuses a bluepriNNt that declares no usable parent_spec instead of pinning an old spec', () => {
+    expect(() =>
+      scaffoldKnowledgeDocument({
+        id: 'Acme_business',
+        blueprintName: 'business',
+        blueprintUrl: BUSINESS_URL,
+        blueprintFrontmatter: { blueprint_version: 'V_0-2-0' },
+      }),
+    ).toThrow(/bluepriNNt "business" declares no parent_spec/)
   })
 })
 

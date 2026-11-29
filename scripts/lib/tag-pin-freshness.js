@@ -27,7 +27,7 @@ const MANIFEST_PATH = 'manifest/source.yaml';
  */
 const SKILL_MARKER_RE = /^skills\/[^/]+\/SKILL\.md$/;
 /** Blueprint spec changes of any kind still require a re-pin. */
-const BLUEPRINT_SPEC_RE = /^iNNfo\/specs\/(?:bluepriNNts|templates)\/[^/]+\/spec_NN\.md$/;
+const BLUEPRINT_SPEC_RE = /^iNNfo\/specs\/bluepriNNts\/[^/]+\/spec_NN\.md$/;
 
 const normalize = (list) => (list || []).map((f) => String(f).replace(/\\/g, '/'));
 

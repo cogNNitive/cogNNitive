@@ -724,38 +724,6 @@ export function serializeKnowledgeUnitRef(
   return tail.length > 0 ? `${filePath}@${head}&${tail.join('&')}` : `${filePath}@${head}`
 }
 
-/**
- * Compact unit label for pills and badges (`104&mrr_usd`, `##nn-person--dr-egon-spengler&compensation`,
- * `/items/0/name`). Header units use the slug form; this is a display label, not a citation.
- */
-export function unitLabel(unit: KnowledgeUnit, subunits: string[] = []): string {
-  let head: string
-  switch (unit.kind) {
-    case 'header':
-      head = `${'#'.repeat(unit.level)}${unit.slug}`
-      break
-    case 'row':
-      head = unit.id
-      break
-    case 'pointer':
-      head = unit.pointer
-      break
-    case 'element':
-      head = unit.slug
-      break
-    case 'matrix': {
-      const row = unit.rowSlug ?? subunits[0]
-      const col = unit.colSlug ?? subunits[1]
-      if (row && col) {
-        return `${unit.matrixSlug}&${normalizeName(row)}&${normalizeName(col)}`
-      }
-      return unit.matrixSlug
-    }
-    default:
-      return assertNever(unit, 'knowledge unit kind')
-  }
-  return subunits.length > 0 ? `${head}&${subunits.join('&')}` : head
-}
 
 /**
  * Split a `key::` field value into matchable items. Bracketed lists split on

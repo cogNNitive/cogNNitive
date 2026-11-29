@@ -247,30 +247,44 @@ function checkHandTypedFactsAtRef(repoRoot, ref, deps = {}) {
  * working tree (design D5) — CI's `build:docs` step already ran write mode
  * before `verify.js` runs, so a working-tree check could never see drift.
  *
+ * `workspace` is the one exception, and the caller — never this function — decides it.
+ * A feature PR materializes the derived artifacts in its own tree before this step
+ * runs, so there is no base-ref copy of them that would be current: comparing the
+ * render against `<base>` would validate main's stale bytes and pass. The flag lives
+ * on the call site so that a `ref` argument always means "read that ref". Reading
+ * `process.env` here would silently rewrite the guarantee this step exists to keep,
+ * including for the tests that call it with `HEAD` inside the same process.
+ *
  * @param {string} repoRoot - target repo to check (see `checkHandTypedFactsAtRef`).
  * @param {string} ref
- * @param {{ execFileSync?: Function, scriptsDir?: string }} [deps] - injectable
- *   for tests; see `checkHandTypedFactsAtRef` for `scriptsDir`.
+ * @param {{ execFileSync?: Function, scriptsDir?: string, workspace?: boolean }} [deps]
+ *   - injectable for tests; see `checkHandTypedFactsAtRef` for `scriptsDir`.
  * @returns {{ ok: boolean, failures: string[] }}
  */
 function checkDocsFactsDriftAtRef(repoRoot, ref, deps = {}) {
   const exec = deps.execFileSync || execFileSync;
   const scriptsDir = deps.scriptsDir || __dirname;
   const failures = [];
+  const workspace = deps.workspace === true;
 
   const generatorChecks = [
     ['generate-docs-facts.mjs', 'MCP tool facts region'],
   ];
 
+  const prWorkspaceDerived = workspace;
+
   for (const [scriptName, label] of generatorChecks) {
+    const checkArgs = prWorkspaceDerived
+      ? [path.join(scriptsDir, scriptName), '--check']
+      : [path.join(scriptsDir, scriptName), '--check', '--against', ref];
     try {
-      exec(process.execPath, [path.join(scriptsDir, scriptName), '--check', '--against', ref], {
+      exec(process.execPath, checkArgs, {
         cwd: repoRoot,
         encoding: 'utf-8',
       });
     } catch (err) {
       failures.push(
-        `${label} (${scriptName} --check --against ${ref}) is stale:\n${(err.stdout || '') + (err.stderr || err.message || '')}`,
+        `${label} (${scriptName} --check${prWorkspaceDerived ? '' : ` --against ${ref}`}) is stale:\n${(err.stdout || '') + (err.stderr || err.message || '')}`,
       );
     }
   }
@@ -774,7 +788,9 @@ function runDocsFactsCheck(argv) {
     (rootFlag && rootFlag.slice('--root='.length)) ||
     (rootIdx !== -1 && argv[rootIdx + 1]) ||
     path.join(__dirname, '..');
-  const res = checkDocsFactsDriftAtRef(root, 'HEAD');
+  const res = checkDocsFactsDriftAtRef(root, 'HEAD', {
+    workspace: process.env.NN_PR_DERIVED_IN_WORKSPACE === '1',
+  });;
   if (!res.ok) {
     process.stderr.write(res.failures.map((f) => `  - ${f}`).join('\n') + '\n');
     return 1;

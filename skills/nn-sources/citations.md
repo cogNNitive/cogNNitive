@@ -1,6 +1,6 @@
 # Citation Formats — Format-Specific Rules
 
-Load this file when generating deliverables with citations in step §3c.
+Load this file when generating deliverables with citations in step §3b.
 
 Citations are rendered in a single pass directly from Level 3 model pointers (`sources:: [<path>@<unit>]`). No intermediate `<!-- cite: ... -->` HTML comments or `_draft.md` files are generated.
 

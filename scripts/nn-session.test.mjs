@@ -680,3 +680,32 @@ test('stop --id removes the worktree git reports, not a guessed path', () => {
     rmSync(base, { recursive: true, force: true })
   }
 })
+
+test('sweep cleans merged t3/* worktrees and skips dirty siblings without aborting', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  const repo = makeRepo(base)
+  const t3Dir = join(base, 't3-clean-wt')
+  const dirtyDir = join(base, 'session-dirty-wt')
+  try {
+    git(['worktree', 'add', '-q', '--no-track', '-b', 't3/clean-task', t3Dir, 'main'], repo)
+    landCommit(repo, t3Dir, 't3-landed.txt')
+
+    git(['worktree', 'add', '-q', '--no-track', '-b', 'session/dirty-task', dirtyDir, 'main'], repo)
+    landCommit(repo, dirtyDir, 'dirty-landed.txt')
+    writeFileSync(join(dirtyDir, 'uncommitted.txt'), 'wip')
+
+    const sw = runAll(['sweep', '--root', repo])
+    assert.equal(sw.code, 0, sw.out)
+    assert.ok(!existsSync(t3Dir), `merged t3/* worktree should be swept: ${sw.out}`)
+    assert.equal(git(['branch', '--list', 't3/clean-task'], repo), '', 't3/* branch deleted')
+    assert.ok(existsSync(dirtyDir), 'dirty worktree must be kept')
+    assert.notEqual(
+      git(['branch', '--list', 'session/dirty-task'], repo),
+      '',
+      'dirty worktree branch must be kept',
+    )
+    assert.match(sw.out, /skipped session\/dirty-task/)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})

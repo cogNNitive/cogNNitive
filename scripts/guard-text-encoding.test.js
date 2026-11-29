@@ -5,7 +5,7 @@
  *
  * Plain-node tests for the tracked-text encoding guard.
  * Fixtures cover: valid text, U+FFFD, undecodable UTF-8 bytes, binary content,
- * generated bundles, and an explicit allowlist exception.
+ * and generated bundles.
  */
 
 const assert = require('node:assert');
@@ -65,7 +65,7 @@ function main() {
 
     const violations = scanForEncodingViolations(
       [valid, replacement, undecodable, binary, generated],
-      { repoRoot: dir, allowlist: new Set() },
+      { repoRoot: dir },
     );
     const byFile = Object.fromEntries(violations.map((v) => [v.file, v.reason]));
     assert.deepStrictEqual(Object.keys(byFile).sort(), ['data/bytes.txt', 'docs/broken.md']);
@@ -74,16 +74,6 @@ function main() {
     console.log('✔ reports replacement + undecodable, skips binary + generated');
   });
 
-  // 3. An explicit allowlist entry is skipped (documented exception, not silent).
-  withTempDir((dir) => {
-    const p = writeFixture(dir, 'allowlisted.md', Buffer.from('grandfathered \uFFFD', 'utf8'));
-    const violations = scanForEncodingViolations([p], {
-      repoRoot: dir,
-      allowlist: new Set(['allowlisted.md']),
-    });
-    assert.deepStrictEqual(violations, []);
-    console.log('✔ allowlist skips an explicitly documented exception');
-  });
 
   console.log('All guard-text-encoding unit tests passed successfully!');
 }

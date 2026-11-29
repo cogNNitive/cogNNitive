@@ -1,6 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { buildConsoleSchemaSlot, bindSlotEntries } from '../src/index.js'
+import { fileURLToPath } from 'node:url'
+import { dirname, join, resolve } from 'node:path'
+import { buildConsoleSchemaSlot, bindSlotEntries, resolveConsoleSchema } from '../src/index.js'
 import type { ConsoleSlotBinding } from '../src/index.js'
+
+/**
+ * The folder the bluepriNNt packages live in (`<root>/specs/bluepriNNts`), so a blueprint
+ * resolves from the checkout and never from the machine's install: a CI runner has no
+ * `~/.agents/bluepriNNts`, and the canonical registry does not carry `coNNtent`, so relying on
+ * either would pass on a developer machine and fail there.
+ */
+const blueprintsRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..', 'iNNfo')
+
+/** A `globalDir` with no packages, so the install tier cannot stand in for the checkout. */
+const emptyInstall = resolve(blueprintsRoot, '..', 'no-installed-bluepriNNts')
 
 /**
  * `procedure-slot-navigation` — console-payload-builder.
@@ -101,5 +114,40 @@ describe('buildConsoleSchemaSlot carries bound procedure entries', () => {
     expect(slot.procedures[0].slots).toEqual([
       { name: 'post_step', kind: 'value', required: false, binding: { procedure: 'audit' } },
     ])
+  })
+})
+
+/**
+ * The floor: a blueprint's own `procedures/` folder is where a run resolves a definition the
+ * domaiNN does not override. The console must bind against those definitions, or a procedure
+ * shipped by a package would report no binding at all.
+ */
+describe('a blueprint procedure binds against its package floor', () => {
+  it('resolves the slot bindings of a procedure shipped by a package', async () => {
+    const res = await resolveConsoleSchema({
+      rootDir: blueprintsRoot,
+      parentName: 'coNNtent',
+      parentUrl: undefined,
+      globalDir: emptyInstall,
+    })
+
+    // The package's own folder supplies the definition a run would resolve.
+    const usage = res.procedures.find((p) => p.id === 'usage')
+    expect(usage?.def).toBeDefined()
+    expect(usage?.def?.doc).toBe('procedures/usage_procedures_NN.md')
+  })
+
+  it('carries the definition of a procedure that declares slots', async () => {
+    const res = await resolveConsoleSchema({
+      rootDir: blueprintsRoot,
+      parentName: 'coNNtent',
+      parentUrl: undefined,
+      globalDir: emptyInstall,
+    })
+
+    const visuals = res.procedures.find((p) => p.id === 'draft-scene-visuals')
+    expect(visuals?.def?.slots.map((s) => s.name)).toEqual(
+      expect.arrayContaining(['series_profile', 'presenter_recipe']),
+    )
   })
 })

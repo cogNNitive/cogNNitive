@@ -369,9 +369,9 @@ async function run() {
     console.log(
       "--- Test 6b2: turn-heading slug parity under the vendored slug mirror ---",
     );
-    const markdownUtils = require("../../scripts/markdown-utils");
+    const coreMirror = require("../../scripts/lib/nn-core.generated.cjs");
     const turnHeading = "NN Turn 01: Architect";
-    const parts = markdownUtils.headingSlugParts(turnHeading);
+    const parts = coreMirror.headingSlugParts(turnHeading);
     assertEqual(
       parts.slug,
       "nn-turn-01--architect",
@@ -388,7 +388,7 @@ async function run() {
       "headingSlugParts keeps the Element (author) side of the -- boundary",
     );
     assertEqual(
-      markdownUtils.slugifyUnitHeading(2, turnHeading).slug,
+      coreMirror.slugifyUnitHeading(2, turnHeading).slug,
       "nn-turn-01--architect",
       "the @## NN Turn 01: Architect pointer resolves to slug nn-turn-01--architect",
     );

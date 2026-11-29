@@ -61,7 +61,7 @@ function resolveInside(root: string, rel: string): string {
   const rootAbs = path.resolve(root)
   const target = path.resolve(rootAbs, rel)
   const within = path.relative(rootAbs, target)
-  if (within.startsWith('..') || path.isAbsolute(within)) {
+  if (within === '..' || within.startsWith('..' + path.sep) || path.isAbsolute(within)) {
     throw new WriteOnceError('OUTSIDE_ROOT', rel, 'path escapes the workspace root')
   }
   return target

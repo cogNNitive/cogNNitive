@@ -15,25 +15,11 @@
  * artifact, and every artifact somebody forgot to add was invisible. The diff needs none.
  *
  * The judgement is `git diff --name-only HEAD` (tracked paths only) so an untracked
- * scratch file never reddens the gate, minus the artifacts in `REGEN_EXCLUDED_PATHS`
- * whose generator encodes state a byte diff cannot judge.
+ * scratch file never reddens the gate.
  */
 
 const { execFileSync } = require('node:child_process');
 const { sharedArtifactLabel } = require('./shared-artifacts.js');
-
-/**
- * Committed artifacts the byte diff must not judge, each with the reason.
- *
- * Empty: the one entry here was the blueprint catalog, which the regeneration pass no longer
- * writes (`WRITE_SKIPS` in `scripts/regen.js`). Its `release_tag` comes from the `blueprints-v*`
- * tags and is re-resolved against HEAD's trees, so rewriting it produced a bookkeeping commit
- * after every release. It is now judged by its own `--check` (which compares it with that field
- * normalised away), and `verify` runs that step.
- *
- * @type {Array<{ path: string, reason: string }>}
- */
-const REGEN_EXCLUDED_PATHS = [];
 
 /**
  * Reads the mode out of the command line. `--check` means "run the pass, then compare";
@@ -67,14 +53,14 @@ function git(root, args) {
 }
 
 /**
- * The tracked paths the last regen pass moved, oldest path first, with the release-state
- * artifacts removed. Untracked files are ignored on purpose: the gate compares committed
- * content, so a scratch file somebody left in the tree is not drift.
+ * The tracked paths the last regen pass moved, sorted. Untracked files are ignored on
+ * purpose: the gate compares committed content, so a scratch file somebody left in the
+ * tree is not drift.
  *
- * @param {{ root: string, excluded?: typeof REGEN_EXCLUDED_PATHS }} options
+ * @param {{ root: string }} options
  * @returns {{ ok: boolean, paths: string[], error: string }} `error` is empty on success.
  */
-function listChangedPaths({ root, excluded = REGEN_EXCLUDED_PATHS }) {
+function listChangedPaths({ root }) {
   const res = git(root, ['diff', '--name-only', 'HEAD']);
   if (!res.ok) {
     return {
@@ -83,12 +69,10 @@ function listChangedPaths({ root, excluded = REGEN_EXCLUDED_PATHS }) {
       error: `could not diff the working tree against HEAD (${root}): ${res.error}`,
     };
   }
-  const ignored = new Set(excluded.map((entry) => entry.path));
   const paths = res.stdout
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter(Boolean)
-    .filter((line) => !ignored.has(line));
+    .filter(Boolean);
   return { ok: true, paths: [...new Set(paths)].sort(), error: '' };
 }
 
@@ -186,7 +170,6 @@ function checkRegen({ root, runPass = null, listChanged = listChangedPaths, tole
 }
 
 module.exports = {
-  REGEN_EXCLUDED_PATHS,
   parseRegenMode,
   listChangedPaths,
   formatFailure,

@@ -1515,14 +1515,18 @@ export function attachProcedureSlotBindings({ root, entries, helper }) {
   const byId = new Map((resolution.procedures || []).map((p) => [p.def.id, p]))
   const inputs = []
   for (const entry of entries) {
+    // The package's own definition is the floor of the chain: resolve its slots against the
+    // scope fills, so the console reports the binding the scoped listing would report. An entry
+    // whose definition could not be read keeps its declarations and names no binding.
     const resolved = byId.get(entry.id)
-    if (!resolved) continue
+    const slots = resolved?.def.slots ?? entry.def?.slots
+    if (!slots) continue
     inputs.push({
       // The declarations were parsed from the procedure document by
       // `collectProcedureRuns`, so the binding sits beside the shape the form renders.
       path: entry.path,
       slots: slotDeclarationsOf({ slots: entry.slots ?? [] }),
-      bindings: resolved.bindings,
+      bindings: resolved?.bindings ?? {},
     })
   }
   if (inputs.length === 0) return untouched()
@@ -2782,6 +2786,11 @@ export async function writeConsole(opts = {}) {
         sources: (payload.model.meta && payload.model.meta.sources) || [],
         changeCount: changeCount,
         ownership: (payload.model.meta && payload.model.meta.ownership) || 'authored',
+        // Present only when the model's blueprint declares a `nature` collection:
+        // the discriminator the console's Knowledge and Structure views split on.
+        ...(payload.model.meta && payload.model.meta.structure
+          ? { structure: payload.model.meta.structure }
+          : {}),
         conceptNames: Array.from(modelConcepts),
         // Every concept the model's bluepriNNt declares, with or without elements.
         declaredConcepts: Array.from(
@@ -2887,6 +2896,11 @@ export async function writeConsole(opts = {}) {
   if (Array.isArray(payloadChangesets) && payloadChangesets.length > 0) {
     const CHANGES_MODEL_ID = 'changes'
     const CHANGES_MODEL_TITLE = 'Changes'
+    // The one source of truth for the collection's declared nature, read from the
+    // blueprint (the synthetic summary never goes through the per-model payload).
+    const changesNature = payloadHelper.natureOfBlueprint
+      ? payloadHelper.natureOfBlueprint(CHANGES_MODEL_ID)
+      : undefined
     let changeUnitCount = 0
     for (const cs of payloadChangesets) {
       const batch = (String(cs.path).split('/').pop() || '').replace(/\.[^/.]+$/, '')
@@ -2966,6 +2980,9 @@ export async function writeConsole(opts = {}) {
         sources: [],
         changeCount: changeUnitCount,
         ownership: 'derived',
+        // The `changes` summary is synthetic: it never goes through the per-model
+        // payload, so its declared structure is read from the same one source.
+        ...(changesNature ? { structure: changesNature.structure } : {}),
         conceptNames: ['Change'],
         elementCount: changeUnitCount,
         storage: { kind: 'compact' },

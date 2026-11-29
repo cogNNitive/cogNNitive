@@ -37,6 +37,12 @@ const mustBlock = [
   `cd /tmp && ${G} reset ${HARD} abc`,
   // Shell operators end a token too: a whitespace-only boundary let these through.
   `${G} checkout .; echo done`,
+  // A read-only escape in another segment does not excuse a destructive one.
+  `${G} clean -fdx && ls -n`,
+  `${G} clean -fd; ${G} clean -n`,
+  `${G} stash list && ${G} stash pop`,
+  `${G} stash list || ${G} stash drop`,
+  `echo x | ${G} clean -f --dry-run-not`,
 ];
 
 const mustAllow = [
@@ -62,6 +68,8 @@ const mustAllow = [
   `${G} clean -nd`,
   `${G} stash list; echo done`,
   `${G} clean -n && echo done`,
+  `${G} stash list | head -5`,
+  `ls -n && ${G} clean -n`,
 ];
 
 let failures = 0;

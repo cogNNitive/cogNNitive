@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { join } from 'node:path'
-import { rm, mkdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { rm, mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { validateKnowledge, collectWorkspaceDiagnostics } from '../src/tools/validate.js'
 
-const rootDir = join(import.meta.dirname!, '..', 'temp-test-workspace-sources')
+let rootDir = ''
 
 const INDEX = `---
 spec_version: "V_0-3-0"
@@ -53,8 +54,15 @@ Some normalised text.
 `
 
 describe('validate_model workspace mode — sources:: Citations', () => {
+  const origCache = process.env.INNFO_CACHE_DIR
+  const origGlobal = process.env.INNFO_GLOBAL_DIR
+  const origSkills = process.env.INNFO_SKILLS_DIR
+
   beforeEach(async () => {
-    await rm(rootDir, { recursive: true, force: true })
+    rootDir = await mkdtemp(join(tmpdir(), 'nn-workspace-sources-'))
+    process.env.INNFO_CACHE_DIR = join(rootDir, '.isolated-cache')
+    process.env.INNFO_GLOBAL_DIR = join(rootDir, '.isolated-global')
+    process.env.INNFO_SKILLS_DIR = join(rootDir, '.isolated-skills')
     await mkdir(join(rootDir, 'kNNowledge'), { recursive: true })
     await mkdir(join(rootDir, 'sources', 'import'), { recursive: true })
     await writeFile(join(rootDir, 'domaiNN_NN.md'), INDEX, 'utf-8')
@@ -63,7 +71,13 @@ describe('validate_model workspace mode — sources:: Citations', () => {
   })
 
   afterEach(async () => {
-    await rm(rootDir, { recursive: true, force: true })
+    if (origCache !== undefined) process.env.INNFO_CACHE_DIR = origCache
+    else delete process.env.INNFO_CACHE_DIR
+    if (origGlobal !== undefined) process.env.INNFO_GLOBAL_DIR = origGlobal
+    else delete process.env.INNFO_GLOBAL_DIR
+    if (origSkills !== undefined) process.env.INNFO_SKILLS_DIR = origSkills
+    else delete process.env.INNFO_SKILLS_DIR
+    if (rootDir) await rm(rootDir, { recursive: true, force: true })
   })
 
   it('reports a dangling sources:: file as an error; a resolvable legacy ref warns deprecation only', async () => {

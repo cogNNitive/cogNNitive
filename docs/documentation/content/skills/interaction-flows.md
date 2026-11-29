@@ -38,8 +38,8 @@ stateDiagram-v2
     nn --> nn_sources: [s] Sources
     nn --> nn_innfo: [m] Model · [p] Procedures
     nn --> nn_site_generator: [r] site/deliverable · visual artifact
-    nn_preflight --> nn_upgrade: upgrade-available
-    nn_upgrade --> nn_innfo: MARKERS_REMOVED recipe
+    nn_preflight --> nn_update: upgrade-available
+    nn_update --> nn_innfo: MARKERS_REMOVED recipe
     nn_innfo --> nn_sources: ingestion step
     nn_innfo --> nn_site_generator: styled console
 ```

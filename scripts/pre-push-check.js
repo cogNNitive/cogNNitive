@@ -63,18 +63,34 @@ function parseRefLines(text) {
 }
 
 /**
- * True when every pushed branch targets `refs/heads/session/*`. Session branches are
- * integration candidates, not delivered work: CI gates their PR, so the local heavy
- * pipeline (typecheck, docs facts, freshness guards, eslint) would only duplicate it.
- * A brand-new session branch qualifies on purpose — there is nothing to compare, and
- * the same CI run covers it.
+ * Feature / session branch prefixes that take the local fast-path: CI gates their PR,
+ * so running the heavy local pipeline (typecheck, docs facts, freshness guards, eslint)
+ * would duplicate CI and force PR branches — including T3 Code `t3/*` branches — to
+ * commit generated artifacts locally.
+ */
+const FAST_PATH_PREFIXES = [
+  'refs/heads/session/',
+  'refs/heads/t3/',
+  'refs/heads/feat/',
+  'refs/heads/fix/',
+  'refs/heads/refactor/',
+  'refs/heads/docs/',
+];
+
+/**
+ * True when every pushed branch targets a feature/session PR branch (`session/*`,
+ * `t3/*`, `feat/*`, `fix/*`, `refactor/*`, `docs/*`). Those branches are integration
+ * candidates, not delivered work: CI gates their PR, so the local heavy pipeline
+ * (typecheck, docs facts, freshness guards, eslint) would only duplicate it.
+ * A brand-new branch qualifies on purpose — there is nothing to compare, and
+ * the same CI run covers it. `main` and `dev` still run the full local pipeline.
  * @param {ReturnType<typeof parseRefLines>} refLines
  * @returns {boolean}
  */
 function isSessionBranchPush(refLines) {
   const pushes = refLines.filter((l) => l.remoteRef.startsWith('refs/heads/') && !ZERO.test(l.localSha));
   if (pushes.length === 0) return false;
-  return pushes.every((l) => l.remoteRef.startsWith('refs/heads/session/'));
+  return pushes.every((l) => FAST_PATH_PREFIXES.some((prefix) => l.remoteRef.startsWith(prefix)));
 }
 
 /**
@@ -255,7 +271,7 @@ async function main() {
   if (branchPushes.length === 0) return 0;
 
   if (isSessionBranchPush(refLines)) {
-    console.log('pre-push: session/* branch push — fast-path (skipping typecheck, docs build and freshness guards; CI gates the PR).');
+    console.log('pre-push: PR branch push — fast-path (skipping typecheck, docs build and freshness guards; CI gates the PR).');
     return 0;
   }
 

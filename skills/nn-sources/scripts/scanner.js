@@ -45,7 +45,7 @@ async function processFile(projectDir, item, normalizer, notes, options, guardCo
   if (isPrompt) {
     if (ext === '.doc') return { format, status: '⚠️ Skipped', action: 'Legacy .doc is not supported — convert it to .docx, or provide the .txt', outcome: 'skipped' };
     if (!upToDate) {
-      const dep = await converters.ensureDependency(ext, options, core.EXT_DEPS);
+      const dep = await converters.ensureDependency(ext, core.EXT_DEPS);
       if (!dep.ok) return { format, status: dep.status, action: dep.reason, outcome: 'skipped' };
       let approve = options.autoAcceptPrompt;
       if (!approve && options.promptCallback) approve = await options.promptCallback(sourceFileField);
