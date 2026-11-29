@@ -398,11 +398,89 @@ test('a real commit with an unreadable subject fails the plan naming its SHA and
 // (skills-v5.0.0, nn-mcp-v1.0.0) both arrived inside a diff of regenerated artifacts, where
 // nobody was reading a version number.
 
+test('a 5.x minor is approved: 5.1.4 -> 5.2.0 does not cross the major boundary (#1081)', () => {
+  // The regression. The gate read the planned major digit, which is non-zero for every key already
+  // past 1.0.0, so run 46299844190 held `skills-v5.2.0` as a "major" although the only `!` in the
+  // range was scoped to a key that does not own it. A key above 1.0.0 could never ship again.
+  const plan = planAutoTags({
+    tags: ['skills-v5.1.4'],
+    commitsSinceTag: { ...noChanges, skills: [commit('be35f3fb7', 'feat(procedures)!: a')] },
+  })
+  assert.deepStrictEqual(
+    plan.map((p) => p.tag),
+    ['skills-v5.2.0'],
+  )
+  assert.deepStrictEqual(partitionPlanByApproval(plan), {
+    approved: plan,
+    held: [],
+    pending: false,
+  })
+})
+
+test('a 5.x patch is approved', () => {
+  const plan = planAutoTags({
+    tags: ['skills-v5.1.4'],
+    commitsSinceTag: { ...noChanges, skills: [commit('a1', 'fix(skills): a fix')] },
+  })
+  const { approved, held, pending } = partitionPlanByApproval(plan)
+  assert.deepStrictEqual(
+    approved.map((p) => p.tag),
+    ['skills-v5.1.5'],
+  )
+  assert.deepStrictEqual(held, [])
+  assert.strictEqual(pending, false)
+})
+
+test('a 5.x major is held: the digit really does cross', () => {
+  const plan = planAutoTags({
+    tags: ['skills-v5.1.4'],
+    commitsSinceTag: {
+      ...noChanges,
+      skills: [commit('a1', 'feat(skills)!: drop the entry point')],
+    },
+  })
+  const { approved, held, pending } = partitionPlanByApproval(plan)
+  assert.deepStrictEqual(
+    held.map((p) => p.tag),
+    ['skills-v6.0.0'],
+  )
+  assert.deepStrictEqual(approved, [])
+  assert.strictEqual(pending, true)
+})
+
+test('a 0.x breaking change still yields the minor and is approved', () => {
+  // Unchanged behaviour, asserted through the plan rather than a hand-built entry: `bump` raises
+  // the minor on 0.x, so the major boundary is never reached and the gate never sees it.
+  const plan = planAutoTags({
+    tags: ['nn-mcp-v0.64.2'],
+    commitsSinceTag: {
+      ...noChanges,
+      'nn-mcp': [commit('a1', 'refactor(nn-mcp)!: make hydration read-only')],
+    },
+  })
+  assert.deepStrictEqual(
+    plan.map((p) => p.tag),
+    ['nn-mcp-v0.65.0'],
+  )
+  const { approved, held, pending } = partitionPlanByApproval(plan)
+  assert.deepStrictEqual(
+    approved.map((p) => p.tag),
+    ['nn-mcp-v0.65.0'],
+  )
+  assert.deepStrictEqual(held, [])
+  assert.strictEqual(pending, false)
+})
+
 test('partitionPlanByApproval holds majors and releases the rest of the wave', () => {
   const plan = [
-    { key: 'skills', version: '6.0.0', tag: 'skills-v6.0.0' },
-    { key: 'nn-mcp', version: '1.0.0', tag: 'nn-mcp-v1.0.0' },
-    { key: 'blueprints', version: '0.12.1', tag: 'blueprints-v0.12.1' },
+    { key: 'skills', version: '6.0.0', previousVersion: '5.1.4', tag: 'skills-v6.0.0' },
+    { key: 'nn-mcp', version: '2.0.0', previousVersion: '1.4.2', tag: 'nn-mcp-v2.0.0' },
+    {
+      key: 'blueprints',
+      version: '0.12.1',
+      previousVersion: '0.12.0',
+      tag: 'blueprints-v0.12.1',
+    },
   ]
   const { approved, held, pending } = partitionPlanByApproval(plan)
   assert.deepStrictEqual(
@@ -411,7 +489,7 @@ test('partitionPlanByApproval holds majors and releases the rest of the wave', (
   )
   assert.deepStrictEqual(
     held.map((p) => p.tag),
-    ['skills-v6.0.0', 'nn-mcp-v1.0.0'],
+    ['skills-v6.0.0', 'nn-mcp-v2.0.0'],
   )
   assert.strictEqual(pending, true, 'a held major must be reported, not swallowed')
 })
@@ -419,7 +497,9 @@ test('partitionPlanByApproval holds majors and releases the rest of the wave', (
 test('a 0.x key never trips the hold: bump() spends its minor digit, not the major', () => {
   // 0.64.2 --breaking--> 0.65.0, so every pre-1.0 key stays auto-releasable. Otherwise the
   // gate would hold almost every key in this repository, which is a manual backlog again.
-  const plan = [{ key: 'nn-core', version: '0.65.0', tag: 'nn-core-v0.65.0' }]
+  const plan = [
+    { key: 'nn-core', version: '0.65.0', previousVersion: '0.64.2', tag: 'nn-core-v0.65.0' },
+  ]
   const { approved, held, pending } = partitionPlanByApproval(plan)
   assert.strictEqual(pending, false)
   assert.deepStrictEqual(

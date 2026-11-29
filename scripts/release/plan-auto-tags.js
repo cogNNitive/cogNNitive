@@ -155,11 +155,15 @@ function latestVersion(tags, key) {
  * A subject the bump cannot be read from throws instead of falling through to patch: that
  * default is how a wrong version published with nothing in the log to say so.
  *
+ * `previousVersion` is carried rather than recomputed: the approval gate has to know which major
+ * the key is leaving, and re-deriving the latest tag from `tags` inside the partition would be a
+ * second reading of the same repository state that can disagree with the one that planned.
+ *
  * @param {object} input
  * @param {string[]} input.tags existing release tags
  * @param {Record<string, Array<{ sha: string, message: string }>>} input.commitsSinceTag
  *   commits touching each key since its latest tag
- * @returns {Array<{ key: string, version: string, tag: string }>}
+ * @returns {Array<{ key: string, version: string, tag: string, previousVersion: string|null }>}
  * @throws {NonConventionalCommitError} when a commit in range has an unreadable subject
  */
 function planAutoTags({ tags, commitsSinceTag }) {
@@ -178,7 +182,7 @@ function planAutoTags({ tags, commitsSinceTag }) {
           ),
         )
       : '0.1.0'
-    plan.push({ key, version, tag: `${key}-v${version}` })
+    plan.push({ key, version, tag: `${key}-v${version}`, previousVersion: latest })
   }
   return plan
 }
@@ -242,7 +246,8 @@ if (require.main === module) {
     throw err
   }
 
-  // A `major` is the one irreversible step, so it waits for a human. Set
+  // A `major` is the one irreversible step, so it waits for a human. That means the plan crosses
+  // the key's major boundary — not merely that its major digit is above zero. Set
   // RELEASE_ALLOW_MAJOR=1 on a workflow_dispatch run to cut it deliberately.
   const hold = process.env.RELEASE_ALLOW_MAJOR !== '1'
   const { approved, held, pending } = partitionPlanByApproval(plan, { hold })
@@ -271,10 +276,16 @@ if (require.main === module) {
  * nobody was reading the version. A `!` in a subject line is a commit-level claim; spending the
  * project's stability promise on it silently is a decision, and the lane does not get to make it.
  *
+ * A `major` here is the *crossing* of the major digit, not the digit being non-zero: `5.1.4` to
+ * `5.2.0` is a minor however large the first component is. Reading the planned digit alone held
+ * every key already past `1.0.0` forever — run 46299844190 held `skills-v5.2.0` as a "major", and
+ * that key could never ship a patch again. `previousVersion` is what the plan carries for exactly
+ * this comparison, so the previous tag is never re-derived here.
+ *
  * `pending` is reported rather than thrown so the rest of the wave still ships: holding every key
  * because one has a breaking change would rebuild the manual backlog the lane exists to remove.
  *
- * @param {Array<{ key: string, version: string, tag: string }>} plan
+ * @param {Array<{ key: string, version: string, tag: string, previousVersion?: string|null }>} plan
  * @param {{ hold?: boolean }} [options] `hold: false` releases without the gate, for a deliberate
  *   call by a maintainer; absent means the gate is on.
  * @returns {{ approved: Array<object>, held: Array<object>, pending: boolean }}
@@ -284,11 +295,26 @@ function partitionPlanByApproval(plan, { hold = true } = {}) {
   const approved = []
   const held = []
   for (const entry of plan) {
-    // The major digit is the first component; a 0.x series never spends it (see `bump`).
-    if (entry.version.split('.')[0] === '0') approved.push(entry)
-    else held.push(entry)
+    if (crossesMajor(entry)) held.push(entry)
+    else approved.push(entry)
   }
   return { approved, held, pending: held.length > 0 }
+}
+
+/**
+ * True when this entry steps over the key's major boundary: the planned major differs from the
+ * major of the version it was bumped from.
+ *
+ * Two cases can never cross. A key's first release has no earlier major, and a `0.x` series never
+ * spends the major digit at all — `bump` raises its minor instead — so both stay automatic. That
+ * is what keeps `0.64.2 --breaking--> 0.65.0` shipping without a human.
+ *
+ * @param {{ version: string, previousVersion?: string|null }} entry
+ * @returns {boolean}
+ */
+function crossesMajor(entry) {
+  if (!entry.previousVersion) return false
+  return entry.version.split('.')[0] !== entry.previousVersion.split('.')[0]
 }
 
 module.exports = {
