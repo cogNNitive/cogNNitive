@@ -50,13 +50,20 @@ S13 — The machine contract for an agent is the manifest served beside the land
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
 | T0 | S11 | inline (engine fix + test) | done — no code change needed; behaviour already present, pinned by `nn-mcp/src/tools/procedure-floor.spec.ts` (4/4 green first run, no RED observed) | pending commit |
-| T1 | S2 S3 S4 S5 S6 S7 S8 | delegated, split per unit (script, procedure, renderer, guards) | pending | — |
+| T1 | S2 S3 S4 S5 S6 S7 S8 | delegated, split per unit (script, procedure, renderer, guards) | in progress — U1 and U2 done, U2b/U3/U4 pending | `d052ca83d`, `1a5bb8862` |
 | T2 | S12 | inline (installer path + tests) | pending | — |
 | T3 | S9 S10 | delegated (registry, catalog, `check_domain`) | pending | — |
 | T4 | S1 S13 | delegated (landing render + served manifest) | pending | — |
 | T5 | S1 | coNNtent applies T1–T4, publishes to its own library, leaves the shared tag | pending | — |
 
 T0 must land before T1's procedure is usable.
+
+T1 units:
+- **U1 — manifest contract** (done, `d052ca83d`): `nn-core/src/validator/packageManifest.ts` validates name/version/format_version, `contents[]` paths and digests, and keeps the legacy four-field manifest valid; `toPublicManifest` is the only projection a renderer may receive; `verifyPackageContents` fails on missing, mismatched and unlisted files and writes nothing. 10 tests in `packageManifest.spec.ts`; the whole validator folder stays green (46 tests).
+- **U2 — deterministic packager** (done, `1a5bb8862`): `scripts/lib/blueprint-package.js` hashes the tree, renders the README from the public projection (throwing on a manifest that still carries `origin`), and writes a store-only ZIP with a fixed DOS timestamp so two runs are byte-identical. 10 tests; interoperability verified by extracting a produced archive with PowerShell `Expand-Archive`.
+- **U2b — vendor the packager into the blueprint** (pending): a blueprint must be self-contained, so its embedded skill cannot call `scripts/lib/`. Add a generator that emits `blueprint-package.generated.cjs` into the skill with a `--check` mode, following `build-core-mirrors.mjs`.
+- **U3 — the `distribution` bluepriNNt** (pending): `spec_NN.md` modelled on `blank`, `blueprint.json`, the procedure that walks the steps, and the embedded skill U2b vendors into.
+- **U4 — samples with enforced coverage** (pending): one element per concept, every conditional field, every `select` option, built from real shape with invented values.
 T3 must confirm whether `requires.engine` already applies to blueprints (`scripts/lib/skills-commands.js:71` enforces it and `format_version` before any write). If it does, S10 reuses it; if it does not, add the field it needs — do not add a parallel `min_core`.
 
 ## Parked
@@ -78,3 +85,9 @@ L4 (2026-11-29): the primary checkout lost 687 tracked files (`iNNfo/packages/nn
 L5 (2026-11-29): T0 verified, not fixed. `procedure-state.ts:129-142` already scans the packages installed under `specs/bluepriNNts/<name>/` when no scope declares the id and refuses an ambiguous one naming every candidate, so defect 9 of Engram `#3674` was fixed after the PoC measured it. New `nn-mcp/src/tools/procedure-floor.spec.ts` pins the contract (4 cases, green on the first run — characterisation, not RED-first): listing a package's procedures, resolving an id only a package declares, refusing an ambiguous id naming both packages, and refusing an unknown id. No production code changed.
 
 L6 (2026-11-29): T1 splits into units — U1 the package manifest schema and its validator (nn-core, one parse authority), U2 the deterministic packager (tree, sha256, README render, zip), U3 the `distribution` blueprint plus its procedure document, U4 the samples builder with coverage enforcement. Each unit ships with its tests; U1 is the keystone because T2's installer reads the same validator.
+
+L7 (2026-11-29): U1 landed. `validatePackageManifest` accepts the four-field manifest every package already ships, so the check cannot reject a pre-existing package; `toPublicManifest` strips `origin` so a renderer never receives it; `verifyPackageContents` reports `missing`, `mismatch`, `unlisted` and `no-contents`. Evidence: 10/10 new tests, validator folder 46/46, `npm run build` in nn-core clean.
+
+L8 (2026-11-29): U2 landed. No ZIP dependency exists in the repo, so the writer is store-only and dependency-free with a fixed DOS timestamp; determinism is what `--check` compares later. Interop proven by extracting a produced archive with PowerShell `Expand-Archive` (paths and bytes intact). Evidence: 10/10 tests in `scripts/lib/blueprint-package.test.js`.
+
+L9 (2026-11-29): U2b found while starting U3 — a blueprint package must be self-contained, so its embedded skill cannot require `scripts/lib/blueprint-package.js` from a checkout it does not have. The packager must be vendored into the skill as a generated file with a `--check` mode, the same shape as `build-core-mirrors.mjs`. U3 waits on it; shipping a skill that calls a missing script would be the broken artifact this plan exists to prevent.
