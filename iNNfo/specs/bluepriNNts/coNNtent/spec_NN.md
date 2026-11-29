@@ -6,7 +6,7 @@ parent_spec:
   name: "iNNfo_V_0-7-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"
 blueprint_name: "coNNtent"
-blueprint_version: "V_0-32-8"
+blueprint_version: "V_0-33-0"
 title: "coNNtent App"
 catalog: catalog/model-catalog_coNNtent_NN.md
 procedures:
@@ -732,10 +732,18 @@ scene > scene presets > video > video presets > kind > kind presets > series > s
 
 A nearer contribution replaces an outer one with the same Layer slug; `kind` is the Layers
 nested under the Scene Kind, which beat the Layers of the kind's own `presets`. Only the
-`kind` level and the Presets carry Layers today; the other levels are listed for their Presets. A Layer the scene declares itself replaces an inherited one with the same slug
-whole: no inherited field leaks into it. The scene's Layers are the inherited ones it does not
-override, outermost contribution first, followed by its own in document order; paint order is still
-`z_index`. An inherited Layer is validated like a scene Layer, in every scene that receives it.
+`kind` level and the Presets carry Layers today; the other levels are listed for their Presets.
+A Layer the scene declares itself and that states `type::` replaces an inherited one with the
+same slug whole: no inherited field leaks into it. A Layer the scene declares that omits
+`type::` instead merges over the inherited one of its slug: it keeps every field it states and
+inherits every field it does not, so a Scene Kind or a Preset can state the composition and
+the scene supply only the content. Stating `type::` is the opt-out, so an existing override
+that names its type keeps replacing whole. A merge needs an inherited Layer of the same slug:
+with none, the Layer states no type and is rejected with `layer-type-required`, never given
+one. The scene's Layers are the inherited ones it does not override, outermost contribution
+first, followed by its own in document order; paint order is still
+`z_index`. An inherited Layer is validated like a scene Layer, in every scene that receives it,
+in its merged form when a scene Layer merges over it.
 A Layer nested under a Preset is never a child of the scene that follows it in the document.
 A fixed Scene Kind's `asset::` is a special case kept apart from this rule: it becomes the one
 media Layer of the scene the engine inserts, and the Layers nested under a fixed kind are not
