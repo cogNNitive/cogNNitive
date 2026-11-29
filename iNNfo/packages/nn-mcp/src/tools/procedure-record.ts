@@ -77,7 +77,18 @@ async function commit(
     run: meta.run,
     atomic: true,
   })
-  const applied = await applyChange(root, written.path)
+  let applied: Awaited<ReturnType<typeof applyChange>>
+  try {
+    applied = await applyChange(root, written.path)
+  } catch (err) {
+    // Another apply holds the domain's write lock: nothing of this changeset landed, so the
+    // caller re-reads and retries exactly as after a seq conflict.
+    if ((err as { code?: string }).code === 'CONCURRENT_APPLY_ACTIVE')
+      return fail('RUN_BUSY', 'Another write holds the domain lock; re-read the run and retry.', {
+        changeset: written.path,
+      })
+    throw err
+  }
   if (!applied.success || (applied.errors ?? []).length > 0) {
     // The header guard is the first change of every runner changeset: when the atomic apply
     // reports this run's seq precondition as the conflicted one, another caller got there
@@ -318,15 +329,24 @@ export interface RecordResult extends ProcedureStateResult {
  */
 const AGENT_HOLDER = 'agent'
 
-/** A parameter value spliced into a shell command: letters, digits and a safe punctuation set. */
-const SHELL_SAFE = /^[A-Za-z0-9._+\-/:,=@\s]+$/
+/**
+ * A parameter value spliced into a shell command: letters, digits, the plain space and a safe
+ * punctuation set. No tab, newline or carriage return (a line break ends a shell command), and
+ * no word that starts with `-`, so a value cannot smuggle an option into the command line.
+ */
+const SHELL_SAFE = /^[A-Za-z0-9._+\-/:,=@ ]+$/
+const OPTION_WORD = /(^| )-/
+
+/** Whether a parameter value can be spliced into an engine command without shell syntax. */
+export const shellSafe = (value: unknown): boolean => {
+  const text = String(value)
+  return SHELL_SAFE.test(text) && !OPTION_WORD.test(text)
+}
 
 /**
  * Spawns one engine command in the domain root. The child is asynchronous, so the MCP server
- * keeps answering while a step runs, and `onSpawn` hands its pid to the caller, which writes
- * the claim with that pid as the holder: the crash probe then watches the process that runs
- * the command, not the long-lived server that only reported it. Nothing is written here, so
- * the claim stays one atomic changeset.
+ * keeps answering while a step runs. Nothing is written here: the caller has already claimed
+ * the step, and records the child's pid as the holder once it exists.
  */
 interface EngineResult {
   exitCode: number | null
@@ -338,14 +358,12 @@ function startEngineCommand(opts: {
   command: string
   timeout: number
   params: Record<string, unknown>
-  onSpawn: (pid: number) => void
 }): { pid?: number; kill: () => void; done: Promise<EngineResult> } {
   // Slot values also travel as environment variables, so a procedure can read a parameter
   // without splicing it into shell text.
   const env = { ...process.env }
   for (const [name, value] of Object.entries(opts.params)) env[`NN_SLOT_${name}`] = String(value)
   const child = spawn(opts.command, { cwd: opts.root, shell: true, env, stdio: 'ignore' })
-  if (child.pid !== undefined) opts.onSpawn(child.pid)
   const done = new Promise<EngineResult>((resolve) => {
     let settled = false
     const finish = (result: EngineResult): void => {
@@ -1142,14 +1160,12 @@ function planEngineRun(
     )
   // The command runs through a shell with the run's parameter values spliced in, so a value
   // carrying shell syntax would execute. Refuse the whole call before anything runs.
-  const unsafe = Object.keys(f.run.params).filter(
-    (name) => !SHELL_SAFE.test(String(f.run.params[name])),
-  )
+  const unsafe = Object.keys(f.run.params).filter((name) => !shellSafe(f.run.params[name]))
   if (unsafe.length > 0)
     return Promise.resolve(
       fail(
         'UNSAFE_COMMAND',
-        `Parameter${unsafe.length > 1 ? 's' : ''} ${unsafe.map((n) => `"${n}"`).join(', ')} carr${unsafe.length > 1 ? 'y' : 'ies'} shell syntax; a command parameter may only hold letters, digits and . _ + - / : , = @`,
+        `Parameter${unsafe.length > 1 ? 's' : ''} ${unsafe.map((n) => `"${n}"`).join(', ')} carr${unsafe.length > 1 ? 'y' : 'ies'} shell syntax; a command parameter may only hold letters, digits, spaces and . _ + - / : , = @, and no word may start with -`,
         { unsafe },
       ),
     )
@@ -1158,53 +1174,87 @@ function planEngineRun(
   const attempt = started.attempt
 
   return (async () => {
-    // The child is spawned BEFORE the claim lands, so its pid can travel inside the claim
-    // itself: the crash probe then names the process that actually runs the command from the
-    // moment it is claimed, and no second write has to race the apply lock.
-    let finishClaim: ((pid: number) => void) | undefined
-    const pidReady = new Promise<number>((resolve) => {
-      finishClaim = resolve
-    })
-    const child = startEngineCommand({
-      root,
-      command,
-      timeout,
-      params: slots,
-      onSpawn: (pid) => finishClaim?.(pid),
-    })
-    const pid = await Promise.race([
-      pidReady,
-      child.done.then(() => undefined as number | undefined),
-    ])
-    if (pid === undefined) {
-      // No process was created, so there is nothing to claim and nothing to wait on.
-      const result = await child.done
-      return fail(
-        'ENGINE_SPAWN_FAILED',
-        `Step "${step}" could not start: ${result.reason ?? 'no process'}.`,
-      )
+    const meta = {
+      title: `run ${f.run.id}`,
+      actor: text(args['actor']) ?? 'engine',
+      kind: 'engine' as const,
+      run: runContext(f.run.id, step),
     }
+    // The claim lands BEFORE the child exists: the seq guard lets one caller win, and only the
+    // winner spawns, so two concurrent runs never execute the command twice. Until the child's
+    // pid is known the holder is this server, which waits on the child: the crash probe then
+    // reads a live claim while the command runs, and a crashed server as a crashed claim.
     const claimed = await commit(
       f.root!,
       [
         seqGuard(f.run.id, f.run.seq),
         {
           ...(started.changes[0] as Change),
-          to: JSON.stringify({ ...claimTo, holder: holderOf(pid) }),
+          to: JSON.stringify({ ...claimTo, holder: holderOf(process.pid) }),
         },
       ],
-      {
-        title: `run ${f.run.id}`,
-        actor: text(args['actor']) ?? 'engine',
-        kind: 'engine',
-        run: runContext(f.run.id, step),
-      },
+      meta,
     )
-    if (!claimed.ok) {
-      child.kill()
-      return claimed
-    }
+    if (!claimed.ok) return claimed
     const claimedSeq = f.run.seq + 1
+    const claimedRow = { status: 'active', attempt }
+
+    let child: ReturnType<typeof startEngineCommand> | undefined
+    let spawnError: string | undefined
+    try {
+      child = startEngineCommand({ root, command, timeout, params: slots })
+    } catch (err) {
+      spawnError = (err as Error).message
+    }
+    if (child?.pid === undefined) {
+      // No process was created: the claim already landed, so the step fails instead of
+      // staying active with nothing running.
+      const reason = spawnError ?? (await child?.done)?.reason ?? 'no process'
+      return {
+        step,
+        attempt,
+        kind: 'engine',
+        exitCode: null,
+        claimedSeq,
+        changes: [
+          {
+            op: 'set_fields',
+            target: `${f.run.id}@${step}`,
+            from: JSON.stringify(claimedRow),
+            to: JSON.stringify({
+              status: 'failed',
+              attempt,
+              holder: '',
+              failure: `could not start: ${reason}`,
+            }),
+            evidence: 'decision',
+          },
+        ],
+      }
+    }
+    // The holder now names the child, the process a crash would actually kill. A refused
+    // write keeps this server as the holder, which stays true while it waits on the child.
+    // Any throw from here on would leave the child running untracked, so it is killed.
+    try {
+      const current = await readRun(root, f.run.id)
+      await commit(
+        root,
+        [
+          seqGuard(f.run.id, current.ok ? current.run.seq : claimedSeq),
+          {
+            op: 'set_fields',
+            target: `${f.run.id}@${step}`,
+            from: JSON.stringify(claimedRow),
+            to: JSON.stringify({ ...claimedRow, holder: holderOf(child.pid) }),
+            evidence: 'decision',
+          },
+        ],
+        meta,
+      )
+    } catch (err) {
+      child.kill()
+      throw err
+    }
     const { exitCode, reason: runError } = await child.done
     // Re-read the run model: if other writes landed while the command was running, the
     // header seq moved. Re-reading ensures the completion changeset guards the CURRENT seq.

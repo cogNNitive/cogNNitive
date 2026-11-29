@@ -37,7 +37,8 @@ export interface CrashProbeOptions {
 
 /**
  * Whether an `active` step row is crashed (design §3.3): its holder names this host and the
- * pid is gone, or the holder is another host (or names none) and the attempt outlived
+ * pid is gone (or the claim outlived `MAX_STEP_TIMEOUT_MS + grace`, so the pid was recycled),
+ * or the holder is another host (or names none) and the attempt outlived
  * `claimed_at + timeout_ms + grace`.
  *
  * Age alone is weaker than a pid probe — a legitimate slow step would be mistaken for a
@@ -56,7 +57,11 @@ export function crashProbe(row: StepRow, opts: CrashProbeOptions = {}): boolean 
   const holderHost = at > 0 ? holder.slice(at + 1) : ''
 
   if (holderHost === host && Number.isInteger(pid) && pid > 0) {
-    return !alive(pid)
+    if (!alive(pid)) return true
+    // No step may run past the timeout ceiling, so a holder still "alive" after it is a pid
+    // the OS handed to another process, not the one that claimed the step.
+    const claimed = row.claimedAt ? Date.parse(row.claimedAt) : Number.NaN
+    return Number.isFinite(claimed) && now > claimed + MAX_STEP_TIMEOUT_MS + CRASH_GRACE_MS
   }
 
   // Another host, or a payload that cannot name a live probe: fall back to age. Without a

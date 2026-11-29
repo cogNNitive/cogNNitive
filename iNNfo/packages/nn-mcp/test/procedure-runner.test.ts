@@ -847,11 +847,12 @@ describe('engine steps', SLOW, () => {
     expect(r.state.artifacts.bundle?.rev).toMatch(/^[0-9a-f]{64}$/)
     expect(await readFile(join(root, 'out-x.txt'), 'utf-8')).toBe('built')
     const files = await changesets()
-    // The claim lands BEFORE the command runs (so two callers cannot run it twice) and it
-    // carries the child's pid; the completion lands after: start, claim, completion.
-    expect(files).toHaveLength(3)
+    // The claim lands BEFORE the command runs (so two callers cannot run it twice), the
+    // child's pid replaces this server as its holder, and the completion lands after: start,
+    // claim, holder, completion.
+    expect(files).toHaveLength(4)
     const texts = await Promise.all(files.map((f) => readFile(join(root, 'changes', f), 'utf-8')))
-    expect(texts.filter((t) => /^author_kind: engine$/m.test(t))).toHaveLength(2)
+    expect(texts.filter((t) => /^author_kind: engine$/m.test(t))).toHaveLength(3)
     // The claim names the child; the completion clears the column it anchored.
     expect(texts.some((t) => /"holder":"\d+@/.test(t))).toBe(true)
   })
@@ -867,15 +868,15 @@ describe('engine steps', SLOW, () => {
   it('crash: an engine run records the pid of the child it executes', async () => {
     ok(await startBuild(0))
     ok(await procedureRecord(root, { run: 'b1', action: 'run' }))
-    // The claim named the child's pid and the completion cleared that column, so the model
-    // holds no live holder for a step that is done.
+    // The claim named this server until the child existed, then the child's pid, and the
+    // completion cleared that column, so the model holds no live holder for a step that is done.
     const text = await runText('b1')
     const claimed = await Promise.all(
-      (await changesets()).map((f) => readFile(join(root, 'changes', f), 'utf-8')),
+      (await changesets()).sort().map((f) => readFile(join(root, 'changes', f), 'utf-8')),
     )
     const holders = [...claimed.join('\n').matchAll(/"holder":"(\d+)@/g)].map((m) => Number(m[1]))
-    expect(holders.length).toBeGreaterThan(0)
-    expect(holders.every((pid) => pid !== process.pid)).toBe(true)
+    expect(holders.length).toBeGreaterThan(1)
+    expect(holders.some((pid) => pid !== process.pid)).toBe(true)
     expect(text).not.toMatch(/"holder":"\d+@/)
 
     // A killed process leaves an `active` row whose holder is gone. The probe decides from
@@ -932,6 +933,84 @@ describe('engine steps', SLOW, () => {
     const r = await procedureRecord(root, { run: 'b2', action: 'run' })
     expect(r).toMatchObject({ ok: false, code: 'UNSAFE_COMMAND' })
     expect(existsSync(join(root, 'pwned.txt'))).toBe(false)
+  })
+
+  it.each([
+    ['a newline', 'x\nnode -e 1'],
+    ['a carriage return', 'x\rnode -e 1'],
+    ['a tab', 'x\tz'],
+    ['a leading -', '--require=./pwned'],
+    ['a space-separated option', 'x --require=./pwned'],
+  ])('refuses a command parameter carrying %s', async (_label, name) => {
+    ok(await procedureStart(root, { procedure: 'build', params: { name, code: 0 }, run: 'b3' }))
+    const r = await procedureRecord(root, { run: 'b3', action: 'run' })
+    expect(r).toMatchObject({ ok: false, code: 'UNSAFE_COMMAND', unsafe: ['name'] })
+    expect((await readdir(root)).some((f) => f.startsWith('out-'))).toBe(false)
+  })
+
+  it('still runs a parameter holding plain words and path punctuation', async () => {
+    ok(
+      await procedureStart(root, {
+        procedure: 'build',
+        params: { name: 'a-b_c.d', code: 0 },
+        run: 'b4',
+      }),
+    )
+    ok(await procedureRecord(root, { run: 'b4', action: 'run' }))
+    expect(existsSync(join(root, 'out-a-b_c.d.txt'))).toBe(true)
+  })
+
+  /** A one-step engine procedure whose command appends one mark per spawn. */
+  const writeSpawnCounter = (): void =>
+    writeFileSync(
+      join(root, 'procedures', 'spawns_procedures_NN.md'),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "procedures_V_0-6-0"',
+        '  url: "https://example.invalid/procedures/spec_NN.md"',
+        'knowledge_version: "V_1-0-0"',
+        'title: "Spawns"',
+        '---',
+        '',
+        '# NN Procedure',
+        '',
+        '## NN Procedure: Spawns',
+        'slug:: spawns-procedure',
+        '',
+        '### NN Work: Count',
+        'slug:: count',
+        'executor:: engine',
+        `command:: node -e "require('fs').appendFileSync('spawns.txt', 'x')"`,
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+
+  it('two concurrent runs of one engine step spawn its command once', async () => {
+    writeSpawnCounter()
+    ok(await procedureStart(root, { procedure: 'spawns', run: 's1' }))
+    const results = await Promise.all([
+      procedureRecord(root, { run: 's1', action: 'run' }),
+      procedureRecord(root, { run: 's1', action: 'run' }),
+    ])
+    expect(results.filter((r) => r.ok)).toHaveLength(1)
+    expect(results.find((r) => !r.ok)?.code).toMatch(/^(RUN_BUSY|STEP_ALREADY_STARTED)$/)
+    expect(await readFile(join(root, 'spawns.txt'), 'utf-8')).toBe('x')
+  })
+
+  it('a held domain write lock returns RUN_BUSY and spawns nothing', async () => {
+    writeSpawnCounter()
+    ok(await procedureStart(root, { procedure: 'spawns', run: 's2' }))
+    writeFileSync(
+      join(root, 'changes', '.lock'),
+      JSON.stringify({ pid: process.pid, timestamp: Date.now(), changeset: 'other', nonce: 'n' }),
+    )
+    const r = await procedureRecord(root, { run: 's2', action: 'run' })
+    rmSync(join(root, 'changes', '.lock'))
+    expect(r).toMatchObject({ ok: false, code: 'RUN_BUSY' })
+    expect(existsSync(join(root, 'spawns.txt'))).toBe(false)
   })
 
   it('crashProbe: another host falls back to claimed_at + timeout + grace', () => {

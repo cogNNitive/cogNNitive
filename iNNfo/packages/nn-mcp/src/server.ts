@@ -38,6 +38,7 @@ import {
   listBlueprintSkills,
   ModelIdError,
 } from './tools/spec.js'
+import { UnsafePathError } from './tools/path-guard.js'
 import {
   validateKnowledge,
   validateKnowledgeUrl,
@@ -117,7 +118,7 @@ interface ToolEntry {
 /**
  * Single source of truth for the MCP tool surface: each entry pairs a tool's
  * JSON definition with the handler that serves it. Adding/removing a tool is a
- * one-entry change — `toolDefinitions`, `TOOL_COUNT`, and the dispatcher all
+ * one-entry change — `toolDefinitions` and the dispatcher both
  * derive from this list.
  */
 const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
@@ -131,10 +132,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           domain: { type: 'string', description: 'Optional override domain directory to scan' },
-          root: {
-            type: 'string',
-            description: 'Optional override domain directory to scan (alias for domain)',
-          },
           collection: {
             type: 'string',
             description:
@@ -159,17 +156,9 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description:
               'Knowledge id (filename stem, `<name>_<blueprint>`, e.g. Ghostbusters_business)',
           },
-          knowledge_id: {
-            type: 'string',
-            description: 'Knowledge id (alias for id)',
-          },
           domain: {
             type: 'string',
             description: 'Optional domain root directory override',
-          },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
           },
           concept: {
             type: 'string',
@@ -186,11 +175,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           override_reason: {
             type: 'string',
             description: 'Recorded reason to bypass the line cap for wide context',
-          },
-          intent: {
-            type: 'string',
-            description:
-              'Optional intent class for this call (coach, surgical, verify, or match); omit for current behavior (no-op default)',
           },
         },
       },
@@ -213,11 +197,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           knowledge_id: {
             type: 'string',
             description: 'Knowledge id whose frontmatter parent_spec.url seeds resolution',
-          },
-          in_place: {
-            type: 'boolean',
-            description:
-              'Write fetched blueprints inside the domain tree (default false = OS temp cache, tree stays clean)',
           },
         },
       },
@@ -242,11 +221,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             type: 'string',
             description: 'Optional chain-start name; derived from the url when omitted',
           },
-          in_place: {
-            type: 'boolean',
-            description:
-              'Write fetched blueprints inside the domain tree (default false = OS temp cache, tree stays clean)',
-          },
         },
       },
     },
@@ -262,15 +236,10 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           id: { type: 'string', description: 'Knowledge id (reads from disk)' },
-          knowledge_id: { type: 'string', description: 'Knowledge id (alias for id)' },
           content: { type: 'string', description: 'Raw knowledge content string (inline)' },
           domain: {
             type: 'string',
             description: 'Optional domain root directory override (used only with id mode)',
-          },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
           },
           blueprint_url: {
             type: 'string',
@@ -280,22 +249,12 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           baseline_path: {
             type: 'string',
             description:
-              'Optional path to a versioned validation-baseline.json: only NEW errors surface, known errors are suppressed and counted with a backlog link',
-          },
-          in_place: {
-            type: 'boolean',
-            description:
-              'Write fetched blueprints inside the domain tree (default false = OS temp cache, tree stays clean)',
+              'Optional path to a versioned known-errors baseline (JSON): only NEW errors surface, known errors are suppressed and counted with a backlog link',
           },
           scope_domain: {
             type: 'boolean',
             description:
               'Optional domain-scope mode (default false = single-file behavior). When true, also runs cross-document reference validation across the whole domain.',
-          },
-          intent: {
-            type: 'string',
-            description:
-              'Optional intent class for this call (coach, surgical, verify, or match); omit for current behavior (no-op default)',
           },
         },
       },
@@ -319,19 +278,10 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description:
               'Path to changeset document in changes/ (e.g. changes/ws_agent_changes_NN.md)',
           },
-          changeset_path: {
-            type: 'string',
-            description: 'Path to changeset document (alias for changeset)',
-          },
           id: { type: 'string', description: 'Knowledge id (for bare mutation calls)' },
-          knowledge_id: { type: 'string', description: 'Knowledge id (alias for id)' },
           domain: {
             type: 'string',
             description: 'Optional domain root override (defaults to the server root).',
-          },
-          root: {
-            type: 'string',
-            description: 'Optional domain root override (alias for domain).',
           },
           op: {
             type: 'string',
@@ -384,10 +334,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             type: 'string',
             description: 'Optional domain root override (defaults to the server root).',
           },
-          root: {
-            type: 'string',
-            description: 'Optional domain root override (alias for domain).',
-          },
           model: {
             type: 'string',
             description:
@@ -429,10 +375,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           domain: {
             type: 'string',
             description: 'Optional domain root override (defaults to the server root).',
-          },
-          root: {
-            type: 'string',
-            description: 'Optional domain root override (alias for domain).',
           },
           open: {
             type: 'boolean',
@@ -476,7 +418,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       name: 'validate_knowledge_url',
       annotations: { readOnlyHint: true },
       description:
-        'Validate an iNNfo knowledge document fetched from a URL without writing to disk. Accepts a knowledge URL and optional blueprint_url. Returns validation results.',
+        'Validate an iNNfo knowledge document fetched from a URL without writing to disk. Accepts a knowledge URL and optional blueprint_url. Returns validation results. Only http and https are fetched; a link-local or metadata host (URL_HOST_REFUSED), another scheme (URL_SCHEME_REFUSED), more than three redirects (URL_REDIRECTS) or a body over 5 MB (URL_TOO_LARGE) is reported as an error with that code, and the fetch times out after 15 s.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -508,10 +450,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           content: { type: 'string', description: 'Raw blueprint content string (inline)' },
           url: { type: 'string', description: 'Explicit parent spec URL override' },
           domain: { type: 'string', description: 'Optional domain root directory override' },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
         },
       },
     },
@@ -554,10 +492,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description: 'Open the regenerated domain console in a browser tab (default false).',
           },
           domain: { type: 'string', description: 'Optional domain root directory override' },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
         },
         required: ['id', 'blueprint_url', 'blueprint_name'],
       },
@@ -574,10 +508,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           domain: { type: 'string', description: 'Optional domain root directory override' },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
         },
       },
     },
@@ -588,7 +518,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       name: 'hydrate_blueprint',
       annotations: { readOnlyHint: false, destructiveHint: false },
       description:
-        'Copy a Level 2 blueprint already installed by the skills-manager (global or skill store) into the domain spec directory. Never downloads: an uninstalled blueprint returns BLUEPRINT_NOT_INSTALLED with the exact skills-manager install command.',
+        'Copy a Level 2 blueprint already installed by the skills-manager (global or skill store) into the domain spec directory. Never downloads: an uninstalled blueprint returns BLUEPRINT_NOT_INSTALLED with the exact skills-manager install command. A blueprint_name that is not one plain name (a path segment, `.` or `..`) or a target_dir outside the domain root returns UNSAFE_PATH and writes nothing.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -597,10 +527,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description: 'Name of blueprint to hydrate (e.g. business)',
           },
           domain: { type: 'string', description: 'Optional domain root directory override' },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
           target_dir: {
             type: 'string',
             description: 'Optional target directory override (defaults to ./specs/bluepriNNts/)',
@@ -621,10 +547,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           domain: { type: 'string', description: 'Optional domain root directory override' },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
           dry_run: {
             type: 'boolean',
             description: 'Report computed changes/diff without writing (defaults to true)',
@@ -646,10 +568,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           domain: {
             type: 'string',
             description: 'Optional domain root directory override (default: server root)',
-          },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
           },
           summary_only: {
             type: 'boolean',
@@ -688,18 +606,9 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             type: 'string',
             description: 'Optional domain root directory override (default: server root)',
           },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
           max_values_chars: {
             type: 'number',
             description: 'Optional cap on total projected value characters',
-          },
-          intent: {
-            type: 'string',
-            description:
-              'Optional intent class for this call (coach, surgical, verify, or match); omit for current behavior (no-op default)',
           },
         },
         required: ['query'],
@@ -723,10 +632,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           domain: {
             type: 'string',
             description: 'Optional domain root directory override (default: server root)',
-          },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
           },
         },
         required: ['path'],
@@ -773,10 +678,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             type: 'string',
             description: 'Optional domain root directory override (default: server root)',
           },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
         },
       },
     },
@@ -792,7 +693,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           knowledge_id: { type: 'string', description: 'Knowledge id (filename stem)' },
-          model: { type: 'string', description: 'Knowledge id (alias for knowledge_id)' },
           elementId: { type: 'string', description: 'Element name within the knowledge document' },
           fieldName: {
             type: 'string',
@@ -807,10 +707,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             type: 'string',
             description: 'Optional domain root directory override (default: server root)',
           },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
         },
         required: ['elementId'],
       },
@@ -823,7 +719,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       annotations: { readOnlyHint: true },
       description:
         'List all procedures defined in a blueprint and its transitively included blueprints up to depth 10. A procedure that loses a name clash is returned with status shadowed (shadowed_by names the winner), never dropped. ' +
-        'With path (a document or scope directory) the listing is scope-aware: the procedures visible from that scope, selected and shadowed (model > nearest scope > ... > root procedures/ > the bluepriNNt package), each with its source, slots, fork record and warnings; a path outside any domaiNN returns NO_DOMAIN_ROOT with the directories searched. The scoped listing is bound to the server domain root: path cannot be combined with domain or root (INVALID_ARGUMENT), and path must be a non-empty string.',
+        'With path (a document or scope directory) the listing is scope-aware: the procedures visible from that scope, selected and shadowed (model > nearest scope > ... > root procedures/ > the bluepriNNt package), each with its source, slots, fork record and warnings; a path outside any domaiNN returns NO_DOMAIN_ROOT with the directories searched. The scoped listing is bound to the server domain root: path cannot be combined with domain (INVALID_ARGUMENT), and path must be a non-empty string.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -833,23 +729,11 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
               'Optional document or scope directory, domain-relative or absolute inside the domain root: scope-aware listing',
           },
           knowledge_path: { type: 'string', description: 'Optional knowledge file path or ID' },
-          model_path: {
-            type: 'string',
-            description: 'Optional knowledge file path or ID (alias for knowledge_path)',
-          },
           knowledge_id: { type: 'string', description: 'Optional knowledge ID' },
-          model_id: {
-            type: 'string',
-            description: 'Optional knowledge ID (alias for knowledge_id)',
-          },
           blueprint_name: { type: 'string', description: 'Optional blueprint name' },
           version: { type: 'string', description: 'Optional blueprint version' },
           url: { type: 'string', description: 'Optional blueprint URL' },
           domain: { type: 'string', description: 'Optional domain root directory override' },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
         },
       },
     },
@@ -865,23 +749,11 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           knowledge_path: { type: 'string', description: 'Optional knowledge file path or ID' },
-          model_path: {
-            type: 'string',
-            description: 'Optional knowledge file path or ID (alias for knowledge_path)',
-          },
           knowledge_id: { type: 'string', description: 'Optional knowledge ID' },
-          model_id: {
-            type: 'string',
-            description: 'Optional knowledge ID (alias for knowledge_id)',
-          },
           blueprint_name: { type: 'string', description: 'Optional blueprint name' },
           version: { type: 'string', description: 'Optional blueprint version' },
           url: { type: 'string', description: 'Optional blueprint URL' },
           domain: { type: 'string', description: 'Optional domain root directory override' },
-          root: {
-            type: 'string',
-            description: 'Optional domain root directory override (alias for domain)',
-          },
         },
       },
     },
@@ -987,7 +859,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
               'Optional scope the procedure id is resolved from (default the domain root)',
           },
           domain: { type: 'string', description: 'Optional domain root override' },
-          root: { type: 'string', description: 'Optional domain root override (alias for domain)' },
         },
         required: ['procedure'],
       },
@@ -1001,13 +872,12 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       description:
         'Read-only: the state of a procedure run, folded from its recorded events (nothing is stored). Returns the run header, the RunState (status, current step, path, steps, artifacts, stale, drift, crashed, canComplete), the graph diagnostics, what the current step needs (executor, decision question and command with slots substituted, input and output artifacts), the allowed next transitions with their guards, and the procedure_record actions allowed now. state.attempts lists every attempt of every step, oldest first, rebuilt from the change log of the run model: its number, the input revisions it consumed, its failure and its actor (procedure_record responses leave it empty). When a person chose what to do with a completed run (import_console records it), "handoff" carries the choice, who recorded it and when. ' +
         'The actions are exactly the ones procedure_record accepts: a drifted run advertises only rebase, input, pause or resume, cancel and finish, because drift refuses step and artifact facts until rebase. ' +
-        'An engine step started with no later event is reported as crashed while the apply lock is free; action=run writes the start and its terminal in one changeset, so a command that dies leaves no event and the step stays pending. Never writes files. Codes: RUN_NOT_FOUND, PROCEDURE_NOT_FOUND, INVALID_ARGUMENT.',
+        'An active engine step is reported as crashed when its holder pid on this host is gone or outlived the longest step timeout, or, for another host, when claimed_at + timeout_ms + grace has passed. Never writes files. Codes: RUN_NOT_FOUND, PROCEDURE_NOT_FOUND, INVALID_ARGUMENT.',
       inputSchema: {
         type: 'object',
         properties: {
           run: { type: 'string', description: 'Run id (the executions instance model id)' },
           domain: { type: 'string', description: 'Optional domain root override' },
-          root: { type: 'string', description: 'Optional domain root override (alias for domain)' },
         },
         required: ['run'],
       },
@@ -1020,7 +890,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       annotations: { readOnlyHint: false, destructiveHint: false },
       description:
         'Record one fact of a procedure run as ONE changeset applied through apply_change (author_kind agent; engine for action run). Actions: start (step_started, attempt and frozen input revs computed), wait (value; only from a started step), complete (outcome; next is taken when one transition holds, else AMBIGUOUS_TRANSITION with the allowed transitions; a current step that is pending, failed or reopened is claimed first, with the same checks and claim facts as start, in the same changeset), fail (value), artifact (fact produced|validated|rejected, field = artifact slug, value, rev; only from a step that already started), input (field, value, rev), pause, resume, rebase (accept the current definition revision), cancel, finish (outcome completed, only when the walk can complete, or failed), and run (execute the engine step command with slots substituted, verify its file: artifacts by sha256, record the exit code). ' +
-        'The call holds the run write lock across the fold and the apply, so two callers cannot both fold the same state and append the same fact: a second caller is refused with RUN_BUSY and writes nothing. ' +
+        'Every changeset guards the run header seq, so two callers that fold the same state cannot both apply: the second is refused with RUN_BUSY (also returned while another apply holds the domain write lock) and writes nothing. action=run claims the step before it spawns the command, so concurrent runs spawn it once; the claim names this server until the child exists, then the child pid. ' +
         'A Step Request a person recorded in the console (see procedure_pending) is consumed by giving its id as request instead of an action: the request names the action, step, outcome or value, and the same changeset that records the action marks it done. A complete request may carry requested_outputs, the same map as the outputs argument; outputs given together with a request are refused (INVALID_ARGUMENT), since the deliverable of a request is the one the person attached. A request made at an older base_seq whose step moved since is marked stale, and one the planner refuses is marked rejected with the reason; both marks are their own changeset and record nothing else. ' +
         'A complete may carry outputs, the private deliverables of the step: { "<artifact slug>": { "name"?: string, "text": string } }, as an object or its JSON text. Every slug must be a file output of the step being completed and every text a string of at most 256 KiB of UTF-8, else INVALID_OUTPUT, checked before anything is written. Each text is written to executions/<run>/outputs/<slug>/<name> (name reduced to a basename of A-Z a-z 0-9 . _ -, default <slug>.md) right before the commit and removed if it does not apply, and the same atomic changeset records the artifact validated with that path as value, its sha256 as rev and the step, so the MISSING_OUTPUT gate counts it. Nothing is written outside executions/<run>/ and changes/. ' +
         'Compact form (recommended): a run needs no separate start, artifact or finish call. complete claims a step that was not started; complete may carry artifacts, an array of { fact, field, value?, rev?, step? } planned exactly as action artifact (UNKNOWN_ARTIFACT, INVALID_ARGUMENT, STEP_NOT_STARTED and the rest refuse the whole call) and recorded before the completion so MISSING_OUTPUT sees them; and the last complete may carry finish (true or completed, or failed), which closes the run in the same changeset and refuses the whole call with CANNOT_COMPLETE or MISSING_OUTPUT when that completion does not leave the run closable. artifacts and finish travel only with a direct complete (INVALID_ARGUMENT with any other action or a request). A review run is then procedure_start, complete(draft, artifacts), complete(review, outcome), complete(publish, finish): four changesets. The separate start, artifact and finish calls keep working unchanged. ' +
@@ -1098,7 +968,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description: 'run: command timeout (default 60000, clamped to 1000..300000)',
           },
           domain: { type: 'string', description: 'Optional domain root override' },
-          root: { type: 'string', description: 'Optional domain root override (alias for domain)' },
         },
         required: ['run'],
       },
@@ -1119,7 +988,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description: 'Optional run id; omitted lists every run in the domaiNN',
           },
           domain: { type: 'string', description: 'Optional domain root override' },
-          root: { type: 'string', description: 'Optional domain root override (alias for domain)' },
         },
       },
     },
@@ -1156,7 +1024,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description: 'With apply: consume the Step Requests it added (default false)',
           },
           domain: { type: 'string', description: 'Optional domain root override' },
-          root: { type: 'string', description: 'Optional domain root override (alias for domain)' },
         },
       },
     },
@@ -1166,9 +1033,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
 
 /** Tool definitions advertised by ListTools — derived from the registry. */
 export const toolDefinitions: Tool[] = TOOL_REGISTRY.map((entry) => entry.definition)
-
-/** Number of registered tools — single source for the count (no brittle literal). */
-export const TOOL_COUNT = TOOL_REGISTRY.length
 
 /* ── Tool call dispatcher ────────────────────────────────────── */
 
@@ -1222,7 +1086,7 @@ export async function dispatchTool(
  * failure, with `root` naming where the scan looked.
  */
 async function handleListKnowledge(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = resolve((args.domain as string) || (args.root as string) || ROOT_DIR)
+  const root = resolve((args.domain as string) || ROOT_DIR)
   const collection =
     typeof args.collection === 'string' && args.collection.trim()
       ? args.collection.trim()
@@ -1270,9 +1134,9 @@ async function handleListKnowledge(args: Record<string, unknown>): Promise<CallT
 }
 
 async function handleReadKnowledge(args: Record<string, unknown>): Promise<CallToolResult> {
-  const id = (args.knowledge_id as string) || (args.id as string)
+  const id = args.id as string
   if (!id) return errorResult('Missing required argument: id')
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const doc = await readKnowledge(root, id, {
     concept: args.concept as string | undefined,
     element: args.element as string | undefined,
@@ -1285,14 +1149,10 @@ async function handleReadKnowledge(args: Record<string, unknown>): Promise<CallT
 
 async function handleGetSpec(args: Record<string, unknown>): Promise<CallToolResult> {
   const url = args.url as string | undefined
-  const knowledgeId = (args.knowledge_id as string) || (args.model_id as string)
+  const knowledgeId = args.knowledge_id as string
   if (!url && !knowledgeId) return errorResult('Provide either url or knowledge_id')
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
-  const result = await getSpec(
-    root,
-    { url, modelId: knowledgeId },
-    { inPlace: args.in_place as boolean | undefined },
-  )
+  const root = (args.domain as string) || ROOT_DIR
+  const result = await getSpec(root, { url, modelId: knowledgeId })
   if (!result.spec)
     return errorResult('Spec could not be resolved from the provided url/knowledge_id')
   return textResult(JSON.stringify(envelope('innfo-get-spec', result), null, 2))
@@ -1300,19 +1160,15 @@ async function handleGetSpec(args: Record<string, unknown>): Promise<CallToolRes
 
 async function handleGetBlueprint(args: Record<string, unknown>): Promise<CallToolResult> {
   const url = args.url as string | undefined
-  const knowledgeId = (args.knowledge_id as string) || (args.model_id as string)
-  const name = (args.blueprint_name as string) || (args.name as string)
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const knowledgeId = args.knowledge_id as string
+  const name = args.name as string
+  const root = (args.domain as string) || ROOT_DIR
 
   let blueprint = null
   if (url) {
-    blueprint = await getBlueprintFromUrl(root, url, name ?? deriveNameFromUrl(url), {
-      inPlace: args.in_place as boolean | undefined,
-    })
+    blueprint = await getBlueprintFromUrl(root, url, name ?? deriveNameFromUrl(url))
   } else if (knowledgeId) {
-    blueprint = await getBlueprintFromModel(root, knowledgeId, {
-      inPlace: args.in_place as boolean | undefined,
-    })
+    blueprint = await getBlueprintFromModel(root, knowledgeId)
   } else {
     return errorResult('Provide either url or knowledge_id')
   }
@@ -1323,30 +1179,29 @@ async function handleGetBlueprint(args: Record<string, unknown>): Promise<CallTo
 }
 
 async function handleValidateKnowledge(args: Record<string, unknown>): Promise<CallToolResult> {
-  const id = (args.knowledge_id as string) || (args.id as string)
+  const id = args.id as string
   const content = args.content as string | undefined
-  const blueprintUrl = (args.blueprint_url as string) || (args.template_url as string)
-  const domainScope = Boolean(args.scope_domain ?? args.workspace)
+  const blueprintUrl = args.blueprint_url as string
+  const domainScope = Boolean(args.scope_domain)
   if (!id && !content) return errorResult('Provide either id or content')
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const result = await validateKnowledge(root, id, content, blueprintUrl, domainScope, {
     baselinePath: args.baseline_path as string | undefined,
-    inPlace: args.in_place as boolean | undefined,
   })
   return textResult(JSON.stringify(envelope('innfo-validate-knowledge', result), null, 2))
 }
 
 async function handleValidateKnowledgeUrl(args: Record<string, unknown>): Promise<CallToolResult> {
-  const knowledgeUrl = (args.knowledge_url as string) || (args.model_url as string)
+  const knowledgeUrl = args.knowledge_url as string
   if (!knowledgeUrl) return errorResult('Missing required argument: knowledge_url')
-  const blueprintUrl = (args.blueprint_url as string) || (args.template_url as string)
+  const blueprintUrl = args.blueprint_url as string
   const result = await validateKnowledgeUrl(ROOT_DIR, knowledgeUrl, blueprintUrl)
   return textResult(JSON.stringify(envelope('innfo-validate-knowledge-url', result), null, 2))
 }
 
 async function handleApplyChange(args: Record<string, unknown>): Promise<CallToolResult> {
-  const changesetPath = (args.changeset_path as string) || (args.changeset as string)
-  const id = (args.knowledge_id as string) || (args.id as string)
+  const changesetPath = args.changeset as string
+  const id = args.id as string
   const op = args.op as string | undefined
   const opArgs = (args.args as Record<string, unknown>) || {}
 
@@ -1364,7 +1219,7 @@ async function handleApplyChange(args: Record<string, unknown>): Promise<CallToo
     return errorResult('Missing required arguments: id, op, args')
   }
 
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
 
   const open = args.open === undefined ? false : Boolean(args.open)
   const run = () =>
@@ -1389,7 +1244,7 @@ async function handleProposeChangeset(args: Record<string, unknown>): Promise<Ca
       'A review_gate is written by the console reviewer, not proposed by an agent.',
     )
   }
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const open = args.open === undefined ? false : Boolean(args.open)
   const result = await proposeChangeset(root, {
     operations: args.operations,
@@ -1412,7 +1267,7 @@ async function handleInitDomain(args: Record<string, unknown>): Promise<CallTool
 }
 
 async function handleRegenerateConsole(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const model = typeof args.model === 'string' && args.model !== '' ? args.model : undefined
   const open = args.open === undefined ? false : Boolean(args.open)
   const outcome = await regenerateConsole(root, { scope: model ? { model } : 'domain', open })
@@ -1425,22 +1280,22 @@ async function handleRegenerateConsole(args: Record<string, unknown>): Promise<C
 }
 
 async function handleValidateBlueprint(args: Record<string, unknown>): Promise<CallToolResult> {
-  const id = (args.blueprint_id as string) || (args.id as string)
+  const id = args.id as string
   const content = args.content as string | undefined
   const url = args.url as string | undefined
   if (!id && !content) return errorResult('Provide either id or content')
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const result = await validateBlueprint(root, id, content, url)
   return textResult(JSON.stringify(envelope('innfo-validate-blueprint', result), null, 2))
 }
 
 async function handleInitKnowledge(args: Record<string, unknown>): Promise<CallToolResult> {
-  const id = (args.knowledge_id as string) || (args.id as string)
-  const blueprintUrl = (args.blueprint_url as string) || (args.template_url as string)
+  const id = args.id as string
+  const blueprintUrl = args.blueprint_url as string
   const blueprintName = args.blueprint_name as string
   const title = args.title as string | undefined
   const knowledgeVersion = args.knowledge_version as string
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   if (!id || !blueprintUrl || !blueprintName) {
     return errorResult('Missing required arguments: id, blueprint_url, blueprint_name')
   }
@@ -1460,7 +1315,7 @@ async function handleInitKnowledge(args: Record<string, unknown>): Promise<CallT
 }
 
 async function handleListBlueprints(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = resolve((args.domain as string) || (args.root as string) || ROOT_DIR)
+  const root = resolve((args.domain as string) || ROOT_DIR)
   const blueprints = await listBlueprints(root)
   const list = envelopeList('innfo-list-blueprints', 'blueprints', blueprints)
 
@@ -1489,7 +1344,7 @@ async function handleListBlueprints(args: Record<string, unknown>): Promise<Call
 async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<CallToolResult> {
   const blueprintName = args.blueprint_name as string
   if (!blueprintName) return errorResult('Missing required argument: blueprint_name')
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const targetDir = args.target_dir as string | undefined
   try {
     const result = await hydrateBlueprint(root, blueprintName, { targetDir })
@@ -1510,12 +1365,26 @@ async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<Ca
         ),
       )
     }
+    if (err instanceof UnsafePathError) {
+      return errorResult(
+        JSON.stringify(
+          envelope('innfo-hydrate-blueprint', {
+            ok: false,
+            code: err.code,
+            field: err.what,
+            message: err.message,
+          }),
+          null,
+          2,
+        ),
+      )
+    }
     throw err
   }
 }
 
 async function handleSyncDomainManifest(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const dryRun = args.dry_run !== undefined ? Boolean(args.dry_run) : true
   const result = await syncDomainManifest(root, { dry_run: dryRun })
   const payload: Record<string, unknown> = { ...result }
@@ -1523,7 +1392,7 @@ async function handleSyncDomainManifest(args: Record<string, unknown>): Promise<
 }
 
 async function handleCheckDomain(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const report = await checkDomain(root, {
     summaryOnly: Boolean(args.summary_only),
     offline: Boolean(args.offline),
@@ -1533,7 +1402,7 @@ async function handleCheckDomain(args: Record<string, unknown>): Promise<CallToo
 }
 
 async function handleQueryUnits(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const result = await queryUnits(root, String(args.query ?? ''), {
     max_values_chars: args.max_values_chars as number | undefined,
   })
@@ -1541,7 +1410,7 @@ async function handleQueryUnits(args: Record<string, unknown>): Promise<CallTool
 }
 
 async function handleCognitivize(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const path = String(args.path ?? '')
   if (!path) return errorResult('Missing required argument: path')
   const result = await cognitivizeTool(root, path)
@@ -1550,7 +1419,7 @@ async function handleCognitivize(args: Record<string, unknown>): Promise<CallToo
 }
 
 async function handleReadLineage(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   let result
   try {
     result = await readLineageTool(root, {
@@ -1571,11 +1440,11 @@ async function handleReadLineage(args: Record<string, unknown>): Promise<CallToo
 }
 
 async function handleResolveSources(args: Record<string, unknown>): Promise<CallToolResult> {
-  const knowledgeId = (args.knowledge_id as string) || (args.model as string)
+  const knowledgeId = args.knowledge_id as string
   const elementId = args.elementId as string
   if (!knowledgeId || !elementId)
     return errorResult('Missing required arguments: knowledge_id, elementId')
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const results = await resolveSources(root, {
     model: knowledgeId,
     elementId,
@@ -1593,22 +1462,21 @@ async function handleListBlueprintProcedures(
   if (args.path !== undefined) {
     // The scoped listing is bound to the server's domain root, like resolve_effective and explain:
     // the root is what PATH_OUTSIDE_SCOPE is measured against, so a caller cannot choose another.
-    const scoped =
-      args.domain || args.root
-        ? ({
-            ok: false,
-            code: 'INVALID_ARGUMENT',
-            detail:
-              'domain and root cannot be combined with path: the scoped listing is bound to the server domain root',
-          } as const)
-        : await listBlueprintProcedures(ROOT_DIR, { path: args.path as string })
+    const scoped = args.domain
+      ? ({
+          ok: false,
+          code: 'INVALID_ARGUMENT',
+          detail:
+            'domain cannot be combined with path: the scoped listing is bound to the server domain root',
+        } as const)
+      : await listBlueprintProcedures(ROOT_DIR, { path: args.path as string })
     const text = JSON.stringify(envelope('innfo-list-blueprint-procedures', scoped), null, 2)
     return scoped.ok ? textResult(text) : errorResult(text)
   }
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const result = await listBlueprintProcedures(root, {
-    model_path: (args.knowledge_path as string) || (args.model_path as string),
-    model_id: (args.knowledge_id as string) || (args.model_id as string),
+    model_path: args.knowledge_path as string,
+    model_id: args.knowledge_id as string,
     blueprint_name: args.blueprint_name as string,
     version: args.version as string | undefined,
     url: args.url as string | undefined,
@@ -1617,10 +1485,10 @@ async function handleListBlueprintProcedures(
 }
 
 async function handleListBlueprintSkills(args: Record<string, unknown>): Promise<CallToolResult> {
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const result = await listBlueprintSkills(root, {
-    model_path: (args.knowledge_path as string) || (args.model_path as string),
-    model_id: (args.knowledge_id as string) || (args.model_id as string),
+    model_path: args.knowledge_path as string,
+    model_id: args.knowledge_id as string,
     blueprint_name: args.blueprint_name as string,
     version: args.version as string | undefined,
     url: args.url as string | undefined,
@@ -1628,7 +1496,7 @@ async function handleListBlueprintSkills(args: Record<string, unknown>): Promise
   return textResult(JSON.stringify(envelope('innfo-list-blueprint-skills', result), null, 2))
 }
 
-// Both scope tools are bound to the server's domain root: they take no `domain`/`root`
+// Both scope tools are bound to the server's domain root: they take no `domain`
 // override, because the root is what PATH_OUTSIDE_SCOPE is measured against.
 async function handleResolveEffective(args: Record<string, unknown>): Promise<CallToolResult> {
   const result = await resolveEffective(ROOT_DIR, args)
@@ -1648,7 +1516,7 @@ async function runnerResult(
   call: (root: string, args: Record<string, unknown>) => Promise<{ ok: boolean }>,
   args: Record<string, unknown>,
 ): Promise<CallToolResult> {
-  const root = (args.domain as string) || (args.root as string) || ROOT_DIR
+  const root = (args.domain as string) || ROOT_DIR
   const result = await call(root, args)
   const text = JSON.stringify(envelope(kind, result as Record<string, unknown>), null, 2)
   return result.ok ? textResult(text) : errorResult(text)

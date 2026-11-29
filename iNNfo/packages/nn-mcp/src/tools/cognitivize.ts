@@ -2,9 +2,13 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { cognitivize, type RejectReason, type NormalizerAdapter } from '@cognnitive/nn-core'
+import {
+  cognitivize,
+  devCheckoutRoot,
+  type RejectReason,
+  type NormalizerAdapter,
+} from '@cognnitive/nn-core'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
-import { devCheckoutRoot } from './dev-checkout.js'
 
 export type CognitivizeToolResult =
   | { status: 'written' | 'refreshed' | 'unchanged'; sidecar: string; sha256: string }
@@ -33,7 +37,9 @@ export function resolveNormalizer(rootDir: string): NormalizerAdapter | null {
     candidates.push(join(devRoot, 'skills', 'nn-sources', 'scripts', 'lib', 'normalizer.js'))
   }
 
-  candidates.push(join(homedir(), '.agents', 'skills', 'nn-sources', 'scripts', 'lib', 'normalizer.js'))
+  candidates.push(
+    join(homedir(), '.agents', 'skills', 'nn-sources', 'scripts', 'lib', 'normalizer.js'),
+  )
 
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
@@ -68,7 +74,10 @@ export async function cognitivizeTool(
     return { status: 'rejected', path, reason: 'outside-root' }
   }
 
-  const normalizer = 'normalizer' in options ? (options.normalizer ?? undefined) : (resolveNormalizer(rootDir) ?? undefined)
+  const normalizer =
+    'normalizer' in options
+      ? (options.normalizer ?? undefined)
+      : (resolveNormalizer(rootDir) ?? undefined)
   const result = await cognitivize(rootDir, path, { normalizer })
 
   if (result.status === 'requires-normalizer') {

@@ -28,12 +28,12 @@ Model Context Protocol (MCP) server wrapping `@cognnitive/nn-core` for the `cogN
 ### Blueprint Package & Discovery Tools
 
 - **`list_blueprints`**: Scans and lists all Level-2 spec blueprints available across 4 local tiers (workspace package, workspace flat, global cache, installed skills).
-- **`hydrate_blueprint`**: Hydrates (copies) a Level-2 spec blueprint from global or skill stores into the active workspace package directory (`specs/bluepriNNts/<name>/<version>/`) atomically with write-once cache immutability.
+- **`hydrate_blueprint`**: Hydrates (copies) a Level-2 spec blueprint from global or skill stores into the active workspace package directory (`specs/bluepriNNts/<name>/<version>/`) atomically with write-once cache immutability. A `blueprint_name` with a path segment or a `target_dir` outside the domain root is refused with `UNSAFE_PATH`.
 - **`list_blueprint_procedures`**: Discovers procedures defined in a blueprint and its transitively included blueprints up to depth 10, reporting a procedure that loses an `id` clash as `shadowed` (with `shadowed_by`) instead of dropping it.
   - With `path` (a document or scope directory) it lists the procedures visible from that scope, selected and shadowed (model > nearest scope > ... > root `procedures/` > the bluepriNNt package), with slots, fork record and warnings; a path outside any domaiNN returns `NO_DOMAIN_ROOT` with `searched`.
-  - Arguments: `path`, `knowledge_id`, `blueprint_name`, `version`, `url`, `root`.
+  - Arguments: `path`, `knowledge_id`, `blueprint_name`, `version`, `url`, `domain` (not with `path`).
 - **`list_blueprint_skills`**: Discovers agent skills defined in a blueprint and its transitively included blueprints up to depth 10, deduplicating by skill `name`.
-  - Arguments: `knowledge_id`, `blueprint_name`, `version`, `url`, `root`.
+  - Arguments: `knowledge_id`, `blueprint_name`, `version`, `url`, `domain`.
 
 ### Domain Management Tools
 

@@ -75,7 +75,7 @@ export function deriveNameFromUrl(url: string): string {
 }
 
 import { normalizeId } from './list-read.js'
-import { isSafeRelativeId } from './path-guard.js'
+import { assertSafeName, isInsideRoot, isSafeRelativeId, UnsafePathError } from './path-guard.js'
 import { buildNodeDomainIndex, type NodeDomainIndex } from './domain-index.js'
 
 export { normalizeId }
@@ -175,7 +175,11 @@ export async function findKnowledgeFile(
       if (path) return path
     }
     if (sameText.length > 0) {
-      throw new ModelIdError('DUPLICATE_MODEL_ID', id, sameText.map((m) => m.path))
+      throw new ModelIdError(
+        'DUPLICATE_MODEL_ID',
+        id,
+        sameText.map((m) => m.path),
+      )
     }
     // Not a model: look among the documents that discovery does not list.
     const modelPaths = new Set(discovered.map((d) => d.path))
@@ -197,7 +201,11 @@ async function findDocument(
   const includeChanges = /_changes$/i.test(bare)
   await collectDomainFiles(rootDir, rootDir, relPaths, { ...opts, includeChanges })
   const lower = bare.toLowerCase()
-  const strip = (p: string) => p.replace(/\.md$/i, '').replace(/(_NN)+$/i, '').toLowerCase()
+  const strip = (p: string) =>
+    p
+      .replace(/\.md$/i, '')
+      .replace(/(_NN)+$/i, '')
+      .toLowerCase()
   const hits = relPaths.filter((rel) => {
     if (excluded.has(join(rootDir, rel))) return false
     if (!/\.md$/i.test(rel) && rel.toLowerCase() !== lower) return false
@@ -206,13 +214,21 @@ async function findDocument(
     // A blueprint package is addressed by its folder: `.../custom/spec_NN.md` is `custom`.
     if (opts?.includeSpecs && /^spec(_NN)?\.md$/i.test(base)) {
       const folder = rel.split('/').slice(-2, -1)[0]
-      return folder !== undefined && !['specs', 'bluepriNNts'].includes(folder) && folder.toLowerCase() === lower
+      return (
+        folder !== undefined &&
+        !['specs', 'bluepriNNts'].includes(folder) &&
+        folder.toLowerCase() === lower
+      )
     }
     return false
   })
   if (hits.length === 0) return null
   if (hits.length > 1) {
-    throw new ModelIdError('DUPLICATE_MODEL_ID', bare, hits.map((h) => join(rootDir, h)))
+    throw new ModelIdError(
+      'DUPLICATE_MODEL_ID',
+      bare,
+      hits.map((h) => join(rootDir, h)),
+    )
   }
   return join(rootDir, hits[0])
 }
@@ -242,12 +258,11 @@ export async function readParentSpecUrl(
 
 /**
  * Cache options for template/spec resolution: fetched content lands in the OS
- * temp cache by default; `inPlace: true` restores in-tree `specs/` writes.
+ * temp cache unless `cacheDir` names another directory.
  */
 export interface ResolveCacheOptions {
   checkFreshness?: boolean
   cacheDir?: string
-  inPlace?: boolean
 }
 
 /**
@@ -647,11 +662,16 @@ export async function hydrateBlueprint(
     skillsDir?: string
     catalog?: BlueprintCatalog
     catalogPath?: string
-    token?: string
-    repo?: string
-    ref?: string
   },
 ): Promise<HydrateBlueprintResult> {
+  // Both arrive as tool arguments: the name is joined to the target directory and the
+  // directory is created, so neither may point outside the domain root.
+  assertSafeName(templateName, 'blueprint name')
+  if (opts?.targetDir !== undefined) {
+    if (!isInsideRoot(rootDir, opts.targetDir))
+      throw new UnsafePathError('target_dir', opts.targetDir)
+    opts = { ...opts, targetDir: resolve(rootDir, opts.targetDir) }
+  }
   const parsed = parseSpecName(templateName)
   if (parsed.base === 'domainn' && !parsed.version) {
     throw new UnresolvedBlueprintError(templateName, [
@@ -969,18 +989,30 @@ export async function discoverTransitiveAssets(
     // A declaration is its id plus its document: only the same file seen twice (frontmatter entry
     // and on-disk document) is one declaration. The same id at another path is a second definition.
     const packageDocs = new Set<string>()
-    const docKey = (id: string, path: string): string => `${id}\0${path.replaceAll('\\', '/').replace(/^\.\//, '')}`
+    const docKey = (id: string, path: string): string =>
+      `${id}\0${path.replaceAll('\\', '/').replace(/^\.\//, '')}`
     const addProcedure = (proc: TemplateProcedure): void => {
       packageDocs.add(docKey(proc.id, proc.path))
       found.push({
         proc,
-        def: { id: proc.id, scope: proc.source_template ?? ownerName, doc: proc.path, version: null, slots: [] },
+        def: {
+          id: proc.id,
+          scope: proc.source_template ?? ownerName,
+          doc: proc.path,
+          version: null,
+          slots: [],
+        },
       })
     }
 
     if (Array.isArray(fm.procedures)) {
       for (const p of fm.procedures) {
-        if (p && typeof p === 'object' && p.id && !packageDocs.has(docKey(String(p.id), String(p.path ?? '')))) {
+        if (
+          p &&
+          typeof p === 'object' &&
+          p.id &&
+          !packageDocs.has(docKey(String(p.id), String(p.path ?? '')))
+        ) {
           addProcedure({
             id: String(p.id),
             name: String(p.name ?? p.id),
@@ -1174,13 +1206,22 @@ export async function discoverTransitiveAssets(
  * Selected or shadowed for every procedure found, by nn-core `resolveProcedures`: one node per
  * package, the nearest package last. Order and fields of the entries are those of discovery.
  */
-function classifyProcedures(found: Array<{ proc: TemplateProcedure; def: ProcedureDef }>): ListedTemplateProcedure[] {
+function classifyProcedures(
+  found: Array<{ proc: TemplateProcedure; def: ProcedureDef }>,
+): ListedTemplateProcedure[] {
   const byPackage = new Map<string, ProcedureDef[]>()
   for (const { def } of found) byPackage.set(def.scope, [...(byPackage.get(def.scope) ?? []), def])
-  const nodes = [...byPackage.entries()]
-    .reverse()
-    .map(([id, procedures]) => ({ id, kind: 'blueprint', doc: null, isolate: false, values: {}, procedures }))
-  const winners = new Map(resolveProcedures({ floor: null, nodes }).procedures.map((e) => [e.def.id, e.def]))
+  const nodes = [...byPackage.entries()].reverse().map(([id, procedures]) => ({
+    id,
+    kind: 'blueprint',
+    doc: null,
+    isolate: false,
+    values: {},
+    procedures,
+  }))
+  const winners = new Map(
+    resolveProcedures({ floor: null, nodes }).procedures.map((e) => [e.def.id, e.def]),
+  )
   return found.map(({ proc, def }) =>
     winners.get(def.id) === def
       ? { ...proc, status: 'selected' }

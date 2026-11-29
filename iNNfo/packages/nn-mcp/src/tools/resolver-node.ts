@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, mkdir, writeFile, rename, rm, cp } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join, isAbsolute, relative, sep } from 'node:path'
-import { isInsideRoot, isDriveQualified, isDriveContained } from './path-guard.js'
+import { assertSafeName, isInsideRoot, isDriveQualified, isDriveContained } from './path-guard.js'
+import { fetchText } from './safe-fetch.js'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import {
@@ -43,21 +44,16 @@ export type ResolverOptionsWithFreshness = ResolverOptions & {
   /**
    * Explicit cache directory for fetched specs/bluepriNNts. Defaults to
    * {@link defaultCacheDir} (OS temp dir). Reads check it after the
-   * workspace tree; fetch-and-save paths write to it unless `inPlace`.
+   * workspace tree; fetch-and-save paths write to it.
    */
   cacheDir?: string
-  /**
-   * When true, fetched content is written inside `<rootDir>/specs` (legacy
-   * behavior). Default false — the workspace tree stays clean.
-   */
-  inPlace?: boolean
 }
 
 /**
  * Default on-disk location for fetched specs/bluepriNNts (`os.tmpdir()/innfo-specs`,
  * `INNFO_CACHE_DIR` overrides it). Resolver *writes* go here by default so a default
- * run creates no cache artifacts inside the workspace or repository tree. Restored
- * in-tree only via `inPlace: true`. The one definition lives in nn-core, which also
+ * run creates no cache artifacts inside the workspace or repository tree. The one
+ * definition lives in nn-core, which also
  * keeps the changeset index under it.
  */
 export { defaultCacheDir }
@@ -76,7 +72,7 @@ export function isLocalPath(url: string): boolean {
 }
 
 /**
- * Resolve a local `parent_spec.url` / `template_url` to a real file path,
+ * Resolve a local `parent_spec.url` / `blueprint_url` to a real file path,
  * confined to `rootDir`.
  *
  * The url comes from model frontmatter — document content, not a vetted caller
@@ -146,7 +142,8 @@ export function resolveAuthToken(): string | null {
       process.env.COGNNITIVE_CREDENTIALS ?? join(homedir(), '.agents', 'credentials.json')
     const raw = readFileSync(credPath, 'utf-8')
     const parsed = JSON.parse(raw) as { token?: unknown }
-    if (parsed && typeof parsed.token === 'string' && parsed.token.trim()) return parsed.token.trim()
+    if (parsed && typeof parsed.token === 'string' && parsed.token.trim())
+      return parsed.token.trim()
   } catch {
     // No credentials file or unreadable JSON — treated as "no token".
   }
@@ -164,15 +161,7 @@ async function download(
   timeout: number,
   headers?: Record<string, string>,
 ): Promise<string> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeout)
-  try {
-    const resp = await fetch(url, { signal: controller.signal, headers })
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`)
-    return await resp.text()
-  } finally {
-    clearTimeout(timer)
-  }
+  return fetchText(url, { timeoutMs: timeout, headers })
 }
 
 function sha256(content: string): string {
@@ -302,9 +291,14 @@ export async function hydrateBlueprintPackageAtomically(
   opts?: { baseDir?: string },
 ): Promise<string> {
   const pkg: TemplatePackagePayload = typeof payload === 'string' ? { spec: payload } : payload
-  const verSegment = `V_${normalizeVersion(version).replace(/\./g, '-')}`
+  // The name and version come from document frontmatter: neither may climb out of the
+  // bluepriNNts directory it is joined to.
+  const verSegment = assertSafeName(
+    `V_${normalizeVersion(version).replace(/\./g, '-')}`,
+    'blueprint version',
+  )
   const templatesBase = opts?.baseDir ?? join(rootDir, 'specs', 'bluepriNNts')
-  const targetPkgDir = join(templatesBase, base, verSegment)
+  const targetPkgDir = join(templatesBase, assertSafeName(base, 'blueprint name'), verSegment)
 
   // Write-once immutability check
   try {
@@ -328,7 +322,10 @@ export async function hydrateBlueprintPackageAtomically(
   await mkdir(stagingDir, { recursive: true })
 
   if (pkg.sourceDir) {
-    await cp(pkg.sourceDir, stagingDir, { recursive: true, filter: packageCopyFilter(pkg.sourceDir) })
+    await cp(pkg.sourceDir, stagingDir, {
+      recursive: true,
+      filter: packageCopyFilter(pkg.sourceDir),
+    })
   }
   const specFileName = SPEC_FILENAME
   const namedFileName = `${base}_${verSegment}_NN.md`
@@ -442,12 +439,16 @@ export async function fetchBlueprintPackageFromRemote(
         entries = Array.isArray(listing) ? listing : []
       } catch (err) {
         if (opts.strict && (opts.nested || !/HTTP 404/.test(String(err)))) {
-          throw new IncompleteSkillsTreeError(`listing ${dirInRepo}/${name} failed: ${redactToken(String(err), token)}`)
+          throw new IncompleteSkillsTreeError(
+            `listing ${dirInRepo}/${name} failed: ${redactToken(String(err), token)}`,
+          )
         }
         /* v8 ignore start */
         // log + continue: fetchSubdir is best effort — a missing subdirectory is
         // simply absent from the payload.
-        console.warn(`[resolver-node] Failed to list subdir ${dirInRepo}/${name}: ${redactToken(String(err), token)}`)
+        console.warn(
+          `[resolver-node] Failed to list subdir ${dirInRepo}/${name}: ${redactToken(String(err), token)}`,
+        )
         return undefined
         /* v8 ignore stop */
       }
@@ -465,12 +466,16 @@ export async function fetchBlueprintPackageFromRemote(
           out[entry.name] = await download(`${rawBase}/${name}/${entry.name}`, timeout, authHeaders)
         } catch (err) {
           if (opts.strict) {
-            throw new IncompleteSkillsTreeError(`fetching ${name}/${entry.name} failed: ${redactToken(String(err), token)}`)
+            throw new IncompleteSkillsTreeError(
+              `fetching ${name}/${entry.name} failed: ${redactToken(String(err), token)}`,
+            )
           }
           /* v8 ignore start */
           // log + continue: an unfetchable asset is skipped — the package
           // hydrates without it.
-          console.warn(`[resolver-node] Failed to fetch asset ${name}/${entry.name}: ${redactToken(String(err), token)}`)
+          console.warn(
+            `[resolver-node] Failed to fetch asset ${name}/${entry.name}: ${redactToken(String(err), token)}`,
+          )
           /* v8 ignore stop */
         }
       }
@@ -524,8 +529,9 @@ export async function saveSpecOnce(
   filename: string,
   content: string,
 ): Promise<void> {
+  // The file name derives from a frontmatter `parent_spec.name`: one segment, never a path.
+  const path = join(specsDir, assertSafeName(filename, 'spec file name'))
   await mkdir(specsDir, { recursive: true })
-  const path = join(specsDir, filename)
   try {
     await readFile(path, 'utf-8')
     return // already present — leave the existing file as authoritative
@@ -549,12 +555,10 @@ export async function resolveParentChainNode(
   const maxDepth = options.maxDepth ?? MAX_DEPTH_DEFAULT
   const timeout = options.timeout ?? 10000
   const specsDir = join(rootDir, 'specs')
-  // Effective cache dir: `inPlace` restores pure legacy behavior (the temp
-  // cache is neither read nor written — every `cacheDir !== specsDir` guard
-  // below goes quiet); otherwise the OS temp cache (or an explicit
-  // `cacheDir`) takes all fetch-and-save writes while reads still prefer the
-  // workspace tree (vendored specs win over cached fetches).
-  const cacheDir = options.inPlace === true ? specsDir : (options.cacheDir ?? defaultCacheDir())
+  // Effective cache dir: the OS temp cache (or an explicit `cacheDir`) takes all
+  // fetch-and-save writes while reads still prefer the workspace tree (vendored
+  // specs win over cached fetches).
+  const cacheDir = options.cacheDir ?? defaultCacheDir()
   const writeDir = cacheDir
   const blueprintsBaseDir = join(cacheDir, 'bluepriNNts')
   const specs = new Map<string, SpecDocument>()

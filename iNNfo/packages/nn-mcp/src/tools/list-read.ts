@@ -95,17 +95,16 @@ export async function listKnowledge(
   // A misplaced instance is still discoverable (discovery is path-agnostic);
   // it is listed and flagged rather than hidden.
   const misplaced = new Set(
-    index.diagnostics
-      .filter((d) => d.code === 'PLACEMENT_MISMATCH')
-      .flatMap((d) => d.paths),
+    index.diagnostics.filter((d) => d.code === 'PLACEMENT_MISMATCH').flatMap((d) => d.paths),
   )
 
   const wanted =
     options.collection === undefined
       ? index.models
-      : index.collection(options.collection).map((member) => index.byPath(member.path)).filter(
-          (model): model is NonNullable<typeof model> => model !== undefined,
-        )
+      : index
+          .collection(options.collection)
+          .map((member) => index.byPath(member.path))
+          .filter((model): model is NonNullable<typeof model> => model !== undefined)
 
   const models: ListedKnowledgeInfo[] = []
   for (const m of wanted) {
@@ -141,8 +140,8 @@ export async function listKnowledge(
  * `{ max_lines }` (default 150) to cap `rawContent` lines. Slices larger
  * than the cap are truncated with `truncated: true` unless the caller
  * records `{ override_reason }`, which bypasses the cap and echoes the
- * reason in `overrideRecorded`. Omitting all options preserves the legacy
- * behavior (whole model, `truncated: false`). A unit over the cap returned
+ * reason in `overrideRecorded`. Omitting all options returns the whole
+ * model (`truncated: false`). A unit over the cap returned
  * without a slice or override is a caller violation, never a server error.
  */
 export async function readKnowledge(
@@ -153,17 +152,9 @@ export async function readKnowledge(
   const { findKnowledgeFile } = await import('./spec.js')
   const filePath = await findKnowledgeFile(rootDir, id)
   if (!filePath) return null
-  try {
-    const content = await readFile(filePath, 'utf-8')
-    const model = parseKnowledge(content)
-    return applySlice(model, options)
-  } catch (err) {
-    /* v8 ignore start */
-    // propagate: a read/parse failure must surface, not silently return null.
-    console.warn(`[list-read] Failed to read/slice model ${filePath}: ${err}`)
-    return null
-    /* v8 ignore stop */
-  }
+  // A read or parse failure surfaces: null means only that no document has this id.
+  const content = await readFile(filePath, 'utf-8')
+  return applySlice(parseKnowledge(content), options)
 }
 
 /**
@@ -171,7 +162,10 @@ export async function readKnowledge(
  * Extracts the requested concept/element section from `rawContent`,
  * filters `elements` to the slice, and enforces the line cap.
  */
-export function applySlice(model: ParsedKnowledge, options?: ReadKnowledgeSliceOptions): SlicedModel {
+export function applySlice(
+  model: ParsedKnowledge,
+  options?: ReadKnowledgeSliceOptions,
+): SlicedModel {
   const sliced = model as SlicedModel
   const concept = options?.concept?.trim() || undefined
   const element = options?.element?.trim() || undefined

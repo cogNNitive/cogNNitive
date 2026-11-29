@@ -609,6 +609,9 @@ async function evidenceShas(
     if (lower === 'decision' || lower === 'unknown') return undefined
     const modelFile = modelFiles.get(item)
     const filePath = evidencePath(item) ?? item
+    // An evidence path is changeset text: a file outside the domain is never read or hashed.
+    if (!modelFile && (!isSafeRelativeId(filePath) || !isInsideRoot(rootDir, filePath)))
+      return undefined
     try {
       const bytes = await readFile(modelFile ?? join(rootDir, filePath))
       shas.push(createHash('sha256').update(bytes).digest('hex'))
@@ -1060,6 +1063,8 @@ export async function executeChangesetApply(
       removed?: boolean
       /** `write_policy` of the bluepriNNt frontmatter, cached with `schema`. */
       blueprintWritePolicy?: unknown
+      /** Why the bluepriNNt the model declares did not resolve; its write policy is unknown. */
+      blueprintUnresolved?: string
       /** The domaiNN scope chain of the model (write-policy cascade), cached per model. */
       writeScopes?: ScopeNode[]
     }
@@ -1959,6 +1964,12 @@ export async function executeChangesetApply(
       removePlans.set(change.id, { changeId: change.id, id, path })
     }
 
+    /** Whether a model names a bluepriNNt to resolve (a name and a url, as resolution needs). */
+    const declaresBlueprint = (model: ParsedKnowledge): boolean => {
+      const parent = model.frontmatter.parent_spec
+      return Boolean(parent?.name && parent?.url)
+    }
+
     /** Resolve (once per model) the bluepriNNt schema a model conforms to. */
     const schemaFor = async (entry: LoadedModelEntry): Promise<BlueprintSchema | undefined> => {
       if (entry.schema === undefined) {
@@ -1970,8 +1981,13 @@ export async function executeChangesetApply(
             : null
           const blueprintFm = schemaBlueprint?.frontmatter as Record<string, unknown> | undefined
           entry.blueprintWritePolicy = blueprintFm?.[WRITE_POLICY_KEY]
-        } catch {
+          if (!schemaBlueprint && declaresBlueprint(entry.model))
+            entry.blueprintUnresolved = 'the declared bluepriNNt did not resolve'
+        } catch (err) {
           entry.schema = null
+          // A declared bluepriNNt that does not resolve may restrict writes: fail closed.
+          if (declaresBlueprint(entry.model))
+            entry.blueprintUnresolved = err instanceof Error ? err.message : String(err)
         }
       }
       return entry.schema ?? undefined
@@ -2000,10 +2016,19 @@ export async function executeChangesetApply(
       concepts: string[]
       schema: BlueprintSchema | undefined
       blueprintPolicy: unknown
+      /** Set when the model's declared bluepriNNt did not resolve. */
+      blueprintUnresolved?: string
       scopes: WriteScopes
       modelSlug: string
     }) => {
       const { change, schema, scopes, modelSlug } = args
+      if (args.blueprintUnresolved !== undefined) {
+        return rejectPhase1(
+          'WRITE_POLICY_UNRESOLVED',
+          change.target,
+          `change "${change.id}": the bluepriNNt of model "${modelSlug}" could not be resolved (${args.blueprintUnresolved}), so its write policy cannot be resolved`,
+        )
+      }
       if (!scopes.ok) {
         return rejectPhase1(
           'WRITE_POLICY_UNRESOLVED',
@@ -2584,6 +2609,7 @@ export async function executeChangesetApply(
               : conceptsIn(entry.model),
           schema: await schemaFor(entry),
           blueprintPolicy: entry.blueprintWritePolicy,
+          blueprintUnresolved: entry.blueprintUnresolved,
           scopes: writeScopesFor(entry),
           modelSlug: entry.modelSlug,
         })
@@ -2815,6 +2841,7 @@ export async function executeChangesetApply(
           concepts: conceptName ? [conceptName] : [],
           schema: policySchema,
           blueprintPolicy: entry.blueprintWritePolicy,
+          blueprintUnresolved: entry.blueprintUnresolved,
           scopes: writeScopesFor(entry),
           modelSlug: entry.modelSlug,
         })

@@ -5,7 +5,12 @@ import { normalizeId } from './spec.js'
 import { isSafeRelativeId } from './path-guard.js'
 import { applyChange } from './apply-change.js'
 import { writeProposedChangeset } from './propose-changeset.js'
-import { applyWithConsole, type ConsoleOutcome, type NextSteps, type RegenerateOptions } from './console-regeneration.js'
+import {
+  applyWithConsole,
+  type ConsoleOutcome,
+  type NextSteps,
+  type RegenerateOptions,
+} from './console-regeneration.js'
 
 /**
  * `init_knowledge` is a thin wrapper over the changeset path: it builds a one-change
@@ -15,7 +20,6 @@ import { applyWithConsole, type ConsoleOutcome, type NextSteps, type RegenerateO
  */
 
 export interface InitKnowledgeArgs {
-  template_url?: string
   blueprint_url?: string
   blueprint_name?: string
   title?: string
@@ -74,19 +78,25 @@ export async function initKnowledge(
     ])
   }
   // The canonical id carries the bluepriNNt suffix and no version token; the caller's id is only input.
-  const cleanId = args.blueprint_name ? canonicalModelId(normalizeId(id), args.blueprint_name) : normalizeId(id)
+  const cleanId = args.blueprint_name
+    ? canonicalModelId(normalizeId(id), args.blueprint_name)
+    : normalizeId(id)
   const change: ChangeItem = {
     id: 'c-01',
     op: 'add_model',
     target: cleanId,
     blueprint_name: args.blueprint_name || '',
-    blueprint_url: args.blueprint_url || args.template_url || '',
+    blueprint_url: args.blueprint_url || '',
     ...(args.title ? { name: args.title } : {}),
     ...(args.knowledge_version ? { knowledge_version: args.knowledge_version } : {}),
   }
   if (!change.blueprint_name || !change.blueprint_url) {
     return failure([
-      { path: 'blueprint', code: 'INVALID_OPERATION', message: 'init_knowledge requires blueprint_name and blueprint_url' },
+      {
+        path: 'blueprint',
+        code: 'INVALID_OPERATION',
+        message: 'init_knowledge requires blueprint_name and blueprint_url',
+      },
     ])
   }
 
@@ -113,7 +123,9 @@ export async function initKnowledge(
     if (payload.status === 'rejected') await rm(written.absolutePath, { force: true })
     return failure(
       payload.errors ?? [{ path: cleanId, message: 'The add_model change was not applied' }],
-      payload.status === 'rejected' ? { status: payload.status } : { status: payload.status, changeset: written.path },
+      payload.status === 'rejected'
+        ? { status: payload.status }
+        : { status: payload.status, changeset: written.path },
     )
   }
 

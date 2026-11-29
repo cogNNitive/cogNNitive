@@ -3,6 +3,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { basename, dirname, join, relative } from 'node:path'
 import { isInsideRoot } from './path-guard.js'
+import { FetchRefusedError, fetchText } from './safe-fetch.js'
+
+/** How long `validate_knowledge_url` waits for the model URL. */
+const URL_FETCH_TIMEOUT_MS = 15_000
 import {
   parseKnowledge,
   validateDocument,
@@ -733,7 +737,6 @@ export async function validateKnowledge(
     checkFreshness?: boolean
     baselinePath?: string
     cacheDir?: string
-    inPlace?: boolean
     /**
      * A domain index the caller built for `rootDir` in the same tool call, after any
      * blueprint hydration (`check_domain` passes one for every model). Never a cross-call cache.
@@ -754,7 +757,7 @@ export async function validateKnowledge(
   let model: ParsedKnowledge
 
   // One domain index per call. The id lookups share one; the workspace pass builds its own
-  // after schema resolution, which may hydrate a bluepriNNt package (`inPlace`) whose declared
+  // after schema resolution, which may hydrate a bluepriNNt package whose declared
   // storage changes the index. A caller-supplied index serves both.
   let lookupIndex = options.index
   const lookup = async () => (lookupIndex ??= await buildNodeDomainIndex(rootDir))
@@ -834,7 +837,6 @@ export async function validateKnowledge(
       const resolved = await resolveBlueprintWithCache(rootDir, parentRef.url, parentRef.name, {
         checkFreshness,
         cacheDir: options.cacheDir,
-        inPlace: options.inPlace,
       })
       template = resolved.template
       resolveInclude = resolved.resolveInclude
@@ -846,7 +848,7 @@ export async function validateKnowledge(
         rootDir,
         templateUrl,
         deriveNameFromUrl(templateUrl),
-        { checkFreshness, cacheDir: options.cacheDir, inPlace: options.inPlace },
+        { checkFreshness, cacheDir: options.cacheDir },
       )
       template = resolved.template
       resolveInclude = resolved.resolveInclude
@@ -1123,7 +1125,7 @@ export async function validateKnowledge(
 
 /**
  * Validate a model fetched from a URL without writing to disk.
- * Accepts a model URL and optional template_url. Fetches the model content,
+ * Accepts a model URL and optional blueprint_url. Fetches the model content,
  * then delegates to validateKnowledge (content mode).
  */
 export async function validateKnowledgeUrl(
@@ -1137,25 +1139,23 @@ export async function validateKnowledgeUrl(
 }> {
   let content: string
   try {
-    const response = await fetch(modelUrl)
-    if (!response.ok) {
-      return {
-        valid: false,
-        errors: [
-          {
-            path: '',
-            message: `Failed to fetch model URL: ${response.status} ${response.statusText}`,
-            severity: 'error',
-          },
-        ],
-        warnings: [],
-      }
-    }
-    content = await response.text()
+    content = await fetchText(modelUrl, { timeoutMs: URL_FETCH_TIMEOUT_MS })
   } catch (err) {
+    const refused = err instanceof FetchRefusedError
     return {
       valid: false,
-      errors: [{ path: '', message: `Model URL unreachable: ${err}`, severity: 'error' }],
+      errors: [
+        {
+          path: '',
+          message: refused
+            ? `Model URL refused: ${err.message}`
+            : /^HTTP \d/.test((err as Error).message)
+              ? `Failed to fetch model URL: ${(err as Error).message.replace(/^HTTP (\d+): /, '$1 ')}`
+              : `Model URL unreachable: ${err}`,
+          severity: 'error',
+          ...(refused ? { code: err.code } : {}),
+        },
+      ],
       warnings: [],
     }
   }
