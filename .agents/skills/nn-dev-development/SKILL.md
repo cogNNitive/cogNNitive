@@ -1,6 +1,6 @@
 ---
 name: nn-dev-development
-version: "3.2.0"
+version: "3.3.0"
 description: Internal developer skill for cogNNitive maintainers. The whole development and release process for a single maintainer driving several AI agents - session worktrees cut from main, collision checks against open PRs and live dirty worktrees, the light/heavy lane, PRs to main, and release by merging (CI tags and publishes). Trigger: any development session, session start, branch decision, worktree, parallel sessions, release, version bump, UI feedback loop.
 ---
 
@@ -83,6 +83,13 @@ node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirt
      `git status` merely said `687 dirty`. It is tracked content, so the repair is
      `git checkout -- <path>` and nothing is really lost — but the checkout is unusable
      until you do it.
+   - **A session sitting in the primary cannot edit at all.** `.opencode/plugins/primary-readonly`
+     applies `edit: deny` plus the destructive shell rules when the session's directory is
+     the canonical checkout, using `ctx.location.project.canonical` — the one signal a
+     permission rule in `opencode.jsonc` cannot see, because `edit` resources are
+     location-relative. The decision is `scripts/lib/primary-checkout-policy.mjs`; open a
+     worktree instead of fighting it. `COGNNITIVE_PRIMARY_READONLY=off` in the server
+     environment is the escape for a deliberate recovery session.
   - **`nn-session status` asks git which checkout is primary** (`git worktree list` lists
     the main worktree first), so it reports the truth from any worktree. Do not derive it
     from where `scripts/nn-session.mjs` itself lives: every session worktree has its own
