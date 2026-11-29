@@ -44,13 +44,6 @@ agent-bootstrap:
       ref: "main"
       commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
       description: Environment readiness gate (Tier 1/Tier 2/Tier 3) and canonical skill-location reference.
-    - name: nn-site-generator
-      repo: cogNNitive/cogNNitive-web
-      path: skills/nn-site-generator
-      version: "V_0-3-0"
-      ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-      description: Create or edit websites, add analytics, add contact forms, and apply the cogNNitive visual design presets — palettes, typography, spacing.
     - name: nn-skills-lifecycle
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-skills-lifecycle

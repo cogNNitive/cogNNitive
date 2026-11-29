@@ -477,17 +477,6 @@ tags:: [docs, skills, upgrade, migration]
 
 Consent-gated migration of a domaiNN to the latest bluepriNNts.
 
-## NN Page: nn-site-generator
-slug:: nn-site-generator
-title:: nn-site-generator
-source:: content/skills/nn-site-generator.md
-route:: content/skills/nn-site-generator.md
-order:: 60
-parent:: [[Canonical Skills]]
-tags:: [docs, skills, site-generator, web]
-
-Website creation, analytics, and contact forms.
-
 ## NN Page: nn-skills-lifecycle
 slug:: nn-skills-lifecycle
 title:: nn-skills-lifecycle
