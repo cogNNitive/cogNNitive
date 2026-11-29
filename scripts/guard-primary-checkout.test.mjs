@@ -145,3 +145,35 @@ test('the CLI steps aside with GITHUB_ACTIONS, through the real process', () => 
   assert.strictEqual(ci.status, 0)
   assert.doesNotMatch(ci.stderr, /BLOCKED/)
 })
+
+// A git hook only covers git operations. Running a dev command that mutates the tree in
+// the primary had no enforcement under OpenCode at all, and on 2026-11-29 that emptied
+// `iNNfo/packages/nn-core` and `iNNfo/packages/nn-mcp` while three sessions were live.
+// These two runners now ask the same guard before doing any work.
+function localEnv() {
+  const env = { ...process.env }
+  delete env.GITHUB_ACTIONS
+  return env
+}
+
+test('verify.js refuses to run in the primary checkout', () => {
+  const result = spawnSync(process.execPath, [path.join(SCRIPT_DIR, 'verify.js')], {
+    cwd: primaryCheckout(),
+    encoding: 'utf8',
+    env: localEnv(),
+  })
+
+  assert.strictEqual(result.status, 1)
+  assert.match(result.stderr, /BLOCKED: verify in the primary checkout/)
+})
+
+test('regen.js refuses to run in the primary checkout', () => {
+  const result = spawnSync(process.execPath, [path.join(SCRIPT_DIR, 'regen.js')], {
+    cwd: primaryCheckout(),
+    encoding: 'utf8',
+    env: localEnv(),
+  })
+
+  assert.strictEqual(result.status, 1)
+  assert.match(result.stderr, /BLOCKED: regen in the primary checkout/)
+})

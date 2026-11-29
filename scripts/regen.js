@@ -35,6 +35,18 @@ const { checkRegen, parseRegenMode } = require('./lib/regen-gate.js');
 const { withoutStamps, FIXTURE_DOMAIN, CONSOLE_FILE } = require('./lib/console-fixture-freshness.js');
 
 const repoRoot = path.join(__dirname, '..');
+
+// The primary checkout is read-only: regen rewrites every committed derived artifact in
+// every mode, `--check` included, because the check half runs the same generators to
+// compare their output. The guard is harness-independent, so the rule holds under
+// OpenCode as well; GitHub Actions steps aside inside it.
+const guardRun = spawnSync(
+  process.execPath,
+  [path.join(__dirname, 'guard-primary-checkout.mjs'), 'regen'],
+  { stdio: 'inherit' },
+);
+if (guardRun.status !== 0) process.exit(1);
+
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const mode = parseRegenMode(process.argv.slice(2));
 const isCheck = mode === 'check';

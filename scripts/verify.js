@@ -800,6 +800,19 @@ function runDocsFactsCheck(argv) {
 }
 
 if (require.main === module) {
+  // The primary checkout is read-only (integration and release only), and this runner
+  // builds and rewrites the tree. The guard lives below every harness, so the rule holds
+  // under OpenCode too, which reads neither PreToolUse hook config. GitHub Actions steps
+  // aside inside the guard: a CI runner's only checkout IS a primary checkout.
+  try {
+    execFileSync(
+      process.execPath,
+      [path.join(__dirname, 'guard-primary-checkout.mjs'), 'verify'],
+      { stdio: 'inherit' },
+    );
+  } catch {
+    process.exit(1);
+  }
   if (process.argv.includes('--check-docs-facts-drift')) {
     process.exit(runDocsFactsCheck(process.argv.slice(2)));
   }
