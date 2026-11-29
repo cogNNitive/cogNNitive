@@ -630,6 +630,18 @@ function buildSteps(repoRoot, options = {}) {
       args: ['scripts/regen.js', '--check', '--tolerant'],
     });
   }
+  // 5d. Workflow reachability: a gate can be correct and unreachable. On 2026-11-29 the
+  //     release lane's `allow_major` input existed and `plan-auto-tags.js` honoured it, but
+  //     `auto-tag.if` was push-only, so a manual dispatch never reached the plan. Every unit
+  //     test was green. This step reads the workflow and fails on that shape.
+  steps.push({
+    id: 'workflow-reachability',
+    desc: 'Workflow Reachability Guard',
+    run: inline(() => {
+      const { checkWorkflowReachability } = require('./check-workflow-reachability.mjs');
+      return checkWorkflowReachability(repoRoot);
+    }),
+  });
   // 5c. Distributed skills are self-contained: referenced `node scripts/<file>` exists in the skill folder.
   steps.push({
     id: 'skill-script-refs',
