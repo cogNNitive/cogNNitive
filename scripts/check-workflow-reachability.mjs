@@ -171,7 +171,10 @@ export function checkWorkflowReachability(repoRoot) {
       // R4: `regen` runs on a `verify` that failed for derived-artifact drift alone. A job
       // that waits for `regen` and does not also require `verify` success would go ahead on a
       // red `main` — a release or a docs publish off the back of a repair, not a gate.
-      if (needsOf(block).includes('regen') && !/needs\.verify\.result\s*==\s*'success'/.test(jobIf)) {
+      if (
+        needsOf(block).includes('regen') &&
+        !/needs\.verify\.result\s*==\s*'success'/.test(jobIf)
+      ) {
         errors.push(
           `${file}: job \`${name}\` depends on \`regen\`, which may run on a red derived-artifact-only \`verify\`, ` +
             "and its `if:` does not require `needs.verify.result == 'success'`, so it could proceed on a main the gate rejected",

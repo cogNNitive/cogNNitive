@@ -89,7 +89,10 @@ test('admitting dispatch without always() is still unreachable through the skipp
       "    if: github.ref == 'refs/heads/main' && github.event_name == 'push'",
     ]),
     'auto-tag',
-    ['    if: >-', "      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')"],
+    [
+      '    if: >-',
+      "      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+    ],
   )
   assert.notEqual(patched, original, 'the fixture must actually strip always()')
   const res = guardOn(patched)
