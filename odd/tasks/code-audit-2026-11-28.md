@@ -23,7 +23,7 @@ Objective: implement the batched plan that came out of the 2026-11-28 full code 
 
 - [x] T1 S1,S14 (scripts part), dead scripts: delegated (parallel unit). PR #1033, merged c8d06d02
 - [x] T2 S3,S7,S12 (nn-core): delegated (parallel unit). PR #1036, merged 2da48c06
-- [ ] T3 S6,S8,S9,S10 (mcp),S11,S12 (nn-mcp): delegated (parallel unit). PR #1040, open, head 65a2ea96 + this tracker commit
+- [x] T3 S6,S8,S9,S10 (mcp),S11,S12 (nn-mcp): delegated (parallel unit). PR #1040, merged bfbc4b19
 - [x] T4 S4,S12 (skills-commands, preflight state): delegated (parallel unit, kept small to land early). PR #1034, merged 2ca69d0b
 - [x] T5 S2,S5,S10 (webImport),S12 (nn-sources): delegated (parallel unit). PR #1032, merged d5902f0b
 - [x] T6 S13: inline. PR #1035, merged 235675bd
@@ -68,3 +68,4 @@ Objective: implement the batched plan that came out of the 2026-11-28 full code 
   - preflight's `.cogNNitive/mcp-bundle.js` fallback (nothing writes it; `skill-locations.md` names a missing `update-mcp.js`).
   - `freshness.js` / `check-integrity.js` / `stage-mcp-bundle.mjs` (wired by package.json scripts).
   - the `apply-change.ts` split (only at the rollback seam) and canonical-JSON / walker consolidation.
+- L9 2026-11-29 Orchestrator close-out. All six units are landed: #1032 `d5902f0b`, #1033 `c8d06d02`, #1034 `2ca69d0b`, #1035 `235675bd`, #1036 `2da48c06`, #1040 `bfbc4b19`. Verified against `origin/main` rather than the PR text: S6 (`OPTION_WORD` / `SHELL_SAFE` refusal in `procedure-record.ts`), S8 (`RUN_BUSY` claim in `server.ts`), S9 + S11 (`WRITE_POLICY_UNRESOLVED` in `apply-change.ts`), S10 (`safe-fetch.ts`: scheme refusal, link-local and metadata refusal, redirect cap, 5 MB body cap, 15 s timeout), and the S12 delta spec (`openspec/changes/mcp-single-param-names`) are all present. T3 was still unticked in the tracker purely because the tracker commit predated its own merge; corrected here. Residual items stay as listed in L8 and are explicitly not part of this audit. One environment follow-up found while re-running the suite is filed as #1042.
