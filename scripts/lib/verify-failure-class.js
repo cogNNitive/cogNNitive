@@ -33,11 +33,12 @@ const SENTINEL = 'verify:failure-class='
 /** The file the CI job reads; lives beside the per-step logs `verify` already writes. */
 const CLASS_FILE = 'failure-class.txt'
 
-const FAILURE_CLASS = {
-  none: 'none',
-  drift: 'derived-artifact-drift',
-  other: 'other',
-}
+const FAILURE_CLASS =
+  /** @type {{ none: 'none', drift: 'derived-artifact-drift', other: 'other' }} */ ({
+    none: 'none',
+    drift: 'derived-artifact-drift',
+    other: 'other',
+  })
 
 /**
  * Classifies a finished run from the steps that failed.

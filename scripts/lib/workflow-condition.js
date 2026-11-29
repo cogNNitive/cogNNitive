@@ -68,10 +68,11 @@ function tokenize(text) {
  * @returns {unknown} undefined when any segment is missing.
  */
 function resolvePath(path, context) {
+  /** @type {unknown} */
   let current = context
   for (const segment of path) {
     if (current === null || current === undefined || typeof current !== 'object') return undefined
-    current = current[segment]
+    current = /** @type {Record<string, unknown>} */ (current)[segment]
   }
   return current
 }
@@ -83,7 +84,7 @@ function resolvePath(path, context) {
  * condition assumes unless the test says otherwise.
  *
  * @param {string} name
- * @param {{ functions?: Record<string, () => boolean> }} context
+ * @param {{ functions?: Record<string, () => boolean>, success?: boolean }} context
  * @returns {boolean}
  */
 function callFunction(name, context) {

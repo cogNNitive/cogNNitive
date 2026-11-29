@@ -34,16 +34,47 @@ function guardOn(text) {
   return res
 }
 
+/**
+ * Replaces one job's `if:` and leaves every other job alone.
+ *
+ * The first two fixtures used to patch the first `always() &&` in the file. That worked
+ * only while `auto-tag` owned the only such condition: once `regen` gained `always()` for
+ * the derived-artifact-drift repair, the pattern rewrote `regen` and swallowed the jobs in
+ * between, and the failures it produced named the wrong job. Anchor on the job name.
+ *
+ * @param {string} text
+ * @param {string} job
+ * @param {string[]} conditionLines - the replacement lines, already indented.
+ * @returns {string}
+ */
+function patchJobIf(text, job, conditionLines) {
+  const lines = text.split('\n')
+  const start = lines.indexOf(`  ${job}:`)
+  assert.notEqual(start, -1, `job ${job} not found in the workflow`)
+  let ifIndex = -1
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^ {2}\S/.test(lines[i])) break // next job
+    if (/^ {4}if:/.test(lines[i])) {
+      ifIndex = i
+      break
+    }
+  }
+  assert.notEqual(ifIndex, -1, `job ${job} has no if:`)
+  let end = ifIndex + 1
+  while (end < lines.length && !/^ {4}\S/.test(lines[end]) && !/^ {2}\S/.test(lines[end])) end += 1
+  lines.splice(ifIndex, end - ifIndex, ...conditionLines)
+  return lines.join('\n')
+}
+
 test('the live workflow has every dispatch input reachable', () => {
   const res = checkWorkflowReachability(repoRoot)
   assert.equal(res.ok, true, res.lines.join('\n'))
 })
 
 test('a push-only auto-tag is reported as unreachable, which is the #1049 regression', () => {
-  const patched = original.replace(
-    /if: >-\s*\n\s*always\(\) &&[\s\S]*?needs\.regen\.outputs\.pending != 'true'/,
-    "if: github.ref == 'refs/heads/main' && github.event_name == 'push'",
-  )
+  const patched = patchJobIf(original, 'auto-tag', [
+    "    if: github.ref == 'refs/heads/main' && github.event_name == 'push'",
+  ])
   assert.notEqual(patched, original, 'the fixture must actually change the guard')
   const res = guardOn(patched)
   assert.equal(res.ok, false)
@@ -51,7 +82,15 @@ test('a push-only auto-tag is reported as unreachable, which is the #1049 regres
 })
 
 test('admitting dispatch without always() is still unreachable through the skipped need', () => {
-  const patched = original.replace(/if: >-\s*\n\s*always\(\) &&/, 'if: >-\n      ')
+  // The second layer of the 2026-11-29 incident: `regen` cannot start on a dispatch, and a
+  // dependant that names the event without `always()` inherits the skip.
+  const patched = patchJobIf(
+    patchJobIf(original, 'regen', [
+      "    if: github.ref == 'refs/heads/main' && github.event_name == 'push'",
+    ]),
+    'auto-tag',
+    ['    if: >-', "      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')"],
+  )
   assert.notEqual(patched, original, 'the fixture must actually strip always()')
   const res = guardOn(patched)
   assert.equal(res.ok, false)
