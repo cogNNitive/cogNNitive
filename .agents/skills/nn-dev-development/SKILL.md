@@ -1,7 +1,7 @@
 ---
 name: nn-dev-development
-version: "3.0.0"
-description: Internal developer skill for cogNNitive maintainers. The whole development and release process for a single maintainer driving several AI agents - session worktrees cut from main, collision checks against open PRs, the light/heavy lane, PRs to main, and release by merging (CI tags and publishes). Trigger: any development session, session start, branch decision, worktree, parallel sessions, release, version bump, UI feedback loop.
+version: "3.1.0"
+description: Internal developer skill for cogNNitive maintainers. The whole development and release process for a single maintainer driving several AI agents - session worktrees cut from main, collision checks against open PRs and live dirty worktrees, the light/heavy lane, PRs to main, and release by merging (CI tags and publishes). Trigger: any development session, session start, branch decision, worktree, parallel sessions, release, version bump, UI feedback loop.
 ---
 
 # nn-dev-development
@@ -134,28 +134,51 @@ node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirt
   all: a PR whose commits land through another branch is marked **merged** automatically, so
   nothing is closed by hand (#874 landed through #876 that way).
 
-## 1a. Before the first write: read the open PRs
+## 1a. Before the first write: who else is on these files
 
 A worktree isolates files, not decisions. What you are about to touch may be in a branch
-that is open right now, and the only source of truth for that is the open PRs themselves:
+that is open right now, in a worktree that has committed nothing yet, or in a PR that
+merged an hour ago, and all three cost you the same conflict. Ask in this order, because
+the second command cannot see what the first one can:
 
 ```powershell
-gh pr list --state open --json number,headRefName,files > temp/prs.json
-node scripts/pr-overlap.mjs --prs temp/prs.json        # this branch vs every other open PR
+cmd /c "gh pr list --state open --json number,headRefName,files > temp\prs.json"
+node scripts/nn-session.mjs status --prs temp/prs.json   # every worktree: dirty, last write, its PR
+node scripts/pr-overlap.mjs --prs temp/prs.json          # this branch vs every other open PR
 ```
 
-- **Exit 0, `MECHANICAL`:** the shared paths are generated or metadata (`catalog.json`,
-  `*.bundle.js`, the console export, `package.json`, the lock). Nobody is stepping on a
-  decision: land in either order and `npm run regen` after the rebase. Do not open a
-  conversation about it.
-- **Exit 1, `BLOCKING`:** another live branch edits the same hand-written file. Land one
-  of them first, or add your work to that branch instead of opening a second PR. Two PRs
-  on `canonical-registry.ts` is two people rewriting one decision.
-- **Exit 2:** the PR list could not be read, so nothing was verified. Not the same as
-  clean. Fix the command, not the conclusion.
+- **`status` first: it is the only one of the two that sees a neighbour with no PR.** A
+  worktree holding uncommitted changes to the file you are about to edit prints
+  `N dirty · last write <age>`, and that is a live owner even when it has published
+  nothing. Read the whole column before you touch a hot file.
+- **`pr-overlap` answers a narrower question than it appears to.** It compares against
+  **open** PRs only. A worktree with no commits yet, and a PR that merged this morning,
+  are both invisible to it, while its `no other open PR: nothing can collide` reads like a
+  verdict on everything. Treat `exit 0` as "nothing **published and still open** collides",
+  never as "nothing collides". Observed 2026-11-29, twice inside twenty minutes: two
+  worktrees held the same `SKILL.md` — one dirty with no PR, one merged four minutes
+  earlier — and both produced a false clean. The second reached an open PR before the
+  collision surfaced.
+- **The PowerShell redirect is a real trap, not a style note.** `>` writes UTF-16,
+  `pr-overlap` rejects it with `Unexpected token`, and it exits 2 correctly. Use the
+  `cmd /c` form above; when the script reports exit 2, fix the command, never the
+  conclusion.
+- **Exit codes.** `0` (`MECHANICAL`): the shared paths are generated or metadata
+  (`catalog.json`, `*.bundle.js`, the console export, `package.json`, the lock) — land in
+  either order and `npm run regen` after the rebase; do not open a conversation about it.
+  `1` (`BLOCKING`): another live branch edits the same hand-written file — land one of them
+  first, or add your work to that branch instead of opening a second PR; two PRs on
+  `canonical-registry.ts` is two people rewriting one decision. `2`: the PR list could not
+  be read, so nothing was verified, which is not the same as clean.
 
-Run it again before you push and before you ask for a merge: the answer changes as other
-branches land. On `session/*` the pre-push hook is a fast path, so this one is on you.
+Run all three again before you push and before you ask for a merge: the answer changes as
+other branches land, and on `session/*` the pre-push hook is a fast path, so this is yours
+to run.
+
+**A conflicting PR receives no CI run at all.** GitHub cannot build the test merge commit,
+so no `pull_request` run is created: nothing is red, only absent (§1). A `DIRTY` /
+`CONFLICTING` PR whose checks read "no checks reported on the branch" is that failure, not
+a queue position and not a GitHub outage.
 
 **A hot hand-written file is serial by construction.** Console sources, the TestLab
 sources, `canonical-registry.ts`, `server.ts`, `apply-change.ts`: one session at a time.
