@@ -101,8 +101,8 @@ function commitChange(root, message) {
  * just points the guard at the real, unmodified ones while checking the
  * disposable fixture repo.
  */
-function checkFixture(root, ref) {
-  return checkDocsFactsDriftAtRef(root, ref, { scriptsDir: SCRIPTS_DIR });
+function checkFixture(root, ref, extraDeps) {
+  return checkDocsFactsDriftAtRef(root, ref, { scriptsDir: SCRIPTS_DIR, ...extraDeps });
 }
 
 function main() {
@@ -180,6 +180,40 @@ function main() {
       );
       console.log('✔ Uncommitted working-tree drift is ignored — the guard only ever reads HEAD');
     } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  // 5. `NN_PR_DERIVED_IN_WORKSPACE` is the caller's decision, not an ambient one.
+  //    CI exports it for feature PRs so the generators compare against the tree the PR
+  //    actually ships. A caller that passes an explicit ref — including this suite, which
+  //    runs in the same process as the job — must still read that ref: otherwise a
+  //    HEAD-scoped guarantee silently becomes a working-tree check.
+  {
+    const root = buildFixtureRepo();
+    const previous = process.env.NN_PR_DERIVED_IN_WORKSPACE;
+    try {
+      const skillPath = path.join(root, 'skills', 'nn-innfo', 'SKILL.md');
+      fs.writeFileSync(skillPath, fs.readFileSync(skillPath, 'utf-8').replace('**2** tools', '**99** tools'), 'utf-8');
+
+      process.env.NN_PR_DERIVED_IN_WORKSPACE = '1';
+      const scoped = checkFixture(root, 'HEAD');
+      assert.strictEqual(
+        scoped.ok,
+        true,
+        `an explicit ref must ignore NN_PR_DERIVED_IN_WORKSPACE: ${JSON.stringify(scoped.failures)}`,
+      );
+
+      const workspace = checkFixture(root, 'HEAD', { workspace: true });
+      assert.strictEqual(
+        workspace.ok,
+        false,
+        'workspace: true must compare against the dirty tree and catch the drift',
+      );
+      console.log('✔ An explicit ref ignores NN_PR_DERIVED_IN_WORKSPACE; workspace: true opts in');
+    } finally {
+      if (previous === undefined) delete process.env.NN_PR_DERIVED_IN_WORKSPACE;
+      else process.env.NN_PR_DERIVED_IN_WORKSPACE = previous;
       fs.rmSync(root, { recursive: true, force: true });
     }
   }

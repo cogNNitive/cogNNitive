@@ -35,7 +35,7 @@ const SHARED_ARTIFACTS = [
   },
   {
     label: 'generated module',
-    test: (p) => /\.generated\.(cjs|js|mjs|ts)$/.test(p),
+    test: (p) => /\.generated\.(cjs|js|mjs|ts|json)$/.test(p),
   },
   {
     label: 'blueprint catalog',
@@ -45,6 +45,14 @@ const SHARED_ARTIFACTS = [
     label: 'console export',
     test: (p) =>
       p === 'test/fixtures/testlab/domaiNN_console.html' || /(^|\/)artifact_shell\.html$/.test(p),
+  },
+  {
+    label: 'skills manager bundle',
+    test: (p) => p === 'skills/nn-skills-lifecycle/scripts/skills-manager.js',
+  },
+  {
+    label: 'generated docs master',
+    test: (p) => p === 'docs/documentation/master.md',
   },
 ]
 
