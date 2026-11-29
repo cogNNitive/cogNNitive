@@ -1119,8 +1119,12 @@ async function cmdStatus(args) {
     const { name, version } = item
     const verdict = verdicts.get(name)
     const catalogEntry = item.kind === 'dir' ? findCatalogEntry(catalog, name) : null
+    const provenance =
+      item.kind === 'dir' ? readProvenance(args.blueprintsDir, name) : { entry: null }
     let status
-    if (verdict && verdict.recorded) status = verdict.status
+    if (provenance.entry && provenance.entry.source === 'file')
+      status = 'installed from file, no update source'
+    else if (verdict && verdict.recorded) status = verdict.status
     else if (!catalogEntry) status = unmatchedCatalogStatus(catalog)
     else status = 'unknown'
     rows.push({
@@ -1135,7 +1139,7 @@ async function cmdStatus(args) {
       installed: verdict && verdict.installed ? verdict.installed : version || '-',
       status,
     })
-    if (verdict && verdict.detail)
+    if (verdict && verdict.detail && !(provenance.entry && provenance.entry.source === 'file'))
       blueprintDetails.push(`${untrackedDisplayName(item)}: ${verdict.detail}`)
   }
 
