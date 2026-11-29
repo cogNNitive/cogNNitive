@@ -39,6 +39,7 @@ function parseArgs(argv) {
     sha256: null,
     // on-demand catalog install flag
     blueprint: null,
+    blueprintFile: null,
   };
   const valueFlags = {
     '--direction': 'direction',
@@ -56,6 +57,7 @@ function parseArgs(argv) {
     '--commit': 'commit',
     '--sha256': 'sha256',
     '--blueprint': 'blueprint',
+    '--blueprint-file': 'blueprintFile',
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -107,6 +109,7 @@ Flags:
   --console-dir <dir>     Console bundle directory (default: ~/.agents/console)
   --state <file>          State file (default: ~/.agents/bootstrap-state.json)
   --direction <dir>       Sync direction: local-to-global (default) or global-to-local
+  --blueprint-file <zip>  Install one package from a local archive, verifying every declared sha256 before writing.
   --yes, -y               Skip the interactive consent prompt.
 
 Consent is mandatory. Without a TTY and without --yes, the script prints
@@ -161,7 +164,8 @@ async function main() {
   try {
     if (command === 'bootstrap') await commands.cmdBootstrap(resolvedArgs);
     else if (command === 'status') await commands.cmdStatus(resolvedArgs);
-    else if (command === 'install' && resolvedArgs.blueprint) await commands.cmdInstallBlueprint(resolvedArgs);
+    else if (command === 'install' && resolvedArgs.blueprintFile) await commands.cmdInstallBlueprintFile(resolvedArgs);
+  else if (command === 'install' && resolvedArgs.blueprint) await commands.cmdInstallBlueprint(resolvedArgs);
     else if (command === 'install') await commands.cmdInstall(resolvedArgs);
     else if (command === 'install-external') await commands.cmdInstallExternal(resolvedArgs);
     else if (command === 'update') await commands.cmdUpdate(resolvedArgs);
