@@ -35,7 +35,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2"
   },
   "devDependencies": {
-    "@types/node": "^22.13.9",
+    "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^4.1.12",
     "tsup": "^9.0.0",
     "typescript": "^5.9.3",
