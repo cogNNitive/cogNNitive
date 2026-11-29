@@ -423,7 +423,23 @@ jobs:
     # the regenerated artifacts or the derived version yet. When that PR merges, its merge is a
     # push to `main`, `regen` finds nothing to write, `pending` is false, and this job plans and
     # tags the commit that does carry them.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.regen.outputs.pending != 'true'
+    #
+    # `workflow_dispatch` is the lift for a held major, so it must reach this job: with a
+    # `push`-only guard the flag was unreachable and an approved major waited forever, the
+    # failure mode that reads as "it just didn't release".
+    #
+    # `regen` is skipped on a manual run, and a skipped `needs` skips its dependants, so the
+    # guard has to opt back in with `always()` rather than inherit the skip. On a manual run
+    # the other gates still have to be green; only `regen` is legitimately absent. The checkout
+    # below always reads the current `main`, so there is no stale tree to plan from.
+    if: >-
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name == 'workflow_dispatch' ||
+        (needs.verify.result == 'success' && needs.site.result == 'success' &&
+         needs.quality.result == 'success' && needs.spec-integrity.result == 'success')) &&
+      needs.regen.outputs.pending != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -433,3 +433,36 @@ test('the CLI writes tags and pending_major to GITHUB_OUTPUT, and exits 0 on a h
   assert.match(written, /^tags=\[\]$/m)
   assert.match(written, /^pending_major=true$/m)
 })
+
+test('RELEASE_ALLOW_MAJOR=1 releases that same plan, which is what makes the hold escapable', () => {
+  // The pair matters more than either half. A hold nobody can lift is worse than no gate: the
+  // tag silently never ships, the run stays green, and "it just didn't release" is a failure
+  // nobody investigates. This asserts the flag is read on the same run that plans the tag, so
+  // an approved major leaves here as a tag instead of waiting forever.
+  const dir = mkdtempSync(join(tmpdir(), 'plan-allow-'))
+  const outFile = join(dir, 'github-output')
+  writeFileSync(outFile, '')
+  const repo = join(dir, 'repo')
+  mkdirSync(repo, { recursive: true })
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' })
+  git('init', '-q')
+  git('config', 'user.email', 't@example.invalid')
+  git('config', 'user.name', 'test')
+  writeFileSync(join(repo, 'README.md'), 'x\n')
+  git('add', '.')
+  git('commit', '-q', '-m', 'chore: init')
+  git('tag', '-a', 'skills-v5.1.1', '-m', 'release: skills-v5.1.1')
+  mkdirSync(join(repo, 'skills'), { recursive: true })
+  writeFileSync(join(repo, 'skills', 'demo.md'), 'x\n')
+  git('add', '.')
+  git('commit', '-q', '-m', 'feat(skills)!: break it')
+
+  execFileSync(process.execPath, [join(__dirname, 'plan-auto-tags.js')], {
+    cwd: repo,
+    encoding: 'utf8',
+    env: { ...process.env, GITHUB_OUTPUT: outFile, RELEASE_ALLOW_MAJOR: '1' },
+  })
+  const written = require('node:fs').readFileSync(outFile, 'utf8')
+  assert.match(written, /^tags=\["skills-v6\.0\.0"\]$/m, 'the approved major must be planned')
+  assert.match(written, /^pending_major=false$/m)
+})
