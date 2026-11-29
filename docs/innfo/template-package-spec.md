@@ -115,3 +115,18 @@ When resolving a bluepriNNt package by name and optional version, `nn-mcp` searc
 
 - **Transitive Discovery**: Invoking `list_blueprint_procedures` or `list_blueprint_skills` recursively traverses composite `includes` and `parent_spec` trees up to a maximum depth of 10. Skills are deduplicated by `name`. Procedures are not dropped on an `id` clash: every definition is returned with a `status`, the nearest package `selected` and each loser `shadowed` with `shadowed_by` naming the winner. With a `path` (a document or scope directory) the listing is scope-aware, ordered model > nearest scope > ... > root (including the root `procedures/`) > the bluepriNNt package, and is bound to the server domain root.
 - **Composition Collision Safety**: When composing peer bluepriNNts via `includes`, duplicate concept or field names must be explicitly renamed via frontmatter `alias` maps. Un-aliased collisions trigger a blocking `[COMPOSITION_COLLISION]` validation error.
+
+## 6. Authoring a blueprint in this repository
+
+Adding a package under `iNNfo/specs/bluepriNNts/<name>/` is four obligations. Each one is enforced by a gate, and until now none of them was written down anywhere except in the failure a gate prints.
+
+| Obligation | Enforced by | What it checks |
+|---|---|---|
+| Declare the package in `manifest/source.yaml` under `blueprints:` with `repo`, `path` and `ref_key` | Template Inventory Guard | Every folder in `iNNfo/specs/bluepriNNts/` is declared, and every declared package exists |
+| Ship `procedures/usage_procedures_NN.md` whenever the package ships any procedure | Usage Procedure Convention | A procedure-bearing package explains how to start using it |
+| Regenerate `iNNfo/specs/bluepriNNts/catalog.json` | `check:versions` (`blueprint-catalog --check`) | The catalog matches the tree. The regenerating `regen` job is tolerant; this check is not |
+| Update the counts in `scripts/verify-inventory.test.js` | the test itself | The declared set and the published set are asserted by count (10 core blueprints, 24 published) |
+
+The last row is the one that ages worst: a hardcoded count makes every new package edit a test. It is the only obligation here that a generator could remove.
+
+A package also declares its procedures in its own frontmatter (`procedures: [{ id, name, path }]`) so they are discoverable before installation, and an embedded skill under `skills/<name>/` must be self-contained: it cannot reference a script that lives in this repository, because a consumer installs the package without a checkout. Vendor what the skill runs, and generate it (see `scripts/build-package-primitives.mjs`) rather than copying it by hand.

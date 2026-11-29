@@ -30,7 +30,7 @@ A package's `samples/` MUST reuse the shape of two or three real elements of the
 
 Samples MUST be re-filled from a theme the author chooses during the procedure, so no identifier, price, name or citation of the source domaiNN reaches the package.
 
-The build MUST enforce coverage: at least one element per concept, every conditional field exercised, and every declared `select` option present.
+The build MUST enforce the coverage the engine can actually judge: at least one element per concept, and every declared `select` option present. Conditional fields are not an engine concept — `validation.conditional_fields` is a package-local convention — so a package that declares them MUST also exercise each one, read from that declaration and never assumed.
 
 #### Scenario: A missing select option fails the build
 

@@ -107,6 +107,7 @@ export {
   toPublicManifest,
   verifyPackageContents,
   PACKAGE_VERSION_RE,
+  validateSampleCoverage,
 } from './validator/index.js'
 export type {
   PackageManifest,
@@ -118,6 +119,11 @@ export type {
   PackageManifestResult,
   ContentProblem,
   VerifyContentsResult,
+  SampleConcept,
+  SampleSchema,
+  SampleElement,
+  CoverageProblem,
+  CoverageResult,
 } from './validator/index.js'
 
 export { parseAddress, formatAddress, isAddressError } from './address/index.js'
