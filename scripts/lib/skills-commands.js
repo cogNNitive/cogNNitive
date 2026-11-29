@@ -1119,9 +1119,11 @@ async function cmdStatus(args) {
     const { name, version } = item
     const verdict = verdicts.get(name)
     const catalogEntry = item.kind === 'dir' ? findCatalogEntry(catalog, name) : null
-    const provenance = item.kind === 'dir' ? readProvenance(args.blueprintsDir, name) : { entry: null }
+    const provenance =
+      item.kind === 'dir' ? readProvenance(args.blueprintsDir, name) : { entry: null }
     let status
-    if (provenance.entry && provenance.entry.source === 'file') status = 'installed from file, no update source'
+    if (provenance.entry && provenance.entry.source === 'file')
+      status = 'installed from file, no update source'
     else if (verdict && verdict.recorded) status = verdict.status
     else if (!catalogEntry) status = unmatchedCatalogStatus(catalog)
     else status = 'unknown'
