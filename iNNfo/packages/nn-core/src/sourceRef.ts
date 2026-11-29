@@ -321,9 +321,12 @@ export function levenshteinDistance(a: string, b: string): number {
 }
 
 /**
- * Slugify one Markdown heading's text into a GitHub-style anchor slug. THE
- * single algorithm — `skills/nn-sources/scripts/markdown-utils.js`
- * mirrors it exactly (parity is asserted by that skill's `test-slug-parity.js`).
+ * Slugify one Markdown heading's text into a GitHub-style anchor slug.
+ *
+ * This implementation is the single source: the bundled core mirrors
+ * (`*.generated.cjs`) are generated from this file by
+ * `scripts/build-core-mirrors.mjs`, so there is no hand-copied twin whose
+ * parity a separate test would have to assert.
  *
  * Steps: strip a leading `#` marker and `* _ \`` emphasis characters,
  * NFD-normalise and drop combining marks so accented letters transliterate

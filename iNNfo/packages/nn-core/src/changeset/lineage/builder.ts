@@ -1,4 +1,4 @@
-import type { ParsedKnowledge } from '../../types/parser.js'
+import type { ParentRef, ParsedKnowledge } from '../../types/parser.js'
 import type { ChangeItem, ChangesetDocument } from '../types.js'
 
 /** The blueprint pin a reconciliation unit moves to. */
@@ -58,9 +58,7 @@ export interface LineageChangesetResult {
  * target pin yields no `repin_blueprint`, a mapping whose field no element
  * carries is reported in `skipped` instead of producing a no-op change.
  */
-export function buildLineageChangeset(
-  input: BuildLineageChangesetInput,
-): LineageChangesetResult {
+export function buildLineageChangeset(input: BuildLineageChangesetInput): LineageChangesetResult {
   if (!input.evidence || !input.evidence.trim()) {
     throw new Error('buildLineageChangeset: every generated change needs evidence')
   }
@@ -70,12 +68,11 @@ export function buildLineageChangeset(
   const prefix = input.idPrefix ?? `${input.modelId}-lineage`
   const nextId = () => `${prefix}-${String(changes.length + 1).padStart(2, '0')}`
 
-  const fm = input.model.frontmatter as Record<string, any>
-  const currentPin = fm.parent_spec ?? {}
+  // `parent_spec` is a `ParentRef` once parsed; a bare string is tolerated on read elsewhere
+  // (`parentSpecOf`), so the pin is read field by field and an absent one compares as unset.
+  const currentPin: Partial<ParentRef> = input.model.frontmatter.parent_spec ?? {}
   const targetVersion =
-    input.target.version ??
-    String(input.target.name).match(/V_\d+-\d+-\d+/)?.[0] ??
-    null
+    input.target.version ?? String(input.target.name).match(/V_\d+-\d+-\d+/)?.[0] ?? null
 
   if (
     String(currentPin.name ?? '').toLowerCase() !== input.target.name.toLowerCase() ||
@@ -95,9 +92,7 @@ export function buildLineageChangeset(
 
   for (const mapping of input.mappings ?? []) {
     if (!modelCarriesField(input.model, mapping.from, mapping.concept)) {
-      skipped.push(
-        `mapping ${mapping.from} -> ${mapping.to}: no element carries "${mapping.from}"`,
-      )
+      skipped.push(`mapping ${mapping.from} -> ${mapping.to}: no element carries "${mapping.from}"`)
       continue
     }
     changes.push({

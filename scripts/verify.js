@@ -566,7 +566,6 @@ function buildSteps(repoRoot, options = {}) {
         'scripts/skills-manager.js',
         'scripts/release/run-release.js',
         'skills/nn-sources/scripts/scanner.js',
-        'skills/nn-sources/scripts/provenance.js',
       ];
       const MAX_LINES = 200;
       const lines = [];
