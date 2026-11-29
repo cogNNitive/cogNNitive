@@ -183,7 +183,7 @@ blueprints:
     console.log('✔ Embedded bluepriNNt skill suites are discovered by verify')
   }
 
-  // 7. Real repo: source.yaml declares exactly the 9 Core bluepriNNts
+  // 7. Real repo: source.yaml declares exactly the 11 Core bluepriNNts
   {
     const { parseFocusedYaml } = require('./lib/yaml-parser.js')
     const repoRoot = path.resolve(__dirname, '..')
