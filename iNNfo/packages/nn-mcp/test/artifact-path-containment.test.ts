@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -76,6 +77,13 @@ required:: true
 
 let root: string
 
+const PROCEDURE_FILE = 'contained_procedures_NN.md'
+
+/** The same procedure with another declared `at`, so a test can vary only the route. */
+function procedureWithAt(at: string): string {
+  return PROCEDURE.replace('at:: {target}.md', `at:: ${at}`)
+}
+
 type Result = { ok: boolean; code?: string; [key: string]: unknown }
 function ok<T extends Result>(r: T): T {
   if (!r.ok) throw new Error(`expected ok, got ${r.code}: ${JSON.stringify(r)}`)
@@ -140,6 +148,75 @@ describe('procedure artifact paths stay inside the domain', () => {
     expect(existsSync(join(root, '..', `${escape}.md`))).toBe(false)
   })
 
+  it('refuses an at that declares ../ itself, before writing anything', async () => {
+    const escape = `escaped-${randomUUID()}`
+    writeFileSync(
+      join(root, 'procedures', PROCEDURE_FILE),
+      procedureWithAt(`../${escape}.md`),
+      'utf-8',
+    )
+    await start('report')
+    const res = await procedureRecord(root, {
+      run: 'c1',
+      action: 'complete',
+      outputs: { deliverable: { text: 'pwned' } },
+    })
+    expect(res).toMatchObject({
+      ok: false,
+      code: 'ARTIFACT_PATH_OUTSIDE_DOMAIN',
+      artifact: 'deliverable',
+    })
+    expect(existsSync(join(root, '..', `${escape}.md`))).toBe(false)
+  })
+
+  it('refuses an at that leaves the domain through a link inside it', async () => {
+    // String containment says this path is inside the domaiNN; the filesystem disagrees, and
+    // the write would follow the link. The folder is created here and removed explicitly so
+    // the cleanup never walks into it.
+    const outside = mkdtempSync(join(tmpdir(), 'nn-artifact-linked-out-'))
+    const link = join(root, 'linked')
+    try {
+      symlinkSync(outside, link, 'junction')
+      writeFileSync(
+        join(root, 'procedures', PROCEDURE_FILE),
+        procedureWithAt('linked/escape.md'),
+        'utf-8',
+      )
+      await start('report')
+      const res = await procedureRecord(root, {
+        run: 'c1',
+        action: 'complete',
+        outputs: { deliverable: { text: 'pwned' } },
+      })
+      expect(res).toMatchObject({
+        ok: false,
+        code: 'ARTIFACT_PATH_OUTSIDE_DOMAIN',
+        artifact: 'deliverable',
+      })
+      expect(existsSync(join(outside, 'escape.md'))).toBe(false)
+    } finally {
+      rmSync(link, { force: true })
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses an absolute at before writing anything', async () => {
+    const outside = join(tmpdir(), `nn-artifact-absolute-${randomUUID()}.md`)
+    writeFileSync(join(root, 'procedures', PROCEDURE_FILE), procedureWithAt('{target}'), 'utf-8')
+    await start(outside)
+    const res = await procedureRecord(root, {
+      run: 'c1',
+      action: 'complete',
+      outputs: { deliverable: { text: 'pwned' } },
+    })
+    expect(res).toMatchObject({
+      ok: false,
+      code: 'ARTIFACT_PATH_OUTSIDE_DOMAIN',
+      artifact: 'deliverable',
+    })
+    expect(existsSync(outside)).toBe(false)
+  })
+
   it('refuses a ../ at when recording the artifact without a value', async () => {
     await start('../../outside')
     const res = await procedureRecord(root, {
@@ -151,13 +228,13 @@ describe('procedure artifact paths stay inside the domain', () => {
     expect(res).toMatchObject({ ok: false, code: 'ARTIFACT_PATH_OUTSIDE_DOMAIN' })
   })
 
-  it('writes a stage model deliverable through its own run without a changeset', async () => {
+  it('writes a stage model deliverable the run creates, without a changeset', async () => {
     // A procedure's deliverable can legitimately be a `*_NN.md` file the run produces (the
-    // Document SOP pilot does exactly this). Containment, not the name, is the boundary:
-    // the run writes the file it declared, and nothing here rewrites an existing model.
-    const deliverable = join(root, 'procedures', 'review_procedures_NN.md')
-    mkdirSync(join(root, 'procedures'), { recursive: true })
-    await start('procedures/review_procedures_NN')
+    // Document SOP pilot does exactly this), so the name is not the boundary. Creation is:
+    // the path is inside the domaiNN and nothing is there yet.
+    const deliverable = join(root, 'procedures', 'produced_procedures_NN.md')
+    expect(existsSync(deliverable)).toBe(false)
+    await start('procedures/produced_procedures_NN')
     const res = await procedureRecord(root, {
       run: 'c1',
       action: 'complete',
@@ -165,6 +242,28 @@ describe('procedure artifact paths stay inside the domain', () => {
     })
     expect(res).toMatchObject({ ok: true })
     expect(readFileSync(deliverable, 'utf-8')).toBe('# NN Work\n')
+  })
+
+  it('refuses to rewrite an existing model through at and leaves it untouched', async () => {
+    // The boundary is creation, not the name: a run may produce a model it declares, and a
+    // model already on disk is the case containment alone cannot tell apart, because the path
+    // is legitimately inside the domaiNN. `review_procedures_NN.md` ships with the fixture, so
+    // this is a real model and not a synthetic one.
+    const model = join(root, 'procedures', 'review_procedures_NN.md')
+    const before = readFileSync(model, 'utf-8')
+    await start('procedures/review_procedures_NN')
+    const res = await procedureRecord(root, {
+      run: 'c1',
+      action: 'complete',
+      outputs: { deliverable: { text: '# Hijacked\n' } },
+    })
+    expect(res).toMatchObject({
+      ok: false,
+      code: 'ARTIFACT_MODEL_OVERWRITE',
+      artifact: 'deliverable',
+      path: 'procedures/review_procedures_NN.md',
+    })
+    expect(readFileSync(model, 'utf-8')).toBe(before)
   })
 
   it('refuses an absolute value without hashing it, even one inside the root', async () => {
