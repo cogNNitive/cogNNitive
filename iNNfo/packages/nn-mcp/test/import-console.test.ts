@@ -380,7 +380,7 @@ describe('import_console over MCP', SLOW, () => {
     expect(tool).toBeDefined()
     expect(tool.annotations?.readOnlyHint).toBe(false)
     expect(Object.keys(tool.inputSchema.properties as object).sort()).toEqual(
-      ['apply', 'author', 'consume', 'domain', 'path', 'root'].sort(),
+      ['apply', 'author', 'consume', 'domain', 'path'].sort(),
     )
     // `path` is optional: omitting it reads the domaiNN's own console (save in place).
     expect(tool.inputSchema.required).toBeUndefined()

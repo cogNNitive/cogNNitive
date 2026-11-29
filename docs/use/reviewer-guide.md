@@ -35,7 +35,7 @@ There is no separate Word-based review file. The console is the single review su
 - `freeze_slugs`, `bump_version`
 - `comment`
 
-`apply_change` applies either a changeset document (`changeset` / `changeset_path`) or a bare intent operation (`op` + `args`) against a knowledge `id`.
+`apply_change` applies either a changeset document (`changeset`) or a bare intent operation (`op` + `args`) against a knowledge `id`.
 
 ---
 
