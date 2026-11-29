@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the Projects Blueprint"
@@ -11,11 +11,12 @@ title: "Using the Projects Blueprint"
 
 ## NN Procedure: Using the Projects Blueprint
 slug:: using-the-projects-blueprint
+short_name:: Plan and track a project
 summary:: Getting started with the Projects blueprint: create the Project, plan phases and milestones, add deliverables and tasks, track risks, then compute the critical path and generate a status report.
 inputs_required:: @project-model
 outputs_expected:: @status-report
 
-It starts when: You want to plan and track delivery work.
+Covers one project model from its first `Project` element to a status report on delivery. It does not cover the reporting policy a stakeholder follows, and it does not cover the delivery work the plan tracks. It starts when a delivery plan has to be recorded and followed.
 
 ### NN Work: Create the Project
 slug:: create-the-project
@@ -63,7 +64,7 @@ output:: @project-model
 tool:: @console
 executor:: human
 scope:: internal
-Record `Risk` elements and assign owners from `Project roles`.
+Record `Risk` elements. Assign each risk an owner from `Project roles`.
 
 ### NN Work: Calculate the Critical Path
 slug:: calculate-the-critical-path
@@ -75,7 +76,7 @@ output:: @critical-path
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `calculate-critical-path` procedure to identify the longest dependency chain.
+Start a run of the `calculate-critical-path` procedure. That run yields the longest dependency chain through the task graph.
 
 ### NN Work: Generate the Status Report
 slug:: generate-the-status-report
@@ -86,7 +87,7 @@ output:: @status-report
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `generate-status-report` procedure to summarise progress and slippage.
+Start a run of the `generate-status-report` procedure. That run summarises progress and slippage for stakeholders.
 
 # NN Artifact
 

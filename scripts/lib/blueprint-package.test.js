@@ -7,6 +7,7 @@ const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 
 const {
+  checkSampleCoverage,
   createZip,
   hashPackage,
   renderReadme,
@@ -139,6 +140,151 @@ describe('createZip', () => {
 
   test('is deterministic: the same input yields the same bytes', () => {
     assert.deepEqual(createZip(entries()), createZip(entries()))
+  })
+})
+
+describe('checkSampleCoverage', () => {
+  const spec = [
+    '---',
+    'level: 2',
+    'validation:',
+    '  conditional_fields:',
+    '    published: [album_release_note]',
+    '---',
+    '',
+    '# NN Concept Definition',
+    '',
+    '## NN Concept Definition: Band',
+    'icon:: music',
+    'type:: text',
+    '',
+    '## NN Concept Definition: Album',
+    'icon:: disc',
+    'type:: text',
+    '',
+    '# NN Field Definition',
+    '',
+    '## NN Field Definition: band_name',
+    'concept:: Band',
+    'type:: string',
+    '',
+    '## NN Field Definition: album_status',
+    'concept:: Album',
+    'type:: select',
+    'options:: [draft, published, archived]',
+    '',
+    '## NN Field Definition: album_release_note',
+    'concept:: Album',
+    'type:: string',
+    '',
+  ].join('\n')
+
+  function sampleDoc(statuses, { withReleaseNote = true, extra = '' } = {}) {
+    const albums = statuses
+      .map((status, index) => {
+        const lines = [
+          `## NN Album: Album ${index + 1}`,
+          `slug:: album-${index + 1}`,
+          `album_status:: ${status}`,
+        ]
+        if (withReleaseNote && status === 'published') lines.push('album_release_note:: out now')
+        return lines.join('\n')
+      })
+      .join('\n\n')
+    return [
+      '# NN index',
+      '',
+      '* [[Band]]',
+      '* [[Album]]',
+      '',
+      '# NN Band',
+      '',
+      '## NN Band: The Checkpoints',
+      'slug:: the-checkpoints',
+      'band_name:: The Checkpoints',
+      '',
+      '# NN Album',
+      '',
+      albums,
+      '',
+      extra,
+      '',
+    ].join('\n')
+  }
+
+  const covered = () => [
+    { path: 'samples/demo_NN.md', text: sampleDoc(['draft', 'published', 'archived']) },
+  ]
+
+  test('accepts a sample set that exercises every concept, every option and the declared conditional field', () => {
+    assert.deepEqual(checkSampleCoverage(spec, covered()), { ok: true })
+  })
+
+  test('names a concept with no sample element', () => {
+    const onlyBands = '# NN Band\n\n## NN Band: The Checkpoints\nband_name:: The Checkpoints\n'
+    const result = checkSampleCoverage(spec, [{ path: 'samples/demo_NN.md', text: onlyBands }])
+    assert.deepEqual(result, {
+      ok: false,
+      problems: [{ kind: 'missing-concept', concept: 'Album' }],
+    })
+  })
+
+  test('names the select option that no sample exercises', () => {
+    const result = checkSampleCoverage(spec, [
+      { path: 'samples/demo_NN.md', text: sampleDoc(['draft', 'published']) },
+    ])
+    assert.deepEqual(result, {
+      ok: false,
+      problems: [
+        { kind: 'missing-option', concept: 'Album', field: 'album_status', option: 'archived' },
+      ],
+    })
+  })
+
+  test('names a declared conditional field that no sample exercises', () => {
+    const result = checkSampleCoverage(spec, [
+      {
+        path: 'samples/demo_NN.md',
+        text: sampleDoc(['draft', 'published', 'archived'], { withReleaseNote: false }),
+      },
+    ])
+    assert.deepEqual(result, {
+      ok: false,
+      problems: [{ kind: 'missing-required-field', concept: 'Album', field: 'album_release_note' }],
+    })
+  })
+
+  test('does not require a field the package never declared conditional', () => {
+    // `band_name` is declared, exercised, and the rule still has nothing to say about a package
+    // that ships neither. The engine's own rule stops at concepts, options and opt-in fields.
+    const withoutBandName =
+      '# NN Album\n\n## NN Album: One\nalbum_status:: draft\n\n## NN Album: Two\nalbum_status:: published\nalbum_release_note:: out now\n\n## NN Album: Three\nalbum_status:: archived\n'
+    const result = checkSampleCoverage(spec, [
+      { path: 'samples/demo_NN.md', text: withoutBandName },
+    ])
+    assert.deepEqual(result, {
+      ok: false,
+      problems: [{ kind: 'missing-concept', concept: 'Band' }],
+    })
+  })
+
+  test('names an element whose concept the specification does not declare', () => {
+    const result = checkSampleCoverage(spec, [
+      {
+        path: 'samples/demo_NN.md',
+        text: sampleDoc(['draft', 'published', 'archived'], {
+          extra: '## NN Promoter: Someone\nslug:: someone\n',
+        }),
+      },
+    ])
+    assert.deepEqual(result, {
+      ok: false,
+      problems: [{ kind: 'unknown-concept', concept: 'Promoter' }],
+    })
+  })
+
+  test('has nothing to check when the specification declares no concept', () => {
+    assert.deepEqual(checkSampleCoverage('level: 2\n', []), { ok: true })
   })
 })
 

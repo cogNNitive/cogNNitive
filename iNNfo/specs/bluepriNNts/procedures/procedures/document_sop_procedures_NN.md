@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-6-0"
 title: "Standard Operating Procedure: Documenting Procedures in iNNfo"
@@ -26,12 +26,14 @@ slots:
 
 ## NN Procedure: Procedure Documentation Lifecycle
 slug:: procedure-documentation-lifecycle
+short_name:: Document a procedure
+category:: transformation
 summary:: Master lifecycle procedure for transforming unstructured business workflows and operational routines into fully validated iNNfo Level 3 Procedure models.
 inputs_required:: @process-intake-brief
 outputs_expected:: @validated-innfo-level-3-model
 tags:: [procedure, governance, dogfooding, documentation-lifecycle]
 
-It starts when: New business process or operational workflow identified.
+Covers one business process from its intake brief to a validated Level 3 procedure model. It does not cover publishing the model, and it does not cover a process whose owner never approves its scope. It starts when a process owner submits an intake brief.
 
 ### NN Work: Scope & Trigger Identification
 slug:: scope-trigger-identification
@@ -45,7 +47,7 @@ executor:: agent
 scope:: internal
 tags:: [procedure, scoping, intake, boundaries]
 
-Read the process intake brief at `{intake}`. Capture the business rationale, operational boundaries, trigger, and expected outcomes. Present the proposed scope to the domain operations lead before authoring the target model.
+Read the process intake brief at `{intake}` and capture the business rationale, the operational boundaries, the trigger and the expected outcomes. Present the proposed scope to the domain operations lead.
 
 ### NN Work: Scope Approval
 slug:: scope-approval
@@ -55,7 +57,7 @@ decision:: Approve the proposed scope, or reject it and stop this run?
 input:: @procedure-scope-definition
 next:: [@workflow-step-decomposition, @stop-unapproved-scope]
 
-Record `approve` only after the domain operations lead approves the scope. Otherwise record `reject`; do not create or change the target SOP.
+Record `approve` only after the domain operations lead approves the scope. Otherwise record `reject` and leave the target SOP untouched.
 
 ### NN Work: Stop for Unapproved Scope
 slug:: stop-unapproved-scope
@@ -63,7 +65,7 @@ step_type:: task
 executor:: agent
 condition:: outcome == reject
 
-Record the reason in the run and finish with outcome `failed`. Start a new run if a revised intake is submitted.
+Record the reason in the run and finish with outcome `failed`. A revised intake starts a new run.
 
 ### NN Work: Workflow Step Decomposition
 slug:: workflow-step-decomposition
@@ -77,7 +79,7 @@ executor:: human
 scope:: internal
 tags:: [procedure, decomposition, fsm-modeling, step-sequencing]
 
-Decompose the end-to-end workflow into sequential tasks, decision gates, and event handlers. Establish chronological ordering with next references and transition guards. Give each step one reader decision — a step that asks two questions is two steps — and keep the path as short as the goal allows: drop a step that changes nothing about the outcome. Write each step's body under the `Step Body Prose` rules of the procedures blueprint.
+Decompose the end-to-end workflow into sequential tasks, decision gates and event handlers. Give each step one reader decision: a step that asks two questions is two steps. Drop a step that changes nothing about the outcome, so the path stays as short as the goal allows. Write each body under the Step Body Prose rules of the procedures blueprint.
 
 ### NN Work: Artifact & Tool Attachment
 slug:: artifact-tool-attachment
@@ -91,7 +93,7 @@ executor:: agent
 scope:: internal
 tags:: [procedure, data-flow, toolchain-binding, artifact-mapping]
 
-Identify and link tangible input and output deliverables for every step, then bind required execution tooling, software, or CLI utilities.
+Identify the tangible input and output deliverable of every step, then bind the tool each one uses.
 
 ### NN Work: RACI Governance Assignment
 slug:: raci-governance-assignment
@@ -105,7 +107,7 @@ executor:: agent
 scope:: internal
 tags:: [procedure, raci-governance, role-assignment, matrix-mapping]
 
-Populate functional roles and assign formal RACI governance values (Responsible, Accountable, Consulted, Informed) across all decomposed work steps.
+Populate the functional roles of the process and record the value each one holds on every step.
 
 ### NN Work: Integrity & Syntax Verification
 slug:: integrity-syntax-verification
@@ -119,7 +121,7 @@ executor:: agent
 scope:: internal
 tags:: [procedure, verification, mcp-audit, syntax-gate]
 
-Write the new procedure to the domain-relative `{sop}` path without overwriting an existing model. Use `validate_knowledge` with `intent: verify` and the written model's hierarchical ID (not its file path). Check its workflow and references. This step records no output: it only decides. If the checks pass, record outcome `valid`, and the next step records the validated output. If validation fails and cannot be corrected in this step, record outcome `invalid` and take the stop path.
+Write the new procedure to the domain-relative `{sop}` path, without overwriting an existing model, and validate it with `validate_knowledge` (`intent: verify`) on its hierarchical ID. Record `valid` when that check reports no finding. Record `invalid` when a finding cannot be corrected inside this step. This step records no output: it only decides.
 
 ### NN Work: Confirm Validated SOP
 slug:: confirm-validated-sop
@@ -129,7 +131,7 @@ condition:: outcome == valid
 input:: @raci-accountability-matrix
 output:: @validated-innfo-level-3-model
 
-Record the output as `validated`, including its path and SHA-256 revision, then complete this step and finish the run with outcome `completed`. Do not publish the SOP from this run.
+Record the validated output, with its path and SHA-256 revision, at `{sop}`. Complete this step and finish the run with outcome `completed`. Publishing the SOP is outside this procedure.
 
 ### NN Work: Stop for Invalid Model
 slug:: stop-invalid-model
@@ -137,7 +139,7 @@ step_type:: task
 executor:: agent
 condition:: outcome == invalid
 
-Record the unresolved validation findings and finish with outcome `failed`. Do not mark the model validated.
+Record the unresolved validation findings and finish with outcome `failed`. Leave the model unvalidated.
 
 # NN Artifact
 

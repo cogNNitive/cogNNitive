@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
+import { createRequire } from 'node:module'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import {
@@ -154,6 +155,7 @@ function sync(): {
   stdout: string
   payload: { tool: string; arguments: { operations: Array<Record<string, string>> } } | null
 } {
+  requireSkillInstall()
   const run = spawnSync(process.execPath, [SKILL_CLI, '--src', root, '--sync', 'org'], {
     encoding: 'utf-8',
   })
@@ -162,6 +164,40 @@ function sync(): {
   const end = out.lastIndexOf('}')
   const payload = start >= 0 && end > start ? JSON.parse(out.slice(start, end + 1)) : null
   return { status: run.status, stdout: out + run.stderr, payload }
+}
+
+const SKILL_DIR = path.dirname(SKILL_CLI)
+const requireFromSkill = createRequire(path.join(SKILL_DIR, 'index.js'))
+
+/**
+ * `skills/nn-sources` is a separate npm project, outside the root `workspaces`, so a worktree
+ * that ran only the root install has no dependencies here and the CLI exits 1 for a reason the
+ * assertion cannot see. Name the missing module and the install command instead of reporting
+ * `expected 1 to be +0` and sending the reader after a sync-engine bug that does not exist.
+ */
+function requireSkillInstall(): void {
+  let declared: string[]
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, 'package.json'), 'utf-8')) as {
+      dependencies?: Record<string, string>
+    }
+    declared = Object.keys(manifest.dependencies ?? {})
+  } catch {
+    // No manifest means no skill checkout to diagnose; the spawn reports that on its own.
+    return
+  }
+  const missing = declared.filter((name) => {
+    try {
+      requireFromSkill.resolve(name)
+      return false
+    } catch {
+      return true
+    }
+  })
+  if (missing.length === 0) return
+  throw new Error(
+    `The nn-sources CLI cannot load ${missing.join(', ')}: skills/nn-sources is a separate npm project and the root install does not provision it. Run \`npm ci --prefix skills/nn-sources\` (or \`npm run worktree:setup\`) in this checkout.`,
+  )
 }
 
 const referenceErrors = async (): Promise<ReferenceDiagnostic[]> =>
@@ -238,7 +274,8 @@ describe('domain synchronization end to end', () => {
   })
 
   it('keeps a changeset copied under sources/ out of the change log', () => {
-    expect(sync().status).toBe(0)
+    const run = sync()
+    expect(run.status, run.stdout).toBe(0)
     // The origin's changeset is not mirrored; a hand-copied one must not count either.
     put(root, 'sources/sync/org/org_agent_20261010T120000Z_changes_NN.md', CHANGESET)
     put(root, 'sources/import/org/org_agent_20261010T120000Z_changes_NN.md', CHANGESET)
@@ -336,14 +373,16 @@ evidence:: ${evidence}
     )
 
   it('accepts a mirrored element as the evidence of a consumer unit', async () => {
-    expect(sync().status).toBe(0)
+    const run = sync()
+    expect(run.status, run.stdout).toBe(0)
     put(root, 'changes/cites-mirror_changes_NN.md', mirrorEvidenceChangeset(MIRROR_EVIDENCE))
 
     expect(await evidenceCodes()).toEqual([])
   })
 
   it('reports a mirrored element that the origin does not declare', async () => {
-    expect(sync().status).toBe(0)
+    const run = sync()
+    expect(run.status, run.stdout).toBe(0)
     put(
       root,
       'changes/cites-mirror_changes_NN.md',

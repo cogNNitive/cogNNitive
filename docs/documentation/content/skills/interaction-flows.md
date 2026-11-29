@@ -52,14 +52,10 @@ stateDiagram-v2
 | [nn](nn.md) | Activation → domain probe | [nn-preflight](nn-preflight.md) |
 | [nn](nn.md) | `[s] Sources` selected | [nn-sources](nn-sources.md) |
 | [nn](nn.md) | `[m] Model` selected | [nn-innfo](nn-innfo.md) |
-| [nn](nn.md) | `[r] Review & Deliverables` → site or web deliverable | [nn-site-generator](nn-site-generator.md) |
 | [nn](nn.md) | `[p] Procedures` → procedure selected | [nn-innfo](nn-innfo.md) (Procedure Execution Protocol) |
-| [nn](nn.md) | Visual artifact requested (console, dashboard, site) | [nn-site-generator](nn-site-generator.md) (design presets) |
 | [nn-preflight](nn-preflight.md) | Tier-3 scan reports `upgrade-available` | [nn-update](nn-update.md) |
 | [nn-update](nn-update.md) | Impact analysis finds a marker-bearing document | [nn-innfo](nn-innfo.md) (`MARKERS_REMOVED` recipe) |
 | [nn-innfo](nn-innfo.md) | A procedure step declares CLI ingestion | [nn-sources](nn-sources.md) |
-| [nn-innfo](nn-innfo.md) | Console/HTML artifact must be styled | [nn-site-generator](nn-site-generator.md) (design presets) |
-| [nn-site-generator](nn-site-generator.md) | Design tokens needed for generated pages | its own `presets/` directory |
 | [nn-skills-lifecycle](nn-skills-lifecycle.md) | Activation gate / path lookup | [nn-preflight](nn-preflight.md) |
 
 ## Declared dependencies

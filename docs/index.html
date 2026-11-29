@@ -1,1710 +1,1363 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>cogNNitive — Knowledge Evolution Framework</title>
-    <meta
-      name="description"
-      content="Leverage ideas, information and data scattered through brains and computer files into a living knowledge base powered by AI that constantly evolves."
-    />
-    <meta
-      name="generator"
-      content="https://github.com/cogNNitive/cogNNitive/tree/main/skills/nn-site-generator"
-    />
-    <link
-      rel="alternate"
-      type="text/markdown"
-      href="index.md"
-      title="cogNNitive — Markdown source"
-    />
-    <link rel="icon" type="image/svg+xml" href="logo.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "cogNNitive",
-        "url": "https://cognnitive.com",
-        "description": "Knowledge Management made ridiculously simple for humans and AI.",
-        "author": { "@type": "Organization", "name": "cogNNitive" },
-        "inLanguage": "en",
-        "isAccessibleForFree": true
-      }
-    </script>
-    <style>
-      :root {
-        --canvas: #ffffff;
-        --canvas-inert: #fafafc;
-        --brand: #4d0e4e;
-        --brand-light: #6a1b6b;
-        --brand-subtle: #f6eef6;
-        --border: #f2f2f7;
-        --ink: #111112;
-        --ink-muted: #636366;
-        --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-        --mono: 'JetBrains Mono', monospace;
-        --max-w: 1200px;
-        --radius: 10px;
-      }
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>cogNNitive — Knowledge Evolution Framework</title>
+  <meta name="description" content="Leverage ideas, information and data scattered through brains and computer files into a living knowledge base powered by AI that constantly evolves.">
+  <meta name="generator" content="https://github.com/cogNNitive/cogNNitive/tree/main/iNNfo/specs/bluepriNNts/site">
+  <link rel="alternate" type="text/markdown" href="index.md" title="cogNNitive — Markdown source">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "cogNNitive",
+    "url": "https://cognnitive.com",
+    "description": "Knowledge Management made ridiculously simple for humans and AI.",
+    "author": { "@type": "Organization", "name": "cogNNitive" },
+    "inLanguage": "en",
+    "isAccessibleForFree": true
+  }
+  </script>
+  <style>
+    :root {
+      --canvas: #FFFFFF;
+      --canvas-inert: #FAFAFC;
+      --brand: #4D0E4E;
+      --brand-light: #6A1B6B;
+      --brand-subtle: #F6EEF6;
+      --border: #F2F2F7;
+      --ink: #111112;
+      --ink-muted: #636366;
+      --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+      --max-w: 1200px;
+      --radius: 10px;
+    }
 
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      html {
-        scroll-behavior: smooth;
-      }
-      body {
-        font-family: var(--sans);
-        font-size: 16px;
-        line-height: 1.6;
-        color: var(--ink);
-        background: var(--canvas);
-        -webkit-font-smoothing: antialiased;
-      }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--ink);
+      background: var(--canvas);
+      -webkit-font-smoothing: antialiased;
+    }
 
-      .container {
-        max-width: var(--max-w);
-        margin: 0 auto;
-        padding: 0 24px;
-      }
+    .container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
 
-      /* Unified Header */
-      .header {
-        padding: 16px 0;
-        border-bottom: 1px solid var(--border);
-        background: var(--canvas);
-        position: sticky;
-        top: 0;
-        z-index: 100;
-      }
-      .header-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .logo {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        font-weight: 800;
-        font-size: 20px;
-        color: var(--brand);
-        text-decoration: none;
-        letter-spacing: -0.02em;
-      }
-      .logo img {
-        height: 28px;
-        width: auto;
-      }
-      .nav {
-        display: flex;
-        gap: 24px;
-        align-items: center;
-      }
-      .nav-link {
-        text-decoration: none;
-        color: var(--ink-muted);
-        font-size: 14px;
-        font-weight: 600;
-        transition: color 0.2s;
-      }
-      .nav-link:hover,
-      .nav-link.active {
-        color: var(--brand);
-      }
-      .btn-primary {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: var(--brand);
-        color: #fff;
-        text-decoration: none;
-        padding: 10px 20px;
-        border-radius: var(--radius);
-        font-weight: 600;
-        font-size: 14px;
-        transition: background 0.2s;
-      }
-      .btn-primary:hover {
-        background: var(--brand-light);
-      }
-      .btn-secondary {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: var(--canvas-inert);
-        color: var(--ink);
-        text-decoration: none;
-        padding: 10px 20px;
-        border-radius: var(--radius);
-        font-weight: 600;
-        font-size: 14px;
-        border: 1px solid var(--border);
-        transition: background 0.2s;
-      }
-      .btn-secondary:hover {
-        background: var(--border);
-      }
+    /* Unified Header */
+    .header {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--canvas);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 20px;
+      color: var(--brand);
+      text-decoration: none;
+      letter-spacing: -0.02em;
+    }
+    .logo img { height: 28px; width: auto; }
+    .nav { display: flex; gap: 24px; align-items: center; }
+    .nav-link {
+      text-decoration: none;
+      color: var(--ink-muted);
+      font-size: 14px;
+      font-weight: 600;
+      transition: color 0.2s;
+    }
+    .nav-link:hover, .nav-link.active { color: var(--brand); }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--brand);
+      color: #fff;
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+    .btn-primary:hover { background: var(--brand-light); }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--canvas-inert);
+      color: var(--ink);
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      transition: background 0.2s;
+    }
+    .btn-secondary:hover { background: var(--border); }
 
-      /* Hero Section */
-      .hero {
-        padding: 40px 0 60px;
-        text-align: center;
-        background: linear-gradient(180deg, var(--brand-subtle) 0%, var(--canvas) 100%);
-      }
-      .hero .hero-eyebrow {
-        display: inline-block;
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--brand);
-        background: var(--brand-subtle);
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        padding: 6px 16px;
-        margin: 0 0 20px;
-      }
-      .hero h1 {
-        font-size: 48px;
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        line-height: 1.15;
-        color: var(--ink);
-        max-width: 900px;
-        margin: 0 auto 20px;
-      }
-      .hero h1 .accent {
-        color: var(--brand);
-      }
-      .hero p {
-        font-size: 20px;
-        color: var(--ink-muted);
-        max-width: 680px;
-        margin: 0 auto 32px;
-      }
-      .hero-actions {
-        display: flex;
-        gap: 16px;
-        justify-content: center;
-        flex-wrap: wrap;
-      }
+    /* Hero Section */
+    .hero {
+      padding: 40px 0 60px;
+      text-align: center;
+      background: linear-gradient(180deg, var(--brand-subtle) 0%, var(--canvas) 100%);
+    }
+    .hero .hero-eyebrow {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--brand);
+      background: var(--brand-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 16px;
+      margin: 0 0 20px;
+    }
+    .hero h1 {
+      font-size: 48px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--ink);
+      max-width: 900px;
+      margin: 0 auto 20px;
+    }
+    .hero h1 .accent { color: var(--brand); }
+    .hero p {
+      font-size: 20px;
+      color: var(--ink-muted);
+      max-width: 680px;
+      margin: 0 auto 32px;
+    }
+    .hero-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
 
-      /* Sections General */
-      section {
-        padding: 64px 0;
-        border-bottom: 1px solid var(--border);
-      }
-      .section-title {
-        text-align: center;
-        margin-bottom: 48px;
-      }
-      .section-title h2 {
-        font-size: 32px;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        color: var(--ink);
-      }
-      .section-title p {
-        font-size: 16px;
-        color: var(--ink-muted);
-        margin-top: 8px;
-      }
+    /* Sections General */
+    section { padding: 64px 0; border-bottom: 1px solid var(--border); }
+    .section-title { text-align: center; margin-bottom: 48px; }
+    .section-title h2 { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+    .section-title p { font-size: 16px; color: var(--ink-muted); margin-top: 8px; }
 
-      /* Pillars Grid */
-      .grid-3 {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 24px;
-      }
-      .card {
-        background: var(--canvas);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 32px;
-        transition:
-          transform 0.2s,
-          box-shadow 0.2s;
-      }
-      .card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(77, 14, 78, 0.06);
-      }
-      .card-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 8px;
-        background: var(--brand-subtle);
-        color: var(--brand);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 24px;
-        margin-bottom: 20px;
-      }
-      .card h3 {
-        font-size: 20px;
-        font-weight: 700;
-        margin-bottom: 12px;
-      }
-      .card p {
-        font-size: 15px;
-        color: var(--ink-muted);
-        line-height: 1.5;
-      }
+    /* Pillars Grid */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+    .card {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(77, 14, 78, 0.06); }
+    .card-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      background: var(--brand-subtle);
+      color: var(--brand);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      margin-bottom: 20px;
+    }
+    .card h3 { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+    .card p { font-size: 15px; color: var(--ink-muted); line-height: 1.5; }
 
-      /* Console screenshot */
-      .console-shot {
-        margin: 0 auto 40px;
-        max-width: 980px;
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        overflow: hidden;
-        background: var(--canvas);
-        box-shadow: 0 24px 60px -24px rgba(77, 14, 78, 0.28);
-      }
-      .console-shot img {
-        display: block;
-        width: 100%;
-        height: auto;
-      }
-      .console-shot figcaption {
-        font-size: 12.5px;
-        color: var(--ink-muted);
-        padding: 12px 18px;
-        border-top: 1px solid var(--border);
-        text-align: center;
-      }
+    /* Console screenshot */
+    .console-shot {
+      margin: 0 auto 40px;
+      max-width: 980px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--canvas);
+      box-shadow: 0 24px 60px -24px rgba(77, 14, 78, 0.28);
+    }
+    .console-shot img { display: block; width: 100%; height: auto; }
+    .console-shot figcaption {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
 
-      /* Diagram Card Container */
-      .diagram-card {
-        background: var(--canvas-inert);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 32px;
-        max-width: 900px;
-        margin: 0 auto;
-        overflow-x: auto;
-      }
-      .mermaid {
-        display: flex;
-        justify-content: center;
-      }
+    /* Diagram Card Container */
+    .diagram-card {
+      background: var(--canvas-inert);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      max-width: 900px;
+      margin: 0 auto;
+      overflow-x: auto;
+    }
+    .mermaid { display: flex; justify-content: center; }
 
-      /* Benefits Grid (6 Key Benefits) */
-      .benefits-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-        gap: 24px;
-      }
-      .benefit-item {
-        display: flex;
-        gap: 16px;
-        padding: 24px;
-        background: var(--canvas-inert);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-      }
-      .benefit-num {
-        font-size: 20px;
-        font-weight: 800;
-        color: var(--brand);
-        background: var(--brand-subtle);
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-      }
-      .benefit-content h4 {
-        font-size: 17px;
-        font-weight: 700;
-        margin-bottom: 6px;
-      }
-      .benefit-content p {
-        font-size: 14px;
-        color: var(--ink-muted);
-      }
+    /* Benefits Grid (6 Key Benefits) */
+    .benefits-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+    .benefit-item { display: flex; gap: 16px; padding: 24px; background: var(--canvas-inert); border: 1px solid var(--border); border-radius: var(--radius); }
+    .benefit-num {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--brand);
+      background: var(--brand-subtle);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .benefit-content h4 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+    .benefit-content p { font-size: 14px; color: var(--ink-muted); }
 
-      /* How to Use It (OpenCode Exclusive) */
-      .steps-wrapper {
-        max-width: 800px;
-        margin: 0 auto;
-        display: flex;
-        flex-direction: column;
-        gap: 24px;
-      }
-      .step-card {
-        display: flex;
-        align-items: flex-start;
-        gap: 20px;
-        background: var(--canvas);
-        border: 1px solid var(--border);
-        padding: 24px;
-        border-radius: var(--radius);
-      }
-      .step-badge {
-        background: var(--brand);
-        color: #fff;
-        font-weight: 800;
-        font-size: 14px;
-        padding: 6px 14px;
-        border-radius: 20px;
-        flex-shrink: 0;
-      }
-      .step-text h4 {
-        font-size: 18px;
-        font-weight: 700;
-        margin-bottom: 6px;
-      }
-      .step-text p {
-        font-size: 15px;
-        color: var(--ink-muted);
-        margin-bottom: 12px;
-      }
-      .code-box {
-        background: var(--canvas-inert);
-        border: 1px solid var(--border);
-        padding: 10px 16px;
-        border-radius: 6px;
-        font-family: var(--mono);
-        font-size: 14px;
-        color: var(--brand);
-        display: inline-block;
-      }
+    /* How to Use It (OpenCode Exclusive) */
+    .steps-wrapper { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+    .step-card { display: flex; align-items: flex-start; gap: 20px; background: var(--canvas); border: 1px solid var(--border); padding: 24px; border-radius: var(--radius); }
+    .step-badge { background: var(--brand); color: #fff; font-weight: 800; font-size: 14px; padding: 6px 14px; border-radius: 20px; flex-shrink: 0; }
+    .step-text h4 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+    .step-text p { font-size: 15px; color: var(--ink-muted); margin-bottom: 12px; }
+    .code-box { background: var(--canvas-inert); border: 1px solid var(--border); padding: 10px 16px; border-radius: 6px; font-family: var(--mono); font-size: 14px; color: var(--brand); display: inline-block; }
 
-      /* Quadratic-Inspired Interactive Architecture Showcase */
-      .showcase-section {
-        padding: 96px 0 80px;
-        background: var(--canvas);
-      }
-      .badge-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 14px;
-        border-radius: 9999px;
-        background: var(--brand-subtle);
-        border: 1px solid rgba(77, 14, 78, 0.15);
-        color: var(--brand);
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        margin-bottom: 16px;
-      }
-      .flow-canvas {
-        position: relative;
-        border-radius: 28px;
-        border: 1px solid rgba(226, 232, 240, 0.85);
-        overflow: hidden;
-        box-shadow:
-          0 30px 80px -25px rgba(77, 14, 78, 0.15),
-          0 20px 40px -20px rgba(0, 0, 0, 0.05);
-        margin-bottom: 48px;
-        background: linear-gradient(135deg, #fdf4fd 0%, #faf0fa 40%, #ede9fe 100%);
-      }
-      .flow-canvas-bg {
-        position: absolute;
-        inset: 0;
-        background:
-          radial-gradient(ellipse 70% 55% at 15% 15%, rgba(77, 14, 78, 0.22), transparent 60%),
-          radial-gradient(ellipse 65% 50% at 85% 85%, rgba(139, 92, 246, 0.25), transparent 60%),
-          radial-gradient(ellipse 50% 45% at 85% 15%, rgba(6, 182, 212, 0.18), transparent 55%);
-        pointer-events: none;
-      }
-      .flow-canvas-grid {
-        position: absolute;
-        inset: 0;
-        background-image: radial-gradient(rgba(77, 14, 78, 0.12) 1px, transparent 1px);
-        background-size: 16px 16px;
-        opacity: 0.65;
-        pointer-events: none;
-      }
-      .flow-canvas-inner {
-        position: relative;
-        padding: 48px 36px;
-        z-index: 1;
-      }
+    /* Quadratic-Inspired Interactive Architecture Showcase */
+    .showcase-section {
+      padding: 96px 0 80px;
+      background: var(--canvas);
+    }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: 9999px;
+      background: var(--brand-subtle);
+      border: 1px solid rgba(77, 14, 78, 0.15);
+      color: var(--brand);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .flow-canvas {
+      position: relative;
+      border-radius: 28px;
+      border: 1px solid rgba(226, 232, 240, 0.85);
+      overflow: hidden;
+      box-shadow: 0 30px 80px -25px rgba(77, 14, 78, 0.15), 0 20px 40px -20px rgba(0, 0, 0, 0.05);
+      margin-bottom: 48px;
+      background: linear-gradient(135deg, #FDF4FD 0%, #FAF0FA 40%, #EDE9FE 100%);
+    }
+    .flow-canvas-bg {
+      position: absolute;
+      inset: 0;
+      background: 
+        radial-gradient(ellipse 70% 55% at 15% 15%, rgba(77, 14, 78, 0.22), transparent 60%),
+        radial-gradient(ellipse 65% 50% at 85% 85%, rgba(139, 92, 246, 0.25), transparent 60%),
+        radial-gradient(ellipse 50% 45% at 85% 15%, rgba(6, 182, 212, 0.18), transparent 55%);
+      pointer-events: none;
+    }
+    .flow-canvas-grid {
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(77, 14, 78, 0.12) 1px, transparent 1px);
+      background-size: 16px 16px;
+      opacity: 0.65;
+      pointer-events: none;
+    }
+    .flow-canvas-inner {
+      position: relative;
+      padding: 48px 36px;
+      z-index: 1;
+    }
+    .flow-pipeline-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: stretch;
+      gap: 0;
+    }
+    @media (max-width: 960px) {
       .flow-pipeline-grid {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr auto 1fr;
-        align-items: stretch;
-        gap: 0;
-      }
-      @media (max-width: 960px) {
-        .flow-pipeline-grid {
-          grid-template-columns: 1fr;
-          gap: 20px;
-        }
-        .flow-connector {
-          transform: rotate(90deg);
-          margin: 10px auto;
-        }
-      }
-      .flow-card {
-        background: #ffffff;
-        border: 1px solid rgba(226, 232, 240, 0.9);
-        border-radius: 20px;
-        box-shadow: 0 10px 30px -15px rgba(17, 24, 39, 0.1);
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        transition:
-          transform 0.25s ease,
-          box-shadow 0.25s ease;
-        position: relative;
-      }
-      .flow-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 16px 36px -12px rgba(77, 14, 78, 0.18);
-      }
-      .flow-phase-tag {
-        position: absolute;
-        top: 12px;
-        left: 12px;
-        z-index: 2;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        padding: 3px 8px;
-        border-radius: 6px;
-      }
-      .flow-phase-tag.p1 {
-        background: #ebf3ff;
-        color: #0066cc;
-        border: 1px solid rgba(0, 102, 204, 0.2);
-      }
-      .flow-phase-tag.p2 {
-        background: var(--brand-subtle);
-        color: var(--brand);
-        border: 1px solid rgba(77, 14, 78, 0.2);
-      }
-      .flow-phase-tag.p3 {
-        background: #e8f8f0;
-        color: #059669;
-        border: 1px solid rgba(5, 150, 105, 0.2);
-      }
-      .flow-card-preview {
-        min-height: 200px;
-        padding: 36px 14px 14px;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        background: #fafafc;
-        border-bottom: 1px solid #f2f2f7;
-        position: relative;
-      }
-      .flow-card-body {
-        padding: 20px 22px;
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-      }
-      .flow-card-body h3 {
-        font-size: 17px;
-        font-weight: 700;
-        color: var(--ink);
-        margin-bottom: 6px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .flow-card-body p {
-        font-size: 13.5px;
-        color: var(--ink-muted);
-        line-height: 1.5;
+        grid-template-columns: 1fr;
+        gap: 20px;
       }
       .flow-connector {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0 10px;
-      }
-      .flow-connector svg {
-        width: 60px;
-        height: 24px;
-        color: var(--brand);
-      }
-      .dash-flow-anim {
-        stroke-dasharray: 4 6;
-        animation: dashFlow 1.2s linear infinite;
-      }
-      .dash-feedback-anim {
-        stroke-dasharray: 5 7;
-        animation: dashFeedback 2s linear infinite;
-      }
-      @keyframes dashFlow {
-        from {
-          stroke-dashoffset: 20;
-        }
-        to {
-          stroke-dashoffset: 0;
-        }
-      }
-      @keyframes dashFeedback {
-        from {
-          stroke-dashoffset: 0;
-        }
-        to {
-          stroke-dashoffset: 24;
-        }
-      }
-      .pulse-cursor {
-        display: inline-block;
-        width: 2px;
-        height: 14px;
-        background: var(--brand);
-        margin-left: 4px;
-        vertical-align: middle;
-        animation: blinkCursor 0.9s infinite;
-      }
-      @keyframes blinkCursor {
-        0%,
-        100% {
-          opacity: 1;
-        }
-        50% {
-          opacity: 0;
-        }
-      }
-      .heartbeat-word {
-        display: inline-block;
-        color: var(--brand);
-        font-weight: 700;
-        transform-origin: center;
-        margin: 0 0.25em;
-        padding: 0 0.1em;
-        animation: heartbeat 2.2s ease-in-out infinite;
-      }
-      @keyframes heartbeat {
-        0%,
-        100% {
-          transform: scale(1);
-        }
-        12% {
-          transform: scale(1.07);
-        }
-        24% {
-          transform: scale(1);
-        }
-        36% {
-          transform: scale(1.05);
-        }
-        48%,
-        70% {
-          transform: scale(1);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .heartbeat-word {
-          animation: none;
-        }
-        .dash-flow-anim,
-        .dash-feedback-anim {
-          animation: none;
-        }
-      }
-      .ingest-flow {
-        display: flex;
-        flex-direction: row;
-        align-items: stretch;
-        justify-content: center;
-        gap: 6px;
-        width: 100%;
-      }
-      .ingest-step {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 2px;
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 6px 9px;
-        font-size: 9.5px;
-        font-weight: 600;
-        color: #374151;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-        text-align: center;
-      }
-      .ingest-step .step-icon {
-        font-size: 14px;
-      }
-      .ingest-step.process {
-        background: #f8fafc;
-        border-style: dashed;
-        color: #64748b;
-        font-weight: 500;
-        font-size: 9px;
-        font-style: italic;
-      }
-      .ingest-step.folder {
-        flex: 1 1 0;
-        min-width: 0;
-        align-items: stretch;
-        text-align: left;
-        padding: 7px 9px;
-      }
-      .ingest-step.folder .folder-head {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        font-weight: 700;
-        margin-bottom: 3px;
-      }
-      .ingest-step.folder .folder-files {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
-        font-family: var(--mono);
-        font-size: 8px;
-        font-weight: 500;
-        color: #64748b;
-      }
-      .ingest-step.folder .folder-files li {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .ingest-arrow {
-        flex: 0 0 auto;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 2px;
-        color: #94a3b8;
-        font-size: 13px;
-        line-height: 1;
-        text-align: center;
-      }
-      .ingest-arrow .arrow-label {
-        font-family: var(--mono);
-        font-size: 7.5px;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-        color: #64748b;
-        white-space: nowrap;
-      }
-      .graph-view {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        width: 100%;
-      }
-      .graph-tabs {
-        display: flex;
-        gap: 3px;
-        margin-bottom: 10px;
-      }
-      .graph-tab {
-        font-family: var(--mono);
-        font-size: 8px;
-        font-weight: 600;
-        padding: 3px 9px;
-        border-radius: 6px 6px 0 0;
-        background: #eef2f7;
-        color: #64748b;
-        border: 1px solid #e2e8f0;
-        border-bottom: none;
-      }
-      .graph-tab.active {
-        background: #ffffff;
-        color: var(--brand);
-        border-color: rgba(77, 14, 78, 0.25);
-        font-weight: 700;
-      }
-      .graph-node {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1px;
-        width: 100%;
-        max-width: 176px;
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 5px 9px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-        position: relative;
-        text-align: left;
-      }
-      .graph-node .node-kind {
-        font-family: var(--mono);
-        font-size: 7px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #94a3b8;
-      }
-      .graph-node .node-name {
-        font-size: 10.5px;
-        font-weight: 600;
-        color: #1f2937;
-      }
-      .graph-node.element {
-        border-color: rgba(77, 14, 78, 0.35);
-        box-shadow: 0 3px 10px -4px rgba(77, 14, 78, 0.25);
-      }
-      .graph-node.source {
-        background: #fafafc;
-        border-style: dashed;
-      }
-      .graph-node .node-agent {
-        position: absolute;
-        top: 3px;
-        right: 6px;
-        font-size: 11px;
-      }
-      .graph-edge {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 1px;
-        padding: 2px 0;
-        color: #cbd5e1;
-      }
-      .graph-edge .edge-arrow {
-        font-size: 12px;
-        line-height: 1;
-      }
-      .graph-edge .edge-label {
-        font-family: var(--mono);
-        font-size: 7px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-        color: #64748b;
-      }
-      .manage-split {
-        display: flex;
-        align-items: stretch;
-        justify-content: center;
-        gap: 10px;
-        width: 100%;
-      }
-      .manage-graph {
-        flex: 1 1 0;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-      }
-      .manage-graph .graph-node {
-        max-width: 100%;
-      }
-      .graph-node .node-fields {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 3px;
-        margin-top: 2px;
-      }
-      .field-chip {
-        font-family: var(--mono);
-        font-size: 6.5px;
-        padding: 1px 4px;
-        border-radius: 4px;
-        background: #eef2f7;
-        color: #64748b;
-      }
-      .field-chip.active {
-        background: var(--brand-subtle);
-        color: var(--brand);
-        font-weight: 700;
-        box-shadow: 0 0 0 1px rgba(77, 14, 78, 0.3);
-      }
-      .manage-change {
-        flex: 0 0 auto;
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        gap: 3px;
-      }
-      .change-arrow {
-        color: var(--brand);
-        font-size: 13px;
-        line-height: 1;
-      }
-      .change-doc {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 1px;
-        max-width: 46px;
-        background: #ffffff;
-        border: 1px solid rgba(77, 14, 78, 0.25);
-        border-radius: 8px;
-        padding: 5px 5px;
-        box-shadow: 0 2px 6px rgba(77, 14, 78, 0.08);
-        text-align: center;
-      }
-      .change-doc .doc-icon {
-        font-size: 12px;
-      }
-      .change-doc .doc-text {
-        font-family: var(--mono);
-        font-size: 6.5px;
-        font-weight: 700;
-        color: var(--brand);
-        line-height: 1.2;
-      }
-      .manage-chat {
-        flex: 1 1 0;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 8px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
-      }
-      .console-head {
-        font-size: 8px;
-        font-weight: 700;
-        color: #94a3b8;
-        padding-bottom: 4px;
-        border-bottom: 1px solid #eef2f7;
-      }
-      .console-msg {
-        font-size: 8px;
-        line-height: 1.35;
-        padding: 5px 7px;
-        border-radius: 10px;
-      }
-      .console-msg.user {
-        align-self: flex-end;
-        background: var(--brand-subtle);
-        color: var(--brand);
-        border-bottom-right-radius: 3px;
-      }
-      .console-msg.agent {
-        align-self: flex-start;
-        background: #f1f5f9;
-        color: #334155;
-        border-bottom-left-radius: 3px;
-      }
-      .artifact-flow {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        width: 100%;
-      }
-      .artifact-source {
-        flex: 0 0 auto;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 1px;
-        background: #f6eef6;
-        border: 1px solid rgba(77, 14, 78, 0.25);
-        border-radius: 10px;
-        padding: 9px 11px;
-        text-align: center;
-      }
-      .artifact-source .as-icon {
-        font-size: 16px;
-      }
-      .artifact-source .as-name {
-        font-size: 10px;
-        font-weight: 700;
-        color: var(--brand);
-      }
-      .artifact-arrows {
-        flex: 0 0 auto;
-        align-self: stretch;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 6px 0;
-      }
-      .art-arrow {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 1px;
-        color: var(--brand);
-      }
-      .art-arrow .art-arrow-glyph {
-        font-size: 13px;
-        line-height: 1;
-      }
-      .art-arrow .art-arrow-label {
-        font-family: var(--mono);
-        font-size: 6.5px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-        color: #64748b;
-        white-space: nowrap;
-      }
-      .artifact-list {
-        flex: 1 1 0;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-      .artifact-item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 5px 8px;
-        font-size: 9.5px;
-        font-weight: 600;
-        color: #1f2937;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-      }
-      .artifact-item .art-icon {
-        font-size: 11px;
-      }
-      .feedback-loop-track {
-        margin-top: 24px;
-        padding-top: 18px;
-        border-top: 1px dashed rgba(77, 14, 78, 0.2);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-        position: relative;
-      }
-      .feedback-loop-banner {
-        background: linear-gradient(
-          90deg,
-          rgba(235, 243, 255, 0.9) 0%,
-          rgba(246, 238, 246, 0.9) 50%,
-          rgba(232, 248, 240, 0.9) 100%
-        );
-        border: 1px solid rgba(77, 14, 78, 0.15);
-        border-radius: 999px;
-        padding: 6px 18px;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 11.5px;
-        font-weight: 700;
-        color: var(--ink);
-        box-shadow: 0 2px 8px rgba(77, 14, 78, 0.05);
-      }
-      .feedback-loop-banner svg {
-        color: var(--brand);
-        animation: spinLoop 8s linear infinite;
-      }
-      @keyframes spinLoop {
-        from {
-          transform: rotate(0deg);
-        }
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      .feedback-loop-svg {
-        width: 100%;
-        max-width: 780px;
-        height: 28px;
-      }
+        transform: rotate(90deg);
+        margin: 10px auto;
+      }
+    }
+    .flow-card {
+      background: #FFFFFF;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      border-radius: 20px;
+      box-shadow: 0 10px 30px -15px rgba(17, 24, 39, 0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      position: relative;
+    }
+    .flow-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 36px -12px rgba(77, 14, 78, 0.18);
+    }
+    .flow-phase-tag {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 2;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .flow-phase-tag.p1 {
+      background: #EBF3FF;
+      color: #0066CC;
+      border: 1px solid rgba(0, 102, 204, 0.2);
+    }
+    .flow-phase-tag.p2 {
+      background: var(--brand-subtle);
+      color: var(--brand);
+      border: 1px solid rgba(77, 14, 78, 0.2);
+    }
+    .flow-phase-tag.p3 {
+      background: #E8F8F0;
+      color: #059669;
+      border: 1px solid rgba(5, 150, 105, 0.2);
+    }
+    .flow-card-preview {
+      min-height: 200px;
+      padding: 36px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: #FAFAFC;
+      border-bottom: 1px solid #F2F2F7;
+      position: relative;
+    }
+    .flow-card-body {
+      padding: 20px 22px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .flow-card-body h3 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .flow-card-body p {
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+    }
+    .flow-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+    }
+    .flow-connector svg {
+      width: 60px;
+      height: 24px;
+      color: var(--brand);
+    }
+    .dash-flow-anim {
+      stroke-dasharray: 4 6;
+      animation: dashFlow 1.2s linear infinite;
+    }
+    .dash-feedback-anim {
+      stroke-dasharray: 5 7;
+      animation: dashFeedback 2s linear infinite;
+    }
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 20; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes dashFeedback {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: 24; }
+    }
+    .pulse-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 14px;
+      background: var(--brand);
+      margin-left: 4px;
+      vertical-align: middle;
+      animation: blinkCursor 0.9s infinite;
+    }
+    @keyframes blinkCursor {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+    .heartbeat-word {
+      display: inline-block;
+      color: var(--brand);
+      font-weight: 700;
+      transform-origin: center;
+      margin: 0 0.25em;
+      padding: 0 0.1em;
+      animation: heartbeat 2.2s ease-in-out infinite;
+    }
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      12% { transform: scale(1.07); }
+      24% { transform: scale(1); }
+      36% { transform: scale(1.05); }
+      48%, 70% { transform: scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .heartbeat-word { animation: none; }
+      .dash-flow-anim, .dash-feedback-anim { animation: none; }
+    }
+    .ingest-flow {
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+    }
+    .ingest-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: #374151;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+      text-align: center;
+    }
+    .ingest-step .step-icon { font-size: 14px; }
+    .ingest-step.process {
+      background: #F8FAFC;
+      border-style: dashed;
+      color: #64748B;
+      font-weight: 500;
+      font-size: 9px;
+      font-style: italic;
+    }
+    .ingest-step.folder {
+      flex: 1 1 0;
+      min-width: 0;
+      align-items: stretch;
+      text-align: left;
+      padding: 7px 9px;
+    }
+    .ingest-step.folder .folder-head {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .ingest-step.folder .folder-files {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 500;
+      color: #64748B;
+    }
+    .ingest-step.folder .folder-files li {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ingest-arrow {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: #94A3B8;
+      font-size: 13px;
+      line-height: 1;
+      text-align: center;
+    }
+    .ingest-arrow .arrow-label {
+      font-family: var(--mono);
+      font-size: 7.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: #64748B;
+      white-space: nowrap;
+    }
+    .graph-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+    .graph-tabs {
+      display: flex;
+      gap: 3px;
+      margin-bottom: 10px;
+    }
+    .graph-tab {
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px 6px 0 0;
+      background: #EEF2F7;
+      color: #64748B;
+      border: 1px solid #E2E8F0;
+      border-bottom: none;
+    }
+    .graph-tab.active {
+      background: #FFFFFF;
+      color: var(--brand);
+      border-color: rgba(77,14,78,0.25);
+      font-weight: 700;
+    }
+    .graph-node {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+      width: 100%;
+      max-width: 176px;
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+      padding: 5px 9px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+      position: relative;
+      text-align: left;
+    }
+    .graph-node .node-kind {
+      font-family: var(--mono);
+      font-size: 7px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94A3B8;
+    }
+    .graph-node .node-name {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #1F2937;
+    }
+    .graph-node.element {
+      border-color: rgba(77,14,78,0.35);
+      box-shadow: 0 3px 10px -4px rgba(77,14,78,0.25);
+    }
+    .graph-node.source {
+      background: #FAFAFC;
+      border-style: dashed;
+    }
+    .graph-node .node-agent {
+      position: absolute;
+      top: 3px;
+      right: 6px;
+      font-size: 11px;
+    }
+    .graph-edge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      padding: 2px 0;
+      color: #CBD5E1;
+    }
+    .graph-edge .edge-arrow { font-size: 12px; line-height: 1; }
+    .graph-edge .edge-label {
+      font-family: var(--mono);
+      font-size: 7px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #64748B;
+    }
+    .manage-split {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+    }
+    .manage-graph {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .manage-graph .graph-node { max-width: 100%; }
+    .graph-node .node-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-top: 2px;
+    }
+    .field-chip {
+      font-family: var(--mono);
+      font-size: 6.5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: #EEF2F7;
+      color: #64748B;
+    }
+    .field-chip.active {
+      background: var(--brand-subtle);
+      color: var(--brand);
+      font-weight: 700;
+      box-shadow: 0 0 0 1px rgba(77,14,78,0.3);
+    }
+    .manage-change {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 3px;
+    }
+    .change-arrow {
+      color: var(--brand);
+      font-size: 13px;
+      line-height: 1;
+    }
+    .change-doc {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      max-width: 46px;
+      background: #FFFFFF;
+      border: 1px solid rgba(77,14,78,0.25);
+      border-radius: 8px;
+      padding: 5px 5px;
+      box-shadow: 0 2px 6px rgba(77,14,78,0.08);
+      text-align: center;
+    }
+    .change-doc .doc-icon { font-size: 12px; }
+    .change-doc .doc-text {
+      font-family: var(--mono);
+      font-size: 6.5px;
+      font-weight: 700;
+      color: var(--brand);
+      line-height: 1.2;
+    }
+    .manage-chat {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .console-head {
+      font-size: 8px;
+      font-weight: 700;
+      color: #94A3B8;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #EEF2F7;
+    }
+    .console-msg {
+      font-size: 8px;
+      line-height: 1.35;
+      padding: 5px 7px;
+      border-radius: 10px;
+    }
+    .console-msg.user {
+      align-self: flex-end;
+      background: var(--brand-subtle);
+      color: var(--brand);
+      border-bottom-right-radius: 3px;
+    }
+    .console-msg.agent {
+      align-self: flex-start;
+      background: #F1F5F9;
+      color: #334155;
+      border-bottom-left-radius: 3px;
+    }
+    .artifact-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+    .artifact-source {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      background: #F6EEF6;
+      border: 1px solid rgba(77,14,78,0.25);
+      border-radius: 10px;
+      padding: 9px 11px;
+      text-align: center;
+    }
+    .artifact-source .as-icon { font-size: 16px; }
+    .artifact-source .as-name { font-size: 10px; font-weight: 700; color: var(--brand); }
+    .artifact-arrows {
+      flex: 0 0 auto;
+      align-self: stretch;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+    }
+    .art-arrow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      color: var(--brand);
+    }
+    .art-arrow .art-arrow-glyph { font-size: 13px; line-height: 1; }
+    .art-arrow .art-arrow-label {
+      font-family: var(--mono);
+      font-size: 6.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: #64748B;
+      white-space: nowrap;
+    }
+    .artifact-list {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .artifact-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: #1F2937;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+    .artifact-item .art-icon { font-size: 11px; }
+    .feedback-loop-track {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px dashed rgba(77, 14, 78, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+    .feedback-loop-banner {
+      background: linear-gradient(90deg, rgba(235,243,255,0.9) 0%, rgba(246,238,246,0.9) 50%, rgba(232,248,240,0.9) 100%);
+      border: 1px solid rgba(77, 14, 78, 0.15);
+      border-radius: 999px;
+      padding: 6px 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(77, 14, 78, 0.05);
+    }
+    .feedback-loop-banner svg {
+      color: var(--brand);
+      animation: spinLoop 8s linear infinite;
+    }
+    @keyframes spinLoop {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .feedback-loop-svg {
+      width: 100%;
+      max-width: 780px;
+      height: 28px;
+    }
 
-      /* Comparison Section: Old Way vs cogNNitive Way */
+    /* Comparison Section: Old Way vs cogNNitive Way */
+    .compare-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-top: 24px;
+    }
+    @media (max-width: 768px) {
       .compare-container {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 24px;
-        margin-top: 24px;
+        grid-template-columns: 1fr;
       }
-      @media (max-width: 768px) {
-        .compare-container {
-          grid-template-columns: 1fr;
-        }
-      }
-      .compare-card {
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 18px;
-        padding: 24px;
-        display: flex;
-        flex-direction: column;
-        box-shadow: 0 4px 20px -8px rgba(0, 0, 0, 0.06);
-      }
-      .compare-card.highlight {
-        border-color: rgba(77, 14, 78, 0.35);
-        background: #fcf9fc;
-        box-shadow: 0 12px 32px -12px rgba(77, 14, 78, 0.15);
-      }
-      .compare-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 16px;
-      }
-      .compare-badge {
-        font-size: 11px;
-        font-weight: 700;
-        padding: 4px 10px;
-        border-radius: 999px;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .compare-badge.bad {
-        background: #fee2e2;
-        color: #991b1b;
-      }
-      .compare-badge.good {
-        background: #dcfce7;
-        color: #166534;
-      }
-      .compare-code {
-        background: #1e1e24;
-        color: #e2e8f0;
-        padding: 14px;
-        border-radius: 10px;
-        font-family: var(--mono);
-        font-size: 12px;
-        line-height: 1.5;
-        overflow-x: auto;
-        margin-bottom: 16px;
-        flex: 1;
-      }
-      .compare-narrative {
-        background: #f8fafc;
-        color: #475569;
-        padding: 16px;
-        border-radius: 10px;
-        border: 1px dashed #cbd5e1;
-        font-size: 13px;
-        line-height: 1.6;
-        margin-bottom: 16px;
-        flex: 1;
-        font-style: italic;
-      }
-      .compare-footer {
-        font-size: 13px;
-        color: var(--ink-muted);
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-weight: 500;
-      }
+    }
+    .compare-card {
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 18px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 20px -8px rgba(0,0,0,0.06);
+    }
+    .compare-card.highlight {
+      border-color: rgba(77, 14, 78, 0.35);
+      background: #FCF9FC;
+      box-shadow: 0 12px 32px -12px rgba(77, 14, 78, 0.15);
+    }
+    .compare-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .compare-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .compare-badge.bad {
+      background: #FEE2E2;
+      color: #991B1B;
+    }
+    .compare-badge.good {
+      background: #DCFCE7;
+      color: #166534;
+    }
+    .compare-code {
+      background: #1E1E24;
+      color: #E2E8F0;
+      padding: 14px;
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      margin-bottom: 16px;
+      flex: 1;
+    }
+    .compare-narrative {
+      background: #F8FAFC;
+      color: #475569;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px dashed #CBD5E1;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 16px;
+      flex: 1;
+      font-style: italic;
+    }
+    .compare-footer {
+      font-size: 13px;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+    }
 
-      /* Hero Rotator in Headline */
-      .hero-rotator-inline {
-        display: inline-grid;
-        color: var(--brand);
-        padding: 0 4px;
-        vertical-align: baseline;
-        text-align: center;
-      }
-      .hero-rotator-inline > span {
-        grid-area: 1 / 1;
-        white-space: nowrap;
-        opacity: 0;
-        transform: translateY(10px);
-        filter: blur(4px);
-        transition:
-          opacity 0.25s ease,
-          transform 0.25s ease,
-          filter 0.25s ease;
-      }
-      .hero-rotator-inline > span.active {
-        opacity: 1;
-        transform: none;
-        filter: none;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .hero-rotator-inline > span {
-          transition: none;
-        }
-      }
-      @media (max-width: 640px) {
-        .hero-rotator-inline > span {
-          white-space: normal;
-        }
-      }
+    /* Hero Rotator in Headline */
+    .hero-rotator-inline {
+      display: inline-grid;
+      color: var(--brand);
+      padding: 0 4px;
+      vertical-align: baseline;
+      text-align: center;
+    }
+    .hero-rotator-inline > span {
+      grid-area: 1 / 1;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateY(10px);
+      filter: blur(4px);
+      transition: opacity 0.25s ease, transform 0.25s ease, filter 0.25s ease;
+    }
+    .hero-rotator-inline > span.active {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-rotator-inline > span { transition: none; }
+    }
+    @media (max-width: 640px) {
+      .hero-rotator-inline > span { white-space: normal; }
+    }
 
-      /* Use Cases 4-Grid */
-      .grid-4 {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 24px;
-      }
-      .use-case-card {
-        background: var(--canvas);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 28px 24px;
-        display: flex;
-        flex-direction: column;
-        transition:
-          transform 0.2s ease,
-          box-shadow 0.2s ease,
-          border-color 0.2s ease;
-        text-decoration: none;
-        color: inherit;
-      }
-      .use-case-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 30px rgba(77, 14, 78, 0.1);
-        border-color: rgba(77, 14, 78, 0.3);
-      }
-      .use-case-avatar {
-        font-size: 32px;
-        margin-bottom: 16px;
-        display: inline-block;
-      }
-      .use-case-role {
-        font-size: 18px;
-        font-weight: 800;
-        color: var(--ink);
-        margin-bottom: 4px;
-      }
-      .use-case-tagline {
-        font-size: 13px;
-        color: var(--brand);
-        font-weight: 700;
-        margin-bottom: 12px;
-      }
-      .use-case-desc {
-        font-size: 14px;
-        color: var(--ink-muted);
-        line-height: 1.5;
-        margin-bottom: 20px;
-        flex: 1;
-      }
-      .use-case-footer {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-top: 1px solid var(--border);
-        padding-top: 14px;
-        margin-top: auto;
-      }
-      .use-case-roi {
-        font-size: 11px;
-        font-weight: 700;
-        color: #059669;
-        background: #ecfdf5;
-        padding: 4px 8px;
-        border-radius: 6px;
-      }
-      .use-case-cta {
-        font-size: 13px;
-        font-weight: 700;
-        color: var(--brand);
-      }
+    /* Use Cases 4-Grid */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px;
+    }
+    .use-case-card {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      text-decoration: none;
+      color: inherit;
+    }
+    .use-case-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 30px rgba(77, 14, 78, 0.1);
+      border-color: rgba(77, 14, 78, 0.3);
+    }
+    .use-case-avatar {
+      font-size: 32px;
+      margin-bottom: 16px;
+      display: inline-block;
+    }
+    .use-case-role {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .use-case-tagline {
+      font-size: 13px;
+      color: var(--brand);
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .use-case-desc {
+      font-size: 14px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+      margin-bottom: 20px;
+      flex: 1;
+    }
+    .use-case-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      margin-top: auto;
+    }
+    .use-case-roi {
+      font-size: 11px;
+      font-weight: 700;
+      color: #059669;
+      background: #ECFDF5;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .use-case-cta {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--brand);
+    }
 
-      /* Site Work-in-Progress / Experimental Banner */
-      .site-wip-banner {
-        background: #faf5ff;
-        color: #4d0e4e;
-        border-bottom: 1px solid rgba(77, 14, 78, 0.12);
-        font-size: 13px;
-        font-weight: 500;
-        padding: 8px 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        position: relative;
-        z-index: 101;
+    /* Site Work-in-Progress / Experimental Banner */
+    .site-wip-banner {
+      background: #FAF5FF;
+      color: #4D0E4E;
+      border-bottom: 1px solid rgba(77, 14, 78, 0.12);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 101;
+    }
+    .site-wip-banner-content {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
+    .site-wip-banner-icon {
+      font-size: 14px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .site-wip-banner-close {
+      background: none;
+      border: none;
+      color: #4D0E4E;
+      opacity: 0.65;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s, background-color 0.2s;
+      flex-shrink: 0;
+    }
+    .site-wip-banner-close:hover {
+      opacity: 1;
+      background: rgba(77, 14, 78, 0.08);
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      mermaid.initialize({ startOnLoad: true, theme: "neutral" });
+    });
+  </script>
+</head>
+<body>
+
+  <!-- Work-in-Progress / Experimental Banner -->
+  <aside id="site-wip-banner" class="site-wip-banner" role="status" aria-label="Experimental preview notice">
+    <div class="site-wip-banner-content">
+      <span class="site-wip-banner-icon" aria-hidden="true">✨</span>
+      <span><strong>Work in Progress:</strong> cogNNitive & iNNfo are experimental and actively evolving. Expect updates & occasional dust — feedback is warmly welcome!</span>
+    </div>
+    <button type="button" class="site-wip-banner-close" aria-label="Dismiss banner" onclick="dismissWipBanner()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
+  </aside>
+  <script>
+    (function() {
+      var banner = document.getElementById('site-wip-banner');
+      if (sessionStorage.getItem('nn_site_wip_banner_dismissed') === 'true') {
+        if (banner) banner.style.display = 'none';
       }
-      .site-wip-banner-content {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        text-align: center;
-      }
-      .site-wip-banner-icon {
-        font-size: 14px;
-        line-height: 1;
-        flex-shrink: 0;
-      }
-      .site-wip-banner-close {
-        background: none;
-        border: none;
-        color: #4d0e4e;
-        opacity: 0.65;
-        cursor: pointer;
-        padding: 4px;
-        border-radius: 4px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition:
-          opacity 0.2s,
-          background-color 0.2s;
-        flex-shrink: 0;
-      }
-      .site-wip-banner-close:hover {
-        opacity: 1;
-        background: rgba(77, 14, 78, 0.08);
-      }
-    </style>
-    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-    <script>
-      document.addEventListener('DOMContentLoaded', function () {
-        mermaid.initialize({ startOnLoad: true, theme: 'neutral' })
-      })
-    </script>
-  </head>
-  <body>
-    <!-- Work-in-Progress / Experimental Banner -->
-    <aside
-      id="site-wip-banner"
-      class="site-wip-banner"
-      role="status"
-      aria-label="Experimental preview notice"
-    >
-      <div class="site-wip-banner-content">
-        <span class="site-wip-banner-icon" aria-hidden="true">✨</span>
-        <span
-          ><strong>Work in Progress:</strong> cogNNitive & iNNfo are experimental and actively
-          evolving. Expect updates & occasional dust — feedback is warmly welcome!</span
-        >
+    })();
+    function dismissWipBanner() {
+      var banner = document.getElementById('site-wip-banner');
+      if (banner) banner.style.display = 'none';
+      sessionStorage.setItem('nn_site_wip_banner_dismissed', 'true');
+    }
+  </script>
+
+  <!-- Unified Header -->
+  <header class="header">
+    <div class="container header-inner">
+      <a href="https://cognnitive.com" class="logo">
+        <img src="logo.svg" alt="cogNNitive Logo" />
+        <span>cogNNitive</span>
+      </a>
+      <nav class="nav">
+        <a href="https://cognnitive.com" class="nav-link active">cogNNitive</a>
+        <a href="use-cases.html" class="nav-link">Use Cases</a>
+        <a href="#cognitive-services" class="nav-link">Services</a>
+        <a href="https://cognnitive.com/documentation/" target="_blank" rel="noopener noreferrer" class="nav-link">Docs</a>
+        <a href="contact.html" class="nav-link">Contact</a>
+      </nav>
+      <div class="header-actions" style="display: flex; gap: 10px; align-items: center;">
+        <a href="contact.html" class="btn-secondary" style="padding: 8px 16px; font-size: 13px;">Contact Us</a>
+        <a href="https://cognnitive.com/documentation/" class="btn-primary">Read the docs</a>
       </div>
-      <button
-        type="button"
-        class="site-wip-banner-close"
-        aria-label="Dismiss banner"
-        onclick="dismissWipBanner()"
-      >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </aside>
-    <script>
-      ;(function () {
-        var banner = document.getElementById('site-wip-banner')
-        if (sessionStorage.getItem('nn_site_wip_banner_dismissed') === 'true') {
-          if (banner) banner.style.display = 'none'
-        }
-      })()
-      function dismissWipBanner() {
-        var banner = document.getElementById('site-wip-banner')
-        if (banner) banner.style.display = 'none'
-        sessionStorage.setItem('nn_site_wip_banner_dismissed', 'true')
-      }
-    </script>
+    </div>
+  </header>
 
-    <!-- Unified Header -->
-    <header class="header">
-      <div class="container header-inner">
-        <a href="https://cognnitive.com" class="logo">
-          <img src="logo.svg" alt="cogNNitive Logo" />
-          <span>cogNNitive</span>
-        </a>
-        <nav class="nav">
-          <a href="https://cognnitive.com" class="nav-link active">cogNNitive</a>
-          <a href="use-cases.html" class="nav-link">Use Cases</a>
-          <a href="#cognitive-services" class="nav-link">Services</a>
-          <a
-            href="https://cognnitive.com/documentation/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="nav-link"
-            >Docs</a
-          >
-          <a href="contact.html" class="nav-link">Contact</a>
-        </nav>
-        <div class="header-actions" style="display: flex; gap: 10px; align-items: center">
-          <a href="contact.html" class="btn-secondary" style="padding: 8px 16px; font-size: 13px"
-            >Contact Us</a
-          >
-          <a href="https://cognnitive.com/documentation/" class="btn-primary">Read the docs</a>
+  <main>
+    <!-- Hero Section with Integrated Action Rotator -->
+    <section class="hero">
+      <div class="container">
+        <p class="hero-eyebrow">AI based Information Management</p>
+        <h1>Turn <span id="hero-rotator" class="hero-rotator-inline" aria-live="polite"><span class="active">💡 ideas</span><span aria-hidden="true">📅 meetings</span><span aria-hidden="true">📄 documents</span><span aria-hidden="true">📊 data</span><span aria-hidden="true">📁 files</span><span aria-hidden="true">📽️ slides</span><span aria-hidden="true">✉️ emails</span><span aria-hidden="true">📰 articles</span><span aria-hidden="true">📕 PDFs</span><span aria-hidden="true">🚀 ANYTHING!</span></span> into Evolving Knowledge</h1>
+        <p>CogNNitive is a Knowledge Evolution Framework that turns information scattered across multiple folders and files into a structured, living kNNowledge base with radical traceability.</p>
+        <div class="hero-actions">
+          <a href="#how-to-use" class="btn-primary">🚀 Getting Started &rarr;</a>
+          <a href="contact.html" class="btn-secondary">💬 Contact Us</a>
+          <a href="https://cognnitive.com/documentation/" class="btn-secondary">Read the docs</a>
+          <a href="#agent-skills" class="btn-secondary">Explore Skills</a>
         </div>
-      </div>
-    </header>
 
-    <main>
-      <!-- Hero Section with Integrated Action Rotator -->
-      <section class="hero">
-        <div class="container">
-          <p class="hero-eyebrow">AI based Information Management</p>
-          <h1>
-            Turn
-            <span id="hero-rotator" class="hero-rotator-inline" aria-live="polite"
-              ><span class="active">💡 ideas</span><span aria-hidden="true">📅 meetings</span
-              ><span aria-hidden="true">📄 documents</span><span aria-hidden="true">📊 data</span
-              ><span aria-hidden="true">📁 files</span><span aria-hidden="true">📽️ slides</span
-              ><span aria-hidden="true">✉️ emails</span><span aria-hidden="true">📰 articles</span
-              ><span aria-hidden="true">📕 PDFs</span
-              ><span aria-hidden="true">🚀 ANYTHING!</span></span
-            >
-            into Evolving Knowledge
-          </h1>
-          <p>
-            CogNNitive is a Knowledge Evolution Framework that turns information scattered across
-            multiple folders and files into a structured, living kNNowledge base with radical
-            traceability.
-          </p>
-          <div class="hero-actions">
-            <a href="#how-to-use" class="btn-primary">🚀 Getting Started &rarr;</a>
-            <a href="contact.html" class="btn-secondary">💬 Contact Us</a>
-            <a href="https://cognnitive.com/documentation/" class="btn-secondary">Read the docs</a>
-            <a href="#agent-skills" class="btn-secondary">Explore Skills</a>
-          </div>
-
-          <!-- The Living Knowledge Pipeline (Hero Showcase) -->
-          <div class="flow-canvas" style="margin-top: 56px; text-align: left">
-            <div class="flow-canvas-bg"></div>
-            <div class="flow-canvas-grid"></div>
-            <div class="flow-canvas-inner">
-              <div class="flow-pipeline-grid">
-                <!-- Phase 1: IMPORT -->
-                <div class="flow-card">
-                  <span class="flow-phase-tag p1">Phase 1: IMPORT</span>
-                  <div class="flow-card-preview">
-                    <div class="ingest-flow">
-                      <div class="ingest-step folder">
-                        <div class="folder-head">
-                          <span class="step-icon">📁</span><span>Local folders</span>
-                        </div>
-                        <ul class="folder-files">
-                          <li>📕 report.pdf</li>
-                          <li>🎵 interview.mp3</li>
-                          <li>📄 notes.txt</li>
-                          <li>📗 budget.xlsx</li>
-                          <li>📘 brief.docx</li>
-                        </ul>
-                      </div>
-                      <div class="ingest-arrow" aria-hidden="true">
-                        <span>&rarr;</span>
-                        <span class="arrow-label">Normalization</span>
-                      </div>
-                      <div class="ingest-step folder">
-                        <div class="folder-head">
-                          <span class="step-icon">🗂️</span><span>Sources</span>
-                        </div>
-                        <ul class="folder-files">
-                          <li>📄 report.pdf_NN.md</li>
-                          <li>📄 interview.mp3_NN.md</li>
-                          <li>📄 notes.txt_NN.md</li>
-                          <li>📄 budget.xlsx_NN.md</li>
-                          <li>📄 brief.docx_NN.md</li>
-                        </ul>
-                      </div>
+        <!-- The Living Knowledge Pipeline (Hero Showcase) -->
+        <div class="flow-canvas" style="margin-top: 56px; text-align: left;">
+          <div class="flow-canvas-bg"></div>
+          <div class="flow-canvas-grid"></div>
+          <div class="flow-canvas-inner">
+            <div class="flow-pipeline-grid">
+              
+              <!-- Phase 1: IMPORT -->
+              <div class="flow-card">
+                <span class="flow-phase-tag p1">Phase 1: IMPORT</span>
+                <div class="flow-card-preview">
+                  <div class="ingest-flow">
+                    <div class="ingest-step folder">
+                      <div class="folder-head"><span class="step-icon">📁</span><span>Local folders</span></div>
+                      <ul class="folder-files">
+                        <li>📕 report.pdf</li>
+                        <li>🎵 interview.mp3</li>
+                        <li>📄 notes.txt</li>
+                        <li>📗 budget.xlsx</li>
+                        <li>📘 brief.docx</li>
+                      </ul>
+                    </div>
+                    <div class="ingest-arrow" aria-hidden="true">
+                      <span>&rarr;</span>
+                      <span class="arrow-label">Normalization</span>
+                    </div>
+                    <div class="ingest-step folder">
+                      <div class="folder-head"><span class="step-icon">🗂️</span><span>Sources</span></div>
+                      <ul class="folder-files">
+                        <li>📄 report.pdf_NN.md</li>
+                        <li>📄 interview.mp3_NN.md</li>
+                        <li>📄 notes.txt_NN.md</li>
+                        <li>📄 budget.xlsx_NN.md</li>
+                        <li>📄 brief.docx_NN.md</li>
+                      </ul>
                     </div>
                   </div>
-                  <div class="flow-card-body">
-                    <h3><span>File ingestion</span></h3>
-                    <p>
-                      cogNNitive reads the files you already have in your local folders and keeps a
-                      verbatim copy — originals are never touched. Sources stay in plain text:
-                      Markdown, JSON or CSV. If a file isn't readable text — a PDF, a DOCX, an audio
-                      file — it's converted to plain text first. That plain text is what the AI
-                      reads and cites, and what feeds your knowledge base.
-                    </p>
-                  </div>
                 </div>
-
-                <!-- Connector 1 -->
-                <div class="flow-connector">
-                  <svg viewBox="0 0 70 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M2 12 H68"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      class="dash-flow-anim"
-                    ></path>
-                  </svg>
-                </div>
-
-                <!-- Phase 2: MANAGE -->
-                <div class="flow-card">
-                  <span class="flow-phase-tag p2">Phase 2: MANAGE</span>
-                  <div class="flow-card-preview">
-                    <div class="graph-view">
-                      <div class="graph-tabs">
-                        <span class="graph-tab">Table</span>
-                        <span class="graph-tab active">Graph</span>
-                        <span class="graph-tab">Sources</span>
-                      </div>
-                      <div class="manage-split">
-                        <div class="manage-graph">
-                          <div class="graph-node">
-                            <span class="node-kind">Concept</span>
-                            <span class="node-name">ProductFeature</span>
-                          </div>
-                          <div class="graph-edge">
-                            <span class="edge-arrow">&#8595;</span>
-                            <span class="edge-label">has</span>
-                          </div>
-                          <div class="graph-node element">
-                            <span class="node-agent" title="Editable by your AI agent"
-                              >&#129302;</span
-                            >
-                            <span class="node-kind">Element</span>
-                            <span class="node-name">RealTimeSync</span>
-                            <span class="node-fields">
-                              <span class="field-chip active">status</span>
-                              <span class="field-chip">priority</span>
-                              <span class="field-chip">owner</span>
-                            </span>
-                          </div>
-                          <div class="graph-edge">
-                            <span class="edge-arrow">&#8595;</span>
-                            <span class="edge-label">cites &#8617;</span>
-                          </div>
-                          <div class="graph-node source">
-                            <span class="node-kind">Source</span>
-                            <span class="node-name">&#128196; meeting_q3.md</span>
-                          </div>
-                        </div>
-                        <div class="manage-change">
-                          <span class="change-arrow" aria-hidden="true">&larr;</span>
-                          <div class="change-doc">
-                            <span class="doc-icon">&#128196;</span>
-                            <span class="doc-text">status &rarr; active</span>
-                          </div>
-                        </div>
-                        <div class="manage-chat">
-                          <div class="console-head">&#128172; Chat</div>
-                          <div class="console-msg user">Can you mark RealTimeSync as active?</div>
-                          <div class="console-msg agent">
-                            Sure! Status updated to active &#9989;
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="flow-card-body">
-                    <h3><span>Knowledge modeling</span></h3>
-                    <p>
-                      The single source of truth for your knowledge: plain-text sources become
-                      structured kNNowledge — concepts, elements and fields — that reads like a
-                      database and traces every record back to the exact source section. Browse and
-                      edit it in the web console, or let your AI agent do it for you.
-                    </p>
-                  </div>
-                </div>
-
-                <!-- Connector 2 -->
-                <div class="flow-connector">
-                  <svg viewBox="0 0 70 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M2 12 H68"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      class="dash-flow-anim"
-                    ></path>
-                  </svg>
-                </div>
-
-                <!-- Phase 3: EXPORT & Feedback Loop -->
-                <div class="flow-card">
-                  <span class="flow-phase-tag p3">Phase 3: EXPORT</span>
-                  <div class="flow-card-preview">
-                    <div class="artifact-flow">
-                      <div class="artifact-source">
-                        <span class="as-icon">&#129504;</span>
-                        <span class="as-name">kNNowledge</span>
-                      </div>
-                      <div class="artifact-arrows">
-                        <div class="art-arrow gen">
-                          <span class="art-arrow-glyph">&#8594;</span>
-                          <span class="art-arrow-label">generates</span>
-                        </div>
-                        <div class="art-arrow fb">
-                          <span class="art-arrow-label">feedback</span>
-                          <span class="art-arrow-glyph">&#8592;</span>
-                        </div>
-                      </div>
-                      <div class="artifact-list">
-                        <div class="artifact-item">
-                          <span class="art-icon">&#128421;&#65039;</span><span>Domain Console</span>
-                        </div>
-                        <div class="artifact-item">
-                          <span class="art-icon">&#127760;</span><span>Web Site</span>
-                        </div>
-                        <div class="artifact-item">
-                          <span class="art-icon">&#128196;</span><span>Executive brief</span>
-                        </div>
-                        <div class="artifact-item">
-                          <span class="art-icon">&#128209;</span><span>Specification</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="flow-card-body">
-                    <h3><span>Artifact Generation</span></h3>
-                    <p>
-                      From your kNNowledge, cogNNitive generates the artifacts each moment needs —
-                      the domain console, a website, an executive brief, a specification —
-                      consistent and traced back to the source. Reviews on those artifacts flow back
-                      in, so the knowledge keeps evolving.
-                    </p>
-                  </div>
+                <div class="flow-card-body">
+                  <h3><span>File ingestion</span></h3>
+                  <p>cogNNitive reads the files you already have in your local folders and keeps a verbatim copy — originals are never touched. Sources stay in plain text: Markdown, JSON or CSV. If a file isn't readable text — a PDF, a DOCX, an audio file — it's converted to plain text first. That plain text is what the AI reads and cites, and what feeds your knowledge base.</p>
                 </div>
               </div>
 
-              <!-- Animated Closed Feedback Loop Track -->
-              <div class="feedback-loop-track">
-                <svg class="feedback-loop-svg" viewBox="0 0 780 28" fill="none" aria-hidden="true">
-                  <path
-                    d="M 720 4 C 750 4, 760 14, 730 20 L 50 20 C 20 20, 30 10, 60 4"
-                    stroke="#4D0E4E"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    class="dash-feedback-anim"
-                    opacity="0.65"
-                  />
-                  <polygon points="56,1 46,6 56,11" fill="#4D0E4E" opacity="0.8" />
+              <!-- Connector 1 -->
+              <div class="flow-connector">
+                <svg viewBox="0 0 70 24" fill="none" aria-hidden="true">
+                  <path d="M2 12 H68" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="dash-flow-anim"></path>
                 </svg>
-                <div class="feedback-loop-banner">
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path
-                      d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"
-                    />
-                  </svg>
-                  <span
-                    >Closed Feedback Loop: annotated artifacts and revisions flow back into your
-                    sources, so the knowledge keeps evolving.</span
-                  >
+              </div>
+
+              <!-- Phase 2: MANAGE -->
+              <div class="flow-card">
+                <span class="flow-phase-tag p2">Phase 2: MANAGE</span>
+                <div class="flow-card-preview">
+                  <div class="graph-view">
+                    <div class="graph-tabs">
+                      <span class="graph-tab">Table</span>
+                      <span class="graph-tab active">Graph</span>
+                      <span class="graph-tab">Sources</span>
+                    </div>
+                    <div class="manage-split">
+                      <div class="manage-graph">
+                        <div class="graph-node">
+                          <span class="node-kind">Concept</span>
+                          <span class="node-name">ProductFeature</span>
+                        </div>
+                        <div class="graph-edge">
+                          <span class="edge-arrow">&#8595;</span>
+                          <span class="edge-label">has</span>
+                        </div>
+                        <div class="graph-node element">
+                          <span class="node-agent" title="Editable by your AI agent">&#129302;</span>
+                          <span class="node-kind">Element</span>
+                          <span class="node-name">RealTimeSync</span>
+                          <span class="node-fields">
+                            <span class="field-chip active">status</span>
+                            <span class="field-chip">priority</span>
+                            <span class="field-chip">owner</span>
+                          </span>
+                        </div>
+                        <div class="graph-edge">
+                          <span class="edge-arrow">&#8595;</span>
+                          <span class="edge-label">cites &#8617;</span>
+                        </div>
+                        <div class="graph-node source">
+                          <span class="node-kind">Source</span>
+                          <span class="node-name">&#128196; meeting_q3.md</span>
+                        </div>
+                      </div>
+                      <div class="manage-change">
+                        <span class="change-arrow" aria-hidden="true">&larr;</span>
+                        <div class="change-doc">
+                          <span class="doc-icon">&#128196;</span>
+                          <span class="doc-text">status &rarr; active</span>
+                        </div>
+                      </div>
+                      <div class="manage-chat">
+                        <div class="console-head">&#128172; Chat</div>
+                        <div class="console-msg user">Can you mark RealTimeSync as active?</div>
+                        <div class="console-msg agent">Sure! Status updated to active &#9989;</div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
+                <div class="flow-card-body">
+                  <h3><span>Knowledge modeling</span></h3>
+                  <p>The single source of truth for your knowledge: plain-text sources become structured kNNowledge — concepts, elements and fields — that reads like a database and traces every record back to the exact source section. Browse and edit it in the web console, or let your AI agent do it for you.</p>
+                </div>
+              </div>
+
+              <!-- Connector 2 -->
+              <div class="flow-connector">
+                <svg viewBox="0 0 70 24" fill="none" aria-hidden="true">
+                  <path d="M2 12 H68" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="dash-flow-anim"></path>
+                </svg>
+              </div>
+
+              <!-- Phase 3: EXPORT & Feedback Loop -->
+              <div class="flow-card">
+                <span class="flow-phase-tag p3">Phase 3: EXPORT</span>
+                <div class="flow-card-preview">
+                  <div class="artifact-flow">
+                    <div class="artifact-source">
+                      <span class="as-icon">&#129504;</span>
+                      <span class="as-name">kNNowledge</span>
+                    </div>
+                    <div class="artifact-arrows">
+                      <div class="art-arrow gen">
+                        <span class="art-arrow-glyph">&#8594;</span>
+                        <span class="art-arrow-label">generates</span>
+                      </div>
+                      <div class="art-arrow fb">
+                        <span class="art-arrow-label">feedback</span>
+                        <span class="art-arrow-glyph">&#8592;</span>
+                      </div>
+                    </div>
+                    <div class="artifact-list">
+                      <div class="artifact-item"><span class="art-icon">&#128421;&#65039;</span><span>Domain Console</span></div>
+                      <div class="artifact-item"><span class="art-icon">&#127760;</span><span>Web Site</span></div>
+                      <div class="artifact-item"><span class="art-icon">&#128196;</span><span>Executive brief</span></div>
+                      <div class="artifact-item"><span class="art-icon">&#128209;</span><span>Specification</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="flow-card-body">
+                  <h3><span>Artifact Generation</span></h3>
+                  <p>From your kNNowledge, cogNNitive generates the artifacts each moment needs — the domain console, a website, an executive brief, a specification — consistent and traced back to the source. Reviews on those artifacts flow back in, so the knowledge keeps evolving.</p>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Animated Closed Feedback Loop Track -->
+            <div class="feedback-loop-track">
+              <svg class="feedback-loop-svg" viewBox="0 0 780 28" fill="none" aria-hidden="true">
+                <path d="M 720 4 C 750 4, 760 14, 730 20 L 50 20 C 20 20, 30 10, 60 4" stroke="#4D0E4E" stroke-width="2" stroke-linecap="round" class="dash-feedback-anim" opacity="0.65" />
+                <polygon points="56,1 46,6 56,11" fill="#4D0E4E" opacity="0.8" />
+              </svg>
+              <div class="feedback-loop-banner">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                </svg>
+                <span>Closed Feedback Loop: annotated artifacts and revisions flow back into your sources, so the knowledge keeps evolving.</span>
               </div>
             </div>
+
           </div>
         </div>
-      </section>
 
-      <!-- Real-World Use Cases Section -->
-      <section>
-        <div class="container">
-          <div class="section-title">
-            <span class="badge-pill">⚡ Real-World Impact</span>
-            <h2>Who is cogNNitive For?</h2>
-            <p>Real problems, tangible workflows, and verifiable outcomes across industries.</p>
-          </div>
-          <div class="grid-4">
-            <!-- Card 1: Founder -->
-            <a href="use-cases.html#founder" class="use-case-card">
-              <span class="use-case-avatar">🚀</span>
-              <div class="use-case-role">Startup Founders</div>
-              <div class="use-case-tagline">Living Business kNNowledge</div>
-              <p class="use-case-desc">
-                Turn messy investor feedback, pitch decks, and discovery transcripts into an
-                auditable business model where pivots update the whole company in 1 hour.
-              </p>
-              <div class="use-case-footer">
-                <span class="use-case-roi">Pivot in 1h vs 2wks</span>
-                <span class="use-case-cta">Explore &rarr;</span>
-              </div>
-            </a>
+      </div>
+    </section>
 
-            <!-- Card 2: Sales Director -->
-            <a href="use-cases.html#sales" class="use-case-card">
-              <span class="use-case-avatar">💼</span>
-              <div class="use-case-role">Sales Directors</div>
-              <div class="use-case-tagline">Consulting &amp; Proposals</div>
-              <p class="use-case-desc">
-                Unify scattered rate cards, service packages, and credentials in Git. Generate
-                tailored RFP responses with mathematically verified citations.
-              </p>
-              <div class="use-case-footer">
-                <span class="use-case-roi">RFP: 5 days &rarr; 3 hours</span>
-                <span class="use-case-cta">Explore &rarr;</span>
-              </div>
-            </a>
-
-            <!-- Card 3: Designer -->
-            <a href="use-cases.html#designer" class="use-case-card">
-              <span class="use-case-avatar">🎨</span>
-              <div class="use-case-role">Freelance Designers</div>
-              <div class="use-case-tagline">Zero Scope Creep</div>
-              <p class="use-case-desc">
-                Capture kickoff audio and structure information architecture citing exact client
-                requirements. Export clickable HTML previews for formal sign-off.
-              </p>
-              <div class="use-case-footer">
-                <span class="use-case-roi">0 Unpaid Revisions</span>
-                <span class="use-case-cta">Explore &rarr;</span>
-              </div>
-            </a>
-
-            <!-- Card 4: Creator -->
-            <a href="use-cases.html#creator" class="use-case-card">
-              <span class="use-case-avatar">🎬</span>
-              <div class="use-case-role">YouTube Creators</div>
-              <div class="use-case-tagline">Research &amp; Video Scripts</div>
-              <p class="use-case-desc">
-                Import papers, videos, and datasets. Write scripts with fine-grained claim citations
-                and auto-generate shooting B-roll cues and video descriptions.
-              </p>
-              <div class="use-case-footer">
-                <span class="use-case-roi">0-Minute Fact Check</span>
-                <span class="use-case-cta">Explore &rarr;</span>
-              </div>
-            </a>
-          </div>
-          <div style="text-align: center; margin-top: 36px">
-            <a href="use-cases.html" class="btn-secondary"
-              >View Detailed Walkthrough of All 4 Use Cases &rarr;</a
-            >
-          </div>
+    <!-- Real-World Use Cases Section -->
+    <section>
+      <div class="container">
+        <div class="section-title">
+          <span class="badge-pill">⚡ Real-World Impact</span>
+          <h2>Who is cogNNitive For?</h2>
+          <p>Real problems, tangible workflows, and verifiable outcomes across industries.</p>
         </div>
-      </section>
+        <div class="grid-4">
+          <!-- Card 1: Founder -->
+          <a href="use-cases.html#founder" class="use-case-card">
+            <span class="use-case-avatar">🚀</span>
+            <div class="use-case-role">Startup Founders</div>
+            <div class="use-case-tagline">Living Business kNNowledge</div>
+            <p class="use-case-desc">Turn messy investor feedback, pitch decks, and discovery transcripts into an auditable business model where pivots update the whole company in 1 hour.</p>
+            <div class="use-case-footer">
+              <span class="use-case-roi">Pivot in 1h vs 2wks</span>
+              <span class="use-case-cta">Explore &rarr;</span>
+            </div>
+          </a>
 
-      <!-- Operational Architecture: Clean & High-Level -->
-      <section style="background: var(--canvas-inert)">
-        <div class="container">
-          <div class="section-title">
-            <span class="badge-pill">Operational Architecture</span>
-            <h2>Knowledge Lifecycle Architecture</h2>
-            <p>
-              A continuous, auditable flow from raw inputs to living kNNowledge, project artifacts,
-              and feedback.
-            </p>
-          </div>
-          <div class="diagram-card">
-            <pre class="mermaid">
+          <!-- Card 2: Sales Director -->
+          <a href="use-cases.html#sales" class="use-case-card">
+            <span class="use-case-avatar">💼</span>
+            <div class="use-case-role">Sales Directors</div>
+            <div class="use-case-tagline">Consulting &amp; Proposals</div>
+            <p class="use-case-desc">Unify scattered rate cards, service packages, and credentials in Git. Generate tailored RFP responses with mathematically verified citations.</p>
+            <div class="use-case-footer">
+              <span class="use-case-roi">RFP: 5 days &rarr; 3 hours</span>
+              <span class="use-case-cta">Explore &rarr;</span>
+            </div>
+          </a>
+
+          <!-- Card 3: Designer -->
+          <a href="use-cases.html#designer" class="use-case-card">
+            <span class="use-case-avatar">🎨</span>
+            <div class="use-case-role">Freelance Designers</div>
+            <div class="use-case-tagline">Zero Scope Creep</div>
+            <p class="use-case-desc">Capture kickoff audio and structure information architecture citing exact client requirements. Export clickable HTML previews for formal sign-off.</p>
+            <div class="use-case-footer">
+              <span class="use-case-roi">0 Unpaid Revisions</span>
+              <span class="use-case-cta">Explore &rarr;</span>
+            </div>
+          </a>
+
+          <!-- Card 4: Creator -->
+          <a href="use-cases.html#creator" class="use-case-card">
+            <span class="use-case-avatar">🎬</span>
+            <div class="use-case-role">YouTube Creators</div>
+            <div class="use-case-tagline">Research &amp; Video Scripts</div>
+            <p class="use-case-desc">Import papers, videos, and datasets. Write scripts with fine-grained claim citations and auto-generate shooting B-roll cues and video descriptions.</p>
+            <div class="use-case-footer">
+              <span class="use-case-roi">0-Minute Fact Check</span>
+              <span class="use-case-cta">Explore &rarr;</span>
+            </div>
+          </a>
+        </div>
+        <div style="text-align: center; margin-top: 36px;">
+          <a href="use-cases.html" class="btn-secondary">View Detailed Walkthrough of All 4 Use Cases &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Operational Architecture: Clean & High-Level -->
+    <section style="background: var(--canvas-inert);">
+      <div class="container">
+        <div class="section-title">
+          <span class="badge-pill">Operational Architecture</span>
+          <h2>Knowledge Lifecycle Architecture</h2>
+          <p>A continuous, auditable flow from raw inputs to living kNNowledge, project artifacts, and feedback.</p>
+        </div>
+        <div class="diagram-card">
+          <pre class="mermaid">
 flowchart LR
     subgraph P1["1. IMPORT &amp; NORMALIZE"]
         RAW["📁 Raw Inputs\n(Audio, Docs, Sheets, Notes)"] --> NORM["📝 sources/import/ + _sidecar_NN.md\n(Markdown + Citations)"]
@@ -1728,241 +1381,188 @@ flowchart LR
     class MOD,EDIT p2;
     class ART p3;
           </pre>
-          </div>
-          <div style="text-align: center; margin-top: 24px">
-            <a
-              href="documentation/#/content/concepts/mental-model"
-              class="btn-secondary"
-              style="display: inline-flex; align-items: center; gap: 8px"
-            >
-              <span>Explore the Mental Model Guide</span>
-              <span>&rarr;</span>
-            </a>
-          </div>
         </div>
-      </section>
+        <div style="text-align: center; margin-top: 24px;">
+          <a href="documentation/#/content/concepts/mental-model" class="btn-secondary" style="display: inline-flex; align-items: center; gap: 8px;">
+            <span>Explore the Mental Model Guide</span>
+            <span>&rarr;</span>
+          </a>
+        </div>
+      </div>
+    </section>
 
-      <!-- 6 Key Benefits: End-User Value Focused -->
-      <section>
-        <div class="container">
-          <div class="section-title">
-            <h2>6 Key Benefits</h2>
-            <p>Why modern teams and AI builders choose cogNNitive to organize their knowledge.</p>
+    <!-- 6 Key Benefits: End-User Value Focused -->
+    <section>
+      <div class="container">
+        <div class="section-title">
+          <h2>6 Key Benefits</h2>
+          <p>Why modern teams and AI builders choose cogNNitive to organize their knowledge.</p>
+        </div>
+        <div class="benefits-grid">
+          <div class="benefit-item">
+            <div class="benefit-num">1</div>
+            <div class="benefit-content">
+              <h4>Immediate Clarity &amp; Speed</h4>
+              <p>Turn chaotic meetings, raw recordings, and scattered files into structured, actionable knowledge in minutes.</p>
+            </div>
           </div>
-          <div class="benefits-grid">
-            <div class="benefit-item">
-              <div class="benefit-num">1</div>
-              <div class="benefit-content">
-                <h4>Immediate Clarity &amp; Speed</h4>
-                <p>
-                  Turn chaotic meetings, raw recordings, and scattered files into structured,
-                  actionable knowledge in minutes.
-                </p>
-              </div>
+          <div class="benefit-item">
+            <div class="benefit-num">2</div>
+            <div class="benefit-content">
+              <h4>Zero Vendor Lock-in</h4>
+              <p>100% plain Markdown files in your own Git repository. You retain complete ownership of your knowledge forever.</p>
             </div>
-            <div class="benefit-item">
-              <div class="benefit-num">2</div>
-              <div class="benefit-content">
-                <h4>Zero Vendor Lock-in</h4>
-                <p>
-                  100% plain Markdown files in your own Git repository. You retain complete
-                  ownership of your knowledge forever.
-                </p>
-              </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">3</div>
+            <div class="benefit-content">
+              <h4>AI You Can Actually Trust</h4>
+              <p>Deterministic section-level citations eliminate hallucinations and ensure your AI pair-programmer operates on ground truth.</p>
             </div>
-            <div class="benefit-item">
-              <div class="benefit-num">3</div>
-              <div class="benefit-content">
-                <h4>AI You Can Actually Trust</h4>
-                <p>
-                  Deterministic section-level citations eliminate hallucinations and ensure your AI
-                  pair-programmer operates on ground truth.
-                </p>
-              </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">4</div>
+            <div class="benefit-content">
+              <h4>Effortless Company Updates</h4>
+              <p>When business assumptions, prices, or specs change, update the kNNowledge and all downstream artifacts reflect the change automatically.</p>
             </div>
-            <div class="benefit-item">
-              <div class="benefit-num">4</div>
-              <div class="benefit-content">
-                <h4>Effortless Company Updates</h4>
-                <p>
-                  When business assumptions, prices, or specs change, update the kNNowledge and all
-                  downstream artifacts reflect the change automatically.
-                </p>
-              </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">5</div>
+            <div class="benefit-content">
+              <h4>Universal Freedom of Access</h4>
+              <p>Work visually with the domain console, textually in VS Code / Obsidian, or conversationally via your AI agent.</p>
             </div>
-            <div class="benefit-item">
-              <div class="benefit-num">5</div>
-              <div class="benefit-content">
-                <h4>Universal Freedom of Access</h4>
-                <p>
-                  Work visually with the domain console, textually in VS Code / Obsidian, or
-                  conversationally via your AI agent.
-                </p>
-              </div>
-            </div>
-            <div class="benefit-item">
-              <div class="benefit-num">6</div>
-              <div class="benefit-content">
-                <h4>100% Free &amp; Open Source</h4>
-                <p>
-                  Built for the open community under the MIT license. No hidden cloud subscriptions
-                  or artificial limits.
-                </p>
-              </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">6</div>
+            <div class="benefit-content">
+              <h4>100% Free &amp; Open Source</h4>
+              <p>Built for the open community under the MIT license. No hidden cloud subscriptions or artificial limits.</p>
             </div>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- How to Use It (OpenCode & Getting Started) -->
-      <section id="how-to-use" style="background: var(--canvas-inert)">
-        <div class="container">
-          <div class="section-title">
-            <h2>How to Get Started</h2>
-            <p>Get started with cogNNitive in 3 simple steps inside your domaiNN.</p>
+    <!-- How to Use It (OpenCode & Getting Started) -->
+    <section id="how-to-use" style="background: var(--canvas-inert);">
+      <div class="container">
+        <div class="section-title">
+          <h2>How to Get Started</h2>
+          <p>Get started with cogNNitive in 3 simple steps inside your domaiNN.</p>
+        </div>
+        <div class="steps-wrapper">
+          <div class="step-card">
+            <span class="step-badge">Step 1</span>
+            <div class="step-text">
+              <h4>Open Your domaiNN</h4>
+              <p>Launch OpenCode Desktop, VS Code, or Antigravity and open your project domaiNN folder.</p>
+            </div>
           </div>
-          <div class="steps-wrapper">
-            <div class="step-card">
-              <span class="step-badge">Step 1</span>
-              <div class="step-text">
-                <h4>Open Your domaiNN</h4>
-                <p>
-                  Launch OpenCode Desktop, VS Code, or Antigravity and open your project domaiNN
-                  folder.
-                </p>
-              </div>
+          <div class="step-card">
+            <span class="step-badge">Step 2</span>
+            <div class="step-text">
+              <h4>Prompt Your Agent</h4>
+              <p>Tell your AI agent the single bootstrap phrase in the chat:</p>
+              <div class="code-box">I want to use https://cognnitive.com/use</div>
             </div>
-            <div class="step-card">
-              <span class="step-badge">Step 2</span>
-              <div class="step-text">
-                <h4>Prompt Your Agent</h4>
-                <p>Tell your AI agent the single bootstrap phrase in the chat:</p>
-                <div class="code-box">I want to use https://cognnitive.com/use</div>
-              </div>
-            </div>
-            <div class="step-card">
-              <span class="step-badge">Step 3</span>
-              <div class="step-text">
-                <h4>Enjoy Living Knowledge</h4>
-                <p>
-                  Your agent automatically installs the skills, configures tools, and presents your
-                  interactive workflow menu.
-                </p>
-              </div>
+          </div>
+          <div class="step-card">
+            <span class="step-badge">Step 3</span>
+            <div class="step-text">
+              <h4>Enjoy Living Knowledge</h4>
+              <p>Your agent automatically installs the skills, configures tools, and presents your interactive workflow menu.</p>
             </div>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- Agent Skills: Modular powers for your AI agent -->
-      <section id="agent-skills">
-        <div class="container">
-          <div class="section-title">
-            <span class="badge-pill">🤖 Agent Skills</span>
-            <h2>Give your AI agent specialized powers</h2>
-            <p>
-              cogNNitive ships as modular skills that extend any AI coding agent — Claude Code,
-              Cursor, Antigravity, Codex, or OpenCode Desktop.
-            </p>
+    <!-- Agent Skills: Modular powers for your AI agent -->
+    <section id="agent-skills">
+      <div class="container">
+        <div class="section-title">
+          <span class="badge-pill">🤖 Agent Skills</span>
+          <h2>Give your AI agent specialized powers</h2>
+          <p>cogNNitive ships as modular skills that extend any AI coding agent — Claude Code, Cursor, Antigravity, Codex, or OpenCode Desktop.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-icon">🧭</div>
+            <h3>nn</h3>
+            <p>The router. Reads your intent and hands off to the right skill or workflow.</p>
           </div>
-          <div class="grid-3">
-            <div class="card">
-              <div class="card-icon">🧭</div>
-              <h3>nn</h3>
-              <p>The router. Reads your intent and hands off to the right skill or workflow.</p>
-            </div>
-            <div class="card">
-              <div class="card-icon">📚</div>
-              <h3>nn-sources</h3>
-              <p>
-                Bootstrap, scan and cognitivize your files into citable sources with provenance.
-              </p>
-            </div>
-            <div class="card">
-              <div class="card-icon">🧠</div>
-              <h3>nn-innfo</h3>
-              <p>Author, validate and review iNNfo kNNowledge and bluepriNNts.</p>
-            </div>
-            <div class="card">
-              <div class="card-icon">🛡️</div>
-              <h3>nn-preflight</h3>
-              <p>Environment readiness and integrity checks before you model.</p>
-            </div>
-            <div class="card">
-              <div class="card-icon">🎨</div>
-              <h3>nn-site-generator</h3>
-              <p>
-                Create or edit sites, add analytics and contact forms, and apply the design presets.
-              </p>
-            </div>
-            <div class="card">
-              <div class="card-icon">🔄</div>
-              <h3>nn-update</h3>
-              <p>Guided, consent-gated upgrades of a domaiNN to the latest adopted bluepriNNts.</p>
-            </div>
+          <div class="card">
+            <div class="card-icon">📚</div>
+            <h3>nn-sources</h3>
+            <p>Bootstrap, scan and cognitivize your files into citable sources with provenance.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🧠</div>
+            <h3>nn-innfo</h3>
+            <p>Author, validate and review iNNfo kNNowledge and bluepriNNts.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🛡️</div>
+            <h3>nn-preflight</h3>
+            <p>Environment readiness and integrity checks before you model.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🎨</div>
+            <h3>nn-site-generator</h3>
+            <p>Create or edit sites, add analytics and contact forms, and apply the design presets.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🔄</div>
+            <h3>nn-update</h3>
+            <p>Guided, consent-gated upgrades of a domaiNN to the latest adopted bluepriNNts.</p>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- Domain Console: the interface over your kNNowledge -->
-      <section style="background: var(--canvas-inert)">
-        <div class="container">
-          <div class="section-title">
-            <span class="badge-pill">🖥️ Domain Console</span>
-            <h2>Your knowledge base, made navigable</h2>
-            <p>
-              One self-contained HTML file per domaiNN, generated locally. It runs offline — no
-              server, no account.
-            </p>
+    <!-- Domain Console: the interface over your kNNowledge -->
+    <section style="background: var(--canvas-inert);">
+      <div class="container">
+        <div class="section-title">
+          <span class="badge-pill">🖥️ Domain Console</span>
+          <h2>Your knowledge base, made navigable</h2>
+          <p>One self-contained HTML file per domaiNN, generated locally. It runs offline — no server, no account.</p>
+        </div>
+        <figure class="console-shot">
+          <img src="assets/domain-console.png" alt="The Domain Console showing a kNNowledge model: model tree, concepts, elements, fields and source citations." />
+          <figcaption>The Domain Console — model tree, concepts, elements and fields, with every assertion cited back to its source.</figcaption>
+        </figure>
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-icon">🌲</div>
+            <h3>Visual Modeling</h3>
+            <p>Explore your kNNowledge as interactive graph trees, matrices and diagrams.</p>
           </div>
-          <figure class="console-shot">
-            <img
-              src="assets/domain-console.png"
-              alt="The Domain Console showing a kNNowledge model: model tree, concepts, elements, fields and source citations."
-            />
-            <figcaption>
-              The Domain Console — model tree, concepts, elements and fields, with every assertion
-              cited back to its source.
-            </figcaption>
-          </figure>
-          <div class="grid-3">
-            <div class="card">
-              <div class="card-icon">🌲</div>
-              <h3>Visual Modeling</h3>
-              <p>Explore your kNNowledge as interactive graph trees, matrices and diagrams.</p>
-            </div>
-            <div class="card">
-              <div class="card-icon">✅</div>
-              <h3>Automatic Validation</h3>
-              <p>Catch broken links, missing properties and outdated specs as you edit.</p>
-            </div>
-            <div class="card">
-              <div class="card-icon">🤖</div>
-              <h3>AI &amp; Web Editing</h3>
-              <p>
-                Edit visually in the console, or ask your AI agent to create and update kNNowledge
-                for you.
-              </p>
-            </div>
+          <div class="card">
+            <div class="card-icon">✅</div>
+            <h3>Automatic Validation</h3>
+            <p>Catch broken links, missing properties and outdated specs as you edit.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🤖</div>
+            <h3>AI &amp; Web Editing</h3>
+            <p>Edit visually in the console, or ask your AI agent to create and update kNNowledge for you.</p>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- The A ⇄ K Paradigm: Virtuous Knowledge Loop -->
-      <section>
-        <div class="container">
-          <div class="section-title">
-            <h2>
-              The
-              <span style="font-family: var(--mono); color: var(--brand)">A &#8644; K</span>
-              Paradigm
-            </h2>
-            <p>
-              <em>Turn Anything into structured Knowledge, and back into Anything using AI.</em>
-            </p>
-          </div>
-          <div class="diagram-card">
-            <pre class="mermaid">
+    <!-- The A ⇄ K Paradigm: Virtuous Knowledge Loop -->
+    <section>
+      <div class="container">
+        <div class="section-title">
+          <h2>The <span style="font-family: var(--mono); color: var(--brand);">A &#8644; K</span> Paradigm</h2>
+          <p><em>Turn Anything into structured Knowledge, and back into Anything using AI.</em></p>
+        </div>
+        <div class="diagram-card">
+          <pre class="mermaid">
 flowchart LR
     A1["📄 Anything In (A)<br/>(Raw meetings, notes, PDFs, data)"] -->|"Structure &amp; Verify"| K["🧠 Structured Knowledge (K)<br/>(Living kNNowledge, concepts, citations)"]
     K -->|"Project Tailored Artifacts"| A2["📊 Anything Out (A)<br/>(Dashboards, executive briefs, specs)"]
@@ -1974,149 +1574,70 @@ flowchart LR
     class A1,A2 a;
     class K k;
           </pre>
-          </div>
-          <div class="grid-3" style="margin-top: 32px">
-            <div class="card">
-              <div class="card-icon">📄</div>
-              <h3>Anything In (A)</h3>
-              <p>
-                Any file or thought you have: meetings, audio transcripts, PDFs, spreadsheets, or
-                raw brainstorming notes.
-              </p>
-            </div>
-            <div class="card">
-              <div class="card-icon">🧠</div>
-              <h3>Structured Knowledge (K)</h3>
-              <p>
-                The single source of truth — predictable kNNowledge, clear concepts, typed
-                attributes, and verifiable citations.
-              </p>
-            </div>
-            <div class="card">
-              <div class="card-icon">📊</div>
-              <h3>Anything Out (A)</h3>
-              <p>
-                AI generates the exact artifact you need — interactive dashboards, executive briefs,
-                specs, or task lists.
-              </p>
-            </div>
-          </div>
-          <p
-            style="
-              text-align: center;
-              max-width: 760px;
-              margin: 40px auto 0;
-              color: var(--ink-muted);
-              font-size: 15px;
-            "
-          >
-            The virtuous loop is fully reversible (<span
-              style="font-family: var(--mono); color: var(--brand)"
-              >A &#8644; K</span
-            >): inputs and outputs stay decoupled through a single semantic core, and every pass
-            enriches the underlying knowledge.
-          </p>
         </div>
-      </section>
+        <div class="grid-3" style="margin-top: 32px;">
+          <div class="card">
+            <div class="card-icon">📄</div>
+            <h3>Anything In (A)</h3>
+            <p>Any file or thought you have: meetings, audio transcripts, PDFs, spreadsheets, or raw brainstorming notes.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🧠</div>
+            <h3>Structured Knowledge (K)</h3>
+            <p>The single source of truth — predictable kNNowledge, clear concepts, typed attributes, and verifiable citations.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">📊</div>
+            <h3>Anything Out (A)</h3>
+            <p>AI generates the exact artifact you need — interactive dashboards, executive briefs, specs, or task lists.</p>
+          </div>
+        </div>
+        <p style="text-align: center; max-width: 760px; margin: 40px auto 0; color: var(--ink-muted); font-size: 15px;">
+          The virtuous loop is fully reversible (<span style="font-family: var(--mono); color: var(--brand);">A &#8644; K</span>): inputs and outputs stay decoupled through a single semantic core, and every pass enriches the underlying knowledge.
+        </p>
+      </div>
+    </section>
 
-      <!-- Extreme Traceability & Verifiable Lineage Section -->
-      <section
-        style="
-          background: var(--canvas-inert);
-          border-top: 1px solid var(--border);
-          border-bottom: 1px solid var(--border);
-        "
-      >
-        <div class="container">
-          <div class="section-title">
-            <span class="badge-pill">&#x2728; Radical Precision</span>
-            <h2>Extreme Traceability &amp; Lineage</h2>
-            <p>
-              Transform scattered audio, spreadsheets, documents, and chats into verified kNNowledge
-              with permanent section anchors.
+    <!-- Extreme Traceability & Verifiable Lineage Section -->
+    <section style="background: var(--canvas-inert); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+      <div class="container">
+        <div class="section-title">
+          <span class="badge-pill">&#x2728; Radical Precision</span>
+          <h2>Extreme Traceability &amp; Lineage</h2>
+          <p>Transform scattered audio, spreadsheets, documents, and chats into verified kNNowledge with permanent section anchors.</p>
+        </div>
+
+        <div class="grid-3" style="margin-top: 40px;">
+          <!-- Card 1 -->
+          <div class="card" style="border: 1px solid rgba(77, 14, 78, 0.15); box-shadow: 0 8px 24px -10px rgba(77, 14, 78, 0.08);">
+            <div class="card-icon" style="background: var(--brand-subtle); color: var(--brand);">&#x1F50E;</div>
+            <h3 style="font-size: 18px; margin-bottom: 10px;">1. Multimodal Normalization</h3>
+            <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.6;">
+              Normalize audio transcripts (<code style="font-family: var(--mono); font-size: 12px;">.srt/.vtt</code>), spreadsheets (<code style="font-family: var(--mono); font-size: 12px;">.csv/.xlsx</code>), conversation logs, and PDFs into a co-located <code style="font-family: var(--mono); font-size: 12px;">_sidecar_NN.md</code> beside each file in <code style="font-family: var(--mono); font-size: 12px;">sources/import/</code>.
             </p>
           </div>
 
-          <div class="grid-3" style="margin-top: 40px">
-            <!-- Card 1 -->
-            <div
-              class="card"
-              style="
-                border: 1px solid rgba(77, 14, 78, 0.15);
-                box-shadow: 0 8px 24px -10px rgba(77, 14, 78, 0.08);
-              "
-            >
-              <div class="card-icon" style="background: var(--brand-subtle); color: var(--brand)">
-                &#x1F50E;
-              </div>
-              <h3 style="font-size: 18px; margin-bottom: 10px">1. Multimodal Normalization</h3>
-              <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.6">
-                Normalize audio transcripts (<code style="font-family: var(--mono); font-size: 12px"
-                  >.srt/.vtt</code
-                >), spreadsheets (<code style="font-family: var(--mono); font-size: 12px"
-                  >.csv/.xlsx</code
-                >), conversation logs, and PDFs into a co-located
-                <code style="font-family: var(--mono); font-size: 12px">_sidecar_NN.md</code> beside
-                each file in
-                <code style="font-family: var(--mono); font-size: 12px">sources/import/</code>.
-              </p>
-            </div>
-
-            <!-- Card 2 -->
-            <div
-              class="card"
-              style="
-                border: 1px solid rgba(77, 14, 78, 0.15);
-                box-shadow: 0 8px 24px -10px rgba(77, 14, 78, 0.08);
-              "
-            >
-              <div class="card-icon" style="background: var(--brand-subtle); color: var(--brand)">
-                &#x1F517;
-              </div>
-              <h3 style="font-size: 18px; margin-bottom: 10px">2. Permanent Section Anchors</h3>
-              <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.6">
-                kNNowledge links assertions directly to sources using clear heading syntax (<code
-                  style="font-family: var(--mono); font-size: 12px"
-                  >sources:: [report.md#budget]</code
-                >). Volatile line numbers are rejected in favor of permanent anchors.
-              </p>
-            </div>
-
-            <!-- Card 3 -->
-            <div
-              class="card"
-              style="
-                border: 1px solid rgba(77, 14, 78, 0.15);
-                box-shadow: 0 8px 24px -10px rgba(77, 14, 78, 0.08);
-              "
-            >
-              <div class="card-icon" style="background: var(--brand-subtle); color: var(--brand)">
-                &#x1F4DA;
-              </div>
-              <h3 style="font-size: 18px; margin-bottom: 10px">
-                3. Project Artifacts &amp; Lineage
-              </h3>
-              <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.6">
-                Generate interactive HTML dashboards, executive briefs, and formal specifications
-                with verified citations and automatic lineage tracking (<code
-                  style="font-family: var(--mono); font-size: 12px"
-                  >derived_from: [kNNowledge_NN]</code
-                >).
-              </p>
-            </div>
+          <!-- Card 2 -->
+          <div class="card" style="border: 1px solid rgba(77, 14, 78, 0.15); box-shadow: 0 8px 24px -10px rgba(77, 14, 78, 0.08);">
+            <div class="card-icon" style="background: var(--brand-subtle); color: var(--brand);">&#x1F517;</div>
+            <h3 style="font-size: 18px; margin-bottom: 10px;">2. Permanent Section Anchors</h3>
+            <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.6;">
+              kNNowledge links assertions directly to sources using clear heading syntax (<code style="font-family: var(--mono); font-size: 12px;">sources:: [report.md#budget]</code>). Volatile line numbers are rejected in favor of permanent anchors.
+            </p>
           </div>
 
-          <div
-            class="diagram-card"
-            style="
-              margin-top: 36px;
-              padding: 24px;
-              background: #ffffff;
-              border: 1px solid var(--border);
-              border-radius: 14px;
-            "
-          >
-            <pre class="mermaid">
+          <!-- Card 3 -->
+          <div class="card" style="border: 1px solid rgba(77, 14, 78, 0.15); box-shadow: 0 8px 24px -10px rgba(77, 14, 78, 0.08);">
+            <div class="card-icon" style="background: var(--brand-subtle); color: var(--brand);">&#x1F4DA;</div>
+            <h3 style="font-size: 18px; margin-bottom: 10px;">3. Project Artifacts &amp; Lineage</h3>
+            <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.6;">
+              Generate interactive HTML dashboards, executive briefs, and formal specifications with verified citations and automatic lineage tracking (<code style="font-family: var(--mono); font-size: 12px;">derived_from: [kNNowledge_NN]</code>).
+            </p>
+          </div>
+        </div>
+
+        <div class="diagram-card" style="margin-top: 36px; padding: 24px; background: #FFFFFF; border: 1px solid var(--border); border-radius: 14px;">
+          <pre class="mermaid">
 flowchart LR
     subgraph Sources["1. SOURCES (sources/import/)"]
         S1["🎥 Subtitles &amp; Audio Transcripts"]
@@ -2145,59 +1666,42 @@ flowchart LR
     class M m;
     class O1,O2 o;
           </pre>
-          </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- Comparative Section: Old Way vs cogNNitive Way -->
-      <section class="showcase-section">
-        <div class="container">
-          <div class="section-title">
-            <span class="badge-pill">&#x26A1; Paradigm Shift</span>
-            <h2>Goodbye Fragmented Documentation</h2>
-            <p>
-              The difference between unmaintained chaotic notes nobody trusts and an active semantic
-              foundation.
-            </p>
+    <!-- Comparative Section: Old Way vs cogNNitive Way -->
+    <section class="showcase-section">
+      <div class="container">
+        <div class="section-title">
+          <span class="badge-pill">&#x26A1; Paradigm Shift</span>
+          <h2>Goodbye Fragmented Documentation</h2>
+          <p>The difference between unmaintained chaotic notes nobody trusts and an active semantic foundation.</p>
+        </div>
+
+        <div class="compare-container">
+          <!-- Old Way: Unstructured Narrative -->
+          <div class="compare-card">
+            <div class="compare-header">
+              <span class="compare-badge bad">&#x2716; The Old Way</span>
+              <span style="font-size: 12px; color: #9CA3AF; font-family: var(--mono);">unstructured-notes.txt</span>
+            </div>
+            <div class="compare-narrative">
+              "Met with Dave on Tuesday — think we agreed on $45k budget for Q3, but Sarah mentioned in Slack we should cap at $38k. Check the old Notion doc (link broken?). Wait, did we decide to charge per seat or usage-based? See attached PDF v2_final_FINAL.pdf for details, though the pricing table might be outdated. Ask Dave if this still applies..."
+            </div>
+            <div class="compare-footer">
+              <span style="color: #EF4444; font-weight: bold;">&#x26A0;</span>
+              <span>Chaotic narrative. Stale in 2 weeks. Zero agent verifiability. Guaranteed hallucinations.</span>
+            </div>
           </div>
 
-          <div class="compare-container">
-            <!-- Old Way: Unstructured Narrative -->
-            <div class="compare-card">
-              <div class="compare-header">
-                <span class="compare-badge bad">&#x2716; The Old Way</span>
-                <span style="font-size: 12px; color: #9ca3af; font-family: var(--mono)"
-                  >unstructured-notes.txt</span
-                >
-              </div>
-              <div class="compare-narrative">
-                "Met with Dave on Tuesday — think we agreed on $45k budget for Q3, but Sarah
-                mentioned in Slack we should cap at $38k. Check the old Notion doc (link broken?).
-                Wait, did we decide to charge per seat or usage-based? See attached PDF
-                v2_final_FINAL.pdf for details, though the pricing table might be outdated. Ask Dave
-                if this still applies..."
-              </div>
-              <div class="compare-footer">
-                <span style="color: #ef4444; font-weight: bold">&#x26A0;</span>
-                <span
-                  >Chaotic narrative. Stale in 2 weeks. Zero agent verifiability. Guaranteed
-                  hallucinations.</span
-                >
-              </div>
+          <!-- cogNNitive Way -->
+          <div class="compare-card highlight">
+            <div class="compare-header">
+              <span class="compare-badge good">&#x2714; The cogNNitive Way</span>
+              <span style="font-size: 12px; color: var(--brand); font-family: var(--mono);">Business_NN.md</span>
             </div>
-
-            <!-- cogNNitive Way -->
-            <div class="compare-card highlight">
-              <div class="compare-header">
-                <span class="compare-badge good">&#x2714; The cogNNitive Way</span>
-                <span style="font-size: 12px; color: var(--brand); font-family: var(--mono)"
-                  >Business_NN.md</span
-                >
-              </div>
-              <pre
-                class="compare-code"
-                style="background: #140815; border: 1px solid rgba(77, 14, 78, 0.2)"
-              ><code>### 🔹 PricingTier [Element]
+            <pre class="compare-code" style="background: #140815; border: 1px solid rgba(77,14,78,0.2);"><code>### 🔹 PricingTier [Element]
 - tier_name:: Growth
 - price_monthly:: 49
 - billing_model:: per-seat
@@ -2207,341 +1711,197 @@ flowchart LR
 - q3_ceiling:: 45000
 - approved_by:: Dave
 - sources:: [finance_sync.md#executive-signoff]</code></pre>
-              <div class="compare-footer">
-                <span style="color: #10b981; font-weight: bold">&#x2714;</span>
-                <span
-                  >Strict compliance. Machine-readable. Ground truth for humans and AI agents.</span
-                >
-              </div>
+            <div class="compare-footer">
+              <span style="color: #10B981; font-weight: bold;">&#x2714;</span>
+              <span>Strict compliance. Machine-readable. Ground truth for humans and AI agents.</span>
             </div>
           </div>
         </div>
-      </section>
 
-      <!-- What cogNNitive is NOT (Non-Goals) -->
-      <section style="background: var(--canvas-inert)">
-        <div class="container">
-          <div class="section-title">
-            <h2>What cogNNitive is NOT</h2>
-            <p>
-              Clear boundaries keep the ecosystem honest, simple, and yours. If it isn't listed
-              here, it isn't the product.
-            </p>
-          </div>
-          <div class="benefits-grid">
-            <div class="benefit-item">
-              <div class="benefit-num">&#x2716;</div>
-              <div class="benefit-content">
-                <h4>Not a database</h4>
-                <p>
-                  kNNowledge documents are plain Markdown files in your own Git repository. No
-                  proprietary storage engine, no hidden silo, no lock-in.
-                </p>
-              </div>
-            </div>
-            <div class="benefit-item">
-              <div class="benefit-num">&#x2716;</div>
-              <div class="benefit-content">
-                <h4>Not a hosted platform</h4>
-                <p>
-                  No mandatory cloud service or managed infrastructure that owns your knowledge.
-                  Everything runs locally or in your browser.
-                </p>
-              </div>
-            </div>
-            <div class="benefit-item">
-              <div class="benefit-num">&#x2716;</div>
-              <div class="benefit-content">
-                <h4>kNNowledge never executes code</h4>
-                <p>
-                  <code style="font-family: var(--mono)">_NN.md</code> files are data, not programs
-                  — no macros, scripts, arbitrary commands, or auto-installed plugins. Opening a
-                  kNNowledge never runs anything.
-                </p>
-              </div>
-            </div>
-            <div class="benefit-item">
-              <div class="benefit-num">&#x2716;</div>
-              <div class="benefit-content">
-                <h4>Not a real-time collaboration platform</h4>
-                <p>
-                  No live multi-user editing, presence, or sync protocol. Collaboration is the
-                  engineering way: files in Git, branches, and reviews.
-                </p>
-              </div>
-            </div>
-            <div class="benefit-item">
-              <div class="benefit-num">&#x2716;</div>
-              <div class="benefit-content">
-                <h4>Not a vector database / RAG platform</h4>
-                <p>
-                  It structures knowledge so retrieval works, but it does not store embeddings or
-                  manage retrieval infrastructure. Connect the vector tool of your choice.
-                </p>
-              </div>
-            </div>
-            <div class="benefit-item">
-              <div class="benefit-num">&#x2716;</div>
-              <div class="benefit-content">
-                <h4>Not a document authoring suite</h4>
-                <p>
-                  It does not replace your wiki, CMS, or word processor. It organizes the knowledge
-                  those tools produce into validated, linked kNNowledge.
-                </p>
-              </div>
-            </div>
-            <div class="benefit-item">
-              <div class="benefit-num">&#x2716;</div>
-              <div class="benefit-content">
-                <h4>Not a universal format</h4>
-                <p>
-                  Plain Markdown, but not the single format for all knowledge. Your source of truth
-                  stays yours.
-                </p>
-              </div>
-            </div>
-            <div class="benefit-item">
-              <div class="benefit-num">&#x2716;</div>
-              <div class="benefit-content">
-                <h4>Not a one-shot AI converter</h4>
-                <p>
-                  The A &#8644; K cycle is reversible and iterative. A single unvalidated lossy
-                  conversion is not the product — living, validated kNNowledge are.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Cognitive Services -->
-      <section id="cognitive-services" style="background: var(--canvas)">
-        <div class="container">
-          <div class="section-title">
-            <span class="badge-pill">🤝 Cognitive Services</span>
-            <h2>We don't build AI for you. We teach you to build with it.</h2>
-            <p>
-              Hands-on services that leave the capability inside your organization, not inside a
-              vendor's contract.
-            </p>
-          </div>
-
-          <div class="grid-3">
-            <!-- Service 1 -->
-            <div class="card" id="ai-capability">
-              <div class="card-icon">🧭</div>
-              <h3>AI Capability Development for Your Organization</h3>
-              <p>
-                This service is not "we run AI projects for you". It is the opposite: we help you
-                build the system and the mechanism your organization needs to keep adopting AI, and
-                to apply it to your own internal projects — with your own people, your own
-                knowledge, and your own processes.
-              </p>
-              <p style="margin-top: 12px">
-                The rule is simple:
-                <strong>we don't give you fish, we teach you how to fish.</strong> You finish the
-                engagement with a way of working, a knowledge structure, and agent skills your team
-                can operate without us.
-              </p>
-              <ul
-                style="
-                  margin: 18px 0 0;
-                  padding-left: 20px;
-                  font-size: 14px;
-                  color: var(--ink-muted);
-                  line-height: 1.7;
-                "
-              >
-                <li>An AI adoption mechanism that survives people and projects changing.</li>
-                <li>
-                  Your scattered knowledge turned into a structured, traceable base AI can trust.
-                </li>
-                <li>Reusable agent skills built on your real workflows, not generic demos.</li>
-                <li>Internal enablement: your team ships the next AI use case without us.</li>
-              </ul>
-              <div class="use-case-footer" style="margin-top: 24px">
-                <span class="use-case-roi">Capability, not dependency</span>
-                <a href="contact.html" class="use-case-cta">Talk to us &rarr;</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Knowledge Evolution Framework: Living & Dynamic Knowledge -->
-      <section>
-        <div class="container">
-          <div class="section-title">
-            <span class="badge-pill">Knowledge Evolution Framework</span>
-            <h2>A <span class="heartbeat-word">Living Knowledge Base</span> Powered by AI</h2>
-            <p>
-              Three foundational pillars that define how cogNNitive turns scattered inputs into
-              living information.
-            </p>
-          </div>
-          <div class="grid-3">
-            <div class="card">
-              <div class="card-icon">🧠</div>
-              <h3>Knowledge</h3>
-              <p>
-                The ideas in your team's brains and the data in your computer files — meetings,
-                docs, chats, sheets — captured and structured so humans and AI agents can query and
-                build upon it with 100% confidence.
-              </p>
-            </div>
-            <div class="card">
-              <div class="card-icon">🌱</div>
-              <h3>Evolution</h3>
-              <p>
-                Knowledge is never frozen. Every pass validates, enriches, and updates it, creating
-                a <span class="heartbeat-word">living knowledge base</span> that continuously
-                evolves as your project grows.
-              </p>
-            </div>
-            <div class="card">
-              <div class="card-icon">🧰</div>
-              <h3>Framework</h3>
-              <p>
-                A set of processes and tools — iNNfo kNNowledge, agent skills, and the domain
-                console — that guide knowledge from scattered input to verified, traceable output,
-                maximizing value provided.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Contact & Consultation CTA Section -->
-      <section
-        class="contact-cta-section"
-        style="
-          background: linear-gradient(180deg, var(--canvas) 0%, var(--brand-subtle) 100%);
-          padding: 72px 0;
-        "
-      >
-        <div class="container" style="text-align: center; max-width: 860px">
-          <span
-            class="badge-pill"
-            style="
-              display: inline-block;
-              background: var(--brand-subtle);
-              color: var(--brand);
-              font-weight: 700;
-              font-size: 12px;
-              padding: 4px 12px;
-              border-radius: 20px;
-              border: 1px solid rgba(77, 14, 78, 0.15);
-              margin-bottom: 16px;
-            "
-            >💬 LET'S TALK</span
-          >
-          <h2
-            style="
-              font-size: 36px;
-              font-weight: 800;
-              letter-spacing: -0.02em;
-              color: var(--ink);
-              margin-bottom: 16px;
-            "
-          >
-            Ready to Evolve Your Team's Knowledge?
-          </h2>
-          <p
-            style="font-size: 18px; color: var(--ink-muted); line-height: 1.6; margin-bottom: 32px"
-          >
-            Whether you want to implement cogNNitive in your organization, build custom AI agent
-            skills, or schedule a 1-on-1 strategy call, we're ready to collaborate.
-          </p>
-          <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap">
-            <a href="contact.html" class="btn-primary" style="font-size: 15px; padding: 12px 26px"
-              >📬 Open Contact Form &rarr;</a
-            >
-            <a
-              href="mailto:lucas@lucascervera.com"
-              class="btn-secondary"
-              style="font-size: 15px; padding: 12px 26px"
-              >✉️ Email Us Directly</a
-            >
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <!-- Footer with Dynamic Version & Timestamp -->
-    <footer style="padding: 32px 0; border-top: 1px solid var(--border); background: var(--canvas)">
-      <div
-        class="container"
-        style="
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 16px;
-        "
-      >
-        <div>
-          <p>
-            &copy; 2026 cogNNitive. Open Source under MIT License. Built for
-            <a
-              href="https://opencode.ai"
-              style="color: var(--brand); font-weight: 600; text-decoration: none"
-              >OpenCode</a
-            >.
-          </p>
-          <div style="display: flex; gap: 16px; margin-top: 6px; font-size: 13px">
-            <a href="privacy.html" style="color: var(--brand); text-decoration: none"
-              >Privacy Policy</a
-            >
-            <span style="color: var(--ink-muted)">&bull;</span>
-            <a href="legal.html" style="color: var(--brand); text-decoration: none">Legal Notice</a>
-            <span style="color: var(--ink-muted)">&bull;</span>
-            <a href="contact.html" style="color: var(--brand); text-decoration: none">Contact</a>
-          </div>
-        </div>
-        <p
-          style="
-            font-size: 13px;
-            color: var(--ink-muted);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-          "
-        >
-          <span
-            style="
-              font-family: var(--mono);
-              background: var(--brand-subtle);
-              color: var(--brand);
-              padding: 2px 6px;
-              border-radius: 4px;
-              font-weight: 600;
-            "
-            >v0.7.0</span
-          >
-          <span>&bull;</span>
-          <span>Control de versiones en Git</span>
-          <span>&bull;</span>
-          <span>Última actualización: <time datetime="2026-09-12">Septiembre 2026</time></span>
-        </p>
       </div>
-    </footer>
+    </section>
 
-    <script>
-      ;(function () {
-        var el = document.getElementById('hero-rotator')
-        if (!el) return
-        var words = el.querySelectorAll('span')
-        if (!words.length) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-        var i = 0
-        setInterval(function () {
-          words[i].classList.remove('active')
-          words[i].setAttribute('aria-hidden', 'true')
-          i = (i + 1) % words.length
-          words[i].classList.add('active')
-          words[i].removeAttribute('aria-hidden')
-        }, 2200)
-      })()
-    </script>
-  </body>
+    <!-- What cogNNitive is NOT (Non-Goals) -->
+    <section style="background: var(--canvas-inert);">
+      <div class="container">
+        <div class="section-title">
+          <h2>What cogNNitive is NOT</h2>
+          <p>Clear boundaries keep the ecosystem honest, simple, and yours. If it isn't listed here, it isn't the product.</p>
+        </div>
+        <div class="benefits-grid">
+          <div class="benefit-item">
+            <div class="benefit-num">&#x2716;</div>
+            <div class="benefit-content">
+              <h4>Not a database</h4>
+              <p>kNNowledge documents are plain Markdown files in your own Git repository. No proprietary storage engine, no hidden silo, no lock-in.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">&#x2716;</div>
+            <div class="benefit-content">
+              <h4>Not a hosted platform</h4>
+              <p>No mandatory cloud service or managed infrastructure that owns your knowledge. Everything runs locally or in your browser.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">&#x2716;</div>
+            <div class="benefit-content">
+              <h4>kNNowledge never executes code</h4>
+              <p><code style="font-family: var(--mono);">_NN.md</code> files are data, not programs — no macros, scripts, arbitrary commands, or auto-installed plugins. Opening a kNNowledge never runs anything.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">&#x2716;</div>
+            <div class="benefit-content">
+              <h4>Not a real-time collaboration platform</h4>
+              <p>No live multi-user editing, presence, or sync protocol. Collaboration is the engineering way: files in Git, branches, and reviews.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">&#x2716;</div>
+            <div class="benefit-content">
+              <h4>Not a vector database / RAG platform</h4>
+              <p>It structures knowledge so retrieval works, but it does not store embeddings or manage retrieval infrastructure. Connect the vector tool of your choice.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">&#x2716;</div>
+            <div class="benefit-content">
+              <h4>Not a document authoring suite</h4>
+              <p>It does not replace your wiki, CMS, or word processor. It organizes the knowledge those tools produce into validated, linked kNNowledge.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">&#x2716;</div>
+            <div class="benefit-content">
+              <h4>Not a universal format</h4>
+              <p>Plain Markdown, but not the single format for all knowledge. Your source of truth stays yours.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">&#x2716;</div>
+            <div class="benefit-content">
+              <h4>Not a one-shot AI converter</h4>
+              <p>The A &#8644; K cycle is reversible and iterative. A single unvalidated lossy conversion is not the product — living, validated kNNowledge are.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cognitive Services -->
+    <section id="cognitive-services" style="background: var(--canvas);">
+      <div class="container">
+        <div class="section-title">
+          <span class="badge-pill">🤝 Cognitive Services</span>
+          <h2>We don't build AI for you. We teach you to build with it.</h2>
+          <p>Hands-on services that leave the capability inside your organization, not inside a vendor's contract.</p>
+        </div>
+
+        <div class="grid-3">
+          <!-- Service 1 -->
+          <div class="card" id="ai-capability">
+            <div class="card-icon">🧭</div>
+            <h3>AI Capability Development for Your Organization</h3>
+            <p>This service is not "we run AI projects for you". It is the opposite: we help you build the system and the mechanism your organization needs to keep adopting AI, and to apply it to your own internal projects — with your own people, your own knowledge, and your own processes.</p>
+            <p style="margin-top: 12px;">The rule is simple: <strong>we don't give you fish, we teach you how to fish.</strong> You finish the engagement with a way of working, a knowledge structure, and agent skills your team can operate without us.</p>
+            <ul style="margin: 18px 0 0; padding-left: 20px; font-size: 14px; color: var(--ink-muted); line-height: 1.7;">
+              <li>An AI adoption mechanism that survives people and projects changing.</li>
+              <li>Your scattered knowledge turned into a structured, traceable base AI can trust.</li>
+              <li>Reusable agent skills built on your real workflows, not generic demos.</li>
+              <li>Internal enablement: your team ships the next AI use case without us.</li>
+            </ul>
+            <div class="use-case-footer" style="margin-top: 24px;">
+              <span class="use-case-roi">Capability, not dependency</span>
+              <a href="contact.html" class="use-case-cta">Talk to us &rarr;</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Knowledge Evolution Framework: Living & Dynamic Knowledge -->
+    <section>
+      <div class="container">
+        <div class="section-title">
+          <span class="badge-pill">Knowledge Evolution Framework</span>
+          <h2>A <span class="heartbeat-word">Living Knowledge Base</span> Powered by AI</h2>
+          <p>Three foundational pillars that define how cogNNitive turns scattered inputs into living information.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-icon">🧠</div>
+            <h3>Knowledge</h3>
+            <p>The ideas in your team's brains and the data in your computer files — meetings, docs, chats, sheets — captured and structured so humans and AI agents can query and build upon it with 100% confidence.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🌱</div>
+            <h3>Evolution</h3>
+            <p>Knowledge is never frozen. Every pass validates, enriches, and updates it, creating a <span class="heartbeat-word">living knowledge base</span> that continuously evolves as your project grows.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🧰</div>
+            <h3>Framework</h3>
+            <p>A set of processes and tools — iNNfo kNNowledge, agent skills, and the domain console — that guide knowledge from scattered input to verified, traceable output, maximizing value provided.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact & Consultation CTA Section -->
+    <section class="contact-cta-section" style="background: linear-gradient(180deg, var(--canvas) 0%, var(--brand-subtle) 100%); padding: 72px 0;">
+      <div class="container" style="text-align: center; max-width: 860px;">
+        <span class="badge-pill" style="display: inline-block; background: var(--brand-subtle); color: var(--brand); font-weight: 700; font-size: 12px; padding: 4px 12px; border-radius: 20px; border: 1px solid rgba(77,14,78,0.15); margin-bottom: 16px;">💬 LET'S TALK</span>
+        <h2 style="font-size: 36px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); margin-bottom: 16px;">Ready to Evolve Your Team's Knowledge?</h2>
+        <p style="font-size: 18px; color: var(--ink-muted); line-height: 1.6; margin-bottom: 32px;">Whether you want to implement cogNNitive in your organization, build custom AI agent skills, or schedule a 1-on-1 strategy call, we're ready to collaborate.</p>
+        <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+          <a href="contact.html" class="btn-primary" style="font-size: 15px; padding: 12px 26px;">📬 Open Contact Form &rarr;</a>
+          <a href="mailto:lucas@lucascervera.com" class="btn-secondary" style="font-size: 15px; padding: 12px 26px;">✉️ Email Us Directly</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer with Dynamic Version & Timestamp -->
+  <footer style="padding: 32px 0; border-top: 1px solid var(--border); background: var(--canvas);">
+    <div class="container" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+      <div>
+        <p>&copy; 2026 cogNNitive. Open Source under MIT License. Built for <a href="https://opencode.ai" style="color: var(--brand); font-weight: 600; text-decoration: none;">OpenCode</a>.</p>
+        <div style="display: flex; gap: 16px; margin-top: 6px; font-size: 13px;">
+          <a href="privacy.html" style="color: var(--brand); text-decoration: none;">Privacy Policy</a>
+          <span style="color: var(--ink-muted);">&bull;</span>
+          <a href="legal.html" style="color: var(--brand); text-decoration: none;">Legal Notice</a>
+          <span style="color: var(--ink-muted);">&bull;</span>
+          <a href="contact.html" style="color: var(--brand); text-decoration: none;">Contact</a>
+        </div>
+      </div>
+      <p style="font-size: 13px; color: var(--ink-muted); display: flex; align-items: center; gap: 10px;">
+        <span style="font-family: var(--mono); background: var(--brand-subtle); color: var(--brand); padding: 2px 6px; border-radius: 4px; font-weight: 600;">v0.7.0</span>
+        <span>&bull;</span>
+        <span>Control de versiones en Git</span>
+        <span>&bull;</span>
+        <span>Última actualización: <time datetime="2026-09-12">Septiembre 2026</time></span>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      var el = document.getElementById("hero-rotator");
+      if (!el) return;
+      var words = el.querySelectorAll("span");
+      if (!words.length) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      var i = 0;
+      setInterval(function() {
+        words[i].classList.remove("active");
+        words[i].setAttribute("aria-hidden", "true");
+        i = (i + 1) % words.length;
+        words[i].classList.add("active");
+        words[i].removeAttribute("aria-hidden");
+      }, 2200);
+    })();
+  </script>
+
+</body>
 </html>

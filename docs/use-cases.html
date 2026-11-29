@@ -1,1785 +1,1118 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Real-World Use Cases — cogNNitive</title>
-    <meta
-      name="description"
-      content="Discover how cogNNitive delivers concrete, tangible value to startup founders, sales directors, freelance designers, and YouTube content creators."
-    />
-    <meta
-      name="generator"
-      content="https://github.com/cogNNitive/cogNNitive/tree/main/skills/nn-site-generator"
-    />
-    <link
-      rel="alternate"
-      type="text/markdown"
-      href="use-cases.md"
-      title="cogNNitive Use Cases — Markdown source"
-    />
-    <link rel="icon" type="image/svg+xml" href="logo.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebPage",
-        "name": "cogNNitive Use Cases",
-        "url": "https://cognnitive.com/use-cases",
-        "description": "Concrete real-world applications of the cogNNitive Knowledge Evolution Framework.",
-        "author": { "@type": "Organization", "name": "cogNNitive" },
-        "inLanguage": "en",
-        "isAccessibleForFree": true
-      }
-    </script>
-    <style>
-      :root {
-        --canvas: #ffffff;
-        --canvas-inert: #fafafc;
-        --brand: #4d0e4e;
-        --brand-light: #6a1b6b;
-        --brand-subtle: #f6eef6;
-        --border: #f2f2f7;
-        --border-darker: #e5e7eb;
-        --ink: #111112;
-        --ink-muted: #636366;
-        --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-        --mono: 'JetBrains Mono', monospace;
-        --max-w: 1200px;
-        --radius: 12px;
-      }
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Real-World Use Cases — cogNNitive</title>
+  <meta name="description" content="Discover how cogNNitive delivers concrete, tangible value to startup founders, sales directors, freelance designers, and YouTube content creators.">
+  <meta name="generator" content="https://github.com/cogNNitive/cogNNitive/tree/main/iNNfo/specs/bluepriNNts/site">
+  <link rel="alternate" type="text/markdown" href="use-cases.md" title="cogNNitive Use Cases — Markdown source">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "cogNNitive Use Cases",
+    "url": "https://cognnitive.com/use-cases",
+    "description": "Concrete real-world applications of the cogNNitive Knowledge Evolution Framework.",
+    "author": { "@type": "Organization", "name": "cogNNitive" },
+    "inLanguage": "en",
+    "isAccessibleForFree": true
+  }
+  </script>
+  <style>
+    :root {
+      --canvas: #FFFFFF;
+      --canvas-inert: #FAFAFC;
+      --brand: #4D0E4E;
+      --brand-light: #6A1B6B;
+      --brand-subtle: #F6EEF6;
+      --border: #F2F2F7;
+      --border-darker: #E5E7EB;
+      --ink: #111112;
+      --ink-muted: #636366;
+      --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+      --max-w: 1200px;
+      --radius: 12px;
+    }
 
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      html {
-        scroll-behavior: smooth;
-      }
-      body {
-        font-family: var(--sans);
-        font-size: 16px;
-        line-height: 1.6;
-        color: var(--ink);
-        background: var(--canvas);
-        -webkit-font-smoothing: antialiased;
-      }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--ink);
+      background: var(--canvas);
+      -webkit-font-smoothing: antialiased;
+    }
 
-      .container {
-        max-width: var(--max-w);
-        margin: 0 auto;
-        padding: 0 24px;
-      }
+    .container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
 
-      /* Unified Header */
-      .header {
-        padding: 16px 0;
-        border-bottom: 1px solid var(--border);
-        background: var(--canvas);
-        position: sticky;
-        top: 0;
-        z-index: 100;
-      }
-      .header-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .logo {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        font-weight: 800;
-        font-size: 20px;
-        color: var(--brand);
-        text-decoration: none;
-        letter-spacing: -0.02em;
-      }
-      .logo img {
-        height: 28px;
-        width: auto;
-      }
-      .nav {
-        display: flex;
-        gap: 24px;
-        align-items: center;
-      }
-      .nav-link {
-        text-decoration: none;
-        color: var(--ink-muted);
-        font-size: 14px;
-        font-weight: 600;
-        transition: color 0.2s;
-      }
-      .nav-link:hover,
-      .nav-link.active {
-        color: var(--brand);
-      }
-      .btn-primary {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: var(--brand);
-        color: #fff;
-        text-decoration: none;
-        padding: 10px 20px;
-        border-radius: var(--radius);
-        font-weight: 600;
-        font-size: 14px;
-        transition: background 0.2s;
-      }
-      .btn-primary:hover {
-        background: var(--brand-light);
-      }
-      .btn-secondary {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: var(--canvas-inert);
-        color: var(--ink);
-        text-decoration: none;
-        padding: 10px 20px;
-        border-radius: var(--radius);
-        font-weight: 600;
-        font-size: 14px;
-        border: 1px solid var(--border-darker);
-        transition: background 0.2s;
-      }
-      .btn-secondary:hover {
-        background: var(--border);
-      }
+    /* Unified Header */
+    .header {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--canvas);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 20px;
+      color: var(--brand);
+      text-decoration: none;
+      letter-spacing: -0.02em;
+    }
+    .logo img { height: 28px; width: auto; }
+    .nav { display: flex; gap: 24px; align-items: center; }
+    .nav-link {
+      text-decoration: none;
+      color: var(--ink-muted);
+      font-size: 14px;
+      font-weight: 600;
+      transition: color 0.2s;
+    }
+    .nav-link:hover, .nav-link.active { color: var(--brand); }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--brand);
+      color: #fff;
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+    .btn-primary:hover { background: var(--brand-light); }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--canvas-inert);
+      color: var(--ink);
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 14px;
+      border: 1px solid var(--border-darker);
+      transition: background 0.2s;
+    }
+    .btn-secondary:hover { background: var(--border); }
 
-      /* Hero Banner */
-      .use-cases-hero {
-        padding: 60px 0 48px;
-        text-align: center;
-        background: linear-gradient(180deg, var(--brand-subtle) 0%, var(--canvas) 100%);
-        border-bottom: 1px solid var(--border);
-      }
-      .badge-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 16px;
-        border-radius: 9999px;
-        background: var(--brand-subtle);
-        border: 1px solid rgba(77, 14, 78, 0.18);
-        color: var(--brand);
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        margin-bottom: 20px;
-      }
-      .use-cases-hero h1 {
-        font-size: 44px;
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        line-height: 1.2;
-        color: var(--ink);
-        max-width: 860px;
-        margin: 0 auto 18px;
-      }
-      .use-cases-hero h1 .accent {
-        color: var(--brand);
-      }
-      .use-cases-hero p {
-        font-size: 19px;
-        color: var(--ink-muted);
-        max-width: 720px;
-        margin: 0 auto 28px;
-        line-height: 1.55;
-      }
+    /* Hero Banner */
+    .use-cases-hero {
+      padding: 60px 0 48px;
+      text-align: center;
+      background: linear-gradient(180deg, var(--brand-subtle) 0%, var(--canvas) 100%);
+      border-bottom: 1px solid var(--border);
+    }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
+      border-radius: 9999px;
+      background: var(--brand-subtle);
+      border: 1px solid rgba(77, 14, 78, 0.18);
+      color: var(--brand);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .use-cases-hero h1 {
+      font-size: 44px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      color: var(--ink);
+      max-width: 860px;
+      margin: 0 auto 18px;
+    }
+    .use-cases-hero h1 .accent { color: var(--brand); }
+    .use-cases-hero p {
+      font-size: 19px;
+      color: var(--ink-muted);
+      max-width: 720px;
+      margin: 0 auto 28px;
+      line-height: 1.55;
+    }
 
-      /* Quick Jump Navigation Bar */
-      .quick-jump-bar {
-        display: flex;
-        justify-content: center;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-top: 16px;
-      }
-      .jump-tag {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 16px;
-        background: var(--canvas);
-        border: 1px solid var(--border-darker);
-        border-radius: 999px;
-        color: var(--ink);
-        text-decoration: none;
-        font-size: 14px;
-        font-weight: 600;
-        transition: all 0.2s ease;
-      }
-      .jump-tag:hover {
-        border-color: var(--brand);
-        color: var(--brand);
-        background: var(--brand-subtle);
-        transform: translateY(-1px);
-      }
+    /* Quick Jump Navigation Bar */
+    .quick-jump-bar {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .jump-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: var(--canvas);
+      border: 1px solid var(--border-darker);
+      border-radius: 999px;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+    .jump-tag:hover {
+      border-color: var(--brand);
+      color: var(--brand);
+      background: var(--brand-subtle);
+      transform: translateY(-1px);
+    }
 
-      /* Use Case Deep Dive Sections */
-      .use-case-section {
-        padding: 72px 0;
-        border-bottom: 1px solid var(--border);
-      }
-      .use-case-section:nth-child(even) {
-        background: var(--canvas-inert);
-      }
+    /* Use Case Deep Dive Sections */
+    .use-case-section {
+      padding: 72px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .use-case-section:nth-child(even) {
+      background: var(--canvas-inert);
+    }
 
-      .case-header {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        margin-bottom: 28px;
-      }
-      .case-avatar {
-        width: 56px;
-        height: 56px;
-        border-radius: 14px;
-        background: var(--brand-subtle);
-        border: 1px solid rgba(77, 14, 78, 0.15);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 28px;
-        flex-shrink: 0;
-      }
-      .case-title-block h2 {
-        font-size: 28px;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        color: var(--ink);
-      }
-      .case-title-block p {
-        font-size: 15px;
-        color: var(--ink-muted);
-        font-weight: 600;
-      }
+    .case-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .case-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: var(--brand-subtle);
+      border: 1px solid rgba(77, 14, 78, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+    .case-title-block h2 {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .case-title-block p {
+      font-size: 15px;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
 
-      /* 3-Column Lifecycle Grid inside use cases */
-      .case-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr 1fr;
-        gap: 24px;
-        margin-bottom: 32px;
-      }
-      @media (max-width: 900px) {
-        .case-grid {
-          grid-template-columns: 1fr;
-        }
-      }
+    /* 3-Column Lifecycle Grid inside use cases */
+    .case-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    @media (max-width: 900px) {
+      .case-grid { grid-template-columns: 1fr; }
+    }
 
-      .case-box {
-        background: var(--canvas);
-        border: 1px solid var(--border-darker);
-        border-radius: var(--radius);
-        padding: 24px;
-        display: flex;
-        flex-direction: column;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-      }
-      .case-box-header {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-weight: 700;
-        font-size: 16px;
-        margin-bottom: 14px;
-        color: var(--ink);
-      }
-      .case-box-header .box-icon {
-        font-size: 18px;
-      }
-      .case-box p {
-        font-size: 14px;
-        color: var(--ink-muted);
-        line-height: 1.55;
-        margin-bottom: 14px;
-      }
-      .case-box ul {
-        margin-left: 18px;
-        font-size: 14px;
-        color: var(--ink-muted);
-        line-height: 1.6;
-      }
-      .case-box li {
-        margin-bottom: 6px;
-      }
+    .case-box {
+      background: var(--canvas);
+      border: 1px solid var(--border-darker);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    }
+    .case-box-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      margin-bottom: 14px;
+      color: var(--ink);
+    }
+    .case-box-header .box-icon {
+      font-size: 18px;
+    }
+    .case-box p {
+      font-size: 14px;
+      color: var(--ink-muted);
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+    .case-box ul {
+      margin-left: 18px;
+      font-size: 14px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+    .case-box li { margin-bottom: 6px; }
 
-      /* Code Snippet inside Case Box */
-      .case-code {
-        background: #140815;
-        color: #e2e8f0;
-        font-family: var(--mono);
-        font-size: 12px;
-        padding: 12px 14px;
-        border-radius: 8px;
-        border: 1px solid rgba(77, 14, 78, 0.3);
-        line-height: 1.5;
-        overflow-x: auto;
-        margin-top: auto;
-      }
+    /* Code Snippet inside Case Box */
+    .case-code {
+      background: #140815;
+      color: #E2E8F0;
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(77, 14, 78, 0.3);
+      line-height: 1.5;
+      overflow-x: auto;
+      margin-top: auto;
+    }
 
-      /* Outcome / Value Callout */
-      .value-callout {
-        background: linear-gradient(135deg, var(--brand-subtle) 0%, #ffffff 100%);
-        border: 1px solid rgba(77, 14, 78, 0.2);
-        border-left: 5px solid var(--brand);
-        border-radius: var(--radius);
-        padding: 20px 24px;
-        display: flex;
-        align-items: flex-start;
-        gap: 16px;
-      }
-      .value-callout-icon {
-        font-size: 24px;
-        flex-shrink: 0;
-        margin-top: 2px;
-      }
-      .value-callout-content h4 {
-        font-size: 16px;
-        font-weight: 800;
-        color: var(--brand);
-        margin-bottom: 4px;
-      }
-      .value-callout-content p {
-        font-size: 14px;
-        color: var(--ink);
-        line-height: 1.5;
-      }
+    /* Outcome / Value Callout */
+    .value-callout {
+      background: linear-gradient(135deg, var(--brand-subtle) 0%, #FFFFFF 100%);
+      border: 1px solid rgba(77, 14, 78, 0.2);
+      border-left: 5px solid var(--brand);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .value-callout-icon {
+      font-size: 24px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .value-callout-content h4 {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--brand);
+      margin-bottom: 4px;
+    }
+    .value-callout-content p {
+      font-size: 14px;
+      color: var(--ink);
+      line-height: 1.5;
+    }
 
-      /* CTA Section */
-      .cta-section {
-        padding: 72px 0;
-        text-align: center;
-        background: linear-gradient(180deg, var(--canvas) 0%, var(--brand-subtle) 100%);
-      }
-      .cta-section h2 {
-        font-size: 32px;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        margin-bottom: 12px;
-      }
-      .cta-section p {
-        font-size: 17px;
-        color: var(--ink-muted);
-        max-width: 600px;
-        margin: 0 auto 28px;
-      }
+    /* CTA Section */
+    .cta-section {
+      padding: 72px 0;
+      text-align: center;
+      background: linear-gradient(180deg, var(--canvas) 0%, var(--brand-subtle) 100%);
+    }
+    .cta-section h2 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    .cta-section p {
+      font-size: 17px;
+      color: var(--ink-muted);
+      max-width: 600px;
+      margin: 0 auto 28px;
+    }
 
-      .case-live-actions {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-top: 14px;
-      }
-      .btn-action-live {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 14px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 700;
-        text-decoration: none;
-        transition: all 0.2s ease;
-      }
-      .btn-action-live.source {
-        background: var(--canvas-inert);
-        border: 1px solid var(--border-darker);
-        color: var(--ink);
-      }
-      .btn-action-live.source:hover {
-        background: #e5e7eb;
-        transform: translateY(-1px);
-      }
-      .btn-action-live.model {
-        background: var(--brand);
-        color: #ffffff;
-        box-shadow: 0 2px 8px rgba(77, 14, 78, 0.25);
-      }
-      .btn-action-live.model:hover {
-        background: var(--brand-light);
-        transform: translateY(-1px);
-      }
-      .btn-action-live.kb {
-        background: #eff6ff;
-        border: 1px solid #bfdbfe;
-        color: #1e40af;
-      }
-      .btn-action-live.kb:hover {
-        background: #dbeafe;
-        transform: translateY(-1px);
-      }
-      .btn-action-live.workspace {
-        background: #f8fafc;
-        border: 1px solid #cbd5e1;
-        color: #334155;
-        cursor: pointer;
-      }
-      .btn-action-live.workspace:hover {
-        background: #e2e8f0;
-        transform: translateY(-1px);
-      }
+    .case-live-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .btn-action-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    .btn-action-live.source {
+      background: var(--canvas-inert);
+      border: 1px solid var(--border-darker);
+      color: var(--ink);
+    }
+    .btn-action-live.source:hover {
+      background: #E5E7EB;
+      transform: translateY(-1px);
+    }
+    .btn-action-live.model {
+      background: var(--brand);
+      color: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(77, 14, 78, 0.25);
+    }
+    .btn-action-live.model:hover {
+      background: var(--brand-light);
+      transform: translateY(-1px);
+    }
+    .btn-action-live.kb {
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      color: #1E40AF;
+    }
+    .btn-action-live.kb:hover {
+      background: #DBEAFE;
+      transform: translateY(-1px);
+    }
+    .btn-action-live.workspace {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      color: #334155;
+      cursor: pointer;
+    }
+    .btn-action-live.workspace:hover {
+      background: #E2E8F0;
+      transform: translateY(-1px);
+    }
 
-      /* Modal Backdrop & Dialog */
-      .modal-backdrop {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.6);
-        backdrop-filter: blur(4px);
-        z-index: 1000;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-      }
-      .modal-backdrop.open {
-        display: flex;
-      }
-      .modal-dialog {
-        background: #ffffff;
-        border-radius: 16px;
-        width: 100%;
-        max-width: 800px;
-        max-height: 85vh;
-        display: flex;
-        flex-direction: column;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        border: 1px solid #e2e8f0;
-        overflow: hidden;
-        animation: modalScaleIn 0.2s ease-out;
-      }
-      @keyframes modalScaleIn {
-        from {
-          opacity: 0;
-          transform: scale(0.95);
-        }
-        to {
-          opacity: 1;
-          transform: scale(1);
-        }
-      }
-      .modal-header {
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-        padding: 14px 20px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .modal-header-left {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-      .modal-title {
-        font-size: 15px;
-        font-weight: 800;
-        color: #0f172a;
-      }
-      .modal-path {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: #64748b;
-        background: #ffffff;
-        padding: 3px 8px;
-        border-radius: 6px;
-        border: 1px solid #e2e8f0;
-      }
-      .modal-close {
-        background: none;
-        border: none;
-        font-size: 20px;
-        color: #94a3b8;
-        cursor: pointer;
-        padding: 4px 8px;
-        border-radius: 6px;
-      }
-      .modal-close:hover {
-        color: #0f172a;
-        background: #e2e8f0;
-      }
-      .modal-tabs {
-        display: flex;
-        gap: 6px;
-        padding: 10px 20px;
-        background: #ffffff;
-        border-bottom: 1px solid #f1f5f9;
-        overflow-x: auto;
-      }
-      .modal-tab {
-        padding: 6px 12px;
-        border-radius: 8px;
-        font-size: 12px;
-        font-weight: 600;
-        border: 1px solid transparent;
-        background: #f8fafc;
-        color: #64748b;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .modal-tab.active {
-        background: #f1f5f9;
-        border-color: #cbd5e1;
-        color: #0f172a;
-      }
-      .modal-body {
-        flex: 1;
-        overflow-y: auto;
-        padding: 16px 20px;
-      }
-      .file-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-      }
-      .file-table th {
-        text-align: left;
-        padding: 8px 12px;
-        color: #64748b;
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        border-bottom: 1px solid #e2e8f0;
-      }
-      .file-table td {
-        padding: 10px 12px;
-        border-bottom: 1px solid #f8fafc;
-        color: #334155;
-      }
-      .file-table tr:hover td {
-        background: #f8fafc;
-      }
-      .file-name-cell {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-weight: 600;
-        color: #0f172a;
-      }
-      .file-icon {
-        font-size: 16px;
-      }
-      .modal-footer {
-        padding: 12px 20px;
-        background: #f8fafc;
-        border-top: 1px solid #e2e8f0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
+    /* Modal Backdrop & Dialog */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-dialog {
+      background: #FFFFFF;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 800px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      border: 1px solid #E2E8F0;
+      overflow: hidden;
+      animation: modalScaleIn 0.2s ease-out;
+    }
+    @keyframes modalScaleIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-header {
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+    .modal-path {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #64748B;
+      background: #FFFFFF;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #E2E8F0;
+    }
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 20px;
+      color: #94A3B8;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .modal-close:hover { color: #0F172A; background: #E2E8F0; }
+    .modal-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 20px;
+      background: #FFFFFF;
+      border-bottom: 1px solid #F1F5F9;
+      overflow-x: auto;
+    }
+    .modal-tab {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      background: #F8FAFC;
+      color: #64748B;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .modal-tab.active {
+      background: #F1F5F9;
+      border-color: #CBD5E1;
+      color: #0F172A;
+    }
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+    }
+    .file-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .file-table th {
+      text-align: left;
+      padding: 8px 12px;
+      color: #64748B;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .file-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #F8FAFC;
+      color: #334155;
+    }
+    .file-table tr:hover td { background: #F8FAFC; }
+    .file-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      color: #0F172A;
+    }
+    .file-icon { font-size: 16px; }
+    .modal-footer {
+      padding: 12px 20px;
+      background: #F8FAFC;
+      border-top: 1px solid #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
 
-      /* Footer */
-      footer {
-        padding: 40px 0;
-        border-top: 1px solid var(--border);
-        text-align: center;
-        font-size: 14px;
-        color: var(--ink-muted);
+    /* Footer */
+    footer {
+      padding: 40px 0;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+    footer a { color: var(--brand); text-decoration: none; font-weight: 600; }
+
+    /* Site Work-in-Progress / Experimental Banner */
+    .site-wip-banner {
+      background: #FAF5FF;
+      color: #4D0E4E;
+      border-bottom: 1px solid rgba(77, 14, 78, 0.12);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 101;
+    }
+    .site-wip-banner-content {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
+    .site-wip-banner-icon {
+      font-size: 14px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .site-wip-banner-close {
+      background: none;
+      border: none;
+      color: #4D0E4E;
+      opacity: 0.65;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s, background-color 0.2s;
+      flex-shrink: 0;
+    }
+    .site-wip-banner-close:hover {
+      opacity: 1;
+      background: rgba(77, 14, 78, 0.08);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Work-in-Progress / Experimental Banner -->
+  <aside id="site-wip-banner" class="site-wip-banner" role="status" aria-label="Experimental preview notice">
+    <div class="site-wip-banner-content">
+      <span class="site-wip-banner-icon" aria-hidden="true">✨</span>
+      <span><strong>Work in Progress:</strong> cogNNitive & iNNfo are experimental and actively evolving. Expect updates & occasional dust — feedback is warmly welcome!</span>
+    </div>
+    <button type="button" class="site-wip-banner-close" aria-label="Dismiss banner" onclick="dismissWipBanner()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
+  </aside>
+  <script>
+    (function() {
+      var banner = document.getElementById('site-wip-banner');
+      if (sessionStorage.getItem('nn_site_wip_banner_dismissed') === 'true') {
+        if (banner) banner.style.display = 'none';
       }
-      footer a {
-        color: var(--brand);
-        text-decoration: none;
-        font-weight: 600;
-      }
+    })();
+    function dismissWipBanner() {
+      var banner = document.getElementById('site-wip-banner');
+      if (banner) banner.style.display = 'none';
+      sessionStorage.setItem('nn_site_wip_banner_dismissed', 'true');
+    }
+  </script>
 
-      /* Site Work-in-Progress / Experimental Banner */
-      .site-wip-banner {
-        background: #faf5ff;
-        color: #4d0e4e;
-        border-bottom: 1px solid rgba(77, 14, 78, 0.12);
-        font-size: 13px;
-        font-weight: 500;
-        padding: 8px 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        position: relative;
-        z-index: 101;
-      }
-      .site-wip-banner-content {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        text-align: center;
-      }
-      .site-wip-banner-icon {
-        font-size: 14px;
-        line-height: 1;
-        flex-shrink: 0;
-      }
-      .site-wip-banner-close {
-        background: none;
-        border: none;
-        color: #4d0e4e;
-        opacity: 0.65;
-        cursor: pointer;
-        padding: 4px;
-        border-radius: 4px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition:
-          opacity 0.2s,
-          background-color 0.2s;
-        flex-shrink: 0;
-      }
-      .site-wip-banner-close:hover {
-        opacity: 1;
-        background: rgba(77, 14, 78, 0.08);
-      }
-    </style>
-  </head>
-  <body>
-    <!-- Work-in-Progress / Experimental Banner -->
-    <aside
-      id="site-wip-banner"
-      class="site-wip-banner"
-      role="status"
-      aria-label="Experimental preview notice"
-    >
-      <div class="site-wip-banner-content">
-        <span class="site-wip-banner-icon" aria-hidden="true">✨</span>
-        <span
-          ><strong>Work in Progress:</strong> cogNNitive & iNNfo are experimental and actively
-          evolving. Expect updates & occasional dust — feedback is warmly welcome!</span
-        >
-      </div>
-      <button
-        type="button"
-        class="site-wip-banner-close"
-        aria-label="Dismiss banner"
-        onclick="dismissWipBanner()"
-      >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </aside>
-    <script>
-      ;(function () {
-        var banner = document.getElementById('site-wip-banner')
-        if (sessionStorage.getItem('nn_site_wip_banner_dismissed') === 'true') {
-          if (banner) banner.style.display = 'none'
-        }
-      })()
-      function dismissWipBanner() {
-        var banner = document.getElementById('site-wip-banner')
-        if (banner) banner.style.display = 'none'
-        sessionStorage.setItem('nn_site_wip_banner_dismissed', 'true')
-      }
-    </script>
-
-    <!-- Unified Header -->
-    <header class="header">
-      <div class="container header-inner">
-        <a href="https://cognnitive.com" class="logo">
-          <img src="logo.svg" alt="cogNNitive Logo" />
-          <span>cogNNitive</span>
-        </a>
-        <nav class="nav">
-          <a href="https://cognnitive.com" class="nav-link">cogNNitive</a>
-          <a href="use-cases.html" class="nav-link active">Use Cases</a>
-          <a
-            href="https://cognnitive.com/documentation/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="nav-link"
-            >Docs</a
-          >
-          <a href="contact.html" class="nav-link">Contact</a>
-        </nav>
-        <div class="header-actions" style="display: flex; gap: 10px; align-items: center">
-          <a href="contact.html" class="btn-secondary" style="padding: 8px 16px; font-size: 13px"
-            >Contact Us</a
-          >
-          <a href="https://cognnitive.com/documentation/" class="btn-primary">Read the docs</a>
-        </div>
-      </div>
-    </header>
-
-    <main>
-      <!-- Hero Banner -->
-      <section class="use-cases-hero">
-        <div class="container">
-          <span class="badge-pill">⚡ Real-World Impact</span>
-          <h1>Concrete Use Cases, <span class="accent">Zero Abstractions</span></h1>
-          <p>
-            See how founders, consulting leaders, freelance creators, and video producers replace
-            messy, disconnected documentation with a living knowledge foundation.
-          </p>
-
-          <div class="quick-jump-bar">
-            <a href="#founder" class="jump-tag">🚀 Startup Founder</a>
-            <a href="#sales" class="jump-tag">💼 Sales Director</a>
-            <a href="#designer" class="jump-tag">🎨 Freelance Designer</a>
-            <a href="#creator" class="jump-tag">🎬 YouTube Creator</a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Case 1: Startup Founder -->
-      <section id="founder" class="use-case-section">
-        <div class="container">
-          <div class="case-header">
-            <div class="case-avatar">🚀</div>
-            <div class="case-title-block">
-              <span class="badge-pill" style="margin-bottom: 6px; font-size: 11px"
-                >Level 1 · Quick 1:1 Ingestion · 1 Source → 1 Model → 1 Deliverable</span
-              >
-              <h2>The Startup Founder &amp; Early-Stage Team</h2>
-              <p>
-                From scattered napkins, investor feedback, and customer discovery to a traceable,
-                living business kNNowledge.
-              </p>
-              <div class="case-live-actions">
-                <button
-                  onclick="openWorkspaceModal('startup-founder')"
-                  class="btn-action-live workspace"
-                >
-                  📁 Local domaiNN
-                </button>
-                <a
-                  href="cognitive_nn/use-cases/startup-founder/artifacts/pitch_deck_summary.md"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn-action-live artifact"
-                  >📊 View Deliverable</a
-                >
-              </div>
-            </div>
-          </div>
-
-          <div class="case-grid">
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">⚠️</span>
-                <span>The Reality &amp; Pain</span>
-              </div>
-              <p>
-                Founder notes live across WhatsApp chats, Notion pages, recorded Zoom calls with
-                prospects, and Google Slides. When the pricing kNNowledge or ICP (Ideal Customer
-                Profile) shifts:
-              </p>
-              <ul>
-                <li>The pitch deck, strategy memo, and sprint roadmap desynchronize instantly.</li>
-                <li>
-                  Crucial investor objection nuances are forgotten or buried in email threads.
-                </li>
-                <li>Updating documentation takes days of repetitive, manual copy-pasting.</li>
-              </ul>
-            </div>
-
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">⚙️</span>
-                <span>The cogNNitive Pipeline</span>
-              </div>
-              <p>
-                Establishes an unbroken chain of custody from raw prospect interviews to strategic
-                kNNowledge:
-              </p>
-              <ul>
-                <li>
-                  <strong>Import:</strong> Discovery call transcripts and investor notes land in
-                  <code style="font-family: var(--mono); font-size: 12px">sources/import/</code>
-                  with SHA-256 integrity hashes.
-                </li>
-                <li>
-                  <strong>Manage:</strong> kNNowledge hypotheses, buyer personas, and unit economics
-                  in
-                  <code style="font-family: var(--mono); font-size: 12px"
-                    >kNNowledge/business_NN.md</code
-                  >
-                  citing specific customer quotes (<code
-                    style="font-family: var(--mono); font-size: 12px"
-                    >sources:: [interviews.md#enterprise-budget-cap]</code
-                  >).
-                </li>
-                <li>
-                  <strong>Export:</strong> Generate updated investor summaries and engineering task
-                  backlogs simultaneously.
-                </li>
-              </ul>
-              <div class="case-code">
-                # kNNowledge/business_NN.md - [VAL-PROP-01] Mathematical Traceability description::
-                "Unifies docs into plain-text knowledge graphs" sources::
-                [customer_discovery.md#multi-tool-fragmentation-friction] tier:: "Team Tier
-                ($49/seat/mo)"
-              </div>
-            </div>
-
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">🎯</span>
-                <span>The Tangible Deliverable</span>
-              </div>
-              <p>A mathematically backed executive package ready for investor due diligence:</p>
-              <ul>
-                <li>
-                  <strong>Pitch Deck Summary:</strong> Markdown/PDF deliverable with direct footnote
-                  links to validated customer interviews.
-                </li>
-                <li>
-                  <strong>Investor Due Diligence:</strong> Every metric and market assumption links
-                  directly to original research or customer validation transcripts.
-                </li>
-                <li>
-                  <strong>Drift Detection:</strong> Alerts you if market assumptions in code
-                  conflict with recent customer discovery notes.
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="value-callout">
-            <div class="value-callout-icon">💡</div>
-            <div class="value-callout-content">
-              <h4>Concrete ROI for Founders</h4>
-              <p>
-                Pivoting a core business hypothesis takes
-                <strong>1 hour instead of 2 weeks of document rewrites</strong>. New hires and
-                investors get an unassailable audit trail from Day 1 with zero lock-in.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Case 2: Sales Director (Mid-Size Consulting) -->
-      <section id="sales" class="use-case-section">
-        <div class="container">
-          <div class="case-header">
-            <div class="case-avatar">💼</div>
-            <div class="case-title-block">
-              <span class="badge-pill" style="margin-bottom: 6px; font-size: 11px"
-                >Level 3 · Enterprise Multi-Model · 3 Sources → 2 Models → 2 Deliverables</span
-              >
-              <h2>The Sales Director (Mid-Size Consulting Firm)</h2>
-              <p>
-                Unified service offerings, verified team credentials, and rapid RFP proposal
-                generation with zero stale rates.
-              </p>
-              <div class="case-live-actions">
-                <button
-                  onclick="openWorkspaceModal('consulting-sales')"
-                  class="btn-action-live workspace"
-                >
-                  📁 Local domaiNN
-                </button>
-                <a
-                  href="cognitive_nn/use-cases/consulting-sales/artifacts/commercial_proposal_executive.md"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn-action-live artifact"
-                  >📊 View Deliverable</a
-                >
-              </div>
-            </div>
-          </div>
-
-          <div class="case-grid">
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">⚠️</span>
-                <span>The Reality &amp; Pain</span>
-              </div>
-              <p>
-                A 25-person consulting department submits dozens of bids per quarter. Rate cards,
-                past case studies, and compliance certifications are scattered in SharePoint and
-                Google Drive:
-              </p>
-              <ul>
-                <li>Account executives copy-paste outdated rates, misquoting client projects.</li>
-                <li>
-                  Crafting a 40-page RFP response consumes 4 to 6 days of senior consultant time.
-                </li>
-                <li>
-                  Case studies lack verified client metrics, failing procurement credibility checks.
-                </li>
-              </ul>
-            </div>
-
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">⚙️</span>
-                <span>The cogNNitive Pipeline</span>
-              </div>
-              <p>Establishes a governed commercial knowledge base with Git version control:</p>
-              <ul>
-                <li>
-                  <strong>Import:</strong> Master service agreements, rate sheets, and consultant
-                  CVs land verbatim in
-                  <code style="font-family: var(--mono); font-size: 12px">sources/import/</code> and
-                  are cognitivized in place.
-                </li>
-                <li>
-                  <strong>Manage:</strong> Centralize consulting offerings, hourly matrices, and
-                  delivery methodologies in
-                  <code style="font-family: var(--mono); font-size: 12px"
-                    >kNNowledge/commercial_NN.md</code
-                  >.
-                </li>
-                <li>
-                  <strong>Impact Check:</strong> When senior leadership adjusts hourly billing
-                  rates, all downstream proposal kNNowledge highlight the required updates
-                  automatically.
-                </li>
-              </ul>
-              <div class="case-code">
-                # kNNowledge/commercial_NN.md - [SVC-CLOUD] Cloud Migration Package lead_role::
-                Principal Architect ($195/hr) sources:: [rate_card_2026.md#standard-billing]
-                case_study:: [fintech_case.md#roi-metrics]
-              </div>
-            </div>
-
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">🎯</span>
-                <span>The Tangible Deliverable</span>
-              </div>
-              <p>Automated, verified commercial proposals customized for prospective clients:</p>
-              <ul>
-                <li>
-                  <strong>Tailored RFP Generator:</strong> Filter capabilities and team matrices by
-                  industry vertical to export customized PDF/Word proposals in minutes.
-                </li>
-                <li>
-                  <strong>Mathematical Compliance:</strong> Bids carry verifiable citations pointing
-                  directly to approved legal terms and verified historical case study metrics.
-                </li>
-                <li>
-                  <strong>Sales Team Alignment:</strong> Zero rogue rate discounting; everyone
-                  quotes from the exact same single source of truth.
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="value-callout">
-            <div class="value-callout-icon">📈</div>
-            <div class="value-callout-content">
-              <h4>Concrete ROI for Consulting Teams</h4>
-              <p>
-                RFP response turnaround drops from <strong>5 business days to 3 hours</strong>.
-                Eliminates 100% of pricing misquotes and provides procurement teams with
-                academic-grade proof of past performance.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Case 3: Freelance Web Designer -->
-      <section id="designer" class="use-case-section">
-        <div class="container">
-          <div class="case-header">
-            <div class="case-avatar">🎨</div>
-            <div class="case-title-block">
-              <span class="badge-pill" style="margin-bottom: 6px; font-size: 11px"
-                >Level 2 · Multi-Source Synthesis · 2 Sources → 1 Model → 1 Deliverable</span
-              >
-              <h2>The Freelance Web Designer &amp; Solopreneur</h2>
-              <p>
-                Bulletproof client requirements, clear design contracts, and zero "I didn't approve
-                that" scope disputes.
-              </p>
-              <div class="case-live-actions">
-                <button
-                  onclick="openWorkspaceModal('freelance-designer')"
-                  class="btn-action-live workspace"
-                >
-                  📁 Local domaiNN
-                </button>
-                <a
-                  href="cognitive_nn/use-cases/freelance-designer/artifacts/interactive_spec_dashboard.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn-action-live artifact"
-                  >📊 View Deliverable</a
-                >
-              </div>
-            </div>
-          </div>
-
-          <div class="case-grid">
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">⚠️</span>
-                <span>The Reality &amp; Pain</span>
-              </div>
-              <p>
-                Clients send unstructured briefs across WhatsApp voice notes, email threads, and
-                casual Zoom calls. Mid-project, expectations collide:
-              </p>
-              <ul>
-                <li>
-                  Clients claim "we agreed on a multi-vendor checkout" when only a simple shop was
-                  quoted.
-                </li>
-                <li>
-                  Design rationale and accessibility decisions get lost in endless Figma comment
-                  threads.
-                </li>
-                <li>
-                  Revising specifications requires hours of unbillable administrative
-                  reconciliation.
-                </li>
-              </ul>
-            </div>
-
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">⚙️</span>
-                <span>The cogNNitive Pipeline</span>
-              </div>
-              <p>
-                Transforms raw client conversations into verifiable information architecture
-                contracts:
-              </p>
-              <ul>
-                <li>
-                  <strong>Import:</strong> Kickoff meeting audio transcripts and PDF brand
-                  guidelines are ingested into
-                  <code style="font-family: var(--mono); font-size: 12px">sources/import/</code>.
-                </li>
-                <li>
-                  <strong>Manage:</strong> Structure user journeys, design tokens, and sitemaps in
-                  <code style="font-family: var(--mono); font-size: 12px"
-                    >kNNowledge/site_spec_NN.md</code
-                  >
-                  with citations to exact client statements.
-                </li>
-                <li>
-                  <strong>Export:</strong> Generate an interactive, self-contained HTML
-                  specification dashboard that the client can review, click, and formally sign off
-                  on.
-                </li>
-              </ul>
-              <div class="case-code">
-                # kNNowledge/site_spec_NN.md - [PAGE-HOME] Homepage Information Architecture
-                hero_cta:: "Schedule Discovery Call" sources::
-                [kickoff_call.md#primary-business-goal,
-                brand_style_guide.md#forest-green-primary-brand-token] scope_boundary:: "E-commerce
-                checkout excluded in Phase 1"
-              </div>
-            </div>
-
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">🎯</span>
-                <span>The Tangible Deliverable</span>
-              </div>
-              <p>An interactive, unassailable project blueprint for client sign-off:</p>
-              <ul>
-                <li>
-                  <strong>Traceable Sign-Off:</strong> When a client questions a layout decision,
-                  point directly to the cited timestamp in their kickoff recording.
-                </li>
-                <li>
-                  <strong>Figma &amp; Code Ready:</strong> AI pair-programming agents can directly
-                  read the structured kNNowledge to generate token stylesheets or HTML scaffoldings.
-                </li>
-                <li>
-                  <strong>Protected Margins:</strong> Change requests are immediately compared
-                  against baseline kNNowledge scope boundaries for easy additional billing.
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="value-callout">
-            <div class="value-callout-icon">🛡️</div>
-            <div class="value-callout-content">
-              <h4>Concrete ROI for Freelancers</h4>
-              <p>
-                Completely eliminates <strong>unpaid scope creep</strong>. Clients sign off 40%
-                faster because requirements are presented as structured, navigable specifications
-                rather than vague 50-page text documents.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Case 4: YouTube Content Creator -->
-      <section id="creator" class="use-case-section">
-        <div class="container">
-          <div class="case-header">
-            <div class="case-avatar">🎬</div>
-            <div class="case-title-block">
-              <span class="badge-pill" style="margin-bottom: 6px; font-size: 11px"
-                >Level 4 · Closed-Loop Multimodal · 4 Sources → 2 Models → 3 Deliverables</span
-              >
-              <h2>The YouTube Video &amp; Technical Content Creator</h2>
-              <p>
-                Connected research libraries, verifiable video scripts, and instant B-roll
-                production checklists.
-              </p>
-              <div class="case-live-actions">
-                <button
-                  onclick="openWorkspaceModal('youtube-creator')"
-                  class="btn-action-live workspace"
-                >
-                  📁 Local domaiNN
-                </button>
-                <a
-                  href="cognitive_nn/use-cases/youtube-creator/artifacts/production_teleprompter_cue_sheet.md"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn-action-live artifact"
-                  >📊 View Deliverable</a
-                >
-              </div>
-            </div>
-          </div>
-
-          <div class="case-grid">
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">⚠️</span>
-                <span>The Reality &amp; Pain</span>
-              </div>
-              <p>
-                Producing a deep-dive 20-minute educational or tech video requires reading 15+
-                papers, reviewing benchmark datasets, and analyzing competitor videos:
-              </p>
-              <ul>
-                <li>
-                  Scripts end up disconnected from research sources, making fact-checking tedious
-                  before recording.
-                </li>
-                <li>
-                  One incorrect claim results in comment section backlash and damaged creator
-                  credibility.
-                </li>
-                <li>
-                  Research done for Episode 1 is forgotten and must be re-researched from scratch
-                  for Episode 10.
-                </li>
-              </ul>
-            </div>
-
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">⚙️</span>
-                <span>The cogNNitive Pipeline</span>
-              </div>
-              <p>Builds a cumulative, citation-backed video production engine:</p>
-              <ul>
-                <li>
-                  <strong>Import:</strong> Research papers, CSV benchmarks, and video transcripts
-                  are saved in
-                  <code style="font-family: var(--mono); font-size: 12px">sources/import/</code>
-                  with heading anchors.
-                </li>
-                <li>
-                  <strong>Manage:</strong> Write video narrative sections in
-                  <code style="font-family: var(--mono); font-size: 12px"
-                    >kNNowledge/episode_NN.md</code
-                  >, linking every factual claim to exact source headings (<code
-                    style="font-family: var(--mono); font-size: 12px"
-                    >sources:: [sources/import/benchmarks.csv@R12&amp;efficiency]</code
-                  >).
-                </li>
-                <li>
-                  <strong>Export:</strong> Produce the teleprompter script, visual B-roll cue sheet,
-                  and formatted bibliography for the YouTube description box automatically.
-                </li>
-              </ul>
-              <div class="case-code">
-                # kNNowledge/episode_42_NN.md - [SCENE-03] Battery Degradation Breakdown dialogue::
-                "Degradation drops 43% under active thermal cooling." sources::
-                [thermal_study_2026.md#test-results-table-4] broll:: [BROLL-08] Thermal camera
-                footage of battery pack
-              </div>
-            </div>
-
-            <div class="case-box">
-              <div class="case-box-header">
-                <span class="box-icon">🎯</span>
-                <span>The Tangible Deliverable</span>
-              </div>
-              <p>
-                A multi-asset production package generated directly from your verified kNNowledge:
-              </p>
-              <ul>
-                <li>
-                  <strong>Bulletproof Scripts:</strong> Read from the teleprompter with total
-                  confidence, knowing every statistic is verified and cited.
-                </li>
-                <li>
-                  <strong>Automated B-Roll Checklist:</strong> Editor and camera operator receive
-                  clear cue cards synchronized with the script timestamps.
-                </li>
-                <li>
-                  <strong>Compound Knowledge:</strong> Research papers imported today remain
-                  searchable and reusable for future videos years down the road.
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="value-callout">
-            <div class="value-callout-icon">⚡</div>
-            <div class="value-callout-content">
-              <h4>Concrete ROI for Content Creators</h4>
-              <p>
-                Fact-checking and video description assembly takes
-                <strong>0 additional minutes</strong>. Build a compounding second brain of research
-                that turns one week of investigation into multi-platform content assets.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Call to Action Section -->
-      <section class="cta-section">
-        <div class="container">
-          <h2>Ready to Turn Chaos into Living Knowledge?</h2>
-          <p>
-            No proprietary lock-in. No closed database. Just plain Markdown, Git version control,
-            and AI agents that respect your real-world workflow.
-          </p>
-          <div class="hero-actions" style="display: flex; gap: 16px; justify-content: center">
-            <a href="https://cognnitive.com/documentation/" class="btn-primary"
-              >Read the docs &rarr;</a
-            >
-            <a href="index.html#agent-skills" class="btn-secondary"
-              >Explore OpenCode Agent Skills</a
-            >
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <!-- Local domaiNN Explorer Modal Dialog -->
-    <div
-      id="workspace-modal"
-      class="modal-backdrop"
-      onclick="if (event.target === this) closeWorkspaceModal()"
-    >
-      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="modal-header">
-          <div class="modal-header-left">
-            <span style="font-size: 20px">📁</span>
-            <div>
-              <div id="modal-title" class="modal-title">Local domaiNN Explorer</div>
-              <div id="modal-path" class="modal-path">
-                C:\Users\founder\domaiNN\startup-founder\
-              </div>
-            </div>
-          </div>
-          <button class="modal-close" onclick="closeWorkspaceModal()" aria-label="Close dialog">
-            &times;
-          </button>
-        </div>
-        <div class="modal-tabs">
-          <button class="modal-tab active" onclick="filterModalTab('all', this)">All Files</button>
-          <button class="modal-tab" onclick="filterModalTab('sources-import', this)">
-            Sources: Import (.docx, .pptx, .pdf)
-          </button>
-          <button class="modal-tab" onclick="filterModalTab('sources-nn', this)">
-            Sources: Sidecars
-          </button>
-          <button class="modal-tab" onclick="filterModalTab('models', this)">
-            kNNowledge (_NN.md)
-          </button>
-          <button class="modal-tab" onclick="filterModalTab('procedures', this)">
-            Procedures (_NN.md)
-          </button>
-          <button class="modal-tab" onclick="filterModalTab('artifacts', this)">
-            Deliverables &amp; Artifacts
-          </button>
-        </div>
-        <div class="modal-body">
-          <table class="file-table">
-            <thead>
-              <tr>
-                <th>File Name</th>
-                <th>Category</th>
-                <th>Format</th>
-                <th>Size</th>
-              </tr>
-            </thead>
-            <tbody id="modal-file-list">
-              <!-- Dynamically populated -->
-            </tbody>
-          </table>
-        </div>
-        <div class="modal-footer">
-          <span id="modal-summary" style="font-size: 12px; color: #64748b"
-            >Files in domaiNN · 100% Traceable</span
-          >
-        </div>
+  <!-- Unified Header -->
+  <header class="header">
+    <div class="container header-inner">
+      <a href="https://cognnitive.com" class="logo">
+        <img src="logo.svg" alt="cogNNitive Logo" />
+        <span>cogNNitive</span>
+      </a>
+      <nav class="nav">
+        <a href="https://cognnitive.com" class="nav-link">cogNNitive</a>
+        <a href="use-cases.html" class="nav-link active">Use Cases</a>
+        <a href="https://cognnitive.com/documentation/" target="_blank" rel="noopener noreferrer" class="nav-link">Docs</a>
+        <a href="contact.html" class="nav-link">Contact</a>
+      </nav>
+      <div class="header-actions" style="display: flex; gap: 10px; align-items: center;">
+        <a href="contact.html" class="btn-secondary" style="padding: 8px 16px; font-size: 13px;">Contact Us</a>
+        <a href="https://cognnitive.com/documentation/" class="btn-primary">Read the docs</a>
       </div>
     </div>
+  </header>
 
-    <script>
-      const WORKSPACE_DATA = {
-        'startup-founder': {
-          title: 'SaaS Startup Founder domaiNN',
-          path: 'C:\\Users\\founder\\Projects\\startup-founder\\',
-          files: [
-            {
-              name: 'domaiNN_NN.md',
-              category: 'models',
-              format: 'domaiNN Manifest',
-              size: '4 KB',
-              icon: '🗺️',
-            },
-            {
-              name: 'sources_NN.md',
-              category: 'sources-nn',
-              format: 'Sources Catalog',
-              size: '2 KB',
-              icon: '📋',
-            },
-            {
-              name: 'procedures_NN.md',
-              category: 'procedures',
-              format: 'Procedures Catalog',
-              size: '2 KB',
-              icon: '⚙️',
-            },
-            {
-              name: 'artifacts_NN.md',
-              category: 'artifacts',
-              format: 'Artifacts Catalog',
-              size: '2 KB',
-              icon: '📦',
-            },
-            {
-              name: 'sources/import/founder_pitch_deck_v1.pptx',
-              category: 'sources-import',
-              format: 'PPTX (PowerPoint)',
-              size: '2.4 MB',
-              icon: '📊',
-            },
-            {
-              name: 'sources/import/user_interviews_notes.docx',
-              category: 'sources-import',
-              format: 'DOCX (Word)',
-              size: '148 KB',
-              icon: '📝',
-            },
-            {
-              name: 'sources/import/customer_discovery.md',
-              category: 'sources-import',
-              format: 'MD (Transcripts)',
-              size: '18 KB',
-              icon: '📄',
-            },
-            {
-              name: 'sources/import/customer_discovery.md_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '14 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'kNNowledge/SaaS_Founder_business_NN.md',
-              category: 'models',
-              format: 'iNNfo Business kNNowledge',
-              size: '32 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'artifacts/pitch_deck_summary.md',
-              category: 'artifacts',
-              format: 'Pitch Deck Deliverable',
-              size: '12 KB',
-              icon: '📈',
-            },
-          ],
-        },
-        'consulting-sales': {
-          title: 'Fintech RFP & Sales domaiNN',
-          path: 'C:\\Users\\sales-director\\Projects\\consulting-sales\\',
-          files: [
-            {
-              name: 'domaiNN_NN.md',
-              category: 'models',
-              format: 'domaiNN Manifest',
-              size: '4 KB',
-              icon: '🗺️',
-            },
-            {
-              name: 'sources_NN.md',
-              category: 'sources-nn',
-              format: 'Sources Catalog',
-              size: '2 KB',
-              icon: '📋',
-            },
-            {
-              name: 'procedures_NN.md',
-              category: 'procedures',
-              format: 'Procedures Catalog',
-              size: '2 KB',
-              icon: '⚙️',
-            },
-            {
-              name: 'artifacts_NN.md',
-              category: 'artifacts',
-              format: 'Artifacts Catalog',
-              size: '2 KB',
-              icon: '📦',
-            },
-            {
-              name: 'sources/import/enterprise_rfp_fintech.pdf',
-              category: 'sources-import',
-              format: 'PDF Document',
-              size: '3.8 MB',
-              icon: '📕',
-            },
-            {
-              name: 'sources/import/master_rate_card_2026.xlsx',
-              category: 'sources-import',
-              format: 'XLSX Spreadsheet',
-              size: '512 KB',
-              icon: '📈',
-            },
-            {
-              name: 'sources/import/enterprise_rfp_fintech.md',
-              category: 'sources-import',
-              format: 'MD Text',
-              size: '24 KB',
-              icon: '📄',
-            },
-            {
-              name: 'sources/import/enterprise_rfp_fintech.pdf_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '22 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'sources/import/fintech_case_study.pdf_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '16 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'sources/import/master_rate_card_2026.xlsx_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '12 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'kNNowledge/Fintech_RFP_Response_commercial_NN.md',
-              category: 'models',
-              format: 'Commercial Bid kNNowledge',
-              size: '48 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'kNNowledge/Consulting_Team_Matrix_organization_NN.md',
-              category: 'models',
-              format: 'Staffing Matrix kNNowledge',
-              size: '28 KB',
-              icon: '👥',
-            },
-            {
-              name: 'artifacts/commercial_proposal_executive.md',
-              category: 'artifacts',
-              format: 'Executive Proposal MD',
-              size: '18 KB',
-              icon: '📊',
-            },
-            {
-              name: 'artifacts/pricing_breakdown_sheet.md',
-              category: 'artifacts',
-              format: 'Pricing Sheet MD',
-              size: '14 KB',
-              icon: '📊',
-            },
-          ],
-        },
-        'freelance-designer': {
-          title: 'Freelance Design Studio domaiNN',
-          path: 'C:\\Users\\designer\\Projects\\freelance-designer\\',
-          files: [
-            {
-              name: 'domaiNN_NN.md',
-              category: 'models',
-              format: 'domaiNN Manifest',
-              size: '4 KB',
-              icon: '🗺️',
-            },
-            {
-              name: 'sources_NN.md',
-              category: 'sources-nn',
-              format: 'Sources Catalog',
-              size: '2 KB',
-              icon: '📋',
-            },
-            {
-              name: 'procedures_NN.md',
-              category: 'procedures',
-              format: 'Procedures Catalog',
-              size: '2 KB',
-              icon: '⚙️',
-            },
-            {
-              name: 'artifacts_NN.md',
-              category: 'artifacts',
-              format: 'Artifacts Catalog',
-              size: '2 KB',
-              icon: '📦',
-            },
-            {
-              name: 'sources/import/brand_style_guide.pdf',
-              category: 'sources-import',
-              format: 'PDF Brand Guide',
-              size: '5.2 MB',
-              icon: '📕',
-            },
-            {
-              name: 'sources/import/client_kickoff_brief.docx',
-              category: 'sources-import',
-              format: 'DOCX Meeting Notes',
-              size: '95 KB',
-              icon: '📝',
-            },
-            {
-              name: 'sources/import/client_kickoff_brief.md',
-              category: 'sources-import',
-              format: 'MD Brief',
-              size: '16 KB',
-              icon: '📄',
-            },
-            {
-              name: 'sources/import/client_kickoff_brief.docx_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '14 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'sources/import/brand_style_guide.pdf_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '18 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'kNNowledge/Client_Website_site_spec_NN.md',
-              category: 'models',
-              format: 'Site Architecture kNNowledge',
-              size: '42 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'artifacts/interactive_spec_dashboard.html',
-              category: 'artifacts',
-              format: 'Interactive HTML Blueprint',
-              size: '64 KB',
-              icon: '🌐',
-            },
-          ],
-        },
-        'youtube-creator': {
-          title: 'YouTube Creator Studio domaiNN',
-          path: 'C:\\Users\\creator\\Projects\\youtube-creator\\',
-          files: [
-            {
-              name: 'domaiNN_NN.md',
-              category: 'models',
-              format: 'domaiNN Manifest',
-              size: '4 KB',
-              icon: '🗺️',
-            },
-            {
-              name: 'sources_NN.md',
-              category: 'sources-nn',
-              format: 'Sources Catalog',
-              size: '2 KB',
-              icon: '📋',
-            },
-            {
-              name: 'procedures_NN.md',
-              category: 'procedures',
-              format: 'Procedures Catalog',
-              size: '2 KB',
-              icon: '⚙️',
-            },
-            {
-              name: 'artifacts_NN.md',
-              category: 'artifacts',
-              format: 'Artifacts Catalog',
-              size: '2 KB',
-              icon: '📦',
-            },
-            {
-              name: 'sources/import/battery_thermal_research_2026.pdf',
-              category: 'sources-import',
-              format: 'PDF Research Paper',
-              size: '4.1 MB',
-              icon: '📕',
-            },
-            {
-              name: 'sources/import/battery_thermal_research_2026.md',
-              category: 'sources-import',
-              format: 'MD Research Notes',
-              size: '24 KB',
-              icon: '📄',
-            },
-            {
-              name: 'sources/import/benchmark_metrics_raw.csv',
-              category: 'sources-import',
-              format: 'CSV Data Metrics',
-              size: '128 KB',
-              icon: '📈',
-            },
-            {
-              name: 'sources/import/audience_feedback_episode_41.md',
-              category: 'sources-import',
-              format: 'MD Feedback',
-              size: '12 KB',
-              icon: '📄',
-            },
-            {
-              name: 'sources/import/battery_thermal_research_2026.pdf_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '26 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'sources/import/audience_feedback_episode_41.md_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '10 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'sources/import/audience_survey_data.csv_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '34 KB',
-              icon: '📈',
-            },
-            {
-              name: 'sources/import/competitor_benchmark_transcript.md_sidecar_NN.md',
-              category: 'sources-nn',
-              format: 'iNNfo Sidecar',
-              size: '18 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'kNNowledge/Episode_42_Battery_Tech_video_script_NN.md',
-              category: 'models',
-              format: 'Video Script kNNowledge',
-              size: '52 KB',
-              icon: '🧠',
-            },
-            {
-              name: 'procedures/Episode_42_Production_procedures_NN.md',
-              category: 'procedures',
-              format: 'Production Workflow kNNowledge',
-              size: '36 KB',
-              icon: '📋',
-            },
-            {
-              name: 'artifacts/production_teleprompter_cue_sheet.md',
-              category: 'artifacts',
-              format: 'Teleprompter Cue Sheet',
-              size: '20 KB',
-              icon: '🎬',
-            },
-            {
-              name: 'artifacts/broll_shooting_checklist.md',
-              category: 'artifacts',
-              format: 'B-Roll Shot List',
-              size: '14 KB',
-              icon: '🎥',
-            },
-            {
-              name: 'artifacts/youtube_description_bibliography.md',
-              category: 'artifacts',
-              format: 'Bibliography & Description',
-              size: '8 KB',
-              icon: '📚',
-            },
-          ],
-        },
+  <main>
+    <!-- Hero Banner -->
+    <section class="use-cases-hero">
+      <div class="container">
+        <span class="badge-pill">⚡ Real-World Impact</span>
+        <h1>Concrete Use Cases, <span class="accent">Zero Abstractions</span></h1>
+        <p>See how founders, consulting leaders, freelance creators, and video producers replace messy, disconnected documentation with a living knowledge foundation.</p>
+        
+        <div class="quick-jump-bar">
+          <a href="#founder" class="jump-tag">🚀 Startup Founder</a>
+          <a href="#sales" class="jump-tag">💼 Sales Director</a>
+          <a href="#designer" class="jump-tag">🎨 Freelance Designer</a>
+          <a href="#creator" class="jump-tag">🎬 YouTube Creator</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Case 1: Startup Founder -->
+    <section id="founder" class="use-case-section">
+      <div class="container">
+        <div class="case-header">
+          <div class="case-avatar">🚀</div>
+          <div class="case-title-block">
+            <span class="badge-pill" style="margin-bottom: 6px; font-size: 11px;">Level 1 · Quick 1:1 Ingestion · 1 Source → 1 Model → 1 Deliverable</span>
+            <h2>The Startup Founder &amp; Early-Stage Team</h2>
+            <p>From scattered napkins, investor feedback, and customer discovery to a traceable, living business kNNowledge.</p>
+            <div class="case-live-actions">
+              <button onclick="openWorkspaceModal('startup-founder')" class="btn-action-live workspace">📁 Local domaiNN</button>
+              <a href="cognitive_nn/use-cases/startup-founder/artifacts/pitch_deck_summary.md" target="_blank" rel="noopener noreferrer" class="btn-action-live artifact">📊 View Deliverable</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-grid">
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">⚠️</span>
+              <span>The Reality &amp; Pain</span>
+            </div>
+            <p>Founder notes live across WhatsApp chats, Notion pages, recorded Zoom calls with prospects, and Google Slides. When the pricing kNNowledge or ICP (Ideal Customer Profile) shifts:</p>
+            <ul>
+              <li>The pitch deck, strategy memo, and sprint roadmap desynchronize instantly.</li>
+              <li>Crucial investor objection nuances are forgotten or buried in email threads.</li>
+              <li>Updating documentation takes days of repetitive, manual copy-pasting.</li>
+            </ul>
+          </div>
+
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">⚙️</span>
+              <span>The cogNNitive Pipeline</span>
+            </div>
+            <p>Establishes an unbroken chain of custody from raw prospect interviews to strategic kNNowledge:</p>
+            <ul>
+              <li><strong>Import:</strong> Discovery call transcripts and investor notes land in <code style="font-family: var(--mono); font-size: 12px;">sources/import/</code> with SHA-256 integrity hashes.</li>
+              <li><strong>Manage:</strong> kNNowledge hypotheses, buyer personas, and unit economics in <code style="font-family: var(--mono); font-size: 12px;">kNNowledge/business_NN.md</code> citing specific customer quotes (<code style="font-family: var(--mono); font-size: 12px;">sources:: [interviews.md#enterprise-budget-cap]</code>).</li>
+              <li><strong>Export:</strong> Generate updated investor summaries and engineering task backlogs simultaneously.</li>
+            </ul>
+            <div class="case-code">
+# kNNowledge/business_NN.md
+- [VAL-PROP-01] Mathematical Traceability
+  description:: "Unifies docs into plain-text knowledge graphs"
+  sources:: [customer_discovery.md#multi-tool-fragmentation-friction]
+  tier:: "Team Tier ($49/seat/mo)"
+            </div>
+          </div>
+
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">🎯</span>
+              <span>The Tangible Deliverable</span>
+            </div>
+            <p>A mathematically backed executive package ready for investor due diligence:</p>
+            <ul>
+              <li><strong>Pitch Deck Summary:</strong> Markdown/PDF deliverable with direct footnote links to validated customer interviews.</li>
+              <li><strong>Investor Due Diligence:</strong> Every metric and market assumption links directly to original research or customer validation transcripts.</li>
+              <li><strong>Drift Detection:</strong> Alerts you if market assumptions in code conflict with recent customer discovery notes.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="value-callout">
+          <div class="value-callout-icon">💡</div>
+          <div class="value-callout-content">
+            <h4>Concrete ROI for Founders</h4>
+            <p>Pivoting a core business hypothesis takes <strong>1 hour instead of 2 weeks of document rewrites</strong>. New hires and investors get an unassailable audit trail from Day 1 with zero lock-in.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Case 2: Sales Director (Mid-Size Consulting) -->
+    <section id="sales" class="use-case-section">
+      <div class="container">
+        <div class="case-header">
+          <div class="case-avatar">💼</div>
+          <div class="case-title-block">
+            <span class="badge-pill" style="margin-bottom: 6px; font-size: 11px;">Level 3 · Enterprise Multi-Model · 3 Sources → 2 Models → 2 Deliverables</span>
+            <h2>The Sales Director (Mid-Size Consulting Firm)</h2>
+            <p>Unified service offerings, verified team credentials, and rapid RFP proposal generation with zero stale rates.</p>
+            <div class="case-live-actions">
+              <button onclick="openWorkspaceModal('consulting-sales')" class="btn-action-live workspace">📁 Local domaiNN</button>
+              <a href="cognitive_nn/use-cases/consulting-sales/artifacts/commercial_proposal_executive.md" target="_blank" rel="noopener noreferrer" class="btn-action-live artifact">📊 View Deliverable</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-grid">
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">⚠️</span>
+              <span>The Reality &amp; Pain</span>
+            </div>
+            <p>A 25-person consulting department submits dozens of bids per quarter. Rate cards, past case studies, and compliance certifications are scattered in SharePoint and Google Drive:</p>
+            <ul>
+              <li>Account executives copy-paste outdated rates, misquoting client projects.</li>
+              <li>Crafting a 40-page RFP response consumes 4 to 6 days of senior consultant time.</li>
+              <li>Case studies lack verified client metrics, failing procurement credibility checks.</li>
+            </ul>
+          </div>
+
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">⚙️</span>
+              <span>The cogNNitive Pipeline</span>
+            </div>
+            <p>Establishes a governed commercial knowledge base with Git version control:</p>
+            <ul>
+              <li><strong>Import:</strong> Master service agreements, rate sheets, and consultant CVs land verbatim in <code style="font-family: var(--mono); font-size: 12px;">sources/import/</code> and are cognitivized in place.</li>
+              <li><strong>Manage:</strong> Centralize consulting offerings, hourly matrices, and delivery methodologies in <code style="font-family: var(--mono); font-size: 12px;">kNNowledge/commercial_NN.md</code>.</li>
+              <li><strong>Impact Check:</strong> When senior leadership adjusts hourly billing rates, all downstream proposal kNNowledge highlight the required updates automatically.</li>
+            </ul>
+            <div class="case-code">
+# kNNowledge/commercial_NN.md
+- [SVC-CLOUD] Cloud Migration Package
+  lead_role:: Principal Architect ($195/hr)
+  sources:: [rate_card_2026.md#standard-billing]
+  case_study:: [fintech_case.md#roi-metrics]
+            </div>
+          </div>
+
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">🎯</span>
+              <span>The Tangible Deliverable</span>
+            </div>
+            <p>Automated, verified commercial proposals customized for prospective clients:</p>
+            <ul>
+              <li><strong>Tailored RFP Generator:</strong> Filter capabilities and team matrices by industry vertical to export customized PDF/Word proposals in minutes.</li>
+              <li><strong>Mathematical Compliance:</strong> Bids carry verifiable citations pointing directly to approved legal terms and verified historical case study metrics.</li>
+              <li><strong>Sales Team Alignment:</strong> Zero rogue rate discounting; everyone quotes from the exact same single source of truth.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="value-callout">
+          <div class="value-callout-icon">📈</div>
+          <div class="value-callout-content">
+            <h4>Concrete ROI for Consulting Teams</h4>
+            <p>RFP response turnaround drops from <strong>5 business days to 3 hours</strong>. Eliminates 100% of pricing misquotes and provides procurement teams with academic-grade proof of past performance.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Case 3: Freelance Web Designer -->
+    <section id="designer" class="use-case-section">
+      <div class="container">
+        <div class="case-header">
+          <div class="case-avatar">🎨</div>
+          <div class="case-title-block">
+            <span class="badge-pill" style="margin-bottom: 6px; font-size: 11px;">Level 2 · Multi-Source Synthesis · 2 Sources → 1 Model → 1 Deliverable</span>
+            <h2>The Freelance Web Designer &amp; Solopreneur</h2>
+            <p>Bulletproof client requirements, clear design contracts, and zero "I didn't approve that" scope disputes.</p>
+            <div class="case-live-actions">
+              <button onclick="openWorkspaceModal('freelance-designer')" class="btn-action-live workspace">📁 Local domaiNN</button>
+              <a href="cognitive_nn/use-cases/freelance-designer/artifacts/interactive_spec_dashboard.html" target="_blank" rel="noopener noreferrer" class="btn-action-live artifact">📊 View Deliverable</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-grid">
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">⚠️</span>
+              <span>The Reality &amp; Pain</span>
+            </div>
+            <p>Clients send unstructured briefs across WhatsApp voice notes, email threads, and casual Zoom calls. Mid-project, expectations collide:</p>
+            <ul>
+              <li>Clients claim "we agreed on a multi-vendor checkout" when only a simple shop was quoted.</li>
+              <li>Design rationale and accessibility decisions get lost in endless Figma comment threads.</li>
+              <li>Revising specifications requires hours of unbillable administrative reconciliation.</li>
+            </ul>
+          </div>
+
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">⚙️</span>
+              <span>The cogNNitive Pipeline</span>
+            </div>
+            <p>Transforms raw client conversations into verifiable information architecture contracts:</p>
+            <ul>
+              <li><strong>Import:</strong> Kickoff meeting audio transcripts and PDF brand guidelines are ingested into <code style="font-family: var(--mono); font-size: 12px;">sources/import/</code>.</li>
+              <li><strong>Manage:</strong> Structure user journeys, design tokens, and sitemaps in <code style="font-family: var(--mono); font-size: 12px;">kNNowledge/site_spec_NN.md</code> with citations to exact client statements.</li>
+              <li><strong>Export:</strong> Generate an interactive, self-contained HTML specification dashboard that the client can review, click, and formally sign off on.</li>
+            </ul>
+            <div class="case-code">
+# kNNowledge/site_spec_NN.md
+- [PAGE-HOME] Homepage Information Architecture
+  hero_cta:: "Schedule Discovery Call"
+  sources:: [kickoff_call.md#primary-business-goal, brand_style_guide.md#forest-green-primary-brand-token]
+  scope_boundary:: "E-commerce checkout excluded in Phase 1"
+            </div>
+          </div>
+
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">🎯</span>
+              <span>The Tangible Deliverable</span>
+            </div>
+            <p>An interactive, unassailable project blueprint for client sign-off:</p>
+            <ul>
+              <li><strong>Traceable Sign-Off:</strong> When a client questions a layout decision, point directly to the cited timestamp in their kickoff recording.</li>
+              <li><strong>Figma &amp; Code Ready:</strong> AI pair-programming agents can directly read the structured kNNowledge to generate token stylesheets or HTML scaffoldings.</li>
+              <li><strong>Protected Margins:</strong> Change requests are immediately compared against baseline kNNowledge scope boundaries for easy additional billing.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="value-callout">
+          <div class="value-callout-icon">🛡️</div>
+          <div class="value-callout-content">
+            <h4>Concrete ROI for Freelancers</h4>
+            <p>Completely eliminates <strong>unpaid scope creep</strong>. Clients sign off 40% faster because requirements are presented as structured, navigable specifications rather than vague 50-page text documents.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Case 4: YouTube Content Creator -->
+    <section id="creator" class="use-case-section">
+      <div class="container">
+        <div class="case-header">
+          <div class="case-avatar">🎬</div>
+          <div class="case-title-block">
+            <span class="badge-pill" style="margin-bottom: 6px; font-size: 11px;">Level 4 · Closed-Loop Multimodal · 4 Sources → 2 Models → 3 Deliverables</span>
+            <h2>The YouTube Video &amp; Technical Content Creator</h2>
+            <p>Connected research libraries, verifiable video scripts, and instant B-roll production checklists.</p>
+            <div class="case-live-actions">
+              <button onclick="openWorkspaceModal('youtube-creator')" class="btn-action-live workspace">📁 Local domaiNN</button>
+              <a href="cognitive_nn/use-cases/youtube-creator/artifacts/production_teleprompter_cue_sheet.md" target="_blank" rel="noopener noreferrer" class="btn-action-live artifact">📊 View Deliverable</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-grid">
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">⚠️</span>
+              <span>The Reality &amp; Pain</span>
+            </div>
+            <p>Producing a deep-dive 20-minute educational or tech video requires reading 15+ papers, reviewing benchmark datasets, and analyzing competitor videos:</p>
+            <ul>
+              <li>Scripts end up disconnected from research sources, making fact-checking tedious before recording.</li>
+              <li>One incorrect claim results in comment section backlash and damaged creator credibility.</li>
+              <li>Research done for Episode 1 is forgotten and must be re-researched from scratch for Episode 10.</li>
+            </ul>
+          </div>
+
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">⚙️</span>
+              <span>The cogNNitive Pipeline</span>
+            </div>
+            <p>Builds a cumulative, citation-backed video production engine:</p>
+            <ul>
+              <li><strong>Import:</strong> Research papers, CSV benchmarks, and video transcripts are saved in <code style="font-family: var(--mono); font-size: 12px;">sources/import/</code> with heading anchors.</li>
+              <li><strong>Manage:</strong> Write video narrative sections in <code style="font-family: var(--mono); font-size: 12px;">kNNowledge/episode_NN.md</code>, linking every factual claim to exact source headings (<code style="font-family: var(--mono); font-size: 12px;">sources:: [sources/import/benchmarks.csv@R12&amp;efficiency]</code>).</li>
+              <li><strong>Export:</strong> Produce the teleprompter script, visual B-roll cue sheet, and formatted bibliography for the YouTube description box automatically.</li>
+            </ul>
+            <div class="case-code">
+# kNNowledge/episode_42_NN.md
+- [SCENE-03] Battery Degradation Breakdown
+  dialogue:: "Degradation drops 43% under active thermal cooling."
+  sources:: [thermal_study_2026.md#test-results-table-4]
+  broll:: [BROLL-08] Thermal camera footage of battery pack
+            </div>
+          </div>
+
+          <div class="case-box">
+            <div class="case-box-header">
+              <span class="box-icon">🎯</span>
+              <span>The Tangible Deliverable</span>
+            </div>
+            <p>A multi-asset production package generated directly from your verified kNNowledge:</p>
+            <ul>
+              <li><strong>Bulletproof Scripts:</strong> Read from the teleprompter with total confidence, knowing every statistic is verified and cited.</li>
+              <li><strong>Automated B-Roll Checklist:</strong> Editor and camera operator receive clear cue cards synchronized with the script timestamps.</li>
+              <li><strong>Compound Knowledge:</strong> Research papers imported today remain searchable and reusable for future videos years down the road.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="value-callout">
+          <div class="value-callout-icon">⚡</div>
+          <div class="value-callout-content">
+            <h4>Concrete ROI for Content Creators</h4>
+            <p>Fact-checking and video description assembly takes <strong>0 additional minutes</strong>. Build a compounding second brain of research that turns one week of investigation into multi-platform content assets.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Call to Action Section -->
+    <section class="cta-section">
+      <div class="container">
+        <h2>Ready to Turn Chaos into Living Knowledge?</h2>
+        <p>No proprietary lock-in. No closed database. Just plain Markdown, Git version control, and AI agents that respect your real-world workflow.</p>
+        <div class="hero-actions" style="display: flex; gap: 16px; justify-content: center;">
+          <a href="https://cognnitive.com/documentation/" class="btn-primary">Read the docs &rarr;</a>
+          <a href="index.html#agent-skills" class="btn-secondary">Explore OpenCode Agent Skills</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Local domaiNN Explorer Modal Dialog -->
+  <div id="workspace-modal" class="modal-backdrop" onclick="if(event.target === this) closeWorkspaceModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <span style="font-size: 20px;">📁</span>
+          <div>
+            <div id="modal-title" class="modal-title">Local domaiNN Explorer</div>
+            <div id="modal-path" class="modal-path">C:\Users\founder\domaiNN\startup-founder\</div>
+          </div>
+        </div>
+        <button class="modal-close" onclick="closeWorkspaceModal()" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" onclick="filterModalTab('all', this)">All Files</button>
+        <button class="modal-tab" onclick="filterModalTab('sources-import', this)">Sources: Import (.docx, .pptx, .pdf)</button>
+        <button class="modal-tab" onclick="filterModalTab('sources-nn', this)">Sources: Sidecars</button>
+        <button class="modal-tab" onclick="filterModalTab('models', this)">kNNowledge (_NN.md)</button>
+        <button class="modal-tab" onclick="filterModalTab('procedures', this)">Procedures (_NN.md)</button>
+        <button class="modal-tab" onclick="filterModalTab('artifacts', this)">Deliverables &amp; Artifacts</button>
+      </div>
+      <div class="modal-body">
+        <table class="file-table">
+          <thead>
+            <tr>
+              <th>File Name</th>
+              <th>Category</th>
+              <th>Format</th>
+              <th>Size</th>
+            </tr>
+          </thead>
+          <tbody id="modal-file-list">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <span id="modal-summary" style="font-size: 12px; color: #64748B;">Files in domaiNN · 100% Traceable</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WORKSPACE_DATA = {
+      'startup-founder': {
+        title: 'SaaS Startup Founder domaiNN',
+        path: 'C:\\Users\\founder\\Projects\\startup-founder\\',
+        files: [
+          { name: 'domaiNN_NN.md', category: 'models', format: 'domaiNN Manifest', size: '4 KB', icon: '🗺️' },
+          { name: 'sources_NN.md', category: 'sources-nn', format: 'Sources Catalog', size: '2 KB', icon: '📋' },
+          { name: 'procedures_NN.md', category: 'procedures', format: 'Procedures Catalog', size: '2 KB', icon: '⚙️' },
+          { name: 'artifacts_NN.md', category: 'artifacts', format: 'Artifacts Catalog', size: '2 KB', icon: '📦' },
+          { name: 'sources/import/founder_pitch_deck_v1.pptx', category: 'sources-import', format: 'PPTX (PowerPoint)', size: '2.4 MB', icon: '📊' },
+          { name: 'sources/import/user_interviews_notes.docx', category: 'sources-import', format: 'DOCX (Word)', size: '148 KB', icon: '📝' },
+          { name: 'sources/import/customer_discovery.md', category: 'sources-import', format: 'MD (Transcripts)', size: '18 KB', icon: '📄' },
+          { name: 'sources/import/customer_discovery.md_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '14 KB', icon: '🧠' },
+          { name: 'kNNowledge/SaaS_Founder_business_NN.md', category: 'models', format: 'iNNfo Business kNNowledge', size: '32 KB', icon: '🧠' },
+          { name: 'artifacts/pitch_deck_summary.md', category: 'artifacts', format: 'Pitch Deck Deliverable', size: '12 KB', icon: '📈' }
+        ]
+      },
+      'consulting-sales': {
+        title: 'Fintech RFP & Sales domaiNN',
+        path: 'C:\\Users\\sales-director\\Projects\\consulting-sales\\',
+        files: [
+          { name: 'domaiNN_NN.md', category: 'models', format: 'domaiNN Manifest', size: '4 KB', icon: '🗺️' },
+          { name: 'sources_NN.md', category: 'sources-nn', format: 'Sources Catalog', size: '2 KB', icon: '📋' },
+          { name: 'procedures_NN.md', category: 'procedures', format: 'Procedures Catalog', size: '2 KB', icon: '⚙️' },
+          { name: 'artifacts_NN.md', category: 'artifacts', format: 'Artifacts Catalog', size: '2 KB', icon: '📦' },
+          { name: 'sources/import/enterprise_rfp_fintech.pdf', category: 'sources-import', format: 'PDF Document', size: '3.8 MB', icon: '📕' },
+          { name: 'sources/import/master_rate_card_2026.xlsx', category: 'sources-import', format: 'XLSX Spreadsheet', size: '512 KB', icon: '📈' },
+          { name: 'sources/import/enterprise_rfp_fintech.md', category: 'sources-import', format: 'MD Text', size: '24 KB', icon: '📄' },
+          { name: 'sources/import/enterprise_rfp_fintech.pdf_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '22 KB', icon: '🧠' },
+          { name: 'sources/import/fintech_case_study.pdf_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '16 KB', icon: '🧠' },
+          { name: 'sources/import/master_rate_card_2026.xlsx_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '12 KB', icon: '🧠' },
+          { name: 'kNNowledge/Fintech_RFP_Response_commercial_NN.md', category: 'models', format: 'Commercial Bid kNNowledge', size: '48 KB', icon: '🧠' },
+          { name: 'kNNowledge/Consulting_Team_Matrix_organization_NN.md', category: 'models', format: 'Staffing Matrix kNNowledge', size: '28 KB', icon: '👥' },
+          { name: 'artifacts/commercial_proposal_executive.md', category: 'artifacts', format: 'Executive Proposal MD', size: '18 KB', icon: '📊' },
+          { name: 'artifacts/pricing_breakdown_sheet.md', category: 'artifacts', format: 'Pricing Sheet MD', size: '14 KB', icon: '📊' }
+        ]
+      },
+      'freelance-designer': {
+        title: 'Freelance Design Studio domaiNN',
+        path: 'C:\\Users\\designer\\Projects\\freelance-designer\\',
+        files: [
+          { name: 'domaiNN_NN.md', category: 'models', format: 'domaiNN Manifest', size: '4 KB', icon: '🗺️' },
+          { name: 'sources_NN.md', category: 'sources-nn', format: 'Sources Catalog', size: '2 KB', icon: '📋' },
+          { name: 'procedures_NN.md', category: 'procedures', format: 'Procedures Catalog', size: '2 KB', icon: '⚙️' },
+          { name: 'artifacts_NN.md', category: 'artifacts', format: 'Artifacts Catalog', size: '2 KB', icon: '📦' },
+          { name: 'sources/import/brand_style_guide.pdf', category: 'sources-import', format: 'PDF Brand Guide', size: '5.2 MB', icon: '📕' },
+          { name: 'sources/import/client_kickoff_brief.docx', category: 'sources-import', format: 'DOCX Meeting Notes', size: '95 KB', icon: '📝' },
+          { name: 'sources/import/client_kickoff_brief.md', category: 'sources-import', format: 'MD Brief', size: '16 KB', icon: '📄' },
+          { name: 'sources/import/client_kickoff_brief.docx_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '14 KB', icon: '🧠' },
+          { name: 'sources/import/brand_style_guide.pdf_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '18 KB', icon: '🧠' },
+          { name: 'kNNowledge/Client_Website_site_spec_NN.md', category: 'models', format: 'Site Architecture kNNowledge', size: '42 KB', icon: '🧠' },
+          { name: 'artifacts/interactive_spec_dashboard.html', category: 'artifacts', format: 'Interactive HTML Blueprint', size: '64 KB', icon: '🌐' }
+        ]
+      },
+      'youtube-creator': {
+        title: 'YouTube Creator Studio domaiNN',
+        path: 'C:\\Users\\creator\\Projects\\youtube-creator\\',
+        files: [
+          { name: 'domaiNN_NN.md', category: 'models', format: 'domaiNN Manifest', size: '4 KB', icon: '🗺️' },
+          { name: 'sources_NN.md', category: 'sources-nn', format: 'Sources Catalog', size: '2 KB', icon: '📋' },
+          { name: 'procedures_NN.md', category: 'procedures', format: 'Procedures Catalog', size: '2 KB', icon: '⚙️' },
+          { name: 'artifacts_NN.md', category: 'artifacts', format: 'Artifacts Catalog', size: '2 KB', icon: '📦' },
+          { name: 'sources/import/battery_thermal_research_2026.pdf', category: 'sources-import', format: 'PDF Research Paper', size: '4.1 MB', icon: '📕' },
+          { name: 'sources/import/battery_thermal_research_2026.md', category: 'sources-import', format: 'MD Research Notes', size: '24 KB', icon: '📄' },
+          { name: 'sources/import/benchmark_metrics_raw.csv', category: 'sources-import', format: 'CSV Data Metrics', size: '128 KB', icon: '📈' },
+          { name: 'sources/import/audience_feedback_episode_41.md', category: 'sources-import', format: 'MD Feedback', size: '12 KB', icon: '📄' },
+          { name: 'sources/import/battery_thermal_research_2026.pdf_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '26 KB', icon: '🧠' },
+          { name: 'sources/import/audience_feedback_episode_41.md_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '10 KB', icon: '🧠' },
+          { name: 'sources/import/audience_survey_data.csv_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '34 KB', icon: '📈' },
+          { name: 'sources/import/competitor_benchmark_transcript.md_sidecar_NN.md', category: 'sources-nn', format: 'iNNfo Sidecar', size: '18 KB', icon: '🧠' },
+          { name: 'kNNowledge/Episode_42_Battery_Tech_video_script_NN.md', category: 'models', format: 'Video Script kNNowledge', size: '52 KB', icon: '🧠' },
+          { name: 'procedures/Episode_42_Production_procedures_NN.md', category: 'procedures', format: 'Production Workflow kNNowledge', size: '36 KB', icon: '📋' },
+          { name: 'artifacts/production_teleprompter_cue_sheet.md', category: 'artifacts', format: 'Teleprompter Cue Sheet', size: '20 KB', icon: '🎬' },
+          { name: 'artifacts/broll_shooting_checklist.md', category: 'artifacts', format: 'B-Roll Shot List', size: '14 KB', icon: '🎥' },
+          { name: 'artifacts/youtube_description_bibliography.md', category: 'artifacts', format: 'Bibliography & Description', size: '8 KB', icon: '📚' }
+        ]
       }
+    };
 
-      let currentWorkspaceSlug = 'startup-founder'
-      let currentFilter = 'all'
+    let currentWorkspaceSlug = 'startup-founder';
+    let currentFilter = 'all';
 
-      function openWorkspaceModal(slug) {
-        const data = WORKSPACE_DATA[slug]
-        if (!data) return
-        currentWorkspaceSlug = slug
-        currentFilter = 'all'
+    function openWorkspaceModal(slug) {
+      const data = WORKSPACE_DATA[slug];
+      if (!data) return;
+      currentWorkspaceSlug = slug;
+      currentFilter = 'all';
 
-        document.getElementById('modal-title').textContent = data.title
-        document.getElementById('modal-path').textContent = data.path
+      document.getElementById('modal-title').textContent = data.title;
+      document.getElementById('modal-path').textContent = data.path;
 
-        const tabs = document.querySelectorAll('.modal-tab')
-        tabs.forEach((t, idx) => {
-          if (idx === 0) t.classList.add('active')
-          else t.classList.remove('active')
-        })
+      const tabs = document.querySelectorAll('.modal-tab');
+      tabs.forEach((t, idx) => {
+        if (idx === 0) t.classList.add('active');
+        else t.classList.remove('active');
+      });
 
-        renderModalFiles()
-        document.getElementById('workspace-modal').classList.add('open')
-      }
+      renderModalFiles();
+      document.getElementById('workspace-modal').classList.add('open');
+    }
 
-      function closeWorkspaceModal() {
-        document.getElementById('workspace-modal').classList.remove('open')
-      }
+    function closeWorkspaceModal() {
+      document.getElementById('workspace-modal').classList.remove('open');
+    }
 
-      function filterModalTab(cat, tabEl) {
-        currentFilter = cat
-        document.querySelectorAll('.modal-tab').forEach((t) => t.classList.remove('active'))
-        if (tabEl) tabEl.classList.add('active')
-        renderModalFiles()
-      }
+    function filterModalTab(cat, tabEl) {
+      currentFilter = cat;
+      document.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
+      if (tabEl) tabEl.classList.add('active');
+      renderModalFiles();
+    }
 
-      function renderModalFiles() {
-        const data = WORKSPACE_DATA[currentWorkspaceSlug]
-        if (!data) return
+    function renderModalFiles() {
+      const data = WORKSPACE_DATA[currentWorkspaceSlug];
+      if (!data) return;
 
-        const tbody = document.getElementById('modal-file-list')
-        tbody.innerHTML = ''
+      const tbody = document.getElementById('modal-file-list');
+      tbody.innerHTML = '';
 
-        const filtered = data.files.filter(
-          (f) => currentFilter === 'all' || f.category === currentFilter,
-        )
+      const filtered = data.files.filter(f => currentFilter === 'all' || f.category === currentFilter);
 
-        filtered.forEach((f) => {
-          const tr = document.createElement('tr')
-          tr.innerHTML = `
+      filtered.forEach(f => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
           <td>
             <div class="file-name-cell">
               <span class="file-icon">${f.icon}</span>
@@ -1789,45 +1122,31 @@
           <td><span style="font-size: 11px; font-family: var(--mono); color: #64748B;">${f.category}</span></td>
           <td>${f.format}</td>
           <td style="font-family: var(--mono); font-size: 12px; color: #64748B;">${f.size}</td>
-        `
-          tbody.appendChild(tr)
-        })
+        `;
+        tbody.appendChild(tr);
+      });
 
-        document.getElementById('modal-summary').textContent =
-          `${data.files.length} files in domaiNN · 100% Traceable`
-      }
+      document.getElementById('modal-summary').textContent = `${data.files.length} files in domaiNN · 100% Traceable`;
+    }
 
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeWorkspaceModal()
-      })
-    </script>
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeWorkspaceModal();
+    });
+  </script>
 
-    <!-- Footer -->
-    <footer>
-      <div class="container">
-        <p>
-          &copy; 2026 cogNNitive. Open Source under MIT License. Built for
-          <a href="https://opencode.ai">OpenCode</a>.
-        </p>
-        <div
-          style="
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            margin-top: 12px;
-            font-size: 14px;
-            flex-wrap: wrap;
-          "
-        >
-          <a href="privacy.html" style="color: var(--brand); text-decoration: none"
-            >Privacy Policy</a
-          >
-          <span>&bull;</span>
-          <a href="legal.html" style="color: var(--brand); text-decoration: none">Legal Notice</a>
-          <span>&bull;</span>
-          <a href="contact.html" style="color: var(--brand); text-decoration: none">Contact</a>
-        </div>
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <p>&copy; 2026 cogNNitive. Open Source under MIT License. Built for <a href="https://opencode.ai">OpenCode</a>.</p>
+      <div style="display: flex; justify-content: center; gap: 20px; margin-top: 12px; font-size: 14px; flex-wrap: wrap;">
+        <a href="privacy.html" style="color: var(--brand); text-decoration: none;">Privacy Policy</a>
+        <span>&bull;</span>
+        <a href="legal.html" style="color: var(--brand); text-decoration: none;">Legal Notice</a>
+        <span>&bull;</span>
+        <a href="contact.html" style="color: var(--brand); text-decoration: none;">Contact</a>
       </div>
-    </footer>
-  </body>
+    </div>
+  </footer>
+
+</body>
 </html>

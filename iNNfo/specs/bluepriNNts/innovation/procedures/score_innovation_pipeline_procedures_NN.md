@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Score Innovation Pipeline Procedure"
@@ -11,11 +11,12 @@ title: "Score Innovation Pipeline Procedure"
 
 ## NN Procedure: Score Innovation Pipeline
 slug:: score-innovation-pipeline
+short_name:: Score innovation pipeline
 summary:: Evaluate all declared Opportunities and Initiatives across the innovation program to score feasibility, strategic impact, and lifecycle gate readiness.
 inputs_required:: @active-innovation-model
 outputs_expected:: @innovation-portfolio-scoring-report
 
-It starts when: An innovation model is loaded.
+Covers every declared Opportunity and Initiative of an innovation program, up to the portfolio scoring report. It does not cover funding the initiatives it ranks. It starts when an innovation model is loaded.
 
 ### NN Work: Triage Opportunity Pipeline
 slug:: triage-opportunity-pipeline
@@ -28,7 +29,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Examine opportunity statuses, proposer links, and target markets to rank incoming ideas by strategic alignment and urgency.
+Read each opportunity's status, its proposer link and its target market. Rank the incoming ideas by strategic alignment and urgency.
 
 ### NN Work: Score Active Initiatives
 slug:: score-active-initiatives
@@ -41,7 +42,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Assess active initiative budgets, milestones, learnings, and decisions (Persevere / Pivot / Stop) across the portfolio.
+Assess the budget, the milestones, the learnings and the Persevere, Pivot or Stop decision of every active initiative.
 
 ### NN Work: Generate Portfolio Report
 slug:: generate-portfolio-report
@@ -53,7 +54,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Format the innovation pipeline funnel, stage-gate progression, and resource allocation recommendations into an executive briefing.
+Format the innovation pipeline funnel, the stage-gate progression and the resource allocation recommendations into an executive briefing.
 
 # NN Artifact
 

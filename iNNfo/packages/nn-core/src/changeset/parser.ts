@@ -7,7 +7,6 @@ import {
   moveModelProblems,
   moveSourceProblems,
   removeModelProblems,
-  reviewGateProblems,
 } from './types.js'
 import { splitSourceFieldValue } from '../sourceRef.js'
 import type { ChangesetDocument, ChangesetFrontmatter, ChangeItem } from './types.js'

@@ -95,8 +95,8 @@ function writeLock(blueprintsDir, lock) {
  *
  * @param {string} blueprintsDir
  * @param {string} name
- * @param {{ version?: string|null, tag?: string|null, commit?: string|null, distribution_url?: string|null, digests?: Record<string, string> }} entry
- * @returns {{ version: string|null, tag: string|null, commit: string|null, distribution_url: string|null, digests: Record<string, string> }}
+ * @param {{ version?: string|null, tag?: string|null, commit?: string|null, distribution_url?: string|null, digests?: Record<string, string>, source?: string|null }} entry
+ * @returns {{ version: string|null, tag: string|null, commit: string|null, distribution_url: string|null, digests: Record<string, string>, source?: string|null }}
  */
 function recordProvenance(blueprintsDir, name, entry) {
   const lock = readLock(blueprintsDir)
@@ -111,6 +111,9 @@ function recordProvenance(blueprintsDir, name, entry) {
     distribution_url: entry.distribution_url || null,
     digests: entry.digests || {},
   }
+  // Only a package installed from a file carries a source: every other record keeps the
+  // exact shape it had before this field existed.
+  if (entry.source) record.source = entry.source
   lock.blueprints[name] = record
   writeLock(blueprintsDir, lock)
   return record

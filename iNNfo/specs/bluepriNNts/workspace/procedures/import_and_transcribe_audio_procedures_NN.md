@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Audio Source Import & Transcription Procedure"
@@ -17,11 +17,12 @@ slots:
 
 ## NN Procedure: Import and Transcribe Audio Sources
 slug:: import-and-transcribe-audio-sources
+short_name:: Transcribe audio
 summary:: Ingest unprocessed audio recordings, orchestrate speech-to-text transcription via external ASR tooling, have a person approve the transcripts, cognitivize them in place as citable sources with sidecar provenance, bind them to target domain model elements, and validate semantic integrity.
 inputs_required:: @raw-audio-recordings-directory
 outputs_expected:: @verified-target-domain-model
 
-It starts when: Raw audio recordings present in import or external drop folder.
+Covers one intake batch from the audio files in `{import_dir}` to a validated domain model that cites their transcripts. It does not cover the external ASR tooling or the review console, and it never stages an unapproved transcript. It starts when raw audio recordings sit in the import folder or an external drop folder.
 
 ### NN Work: Discover Raw Audio Files
 slug:: discover-raw-audio-files
@@ -35,7 +36,7 @@ tool:: @command-line-interface
 executor:: engine
 command:: node -e "const fs=require('fs'),p=require('path');const [d,o]=process.argv.slice(1);const A=['.mp3','.wav','.m4a','.ogg','.flac','.opus'],T=['.txt','.srt','.vtt','.md'];const out=[];const walk=x=>{for(const e of fs.readdirSync(x,{withFileTypes:true})){const f=p.join(x,e.name);const ext=p.extname(e.name).toLowerCase();if(e.isDirectory())walk(f);else if(A.includes(ext)&&!T.some(t=>fs.existsSync(f.slice(0,-ext.length)+t)))out.push(f.split(p.sep).join('/'))}};if(fs.existsSync(d))walk(d);fs.mkdirSync(p.dirname(o),{recursive:true});fs.writeFileSync(o,JSON.stringify({dir:d,audio:out.sort()},null,2)+'\n');console.log(out.length+' audio file(s) without a transcript in '+d);if(out.length===0)process.exitCode=1" "{import_dir}" "artifacts/intake/{batch}/audio-list.json"
 scope:: internal
-Scan the import folder `{import_dir}` recursively to identify audio files (.mp3, .wav, .m4a, .ogg, .flac, .opus) that lack a same-stem transcript file (.txt, .srt, .vtt, .md), and write them to `artifacts/intake/{batch}/audio-list.json`. The step fails when there is no audio to transcribe, so an empty drop folder never runs an empty batch.
+Running the command lists every audio file under `{import_dir}` that has no same-stem transcript. The audio extensions are `.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac` and `.opus`; the transcript extensions are `.txt`, `.srt`, `.vtt` and `.md`. A folder with no audio to transcribe fails the step, so an empty batch never starts.
 
 ### NN Work: Verify and Deduplicate Sources
 slug:: verify-and-deduplicate-sources
@@ -49,7 +50,7 @@ tool:: @command-line-interface
 executor:: engine
 command:: node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const [l,t,o]=process.argv.slice(1);const list=JSON.parse(fs.readFileSync(l,'utf8')).audio;const known=new Set();const walk=x=>{if(!fs.existsSync(x))return;for(const e of fs.readdirSync(x,{withFileTypes:true})){const f=p.join(x,e.name);if(e.isDirectory())walk(f);else if(e.name.endsWith('_sidecar_NN.md'))for(const m of fs.readFileSync(f,'utf8').matchAll(/^(media_)?sha256:[ ]*.?([0-9a-f]{64})/gm))known.add(m[2])}};walk('sources');const queue=[],skipped=[],stems=new Set();for(const f of list){const h=c.createHash('sha256').update(fs.readFileSync(f)).digest('hex');if(known.has(h)){skipped.push({file:f,sha256:h});continue}known.add(h);const base=p.basename(f,p.extname(f));let stem=base;for(let i=2;stems.has(stem);i++)stem=base+'-'+i;stems.add(stem);queue.push({file:f,sha256:h,transcript:t+'/'+stem+'.txt',staged:p.dirname(f).split(p.sep).join('/')+'/'+base+'.txt'})}fs.writeFileSync(o,JSON.stringify({queue:queue,skipped:skipped},null,2)+'\n');console.log(queue.length+' queued, '+skipped.length+' skipped as already known');if(queue.length===0)process.exitCode=1" "artifacts/intake/{batch}/audio-list.json" "artifacts/intake/{batch}/transcripts" "artifacts/intake/{batch}/audio-queue.json"
 scope:: internal
-Compute SHA-256 hashes for the discovered audio files and drop every file whose bytes are already recorded (`sha256` or `media_sha256`) in a sidecar under `sources/`, or repeat a file earlier in the same batch, to prevent duplicate processing. Each queued entry names the transcript file the next step must write (`artifacts/intake/{batch}/transcripts/<stem>.txt`) and where it will be staged (beside the audio). The step fails when nothing is left to transcribe.
+Running the command hashes every listed file with SHA-256. A file drops out when a sidecar under `sources/` already records its bytes as `sha256` or `media_sha256`, or when the same batch repeats it. Each queued entry carries the transcript path the next step writes, `artifacts/intake/{batch}/transcripts/<stem>.txt`, and the place it is staged, beside its audio. Nothing left to transcribe fails the step.
 
 ### NN Work: Transcribe Audio via External ASR
 slug:: transcribe-audio-via-external-asr
@@ -63,7 +64,7 @@ tool:: @asr-transcription-engine
 executor:: agent
 produces:: one transcript per queued entry, at the `transcript` path `artifacts/intake/{batch}/audio-queue.json` names, plus an optional `.srt` beside it
 scope:: external
-Convert audio to 16 kHz mono WAV via ffmpeg (chunking long files if needed) and transcribe speech using an external ASR engine (faster-whisper, Whisper API, or whisper.cpp). Generate text transcripts and timestamped SRT subtitle files under `artifacts/intake/{batch}/transcripts/`; nothing is written to the import folder yet.
+Convert each queued recording to 16 kHz mono WAV, in chunks when the file is long. Transcribe the speech with the external ASR engine, such as faster-whisper, the Whisper API or whisper.cpp. Write nothing to the import folder at this stage.
 
 ### NN Work: Review the Transcripts
 slug:: review-the-transcripts
@@ -75,7 +76,7 @@ tool:: @console
 executor:: human
 decision:: Are the transcripts in artifacts/intake/{batch}/transcripts/ faithful enough to become citable sources? Answer approve to stage and cognitivize them, or reject to stop this batch without staging anything.
 scope:: internal
-The Workspace Maintainer reads the transcripts against the recordings. Approval is the only way a transcript reaches the import folder; a rejected batch leaves the domaiNN untouched, and a corrected batch is started as a new run.
+Read each transcript against its recording. A transcript faithful enough to stand as a citable source earns `approve`; anything less earns `reject`. Approval, performed by the Workspace Maintainer, is the only path into the import folder. A rejected batch leaves the domaiNN untouched, and a corrected batch starts a new run.
 
 ### NN Work: Stage Transcriptions with Media Link
 slug:: stage-transcriptions-with-media-link
@@ -89,7 +90,7 @@ tool:: @command-line-interface
 executor:: engine
 command:: node -e "const fs=require('fs');const [q,o]=process.argv.slice(1);const queue=JSON.parse(fs.readFileSync(q,'utf8')).queue;const staged=[],missing=[],kept=[];for(const e of queue){if(!fs.existsSync(e.transcript)){missing.push(e.transcript);continue}if(fs.existsSync(e.staged)){kept.push(e.staged);continue}fs.copyFileSync(e.transcript,e.staged);staged.push(e.staged)}fs.writeFileSync(o,JSON.stringify({staged:staged,kept:kept,missing:missing},null,2)+'\n');console.log(staged.length+' staged, '+kept.length+' already present, '+missing.length+' missing');if(missing.length>0)process.exitCode=1" "artifacts/intake/{batch}/audio-queue.json" "artifacts/intake/{batch}/staged.json"
 scope:: internal
-Copy each approved .txt transcript into the import folder beside its audio file, under the audio's base name, and record the result in `artifacts/intake/{batch}/staged.json`. An existing file of that name is never overwritten, and a queued entry whose transcript is missing fails the step.
+Running the command copies every approved `.txt` transcript into the import folder beside its audio, under the audio's base name. An existing file of that name is never overwritten. A queued entry whose transcript is missing fails the step.
 
 ### NN Work: Cognitivize the Staged Transcripts
 slug:: cognitivize-the-staged-transcripts
@@ -103,7 +104,7 @@ tool:: @nn-sources-scanner
 executor:: agent
 produces:: a co-located `<transcript>_sidecar_NN.md` for every path `artifacts/intake/{batch}/staged.json` lists
 scope:: internal
-Cognitivize every staged transcript in place, through the nn-sources scanner (`--scan` or `--cognitivize <file>`) or the MCP `cognitivize` tool, so each gets a co-located sidecar with its provenance (source_file, sha256, normalized_at). The raw audio stays untouched.
+Cognitivize every staged transcript in place through the nn-sources scanner, with `--scan` or `--cognitivize <file>`. The MCP `cognitivize` tool reaches the same scanner. Each transcript gains a co-located sidecar recording `source_file`, `sha256` and `normalized_at`. The raw audio stays untouched.
 
 ### NN Work: Bind Normalized Source to Target Entity
 slug:: bind-normalized-source-to-target-entity
@@ -116,7 +117,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Update the sources:: field of the target Element in the active domain model with the transcript source path, through a proposed changeset. Confirm entity mappings with the user when ambiguous.
+Cite the transcript source path in the `sources::` field of the target element, through a proposed changeset. An ambiguous entity mapping is confirmed with the Workspace Maintainer before that changeset applies.
 
 ### NN Work: Validate Target Model
 slug:: validate-target-model
@@ -128,7 +129,7 @@ output_status:: verified
 tool:: @innfo-mcp
 executor:: agent
 scope:: internal
-Execute validate_knowledge on the target domain model via innfo-mcp to ensure reference integrity and schema compliance.
+Run `validate_knowledge` on the target model. A broken reference or a schema violation blocks the run.
 
 ### NN Work: Record the Rejected Batch
 slug:: record-the-rejected-batch
@@ -141,7 +142,7 @@ tool:: @ai-agent
 executor:: agent
 produces:: artifacts/intake/{batch}/review-rejected.md
 scope:: internal
-Write `artifacts/intake/{batch}/review-rejected.md` with the reviewer's reason and the queued audio files, so the batch can be transcribed again in a new run. Nothing is staged, cognitivized or bound.
+Record the reviewer's reason and the queued audio files, so the batch can be transcribed again in a new run. Nothing is staged, cognitivized or bound.
 
 # NN index
 

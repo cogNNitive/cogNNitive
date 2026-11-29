@@ -1,4 +1,4 @@
-import type { VersionGap, VersionStatus } from '../../workspace/integrity/versionStatus.js'
+import type { VersionGap } from '../../workspace/integrity/versionStatus.js'
 
 /**
  * The mutation operations a lineage reconciliation introduces. `rename_concept`

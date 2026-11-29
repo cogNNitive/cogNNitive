@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-6-0"
 title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
@@ -13,12 +13,11 @@ title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
 
 ## NN Procedure: Upgrade a Workspace or Import a Legacy Domain
 slug:: upgrade-a-workspace-or-import-a-legacy-domain
+short_name:: Upgrade or import a domain
 summary:: Route by the preflight verdict.
 inputs_required:: @workspace-directory
 outputs_expected:: @validated-canonical-workspace
-Route by the preflight verdict. `upgrade-available` on a current domaiNN runs the bluepriNNt version upgrade (Back Up, Analyze Impact, Rehydrate and Validate). `legacy-layout`, or a domain that cannot be upgraded, runs Import Legacy Domain as Source. Nothing here rewrites or deletes a user domain's content.
-
-It starts when: Adopted bluepriNNt versions available (`upgrade-available`) or a legacy domain detected (preflight verdict `legacy-layout`).
+Covers one domaiNN from a preflight verdict to either a validated upgrade or a new domain that imports the old one as a Source. It does not cover consent, backup and recovery, which the `nn-update` skill owns, and it never deletes domain content. It starts when preflight reports `upgrade-available` or `legacy-layout`.
 
 ### NN Work: Route by the Preflight Verdict
 slug:: route-by-the-preflight-verdict
@@ -30,7 +29,7 @@ tool:: @ai-agent
 executor:: agent
 decision:: Which verdict did preflight report? Answer upgrade-available for a current domaiNN whose adopted bluepriNNt versions are newer, or legacy-layout for a legacy domain or one that cannot be upgraded.
 scope:: internal
-`upgrade-available` runs the bluepriNNt version upgrade (Back Up, Analyze Impact, Rehydrate and Validate); `legacy-layout` runs Detect Legacy Layout and Import Legacy Domain as Source.
+`upgrade-available` fits a current domaiNN whose adopted bluepriNNt versions are newer, and it runs Back Up, Analyze Impact, Rehydrate and Validate. `legacy-layout` fits a legacy layout or a domain with no upgrade path, and it runs Detect Legacy Layout and Import Legacy Domain as Source.
 
 ### NN Work: Detect Legacy Layout
 slug:: detect-legacy-layout
@@ -43,7 +42,7 @@ output_status:: verified
 tool:: @innfo-mcp
 executor:: agent
 scope:: internal
-Entered when preflight reports `legacy-layout`. Read-only detection. A domain is reported as legacy when any of these signals is present; the report lists the signals and writes nothing.
+Read the layout only, and write nothing. A domain counts as legacy when any of these signals is present:
 
 | Signal | Meaning |
 |---|---|
@@ -64,8 +63,8 @@ tool:: @ai-agent
 executor:: agent
 scope:: internal
 Create a new domain and import the old one as a Source:
-1. Run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>`. The old tree is copied byte-identically under the new domain's `sources/`; the old directory is never modified.
-2. Derive the new domain's content from that Source with agent changesets that cite it, then validate the new domain with `innfo-mcp`.
+1. Run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>`. The old tree is copied byte-identically under the new domain's `sources/`, and the old directory is never modified.
+2. Derive the new domain's content from that Source with agent changesets that cite it. Validate the new domain with `innfo-mcp`.
 
 ### NN Work: Back Up Before Upgrade
 slug:: back-up-before-upgrade
@@ -78,7 +77,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Entered when adopted bluepriNNt versions are available; the user must have consented before anything is written. Run `node skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>`: a timestamped copy outside the workspace with a SHA-256 manifest. No write happens before this backup exists.
+Consent is recorded before anything is written. Run `node skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>`, which writes a timestamped copy outside the workspace with a SHA-256 manifest. No write happens before that backup exists.
 
 ### NN Work: Analyze Upgrade Impact
 slug:: analyze-upgrade-impact
@@ -91,7 +90,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Diff the pinned and adopted schemas. Ask mapping questions only when the diff removes, renames, or re-types a definition in active use.
+Diff the pinned and adopted schemas. Ask a mapping question only when the diff removes, renames or re-types a definition still in active use.
 
 ### NN Work: Rehydrate and Validate
 slug:: rehydrate-and-validate
@@ -103,7 +102,7 @@ tool:: @innfo-mcp
 executor:: agent
 decision:: Did the rehydrated domaiNN pass validation with 0 errors and 0 warnings? Answer valid, or invalid when the failure cannot be corrected in this step.
 scope:: internal
-Materialize the adopted bluepriNNts locally, repoint `parent_spec`, update `blueprint_name`, bump the version and re-validate with `innfo-mcp` (0 errors, 0 warnings). Record the outcome `valid` or `invalid`. On `invalid`, the run takes the restore path and the workspace is never recorded as validated.
+Materialize the adopted bluepriNNts locally. Repoint `parent_spec`. Update `blueprint_name`. Bump the version. Validation with 0 errors and 0 warnings earns `valid`; a failure this step cannot correct earns `invalid`. On `invalid` the run takes the restore path, and the workspace is never recorded as validated.
 
 ### NN Work: Confirm Validated Workspace
 slug:: confirm-validated-workspace
@@ -115,7 +114,7 @@ output_status:: verified
 tool:: @innfo-mcp
 executor:: agent
 scope:: internal
-Record the validated domaiNN as the run's output, with its path and revision, only after the validation of the previous step passed. Finish the run with outcome `completed`.
+Record the validated domaiNN with its path and revision. Finish the run with outcome `completed`.
 
 ### NN Work: Restore From Backup
 slug:: restore-from-backup
@@ -125,7 +124,7 @@ input:: @verified-backup
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Restore the domaiNN from the verified backup, confirm that the restored tree matches the backup's SHA-256 manifest, record the validation findings and finish with outcome `failed`. Do not mark the workspace validated.
+Restore the domaiNN from the verified backup. Confirm the restored tree against the backup's SHA-256 manifest. Record the validation findings. Finish with outcome `failed`. Do not mark the workspace validated.
 
 # NN Tools
 

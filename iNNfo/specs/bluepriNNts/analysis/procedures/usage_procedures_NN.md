@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the Analysis Blueprint"
@@ -11,11 +11,12 @@ title: "Using the Analysis Blueprint"
 
 ## NN Procedure: Using the Analysis Blueprint
 slug:: using-the-analysis-blueprint
+short_name:: Build an analysis model
 summary:: Getting started with the Analysis blueprint: create an Analysis model, declare its assumptions, risks, keys and suggestions, then validate coherence and prioritise the experiments worth running.
 inputs_required:: @analysis-model
 outputs_expected:: @validated-analysis
 
-It starts when: You want to stress-test the assumptions and risks behind a model.
+Covers one analysis model from an empty blueprint to a ranked experiment backlog. It does not cover running the experiments it prioritises. It starts when the assumptions and risks behind a model need stress-testing.
 
 ### NN Work: Create the Analysis
 slug:: create-the-analysis
@@ -27,7 +28,7 @@ output:: @analysis-model
 tool:: @console
 executor:: human
 scope:: internal
-Add an `Analysis` element and populate the `Assumptions`, `Risks`, `Keys` and `Suggestions` elements declared in the index.
+Add an `Analysis` element. Populate the `Assumptions`, `Risks`, `Keys` and `Suggestions` elements that the index declares.
 
 ### NN Work: Declare Assumptions and Risks
 slug:: declare-assumptions-and-risks
@@ -39,7 +40,7 @@ output:: @assumptions-risk-map
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Map each assumption to the risks that would break it in the assumptions-risks matrix.
+Map every assumption to the risks that would break it in the assumptions-risks matrix.
 
 ### NN Work: Validate Coherence
 slug:: validate-coherence
@@ -63,7 +64,7 @@ output:: @strategic-coherence-audit
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `run-coherence-audit` procedure to surface orphaned risks and unverified assumptions.
+Start the `run-coherence-audit` procedure, which surfaces the orphaned risks and the unverified assumptions.
 
 ### NN Work: Prioritize Experiments
 slug:: prioritize-experiments
@@ -74,7 +75,7 @@ output:: @prioritized-experiments
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `prioritize-experiments` procedure to rank experiments by impact and uncertainty.
+Start the `prioritize-experiments` procedure, which ranks the experiments by impact and uncertainty.
 
 # NN Artifact
 

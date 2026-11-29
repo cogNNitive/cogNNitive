@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Generate Docsify Suite Procedure"
@@ -11,11 +11,12 @@ title: "Generate Docsify Suite Procedure"
 
 ## NN Procedure: Generate Complete Docsify Suite
 slug:: generate-complete-docsify-suite
+short_name:: Generate Docsify suite
 summary:: Standard procedure to parse a documentation model, validate source markdown paths, and compile Docsify navigation (_sidebar.md, _navbar.md) and AI indexes (llms.txt, ai-index.yaml).
 inputs_required:: @documentation-model
 outputs_expected:: @verified-documentation-suite
 
-It starts when: Documentation model updated or site build triggered.
+Compiles one documentation model into the Docsify navigation files and the AI indexes. It does not cover writing the pages the model points to. It starts when the documentation model changes or a site build is triggered.
 
 ### NN Work: Verify Documentation Model
 slug:: verify-documentation-model
@@ -28,7 +29,7 @@ output_status:: verified
 tool:: @innfo-core-validator
 executor:: agent
 scope:: internal
-Verify that documentation_NN.md conforms to documentation_V_0-2-0 and contains valid DocSite, Section, Page, NavbarItem, and Asset concepts.
+Verify that documentation_NN.md conforms to documentation_V_0-2-0 and declares valid DocSite, Section, Page, NavbarItem and Asset concepts.
 
 ### NN Work: Audit Source Markdown Files
 slug:: audit-source-markdown-files
@@ -41,7 +42,7 @@ output_status:: verified
 tool:: @docsify-suite-generator-script
 executor:: agent
 scope:: internal
-Inspect every Page element in the model and verify that the file referenced in the source field exists on the local filesystem.
+Inspect every Page element in the model. Verify that the file its source field names exists on the local filesystem.
 
 ### NN Work: Compile Sidebar Markdown
 slug:: compile-sidebar-markdown
@@ -54,7 +55,7 @@ output_status:: verified
 tool:: @docsify-suite-generator-script
 executor:: agent
 scope:: internal
-Iterate through Sections and Pages in order, generating Markdown list items with labels and routes into _sidebar.md.
+Walk the Sections and Pages in their order. Write one Markdown list item per page into _sidebar.md, with its label and its route.
 
 ### NN Work: Compile Navbar Markdown
 slug:: compile-navbar-markdown
@@ -67,7 +68,7 @@ output_status:: verified
 tool:: @docsify-suite-generator-script
 executor:: agent
 scope:: internal
-Iterate through NavbarItem entities in order, formatting top-level navigation links and dropdown menus into _navbar.md.
+Walk the NavbarItem entities in their order. Format each as a top-level navigation link or a dropdown menu in _navbar.md.
 
 ### NN Work: Compile AI Summary and Index
 slug:: compile-ai-summary-and-index
@@ -80,7 +81,7 @@ output_status:: verified
 tool:: @docsify-suite-generator-script
 executor:: agent
 scope:: internal
-Compile all DocSite descriptions, Sections, and Page summaries into machine-readable llms.txt and ai-index.yaml formats.
+Compile the DocSite descriptions, the Sections and the Page summaries into llms.txt and ai-index.yaml.
 
 ### NN Work: Verify Output Suite
 slug:: verify-output-suite
@@ -92,7 +93,7 @@ output_status:: verified
 tool:: @docsify-runtime-checker
 executor:: agent
 scope:: internal
-Ensure generated _sidebar.md and _navbar.md are non-empty, contain valid markdown syntax, and match expected site routes without dead links.
+Check that the generated _sidebar.md and _navbar.md are non-empty and well formed. Confirm that every route matches the site and that no link is dead.
 
 # NN Artifact
 

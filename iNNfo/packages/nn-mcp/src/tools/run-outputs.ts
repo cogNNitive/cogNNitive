@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { isNNName } from '@cognnitive/nn-core'
 import type { ChangeItem } from '@cognnitive/nn-core'
 import { artifactPathCandidate, resolveArtifactPath } from './artifact-path.js'
 import { fail } from './procedure-state.js'
@@ -14,9 +15,10 @@ import type { FoldedRun, ToolError } from './procedure-state.js'
  * to the run, at `executions/<run>/outputs/<slug>/<name>`, and records the artifact row in the
  * same atomic changeset as the completion. An artifact that declares `at` is written at that
  * path instead, its slots filled from the run params. Either path must pass the containment
- * rule of `resolveArtifactPath` (relative, inside the domaiNN, not a `*_NN.md` model), checked
- * for every output before anything is written, so nothing is written outside the domaiNN root
- * and no model is overwritten without a changeset.
+ * rule of `resolveArtifactPath` (relative and inside the domaiNN), checked for every output
+ * before anything is written, so nothing is written outside the domaiNN root. A `*_NN.md`
+ * deliverable is allowed because a procedure may produce one, but only the one the run
+ * creates: an existing model changes through a changeset, never through a run's write.
  */
 
 /** The largest text one output may carry, in UTF-8 bytes. */
@@ -138,6 +140,16 @@ export function stageOutputs(
     )
     if ('ok' in resolved) return resolved
     const path = resolved.path
+    // A run writes the deliverable it declares; it never rewrites a model. `at` is untrusted
+    // text, so containment alone still lets it name any `*_NN.md` in the domaiNN: the run
+    // would replace a model's bytes and record the result as its own artifact, outside every
+    // changeset. The Document SOP pilot needs a model it *creates*, so existing is the line.
+    if (isNNName(path) && existsSync(join(root, ...path.split('/'))))
+      return fail(
+        'ARTIFACT_MODEL_OVERWRITE',
+        `Artifact "${slug}" path "${path}" is an existing model; a run writes the deliverable it creates and never rewrites a model. Change the model through a changeset.`,
+        { artifact: slug, path },
+      )
     outputs.push({
       slug,
       path,

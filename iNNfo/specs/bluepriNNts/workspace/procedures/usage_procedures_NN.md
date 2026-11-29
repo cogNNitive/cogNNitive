@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the Workspace Blueprint"
@@ -11,11 +11,12 @@ title: "Using the Workspace Blueprint"
 
 ## NN Procedure: Using the Workspace Blueprint
 slug:: using-the-workspace-blueprint
+short_name:: Set up a workspace
 summary:: Getting started with the Workspace blueprint: configure the workspace root, register models and domain blueprints, stage and import external sources, and run validation procedures.
 inputs_required:: @workspace-specification
 outputs_expected:: @validated-workspace
 
-It starts when: You want to set up, configure, and maintain a cognitive workspace.
+Covers one domaiNN from an undefined root to a validated workspace with its sources imported. It does not cover the blueprint content of the models it registers, and it does not cover upgrading a workspace built on older versions. It starts when a cognitive workspace has to be set up and maintained.
 
 ### NN Work: Configure the Workspace Root
 slug:: configure-the-workspace-root
@@ -39,7 +40,7 @@ output:: @registered-workspace
 tool:: @console
 executor:: human
 scope:: internal
-Register models, declare blueprint dependencies, and establish domain hierarchy.
+Register the models. Declare their blueprint dependencies. Establish the domain hierarchy.
 
 ### NN Work: Import Sources and Run Procedures
 slug:: import-sources-and-run-procedures
@@ -51,7 +52,7 @@ output:: @processed-sources
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Import visual, audio, video, and tabular sources using workspace procedures.
+Import visual, audio, video and tabular sources through the procedures this blueprint ships.
 
 ### NN Work: Validate Workspace Integrity
 slug:: validate-workspace-integrity
@@ -62,7 +63,7 @@ output:: @validated-workspace
 tool:: @console
 executor:: human
 scope:: internal
-Verify workspace consistency, concept drift, and model linkages against specs.
+Check the workspace for consistency, concept drift and linkage between models, against the specs it follows.
 
 # NN Tools
 

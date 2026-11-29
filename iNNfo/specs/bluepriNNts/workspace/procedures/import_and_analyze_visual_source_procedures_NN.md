@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Visual Source Import & Semantic Analysis Procedure"
@@ -14,11 +14,12 @@ title: "Visual Source Import & Semantic Analysis Procedure"
 
 ## NN Procedure: Import and Analyze Visual Sources
 slug:: import-and-analyze-visual-sources
+short_name:: Import and analyze visuals
 summary:: Ingest visual assets (diagrams, architecture charts, UI mockups, whiteboards), extract structured semantic descriptions via external Vision LLM / OCR staged in sources/import/, cognitivize sidecar provenance in place, bind to target domain model elements, and validate integrity.
 inputs_required:: @raw-visual-sources-directory
 outputs_expected:: @verified-target-domain-model
 
-It starts when: Visual files, diagrams, or mockups present in import folder.
+Covers one batch of diagrams, architecture charts, UI mockups or whiteboards from the import folder to a validated domain model that cites them. It does not cover catalog identity and dedupe, and it does not cover model edits beyond the `sources::` citations. It starts when visual files sit in the import folder with no semantic description.
 
 ### NN Work: Discover Raw Visual Files
 slug:: discover-raw-visual-files
@@ -31,7 +32,7 @@ output_status:: verified
 tool:: @command-line-interface
 executor:: agent
 scope:: internal
-Scan sources/import/ or drop directories for visual files (.png, .jpg, .svg, .webp) that require semantic extraction.
+Scan `sources/import/` and the drop folders for `.png`, `.jpg`, `.svg` and `.webp` files that still lack a semantic description.
 
 ### NN Work: Verify and Deduplicate Visual Sources
 slug:: verify-and-deduplicate-visual-sources
@@ -45,7 +46,7 @@ output_status:: verified
 tool:: @command-line-interface
 executor:: agent
 scope:: internal
-Compute SHA-256 hashes of visual assets to avoid re-analyzing images already registered in sources/import/ sidecars or assets/.
+Hash each visual asset with SHA-256. A file is new when no sidecar under `sources/import/` and no asset in `assets/` carries its hash. Only the files that stay new go forward to analysis.
 
 ### NN Work: Extract Visual Semantics via Vision LLM
 slug:: extract-visual-semantics-via-vision-llm
@@ -58,7 +59,7 @@ output_status:: verified
 tool:: @vision-analysis-engine
 executor:: agent
 scope:: external
-Analyze images via Vision LLM or OCR to extract architecture components, relationships, UI elements, text annotations, and layout hierarchy in structured Markdown format.
+Analyze each image with the external vision engine or OCR. Extract the architecture components, their relationships, the UI elements, the text annotations and the layout hierarchy as structured Markdown.
 
 ### NN Work: Stage Visual Markdown Description
 slug:: stage-visual-markdown-description
@@ -71,7 +72,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Stage generated Markdown description in sources/import/ and ensure the companion image is preserved or copied into assets/.
+Write the generated Markdown description into `sources/import/`. Copy the companion image into `assets/`, or keep it where it already sits.
 
 ### NN Work: Cognitivize Visual Source with Sidecar Provenance
 slug:: cognitivize-visual-source-with-sidecar-provenance
@@ -84,7 +85,7 @@ output_status:: verified
 tool:: @nn-sources-ingestion-engine
 executor:: agent
 scope:: internal
-Run nn-sources to cognitivize staged visual descriptions and raw images in place, generating co-located sidecars with SHA-256, dimensions, and origin metadata.
+Cognitivize the staged descriptions and the raw images in place through the nn-sources scanner. Every co-located sidecar records the SHA-256, the dimensions and the origin metadata.
 
 ### NN Work: Bind Visual Source to Target Entity
 slug:: bind-visual-source-to-target-entity
@@ -97,7 +98,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Add normalized visual source citations to the sources:: field of the corresponding concept element (e.g. Solutions, Features, Infrastructure) in the domain model.
+Cite each normalized source in the `sources::` field of its concept element, such as Solutions, Features or Infrastructure.
 
 ### NN Work: Validate Target Model
 slug:: validate-target-model
@@ -109,7 +110,7 @@ output_status:: verified
 tool:: @innfo-mcp
 executor:: agent
 scope:: internal
-Validate the updated domain model using innfo-mcp to ensure zero broken references or schema errors.
+Validate the updated model. A broken reference or a schema error blocks the run.
 
 # NN index
 

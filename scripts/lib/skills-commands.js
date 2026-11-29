@@ -30,6 +30,7 @@ const {
 } = require('../../skills/nn-preflight/scripts/lib/projection.js')
 
 const { skillTreeDigest } = require('./skill-tree-digest.js')
+const { installBlueprintFromFile } = require('./blueprint-file-install.js')
 const { hashSkillDir, diffSkillDir } = require('./skill-content-hash.js')
 
 const { fetchString, fetchJson, downloadFile, resolveRef } = require('./github-client.js')
@@ -1118,8 +1119,12 @@ async function cmdStatus(args) {
     const { name, version } = item
     const verdict = verdicts.get(name)
     const catalogEntry = item.kind === 'dir' ? findCatalogEntry(catalog, name) : null
+    const provenance =
+      item.kind === 'dir' ? readProvenance(args.blueprintsDir, name) : { entry: null }
     let status
-    if (verdict && verdict.recorded) status = verdict.status
+    if (provenance.entry && provenance.entry.source === 'file')
+      status = 'installed from file, no update source'
+    else if (verdict && verdict.recorded) status = verdict.status
     else if (!catalogEntry) status = unmatchedCatalogStatus(catalog)
     else status = 'unknown'
     rows.push({
@@ -1134,7 +1139,7 @@ async function cmdStatus(args) {
       installed: verdict && verdict.installed ? verdict.installed : version || '-',
       status,
     })
-    if (verdict && verdict.detail)
+    if (verdict && verdict.detail && !(provenance.entry && provenance.entry.source === 'file'))
       blueprintDetails.push(`${untrackedDisplayName(item)}: ${verdict.detail}`)
   }
 
@@ -1635,6 +1640,34 @@ async function describeBlueprintPackage(template) {
  * @param {{ blueprintsDir?: string, skillsDir?: string, stateFile: string, blueprint: string, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, yes?: boolean, agent?: string, scope?: string }} args
  * @returns {Promise<void>}
  */
+/**
+ * Installs one blueprint package delivered as a local archive.
+ *
+ * This is the offline door: a package that arrived by e-mail, in a repository, or behind a
+ * paywall has no distribution_url, so nothing can check it for updates. The label says that
+ * instead of pretending the package is simply up to date.
+ */
+async function cmdInstallBlueprintFile(args) {
+  const file = args.blueprintFile
+  if (!file) throw new Error('install --blueprint-file requires a path to an archive')
+  const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
+  const result = await installBlueprintFromFile({ file, blueprintsDir })
+  if (!result.ok) {
+    throw new Error(result.code + ': ' + result.detail)
+  }
+  console.log(
+    '  installed blueprint ' +
+      result.name +
+      ' ' +
+      result.version +
+      ' from file (' +
+      result.files +
+      ' file(s) verified)',
+  )
+  console.log('  status: installed from file, no update source')
+  return result
+}
+
 async function cmdInstallBlueprint(args) {
   const name = args.blueprint
   if (!name) throw new Error('install --blueprint requires a blueprint name')
@@ -2698,6 +2731,7 @@ module.exports = {
   buildExternalSkillNotice,
   THIRD_PARTY_SKILL_DOC_URL,
   cmdInstallBlueprint,
+  cmdInstallBlueprintFile,
   loadBlueprintCatalog,
   findCatalogEntry,
   untrackedInstalledBlueprints,

@@ -16,7 +16,7 @@ const commands = require('./lib/skills-commands.js');
 /**
  * Parses CLI command line arguments into structured SkillManagerArgs.
  * @param {string[]} argv
- * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null }}
+ * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null }}
  */
 function parseArgs(argv) {
   const args = {
@@ -39,6 +39,7 @@ function parseArgs(argv) {
     sha256: null,
     // on-demand catalog install flag
     blueprint: null,
+    blueprintFile: null,
   };
   const valueFlags = {
     '--direction': 'direction',
@@ -56,6 +57,7 @@ function parseArgs(argv) {
     '--commit': 'commit',
     '--sha256': 'sha256',
     '--blueprint': 'blueprint',
+    '--blueprint-file': 'blueprintFile',
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -107,6 +109,7 @@ Flags:
   --console-dir <dir>     Console bundle directory (default: ~/.agents/console)
   --state <file>          State file (default: ~/.agents/bootstrap-state.json)
   --direction <dir>       Sync direction: local-to-global (default) or global-to-local
+  --blueprint-file <zip>  Install one package from a local archive, verifying every declared sha256 before writing.
   --yes, -y               Skip the interactive consent prompt.
 
 Consent is mandatory. Without a TTY and without --yes, the script prints
@@ -156,12 +159,14 @@ async function main() {
     commit: args.commit,
     sha256: args.sha256,
     blueprint: args.blueprint,
+    blueprintFile: args.blueprintFile,
   };
 
   try {
     if (command === 'bootstrap') await commands.cmdBootstrap(resolvedArgs);
     else if (command === 'status') await commands.cmdStatus(resolvedArgs);
-    else if (command === 'install' && resolvedArgs.blueprint) await commands.cmdInstallBlueprint(resolvedArgs);
+    else if (command === 'install' && resolvedArgs.blueprintFile) await commands.cmdInstallBlueprintFile(resolvedArgs);
+  else if (command === 'install' && resolvedArgs.blueprint) await commands.cmdInstallBlueprint(resolvedArgs);
     else if (command === 'install') await commands.cmdInstall(resolvedArgs);
     else if (command === 'install-external') await commands.cmdInstallExternal(resolvedArgs);
     else if (command === 'update') await commands.cmdUpdate(resolvedArgs);

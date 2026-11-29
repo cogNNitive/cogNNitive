@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Multimodal Video Source Import & Processing Procedure"
@@ -14,11 +14,12 @@ title: "Multimodal Video Source Import & Processing Procedure"
 
 ## NN Procedure: Import and Process Multimodal Video
 slug:: import-and-process-multimodal-video
+short_name:: Import and process video
 summary:: Ingest video sources, orchestrate audio extraction/ASR and keyframe slide OCR via external tooling, consolidate into multimodal Markdown under sources/nn/ with companion media linking, bind to domain model elements, and validate integrity.
 inputs_required:: @raw-video-recordings-directory
 outputs_expected:: @verified-target-domain-model
 
-It starts when: Video recordings or screencasts present in import folder.
+Covers one batch of video recordings or screencasts from the import folder to a multimodal Markdown source cited in the domain model. It does not cover the external tooling that decodes, transcribes and reads the frames, and it does not cover model edits beyond the `sources::` citations. It starts when video files sit in the import folder without a transcript or a visual summary.
 
 ### NN Work: Discover Raw Video Files
 slug:: discover-raw-video-files
@@ -31,7 +32,7 @@ output_status:: verified
 tool:: @command-line-interface
 executor:: agent
 scope:: internal
-Scan sources/import/ or drop directories for video files (.mp4, .mkv, .webm, .mov) lacking transcription or visual summary.
+Scan `sources/import/` and the drop folders for `.mp4`, `.mkv`, `.webm` and `.mov` files with no transcript and no visual summary.
 
 ### NN Work: Verify and Deduplicate Video Sources
 slug:: verify-and-deduplicate-video-sources
@@ -45,7 +46,7 @@ output_status:: verified
 tool:: @command-line-interface
 executor:: agent
 scope:: internal
-Compute SHA-256 hashes for video files and verify against existing normalized sources in sources/nn/ to avoid duplicate compute.
+Hash each video with SHA-256. A video is new when no normalized source in `sources/nn/` already carries its hash. Only the new videos enter the processing queue.
 
 ### NN Work: Extract Audio and Key Visual Slides
 slug:: extract-audio-and-key-visual-slides
@@ -58,7 +59,7 @@ output_status:: verified
 tool:: @media-processing-tool
 executor:: agent
 scope:: external
-Extract audio track to 16 kHz mono WAV and extract key visual slides or chapter scene changes using ffmpeg.
+Extract the audio track to 16 kHz mono WAV. Extract the key visual slides, or the scene changes that mark each chapter.
 
 ### NN Work: Transcribe Speech and OCR Slides
 slug:: transcribe-speech-and-ocr-slides
@@ -71,7 +72,7 @@ output_status:: verified
 tool:: @multimodal-extraction-engine
 executor:: agent
 scope:: external
-Run speech-to-text on the audio track and OCR on extracted keyframes to generate aligned speech transcripts with embedded slide summaries.
+Transcribe the audio track with speech-to-text. OCR the extracted keyframes. Align both so that each transcript passage carries its slide summary.
 
 ### NN Work: Stage Consolidated Multimodal Document
 slug:: stage-consolidated-multimodal-document
@@ -84,7 +85,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Stage generated Markdown document in sources/import/ matching the base name of the source video for companion media pairing.
+Write the Markdown document into `sources/import/` under the base name of the source video. That shared base name pairs the document with its companion media.
 
 ### NN Work: Normalize Multimodal Source with Media Link
 slug:: normalize-multimodal-source-with-media-link
@@ -97,7 +98,7 @@ output_status:: verified
 tool:: @nn-trannsform-scanner
 executor:: agent
 scope:: internal
-Run nn-trannsform scanner to produce sources/nn/ Markdown with media_file companion linking and provenance frontmatter.
+Run the nn-trannsform scanner over the staged files. It writes `sources/nn/` Markdown with a `media_file` companion link and provenance frontmatter.
 
 ### NN Work: Bind Video Source to Target Entity
 slug:: bind-video-source-to-target-entity
@@ -110,7 +111,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Update the sources:: field of the target Element (e.g. Procedures, Training, Documentation) in the active domain model.
+Cite the normalized source in the `sources::` field of its target element, such as Procedures, Training or Documentation.
 
 ### NN Work: Validate Target Model
 slug:: validate-target-model
@@ -122,7 +123,7 @@ output_status:: verified
 tool:: @innfo-mcp
 executor:: agent
 scope:: internal
-Validate updated domain model via innfo-mcp to ensure reference integrity.
+Validate the updated model so that every reference resolves.
 
 # NN index
 
