@@ -35,11 +35,6 @@ skills:
     ref_key: skills
     requires: [nn-preflight]
     description: Guided, consent-gated Blueprint Lineage Reconciliation of a domaiNN to the latest adopted iNNfo Level-2 bluepriNNts.
-  - name: nn-site-generator
-    repo: cogNNitive/cogNNitive-web
-    path: skills/nn-site-generator
-    ref_key: skills
-    description: Create or edit websites, add analytics, add contact forms, and apply the cogNNitive visual design presets — palettes, typography, spacing.
   - name: nn-skills-lifecycle
     repo: cogNNitive/cogNNitive-web
     path: skills/nn-skills-lifecycle
@@ -89,6 +84,10 @@ blueprints:
   - name: distribution
     repo: cogNNitive/cogNNitive-web
     path: iNNfo/specs/bluepriNNts/distribution/spec_NN.md
+    ref_key: blueprints
+  - name: site
+    repo: cogNNitive/cogNNitive-web
+    path: iNNfo/specs/bluepriNNts/site/spec_NN.md
     ref_key: blueprints
 
 seam_dirs:
