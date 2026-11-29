@@ -1,0 +1,152 @@
+'use strict'
+
+/**
+ * scripts/lib/regen-lane-wiring.test.js
+ *
+ * The deadlock regression test.
+ *
+ * Measured 2026-11-29: five red `main` pushes in one day, each from a merge whose parents
+ * were green, each repaired by hand — #1070 and #1071 are two of those fix-forwards. The
+ * mechanism was not a broken gate. `regen` declared `needs: [verify, quality, spec-integrity]`,
+ * so the one job that regenerates derived artifacts was skipped exactly when drift made
+ * `verify` fail, and nothing ever repaired it.
+ *
+ * These tests evaluate the REAL conditions read from `.github/workflows/ci.yml`, not a
+ * copy of them and not a substring: a condition that forgets `always()`, or that admits
+ * every failure, fails here.
+ */
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const { evaluateCondition } = require('./workflow-condition.js')
+const { jobField, splitJobs } = require('../check-workflow-reachability.mjs')
+
+const CI_FILE = path.join(__dirname, '..', '..', '.github', 'workflows', 'ci.yml')
+const jobs = splitJobs(fs.readFileSync(CI_FILE, 'utf8'))
+
+/**
+ * A run of `main` with the given gate results.
+ * @param {{
+ *   eventName?: string,
+ *   ref?: string,
+ *   verify?: string,
+ *   failureClass?: string,
+ *   quality?: string,
+ *   site?: string,
+ *   specIntegrity?: string,
+ *   regen?: string,
+ *   pending?: string,
+ * }} [overrides]
+ * @returns {Record<string, unknown>}
+ */
+function context(overrides = {}) {
+  const {
+    eventName = 'push',
+    ref = 'refs/heads/main',
+    verify = 'success',
+    failureClass = 'none',
+    quality = 'success',
+    site = 'success',
+    specIntegrity = 'success',
+    regen = 'success',
+    pending = 'false',
+  } = overrides
+  return {
+    github: { event_name: eventName, ref },
+    needs: {
+      verify: { result: verify, outputs: { failure_class: failureClass } },
+      quality: { result: quality },
+      site: { result: site },
+      'spec-integrity': { result: specIntegrity },
+      regen: { result: regen, outputs: { pending } },
+    },
+    functions: { cancelled: () => false },
+  }
+}
+
+/** @param {string} job @param {Record<string, unknown>} ctx */
+const runs = (job, ctx) => evaluateCondition(jobField(jobs.get(job), 'if'), ctx)
+
+test('the jobs under test exist and carry a condition', () => {
+  for (const name of ['regen', 'auto-tag', 'publish-web']) {
+    assert.ok(jobs.has(name), `ci.yml has no job ${name}`)
+    assert.notEqual(jobField(jobs.get(name), 'if'), '', `${name} must have an explicit if:`)
+  }
+})
+
+test('deadlock: a main push red on derived-artifact drift alone still runs the regen lane', () => {
+  const ctx = context({ verify: 'failure', failureClass: 'derived-artifact-drift' })
+  assert.equal(
+    runs('regen', ctx),
+    true,
+    'this is the deadlock: verify failed on drift, so regen must run and repair it with no human',
+  )
+})
+
+test('a green verify still runs the regen lane', () => {
+  assert.equal(runs('regen', context()), true)
+})
+
+test('a main push red on a real test failure keeps the regen lane skipped', () => {
+  assert.equal(runs('regen', context({ verify: 'failure', failureClass: 'other' })), false)
+})
+
+test('drift does not excuse a red quality or spec-integrity gate', () => {
+  assert.equal(
+    runs(
+      'regen',
+      context({ verify: 'failure', failureClass: 'derived-artifact-drift', quality: 'failure' }),
+    ),
+    false,
+  )
+  assert.equal(
+    runs(
+      'regen',
+      context({
+        verify: 'failure',
+        failureClass: 'derived-artifact-drift',
+        specIntegrity: 'failure',
+      }),
+    ),
+    false,
+  )
+})
+
+test('a pull request never runs the regen lane', () => {
+  assert.equal(
+    runs('regen', context({ eventName: 'pull_request', ref: 'refs/pull/1/merge' })),
+    false,
+  )
+})
+
+test('auto-tag does not proceed on a red main just because regen ran', () => {
+  const ctx = context({
+    verify: 'failure',
+    failureClass: 'derived-artifact-drift',
+    regen: 'success',
+    pending: 'false',
+  })
+  assert.equal(runs('auto-tag', ctx), false, 'a green regen is a repair, not a gate')
+  assert.equal(
+    runs('auto-tag', context({ pending: 'false' })),
+    true,
+    'and it still plans on a green main',
+  )
+})
+
+test('publish-web does not proceed on a red main just because regen ran', () => {
+  const ctx = context({
+    verify: 'failure',
+    failureClass: 'derived-artifact-drift',
+    regen: 'success',
+  })
+  assert.equal(
+    runs('publish-web', ctx),
+    false,
+    'publishing the docs of a rejected tree is the silent release',
+  )
+  assert.equal(runs('publish-web', context()), true)
+})
