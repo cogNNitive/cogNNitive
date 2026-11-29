@@ -1,10 +1,10 @@
 ---
 level: 3
-blueprint_version: "V_0-1-0"
+blueprint_version: "V_0-2-0"
 parent_spec:
-  name: "distribution_V_0-1-0"
+  name: "distribution_V_0-2-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/distribution/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Northwind Atelier Package Registry"
 ---
 

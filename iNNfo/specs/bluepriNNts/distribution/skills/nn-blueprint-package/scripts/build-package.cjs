@@ -163,36 +163,42 @@ function parseConditionalFields(specText) {
  * The concepts and fields a Level 2 specification declares, read from its double-colon blocks.
  * A spreading matrix or a prose table is not a declaration, so it is not read here: only what
  * the engine would accept as schema counts as shape.
+ *
+ * @param {string} specText
+ * @returns {{ concepts: Array<{ name: string }>, fields: Array<{ slug: string, concept?: string, type?: string, options?: string[] }> }}
  */
 function parseSpecification(specText) {
+  /** @type {Array<{ name: string }>} */
   const concepts = []
+  /** @type {Array<{ slug: string, concept?: string, type?: string, options?: string[] }>} */
   const fields = []
-  let current = null
+  /** @type {{ slug: string, concept?: string, type?: string, options?: string[] } | null} */
+  let field = null
+
   for (const line of String(specText ?? '').split(/\r?\n/)) {
     const concept = CONCEPT_HEADING.exec(line)
     if (concept) {
-      current = { name: concept[1], kind: 'concept' }
-      concepts.push(current)
+      concepts.push({ name: concept[1] })
+      field = null
       continue
     }
-    const field = FIELD_HEADING.exec(line)
-    if (field) {
-      current = { slug: field[1], kind: 'field' }
-      fields.push(current)
+    const heading = FIELD_HEADING.exec(line)
+    if (heading) {
+      field = { slug: heading[1] }
+      fields.push(field)
       continue
     }
     if (/^#{1,6}\s/.test(line)) {
-      current = null
+      field = null
       continue
     }
-    if (!current) continue
+    if (!field) continue
     const marker = MARKER.exec(line)
     if (!marker) continue
     const [, key, raw] = marker
-    if (current.kind !== 'field') continue
-    if (key === 'concept') current.concept = raw.trim()
-    else if (key === 'type') current.type = raw.trim()
-    else if (key === 'options') current.options = listOf(raw)
+    if (key === 'concept') field.concept = raw.trim()
+    else if (key === 'type') field.type = raw.trim()
+    else if (key === 'options') field.options = listOf(raw)
   }
   return { concepts, fields }
 }
