@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -72,6 +72,63 @@ test('generates a self-contained builder that packages a domaiNN on its own', ()
     const stale = run([builder, pkgDir, '--check'])
     assert.equal(stale.status, 1)
     assert.match(stale.stderr, /blueprint\.json contents are stale/)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('names the archive after the manifest, not the folder it was built from', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const built = run([join(skillDir, 'build-package.cjs'), pkgDir])
+    assert.equal(built.status, 0, built.stderr)
+
+    assert.equal(existsSync(join(pkgDir, 'demo_V_0-1-0.zip')), true)
+    assert.equal(existsSync(join(pkgDir, 'pkg_V_0-1-0.zip')), false)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('refuses to build a package whose samples miss a declared select option', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    mkdirSync(join(pkgDir, 'samples'), { recursive: true })
+    makePackage(pkgDir)
+    writeFileSync(
+      join(pkgDir, 'spec_NN.md'),
+      [
+        '## NN Concept Definition: Album',
+        'type:: text',
+        '',
+        '## NN Field Definition: album_status',
+        'concept:: Album',
+        'type:: select',
+        'options:: [draft, published]',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      join(pkgDir, 'samples', 'demo_NN.md'),
+      '## NN Album: One\nslug:: one\nalbum_status:: draft\n',
+    )
+
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+
+    const built = run([builder, pkgDir])
+    assert.equal(built.status, 1)
+    assert.match(built.stderr, /option 'published' never appears/)
+    assert.equal(existsSync(join(pkgDir, 'README.md')), false)
+    assert.equal(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8').includes('contents'), false)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
