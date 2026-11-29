@@ -106,5 +106,7 @@ test('coNNtent usage guidance is readable UTF-8', async () => {
   const text = await readFile(new URL(`../iNNfo/specs/${usage}`, import.meta.url), 'utf8')
   // A double-encoded em dash (`â€”`) is what a cp1252 round trip leaves behind.
   assert.ok(!text.includes('â€'), 'mojibake in the usage guidance')
-  assert.match(text, /^Six procedures carry a person from an empty folder/m)
+  assert.match(text, /^Covers the walk from an empty folder to a delivered episode/m)
+  // The guide still states that delivery is not a procedure of its own.
+  assert.match(text, /delivery is the automatic last stage of Produce an Episode/)
 })
