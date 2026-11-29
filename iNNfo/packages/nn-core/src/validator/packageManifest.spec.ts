@@ -1,0 +1,159 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  toPublicManifest,
+  validatePackageManifest,
+  verifyPackageContents,
+  type PackageManifest,
+} from './packageManifest.js'
+import { sha256Hex } from '../writeOnce/fs.js'
+
+/**
+ * The package manifest contract (delta `template-package-structure`).
+ *
+ * Three promises are pinned here: a manifest that predates this feature stays valid, the
+ * projection a renderer receives cannot carry `origin`, and content verification refuses to
+ * pass when a file was altered, removed or added behind the manifest's back.
+ */
+
+let scratch: string
+
+beforeAll(() => {
+  scratch = mkdtempSync(join(tmpdir(), 'nn-package-manifest-'))
+})
+
+afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+
+const legacy = { name: 'music-bands', version: 'V_0-1-0', format_version: 'V_0-5-0' }
+
+describe('validatePackageManifest', () => {
+  it('accepts the four-field manifest every package already ships', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      distribution_url: 'https://example.com/iNNfo/specs/bluepriNNts/music-bands',
+    })
+    expect(result.ok).toBe(true)
+  })
+
+  it('rejects a missing name and a version that is not V_x-y-z', () => {
+    const result = validatePackageManifest({ version: '1.0.0', format_version: 'V_0-5-0' })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors).toContain('name is required')
+    expect(result.errors.some((e) => e.includes('version "1.0.0"'))).toBe(true)
+  })
+
+  it('rejects a contents path that escapes the package and a malformed digest', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      contents: [
+        { path: '../outside.md', sha256: 'a'.repeat(64) },
+        { path: 'ok.md', sha256: 'not-a-digest' },
+        { path: 'C:/abs.md', sha256: 'b'.repeat(64) },
+      ],
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors.some((e) => e.includes('contents[0].path'))).toBe(true)
+    expect(result.errors.some((e) => e.includes('contents[1].sha256'))).toBe(true)
+    expect(result.errors.some((e) => e.includes('contents[2].path'))).toBe(true)
+  })
+
+  it('rejects a path listed twice', () => {
+    const entry = { path: 'spec_NN.md', sha256: 'c'.repeat(64) }
+    const result = validatePackageManifest({ ...legacy, contents: [entry, entry] })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors.some((e) => e.includes('listed twice'))).toBe(true)
+  })
+})
+
+describe('toPublicManifest', () => {
+  it('drops origin and keeps every publishable field', () => {
+    const manifest: PackageManifest = {
+      ...legacy,
+      license: 'MIT',
+      author: { name: 'Someone' },
+      public: { tagline: 'Model bands' },
+      origin: {
+        domain: 'acme-consulting_NN',
+        blueprint_version: 'V_0-1-0',
+        domain_commit: 'f'.repeat(40),
+        extracted_at: '2026-11-26T08:07:03Z',
+      },
+    }
+    const published = toPublicManifest(manifest)
+    expect(published).not.toHaveProperty('origin')
+    expect(published.public?.tagline).toBe('Model bands')
+    const json = JSON.stringify(published)
+    expect(json).not.toContain('acme-consulting')
+    expect(json).not.toContain('f'.repeat(40))
+  })
+})
+
+describe('verifyPackageContents', () => {
+  const makePackage = (
+    files: Record<string, string>,
+  ): { dir: string; manifest: PackageManifest } => {
+    const dir = join(scratch, `pkg-${Math.random().toString(36).slice(2)}`)
+    mkdirSync(dir, { recursive: true })
+    const contents = Object.entries(files).map(([path, body]) => {
+      const abs = join(dir, path)
+      mkdirSync(join(abs, '..'), { recursive: true })
+      writeFileSync(abs, body)
+      return { path, sha256: sha256Hex(body) }
+    })
+    return { dir, manifest: { ...legacy, contents } }
+  }
+
+  it('passes a package whose bytes match the manifest', async () => {
+    const { dir, manifest } = makePackage({
+      'spec_NN.md': 'level: 2\n',
+      'procedures/a_procedures_NN.md': 'a\n',
+    })
+    await expect(verifyPackageContents(dir, manifest)).resolves.toEqual({ ok: true, files: 2 })
+  })
+
+  it('fails naming a file whose bytes changed', async () => {
+    const { dir, manifest } = makePackage({ 'spec_NN.md': 'level: 2\n' })
+    writeFileSync(join(dir, 'spec_NN.md'), 'tampered\n')
+    const result = await verifyPackageContents(dir, manifest)
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.problems).toContainEqual(
+      expect.objectContaining({ path: 'spec_NN.md', reason: 'mismatch' }),
+    )
+  })
+
+  it('fails naming a listed file that is gone', async () => {
+    const { dir, manifest } = makePackage({ 'spec_NN.md': 'level: 2\n' })
+    rmSync(join(dir, 'spec_NN.md'))
+    const result = await verifyPackageContents(dir, manifest)
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.problems).toContainEqual(
+      expect.objectContaining({ path: 'spec_NN.md', reason: 'missing' }),
+    )
+  })
+
+  it('fails naming a file the manifest does not list', async () => {
+    const { dir, manifest } = makePackage({ 'spec_NN.md': 'level: 2\n' })
+    writeFileSync(join(dir, 'smuggled.md'), 'x\n')
+    const result = await verifyPackageContents(dir, manifest)
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.problems).toContainEqual(
+      expect.objectContaining({ path: 'smuggled.md', reason: 'unlisted' }),
+    )
+  })
+
+  it('refuses a manifest with no contents at all', async () => {
+    const { dir } = makePackage({ 'spec_NN.md': 'level: 2\n' })
+    const result = await verifyPackageContents(dir, { ...legacy })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.problems[0]).toMatchObject({ reason: 'no-contents' })
+  })
+})

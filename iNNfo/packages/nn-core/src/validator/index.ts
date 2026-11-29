@@ -13,6 +13,23 @@ export {
   validateWorkspaceReferences,
 } from './workspaceReferences.js'
 export { validateWorkspaceSources, validateCitations } from './workspaceSources.js'
+export {
+  validatePackageManifest,
+  toPublicManifest,
+  verifyPackageContents,
+  PACKAGE_VERSION_RE,
+} from './packageManifest.js'
+export type {
+  PackageManifest,
+  PublicPackageManifest,
+  PackageAuthor,
+  PackageOrigin,
+  PackagePublic,
+  PackageContent,
+  PackageManifestResult,
+  ContentProblem,
+  VerifyContentsResult,
+} from './packageManifest.js'
 export type {
   SourceResolver,
   SourceResolution,

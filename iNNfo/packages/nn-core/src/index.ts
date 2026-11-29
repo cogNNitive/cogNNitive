@@ -102,6 +102,24 @@ export type {
   CitationDiagnostic,
 } from './validator/index.js'
 
+export {
+  validatePackageManifest,
+  toPublicManifest,
+  verifyPackageContents,
+  PACKAGE_VERSION_RE,
+} from './validator/index.js'
+export type {
+  PackageManifest,
+  PublicPackageManifest,
+  PackageAuthor,
+  PackageOrigin,
+  PackagePublic,
+  PackageContent,
+  PackageManifestResult,
+  ContentProblem,
+  VerifyContentsResult,
+} from './validator/index.js'
+
 export { parseAddress, formatAddress, isAddressError } from './address/index.js'
 export type { Address, AddressError, AddressErrorCode, ModelId, Unit } from './address/index.js'
 export {
