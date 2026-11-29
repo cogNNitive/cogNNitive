@@ -7,7 +7,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -24,7 +24,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -41,7 +41,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -58,7 +58,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -75,7 +75,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -92,7 +92,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": "Level-2 blueprint defining the normative document model for graph mutations, proposals, reviews, and version transitions in cogNNitive.",
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -109,7 +109,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [
         "nn-conntent"
       ],
@@ -128,7 +128,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -145,7 +145,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [
         "nn-blueprint-package"
       ],
@@ -164,7 +164,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -181,7 +181,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -198,7 +198,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": "Level-2 blueprint recording runs of procedures as models with state: one instance model per run, holding its header, one row per step and one row per artifact; the history of the run is the change log of that model.",
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -215,7 +215,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -232,7 +232,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -249,7 +249,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -266,7 +266,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -283,7 +283,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -300,7 +300,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -317,7 +317,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -334,7 +334,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [
         "nn-site-generator"
       ],
@@ -353,7 +353,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -370,7 +370,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -387,7 +387,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.113.0",
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -404,7 +404,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
@@ -421,7 +421,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.114.0",
       "embedded_skills": [],
       "versions": [
         {
