@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm, readFile, writeFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, rm, readFile, writeFile, mkdir, readdir, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { acquireLock } from '../../src/changeset/lock.js'
@@ -43,9 +43,7 @@ describe('Single-Writer Lock Manager', () => {
   it('rejects concurrent lock acquisition with CONCURRENT_APPLY_ACTIVE', async () => {
     const handle1 = await acquireLock(testDir, 'changeset-01')
 
-    await expect(acquireLock(testDir, 'changeset-02')).rejects.toThrow(
-      /CONCURRENT_APPLY_ACTIVE/,
-    )
+    await expect(acquireLock(testDir, 'changeset-02')).rejects.toThrow(/CONCURRENT_APPLY_ACTIVE/)
 
     await handle1.release()
 
@@ -146,6 +144,9 @@ describe('Single-Writer Lock Manager', () => {
   it('recovers from a corrupt (torn) lock file instead of blocking forever', async () => {
     const lockPath = join(testDir, 'changes', '.lock')
     await writeFile(lockPath, '{ "pid": 123, "timestamp": ', 'utf8') // truncated JSON
+    // Old enough that no writer can still be filling it in.
+    const past = new Date(Date.now() - 60000)
+    await utimes(lockPath, past, past)
 
     const handle = await acquireLock(testDir, 'new-changeset', 60000)
     expect(handle.payload.changeset).toBe('new-changeset')
@@ -154,5 +155,43 @@ describe('Single-Writer Lock Manager', () => {
     expect(JSON.parse(content).changeset).toBe('new-changeset')
 
     await handle.release()
+  })
+
+  it('does not break a just-created lock whose payload is not written yet', async () => {
+    const lockPath = join(testDir, 'changes', '.lock')
+    // A peer created the file a moment ago and has not finished writing: it is fresh, so it is
+    // a live lock in the making, not a corpse.
+    await writeFile(lockPath, '', 'utf8')
+
+    await expect(acquireLock(testDir, 'new-changeset', 60000)).rejects.toThrow(
+      /CONCURRENT_APPLY_ACTIVE/,
+    )
+    expect(await readFile(lockPath, 'utf8')).toBe('')
+  })
+
+  it('lets exactly one of several concurrent breakers of one stale lock win', async () => {
+    const lockPath = join(testDir, 'changes', '.lock')
+    const pid = await deadPid()
+    for (let round = 0; round < 10; round++) {
+      await writeFile(
+        lockPath,
+        JSON.stringify({ pid, timestamp: Date.now() - 70000, changeset: 'stale', nonce: 'old' }),
+        'utf8',
+      )
+      const results = await Promise.allSettled(
+        [0, 1, 2, 3].map((i) => acquireLock(testDir, `contender-${i}`, 60000)),
+      )
+      const winners = results.filter((r) => r.status === 'fulfilled')
+      expect(winners).toHaveLength(1)
+      for (const r of results) {
+        if (r.status === 'rejected') expect(String(r.reason)).toMatch(/CONCURRENT_APPLY_ACTIVE/)
+      }
+      const winner = (winners[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof acquireLock>>>)
+        .value
+      expect(JSON.parse(await readFile(lockPath, 'utf8')).nonce).toBe(winner.payload.nonce)
+      await winner.release()
+      // No temp or tombstone file is left behind.
+      expect(await readdir(join(testDir, 'changes'))).toEqual([])
+    }
   })
 })

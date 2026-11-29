@@ -74,9 +74,14 @@ test('parseRefLines reads four-field git stdin lines', () => {
   assert.equal(parseRefLines(undefined).length, 0);
 });
 
-test('isSessionBranchPush is true for any session branch push, wip: or not', () => {
+test('isSessionBranchPush is true for session/*, t3/* and feature PR branch pushes', () => {
   assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/session/x', SHA1))), true);
   assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/session/x', SHA2, SHA1))), true);
+  assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/t3/feature', SHA2, SHA1))), true);
+  assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/feat/x', SHA2, SHA1))), true);
+  assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/fix/x', SHA2, SHA1))), true);
+  assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/refactor/x', SHA2, SHA1))), true);
+  assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/docs/x', SHA2, SHA1))), true);
 });
 
 test('isSessionBranchPush is false for dev, main, and empty input', () => {

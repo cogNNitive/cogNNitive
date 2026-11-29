@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
   parseKnowledge,
   serializeKnowledge,
-  mergeKnowledge,
   deriveElementSlugs,
   ElementsMap,
   validateTaxonomyHierarchy,
@@ -184,27 +183,6 @@ prop:: value
       slug: 'level-3',
     })
     expect(grandchild.parentSlug).toBe('level-3')
-  })
-
-  it('preserves headingDepth, parentElement, and parentSlug across AST merge', () => {
-    const disk = parseKnowledge(nestedDoc)
-    const memory = parseKnowledge(nestedDoc)
-
-    // Modify a field in memory
-    const memLayer = memory.elements.get('Layer')![0]
-    memLayer.fields.prompt = 'Updated prompt in memory'
-
-    const merged = mergeKnowledge(disk, memory)
-    const mergedLayer = merged.elements.get('Layer')![0]
-
-    expect(mergedLayer.fields.prompt).toBe('Updated prompt in memory')
-    expect(mergedLayer.headingDepth).toBe(3)
-    expect(mergedLayer.parentElement).toEqual({
-      concept: 'Scene',
-      name: 'Intro Scene',
-      slug: 'intro-scene',
-    })
-    expect(mergedLayer.parentSlug).toBe('intro-scene')
   })
 
   it('serializes nested child elements inline under their parent and omits empty top-level child concept section', () => {

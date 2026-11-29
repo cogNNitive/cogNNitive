@@ -195,11 +195,4 @@ describe('console citations and labels with pointer units', () => {
     const { resolveCitation } = await import('../src/console/citations.js')
     expect(resolveCitation(`${FILE}@/items/9`, 'sources', resolver)).toMatchObject({ error: 'UNKNOWN_ANCHOR' })
   })
-
-  it('unitLabel renders every kind', async () => {
-    const { unitLabel } = await import('../src/index.js')
-    expect(unitLabel({ kind: 'pointer', pointer: '/items/0' })).toBe('/items/0')
-    expect(unitLabel({ kind: 'row', id: '104' }, ['mrr_usd'])).toBe('104&mrr_usd')
-    expect(unitLabel({ kind: 'header', level: 2, text: 'A B', slug: 'a-b' })).toBe('##a-b')
-  })
 })

@@ -10,7 +10,6 @@
  * Categories skipped by documented rule:
  *   - binary files (a NUL byte in the content)
  *   - generated bundles (`*.bundle.js`), which are rebuilt from source
- *   - explicit allowlist entries, each carrying a reviewer note
  *
  * File selection is git-visible (tracked + nonignored untracked) so gitignored
  * local artifacts are not flagged. When git metadata is unavailable the guard
@@ -43,11 +42,6 @@ const FALLBACK_SKIP_DIRS = new Set([
   'coverage',
 ]);
 
-// Explicit exceptions. Every entry needs a reviewer note: an allowlist entry is
-// not a silent pass, it is a tracked and documented gap. Currently empty: the
-// iNNfo/USE_AI.md U+FFFD corruption was repaired, so its entry was removed.
-const DEFAULT_ALLOWLIST = new Set([]);
-
 /**
  * Classifies a file buffer.
  * @param {Buffer} buf
@@ -64,16 +58,15 @@ function checkTextBuffer(buf) {
 
 /**
  * @param {string[]} files - absolute candidate paths.
- * @param {{ repoRoot?: string, allowlist?: Set<string> }} [options]
+ * @param {{ repoRoot?: string }} [options]
  * @returns {{ file: string, reason: string }[]}
  */
 function scanForEncodingViolations(files, options = {}) {
   const repoRoot = options.repoRoot || REPO_ROOT;
-  const allowlist = options.allowlist || DEFAULT_ALLOWLIST;
   const violations = [];
   for (const file of files) {
     const rel = path.relative(repoRoot, file).replace(/\\/g, '/');
-    if (allowlist.has(rel) || GENERATED_RE.test(rel)) continue;
+    if (GENERATED_RE.test(rel)) continue;
     let buf;
     try {
       buf = fs.readFileSync(file);
@@ -142,6 +135,5 @@ module.exports = {
   checkTextBuffer,
   scanForEncodingViolations,
   discoverTextCandidates,
-  DEFAULT_ALLOWLIST,
   GENERATED_RE,
 };

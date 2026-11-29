@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// check-spec-version.mjs â€” Scan the repo for files referencing a given spec version.
+// check-spec-version.mjs — Scan the repo for files referencing a given spec version.
 //
 // Usage:
 //   node scripts/check-spec-version.mjs --version V_0-1-2
@@ -11,26 +11,19 @@
 //   node scripts/check-spec-version.mjs --inventory
 //   node scripts/check-spec-version.mjs --inventory --include-archives
 //   node scripts/check-spec-version.mjs --check-urls
-//   node scripts/check-spec-version.mjs --version V_0-1-2 --with-skills
-//   node scripts/check-spec-version.mjs --check-urls --with-skills ../actioNN/skills
 //
 // Modes:
-//   default         â€” Print all files referencing the given version
-//   --by-type       â€” Group results by category
-//   --check         â€” Exit code 1 if any references found (for CI/git hooks)
-//   --include-archives â€” Include archive/ and openspec/changes/archive/ in scan
-//   --inventory     â€” Print ALL spec versions found in the repo
+//   default         — Print all files referencing the given version
+//   --by-type       — Group results by category
+//   --check         — Exit code 1 if any references found (for CI/git hooks)
+//   --include-archives — Include archive/ and openspec/changes/archive/ in scan
+//   --inventory     — Print ALL spec versions found in the repo
 //   --check-urls    — Verify canonical raw.githubusercontent.com URLs point to existing files and fail on any legacy cogNNitive/iNNfo reference
-//   --with-skills [path] — Also scan a sibling skills tree (default: ../actioNN/skills,
-//                          ../../actioNN/skills). Lets the scan cover bundled skill
-//                          docs/templates that live in the cogNNitive/actioNN repo.
-//                          Silently skipped when the path does not exist (e.g. CI
-//                          checkouts that only contain iNNfo).
 
 import { readFileSync, existsSync } from 'node:fs'
 import { readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve, dirname, extname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import gitVisible from './lib/git-visible.js'
 
 const { collectGitVisible } = gitVisible
@@ -75,12 +68,13 @@ const FORMAT_VERSION_RE = /V_\d+-\d+-\d+/g
 // Canonical spec hosting moved to the public distribution host
 // (cogNNitive/cogNNitive-web) by the public-web-repository-split change.
 const GITHUB_RAW_URL_RE =
-  /https:\/\/raw\.githubusercontent\.com\/cogNNitive\/cogNNitive-web\/(?:main|v[\d.]+)\/iNNfo\/([^\s"')\]]+)/g
+  /https:\/\/raw\.githubusercontent\.com\/cogNNitive\/cogNNitive-web\/(?:main|v[\d.]+)\/iNNfo\/([^\s"'`)\]\\]+)/g
 
 // Any reference tying a canonical spec path to the private monorepo is legacy:
 // both the pre-rename `cogNNitive/iNNfo` slug and the `cogNNitive/cogNNitive`
 // spec base that the public-web-repository-split change moved off the monorepo.
-const LEGACY_SLUG_RE = /cogNNitive\/(?:cogNNitive|iNNfo)(?:\/(?:main|blob|raw|v[\d.]+))?\/iNNfo(?![\w-])/g
+const LEGACY_SLUG_RE =
+  /cogNNitive\/(?:cogNNitive|iNNfo)(?:\/(?:main|blob|raw|v[\d.]+))?\/iNNfo(?![\w-])/
 
 const ALLOWLISTED_EXACT_PATHS = new Set(['scripts/check-spec-version.mjs'])
 
@@ -96,7 +90,7 @@ const URL_CHECK_EXTENSIONS = new Set([
   '.html',
 ])
 
-// â”€â”€ File Collection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── File Collection ─────────────────────────────────────────────────
 
 function collectFiles(dir, includeArchives) {
   const files = []
@@ -122,13 +116,20 @@ function collectFiles(dir, includeArchives) {
   return files
 }
 
-// â”€â”€ Classification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Classification ──────────────────────────────────────────────────
 
 function classifyFile(relPath) {
-  const isFormatFile = relPath.endsWith('_FORMAT.md') || relPath.endsWith('_F.md') || relPath.endsWith('_NN.md')
+  const isFormatFile =
+    relPath.endsWith('_FORMAT.md') || relPath.endsWith('_F.md') || relPath.endsWith('_NN.md')
 
   if (relPath.startsWith('specs') && isFormatFile && !relPath.includes('/samples/')) {
-    if (relPath.includes('defiNNe') || relPath.includes('defiNNition') || relPath.includes('iNNfo_V') || relPath.includes('/FORMAT')) return 'spec'
+    if (
+      relPath.includes('defiNNe') ||
+      relPath.includes('defiNNition') ||
+      relPath.includes('iNNfo_V') ||
+      relPath.includes('/FORMAT')
+    )
+      return 'spec'
     return 'template'
   }
   if (relPath.includes('/samples/') && isFormatFile) return 'model'
@@ -149,11 +150,8 @@ function classifyFile(relPath) {
     return 'source'
   if (relPath.startsWith('docs') && relPath.endsWith('.md')) return 'doc'
   if (relPath.startsWith('.agents') && relPath.endsWith('.md')) return 'skill'
-  // Repo-local skills (`skills/`, since the actioNN consolidation) and the
-  // legacy sibling tree scanned via --with-skills (e.g. ../actioNN/skills/...).
   const normalized = relPath.replace(/\\/g, '/')
   if (normalized.startsWith('skills/') && relPath.endsWith('.md')) return 'skill'
-  if (normalized.includes('actioNN/skills/') && relPath.endsWith('.md')) return 'skill'
   // specs/CHANGELOG.md was removed by spec-versioning — root CHANGELOG.md is
   // now the only changelog.
   if (relPath === 'CHANGELOG.md') return 'doc'
@@ -169,7 +167,7 @@ function classifyFile(relPath) {
   return 'other'
 }
 
-// â”€â”€ Frontmatter Scanning â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Frontmatter Scanning ────────────────────────────────────────────
 
 function parseFrontmatterBlocks(content) {
   // Extract YAML frontmatter between --- markers
@@ -205,21 +203,21 @@ function extractVersionRefs(relPath, content) {
       if (urlVer) refs.push({ field: 'spec_url', value: urlVer[0], location: relPath })
     }
 
-    // parent block â€” name
+    // parent block — name
     const pn = fm.match(/^parent:\s*\n\s+name:\s*['"]?([^\s'"]+_V_\d+-\d+-\d+[^\s'"]*)['"]?\s*$/m)
     if (pn) {
       const parentVer = pn[1].match(/V_\d+-\d+-\d+/)
       if (parentVer) refs.push({ field: 'parent.name', value: parentVer[0], location: relPath })
     }
 
-    // parent block â€” url
+    // parent block — url
     const pu = fm.match(/^parent:\s*\n(?:\s+.*\n)*?\s+url:\s*['"](https?:\/\/[^'"]+)['"]\s*$/m)
     if (pu) {
       const urlVer = pu[1].match(/V_\d+-\d+-\d+/)
       if (urlVer) refs.push({ field: 'parent.url', value: urlVer[0], location: relPath })
     }
 
-    // parent_spec block â€” name
+    // parent_spec block — name
     const psn = fm.match(
       /^parent_spec:\s*\n\s+name:\s*['"]?([^\s'"]+_V_\d+-\d+-\d+[^\s'"]*)['"]?\s*$/m,
     )
@@ -229,7 +227,7 @@ function extractVersionRefs(relPath, content) {
         refs.push({ field: 'parent_spec.name', value: parentSpecVer[0], location: relPath })
     }
 
-    // parent_spec block â€” url
+    // parent_spec block — url
     const psu = fm.match(
       /^parent_spec:\s*\n(?:\s+.*\n)*?\s+url:\s*['"](https?:\/\/[^'"]+)['"]\s*$/m,
     )
@@ -242,7 +240,7 @@ function extractVersionRefs(relPath, content) {
   return refs
 }
 
-// â”€â”€ Version Matching â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Version Matching ────────────────────────────────────────────────
 
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -286,7 +284,6 @@ function collectRepoFiles(dir, includeArchives) {
         files.push(...collectRepoFiles(full, includeArchives))
       } else {
         if (full.endsWith('.bundle.js')) continue
-        if (rel === 'scripts/migrate-spec-urls.mjs') continue
         // Frozen write-once predecessors (permanent history, never migrated).
         if (rel === 'iNNfo/specs/defiNNe_V_0-1-0_NN.md') continue
         if (rel === 'iNNfo/specs/defiNNition_V_0-1-0_NN.md') continue
@@ -294,7 +291,6 @@ function collectRepoFiles(dir, includeArchives) {
         if (rel === 'iNNfo/specs/iNNfo_V_0-4-0_NN.md') continue
         // Generated mirror of the frozen specs (by-design embedded history).
         if (rel === 'iNNfo/packages/nn-core/src/schema/canonical-registry.ts') continue
-        if (rel === 'iNNfo/scripts/check-spec-version.mjs') continue
         if (gitVisible && !gitVisible.has(full.replace(/\\/g, '/'))) continue
         const ext = extname(entry)
         if (URL_CHECK_EXTENSIONS.has(ext)) {
@@ -313,18 +309,24 @@ function isUrlResolutionTarget(rel) {
   if (rel.startsWith('docs/') && !rel.endsWith('_NN.md')) return false
   if (rel.endsWith('.ts') || rel.endsWith('.vue')) return true
   if (rel.endsWith('_NN.md')) return true
-  // Repo-local skills (`skills/`, since the actioNN consolidation) and the
-  // legacy sibling tree scanned via --with-skills (`actioNN/skills/`).
   if (rel.startsWith('skills/') && rel.endsWith('.md')) return true
-  if (rel.includes('actioNN/skills/') && rel.endsWith('.md')) return true
   return false
 }
 
-function scanUrls(files) {
+// A spec URL resolves when it names an existing file, or a folder (FOLDER-mode
+// sample) that holds its `_NN.md` index.
+function specUrlTargetExists(innfoDir, repoPath) {
+  const localPath = join(innfoDir, ...repoPath.split('/'))
+  if (!existsSync(localPath)) return false
+  if (statSync(localPath).isFile()) return true
+  return existsSync(join(localPath, '_NN.md'))
+}
+
+export function scanUrls(files, { repoRoot = REPO_ROOT, innfoDir = INNFO_DIR } = {}) {
   const broken = []
 
   for (const filePath of files) {
-    const rel = relative(REPO_ROOT, filePath).replace(/\\/g, '/')
+    const rel = relative(repoRoot, filePath).replace(/\\/g, '/')
     if (!isUrlResolutionTarget(rel)) continue
 
     let content
@@ -343,15 +345,8 @@ function scanUrls(files) {
       if (match[0].includes('${') || match[0].includes('<') || match[0].includes('>')) continue
 
       const repoPath = match[1].replace(/\/+$/, '')
-      const localPath = join(INNFO_DIR, repoPath.replace(/\//g, '\\'))
-
-      if (!existsSync(localPath)) {
-        // For FOLDER-mode samples, the URL points to the directory _NN.md
-        // Check if at least the parent directory exists
-        const parentDir = dirname(localPath)
-        if (!existsSync(parentDir)) {
-          broken.push({ file: rel, url: match[0], missingPath: repoPath })
-        }
+      if (!specUrlTargetExists(innfoDir, repoPath)) {
+        broken.push({ file: rel, url: match[0], missingPath: repoPath })
       }
     }
   }
@@ -359,12 +354,12 @@ function scanUrls(files) {
   return broken
 }
 
-function scanStrictLegacy(files) {
+export function scanStrictLegacy(files, { repoRoot = REPO_ROOT } = {}) {
   const violations = []
   const warnings = []
 
   for (const filePath of files) {
-    const rel = relative(REPO_ROOT, filePath).replace(/\\/g, '/')
+    const rel = relative(repoRoot, filePath).replace(/\\/g, '/')
     let content
     try {
       content = readFileSync(filePath, 'utf-8')
@@ -406,7 +401,7 @@ function printUrlResults(broken) {
   }
 }
 
-// â”€â”€ Scan Logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Scan Logic ──────────────────────────────────────────────────────
 
 function categorizeByVersion(files) {
   const versionMap = new Map()
@@ -461,7 +456,7 @@ function scanForVersion(version, files) {
   return results
 }
 
-// â”€â”€ Output â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Output ──────────────────────────────────────────────────────────
 
 const CATEGORY_LABELS = {
   spec: '\u{1F4C4} Specs',
@@ -546,7 +541,7 @@ function printInventory(versionMap) {
   console.log(`  Total: ${sorted.length} unique spec versions across the repo.\n`)
 }
 
-// â”€â”€ CLI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── CLI ─────────────────────────────────────────────────────────────
 
 function parseArgs() {
   const args = process.argv.slice(2)
@@ -556,7 +551,6 @@ function parseArgs() {
   let inventory = false
   let includeArchives = false
   let checkUrls = false
-  let withSkills = null // null = off, true = auto-detect, string = explicit path
 
   for (let i = 0; i < args.length; i++) {
     switch (args[i]) {
@@ -578,78 +572,17 @@ function parseArgs() {
       case '--check-urls':
         checkUrls = true
         break
-      case '--with-skills': {
-        const next = args[i + 1]
-        if (next && !next.startsWith('--')) {
-          withSkills = next
-          i++
-        } else {
-          withSkills = true
-        }
-        break
-      }
     }
   }
-  return { version, byType, checkMode, inventory, includeArchives, checkUrls, withSkills }
-}
-
-// â”€â”€ Sibling skills tree (cogNNitive/actioNN) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-const DEFAULT_SKILL_DIRS = ['../actioNN/skills', '../../actioNN/skills']
-
-// Resolve the sibling skills directory. `spec` is `true` (auto-detect the known
-// relative locations) or an explicit path. Returns an absolute path or null.
-function resolveSkillsDir(spec) {
-  const candidates = spec === true ? DEFAULT_SKILL_DIRS : [spec]
-  for (const c of candidates) {
-    const abs = resolve(ROOT, c)
-    if (existsSync(abs) && statSync(abs).isDirectory()) return abs
-  }
-  return null
-}
-
-// Recursively collect .md files under a skills directory (skips .git etc).
-function collectSkillFiles(dir) {
-  const files = []
-  try {
-    for (const entry of readdirSync(dir)) {
-      if (ACTIVE_IGNORE.has(entry)) continue
-      const full = join(dir, entry)
-      const st = statSync(full)
-      if (st.isDirectory()) files.push(...collectSkillFiles(full))
-      else if (entry.endsWith('.md')) files.push(full)
-    }
-  } catch {
-    /* unreadable */
-  }
-  return files
+  return { version, byType, checkMode, inventory, includeArchives, checkUrls }
 }
 
 function main() {
-  const { version, byType, checkMode, inventory, includeArchives, checkUrls, withSkills } =
-    parseArgs()
+  const { version, byType, checkMode, inventory, includeArchives, checkUrls } = parseArgs()
 
   const allFiles = collectFiles(ROOT, includeArchives).filter(
     (f) => f.endsWith('.md') || f.endsWith('.ts') || f.endsWith('.tsx') || f.endsWith('.vue'),
   )
-
-  if (withSkills) {
-    const skillsDir = resolveSkillsDir(withSkills)
-    if (skillsDir) {
-      const skillFiles = collectSkillFiles(skillsDir)
-      allFiles.push(...skillFiles)
-      console.log(
-        `  [+] Also scanning ${skillFiles.length} skill file(s) under ${relative(ROOT, skillsDir)}\n`,
-      )
-    } else if (withSkills !== true) {
-      console.error(`  [!] --with-skills path not found: ${withSkills}`)
-      process.exit(1)
-    } else {
-      console.log(
-        '  [i] --with-skills: no sibling actioNN/skills tree found, scanning iNNfo only\n',
-      )
-    }
-  }
 
   if (checkUrls) {
     console.log(`\n  Checking spec URLs & legacy references across repository (${REPO_ROOT})...\n`)
@@ -707,4 +640,4 @@ function main() {
   }
 }
 
-main()
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main()

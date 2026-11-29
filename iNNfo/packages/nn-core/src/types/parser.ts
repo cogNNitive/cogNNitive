@@ -207,16 +207,13 @@ export interface SpecFrontmatter {
    * Level-2 only. Names + URLs of peer templates whose Concept / Field /
    * Marker / Matrix Definitions are composed into this template's effective
    * schema **additively** (see iNNfo "Level 2 Template Structure"). Distinct
-   * from `parent_spec` (the vertical conformance chain) and from the inert
-   * `specializes` field. Bare-string entries are tolerated on read and
+   * from `parent_spec` (the vertical conformance chain). Bare-string entries are tolerated on read and
    * normalized to `{ name, url: '' }`.
    */
   includes?: IncludedBlueprintRef[]
   procedures?: TemplateProcedure[]
   skills?: TemplateSkill[]
   alias?: AliasMap
-  /** Reserved, inert. Named base template for future structural inheritance. */
-  specializes?: string
   title?: string
   description?: string
   author?: string
@@ -228,12 +225,8 @@ export interface SpecFrontmatter {
   knowledge_version?: string
   blueprint_version?: string
   blueprint_name?: string
-  knowledge_dir?: string
-  blueprints_dir?: string
   mode?: string
   template?: string | Record<string, unknown>
-  last_saved?: string
-  last_updated?: string
   [key: string]: unknown
 }
 

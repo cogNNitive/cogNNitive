@@ -144,20 +144,11 @@ function assertBlueprintCompatibility(blueprintName, srcPath) {
 const DEFAULT_MANIFEST_URL = 'https://cognnitive.com/use/manifest.md'
 const FALLBACK_MANIFEST_URL =
   'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/docs/use/manifest.md'
-// Repos retired from distribution: pins pointing here 404 on codeload/raw.
-// The fix is re-bootstrap from the canonical manifest, never `update`.
-const RETIRED_SKILL_REPOS = ['cogNNitive/cogNNitive']
-const RETIRED_REPO_NOTICE =
-  'Your install points at the retired repo cogNNitive/cogNNitive (404). ' +
-  'Back up ~/.agents/bootstrap-state.json and ~/.agents/skills/, then re-bootstrap: ' +
-  'tell your agent "I want to use https://cognnitive.com/use". ' +
-  'Do NOT downgrade to older public pins — they lack skills-manager.js.'
 const DEFAULT_SKILLS_DIR = path.join(os.homedir(), '.agents', 'skills')
 const DEFAULT_BLUEPRINTS_DIR = path.join(os.homedir(), '.agents', 'bluepriNNts')
 const DEFAULT_MCP_DIR = path.join(os.homedir(), '.agents', 'mcp')
 const DEFAULT_CONSOLE_DIR = path.join(os.homedir(), '.agents', 'console')
 const DEFAULT_STATE_FILE = path.join(os.homedir(), '.agents', 'bootstrap-state.json')
-const LEGACY_STATE_FILE = path.join(os.homedir(), '.agents', 'skills-state.json')
 
 /**
  * Returns active manifest URL, respecting SM_MANIFEST_URL environment override.
@@ -219,97 +210,35 @@ function emptyState() {
 }
 
 /**
- * Migrates a pre-cutover `innfo-mcp` state entry and installed bundle to `nn-mcp`
- * (design D10). Kept permanently: it is small and idempotent, and without it an
- * installed skills-manager could register `nn-mcp` beside the stale `innfo-mcp`
- * entry, ending up with two MCP servers. Running it twice changes nothing.
- *
- * @param {object} state
- * @param {string} [mcpDir] when set, the legacy bundle file is renamed/deleted too
- * @returns {boolean} true when anything changed
- */
-function migrateLegacyMcpState(state, mcpDir) {
-  let changed = false
-
-  if (state && state.mcp && state.mcp['innfo-mcp']) {
-    if (!state.mcp['nn-mcp']) {
-      state.mcp['nn-mcp'] = state.mcp['innfo-mcp']
-    }
-    delete state.mcp['innfo-mcp']
-    changed = true
-  }
-
-  if (mcpDir) {
-    const legacyBundle = path.join(mcpDir, 'innfo-mcp.bundle.js')
-    const newBundle = path.join(mcpDir, 'nn-mcp.bundle.js')
-    if (fs.existsSync(legacyBundle)) {
-      try {
-        if (!fs.existsSync(newBundle)) {
-          fs.renameSync(legacyBundle, newBundle)
-        } else {
-          fs.rmSync(legacyBundle, { force: true })
-        }
-        changed = true
-      } catch (_) {
-        // best-effort: a locked legacy bundle must not break install/update
-      }
-    }
-  }
-
-  return changed
-}
-
-/**
- * Loads the current machine skill state from JSON file, supporting legacy migrations.
+ * Loads the machine skill state. A missing file is an empty state. An
+ * unparseable file is copied to `<file>.corrupt-<timestamp>` and the command
+ * fails, so the next save can never overwrite the user's pins.
  * @param {string} file
  * @returns {{ manifest: string, skills: Record<string, any>, blueprints: Record<string, any>, mcp: Record<string, any>, console: Record<string, any>, projections: Record<string, any>, cli: Record<string, any> }}
  */
 function loadState(file) {
-  if (fs.existsSync(file)) {
-    try {
-      const raw = fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '')
-      const data = JSON.parse(raw)
-      const state = {
-        manifest: data.manifest || getManifestUrl(),
-        skills: data.skills || {},
-        blueprints: data.blueprints || {},
-        mcp: data.mcp || {},
-        console: data.console || {},
-        projections: data.projections || {},
-        cli: data.cli || {},
-      }
-      migrateLegacyMcpState(state)
-      return state
-    } catch (err) {
-      return emptyState()
-    }
+  if (!fs.existsSync(file)) return emptyState()
+  const raw = fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '')
+  let data
+  try {
+    data = JSON.parse(raw)
+  } catch (err) {
+    const copy = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`
+    fs.copyFileSync(file, copy)
+    throw new Error(
+      `State file ${file} is not valid JSON (${err.message}). A copy was saved to ${copy}. ` +
+        'Fix or delete the state file, then run the command again.',
+    )
   }
-
-  // Legacy fallback migration: check sibling skills-state.json or LEGACY_STATE_FILE
-  const siblingLegacy = path.join(path.dirname(file), 'skills-state.json')
-  const legacyFileToUse = fs.existsSync(siblingLegacy) ? siblingLegacy : LEGACY_STATE_FILE
-
-  if (fs.existsSync(legacyFileToUse)) {
-    try {
-      const legacyRaw = fs.readFileSync(legacyFileToUse, 'utf-8').replace(/^\uFEFF/, '')
-      const legacyData = JSON.parse(legacyRaw)
-      const state = {
-        manifest: legacyData.manifest || getManifestUrl(),
-        skills: legacyData.skills || {},
-        blueprints: {},
-        mcp: {},
-        console: {},
-        projections: {},
-        cli: {},
-      }
-      saveState(file, state)
-      return state
-    } catch (err) {
-      return emptyState()
-    }
+  return {
+    manifest: data.manifest || getManifestUrl(),
+    skills: data.skills || {},
+    blueprints: data.blueprints || {},
+    mcp: data.mcp || {},
+    console: data.console || {},
+    projections: data.projections || {},
+    cli: data.cli || {},
   }
-
-  return emptyState()
 }
 
 /**
@@ -320,40 +249,6 @@ function loadState(file) {
  */
 function saveState(file, state) {
   saveJsonAtomic(file, state, 2)
-}
-
-/**
- * Returns true when a manifest pin targets a retired distribution repo.
- * @param {{ repo?: string }} item
- * @returns {boolean}
- */
-function isRetiredPin(item) {
-  return !!item && RETIRED_SKILL_REPOS.includes(item.repo)
-}
-
-/**
- * Warns when the active manifest still pins the retired repo, so the user
- * gets migration instructions instead of a raw 404 from codeload.
- * @param {Array<object>} pins
- * @returns {void}
- */
-function warnOnRetiredPins(pins) {
-  if ((pins || []).some(isRetiredPin)) {
-    console.log(`\nNOTICE (retired repo): ${RETIRED_REPO_NOTICE}\n`)
-  }
-}
-
-/**
- * Rewrites a raw codeload/raw 404 on a retired repo into the migration notice.
- * @param {object} item
- * @param {Error} err
- * @returns {Error}
- */
-function withRetiredHint(item, err) {
-  if (isRetiredPin(item) && /status:\s*404|Failed to (fetch|download).*404/.test(err.message)) {
-    return new Error(`${err.message}\n${RETIRED_REPO_NOTICE}`)
-  }
-  return err
 }
 
 // ---------------------------------------------------------------------------
@@ -443,11 +338,7 @@ async function fetchRepoCommitTarball(item) {
     const safe = key.replace(/[^a-zA-Z0-9@._-]/g, '_')
     const tarball = path.join(dir, `${safe}.tar.gz`)
     const url = `https://codeload.github.com/${item.repo}/tar.gz/${item.commit}`
-    try {
-      await downloadFile(url, tarball)
-    } catch (err) {
-      throw withRetiredHint(item, err)
-    }
+    await downloadFile(url, tarball)
     return tarball
   })()
 
@@ -1057,7 +948,6 @@ async function collectBlueprintVerdicts(blueprintsDir, names) {
 async function cmdStatus(args) {
   const manifestRaw = await fetchManifestString()
   const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw)
-  warnOnRetiredPins([...skills, ...blueprints])
   const state = loadState(args.stateFile)
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
 
@@ -1306,7 +1196,6 @@ async function cmdInstall(args) {
   const state = loadState(args.stateFile)
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
-  migrateLegacyMcpState(state, mcpDir)
 
   const toInstallSkills = skills.filter(
     (skill) => !fs.existsSync(path.join(args.skillsDir, skill.name)),
@@ -1942,7 +1831,6 @@ async function cmdUpdate(args) {
   const state = loadState(args.stateFile)
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
-  migrateLegacyMcpState(state, mcpDir)
 
   // Provenance for every blueprint on disk, computed once. `update` reads it
   // instead of a catalog (S5); the network is touched only for units that carry a
@@ -2325,7 +2213,7 @@ async function cmdSync(args) {
  * Executes complete, deterministic bootstrap:
  * 1. Installs/updates all manifest skills
  * 2. Installs/updates all manifest templates (all 10 Level 2 templates)
- * 3. Downloads all MCP bundles (e.g. innfo-mcp) and their imported chunks
+ * 3. Downloads all MCP bundles (e.g. nn-mcp) and their imported chunks
  * 4. Registers MCP server in the target agent's config (OpenCode, Claude, Antigravity, or auto)
  * 5. Saves state file cleanly without BOM
  * 6. Displays clean summary with available workflows
@@ -2353,7 +2241,6 @@ async function cmdBootstrap(args) {
 
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
-  migrateLegacyMcpState(state, mcpDir)
   fs.mkdirSync(args.skillsDir, { recursive: true })
   fs.mkdirSync(args.blueprintsDir, { recursive: true })
   fs.mkdirSync(mcpDir, { recursive: true })
@@ -2770,7 +2657,6 @@ module.exports = {
   DEFAULT_MCP_DIR,
   DEFAULT_CONSOLE_DIR,
   DEFAULT_STATE_FILE,
-  LEGACY_STATE_FILE,
   getManifestUrl,
   statusRef,
   requestFor,
@@ -2781,7 +2667,6 @@ module.exports = {
   emptyState,
   loadState,
   saveState,
-  migrateLegacyMcpState,
   runTar,
   extractTarball,
   findRepoRoot,
@@ -2823,8 +2708,4 @@ module.exports = {
   cmdUpdate,
   cmdSync,
   cmdBootstrap,
-  RETIRED_SKILL_REPOS,
-  RETIRED_REPO_NOTICE,
-  isRetiredPin,
-  withRetiredHint,
 }

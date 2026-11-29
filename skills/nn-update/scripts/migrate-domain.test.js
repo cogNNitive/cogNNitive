@@ -190,6 +190,73 @@ async function runTests() {
       )
     }
 
+    // 2b. A new domain directory inside the old one is refused before anything is written
+    {
+      const legacyDir = path.join(tmpRoot, 'nested-legacy-domain')
+      fs.mkdirSync(legacyDir, { recursive: true })
+      populateLegacyDomain(legacyDir)
+      const before = fs.readdirSync(legacyDir).sort()
+      for (const target of [path.join(legacyDir, 'new-domain'), legacyDir]) {
+        const res = spawnSync(
+          process.execPath,
+          [
+            MIGRATE_CLI,
+            '--domain-dir',
+            legacyDir,
+            '--import-as-source',
+            '--new-domain-dir',
+            target,
+          ],
+          { encoding: 'utf-8', timeout: 30000 },
+        )
+        assert.notStrictEqual(res.status, 0, `a target inside the old domain is refused: ${target}`)
+        assert.ok(/inside the old domain/.test(res.stderr), `names the reason, got: ${res.stderr}`)
+      }
+      assert.deepStrictEqual(
+        fs.readdirSync(legacyDir).sort(),
+        before,
+        'the old domain is untouched',
+      )
+      console.log('✔ --import-as-source refuses a new domain directory inside the old one')
+    }
+
+    // 2c. The import copies every file except .git and node_modules, byte-identically
+    {
+      const legacyDir = path.join(tmpRoot, 'full-copy-domain')
+      const newDomainDir = path.join(tmpRoot, 'full-copy-target')
+      fs.mkdirSync(legacyDir, { recursive: true })
+      populateLegacyDomain(legacyDir)
+      for (const rel of [
+        'dist/out.js',
+        'coverage/lcov.info',
+        'backups/old_NN.md',
+        '.git/HEAD',
+        'node_modules/x/index.js',
+      ]) {
+        fs.mkdirSync(path.dirname(path.join(legacyDir, rel)), { recursive: true })
+        fs.writeFileSync(path.join(legacyDir, rel), `${rel}\n`, 'utf-8')
+      }
+      const res = runCli([
+        '--domain-dir',
+        legacyDir,
+        '--import-as-source',
+        '--new-domain-dir',
+        newDomainDir,
+      ])
+      assert.strictEqual(res.status, 0, res.stderr)
+      const imported = path.join(newDomainDir, 'sources', 'import', 'full-copy-domain')
+      for (const rel of ['dist/out.js', 'coverage/lcov.info', 'backups/old_NN.md']) {
+        assert.strictEqual(
+          sha256File(path.join(imported, rel)),
+          sha256File(path.join(legacyDir, rel)),
+          `${rel} is copied byte-identically`,
+        )
+      }
+      assert.ok(!fs.existsSync(path.join(imported, '.git')), '.git is not copied')
+      assert.ok(!fs.existsSync(path.join(imported, 'node_modules')), 'node_modules is not copied')
+      console.log('✔ --import-as-source copies everything except .git and node_modules')
+    }
+
     // 3. freezeDomainSlugs scans and freezes unfrozen Level-3 models
     {
       const freezeDir = path.join(tmpRoot, 'domain-freeze')

@@ -244,10 +244,15 @@ blueprints:
       assert.ok(name in catalog.blueprints, `catalog.json must contain Core blueprint ${name}`)
     }
     assert.ok(!('frozen' in catalog), 'the retired frozen partition is gone')
+    const workspaceSpec = fs.readFileSync(
+      path.join(__dirname, '..', 'iNNfo', 'specs', 'bluepriNNts', 'workspace', 'spec_NN.md'),
+      'utf8',
+    )
+    const workspaceVersion = /^blueprint_version:\s*"?([^"\s]+)"?/m.exec(workspaceSpec)?.[1]
     assert.strictEqual(
       catalog.blueprints.workspace?.adopted,
-      'V_0-12-0',
-      'workspace is an ordinary entry',
+      workspaceVersion,
+      'workspace is an ordinary entry adopting its spec version',
     )
     console.log('✔ catalog.json carries tier/access/when_to_use/release_tag/embedded_skills')
   }

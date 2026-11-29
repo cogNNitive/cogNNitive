@@ -55,12 +55,9 @@ testing:
   gates:
     deterministic: 'node scripts/verify.js [--release]'
     integrity: 'npm run check:integrity'
-    node_engine: '^22.22.2 || ^24.15.0 || >=26 (engine-strict=true in .npmrc)'
+    node_engine: '^22.23.4 || ^24.22.1 || >=26.12.1 (engine-strict=true in .npmrc)'
 
 rules:
-  proposal:
-    - Describe the problem clearly across the affected cogNNitive ecosystem modules.
-    - Reference specific skills in actioNN, packages in iNNfo, or specifications affected.
   specs:
     - Use Given/When/Then for behavioral scenarios where applicable.
     - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY).
@@ -71,10 +68,3 @@ rules:
     - Do not save delta specs with a UTF-8 BOM; it hides every "##" header from the
       parser and the whole change reports "No delta sections found".
     - Detail exact schema changes or skill triggers.
-  design:
-    - Document data structures, API/MCP contracts, and skill frontmatter diffs.
-    - Specify architecture seams, imports/exports, and package boundaries.
-  tasks:
-    - Group tasks by component/module with strict dependency ordering.
-    - Include TDD test-first steps before implementation tasks.
-    - Include lint, typecheck, format, and test verification tasks at each step.

@@ -142,13 +142,32 @@ async function run() {
       assert.strictEqual(cli(['--src', root, '--scan']).status, 0);
       assert.ok(fs.existsSync(path.join(root, 'sources/import/old.md_sidecar_NN.md')));
 
-      const res = cli(['--src', root, '--unlink', 'sources/import/old.md']);
+      const dry = cli(['--src', root, '--unlink', 'sources/import/old.md']);
+      assert.strictEqual(dry.status, 0, dry.stderr + dry.stdout);
+      assert.ok(fs.existsSync(path.join(root, 'sources/import/old.md')), 'without --yes nothing is deleted');
+
+      const res = cli(['--src', root, '--unlink', 'sources/import/old.md', '--yes']);
       assert.strictEqual(res.status, 0, res.stderr + res.stdout);
       assert.ok(!fs.existsSync(path.join(root, 'sources/import/old.md')), 'raw file removed');
       assert.ok(!fs.existsSync(path.join(root, 'sources/import/old.md_sidecar_NN.md')), 'its sidecar is removed with it');
       assert.ok(fs.existsSync(path.join(root, 'sources/import/keep.md')), 'other sources untouched');
       assert.ok(fs.existsSync(path.join(root, 'sources/import/keep.md_sidecar_NN.md')), 'other sidecars untouched');
       assert.ok(!/Orphaned sidecar/.test(res.stdout + res.stderr), 'no orphaned sidecar is reported afterwards');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await it('retired option aliases are unknown options and change nothing', () => {
+    const root = tmp();
+    try {
+      put(root, 'sources/import/a.md', '# A\n');
+      for (const flag of ['--impact', '--impact-check', '--inPlace', '--inplace', '--promote-conversation', '--purge', '--remove-source', '--slice']) {
+        const res = spawnSync(process.execPath, [INDEX, flag, 'sources/import/a.md'], { encoding: 'utf8', cwd: root });
+        assert.strictEqual(res.status, 1, `${flag}: ${res.stderr}${res.stdout}`);
+        assert.ok(res.stderr.includes(`unknown option(s): ${flag}`), `${flag}: ${res.stderr}`);
+      }
+      assert.ok(fs.existsSync(path.join(root, 'sources/import/a.md')));
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

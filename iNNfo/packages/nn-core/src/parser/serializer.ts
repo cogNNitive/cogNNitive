@@ -124,20 +124,22 @@ const CONSTRUCTED_FRONTMATTER_KEYS = new Set([
   'workspace_id',
   'level',
   'parent_spec',
-  'parent',
   'knowledge_version',
   'blueprint_version',
   'blueprint_name',
-  'knowledge_dir',
-  'blueprints_dir',
   'title',
-  'mode',
-  'template',
-  'last_saved',
-  'last_updated',
   'matrices',
   'concepts',
 ])
+
+/**
+ * Quote a constructed-frontmatter scalar. A JSON string literal is a valid YAML
+ * double-quoted scalar, so quotes, backslashes and newlines in the value are
+ * escaped instead of breaking the YAML (or smuggling in another key).
+ */
+function q(value: unknown): string {
+  return JSON.stringify(String(value))
+}
 
 export function serializeKnowledge(model: ParsedKnowledge): string {
   const lines: string[] = []
@@ -151,52 +153,29 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
     if (fm.level !== 3 || fm.spec_version) {
       // Fallback only reached for a non-level-3 doc that somehow lacks an
       // explicit spec_version; track the adopted L1 (iNNfo_V_0-5-0), not superseded.
-      lines.push(`spec_version: "${fm.spec_version || 'V_0-5-0'}"`)
+      lines.push(`spec_version: ${q(fm.spec_version || 'V_0-5-0')}`)
     }
     if (fm.spec_url) {
-      lines.push(`spec_url: "${fm.spec_url}"`)
+      lines.push(`spec_url: ${q(fm.spec_url)}`)
     }
     if (fm.knowledge_slug) {
-      lines.push(`knowledge_slug: "${fm.knowledge_slug}"`)
+      lines.push(`knowledge_slug: ${q(fm.knowledge_slug)}`)
     }
     if (fm.workspace_id) {
-      lines.push(`workspace_id: "${fm.workspace_id}"`)
+      lines.push(`workspace_id: ${q(fm.workspace_id)}`)
     }
     if (fm.level !== undefined) lines.push(`level: ${fm.level}`)
     if (fm.parent_spec) {
       lines.push('parent_spec:')
-      lines.push(`  name: "${fm.parent_spec.name}"`)
-      lines.push(`  url: "${fm.parent_spec.url}"`)
-    } else if (fm.parent !== undefined) {
-      const val = fm.parent
-      if (typeof val === 'string') {
-        lines.push(`parent: "${val}"`)
-      } else {
-        lines.push(yamlStringify({ parent: val }).trim())
-      }
+      lines.push(`  name: ${q(fm.parent_spec.name)}`)
+      lines.push(`  url: ${q(fm.parent_spec.url)}`)
     }
     if (fm.knowledge_version) {
-      lines.push(`knowledge_version: "${fm.knowledge_version}"`)
+      lines.push(`knowledge_version: ${q(fm.knowledge_version)}`)
     }
-    if (fm.blueprint_version) lines.push(`blueprint_version: "${fm.blueprint_version}"`)
-    if (fm.blueprint_name) lines.push(`blueprint_name: "${fm.blueprint_name}"`)
-    if (fm.knowledge_dir) lines.push(`knowledge_dir: "${fm.knowledge_dir}"`)
-    if (fm.blueprints_dir) lines.push(`blueprints_dir: "${fm.blueprints_dir}"`)
-    if (fm.title) lines.push(`title: "${fm.title}"`)
-    if (fm.mode) lines.push(`mode: "${fm.mode}"`)
-    if (fm.template !== undefined) {
-      const val = fm.template
-      lines.push(yamlStringify({ template: val }).trim())
-    }
-    // `parent` is already emitted above, in the `else if` paired with
-    // `parent_spec`. A second unconditional emit here produced a duplicate
-    // `parent:` key (invalid YAML) whenever the frontmatter carried `parent`.
-    if (fm.last_saved !== undefined) {
-      lines.push(`last_saved: "${fm.last_saved}"`)
-    }
-    if (fm.last_updated !== undefined) {
-      lines.push(`last_updated: "${fm.last_updated}"`)
-    }
+    if (fm.blueprint_version) lines.push(`blueprint_version: ${q(fm.blueprint_version)}`)
+    if (fm.blueprint_name) lines.push(`blueprint_name: ${q(fm.blueprint_name)}`)
+    if (fm.title) lines.push(`title: ${q(fm.title)}`)
 
     // Matrix declarations
     const matrices = fm.matrices as
@@ -217,20 +196,20 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
     if (matrices && matrices.length > 0) {
       lines.push('matrices:')
       for (const m of matrices) {
-        lines.push(`  - name: "${m.name}"`)
-        if (m.slug) lines.push(`    slug: "${m.slug}"`)
-        lines.push(`    source: "${m.source}"`)
-        lines.push(`    target: "${m.target}"`)
+        lines.push(`  - name: ${q(m.name)}`)
+        if (m.slug) lines.push(`    slug: ${q(m.slug)}`)
+        lines.push(`    source: ${q(m.source)}`)
+        lines.push(`    target: ${q(m.target)}`)
         if (m.values && m.values.length > 0) {
-          lines.push(`    values: [${m.values.join(', ')}]`)
+          lines.push(`    values: [${m.values.map(q).join(', ')}]`)
         } else if (m.params) {
-          lines.push(`    params: "${m.params}"`)
+          lines.push(`    params: ${q(m.params)}`)
         }
-        if (m.widgetType) lines.push(`    widget: "${m.widgetType}"`)
-        if (m.description) lines.push(`    description: "${m.description}"`)
-        if (m.label) lines.push(`    label: "${m.label}"`)
-        if (m.min_color) lines.push(`    min_color: "${m.min_color}"`)
-        if (m.max_color) lines.push(`    max_color: "${m.max_color}"`)
+        if (m.widgetType) lines.push(`    widget: ${q(m.widgetType)}`)
+        if (m.description) lines.push(`    description: ${q(m.description)}`)
+        if (m.label) lines.push(`    label: ${q(m.label)}`)
+        if (m.min_color) lines.push(`    min_color: ${q(m.min_color)}`)
+        if (m.max_color) lines.push(`    max_color: ${q(m.max_color)}`)
       }
     }
 
@@ -238,11 +217,11 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
     if (fm.concepts && fm.concepts.length > 0) {
       lines.push('concepts:')
       for (const c of fm.concepts) {
-        lines.push(`  - name: "${c.name}"`)
-        if (c.slug) lines.push(`    slug: "${c.slug}"`)
-        if (c.icon) lines.push(`    icon: "${c.icon}"`)
-        if (c.type) lines.push(`    type: "${c.type}"`)
-        if (c.color) lines.push(`    color: "${c.color}"`)
+        lines.push(`  - name: ${q(c.name)}`)
+        if (c.slug) lines.push(`    slug: ${q(c.slug)}`)
+        if (c.icon) lines.push(`    icon: ${q(c.icon)}`)
+        if (c.type) lines.push(`    type: ${q(c.type)}`)
+        if (c.color) lines.push(`    color: ${q(c.color)}`)
         if (c.weight !== undefined) lines.push(`    weight: ${c.weight}`)
       }
     }
@@ -323,12 +302,7 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
       for (const leading of node.rawLeading) lines.push(leading)
     }
     for (const [k, v] of Object.entries(node.fields)) {
-      // A citation field with a repeated pointer is rewritten (dropping
-      // its raw text, deliberately); anything else keeps the author's
-      // exact source text.
-      const value = v
-      const raw = value === v ? node.rawFields?.[k] : undefined
-      lines.push(`${k}:: ${serializePropertyValue(value, raw)}`)
+      lines.push(`${k}:: ${serializePropertyValue(v, node.rawFields?.[k])}`)
     }
     if (node.description) {
       if (node.descriptionBlankLine) lines.push('')

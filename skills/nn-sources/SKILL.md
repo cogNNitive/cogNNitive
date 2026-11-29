@@ -410,7 +410,7 @@ When the user pastes a URL in chat and wants it ingested:
    ```bash
    node scripts/index.js --import-url "<url>" --scan --src "<project-dir>"
    ```
-   `--import-url` downloads the resource (content type decides the extension, from the response's `Content-Type` header or the URL as fallback) and saves it under `sources/import/` as a write-once, UTC-suffixed family member (a repeat download of identical bytes is reported as already imported and writes nothing). Chained with `--scan`, it immediately cognitivizes it in place, recording `origin_uri`/`retrieved_at` (and, for HTML pages, best-effort `title`/`description`/`author` scraped from `<title>`, Open Graph tags, meta tags, and JSON-LD) in the sidecar frontmatter.
+   `--import-url` downloads the resource (content type decides the extension, from the response's `Content-Type` header or the URL as fallback) and saves it under `sources/import/` as a write-once, UTC-suffixed family member (a repeat download of identical bytes is reported as already imported and writes nothing). Chained with `--scan`, it immediately cognitivizes it in place, recording `origin_uri`/`retrieved_at` (and, for HTML pages, best-effort `title`/`description`/`author` scraped from `<title>`, Open Graph tags, meta tags, and JSON-LD) in the sidecar frontmatter. Only `http`/`https` URLs are fetched; link-local (`169.254.0.0/16`, `fe80::/10`) and cloud metadata hosts are refused, the download times out after 30 s, and a body over 50 MB is refused (declared or streamed).
 3. Confirm to the user that the file landed in `sources/import/`, then continue with the normal scan/cognitivize flow.
 4. Downloaded PDFs go through the same existing `.pdf` handling as a manually dropped PDF (pdf-parse, on-demand install); if pdf-parse's own `info.Title`/`info.Author` are available, they populate the same optional sidecar frontmatter keys.
 
@@ -516,18 +516,20 @@ node scripts/extract.js "<file>"
 
 Prints only the extracted plain text to stdout (no frontmatter, no heading noise). The format is detected from the file extension (or forced with `--format pdf|docx|xlsx|doc|txt|md|csv|json|html`). The script lives inside the skill folder, so `pdf-parse`/`mammoth`/`xlsx` resolve against the skill's own `node_modules` — no `NODE_PATH` needed.
 
-#### 2h. Atomic Source Unlink & Purge Protocol (`--unlink`)
+#### 2h. Source Unlink (`--unlink`)
 
 When a user requests to remove, delete, or unlink a source completely from the workspace:
-1. **Consent Gate**: Never delete files unilaterally. List the full cascade of files (matching raw files under `sources/`, each with its co-located sidecar, and cached assets under `assets/`) and request confirmation: `[a] (Recommended) Confirm purge | [x] Cancel`. The command itself deletes immediately, so the consent must be obtained first. To retire only superseded members of a write-once family, prefer the consent-gated `--gc` (§2a-bis).
-2. **Deterministic Purge Execution**:
+1. **Name one source exactly.** The target is either the exact workspace-relative path of a raw file under `sources/import/` or `sources/conversations/`, or a source id (a basename such as `report.pdf`, or a family key such as `report`) that matches exactly one family. Nothing is matched by substring. An empty, unknown or ambiguous target is refused with a message and deletes nothing (an ambiguous id lists the candidate paths). Directories are never removed.
+2. **Dry run, then consent.** Without `--yes` the command only lists what it would delete:
    ```bash
-   node scripts/index.js --unlink "<path-or-stem>" --src "<workspace-dir>"
+   node scripts/index.js --unlink "<path-or-id>" --src "<workspace-dir>"
    ```
-3. **Automated Cascade Cleanup**:
-   - Removes the matching raw source file(s) under `sources/` together with each file's co-located sidecar, so no orphaned sidecar is left behind.
-   - Removes matching assets in `assets/` (by stem or slug).
-   - Re-scans and recomputes the projection in memory, so a dangling reference is reported, never cached.
+   Show that list and request confirmation: `[a] (Recommended) Confirm unlink | [x] Cancel`. To retire only superseded members of a write-once family, prefer the consent-gated `--gc` (§2a-bis).
+3. **Delete on confirmation:**
+   ```bash
+   node scripts/index.js --unlink "<path-or-id>" --src "<workspace-dir>" --yes
+   ```
+   It removes the raw file, the other members of its write-once family (same folder, key and extension, e.g. `<key>_<YYYYMMDDTHHmmssZ>.<ext>`), and each member's co-located sidecar, so no orphaned sidecar is left behind. Nothing under `assets/` is touched.
 
 #### 2i. Replacing a Domain Created with the Retired Layout
 
@@ -584,23 +586,6 @@ Select the citation and export format for the deliverable:
   [i] No sources — clean text without citations or lineage markers
   [x] Cancel
 ```
-
----
-
-#### 3c. Scored Source-to-Element Matching + Review Queue
-
-When normalized sources must be mapped to Level 3 model elements (as the change `evidence`), score deterministically first and spend LLM attention on doubtful pairs only:
-
-1. **Score outside the hot loop**: run `scorePairs(sources, elements, { threshold })` from `scripts/lib/score-matcher.js` over every normalized source against the candidate elements. Scoring is a pure token-set similarity — zero LLM calls, zero context cost. `DEFAULT_THRESHOLD = 0.7`; change it only with measured fixture evidence showing systematic misclassification.
-2. **Link confident pairs automatically**: every pair scoring at or above threshold links immediately; record `{ sourceId, elementId, score }` alongside the element's `evidence::` pointer.
-3. **Queue everything else — never silently exclude**: a source scoring below threshold for every element enters the review queue as `{ sourceId, candidates, reason, status: pending }` (`reason` is `below-threshold`, `no-overlap`, or `no-elements`; at most 3 top candidates). An unmatched source is queued, never dropped.
-4. **Review doubtful pairs with the user**: present queued pairs top-candidates-first and confirm or reject each one:
-   - `[a] (Recommended) Confirm link` — record the link together with the decision.
-   - `[b] Reject link` — record the rejection; the source stays traceable, never silently excluded.
-   - Undecided pairs stay `pending` across sessions — ending a review session never treats them as excluded.
-
-   (Notice: You can select one option or a combination (e.g. A and B) when several pairs are confirmed in one pass.)
-5. **Record the cost**: bulk scoring is deterministic (no LLM call to record); each LLM review turn is recorded as one `match`-intent call via the `usage-counters.js` convention (`scripts/lib/usage-counters.js`, JSONL append, OS temp directory by default). `match` calls MUST NOT carry raw sources — candidates only.
 
 ---
 
@@ -661,4 +646,3 @@ At the end of transformation:
 4. **Saved Procedure Proactive Check**: When starting `nn-sources` or `nn`, check for existing procedures in `procedures/` and offer them as runnable options to the user before starting standard ingestion.
 4a. **Provenance Through Changes**: every produced artifact is recorded with a `produce_artifact` change; element provenance is the applied change's `evidence`. There is no record to refresh.
 5. **Prose Description in Level 3 Models**: The description of an element in a Level 3 model must NEVER be formatted as a `description::` property field. It must always be written as free-form Markdown prose below the `key:: value` fields list, separated from them by a blank line.
-6. **Scored Matching, Never Silent Exclusion**: normalized sources map to model elements through `scorePairs` (`scripts/lib/score-matcher.js`, threshold 0.7); below-threshold pairs enter the review queue with a recorded decision, and undecided pairs stay queued across sessions.
