@@ -121,6 +121,201 @@ async function writePackageArtifacts(dir, opts = {}) {
   return { manifest: next, readme }
 }
 
+/* ── sample coverage ────────────────────────────────────────────── */
+
+const MARKER = /^([a-z][a-z0-9_]*)::\s*(.*)$/
+const CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/
+const FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/
+const ELEMENT_HEADING = /^## NN ([^:]+):\s*(.+?)\s*$/
+
+const listOf = (raw) =>
+  raw
+    .replace(/^\[|\]$/g, '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+
+/**
+ * `validation.conditional_fields` from the specification frontmatter: the OR groups of fields a
+ * package declares required when a given option is chosen. It is a package-local convention and
+ * not schema, so a package that declares none is not held to it.
+ */
+function parseConditionalFields(specText) {
+  const out = {}
+  let inBlock = false
+  for (const line of String(specText ?? '').split(/\r?\n/)) {
+    if (/^\s*conditional_fields:\s*$/.test(line)) {
+      inBlock = true
+      continue
+    }
+    if (!inBlock) continue
+    const entry = /^\s+([A-Za-z0-9_-]+):\s*\[([^\]]*)\]/.exec(line)
+    if (!entry) break
+    out[entry[1]] = entry[2]
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+  }
+  return out
+}
+
+/**
+ * The concepts and fields a Level 2 specification declares, read from its double-colon blocks.
+ * A spreading matrix or a prose table is not a declaration, so it is not read here: only what
+ * the engine would accept as schema counts as shape.
+ */
+function parseSpecification(specText) {
+  const concepts = []
+  const fields = []
+  let current = null
+  for (const line of String(specText ?? '').split(/\r?\n/)) {
+    const concept = CONCEPT_HEADING.exec(line)
+    if (concept) {
+      current = { name: concept[1], kind: 'concept' }
+      concepts.push(current)
+      continue
+    }
+    const field = FIELD_HEADING.exec(line)
+    if (field) {
+      current = { slug: field[1], kind: 'field' }
+      fields.push(current)
+      continue
+    }
+    if (/^#{1,6}\s/.test(line)) {
+      current = null
+      continue
+    }
+    if (!current) continue
+    const marker = MARKER.exec(line)
+    if (!marker) continue
+    const [, key, raw] = marker
+    if (current.kind !== 'field') continue
+    if (key === 'concept') current.concept = raw.trim()
+    else if (key === 'type') current.type = raw.trim()
+    else if (key === 'options') current.options = listOf(raw)
+  }
+  return { concepts, fields }
+}
+
+/** One element per `## NN <Concept>: <Title>` block, shaped as nn-core's `SampleElement`. */
+function parseSampleElements(text) {
+  const elements = []
+  let current = null
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const heading = ELEMENT_HEADING.exec(line)
+    if (heading) {
+      const concept = heading[1].trim()
+      current = /Definition$/.test(concept) ? null : { concept, fields: {} }
+      if (current) elements.push(current)
+      continue
+    }
+    if (/^#{1,6}\s/.test(line)) {
+      current = null
+      continue
+    }
+    if (!current) continue
+    const marker = MARKER.exec(line)
+    if (marker) current.fields[marker[1]] = marker[2].trim()
+  }
+  return elements
+}
+
+/**
+ * The `SampleSchema` nn-core's validator takes, built from the package's own specification: one
+ * entry per concept, the `select` fields it declares and the conditional fields it opted into.
+ */
+function toSampleSchema(specText) {
+  const { concepts, fields } = parseSpecification(specText)
+  const conditional = new Set(Object.values(parseConditionalFields(specText)).flat())
+  return {
+    concepts: concepts.map((concept) => {
+      const declared = fields.filter((field) => field.concept === concept.name)
+      const selects = {}
+      for (const field of declared) {
+        if (field.type === 'select') selects[field.slug] = field.options ?? []
+      }
+      return {
+        name: concept.name,
+        selects,
+        requiredFields: declared.filter((field) => conditional.has(field.slug)).map((f) => f.slug),
+      }
+    }),
+  }
+}
+
+const valuesOf = (value) => (value === undefined ? [] : Array.isArray(value) ? [...value] : [value])
+
+/**
+ * The coverage rule itself: identical to `validateSampleCoverage` in
+ * `iNNfo/packages/nn-core/src/validator/sampleCoverage.ts`, which is the source of truth. A
+ * package carries no nn-core to import, so the rule is restated here and
+ * `blueprint-package.parity.test.js` feeds both implementations the same fixtures and fails on
+ * any divergence. Change one, change the other.
+ */
+function validateCoverage(schema, samples) {
+  const problems = []
+  const declared = new Map(schema.concepts.map((concept) => [concept.name, concept]))
+
+  const byConcept = new Map()
+  for (const element of samples) {
+    if (!declared.has(element.concept)) {
+      problems.push({ kind: 'unknown-concept', concept: element.concept })
+      continue
+    }
+    const list = byConcept.get(element.concept) ?? []
+    list.push(element)
+    byConcept.set(element.concept, list)
+  }
+
+  for (const concept of schema.concepts) {
+    const elements = byConcept.get(concept.name) ?? []
+    if (elements.length === 0) {
+      problems.push({ kind: 'missing-concept', concept: concept.name })
+      continue
+    }
+    for (const [field, options] of Object.entries(concept.selects ?? {})) {
+      const seen = new Set(elements.flatMap((element) => valuesOf(element.fields[field])))
+      for (const option of options) {
+        if (!seen.has(option)) {
+          problems.push({ kind: 'missing-option', concept: concept.name, field, option })
+        }
+      }
+    }
+    for (const field of concept.requiredFields ?? []) {
+      const exercised = elements.some((element) =>
+        valuesOf(element.fields[field]).some((value) => String(value).trim() !== ''),
+      )
+      if (!exercised) {
+        problems.push({ kind: 'missing-required-field', concept: concept.name, field })
+      }
+    }
+  }
+
+  return problems.length > 0 ? { ok: false, problems } : { ok: true }
+}
+
+/** Coverage of one package, from its specification text and its sample documents. */
+function checkSampleCoverage(specText, samples = []) {
+  return validateCoverage(
+    toSampleSchema(specText),
+    samples.flatMap((sample) => parseSampleElements(sample.text)),
+  )
+}
+
+/** One sentence per coverage problem, in the order the rule reported them. */
+function describeCoverageProblem(problem) {
+  if (problem.kind === 'missing-concept') {
+    return `samples: concept '${problem.concept}' has no sample element`
+  }
+  if (problem.kind === 'unknown-concept') {
+    return `samples: concept '${problem.concept}' is not declared by the specification`
+  }
+  if (problem.kind === 'missing-option') {
+    return `samples: field '${problem.field}' option '${problem.option}' never appears`
+  }
+  return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`
+}
+
 /* ── store-only ZIP ─────────────────────────────────────────────── */
 
 const CRC_TABLE = (() => {
@@ -217,6 +412,8 @@ async function zipPackage(dir, outFile, opts = {}) {
 }
 
 module.exports = {
+  checkSampleCoverage,
+  describeCoverageProblem,
   listFiles,
   hashPackage,
   toPublicManifest,
@@ -254,13 +451,30 @@ function manifestFor(raw, opts) {
   return rest
 }
 
+/** Coverage problems: a sample set that misses a concept, a field or an option does not ship. */
+async function sampleProblems(dir) {
+  const specText = await readFile(join(dir, 'spec_NN.md'), 'utf-8').catch(() => null)
+  if (specText === null) return ['samples: the package ships no spec_NN.md, so nothing declares its shape']
+  const sampleFiles = await listFiles(join(dir, 'samples')).catch(() => [])
+  const samples = []
+  for (const path of sampleFiles) {
+    samples.push({ path, text: await readFile(join(dir, 'samples', path), 'utf-8') })
+  }
+  const result = checkSampleCoverage(specText, samples)
+  return result.ok ? [] : result.problems.map(describeCoverageProblem)
+}
+
 async function compute(dir, opts) {
   const manifestPath = join(dir, 'blueprint.json')
   const raw = JSON.parse(await readFile(manifestPath, 'utf-8'))
   const manifest = manifestFor(raw, opts)
   const contents = await hashPackage(dir, { exclude: ['blueprint.json', 'README.md'] })
   const next = { ...manifest, contents }
-  return { manifest: next, readme: renderReadme(toPublicManifest(next)) }
+  return {
+    manifest: next,
+    readme: renderReadme(toPublicManifest(next)),
+    problems: await sampleProblems(dir),
+  }
 }
 
 async function main(argv) {
@@ -278,7 +492,7 @@ async function main(argv) {
       readFile(join(dir, 'blueprint.json'), 'utf-8'),
       readFile(join(dir, 'README.md'), 'utf-8').catch(() => null),
     ])
-    const problems = []
+    const problems = [...computed.problems]
     if (manifestText !== onDiskManifest) problems.push('blueprint.json contents are stale')
     if (onDiskReadme === null) problems.push('README.md is missing')
     else if (computed.readme !== onDiskReadme) problems.push('README.md is stale')
@@ -290,9 +504,17 @@ async function main(argv) {
     return
   }
 
+  if (computed.problems.length > 0) {
+    console.error(computed.problems.join('\n'))
+    process.exit(1)
+  }
+
   await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
+
   await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
-  const out = resolvePath(opts.out ?? join(dir, baseName(dir) + '_' + computed.manifest.version + '.zip'))
+  const out = resolvePath(
+    opts.out ?? join(dir, computed.manifest.name + '_' + computed.manifest.version + '.zip'),
+  )
   const zip = await zipPackage(dir, out, { exclude: [baseName(out)] })
   console.log(JSON.stringify({ package: computed.manifest.name, version: computed.manifest.version, files: zip.files, archive: zip.outFile, bytes: zip.bytes }))
 }

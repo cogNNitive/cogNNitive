@@ -71,13 +71,30 @@ function manifestFor(raw, opts) {
   return rest
 }
 
+/** Coverage problems: a sample set that misses a concept, a field or an option does not ship. */
+async function sampleProblems(dir) {
+  const specText = await readFile(join(dir, 'spec_NN.md'), 'utf-8').catch(() => null)
+  if (specText === null) return ['samples: the package ships no spec_NN.md, so nothing declares its shape']
+  const sampleFiles = await listFiles(join(dir, 'samples')).catch(() => [])
+  const samples = []
+  for (const path of sampleFiles) {
+    samples.push({ path, text: await readFile(join(dir, 'samples', path), 'utf-8') })
+  }
+  const result = checkSampleCoverage(specText, samples)
+  return result.ok ? [] : result.problems.map(describeCoverageProblem)
+}
+
 async function compute(dir, opts) {
   const manifestPath = join(dir, 'blueprint.json')
   const raw = JSON.parse(await readFile(manifestPath, 'utf-8'))
   const manifest = manifestFor(raw, opts)
   const contents = await hashPackage(dir, { exclude: ['blueprint.json', 'README.md'] })
   const next = { ...manifest, contents }
-  return { manifest: next, readme: renderReadme(toPublicManifest(next)) }
+  return {
+    manifest: next,
+    readme: renderReadme(toPublicManifest(next)),
+    problems: await sampleProblems(dir),
+  }
 }
 
 async function main(argv) {
@@ -95,7 +112,7 @@ async function main(argv) {
       readFile(join(dir, 'blueprint.json'), 'utf-8'),
       readFile(join(dir, 'README.md'), 'utf-8').catch(() => null),
     ])
-    const problems = []
+    const problems = [...computed.problems]
     if (manifestText !== onDiskManifest) problems.push('blueprint.json contents are stale')
     if (onDiskReadme === null) problems.push('README.md is missing')
     else if (computed.readme !== onDiskReadme) problems.push('README.md is stale')
@@ -107,9 +124,17 @@ async function main(argv) {
     return
   }
 
+  if (computed.problems.length > 0) {
+    console.error(computed.problems.join('\n'))
+    process.exit(1)
+  }
+
   await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
+
   await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
-  const out = resolvePath(opts.out ?? join(dir, baseName(dir) + '_' + computed.manifest.version + '.zip'))
+  const out = resolvePath(
+    opts.out ?? join(dir, computed.manifest.name + '_' + computed.manifest.version + '.zip'),
+  )
   const zip = await zipPackage(dir, out, { exclude: [baseName(out)] })
   console.log(JSON.stringify({ package: computed.manifest.name, version: computed.manifest.version, files: zip.files, archive: zip.outFile, bytes: zip.bytes }))
 }
