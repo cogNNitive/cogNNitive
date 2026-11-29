@@ -29,10 +29,23 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch/PR supersedes the running one. main and tags
-# are never cancelled: every main commit keeps its full gate and publish run.
+# A newer push to the same branch/PR supersedes the running one.
+#
+# `main` and tags must never be superseded: every main commit keeps its full gate and
+# publish run. `cancel-in-progress: false` was not enough, and the reason is not a boolean
+# GitHub fails to read: a concurrency group holds ONE running and ONE pending entry, and a
+# newer arrival EVICTS the pending one whether or not it can cancel the running one. Five
+# main runs were evicted 8 s after creation with zero jobs, each replaced by a run created
+# a second earlier. Making `cancel-in-progress` false only protected the running entry.
+#
+# The fix is to stop sharing the group: `main` and tags get a group that includes
+# `run_id`, so no two runs ever address the same entry and nothing can be evicted. Branches
+# keep the per-ref group, where superseding is what you want.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: >-
+    ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+        && format('ci-{0}-{1}', github.workflow, github.run_id)
+        || format('ci-{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:

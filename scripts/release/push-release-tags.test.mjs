@@ -367,3 +367,46 @@ describe('push-release-tags: the workflow wires the dry run', () => {
     assert.match(workflow, /dry_run:[\s\S]{0,300}?type: boolean/)
   })
 })
+
+describe('ci.yml: main runs cannot be evicted', () => {
+  const workflow = readFileSync(
+    join(import.meta.dirname, '..', '..', '.github', 'workflows', 'ci.yml'),
+    'utf-8',
+  )
+
+  it('main and tags get a run-unique group, so nothing can share their entry', () => {
+    // A concurrency group holds one running and one PENDING entry, and a newer arrival
+    // evicts the pending one regardless of `cancel-in-progress`. That is how five main
+    // runs died 8 s after creation with zero jobs while this file already said "never
+    // cancelled". The group has to stop being shared, not just stop being cancellable.
+    const block = workflow.slice(workflow.indexOf('concurrency:'), workflow.indexOf('jobs:'))
+    assert.match(block, /refs\/heads\/main/, 'the main branch must be handled explicitly')
+    assert.match(
+      block,
+      /github\.run_id/,
+      'main must not share a group with its predecessor: without run_id a newer push evicts it',
+    )
+  })
+
+  it('branches keep the supersede they want', () => {
+    const blockIndex = workflow.indexOf('concurrency:')
+    const block = workflow.slice(blockIndex, workflow.indexOf('jobs:', blockIndex))
+    // The fallback branch of the group expression is the per-ref one.
+    assert.match(block, /\|\|\s*format\(/, 'a non-main ref must fall back to a per-ref group')
+    assert.match(
+      block,
+      /cancel-in-progress:.*refs\/heads\/main/,
+      'cancel-in-progress must stay true for branches and false for main',
+    )
+  })
+
+  it('publish-web keeps its own serializing group', () => {
+    // The docs publish and the release legs both write cogNNitive-web; that lock is what
+    // stops them racing, and it must not be folded into the per-run group.
+    const publishIdx = workflow.indexOf('  publish-web:')
+    const nextJob = workflow.indexOf('\n  regen:', publishIdx)
+    const publish = workflow.slice(publishIdx, nextJob > publishIdx ? nextJob : undefined)
+    assert.match(publish, /group: publish-cognnitive-web/)
+    assert.match(publish, /cancel-in-progress: false/)
+  })
+})
