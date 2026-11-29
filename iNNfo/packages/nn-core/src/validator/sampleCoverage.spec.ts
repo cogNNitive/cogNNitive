@@ -30,7 +30,10 @@ describe('validateSampleCoverage', () => {
   })
 
   it('reports a concept with no element', () => {
-    const result = validateSampleCoverage(schema, ok.filter((e) => e.concept !== 'Venue'))
+    const result = validateSampleCoverage(
+      schema,
+      ok.filter((e) => e.concept !== 'Venue'),
+    )
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.problems).toContainEqual({ kind: 'missing-concept', concept: 'Venue' })
@@ -64,9 +67,9 @@ describe('validateSampleCoverage', () => {
 
   it('does not fail a package that never declared conditional fields', () => {
     const plain: SampleSchema = { concepts: [{ name: 'Band', selects: { genre: ['rock'] } }] }
-    expect(
-      validateSampleCoverage(plain, [{ concept: 'Band', fields: { genre: 'rock' } }]),
-    ).toEqual({ ok: true })
+    expect(validateSampleCoverage(plain, [{ concept: 'Band', fields: { genre: 'rock' } }])).toEqual(
+      { ok: true },
+    )
   })
 
   it('reports an element whose concept the specification does not declare', () => {
