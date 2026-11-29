@@ -15,8 +15,7 @@ export function isJsonPointer(pointer: string): boolean {
 }
 
 export type JsonPointerResult =
-  | { ok: true; value: unknown }
-  | { ok: false; reason: 'invalid-json' | 'unknown-pointer' }
+  { ok: true; value: unknown } | { ok: false; reason: 'invalid-json' | 'unknown-pointer' }
 
 const unescapeToken = (token: string): string => token.replace(/~1/g, '/').replace(/~0/g, '~')
 

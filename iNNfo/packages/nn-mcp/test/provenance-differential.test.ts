@@ -69,7 +69,13 @@ function opSequence(seed: number): ChangeItem[] {
     if (roll < 0.4 || known.length === 0) {
       const name = `Pillar ${String.fromCharCode(65 + i)}`
       const slug = `pillar-${String.fromCharCode(65 + i).toLowerCase()}`
-      changes.push({ id: `c-${n++}`, op: 'add_element', target: 'acme_strategy@Work', concept: 'Work', name })
+      changes.push({
+        id: `c-${n++}`,
+        op: 'add_element',
+        target: 'acme_strategy@Work',
+        concept: 'Work',
+        name,
+      })
       known.push(slug)
     } else {
       const slug = known[Math.floor(random() * known.length)]
@@ -193,7 +199,9 @@ const MOVE_SERIES = [
 ].join('\n')
 
 async function writeMoveCs(changes: ChangeItem[], name: string): Promise<string> {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -214,8 +222,13 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
     process.env.INNFO_CACHE_DIR = join(moveRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rm(moveRoot, { recursive: true, force: true })
-    for (const dir of [moveChangesDir, moveBlueprintsDir, moveSeriesDir]) await mkdir(dir, { recursive: true })
-    await writeFile(join(moveSpecsDir, 'defiNNe_V_0-1-0_NN.md'), '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNe"\n---\n', 'utf-8')
+    for (const dir of [moveChangesDir, moveBlueprintsDir, moveSeriesDir])
+      await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(moveSpecsDir, 'defiNNe_V_0-1-0_NN.md'),
+      '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNe"\n---\n',
+      'utf-8',
+    )
     await writeFile(
       join(moveSpecsDir, 'iNNfo_V_0-7-0_NN.md'),
       '---\nspec_version: "V_0-7-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNe_V_0-1-0"\n  url: "specs/defiNNe_V_0-1-0_NN.md"\n---\n',
@@ -247,8 +260,19 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
                 blueprint_url: MOVE_BLUEPRINT_REL,
                 name: 'Intro',
               },
-              { id: 'c-02', op: 'add_element', target: 'villabotijos-today/intro@Scene', concept: 'Scene', name: '00 Gancho' },
-              { id: 'c-03', op: 'update_field', target: 'villabotijos-today/intro@00-gancho&voice', to: 'raspy' },
+              {
+                id: 'c-02',
+                op: 'add_element',
+                target: 'villabotijos-today/intro@Scene',
+                concept: 'Scene',
+                name: '00 Gancho',
+              },
+              {
+                id: 'c-03',
+                op: 'update_field',
+                target: 'villabotijos-today/intro@00-gancho&voice',
+                to: 'raspy',
+              },
             ],
             'create_changes_NN.md',
           ),
@@ -261,7 +285,14 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
         await applyChange(
           moveRoot,
           await writeMoveCs(
-            [{ id: 'c-01', op: 'move_model', target: 'villabotijos-today/intro', to: 'villabotijos-today/welcome' }],
+            [
+              {
+                id: 'c-01',
+                op: 'move_model',
+                target: 'villabotijos-today/intro',
+                to: 'villabotijos-today/welcome',
+              },
+            ],
             'move_changes_NN.md',
           ),
         )
@@ -273,7 +304,14 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
         await applyChange(
           moveRoot,
           await writeMoveCs(
-            [{ id: 'c-01', op: 'update_field', target: 'villabotijos-today/welcome@00-gancho&voice', to: 'deep' }],
+            [
+              {
+                id: 'c-01',
+                op: 'update_field',
+                target: 'villabotijos-today/welcome@00-gancho&voice',
+                to: 'deep',
+              },
+            ],
             'edit_changes_NN.md',
           ),
         )
@@ -283,8 +321,19 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
 
     const fold = await checkDomainProvenance(moveRoot)
     const strict = await checkDomainProvenance(moveRoot, { strict: true })
-    expect(fold.diagnostics.filter((d) => d.code === 'EDITED_WITHOUT_RECORD' || d.code === 'MODEL_WITHOUT_FILE')).toEqual([])
-    expect(strict.diagnostics.filter((d) => d.code === 'EDITED_WITHOUT_RECORD' || d.code === 'MODEL_WITHOUT_RECORD' || d.code === 'MODEL_WITHOUT_FILE')).toEqual([])
+    expect(
+      fold.diagnostics.filter(
+        (d) => d.code === 'EDITED_WITHOUT_RECORD' || d.code === 'MODEL_WITHOUT_FILE',
+      ),
+    ).toEqual([])
+    expect(
+      strict.diagnostics.filter(
+        (d) =>
+          d.code === 'EDITED_WITHOUT_RECORD' ||
+          d.code === 'MODEL_WITHOUT_RECORD' ||
+          d.code === 'MODEL_WITHOUT_FILE',
+      ),
+    ).toEqual([])
     expect(fold.ok).toBe(true)
     expect(strict.ok).toBe(true)
   })
@@ -305,8 +354,19 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
                 blueprint_url: MOVE_BLUEPRINT_REL,
                 name: 'Intro',
               },
-              { id: 'c-02', op: 'add_element', target: 'villabotijos-today/intro@Scene', concept: 'Scene', name: '00 Gancho' },
-              { id: 'c-03', op: 'update_field', target: 'villabotijos-today/intro@00-gancho&voice', to: 'raspy' },
+              {
+                id: 'c-02',
+                op: 'add_element',
+                target: 'villabotijos-today/intro@Scene',
+                concept: 'Scene',
+                name: '00 Gancho',
+              },
+              {
+                id: 'c-03',
+                op: 'update_field',
+                target: 'villabotijos-today/intro@00-gancho&voice',
+                to: 'raspy',
+              },
             ],
             'create_changes_NN.md',
           ),
@@ -318,7 +378,14 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
         await applyChange(
           moveRoot,
           await writeMoveCs(
-            [{ id: 'c-01', op: 'move_model', target: 'villabotijos-today/intro', to: 'villabotijos-today/welcome' }],
+            [
+              {
+                id: 'c-01',
+                op: 'move_model',
+                target: 'villabotijos-today/intro',
+                to: 'villabotijos-today/welcome',
+              },
+            ],
             'move_changes_NN.md',
           ),
         )
@@ -381,7 +448,9 @@ const X_BLUEPRINT = [
 ].join('\n')
 
 async function writeExtractCs(changes: ChangeItem[], name: string): Promise<string> {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -406,9 +475,26 @@ const CREATE_REGISTRY: ChangeItem[] = [
     blueprint_url: X_BLUEPRINT_REL,
     name: 'Innteresante Videos',
   },
-  { id: 'c-02', op: 'remove_element', target: 'InnteresanteVideos@example-video', concept: 'Video' },
-  { id: 'c-03', op: 'add_element', target: 'InnteresanteVideos@Video', concept: 'Video', name: 'Intro' },
-  { id: 'c-04', op: 'add_element', target: 'InnteresanteVideos@Video', concept: 'Video', name: 'Nuevo' },
+  {
+    id: 'c-02',
+    op: 'remove_element',
+    target: 'InnteresanteVideos@example-video',
+    concept: 'Video',
+  },
+  {
+    id: 'c-03',
+    op: 'add_element',
+    target: 'InnteresanteVideos@Video',
+    concept: 'Video',
+    name: 'Intro',
+  },
+  {
+    id: 'c-04',
+    op: 'add_element',
+    target: 'InnteresanteVideos@Video',
+    concept: 'Video',
+    name: 'Nuevo',
+  },
   { id: 'c-05', op: 'update_field', target: 'InnteresanteVideos@intro&status', to: 'published' },
   { id: 'c-06', op: 'update_field', target: 'InnteresanteVideos@nuevo&status', to: 'draft' },
 ]
@@ -432,14 +518,25 @@ describe('fold and strict replay agree across an extraction (distributed-storage
     for (const dir of [xChangesDir, xBlueprintsDir, xSeriesDir, join(xRoot, 'kNNowledge')]) {
       await mkdir(dir, { recursive: true })
     }
-    await writeFile(join(xSpecsDir, 'defiNNe_V_0-1-0_NN.md'), '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNe"\n---\n', 'utf-8')
+    await writeFile(
+      join(xSpecsDir, 'defiNNe_V_0-1-0_NN.md'),
+      '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNe"\n---\n',
+      'utf-8',
+    )
     await writeFile(
       join(xSpecsDir, 'iNNfo_V_0-7-0_NN.md'),
       '---\nspec_version: "V_0-7-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNe_V_0-1-0"\n  url: "specs/defiNNe_V_0-1-0_NN.md"\n---\n',
       'utf-8',
     )
     await writeFile(join(xBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), X_BLUEPRINT, 'utf-8')
-    await writeFile(join(xSeriesDir, 'innteresante_coNNtent_NN.md'), MOVE_SERIES.replace('villabotijos-today', 'innteresante').replace('Villabotijos Today', 'Innteresante'), 'utf-8')
+    await writeFile(
+      join(xSeriesDir, 'innteresante_coNNtent_NN.md'),
+      MOVE_SERIES.replace('villabotijos-today', 'innteresante').replace(
+        'Villabotijos Today',
+        'Innteresante',
+      ),
+      'utf-8',
+    )
   })
 
   afterEach(async () => {
@@ -449,12 +546,23 @@ describe('fold and strict replay agree across an extraction (distributed-storage
   })
 
   it('an extraction yields no drift in either mode', async () => {
-    expect((await applyChange(xRoot, await writeExtractCs(CREATE_REGISTRY, 'create_changes_NN.md'))).success).toBe(true)
-    expect((await applyChange(xRoot, await writeExtractCs(EXTRACT_INTRO, 'extract_changes_NN.md'))).success).toBe(true)
+    expect(
+      (await applyChange(xRoot, await writeExtractCs(CREATE_REGISTRY, 'create_changes_NN.md')))
+        .success,
+    ).toBe(true)
+    expect(
+      (await applyChange(xRoot, await writeExtractCs(EXTRACT_INTRO, 'extract_changes_NN.md')))
+        .success,
+    ).toBe(true)
 
     const fold = await checkDomainProvenance(xRoot)
     const strict = await checkDomainProvenance(xRoot, { strict: true })
-    const drift = new Set(['EDITED_WITHOUT_RECORD', 'UNIT_WITHOUT_RECORD', 'MODEL_WITHOUT_FILE', 'MODEL_WITHOUT_RECORD'])
+    const drift = new Set([
+      'EDITED_WITHOUT_RECORD',
+      'UNIT_WITHOUT_RECORD',
+      'MODEL_WITHOUT_FILE',
+      'MODEL_WITHOUT_RECORD',
+    ])
     expect(fold.diagnostics.filter((d) => drift.has(d.code))).toEqual([])
     expect(strict.diagnostics.filter((d) => drift.has(d.code))).toEqual([])
     expect(fold.ok).toBe(true)
@@ -462,8 +570,14 @@ describe('fold and strict replay agree across an extraction (distributed-storage
   })
 
   it('both flag a hand edit made after the extraction', async () => {
-    expect((await applyChange(xRoot, await writeExtractCs(CREATE_REGISTRY, 'create_changes_NN.md'))).success).toBe(true)
-    expect((await applyChange(xRoot, await writeExtractCs(EXTRACT_INTRO, 'extract_changes_NN.md'))).success).toBe(true)
+    expect(
+      (await applyChange(xRoot, await writeExtractCs(CREATE_REGISTRY, 'create_changes_NN.md')))
+        .success,
+    ).toBe(true)
+    expect(
+      (await applyChange(xRoot, await writeExtractCs(EXTRACT_INTRO, 'extract_changes_NN.md')))
+        .success,
+    ).toBe(true)
 
     const path = join(xRoot, X_INTRO_REL)
     const content = await readFile(path, 'utf-8')

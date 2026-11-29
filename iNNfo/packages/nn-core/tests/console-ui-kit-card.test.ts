@@ -14,15 +14,13 @@ const field = (name: string, value: string, extra: any = {}) => ({ name, value, 
 
 describe('nnUI.ElementCard', () => {
   it('renders a card with head, name and 3 field rows', () => {
-    const card = UI.ElementCard(
-      {
-        id: 'slimer',
-        name: 'Slimer',
-        conceptId: 'paranormal-threat',
-        description: 'A gluttonous ghost',
-        fields: [field('Field1', 'A'), field('Field2', 'B'), field('Field3', 'C')],
-      },
-    )
+    const card = UI.ElementCard({
+      id: 'slimer',
+      name: 'Slimer',
+      conceptId: 'paranormal-threat',
+      description: 'A gluttonous ghost',
+      fields: [field('Field1', 'A'), field('Field2', 'B'), field('Field3', 'C')],
+    })
     expect(comp(card)).toBe('element-card')
     expect(card.getAttribute('data-element-id')).toBe('slimer')
     expect(card.getAttribute('data-concept-id')).toBe('paranormal-threat')
@@ -100,8 +98,8 @@ describe('nnUI.ElementCard', () => {
     expect(img.getAttribute('src')).toBe('sources/ecto-1.png')
     expect(card.querySelector('.nn-card-facts')).toBeNull()
     expect(card.querySelector('.nn-card-count')!.textContent).toBe('5 fields')
-    const bodyFieldNames = [...card.querySelectorAll('.nn-card-body [data-ku-kind="value"]')].map((n) =>
-      n.getAttribute('data-field'),
+    const bodyFieldNames = [...card.querySelectorAll('.nn-card-body [data-ku-kind="value"]')].map(
+      (n) => n.getAttribute('data-field'),
     )
     expect(bodyFieldNames).toEqual(['photo', 'status', 'owner', 'notes'])
   })
@@ -162,14 +160,20 @@ describe('nnUI.FieldRow', () => {
     expect(badge.getAttribute('data-field')).toBe('owner')
     expect(row.querySelector('.nn-ku-label')!.textContent).toContain('owner')
     const icons = [...row.querySelectorAll('[data-nn-component=citation-icon]')]
-    expect(icons.map((i) => (i as HTMLElement).getAttribute('data-origin'))).toEqual(['agent', 'human'])
+    expect(icons.map((i) => (i as HTMLElement).getAttribute('data-origin'))).toEqual([
+      'agent',
+      'human',
+    ])
   })
 
   it('renders an error citation first in the canonical order', () => {
     const row = UI.FieldRow({
       name: 'x',
       value: 'v',
-      citations: [{ origin: 'document', field: 'x' }, { error: 'boom', field: 'x' }],
+      citations: [
+        { origin: 'document', field: 'x' },
+        { error: 'boom', field: 'x' },
+      ],
     })
     const icons = [...row.querySelectorAll('[data-nn-component=citation-icon]')]
     expect((icons[0] as HTMLElement).getAttribute('data-origin')).toBe('error')

@@ -10,7 +10,8 @@ import {
 } from './report.js'
 import type { TemplateCatalog } from './versionStatus.js'
 
-const CANON = 'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts'
+const CANON =
+  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts'
 
 const CATALOG: TemplateCatalog = {
   blueprints: {
@@ -31,10 +32,7 @@ function model(path: string, version: string | null): WorkspaceModelRef {
   }
 }
 
-type DiagnosticMap = Map<
-  string,
-  { errors: IntegrityDiagnostic[]; warnings: IntegrityDiagnostic[] }
->
+type DiagnosticMap = Map<string, { errors: IntegrityDiagnostic[]; warnings: IntegrityDiagnostic[] }>
 
 interface FakePortOptions {
   models?: WorkspaceModelRef[]
@@ -54,8 +52,7 @@ function fakePorts(opts: FakePortOptions = {}): WorkspaceIntegrityPorts {
   const ports: WorkspaceIntegrityPorts = {
     discoverModels: async () => models,
     validateAll: async () =>
-      opts.diagnostics ??
-      new Map(models.map((m) => [m.path, { errors: [], warnings: [] }])),
+      opts.diagnostics ?? new Map(models.map((m) => [m.path, { errors: [], warnings: [] }])),
     fetchCatalog: async () => ({
       catalog: opts.catalog === undefined ? CATALOG : opts.catalog,
       source: opts.catalogSource ?? (opts.catalog === null ? 'offline' : 'remote'),
@@ -129,9 +126,7 @@ describe('buildWorkspaceIntegrityReport', () => {
       [
         'models/A_V_0-2-0_business_NN.md',
         {
-          errors: [
-            { path: 'models/A', message: 'broken ref to B', severity: 'error' as const },
-          ],
+          errors: [{ path: 'models/A', message: 'broken ref to B', severity: 'error' as const }],
           warnings: [],
         },
       ],

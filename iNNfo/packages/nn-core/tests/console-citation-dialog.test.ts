@@ -49,7 +49,13 @@ function loadKit(): UiKitApi {
 describe('nnUI.icon citation entries', () => {
   it('returns non-empty markup for every citation icon name', () => {
     const ui = loadKit()
-    for (const name of ['cite-agent', 'cite-human', 'cite-reviewer', 'cite-document', 'cite-error']) {
+    for (const name of [
+      'cite-agent',
+      'cite-human',
+      'cite-reviewer',
+      'cite-document',
+      'cite-error',
+    ]) {
       const svg = ui.icon(name, 14)
       expect(svg).toContain('<svg')
       expect(svg).toContain('nn-icon')

@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 
 const req = createRequire(import.meta.url)
-const UI = req(join(import.meta.dirname!, '..', '..', '..', 'specs', 'bluepriNNts', 'console', 'ui-kit.js')) as any
+const UI = req(
+  join(import.meta.dirname!, '..', '..', '..', 'specs', 'bluepriNNts', 'console', 'ui-kit.js'),
+) as any
 
 // Spec: console-ui-kit "Renderers Consume the Kit" — DraftList and RelList
 // chips are knowledge units built by Ku, keyed by canonical address.

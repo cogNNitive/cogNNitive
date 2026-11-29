@@ -629,47 +629,49 @@ describe('applyMutation (R-IE-01)', () => {
   })
 
   it('rename_concept updates matrix declaration source/target', () => {
-    const model = parseKnowledge([
-      '---',
-      'spec_version: "V_0-2-0"',
-      'level: 2',
-      'blueprint_version: "V_0-1-1"',
-      'knowledge_version: "V_0-0-1"',
-      'title: "Rename Concept Matrix"',
-      'parent_spec:',
-      '  name: "test_V_0-1-1"',
-      '  url: "https://example.com/test"',
-      '---',
-      '',
-      '# NN index',
-      '* [[Open PR]]',
-      '* [[Reviewer]]',
-      '',
-      '# NN Concept Definition',
-      '',
-      '## NN Concept Definition: Work',
-      'type:: list',
-      '',
-      '## NN Concept Definition: Roles',
-      'type:: list',
-      '',
-      '# NN Matrix Definition',
-      '',
-      '## NN Matrix Definition: work-roles matrix',
-      'source:: Work',
-      'target:: Roles',
-      '',
-      '# NN Work',
-      '## NN Work: Open PR',
-      '',
-      '# NN Roles',
-      '## NN Roles: Reviewer',
-      '',
-      '# NN matrices: work-roles matrix',
-      '| Work \\ Roles | Reviewer |',
-      '| Open PR      | ✅ |',
-      '',
-    ].join('\n'))
+    const model = parseKnowledge(
+      [
+        '---',
+        'spec_version: "V_0-2-0"',
+        'level: 2',
+        'blueprint_version: "V_0-1-1"',
+        'knowledge_version: "V_0-0-1"',
+        'title: "Rename Concept Matrix"',
+        'parent_spec:',
+        '  name: "test_V_0-1-1"',
+        '  url: "https://example.com/test"',
+        '---',
+        '',
+        '# NN index',
+        '* [[Open PR]]',
+        '* [[Reviewer]]',
+        '',
+        '# NN Concept Definition',
+        '',
+        '## NN Concept Definition: Work',
+        'type:: list',
+        '',
+        '## NN Concept Definition: Roles',
+        'type:: list',
+        '',
+        '# NN Matrix Definition',
+        '',
+        '## NN Matrix Definition: work-roles matrix',
+        'source:: Work',
+        'target:: Roles',
+        '',
+        '# NN Work',
+        '## NN Work: Open PR',
+        '',
+        '# NN Roles',
+        '## NN Roles: Reviewer',
+        '',
+        '# NN matrices: work-roles matrix',
+        '| Work \\ Roles | Reviewer |',
+        '| Open PR      | ✅ |',
+        '',
+      ].join('\n'),
+    )
 
     // Rename "Work" concept to "Task"
     applyMutation(model, 'rename_concept', { conceptName: 'Work', newName: 'Task' })
@@ -682,32 +684,34 @@ describe('applyMutation (R-IE-01)', () => {
   })
 
   it('rename_element updates taxonomy entries', () => {
-    const model = parseKnowledge([
-      '---',
-      'spec_version: "V_0-2-0"',
-      'level: 3',
-      'blueprint_version: "V_0-1-1"',
-      'knowledge_version: "V_0-0-1"',
-      'title: "Rename Element Taxonomy"',
-      'parent_spec:',
-      '  name: "test_V_0-1-1"',
-      '  url: "https://example.com/test"',
-      'concepts:',
-      '  - name: "Work"',
-      '    type: "list"',
-      '---',
-      '',
-      '# NN index',
-      '* [[Parent]]',
-      '  * [[Open PR]]',
-      '',
-      '# NN Work',
-      '## NN Work: Parent',
-      '  Top-level.',
-      '## NN Work: Open PR',
-      '  Nested child.',
-      '',
-    ].join('\n'))
+    const model = parseKnowledge(
+      [
+        '---',
+        'spec_version: "V_0-2-0"',
+        'level: 3',
+        'blueprint_version: "V_0-1-1"',
+        'knowledge_version: "V_0-0-1"',
+        'title: "Rename Element Taxonomy"',
+        'parent_spec:',
+        '  name: "test_V_0-1-1"',
+        '  url: "https://example.com/test"',
+        'concepts:',
+        '  - name: "Work"',
+        '    type: "list"',
+        '---',
+        '',
+        '# NN index',
+        '* [[Parent]]',
+        '  * [[Open PR]]',
+        '',
+        '# NN Work',
+        '## NN Work: Parent',
+        '  Top-level.',
+        '## NN Work: Open PR',
+        '  Nested child.',
+        '',
+      ].join('\n'),
+    )
 
     expect(model.taxonomy.length).toBeGreaterThan(0)
     // Open PR has a parent in the index (nested), so it gets a taxonomy edge
@@ -916,47 +920,47 @@ describe('diagnostic policy (R-IE-05) — slug collisions surfaced', () => {
     ].join('\n')
 
     const result = normalizeSingleKnowledge(content, 'test_NN.md', 'SlugTest')
-    const slugIssues = result.issues.filter((i) =>
-      i.message.toLowerCase().includes('slug'),
-    )
+    const slugIssues = result.issues.filter((i) => i.message.toLowerCase().includes('slug'))
     expect(slugIssues.length).toBeGreaterThan(0)
   })
 })
 
 describe('validateReferences (R-IE-04)', () => {
   it('reports dangling matrix reference', () => {
-    const parsed = parseKnowledge([
-      '---',
-      'spec_version: "V_0-2-0"',
-      'level: 3',
-      'blueprint_version: "V_0-1-1"',
-      'knowledge_version: "V_0-0-1"',
-      'title: "Ref Test"',
-      'parent_spec:',
-      '  name: "test_V_0-1-1"',
-      '  url: "https://example.com/test"',
-      'matrices:',
-      '  - name: "work-roles matrix"',
-      '    source: "Work"',
-      '    target: "Roles"',
-      '---',
-      '',
-      '# NN index',
-      '* [[Open PR]]',
-      '* [[Reviewer]]',
-      '',
-      '# NN Work',
-      '## NN Work: Open PR',
-      '',
-      '# NN Roles',
-      '## NN Roles: Reviewer',
-      '',
-      '# NN matrices: work-roles matrix',
-      '| Work \\ Roles | Reviewer |',
-      '| Open PR      | ✅ |',
-      '| NonExistent  | ✅ |',
-      '',
-    ].join('\n'))
+    const parsed = parseKnowledge(
+      [
+        '---',
+        'spec_version: "V_0-2-0"',
+        'level: 3',
+        'blueprint_version: "V_0-1-1"',
+        'knowledge_version: "V_0-0-1"',
+        'title: "Ref Test"',
+        'parent_spec:',
+        '  name: "test_V_0-1-1"',
+        '  url: "https://example.com/test"',
+        'matrices:',
+        '  - name: "work-roles matrix"',
+        '    source: "Work"',
+        '    target: "Roles"',
+        '---',
+        '',
+        '# NN index',
+        '* [[Open PR]]',
+        '* [[Reviewer]]',
+        '',
+        '# NN Work',
+        '## NN Work: Open PR',
+        '',
+        '# NN Roles',
+        '## NN Roles: Reviewer',
+        '',
+        '# NN matrices: work-roles matrix',
+        '| Work \\ Roles | Reviewer |',
+        '| Open PR      | ✅ |',
+        '| NonExistent  | ✅ |',
+        '',
+      ].join('\n'),
+    )
 
     const result = validateReferences(parsed)
     expect(result.length).toBeGreaterThan(0)
@@ -965,81 +969,87 @@ describe('validateReferences (R-IE-04)', () => {
   })
 
   it('passes when all matrix references resolve', () => {
-    const parsed = parseKnowledge([
-      '---',
-      'spec_version: "V_0-2-0"',
-      'level: 3',
-      'blueprint_version: "V_0-1-1"',
-      'knowledge_version: "V_0-0-1"',
-      'title: "Ref Test"',
-      'parent_spec:',
-      '  name: "test_V_0-1-1"',
-      '  url: "https://example.com/test"',
-      'matrices:',
-      '  - name: "work-roles matrix"',
-      '    source: "Work"',
-      '    target: "Roles"',
-      '---',
-      '',
-      '# NN index',
-      '* [[Open PR]]',
-      '* [[Reviewer]]',
-      '',
-      '# NN Work',
-      '## NN Work: Open PR',
-      '',
-      '# NN Roles',
-      '## NN Roles: Reviewer',
-      '',
-      '# NN matrices: work-roles matrix',
-      '| Work \\ Roles | Reviewer |',
-      '| Open PR      | ✅ |',
-      '',
-    ].join('\n'))
+    const parsed = parseKnowledge(
+      [
+        '---',
+        'spec_version: "V_0-2-0"',
+        'level: 3',
+        'blueprint_version: "V_0-1-1"',
+        'knowledge_version: "V_0-0-1"',
+        'title: "Ref Test"',
+        'parent_spec:',
+        '  name: "test_V_0-1-1"',
+        '  url: "https://example.com/test"',
+        'matrices:',
+        '  - name: "work-roles matrix"',
+        '    source: "Work"',
+        '    target: "Roles"',
+        '---',
+        '',
+        '# NN index',
+        '* [[Open PR]]',
+        '* [[Reviewer]]',
+        '',
+        '# NN Work',
+        '## NN Work: Open PR',
+        '',
+        '# NN Roles',
+        '## NN Roles: Reviewer',
+        '',
+        '# NN matrices: work-roles matrix',
+        '| Work \\ Roles | Reviewer |',
+        '| Open PR      | ✅ |',
+        '',
+      ].join('\n'),
+    )
 
     const result = validateReferences(parsed)
     expect(result.length).toBe(0)
   })
 
   it('treats a matrix reference that differs only by dash character as an unresolved dangling reference (R-IE-04)', () => {
-    const parsed = parseKnowledge([
-      '---',
-      'spec_version: "V_0-2-0"',
-      'level: 3',
-      'blueprint_version: "V_0-1-1"',
-      'knowledge_version: "V_0-0-1"',
-      'title: "Ref Test"',
-      'parent_spec:',
-      '  name: "test_V_0-1-1"',
-      '  url: "https://example.com/test"',
-      'matrices:',
-      '  - name: "revenue-roles matrix"',
-      '    source: "Work"',
-      '    target: "Roles"',
-      '---',
-      '',
-      '# NN index',
-      '* [[Revenue-Cost Structure]]',
-      '* [[Reviewer]]',
-      '',
-      '# NN Work',
-      '## NN Work: Revenue-Cost Structure',
-      '',
-      '# NN Roles',
-      '## NN Roles: Reviewer',
-      '',
-      '# NN matrices: revenue-roles matrix',
-      '| Work \\ Roles | Reviewer |',
-      '| --- | --- |',
-      '| Revenue—Cost Structure | ✅ |',
-      '',
-    ].join('\n'))
+    const parsed = parseKnowledge(
+      [
+        '---',
+        'spec_version: "V_0-2-0"',
+        'level: 3',
+        'blueprint_version: "V_0-1-1"',
+        'knowledge_version: "V_0-0-1"',
+        'title: "Ref Test"',
+        'parent_spec:',
+        '  name: "test_V_0-1-1"',
+        '  url: "https://example.com/test"',
+        'matrices:',
+        '  - name: "revenue-roles matrix"',
+        '    source: "Work"',
+        '    target: "Roles"',
+        '---',
+        '',
+        '# NN index',
+        '* [[Revenue-Cost Structure]]',
+        '* [[Reviewer]]',
+        '',
+        '# NN Work',
+        '## NN Work: Revenue-Cost Structure',
+        '',
+        '# NN Roles',
+        '## NN Roles: Reviewer',
+        '',
+        '# NN matrices: revenue-roles matrix',
+        '| Work \\ Roles | Reviewer |',
+        '| --- | --- |',
+        '| Revenue—Cost Structure | ✅ |',
+        '',
+      ].join('\n'),
+    )
 
     const result = validateReferences(parsed)
     // The separator-normalized fallback is retired (S4): a reference that differs
     // only by dash character no longer resolves and is a dangling error.
     expect(result.some((d) => d.message.includes('separator character differs'))).toBe(false)
-    expect(result.some((d) => d.severity === 'error' && d.message.includes('Dangling reference'))).toBe(true)
+    expect(
+      result.some((d) => d.severity === 'error' && d.message.includes('Dangling reference')),
+    ).toBe(true)
   })
 })
 
@@ -1083,7 +1093,10 @@ target_concepts:: [${targetConcepts.join(', ')}]`
     }
   }
 
-  function buildModel(locationValue?: string, withGardenElement = false): ReturnType<typeof parseKnowledge> {
+  function buildModel(
+    locationValue?: string,
+    withGardenElement = false,
+  ): ReturnType<typeof parseKnowledge> {
     const gardenSection = withGardenElement
       ? '# NN Gardens\n\n## NN Gardens: Jardín Exterior\n  A garden.\n'
       : ''
@@ -1114,13 +1127,21 @@ target_concepts:: [${targetConcepts.join(', ')}]`
   }
 
   it('passes when a reference field value resolves to an existing element', () => {
-    const result = validateKnowledge(buildModel('@jardin-exterior', true), buildTemplate() as any, null)
+    const result = validateKnowledge(
+      buildModel('@jardin-exterior', true),
+      buildTemplate() as any,
+      null,
+    )
     expect(result.valid).toBe(true)
     expect(result.errors).toHaveLength(0)
   })
 
   it('rejects a dangling reference field value (location:: Jardín Exterior)', () => {
-    const result = validateKnowledge(buildModel('@jardin-exterior', false), buildTemplate() as any, null)
+    const result = validateKnowledge(
+      buildModel('@jardin-exterior', false),
+      buildTemplate() as any,
+      null,
+    )
     expect(result.valid).toBe(false)
     const err = result.errors.find((e) => e.message.includes('has no element with that slug'))
     expect(err).toBeDefined()
@@ -1719,7 +1740,11 @@ describe('FOLDER mode rejection (FR-007)', () => {
       '',
     ].join('\n')
 
-    const result = validateDocument(content, { fileName: 'test_NN.md', template: null, formatSpec: null })
+    const result = validateDocument(content, {
+      fileName: 'test_NN.md',
+      template: null,
+      formatSpec: null,
+    })
     const folderErrors = result.errors.filter((e) => e.message.includes('FOLDER'))
     expect(folderErrors).toHaveLength(1)
     expect(parseKnowledge(content).parseWarnings ?? []).toEqual([])
@@ -1860,7 +1885,9 @@ describe('business template V_0-2-1 (patch)', () => {
     expect(def.description).toBeTruthy()
     expect(def.params).toContain('Max')
 
-    const boolDef = normalizeMatrixDecl(fm.matrices!.find((m) => m.name === 'Functions-Positions Matrix')! as any)
+    const boolDef = normalizeMatrixDecl(
+      fm.matrices!.find((m) => m.name === 'Functions-Positions Matrix')! as any,
+    )
     expect(boolDef.widgetType).toBe('boolean')
     expect(boolDef.values).toEqual(['Assumes'])
   })
@@ -2223,7 +2250,9 @@ describe('taxonomy hierarchy cross-check (Fix 4)', () => {
     )
 
     const result = validateKnowledge(model, buildHierarchyTemplate(), null)
-    const hierarchyWarnings = result.warnings.filter((w) => w.message.includes('Hierarchy inconsistency'))
+    const hierarchyWarnings = result.warnings.filter((w) =>
+      w.message.includes('Hierarchy inconsistency'),
+    )
     expect(hierarchyWarnings).toHaveLength(0)
   })
 
@@ -2261,7 +2290,9 @@ describe('taxonomy hierarchy cross-check (Fix 4)', () => {
 
     const result = validateKnowledge(model, buildHierarchyTemplate(), null)
     expect(result.valid).toBe(true) // WARNING only, never ERROR
-    const hierarchyWarnings = result.warnings.filter((w) => w.message.includes('Hierarchy inconsistency'))
+    const hierarchyWarnings = result.warnings.filter((w) =>
+      w.message.includes('Hierarchy inconsistency'),
+    )
     expect(hierarchyWarnings).toHaveLength(1)
     const message = hierarchyWarnings[0].message
     expect(message).toContain('Stakeholders')
@@ -2270,4 +2301,3 @@ describe('taxonomy hierarchy cross-check (Fix 4)', () => {
     expect(message).toContain('Unrelated')
   })
 })
-

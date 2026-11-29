@@ -116,7 +116,8 @@ beforeEach(async () => {
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
   await rm(root, { recursive: true, force: true })
-  for (const dir of [knowledgeDir, specsDir, sourcesDir, changesDir]) await mkdir(dir, { recursive: true })
+  for (const dir of [knowledgeDir, specsDir, sourcesDir, changesDir])
+    await mkdir(dir, { recursive: true })
   await writeFile(
     join(specsDir, 'iNNfo_V_0-3-0_NN.md'),
     '---\nspec_version: "V_0-3-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNition_V_0-1-0"\n  url: "specs/defiNNition_V_0-1-0_NN.md"\n---\n',
@@ -160,10 +161,7 @@ describe('execution facts at apply', () => {
     ])
     await applyChange(root, proposed.changeset!)
     const doc = await readApplied()
-    expect(doc.changes[0].evidence_sha256).toEqual([
-      sha('# One\nA body\n'),
-      sha('# Two\nB body\n'),
-    ])
+    expect(doc.changes[0].evidence_sha256).toEqual([sha('# One\nA body\n'), sha('# Two\nB body\n')])
   })
 
   it('leaves decision and unknown evidence without a sha', async () => {
@@ -307,7 +305,14 @@ const LEVEL1_CONTENT = [
   '',
 ].join('\n')
 
-const LEVEL0_CONTENT = ['---', 'spec_version: "V_0-1-0"', 'level: 0', 'title: "defiNNe"', '---', ''].join('\n')
+const LEVEL0_CONTENT = [
+  '---',
+  'spec_version: "V_0-1-0"',
+  'level: 0',
+  'title: "defiNNe"',
+  '---',
+  '',
+].join('\n')
 
 /** A `Series` instance model: the container a `Video` instance hangs from. */
 function seriesModel(slug: string, title: string): string {
@@ -330,7 +335,11 @@ function seriesModel(slug: string, title: string): string {
 }
 
 /** A `Video` instance model holding one `Scene`. */
-function videoModel(slug: string, title: string, scene: { name: string; slug: string; voice: string }): string {
+function videoModel(
+  slug: string,
+  title: string,
+  scene: { name: string; slug: string; voice: string },
+): string {
   return [
     '---',
     'level: 3',
@@ -363,8 +372,13 @@ async function writeInstanceFile(rel: string, content: string): Promise<string> 
   return abs
 }
 
-async function writeInstanceCs(changes: ChangeItem[], name = 'instance_changes_NN.md'): Promise<string> {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+async function writeInstanceCs(
+  changes: ChangeItem[],
+  name = 'instance_changes_NN.md',
+): Promise<string> {
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -396,7 +410,14 @@ async function applyInstance(changes: ChangeItem[], name?: string) {
 }
 
 describe('batch-wide execution facts are written once (change-provenance)', () => {
-  const FACT_KEYS = ['applied_at', 'batch', 'status', 'resolution', 'resolved_target', 'evidence_sha256'] as const
+  const FACT_KEYS = [
+    'applied_at',
+    'batch',
+    'status',
+    'resolution',
+    'resolved_target',
+    'evidence_sha256',
+  ] as const
 
   it('writes the facts in the frontmatter and none on the changes', async () => {
     const proposed = await proposeChangeset(
@@ -418,11 +439,16 @@ describe('batch-wide execution facts are written once (change-provenance)', () =
 
     const text = await readFile(join(root, proposed.changeset!), 'utf-8')
     const raw = parseChangeset(text)
-    const stem = proposed.changeset!.split('/').pop()!.replace(/_NN\.md$/, '')
+    const stem = proposed
+      .changeset!.split('/')
+      .pop()!
+      .replace(/_NN\.md$/, '')
     expect(raw.frontmatter.status).toBe('applied')
     expect(raw.frontmatter.batch).toBe(stem)
     expect(raw.frontmatter.applied_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
-    expect(raw.frontmatter.evidence_sha256).toEqual({ 'sources/import/a.md': sha('# One\nA body\n') })
+    expect(raw.frontmatter.evidence_sha256).toEqual({
+      'sources/import/a.md': sha('# One\nA body\n'),
+    })
     for (const change of raw.changes) {
       for (const key of FACT_KEYS) expect(change[key], `${change.id}.${key}`).toBeUndefined()
     }
@@ -505,9 +531,16 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     expect(videos[0]!.name).toBe('New Episode')
     expect(created.frontmatter.title).toBe('New Episode')
 
-    const validated = await validateKnowledge(iRoot, 'villabotijos-today/new-episode', undefined, undefined, false, {
-      checkFreshness: false,
-    })
+    const validated = await validateKnowledge(
+      iRoot,
+      'villabotijos-today/new-episode',
+      undefined,
+      undefined,
+      false,
+      {
+        checkFreshness: false,
+      },
+    )
     expect(validated.errors).toEqual([])
     expect(validated.valid).toBe(true)
 
@@ -515,8 +548,12 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     expect(res.models!['villabotijos-today/new-episode']).toEqual({
       result_version: String(created.frontmatter.knowledge_version),
     })
-    const applied = parseResolved(await readFile(join(iRoot, 'changes', 'instance_changes_NN.md'), 'utf-8'))
-    expect(applied.frontmatter.models!['villabotijos-today/new-episode']).not.toHaveProperty('base_version')
+    const applied = parseResolved(
+      await readFile(join(iRoot, 'changes', 'instance_changes_NN.md'), 'utf-8'),
+    )
+    expect(applied.frontmatter.models!['villabotijos-today/new-episode']).not.toHaveProperty(
+      'base_version',
+    )
     expect(applied.changes[0]!.status).toBe('applied')
     expect(applied.changes[0]!.target).toBe('villabotijos-today/new-episode')
   })
@@ -561,7 +598,9 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
 
     expect(res.success).toBe(true)
     expect(existsSync(join(iRoot, 'series/new-series/new-series_coNNtent_NN.md'))).toBe(true)
-    expect(existsSync(join(iRoot, 'series/new-series/assets/intro/intro_coNNtent_NN.md'))).toBe(true)
+    expect(existsSync(join(iRoot, 'series/new-series/assets/intro/intro_coNNtent_NN.md'))).toBe(
+      true,
+    )
     expect(Object.keys(res.models!).sort()).toEqual(['new-series', 'new-series/intro'])
   })
 
@@ -587,7 +626,11 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
   it('an existing id is a conflict and the file stays byte-identical', async () => {
     const path = await writeInstanceFile(
       'series/villabotijos-today/assets/pepper-mapache/pepper-mapache_coNNtent_NN.md',
-      videoModel('pepper-mapache', 'Pepper Mapache', { name: '00 Gancho', slug: '00-gancho', voice: 'warm' }),
+      videoModel('pepper-mapache', 'Pepper Mapache', {
+        name: '00 Gancho',
+        slug: '00-gancho',
+        voice: 'warm',
+      }),
     )
     const before = await readFile(path, 'utf-8')
 
@@ -681,7 +724,6 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
   })
 })
 
-
 /* ── targeting and atomicity of instance changes (S6a.3) ─────────────────── */
 
 /** Two Videos with the same slug in different series: equal stems, distinct ids. */
@@ -699,7 +741,11 @@ async function writeThreeVideos(): Promise<Record<string, string>> {
   return {
     pepper: await writeInstanceFile(
       PEPPER_REL,
-      videoModel('pepper-mapache', 'Pepper Mapache', { name: '00 Gancho', slug: '00-gancho', voice: 'warm' }),
+      videoModel('pepper-mapache', 'Pepper Mapache', {
+        name: '00 Gancho',
+        slug: '00-gancho',
+        voice: 'warm',
+      }),
     ),
     introA: await writeInstanceFile(
       INTRO_A_REL,
@@ -753,7 +799,9 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     expect(await readFile(paths.pepper!, 'utf-8')).toContain('voice:: raspy')
     expect(await readFile(paths.introA!, 'utf-8')).toContain('voice:: warm')
     const doc = parseResolved(await readFile(join(iChangesDir, 'instance_changes_NN.md'), 'utf-8'))
-    expect(doc.changes[0]!.resolved_target).toBe('villabotijos-today/pepper-mapache@00-gancho&voice')
+    expect(doc.changes[0]!.resolved_target).toBe(
+      'villabotijos-today/pepper-mapache@00-gancho&voice',
+    )
     expect(res.models!['villabotijos-today/pepper-mapache']).toEqual({
       base_version: 'V_0-1-0',
       result_version: 'V_0-1-1',
@@ -784,7 +832,13 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     const before = await readFile(paths.introA!, 'utf-8')
 
     const res = await applyInstance([
-      { id: 'c-01', op: 'update_field', target: 'intro@00-gancho&voice', from: 'warm', to: 'raspy' },
+      {
+        id: 'c-01',
+        op: 'update_field',
+        target: 'intro@00-gancho&voice',
+        from: 'warm',
+        to: 'raspy',
+      },
     ])
 
     expect(res.success).toBe(false)
@@ -858,7 +912,11 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     const paths = await writeThreeVideos()
     // The third file is already outside its bluepriNNt (an undeclared concept), so
     // the whole-file validation of the result fails: nothing may be persisted.
-    await writeFile(paths.introB!, `${await readFile(paths.introB!, 'utf-8')}\n# NN Unicorn\n\n## NN Unicorn: Sparkle\n\n`, 'utf-8')
+    await writeFile(
+      paths.introB!,
+      `${await readFile(paths.introB!, 'utf-8')}\n# NN Unicorn\n\n## NN Unicorn: Sparkle\n\n`,
+      'utf-8',
+    )
     const before = {
       pepper: await readFile(paths.pepper!, 'utf-8'),
       introA: await readFile(paths.introA!, 'utf-8'),
@@ -1034,8 +1092,16 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'plain_V_0-1-0_NN.md'), PLAIN_BLUEPRINT, 'utf-8')
-    await writeFile(join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'), seriesModel('villabotijos-today', 'Villabotijos Today'), 'utf-8')
-    await writeFile(join(OTHER_SERIES_DIR, 'otra_coNNtent_NN.md'), seriesModel('otra', 'Otra'), 'utf-8')
+    await writeFile(
+      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
+      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      'utf-8',
+    )
+    await writeFile(
+      join(OTHER_SERIES_DIR, 'otra_coNNtent_NN.md'),
+      seriesModel('otra', 'Otra'),
+      'utf-8',
+    )
     await writeFile(join(iKnowledgeDir, 'notes_NN.md'), PLAIN_MODEL, 'utf-8')
   })
 
@@ -1047,7 +1113,9 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
 
   it('rejects a compact target with MOVE_REQUIRES_INSTANCE', async () => {
     const before = await readFile(join(iKnowledgeDir, 'notes_NN.md'), 'utf-8')
-    const res = await applyInstance([{ id: 'c-01', op: 'move_model', target: 'notes', to: 'notes-two' }])
+    const res = await applyInstance([
+      { id: 'c-01', op: 'move_model', target: 'notes', to: 'notes-two' },
+    ])
 
     expect(res.success).toBe(false)
     expect(res.errors!.map((e) => e.code)).toContain('MOVE_REQUIRES_INSTANCE')
@@ -1059,7 +1127,12 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     const before = await readFile(paths.introA!, 'utf-8')
 
     const res = await applyInstance([
-      { id: 'c-01', op: 'move_model', target: 'villabotijos-today/intro', to: 'villabotijos-today/pepper-mapache' },
+      {
+        id: 'c-01',
+        op: 'move_model',
+        target: 'villabotijos-today/intro',
+        to: 'villabotijos-today/pepper-mapache',
+      },
     ])
 
     expect(res.success).toBe(false)
@@ -1071,7 +1144,12 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
   it('rejects a missing container with CONTAINER_MISSING', async () => {
     const paths = await writeThreeVideos()
     const res = await applyInstance([
-      { id: 'c-01', op: 'move_model', target: 'villabotijos-today/intro', to: 'no-such-series/intro' },
+      {
+        id: 'c-01',
+        op: 'move_model',
+        target: 'villabotijos-today/intro',
+        to: 'no-such-series/intro',
+      },
     ])
 
     expect(res.success).toBe(false)
@@ -1110,10 +1188,24 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       base_version: 'V_0-1-0',
       result_version: 'V_0-1-1',
     })
-    const oldId = await validateKnowledge(iRoot, 'villabotijos-today/intro', undefined, undefined, false, { checkFreshness: false })
+    const oldId = await validateKnowledge(
+      iRoot,
+      'villabotijos-today/intro',
+      undefined,
+      undefined,
+      false,
+      { checkFreshness: false },
+    )
     expect(oldId.valid).toBe(false)
     expect(oldId.errors[0]!.message).toContain('Model not found')
-    const newId = await validateKnowledge(iRoot, 'villabotijos-today/welcome', undefined, undefined, false, { checkFreshness: false })
+    const newId = await validateKnowledge(
+      iRoot,
+      'villabotijos-today/welcome',
+      undefined,
+      undefined,
+      false,
+      { checkFreshness: false },
+    )
     expect(newId.valid).toBe(true)
   })
 
@@ -1138,7 +1230,11 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
   it('rejects an invalid result with VALIDATION_FAILED, changing no file or folder', async () => {
     const paths = await writeThreeVideos()
     // The moved model already carries an undeclared concept, so the result is invalid.
-    await writeFile(paths.introA!, `${await readFile(paths.introA!, 'utf-8')}\n# NN Unicorn\n\n## NN Unicorn: Sparkle\n\n`, 'utf-8')
+    await writeFile(
+      paths.introA!,
+      `${await readFile(paths.introA!, 'utf-8')}\n# NN Unicorn\n\n## NN Unicorn: Sparkle\n\n`,
+      'utf-8',
+    )
     const before = await readFile(paths.introA!, 'utf-8')
 
     const res = await applyInstance([MOVE_INTRO_TO_WELCOME])
@@ -1154,7 +1250,13 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     const paths = await writeThreeVideos()
 
     const res = await applyInstance([
-      { id: 'c-01', op: 'rename_element', target: 'villabotijos-today/intro@intro', from: 'Intro', name: 'Welcome' },
+      {
+        id: 'c-01',
+        op: 'rename_element',
+        target: 'villabotijos-today/intro@intro',
+        from: 'Intro',
+        name: 'Welcome',
+      },
     ])
 
     expect(res.success).toBe(true)
@@ -1172,7 +1274,13 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     await writeFile(join(assetDir, 'still.txt'), 'asset', 'utf-8')
 
     const res = await applyInstance([
-      { id: 'c-01', op: 'rename_element', target: 'villabotijos-today/intro@00-gancho', from: '00 Gancho', name: 'Hook' },
+      {
+        id: 'c-01',
+        op: 'rename_element',
+        target: 'villabotijos-today/intro@00-gancho',
+        from: '00 Gancho',
+        name: 'Hook',
+      },
     ])
 
     expect(res.success).toBe(true)
@@ -1220,20 +1328,37 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     expect(referrer).not.toContain('related:: villabotijos-today/intro')
     expect(existsSync(paths.introA!)).toBe(false)
 
-    const workspace = await validateKnowledge(iRoot, 'villabotijos-today/welcome', undefined, undefined, true, { checkFreshness: false })
-    expect(workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND|Dangling/.test(e.message))).toEqual([])
+    const workspace = await validateKnowledge(
+      iRoot,
+      'villabotijos-today/welcome',
+      undefined,
+      undefined,
+      true,
+      { checkFreshness: false },
+    )
+    expect(workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND|Dangling/.test(e.message))).toEqual(
+      [],
+    )
   })
 
   it('propose_changeset returns the missing update_field changes as missing_referrer_updates', async () => {
     await writeThreeVideos()
-    await writeInstanceFile(PEPPER_REL, referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'))
+    await writeInstanceFile(
+      PEPPER_REL,
+      referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'),
+    )
 
-    const proposed = await proposeChangeset(iRoot, { operations: [MOVE_INTRO_TO_WELCOME], open: false }, { writer })
+    const proposed = await proposeChangeset(
+      iRoot,
+      { operations: [MOVE_INTRO_TO_WELCOME], open: false },
+      { writer },
+    )
 
     expect(proposed.success).toBe(false)
     const error = proposed.errors!.find((e) => e.code === 'MOVE_LEAVES_DANGLING_REFERENCES')
     expect(error).toBeDefined()
-    const missing = (error as { missing_referrer_updates?: ChangeItem[] }).missing_referrer_updates ?? []
+    const missing =
+      (error as { missing_referrer_updates?: ChangeItem[] }).missing_referrer_updates ?? []
     expect(missing).toHaveLength(1)
     expect(missing[0]!.op).toBe('update_field')
     expect(missing[0]!.target).toBe('villabotijos-today/pepper-mapache@pepper-mapache&related')
@@ -1247,7 +1372,11 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
  * before any write; the file disappears inside the same atomic persistence.
  */
 
-const REMOVE_INTRO: ChangeItem = { id: 'c-01', op: 'remove_model', target: 'villabotijos-today/intro' }
+const REMOVE_INTRO: ChangeItem = {
+  id: 'c-01',
+  op: 'remove_model',
+  target: 'villabotijos-today/intro',
+}
 
 describe('remove_model of an instance (recorded model removal)', () => {
   beforeEach(async () => {
@@ -1261,8 +1390,16 @@ describe('remove_model of an instance (recorded model removal)', () => {
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'plain_V_0-1-0_NN.md'), PLAIN_BLUEPRINT, 'utf-8')
-    await writeFile(join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'), seriesModel('villabotijos-today', 'Villabotijos Today'), 'utf-8')
-    await writeFile(join(OTHER_SERIES_DIR, 'otra_coNNtent_NN.md'), seriesModel('otra', 'Otra'), 'utf-8')
+    await writeFile(
+      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
+      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      'utf-8',
+    )
+    await writeFile(
+      join(OTHER_SERIES_DIR, 'otra_coNNtent_NN.md'),
+      seriesModel('otra', 'Otra'),
+      'utf-8',
+    )
     await writeFile(join(iKnowledgeDir, 'notes_NN.md'), PLAIN_MODEL, 'utf-8')
   })
 
@@ -1332,7 +1469,9 @@ describe('remove_model of an instance (recorded model removal)', () => {
   })
 
   it('rejects a missing model with MODEL_NOT_FOUND', async () => {
-    const res = await applyInstance([{ id: 'c-01', op: 'remove_model', target: 'villabotijos-today/ghost' }])
+    const res = await applyInstance([
+      { id: 'c-01', op: 'remove_model', target: 'villabotijos-today/ghost' },
+    ])
 
     expect(res.success).toBe(false)
     expect(res.errors!.map((e) => e.code)).toContain('MODEL_NOT_FOUND')
@@ -1341,7 +1480,9 @@ describe('remove_model of an instance (recorded model removal)', () => {
   it('rejects a model whose folder still holds another model, naming the ids', async () => {
     const paths = await writeThreeVideos()
 
-    const res = await applyInstance([{ id: 'c-01', op: 'remove_model', target: 'villabotijos-today' }])
+    const res = await applyInstance([
+      { id: 'c-01', op: 'remove_model', target: 'villabotijos-today' },
+    ])
 
     expect(res.success).toBe(false)
     const error = res.errors!.find((e) => e.code === 'REMOVE_MODEL_HAS_DESCENDANTS')
@@ -1386,9 +1527,18 @@ describe('remove_model of an instance (recorded model removal)', () => {
 
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
     expect(existsSync(paths.introA!)).toBe(false)
-    expect(await readFile(referrerPath, 'utf-8')).toContain('related:: villabotijos-today/pepper-mapache')
+    expect(await readFile(referrerPath, 'utf-8')).toContain(
+      'related:: villabotijos-today/pepper-mapache',
+    )
 
-    const workspace = await validateKnowledge(iRoot, 'villabotijos-today/pepper-mapache', undefined, undefined, true, { checkFreshness: false })
+    const workspace = await validateKnowledge(
+      iRoot,
+      'villabotijos-today/pepper-mapache',
+      undefined,
+      undefined,
+      true,
+      { checkFreshness: false },
+    )
     expect(workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND/.test(e.message))).toEqual([])
   })
 
@@ -1397,21 +1547,31 @@ describe('remove_model of an instance (recorded model removal)', () => {
     const res = await applyInstance([REMOVE_INTRO])
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
 
-    const workspace = await validateKnowledge(iRoot, undefined, undefined, undefined, true, { checkFreshness: false })
+    const workspace = await validateKnowledge(iRoot, undefined, undefined, undefined, true, {
+      checkFreshness: false,
+    })
     const dangling = workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND/.test(e.message))
     expect(dangling).toEqual([])
   })
 
   it('propose_changeset reports the missing referrer updates before writing anything', async () => {
     await writeThreeVideos()
-    await writeInstanceFile(PEPPER_REL, referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'))
+    await writeInstanceFile(
+      PEPPER_REL,
+      referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'),
+    )
 
-    const proposed = await proposeChangeset(iRoot, { operations: [REMOVE_INTRO], open: false }, { writer })
+    const proposed = await proposeChangeset(
+      iRoot,
+      { operations: [REMOVE_INTRO], open: false },
+      { writer },
+    )
 
     expect(proposed.success).toBe(false)
     const error = proposed.errors!.find((e) => e.code === 'REMOVE_LEAVES_DANGLING_REFERENCES')
     expect(error, JSON.stringify(proposed.errors)).toBeDefined()
-    const missing = (error as { missing_referrer_updates?: ChangeItem[] }).missing_referrer_updates ?? []
+    const missing =
+      (error as { missing_referrer_updates?: ChangeItem[] }).missing_referrer_updates ?? []
     expect(missing).toHaveLength(1)
     expect(missing[0]!.target).toBe('villabotijos-today/pepper-mapache@pepper-mapache&related')
     expect(missing[0]!.op).toBe('update_field')
@@ -1510,7 +1670,9 @@ const EXTRACT_NUEVO: ChangeItem = {
 }
 
 async function applyExtract(changes: ChangeItem[], name = 'extract_changes_NN.md') {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -1537,7 +1699,11 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     await writeFile(join(xSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(xSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
     await writeFile(join(xBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), EXTRACT_BLUEPRINT, 'utf-8')
-    await writeFile(join(xRoot, xSeriesModelRel), seriesModel('innteresante', 'Innteresante'), 'utf-8')
+    await writeFile(
+      join(xRoot, xSeriesModelRel),
+      seriesModel('innteresante', 'Innteresante'),
+      'utf-8',
+    )
     await writeFile(join(xRoot, REGISTRY_REL), REGISTRY_MODEL, 'utf-8')
   })
 
@@ -1576,8 +1742,14 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     const source = parseKnowledge(await readFile(join(xRoot, REGISTRY_REL), 'utf-8'))
     expect(source.elements.get('Video') ?? []).toEqual([])
 
-    const ws = await validateKnowledge(xRoot, 'innteresante/intro', undefined, undefined, true, { checkFreshness: false })
-    expect(ws.errors.filter((e) => /DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL|PLACEMENT_MISMATCH/.test(e.message))).toEqual([])
+    const ws = await validateKnowledge(xRoot, 'innteresante/intro', undefined, undefined, true, {
+      checkFreshness: false,
+    })
+    expect(
+      ws.errors.filter((e) =>
+        /DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL|PLACEMENT_MISMATCH/.test(e.message),
+      ),
+    ).toEqual([])
   })
 
   it('records only a result version for each instance and one bump for the source', async () => {
@@ -1592,7 +1764,9 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     expect(sourceTransition.base_version).toBe(String(before.frontmatter.knowledge_version))
     expect(sourceTransition.result_version).not.toBe(sourceTransition.base_version)
 
-    const applied = parseResolved(await readFile(join(xRoot, 'changes', 'extract_changes_NN.md'), 'utf-8'))
+    const applied = parseResolved(
+      await readFile(join(xRoot, 'changes', 'extract_changes_NN.md'), 'utf-8'),
+    )
     // The extracted slug set is an execution fact: the fold re-keys units through it.
     expect(applied.changes[0]!.extracted_slugs).toEqual(['intro', '00-gancho', 'presenter'])
     expect(applied.changes[1]!.extracted_slugs).toEqual(['nuevo'])

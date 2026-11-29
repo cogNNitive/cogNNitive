@@ -12,7 +12,10 @@ export interface ArtifactTargetProblem {
  * and the file must already be written there. The message says what to do, since a
  * missing path and a directory (an export bundle folder) need different fixes.
  */
-export async function artifactTargetProblem(rootDir: string, rel: string): Promise<ArtifactTargetProblem | null> {
+export async function artifactTargetProblem(
+  rootDir: string,
+  rel: string,
+): Promise<ArtifactTargetProblem | null> {
   const info = await stat(join(rootDir, rel)).catch(() => null)
   if (info?.isFile()) return null
   if (info?.isDirectory()) {

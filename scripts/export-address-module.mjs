@@ -17,13 +17,31 @@ import { build } from 'esbuild'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(here, '..')
-const entryPoint = join(repoRoot, 'iNNfo', 'packages', 'nn-core', 'src', 'console', 'unit-address.ts')
-const defaultOutfile = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'nn-address.generated.js')
+const entryPoint = join(
+  repoRoot,
+  'iNNfo',
+  'packages',
+  'nn-core',
+  'src',
+  'console',
+  'unit-address.ts',
+)
+const defaultOutfile = join(
+  repoRoot,
+  'iNNfo',
+  'specs',
+  'bluepriNNts',
+  'console',
+  'nn-address.generated.js',
+)
 
 const args = process.argv.slice(2)
 const isCheck = args.includes('--check')
 const outIndex = args.indexOf('--out')
-const targetOutfile = outIndex !== -1 && args[outIndex + 1] ? resolve(process.cwd(), args[outIndex + 1]) : defaultOutfile
+const targetOutfile =
+  outIndex !== -1 && args[outIndex + 1]
+    ? resolve(process.cwd(), args[outIndex + 1])
+    : defaultOutfile
 
 async function run() {
   const result = await build({
@@ -45,7 +63,10 @@ async function run() {
     metafile: true,
   })
 
-  const generatedCode = result.outputFiles[0].text.replace(/(?:\.\.\/)+node_modules\//g, 'node_modules/')
+  const generatedCode = result.outputFiles[0].text.replace(
+    /(?:\.\.\/)+node_modules\//g,
+    'node_modules/',
+  )
 
   if (isCheck) {
     if (!existsSync(targetOutfile)) {
@@ -53,7 +74,9 @@ async function run() {
       process.exit(1)
     }
     if (readFileSync(targetOutfile, 'utf8') !== generatedCode) {
-      console.error(`[export-address-module] Drift: ${targetOutfile} is out of date. Run "node scripts/export-address-module.mjs".`)
+      console.error(
+        `[export-address-module] Drift: ${targetOutfile} is out of date. Run "node scripts/export-address-module.mjs".`,
+      )
       process.exit(1)
     }
     console.log(`[export-address-module] OK: ${targetOutfile} matches generated bundle.`)

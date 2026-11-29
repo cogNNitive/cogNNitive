@@ -32,7 +32,10 @@ const instances = (count: number, version: string, prefix = 'episodes'): Lineage
 
 describe('lineageAudit', () => {
   it('classifies a pinned model as update-available against the adopted version', () => {
-    const audit = lineageAudit([{ path: 'domaiNN_NN.md', parentUrl: URL('coNNtent', 'V_0-14-1') }], catalog)
+    const audit = lineageAudit(
+      [{ path: 'domaiNN_NN.md', parentUrl: URL('coNNtent', 'V_0-14-1') }],
+      catalog,
+    )
     expect(audit.offline).toBe(false)
     expect(audit.entries[0]).toMatchObject({
       blueprint: 'coNNtent',
@@ -153,10 +156,7 @@ describe('isPlanFresh', () => {
   })
 
   it('stays fresh when an unrelated blueprint changes', () => {
-    const unrelated = [
-      ...models,
-      { path: 'other_NN.md', parentUrl: URL('business', 'V_0-1-0') },
-    ]
+    const unrelated = [...models, { path: 'other_NN.md', parentUrl: URL('business', 'V_0-1-0') }]
     expect(isPlanFresh(plan, unrelated)).toBe(true)
   })
 })

@@ -13,7 +13,14 @@ import { setFieldsEntries } from '../src/changeset/types.js'
 const env = createConsoleEnv()
 
 const ELEMENTS = [
-  { id: 'e1', concept: 'C', name: 'E1', slug: 'e1', hash: 'h1', fields: { topics: 'ai', language: 'es' } },
+  {
+    id: 'e1',
+    concept: 'C',
+    name: 'E1',
+    slug: 'e1',
+    hash: 'h1',
+    fields: { topics: 'ai', language: 'es' },
+  },
 ]
 
 const APPLIED = [
@@ -74,7 +81,11 @@ describe('console runtime and set_fields', () => {
   it('Revert of one field set by set_fields adds one unsent correction for that field', () => {
     const { Console, Review } = env.loadConsole()
     const store = Review.createDraftStore(env.localStorage, 'm1')
-    Console.renderReviewTab(env.document, { store, elements: ELEMENTS, changes: APPLIED }, { needs: [] })
+    Console.renderReviewTab(
+      env.document,
+      { store, elements: ELEMENTS, changes: APPLIED },
+      { needs: [] },
+    )
     const tab = env.document.getElementById('nn-tab-review') as HTMLElement
     const reverts = tab.querySelectorAll('[data-nn="revert"]')
     expect(reverts.length).toBe(2)

@@ -27,7 +27,9 @@ describe('latestOfFamily', () => {
   })
 
   it('treats an unsuffixed member as the oldest', () => {
-    expect(latestOfFamily([m('x.csv'), m('x_20261002T101500Z.csv')])?.path).toBe('x_20261002T101500Z.csv')
+    expect(latestOfFamily([m('x.csv'), m('x_20261002T101500Z.csv')])?.path).toBe(
+      'x_20261002T101500Z.csv',
+    )
     expect(latestOfFamily([m('x.csv')])?.path).toBe('x.csv')
   })
 
@@ -73,7 +75,10 @@ describe('planGc', () => {
   it('is deterministic regardless of family and member order', () => {
     const other = [m('b/z_20261001T000000Z.pdf'), m('b/z_20261002T000000Z.pdf')]
     const a = planGc({ families: [family, other], citedPaths: new Set() })
-    const b = planGc({ families: [[...other].reverse(), [...family].reverse()], citedPaths: new Set() })
+    const b = planGc({
+      families: [[...other].reverse(), [...family].reverse()],
+      citedPaths: new Set(),
+    })
     expect(a).toEqual(b)
     expect(a.candidates).toEqual([
       'artifacts/r.md',
@@ -104,6 +109,7 @@ describe('entry points', () => {
 
   it('the node entry carries both', async () => {
     const node = await import('../../src/index.js')
-    for (const name of ['latestOfFamily', 'planGc', 'writeOnce', 'applyGc']) expect(node).toHaveProperty(name)
+    for (const name of ['latestOfFamily', 'planGc', 'writeOnce', 'applyGc'])
+      expect(node).toHaveProperty(name)
   })
 })

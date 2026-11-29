@@ -51,7 +51,8 @@ export function openTab(modal, name) {
   const btn = tabButtons(modal).find(
     (b) => label(b).toLowerCase() === wanted || b.getAttribute('data-nn-tab') === wanted,
   )
-  if (!btn) throw new Error(`openTab: no "${name}" tab; the modal offers [${tabNames(modal).join(', ')}]`)
+  if (!btn)
+    throw new Error(`openTab: no "${name}" tab; the modal offers [${tabNames(modal).join(', ')}]`)
   fire(btn)
   return btn
 }
@@ -103,14 +104,19 @@ export function openUnitModal(booted, { elementId, field, via = 'edit' } = {}) {
   else if (via === 'info') opened = controller.openEdit({ ...anchor, info: true })
   else if (via === 'kebab') opened = clickKebab(document, { elementId, field })
   else throw new Error(`openUnitModal: unknown entry point "${via}"`)
-  if (opened === false) throw new Error(`openUnitModal: no modal for ${elementId}${field ? '&' + field : ''} via ${via}`)
+  if (opened === false)
+    throw new Error(
+      `openUnitModal: no modal for ${elementId}${field ? '&' + field : ''} via ${via}`,
+    )
   const top = topmostModal(document)
   if (!top) throw new Error('openUnitModal: no modal is open')
   return wrapModal(top)
 }
 
 function clickKebab(document, { elementId, field }) {
-  const card = document.querySelector(`[data-nn-component="element-card"][data-element-id="${elementId}"]`)
+  const card = document.querySelector(
+    `[data-nn-component="element-card"][data-element-id="${elementId}"]`,
+  )
   if (!card) throw new Error(`clickKebab: no card for ${elementId}`)
   const badge = field
     ? [...card.querySelectorAll('[data-nn-component="ku-unit"][data-field]')].find(
@@ -161,7 +167,9 @@ export function submitEdit(modal, value) {
   openTab(el, 'Edit')
   const propose = [...el.querySelectorAll('button')].find((b) => label(b) === 'Propose value')
   if (propose && !propose.disabled) fire(propose)
-  const input = el.querySelector('.nn-edit-form-propose input, .nn-edit-form-propose textarea, .nn-edit-form-propose select')
+  const input = el.querySelector(
+    '.nn-edit-form-propose input, .nn-edit-form-propose textarea, .nn-edit-form-propose select',
+  )
   if (!input) throw new Error('submitEdit: the modal has no value input')
   input.value = value
   save(el)

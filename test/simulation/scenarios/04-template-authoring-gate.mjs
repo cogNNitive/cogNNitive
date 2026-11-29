@@ -15,8 +15,11 @@ const TEMPLATE = join(ROOT, 'iNNfo', 'specs', 'bluepriNNts', 'analysis', 'spec_N
 
 export default async function run() {
   const { parseKnowledge, applyMutation, validateDocument, serializeKnowledge } = await loadCore()
-  const s = createScenario('S04', 'Template-authoring gate (level 2 vs level 3)',
-    'An agent tries to extend the schema from inside a user model; the gate must hold.')
+  const s = createScenario(
+    'S04',
+    'Template-authoring gate (level 2 vs level 3)',
+    'An agent tries to extend the schema from inside a user model; the gate must hold.',
+  )
 
   try {
     const model = parseKnowledge(await readFile(MODEL, 'utf-8'))
@@ -59,7 +62,10 @@ export default async function run() {
 
     s.observe(
       'What a level-3 model looks like after a refused mutation',
-      serializeKnowledge(model).split(/\r?\n/).filter((l) => l.startsWith('# NN ')).join(' | '),
+      serializeKnowledge(model)
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith('# NN '))
+        .join(' | '),
       'no `# NN Concept Definition` section should have appeared',
     )
   } catch (err) {

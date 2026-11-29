@@ -57,7 +57,12 @@ describe('parseName', () => {
   })
 
   it('parses a plain file with no stamp', () => {
-    expect(parseName('report.md')).toEqual({ kind: 'file', basename: 'report.md', key: 'report', ext: 'md' })
+    expect(parseName('report.md')).toEqual({
+      kind: 'file',
+      basename: 'report.md',
+      key: 'report',
+      ext: 'md',
+    })
   })
 
   it('keeps digits in the key and strips only a terminal UTC stamp', () => {
@@ -72,12 +77,20 @@ describe('parseName', () => {
   })
 
   it('parses the tie-break number after the Z, including -10 after -2', () => {
-    expect(parseName('r_20261002T101500Z-2.md')).toMatchObject({ key: 'r', stamp: { stamp: '20261002T101500Z', seq: 2 } })
-    expect(parseName('r_20261002T101500Z-10.md')).toMatchObject({ key: 'r', stamp: { stamp: '20261002T101500Z', seq: 10 } })
+    expect(parseName('r_20261002T101500Z-2.md')).toMatchObject({
+      key: 'r',
+      stamp: { stamp: '20261002T101500Z', seq: 2 },
+    })
+    expect(parseName('r_20261002T101500Z-10.md')).toMatchObject({
+      key: 'r',
+      stamp: { stamp: '20261002T101500Z', seq: 10 },
+    })
   })
 
   it('treats an embedded (non-terminal) stamp as part of the key', () => {
-    expect(parseName('a_20261002T101500Z_final.md')).toMatchObject({ key: 'a_20261002T101500Z_final' })
+    expect(parseName('a_20261002T101500Z_final.md')).toMatchObject({
+      key: 'a_20261002T101500Z_final',
+    })
   })
 
   it('uses the last dot as the extension and tolerates no extension and dotfiles', () => {
@@ -128,11 +141,15 @@ describe('formatNNName', () => {
 
 describe('sidecar paths', () => {
   it('maps raw path to sidecar path, keeping the original extension', () => {
-    expect(sidecarPathOf('sources/import/balance_2026.csv')).toBe('sources/import/balance_2026.csv_sidecar_NN.md')
+    expect(sidecarPathOf('sources/import/balance_2026.csv')).toBe(
+      'sources/import/balance_2026.csv_sidecar_NN.md',
+    )
   })
 
   it('maps sidecar path back to the raw path', () => {
-    expect(rawPathOfSidecar('sources/import/report.pdf_sidecar_NN.md')).toBe('sources/import/report.pdf')
+    expect(rawPathOfSidecar('sources/import/report.pdf_sidecar_NN.md')).toBe(
+      'sources/import/report.pdf',
+    )
   })
 
   it('round-trips both directions', () => {
@@ -146,7 +163,9 @@ describe('sidecar paths', () => {
   })
 
   it('tolerates backslash separators', () => {
-    expect(rawPathOfSidecar('sources\\import\\report.pdf_sidecar_NN.md')).toBe('sources\\import\\report.pdf')
+    expect(rawPathOfSidecar('sources\\import\\report.pdf_sidecar_NN.md')).toBe(
+      'sources\\import\\report.pdf',
+    )
   })
 })
 
@@ -238,7 +257,9 @@ describe('deep archive exclusion & changeset role', () => {
   })
 
   it('classifies changes blueprint documents as changeset role', () => {
-    expect(roleOf({ path: 'changes/c1_changes_NN.md', parentSpecName: 'changes' })).toBe('changeset')
+    expect(roleOf({ path: 'changes/c1_changes_NN.md', parentSpecName: 'changes' })).toBe(
+      'changeset',
+    )
     expect(
       roleOf({
         path: 'changes/workspace_agent_20261007T120000Z_changes_NN.md',
@@ -271,7 +292,9 @@ describe('deep archive exclusion & changeset role', () => {
   it('excludes raw imports under sources/ from model discovery', () => {
     const frontmatter = { level: 3, parent_spec: { name: 'business_V_0-2-0' } }
     expect(isModelCandidate({ path: 'sources/import/foo_NN.md', frontmatter })).toBe(false)
-    expect(isModelCandidate({ path: 'sources/import/old-domain/models/foo_NN.md', frontmatter })).toBe(false)
+    expect(
+      isModelCandidate({ path: 'sources/import/old-domain/models/foo_NN.md', frontmatter }),
+    ).toBe(false)
     // Only the root sources/ folder is excluded; a folder merely named like it deeper down is not.
     expect(isModelCandidate({ path: 'programs/sources/foo_NN.md', frontmatter })).toBe(true)
   })
@@ -302,8 +325,6 @@ describe('isRegenerableView', () => {
     expect(isRegenerableView('')).toBe(false)
   })
 })
-
-
 
 describe('parentSpecNameOf reads only the canonical parent_spec object', () => {
   it('reads the name of a parent_spec object', async () => {

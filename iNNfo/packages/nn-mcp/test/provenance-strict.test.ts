@@ -1,7 +1,12 @@
 ﻿import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { join } from 'node:path'
 import { mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises'
-import { computeProposalSha, parseChangeset, serializeChangeset, parseKnowledge } from '@cognnitive/nn-core'
+import {
+  computeProposalSha,
+  parseChangeset,
+  serializeChangeset,
+  parseKnowledge,
+} from '@cognnitive/nn-core'
 import type { ChangeItem } from '@cognnitive/nn-core'
 import { applyChange } from '../src/tools/apply-change.js'
 import { checkDomain } from '../src/tools/check-workspace.js'
@@ -36,7 +41,9 @@ type:: string
 `
 
 async function writeCs(changes: ChangeItem[], name = 'acme_changes_NN.md'): Promise<string> {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -54,7 +61,9 @@ async function writeCs(changes: ChangeItem[], name = 'acme_changes_NN.md'): Prom
 
 /** The model file the domain under test created (never the fixture model). */
 async function createdModelPath(): Promise<string> {
-  const names = (await readdir(knowledgeDir)).filter((n) => n.endsWith('_NN.md') && n !== 'fixture_NN.md')
+  const names = (await readdir(knowledgeDir)).filter(
+    (n) => n.endsWith('_NN.md') && n !== 'fixture_NN.md',
+  )
   return join(knowledgeDir, names.sort()[0])
 }
 
@@ -67,9 +76,25 @@ const CHANGES: ChangeItem[] = [
     blueprint_url: BLUEPRINT_URL,
     name: 'ACME Strategy',
   },
-  { id: 'c-02', op: 'add_element', target: 'acme_strategy@Work', concept: 'Work', name: 'Pillar One' },
-  { id: 'c-03', op: 'update_field', target: 'acme_strategy@pillar-one&statement', to: 'Own the market' },
-  { id: 'c-04', op: 'update_element_text', target: 'acme_strategy@pillar-one', to: 'Why this pillar exists.' },
+  {
+    id: 'c-02',
+    op: 'add_element',
+    target: 'acme_strategy@Work',
+    concept: 'Work',
+    name: 'Pillar One',
+  },
+  {
+    id: 'c-03',
+    op: 'update_field',
+    target: 'acme_strategy@pillar-one&statement',
+    to: 'Own the market',
+  },
+  {
+    id: 'c-04',
+    op: 'update_element_text',
+    target: 'acme_strategy@pillar-one',
+    to: 'Why this pillar exists.',
+  },
 ]
 
 beforeEach(async () => {
@@ -102,7 +127,9 @@ describe('strict provenance: check_domain {strict: true}', () => {
 
     const report = await checkDomain(root, { offline: true, strict: true })
     expect(report.provenance.mode).toBe('strict')
-    expect(report.provenance.diagnostics.filter((d) => d.code === 'EDITED_WITHOUT_RECORD')).toEqual([])
+    expect(report.provenance.diagnostics.filter((d) => d.code === 'EDITED_WITHOUT_RECORD')).toEqual(
+      [],
+    )
     expect(report.provenance.ok).toBe(true)
   })
 
@@ -127,7 +154,11 @@ describe('strict provenance: check_domain {strict: true}', () => {
     const content = await readFile(path, 'utf-8')
     // Trailing blanks are formatting: the fold compares parsed values, strict
     // compares the serialized body.
-    await writeFile(path, content.replace('statement:: Own the market', 'statement:: Own the market   '), 'utf-8')
+    await writeFile(
+      path,
+      content.replace('statement:: Own the market', 'statement:: Own the market   '),
+      'utf-8',
+    )
 
     const fold = await checkDomainProvenance(root)
     expect(fold.mode).toBe('fold')
@@ -144,7 +175,11 @@ describe('strict provenance: check_domain {strict: true}', () => {
     const path = await createdModelPath()
     const content = await readFile(path, 'utf-8')
     const before = parseKnowledge(content).frontmatter.knowledge_version
-    await writeFile(path, content.replace(`knowledge_version: "${before}"`, 'knowledge_version: "V_9-9-9"'), 'utf-8')
+    await writeFile(
+      path,
+      content.replace(`knowledge_version: "${before}"`, 'knowledge_version: "V_9-9-9"'),
+      'utf-8',
+    )
 
     const strict = await checkDomainProvenance(root, { strict: true })
     expect(strict.diagnostics.filter((d) => d.code === 'EDITED_WITHOUT_RECORD')).toEqual([])
@@ -198,7 +233,14 @@ const VIDEO_BLUEPRINT = [
   '',
 ].join('\n')
 
-const LEVEL0_CONTENT = ['---', 'spec_version: "V_0-1-0"', 'level: 0', 'title: "defiNNe"', '---', ''].join('\n')
+const LEVEL0_CONTENT = [
+  '---',
+  'spec_version: "V_0-1-0"',
+  'level: 0',
+  'title: "defiNNe"',
+  '---',
+  '',
+].join('\n')
 const LEVEL1_CONTENT = [
   '---',
   'spec_version: "V_0-7-0"',
@@ -248,8 +290,13 @@ const UNRECORDED_VIDEO = [
   '',
 ].join('\n')
 
-async function writeInstanceCs(changes: ChangeItem[], name = 'instance_changes_NN.md'): Promise<string> {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+async function writeInstanceCs(
+  changes: ChangeItem[],
+  name = 'instance_changes_NN.md',
+): Promise<string> {
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -280,7 +327,8 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
     process.env.INNFO_CACHE_DIR = join(iRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rm(iRoot, { recursive: true, force: true })
-    for (const dir of [iChangesDir, iBlueprintsDir, iSeriesDir]) await mkdir(dir, { recursive: true })
+    for (const dir of [iChangesDir, iBlueprintsDir, iSeriesDir])
+      await mkdir(dir, { recursive: true })
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
@@ -396,7 +444,14 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
         await applyChange(
           iRoot,
           await writeInstanceCs(
-            [{ id: 'c-01', op: 'move_model', target: 'villabotijos-today/new-episode', to: 'villabotijos-today/welcome' }],
+            [
+              {
+                id: 'c-01',
+                op: 'move_model',
+                target: 'villabotijos-today/new-episode',
+                to: 'villabotijos-today/welcome',
+              },
+            ],
             'rename_changes_NN.md',
           ),
         )
@@ -413,17 +468,17 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
     expect(strict.ok).toBe(true)
 
     const fold = await checkDomain(iRoot, { offline: true })
-    expect(fold.provenance.diagnostics.filter((d) => d.code === 'EDITED_WITHOUT_RECORD' || d.code === 'MODEL_WITHOUT_FILE')).toEqual([])
+    expect(
+      fold.provenance.diagnostics.filter(
+        (d) => d.code === 'EDITED_WITHOUT_RECORD' || d.code === 'MODEL_WITHOUT_FILE',
+      ),
+    ).toEqual([])
   })
 
   it('a recorded removal is not drift in strict replay either', async () => {
     expect(
-      (
-        await applyChange(
-          iRoot,
-          await writeInstanceCs([CREATE_EPISODE], 'create_changes_NN.md'),
-        )
-      ).success,
+      (await applyChange(iRoot, await writeInstanceCs([CREATE_EPISODE], 'create_changes_NN.md')))
+        .success,
     ).toBe(true)
 
     const removed = await applyChange(
@@ -488,9 +543,26 @@ const CREATE_REGISTRY: ChangeItem[] = [
   },
   // The scaffold also seeds one placeholder per distributed concept; drop the
   // Video one so the registry only holds the episodes it really lists.
-  { id: 'c-02', op: 'remove_element', target: 'InnteresanteVideos@example-video', concept: 'Video' },
-  { id: 'c-03', op: 'add_element', target: 'InnteresanteVideos@Video', concept: 'Video', name: 'Intro' },
-  { id: 'c-04', op: 'add_element', target: 'InnteresanteVideos@Video', concept: 'Video', name: 'Nuevo' },
+  {
+    id: 'c-02',
+    op: 'remove_element',
+    target: 'InnteresanteVideos@example-video',
+    concept: 'Video',
+  },
+  {
+    id: 'c-03',
+    op: 'add_element',
+    target: 'InnteresanteVideos@Video',
+    concept: 'Video',
+    name: 'Intro',
+  },
+  {
+    id: 'c-04',
+    op: 'add_element',
+    target: 'InnteresanteVideos@Video',
+    concept: 'Video',
+    name: 'Nuevo',
+  },
   { id: 'c-05', op: 'update_field', target: 'InnteresanteVideos@intro&status', to: 'published' },
   { id: 'c-06', op: 'update_field', target: 'InnteresanteVideos@nuevo&status', to: 'draft' },
 ]
@@ -505,7 +577,9 @@ const EXTRACT_INTRO: ChangeItem = {
 }
 
 async function writeExtractCs(changes: ChangeItem[], name: string): Promise<string> {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -526,11 +600,16 @@ describe('strict replay of an extracted instance (distributed-storage S6d)', () 
     process.env.INNFO_CACHE_DIR = join(xRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rm(xRoot, { recursive: true, force: true })
-    for (const dir of [xChangesDir, xBlueprintsDir, xSeriesDir, join(xRoot, 'kNNowledge')]) await mkdir(dir, { recursive: true })
+    for (const dir of [xChangesDir, xBlueprintsDir, xSeriesDir, join(xRoot, 'kNNowledge')])
+      await mkdir(dir, { recursive: true })
     await writeFile(join(xSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(xSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
     await writeFile(join(xBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), EXTRACT_BLUEPRINT, 'utf-8')
-    await writeFile(join(xSeriesDir, 'innteresante_coNNtent_NN.md'), seriesModel('innteresante', 'Innteresante'), 'utf-8')
+    await writeFile(
+      join(xSeriesDir, 'innteresante_coNNtent_NN.md'),
+      seriesModel('innteresante', 'Innteresante'),
+      'utf-8',
+    )
   })
 
   afterEach(async () => {
@@ -540,10 +619,16 @@ describe('strict replay of an extracted instance (distributed-storage S6d)', () 
   })
 
   it('seeds the new instance from the source and reports no drift', async () => {
-    const created = await applyChange(xRoot, await writeExtractCs(CREATE_REGISTRY, 'create_changes_NN.md'))
+    const created = await applyChange(
+      xRoot,
+      await writeExtractCs(CREATE_REGISTRY, 'create_changes_NN.md'),
+    )
     if (!created.success) console.log('DEBUG create:', JSON.stringify(created.errors))
     expect(created.success).toBe(true)
-    const extracted = await applyChange(xRoot, await writeExtractCs([EXTRACT_INTRO], 'extract_changes_NN.md'))
+    const extracted = await applyChange(
+      xRoot,
+      await writeExtractCs([EXTRACT_INTRO], 'extract_changes_NN.md'),
+    )
     if (!extracted.success) console.log('DEBUG extract:', JSON.stringify(extracted.errors))
     expect(extracted.success).toBe(true)
 
@@ -562,8 +647,14 @@ describe('strict replay of an extracted instance (distributed-storage S6d)', () 
   })
 
   it('flags a hand edit of the extracted instance as drift', async () => {
-    expect((await applyChange(xRoot, await writeExtractCs(CREATE_REGISTRY, 'create_changes_NN.md'))).success).toBe(true)
-    expect((await applyChange(xRoot, await writeExtractCs([EXTRACT_INTRO], 'extract_changes_NN.md'))).success).toBe(true)
+    expect(
+      (await applyChange(xRoot, await writeExtractCs(CREATE_REGISTRY, 'create_changes_NN.md')))
+        .success,
+    ).toBe(true)
+    expect(
+      (await applyChange(xRoot, await writeExtractCs([EXTRACT_INTRO], 'extract_changes_NN.md')))
+        .success,
+    ).toBe(true)
 
     const path = join(xRoot, xIntroRel)
     const content = await readFile(path, 'utf-8')

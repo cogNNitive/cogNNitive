@@ -12,9 +12,17 @@ export async function resolveModelCitation(
   index: Awaited<ReturnType<typeof buildNodeDomainIndex>>,
   modelId: string,
   elementSlug: string | undefined,
-): Promise<{ ok: true; path: string } | { ok: false; code: 'CITATION_UNRESOLVED' | 'CITATION_NOT_CLOSED'; detail: string }> {
+): Promise<
+  | { ok: true; path: string }
+  | { ok: false; code: 'CITATION_UNRESOLVED' | 'CITATION_NOT_CLOSED'; detail: string }
+> {
   const path = index.pathOf(modelId)
-  if (!path) return { ok: false, code: 'CITATION_UNRESOLVED', detail: `which does not resolve (MODEL_NOT_FOUND)` }
+  if (!path)
+    return {
+      ok: false,
+      code: 'CITATION_UNRESOLVED',
+      detail: `which does not resolve (MODEL_NOT_FOUND)`,
+    }
   let model: ParsedKnowledge
   try {
     model = parseKnowledge(await readFile(path, 'utf-8'))
@@ -22,7 +30,11 @@ export async function resolveModelCitation(
     return { ok: false, code: 'CITATION_UNRESOLVED', detail: 'which does not resolve (UNREADABLE)' }
   }
   if (elementSlug && !findElementInModel(model, undefined, elementSlug)) {
-    return { ok: false, code: 'CITATION_UNRESOLVED', detail: 'which does not resolve (UNKNOWN_ANCHOR)' }
+    return {
+      ok: false,
+      code: 'CITATION_UNRESOLVED',
+      detail: 'which does not resolve (UNKNOWN_ANCHOR)',
+    }
   }
   if (!isModelClosed(model.frontmatter as Record<string, unknown>)) {
     return {
@@ -33,4 +45,3 @@ export async function resolveModelCitation(
   }
   return { ok: true, path }
 }
-

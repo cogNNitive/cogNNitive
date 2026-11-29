@@ -48,8 +48,7 @@ export interface WriteOnceOptions {
 }
 
 export type WriteOnceResult =
-  | { status: 'written'; path: string }
-  | { status: 'deduplicated'; path: string }
+  { status: 'written'; path: string } | { status: 'deduplicated'; path: string }
 
 export function sha256Hex(bytes: Uint8Array | string): string {
   return createHash('sha256').update(bytes).digest('hex')
@@ -91,7 +90,11 @@ async function guardInputs(root: string, inputs: string[]): Promise<void> {
     const raw = await readOrNull(resolveInside(root, input))
     const actual = raw === null ? '(missing)' : sha256Hex(raw)
     if (recorded !== actual) {
-      throw new WriteOnceError('HASH_MISMATCH', toPosix(input), 'raw bytes differ from the sidecar sha256; cognitivize it again')
+      throw new WriteOnceError(
+        'HASH_MISMATCH',
+        toPosix(input),
+        'raw bytes differ from the sidecar sha256; cognitivize it again',
+      )
     }
   }
 }
@@ -123,7 +126,11 @@ function budgetOrThrow(root: string, rel: string, platform: string): void {
   const abs = resolveInside(root, rel)
   const budget = checkPathBudget(abs, platform)
   if (!budget.ok) {
-    throw new WriteOnceError('PATH_TOO_LONG', toPosix(rel), `${budget.length} characters exceeds the ${budget.limit} limit`)
+    throw new WriteOnceError(
+      'PATH_TOO_LONG',
+      toPosix(rel),
+      `${budget.length} characters exceeds the ${budget.limit} limit`,
+    )
   }
 }
 
@@ -155,7 +162,9 @@ export async function writeOnce(
   const latest = latestOfFamily(await listFamily(root, t))
   if (latest) {
     const recorded = await readSidecarSha256(root, latest.path)
-    const stored = recorded ? recorded : sha256Hex((await readOrNull(resolveInside(root, latest.path))) ?? Buffer.alloc(0))
+    const stored = recorded
+      ? recorded
+      : sha256Hex((await readOrNull(resolveInside(root, latest.path))) ?? Buffer.alloc(0))
     if (stored === sha256Hex(buffer)) return { status: 'deduplicated', path: latest.path }
   }
   // 4. exclusive-create write

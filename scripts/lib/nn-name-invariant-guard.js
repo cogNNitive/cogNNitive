@@ -17,10 +17,10 @@
  * `temp/`, `node_modules/`.
  */
 
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
-const { parseFocusedYaml, parseFrontmatter } = require('./yaml-parser.js');
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
+const { parseFocusedYaml, parseFrontmatter } = require('./yaml-parser.js')
 
 /**
  * Fixed carve-out prefixes (posix, repo-relative).
@@ -29,32 +29,32 @@ const { parseFocusedYaml, parseFrontmatter } = require('./yaml-parser.js');
  * `blueprint_version`, and renaming it would change what an install resolves. The
  * exemption is a property of the content, so it lives here and nowhere else.
  */
-const FROZEN_PREFIXES = ['iNNfo/specs/bluepriNNts/workspace_spec_NN.md'];
+const FROZEN_PREFIXES = ['iNNfo/specs/bluepriNNts/workspace_spec_NN.md']
 
 /** @param {string} relPath posix path */
 function isCarvedOut(relPath) {
-  if (FROZEN_PREFIXES.some((p) => relPath.startsWith(p))) return true;
+  if (FROZEN_PREFIXES.some((p) => relPath.startsWith(p))) return true
   // Package-level blueprint `defaults/` baseline documents (e.g.
   // `bluepriNNts/coNNtent/defaults/video-defaults_NN.md`) are blueprint-internal
   // data named by the blueprint spec, not user kNNowledge; the universal `_NN`
   // name invariant does not apply to them.
-  if (relPath.startsWith('iNNfo/specs/bluepriNNts/') && relPath.includes('/defaults/')) return true;
-  return relPath.startsWith('iNNfo/specs/') && /_V_/.test(path.posix.basename(relPath));
+  if (relPath.startsWith('iNNfo/specs/bluepriNNts/') && relPath.includes('/defaults/')) return true
+  return relPath.startsWith('iNNfo/specs/') && /_V_/.test(path.posix.basename(relPath))
 }
 
 /** @param {string} relPath posix path */
 function isOutOfScope(relPath) {
-  if (relPath.startsWith('openspec/') || relPath.startsWith('temp/')) return true;
-  if (relPath.includes('node_modules/')) return true;
-  return /(^|\/)(tests?|__tests__|test-fixtures)\//.test(relPath);
+  if (relPath.startsWith('openspec/') || relPath.startsWith('temp/')) return true
+  if (relPath.includes('node_modules/')) return true
+  return /(^|\/)(tests?|__tests__|test-fixtures)\//.test(relPath)
 }
 
 /** `parent_spec.name` of a document, or undefined (no frontmatter, no parent_spec). */
 function parentSpecNameOfText(text, parentSpecNameOf) {
   try {
-    return parentSpecNameOf(parseFocusedYaml(parseFrontmatter(text)));
+    return parentSpecNameOf(parseFocusedYaml(parseFrontmatter(text)))
   } catch {
-    return undefined;
+    return undefined
   }
 }
 
@@ -66,15 +66,17 @@ function parentSpecNameOfText(text, parentSpecNameOf) {
  * @returns {{ ok: boolean, errors: string[], violations: Array<{ file: string, expected: string }>, carvedOut: string[] }}
  */
 function checkNnNameInvariantGuard(options = {}) {
-  const repoRoot = options.repoRoot || path.resolve(__dirname, '..', '..');
-  const errors = [];
-  const violations = [];
-  const carvedOut = [];
+  const repoRoot = options.repoRoot || path.resolve(__dirname, '..', '..')
+  const errors = []
+  const violations = []
+  const carvedOut = []
 
-  const core = require(path.join(repoRoot, 'skills', 'nn-sources', 'scripts', 'lib', 'nn-core.generated.cjs'));
-  const readFile = options.readFile || ((f) => fs.readFileSync(path.join(repoRoot, f), 'utf8'));
+  const core = require(
+    path.join(repoRoot, 'skills', 'nn-sources', 'scripts', 'lib', 'nn-core.generated.cjs'),
+  )
+  const readFile = options.readFile || ((f) => fs.readFileSync(path.join(repoRoot, f), 'utf8'))
 
-  let files = options.files;
+  let files = options.files
   if (!files) {
     try {
       files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
@@ -83,48 +85,50 @@ function checkNnNameInvariantGuard(options = {}) {
         maxBuffer: 64 * 1024 * 1024,
       })
         .split(/\r?\n/)
-        .filter(Boolean);
+        .filter(Boolean)
     } catch (err) {
-      errors.push(`Failed to list files: ${err.message}`);
-      files = [];
+      errors.push(`Failed to list files: ${err.message}`)
+      files = []
     }
   }
 
   for (const raw of files) {
-    const relPath = raw.split(path.sep).join('/');
-    if (!core.isNNName(relPath) || isOutOfScope(relPath)) continue;
+    const relPath = raw.split(path.sep).join('/')
+    if (!core.isNNName(relPath) || isOutOfScope(relPath)) continue
     if (isCarvedOut(relPath)) {
-      carvedOut.push(relPath);
-      continue;
+      carvedOut.push(relPath)
+      continue
     }
-    let text;
+    let text
     try {
-      text = readFile(relPath);
+      text = readFile(relPath)
     } catch {
-      continue;
+      continue
     }
-    const parent = parentSpecNameOfText(text, core.parentSpecNameOf);
-    const bp = parent ? core.blueprintNameOf(parent) : undefined;
-    const result = core.checkNameInvariant(relPath, bp);
-    if (!result) continue;
-    violations.push({ file: relPath, expected: result.expected });
-    errors.push(`NN_NAME_INVARIANT: ${relPath} (blueprint: ${bp ?? 'unknown'}) must be named ${result.expected}`);
+    const parent = parentSpecNameOfText(text, core.parentSpecNameOf)
+    const bp = parent ? core.blueprintNameOf(parent) : undefined
+    const result = core.checkNameInvariant(relPath, bp)
+    if (!result) continue
+    violations.push({ file: relPath, expected: result.expected })
+    errors.push(
+      `NN_NAME_INVARIANT: ${relPath} (blueprint: ${bp ?? 'unknown'}) must be named ${result.expected}`,
+    )
   }
 
-  return { ok: errors.length === 0, errors, violations, carvedOut };
+  return { ok: errors.length === 0, errors, violations, carvedOut }
 }
 
 if (require.main === module) {
-  const result = checkNnNameInvariantGuard();
+  const result = checkNnNameInvariantGuard()
   if (!result.ok) {
-    console.error('❌ NN Name Invariant Guard failed:');
-    result.errors.forEach((err) => console.error(`  - ${err}`));
-    process.exit(1);
+    console.error('❌ NN Name Invariant Guard failed:')
+    result.errors.forEach((err) => console.error(`  - ${err}`))
+    process.exit(1)
   }
   console.log(
     `▶ NN Name Invariant Guard: every non-frozen _NN.md name satisfies the invariant ` +
       `(${result.carvedOut.length} frozen path(s) carved out).`,
-  );
+  )
 }
 
 module.exports = {
@@ -132,4 +136,4 @@ module.exports = {
   isCarvedOut,
   isOutOfScope,
   FROZEN_PREFIXES,
-};
+}

@@ -6,19 +6,19 @@
  * Handles GitHub token authentication, redirects, rate limiting, and git ref resolution.
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('fs')
+const path = require('path')
 
-const USER_AGENT = 'actioNN-Skills-Updater';
-const RATE_LIMIT_HINT = 'set GITHUB_TOKEN to raise the rate limit';
+const USER_AGENT = 'actioNN-Skills-Updater'
+const RATE_LIMIT_HINT = 'set GITHUB_TOKEN to raise the rate limit'
 
 /**
  * Returns authorization headers if GitHub token is present in the environment.
  * @returns {Record<string, string>}
  */
 function authHeaders() {
-  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || process.env.WEB_RELEASE_TOKEN;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || process.env.WEB_RELEASE_TOKEN
+  return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
 /**
@@ -27,7 +27,7 @@ function authHeaders() {
  * @returns {boolean}
  */
 function rateLimited(status) {
-  return status === 403 || status === 429;
+  return status === 403 || status === 429
 }
 
 /**
@@ -38,13 +38,17 @@ function rateLimited(status) {
  */
 async function apiRequest(url) {
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...authHeaders() } });
-    const body = await res.text();
-    let data = null;
-    try { data = JSON.parse(body); } catch (err) { /* non-JSON body */ }
-    return { status: res.status, data };
+    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...authHeaders() } })
+    const body = await res.text()
+    let data = null
+    try {
+      data = JSON.parse(body)
+    } catch (err) {
+      /* non-JSON body */
+    }
+    return { status: res.status, data }
   } catch (err) {
-    return { status: 0, data: null, error: err.message };
+    return { status: 0, data: null, error: err.message }
   }
 }
 
@@ -55,25 +59,25 @@ async function apiRequest(url) {
  * @returns {Promise<string>}
  */
 async function fetchString(url, redirectsLeft = 5) {
-  let currentUrl = url;
-  let left = redirectsLeft;
+  let currentUrl = url
+  let left = redirectsLeft
 
   for (;;) {
     const res = await fetch(currentUrl, {
       redirect: 'manual',
       headers: { 'User-Agent': USER_AGENT, ...authHeaders() },
-    });
+    })
 
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
-      if (left <= 0) throw new Error(`Too many redirects fetching ${currentUrl}`);
-      currentUrl = new URL(res.headers.get('location'), currentUrl).toString();
-      left -= 1;
-      continue;
+      if (left <= 0) throw new Error(`Too many redirects fetching ${currentUrl}`)
+      currentUrl = new URL(res.headers.get('location'), currentUrl).toString()
+      left -= 1
+      continue
     }
     if (res.status !== 200) {
-      throw new Error(`Failed to fetch ${currentUrl}, status: ${res.status}`);
+      throw new Error(`Failed to fetch ${currentUrl}, status: ${res.status}`)
     }
-    return res.text();
+    return res.text()
   }
 }
 
@@ -84,7 +88,7 @@ async function fetchString(url, redirectsLeft = 5) {
  * @returns {Promise<T>}
  */
 function fetchJson(url) {
-  return fetchString(url).then(text => JSON.parse(text));
+  return fetchString(url).then((text) => JSON.parse(text))
 }
 
 /**
@@ -97,40 +101,44 @@ function fetchJson(url) {
  * @returns {Promise<void>}
  */
 async function downloadFile(url, destPath, redirectsLeft = 5) {
-  const dir = path.dirname(destPath);
+  const dir = path.dirname(destPath)
   if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, { recursive: true })
   }
 
-  let currentUrl = url;
-  let left = redirectsLeft;
+  let currentUrl = url
+  let left = redirectsLeft
 
   for (;;) {
     const res = await fetch(currentUrl, {
       redirect: 'manual',
       headers: { 'User-Agent': USER_AGENT, ...authHeaders() },
-    });
+    })
 
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
-      if (left <= 0) throw new Error(`Too many redirects downloading ${currentUrl}`);
-      currentUrl = new URL(res.headers.get('location'), currentUrl).toString();
-      left -= 1;
-      continue;
+      if (left <= 0) throw new Error(`Too many redirects downloading ${currentUrl}`)
+      currentUrl = new URL(res.headers.get('location'), currentUrl).toString()
+      left -= 1
+      continue
     }
     if (res.status !== 200) {
-      throw new Error(`Failed to download ${currentUrl}, status: ${res.status}`);
+      throw new Error(`Failed to download ${currentUrl}, status: ${res.status}`)
     }
 
     try {
-      const buffer = Buffer.from(await res.arrayBuffer());
-      fs.writeFileSync(destPath, buffer);
+      const buffer = Buffer.from(await res.arrayBuffer())
+      fs.writeFileSync(destPath, buffer)
     } catch (err) {
       if (fs.existsSync(destPath)) {
-        try { fs.unlinkSync(destPath); } catch (_) { /* best effort cleanup */ }
+        try {
+          fs.unlinkSync(destPath)
+        } catch (_) {
+          /* best effort cleanup */
+        }
       }
-      throw err;
+      throw err
     }
-    return;
+    return
   }
 }
 
@@ -141,34 +149,47 @@ async function downloadFile(url, destPath, redirectsLeft = 5) {
  * @returns {Promise<{ sha: string, kind: 'tag' | 'branch' } | { error: string }>}
  */
 async function resolveRef(repo, ref) {
-  const tagRes = await apiRequest(`https://api.github.com/repos/${repo}/git/ref/tags/${ref}`);
+  const tagRes = await apiRequest(`https://api.github.com/repos/${repo}/git/ref/tags/${ref}`)
   if (tagRes.status === 200 && tagRes.data && tagRes.data.object) {
-    let sha = tagRes.data.object.sha;
+    let sha = tagRes.data.object.sha
     if (tagRes.data.object.type === 'tag') {
-      const peelRes = await apiRequest(`https://api.github.com/repos/${repo}/git/tags/${sha}`);
+      const peelRes = await apiRequest(`https://api.github.com/repos/${repo}/git/tags/${sha}`)
       if (rateLimited(peelRes.status)) {
-        return { error: `rate limit hit peeling annotated tag '${ref}' in ${repo} (HTTP ${peelRes.status}); ${RATE_LIMIT_HINT}` };
+        return {
+          error: `rate limit hit peeling annotated tag '${ref}' in ${repo} (HTTP ${peelRes.status}); ${RATE_LIMIT_HINT}`,
+        }
       }
-      if (peelRes.status !== 200 || !peelRes.data || !peelRes.data.object || !peelRes.data.object.sha) {
-        return { error: `could not peel annotated tag '${ref}' in ${repo} (HTTP ${peelRes.status || peelRes.error || 'network error'})` };
+      if (
+        peelRes.status !== 200 ||
+        !peelRes.data ||
+        !peelRes.data.object ||
+        !peelRes.data.object.sha
+      ) {
+        return {
+          error: `could not peel annotated tag '${ref}' in ${repo} (HTTP ${peelRes.status || peelRes.error || 'network error'})`,
+        }
       }
-      sha = peelRes.data.object.sha;
+      sha = peelRes.data.object.sha
     }
-    return { sha, kind: 'tag' };
+    return { sha, kind: 'tag' }
   }
   if (rateLimited(tagRes.status)) {
-    return { error: `rate limit hit resolving ref '${ref}' in ${repo} (HTTP ${tagRes.status}); ${RATE_LIMIT_HINT}` };
+    return {
+      error: `rate limit hit resolving ref '${ref}' in ${repo} (HTTP ${tagRes.status}); ${RATE_LIMIT_HINT}`,
+    }
   }
 
-  const branchRes = await apiRequest(`https://api.github.com/repos/${repo}/git/ref/heads/${ref}`);
+  const branchRes = await apiRequest(`https://api.github.com/repos/${repo}/git/ref/heads/${ref}`)
   if (branchRes.status === 200 && branchRes.data && branchRes.data.object) {
-    return { sha: branchRes.data.object.sha, kind: 'branch' };
+    return { sha: branchRes.data.object.sha, kind: 'branch' }
   }
   if (rateLimited(branchRes.status)) {
-    return { error: `rate limit hit resolving ref '${ref}' in ${repo} (HTTP ${branchRes.status}); ${RATE_LIMIT_HINT}` };
+    return {
+      error: `rate limit hit resolving ref '${ref}' in ${repo} (HTTP ${branchRes.status}); ${RATE_LIMIT_HINT}`,
+    }
   }
 
-  return { error: `ref '${ref}' not found as a tag or branch in ${repo}` };
+  return { error: `ref '${ref}' not found as a tag or branch in ${repo}` }
 }
 
 module.exports = {
@@ -181,4 +202,4 @@ module.exports = {
   fetchJson,
   downloadFile,
   resolveRef,
-};
+}

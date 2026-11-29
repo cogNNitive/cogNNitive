@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  parseKnowledge,
-  serializeKnowledge,
-  applyMutation,
-} from '@cognnitive/nn-core'
+import { parseKnowledge, serializeKnowledge, applyMutation } from '@cognnitive/nn-core'
 import { applyChange } from '../src/tools/mutate.js'
 import { writeProposedChangeset } from '../src/tools/propose-changeset.js'
 
@@ -116,5 +112,4 @@ matrices:
     const serialized = serializeKnowledge(model)
     expect(serialized).toContain('| Mensaje1 | High |')
   })
-
 })

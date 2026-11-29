@@ -93,7 +93,8 @@ export function validateTaxonomyHierarchy(
       for (const fieldName of Object.keys(el.fields)) {
         const fieldDef = fieldDefs.find((f) => f.name.toLowerCase() === fieldName.toLowerCase())
         const isRef =
-          (fieldDef && fieldDef.type === 'reference') || IMPLICIT_REF_FIELDS.has(fieldName.toLowerCase())
+          (fieldDef && fieldDef.type === 'reference') ||
+          IMPLICIT_REF_FIELDS.has(fieldName.toLowerCase())
         if (!isRef) continue
 
         const raw = el.fields[fieldName]
@@ -115,7 +116,10 @@ export function validateTaxonomyHierarchy(
 
           const consistent = [...owningConcepts].some((oc) => {
             const ocLower = oc.toLowerCase()
-            return ocLower === taxonomyParent.toLowerCase() || isConceptAncestor(ocLower, taxonomyParent.toLowerCase())
+            return (
+              ocLower === taxonomyParent.toLowerCase() ||
+              isConceptAncestor(ocLower, taxonomyParent.toLowerCase())
+            )
           })
 
           if (!consistent) {

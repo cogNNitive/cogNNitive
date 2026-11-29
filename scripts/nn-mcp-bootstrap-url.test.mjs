@@ -13,54 +13,51 @@
  * user cannot install the MCP. This test fails loudly if that drifts back.
  */
 
-import assert from 'node:assert';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import assert from 'node:assert'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-const VERSIONED_BUNDLE = /nn-mcp-v\$\{?(latest|LATEST)\}?\.bundle\.js/;
+const VERSIONED_BUNDLE = /nn-mcp-v\$\{?(latest|LATEST)\}?\.bundle\.js/
 
 const targets = /** @type {const} */ ([
   { file: 'scripts/nn-mcp.ps1', pattern: /\$bundleUrl = "([^"]+)"/ },
   { file: 'scripts/nn-mcp.sh', pattern: /BUNDLE_URL="([^"]+)"/ },
   { file: 'docs/innfo/mcp-setup.md', pattern: /BUNDLE_URL="([^"]+)"/ },
-]);
+])
 
-let failures = 0;
+let failures = 0
 
 for (const { file: rel, pattern } of targets) {
-  const full = path.join(repoRoot, rel);
-  const text = fs.readFileSync(full, 'utf8');
-  const match = text.match(pattern);
+  const full = path.join(repoRoot, rel)
+  const text = fs.readFileSync(full, 'utf8')
+  const match = text.match(pattern)
   if (!match) {
-    console.error(`FAIL ${rel}: no CDN bundle URL found (pattern ${pattern})`);
-    failures++;
-    continue;
+    console.error(`FAIL ${rel}: no CDN bundle URL found (pattern ${pattern})`)
+    failures++
+    continue
   }
-  const url = match[1];
+  const url = match[1]
   if (!VERSIONED_BUNDLE.test(url)) {
-    console.error(`FAIL ${rel}: URL "${url}" must request nn-mcp-v<version>.bundle.js`);
-    failures++;
+    console.error(`FAIL ${rel}: URL "${url}" must request nn-mcp-v<version>.bundle.js`)
+    failures++
   } else {
-    console.log(`ok   ${rel}: ${url}`);
+    console.log(`ok   ${rel}: ${url}`)
   }
 }
 
 // The release is the source of truth for the naming convention.
-const releaseSrc = fs.readFileSync(
-  path.join(repoRoot, 'scripts/release/run-release.js'),
-  'utf8',
-);
+const releaseSrc = fs.readFileSync(path.join(repoRoot, 'scripts/release/run-release.js'), 'utf8')
 assert.ok(
   /`nn-mcp-v\$\{version\}\.bundle\.js`/.test(releaseSrc),
   'run-release.js no longer stages nn-mcp-v<version>.bundle.js — update this guard with it',
-);
+)
 
 if (failures > 0) {
-  console.error(`\n${failures} bootstrap URL(s) out of sync with the release naming.`);
-  process.exit(1);
+  console.error(`\n${failures} bootstrap URL(s) out of sync with the release naming.`)
+  process.exit(1)
 }
 
-console.log('\nAll bootstrap URLs match the released CDN filename.');
+console.log('\nAll bootstrap URLs match the released CDN filename.')

@@ -59,7 +59,11 @@ beforeEach(async () => {
     '---\nspec_version: "V_0-3-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNition_V_0-1-0"\n  url: "specs/defiNNition_V_0-1-0_NN.md"\n---\n',
     'utf-8',
   )
-  await writeFile(join(specsDir, 'defiNNition_V_0-1-0_NN.md'), '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNition"\n---\n', 'utf-8')
+  await writeFile(
+    join(specsDir, 'defiNNition_V_0-1-0_NN.md'),
+    '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNition"\n---\n',
+    'utf-8',
+  )
   await writeFile(join(specsDir, 'strategy_V_0-2-0_NN.md'), BLUEPRINT, 'utf-8')
   await writeFile(join(knowledgeDir, 'strategy_NN.md'), MODEL, 'utf-8')
 })
@@ -74,7 +78,13 @@ describe('a rejected changeset is persisted', () => {
   it('an unresolved citation is returned as rejected but the file stays proposed and can be retried', async () => {
     const written = await writeProposedChangeset(root, {
       changes: [
-        { id: 'c-01', op: 'update_field', target: 'strategy@Vision&statement', to: 'x', evidence: 'sources/import/missing.md' },
+        {
+          id: 'c-01',
+          op: 'update_field',
+          target: 'strategy@Vision&statement',
+          to: 'x',
+          evidence: 'sources/import/missing.md',
+        },
       ],
     })
     const before = await readFile(written.absolutePath, 'utf-8')
@@ -97,7 +107,11 @@ describe('a rejected changeset is persisted', () => {
     const written = await writeProposedChangeset(root, {
       changes: [{ id: 'c-01', op: 'update_field', target: 'strategy@Vision&statement', to: 'x' }],
     })
-    await writeFile(join(knowledgeDir, 'strategy_NN.md'), MODEL.replace('level: 3', 'level: 9'), 'utf-8')
+    await writeFile(
+      join(knowledgeDir, 'strategy_NN.md'),
+      MODEL.replace('level: 3', 'level: 9'),
+      'utf-8',
+    )
     const before = await readFile(written.absolutePath, 'utf-8')
     const res = await applyChange(root, written.path)
     expect(res.success).toBe(false)
@@ -106,7 +120,9 @@ describe('a rejected changeset is persisted', () => {
 
   it('a rejected changeset with unchanged content returns the recorded rejection', async () => {
     const written = await writeProposedChangeset(root, {
-      changes: [{ id: 'c-01', op: 'add_element', target: 'strategy@Nope', concept: 'Nope', name: 'Ghost' }],
+      changes: [
+        { id: 'c-01', op: 'add_element', target: 'strategy@Nope', concept: 'Nope', name: 'Ghost' },
+      ],
     })
     await applyChange(root, written.path)
     const before = await readFile(written.absolutePath, 'utf-8')
@@ -120,7 +136,9 @@ describe('a rejected changeset is persisted', () => {
 
   it('an edited rejected changeset is re-sealed and re-enters apply', async () => {
     const written = await writeProposedChangeset(root, {
-      changes: [{ id: 'c-01', op: 'add_element', target: 'strategy@Nope', concept: 'Nope', name: 'Ghost' }],
+      changes: [
+        { id: 'c-01', op: 'add_element', target: 'strategy@Nope', concept: 'Nope', name: 'Ghost' },
+      ],
     })
     await applyChange(root, written.path)
     const edited = (await readFile(written.absolutePath, 'utf-8')).replaceAll('Nope', 'Work')

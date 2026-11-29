@@ -41,7 +41,9 @@ describe('console-review-contrast (C14)', () => {
       const v = UI.TOKEN_VALUES[theme]
       for (const [fg, bg] of C14_TEXT_PAIRS) {
         const r = ratio(v[fg], v[bg])
-        expect(r, `pair ${fg} on ${bg} in "${theme}" is ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
+        expect(r, `pair ${fg} on ${bg} in "${theme}" is ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+          4.5,
+        )
       }
     }
   })

@@ -46,8 +46,12 @@ describe('Phase 2: Addressing Grammar & Universal Citation Resolution', () => {
 
   it('2.1.4 serializeKnowledgeUnitRef round-trips ElementUnit and MatrixUnit back to valid strings', () => {
     const elUnit: ElementUnit = { kind: 'element', slug: 'onboarding-step' }
-    expect(serializeKnowledgeUnitRef('customer-journey', elUnit)).toBe('customer-journey@onboarding-step')
-    expect(serializeKnowledgeUnitRef('customer-journey', elUnit, ['completion_rate'])).toBe('customer-journey@onboarding-step&completion_rate')
+    expect(serializeKnowledgeUnitRef('customer-journey', elUnit)).toBe(
+      'customer-journey@onboarding-step',
+    )
+    expect(serializeKnowledgeUnitRef('customer-journey', elUnit, ['completion_rate'])).toBe(
+      'customer-journey@onboarding-step&completion_rate',
+    )
 
     const matrixUnit: MatrixUnit = {
       kind: 'matrix',
@@ -55,7 +59,9 @@ describe('Phase 2: Addressing Grammar & Universal Citation Resolution', () => {
       rowSlug: 'security',
       colSlug: 'compliance',
     }
-    expect(serializeKnowledgeUnitRef('portfolio', matrixUnit)).toBe('portfolio@coverage-matrix&security&compliance')
+    expect(serializeKnowledgeUnitRef('portfolio', matrixUnit)).toBe(
+      'portfolio@coverage-matrix&security&compliance',
+    )
   })
 
   it('2.1.5 Backwards compatibility: .md@## Heading, .csv@42, and .json@/pointer parse identically', () => {

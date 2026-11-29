@@ -41,7 +41,10 @@ function readValuesDoc(path: string): {
   for (const [, elements] of parsed.elements.entries()) {
     const first = elements[0]
     if (first) {
-      return { values: Object.fromEntries(Object.entries(first.fields).map(([k, v]) => [k, asJson(v)])), fills }
+      return {
+        values: Object.fromEntries(Object.entries(first.fields).map(([k, v]) => [k, asJson(v)])),
+        fills,
+      }
     }
   }
   return { values: {}, fills }
@@ -57,9 +60,16 @@ function nodeOf(
   try {
     read = readValuesDoc(path)
   } catch (error) {
-    return { ok: false, code: 'UNREADABLE_DOCUMENT', path: shown, detail: error instanceof Error ? error.message : String(error) }
+    return {
+      ok: false,
+      code: 'UNREADABLE_DOCUMENT',
+      path: shown,
+      detail: error instanceof Error ? error.message : String(error),
+    }
   }
-  return read.fills ? { ...base, values: read.values, fills: read.fills } : { ...base, values: read.values }
+  return read.fills
+    ? { ...base, values: read.values, fills: read.fills }
+    : { ...base, values: read.values }
 }
 
 const failed = (n: ScopeNode | DocumentFailure): n is DocumentFailure => 'ok' in n
@@ -91,7 +101,12 @@ export function loadChain(
   const { floorDoc } = opts
   if (!floorDoc) return { ok: true, loaded: { floor: null, nodes } }
   const floor = nodeOf(
-    { id: `bluepriNNt:${floorDoc.label}`, kind: 'floor', doc: basename(floorDoc.path), isolate: false },
+    {
+      id: `bluepriNNt:${floorDoc.label}`,
+      kind: 'floor',
+      doc: basename(floorDoc.path),
+      isolate: false,
+    },
     floorDoc.path,
     basename(floorDoc.path),
   )

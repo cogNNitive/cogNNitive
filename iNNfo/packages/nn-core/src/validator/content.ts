@@ -68,7 +68,8 @@ export function validateFormatContent(
             checks.push({
               id: 'template-parent-not-found',
               label: 'Parent concept exists in template',
-              description: 'The parent concept referenced in parent:: must be defined in the template',
+              description:
+                'The parent concept referenced in parent:: must be defined in the template',
               category: 'body',
               severity: 'error',
               passed: false,
@@ -127,7 +128,9 @@ export function validateFormatContent(
   checks.push({
     id: 'fm-level',
     label: isLevel2 ? 'Blueprint level is 2' : 'Model level is 3',
-    description: isLevel2 ? 'iNNfo blueprints must declare level: 2' : 'iNNfo models must declare level: 3',
+    description: isLevel2
+      ? 'iNNfo blueprints must declare level: 2'
+      : 'iNNfo models must declare level: 3',
     category: 'frontmatter',
     severity: 'error',
     passed: levelOk,
@@ -183,7 +186,8 @@ export function validateFormatContent(
   })
 
   // 3. version present
-  const hasKnowledgeVersion = typeof fm.knowledge_version === 'string' && fm.knowledge_version.length > 0
+  const hasKnowledgeVersion =
+    typeof fm.knowledge_version === 'string' && fm.knowledge_version.length > 0
   if (fm.level === 3) {
     checks.push({
       id: 'fm-version',
@@ -199,7 +203,9 @@ export function validateFormatContent(
   // 4. version format
   const activeVersion = fm.knowledge_version ?? fm.blueprint_version
   const hasAnyVersion = typeof activeVersion === 'string' && activeVersion.length > 0
-  const versionFormatOk = hasAnyVersion && (VERSION_RE.test(activeVersion as string) || /^d+.d+.d+/.test(activeVersion as string))
+  const versionFormatOk =
+    hasAnyVersion &&
+    (VERSION_RE.test(activeVersion as string) || /^d+.d+.d+/.test(activeVersion as string))
   if (hasAnyVersion && fm.level === 3) {
     checks.push({
       id: 'fm-version-format',
@@ -226,7 +232,8 @@ export function validateFormatContent(
 
   // 6. spec_version
   const isLevel3 = fm.level === 3
-  const specVersionOk = isLevel3 || (typeof fm.spec_version === 'string' && fm.spec_version.length > 0)
+  const specVersionOk =
+    isLevel3 || (typeof fm.spec_version === 'string' && fm.spec_version.length > 0)
   checks.push({
     id: 'fm-spec-version',
     label: 'Specification version declared',
@@ -353,14 +360,28 @@ export function validateFormatContent(
   const headingMarkers = [...body.matchAll(headingMarkerRe)]
   const totalMarkers = headingMarkers.length
 
-  const PROSE_SECTION_TITLES = new Set(['objectives', 'philosophy', 'guidance', 'overview', 'summary', 'introduction', 'documentation', 'rules', 'conventions', 'notes'])
+  const PROSE_SECTION_TITLES = new Set([
+    'objectives',
+    'philosophy',
+    'guidance',
+    'overview',
+    'summary',
+    'introduction',
+    'documentation',
+    'rules',
+    'conventions',
+    'notes',
+  ])
   const suspectLines: string[] = []
   const lines = body.split('\n')
   let currentSectionType: 'index' | 'concept' | 'prose' = 'prose'
   for (const line of lines) {
     const trimmed = line.trim()
     if (/^#\s+/i.test(trimmed)) {
-      const headerTitle = trimmed.replace(/^#+\s*(NN\s+)?/i, '').trim().toLowerCase()
+      const headerTitle = trimmed
+        .replace(/^#+\s*(NN\s+)?/i, '')
+        .trim()
+        .toLowerCase()
       if (headerTitle === 'index') {
         currentSectionType = 'index'
       } else if (PROSE_SECTION_TITLES.has(headerTitle) || !trimmed.startsWith('# NN ')) {
@@ -410,14 +431,17 @@ export function validateFormatContent(
   })
 
   // 11b. NN_NAME_INVARIANT: stem equals or ends with the declared blueprint (a warning in user domaiNNs).
-  const declaredParent = fm.parent_spec && typeof fm.parent_spec === 'object' ? fm.parent_spec.name : fm.parent_spec
-  const declaredBp = typeof declaredParent === 'string' ? blueprintNameOf(declaredParent) : undefined
+  const declaredParent =
+    fm.parent_spec && typeof fm.parent_spec === 'object' ? fm.parent_spec.name : fm.parent_spec
+  const declaredBp =
+    typeof declaredParent === 'string' ? blueprintNameOf(declaredParent) : undefined
   const invariant = isNnFile ? checkNameInvariant(fileName, declaredBp) : null
   if (invariant) {
     checks.push({
       id: 'NN_NAME_INVARIANT',
       label: 'NN name invariant',
-      description: 'The stem of a _NN.md file must equal or end with its blueprint name and carry no _V_ version',
+      description:
+        'The stem of a _NN.md file must equal or end with its blueprint name and carry no _V_ version',
       category: 'convention',
       severity: 'warning',
       passed: false,

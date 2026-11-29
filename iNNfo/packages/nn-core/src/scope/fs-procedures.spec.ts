@@ -25,7 +25,10 @@ function loadOk(chain: ScopeChain): LoadedChain {
   return r.loaded
 }
 
-function resolved(path: string): { result: ProcedureResolution; load: ReturnType<typeof loadScopeProcedures> } {
+function resolved(path: string): {
+  result: ProcedureResolution
+  load: ReturnType<typeof loadScopeProcedures>
+} {
   const chain = chainOf(path)
   const load = loadScopeProcedures(chain, loadOk(chain))
   return { result: resolveProcedures(load.loaded), load }
@@ -52,12 +55,23 @@ describe('loadScopeProcedures over the scoped-portfolio fixture', () => {
         slots: [
           { name: 'audience', kind: 'value', required: true },
           { name: 'format', kind: 'value', required: false, default: 'markdown' },
-          { name: 'post_step', kind: 'procedure', required: false, step: 'compile-health-dashboard' },
+          {
+            name: 'post_step',
+            kind: 'procedure',
+            required: false,
+            step: 'compile-health-dashboard',
+          },
         ],
       },
     ])
-    expect(alpha.procedures?.map((p) => [p.id, p.scope, p.slots])).toEqual([['alpha-review', 'programs/alpha', []]])
-    expect(p1.procedures?.[0].forkOf).toEqual({ procedure: 'status-report', scope: '', version: 'V_0-1-0' })
+    expect(alpha.procedures?.map((p) => [p.id, p.scope, p.slots])).toEqual([
+      ['alpha-review', 'programs/alpha', []],
+    ])
+    expect(p1.procedures?.[0].forkOf).toEqual({
+      procedure: 'status-report',
+      scope: '',
+      version: 'V_0-1-0',
+    })
     expect(load.diagnostics).toEqual([])
   })
 
@@ -85,7 +99,10 @@ describe('loadScopeProcedures over the scoped-portfolio fixture', () => {
     const { result } = resolved(join(FIX, 'programs', 'alpha', 'status_NN.md'))
     const report = effective(result, 'status-report')
     expect(report.def.scope).toBe('')
-    expect(report.bindings['audience']).toMatchObject({ value: 'steering committee', from: { scope: 'programs/alpha' } })
+    expect(report.bindings['audience']).toMatchObject({
+      value: 'steering committee',
+      from: { scope: 'programs/alpha' },
+    })
     expect(report.bindings['post_step']).toMatchObject({ value: { procedure: 'alpha-review' } })
     expect(report.bindings['format']).toMatchObject({ value: 'markdown', from: { scope: '' } })
     expect(result.diagnostics).toEqual([])
@@ -97,14 +114,21 @@ describe('loadScopeProcedures over the scoped-portfolio fixture', () => {
     expect(report.def.scope).toBe('programs/alpha/projects/p1')
     expect(report.def.forkOf?.version).toBe('V_0-1-0')
     expect(report.shadowed.map((s) => [s.scope, s.version])).toEqual([['', 'V_0-2-0']])
-    expect(report.bindings['format']).toMatchObject({ value: 'slides', from: { scope: 'programs/alpha/projects/p1' } })
-    expect(result.diagnostics.map((d) => [d.code, d.severity])).toEqual([['ORIGINAL_ADVANCED', 'warning']])
+    expect(report.bindings['format']).toMatchObject({
+      value: 'slides',
+      from: { scope: 'programs/alpha/projects/p1' },
+    })
+    expect(result.diagnostics.map((d) => [d.code, d.severity])).toEqual([
+      ['ORIGINAL_ADVANCED', 'warning'],
+    ])
   })
 
   it('reports an undeclared shadow for the sibling program that redefines the procedure', () => {
     const { result } = resolved(join(FIX, 'programs', 'beta', 'status_NN.md'))
     expect(effective(result, 'status-report').def.scope).toBe('programs/beta')
-    expect(result.diagnostics.map((d) => [d.code, d.scope])).toEqual([['UNDECLARED_SHADOW', 'programs/beta']])
+    expect(result.diagnostics.map((d) => [d.code, d.scope])).toEqual([
+      ['UNDECLARED_SHADOW', 'programs/beta'],
+    ])
   })
 
   it('reports the unfilled required slot at the root', () => {
@@ -113,8 +137,12 @@ describe('loadScopeProcedures over the scoped-portfolio fixture', () => {
   })
 
   it('does not offer the procedures of a sibling scope', () => {
-    const alpha = resolved(join(FIX, 'programs', 'alpha', 'status_NN.md')).result.procedures.map((p) => p.def.id)
-    const beta = resolved(join(FIX, 'programs', 'beta', 'status_NN.md')).result.procedures.map((p) => p.def.id)
+    const alpha = resolved(join(FIX, 'programs', 'alpha', 'status_NN.md')).result.procedures.map(
+      (p) => p.def.id,
+    )
+    const beta = resolved(join(FIX, 'programs', 'beta', 'status_NN.md')).result.procedures.map(
+      (p) => p.def.id,
+    )
     expect(alpha).toEqual(['alpha-review', 'status-report'])
     expect(beta).toEqual(['beta-only', 'status-report'])
   })
@@ -141,7 +169,8 @@ describe('loadScopeProcedures over a temporary tree', () => {
     writeFileSync(path, content, 'utf-8')
     return path
   }
-  const procedureDoc = (frontmatter: string) => `---\nlevel: 3\ntitle: "p"\n${frontmatter}---\n# NN Procedure\n`
+  const procedureDoc = (frontmatter: string) =>
+    `---\nlevel: 3\ntitle: "p"\n${frontmatter}---\n# NN Procedure\n`
   const load = (start: string) => {
     const chain = chainOf(start)
     return loadScopeProcedures(chain, loadOk(chain))
@@ -156,7 +185,9 @@ describe('loadScopeProcedures over a temporary tree', () => {
       ),
     )
     const { loaded, diagnostics } = load(write('acme/a_NN.md', '# NN Note\n'))
-    expect(loaded.nodes[0].procedures?.[0].slots).toEqual([{ name: 'ok', kind: 'value', required: true }])
+    expect(loaded.nodes[0].procedures?.[0].slots).toEqual([
+      { name: 'ok', kind: 'value', required: true },
+    ])
     expect(diagnostics.map((d) => [d.code, d.severity, d.procedure, d.scope])).toEqual([
       ['INVALID_SLOT_DECL', 'error', 'p', ''],
       ['INVALID_SLOT_DECL', 'error', 'p', ''],
@@ -176,7 +207,9 @@ describe('loadScopeProcedures over a temporary tree', () => {
 
     it('accepts the slug of a step element, explicit or derived from its name', () => {
       for (const step of ['compile-health-dashboard', 'send-it']) {
-        const { slots, diagnostics } = loadSlots(`{ name: post, kind: procedure, required: false, step: ${step} }`)
+        const { slots, diagnostics } = loadSlots(
+          `{ name: post, kind: procedure, required: false, step: ${step} }`,
+        )
         expect(slots?.[1]).toEqual({ name: 'post', kind: 'procedure', required: false, step })
         expect(diagnostics).toEqual([])
       }
@@ -222,7 +255,10 @@ describe('loadScopeProcedures over a temporary tree', () => {
 
   it('passes a slot default through JSON normalisation like every other value', () => {
     write('acme/domaiNN_NN.md', '# acme\n')
-    write('acme/procedures/p_procedures_NN.md', procedureDoc('slots:\n  - { name: s, kind: value, required: false, default: .inf }\n'))
+    write(
+      'acme/procedures/p_procedures_NN.md',
+      procedureDoc('slots:\n  - { name: s, kind: value, required: false, default: .inf }\n'),
+    )
     const { loaded } = load(write('acme/a_NN.md', '# NN Note\n'))
     const slot = loaded.nodes[0].procedures?.[0].slots[0]
     expect(slot?.default).toBe('Infinity')
@@ -239,10 +275,16 @@ describe('loadDirProcedures (a caller-located directory, e.g. a bluepriNNt packa
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
   it('reads only procedure documents (the `_procedures` suffix rule) as definitions of the given scope', () => {
-    const body = '---\nknowledge_version: "V_0-2-0"\nslots:\n  - { name: audience, kind: value, required: true }\n---\n'
+    const body =
+      '---\nknowledge_version: "V_0-2-0"\nslots:\n  - { name: audience, kind: value, required: true }\n---\n'
     writeFileSync(join(dir, 'import_data_procedures_NN.md'), body)
     // Not procedure documents: a catalog, a spec, an unsuffixed document and a plain file.
-    for (const ignored of ['procedures_NN.md', 'spec_NN.md', 'apply_feedback_NN.md', 'plain-note.md']) {
+    for (const ignored of [
+      'procedures_NN.md',
+      'spec_NN.md',
+      'apply_feedback_NN.md',
+      'plain-note.md',
+    ]) {
       writeFileSync(join(dir, ignored), body)
     }
     const { procedures, diagnostics } = loadDirProcedures(dir, 'bluepriNNt:pkg', 'procedures')
@@ -259,6 +301,9 @@ describe('loadDirProcedures (a caller-located directory, e.g. a bluepriNNt packa
   })
 
   it('returns nothing for a directory that does not exist', () => {
-    expect(loadDirProcedures(join(dir, 'missing'), 'x', 'procedures')).toEqual({ procedures: [], diagnostics: [] })
+    expect(loadDirProcedures(join(dir, 'missing'), 'x', 'procedures')).toEqual({
+      procedures: [],
+      diagnostics: [],
+    })
   })
 })

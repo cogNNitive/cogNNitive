@@ -19,7 +19,9 @@ export function checkRemovedMarkerConstructs(
   const normalized = normalizeSource(raw)
 
   // Detect # NN matrices: item-markers matrix in raw content
-  const itemMarkersMatch = normalized.match(/^#\s+NN\s+matrices:\s*item-markers(?:\s+matrix)?\s*$/im)
+  const itemMarkersMatch = normalized.match(
+    /^#\s+NN\s+matrices:\s*item-markers(?:\s+matrix)?\s*$/im,
+  )
   if (itemMarkersMatch) {
     const afterHeading = normalized.slice(itemMarkersMatch.index! + itemMarkersMatch[0].length)
     const nextSection = afterHeading.search(/^#\s/m)

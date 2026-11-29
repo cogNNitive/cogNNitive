@@ -19,8 +19,13 @@ export function verifyCaseExactLayout(entries: string[]): { ok: boolean; errors:
   const errors: string[] = []
 
   for (const entry of entries) {
-    if (entry.toLowerCase() === 'domaiNN_NN.md'.toLowerCase() && entry !== CANONICAL_DOMAIN_ENTRYPOINT) {
-      errors.push(`Entrypoint '${entry}' has invalid casing (expected '${CANONICAL_DOMAIN_ENTRYPOINT}')`)
+    if (
+      entry.toLowerCase() === 'domaiNN_NN.md'.toLowerCase() &&
+      entry !== CANONICAL_DOMAIN_ENTRYPOINT
+    ) {
+      errors.push(
+        `Entrypoint '${entry}' has invalid casing (expected '${CANONICAL_DOMAIN_ENTRYPOINT}')`,
+      )
     }
     if (/^k?n*owledge$/i.test(entry) && entry !== CANONICAL_KNOWLEDGE_DIR && entry !== 'models') {
       errors.push(`Directory '${entry}' has invalid casing (expected '${CANONICAL_KNOWLEDGE_DIR}')`)

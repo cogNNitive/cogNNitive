@@ -13,31 +13,29 @@
  * (`node scripts/build-console-shells.mjs`); the shell guard fails a stale one.
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
-const { getConsoleReleaseInfo } = require('./console-release-info.js');
+const fs = require('node:fs')
+const path = require('node:path')
+const { getConsoleReleaseInfo } = require('./console-release-info.js')
 
-const MARKER_START = '<!-- nn:console-shell:start -->';
-const MARKER_END = '<!-- nn:console-shell:end -->';
-const BLOCK_RE = new RegExp(
-  `${escapeRe(MARKER_START)}[\\s\\S]*?${escapeRe(MARKER_END)}`,
-);
+const MARKER_START = '<!-- nn:console-shell:start -->'
+const MARKER_END = '<!-- nn:console-shell:end -->'
+const BLOCK_RE = new RegExp(`${escapeRe(MARKER_START)}[\\s\\S]*?${escapeRe(MARKER_END)}`)
 /**
  * Readers accept both families (design D7): the repo's generated shells carry
  * `@nn-console-v`, while a stamped export published before the cutover still carries
  * `@nn-console-v` and MUST keep resolving (its tag exists; `nn-console-v<old>` does not).
  * Only `syncShellContent` writes, and it writes the canonical new family.
  */
-const JSDELIVR_PIN_RE = /@(?:nn|innfo)-console-v(\d+\.\d+\.\d+)/g;
-const CONSOLE_PIN_PREFIX = '@nn-console-v';
+const JSDELIVR_PIN_RE = /@(?:nn|innfo)-console-v(\d+\.\d+\.\d+)/g
+const CONSOLE_PIN_PREFIX = '@nn-console-v'
 
 function escapeRe(s) {
-  return s.replace(/[/\\^$*+?.()|[\]{}]/g, '\\$&');
+  return s.replace(/[/\\^$*+?.()|[\]{}]/g, '\\$&')
 }
 
 /** The blocks in a shell that carry the generated pin. */
 function generatedBlocks(content) {
-  return content.match(BLOCK_RE) || [];
+  return content.match(BLOCK_RE) || []
 }
 
 /**
@@ -48,45 +46,45 @@ function generatedBlocks(content) {
  * @returns {string|null}
  */
 function syncShellContent(content, version) {
-  if (!BLOCK_RE.test(content)) return null;
+  if (!BLOCK_RE.test(content)) return null
   return content.replace(BLOCK_RE, (block) =>
     block
       // Re-pinning a stamped export also moves it to the canonical family.
       .replace(JSDELIVR_PIN_RE, `${CONSOLE_PIN_PREFIX}${version}`),
-  );
+  )
 }
 
 /** The pin in a shell's generated block (e.g. "nn-console-v0.7.3"), or null. Reported in the family the shell carries. */
 function getGeneratedPin(content) {
-  const block = generatedBlocks(content)[0];
-  if (!block) return null;
-  const m = block.match(JSDELIVR_PIN_RE);
-  if (block.match(/\d+\.\d+\.\d+/) && !m) return null;
-  return m ? m[0].replace(/^@/, '') : null;
+  const block = generatedBlocks(content)[0]
+  if (!block) return null
+  const m = block.match(JSDELIVR_PIN_RE)
+  if (block.match(/\d+\.\d+\.\d+/) && !m) return null
+  return m ? m[0].replace(/^@/, '') : null
 }
 
 /** All generated console shells (marked), as repo-relative POSIX paths. */
 function discoverGeneratedShells(repoRoot) {
-  const blueprintsDir = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts');
-  const out = [];
-  if (!fs.existsSync(blueprintsDir)) return out;
-  (function walk(dir) {
+  const blueprintsDir = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts')
+  const out = []
+  if (!fs.existsSync(blueprintsDir)) return out
+  ;(function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
       else if (entry.name.endsWith('.html')) {
         if (BLOCK_RE.test(fs.readFileSync(full, 'utf8'))) {
-          out.push(path.relative(repoRoot, full).split(path.sep).join('/'));
+          out.push(path.relative(repoRoot, full).split(path.sep).join('/'))
         }
       }
     }
-  })(blueprintsDir);
-  return out.sort();
+  })(blueprintsDir)
+  return out.sort()
 }
 
 /** The console release version derived from console/package.json. */
 function expectedVersion(repoRoot) {
-  return getConsoleReleaseInfo(repoRoot).version;
+  return getConsoleReleaseInfo(repoRoot).version
 }
 
 module.exports = {
@@ -96,4 +94,4 @@ module.exports = {
   getGeneratedPin,
   discoverGeneratedShells,
   expectedVersion,
-};
+}

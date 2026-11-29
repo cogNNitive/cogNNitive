@@ -175,7 +175,9 @@ describe('apply persist is crash safe', () => {
   it('installs the new model with no snapshot and no leftover .tmp', async () => {
     const result = await applyChange(root, 'changes/persist_changes_NN.md')
     expect(result.success).toBe(true)
-    expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toContain('Accelerate clean energy')
+    expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toContain(
+      'Accelerate clean energy',
+    )
     expect(existsSync(join(knowledgeDir, 'archive'))).toBe(false)
     expect(existsSync(join(knowledgeDir, 'strategy.tmp'))).toBe(false)
   })
@@ -183,7 +185,9 @@ describe('apply persist is crash safe', () => {
   it('keeps the live model byte-identical and leaves no .tmp when the rename fails', async () => {
     injected.renameFailure = new Error('simulated crash before install')
 
-    await expect(applyChange(root, 'changes/persist_changes_NN.md')).rejects.toThrow(/simulated crash/)
+    await expect(applyChange(root, 'changes/persist_changes_NN.md')).rejects.toThrow(
+      /simulated crash/,
+    )
 
     // The live path was never moved away: the old model is still there, byte for byte.
     expect(existsSync(join(knowledgeDir, 'strategy_NN.md'))).toBe(true)
@@ -195,7 +199,9 @@ describe('apply persist is crash safe', () => {
 
   it('rolls back earlier modified models when a later model fails to persist (#188)', async () => {
     // Write second model: tactics_NN.md
-    const TACTICS_MODEL = LIVE_MODEL.replace('Strategy', 'Tactics').replace('Vision', 'Goal').replace('Accelerate green energy', 'Execute sprints')
+    const TACTICS_MODEL = LIVE_MODEL.replace('Strategy', 'Tactics')
+      .replace('Vision', 'Goal')
+      .replace('Accelerate green energy', 'Execute sprints')
     await writeFile(join(knowledgeDir, 'tactics_NN.md'), TACTICS_MODEL, 'utf-8')
 
     // Changeset modifying both strategy and tactics
@@ -234,7 +240,9 @@ describe('apply persist is crash safe', () => {
     injected.renameFailForPath = 'tactics'
     injected.renameFailure = new Error('simulated failure on tactics rename')
 
-    await expect(applyChange(root, 'changes/multi_changes_NN.md')).rejects.toThrow(/simulated failure on tactics rename/)
+    await expect(applyChange(root, 'changes/multi_changes_NN.md')).rejects.toThrow(
+      /simulated failure on tactics rename/,
+    )
 
     // strategy must have been rolled back to LIVE_MODEL
     expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toBe(LIVE_MODEL)
@@ -252,7 +260,9 @@ describe('apply persist is crash safe', () => {
 
     const result = await applyChange(root, 'changes/persist_changes_NN.md')
     expect(result.success).toBe(true)
-    expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toContain('Accelerate clean energy')
+    expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toContain(
+      'Accelerate clean energy',
+    )
     expect(injected.renameEpermAttempts).toBe(0)
     expect(existsSync(join(knowledgeDir, 'strategy.tmp'))).toBe(false)
   })
@@ -330,7 +340,13 @@ const MOVE_INTRO = [
 
 async function writeMoveChangeset(): Promise<void> {
   const changes: ChangeItem[] = [
-    { id: 'c-01', op: 'move_model', target: 'villabotijos-today/intro', to: 'villabotijos-today/welcome', evidence: 'decision' },
+    {
+      id: 'c-01',
+      op: 'move_model',
+      target: 'villabotijos-today/intro',
+      to: 'villabotijos-today/welcome',
+      evidence: 'decision',
+    },
   ]
   const doc = {
     frontmatter: {
@@ -354,13 +370,21 @@ describe('move_model persistence is crash safe (distributed-storage S6b)', () =>
     for (const dir of [mChangesDir, join(mSpecsDir, 'bluepriNNts'), dirname(INTRO_PATH)]) {
       await mkdir(dir, { recursive: true })
     }
-    await writeFile(join(mSpecsDir, 'defiNNe_V_0-1-0_NN.md'), '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNe"\n---\n', 'utf-8')
+    await writeFile(
+      join(mSpecsDir, 'defiNNe_V_0-1-0_NN.md'),
+      '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNe"\n---\n',
+      'utf-8',
+    )
     await writeFile(
       join(mSpecsDir, 'iNNfo_V_0-7-0_NN.md'),
       '---\nspec_version: "V_0-7-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNe_V_0-1-0"\n  url: "specs/defiNNe_V_0-1-0_NN.md"\n---\n',
       'utf-8',
     )
-    await writeFile(join(mSpecsDir, 'bluepriNNts', 'coNNtent_V_0-1-0_NN.md'), MOVE_BLUEPRINT, 'utf-8')
+    await writeFile(
+      join(mSpecsDir, 'bluepriNNts', 'coNNtent_V_0-1-0_NN.md'),
+      MOVE_BLUEPRINT,
+      'utf-8',
+    )
     await writeFile(join(mSeriesDir, 'villabotijos-today_coNNtent_NN.md'), MOVE_SERIES, 'utf-8')
     await writeFile(INTRO_PATH, MOVE_INTRO, 'utf-8')
     await writeMoveChangeset()

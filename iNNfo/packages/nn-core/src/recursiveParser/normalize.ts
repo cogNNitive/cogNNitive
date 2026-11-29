@@ -8,11 +8,7 @@ import type {
 } from '../types/index.js'
 import { extractBlueprintSchema, findDeclaredField, type BlueprintSchema } from '../schema/index.js'
 import { normalizeSeparators } from '../parser/slug.js'
-import {
-  parseCitation,
-  splitSourceFieldValue,
-  type SourceRef,
-} from '../sourceRef.js'
+import { parseCitation, splitSourceFieldValue, type SourceRef } from '../sourceRef.js'
 import type { ParseContext } from './types.js'
 import { DuplicateNameError } from '../identity.js'
 import { addFieldAndMentionEdges } from './relationships.js'
@@ -24,7 +20,10 @@ import { slugifyHeading } from '../sourceRef.js'
  * Graph edges from the schema: any field the schema declares `type:: citation`
  * is resolved to `node.sources` plus one `origin: 'source'` relationship.
  */
-export function attachSchemaTypedCitations(node: KnowledgeNode, schema: BlueprintSchema | undefined): void {
+export function attachSchemaTypedCitations(
+  node: KnowledgeNode,
+  schema: BlueprintSchema | undefined,
+): void {
   if (!schema) return
   for (const [fieldName, fv] of Object.entries(node.fields)) {
     const declared = findDeclaredField(schema, node.type, fieldName)
@@ -173,7 +172,11 @@ export function normalizeElementsIntoGraph(
       }
       if (byName.has(el.parentElement.name)) {
         const found = byName.get(el.parentElement.name)
-        if (found && (!el.parentElement.concept || found.type.toLowerCase() === el.parentElement.concept.toLowerCase())) {
+        if (
+          found &&
+          (!el.parentElement.concept ||
+            found.type.toLowerCase() === el.parentElement.concept.toLowerCase())
+        ) {
           return found
         }
       }
@@ -253,7 +256,11 @@ export function normalizeElementsIntoGraph(
       }
       if (ctx.changeLog) attachLiveEvidence(node, ctx.changeLog)
       ctx.nodes[qualifiedId] = node
-      if (actualParentId && ctx.nodes[actualParentId] && !ctx.nodes[actualParentId].childIds.includes(qualifiedId)) {
+      if (
+        actualParentId &&
+        ctx.nodes[actualParentId] &&
+        !ctx.nodes[actualParentId].childIds.includes(qualifiedId)
+      ) {
         ctx.nodes[actualParentId].childIds.push(qualifiedId)
       }
       if (ctx.nodes[rootId] && !ctx.nodes[rootId].childIds.includes(qualifiedId)) {

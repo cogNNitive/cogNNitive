@@ -53,7 +53,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-
       - name: Run Release
         id: run_release
         env:

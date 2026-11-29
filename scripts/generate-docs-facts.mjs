@@ -28,18 +28,14 @@
  * byte-identical (design "Regeneration is deterministic").
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
-import {
-  replaceRegion,
-  renderMcpToolsRegion,
-  normalizeOutput,
-} from './lib/docs-facts.mjs';
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
+import { replaceRegion, renderMcpToolsRegion, normalizeOutput } from './lib/docs-facts.mjs'
 
-const MCP_TOOLS_REGION = 'mcp-tools';
-const DIST_RELATIVE_PATH = path.join('iNNfo', 'packages', 'nn-mcp', 'dist', 'server.js');
+const MCP_TOOLS_REGION = 'mcp-tools'
+const DIST_RELATIVE_PATH = path.join('iNNfo', 'packages', 'nn-mcp', 'dist', 'server.js')
 // The mcp-tools region is rendered into the nn-innfo skill's own SKILL.md
 // (design D4), so the skill ships an accurate tool inventory instead of a
 // hand-typed count.
@@ -49,22 +45,22 @@ const MCP_TARGET_RELATIVE_PATHS = [
   // inside the marker pair, which is how it drifted to 23 rows while the registry
   // held 24 tools (the `read_lineage` row was missing).
   path.join('docs', 'documentation', 'content', 'reference', 'mcp-tools.md'),
-];
+]
 
 /**
  * @param {string[]} argv
  * @returns {{ check: boolean, against: string | null }}
  */
 function parseArgs(argv) {
-  let check = false;
-  let against = null;
+  let check = false
+  let against = null
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '--check') check = true;
-    else if (arg === '--against') against = argv[++i] ?? null;
-    else if (arg.startsWith('--against=')) against = arg.slice('--against='.length);
+    const arg = argv[i]
+    if (arg === '--check') check = true
+    else if (arg === '--against') against = argv[++i] ?? null
+    else if (arg.startsWith('--against=')) against = arg.slice('--against='.length)
   }
-  return { check, against };
+  return { check, against }
 }
 
 /**
@@ -74,8 +70,8 @@ function parseArgs(argv) {
  * @returns {Promise<Array<{ name: string, description: string }>>}
  */
 async function loadToolDefinitions(distPath) {
-  const mod = await import(pathToFileURL(distPath).href);
-  return mod.toolDefinitions.map((tool) => ({ name: tool.name, description: tool.description }));
+  const mod = await import(pathToFileURL(distPath).href)
+  return mod.toolDefinitions.map((tool) => ({ name: tool.name, description: tool.description }))
 }
 
 /**
@@ -90,18 +86,21 @@ async function loadToolDefinitions(distPath) {
 function readCurrentContent(cwd, targetPath, against, execFile) {
   if (against) {
     try {
-      const relPosix = path.relative(cwd, targetPath).split(path.sep).join('/');
-      const content = execFile('git', ['show', `${against}:${relPosix}`], { cwd, encoding: 'utf-8' });
-      return { content };
+      const relPosix = path.relative(cwd, targetPath).split(path.sep).join('/')
+      const content = execFile('git', ['show', `${against}:${relPosix}`], {
+        cwd,
+        encoding: 'utf-8',
+      })
+      return { content }
     } catch (err) {
-      return { error: `could not read ${targetPath} at git ref '${against}': ${err.message}` };
+      return { error: `could not read ${targetPath} at git ref '${against}': ${err.message}` }
     }
   }
 
   if (!fs.existsSync(targetPath)) {
-    return { error: `target file not found: ${targetPath}` };
+    return { error: `target file not found: ${targetPath}` }
   }
-  return { content: fs.readFileSync(targetPath, 'utf-8') };
+  return { content: fs.readFileSync(targetPath, 'utf-8') }
 }
 
 /**
@@ -111,20 +110,30 @@ function readCurrentContent(cwd, targetPath, against, execFile) {
  * @param {{ targetPath: string, currentContent: string, rendered: string, check: boolean, log: Function, logError: Function, describeCount: string }} params
  * @returns {number} 0 ok, 1 drift
  */
-function writeOrCheck({ targetPath, currentContent, rendered, check, log, logError, describeCount }) {
+function writeOrCheck({
+  targetPath,
+  currentContent,
+  rendered,
+  check,
+  log,
+  logError,
+  describeCount,
+}) {
   if (check) {
     if (rendered === normalizeOutput(currentContent)) {
-      log(`OK: ${targetPath} is up to date (${describeCount})`);
-      return 0;
+      log(`OK: ${targetPath} is up to date (${describeCount})`)
+      return 0
     }
-    logError(`FAIL: --check: ${targetPath} differs from the generated render (${describeCount} expected)`);
-    return 1;
+    logError(
+      `FAIL: --check: ${targetPath} differs from the generated render (${describeCount} expected)`,
+    )
+    return 1
   }
 
-  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-  fs.writeFileSync(targetPath, rendered, 'utf-8');
-  log(`OK: wrote ${targetPath} (${describeCount})`);
-  return 0;
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true })
+  fs.writeFileSync(targetPath, rendered, 'utf-8')
+  log(`OK: wrote ${targetPath} (${describeCount})`)
+  return 0
 }
 
 /**
@@ -133,39 +142,43 @@ function writeOrCheck({ targetPath, currentContent, rendered, check, log, logErr
  * @returns {Promise<number>} exit code for this job alone
  */
 async function runMcpToolsJob(cwd, check, against, execFile, log, logError) {
-  const distPath = path.join(cwd, DIST_RELATIVE_PATH);
+  const distPath = path.join(cwd, DIST_RELATIVE_PATH)
   if (!fs.existsSync(distPath)) {
-    logError(`FAIL: nn-mcp build artifact not found at: ${distPath}. Build it first (npm --workspace=@cognnitive/nn-mcp run build).`);
-    return 2;
+    logError(
+      `FAIL: nn-mcp build artifact not found at: ${distPath}. Build it first (npm --workspace=@cognnitive/nn-mcp run build).`,
+    )
+    return 2
   }
 
-  let tools;
+  let tools
   try {
-    tools = await loadToolDefinitions(distPath);
+    tools = await loadToolDefinitions(distPath)
   } catch (err) {
-    logError(`FAIL: could not import ${distPath}: ${err.message}`);
-    return 2;
+    logError(`FAIL: could not import ${distPath}: ${err.message}`)
+    return 2
   }
 
-  const body = renderMcpToolsRegion(tools);
-  let exitCode = 0;
+  const body = renderMcpToolsRegion(tools)
+  let exitCode = 0
 
   for (const relPath of MCP_TARGET_RELATIVE_PATHS) {
-    const targetPath = path.join(cwd, relPath);
-    const current = readCurrentContent(cwd, targetPath, against, execFile);
+    const targetPath = path.join(cwd, relPath)
+    const current = readCurrentContent(cwd, targetPath, against, execFile)
     if ('error' in current) {
-      logError(`FAIL: ${current.error}`);
-      exitCode = Math.max(exitCode, 2);
-      continue;
+      logError(`FAIL: ${current.error}`)
+      exitCode = Math.max(exitCode, 2)
+      continue
     }
 
-    let rendered;
+    let rendered
     try {
-      rendered = normalizeOutput(replaceRegion(current.content, MCP_TOOLS_REGION, body));
+      rendered = normalizeOutput(replaceRegion(current.content, MCP_TOOLS_REGION, body))
     } catch (err) {
-      logError(`FAIL: ${err.message} in ${against ? `${targetPath} at ref '${against}'` : targetPath}`);
-      exitCode = Math.max(exitCode, 2);
-      continue;
+      logError(
+        `FAIL: ${err.message} in ${against ? `${targetPath} at ref '${against}'` : targetPath}`,
+      )
+      exitCode = Math.max(exitCode, 2)
+      continue
     }
 
     exitCode = Math.max(
@@ -179,10 +192,10 @@ async function runMcpToolsJob(cwd, check, against, execFile, log, logError) {
         logError,
         describeCount: `${tools.length} tools`,
       }),
-    );
+    )
   }
 
-  return exitCode;
+  return exitCode
 }
 
 /**
@@ -196,23 +209,23 @@ export async function run(argv, options = {}) {
     log = console.log,
     logError = console.error,
     execFile = execFileSync,
-  } = options;
+  } = options
 
-  const { check, against } = parseArgs(argv);
+  const { check, against } = parseArgs(argv)
 
   if (against && !check) {
-    logError('FAIL: --against requires --check');
-    return 2;
+    logError('FAIL: --against requires --check')
+    return 2
   }
 
-  return runMcpToolsJob(cwd, check, against, execFile, log, logError);
+  return runMcpToolsJob(cwd, check, against, execFile, log, logError)
 }
 
 async function main() {
-  const exitCode = await run(process.argv.slice(2));
-  process.exit(exitCode);
+  const exitCode = await run(process.argv.slice(2))
+  process.exit(exitCode)
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main();
+  main()
 }

@@ -49,7 +49,13 @@ dangling_ref:: [[DoesNotExist]]
       const modelPath = join(rootDir, 'models', 'Broken_V_0-1-0_NN.md')
       await writeFile(modelPath, unresolvableModel, 'utf-8')
 
-      const result = await validateKnowledge(rootDir, 'Broken_V_0-1-0_NN', undefined, undefined, false)
+      const result = await validateKnowledge(
+        rootDir,
+        'Broken_V_0-1-0_NN',
+        undefined,
+        undefined,
+        false,
+      )
 
       expect(result.valid).toBe(false)
       expect(result.errors.length).toBeGreaterThanOrEqual(1)
@@ -88,7 +94,13 @@ importance:: high
       const modelPath = join(rootDir, 'models', 'Typo_V_0-1-0_NN.md')
       await writeFile(modelPath, businessModelWithTypo, 'utf-8')
 
-      const result = await validateKnowledge(rootDir, 'Typo_V_0-1-0_NN', undefined, undefined, false)
+      const result = await validateKnowledge(
+        rootDir,
+        'Typo_V_0-1-0_NN',
+        undefined,
+        undefined,
+        false,
+      )
 
       const driftWarning = result.warnings.find(
         (w) =>
@@ -119,7 +131,13 @@ output_status:: pending
       const modelPath = join(rootDir, 'models', 'Cross_V_0-1-0_NN.md')
       await writeFile(modelPath, businessModelWithProcedures, 'utf-8')
 
-      const result = await validateKnowledge(rootDir, 'Cross_V_0-1-0_NN', undefined, undefined, false)
+      const result = await validateKnowledge(
+        rootDir,
+        'Cross_V_0-1-0_NN',
+        undefined,
+        undefined,
+        false,
+      )
 
       const crossWarning = result.warnings.find(
         (w) =>
@@ -150,12 +168,17 @@ title: "Novel Concept Model"
       const modelPath = join(rootDir, 'models', 'Novel_V_0-1-0_NN.md')
       await writeFile(modelPath, businessModelWithNovelConcept, 'utf-8')
 
-      const result = await validateKnowledge(rootDir, 'Novel_V_0-1-0_NN', undefined, undefined, false)
+      const result = await validateKnowledge(
+        rootDir,
+        'Novel_V_0-1-0_NN',
+        undefined,
+        undefined,
+        false,
+      )
 
       const novelWarning = result.warnings.find(
         (w) =>
-          w.code === 'CONCEPT_DRIFT_WARNING' &&
-          w.message.includes('QuantumTeleportationMatrix'),
+          w.code === 'CONCEPT_DRIFT_WARNING' && w.message.includes('QuantumTeleportationMatrix'),
       )
       expect(novelWarning).toBeDefined()
       expect(novelWarning?.message).toMatch(/specialization/i)
@@ -196,7 +219,13 @@ author:: Antigravity
       const modelPath = join(rootDir, 'models', 'Structural_V_0-1-0_NN.md')
       await writeFile(modelPath, validBusinessModelWithStructuralSections, 'utf-8')
 
-      const result = await validateKnowledge(rootDir, 'Structural_V_0-1-0_NN', undefined, undefined, false)
+      const result = await validateKnowledge(
+        rootDir,
+        'Structural_V_0-1-0_NN',
+        undefined,
+        undefined,
+        false,
+      )
 
       // None of index, matrices, or Agent Modification should trigger CONCEPT_DRIFT_WARNING
       const driftWarnings = result.warnings.filter((w) => w.code === 'CONCEPT_DRIFT_WARNING')
@@ -228,7 +257,13 @@ sources:: [sources/import/watch.md]
       const modelPath = join(rootDir, 'models', 'Leftover_V_0-1-0_NN.md')
       await writeFile(modelPath, leftover, 'utf-8')
 
-      const result = await validateKnowledge(rootDir, 'Leftover_V_0-1-0_NN', undefined, undefined, false)
+      const result = await validateKnowledge(
+        rootDir,
+        'Leftover_V_0-1-0_NN',
+        undefined,
+        undefined,
+        false,
+      )
 
       const drift = result.warnings.filter((w) => w.code === 'CONCEPT_DRIFT_WARNING')
       expect(drift.some((w) => /external watch roots/i.test(w.message))).toBe(true)

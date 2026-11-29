@@ -119,9 +119,7 @@ export function computeModelDagTopology(
   }
 
   // 3. Collect models with in-degree === 0
-  let zeroInDegreeIds = rootNodes
-    .filter((n) => (inDegree[n.id] ?? 0) === 0)
-    .map((n) => n.id)
+  let zeroInDegreeIds = rootNodes.filter((n) => (inDegree[n.id] ?? 0) === 0).map((n) => n.id)
 
   // Prioritize entrypoint if available
   let primaryRootId: string | undefined
@@ -149,10 +147,7 @@ export function computeModelDagTopology(
 
   // Ensure primaryRootId is first in rootIds
   if (primaryRootId && zeroInDegreeIds.includes(primaryRootId)) {
-    zeroInDegreeIds = [
-      primaryRootId,
-      ...zeroInDegreeIds.filter((id) => id !== primaryRootId),
-    ]
+    zeroInDegreeIds = [primaryRootId, ...zeroInDegreeIds.filter((id) => id !== primaryRootId)]
   }
 
   return {

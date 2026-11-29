@@ -1,4 +1,4 @@
-'use strict';
+'use strict'
 
 /**
  * scripts/release/plan-auto-tags.js
@@ -27,17 +27,17 @@
  * GitHub Actions, writes it to $GITHUB_OUTPUT as `tags`.
  */
 
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const { RELEASE_KEYS, RELEASE_TABLE } = require('./release-keys.js');
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const { RELEASE_KEYS, RELEASE_TABLE } = require('./release-keys.js')
 const {
   assertConventionalCommits,
   NonConventionalCommitError,
-} = require('./conventional-commit.js');
-const { sharedArtifactLabel } = require('../lib/shared-artifacts.js');
-const { parseSemver, compareSemver } = require('../lib/semver.js');
+} = require('./conventional-commit.js')
+const { sharedArtifactLabel } = require('../lib/shared-artifacts.js')
+const { parseSemver, compareSemver } = require('../lib/semver.js')
 
-const ORDER = ['blueprints', 'skills', 'nn-mcp', 'nn-console'];
+const ORDER = ['blueprints', 'skills', 'nn-mcp', 'nn-console']
 
 /**
  * The pathspecs whose commits count as a change of `key`: its distribution paths, minus the
@@ -51,7 +51,7 @@ const ORDER = ['blueprints', 'skills', 'nn-mcp', 'nn-console'];
  * @returns {string[]}
  */
 function pathspecsFor(key, excluded = RELEASE_TABLE[key].ignoredRepoPaths ?? []) {
-  return [...RELEASE_TABLE[key].changePaths, ...excluded.map((p) => `:(exclude)${p}`)];
+  return [...RELEASE_TABLE[key].changePaths, ...excluded.map((p) => `:(exclude)${p}`)]
 }
 
 /**
@@ -68,9 +68,11 @@ function generatedUnder(key, cwd) {
   const tracked = git(['ls-files', '--', ...RELEASE_TABLE[key].changePaths], cwd)
     .split('\n')
     .map((line) => line.trim())
-    .filter(Boolean);
-  const explicit = RELEASE_TABLE[key].ignoredRepoPaths ?? [];
-  return [...new Set([...explicit, ...tracked.filter((f) => sharedArtifactLabel(f) !== null)])].sort();
+    .filter(Boolean)
+  const explicit = RELEASE_TABLE[key].ignoredRepoPaths ?? []
+  return [
+    ...new Set([...explicit, ...tracked.filter((f) => sharedArtifactLabel(f) !== null)]),
+  ].sort()
 }
 
 /**
@@ -84,7 +86,7 @@ const KEY_SCOPES = {
   skills: ['skills', 'skill'],
   'nn-mcp': ['nn-mcp', 'mcp'],
   'nn-console': ['nn-console', 'console'],
-};
+}
 
 /**
  * True when a `!` in this subject escalates the given key. No scope means the author did
@@ -95,12 +97,12 @@ const KEY_SCOPES = {
  * @returns {boolean}
  */
 function bangEscalates(message, key) {
-  const match = message.match(/^[a-z]+(?:\(([^)\s]+)\))?!/);
-  if (!match) return false;
-  const scope = match[1];
-  if (!scope) return true;
-  const aliases = KEY_SCOPES[key] ?? [key];
-  return aliases.includes(scope.toLowerCase());
+  const match = message.match(/^[a-z]+(?:\(([^)\s]+)\))?!/)
+  if (!match) return false
+  const scope = match[1]
+  if (!scope) return true
+  const aliases = KEY_SCOPES[key] ?? [key]
+  return aliases.includes(scope.toLowerCase())
 }
 
 /**
@@ -114,32 +116,34 @@ function bumpFor(messages, key = null) {
     (m) =>
       /^BREAKING[ -]CHANGE:/m.test(m) ||
       (key === null ? /^[a-z]+(\([^)]*\))?!:/.test(m) : bangEscalates(m, key)),
-  );
-  if (breaking) return 'major';
+  )
+  if (breaking) return 'major'
   // A `feat` still raises the minor when its break belongs to another key: the scope moved
   // the severity, not the type.
-  if (messages.some((m) => /^feat(\([^)]*\))?!?:/.test(m))) return 'minor';
-  return 'patch';
+  if (messages.some((m) => /^feat(\([^)]*\))?!?:/.test(m))) return 'minor'
+  return 'patch'
 }
 
 function bump(version, kind) {
-  const [major, minor, patch] = version.split('.').map(Number);
+  const [major, minor, patch] = version.split('.').map(Number)
   // A 0.x series makes no stability promise: the breaking digit is the minor one, so a breaking
   // change raises it instead of spending 1.0.0. Past 1.0.0 this is ordinary semver.
-  if (kind === 'major') return major === 0 ? `${major}.${minor + 1}.0` : `${major + 1}.0.0`;
-  if (kind === 'minor') return `${major}.${minor + 1}.0`;
-  return `${major}.${minor}.${patch + 1}`;
+  if (kind === 'major') return major === 0 ? `${major}.${minor + 1}.0` : `${major + 1}.0.0`
+  if (kind === 'minor') return `${major}.${minor + 1}.0`
+  return `${major}.${minor}.${patch + 1}`
 }
 
 /** Highest released version of `key`, or null. */
 function latestVersion(tags, key) {
-  const prefix = `${key}-v`;
-  return tags
-    .filter((t) => t.startsWith(prefix))
-    .map((t) => t.slice(prefix.length))
-    .filter((v) => parseSemver(v) !== null)
-    .sort(compareSemver)
-    .pop() ?? null;
+  const prefix = `${key}-v`
+  return (
+    tags
+      .filter((t) => t.startsWith(prefix))
+      .map((t) => t.slice(prefix.length))
+      .filter((v) => parseSemver(v) !== null)
+      .sort(compareSemver)
+      .pop() ?? null
+  )
 }
 
 /**
@@ -159,20 +163,28 @@ function latestVersion(tags, key) {
  * @throws {NonConventionalCommitError} when a commit in range has an unreadable subject
  */
 function planAutoTags({ tags, commitsSinceTag }) {
-  const plan = [];
+  const plan = []
   for (const key of ORDER) {
-    const latest = latestVersion(tags, key);
-    const commits = commitsSinceTag[key] ?? [];
-    if (commits.length === 0) continue;
-    assertConventionalCommits(key, commits);
-    const version = latest ? bump(latest, bumpFor(commits.map((c) => c.message), key)) : '0.1.0';
-    plan.push({ key, version, tag: `${key}-v${version}` });
+    const latest = latestVersion(tags, key)
+    const commits = commitsSinceTag[key] ?? []
+    if (commits.length === 0) continue
+    assertConventionalCommits(key, commits)
+    const version = latest
+      ? bump(
+          latest,
+          bumpFor(
+            commits.map((c) => c.message),
+            key,
+          ),
+        )
+      : '0.1.0'
+    plan.push({ key, version, tag: `${key}-v${version}` })
   }
-  return plan;
+  return plan
 }
 
 function git(args, cwd) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
 /**
@@ -186,12 +198,12 @@ function readRepoState(cwd) {
   const tags = git(['tag', '--list'], cwd)
     .split('\n')
     .map((t) => t.trim())
-    .filter(Boolean);
+    .filter(Boolean)
   /** @type {Record<string, Array<{ sha: string, message: string }>>} */
-  const commitsSinceTag = {};
+  const commitsSinceTag = {}
   for (const key of RELEASE_KEYS) {
-    const latest = latestVersion(tags, key);
-    const range = latest ? [`${key}-v${latest}..HEAD`] : ['HEAD'];
+    const latest = latestVersion(tags, key)
+    const range = latest ? [`${key}-v${latest}..HEAD`] : ['HEAD']
     const out = git(
       [
         'log',
@@ -202,50 +214,50 @@ function readRepoState(cwd) {
         ...pathspecsFor(key, generatedUnder(key, cwd)),
       ],
       cwd,
-    );
+    )
     commitsSinceTag[key] = out
       .split('\x1e')
       .map((record) => record.trim())
       .filter(Boolean)
       .map((record) => {
-        const [sha, message] = record.split('\x00');
-        return { sha, message: (message ?? '').trim() };
-      });
+        const [sha, message] = record.split('\x00')
+        return { sha, message: (message ?? '').trim() }
+      })
   }
-  return { tags, commitsSinceTag };
+  return { tags, commitsSinceTag }
 }
 
 if (require.main === module) {
-  let plan;
+  let plan
   try {
-    plan = planAutoTags(readRepoState(process.cwd()));
+    plan = planAutoTags(readRepoState(process.cwd()))
   } catch (err) {
     // A plan that cannot be derived exits 1 with the diagnostic only: the stack trace of a
     // guard that is doing its job is noise in a CI log that a maintainer has to read at a
     // glance, and anything else still throws.
     if (err instanceof NonConventionalCommitError) {
-      console.error(err.message);
-      process.exit(1);
+      console.error(err.message)
+      process.exit(1)
     }
-    throw err;
+    throw err
   }
 
   // A `major` is the one irreversible step, so it waits for a human. Set
   // RELEASE_ALLOW_MAJOR=1 on a workflow_dispatch run to cut it deliberately.
-  const hold = process.env.RELEASE_ALLOW_MAJOR !== '1';
-  const { approved, held, pending } = partitionPlanByApproval(plan, { hold });
+  const hold = process.env.RELEASE_ALLOW_MAJOR !== '1'
+  const { approved, held, pending } = partitionPlanByApproval(plan, { hold })
   if (held.length > 0) {
     console.error(
       'plan-auto-tags: holding a major release for explicit approval: ' +
         held.map((h) => h.tag).join(', ') +
         '\n  re-run with RELEASE_ALLOW_MAJOR=1 (workflow_dispatch) to cut it',
-    );
+    )
   }
-  const json = JSON.stringify(approved.map((p) => p.tag));
-  console.log(json);
+  const json = JSON.stringify(approved.map((p) => p.tag))
+  console.log(json)
   if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `tags=${json}\n`);
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `pending_major=${pending ? 'true' : 'false'}\n`);
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `tags=${json}\n`)
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `pending_major=${pending ? 'true' : 'false'}\n`)
   }
 }
 
@@ -268,15 +280,15 @@ if (require.main === module) {
  * @returns {{ approved: Array<object>, held: Array<object>, pending: boolean }}
  */
 function partitionPlanByApproval(plan, { hold = true } = {}) {
-  if (!hold) return { approved: plan, held: [], pending: false };
-  const approved = [];
-  const held = [];
+  if (!hold) return { approved: plan, held: [], pending: false }
+  const approved = []
+  const held = []
   for (const entry of plan) {
     // The major digit is the first component; a 0.x series never spends it (see `bump`).
-    if (entry.version.split('.')[0] === '0') approved.push(entry);
-    else held.push(entry);
+    if (entry.version.split('.')[0] === '0') approved.push(entry)
+    else held.push(entry)
   }
-  return { approved, held, pending: held.length > 0 };
+  return { approved, held, pending: held.length > 0 }
 }
 
 module.exports = {
@@ -288,4 +300,4 @@ module.exports = {
   latestVersion,
   pathspecsFor,
   generatedUnder,
-};
+}

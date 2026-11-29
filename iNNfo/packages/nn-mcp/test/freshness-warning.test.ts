@@ -103,9 +103,16 @@ describe('validateKnowledge TEMPLATE_CACHE_STALE warning (D3)', () => {
   it('performs no freshness fetch when checkFreshness is explicitly disabled', async () => {
     const fetchSpy = vi.spyOn(global, 'fetch')
 
-    const result = await validateKnowledge(rootDir, undefined, MODEL_CONTENT, undefined, undefined, {
-      checkFreshness: false,
-    })
+    const result = await validateKnowledge(
+      rootDir,
+      undefined,
+      MODEL_CONTENT,
+      undefined,
+      undefined,
+      {
+        checkFreshness: false,
+      },
+    )
 
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(result.valid).toBe(true)

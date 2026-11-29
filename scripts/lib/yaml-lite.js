@@ -6,5 +6,4 @@
  * the standalone autonomy of the distributed nn-preflight skill package.
  */
 
-module.exports = require('../../skills/nn-preflight/scripts/lib/yaml-lite');
-
+module.exports = require('../../skills/nn-preflight/scripts/lib/yaml-lite')

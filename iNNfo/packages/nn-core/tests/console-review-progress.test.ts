@@ -1,9 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { createConsoleEnv, shellPath, encodeModelSlot, decodedModelText, MODEL_SLOT_RE } from './helpers/console-review-env'
-
-
+import {
+  createConsoleEnv,
+  shellPath,
+  encodeModelSlot,
+  decodedModelText,
+  MODEL_SLOT_RE,
+} from './helpers/console-review-env'
 
 /**
  * The reviewed mark is GONE: it was local state with no effect on the domain.
@@ -23,9 +27,27 @@ const sampleModel = {
     sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
   },
   elements: [
-    { id: 'threat-slimer', concept: 'ParanormalThreat', name: 'Slimer', hash: 'abcdef0123456789', fields: {} },
-    { id: 'threat-staypuft', concept: 'ParanormalThreat', name: 'StayPuft', hash: '1234567890abcdef', fields: {} },
-    { id: 'equip-trap', concept: 'ContainmentEquipment', name: 'Ghost Trap', hash: 'fedcba9876543210', fields: {} },
+    {
+      id: 'threat-slimer',
+      concept: 'ParanormalThreat',
+      name: 'Slimer',
+      hash: 'abcdef0123456789',
+      fields: {},
+    },
+    {
+      id: 'threat-staypuft',
+      concept: 'ParanormalThreat',
+      name: 'StayPuft',
+      hash: '1234567890abcdef',
+      fields: {},
+    },
+    {
+      id: 'equip-trap',
+      concept: 'ContainmentEquipment',
+      name: 'Ghost Trap',
+      hash: 'fedcba9876543210',
+      fields: {},
+    },
   ],
   matrices: [],
 }
@@ -36,10 +58,7 @@ function renderModelConsole(): void {
       /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
       `$1${JSON.stringify(sampleSchema)}$2`,
     )
-    .replace(
-      MODEL_SLOT_RE,
-      `$1${encodeModelSlot(sampleModel)}$2`,
-    )
+    .replace(MODEL_SLOT_RE, `$1${encodeModelSlot(sampleModel)}$2`)
     .replace(
       /(<script type="application\/json" id="nn-config">)[\s\S]*?(<\/script>)/,
       '$1{"needs":["feedback-export","concept-rail","fulltext-search"]}$2',

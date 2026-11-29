@@ -19,7 +19,8 @@ const concepts = (...defs: Array<[string, string]>) =>
       '',
       '# NN Concept Definition',
       ...defs.map(
-        ([name, body]) => `\n## NN Concept Definition: ${name}\nslug:: ${name.toLowerCase()}\ntype:: list\n${body}`,
+        ([name, body]) =>
+          `\n## NN Concept Definition: ${name}\nslug:: ${name.toLowerCase()}\ntype:: list\n${body}`,
       ),
     ].join('\n'),
   ).concepts
@@ -88,7 +89,10 @@ describe('extractBlueprintSchema reads the storage declaration', () => {
   it('reads a mixed declaration: Series and Video distributed, Preset compact', () => {
     const schema = extractBlueprintSchemaFromContent(fixture('video-like_spec_NN.md'))
     const byName = new Map(schema.concepts.map((c) => [c.name, c]))
-    expect(byName.get('Series')?.storage).toEqual({ mode: 'distributed', placement: 'series/{slug}/' })
+    expect(byName.get('Series')?.storage).toEqual({
+      mode: 'distributed',
+      placement: 'series/{slug}/',
+    })
     expect(byName.get('Video')?.storage).toEqual({
       mode: 'distributed',
       container: 'Series',
@@ -126,10 +130,12 @@ describe('validateStorage - declaration codes', () => {
   })
 
   it('PLACEMENT_FORBIDDEN: a compact concept with a placement or a container', () => {
-    expect(codes(concepts(['Preset', 'storage:: compact\nplacement:: "presets/{slug}/"']))).toEqual([
+    expect(codes(concepts(['Preset', 'storage:: compact\nplacement:: "presets/{slug}/"']))).toEqual(
+      ['PLACEMENT_FORBIDDEN'],
+    )
+    expect(codes(concepts(['Preset', 'placement:: "presets/{slug}/"']))).toEqual([
       'PLACEMENT_FORBIDDEN',
     ])
-    expect(codes(concepts(['Preset', 'placement:: "presets/{slug}/"']))).toEqual(['PLACEMENT_FORBIDDEN'])
     expect(
       codes(concepts(['Series', DISTRIBUTED('series/{slug}/')], ['Preset', 'container:: Series'])),
     ).toEqual(['PLACEMENT_FORBIDDEN'])
@@ -144,7 +150,10 @@ describe('validateStorage - declaration codes', () => {
 
   it('PLACEMENT_INVALID: a declared container that the placement never names', () => {
     const diags = validateStorage(
-      concepts(['Series', DISTRIBUTED('series/{slug}/')], ['Video', DISTRIBUTED('videos/{slug}/', 'Series')]),
+      concepts(
+        ['Series', DISTRIBUTED('series/{slug}/')],
+        ['Video', DISTRIBUTED('videos/{slug}/', 'Series')],
+      ),
     )
     expect(diags.map((d) => d.code)).toEqual(['PLACEMENT_INVALID'])
     expect(diags[0].message).toMatch(/\{container\}/)
@@ -152,7 +161,10 @@ describe('validateStorage - declaration codes', () => {
 
   it('CONTAINER_NOT_DISTRIBUTED names both concepts when the container is compact', () => {
     const [diag] = validateStorage(
-      concepts(['Folder', 'storage:: compact'], ['Video', DISTRIBUTED('{container}/assets/{slug}/', 'Folder')]),
+      concepts(
+        ['Folder', 'storage:: compact'],
+        ['Video', DISTRIBUTED('{container}/assets/{slug}/', 'Folder')],
+      ),
     )
     expect(diag.code).toBe('CONTAINER_NOT_DISTRIBUTED')
     expect(diag.message).toMatch(/Video/)
@@ -160,7 +172,9 @@ describe('validateStorage - declaration codes', () => {
   })
 
   it('CONTAINER_NOT_DISTRIBUTED when the container concept is not declared at all', () => {
-    const [diag] = validateStorage(concepts(['Video', DISTRIBUTED('{container}/assets/{slug}/', 'Ghost')]))
+    const [diag] = validateStorage(
+      concepts(['Video', DISTRIBUTED('{container}/assets/{slug}/', 'Ghost')]),
+    )
     expect(diag.code).toBe('CONTAINER_NOT_DISTRIBUTED')
     expect(diag.message).toMatch(/Video/)
     expect(diag.message).toMatch(/Ghost/)
@@ -176,7 +190,9 @@ describe('validateStorage - declaration codes', () => {
     expect(pairDiags[0].message).toMatch(/A/)
     expect(pairDiags[0].message).toMatch(/B/)
 
-    expect(codes(concepts(['A', DISTRIBUTED('{container}/a/{slug}/', 'A')]))).toContain('CONTAINER_CYCLE')
+    expect(codes(concepts(['A', DISTRIBUTED('{container}/a/{slug}/', 'A')]))).toContain(
+      'CONTAINER_CYCLE',
+    )
   })
 
   it('PLACEMENT_OVERLAP: two templates of one schema can match the same folder', () => {
@@ -211,7 +227,8 @@ describe('validateStorage - declaration codes', () => {
 })
 
 describe('composition carries and validates storage', () => {
-  const resolve = (ref: { name: string }) => (ref.name === 'video-like' ? fixture('video-like_spec_NN.md') : null)
+  const resolve = (ref: { name: string }) =>
+    ref.name === 'video-like' ? fixture('video-like_spec_NN.md') : null
   const NOTE = 'slug:: note\ntype:: list'
   const distributedNote = fixture('local-includer_spec_NN.md').replace(
     NOTE,

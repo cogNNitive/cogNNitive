@@ -71,7 +71,9 @@ const propose = (operations: unknown[]) =>
 const files = () => readdir(changesDir).catch(() => [] as string[])
 
 function makeChangeset(changes: ChangeItem[]): ChangesetDocument {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   return {
     frontmatter: {
       spec_version: 'V_0-4-0',

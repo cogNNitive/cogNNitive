@@ -61,7 +61,9 @@ const ADD_MODEL: ChangeItem = {
 }
 
 async function writeCs(changes: ChangeItem[], name = 'acme_changes_NN.md'): Promise<string> {
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -87,8 +89,19 @@ async function applyBaseline(): Promise<void> {
     root,
     await writeCs([
       ADD_MODEL,
-      { id: 'c-01', op: 'add_element', target: 'acme_strategy@Work', concept: 'Work', name: 'Pillar One' },
-      { id: 'c-02', op: 'update_field', target: 'acme_strategy@pillar-one&statement', to: 'Own the market' },
+      {
+        id: 'c-01',
+        op: 'add_element',
+        target: 'acme_strategy@Work',
+        concept: 'Work',
+        name: 'Pillar One',
+      },
+      {
+        id: 'c-02',
+        op: 'update_field',
+        target: 'acme_strategy@pillar-one&statement',
+        to: 'Own the market',
+      },
       { id: 'c-03', op: 'update_field', target: 'acme_strategy@pillar-one&owner', to: 'Ana' },
     ]),
   )

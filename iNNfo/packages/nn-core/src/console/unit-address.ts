@@ -258,7 +258,11 @@ export function parseUnitAddress(address: string): ParsedUnitAddress | null {
 
   // 3. No '@': check if valid bare model id (document)
   // Paths starting with sources/ or specs/ are never model documents
-  if (!trimmed.startsWith('sources/') && !trimmed.startsWith('specs/') && isValidModelPath(trimmed)) {
+  if (
+    !trimmed.startsWith('sources/') &&
+    !trimmed.startsWith('specs/') &&
+    isValidModelPath(trimmed)
+  ) {
     return {
       kind: 'document',
       modelId: trimmed,
@@ -325,4 +329,3 @@ export function unitHome(address: string): 'domain' | 'blueprint' | 'knowledge' 
 
   return null
 }
-

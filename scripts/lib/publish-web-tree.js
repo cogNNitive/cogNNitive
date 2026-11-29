@@ -6,11 +6,11 @@
  * (manifests, snapshots, CDN bundles, CDN manifest).
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
-const { RELEASE_OWNED_GLOBS } = require('../release/release-keys.js');
+const fs = require('node:fs')
+const path = require('node:path')
+const { RELEASE_OWNED_GLOBS } = require('../release/release-keys.js')
 
-const DEFAULT_PRESERVE = ['.nojekyll', 'CNAME'];
+const DEFAULT_PRESERVE = ['.nojekyll', 'CNAME']
 
 /**
  * Compiles a `*`-glob (single-segment wildcard, no `**`) into an anchored regex.
@@ -20,11 +20,11 @@ const DEFAULT_PRESERVE = ['.nojekyll', 'CNAME'];
  * @returns {RegExp}
  */
 function globToRegExp(glob) {
-  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*');
-  return new RegExp(`^${escaped}$`);
+  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')
+  return new RegExp(`^${escaped}$`)
 }
 
-const RELEASE_OWNED_RES = RELEASE_OWNED_GLOBS.map(globToRegExp);
+const RELEASE_OWNED_RES = RELEASE_OWNED_GLOBS.map(globToRegExp)
 
 /**
  * Checks if a relative path (relative to docs/ site root) is owned by the release workflow.
@@ -32,8 +32,8 @@ const RELEASE_OWNED_RES = RELEASE_OWNED_GLOBS.map(globToRegExp);
  * @returns {boolean}
  */
 function isReleaseOwnedPath(relPath) {
-  const norm = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
-  return RELEASE_OWNED_RES.some((re) => re.test(norm));
+  const norm = relPath.replace(/\\/g, '/').replace(/^\/+/, '')
+  return RELEASE_OWNED_RES.some((re) => re.test(norm))
 }
 
 /**
@@ -43,19 +43,19 @@ function isReleaseOwnedPath(relPath) {
  * @returns {string[]}
  */
 function collectFiles(dir, base = '') {
-  const results = [];
-  if (!fs.existsSync(dir)) return results;
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const results = []
+  if (!fs.existsSync(dir)) return results
+  const entries = fs.readdirSync(dir, { withFileTypes: true })
   for (const entry of entries) {
-    const rel = base ? `${base}/${entry.name}` : entry.name;
-    const full = path.join(dir, entry.name);
+    const rel = base ? `${base}/${entry.name}` : entry.name
+    const full = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      results.push(...collectFiles(full, rel));
+      results.push(...collectFiles(full, rel))
     } else if (entry.isFile() || entry.isSymbolicLink()) {
-      results.push(rel);
+      results.push(rel)
     }
   }
-  return results;
+  return results
 }
 
 /**
@@ -65,13 +65,13 @@ function collectFiles(dir, base = '') {
  * @param {string} srcDir - Built site artifact directory
  */
 function assertNoReleaseOwnedInArtifact(srcDir) {
-  const files = collectFiles(srcDir);
+  const files = collectFiles(srcDir)
   for (const file of files) {
-    const norm = file.replace(/\\/g, '/').replace(/^\/+/, '');
+    const norm = file.replace(/\\/g, '/').replace(/^\/+/, '')
     if (isReleaseOwnedPath(norm)) {
       throw new Error(
-        `Main build artifact contains release-owned path "${file}". Release-owned paths must not be published by push-to-main CI.`
-      );
+        `Main build artifact contains release-owned path "${file}". Release-owned paths must not be published by push-to-main CI.`,
+      )
     }
   }
 }
@@ -86,32 +86,32 @@ function assertNoReleaseOwnedInArtifact(srcDir) {
  * @param {string[]} [options.preserve]
  */
 function replaceSiteTree(srcDir, dstDir, options = {}) {
-  const preserveList = options.preserve || DEFAULT_PRESERVE;
-  const savedFiles = new Map();
+  const preserveList = options.preserve || DEFAULT_PRESERVE
+  const savedFiles = new Map()
 
   if (fs.existsSync(dstDir)) {
-    const existingFiles = collectFiles(dstDir);
+    const existingFiles = collectFiles(dstDir)
     for (const relFile of existingFiles) {
       if (preserveList.includes(relFile) || isReleaseOwnedPath(relFile)) {
-        const targetPath = path.join(dstDir, relFile);
-        savedFiles.set(relFile, fs.readFileSync(targetPath));
+        const targetPath = path.join(dstDir, relFile)
+        savedFiles.set(relFile, fs.readFileSync(targetPath))
       }
     }
-    fs.rmSync(dstDir, { recursive: true, force: true });
+    fs.rmSync(dstDir, { recursive: true, force: true })
   }
 
-  fs.mkdirSync(dstDir, { recursive: true });
+  fs.mkdirSync(dstDir, { recursive: true })
   if (fs.existsSync(srcDir)) {
-    fs.cpSync(srcDir, dstDir, { recursive: true });
+    fs.cpSync(srcDir, dstDir, { recursive: true })
   }
 
   // Restore preserved files if not provided by the source artifact
   for (const [file, content] of savedFiles) {
-    const srcPath = path.join(srcDir, file);
-    const dstPath = path.join(dstDir, file);
+    const srcPath = path.join(srcDir, file)
+    const dstPath = path.join(dstDir, file)
     if (!fs.existsSync(srcPath)) {
-      fs.mkdirSync(path.dirname(dstPath), { recursive: true });
-      fs.writeFileSync(dstPath, content);
+      fs.mkdirSync(path.dirname(dstPath), { recursive: true })
+      fs.writeFileSync(dstPath, content)
     }
   }
 }
@@ -149,77 +149,80 @@ function assertMirrored(from, to, label, options = {}) {
   // A key may distribute a single file (`scripts/export-console.mjs`), not only a directory.
   if (fs.statSync(from).isFile()) {
     if (!fs.existsSync(to)) {
-      throw new Error(`mirror parity failed for ${label}: the file was not copied`);
+      throw new Error(`mirror parity failed for ${label}: the file was not copied`)
     }
-    const sourceSize = fs.statSync(from).size;
-    const destSize = fs.statSync(to).size;
+    const sourceSize = fs.statSync(from).size
+    const destSize = fs.statSync(to).size
     if (sourceSize !== destSize) {
-      throw new Error(
-        `mirror parity failed for ${label}: ${sourceSize} vs ${destSize} bytes`,
-      );
+      throw new Error(`mirror parity failed for ${label}: ${sourceSize} vs ${destSize} bytes`)
     }
-    return;
+    return
   }
 
-  const ignored = new Set(options.ignore || []);
+  const ignored = new Set(options.ignore || [])
   const listOf = (dir) =>
-    collectFiles(dir).filter((rel) => !rel.split('/').includes('node_modules'));
+    collectFiles(dir).filter((rel) => !rel.split('/').includes('node_modules'))
 
-  const source = listOf(from).sort();
+  const source = listOf(from).sort()
   const dest = listOf(to)
     .filter((rel) => !ignored.has(rel))
-    .sort();
+    .sort()
 
-  const missing = source.filter((rel) => !dest.includes(rel));
-  const extra = dest.filter((rel) => !source.includes(rel));
-  const wrongSize = [];
+  const missing = source.filter((rel) => !dest.includes(rel))
+  const extra = dest.filter((rel) => !source.includes(rel))
+  const wrongSize = []
   for (const rel of source) {
-    if (!dest.includes(rel)) continue;
-    const a = fs.statSync(path.join(from, rel)).size;
-    const b = fs.statSync(path.join(to, rel)).size;
-    if (a !== b) wrongSize.push(`${rel} (${a} vs ${b} bytes)`);
+    if (!dest.includes(rel)) continue
+    const a = fs.statSync(path.join(from, rel)).size
+    const b = fs.statSync(path.join(to, rel)).size
+    if (a !== b) wrongSize.push(`${rel} (${a} vs ${b} bytes)`)
   }
 
-  const problems = [];
-  if (missing.length) problems.push(`${missing.length} file(s) missing: ${missing.slice(0, 5).join(', ')}`);
-  if (extra.length) problems.push(`${extra.length} file(s) not in the source: ${extra.slice(0, 5).join(', ')}`);
-  if (wrongSize.length) problems.push(`${wrongSize.length} file(s) with a different size: ${wrongSize.slice(0, 5).join(', ')}`);
+  const problems = []
+  if (missing.length)
+    problems.push(`${missing.length} file(s) missing: ${missing.slice(0, 5).join(', ')}`)
+  if (extra.length)
+    problems.push(`${extra.length} file(s) not in the source: ${extra.slice(0, 5).join(', ')}`)
+  if (wrongSize.length)
+    problems.push(
+      `${wrongSize.length} file(s) with a different size: ${wrongSize.slice(0, 5).join(', ')}`,
+    )
 
   if (problems.length) {
-    throw new Error(`mirror parity failed for ${label}: ${problems.join('; ')}`);
+    throw new Error(`mirror parity failed for ${label}: ${problems.join('; ')}`)
   }
 }
 
 function copyDistributionPath(repoRoot, relPath, workDir, options = {}) {
-  const from = path.join(repoRoot, relPath);
-  if (!fs.existsSync(from)) return false;
+  const from = path.join(repoRoot, relPath)
+  if (!fs.existsSync(from)) return false
 
-  const to = path.join(workDir, relPath);
-  const inScope = (rel) => rel === relPath || rel.startsWith(`${relPath.replace(/\\/g, '/')}/`);
+  const to = path.join(workDir, relPath)
+  const inScope = (rel) => rel === relPath || rel.startsWith(`${relPath.replace(/\\/g, '/')}/`)
   const saved = (options.preserve || [])
     .filter(inScope)
     .map((rel) => ({ rel, abs: path.join(workDir, rel) }))
     .filter((item) => fs.existsSync(item.abs))
-    .map((item) => ({ rel: item.rel, body: fs.readFileSync(item.abs) }));
+    .map((item) => ({ rel: item.rel, body: fs.readFileSync(item.abs) }))
 
-  fs.rmSync(to, { recursive: true, force: true });
-  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.rmSync(to, { recursive: true, force: true })
+  fs.mkdirSync(path.dirname(to), { recursive: true })
   fs.cpSync(from, to, {
     recursive: true,
     filter: (src) => !src.split(path.sep).includes('node_modules'),
-  });
+  })
 
   for (const item of saved) {
-    const abs = path.join(workDir, item.rel);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, item.body);
+    const abs = path.join(workDir, item.rel)
+    fs.mkdirSync(path.dirname(abs), { recursive: true })
+    fs.writeFileSync(abs, item.body)
   }
 
   const ignore = saved.map((item) =>
     path.relative(to, path.join(workDir, item.rel)).split(path.sep).join('/'),
-  );
-  assertMirrored(from, to, relPath, { ignore });
-  return true;
+  )
+  assertMirrored(from, to, relPath, { ignore })
+  return true
 }
 
 module.exports = {
@@ -229,4 +232,4 @@ module.exports = {
   replaceSiteTree,
   copyDistributionPath,
   assertMirrored,
-};
+}

@@ -12,7 +12,11 @@
 import { readChangesDir } from './changeset-index.js'
 import { compareVersions } from '../workspace/integrity/versionStatus.js'
 import { slugify } from '../parser/slug.js'
-import { buildChangeLogFromChangesets, changesetLikeOf, type ChangesetLike } from '../changelog/load.js'
+import {
+  buildChangeLogFromChangesets,
+  changesetLikeOf,
+  type ChangesetLike,
+} from '../changelog/load.js'
 import type { ChangeLog, LoggedChange } from '../changelog/index.js'
 import type { ModelId } from '../address/index.js'
 
@@ -89,7 +93,11 @@ function identityChain(
 }
 
 /** True when `address` names the element `<one of modelIds>@elementSlug` (slug-insensitive). */
-function matchesElementAddress(address: string, modelIds: ReadonlySet<string>, elementSlug: string): boolean {
+function matchesElementAddress(
+  address: string,
+  modelIds: ReadonlySet<string>,
+  elementSlug: string,
+): boolean {
   const at = address.indexOf('@')
   if (at === -1) return false
   if (!modelIds.has(address.slice(0, at).toLowerCase())) return false
@@ -99,12 +107,17 @@ function matchesElementAddress(address: string, modelIds: ReadonlySet<string>, e
 }
 
 /** The last applied lifecycle change (`add_element` / `remove_element`) of an element. */
-function lifecycleOf(log: { all: readonly LoggedChange[] }, modelIds: ReadonlySet<string>, elementSlug: string): LoggedChange | undefined {
+function lifecycleOf(
+  log: { all: readonly LoggedChange[] },
+  modelIds: ReadonlySet<string>,
+  elementSlug: string,
+): LoggedChange | undefined {
   let lifecycle: LoggedChange | undefined
   for (const change of log.all) {
     if (!change.applied) continue
     if (change.op !== 'add_element' && change.op !== 'remove_element') continue
-    if (!matchesElementAddress(change.resolvedTarget ?? change.target, modelIds, elementSlug)) continue
+    if (!matchesElementAddress(change.resolvedTarget ?? change.target, modelIds, elementSlug))
+      continue
     lifecycle = change
   }
   return lifecycle
@@ -133,7 +146,8 @@ export function checkStaleTarget(
     if (transition?.base_version && baseVersion) {
       const deletedAtOrAfterBase =
         compareVersions(transition.base_version, baseVersion) >= 0 ||
-        (transition.result_version !== undefined && compareVersions(transition.result_version, baseVersion) > 0)
+        (transition.result_version !== undefined &&
+          compareVersions(transition.result_version, baseVersion) > 0)
       if (!deletedAtOrAfterBase) return { stale: false }
     }
 

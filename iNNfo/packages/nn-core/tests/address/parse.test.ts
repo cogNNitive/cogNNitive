@@ -4,13 +4,15 @@ import type { Address, AddressError } from '../../src/address/index'
 
 function ok(input: string): Address {
   const r = parseAddress(input)
-  if (isAddressError(r)) throw new Error(`expected an address for "${input}", got ${r.code}: ${r.message}`)
+  if (isAddressError(r))
+    throw new Error(`expected an address for "${input}", got ${r.code}: ${r.message}`)
   return r
 }
 
 function fail(input: string): AddressError {
   const r = parseAddress(input)
-  if (!isAddressError(r)) throw new Error(`expected an error for "${input}", got ${JSON.stringify(r)}`)
+  if (!isAddressError(r))
+    throw new Error(`expected an error for "${input}", got ${JSON.stringify(r)}`)
   return r
 }
 
@@ -207,14 +209,18 @@ describe('parseAddress - rejections (unified-reference-grammar: Removed forms ar
 
 describe('slugs as the frozen-slug generator writes them', () => {
   it('accepts the Concept/Element boundary `--` in an element and a concept slug', () => {
-    expect(ok('m@nn-person--dr-egon')).toMatchObject({ unit: { kind: 'element', slug: 'nn-person--dr-egon' } })
+    expect(ok('m@nn-person--dr-egon')).toMatchObject({
+      unit: { kind: 'element', slug: 'nn-person--dr-egon' },
+    })
     expect(ok('strategy@concept:vision--mission')).toMatchObject({
       unit: { kind: 'concept', concept: 'vision--mission' },
     })
   })
 
   it('accepts a non-Latin lowercase slug', () => {
-    expect(ok('m@さくら-桜&owner')).toMatchObject({ unit: { kind: 'element', slug: 'さくら-桜', field: 'owner' } })
+    expect(ok('m@さくら-桜&owner')).toMatchObject({
+      unit: { kind: 'element', slug: 'さくら-桜', field: 'owner' },
+    })
   })
 
   it('still rejects an uppercase letter, a leading or trailing hyphen', () => {

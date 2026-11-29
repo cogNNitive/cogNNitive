@@ -17,7 +17,9 @@ describe('Data surfaces: Table / MatrixGrid / Timeline (shared grid core)', () =
 
   beforeEach(() => {
     const { JSDOM } = require('jsdom')
-    const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'http://localhost' })
+    const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', {
+      url: 'http://localhost',
+    })
     window = dom.window
     document = window.document
     global.window = window
@@ -38,7 +40,9 @@ describe('Data surfaces: Table / MatrixGrid / Timeline (shared grid core)', () =
       { key: 'name', label: 'Name', kind: 'element' },
       { key: 'role', label: 'Role' },
     ]
-    const rows = [{ id: 'ecto-1', name: 'Ecto-1', concept: 'Vehicle', fields: { role: 'Interceptor' } }]
+    const rows = [
+      { id: 'ecto-1', name: 'Ecto-1', concept: 'Vehicle', fields: { role: 'Interceptor' } },
+    ]
 
     it('renders a data-table with headers, element badge and field text', () => {
       const node = UI.DataTable({ columns, rows, emptyText: 'none' }, { doc: document })
@@ -62,14 +66,22 @@ describe('Data surfaces: Table / MatrixGrid / Timeline (shared grid core)', () =
 
     it('falls back to onSelect when no onEdit is given', () => {
       const seen = []
-      const node = UI.DataTable({ columns, rows }, { doc: document, onSelect: (id) => seen.push(id) })
+      const node = UI.DataTable(
+        { columns, rows },
+        { doc: document, onSelect: (id) => seen.push(id) },
+      )
       document.body.appendChild(node)
-      node.querySelector('[role="button"]').dispatchEvent(new window.Event('click', { bubbles: true }))
+      node
+        .querySelector('[role="button"]')
+        .dispatchEvent(new window.Event('click', { bubbles: true }))
       assert.deepEqual(seen, ['ecto-1'])
     })
 
     it('renders the empty state when there are no rows', () => {
-      const node = UI.DataTable({ columns, rows: [], emptyText: 'No hay elementos' }, { doc: document })
+      const node = UI.DataTable(
+        { columns, rows: [], emptyText: 'No hay elementos' },
+        { doc: document },
+      )
       document.body.appendChild(node)
       const empty = node.querySelector('.nn-grid-empty')
       assert.equal(empty.textContent, 'No hay elementos')
@@ -113,8 +125,14 @@ describe('Data surfaces: Table / MatrixGrid / Timeline (shared grid core)', () =
       assert.equal(node.querySelector('.nn-grid-corner').textContent, 'Provider')
       const heads = [...node.querySelectorAll('tbody .nn-grid-rowhead')].map((h) => h.textContent)
       assert.deepEqual(heads, ['AWS', 'GCP'])
-      assert.equal(node.querySelector('tbody tr[data-row="aws"] [data-col="2026-01"]').textContent, '📄')
-      assert.equal(node.querySelector('tbody tr[data-row="gcp"] [data-col="2026-02"]').textContent, '⚠')
+      assert.equal(
+        node.querySelector('tbody tr[data-row="aws"] [data-col="2026-01"]').textContent,
+        '📄',
+      )
+      assert.equal(
+        node.querySelector('tbody tr[data-row="gcp"] [data-col="2026-02"]').textContent,
+        '⚠',
+      )
     })
 
     it('renders a node header and never executes string content as HTML', () => {
@@ -130,11 +148,17 @@ describe('Data surfaces: Table / MatrixGrid / Timeline (shared grid core)', () =
       document.body.appendChild(node)
       assert.ok(node.querySelector('tbody .nn-grid-rowhead strong'))
       assert.equal(node.querySelector('img'), null)
-      assert.equal(node.querySelector('tbody [data-col="c"]').textContent, '<img src=x onerror=alert(1)>')
+      assert.equal(
+        node.querySelector('tbody [data-col="c"]').textContent,
+        '<img src=x onerror=alert(1)>',
+      )
     })
 
     it('can opt out of pinning', () => {
-      const node = UI.MatrixGrid({ columns: [{ key: 'c', label: 'C' }], rows: [], pinFirstColumn: false }, { doc: document })
+      const node = UI.MatrixGrid(
+        { columns: [{ key: 'c', label: 'C' }], rows: [], pinFirstColumn: false },
+        { doc: document },
+      )
       assert.equal(node.getAttribute('data-pin-first'), null)
     })
 
@@ -153,7 +177,9 @@ describe('Data surfaces: Table / MatrixGrid / Timeline (shared grid core)', () =
             { key: 'q1', label: 'Q1' },
             { key: 'q2', label: 'Q2' },
           ],
-          lanes: [{ key: 'build', header: 'Build', cell: (col) => (col.key === 'q1' ? 'done' : '') }],
+          lanes: [
+            { key: 'build', header: 'Build', cell: (col) => (col.key === 'q1' ? 'done' : '') },
+          ],
         },
         { doc: document },
       )
@@ -161,7 +187,10 @@ describe('Data surfaces: Table / MatrixGrid / Timeline (shared grid core)', () =
       assert.equal(node.getAttribute('data-nn-component'), 'timeline')
       assert.equal(node.getAttribute('data-pin-first'), 'true')
       assert.ok(node.querySelector('.nn-grid-cell--center'))
-      assert.equal(node.querySelector('tbody tr[data-row="build"] [data-col="q1"]').textContent, 'done')
+      assert.equal(
+        node.querySelector('tbody tr[data-row="build"] [data-col="q1"]').textContent,
+        'done',
+      )
     })
 
     it('rejects invalid data', () => {
@@ -182,7 +211,10 @@ describe('Data surfaces: Table / MatrixGrid / Timeline (shared grid core)', () =
     })
 
     it('owns a self-contained horizontal scroll port (no Tailwind dependency)', () => {
-      const node = UI.MatrixGrid({ columns: [{ key: 'c', label: 'C' }], rows: [] }, { doc: document })
+      const node = UI.MatrixGrid(
+        { columns: [{ key: 'c', label: 'C' }], rows: [] },
+        { doc: document },
+      )
       document.body.appendChild(node)
       const style = document.head.querySelector('style[data-nn-tokens]')
       assert.ok(style, 'token style injected')

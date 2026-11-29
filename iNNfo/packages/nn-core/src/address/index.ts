@@ -18,14 +18,16 @@ export type Address =
   /** A unit of a model; `model: null` is a relative address (same model as the containing document). */
   | { kind: 'unit'; model: ModelId | null; unit: Unit }
   /** A blueprint definition: `specs/<family>[@concept:<Name>[&field] | @matrix:<slug>]`. */
-  | { kind: 'blueprint'; family: string; unit: Extract<Unit, { kind: 'concept' | 'matrix' }> | null }
+  | {
+      kind: 'blueprint'
+      family: string
+      unit: Extract<Unit, { kind: 'concept' | 'matrix' }> | null
+    }
   /** A raw-file citation (non-model file); classified here, parsed by the source-citation branch. */
   | { kind: 'source'; raw: string }
 
 export type AddressErrorCode =
-  | 'ADDRESS_MALFORMED'
-  | 'MODEL_CITED_BY_PATH'
-  | 'NN_DOCUMENT_CITED_BY_HEADING'
+  'ADDRESS_MALFORMED' | 'MODEL_CITED_BY_PATH' | 'NN_DOCUMENT_CITED_BY_HEADING'
 
 export interface AddressError {
   kind: 'error'

@@ -17,7 +17,11 @@ function modelWithSubmodelField(submodelValue: string): {
     },
   ])
   const model: ParsedKnowledge = {
-    frontmatter: { spec_version: 'V_0-2-0', spec_url: '', level: 3 } as ParsedKnowledge['frontmatter'],
+    frontmatter: {
+      spec_version: 'V_0-2-0',
+      spec_url: '',
+      level: 3,
+    } as ParsedKnowledge['frontmatter'],
     taxonomy: [],
     elements,
     matrices: [],
@@ -128,7 +132,11 @@ describe('address field validation (change D)', () => {
       { type: 'Pricing', name: 'SKU', description: '', fields: { ref: value }, markers: {} },
     ])
     const model: ParsedKnowledge = {
-      frontmatter: { spec_version: 'V_0-5-0', spec_url: '', level: 3 } as ParsedKnowledge['frontmatter'],
+      frontmatter: {
+        spec_version: 'V_0-5-0',
+        spec_url: '',
+        level: 3,
+      } as ParsedKnowledge['frontmatter'],
       taxonomy: [],
       elements,
       matrices: [],

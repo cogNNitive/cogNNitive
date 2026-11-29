@@ -137,7 +137,9 @@ describe('console-review-store (draft store v3)', () => {
       'nn-console:v4:m1': JSON.stringify({
         v: 3,
         modelId: 'm1',
-        drafts: [{ id: 'fb-001', element_id: 'e1', model_id: 'old-doc', base_hash: 'abcdef0123456789' }],
+        drafts: [
+          { id: 'fb-001', element_id: 'e1', model_id: 'old-doc', base_hash: 'abcdef0123456789' },
+        ],
         reviewed: { e1: 'reviewed' },
       }),
     })
@@ -152,7 +154,15 @@ describe('console-review-store (draft store v3)', () => {
       v: 2,
       modelId: 'm1',
       modelVersion: 'V_0-1-0',
-      drafts: [{ id: 'fb-001', element_id: 'e1', concept: 'C', element: 'E1', base_hash: 'abcdef0123456789' }],
+      drafts: [
+        {
+          id: 'fb-001',
+          element_id: 'e1',
+          concept: 'C',
+          element: 'E1',
+          base_hash: 'abcdef0123456789',
+        },
+      ],
     })
     const storage = memoryStorage({ 'nn-console:v3:m1': old })
 
@@ -411,14 +421,22 @@ describe('console-review-store (draft store v3)', () => {
       expect(store.drafts()).toHaveLength(1)
     })
 
-    it.each(['knowledge_id', 'concept', 'element'])('rejects a new draft missing %s, naming the key', (key) => {
-      const Review = loadReview()
-      const store = Review.createDraftStore(memoryStorage(), 'm1') as DraftStore
-      const input: Record<string, unknown> = { kind: 'new', knowledge_id: 'strategy', concept: 'Goal', element: 'X' }
-      delete input[key]
-      expect(() => store.addDraft(input)).toThrow(new RegExp(key))
-      expect(store.drafts()).toEqual([])
-    })
+    it.each(['knowledge_id', 'concept', 'element'])(
+      'rejects a new draft missing %s, naming the key',
+      (key) => {
+        const Review = loadReview()
+        const store = Review.createDraftStore(memoryStorage(), 'm1') as DraftStore
+        const input: Record<string, unknown> = {
+          kind: 'new',
+          knowledge_id: 'strategy',
+          concept: 'Goal',
+          element: 'X',
+        }
+        delete input[key]
+        expect(() => store.addDraft(input)).toThrow(new RegExp(key))
+        expect(store.drafts()).toEqual([])
+      },
+    )
 
     it('does not accept the retired model_id key as the target of a new draft', () => {
       const Review = loadReview()
@@ -426,7 +444,13 @@ describe('console-review-store (draft store v3)', () => {
       expect(() =>
         store.addDraft({ kind: 'new', model_id: 'strategy', concept: 'Goal', element: 'X' }),
       ).toThrow(/knowledge_id/)
-      const saved = store.addDraft({ kind: 'new', knowledge_id: 'strategy', concept: 'Goal', element: 'X', model_id: 'stale' })
+      const saved = store.addDraft({
+        kind: 'new',
+        knowledge_id: 'strategy',
+        concept: 'Goal',
+        element: 'X',
+        model_id: 'stale',
+      })
       expect(saved).not.toHaveProperty('model_id')
     })
 
@@ -434,7 +458,13 @@ describe('console-review-store (draft store v3)', () => {
       const Review = loadReview()
       const store = Review.createDraftStore(memoryStorage(), 'm1') as DraftStore
       expect(() =>
-        store.addDraft({ kind: 'correction', element_id: 'e1', concept: 'C', field: 'f', proposed: 'x' }),
+        store.addDraft({
+          kind: 'correction',
+          element_id: 'e1',
+          concept: 'C',
+          field: 'f',
+          proposed: 'x',
+        }),
       ).toThrow(TypeError)
     })
   })

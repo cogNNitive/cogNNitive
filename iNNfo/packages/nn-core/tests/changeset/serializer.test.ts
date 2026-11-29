@@ -178,9 +178,9 @@ evidence:: decision
   })
 
   it('still rejects a hierarchical add_model target that names no concept', () => {
-    expect(() =>
-      parseChangeset(changeset.replace('concept:: Video\n', '')),
-    ).toThrow(/plain model id/)
+    expect(() => parseChangeset(changeset.replace('concept:: Video\n', ''))).toThrow(
+      /plain model id/,
+    )
   })
 })
 

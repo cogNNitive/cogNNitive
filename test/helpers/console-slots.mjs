@@ -19,7 +19,9 @@ export function rewriteModelText(html, edit) {
   const text = slotTextOf(html, 'nn-model')
   if (text === null) throw new Error('no nn-model slot in the page')
   const json = edit(decodeConsoleModelText(text))
-  return html.replace(/<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/, () => modelSlotMarkup(JSON.parse(json)))
+  return html.replace(/<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/, () =>
+    modelSlotMarkup(JSON.parse(json)),
+  )
 }
 
 /** The `<script>` element markup for an nn-model slot holding `model`. */

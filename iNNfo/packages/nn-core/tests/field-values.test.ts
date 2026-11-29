@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  valueKey,
-  validateFieldValue,
-  inheritConceptValues,
-} from '../src/schema/field-values.js'
+import { valueKey, validateFieldValue, inheritConceptValues } from '../src/schema/field-values.js'
 import type { ConceptField } from '../src/types/parser.js'
 
 describe('valueKey (Task 1.2)', () => {

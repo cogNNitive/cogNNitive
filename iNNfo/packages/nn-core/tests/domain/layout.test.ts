@@ -32,7 +32,9 @@ describe('layout diagnostics (placement-validation; design A12)', () => {
   })
 
   it('INSTANCE_NAME_MISMATCH shows the expected file name', () => {
-    const wrong = model('series/x/assets/pepper-mapache/intro_coNNtent_NN.md', [['Video', 'pepper-mapache']])
+    const wrong = model('series/x/assets/pepper-mapache/intro_coNNtent_NN.md', [
+      ['Video', 'pepper-mapache'],
+    ])
     expect(diagnose(seriesModel('x'), wrong)).toEqual([
       expect.objectContaining({
         code: 'INSTANCE_NAME_MISMATCH',
@@ -94,7 +96,9 @@ describe('layout diagnostics (placement-validation; design A12)', () => {
 
   it('names both locations when a Video is stored as an instance model and in a registry', () => {
     const instance = videoModel('villabotijos-today', 'pepper-mapache')
-    const registry = model('kNNowledge/VillabotijosToday_video_NN.md', [['Video', 'pepper-mapache']])
+    const registry = model('kNNowledge/VillabotijosToday_video_NN.md', [
+      ['Video', 'pepper-mapache'],
+    ])
     const [d] = diagnose(seriesModel('villabotijos-today'), instance, registry)
     expect(d.code).toBe('DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL')
     expect(d.paths).toEqual([registry.path, instance.path])
@@ -137,19 +141,28 @@ describe('layout diagnostics (placement-validation; design A12)', () => {
     })
     const index = buildDomainIndex([alpha], resolver)
     expect(index.diagnostics).toEqual([])
-    expect(index.byPath(alpha.path)).toMatchObject({ id: 'alpha_business', storage: { kind: 'compact' } })
+    expect(index.byPath(alpha.path)).toMatchObject({
+      id: 'alpha_business',
+      storage: { kind: 'compact' },
+    })
   })
 
   it('does not check models that pin a non-declaring bluepriNNt', () => {
-    const local = model('series/x/assets/intro/intro_local_NN.md', [['Video', 'intro']], { name: 'local-spec_V_0-1-0' })
+    const local = model('series/x/assets/intro/intro_local_NN.md', [['Video', 'intro']], {
+      name: 'local-spec_V_0-1-0',
+    })
     expect(diagnose(local)).toEqual([])
   })
 })
 
 describe('fileLocalDiagnostics (single-file validation; A-10)', () => {
   it('reports placement for one file without the domaiNN', () => {
-    const misplaced = model('kNNowledge/pepper-mapache_coNNtent_NN.md', [['Video', 'pepper-mapache']])
-    expect(fileLocalDiagnostics(misplaced, VIDEO_SCRIPT).map((d) => d.code)).toEqual(['PLACEMENT_MISMATCH'])
+    const misplaced = model('kNNowledge/pepper-mapache_coNNtent_NN.md', [
+      ['Video', 'pepper-mapache'],
+    ])
+    expect(fileLocalDiagnostics(misplaced, VIDEO_SCRIPT).map((d) => d.code)).toEqual([
+      'PLACEMENT_MISMATCH',
+    ])
   })
 
   it('reports naming, slug and cardinality findings', () => {
@@ -159,8 +172,12 @@ describe('fileLocalDiagnostics (single-file validation; A-10)', () => {
       ['Video', 'a'],
       ['Video', 'b'],
     ])
-    expect(fileLocalDiagnostics(name, VIDEO_SCRIPT).map((d) => d.code)).toEqual(['INSTANCE_NAME_MISMATCH'])
-    expect(fileLocalDiagnostics(slug, VIDEO_SCRIPT).map((d) => d.code)).toEqual(['INSTANCE_SLUG_MISMATCH'])
+    expect(fileLocalDiagnostics(name, VIDEO_SCRIPT).map((d) => d.code)).toEqual([
+      'INSTANCE_NAME_MISMATCH',
+    ])
+    expect(fileLocalDiagnostics(slug, VIDEO_SCRIPT).map((d) => d.code)).toEqual([
+      'INSTANCE_SLUG_MISMATCH',
+    ])
     expect(fileLocalDiagnostics(two, VIDEO_SCRIPT).map((d) => d.code)).toEqual([
       'DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL',
     ])
@@ -168,6 +185,8 @@ describe('fileLocalDiagnostics (single-file validation; A-10)', () => {
 
   it('stays silent on a conforming file and leaves cross-file findings to the index', () => {
     expect(fileLocalDiagnostics(videoModel('no-such-series', 'intro'), VIDEO_SCRIPT)).toEqual([])
-    expect(fileLocalDiagnostics(model('kNNowledge/x_coNNtent_NN.md', [['Scene', 'a']]), VIDEO_SCRIPT)).toEqual([])
+    expect(
+      fileLocalDiagnostics(model('kNNowledge/x_coNNtent_NN.md', [['Scene', 'a']]), VIDEO_SCRIPT),
+    ).toEqual([])
   })
 })

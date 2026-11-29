@@ -79,8 +79,20 @@ evidence:: sources/import/b.md
 
 const liveLog = buildChangeLogFromChangesets([
   changeset([
-    { id: 'c-01', op: 'update_field', target: 'goal@goal-1&owner', to: 'Ana', evidence: 'sources/import/a.md' },
-    { id: 'c-02', op: 'update_field', target: 'goal@goal-1&owner', to: 'Bea', evidence: 'sources/import/b.md' },
+    {
+      id: 'c-01',
+      op: 'update_field',
+      target: 'goal@goal-1&owner',
+      to: 'Ana',
+      evidence: 'sources/import/a.md',
+    },
+    {
+      id: 'c-02',
+      op: 'update_field',
+      target: 'goal@goal-1&owner',
+      to: 'Bea',
+      evidence: 'sources/import/b.md',
+    },
     {
       id: 'c-03',
       op: 'produce_artifact',
@@ -120,7 +132,12 @@ describe('projectLineage edges', () => {
     const view = projectLineage(files, liveLog)
     const produced = view.edges.filter((edge) => edge.kind === 'produced')
     expect(produced).toEqual([
-      { from: 'artifacts/brief.md', to: 'changes/dom_agent_20261010T120000Z_changes_NN.md', kind: 'produced', change: 'c-03' },
+      {
+        from: 'artifacts/brief.md',
+        to: 'changes/dom_agent_20261010T120000Z_changes_NN.md',
+        kind: 'produced',
+        change: 'c-03',
+      },
     ])
   })
 
@@ -128,7 +145,11 @@ describe('projectLineage edges', () => {
     const view = projectLineage(files, liveLog)
     const targets = view.edges.filter((edge) => edge.kind === 'target')
     expect(targets.length).toBeGreaterThan(0)
-    expect(targets.every((edge) => edge.to.startsWith('kNNowledge/') || edge.to.startsWith('artifacts/'))).toBe(true)
+    expect(
+      targets.every(
+        (edge) => edge.to.startsWith('kNNowledge/') || edge.to.startsWith('artifacts/'),
+      ),
+    ).toBe(true)
   })
 })
 
@@ -138,7 +159,9 @@ describe('projectLineage artifacts and diagnostics', () => {
       [...files, { path: 'artifacts/Report_20261002T101500Z.md', content: '# Report\n' }],
       liveLog,
     )
-    const codes = view.diagnostics.filter((d) => d.code === 'ARTIFACT_WITHOUT_RECORD').map((d) => d.path)
+    const codes = view.diagnostics
+      .filter((d) => d.code === 'ARTIFACT_WITHOUT_RECORD')
+      .map((d) => d.path)
     expect(codes).toEqual(['artifacts/Report_20261002T101500Z.md'])
   })
 
@@ -163,7 +186,9 @@ describe('projectLineage artifacts and diagnostics', () => {
 
   it('projects a changeset as a lineage node and writes nothing', () => {
     const view = projectLineage(files, liveLog)
-    expect(view.changesets.map((c) => c.changeset_ref)).toEqual(['changes/dom_agent_20261010T120000Z_changes_NN.md'])
+    expect(view.changesets.map((c) => c.changeset_ref)).toEqual([
+      'changes/dom_agent_20261010T120000Z_changes_NN.md',
+    ])
     expect(view.changesets[0].status).toBe('applied')
     expect(view.changesets[0].changes).toEqual(['c-01', 'c-02', 'c-03'])
   })
@@ -179,9 +204,27 @@ describe('evidenceCitationSites', () => {
   it('turns live evidence into citation sites and skips keywords', () => {
     const log = buildChangeLogFromChangesets([
       changeset([
-        { id: 'c-01', op: 'update_field', target: 'goal@goal-1&owner', to: 'Ana', evidence: 'sources/import/a.md' },
-        { id: 'c-02', op: 'update_field', target: 'goal@goal-1&note', to: 'x', evidence: 'decision' },
-        { id: 'c-03', op: 'update_field', target: 'goal@goal-1&other', to: 'y', evidence: 'unknown' },
+        {
+          id: 'c-01',
+          op: 'update_field',
+          target: 'goal@goal-1&owner',
+          to: 'Ana',
+          evidence: 'sources/import/a.md',
+        },
+        {
+          id: 'c-02',
+          op: 'update_field',
+          target: 'goal@goal-1&note',
+          to: 'x',
+          evidence: 'decision',
+        },
+        {
+          id: 'c-03',
+          op: 'update_field',
+          target: 'goal@goal-1&other',
+          to: 'y',
+          evidence: 'unknown',
+        },
       ]),
     ])
     expect(evidenceCitationSites(log)).toEqual([

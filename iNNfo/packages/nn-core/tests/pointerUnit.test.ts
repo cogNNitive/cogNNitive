@@ -100,15 +100,24 @@ describe('resolveJsonPointer', () => {
     expect(ok('/R&D')).toBe(3)
   })
 
-  it.each(['/items/2', '/items/-', '/items/01', '/items/-1', '/items/0/missing', '/nope', '/items/name', '/a~1b/x'])(
-    'does not resolve %s',
-    (pointer) => {
-      expect(resolveJsonPointer(DOC, pointer)).toEqual({ ok: false, reason: 'unknown-pointer' })
-    },
-  )
+  it.each([
+    '/items/2',
+    '/items/-',
+    '/items/01',
+    '/items/-1',
+    '/items/0/missing',
+    '/nope',
+    '/items/name',
+    '/a~1b/x',
+  ])('does not resolve %s', (pointer) => {
+    expect(resolveJsonPointer(DOC, pointer)).toEqual({ ok: false, reason: 'unknown-pointer' })
+  })
 
   it('does not resolve inherited properties', () => {
-    expect(resolveJsonPointer(DOC, '/constructor')).toEqual({ ok: false, reason: 'unknown-pointer' })
+    expect(resolveJsonPointer(DOC, '/constructor')).toEqual({
+      ok: false,
+      reason: 'unknown-pointer',
+    })
     expect(resolveJsonPointer(DOC, '/__proto__')).toEqual({ ok: false, reason: 'unknown-pointer' })
   })
 
@@ -146,9 +155,12 @@ describe('validateCitations with pointer units', () => {
   const codes = (value: string, r: SourceResolver = resolver): string[] =>
     validateCitations([site(value)], r).map((d) => d.code ?? '')
 
-  it.each(['@/items/0/name', '@/a~1b', '@/m~0n', '@/R%26D', '@', '@/items/1'])('resolves %s', (anchor) => {
-    expect(codes(`${FILE}${anchor}`)).toEqual([])
-  })
+  it.each(['@/items/0/name', '@/a~1b', '@/m~0n', '@/R%26D', '@', '@/items/1'])(
+    'resolves %s',
+    (anchor) => {
+      expect(codes(`${FILE}${anchor}`)).toEqual([])
+    },
+  )
 
   it('reports KU_UNKNOWN_POINTER for missing and past-end pointers', () => {
     expect(codes(`${FILE}@/items/2`)).toEqual(['KU_UNKNOWN_POINTER'])
@@ -173,7 +185,11 @@ describe('validateCitations with pointer units', () => {
 
   it('carries site and target on the diagnostic', () => {
     const [d] = validateCitations([site(`${FILE}@/items/2`)], resolver)
-    expect(d).toMatchObject({ severity: 'error', target: FILE, path: 'kNNowledge/Client_NN.md#Acme.sources' })
+    expect(d).toMatchObject({
+      severity: 'error',
+      target: FILE,
+      path: 'kNNowledge/Client_NN.md#Acme.sources',
+    })
   })
 })
 
@@ -188,11 +204,15 @@ describe('console citations and labels with pointer units', () => {
       exists: true,
       excerpt: 'a',
     })
-    expect(resolveCitation(`${FILE}@/items/1`, 'sources', resolver)).toMatchObject({ excerpt: '{"name":"b"}' })
+    expect(resolveCitation(`${FILE}@/items/1`, 'sources', resolver)).toMatchObject({
+      excerpt: '{"name":"b"}',
+    })
   })
 
   it('resolveCitation flags an unknown pointer as UNKNOWN_ANCHOR', async () => {
     const { resolveCitation } = await import('../src/console/citations.js')
-    expect(resolveCitation(`${FILE}@/items/9`, 'sources', resolver)).toMatchObject({ error: 'UNKNOWN_ANCHOR' })
+    expect(resolveCitation(`${FILE}@/items/9`, 'sources', resolver)).toMatchObject({
+      error: 'UNKNOWN_ANCHOR',
+    })
   })
 })

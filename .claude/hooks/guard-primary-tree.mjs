@@ -25,8 +25,14 @@ import { resolve } from 'node:path'
 import { isPrimaryCheckout } from '../../scripts/guard-primary-checkout.mjs'
 
 const WRITE_TOOLS = new Set([
-  'Edit', 'Write', 'MultiEdit', 'NotebookEdit', // Claude Code
-  'replace_file_content', 'create_file', 'write_file', 'edit_file', // Antigravity
+  'Edit',
+  'Write',
+  'MultiEdit',
+  'NotebookEdit', // Claude Code
+  'replace_file_content',
+  'create_file',
+  'write_file',
+  'edit_file', // Antigravity
 ])
 
 function firstString(...values) {

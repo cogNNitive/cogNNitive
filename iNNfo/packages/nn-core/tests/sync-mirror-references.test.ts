@@ -36,7 +36,13 @@ function consumer(value: string, targetConcepts?: string[]) {
       {
         name: 'Procedure',
         type: 'text',
-        fields: [{ name: 'responsable', type: 'reference', ...(targetConcepts ? { target_concepts: targetConcepts } : {}) }],
+        fields: [
+          {
+            name: 'responsable',
+            type: 'reference',
+            ...(targetConcepts ? { target_concepts: targetConcepts } : {}),
+          },
+        ],
       },
     ] as Concept[],
     markers: [],
@@ -70,7 +76,11 @@ function consumer(value: string, targetConcepts?: string[]) {
     rawSections: {},
     source: { path: 'procedures_NN.md' },
   }
-  const result: RecursiveParseResult = { nodes: { procedures: root, proc }, rootIds: ['procedures'], issues: [] }
+  const result: RecursiveParseResult = {
+    nodes: { procedures: root, proc },
+    rootIds: ['procedures'],
+    issues: [],
+  }
   return { result, index: buildWorkspaceIndex(result) }
 }
 
@@ -101,13 +111,17 @@ describe('workspace pass: references to a mirrored model', () => {
 
   it('reports REF_MODEL_NOT_FOUND when the host passes no mirror lookup', () => {
     const { result, index } = consumer(MIRROR_ADDRESS)
-    expect(validateWorkspaceReferences(result, index).map((d) => d.code)).toEqual(['REF_MODEL_NOT_FOUND'])
+    expect(validateWorkspaceReferences(result, index).map((d) => d.code)).toEqual([
+      'REF_MODEL_NOT_FOUND',
+    ])
   })
 
   it('warns REF_CONCEPT_MISMATCH when the element is not a target concept', () => {
     const { result, index } = consumer(MIRROR_ADDRESS, ['Person'])
     const diagnostics = validateWorkspaceReferences(result, index, undefined, undefined, lookup)
-    expect(diagnostics.map((d) => [d.code, d.severity])).toEqual([['REF_CONCEPT_MISMATCH', 'warning']])
+    expect(diagnostics.map((d) => [d.code, d.severity])).toEqual([
+      ['REF_CONCEPT_MISMATCH', 'warning'],
+    ])
   })
 })
 
@@ -126,15 +140,24 @@ describe('per-file pass: a mirror address', () => {
       },
     ])
     const model: ParsedKnowledge = {
-      frontmatter: { spec_version: 'V_0-3-0', spec_url: '', level: 3, knowledge_version: 'V_0-1-0' } as ParsedKnowledge['frontmatter'],
+      frontmatter: {
+        spec_version: 'V_0-3-0',
+        spec_url: '',
+        level: 3,
+        knowledge_version: 'V_0-1-0',
+      } as ParsedKnowledge['frontmatter'],
       taxonomy: [],
       elements,
       matrices: [],
       nodeMarkers: {},
       rawContent: '',
     }
-    const concepts: Concept[] = [{ name: 'Procedure', type: 'list', fields: [{ name: 'responsable', type: 'reference' }] }]
-    expect(validateElementFieldReferences(model, concepts).map((d) => d.code)).not.toContain('ADDRESS_MALFORMED')
+    const concepts: Concept[] = [
+      { name: 'Procedure', type: 'list', fields: [{ name: 'responsable', type: 'reference' }] },
+    ]
+    expect(validateElementFieldReferences(model, concepts).map((d) => d.code)).not.toContain(
+      'ADDRESS_MALFORMED',
+    )
   })
 })
 

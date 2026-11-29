@@ -9,7 +9,20 @@ import { CHANGE_OPS } from '../../src/changeset/types.js'
  * documents the batch-wide execution facts the changes inherit.
  */
 
-const SPEC = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'specs', 'bluepriNNts', 'changes', 'spec_NN.md'), 'utf-8')
+const SPEC = readFileSync(
+  join(
+    import.meta.dirname,
+    '..',
+    '..',
+    '..',
+    '..',
+    'specs',
+    'bluepriNNts',
+    'changes',
+    'spec_NN.md',
+  ),
+  'utf-8',
+)
 
 function section(heading: string): string {
   const start = SPEC.indexOf(`## ${heading}\n`)
@@ -36,7 +49,9 @@ describe('the changes bluepriNNt text', () => {
   })
 
   it('lists every op of the closed set, set_fields included', () => {
-    const options = /^## NN Field Definition: op\n[\s\S]*?^options:: \[(.*)\]$/m.exec(SPEC)![1]!.split(', ')
+    const options = /^## NN Field Definition: op\n[\s\S]*?^options:: \[(.*)\]$/m
+      .exec(SPEC)![1]!
+      .split(', ')
     expect(options).toContain('set_fields')
     const listed = /^- op: One of (.*)\.$/m.exec(SPEC)![1]!.split(', ')
     expect(listed).toContain('set_fields')
@@ -50,7 +65,8 @@ describe('the changes bluepriNNt text', () => {
   it('documents the batch-wide execution facts in the frontmatter', () => {
     const spec = section('Specification')
     expect(spec).toMatch(/frontmatter/)
-    for (const key of ['applied_at', 'batch', 'status', 'evidence_sha256']) expect(spec).toContain(key)
+    for (const key of ['applied_at', 'batch', 'status', 'evidence_sha256'])
+      expect(spec).toContain(key)
     expect(spec).toMatch(/inherit/)
   })
 })

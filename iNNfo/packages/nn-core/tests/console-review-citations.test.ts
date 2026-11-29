@@ -15,7 +15,13 @@ describe('console review modal citations', () => {
     const { Review } = env.loadConsole()
     const flat = Review.flattenCitations({
       sources: [
-        { path: 'sources/a.md', anchor: 'findings', exists: true, origin: 'document', excerpt: 'body' },
+        {
+          path: 'sources/a.md',
+          anchor: 'findings',
+          exists: true,
+          origin: 'document',
+          excerpt: 'body',
+        },
         {
           path: 'sources/b.csv',
           anchor: 'm-001',
@@ -50,5 +56,4 @@ describe('console review modal citations', () => {
     expect(Review.flattenCitations(undefined)).toEqual([])
     expect(Review.flattenCitations({ sources: 'nope' })).toEqual([])
   })
-
 })

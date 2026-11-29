@@ -6,33 +6,53 @@ import type { BlueprintSchema } from '../src/schema'
 describe('updateReferenceString unit tests', () => {
   it('updates exact scalar reference match', () => {
     expect(updateReferenceString('Old Element', 'Old Element', 'New Element')).toBe('New Element')
-    expect(updateReferenceString('  old element  ', 'Old Element', 'New Element')).toBe('  New Element  ')
-  })
-
-  it('updates qualified references', () => {
-    expect(updateReferenceString('[Model] Old Element', 'Old Element', 'New Element')).toBe('[Model] New Element')
-    expect(updateReferenceString('Model :: Old Element', 'Old Element', 'New Element')).toBe('Model :: New Element')
-  })
-
-  it('updates wikilinks in text and fields', () => {
-    expect(updateReferenceString('[[Old Element]]', 'Old Element', 'New Element')).toBe('[[New Element]]')
-    expect(updateReferenceString('[[Old Element|alias]]', 'Old Element', 'New Element')).toBe('[[New Element|alias]]')
-    expect(updateReferenceString('Text with [[Old Element]] inside', 'Old Element', 'New Element')).toBe(
-      'Text with [[New Element]] inside',
+    expect(updateReferenceString('  old element  ', 'Old Element', 'New Element')).toBe(
+      '  New Element  ',
     )
   })
 
+  it('updates qualified references', () => {
+    expect(updateReferenceString('[Model] Old Element', 'Old Element', 'New Element')).toBe(
+      '[Model] New Element',
+    )
+    expect(updateReferenceString('Model :: Old Element', 'Old Element', 'New Element')).toBe(
+      'Model :: New Element',
+    )
+  })
+
+  it('updates wikilinks in text and fields', () => {
+    expect(updateReferenceString('[[Old Element]]', 'Old Element', 'New Element')).toBe(
+      '[[New Element]]',
+    )
+    expect(updateReferenceString('[[Old Element|alias]]', 'Old Element', 'New Element')).toBe(
+      '[[New Element|alias]]',
+    )
+    expect(
+      updateReferenceString('Text with [[Old Element]] inside', 'Old Element', 'New Element'),
+    ).toBe('Text with [[New Element]] inside')
+  })
+
   it('leaves unrelated strings untouched', () => {
-    expect(updateReferenceString('Other Element', 'Old Element', 'New Element')).toBe('Other Element')
-    expect(updateReferenceString('[[Other Element]]', 'Old Element', 'New Element')).toBe('[[Other Element]]')
+    expect(updateReferenceString('Other Element', 'Old Element', 'New Element')).toBe(
+      'Other Element',
+    )
+    expect(updateReferenceString('[[Other Element]]', 'Old Element', 'New Element')).toBe(
+      '[[Other Element]]',
+    )
   })
 
   it('updates references with flexible naming formats (slug matching for hyphens, spaces, diacritics)', () => {
     expect(updateReferenceString('[[Salón-Comedor]]', 'salón comedor', 'Salón')).toBe('[[Salón]]')
     expect(updateReferenceString('[[salón comedor]]', 'Salón-Comedor', 'Salón')).toBe('[[Salón]]')
-    expect(updateReferenceString('[[Salón-Comedor|alias]]', 'salón comedor', 'Salón')).toBe('[[Salón|alias]]')
-    expect(updateReferenceString('[[[Location] Salón-Comedor]]', 'salón comedor', 'Salón')).toBe('[[[Location] Salón]]')
-    expect(updateReferenceString('Location :: Salón-Comedor', 'salón comedor', 'Salón')).toBe('Location :: Salón')
+    expect(updateReferenceString('[[Salón-Comedor|alias]]', 'salón comedor', 'Salón')).toBe(
+      '[[Salón|alias]]',
+    )
+    expect(updateReferenceString('[[[Location] Salón-Comedor]]', 'salón comedor', 'Salón')).toBe(
+      '[[[Location] Salón]]',
+    )
+    expect(updateReferenceString('Location :: Salón-Comedor', 'salón comedor', 'Salón')).toBe(
+      'Location :: Salón',
+    )
     expect(updateReferenceString('Salón-Comedor', 'salón comedor', 'Salón')).toBe('Salón')
   })
 })
@@ -103,11 +123,16 @@ description:: Second task
   it('with a schema, rewrites only `type: reference` fields plus wikilinks; plain fields untouched', () => {
     const model = parseKnowledge(sampleModelMarkdown)
 
-    const result = applyMutation(model, 'rename_element', {
-      conceptName: 'Task',
-      elementName: 'Task Two',
-      newName: 'Renamed Task Two',
-    }, taskSchema)
+    const result = applyMutation(
+      model,
+      'rename_element',
+      {
+        conceptName: 'Task',
+        elementName: 'Task Two',
+        newName: 'Renamed Task Two',
+      },
+      taskSchema,
+    )
 
     expect(result.success).toBe(true)
 
@@ -115,9 +140,7 @@ description:: Second task
     expect(taskOne).toBeDefined()
     expect(taskOne?.fields['assignee']).toBe('Renamed Task Two')
     expect(taskOne?.fields['related']).toEqual(['Renamed Task Two', '[[Renamed Task Two|second]]'])
-    expect(taskOne?.fields['description']).toBe(
-      'Task description referencing [[Renamed Task Two]]',
-    )
+    expect(taskOne?.fields['description']).toBe('Task description referencing [[Renamed Task Two]]')
 
     const serialized = serializeKnowledge(model)
     expect(serialized).toContain('[[Renamed Task Two]]')
@@ -156,11 +179,16 @@ parent_cost:: [[Cost]]
     }
 
     const model = parseKnowledge(modelMarkdown)
-    const result = applyMutation(model, 'rename_element', {
-      conceptName: 'Finance',
-      elementName: 'Cost',
-      newName: 'Expense',
-    }, financeSchema)
+    const result = applyMutation(
+      model,
+      'rename_element',
+      {
+        conceptName: 'Finance',
+        elementName: 'Cost',
+        newName: 'Expense',
+      },
+      financeSchema,
+    )
 
     expect(result.success).toBe(true)
     const cost = model.elements.get('Finance')?.find((e) => e.name === 'Expense')
@@ -192,9 +220,7 @@ description:: References [[Task Two]] here
         {
           name: 'Task',
           type: 'text',
-          fields: [
-            { name: 'description', type: 'markdown_inline' },
-          ],
+          fields: [{ name: 'description', type: 'markdown_inline' }],
         },
       ],
       markers: [],
@@ -203,11 +229,16 @@ description:: References [[Task Two]] here
     }
 
     const model = parseKnowledge(modelMarkdown)
-    const result = applyMutation(model, 'rename_element', {
-      conceptName: 'Task',
-      elementName: 'task-two-slug',
-      newName: 'Renamed Task Two',
-    }, taskSchema)
+    const result = applyMutation(
+      model,
+      'rename_element',
+      {
+        conceptName: 'Task',
+        elementName: 'task-two-slug',
+        newName: 'Renamed Task Two',
+      },
+      taskSchema,
+    )
 
     expect(result.success).toBe(true)
     const renamed = model.elements.get('Task')?.find((e) => e.name === 'Renamed Task Two')

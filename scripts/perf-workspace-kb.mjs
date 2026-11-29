@@ -108,8 +108,8 @@ function generateWorkspace({ models, rows, units, sources }) {
       'level: 3',
       'parent_spec:',
       '  name: "business_V_0-2-0"',
-    '  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md"',
-    'knowledge_version: "V_0-0-1"',
+      '  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md"',
+      'knowledge_version: "V_0-0-1"',
       'title: "Perf Model"',
       '---',
       '',
@@ -129,7 +129,11 @@ function generateWorkspace({ models, rows, units, sources }) {
       'description:: Problem B of a generated perf model.',
       '',
     ].join('\n')
-    writeFileSync(join(perfRoot, 'models', `perf_model_${m}_V_0-0-1_business_NN.md`), content, 'utf8')
+    writeFileSync(
+      join(perfRoot, 'models', `perf_model_${m}_V_0-0-1_business_NN.md`),
+      content,
+      'utf8',
+    )
   }
 
   return perfRoot
@@ -171,7 +175,9 @@ function mcpCall(rootDir, toolName, args) {
           clearTimeout(timer)
           child.kill()
           const result = msg.result
-          const text = Array.isArray(result?.content) ? result.content.map((c) => c.text ?? '').join('') : ''
+          const text = Array.isArray(result?.content)
+            ? result.content.map((c) => c.text ?? '').join('')
+            : ''
           resolvePromise(text)
         }
       }
@@ -179,9 +185,23 @@ function mcpCall(rootDir, toolName, args) {
 
     const send = (obj) => child.stdin.write(JSON.stringify(obj) + '\n')
 
-    send({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'perf-harness', version: '0.1.0' } } })
+    send({
+      jsonrpc: '2.0',
+      id: 0,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'perf-harness', version: '0.1.0' },
+      },
+    })
     send({ jsonrpc: '2.0', id: 1, method: 'notifications/initialized', params: {} })
-    send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: toolName, arguments: args } })
+    send({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: toolName, arguments: args },
+    })
 
     child.on('error', (err) => {
       if (!settled) {
@@ -208,7 +228,9 @@ async function measure(rootDir) {
   assertTool('check_domain', r0, 'innfo-check-domain@1')
 
   const t1 = performance.now()
-  const r1 = await mcpCall(rootDir, 'validate_knowledge', { id: 'perf_model_0_V_0-0-1_business_NN' })
+  const r1 = await mcpCall(rootDir, 'validate_knowledge', {
+    id: 'perf_model_0_V_0-0-1_business_NN',
+  })
   out.validate = performance.now() - t1
   assertTool('validate_knowledge', r1, '"valid": true')
 

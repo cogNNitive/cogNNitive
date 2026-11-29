@@ -6,7 +6,12 @@ const PKG_ROOT = resolve(__dirname, '..')
 const REPO_ROOT = resolve(PKG_ROOT, '..', '..', '..')
 
 // Built from parts so this file does not match its own scan.
-const RETIRED_TOKENS = ['detect' + 'Legacy', 'legacy' + '-detect', 'legacy' + '-hint', 'DetectLegacy' + 'Result']
+const RETIRED_TOKENS = [
+  'detect' + 'Legacy',
+  'legacy' + '-detect',
+  'legacy' + '-hint',
+  'DetectLegacy' + 'Result',
+]
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

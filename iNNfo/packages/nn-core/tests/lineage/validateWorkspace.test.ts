@@ -107,12 +107,16 @@ sources: ["sources/import/existing.md@## Overview"]
     const missingFileDiags = diagnostics.filter((d) => d.code === 'KU_DANGLING_FILE')
     expect(missingFileDiags.length).toBe(1)
 
-    const reportDiag = missingFileDiags.find((d) => d.path.startsWith('artifacts/DanglingReport.md'))
+    const reportDiag = missingFileDiags.find((d) =>
+      d.path.startsWith('artifacts/DanglingReport.md'),
+    )
     expect(reportDiag).toBeDefined()
     expect(reportDiag?.message).toContain('sources/import/missing.md')
 
     // A console export's `meta.sources` names its model, not a citation (S5a.1).
-    expect(missingFileDiags.some((d) => d.path.startsWith('artifacts/DanglingConsole.html'))).toBe(false)
+    expect(missingFileDiags.some((d) => d.path.startsWith('artifacts/DanglingConsole.html'))).toBe(
+      false,
+    )
 
     // No errors on valid report
     const validDiags = diagnostics.filter((d) => d.path.startsWith('artifacts/ValidReport.md'))

@@ -54,7 +54,9 @@ describe('resolvedTarget', () => {
   })
 
   it('keeps a-b and ab apart', () => {
-    expect(resolvedTarget.field('m', 'a-b', 'owner')).not.toBe(resolvedTarget.field('m', 'ab', 'owner'))
+    expect(resolvedTarget.field('m', 'a-b', 'owner')).not.toBe(
+      resolvedTarget.field('m', 'ab', 'owner'),
+    )
   })
 
   it('keeps two models apart', () => {

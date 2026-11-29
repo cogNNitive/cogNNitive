@@ -73,4 +73,3 @@ export interface RecursiveParseOptions {
   /** Change log whose live evidence supplies `origin: 'source'` edges (G13). */
   changeLog?: ChangeLog
 }
-

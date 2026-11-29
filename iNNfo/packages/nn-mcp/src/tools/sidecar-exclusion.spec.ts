@@ -7,7 +7,16 @@ import { syncWorkspaceManifest } from './workspace-sync'
 const rootDir = join(import.meta.dirname!, '..', '..', 'temp-test-sidecar-exclusion')
 
 function doc(parent: string, title: string): string {
-  return ['---', 'level: 3', 'parent_spec:', `  name: "${parent}"`, `title: "${title}"`, '---', '', '# Body'].join('\n')
+  return [
+    '---',
+    'level: 3',
+    'parent_spec:',
+    `  name: "${parent}"`,
+    `title: "${title}"`,
+    '---',
+    '',
+    '# Body',
+  ].join('\n')
 }
 
 async function seed(files: Record<string, string>): Promise<void> {

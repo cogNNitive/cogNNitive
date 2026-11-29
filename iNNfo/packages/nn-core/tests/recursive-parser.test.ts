@@ -312,7 +312,9 @@ describe('recursiveParse (domaiNN_NN.md-driven)', () => {
       // Plain source docs are skipped silently; only the real model is loaded.
       expect(result.issues).toHaveLength(0)
       expect(result.rootIds.map((id) => result.nodes[id].name)).toEqual(['domaiNN'])
-      expect(Object.values(result.nodes).some((n) => n.name === 'FilmCatalog_V_0-3-0_film')).toBe(true)
+      expect(Object.values(result.nodes).some((n) => n.name === 'FilmCatalog_V_0-3-0_film')).toBe(
+        true,
+      )
     })
 
     it('resolves `_source_NN.md` files inside a `sources/` subdirectory (current films workspace)', async () => {
@@ -467,7 +469,9 @@ describe('recursiveParse (domaiNN_NN.md-driven)', () => {
       expect(renameAdvice).toHaveLength(0)
 
       // It MAY record an info-level note naming the address form.
-      const infoNotes = result.issues.filter((i) => i.severity === 'info' && i.message.includes('Database'))
+      const infoNotes = result.issues.filter(
+        (i) => i.severity === 'info' && i.message.includes('Database'),
+      )
       for (const note of infoNotes) {
         expect(note.message).toContain('<model-id>@<slug>')
       }
@@ -491,7 +495,9 @@ describe('recursiveParse (domaiNN_NN.md-driven)', () => {
       ])
 
       const result = await recursiveParse(root)
-      const databases = Object.values(result.nodes).filter((n) => n.kind === 'element' && n.name === 'Database')
+      const databases = Object.values(result.nodes).filter(
+        (n) => n.kind === 'element' && n.name === 'Database',
+      )
       expect(databases).toHaveLength(2)
       expect(new Set(databases.map((n) => n.id)).size).toBe(2)
       for (const node of databases) expect(node.id).toMatch(/^model[AB]@database$/)

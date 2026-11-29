@@ -15,17 +15,32 @@ import type { Resolution } from './resolve.js'
 const ELFIX = fileURLToPath(new URL('../../tests/fixtures/programas-golden', import.meta.url))
 const GOLD = fileURLToPath(new URL('../../tests/fixtures/video-golden', import.meta.url))
 const TUTORIAS = join(ELFIX, 'kNNowledge', 'tutorias_NN.md')
-const SCRIPT = join(GOLD, 'series', 'innteresante', 'assets', 'bosco-verticale', 'bosco-verticale_coNNtent_NN.md')
+const SCRIPT = join(
+  GOLD,
+  'series',
+  'innteresante',
+  'assets',
+  'bosco-verticale',
+  'bosco-verticale_coNNtent_NN.md',
+)
 const FLOOR = {
   label: 'video-golden',
   path: fileURLToPath(
-    new URL('../../tests/fixtures/video-golden-blueprint/defaults/video-defaults_NN.md', import.meta.url),
+    new URL(
+      '../../tests/fixtures/video-golden-blueprint/defaults/video-defaults_NN.md',
+      import.meta.url,
+    ),
   ),
 }
 const TUTORIAS_DOC = 'kNNowledge/tutorias_NN.md'
 const PRESTACION = 'Prestación de Servicios'
 
-function loaded(path: string, concept: string, slug: string, opts?: Parameters<typeof loadElementChain>[2]) {
+function loaded(
+  path: string,
+  concept: string,
+  slug: string,
+  opts?: Parameters<typeof loadElementChain>[2],
+) {
   const r = loadElementChain(path, { concept, slug }, opts)
   if (!r.ok) throw new Error(`expected a chain, got ${r.code}: ${r.detail}`)
   return r
@@ -49,7 +64,11 @@ describe('loadElementChain over the tutorias fixture', () => {
   it('reads the element values through the parser: references stay @slug text, slug is not a value', () => {
     const { loaded: l } = loaded(TUTORIAS, PRESTACION, 'pedido-002')
     const target = l.nodes.at(-1)
-    expect(target?.values).toEqual({ programa_ref: '@programa-beta', numero_pedido: 2, precio_hora_tutoria: '90' })
+    expect(target?.values).toEqual({
+      programa_ref: '@programa-beta',
+      numero_pedido: 2,
+      precio_hora_tutoria: '90',
+    })
     expect(l.nodes[1].values).toEqual({ idioma: 'ca' })
   })
 
@@ -110,7 +129,10 @@ describe('loadElementChain without an element target', () => {
   it('returns NO_DOMAIN_ROOT with the searched directories outside any domaiNN', () => {
     const outside = mkdtempSync(join(tmpdir(), 'nn-el-outside-'))
     try {
-      writeFileSync(join(outside, 'x_NN.md'), '---\nscope_elements:\n  - concept: A\n---\n# NN A\n\n## NN A: one\n')
+      writeFileSync(
+        join(outside, 'x_NN.md'),
+        '---\nscope_elements:\n  - concept: A\n---\n# NN A\n\n## NN A: one\n',
+      )
       const r = loadElementChain(join(outside, 'x_NN.md'), { concept: 'A', slug: 'one' })
       expect(r.ok).toBe(false)
       if (!r.ok) {
@@ -123,7 +145,10 @@ describe('loadElementChain without an element target', () => {
   })
 
   it('returns a structured error, not an exception, for a path that is not a document', () => {
-    const r = loadElementChain(join(ELFIX, 'kNNowledge', 'missing_NN.md'), { concept: 'Programa', slug: 'x' })
+    const r = loadElementChain(join(ELFIX, 'kNNowledge', 'missing_NN.md'), {
+      concept: 'Programa',
+      slug: 'x',
+    })
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.code).toBe('UNREADABLE_DOCUMENT')
   })
@@ -165,7 +190,9 @@ describe('resolution over the loaded element chain', () => {
     const { loaded: l } = loaded(SCRIPT, 'Scene', '02-noticia', { floorDoc: FLOOR })
     const r = one(resolve(l, 'music_volume', 'override'))
     expect(r.value).toBe(0.06)
-    expect(r.explain.winner?.scope).toBe('series/innteresante/assets/bosco-verticale/bosco-verticale_coNNtent_NN.md#Scene/02-noticia')
+    expect(r.explain.winner?.scope).toBe(
+      'series/innteresante/assets/bosco-verticale/bosco-verticale_coNNtent_NN.md#Scene/02-noticia',
+    )
     expect(r.explain.overridden.map((o) => [o.scope, o.value])).toEqual([
       ['series/innteresante', 0.4],
       ['bluepriNNt:video-golden', 0.2],
@@ -173,10 +200,14 @@ describe('resolution over the loaded element chain', () => {
   })
 
   it('resolves none against the Prestacion alone', () => {
-    const omitted = one(resolve(loaded(TUTORIAS, PRESTACION, 'pedido-001').loaded, 'precio_hora_tutoria', 'none'))
+    const omitted = one(
+      resolve(loaded(TUTORIAS, PRESTACION, 'pedido-001').loaded, 'precio_hora_tutoria', 'none'),
+    )
     expect(omitted.present).toBe(false)
     expect(omitted.explain.notInherited?.map((c) => [c.scope, c.value])).toEqual([['', '84']])
-    const own = one(resolve(loaded(TUTORIAS, PRESTACION, 'pedido-002').loaded, 'precio_hora_tutoria', 'none'))
+    const own = one(
+      resolve(loaded(TUTORIAS, PRESTACION, 'pedido-002').loaded, 'precio_hora_tutoria', 'none'),
+    )
     expect(own.value).toBe('90')
   })
 })
@@ -226,7 +257,8 @@ describe('element isolate and declaration conflicts (throwaway domaiNN)', () => 
   })
 
   describe('document order across concepts', () => {
-    const pair = (body: string) => doc('pair_NN.md', 'scope_elements:\n  - concept: Alpha\n  - concept: Beta\n', body)
+    const pair = (body: string) =>
+      doc('pair_NN.md', 'scope_elements:\n  - concept: Alpha\n  - concept: Beta\n', body)
     const ids = (path: string, concept: string, slug: string) =>
       loaded(path, concept, slug).loaded.nodes.map((n) => n.id)
 
@@ -299,7 +331,9 @@ describe('loadElementChains', () => {
     const listed = listScopeElements(TUTORIAS)
     if (!listed.ok) throw new Error(listed.code)
     expect(all.doc).toBe(TUTORIAS_DOC)
-    expect(all.chains.map((c) => [c.concept, c.slug])).toEqual(listed.elements.map((e) => [e.concept, e.slug]))
+    expect(all.chains.map((c) => [c.concept, c.slug])).toEqual(
+      listed.elements.map((e) => [e.concept, e.slug]),
+    )
     for (const c of all.chains) {
       const single = loadElementChain(TUTORIAS, { concept: c.concept, slug: c.slug })
       expect(c.result).toEqual(single)
@@ -311,7 +345,8 @@ describe('loadElementChains', () => {
   it('passes the floor to every chain', () => {
     const all = loadElementChains(SCRIPT, { floorDoc: FLOOR })
     if (!all.ok) throw new Error(all.code)
-    for (const c of all.chains) expect(c.result.ok && c.result.loaded.floor?.id).toBe('bluepriNNt:video-golden')
+    for (const c of all.chains)
+      expect(c.result.ok && c.result.loaded.floor?.id).toBe('bluepriNNt:video-golden')
   })
 
   it('has no chains for a document that declares no scope_elements', () => {
@@ -322,7 +357,10 @@ describe('loadElementChains', () => {
   it('fails as a whole with the same structured errors as listScopeElements', () => {
     const outside = mkdtempSync(join(tmpdir(), 'nn-els-outside-'))
     try {
-      writeFileSync(join(outside, 'x_NN.md'), '---\nscope_elements:\n  - concept: A\n---\n# NN A\n\n## NN A: one\n')
+      writeFileSync(
+        join(outside, 'x_NN.md'),
+        '---\nscope_elements:\n  - concept: A\n---\n# NN A\n\n## NN A: one\n',
+      )
       expect(loadElementChains(join(outside, 'x_NN.md')).ok).toBe(false)
     } finally {
       rmSync(outside, { recursive: true, force: true })

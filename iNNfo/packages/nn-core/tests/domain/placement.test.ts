@@ -23,7 +23,10 @@ describe('placementFor (placement-validation: instance naming; design A2, A4)', 
   it('expands {container} to the container instance root, not its whole folder', () => {
     const custom = new Map<string, ConceptStorage>([
       ['Series', { mode: 'distributed', placement: 'series/{slug}/models/' }],
-      ['Video', { mode: 'distributed', container: 'Series', placement: '{container}/assets/{slug}/' }],
+      [
+        'Video',
+        { mode: 'distributed', container: 'Series', placement: '{container}/assets/{slug}/' },
+      ],
     ])
     expect(placementFor(custom, 'Video', 'a/b', 'coNNtent')).toEqual({
       folder: 'series/a/assets/b/',
@@ -53,8 +56,12 @@ describe('placementFor (placement-validation: instance naming; design A2, A4)', 
   })
 
   it('rejects an id whose depth does not match the container chain', () => {
-    expect(placementFor(decl, 'Video', 'intro', 'coNNtent')).toMatchObject({ code: 'MODEL_ID_INVALID' })
-    expect(placementFor(decl, 'Series', 'a/b', 'coNNtent')).toMatchObject({ code: 'MODEL_ID_INVALID' })
+    expect(placementFor(decl, 'Video', 'intro', 'coNNtent')).toMatchObject({
+      code: 'MODEL_ID_INVALID',
+    })
+    expect(placementFor(decl, 'Series', 'a/b', 'coNNtent')).toMatchObject({
+      code: 'MODEL_ID_INVALID',
+    })
   })
 
   it('yields equal stems and distinct ids for two distributed concepts sharing a slug', () => {

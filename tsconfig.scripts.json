@@ -12,10 +12,7 @@
     "useUnknownInCatchVariables": false,
     "skipLibCheck": true
   },
-  "include": [
-    "scripts/**/*",
-    "skills/**/*"
-  ],
+  "include": ["scripts/**/*", "skills/**/*"],
   "exclude": [
     "node_modules",
     "**/node_modules/**",

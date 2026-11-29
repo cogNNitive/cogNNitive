@@ -44,7 +44,10 @@ var require_atomic_fs = __commonJS({
     function saveJsonAtomic(filePath, data, indent = 2) {
       const dir = path2.dirname(filePath);
       fs.mkdirSync(dir, { recursive: true });
-      const tmp = path2.join(dir, `.${path2.basename(filePath)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+      const tmp = path2.join(
+        dir,
+        `.${path2.basename(filePath)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+      );
       try {
         fs.writeFileSync(tmp, JSON.stringify(data, null, indent), "utf-8");
         fs.renameSync(tmp, filePath);
@@ -59,7 +62,10 @@ var require_atomic_fs = __commonJS({
     function copyDirAtomic(src, dest) {
       const parent = path2.dirname(dest);
       fs.mkdirSync(parent, { recursive: true });
-      const staged = path2.join(parent, `.${path2.basename(dest)}.new-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+      const staged = path2.join(
+        parent,
+        `.${path2.basename(dest)}.new-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+      );
       fs.rmSync(staged, { recursive: true, force: true });
       try {
         fs.cpSync(src, staged, { recursive: true });
@@ -488,24 +494,32 @@ var require_github_client = __commonJS({
         if (tagRes.data.object.type === "tag") {
           const peelRes = await apiRequest(`https://api.github.com/repos/${repo}/git/tags/${sha}`);
           if (rateLimited(peelRes.status)) {
-            return { error: `rate limit hit peeling annotated tag '${ref}' in ${repo} (HTTP ${peelRes.status}); ${RATE_LIMIT_HINT}` };
+            return {
+              error: `rate limit hit peeling annotated tag '${ref}' in ${repo} (HTTP ${peelRes.status}); ${RATE_LIMIT_HINT}`
+            };
           }
           if (peelRes.status !== 200 || !peelRes.data || !peelRes.data.object || !peelRes.data.object.sha) {
-            return { error: `could not peel annotated tag '${ref}' in ${repo} (HTTP ${peelRes.status || peelRes.error || "network error"})` };
+            return {
+              error: `could not peel annotated tag '${ref}' in ${repo} (HTTP ${peelRes.status || peelRes.error || "network error"})`
+            };
           }
           sha = peelRes.data.object.sha;
         }
         return { sha, kind: "tag" };
       }
       if (rateLimited(tagRes.status)) {
-        return { error: `rate limit hit resolving ref '${ref}' in ${repo} (HTTP ${tagRes.status}); ${RATE_LIMIT_HINT}` };
+        return {
+          error: `rate limit hit resolving ref '${ref}' in ${repo} (HTTP ${tagRes.status}); ${RATE_LIMIT_HINT}`
+        };
       }
       const branchRes = await apiRequest(`https://api.github.com/repos/${repo}/git/ref/heads/${ref}`);
       if (branchRes.status === 200 && branchRes.data && branchRes.data.object) {
         return { sha: branchRes.data.object.sha, kind: "branch" };
       }
       if (rateLimited(branchRes.status)) {
-        return { error: `rate limit hit resolving ref '${ref}' in ${repo} (HTTP ${branchRes.status}); ${RATE_LIMIT_HINT}` };
+        return {
+          error: `rate limit hit resolving ref '${ref}' in ${repo} (HTTP ${branchRes.status}); ${RATE_LIMIT_HINT}`
+        };
       }
       return { error: `ref '${ref}' not found as a tag or branch in ${repo}` };
     }
@@ -8521,6 +8535,7 @@ var require_yaml_lite = __commonJS({
       let value;
       if (rest === "") {
         if (next < lines.length && lines[next].indent > indent) {
+          ;
           [value, next] = parseBlock(lines, next, lines[next].indent);
         } else {
           value = null;
@@ -8538,6 +8553,7 @@ var require_yaml_lite = __commonJS({
         let item;
         if (rest === "") {
           if (next < lines.length && lines[next].indent > indent) {
+            ;
             [item, next] = parseBlock(lines, next, lines[next].indent);
           } else {
             item = null;
@@ -8550,6 +8566,7 @@ var require_yaml_lite = __commonJS({
             const value = mapMatch[2];
             if (value === "") {
               if (next < lines.length && lines[next].indent > indent) {
+                ;
                 [item[key], next] = parseBlock(lines, next, lines[next].indent);
               } else {
                 item[key] = null;
@@ -8713,7 +8730,10 @@ var require_mcp_config_adapter = __commonJS({
     function writeTextClean(filePath, text) {
       const dir = path2.dirname(filePath);
       fs.mkdirSync(dir, { recursive: true });
-      const tmp = path2.join(dir, `.${path2.basename(filePath)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+      const tmp = path2.join(
+        dir,
+        `.${path2.basename(filePath)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+      );
       try {
         fs.writeFileSync(tmp, text, "utf-8");
         fs.renameSync(tmp, filePath);
@@ -8923,7 +8943,9 @@ var require_mcp_config_adapter = __commonJS({
             } else if (trimmed.startsWith("args:")) {
               inArgs = true;
             } else if (inArgs && trimmed.startsWith("-")) {
-              args.push(trimmed.slice(1).trim().replace(/^['"]|['"]$/g, ""));
+              args.push(
+                trimmed.slice(1).trim().replace(/^['"]|['"]$/g, "")
+              );
             } else if (trimmed.startsWith("enabled:")) {
               inArgs = false;
               enabled = trimmed.replace("enabled:", "").trim() === "true";
@@ -9006,7 +9028,12 @@ var require_mcp_config_adapter = __commonJS({
       }
       return { agent: "hermes", file: configFile, updated };
     }
-    function registerMcpAuto({ bundlePath, serverName = "nn-mcp", homedir = os.homedir(), targetAgent = "auto" }) {
+    function registerMcpAuto({
+      bundlePath,
+      serverName = "nn-mcp",
+      homedir = os.homedir(),
+      targetAgent = "auto"
+    }) {
       const results = [];
       const normalizedAgent = (targetAgent || "auto").toLowerCase();
       const opencodeDir = path2.join(homedir, ".config", "opencode");
@@ -9243,7 +9270,11 @@ var require_node_engine_check = __commonJS({
     function parseVersion(v) {
       const m = String(v).trim().match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
       if (!m) return null;
-      return [Number(m[1]), m[2] !== void 0 ? Number(m[2]) : 0, m[3] !== void 0 ? Number(m[3]) : 0];
+      return [
+        Number(m[1]),
+        m[2] !== void 0 ? Number(m[2]) : 0,
+        m[3] !== void 0 ? Number(m[3]) : 0
+      ];
     }
     function compareVersions(a, b) {
       for (let i = 0; i < 3; i++) {
@@ -9257,7 +9288,11 @@ var require_node_engine_check = __commonJS({
       const m = trimmed.match(/^(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
       if (!m) return true;
       const op = m[1] || "=";
-      const parts = [Number(m[2]), m[3] !== void 0 ? Number(m[3]) : 0, m[4] !== void 0 ? Number(m[4]) : 0];
+      const parts = [
+        Number(m[2]),
+        m[3] !== void 0 ? Number(m[3]) : 0,
+        m[4] !== void 0 ? Number(m[4]) : 0
+      ];
       const cmp = compareVersions(version, parts);
       switch (op) {
         case ">=":
@@ -9300,7 +9335,11 @@ var require_node_engine_check = __commonJS({
       const m = token.trim().match(/^(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
       if (!m) return { lower: null, upper: null };
       const op = m[1] || "=";
-      const parts = [Number(m[2]), m[3] !== void 0 ? Number(m[3]) : 0, m[4] !== void 0 ? Number(m[4]) : 0];
+      const parts = [
+        Number(m[2]),
+        m[3] !== void 0 ? Number(m[3]) : 0,
+        m[4] !== void 0 ? Number(m[4]) : 0
+      ];
       switch (op) {
         case "^":
           return { lower: parts, upper: [parts[0] + 1, 0, 0] };
@@ -9431,7 +9470,9 @@ var require_node_engine_check = __commonJS({
       }
       const uniqueCiVersions = [...new Set(ciVersionsRaw)];
       if (uniqueCiVersions.length > 1) {
-        warnings.push(`CI "node-version:" values disagree with each other: ${uniqueCiVersions.join(", ")}`);
+        warnings.push(
+          `CI "node-version:" values disagree with each other: ${uniqueCiVersions.join(", ")}`
+        );
       }
       let pkgJson;
       try {

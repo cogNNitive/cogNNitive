@@ -14,14 +14,14 @@
  *    under `artifacts/photos/` (write-once; identical bytes dedupe).
  */
 
-const fs = require('fs');
-const path = require('path');
-const { cognitivize, writeOnce, parseName } = require('./lib/nn-core.generated.cjs');
-const { TRANNNSFORM_VERSION } = require('./lib/normalizer');
+const fs = require('fs')
+const path = require('path')
+const { cognitivize, writeOnce, parseName } = require('./lib/nn-core.generated.cjs')
+const { TRANNNSFORM_VERSION } = require('./lib/normalizer')
 
-const IMAGE_FILE = /\.(jpg|jpeg|png|webp|gif)$/i;
-const DEFAULT_INPUT = 'sources/import/photos';
-const OPTIMIZED_DIR = 'artifacts/photos';
+const IMAGE_FILE = /\.(jpg|jpeg|png|webp|gif)$/i
+const DEFAULT_INPUT = 'sources/import/photos'
+const OPTIMIZED_DIR = 'artifacts/photos'
 
 /**
  * Loads sharp, which this script needs and never installs itself.
@@ -29,12 +29,12 @@ const OPTIMIZED_DIR = 'artifacts/photos';
  */
 function loadSharp(load = require) {
   try {
-    return load('sharp');
+    return load('sharp')
   } catch (err) {
-    if (err && err.code !== 'MODULE_NOT_FOUND') throw err;
+    if (err && err.code !== 'MODULE_NOT_FOUND') throw err
     throw new Error(
       `"sharp" is not installed. Run "npm install sharp" inside "${path.resolve(__dirname, '..')}", then run this script again.`,
-    );
+    )
   }
 }
 
@@ -45,24 +45,27 @@ function loadSharp(load = require) {
  */
 function createImageNormalizer(sharp) {
   return async function normalizeImage({ path: rel, ext, bytes }) {
-    const info = await sharp(Buffer.from(bytes)).metadata();
-    const name = path.basename(rel);
-    const width = Number(info.width) || 0;
-    const height = Number(info.height) || 0;
+    const info = await sharp(Buffer.from(bytes)).metadata()
+    const name = path.basename(rel)
+    const width = Number(info.width) || 0
+    const height = Number(info.height) || 0
     return {
       body: `# ${name}\n\nImage (${info.format || ext}), ${width} x ${height} px.\n`,
       normalizedBy: `traNNsform v${TRANNNSFORM_VERSION}`,
       metadata: { width, height },
-    };
-  };
+    }
+  }
 }
 
 function optimize(sharp, bytes, ext) {
-  const pipeline = sharp(Buffer.from(bytes)).resize(768, 768, { fit: 'inside', withoutEnlargement: true });
-  if (ext === 'png') return pipeline.png({ quality: 80 }).toBuffer();
-  if (ext === 'webp') return pipeline.webp({ quality: 80 }).toBuffer();
-  if (ext === 'gif') return pipeline.gif().toBuffer();
-  return pipeline.jpeg({ quality: 80 }).toBuffer();
+  const pipeline = sharp(Buffer.from(bytes)).resize(768, 768, {
+    fit: 'inside',
+    withoutEnlargement: true,
+  })
+  if (ext === 'png') return pipeline.png({ quality: 80 }).toBuffer()
+  if (ext === 'webp') return pipeline.webp({ quality: 80 }).toBuffer()
+  if (ext === 'gif') return pipeline.gif().toBuffer()
+  return pipeline.jpeg({ quality: 80 }).toBuffer()
 }
 
 /**
@@ -71,58 +74,70 @@ function optimize(sharp, bytes, ext) {
  * @returns {Promise<{ processed: number, failed: number }>}
  */
 async function processImages(projectDir, { inputDir = DEFAULT_INPUT, sharp, log = () => {} }) {
-  const absInput = path.join(projectDir, inputDir);
-  const names = fs.readdirSync(absInput).filter((f) => IMAGE_FILE.test(f)).sort();
-  const normalizer = createImageNormalizer(sharp);
-  let processed = 0;
-  let failed = 0;
+  const absInput = path.join(projectDir, inputDir)
+  const names = fs
+    .readdirSync(absInput)
+    .filter((f) => IMAGE_FILE.test(f))
+    .sort()
+  const normalizer = createImageNormalizer(sharp)
+  let processed = 0
+  let failed = 0
 
   for (const name of names) {
-    const rel = `${inputDir.replace(/\\/g, '/').replace(/\/+$/, '')}/${name}`;
+    const rel = `${inputDir.replace(/\\/g, '/').replace(/\/+$/, '')}/${name}`
     try {
-      const cog = await cognitivize(projectDir, rel, { normalizer });
-      if (cog.status === 'rejected') throw new Error(`not cognitivized (${cog.reason})`);
-      const bytes = fs.readFileSync(path.join(projectDir, rel));
-      const parsed = parseName(name);
-      const ext = String(parsed.ext || path.extname(name).slice(1)).toLowerCase();
-      const optimized = await optimize(sharp, bytes, ext);
-      await writeOnce(projectDir, { dir: OPTIMIZED_DIR, key: parsed.key, ext: parsed.ext }, optimized, { inputs: [rel] });
-      log(`Optimized: ${name}`);
-      processed++;
+      const cog = await cognitivize(projectDir, rel, { normalizer })
+      if (cog.status === 'rejected') throw new Error(`not cognitivized (${cog.reason})`)
+      const bytes = fs.readFileSync(path.join(projectDir, rel))
+      const parsed = parseName(name)
+      const ext = String(parsed.ext || path.extname(name).slice(1)).toLowerCase()
+      const optimized = await optimize(sharp, bytes, ext)
+      await writeOnce(
+        projectDir,
+        { dir: OPTIMIZED_DIR, key: parsed.key, ext: parsed.ext },
+        optimized,
+        { inputs: [rel] },
+      )
+      log(`Optimized: ${name}`)
+      processed++
     } catch (err) {
-      log(`Failed to process ${name}: ${err.message}`);
-      failed++;
+      log(`Failed to process ${name}: ${err.message}`)
+      failed++
     }
   }
-  return { processed, failed };
+  return { processed, failed }
 }
 
 async function main() {
-  const projectDir = path.resolve(process.argv[2] || '.');
-  const inputDir = process.argv[3] || DEFAULT_INPUT;
+  const projectDir = path.resolve(process.argv[2] || '.')
+  const inputDir = process.argv[3] || DEFAULT_INPUT
 
   if (!fs.existsSync(path.join(projectDir, inputDir))) {
-    console.error(`Input directory does not exist: ${path.join(projectDir, inputDir)}`);
-    process.exit(1);
+    console.error(`Input directory does not exist: ${path.join(projectDir, inputDir)}`)
+    process.exit(1)
   }
 
-  let sharp;
+  let sharp
   try {
-    sharp = loadSharp();
+    sharp = loadSharp()
   } catch (err) {
-    console.error(err.message);
-    process.exit(1);
+    console.error(err.message)
+    process.exit(1)
   }
-  const { processed, failed } = await processImages(projectDir, { inputDir, sharp, log: console.log });
-  console.log(`Batch image processing completed: ${processed} processed, ${failed} failed.`);
-  process.exit(failed > 0 ? 1 : 0);
+  const { processed, failed } = await processImages(projectDir, {
+    inputDir,
+    sharp,
+    log: console.log,
+  })
+  console.log(`Batch image processing completed: ${processed} processed, ${failed} failed.`)
+  process.exit(failed > 0 ? 1 : 0)
 }
 
-module.exports = { processImages, createImageNormalizer, loadSharp };
+module.exports = { processImages, createImageNormalizer, loadSharp }
 
 if (require.main === module) {
   main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+    console.error(err)
+    process.exit(1)
+  })
 }

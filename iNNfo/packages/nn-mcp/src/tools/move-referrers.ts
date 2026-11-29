@@ -90,7 +90,11 @@ export async function findDanglingReferrers(
   const out: DanglingReference[] = []
   for (const hit of addressing) {
     if (clearedBy(hit, check.fromId, retargets)) continue
-    out.push({ unit: hit.unit, value: hit.value, suggested: retargetValue(hit.value, check.fromId, check.toId) })
+    out.push({
+      unit: hit.unit,
+      value: hit.value,
+      suggested: retargetValue(hit.value, check.fromId, check.toId),
+    })
   }
   return out
 }
@@ -109,7 +113,10 @@ export async function findDanglingReferrersForRemoval(
 ): Promise<DanglingReference[]> {
   // Only the removed file is excluded: a sibling model in the same folder is a
   // genuine incoming referrer.
-  const addressing = await scanAddressingReferences(rootDir, removal.id, { files: [removal.path], folders: [] })
+  const addressing = await scanAddressingReferences(rootDir, removal.id, {
+    files: [removal.path],
+    folders: [],
+  })
   const out: DanglingReference[] = []
   for (const hit of addressing) {
     if (clearedBy(hit, removal.id, retargets)) continue
@@ -152,9 +159,7 @@ async function scanAddressingReferences(
       for (const element of elements) {
         if (!element.slug) continue
         for (const [field, raw] of Object.entries(element.fields ?? {})) {
-          const value = Array.isArray(raw)
-            ? `[${raw.map(String).join(', ')}]`
-            : String(raw ?? '')
+          const value = Array.isArray(raw) ? `[${raw.map(String).join(', ')}]` : String(raw ?? '')
           if (!tokensOf(value).some((token) => addressesModel(token, id))) continue
           out.push({ unit: `${modelId}@${element.slug}&${field}`, value })
         }

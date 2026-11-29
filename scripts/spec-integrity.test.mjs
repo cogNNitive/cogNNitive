@@ -34,12 +34,14 @@ test('iNNfo_V_0-6-0 exists and bans sources::', () => {
 test('citation is defined only as change evidence', () => {
   const content = read(L1('0-6-0'))
   // Every occurrence of a citation Field definition mentions changes/evidence.
-  const citationLines = content
-    .split('\n')
-    .filter((line) => /type:: citation/.test(line))
+  const citationLines = content.split('\n').filter((line) => /type:: citation/.test(line))
   assert.ok(citationLines.length > 0, 'the citation type is still defined somewhere')
   for (const line of citationLines) {
-    assert.match(line, /changes|evidence|banned/i, `citation must be scoped to changes.evidence: ${line}`)
+    assert.match(
+      line,
+      /changes|evidence|banned/i,
+      `citation must be scoped to changes.evidence: ${line}`,
+    )
   }
 })
 
@@ -131,7 +133,11 @@ test('the sample sources of truth carry no sources::', () => {
     'Ghostbusters_metrics_NN.md',
     'Ghostbusters_organization_NN.md',
   ]) {
-    assert.doesNotMatch(read(path.join(ssot, name)), /^\s*sources::/m, `${name} still writes sources::`)
+    assert.doesNotMatch(
+      read(path.join(ssot, name)),
+      /^\s*sources::/m,
+      `${name} still writes sources::`,
+    )
   }
 })
 test('the simulacro fixture uses a workspace spec without Executions', () => {

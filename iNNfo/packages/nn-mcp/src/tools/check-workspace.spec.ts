@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { join } from 'node:path'
 import { mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises'
-import {
-  cognitivize,
-} from '@cognnitive/nn-core'
+import { cognitivize } from '@cognnitive/nn-core'
 import { checkWorkspace, resolveCatalog, toIntegrityDiagnostics } from './check-workspace'
 import { rmWithRetry } from '../../test/helpers/fs-retry'
 
@@ -219,7 +217,11 @@ describe('checkWorkspace (AD-5)', () => {
     const dup = 'status_V_0-1-0_business_NN.md'
     await writeFile(join(modelsDir, 'alpha', dup), modelContent('Alpha status', ''), 'utf-8')
     await writeFile(join(modelsDir, 'beta', dup), modelContent('Beta status', ''), 'utf-8')
-    await writeFile(join(modelsDir, 'unique_V_0-1-0_business_NN.md'), modelContent('Unique', ''), 'utf-8')
+    await writeFile(
+      join(modelsDir, 'unique_V_0-1-0_business_NN.md'),
+      modelContent('Unique', ''),
+      'utf-8',
+    )
 
     const report = await checkWorkspace(rootDir, { offline: true })
 

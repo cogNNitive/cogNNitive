@@ -22,121 +22,131 @@
  *   node scripts/check-procedures-version.mjs --json   # machine-readable failures
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { readFrontmatter, compareVersions } from './lib/blueprint-version.mjs';
-import { createRequire } from 'node:module';
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readFrontmatter, compareVersions } from './lib/blueprint-version.mjs'
+import { createRequire } from 'node:module'
 
-const require = createRequire(import.meta.url);
+const require = createRequire(import.meta.url)
 const namingContract = /** @type {{ isNNName: (name: string) => boolean }} */ (
   require('../skills/nn-preflight/scripts/lib/naming-contract.generated.cjs')
-);
-const { isNNName } = namingContract;
+)
+const { isNNName } = namingContract
 
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
-const BLUEPRINTS_ROOT = path.join(REPO_ROOT, 'iNNfo', 'specs', 'bluepriNNts');
-const PARENT_BLUEPRINT = 'procedures';
-const VERSION_RE = /V_\d+-\d+-\d+/;
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = path.resolve(SCRIPT_DIR, '..')
+const BLUEPRINTS_ROOT = path.join(REPO_ROOT, 'iNNfo', 'specs', 'bluepriNNts')
+const PARENT_BLUEPRINT = 'procedures'
+const VERSION_RE = /V_\d+-\d+-\d+/
 
 /** The shipped `procedures` blueprint's current `blueprint_version`. */
 export function currentProceduresVersion(blueprintsRoot = BLUEPRINTS_ROOT) {
-  const fm = readFrontmatter(path.join(blueprintsRoot, PARENT_BLUEPRINT, 'spec_NN.md'));
-  if (fm === null) return null;
-  const m = fm.match(/^blueprint_version\s*:\s*['"]?(V_\d+-\d+-\d+)['"]?\s*$/m);
-  return m ? m[1] : null;
+  const fm = readFrontmatter(path.join(blueprintsRoot, PARENT_BLUEPRINT, 'spec_NN.md'))
+  if (fm === null) return null
+  const m = fm.match(/^blueprint_version\s*:\s*['"]?(V_\d+-\d+-\d+)['"]?\s*$/m)
+  return m ? m[1] : null
 }
 
 /** A procedure's pinned `procedures`-family version, from `parent_spec.name`. */
 function pinnedVersion(filePath) {
-  const fm = readFrontmatter(filePath);
-  if (fm === null) return { pin: null, malformed: true, reason: 'no frontmatter' };
-  const psn = fm.match(/^parent_spec:\s*\n\s+name:\s*['"]?([^\s'"]+)['"]?\s*$/m);
-  if (!psn) return { pin: null, malformed: true, reason: 'no parent_spec.name' };
-  const found = psn[1].match(VERSION_RE);
-  if (found) return { pin: found[0], malformed: false };
-  return { pin: null, malformed: true, reason: `parent_spec.name="${psn[1]}" has no version` };
+  const fm = readFrontmatter(filePath)
+  if (fm === null) return { pin: null, malformed: true, reason: 'no frontmatter' }
+  const psn = fm.match(/^parent_spec:\s*\n\s+name:\s*['"]?([^\s'"]+)['"]?\s*$/m)
+  if (!psn) return { pin: null, malformed: true, reason: 'no parent_spec.name' }
+  const found = psn[1].match(VERSION_RE)
+  if (found) return { pin: found[0], malformed: false }
+  return { pin: null, malformed: true, reason: `parent_spec.name="${psn[1]}" has no version` }
 }
 
 /** Every `*_NN.md` file that sits directly under a `procedures/` directory. */
 export function discoverProcedureFiles(blueprintsRoot = BLUEPRINTS_ROOT) {
-  const out = [];
+  const out = []
   const walk = (dir) => {
-    let entries;
+    let entries
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = fs.readdirSync(dir, { withFileTypes: true })
     } catch {
-      return;
+      return
     }
     for (const entry of entries) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
       else if (
         entry.isFile() &&
         isNNName(entry.name) &&
         entry.name !== 'spec_NN.md' &&
         path.basename(dir) === 'procedures'
       ) {
-        out.push(full);
+        out.push(full)
       }
     }
-  };
-  walk(blueprintsRoot);
-  return out.sort();
+  }
+  walk(blueprintsRoot)
+  return out.sort()
 }
 
 /**
  * @returns {{ ok: boolean, failures: Array<{target:string, pin:string|null, current:string|null, reason:string}> }}
  */
 export function checkProceduresVersion({ blueprintsRoot = BLUEPRINTS_ROOT } = {}) {
-  const failures = [];
-  const current = currentProceduresVersion(blueprintsRoot);
+  const failures = []
+  const current = currentProceduresVersion(blueprintsRoot)
   if (!current) {
     return {
       ok: false,
-      failures: [{ target: `${PARENT_BLUEPRINT}/spec_NN.md`, pin: null, current: null, reason: 'MISSING_BLUEPRINT_SPEC' }],
-    };
+      failures: [
+        {
+          target: `${PARENT_BLUEPRINT}/spec_NN.md`,
+          pin: null,
+          current: null,
+          reason: 'MISSING_BLUEPRINT_SPEC',
+        },
+      ],
+    }
   }
 
   for (const file of discoverProcedureFiles(blueprintsRoot)) {
-    const target = path.relative(blueprintsRoot, file).split(path.sep).join('/');
-    const { pin, malformed, reason } = pinnedVersion(file);
+    const target = path.relative(blueprintsRoot, file).split(path.sep).join('/')
+    const { pin, malformed, reason } = pinnedVersion(file)
     if (malformed) {
-      failures.push({ target, pin: null, current, reason: `MALFORMED_PIN: ${reason}` });
-      continue;
+      failures.push({ target, pin: null, current, reason: `MALFORMED_PIN: ${reason}` })
+      continue
     }
-    const cmp = compareVersions(pin, current);
+    const cmp = compareVersions(pin, current)
     if (cmp === null) {
-      failures.push({ target, pin, current, reason: 'UNPARSEABLE_VERSION' });
+      failures.push({ target, pin, current, reason: 'UNPARSEABLE_VERSION' })
     } else if (cmp < 0) {
-      failures.push({ target, pin, current, reason: 'STALE_PIN' });
+      failures.push({ target, pin, current, reason: 'STALE_PIN' })
     } else if (cmp > 0) {
-      failures.push({ target, pin, current, reason: 'AHEAD_PIN' });
+      failures.push({ target, pin, current, reason: 'AHEAD_PIN' })
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures }
 }
 
 // ── CLI ────────────────────────────────────────────────────────────────
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  const asJson = process.argv.includes('--json');
-  const { ok, failures } = checkProceduresVersion();
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
+) {
+  const asJson = process.argv.includes('--json')
+  const { ok, failures } = checkProceduresVersion()
 
   if (asJson) {
-    console.log(JSON.stringify({ ok, failures }, null, 2));
+    console.log(JSON.stringify({ ok, failures }, null, 2))
   } else if (ok) {
-    console.log('✅ Every procedure tracks the current shipped `procedures` blueprint version.');
+    console.log('✅ Every procedure tracks the current shipped `procedures` blueprint version.')
   } else {
-    console.error('❌ Procedure version drift detected:');
+    console.error('❌ Procedure version drift detected:')
     for (const f of failures) {
-      console.error(`  - ${f.target} [${f.reason}] pin=${f.pin ?? '—'} current=${f.current ?? '—'}`);
+      console.error(`  - ${f.target} [${f.reason}] pin=${f.pin ?? '—'} current=${f.current ?? '—'}`)
     }
-    console.error('\nA `procedures` blueprint bump requires updating every procedure\'s');
-    console.error('`parent_spec.name` to the new version. The guard will not auto-fix:');
-    console.error('a bump can change the procedure schema, not just the number.');
+    console.error("\nA `procedures` blueprint bump requires updating every procedure's")
+    console.error('`parent_spec.name` to the new version. The guard will not auto-fix:')
+    console.error('a bump can change the procedure schema, not just the number.')
   }
 
-  process.exit(ok ? 0 : 1);
+  process.exit(ok ? 0 : 1)
 }

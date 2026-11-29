@@ -29,7 +29,9 @@ describe('parseSourceRef', () => {
     const r = parseSourceRef('sources/import/report.md#intro')
     expect(r?.filePath).toBe('sources/import/report.md')
     expect(r?.kind).toBe('source')
-    expect(parseSourceRef('sources/import/report.md#intro')?.filePath).toBe('sources/import/report.md')
+    expect(parseSourceRef('sources/import/report.md#intro')?.filePath).toBe(
+      'sources/import/report.md',
+    )
     expect(parseSourceRef('artifacts/report.md#intro')?.filePath).toBe('artifacts/report.md')
   })
 
@@ -106,9 +108,9 @@ describe('splitSourceFieldValue', () => {
   })
 
   it('handles bracketed list with quoted item containing commas', () => {
-    expect(
-      splitSourceFieldValue('["report, final (2026).md#intro", "notes.md#overview"]'),
-    ).toEqual(['report, final (2026).md#intro', 'notes.md#overview'])
+    expect(splitSourceFieldValue('["report, final (2026).md#intro", "notes.md#overview"]')).toEqual(
+      ['report, final (2026).md#intro', 'notes.md#overview'],
+    )
   })
 
   it('handles array input with quoted strings', () => {
@@ -119,21 +121,23 @@ describe('splitSourceFieldValue', () => {
   })
 
   it('handles single-quoted list items', () => {
-    expect(
-      splitSourceFieldValue("['report, final (2026).md#intro', 'notes.md#overview']"),
-    ).toEqual(['report, final (2026).md#intro', 'notes.md#overview'])
+    expect(splitSourceFieldValue("['report, final (2026).md#intro', 'notes.md#overview']")).toEqual(
+      ['report, final (2026).md#intro', 'notes.md#overview'],
+    )
   })
 
   it('handles escaped commas in unquoted list items', () => {
-    expect(
-      splitSourceFieldValue('[quarterly\\, report.md#summary, annex.md#data]'),
-    ).toEqual(['quarterly, report.md#summary', 'annex.md#data'])
+    expect(splitSourceFieldValue('[quarterly\\, report.md#summary, annex.md#data]')).toEqual([
+      'quarterly, report.md#summary',
+      'annex.md#data',
+    ])
   })
 
   it('handles mixed quotes and escaped characters', () => {
-    expect(
-      splitSourceFieldValue('["item1\\, with quotes.md", item2\\, unquoted.md]'),
-    ).toEqual(['item1, with quotes.md', 'item2, unquoted.md'])
+    expect(splitSourceFieldValue('["item1\\, with quotes.md", item2\\, unquoted.md]')).toEqual([
+      'item1, with quotes.md',
+      'item2, unquoted.md',
+    ])
   })
 
   it('treats a bare scalar as a one-element list and unquotes/unescapes if needed', () => {
@@ -159,8 +163,6 @@ describe('levenshteinDistance', () => {
     expect(levenshteinDistance('abc', '')).toBe(3)
   })
 })
-
-
 
 describe('extractHeadings', () => {
   it('numbers duplicate slugs the GitHub way', () => {
@@ -206,7 +208,10 @@ describe('citations on the unified address grammar', () => {
       filePath: 'strategy',
       unit: { kind: 'matrix', matrixSlug: 'swot', rowSlug: 'r1', colSlug: 'c1' },
     })
-    expect(parseCitation('strategy@matrix:swot')?.unit).toMatchObject({ kind: 'matrix', matrixSlug: 'swot' })
+    expect(parseCitation('strategy@matrix:swot')?.unit).toMatchObject({
+      kind: 'matrix',
+      matrixSlug: 'swot',
+    })
     expect(parseCitation('strategy@concept:goal&owner')).toMatchObject({
       kind: 'model',
       unit: { kind: 'header', slug: 'goal' },
@@ -244,7 +249,9 @@ describe('citations on the unified address grammar', () => {
   })
 
   it('parses a mixed sources:: list into a header unit and an element address', () => {
-    const items = splitSourceFieldValue('[sources/import/a.md@## Intro, villabotijos-today/intro@00-gancho]')
+    const items = splitSourceFieldValue(
+      '[sources/import/a.md@## Intro, villabotijos-today/intro@00-gancho]',
+    )
     const parsed = items.map((item) => parseCitation(item))
     expect(parsed[0]?.unit?.kind).toBe('header')
     expect(parsed[1]?.unit?.kind).toBe('element')
@@ -312,7 +319,9 @@ describe('resolveUnitPath on the unified address grammar', () => {
 
   it('gives retired prefixes no special meaning: they resolve as plain paths and dangle later', () => {
     expect(resolveUnitPath('sources/nn/a.md@## Intro')?.filePath).toBe('sources/nn/a.md')
-    expect(resolveUnitPath('models/Client_NN.md@## NN Stakeholders: X')?.filePath).toBe('models/Client_NN.md')
+    expect(resolveUnitPath('models/Client_NN.md@## NN Stakeholders: X')?.filePath).toBe(
+      'models/Client_NN.md',
+    )
   })
 
   it('accepts a hierarchical model id as a model target', () => {

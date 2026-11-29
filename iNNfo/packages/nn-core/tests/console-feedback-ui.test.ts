@@ -7,8 +7,6 @@ import { createRequire } from 'node:module'
 
 import { installDialogStub } from './helpers/dialog-stub'
 
-
-
 const req = createRequire(import.meta.url)
 const consoleDir = join(import.meta.dirname!, '..', '..', '..', 'specs', 'bluepriNNts', 'console')
 const modelConsolePath = join(consoleDir, 'artifact_shell.html')
@@ -72,13 +70,12 @@ function renderModelConsole(overrideConfig?: any, overrideMeta?: any): void {
       /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
       `$1${JSON.stringify(sampleSchema)}$2`,
     )
-    .replace(
-      MODEL_SLOT_RE,
-      `$1${encodeModelSlot(modelToUse)}$2`,
-    )
+    .replace(MODEL_SLOT_RE, `$1${encodeModelSlot(modelToUse)}$2`)
     .replace(
       /(<script type="application\/json" id="nn-config">)[\s\S]*?(<\/script>)/,
-      overrideConfig ? `$1${JSON.stringify(overrideConfig)}$2` : '$1{"needs":["feedback-export","concept-rail","fulltext-search"]}$2',
+      overrideConfig
+        ? `$1${JSON.stringify(overrideConfig)}$2`
+        : '$1{"needs":["feedback-export","concept-rail","fulltext-search"]}$2',
     )
     .replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, '')
   document.documentElement.innerHTML = filled
@@ -148,7 +145,10 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     api.boot(document, { modelText: decodedModelText(document) })
 
     const storeKey = 'nn-console:v4:ghostbusters-model'
-    const existing = JSON.parse(localStorage.getItem(storeKey) || '{"v":4,"modelId":"ghostbusters-model","drafts":[],"reviewed":{}}')
+    const existing = JSON.parse(
+      localStorage.getItem(storeKey) ||
+        '{"v":4,"modelId":"ghostbusters-model","drafts":[],"reviewed":{}}',
+    )
     existing.drafts.push({
       id: 'fb-001',
       element_id: 'threat-slimer',
@@ -165,7 +165,13 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     // Re-boot so the controller reads the seeded store.
     api.boot(document, { modelText: decodedModelText(document) })
     const composed = api.composeExport(
-      { store: { drafts: () => JSON.parse(localStorage.getItem(storeKey) || '{}').drafts }, modelId: 'ghostbusters-model', modelTitle: 'GhostbustersModel', modelVersion: 'V_0-2-1', meta: { changesBlueprintVersion: 'V_0-3-0' } },
+      {
+        store: { drafts: () => JSON.parse(localStorage.getItem(storeKey) || '{}').drafts },
+        modelId: 'ghostbusters-model',
+        modelTitle: 'GhostbustersModel',
+        modelVersion: 'V_0-2-1',
+        meta: { changesBlueprintVersion: 'V_0-3-0' },
+      },
       'Egon Spengler',
     )
     expect(composed.ok).toBe(true)

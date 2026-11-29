@@ -14,7 +14,8 @@ function findModelDocuments(dir: string): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) found.push(...findModelDocuments(full))
-      else if (entry.name.endsWith('_NN.md') && rawPathOfSidecar(entry.name) === null) found.push(full)
+      else if (entry.name.endsWith('_NN.md') && rawPathOfSidecar(entry.name) === null)
+        found.push(full)
     }
   } catch {
     // skip non-existent
@@ -58,7 +59,8 @@ describe('Corpus Scan: Concept-Level Fields and Prose Boundary (Task 1.12)', () 
   })
 
   it('zero prose consumed as concept fields across corpus', () => {
-    const suspiciousKeys: Array<{ file: string; concept: string; field: string; value: unknown }> = []
+    const suspiciousKeys: Array<{ file: string; concept: string; field: string; value: unknown }> =
+      []
     for (const file of files) {
       const content = readFileSync(file, 'utf-8')
       const parsed = parseKnowledge(content)

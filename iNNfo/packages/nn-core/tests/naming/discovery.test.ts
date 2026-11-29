@@ -8,22 +8,30 @@ import { listKnowledge, parseFrontmatter } from '../../src/index.js'
 
 const fm = (parent: string | undefined, level: number | null = 3): Record<string, unknown> => ({
   ...(level === null ? {} : { level }),
-  ...(parent === undefined ? {} : { parent_spec: { name: parent, url: 'https://example.com/x_NN.md' } }),
+  ...(parent === undefined
+    ? {}
+    : { parent_spec: { name: parent, url: 'https://example.com/x_NN.md' } }),
 })
 
 describe('isModelCandidate', () => {
   it('accepts a level-3 _NN.md knowledge document with a parent_spec', () => {
-    expect(isModelCandidate({ path: 'kNNowledge/Client_business_NN.md', frontmatter: fm('business') })).toBe(true)
+    expect(
+      isModelCandidate({ path: 'kNNowledge/Client_business_NN.md', frontmatter: fm('business') }),
+    ).toBe(true)
   })
 
   it('accepts a versioned parent_spec name and a bare-string parent_spec', () => {
     expect(isModelCandidate({ path: 'a_NN.md', frontmatter: fm('business_V_0-2-0') })).toBe(true)
-    expect(isModelCandidate({ path: 'a_NN.md', frontmatter: { level: 3, parent_spec: 'business' } })).toBe(true)
+    expect(
+      isModelCandidate({ path: 'a_NN.md', frontmatter: { level: 3, parent_spec: 'business' } }),
+    ).toBe(true)
   })
 
   it('rejects files that do not match the _NN.md pattern', () => {
     expect(isModelCandidate({ path: 'README.md', frontmatter: fm('business') })).toBe(false)
-    expect(isModelCandidate({ path: 'Fixture_business_F.md', frontmatter: fm('business') })).toBe(false)
+    expect(isModelCandidate({ path: 'Fixture_business_F.md', frontmatter: fm('business') })).toBe(
+      false,
+    )
   })
 
   it('rejects wrong level or a missing parent_spec', () => {
@@ -34,32 +42,56 @@ describe('isModelCandidate', () => {
 
   it('rejects a sidecar even with level 3 and a resolvable parent_spec', () => {
     expect(
-      isModelCandidate({ path: 'sources/import/report.pdf_sidecar_NN.md', frontmatter: fm('sidecar') }),
+      isModelCandidate({
+        path: 'sources/import/report.pdf_sidecar_NN.md',
+        frontmatter: fm('sidecar'),
+      }),
     ).toBe(false)
     expect(
-      isModelCandidate({ path: 'kNNowledge/report.pdf_sidecar_NN.md', frontmatter: fm('business') }),
+      isModelCandidate({
+        path: 'kNNowledge/report.pdf_sidecar_NN.md',
+        frontmatter: fm('business'),
+      }),
     ).toBe(false)
   })
 
   for (const bp of ['workspace', 'procedures', 'sources', 'artifacts', 'sidecar']) {
     it(`rejects documents whose parent_spec is the non-knowledge bluepriNNt ${bp}`, () => {
       expect(isModelCandidate({ path: `x/Thing_${bp}_NN.md`, frontmatter: fm(bp) })).toBe(false)
-      expect(isModelCandidate({ path: `x/Thing_${bp}_NN.md`, frontmatter: fm(`${bp}_V_0-1-0`) })).toBe(false)
+      expect(
+        isModelCandidate({ path: `x/Thing_${bp}_NN.md`, frontmatter: fm(`${bp}_V_0-1-0`) }),
+      ).toBe(false)
     })
   }
 
   it('accepts a cogNNitive document as knowledge (the record role is retired)', () => {
-    expect(isModelCandidate({ path: 'Acme_cogNNitive_NN.md', frontmatter: fm('cogNNitive') })).toBe(true)
-    expect(isModelCandidate({ path: 'x/Thing_cogNNitive_V_0-1-0_NN.md', frontmatter: fm('cogNNitive_V_0-1-0') })).toBe(true)
+    expect(isModelCandidate({ path: 'Acme_cogNNitive_NN.md', frontmatter: fm('cogNNitive') })).toBe(
+      true,
+    )
+    expect(
+      isModelCandidate({
+        path: 'x/Thing_cogNNitive_V_0-1-0_NN.md',
+        frontmatter: fm('cogNNitive_V_0-1-0'),
+      }),
+    ).toBe(true)
   })
 
   it('rejects the entrypoint and spec files', () => {
     expect(isModelCandidate({ path: 'domaiNN_NN.md', frontmatter: fm('domaiNN') })).toBe(false)
-    expect(isModelCandidate({ path: 'bluepriNNts/b/spec_NN.md', frontmatter: fm('iNNfo') })).toBe(false)
+    expect(isModelCandidate({ path: 'bluepriNNts/b/spec_NN.md', frontmatter: fm('iNNfo') })).toBe(
+      false,
+    )
   })
 
   it('rejects excluded paths: ignored roots, staging, dot segments', () => {
-    for (const path of ['backups/a_NN.md', 'specs/a_NN.md', 'archive/a_NN.md', 'staging/a_NN.md', 'sources/staging/a_NN.md', '.cogNNitive/a_NN.md']) {
+    for (const path of [
+      'backups/a_NN.md',
+      'specs/a_NN.md',
+      'archive/a_NN.md',
+      'staging/a_NN.md',
+      'sources/staging/a_NN.md',
+      '.cogNNitive/a_NN.md',
+    ]) {
       expect(isModelCandidate({ path, frontmatter: fm('business') })).toBe(false)
     }
   })
@@ -71,7 +103,8 @@ describe('listKnowledge nested domaiNN detection', () => {
     await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })))
   })
 
-  const doc = '---\nlevel: 3\nparent_spec:\n  name: business\n  url: https://example.com/business_NN.md\n---\n# Doc\n'
+  const doc =
+    '---\nlevel: 3\nparent_spec:\n  name: business\n  url: https://example.com/business_NN.md\n---\n# Doc\n'
 
   it('treats a directory named like the entrypoint as no domaiNN, and a real nested entrypoint file as one', async () => {
     const root = await mkdtemp(join(tmpdir(), 'nn-nested-'))
@@ -128,7 +161,12 @@ describe('list_models and ## NN Models agree', () => {
       const rel = relative(root, abs).split('\\').join('/')
       const frontmatter = parseFrontmatter(await readFile(abs, 'utf-8'))
       if (frontmatter && isReconcilableModel({ path: rel, frontmatter }, 'domaiNN_NN.md')) {
-        reconcilable.push(rel.split('/').pop()!.replace(/_NN\.md$/, ''))
+        reconcilable.push(
+          rel
+            .split('/')
+            .pop()!
+            .replace(/_NN\.md$/, ''),
+        )
       }
     }
     reconcilable.sort()

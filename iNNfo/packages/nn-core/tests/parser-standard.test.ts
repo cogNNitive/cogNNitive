@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { parseKnowledge, parseYaml, parseFrontmatter, serializeKnowledge, parseMarkdownTable, parseTableRow } from '../src/parser'
+import {
+  parseKnowledge,
+  parseYaml,
+  parseFrontmatter,
+  serializeKnowledge,
+  parseMarkdownTable,
+  parseTableRow,
+} from '../src/parser'
 
 describe('Standardised Parser (TDD)', () => {
   it('parses complex nested frontmatter with standard YAML features', () => {

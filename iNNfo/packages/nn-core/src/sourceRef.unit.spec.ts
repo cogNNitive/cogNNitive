@@ -228,13 +228,17 @@ describe('parseCsvTable', () => {
 
 describe('resolveUnit over fixtures', () => {
   it('resolves an element section', () => {
-    const ref = parseKnowledgeUnitRef('sources/import/ghostbusters.md@## NN Person: Dr. Egon Spengler')!
+    const ref = parseKnowledgeUnitRef(
+      'sources/import/ghostbusters.md@## NN Person: Dr. Egon Spengler',
+    )!
     const resolved = resolveUnit(ghost, ref)
     expect(resolved).toMatchObject({ kind: 'section', startLine: 7, endLine: 13 })
   })
 
   it('resolves a field line inside its section', () => {
-    const ref = parseKnowledgeUnitRef('sources/import/ghostbusters.md@## NN Person: Dr. Egon Spengler&compensation')!
+    const ref = parseKnowledgeUnitRef(
+      'sources/import/ghostbusters.md@## NN Person: Dr. Egon Spengler&compensation',
+    )!
     const resolved = resolveUnit(ghost, ref)
     expect(resolved?.kind).toBe('field')
     if (resolved?.kind === 'field') {
@@ -244,7 +248,9 @@ describe('resolveUnit over fixtures', () => {
   })
 
   it('resolves a quoted header', () => {
-    const ref = parseKnowledgeUnitRef('sources/import/ghostbusters.md@## NN Messages: "We\'re ready to believe you."')!
+    const ref = parseKnowledgeUnitRef(
+      'sources/import/ghostbusters.md@## NN Messages: "We\'re ready to believe you."',
+    )!
     expect(resolveUnit(ghost, ref)).toMatchObject({ kind: 'section', startLine: 15 })
   })
 
@@ -268,7 +274,9 @@ describe('resolveUnit over fixtures', () => {
     expect(
       resolveUnit(
         ghost,
-        parseKnowledgeUnitRef('sources/import/ghostbusters.md@## NN Person: Dr. Egon Spengler&nope')!,
+        parseKnowledgeUnitRef(
+          'sources/import/ghostbusters.md@## NN Person: Dr. Egon Spengler&nope',
+        )!,
       ),
     ).toBeNull()
   })

@@ -122,7 +122,12 @@ export function resolveProcedures(
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([id, defs]): EffectiveProcedure => {
       const [def, ...losers] = defs
-      const shadowed = losers.map((l) => ({ scope: l.scope, doc: l.doc, version: l.version, by: def.scope }))
+      const shadowed = losers.map((l) => ({
+        scope: l.scope,
+        doc: l.doc,
+        version: l.version,
+        by: def.scope,
+      }))
       checkShadow(def, shadowed, modelDefs.has(def), diagnostics)
       const bindings = bindSlots(def, fillSources, visible, loaded.floor, selectedIds, diagnostics)
       return { def, bindings, shadowed }
@@ -150,7 +155,8 @@ function checkShadow(
     return
   }
   // Shadowed entries share the id of `def`, so a fork naming another procedure matches none.
-  const original = fork.procedure === def.id ? shadowed.find((s) => s.scope === fork.scope) : undefined
+  const original =
+    fork.procedure === def.id ? shadowed.find((s) => s.scope === fork.scope) : undefined
   if (!original) {
     // A fork whose original is simply not in the chain (nothing shadowed) is not an error.
     if (fork.procedure === def.id && shadowed.length === 0) return
@@ -191,7 +197,11 @@ function acceptFills(
     for (const [slotName, filler] of Object.entries(source.fills?.[def.id] ?? {})) {
       const slot: SlotDecl | undefined = def.slots.find((s) => s.name === slotName)
       if (!slot) {
-        report('UNKNOWN_SLOT', source.id, `Scope "${source.id}" fills the slot "${slotName}", which procedure "${def.id}" does not declare.`)
+        report(
+          'UNKNOWN_SLOT',
+          source.id,
+          `Scope "${source.id}" fills the slot "${slotName}", which procedure "${def.id}" does not declare.`,
+        )
         continue
       }
       const isRef = isProcedureRef(filler)
@@ -233,14 +243,32 @@ function bindSlots(
     // The same `override` fold as values: one synthetic node per scope holding only its accepted filler.
     const asNode = (n: ScopeNode): ScopeNode => {
       const filler = accepted.get(n.id)?.get(slot.name)
-      return { id: n.id, kind: n.kind, doc: n.doc, isolate: n.isolate, values: filler === undefined ? {} : { [slot.name]: filler } }
+      return {
+        id: n.id,
+        kind: n.kind,
+        doc: n.doc,
+        isolate: n.isolate,
+        values: filler === undefined ? {} : { [slot.name]: filler },
+      }
     }
-    const result = resolve({ floor: floor ? asNode(floor) : null, nodes: visible.map(asNode) }, slot.name, 'override')
+    const result = resolve(
+      { floor: floor ? asNode(floor) : null, nodes: visible.map(asNode) },
+      slot.name,
+      'override',
+    )
     if (!result.ok) continue
     if (result.present && result.explain.winner) {
-      bindings[slot.name] = { value: result.value, from: result.explain.winner, shadowed: result.explain.overridden }
+      bindings[slot.name] = {
+        value: result.value,
+        from: result.explain.winner,
+        shadowed: result.explain.overridden,
+      }
     } else if (slot.default !== undefined) {
-      bindings[slot.name] = { value: slot.default, from: { scope: def.scope, doc: def.doc }, shadowed: [] }
+      bindings[slot.name] = {
+        value: slot.default,
+        from: { scope: def.scope, doc: def.doc },
+        shadowed: [],
+      }
     } else if (slot.required) {
       diagnostics.push({
         code: 'REQUIRED_SLOT_UNFILLED',

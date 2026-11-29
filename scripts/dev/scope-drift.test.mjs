@@ -11,7 +11,16 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
@@ -64,7 +73,10 @@ test('GOLD with --unit doc: the series volume is deviated by one script', () => 
   // Under the distributed layout the series holds exactly one Video (its instance model),
   // so one unit inherits the series volume, not two.
   assert.deepEqual(row.units, { total: 1, deviating: 1, uniform: false })
-  assert.deepEqual(row.variants.map((v) => [v.value, v.units]), [[0.06, 1]])
+  assert.deepEqual(
+    row.variants.map((v) => [v.value, v.units]),
+    [[0.06, 1]],
+  )
 })
 
 test('GOLD with --unit doc: a series value every script inherits is uniform', () => {
@@ -86,11 +98,23 @@ test('GOLD with the default unit counts the leaf elements', () => {
 })
 
 test('--json output equals driftReport over the same chains', async () => {
-  const core = await import(pathToFileURL(join(REPO, 'iNNfo', 'packages', 'nn-core', 'dist', 'index.js')).href)
-  const bosco = join(GOLD, 'series/innteresante/assets/bosco-verticale/bosco-verticale_coNNtent_NN.md')
-  const boa = join(GOLD, 'series/villabotijos-today/assets/boa-constrictor-suelta/boa-constrictor-suelta_coNNtent_NN.md')
+  const core = await import(
+    pathToFileURL(join(REPO, 'iNNfo', 'packages', 'nn-core', 'dist', 'index.js')).href
+  )
+  const bosco = join(
+    GOLD,
+    'series/innteresante/assets/bosco-verticale/bosco-verticale_coNNtent_NN.md',
+  )
+  const boa = join(
+    GOLD,
+    'series/villabotijos-today/assets/boa-constrictor-suelta/boa-constrictor-suelta_coNNtent_NN.md',
+  )
   const chains = []
-  for (const [doc, concept] of [[bosco, 'Scene'], [boa, 'Video'], [boa, 'Scene']]) {
+  for (const [doc, concept] of [
+    [bosco, 'Scene'],
+    [boa, 'Video'],
+    [boa, 'Scene'],
+  ]) {
     const listed = core.listScopeElements(doc)
     assert.equal(listed.ok, true)
     for (const el of listed.elements.filter((e) => e.concept === concept)) {
@@ -115,7 +139,10 @@ test('--none compares a key against an absent baseline (ELFIX)', () => {
   assert.equal(row.baseline.present, false)
   // Pedido 001 omits the price (absent, nothing inherited), Pedido 002 holds its own "90".
   assert.deepEqual(row.units, { total: 2, deviating: 1, uniform: false })
-  assert.deepEqual(row.variants.map((v) => [v.value, v.units]), [['90', 1]])
+  assert.deepEqual(
+    row.variants.map((v) => [v.value, v.units]),
+    [['90', 1]],
+  )
 })
 
 test('text view hides scopes that declare nothing, --all shows every row', () => {
@@ -158,7 +185,10 @@ test('a run never writes into the domain', () => {
   // Fresh copies, so the first run is the one that would leave a trace.
   const work = mkdtempSync(join(tmpdir(), 'scope-drift-readonly-'))
   try {
-    for (const [name, dir] of [['gold', GOLD], ['elfix', ELFIX]]) {
+    for (const [name, dir] of [
+      ['gold', GOLD],
+      ['elfix', ELFIX],
+    ]) {
       const copy = join(work, name)
       cpSync(dir, copy, { recursive: true })
       const before = hashTree(copy)
@@ -188,7 +218,13 @@ const itemDoc = (name) =>
   `---\nlevel: 3\nscope_elements:\n  - concept: Item\n---\n\n# NN Item\n\n## NN Item: ${name}\ntag:: ${name}\n`
 /** The `tag` values the report saw, one per scanned document. */
 const tagsSeen = (report) =>
-  [...new Set(report.rows.filter((r) => r.key === 'tag').flatMap((r) => [r.baseline.value, ...r.variants.map((v) => v.value)]))]
+  [
+    ...new Set(
+      report.rows
+        .filter((r) => r.key === 'tag')
+        .flatMap((r) => [r.baseline.value, ...r.variants.map((v) => v.value)]),
+    ),
+  ]
     .filter((v) => v !== undefined && v !== null)
     .sort()
 

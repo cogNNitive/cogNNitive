@@ -5,16 +5,16 @@
  * End-to-end integration tests for the publish-web workflow using a local bare repo.
  */
 
-const assert = require('node:assert');
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { runPublish } = require('./publish-web.js');
-const { PublishError } = require('./publish-web-git.js');
+const assert = require('node:assert')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { runPublish } = require('./publish-web.js')
+const { PublishError } = require('./publish-web-git.js')
 
 function mkTmpDir(prefix = 'publish-e2e-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
 }
 
 function initBareRepo(dir) {
@@ -22,49 +22,49 @@ function initBareRepo(dir) {
   // GitHub target (main), so `git clone --depth 1` fetches main instead of an
   // unborn `master` — otherwise the subsequent `push origin HEAD:main` is
   // rejected as non-fast-forward on hosts where init.defaultBranch is master.
-  execFileSync('git', ['init', '--bare', '--initial-branch=main', dir], { stdio: 'ignore' });
+  execFileSync('git', ['init', '--bare', '--initial-branch=main', dir], { stdio: 'ignore' })
 }
 
 function initInitialCommit(bareRepoUrl, initFiles = {}) {
-  const tmp = mkTmpDir('git-init-');
+  const tmp = mkTmpDir('git-init-')
   try {
-    execFileSync('git', ['clone', bareRepoUrl, tmp], { stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.name', 'Test Setup'], { cwd: tmp, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.email', 'test@setup.com'], { cwd: tmp, stdio: 'ignore' });
-    execFileSync('git', ['checkout', '-b', 'main'], { cwd: tmp, stdio: 'ignore' });
+    execFileSync('git', ['clone', bareRepoUrl, tmp], { stdio: 'ignore' })
+    execFileSync('git', ['config', 'user.name', 'Test Setup'], { cwd: tmp, stdio: 'ignore' })
+    execFileSync('git', ['config', 'user.email', 'test@setup.com'], { cwd: tmp, stdio: 'ignore' })
+    execFileSync('git', ['checkout', '-b', 'main'], { cwd: tmp, stdio: 'ignore' })
 
     for (const [rel, content] of Object.entries(initFiles)) {
-      const full = path.join(tmp, rel);
-      fs.mkdirSync(path.dirname(full), { recursive: true });
-      fs.writeFileSync(full, content, 'utf8');
+      const full = path.join(tmp, rel)
+      fs.mkdirSync(path.dirname(full), { recursive: true })
+      fs.writeFileSync(full, content, 'utf8')
     }
 
-    execFileSync('git', ['add', '.'], { cwd: tmp, stdio: 'ignore' });
-    execFileSync('git', ['commit', '-m', 'Initial commit'], { cwd: tmp, stdio: 'ignore' });
-    execFileSync('git', ['push', 'origin', 'main'], { cwd: tmp, stdio: 'ignore' });
+    execFileSync('git', ['add', '.'], { cwd: tmp, stdio: 'ignore' })
+    execFileSync('git', ['commit', '-m', 'Initial commit'], { cwd: tmp, stdio: 'ignore' })
+    execFileSync('git', ['push', 'origin', 'main'], { cwd: tmp, stdio: 'ignore' })
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(tmp, { recursive: true, force: true })
   }
 }
 
 async function testFullPublishAndPreserveNojekyll() {
-  const bareDir = mkTmpDir('bare-repo-');
-  initBareRepo(bareDir);
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
   initInitialCommit(bareDir, {
     'docs/index.html': '<h1>Initial Site</h1>',
     'docs/.nojekyll': '',
-  });
+  })
 
-  const repoRoot = mkTmpDir('source-repo-');
-  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Updated Site</h1>', 'utf8');
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Updated Site</h1>', 'utf8')
 
   // Distribution file
-  fs.mkdirSync(path.join(repoRoot, 'skills', 'test-skill'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'skills', 'test-skill', 'SKILL.md'), '# Test', 'utf8');
+  fs.mkdirSync(path.join(repoRoot, 'skills', 'test-skill'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'skills', 'test-skill', 'SKILL.md'), '# Test', 'utf8')
 
-  const tmpRoot = mkTmpDir('tmp-root-');
-  const silentLogger = { log: () => {} };
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const silentLogger = { log: () => {} }
 
   const result = await runPublish(
     {
@@ -78,45 +78,48 @@ async function testFullPublishAndPreserveNojekyll() {
       tmpRoot,
       remoteUrl: bareDir,
       logger: silentLogger,
-    }
-  );
+    },
+  )
 
-  assert.strictEqual(result.published, true);
+  assert.strictEqual(result.published, true)
 
   // Verify what was pushed to the bare repo
-  const verifyClone = mkTmpDir('verify-clone-');
+  const verifyClone = mkTmpDir('verify-clone-')
   try {
-    execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' });
+    execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' })
     assert.strictEqual(
       fs.readFileSync(path.join(verifyClone, 'docs', 'index.html'), 'utf8'),
-      '<h1>Updated Site</h1>'
-    );
-    assert.ok(fs.existsSync(path.join(verifyClone, 'docs', '.nojekyll')), '.nojekyll must be preserved in repo');
-    assert.ok(fs.existsSync(path.join(verifyClone, 'skills', 'test-skill', 'SKILL.md')));
+      '<h1>Updated Site</h1>',
+    )
+    assert.ok(
+      fs.existsSync(path.join(verifyClone, 'docs', '.nojekyll')),
+      '.nojekyll must be preserved in repo',
+    )
+    assert.ok(fs.existsSync(path.join(verifyClone, 'skills', 'test-skill', 'SKILL.md')))
   } finally {
-    fs.rmSync(verifyClone, { recursive: true, force: true });
-    fs.rmSync(bareDir, { recursive: true, force: true });
-    fs.rmSync(repoRoot, { recursive: true, force: true });
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(verifyClone, { recursive: true, force: true })
+    fs.rmSync(bareDir, { recursive: true, force: true })
+    fs.rmSync(repoRoot, { recursive: true, force: true })
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
   }
 
-  console.log('PASS: runPublish updates site, preserves .nojekyll, and pushes distribution paths');
+  console.log('PASS: runPublish updates site, preserves .nojekyll, and pushes distribution paths')
 }
 
 async function testIdenticalArtifactIsNoOp() {
-  const bareDir = mkTmpDir('bare-repo-');
-  initBareRepo(bareDir);
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
   initInitialCommit(bareDir, {
     'docs/index.html': '<h1>Identical</h1>',
     'docs/.nojekyll': '',
-  });
+  })
 
-  const repoRoot = mkTmpDir('source-repo-');
-  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Identical</h1>', 'utf8');
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Identical</h1>', 'utf8')
 
-  const tmpRoot = mkTmpDir('tmp-root-');
-  const silentLogger = { log: () => {} };
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const silentLogger = { log: () => {} }
 
   const result = await runPublish(
     {
@@ -130,27 +133,27 @@ async function testIdenticalArtifactIsNoOp() {
       tmpRoot,
       remoteUrl: bareDir,
       logger: silentLogger,
-    }
-  );
+    },
+  )
 
-  assert.strictEqual(result.staged, false);
-  assert.strictEqual(result.siteDiff.identical, true);
+  assert.strictEqual(result.staged, false)
+  assert.strictEqual(result.siteDiff.identical, true)
 
-  fs.rmSync(bareDir, { recursive: true, force: true });
-  fs.rmSync(repoRoot, { recursive: true, force: true });
-  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  fs.rmSync(bareDir, { recursive: true, force: true })
+  fs.rmSync(repoRoot, { recursive: true, force: true })
+  fs.rmSync(tmpRoot, { recursive: true, force: true })
 
-  console.log('PASS: identical artifact is a no-op with no commit created');
+  console.log('PASS: identical artifact is a no-op with no commit created')
 }
 
 async function testGuardFailureCreatesNoTempDir() {
-  const repoRoot = mkTmpDir('source-repo-');
-  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), 'OK', 'utf8');
-  fs.writeFileSync(path.join(repoRoot, 'docs', '.env'), 'LEAK=true', 'utf8');
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), 'OK', 'utf8')
+  fs.writeFileSync(path.join(repoRoot, 'docs', '.env'), 'LEAK=true', 'utf8')
 
-  const tmpRoot = mkTmpDir('tmp-root-');
-  const silentLogger = { log: () => {} };
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const silentLogger = { log: () => {} }
 
   await assert.rejects(
     async () => {
@@ -164,42 +167,44 @@ async function testGuardFailureCreatesNoTempDir() {
         {
           tmpRoot,
           logger: silentLogger,
-        }
-      );
+        },
+      )
     },
     (err) => {
-      assert.ok(err.message.includes('docs/.env'));
-      return true;
-    }
-  );
+      assert.ok(err.message.includes('docs/.env'))
+      return true
+    },
+  )
 
-  const filesInTmp = fs.readdirSync(tmpRoot);
-  assert.strictEqual(filesInTmp.length, 0, 'tmpRoot must remain completely empty on guard failure');
+  const filesInTmp = fs.readdirSync(tmpRoot)
+  assert.strictEqual(filesInTmp.length, 0, 'tmpRoot must remain completely empty on guard failure')
 
-  fs.rmSync(repoRoot, { recursive: true, force: true });
-  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  fs.rmSync(repoRoot, { recursive: true, force: true })
+  fs.rmSync(tmpRoot, { recursive: true, force: true })
 
-  console.log('PASS: guard failure rejects before creating any temp directory');
+  console.log('PASS: guard failure rejects before creating any temp directory')
 }
 
 async function testEmptyBuildLeavesMirrorUntouched() {
   // Run 45843892753: the docs build produced nothing and the publisher computed
   // "0 added, 0 modified, 405 removed". Only a rebase conflict stopped the deletion.
-  const bareDir = mkTmpDir('bare-repo-');
-  initBareRepo(bareDir);
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
   initInitialCommit(bareDir, {
     'docs/index.html': '<h1>Live Site</h1>',
     'docs/section/page.html': '<h1>Page</h1>',
     'docs/.nojekyll': '',
-  });
-  const before = execFileSync('git', ['-C', bareDir, 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
+  })
+  const before = execFileSync('git', ['-C', bareDir, 'rev-parse', 'main'], {
+    encoding: 'utf8',
+  }).trim()
 
-  const repoRoot = mkTmpDir('source-repo-');
+  const repoRoot = mkTmpDir('source-repo-')
   // The build ran and produced an empty directory: the artifact exists, the site does not.
-  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
 
-  const tmpRoot = mkTmpDir('tmp-root-');
-  const silentLogger = { log: () => {} };
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const silentLogger = { log: () => {} }
 
   await assert.rejects(
     async () => {
@@ -211,53 +216,57 @@ async function testEmptyBuildLeavesMirrorUntouched() {
           token: 'fake_secret_token',
           skipDistribution: true,
         },
-        { tmpRoot, remoteUrl: bareDir, logger: silentLogger }
-      );
+        { tmpRoot, remoteUrl: bareDir, logger: silentLogger },
+      )
     },
     (err) => {
-      assert.match(err.message, /has 0 files/, 'the refusal must name the empty artifact');
-      assert.match(err.message, /Nothing was pushed/);
-      return true;
-    }
-  );
+      assert.match(err.message, /has 0 files/, 'the refusal must name the empty artifact')
+      assert.match(err.message, /Nothing was pushed/)
+      return true
+    },
+  )
 
-  const after = execFileSync('git', ['-C', bareDir, 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
-  assert.strictEqual(after, before, 'the mirror must be byte-for-byte untouched');
+  const after = execFileSync('git', ['-C', bareDir, 'rev-parse', 'main'], {
+    encoding: 'utf8',
+  }).trim()
+  assert.strictEqual(after, before, 'the mirror must be byte-for-byte untouched')
 
   // And the files are still there, not merely the ref unchanged.
-  const verifyClone = mkTmpDir('verify-clone-');
+  const verifyClone = mkTmpDir('verify-clone-')
   try {
-    execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' });
+    execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' })
     assert.strictEqual(
       fs.readFileSync(path.join(verifyClone, 'docs', 'section', 'page.html'), 'utf8'),
-      '<h1>Page</h1>'
-    );
+      '<h1>Page</h1>',
+    )
   } finally {
-    fs.rmSync(verifyClone, { recursive: true, force: true });
-    fs.rmSync(bareDir, { recursive: true, force: true });
-    fs.rmSync(repoRoot, { recursive: true, force: true });
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(verifyClone, { recursive: true, force: true })
+    fs.rmSync(bareDir, { recursive: true, force: true })
+    fs.rmSync(repoRoot, { recursive: true, force: true })
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
   }
 
-  console.log('PASS: an empty build fails loudly and leaves the mirror untouched');
+  console.log('PASS: an empty build fails loudly and leaves the mirror untouched')
 }
 
 async function testLargeRemovalIsRefusedBeforePush() {
   // A partial artifact: the build emitted one page and lost the rest. Above the ceiling,
   // so it must refuse rather than publish a shrunken site.
-  const bareDir = mkTmpDir('bare-repo-');
-  initBareRepo(bareDir);
-  const initial = { 'docs/.nojekyll': '' };
-  for (let i = 0; i < 30; i++) initial[`docs/page-${i}.html`] = `<h1>${i}</h1>`;
-  initInitialCommit(bareDir, initial);
-  const before = execFileSync('git', ['-C', bareDir, 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
+  const initial = { 'docs/.nojekyll': '' }
+  for (let i = 0; i < 30; i++) initial[`docs/page-${i}.html`] = `<h1>${i}</h1>`
+  initInitialCommit(bareDir, initial)
+  const before = execFileSync('git', ['-C', bareDir, 'rev-parse', 'main'], {
+    encoding: 'utf8',
+  }).trim()
 
-  const repoRoot = mkTmpDir('source-repo-');
-  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'docs', 'page-0.html'), '<h1>0</h1>', 'utf8');
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'page-0.html'), '<h1>0</h1>', 'utf8')
 
-  const tmpRoot = mkTmpDir('tmp-root-');
-  const silentLogger = { log: () => {} };
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const silentLogger = { log: () => {} }
 
   await assert.rejects(
     async () => {
@@ -269,59 +278,67 @@ async function testLargeRemovalIsRefusedBeforePush() {
           token: 'fake_secret_token',
           skipDistribution: true,
         },
-        { tmpRoot, remoteUrl: bareDir, logger: silentLogger }
-      );
+        { tmpRoot, remoteUrl: bareDir, logger: silentLogger },
+      )
     },
     (err) => {
-      assert.match(err.message, /would delete 29 file/);
-      return true;
-    }
-  );
+      assert.match(err.message, /would delete 29 file/)
+      return true
+    },
+  )
 
-  const after = execFileSync('git', ['-C', bareDir, 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
-  assert.strictEqual(after, before, 'the mirror must be untouched after a refused publish');
+  const after = execFileSync('git', ['-C', bareDir, 'rev-parse', 'main'], {
+    encoding: 'utf8',
+  }).trim()
+  assert.strictEqual(after, before, 'the mirror must be untouched after a refused publish')
 
-  fs.rmSync(bareDir, { recursive: true, force: true });
-  fs.rmSync(repoRoot, { recursive: true, force: true });
-  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  fs.rmSync(bareDir, { recursive: true, force: true })
+  fs.rmSync(repoRoot, { recursive: true, force: true })
+  fs.rmSync(tmpRoot, { recursive: true, force: true })
 
-  console.log('PASS: a removal above the ceiling refuses before pushing');
+  console.log('PASS: a removal above the ceiling refuses before pushing')
 }
 
 async function testUpstreamRacePublishesNothingStale() {
-  const bareDir = mkTmpDir('bare-repo-');
-  initBareRepo(bareDir);
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
   initInitialCommit(bareDir, {
     'docs/index.html': '<h1>Site</h1>',
     'skills/raced/SKILL.md': 'v1',
-  });
+  })
 
   // A second writer with its own clone of the same target repository, the way
   // release.yml publishes into cogNNitive-web under its own concurrency group.
-  const rivalDir = mkTmpDir('rival-clone-');
-  execFileSync('git', ['clone', bareDir, rivalDir], { stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Rival'], { cwd: rivalDir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.email', 'rival@test.com'], { cwd: rivalDir, stdio: 'ignore' });
+  const rivalDir = mkTmpDir('rival-clone-')
+  execFileSync('git', ['clone', bareDir, rivalDir], { stdio: 'ignore' })
+  execFileSync('git', ['config', 'user.name', 'Rival'], { cwd: rivalDir, stdio: 'ignore' })
+  execFileSync('git', ['config', 'user.email', 'rival@test.com'], {
+    cwd: rivalDir,
+    stdio: 'ignore',
+  })
 
-  const repoRoot = mkTmpDir('source-repo-');
-  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8');
-  fs.mkdirSync(path.join(repoRoot, 'skills', 'raced'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'skills', 'raced', 'SKILL.md'), 'from-publish', 'utf8');
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8')
+  fs.mkdirSync(path.join(repoRoot, 'skills', 'raced'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'skills', 'raced', 'SKILL.md'), 'from-publish', 'utf8')
 
-  const tmpRoot = mkTmpDir('tmp-root-');
-  let rivalPushed = false;
+  const tmpRoot = mkTmpDir('tmp-root-')
+  let rivalPushed = false
   // The publish logs this once its tree is staged, which is the exact window in
   // which the two writers collide in production.
   const racingLogger = {
     log: (message) => {
-      if (rivalPushed || typeof message !== 'string' || !message.includes('staged')) return;
-      rivalPushed = true;
-      fs.writeFileSync(path.join(rivalDir, 'skills', 'raced', 'SKILL.md'), 'from-release', 'utf8');
-      execFileSync('git', ['commit', '-am', 'chore: rival publish'], { cwd: rivalDir, stdio: 'ignore' });
-      execFileSync('git', ['push', 'origin', 'main'], { cwd: rivalDir, stdio: 'ignore' });
+      if (rivalPushed || typeof message !== 'string' || !message.includes('staged')) return
+      rivalPushed = true
+      fs.writeFileSync(path.join(rivalDir, 'skills', 'raced', 'SKILL.md'), 'from-release', 'utf8')
+      execFileSync('git', ['commit', '-am', 'chore: rival publish'], {
+        cwd: rivalDir,
+        stdio: 'ignore',
+      })
+      execFileSync('git', ['push', 'origin', 'main'], { cwd: rivalDir, stdio: 'ignore' })
     },
-  };
+  }
 
   try {
     await assert.rejects(
@@ -334,39 +351,42 @@ async function testUpstreamRacePublishesNothingStale() {
             token: 'fake_secret_token',
             distributionPaths: ['skills/raced'],
           },
-          { tmpRoot, remoteUrl: bareDir, logger: racingLogger }
-        );
+          { tmpRoot, remoteUrl: bareDir, logger: racingLogger },
+        )
       },
       (err) => {
-        assert.ok(err instanceof PublishError, `expected PublishError, got ${err.name}: ${err.message}`);
+        assert.ok(
+          err instanceof PublishError,
+          `expected PublishError, got ${err.name}: ${err.message}`,
+        )
         assert.ok(
           /nothing was published/i.test(err.message),
-          `the failure must say nothing shipped, got: ${err.message}`
-        );
-        return true;
-      }
-    );
-    assert.ok(rivalPushed, 'the rival push must have happened');
+          `the failure must say nothing shipped, got: ${err.message}`,
+        )
+        return true
+      },
+    )
+    assert.ok(rivalPushed, 'the rival push must have happened')
 
     // The newer content on the target must survive: a stale publish that rebases
     // its own bytes over it is worse than no publish at all.
-    const verifyClone = mkTmpDir('verify-clone-');
+    const verifyClone = mkTmpDir('verify-clone-')
     try {
-      execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' });
+      execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' })
       assert.strictEqual(
         fs.readFileSync(path.join(verifyClone, 'skills', 'raced', 'SKILL.md'), 'utf8'),
-        'from-release'
-      );
+        'from-release',
+      )
     } finally {
-      fs.rmSync(verifyClone, { recursive: true, force: true });
+      fs.rmSync(verifyClone, { recursive: true, force: true })
     }
 
-    console.log('PASS: an upstream race fails loudly and publishes nothing stale');
+    console.log('PASS: an upstream race fails loudly and publishes nothing stale')
   } finally {
-    fs.rmSync(bareDir, { recursive: true, force: true });
-    fs.rmSync(rivalDir, { recursive: true, force: true });
-    fs.rmSync(repoRoot, { recursive: true, force: true });
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(bareDir, { recursive: true, force: true })
+    fs.rmSync(rivalDir, { recursive: true, force: true })
+    fs.rmSync(repoRoot, { recursive: true, force: true })
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
   }
 }
 
@@ -375,8 +395,8 @@ async function testBlueprintVersionsSurviveARepublish() {
   // which this job replaces wholesale. Without carrying it across, every push to main
   // would erase the provenance the release wrote and every channel would answer
   // `no-versions` — the exact silence the caller cannot distinguish from "unpublished".
-  const bareDir = mkTmpDir('bare-repo-');
-  initBareRepo(bareDir);
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
   initInitialCommit(bareDir, {
     'docs/index.html': '<h1>Site</h1>',
     'docs/.nojekyll': '',
@@ -390,21 +410,21 @@ async function testBlueprintVersionsSurviveARepublish() {
         },
       ],
     }),
-  });
+  })
 
-  const repoRoot = mkTmpDir('source-repo-');
-  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8');
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8')
   // The source tree has no versions.json: only the mirror holds the accumulator.
-  fs.mkdirSync(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'demo'), { recursive: true });
+  fs.mkdirSync(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'demo'), { recursive: true })
   fs.writeFileSync(
     path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'demo', 'spec_NN.md'),
     '---\nlevel: 2\n---\n# demo',
-    'utf8'
-  );
+    'utf8',
+  )
 
-  const tmpRoot = mkTmpDir('tmp-root-');
-  const silentLogger = { log: () => {} };
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const silentLogger = { log: () => {} }
 
   try {
     await runPublish(
@@ -415,45 +435,48 @@ async function testBlueprintVersionsSurviveARepublish() {
         token: 'fake_secret_token',
         distributionPaths: ['iNNfo/specs'],
       },
-      { tmpRoot, remoteUrl: bareDir, logger: silentLogger }
-    );
+      { tmpRoot, remoteUrl: bareDir, logger: silentLogger },
+    )
 
-    const verifyClone = mkTmpDir('verify-clone-');
+    const verifyClone = mkTmpDir('verify-clone-')
     try {
-      execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' });
-      const kept = path.join(verifyClone, 'iNNfo', 'specs', 'bluepriNNts', 'demo', 'versions.json');
-      assert.ok(fs.existsSync(kept), 'versions.json must survive a republish of the tree that holds it');
-      const body = JSON.parse(fs.readFileSync(kept, 'utf8'));
-      assert.strictEqual(body.versions[0].version, 'V_0-1-0');
+      execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' })
+      const kept = path.join(verifyClone, 'iNNfo', 'specs', 'bluepriNNts', 'demo', 'versions.json')
+      assert.ok(
+        fs.existsSync(kept),
+        'versions.json must survive a republish of the tree that holds it',
+      )
+      const body = JSON.parse(fs.readFileSync(kept, 'utf8'))
+      assert.strictEqual(body.versions[0].version, 'V_0-1-0')
     } finally {
-      fs.rmSync(verifyClone, { recursive: true, force: true });
+      fs.rmSync(verifyClone, { recursive: true, force: true })
     }
   } finally {
-    fs.rmSync(bareDir, { recursive: true, force: true });
-    fs.rmSync(repoRoot, { recursive: true, force: true });
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(bareDir, { recursive: true, force: true })
+    fs.rmSync(repoRoot, { recursive: true, force: true })
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
   }
 
-  console.log('PASS: blueprint versions.json survives a republish and the publish stays a no-op');
+  console.log('PASS: blueprint versions.json survives a republish and the publish stays a no-op')
 }
 
 async function testReleaseOwnedFilesAreNotCountedAsSiteRemovals() {
-  const bareDir = mkTmpDir('bare-repo-');
-  initBareRepo(bareDir);
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
   initInitialCommit(bareDir, {
     'docs/index.html': '<h1>Site</h1>',
     'docs/.nojekyll': '',
     'docs/innfo/cdn/nn-mcp-v0.60.0.bundle.js': '// release-owned',
     'docs/innfo/cdn/manifest.json': '{"latest":"0.60.0"}',
-  });
+  })
 
-  const repoRoot = mkTmpDir('source-repo-');
-  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8');
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8')
 
-  const tmpRoot = mkTmpDir('tmp-root-');
-  const logs = [];
-  const logger = { log: (...args) => logs.push(args.join(' ')) };
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const logs = []
+  const logger = { log: (...args) => logs.push(args.join(' ')) }
 
   try {
     const res = await runPublish(
@@ -464,36 +487,43 @@ async function testReleaseOwnedFilesAreNotCountedAsSiteRemovals() {
         token: 'fake_secret_token',
         skipDistribution: true,
       },
-      { tmpRoot, remoteUrl: bareDir, logger }
-    );
-    assert.strictEqual(res.siteDiff.removed.length, 0, 'release-owned CDN paths must not count as removed');
-    assert.strictEqual(res.siteDiff.identical, true);
-    assert.ok(!logs.some((l) => /removed/.test(l)), `should not log misleading removals: ${logs.join('\n')}`);
+      { tmpRoot, remoteUrl: bareDir, logger },
+    )
+    assert.strictEqual(
+      res.siteDiff.removed.length,
+      0,
+      'release-owned CDN paths must not count as removed',
+    )
+    assert.strictEqual(res.siteDiff.identical, true)
+    assert.ok(
+      !logs.some((l) => /removed/.test(l)),
+      `should not log misleading removals: ${logs.join('\n')}`,
+    )
   } finally {
-    fs.rmSync(bareDir, { recursive: true, force: true });
-    fs.rmSync(repoRoot, { recursive: true, force: true });
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(bareDir, { recursive: true, force: true })
+    fs.rmSync(repoRoot, { recursive: true, force: true })
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
   }
 
-  console.log('PASS: release-owned files are excluded from siteDiff removals and logs');
+  console.log('PASS: release-owned files are excluded from siteDiff removals and logs')
 }
 
 async function runAll() {
   try {
-    await testFullPublishAndPreserveNojekyll();
-    await testIdenticalArtifactIsNoOp();
-    await testGuardFailureCreatesNoTempDir();
-    await testEmptyBuildLeavesMirrorUntouched();
-    await testLargeRemovalIsRefusedBeforePush();
-    await testUpstreamRacePublishesNothingStale();
-    await testBlueprintVersionsSurviveARepublish();
-    await testReleaseOwnedFilesAreNotCountedAsSiteRemovals();
-    console.log('\nAll publish-web integration tests passed! ✨');
+    await testFullPublishAndPreserveNojekyll()
+    await testIdenticalArtifactIsNoOp()
+    await testGuardFailureCreatesNoTempDir()
+    await testEmptyBuildLeavesMirrorUntouched()
+    await testLargeRemovalIsRefusedBeforePush()
+    await testUpstreamRacePublishesNothingStale()
+    await testBlueprintVersionsSurviveARepublish()
+    await testReleaseOwnedFilesAreNotCountedAsSiteRemovals()
+    console.log('\nAll publish-web integration tests passed! ✨')
   } catch (err) {
-    console.error(`\npublish-web tests FAILED: ${err.message}`);
-    console.error(err.stack);
-    process.exit(1);
+    console.error(`\npublish-web tests FAILED: ${err.message}`)
+    console.error(err.stack)
+    process.exit(1)
   }
 }
 
-runAll();
+runAll()

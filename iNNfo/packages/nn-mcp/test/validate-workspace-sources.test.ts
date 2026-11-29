@@ -191,7 +191,11 @@ sha256: "0"
 Root policy details.
 `
     await writeFile(join(subprojectDir, 'kNNowledge', 'fallback_NN.md'), nestedModel, 'utf-8')
-    await writeFile(join(rootDir, 'sources', 'import', 'shared_policy.md'), rootPolicySource, 'utf-8')
+    await writeFile(
+      join(rootDir, 'sources', 'import', 'shared_policy.md'),
+      rootPolicySource,
+      'utf-8',
+    )
     await writeFile(
       join(rootDir, 'domaiNN_NN.md'),
       INDEX + '\n* [Fallback](./subproject_fallback/kNNowledge/fallback_NN.md)\n',

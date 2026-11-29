@@ -75,8 +75,20 @@ afterEach(async () => {
 describe('resolve_sources target', () => {
   it('returns the origin change evidence of a field unit', async () => {
     await writeChanges([
-      { id: 'c-01', op: 'update_field', target: 'goal@goal-1&owner', to: 'Ana', evidence: 'sources/import/a.md' },
-      { id: 'c-02', op: 'update_field', target: 'goal@goal-1&owner', to: 'Bea', evidence: 'sources/import/b.md' },
+      {
+        id: 'c-01',
+        op: 'update_field',
+        target: 'goal@goal-1&owner',
+        to: 'Ana',
+        evidence: 'sources/import/a.md',
+      },
+      {
+        id: 'c-02',
+        op: 'update_field',
+        target: 'goal@goal-1&owner',
+        to: 'Bea',
+        evidence: 'sources/import/b.md',
+      },
     ])
 
     const citations = await resolveSources(root, {
@@ -92,12 +104,32 @@ describe('resolve_sources target', () => {
 
   it('resolves a body unit and a matrix cell unit', async () => {
     await writeChanges([
-      { id: 'c-01', op: 'update_element_text', target: 'goal@goal-1', resolved_target: 'goal@goal-1&#body', to: 'Prose', evidence: 'sources/import/a.md' },
-      { id: 'c-02', op: 'update_matrix_cell', target: 'goal@Impact Matrix&goal-1&goal-1', resolved_target: 'goal@impact-matrix&goal-1&goal-1', to: 'high', evidence: 'sources/import/b.md' },
+      {
+        id: 'c-01',
+        op: 'update_element_text',
+        target: 'goal@goal-1',
+        resolved_target: 'goal@goal-1&#body',
+        to: 'Prose',
+        evidence: 'sources/import/a.md',
+      },
+      {
+        id: 'c-02',
+        op: 'update_matrix_cell',
+        target: 'goal@Impact Matrix&goal-1&goal-1',
+        resolved_target: 'goal@impact-matrix&goal-1&goal-1',
+        to: 'high',
+        evidence: 'sources/import/b.md',
+      },
     ])
 
-    const body = await resolveSources(root, { model: 'goal', elementId: 'goal-1', target: 'goal@goal-1&#body' })
-    expect(body.map((c) => [c.path, c.changeId, c.field])).toEqual([['sources/import/a.md', 'c-01', '#body']])
+    const body = await resolveSources(root, {
+      model: 'goal',
+      elementId: 'goal-1',
+      target: 'goal@goal-1&#body',
+    })
+    expect(body.map((c) => [c.path, c.changeId, c.field])).toEqual([
+      ['sources/import/a.md', 'c-01', '#body'],
+    ])
 
     const matrix = await resolveSources(root, {
       model: 'goal',
@@ -108,12 +140,28 @@ describe('resolve_sources target', () => {
   })
 
   it('returns nothing for a unit with no applied change and skips keyword evidence', async () => {
-    await writeChanges([{ id: 'c-01', op: 'update_field', target: 'goal@goal-1&owner', to: 'Bea', evidence: 'decision' }])
+    await writeChanges([
+      {
+        id: 'c-01',
+        op: 'update_field',
+        target: 'goal@goal-1&owner',
+        to: 'Bea',
+        evidence: 'decision',
+      },
+    ])
 
-    const keyword = await resolveSources(root, { model: 'goal', elementId: 'goal-1', target: 'goal@goal-1&owner' })
+    const keyword = await resolveSources(root, {
+      model: 'goal',
+      elementId: 'goal-1',
+      target: 'goal@goal-1&owner',
+    })
     expect(keyword).toEqual([])
 
-    const unknownTarget = await resolveSources(root, { model: 'goal', elementId: 'goal-1', target: 'goal@ghost&owner' })
+    const unknownTarget = await resolveSources(root, {
+      model: 'goal',
+      elementId: 'goal-1',
+      target: 'goal@ghost&owner',
+    })
     expect(unknownTarget).toEqual([])
   })
 })

@@ -18,7 +18,7 @@ updates:
           - minor
     ignore:
       # Major upgrades need a migration pass, not an automated PR.
-      - dependency-name: "*"
+      - dependency-name: '*'
         update-types:
           - version-update:semver-major
 
@@ -34,7 +34,7 @@ updates:
           - patch
           - minor
     ignore:
-      - dependency-name: "*"
+      - dependency-name: '*'
         update-types:
           - version-update:semver-major
 
@@ -46,9 +46,9 @@ updates:
     groups:
       actions:
         patterns:
-          - "*"
+          - '*'
     ignore:
       # Major upgrades need a migration pass, not an automated PR (see #331).
-      - dependency-name: "*"
+      - dependency-name: '*'
         update-types:
           - version-update:semver-major

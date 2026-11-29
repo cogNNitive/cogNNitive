@@ -48,7 +48,14 @@ describe('set_fields in the change log', () => {
     const log = buildChangeLogFromChangesets([
       changeset('changes/d_a_20261023T100000Z_changes_NN.md', [
         SET_FIELDS,
-        { id: 'c-02', op: 'update_field', target: 'm@alerta&language', to: 'en', evidence: '[B]', status: 'applied' },
+        {
+          id: 'c-02',
+          op: 'update_field',
+          target: 'm@alerta&language',
+          to: 'en',
+          evidence: '[B]',
+          status: 'applied',
+        },
       ]),
     ])
     expect(log.origin('m@alerta&language')?.id).toBe('c-02')
@@ -78,7 +85,9 @@ describe('set_fields in the change log', () => {
 
   it('leaves an unapplied set_fields as one change', () => {
     const log = buildChangeLogFromChangesets([
-      changeset('changes/d_a_20261023T100000Z_changes_NN.md', [{ ...SET_FIELDS, status: 'conflict' }]),
+      changeset('changes/d_a_20261023T100000Z_changes_NN.md', [
+        { ...SET_FIELDS, status: 'conflict' },
+      ]),
     ])
     expect(log.all).toHaveLength(1)
     expect(log.all[0]!.op).toBe('set_fields')
@@ -87,14 +96,25 @@ describe('set_fields in the change log', () => {
   it('drift sees no unrecorded edit for a model written only by set_fields', () => {
     const log = buildChangeLogFromChangesets([
       changeset('changes/d_a_20261023T100000Z_changes_NN.md', [
-        { id: 'c-01', op: 'add_element', target: 'm@alerta', concept: 'Goal', name: 'Alerta', evidence: '[A]', status: 'applied', resolved_target: 'm@alerta' },
+        {
+          id: 'c-01',
+          op: 'add_element',
+          target: 'm@alerta',
+          concept: 'Goal',
+          name: 'Alerta',
+          evidence: '[A]',
+          status: 'applied',
+          resolved_target: 'm@alerta',
+        },
         { ...SET_FIELDS, id: 'c-02' },
       ]),
     ])
     const model = parseKnowledge(
       '---\nlevel: 3\nknowledge_version: "V_0-1-0"\ntitle: "M"\n---\n\n# NN Goal\n## NN Goal: Alerta\nslug:: alerta\ntopics:: ai\nlanguage:: es\n',
     )
-    const codes = checkProvenance(log, [{ modelId: 'm', model, path: 'kNNowledge/m_NN.md' }]).diagnostics.map((d) => d.code)
+    const codes = checkProvenance(log, [
+      { modelId: 'm', model, path: 'kNNowledge/m_NN.md' },
+    ]).diagnostics.map((d) => d.code)
     expect(codes).not.toContain('EDITED_WITHOUT_RECORD')
     expect(codes).not.toContain('UNIT_WITHOUT_RECORD')
   })
@@ -102,12 +122,18 @@ describe('set_fields in the change log', () => {
 
 describe('set_fields shape', () => {
   const shape = (over: Partial<ChangeItem>) =>
-    setFieldsProblems({ op: 'set_fields', target: 'm@alerta', to: '{"a":"1"}', ...over }).map((p) => p.code)
+    setFieldsProblems({ op: 'set_fields', target: 'm@alerta', to: '{"a":"1"}', ...over }).map(
+      (p) => p.code,
+    )
 
   it('accepts a well-formed payload with a partial from', () => {
     expect(shape({ to: '{"language":"fr","topics":"ai"}', from: '{"language":"es"}' })).toEqual([])
     expect(
-      setFieldsEntries({ op: 'set_fields', to: '{"language":"fr","topics":"ai"}', from: '{"language":"es"}' }),
+      setFieldsEntries({
+        op: 'set_fields',
+        to: '{"language":"fr","topics":"ai"}',
+        from: '{"language":"es"}',
+      }),
     ).toEqual([
       { field: 'language', to: 'fr', from: 'es' },
       { field: 'topics', to: 'ai' },

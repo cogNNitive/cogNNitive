@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  parseKnowledge,
-  validateReferences,
-  validateElementFieldReferences,
-} from '../src/index.js'
+import { parseKnowledge, validateReferences, validateElementFieldReferences } from '../src/index.js'
 import type { Concept } from '../src/types/index.js'
 import { buildElementIndexes, resolveReferenceTarget } from '../src/validator/references.js'
 

@@ -15,7 +15,12 @@ const KINDS: Array<[string, any, string, string]> = [
   ['field', { model: 'm', concept: 'Goals', name: 'owner' }, 'structure', 'knowledge'],
   ['matrix', { model: 'm', name: 'Access' }, 'structure', 'knowledge'],
   ['element', { model: 'm', id: 'slimer', label: 'Slimer' }, 'content', 'knowledge'],
-  ['value', { model: 'm', element: 'slimer', field: 'role', value: 'Trap' }, 'content', 'knowledge'],
+  [
+    'value',
+    { model: 'm', element: 'slimer', field: 'role', value: 'Trap' },
+    'content',
+    'knowledge',
+  ],
   ['source', { model: 'm', path: 'sources/x.md' }, 'content', 'knowledge'],
 ]
 
@@ -77,7 +82,12 @@ describe('Ku', () => {
   })
 
   it('colors a tags value with tagSlot', () => {
-    const d = UI.describeUnit('value', { model: 'm', element: 'e', field: 'tags', value: 'pricing' })
+    const d = UI.describeUnit('value', {
+      model: 'm',
+      element: 'e',
+      field: 'tags',
+      value: 'pricing',
+    })
     expect(d.slot).toBe(UI.tagSlot('pricing'))
   })
 

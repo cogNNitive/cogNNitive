@@ -40,7 +40,10 @@ const writer: ConsoleWriter = async () => ({
   opened: false,
 })
 const run = (id: string, args: Parameters<typeof initKnowledge>[2]) =>
-  initKnowledge(rootDir, id, args, { open: false, regenerate: { writer, syncManifest: async () => ({}) } })
+  initKnowledge(rootDir, id, args, {
+    open: false,
+    regenerate: { writer, syncManifest: async () => ({}) },
+  })
 
 async function stubSpec(name: string, content: string) {
   await writeFile(join(specsDir, `${name}_NN.md`), content, 'utf-8')
@@ -172,11 +175,15 @@ describe('initKnowledge (add_model wrapper)', () => {
   it('escapes quotes and newlines in the title and round-trips', async () => {
     const quotes = await run('QuotesModel', { ...BUSINESS, title: 'The "Real" Deal' })
     expect(quotes.success).toBe(true)
-    expect(parseKnowledge(await readFile(quotes.filePath!, 'utf-8')).frontmatter.title).toBe('The "Real" Deal')
+    expect(parseKnowledge(await readFile(quotes.filePath!, 'utf-8')).frontmatter.title).toBe(
+      'The "Real" Deal',
+    )
 
     const newlines = await run('NewlineModel', { ...BUSINESS, title: 'Line1\nLine2' })
     expect(newlines.success).toBe(true)
-    expect(parseKnowledge(await readFile(newlines.filePath!, 'utf-8')).frontmatter.title).toBe('Line1\nLine2')
+    expect(parseKnowledge(await readFile(newlines.filePath!, 'utf-8')).frontmatter.title).toBe(
+      'Line1\nLine2',
+    )
   })
 
   describe('canonical model id', () => {
@@ -185,18 +192,22 @@ describe('initKnowledge (add_model wrapper)', () => {
       ['Starter', 'Starter_business'],
       ['cognnitive_business', 'cognnitive_business'],
       ['cognnitive_V_0-1-0_business', 'cognnitive_business'],
-    ])('id %s is created as %s: version-free name, slug and no NN_NAME_INVARIANT', async (id, canonical) => {
-      const result = await run(id, BUSINESS)
+    ])(
+      'id %s is created as %s: version-free name, slug and no NN_NAME_INVARIANT',
+      async (id, canonical) => {
+        const result = await run(id, BUSINESS)
 
-      expect(result.success).toBe(true)
-      expect(result.id).toBe(canonical)
-      expect(result.filePath).toBe(join(knowledgeDir, `${canonical}_NN.md`))
-      expect(checkNameInvariant(`${canonical}_NN.md`, 'business')).toBeNull()
-      const fm = parseKnowledge(await readFile(result.filePath!, 'utf-8')).frontmatter as unknown as Record<string, unknown>
-      expect(fm.knowledge_slug).toBe(canonical.toLowerCase().replace(/_/g, '-'))
-      expect(String(fm.knowledge_slug)).not.toMatch(/v-\d+-\d+-\d+/)
-      expect(existsSync(join(knowledgeDir, `${id}_NN.md`))).toBe(id === canonical)
-    })
+        expect(result.success).toBe(true)
+        expect(result.id).toBe(canonical)
+        expect(result.filePath).toBe(join(knowledgeDir, `${canonical}_NN.md`))
+        expect(checkNameInvariant(`${canonical}_NN.md`, 'business')).toBeNull()
+        const fm = parseKnowledge(await readFile(result.filePath!, 'utf-8'))
+          .frontmatter as unknown as Record<string, unknown>
+        expect(fm.knowledge_slug).toBe(canonical.toLowerCase().replace(/_/g, '-'))
+        expect(String(fm.knowledge_slug)).not.toMatch(/v-\d+-\d+-\d+/)
+        expect(existsSync(join(knowledgeDir, `${id}_NN.md`))).toBe(id === canonical)
+      },
+    )
 
     it('an existing canonical model blocks creating it again under the short id', async () => {
       await writeFile(join(knowledgeDir, 'cognnitive_business_NN.md'), '# NN Work', 'utf-8')
@@ -241,7 +252,10 @@ describe('initKnowledge (add_model wrapper)', () => {
   describe('scaffold of the shipped and edge-case bluepriNNts', () => {
     it('omits the placeholder of a reference field with no concrete target', async () => {
       await stubSpec('reftpl_V_0-1-0', REFERENCE_STUB)
-      const result = await run('RefModel', { blueprint_name: 'reftpl_V_0-1-0', blueprint_url: REFERENCE_URL })
+      const result = await run('RefModel', {
+        blueprint_name: 'reftpl_V_0-1-0',
+        blueprint_url: REFERENCE_URL,
+      })
       expect(result.success).toBe(true)
       expect(result.content).toBe(goldenAs('ref', 'refmodel-reftpl', 'RefModel_reftpl'))
       expect(result.content).not.toContain('linkedItem::')
@@ -249,7 +263,10 @@ describe('initKnowledge (add_model wrapper)', () => {
 
     it('scaffolds the real blank bluepriNNt clean (a lone text concept gets a real element marker)', async () => {
       await stubSpec('blank_V_0-2-0', BLANK_SPEC)
-      const result = await run('BlankModel', { blueprint_name: 'blank_V_0-2-0', blueprint_url: BLANK_URL })
+      const result = await run('BlankModel', {
+        blueprint_name: 'blank_V_0-2-0',
+        blueprint_url: BLANK_URL,
+      })
       expect(result.success).toBe(true)
       expect(result.content).toBe(goldenAs('blank', 'blankmodel-blank', 'BlankModel_blank'))
       expect(result.content).toMatch(/##\s+NN\s+Content:\s+.+/)

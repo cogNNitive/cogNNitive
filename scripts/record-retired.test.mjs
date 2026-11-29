@@ -14,7 +14,8 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const RETIRED = /lineage-record|findLineageRecord|sync_lineage|LINEAGE_DRIFT/
 
 const EXCLUDED_DIRS = new Set(['node_modules', 'dist', 'archive', '.git', 'temp', '.verify-logs'])
-const EXCLUDED_FILE = /(\.spec\.ts|\.test\.(ts|js|mjs)|\.generated\.(js|cjs|ts)|\.bundle\.js|_sidecar_NN\.md|domaiNN_console\.html)$/
+const EXCLUDED_FILE =
+  /(\.spec\.ts|\.test\.(ts|js|mjs)|\.generated\.(js|cjs|ts)|\.bundle\.js|_sidecar_NN\.md|domaiNN_console\.html)$/
 
 function* walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -51,5 +52,9 @@ test('the cogNNitive blueprint and its catalog entry are gone', () => {
     fs.readFileSync(path.join(ROOT, 'iNNfo', 'specs', 'bluepriNNts', 'catalog.json'), 'utf8'),
   )
   const names = JSON.stringify(catalog)
-  assert.equal(/cogNNitive\/spec_NN\.md/.test(names), false, 'catalog still references the blueprint')
+  assert.equal(
+    /cogNNitive\/spec_NN\.md/.test(names),
+    false,
+    'catalog still references the blueprint',
+  )
 })

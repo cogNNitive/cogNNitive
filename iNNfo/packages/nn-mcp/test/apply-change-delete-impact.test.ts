@@ -24,7 +24,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       const filePath = String(path)
       const name = filePath.split(/[\\/]/).pop() ?? filePath
       if (injected.unreadable.has(name)) {
-        const err = new Error(`EACCES: permission denied, open '${filePath}'`) as NodeJS.ErrnoException
+        const err = new Error(
+          `EACCES: permission denied, open '${filePath}'`,
+        ) as NodeJS.ErrnoException
         err.code = 'EACCES'
         throw err
       }
@@ -100,7 +102,9 @@ statement:: Depends on [[strategy@vision]]
 
 async function writeChangeset(name: string, changes: ChangeItem[]): Promise<string> {
   // A change's evidence is mandatory; default it for the fixture changes.
-  const withEvidence = changes.map((c) => (c.evidence === undefined ? { ...c, evidence: 'decision' } : c))
+  const withEvidence = changes.map((c) =>
+    c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
+  )
   const doc = {
     frontmatter: {
       spec_version: 'V_0-4-0',
@@ -187,7 +191,9 @@ describe('delete impact covers every discovered candidate', () => {
   it('does not block a change that removes nothing', async () => {
     injected.unreadable.add('hidden_NN.md')
 
-    const rel = await writeChangeset('safe_delete_non_destructive_changes_NN.md', [UPDATE_STATEMENT])
+    const rel = await writeChangeset('safe_delete_non_destructive_changes_NN.md', [
+      UPDATE_STATEMENT,
+    ])
     const res = await applyChange(root, rel)
 
     expect(res.success).toBe(true)

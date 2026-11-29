@@ -31,21 +31,34 @@ export async function initDomain(
   if (!dir || !dir.trim()) return fail('dir', 'INVALID_ARGUMENT', 'init_domain requires dir')
   if (!name || !name.trim()) return fail('name', 'INVALID_ARGUMENT', 'init_domain requires name')
   if (workspaceId !== undefined && !WORKSPACE_ID_RE.test(workspaceId.trim())) {
-    return fail('workspace_id', 'INVALID_ARGUMENT', `workspace_id "${workspaceId}" must use letters, digits, dot, dash or underscore only`)
+    return fail(
+      'workspace_id',
+      'INVALID_ARGUMENT',
+      `workspace_id "${workspaceId}" must use letters, digits, dot, dash or underscore only`,
+    )
   }
 
   const root = resolve(dir)
   const existing = await stat(root).catch(() => null)
   if (existing) {
-    if (!existing.isDirectory()) return fail('dir', 'DOMAIN_DIR_NOT_EMPTY', `"${root}" exists and is not a directory`)
+    if (!existing.isDirectory())
+      return fail('dir', 'DOMAIN_DIR_NOT_EMPTY', `"${root}" exists and is not a directory`)
     if ((await readdir(root)).length > 0) {
-      return fail('dir', 'DOMAIN_DIR_NOT_EMPTY', `"${root}" is not empty; init_domain only creates a domain in an empty directory`)
+      return fail(
+        'dir',
+        'DOMAIN_DIR_NOT_EMPTY',
+        `"${root}" is not empty; init_domain only creates a domain in an empty directory`,
+      )
     }
   }
 
   const plan = planDomainScaffold({ name, workspaceId })
   if (!WORKSPACE_ID_RE.test(plan.workspaceId)) {
-    return fail('workspace_id', 'INVALID_ARGUMENT', `cannot derive a workspace_id from "${name}"; pass workspace_id explicitly`)
+    return fail(
+      'workspace_id',
+      'INVALID_ARGUMENT',
+      `cannot derive a workspace_id from "${name}"; pass workspace_id explicitly`,
+    )
   }
 
   await mkdir(root, { recursive: true })

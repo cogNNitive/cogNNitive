@@ -62,7 +62,14 @@ export interface StrictProvenanceOptions {
  * `remove_model` is here because a removed model has no file to compare: the
  * removed id is a terminal state for the drift check, never a replay target.
  */
-const NON_REPLAY_OPS = new Set(['add_model', 'bump_version', 'comment', 'produce_artifact', 'move_model', 'remove_model'])
+const NON_REPLAY_OPS = new Set([
+  'add_model',
+  'bump_version',
+  'comment',
+  'produce_artifact',
+  'move_model',
+  'remove_model',
+])
 
 const EVIDENCE_CODES = new Set(['EVIDENCE_UNKNOWN', 'EVIDENCE_SOURCE_CHANGED'])
 
@@ -148,8 +155,9 @@ function creationOf(
     const addressedId = canonicalUnitModelId(change.target)
     const recorded = createdIds.get(change.changeset)
     const createdThis =
-      (recorded ? [...recorded].some((id) => chainSet.has(canonicalUnitModelId(id).toLowerCase())) : false) ||
-      chainSet.has(addressedId.toLowerCase())
+      (recorded
+        ? [...recorded].some((id) => chainSet.has(canonicalUnitModelId(id).toLowerCase()))
+        : false) || chainSet.has(addressedId.toLowerCase())
     if (!createdThis) continue
     const aliases = new Set<string>([...chain, addressedId.toLowerCase()])
     return { change, aliases }
@@ -199,7 +207,14 @@ async function replayTo(
   if (change.op === 'extract_instance') {
     const target = parseTargetAddress(String(change.target ?? ''))
     const extractOrder = log.all.indexOf(creation.change)
-    const sourceDoc = await replayTo(rootDir, log, createdIds, target.modelSlug, Math.max(extractOrder, 0), depth + 1)
+    const sourceDoc = await replayTo(
+      rootDir,
+      log,
+      createdIds,
+      target.modelSlug,
+      Math.max(extractOrder, 0),
+      depth + 1,
+    )
     if (!sourceDoc) return null
     const slug = (target.parts[0] ?? '').trim()
     subtree = slug ? subtreeOf(sourceDoc, slug) : null
@@ -209,7 +224,11 @@ async function replayTo(
       slug: segments[segments.length - 1]!,
       ...(change.name ? { name: change.name } : { name: subtree.elements[0]!.node.name }),
     }
-  } else if (typeof change.concept === 'string' && change.concept.trim() !== '' && segments.length > 1) {
+  } else if (
+    typeof change.concept === 'string' &&
+    change.concept.trim() !== '' &&
+    segments.length > 1
+  ) {
     root = {
       concept: change.concept,
       slug: segments[segments.length - 1]!,
@@ -241,13 +260,17 @@ async function replayTo(
   const ops = log.all
     .slice(0, until)
     .filter(
-      (item) => item.applied && !NON_REPLAY_OPS.has(item.op) && creation.aliases.has(modelOfChange(item).toLowerCase()),
+      (item) =>
+        item.applied &&
+        !NON_REPLAY_OPS.has(item.op) &&
+        creation.aliases.has(modelOfChange(item).toLowerCase()),
     )
     .map((item) => {
       const args = mutationArgsForChange(loggedAsChange(item), skeleton, composed.schema)
       if (!args.conceptName) {
         const ident = String(args.elementName ?? '')
-        const fallback = conceptByElement.get(slugifyHeading(ident)) ?? conceptByElement.get(ident.toLowerCase())
+        const fallback =
+          conceptByElement.get(slugifyHeading(ident)) ?? conceptByElement.get(ident.toLowerCase())
         if (fallback) args.conceptName = fallback
       }
       return { op: item.op, args }
@@ -281,7 +304,9 @@ export async function checkDomainProvenance(
     strict: true,
     ...(options.sha256 ? { sha256: options.sha256 } : {}),
   })
-  const diagnostics: ProvenanceDiagnostic[] = fold.diagnostics.filter((d) => EVIDENCE_CODES.has(d.code))
+  const diagnostics: ProvenanceDiagnostic[] = fold.diagnostics.filter((d) =>
+    EVIDENCE_CODES.has(d.code),
+  )
   const createdIds = creationModelsByChangeset(files, parses)
 
   for (const entry of models) {

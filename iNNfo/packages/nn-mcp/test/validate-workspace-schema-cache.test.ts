@@ -154,9 +154,16 @@ describe('validateKnowledge workspace mode (PR5a wiring)', () => {
         checkFreshness: false,
       },
     )
-    const withWorkspace = await validateKnowledge(rootDir, 'startup_01', undefined, undefined, true, {
-      checkFreshness: false,
-    })
+    const withWorkspace = await validateKnowledge(
+      rootDir,
+      'startup_01',
+      undefined,
+      undefined,
+      true,
+      {
+        checkFreshness: false,
+      },
+    )
 
     // Real assertion: the Node-driver traversal actually ran (it would throw
     // on a broken driver implementation instead of resolving).

@@ -3,7 +3,11 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hydrateBlueprint, listBlueprintSkills, listBlueprintProcedures } from '../src/tools/spec.js'
+import {
+  hydrateBlueprint,
+  listBlueprintSkills,
+  listBlueprintProcedures,
+} from '../src/tools/spec.js'
 
 // Issue #611: after a bluepriNNt package was hydrated into a domaiNN,
 // list_blueprint_skills returned [] although the package ships skills/<name>/,
@@ -95,7 +99,10 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
     await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
 
     const { procedures } = await listBlueprintProcedures(rootDir, { blueprint_name: 'fixturebp' })
-    const ids = procedures.filter((p) => p.status === 'selected').map((p) => p.id).sort()
+    const ids = procedures
+      .filter((p) => p.status === 'selected')
+      .map((p) => p.id)
+      .sort()
     expect(ids).toEqual(['create-thing', 'usage'])
   })
 
@@ -117,6 +124,8 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
     await writeFile(join(globalDir, 'fixturebp', 'skills', 'nn-fixture', 'SKILL.md'), 'changed')
     const second = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
     expect(second.targetPath).toBe(first.targetPath)
-    expect(await readFile(join(first.targetPath, 'skills', 'nn-fixture', 'SKILL.md'), 'utf-8')).toBe(SKILL)
+    expect(
+      await readFile(join(first.targetPath, 'skills', 'nn-fixture', 'SKILL.md'), 'utf-8'),
+    ).toBe(SKILL)
   })
 })

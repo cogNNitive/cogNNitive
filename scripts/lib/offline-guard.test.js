@@ -9,35 +9,52 @@
  * guard that failed open would hang or reach the network and fail the test.
  */
 
-const assert = require('node:assert');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const assert = require('node:assert')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 
-const guard = path.join(__dirname, 'offline-guard.js');
-const { isLoopbackHost } = require('./loopback.js');
+const guard = path.join(__dirname, 'offline-guard.js')
+const { isLoopbackHost } = require('./loopback.js')
 
 function runChild(code, { offline = true, preload = true } = {}) {
-  const env = { ...process.env };
-  delete env.NODE_OPTIONS;
-  if (offline) env.NN_OFFLINE = '1';
-  else delete env.NN_OFFLINE;
-  const args = preload ? ['--require', guard, '-e', code] : ['-e', code];
-  const res = spawnSync(process.execPath, args, { env, encoding: 'utf8', timeout: 20000 });
-  assert.strictEqual(res.error, undefined, `child failed to run: ${res.error && res.error.message}`);
-  return res;
+  const env = { ...process.env }
+  delete env.NODE_OPTIONS
+  if (offline) env.NN_OFFLINE = '1'
+  else delete env.NN_OFFLINE
+  const args = preload ? ['--require', guard, '-e', code] : ['-e', code]
+  const res = spawnSync(process.execPath, args, { env, encoding: 'utf8', timeout: 20000 })
+  assert.strictEqual(res.error, undefined, `child failed to run: ${res.error && res.error.message}`)
+  return res
 }
 
 function parse(res) {
-  assert.strictEqual(res.status, 0, `child exited ${res.status}: ${res.stderr}`);
-  return JSON.parse(res.stdout.trim().split('\n').pop());
+  assert.strictEqual(res.status, 0, `child exited ${res.status}: ${res.stderr}`)
+  return JSON.parse(res.stdout.trim().split('\n').pop())
 }
 
 // 0. Loopback classifier.
-for (const host of ['localhost', '127.0.0.1', '127.1.2.3', '::1', '[::1]', '::', '0.0.0.0', 'LOCALHOST', undefined, '']) {
-  assert.strictEqual(isLoopbackHost(host), true, `${host} is loopback`);
+for (const host of [
+  'localhost',
+  '127.0.0.1',
+  '127.1.2.3',
+  '::1',
+  '[::1]',
+  '::',
+  '0.0.0.0',
+  'LOCALHOST',
+  undefined,
+  '',
+]) {
+  assert.strictEqual(isLoopbackHost(host), true, `${host} is loopback`)
 }
-for (const host of ['example.com', '192.0.2.1', '8.8.8.8', 'api.github.com', '127.0.0.1.evil.com']) {
-  assert.strictEqual(isLoopbackHost(host), false, `${host} is not loopback`);
+for (const host of [
+  'example.com',
+  '192.0.2.1',
+  '8.8.8.8',
+  'api.github.com',
+  '127.0.0.1.evil.com',
+]) {
+  assert.strictEqual(isLoopbackHost(host), false, `${host} is not loopback`)
 }
 
 // 1. Non-loopback net/tls/dns/http/fetch are refused before any I/O.
@@ -57,12 +74,12 @@ for (const host of ['example.com', '192.0.2.1', '8.8.8.8', 'api.github.com', '12
       try { await fetch(new URL('https://example.com/')); out.fetchUrl = 'no-throw'; } catch (e) { out.fetchUrl = e.code || e.message; }
       console.log(JSON.stringify(out));
     })();
-  `);
-  const out = parse(res);
+  `)
+  const out = parse(res)
   for (const [k, v] of Object.entries(out)) {
-    assert.strictEqual(v, 'ENN_OFFLINE', `${k} must be refused by the guard, got ${v}`);
+    assert.strictEqual(v, 'ENN_OFFLINE', `${k} must be refused by the guard, got ${v}`)
   }
-  console.log('✔ non-loopback connect/tls/dns/http/fetch are refused');
+  console.log('✔ non-loopback connect/tls/dns/http/fetch are refused')
 }
 
 // 2. Loopback keeps working (net, http, fetch, localhost name).
@@ -80,10 +97,10 @@ for (const host of ['example.com', '192.0.2.1', '8.8.8.8', 'api.github.com', '12
       console.log(JSON.stringify(out));
       server.close();
     });
-  `);
-  const out = parse(res);
-  assert.deepStrictEqual(out, { fetchIp: 'hello', fetchLocalhost: 'hello', http: 'hello' });
-  console.log('✔ loopback traffic stays allowed');
+  `)
+  const out = parse(res)
+  assert.deepStrictEqual(out, { fetchIp: 'hello', fetchLocalhost: 'hello', http: 'hello' })
+  console.log('✔ loopback traffic stays allowed')
 }
 
 // 3. Without NN_OFFLINE=1 the preload installs nothing.
@@ -91,13 +108,13 @@ for (const host of ['example.com', '192.0.2.1', '8.8.8.8', 'api.github.com', '12
   const res = runChild(
     `console.log(JSON.stringify({ patched: Boolean(require('net').Socket.prototype.connect.__nnOfflineGuard) }));`,
     { offline: false },
-  );
-  assert.deepStrictEqual(parse(res), { patched: false });
+  )
+  assert.deepStrictEqual(parse(res), { patched: false })
   const on = runChild(
     `console.log(JSON.stringify({ patched: Boolean(require('net').Socket.prototype.connect.__nnOfflineGuard) }));`,
-  );
-  assert.deepStrictEqual(parse(on), { patched: true });
-  console.log('✔ guard is inert unless NN_OFFLINE=1');
+  )
+  assert.deepStrictEqual(parse(on), { patched: true })
+  console.log('✔ guard is inert unless NN_OFFLINE=1')
 }
 
 // 4. Stubbing fetch afterwards does not disable the socket-level guard.
@@ -107,9 +124,9 @@ for (const host of ['example.com', '192.0.2.1', '8.8.8.8', 'api.github.com', '12
     const net = require('net');
     try { net.connect({ host: '192.0.2.1', port: 80 }); console.log(JSON.stringify({ r: 'no-throw' })); }
     catch (e) { console.log(JSON.stringify({ r: e.code })); }
-  `);
-  assert.deepStrictEqual(parse(res), { r: 'ENN_OFFLINE' });
-  console.log('✔ a fetch stub cannot open the socket layer');
+  `)
+  assert.deepStrictEqual(parse(res), { r: 'ENN_OFFLINE' })
+  console.log('✔ a fetch stub cannot open the socket layer')
 }
 
-console.log('offline-guard tests passed');
+console.log('offline-guard tests passed')

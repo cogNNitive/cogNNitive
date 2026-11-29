@@ -42,7 +42,9 @@ title: Security Tokens
       expect(foundPath).toBe(filePath)
 
       // A file name is a path, never an id (MODEL_ADDRESSED_BY_PATH)
-      await expect(findKnowledgeFile(tempDir, 'Tokens_V_0-1-0_security_NN.md')).rejects.toMatchObject({
+      await expect(
+        findKnowledgeFile(tempDir, 'Tokens_V_0-1-0_security_NN.md'),
+      ).rejects.toMatchObject({
         code: 'MODEL_ADDRESSED_BY_PATH',
       })
 
@@ -91,7 +93,11 @@ title: Subcomponent Template
 ## NN Concept Definition: Sub
 type:: list
 `
-      await writeFile(join(specsDir, 'subcomponent_template_NN.md'), subcomponentTemplateContent, 'utf-8')
+      await writeFile(
+        join(specsDir, 'subcomponent_template_NN.md'),
+        subcomponentTemplateContent,
+        'utf-8',
+      )
 
       const validSubmodelContent = `---
 spec_version: V_1-0-0
@@ -119,7 +125,11 @@ title: Mismatched Subcomponent
 # NN Sub
 ## NN Sub: Child
 `
-      await writeFile(join(modelsDir, 'mismatched_subcomponent_NN.md'), mismatchedSubmodelContent, 'utf-8')
+      await writeFile(
+        join(modelsDir, 'mismatched_subcomponent_NN.md'),
+        mismatchedSubmodelContent,
+        'utf-8',
+      )
     })
 
     it('surfaces a warning diagnostic for dangling submodel reference without failing valid', async () => {

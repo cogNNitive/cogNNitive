@@ -8,8 +8,8 @@
 
 class PublishDecisionError extends Error {
   constructor(message) {
-    super(message);
-    this.name = 'PublishDecisionError';
+    super(message)
+    this.name = 'PublishDecisionError'
   }
 }
 
@@ -32,25 +32,25 @@ class PublishDecisionError extends Error {
 function decidePublish(state) {
   if (state.versionedCdnConflict) {
     throw new PublishDecisionError(
-      'Append-only violation: a versioned CDN file already exists in destination with different bytes.'
-    );
+      'Append-only violation: a versioned CDN file already exists in destination with different bytes.',
+    )
   }
 
-  const stagedManifestMatches = Boolean(state.stagedManifestMatches);
-  const needManifest = !stagedManifestMatches;
+  const stagedManifestMatches = Boolean(state.stagedManifestMatches)
+  const needManifest = !stagedManifestMatches
 
   if (state.tagExists) {
     if (state.tagTreeMatches === false) {
       throw new PublishDecisionError(
-        'Mirror tag already exists in web repository but points to divergent content. Published mirror tags cannot be moved or mutated.'
-      );
+        'Mirror tag already exists in web repository but points to divergent content. Published mirror tags cannot be moved or mutated.',
+      )
     }
     return {
       action: 'SKIP_CONTENT',
       needCommit: false,
       needTag: false,
       needManifest,
-    };
+    }
   }
 
   // Tag does not exist yet
@@ -60,7 +60,7 @@ function decidePublish(state) {
       needCommit: false,
       needTag: true,
       needManifest,
-    };
+    }
   }
 
   return {
@@ -68,10 +68,10 @@ function decidePublish(state) {
     needCommit: true,
     needTag: true,
     needManifest,
-  };
+  }
 }
 
 module.exports = {
   decidePublish,
   PublishDecisionError,
-};
+}

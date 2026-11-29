@@ -3,9 +3,20 @@ import assert from 'node:assert/strict'
 import { bootConsole } from './helpers/console-boot.mjs'
 
 const MODEL = {
-  meta: { title: 'KU Actions', modelId: 'ku-actions', modelVersion: 'V_1-0-0', changesBlueprintVersion: 'V_0-3-0' },
+  meta: {
+    title: 'KU Actions',
+    modelId: 'ku-actions',
+    modelVersion: 'V_1-0-0',
+    changesBlueprintVersion: 'V_0-3-0',
+  },
   elements: [
-    { id: 'slimer', concept: 'Threat', name: 'Slimer', fields: { owner: 'Egon' }, hash: '0123456789abcdef' },
+    {
+      id: 'slimer',
+      concept: 'Threat',
+      name: 'Slimer',
+      fields: { owner: 'Egon' },
+      hash: '0123456789abcdef',
+    },
   ],
   matrices: [],
 }

@@ -91,20 +91,37 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-
 describe('T6 e2e', () => {
   it('dotted slug: propose rejects, nothing written', async () => {
-    const r = await propose([{ op: 'add_element', target: 'strategy@Work', concept: 'Work', name: 'Pipeline Partners', slug: 'pipelinepartners.co' }])
+    const r = await propose([
+      {
+        op: 'add_element',
+        target: 'strategy@Work',
+        concept: 'Work',
+        name: 'Pipeline Partners',
+        slug: 'pipelinepartners.co',
+      },
+    ])
     console.log('PROPOSE', JSON.stringify(r.errors ?? r.success))
     expect(r.success).toBe(false)
     expect(r.errors?.[0].code).toBe('INVALID_ELEMENT_SLUG')
     expect(await files()).toEqual([])
   })
   it('dotted slug: apply of a hand-written changeset rejects, model unchanged', async () => {
-    const ok = await propose([{ op: 'add_element', target: 'strategy@Work', concept: 'Work', name: 'Pipeline Partners', slug: 'pipeline-partners' }])
+    const ok = await propose([
+      {
+        op: 'add_element',
+        target: 'strategy@Work',
+        concept: 'Work',
+        name: 'Pipeline Partners',
+        slug: 'pipeline-partners',
+      },
+    ])
     expect(ok.success).toBe(true)
     const p = join(root, ok.changeset!)
-    const text = (await readFile(p, 'utf-8')).replace('slug:: pipeline-partners', 'slug:: pipelinepartners.co').replace(/^proposal_sha:.*\r?\n/m, '')
+    const text = (await readFile(p, 'utf-8'))
+      .replace('slug:: pipeline-partners', 'slug:: pipelinepartners.co')
+      .replace(/^proposal_sha:.*\r?\n/m, '')
     await writeFile(p, text, 'utf-8')
     const before = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
     const a = await applyChange(root, ok.changeset!)
@@ -115,7 +132,9 @@ describe('T6 e2e', () => {
   })
   it('directory artifact', async () => {
     await mkdir(join(root, 'artifacts', 'bundle'), { recursive: true })
-    const r = await propose([{ op: 'produce_artifact', target: 'artifacts/bundle', evidence: 'decision', author: 'x' }])
+    const r = await propose([
+      { op: 'produce_artifact', target: 'artifacts/bundle', evidence: 'decision', author: 'x' },
+    ])
     console.log('DIR', JSON.stringify(r.errors))
   })
 })

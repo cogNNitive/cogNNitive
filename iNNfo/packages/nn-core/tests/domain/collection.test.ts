@@ -12,7 +12,15 @@ describe('DomainIndex.collection (distributed-collection-resolution; design A8)'
     )
     const compact = buildDomainIndex(
       [
-        model('kNNowledge/x_plain_NN.md', [['Video', 'a'], ['Video', 'b'], ['Video', 'c']], plain),
+        model(
+          'kNNowledge/x_plain_NN.md',
+          [
+            ['Video', 'a'],
+            ['Video', 'b'],
+            ['Video', 'c'],
+          ],
+          plain,
+        ),
       ],
       resolver,
     )
@@ -30,7 +38,10 @@ describe('DomainIndex.collection (distributed-collection-resolution; design A8)'
     const index = buildDomainIndex(
       [
         seriesModel('x'),
-        videoModel('x', 'a', [['Preset', 'warm'], ['Scene', '00-gancho']]),
+        videoModel('x', 'a', [
+          ['Preset', 'warm'],
+          ['Scene', '00-gancho'],
+        ]),
         videoModel('x', 'b', [['Preset', 'cool']]),
       ],
       resolver,
@@ -54,7 +65,10 @@ describe('DomainIndex.collection (distributed-collection-resolution; design A8)'
       ],
       resolver,
     )
-    expect(index.collection('Scene').map((m) => m.address)).toEqual(['x/intro@00-gancho', 'y/intro@00-gancho'])
+    expect(index.collection('Scene').map((m) => m.address)).toEqual([
+      'x/intro@00-gancho',
+      'y/intro@00-gancho',
+    ])
   })
 
   it('keeps a misplaced instance in the collection and flags it', () => {
@@ -75,7 +89,9 @@ describe('DomainIndex.collection (distributed-collection-resolution; design A8)'
       ['X_video@pepper-mapache', 'compact', registry.path],
       ['x/pepper-mapache', 'distributed', instance.path],
     ])
-    expect(members.every((m) => m.flags?.includes('DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL'))).toBe(true)
+    expect(members.every((m) => m.flags?.includes('DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL'))).toBe(
+      true,
+    )
   })
 
   it('matches the concept name case-insensitively and returns nothing for an unknown concept', () => {

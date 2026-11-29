@@ -149,11 +149,17 @@ async function expectRefused(ref: string, code: string): Promise<void> {
 
 describe('a verdict is applied only from a human console changeset', () => {
   it('an agent-authored verdict is refused with GATE_NOT_HUMAN', async () => {
-    await expectRefused(await writeChangeset(verdictDoc({ author_kind: 'agent' })), 'GATE_NOT_HUMAN')
+    await expectRefused(
+      await writeChangeset(verdictDoc({ author_kind: 'agent' })),
+      'GATE_NOT_HUMAN',
+    )
   })
 
   it('an engine-authored verdict is refused with GATE_NOT_HUMAN', async () => {
-    await expectRefused(await writeChangeset(verdictDoc({ author_kind: 'engine' })), 'GATE_NOT_HUMAN')
+    await expectRefused(
+      await writeChangeset(verdictDoc({ author_kind: 'engine' })),
+      'GATE_NOT_HUMAN',
+    )
   })
 
   it('a human changeset from another origin is refused with GATE_NOT_HUMAN', async () => {
@@ -161,11 +167,17 @@ describe('a verdict is applied only from a human console changeset', () => {
   })
 
   it('an empty reviewer is refused with GATE_REVIEWER_REQUIRED', async () => {
-    await expectRefused(await writeChangeset(verdictDoc({ reviewer: '' })), 'GATE_REVIEWER_REQUIRED')
+    await expectRefused(
+      await writeChangeset(verdictDoc({ reviewer: '' })),
+      'GATE_REVIEWER_REQUIRED',
+    )
   })
 
   it('the default pseudonym reviewer is refused with GATE_REVIEWER_REQUIRED', async () => {
-    await expectRefused(await writeChangeset(verdictDoc({ reviewer: 'reviewer' })), 'GATE_REVIEWER_REQUIRED')
+    await expectRefused(
+      await writeChangeset(verdictDoc({ reviewer: 'reviewer' })),
+      'GATE_REVIEWER_REQUIRED',
+    )
   })
 
   it('a mixed agent changeset is refused whole: the content change is not applied', async () => {

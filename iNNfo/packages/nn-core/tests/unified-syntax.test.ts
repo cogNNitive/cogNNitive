@@ -413,7 +413,10 @@ describe('applyMutation on a metaplantilla document', () => {
 
   it('rejects set_marker as an unsupported operation', () => {
     const model = parseKnowledge(miniTemplate)
-    const result = applyMutation(model, 'set_marker' as any, { markerName: 'priority', symbol: '!' })
+    const result = applyMutation(model, 'set_marker' as any, {
+      markerName: 'priority',
+      symbol: '!',
+    })
     expect(result.success).toBe(false)
   })
 

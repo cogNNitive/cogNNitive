@@ -4,16 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const runtimePath = join(
-  here,
-  '..',
-  '..',
-  '..',
-  'specs',
-  'bluepriNNts',
-  'console',
-  'nn-runtime.js',
-)
+const runtimePath = join(here, '..', '..', '..', 'specs', 'bluepriNNts', 'console', 'nn-runtime.js')
 
 // nodeRequire aliases Node's require so the browser-first UMD bundle loads in tests.
 const nodeRequire = createRequire(import.meta.url)
@@ -39,10 +30,7 @@ interface RuntimeCore {
     nodes: Record<string, { el: ElementLike; children: unknown[]; parentId: string | null }>
     roots: Array<{ el: ElementLike }>
   }
-  chainOf: (
-    root: unknown,
-    nodes: Record<string, { el: ElementLike }>,
-  ) => Array<{ el: ElementLike }>
+  chainOf: (root: unknown, nodes: Record<string, { el: ElementLike }>) => Array<{ el: ElementLike }>
   resolveParentId: (node: unknown, nodes: Record<string, unknown>) => string | null
 }
 
@@ -210,7 +198,11 @@ describe('buildTree / chainOf (generic tree + sequence helpers)', () => {
       { id: 'late', concept: 'Work', name: 'Late', fields: { parent: '@root' } },
       { id: 'early', concept: 'Work', name: 'Early', fields: { parent: '@root', next: '@late' } },
     ] as never)
-    expect(core.chainOf(tree.nodes['root'], tree.nodes).map((n) => n.el.id)).toEqual(['root', 'late', 'early'])
+    expect(core.chainOf(tree.nodes['root'], tree.nodes).map((n) => n.el.id)).toEqual([
+      'root',
+      'late',
+      'early',
+    ])
     for (const name of ['deriveStepChain', 'sortChildren', 'nextStep', 'nextSteps', 'firstChild']) {
       expect(core[name]).toBeUndefined()
     }

@@ -6,130 +6,143 @@
  */
 
 function parseScalar(text) {
-  const t = text.trim();
-  if (t === '') return null;
+  const t = text.trim()
+  if (t === '') return null
   if (t.startsWith('[') && t.endsWith(']')) {
-    return t.slice(1, -1).split(',')
-      .map(p => p.trim())
-      .filter(p => p !== '')
-      .map(p => parseScalar(p));
+    return t
+      .slice(1, -1)
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p) => p !== '')
+      .map((p) => parseScalar(p))
   }
-  if (t === 'true') return true;
-  if (t === 'false') return false;
-  if (t === 'null') return null;
+  if (t === 'true') return true
+  if (t === 'false') return false
+  if (t === 'null') return null
   if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
-    return t.slice(1, -1);
+    return t.slice(1, -1)
   }
-  return t;
+  return t
 }
 
 function parseMappingItem(lines, pos, indent) {
-  const line = lines[pos];
-  const match = line.text.match(/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/);
-  if (!match) return [null, null, pos + 1];
-  const key = match[1];
-  const rest = match[2];
-  let next = pos + 1;
-  let value;
+  const line = lines[pos]
+  const match = line.text.match(/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/)
+  if (!match) return [null, null, pos + 1]
+  const key = match[1]
+  const rest = match[2]
+  let next = pos + 1
+  let value
   if (rest === '') {
     if (next < lines.length && lines[next].indent > indent) {
-      [value, next] = parseBlock(lines, next, lines[next].indent);
+      ;[value, next] = parseBlock(lines, next, lines[next].indent)
     } else {
-      value = null;
+      value = null
     }
   } else {
-    value = parseScalar(rest);
+    value = parseScalar(rest)
   }
-  return [key, value, next];
+  return [key, value, next]
 }
 
 function parseSequence(lines, pos, indent) {
-  const arr = [];
+  const arr = []
   while (pos < lines.length && lines[pos].indent === indent && lines[pos].text.startsWith('- ')) {
-    const rest = lines[pos].text.slice(2).trim();
-    let next = pos + 1;
-    let item;
+    const rest = lines[pos].text.slice(2).trim()
+    let next = pos + 1
+    let item
     if (rest === '') {
       if (next < lines.length && lines[next].indent > indent) {
-        [item, next] = parseBlock(lines, next, lines[next].indent);
+        ;[item, next] = parseBlock(lines, next, lines[next].indent)
       } else {
-        item = null;
+        item = null
       }
     } else {
-      const mapMatch = rest.match(/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/);
+      const mapMatch = rest.match(/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/)
       if (mapMatch) {
-        item = {};
-        const key = mapMatch[1];
-        const value = mapMatch[2];
+        item = {}
+        const key = mapMatch[1]
+        const value = mapMatch[2]
         if (value === '') {
           if (next < lines.length && lines[next].indent > indent) {
-            [item[key], next] = parseBlock(lines, next, lines[next].indent);
+            ;[item[key], next] = parseBlock(lines, next, lines[next].indent)
           } else {
-            item[key] = null;
+            item[key] = null
           }
         } else {
-          item[key] = parseScalar(value);
+          item[key] = parseScalar(value)
         }
         if (next < lines.length && lines[next].indent > indent) {
-          const itemIndent = lines[next].indent;
-          while (next < lines.length && lines[next].indent === itemIndent && !lines[next].text.startsWith('- ')) {
-            const [k, v, after] = parseMappingItem(lines, next, itemIndent);
-            if (k === null) break;
-            item[k] = v;
-            next = after;
+          const itemIndent = lines[next].indent
+          while (
+            next < lines.length &&
+            lines[next].indent === itemIndent &&
+            !lines[next].text.startsWith('- ')
+          ) {
+            const [k, v, after] = parseMappingItem(lines, next, itemIndent)
+            if (k === null) break
+            item[k] = v
+            next = after
           }
         }
       } else {
-        item = parseScalar(rest);
+        item = parseScalar(rest)
       }
     }
-    arr.push(item);
-    pos = next;
+    arr.push(item)
+    pos = next
   }
-  return [arr, pos];
+  return [arr, pos]
 }
 
 function parseBlock(lines, pos, indent) {
-  if (pos >= lines.length) return [{}, pos];
+  if (pos >= lines.length) return [{}, pos]
   if (lines[pos].text.startsWith('- ')) {
-    return parseSequence(lines, pos, indent);
+    return parseSequence(lines, pos, indent)
   }
-  const obj = {};
+  const obj = {}
   while (pos < lines.length && lines[pos].indent === indent && !lines[pos].text.startsWith('- ')) {
-    const [key, value, next] = parseMappingItem(lines, pos, indent);
-    if (key === null) break;
-    obj[key] = value;
-    pos = next;
+    const [key, value, next] = parseMappingItem(lines, pos, indent)
+    if (key === null) break
+    obj[key] = value
+    pos = next
   }
-  return [obj, pos];
+  return [obj, pos]
 }
 
 function parseFocusedYaml(text) {
-  const lines = text.split(/\r?\n/)
+  const lines = text
+    .split(/\r?\n/)
     .map((raw) => ({ indent: raw.match(/^[ \t]*/)[0].length, text: raw.trim() }))
-    .filter(l => l.text !== '' && !l.text.startsWith('#'));
-  const result = {};
-  let pos = 0;
+    .filter((l) => l.text !== '' && !l.text.startsWith('#'))
+  const result = {}
+  let pos = 0
   while (pos < lines.length) {
-    const [key, value, next] = parseMappingItem(lines, pos, 0);
-    if (key === null) { pos++; continue; }
-    result[key] = value;
-    pos = next;
+    const [key, value, next] = parseMappingItem(lines, pos, 0)
+    if (key === null) {
+      pos++
+      continue
+    }
+    result[key] = value
+    pos = next
   }
-  return result;
+  return result
 }
 
 function parseFrontmatter(text) {
-  const lines = text.split(/\r?\n/);
-  const open = lines.findIndex(l => l.trim() === '---');
-  let close = -1;
+  const lines = text.split(/\r?\n/)
+  const open = lines.findIndex((l) => l.trim() === '---')
+  let close = -1
   for (let i = open + 1; i < lines.length; i++) {
-    if (lines[i].trim() === '---') { close = i; break; }
+    if (lines[i].trim() === '---') {
+      close = i
+      break
+    }
   }
   if (open === -1 || close === -1) {
-    throw new Error('no YAML frontmatter (--- delimiters) found');
+    throw new Error('no YAML frontmatter (--- delimiters) found')
   }
-  return lines.slice(open + 1, close).join('\n');
+  return lines.slice(open + 1, close).join('\n')
 }
 
 module.exports = {
@@ -139,4 +152,4 @@ module.exports = {
   parseBlock,
   parseFocusedYaml,
   parseFrontmatter,
-};
+}

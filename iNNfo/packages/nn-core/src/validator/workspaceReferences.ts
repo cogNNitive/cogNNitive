@@ -3,7 +3,11 @@ import type { RecursiveParseResult } from '../recursiveParser/types.js'
 import type { WorkspaceIndex } from '../recursiveParser/workspaceIndex.js'
 import type { ReferenceDiagnostic } from './references.js'
 import { isAddressError, parseAddress } from '../address/index.js'
-import { buildDomainIndex, type DomainIndex, type StorageDeclarationsResolver } from '../domain/index.js'
+import {
+  buildDomainIndex,
+  type DomainIndex,
+  type StorageDeclarationsResolver,
+} from '../domain/index.js'
 import { normalizePathKey } from '../recursiveParser/paths.js'
 import { slugify } from '../parser/slug.js'
 import { matchesTargetBlueprint } from './blueprintMatching.js'
@@ -63,7 +67,10 @@ export function isCommaJoinedMultivalue(value: string): boolean {
 const posixPath = (path: string): string => path.replace(/\\/g, '/').replace(/^\.\//, '')
 
 /** Walks `parentId` up from `node` until a `kind === 'root'` node is found. */
-function findRootAncestor(result: RecursiveParseResult, node: KnowledgeNode): KnowledgeNode | undefined {
+function findRootAncestor(
+  result: RecursiveParseResult,
+  node: KnowledgeNode,
+): KnowledgeNode | undefined {
   const seen = new Set<string>()
   let current: KnowledgeNode | undefined = node
   while (current && current.kind !== 'root') {
@@ -87,13 +94,15 @@ export function domainIndexOfResult(
     .filter((n) => n.kind === 'root' && n.source?.path)
     .map((root) => {
       const frontmatter: Record<string, unknown> = {}
-      for (const [key, fieldValue] of Object.entries(root.fields)) frontmatter[key] = fieldValue.value
+      for (const [key, fieldValue] of Object.entries(root.fields))
+        frontmatter[key] = fieldValue.value
       const elements: Array<{ concept: string; slug: string }> = []
       const stack = [...root.childIds]
       while (stack.length > 0) {
         const node = result.nodes[stack.pop()!]
         if (!node || node.kind === 'root') continue
-        if (node.kind === 'element') elements.push({ concept: node.type, slug: node.slug ?? slugify(node.name) })
+        if (node.kind === 'element')
+          elements.push({ concept: node.type, slug: node.slug ?? slugify(node.name) })
         stack.push(...(node.childIds ?? []))
       }
       return { path: posixPath(root.source.path), frontmatter, elements }
@@ -157,7 +166,12 @@ function tokensOf(raw: unknown): string[] {
 }
 
 /** Builds the `elements.<Concept>.<Element>.fields.<field>` diagnostic path, prefixed by the referring model's file path so a workspace-scope diagnostic is attributable to a file. */
-function diagnosticPath(root: KnowledgeNode, concept: string, element: KnowledgeNode, fieldDef: ConceptField): string {
+function diagnosticPath(
+  root: KnowledgeNode,
+  concept: string,
+  element: KnowledgeNode,
+  fieldDef: ConceptField,
+): string {
   return `${root.source.path}#elements.${concept}.${element.name}.fields.${fieldDef.name}`
 }
 
@@ -210,7 +224,10 @@ function checkMirrorToken(
     code: w.code,
     meta: { field: fieldDef.name },
   }))
-  if (fieldDef.target_blueprint && !matchesTargetBlueprint(fieldDef.target_blueprint, { name: resolved.model.blueprint.name })) {
+  if (
+    fieldDef.target_blueprint &&
+    !matchesTargetBlueprint(fieldDef.target_blueprint, { name: resolved.model.blueprint.name })
+  ) {
     diagnostics.push({
       path,
       message: `REF_BLUEPRINT_MISMATCH: ${token} - field "${fieldDef.name}" expects bluepriNNt "${fieldDef.target_blueprint}", but the mirrored model uses "${resolved.model.blueprint.name}"; point it at a model of that bluepriNNt`,
@@ -252,7 +269,8 @@ function checkToken(
         message: `${parsed.code}: field "${fieldDef.name}" value "${token}" - ${parsed.message}`,
         severity: 'error',
         code: parsed.code,
-        promptHint: 'Write the target as an address: `<hierarchical-id>@<slug>` (or `@<slug>` inside the same model).',
+        promptHint:
+          'Write the target as an address: `<hierarchical-id>@<slug>` (or `@<slug>` inside the same model).',
         meta: { field: fieldDef.name },
       },
     ]
@@ -272,12 +290,19 @@ function checkToken(
   if (parsed.model === null) return [] // relative `@slug`: the per-file validator resolves it
 
   const from = domain.byPath(posixPath(root.source.path))?.id
-  const resolved = domain.resolve(parsed, from, fieldDef.target_concepts ? { concepts: fieldDef.target_concepts } : undefined)
+  const resolved = domain.resolve(
+    parsed,
+    from,
+    fieldDef.target_concepts ? { concepts: fieldDef.target_concepts } : undefined,
+  )
   if (!resolved.ok) {
     const where = `${root.source.path} (${concept} "${element.name}", field "${fieldDef.name}")`
     // A stale address after a recorded move names the old id AND its recorded
     // successor (design A11), so the fix is unambiguous and never guessed.
-    const moved = parsed.model !== null && resolved.problem.code === 'REF_MODEL_NOT_FOUND' ? successor?.(parsed.model) : undefined
+    const moved =
+      parsed.model !== null && resolved.problem.code === 'REF_MODEL_NOT_FOUND'
+        ? successor?.(parsed.model)
+        : undefined
     // A removed model has no successor: the tombstone is the changeset that recorded
     // its removal, so the fix is to retarget or drop the reference deliberately.
     const removed =
@@ -393,7 +418,8 @@ export function validateWorkspaceReferences(
   for (const value of iterateTypedFieldValues(result, index)) {
     const scalars = Array.isArray(value.raw) ? value.raw.map(String) : [String(value.raw)]
     if (scalars.some(isCommaJoinedMultivalue)) continue // reported once as MULTIVALUE_SYNTAX
-    for (const token of tokensOf(value.raw)) diagnostics.push(...checkToken(token, value, index, domain, successor, mirrors, removal))
+    for (const token of tokensOf(value.raw))
+      diagnostics.push(...checkToken(token, value, index, domain, successor, mirrors, removal))
   }
   return diagnostics
 }

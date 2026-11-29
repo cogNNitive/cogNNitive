@@ -24,10 +24,9 @@ export function latestOfFamily(members: FamilyMember[]): FamilyMember | undefine
  * a sidecar counts as a citation of its subject. `_NN` documents (the lineage
  * record included) are not family members and are never proposed.
  */
-export function planGc(i: {
-  families: FamilyMember[][]
-  citedPaths: ReadonlySet<string>
-}): { candidates: string[] } {
+export function planGc(i: { families: FamilyMember[][]; citedPaths: ReadonlySet<string> }): {
+  candidates: string[]
+} {
   const cited = new Set<string>()
   for (const p of i.citedPaths) {
     cited.add(p)

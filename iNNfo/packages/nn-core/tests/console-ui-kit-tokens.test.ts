@@ -99,7 +99,9 @@ describe('console ui-kit tokens', () => {
 
   describe('nn:theme-change message handler', () => {
     it('always pins light theme on nn:theme-change messages', () => {
-      const kitEvent = new MessageEvent('message', { data: { type: 'nn:theme-change', theme: 'dark' } })
+      const kitEvent = new MessageEvent('message', {
+        data: { type: 'nn:theme-change', theme: 'dark' },
+      })
       globalThis.dispatchEvent(kitEvent)
       expect(document.documentElement.getAttribute('data-theme')).toBe('light')
       expect(document.documentElement.classList.contains('dark')).toBe(false)

@@ -8,19 +8,19 @@
  * {@link TAIL_LINES} lines of its log plus the log path.
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawn, spawnSync } = require('node:child_process')
 
-const TAIL_LINES = 60;
+const TAIL_LINES = 60
 
 /** Default per-step wall-clock cap; override with NN_VERIFY_STEP_TIMEOUT_MS. */
-const DEFAULT_STEP_TIMEOUT_MS = 10 * 60 * 1000;
+const DEFAULT_STEP_TIMEOUT_MS = 10 * 60 * 1000
 
 /** @returns {number} the per-step timeout in milliseconds. */
 function stepTimeoutMs() {
-  const raw = Number(process.env.NN_VERIFY_STEP_TIMEOUT_MS);
-  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_STEP_TIMEOUT_MS;
+  const raw = Number(process.env.NN_VERIFY_STEP_TIMEOUT_MS)
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_STEP_TIMEOUT_MS
 }
 
 /**
@@ -29,8 +29,8 @@ function stepTimeoutMs() {
  * @returns {string} the last `count` lines of `text`, without a trailing newline.
  */
 function tailLines(text, count) {
-  const lines = text.replace(/\r?\n$/, '').split(/\r?\n/);
-  return lines.slice(-count).join('\n');
+  const lines = text.replace(/\r?\n$/, '').split(/\r?\n/)
+  return lines.slice(-count).join('\n')
 }
 
 /**
@@ -53,46 +53,58 @@ function tailLines(text, count) {
  * @returns {{ id: string, desc: string, ok: boolean, status: number|null, durationMs: number, logPath: string|null }}
  */
 function runStep(step, options) {
-  const write = options.write || ((line) => console.log(line));
-  const spawnOptions = { cwd: options.cwd, env: options.env, shell: false, timeout: stepTimeoutMs() };
-  const started = Date.now();
+  const write = options.write || ((line) => console.log(line))
+  const spawnOptions = {
+    cwd: options.cwd,
+    env: options.env,
+    shell: false,
+    timeout: stepTimeoutMs(),
+  }
+  const started = Date.now()
 
   if (options.verbose) {
     write(`
-▶ ${step.desc}`);
-    let status;
+▶ ${step.desc}`)
+    let status
     if (step.run) {
-      const res = safeRun(step.run);
-      process.stdout.write(res.output);
-      status = res.ok ? 0 : 1;
+      const res = safeRun(step.run)
+      process.stdout.write(res.output)
+      status = res.ok ? 0 : 1
     } else {
-      const res = spawnSync(step.cmd, step.args || [], { ...spawnOptions, stdio: 'inherit' });
-      status = res.status === null ? 1 : res.status;
-      if (res.error) write(`  spawn error: ${res.error.message}`);
+      const res = spawnSync(step.cmd, step.args || [], { ...spawnOptions, stdio: 'inherit' })
+      status = res.status === null ? 1 : res.status
+      if (res.error) write(`  spawn error: ${res.error.message}`)
     }
-    return { id: step.id, desc: step.desc, ok: status === 0, status, durationMs: Date.now() - started, logPath: null };
+    return {
+      id: step.id,
+      desc: step.desc,
+      ok: status === 0,
+      status,
+      durationMs: Date.now() - started,
+      logPath: null,
+    }
   }
 
-  fs.mkdirSync(options.logDir, { recursive: true });
-  const logPath = path.join(options.logDir, `${step.id}.log`);
-  let status;
-  let spawnError = null;
+  fs.mkdirSync(options.logDir, { recursive: true })
+  const logPath = path.join(options.logDir, `${step.id}.log`)
+  let status
+  let spawnError = null
   if (step.run) {
-    const res = safeRun(step.run);
-    fs.writeFileSync(logPath, res.output);
-    status = res.ok ? 0 : 1;
+    const res = safeRun(step.run)
+    fs.writeFileSync(logPath, res.output)
+    status = res.ok ? 0 : 1
   } else {
-    const fd = fs.openSync(logPath, 'w');
-    let res;
+    const fd = fs.openSync(logPath, 'w')
+    let res
     try {
-      res = spawnSync(step.cmd, step.args || [], { ...spawnOptions, stdio: ['ignore', fd, fd] });
+      res = spawnSync(step.cmd, step.args || [], { ...spawnOptions, stdio: ['ignore', fd, fd] })
     } finally {
-      fs.closeSync(fd);
+      fs.closeSync(fd)
     }
-    status = res.status === null ? 1 : res.status;
-    spawnError = res.error || null;
+    status = res.status === null ? 1 : res.status
+    spawnError = res.error || null
   }
-  return report(step, options, { logPath, status, spawnError, started });
+  return report(step, options, { logPath, status, spawnError, started })
 }
 
 /**
@@ -100,21 +112,21 @@ function runStep(step, options) {
  * synchronous burst, so concurrent steps never interleave their output.
  */
 function report(step, options, { logPath, status, spawnError, started }) {
-  const write = options.write || ((line) => console.log(line));
-  const durationMs = Date.now() - started;
-  const seconds = (durationMs / 1000).toFixed(1);
+  const write = options.write || ((line) => console.log(line))
+  const durationMs = Date.now() - started
+  const seconds = (durationMs / 1000).toFixed(1)
 
   if (status === 0) {
-    write(`✔ ${step.desc} (${seconds}s)`);
+    write(`✔ ${step.desc} (${seconds}s)`)
   } else {
-    write(`✖ ${step.desc} → ${logPath}`);
-    if (spawnError) write(`  spawn error: ${spawnError.message}`);
-    const tail = tailLines(fs.readFileSync(logPath, 'utf8'), TAIL_LINES);
-    if (options.ci) write(`::group::${step.desc} (last ${TAIL_LINES} lines)`);
-    write(tail);
-    if (options.ci) write('::endgroup::');
+    write(`✖ ${step.desc} → ${logPath}`)
+    if (spawnError) write(`  spawn error: ${spawnError.message}`)
+    const tail = tailLines(fs.readFileSync(logPath, 'utf8'), TAIL_LINES)
+    if (options.ci) write(`::group::${step.desc} (last ${TAIL_LINES} lines)`)
+    write(tail)
+    if (options.ci) write('::endgroup::')
   }
-  return { id: step.id, desc: step.desc, ok: status === 0, status, durationMs, logPath };
+  return { id: step.id, desc: step.desc, ok: status === 0, status, durationMs, logPath }
 }
 
 /**
@@ -126,31 +138,34 @@ function report(step, options, { logPath, status, spawnError, started }) {
  * @returns {Promise<ReturnType<typeof runStep>>}
  */
 function runStepAsync(step, options) {
-  if (step.run || options.verbose) return Promise.resolve(runStep(step, options));
-  fs.mkdirSync(options.logDir, { recursive: true });
-  const logPath = path.join(options.logDir, `${step.id}.log`);
-  const started = Date.now();
-  const fd = fs.openSync(logPath, 'w');
+  if (step.run || options.verbose) return Promise.resolve(runStep(step, options))
+  fs.mkdirSync(options.logDir, { recursive: true })
+  const logPath = path.join(options.logDir, `${step.id}.log`)
+  const started = Date.now()
+  const fd = fs.openSync(logPath, 'w')
   return new Promise((resolve) => {
-    let settled = false;
+    let settled = false
     const finish = (status, spawnError) => {
-      if (settled) return;
-      settled = true;
-      fs.closeSync(fd);
-      resolve(report(step, options, { logPath, status, spawnError, started }));
-    };
+      if (settled) return
+      settled = true
+      fs.closeSync(fd)
+      resolve(report(step, options, { logPath, status, spawnError, started }))
+    }
     const child = spawn(step.cmd, step.args || [], {
       cwd: options.cwd,
       env: options.env,
       shell: false,
       stdio: ['ignore', fd, fd],
       timeout: stepTimeoutMs(),
-    });
-    child.on('error', (err) => finish(1, err));
+    })
+    child.on('error', (err) => finish(1, err))
     child.on('close', (code, signal) => {
-      finish(code === null ? 1 : code, signal ? new Error(`terminated by ${signal} (timeout ${stepTimeoutMs()}ms?)`) : null);
-    });
-  });
+      finish(
+        code === null ? 1 : code,
+        signal ? new Error(`terminated by ${signal} (timeout ${stepTimeoutMs()}ms?)`) : null,
+      )
+    })
+  })
 }
 
 /**
@@ -160,12 +175,15 @@ function runStepAsync(step, options) {
  */
 function safeRun(fn) {
   try {
-    const res = fn();
-    return { ok: res.ok === true, output: res.output || '' };
+    const res = fn()
+    return { ok: res.ok === true, output: res.output || '' }
   } catch (err) {
-    return { ok: false, output: `${err && err.stack ? err.stack : err}
-` };
+    return {
+      ok: false,
+      output: `${err && err.stack ? err.stack : err}
+`,
+    }
   }
 }
 
-module.exports = { runStep, runStepAsync, tailLines, TAIL_LINES };
+module.exports = { runStep, runStepAsync, tailLines, TAIL_LINES }

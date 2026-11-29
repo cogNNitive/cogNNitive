@@ -18,7 +18,10 @@ const L2 = (...defs: Array<[string, string]>) =>
     '---',
     '',
     '# NN Concept Definition',
-    ...defs.map(([name, body]) => `\n## NN Concept Definition: ${name}\nslug:: ${name.toLowerCase()}\ntype:: list\n${body}`),
+    ...defs.map(
+      ([name, body]) =>
+        `\n## NN Concept Definition: ${name}\nslug:: ${name.toLowerCase()}\ntype:: list\n${body}`,
+    ),
   ].join('\n')
 
 const scope = (id: string, value?: string, isolate = false): ScopeNode => ({
@@ -41,12 +44,18 @@ describe('write_policy declaration', () => {
   it('keeps an unknown value and reports it when the schema composes', () => {
     expect(readWritePolicy({ write_policy: 'sometimes' })).toEqual({ unknown: 'sometimes' })
     const composed = resolveBlueprintSchema(L2(['Log', 'write_policy:: sometimes']))
-    expect(composed.errors.map((e) => (e as { code?: string }).code)).toContain('WRITE_POLICY_UNKNOWN')
+    expect(composed.errors.map((e) => (e as { code?: string }).code)).toContain(
+      'WRITE_POLICY_UNKNOWN',
+    )
   })
 
   it('reports nothing for known values', () => {
     const concepts = extractBlueprintSchemaFromContent(
-      L2(['A', 'write_policy:: mutable'], ['B', 'write_policy:: append-only'], ['C', 'write_policy:: read-only']),
+      L2(
+        ['A', 'write_policy:: mutable'],
+        ['B', 'write_policy:: append-only'],
+        ['C', 'write_policy:: read-only'],
+      ),
     ).concepts
     expect(validateWritePolicy(concepts)).toEqual([])
   })
@@ -67,8 +76,12 @@ describe('write_policy cascade', () => {
   })
 
   it('lets the concept override the bluepriNNt default, in either direction', () => {
-    expect(resolveWritePolicy({ blueprint: 'append-only', concept: { policy: 'mutable' } }).policy).toBe('mutable')
-    expect(resolveWritePolicy({ blueprint: 'mutable', concept: { policy: 'read-only' } }).policy).toBe('read-only')
+    expect(
+      resolveWritePolicy({ blueprint: 'append-only', concept: { policy: 'mutable' } }).policy,
+    ).toBe('mutable')
+    expect(
+      resolveWritePolicy({ blueprint: 'mutable', concept: { policy: 'read-only' } }).policy,
+    ).toBe('read-only')
   })
 
   it('lets the domaiNN and its scopes tighten the policy', () => {
@@ -81,7 +94,10 @@ describe('write_policy cascade', () => {
   })
 
   it('never lets the domaiNN loosen the policy', () => {
-    const r = resolveWritePolicy({ concept: { policy: 'append-only' }, scopes: [scope('', 'mutable')] })
+    const r = resolveWritePolicy({
+      concept: { policy: 'append-only' },
+      scopes: [scope('', 'mutable')],
+    })
     expect(r.policy).toBe('append-only')
   })
 
@@ -102,9 +118,10 @@ describe('write_policy cascade', () => {
   })
 
   it('ignores scopes that do not declare it', () => {
-    expect(resolveWritePolicy({ concept: { policy: 'append-only' }, scopes: [scope(''), scope('x')] }).policy).toBe(
-      'append-only',
-    )
+    expect(
+      resolveWritePolicy({ concept: { policy: 'append-only' }, scopes: [scope(''), scope('x')] })
+        .policy,
+    ).toBe('append-only')
   })
 })
 

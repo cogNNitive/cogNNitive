@@ -89,7 +89,13 @@ describe('timeline view asset', () => {
     expect(code).toContain('renderTimelineGrid')
     expect(code).not.toContain('nn-console.bundle.js')
     expect(code).not.toMatch(/^\s*(import|export)\b/m)
-    for (const marker of ['const MODEL_DATA', 'const FORMULAS', 'const DEPS', 'const SERIES', 'new uPlot']) {
+    for (const marker of [
+      'const MODEL_DATA',
+      'const FORMULAS',
+      'const DEPS',
+      'const SERIES',
+      'new uPlot',
+    ]) {
       expect(code).not.toContain(marker)
     }
   })

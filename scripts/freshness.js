@@ -12,55 +12,61 @@
  * Zero dependencies, local git only, no `api.github.com` call.
  */
 
-const path = require('path');
-const { execFileSync } = require('child_process');
-const { saveJsonAtomic } = require('./lib/atomic-fs.js');
-const { compareSemver } = require('./lib/semver.js');
+const path = require('path')
+const { execFileSync } = require('child_process')
+const { saveJsonAtomic } = require('./lib/atomic-fs.js')
+const { compareSemver } = require('./lib/semver.js')
 
 const SUBSYSTEM_PATHS = {
   skills: ['skills/'],
   blueprints: ['iNNfo/specs/bluepriNNts/'],
   templates: ['iNNfo/specs/bluepriNNts/'],
   'nn-mcp': ['iNNfo/packages/nn-mcp/'],
-  'nn-console': ['iNNfo/specs/bluepriNNts/console/', 'scripts/export-console.mjs', 'scripts/console-views.mjs'],
-};
+  'nn-console': [
+    'iNNfo/specs/bluepriNNts/console/',
+    'scripts/export-console.mjs',
+    'scripts/console-views.mjs',
+  ],
+}
 
 function findNewestTag(key, runGit) {
-  const patterns = key === 'blueprints' || key === 'templates'
-    ? ['blueprints-v*', 'templates-v*']
-    : [`${key}-v*`];
+  const patterns =
+    key === 'blueprints' || key === 'templates' ? ['blueprints-v*', 'templates-v*'] : [`${key}-v*`]
 
-  const allTags = [];
+  const allTags = []
   for (const pat of patterns) {
     try {
-      const out = runGit(['tag', '-l', pat]);
+      const out = runGit(['tag', '-l', pat])
       if (out) {
-        const lines = out.split('\n').map((l) => l.trim()).filter(Boolean);
-        allTags.push(...lines);
+        const lines = out
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+        allTags.push(...lines)
       }
     } catch {
       // ignore
     }
   }
 
-  const valid = [];
+  const valid = []
   for (const tag of allTags) {
-    const m = tag.match(/^(?:skills|blueprints|templates|nn-mcp|nn-console)-v(\d+\.\d+\.\d+)$/);
+    const m = tag.match(/^(?:skills|blueprints|templates|nn-mcp|nn-console)-v(\d+\.\d+\.\d+)$/)
     if (m) {
-      valid.push({ tag, version: m[1] });
+      valid.push({ tag, version: m[1] })
     }
   }
 
-  if (valid.length === 0) return null;
-  valid.sort((a, b) => compareSemver(a.version, b.version));
-  return valid[valid.length - 1].tag;
+  if (valid.length === 0) return null
+  valid.sort((a, b) => compareSemver(a.version, b.version))
+  return valid[valid.length - 1].tag
 }
 
 function computeFreshness({ runGit, head }) {
-  const subsystems = {};
+  const subsystems = {}
   for (const key of Object.keys(SUBSYSTEM_PATHS)) {
-    const paths = SUBSYSTEM_PATHS[key];
-    const tag = findNewestTag(key, runGit);
+    const paths = SUBSYSTEM_PATHS[key]
+    const tag = findNewestTag(key, runGit)
 
     if (!tag) {
       subsystems[key] = {
@@ -68,74 +74,74 @@ function computeFreshness({ runGit, head }) {
         pinnedTag: null,
         commitsSincePin: null,
         unresolved: 'no tag found for this subsystem in local git',
-      };
-      continue;
+      }
+      continue
     }
 
     try {
-      runGit(['rev-parse', `${tag}^{commit}`]);
+      runGit(['rev-parse', `${tag}^{commit}`])
     } catch (_err) {
       subsystems[key] = {
         subsystem: key,
         pinnedTag: tag,
         commitsSincePin: null,
         unresolved: 'pinned tag does not resolve in this checkout',
-      };
-      continue;
+      }
+      continue
     }
 
     try {
-      const pinnedTagDate = runGit(['log', '-1', '--format=%cI', tag]).trim();
-      const countOut = runGit(['rev-list', '--count', `${tag}..${head}`, '--', ...paths]).trim();
-      const filesOut = runGit(['diff', '--name-only', `${tag}..${head}`, '--', ...paths]).trim();
+      const pinnedTagDate = runGit(['log', '-1', '--format=%cI', tag]).trim()
+      const countOut = runGit(['rev-list', '--count', `${tag}..${head}`, '--', ...paths]).trim()
+      const filesOut = runGit(['diff', '--name-only', `${tag}..${head}`, '--', ...paths]).trim()
       subsystems[key] = {
         subsystem: key,
         pinnedTag: tag,
         pinnedTagDate,
         commitsSincePin: Number.parseInt(countOut, 10),
         filesTouched: filesOut === '' ? [] : filesOut.split('\n').filter(Boolean),
-      };
+      }
     } catch (err) {
       subsystems[key] = {
         subsystem: key,
         pinnedTag: tag,
         commitsSincePin: null,
         unresolved: `git command failed: ${err.message}`,
-      };
+      }
     }
   }
 
-  return subsystems;
+  return subsystems
 }
 
 function realRunGit(repoRoot) {
-  return (args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf-8' });
+  return (args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf-8' })
 }
 
 function main() {
-  const repoRoot = path.join(__dirname, '..');
-  const runGit = realRunGit(repoRoot);
-  const head = runGit(['rev-parse', 'HEAD']).trim();
+  const repoRoot = path.join(__dirname, '..')
+  const runGit = realRunGit(repoRoot)
+  const head = runGit(['rev-parse', 'HEAD']).trim()
 
-  const subsystems = computeFreshness({ runGit, head });
+  const subsystems = computeFreshness({ runGit, head })
   const output = {
     generatedAt: new Date().toISOString(),
     head,
     subsystems,
-  };
-
-  const outPath = path.join(repoRoot, 'docs', 'use', 'freshness.json');
-  try {
-    saveJsonAtomic(outPath, output);
-  } catch (err) {
-    console.error(`FAIL: could not write docs/use/freshness.json: ${err.code || err.message}`);
-    process.exit(1);
   }
-  console.log(`freshness.json written: ${outPath}`);
+
+  const outPath = path.join(repoRoot, 'docs', 'use', 'freshness.json')
+  try {
+    saveJsonAtomic(outPath, output)
+  } catch (err) {
+    console.error(`FAIL: could not write docs/use/freshness.json: ${err.code || err.message}`)
+    process.exit(1)
+  }
+  console.log(`freshness.json written: ${outPath}`)
 }
 
-module.exports = { computeFreshness, SUBSYSTEM_PATHS, findNewestTag };
+module.exports = { computeFreshness, SUBSYSTEM_PATHS, findNewestTag }
 
 if (require.main === module) {
-  main();
+  main()
 }

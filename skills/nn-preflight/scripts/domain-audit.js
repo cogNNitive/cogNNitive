@@ -21,28 +21,32 @@
  * nn-core's `compareVersions`.
  */
 
-const fs = require('fs');
-const path = require('path');
-const { parseFocusedYaml, parseFrontmatter } = require('./lib/yaml-lite');
-const { readNNDocuments } = require('./lineage-audit');
-const { compareVersions } = /** @type {any} */ (require('./lib/version-status.generated.cjs'));
+const fs = require('fs')
+const path = require('path')
+const { parseFocusedYaml, parseFrontmatter } = require('./lib/yaml-lite')
+const { readNNDocuments } = require('./lineage-audit')
+const { compareVersions } = /** @type {any} */ (require('./lib/version-status.generated.cjs'))
 const { isModelCandidate, blueprintNameOf, ENTRYPOINT_FILENAME } = /** @type {any} */ (
   require('./lib/naming-contract.generated.cjs')
-);
+)
 
-const SKILLS_MANAGER = 'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js';
+const SKILLS_MANAGER = 'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js'
 
 /** The exact command that installs (or reinstalls) a catalog bluepriNNt. */
 function installCommand(name) {
-  return `${SKILLS_MANAGER} install --blueprint ${name} --yes`;
+  return `${SKILLS_MANAGER} install --blueprint ${name} --yes`
 }
 
-const VERSION_RE = /^V_\d+-\d+-\d+$/i;
-const NAME_VERSION_RE = /_(V_\d+-\d+-\d+)$/i;
+const VERSION_RE = /^V_\d+-\d+-\d+$/i
+const NAME_VERSION_RE = /_(V_\d+-\d+-\d+)$/i
 
 /** @param {string} p */
 function normalizeRel(p) {
-  return String(p).trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/').replace(/^\.\//, '');
+  return String(p)
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
 }
 
 /**
@@ -53,28 +57,29 @@ function normalizeRel(p) {
  * @returns {string[]}
  */
 function registeredPaths(text) {
-  const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^#\s+NN\s+(?:kNNowledge|Models)\s*$/.test(l));
-  if (start === -1) return [];
-  const paths = [];
-  let current = null;
+  const lines = text.split(/\r?\n/)
+  const start = lines.findIndex((l) => /^#\s+NN\s+(?:kNNowledge|Models)\s*$/.test(l))
+  if (start === -1) return []
+  const paths = []
+  let current = null
   const flush = () => {
-    if (current && current.path && current.status !== 'archived') paths.push(normalizeRel(current.path));
-  };
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^#(?!#)\s/.test(line)) break;
-    if (/^##\s+NN\s+(?:kNNowledge|Models):/.test(line)) {
-      flush();
-      current = {};
-      continue;
-    }
-    if (!current) continue;
-    const m = line.match(/^\s*(path|status)::\s*(.*)$/);
-    if (m) current[m[1]] = m[2].trim();
+    if (current && current.path && current.status !== 'archived')
+      paths.push(normalizeRel(current.path))
   }
-  flush();
-  return paths;
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^#(?!#)\s/.test(line)) break
+    if (/^##\s+NN\s+(?:kNNowledge|Models):/.test(line)) {
+      flush()
+      current = {}
+      continue
+    }
+    if (!current) continue
+    const m = line.match(/^\s*(path|status)::\s*(.*)$/)
+    if (m) current[m[1]] = m[2].trim()
+  }
+  flush()
+  return paths
 }
 
 /**
@@ -82,31 +87,35 @@ function registeredPaths(text) {
  * (case-insensitive directory match, with a `spec_NN.md`), or null.
  */
 function installedSpec(blueprintsDir, name) {
-  let entries;
+  let entries
   try {
-    entries = fs.readdirSync(blueprintsDir, { withFileTypes: true });
+    entries = fs.readdirSync(blueprintsDir, { withFileTypes: true })
   } catch {
-    return null;
+    return null
   }
-  const wanted = name.toLowerCase();
+  const wanted = name.toLowerCase()
   for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name.toLowerCase() !== wanted) continue;
-    const specPath = path.join(blueprintsDir, entry.name, 'spec_NN.md');
-    let text;
+    if (!entry.isDirectory() || entry.name.toLowerCase() !== wanted) continue
+    const specPath = path.join(blueprintsDir, entry.name, 'spec_NN.md')
+    let text
     try {
-      text = fs.readFileSync(specPath, 'utf-8');
+      text = fs.readFileSync(specPath, 'utf-8')
     } catch {
-      continue;
+      continue
     }
-    let fm = {};
+    let fm = {}
     try {
-      fm = parseFocusedYaml(parseFrontmatter(text)) || {};
+      fm = parseFocusedYaml(parseFrontmatter(text)) || {}
     } catch {
-      fm = {};
+      fm = {}
     }
-    return { path: specPath, text, version: fm.blueprint_version ? String(fm.blueprint_version) : null };
+    return {
+      path: specPath,
+      text,
+      version: fm.blueprint_version ? String(fm.blueprint_version) : null,
+    }
   }
-  return null;
+  return null
 }
 
 /**
@@ -119,62 +128,65 @@ function installedSpec(blueprintsDir, name) {
  */
 function placementPatterns(specText) {
   /** @type {Map<string, { placement?: string, container?: string }>} */
-  const concepts = new Map();
-  let current = null;
+  const concepts = new Map()
+  let current = null
   for (const line of specText.split(/\r?\n/)) {
-    const head = line.match(/^##\s+NN\s+Concept Definition:\s*(.+?)\s*$/);
+    const head = line.match(/^##\s+NN\s+Concept Definition:\s*(.+?)\s*$/)
     if (head) {
-      current = {};
-      concepts.set(head[1].toLowerCase(), current);
-      continue;
+      current = {}
+      concepts.set(head[1].toLowerCase(), current)
+      continue
     }
     if (/^#{1,2}\s/.test(line)) {
-      current = null;
-      continue;
+      current = null
+      continue
     }
-    if (!current) continue;
-    const m = line.match(/^\s*(placement|container)::\s*(.*)$/);
-    if (m) current[m[1]] = m[2].trim().replace(/^["']|["']$/g, '');
+    if (!current) continue
+    const m = line.match(/^\s*(placement|container)::\s*(.*)$/)
+    if (m) current[m[1]] = m[2].trim().replace(/^["']|["']$/g, '')
   }
 
-  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   /** @param {string} name @param {number} depth @returns {string | null} */
   const resolve = (name, depth) => {
-    const concept = concepts.get(name.toLowerCase());
-    if (!concept || !concept.placement || depth > 8) return null;
-    let out = '';
+    const concept = concepts.get(name.toLowerCase())
+    if (!concept || !concept.placement || depth > 8) return null
+    let out = ''
     for (const part of concept.placement.split(/(\{[a-z]+\})/i)) {
-      if (part === '{slug}') out += '[^/]+';
+      if (part === '{slug}') out += '[^/]+'
       else if (part === '{container}') {
-        const parent = concept.container ? resolve(concept.container.replace(/^\[\[|\]\]$/g, ''), depth + 1) : null;
-        if (parent === null) return null;
-        out += parent.replace(/\/$/, '');
-      } else out += escape(part);
+        const parent = concept.container
+          ? resolve(concept.container.replace(/^\[\[|\]\]$/g, ''), depth + 1)
+          : null
+        if (parent === null) return null
+        out += parent.replace(/\/$/, '')
+      } else out += escape(part)
     }
-    return out.endsWith('/') ? out : `${out}/`;
-  };
-
-  const patterns = [];
-  for (const name of concepts.keys()) {
-    const source = resolve(name, 0);
-    if (source) patterns.push(new RegExp(`^${source}$`, 'i'));
+    return out.endsWith('/') ? out : `${out}/`
   }
-  return patterns;
+
+  const patterns = []
+  for (const name of concepts.keys()) {
+    const source = resolve(name, 0)
+    if (source) patterns.push(new RegExp(`^${source}$`, 'i'))
+  }
+  return patterns
 }
 
 /** The highest of two `V_x-y-z` versions (either may be null). */
 function maxVersion(a, b) {
-  if (!a) return b;
-  if (!b) return a;
-  return compareVersions(a, b) >= 0 ? a : b;
+  if (!a) return b
+  if (!b) return a
+  return compareVersions(a, b) >= 0 ? a : b
 }
 
 /** Why a document is not a valid Level-3 model, or null when it is one. */
 function invalidReason(doc) {
-  if (doc.parseError) return `frontmatter cannot be parsed (${doc.parseError})`;
-  if (String(doc.fm.level) !== '3') return 'frontmatter does not declare `level: 3`';
-  if (!doc.fm.parent_spec || !doc.fm.parent_spec.name) return 'frontmatter has no `parent_spec.name`';
-  return null;
+  if (doc.parseError) return `frontmatter cannot be parsed (${doc.parseError})`
+  if (String(doc.fm.level) !== '3') return 'frontmatter does not declare `level: 3`'
+  if (!doc.fm.parent_spec || !doc.fm.parent_spec.name)
+    return 'frontmatter has no `parent_spec.name`'
+  return null
 }
 
 /**
@@ -182,52 +194,59 @@ function invalidReason(doc) {
  * @param {{ blueprintsDir: string }} options
  */
 function auditDomain(workspaceDir, options) {
-  const blueprintsDir = options.blueprintsDir;
-  const items = [];
-  const summary = { modelsScanned: 0, invalid: 0, unregistered: 0, enginesBehind: 0 };
+  const blueprintsDir = options.blueprintsDir
+  const items = []
+  const summary = { modelsScanned: 0, invalid: 0, unregistered: 0, enginesBehind: 0 }
 
-  const docs = readNNDocuments(workspaceDir);
-  const byRel = new Map(docs.map((d) => [d.rel, d]));
-  const manifestPath = path.join(workspaceDir, ENTRYPOINT_FILENAME);
-  const manifestText = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf-8') : null;
-  const registered = manifestText === null ? [] : registeredPaths(manifestText);
+  const docs = readNNDocuments(workspaceDir)
+  const byRel = new Map(docs.map((d) => [d.rel, d]))
+  const manifestPath = path.join(workspaceDir, ENTRYPOINT_FILENAME)
+  const manifestText = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf-8') : null
+  const registered = manifestText === null ? [] : registeredPaths(manifestText)
 
   const isCandidate = (doc) =>
     doc.rel.toLowerCase() !== ENTRYPOINT_FILENAME.toLowerCase() &&
-    isModelCandidate({ path: doc.rel, frontmatter: { ...doc.fm, level: Number(doc.fm.level) } });
+    isModelCandidate({ path: doc.rel, frontmatter: { ...doc.fm, level: Number(doc.fm.level) } })
 
   // bluepriNNts the domaiNN uses: the documents' parent_spec plus the manifest's `blueprint::`.
-  const blueprints = new Map();
+  const blueprints = new Map()
   const note = (raw, declared) => {
-    if (!raw) return;
-    const name = blueprintNameOf(String(raw));
-    const key = name.toLowerCase();
-    const entry = blueprints.get(key) || { name, declared: null };
-    entry.declared = maxVersion(entry.declared, declared);
-    blueprints.set(key, entry);
-  };
+    if (!raw) return
+    const name = blueprintNameOf(String(raw))
+    const key = name.toLowerCase()
+    const entry = blueprints.get(key) || { name, declared: null }
+    entry.declared = maxVersion(entry.declared, declared)
+    blueprints.set(key, entry)
+  }
   for (const doc of docs) {
-    if (!isCandidate(doc) || !doc.fm.parent_spec.name) continue;
-    const specName = String(doc.fm.parent_spec.name);
-    const fromName = (specName.match(NAME_VERSION_RE) || [])[1] || null;
-    const fromField = doc.fm.blueprint_version && VERSION_RE.test(String(doc.fm.blueprint_version))
-      ? String(doc.fm.blueprint_version)
-      : null;
-    note(specName, maxVersion(fromName, fromField));
+    if (!isCandidate(doc) || !doc.fm.parent_spec.name) continue
+    const specName = String(doc.fm.parent_spec.name)
+    const fromName = (specName.match(NAME_VERSION_RE) || [])[1] || null
+    const fromField =
+      doc.fm.blueprint_version && VERSION_RE.test(String(doc.fm.blueprint_version))
+        ? String(doc.fm.blueprint_version)
+        : null
+    note(specName, maxVersion(fromName, fromField))
   }
   if (manifestText) {
-    for (const m of manifestText.matchAll(/^\s*blueprint::\s*\[?\[?([^\]\r\n]+?)\]?\]?\s*$/gm)) note(m[1], null);
+    for (const m of manifestText.matchAll(/^\s*blueprint::\s*\[?\[?([^\]\r\n]+?)\]?\]?\s*$/gm))
+      note(m[1], null)
   }
 
   // Placement rules of the installed bluepriNNts, and engine drift.
-  const patterns = [];
+  const patterns = []
   for (const { name, declared } of blueprints.values()) {
-    const spec = installedSpec(blueprintsDir, name);
-    if (!spec) continue;
-    patterns.push(...placementPatterns(spec.text));
-    if (declared && spec.version && VERSION_RE.test(spec.version) && compareVersions(spec.version, declared) < 0) {
-      summary.enginesBehind++;
-      const command = installCommand(name);
+    const spec = installedSpec(blueprintsDir, name)
+    if (!spec) continue
+    patterns.push(...placementPatterns(spec.text))
+    if (
+      declared &&
+      spec.version &&
+      VERSION_RE.test(spec.version) &&
+      compareVersions(spec.version, declared) < 0
+    ) {
+      summary.enginesBehind++
+      const command = installCommand(name)
       items.push({
         type: 'blueprint-engine',
         name,
@@ -238,46 +257,47 @@ function auditDomain(workspaceDir, options) {
         detail:
           `Installed bluepriNNt engine ${name} ${spec.version} is older than the version the domaiNN declares (${declared}). ` +
           `Run: ${command}`,
-      });
+      })
     }
   }
 
   const placed = (rel) => {
-    const dir = rel.includes('/') ? `${rel.slice(0, rel.lastIndexOf('/'))}/` : '';
-    return patterns.some((re) => re.test(dir));
-  };
+    const dir = rel.includes('/') ? `${rel.slice(0, rel.lastIndexOf('/'))}/` : ''
+    return patterns.some((re) => re.test(dir))
+  }
 
-  const scanned = new Set();
-  const invalid = new Map();
+  const scanned = new Set()
+  const invalid = new Map()
   for (const doc of docs) {
-    if (isCandidate(doc)) scanned.add(doc.rel);
+    if (isCandidate(doc)) scanned.add(doc.rel)
     else if (placed(doc.rel)) {
-      scanned.add(doc.rel);
-      const reason = invalidReason(doc);
-      if (reason) invalid.set(doc.rel, `${reason}; it sits where a placement rule puts a model`);
+      scanned.add(doc.rel)
+      const reason = invalidReason(doc)
+      if (reason) invalid.set(doc.rel, `${reason}; it sits where a placement rule puts a model`)
     }
   }
   for (const rel of registered) {
-    scanned.add(rel);
-    const doc = byRel.get(rel);
+    scanned.add(rel)
+    const doc = byRel.get(rel)
     if (!doc) {
-      if (!fs.existsSync(path.join(workspaceDir, rel))) invalid.set(rel, `registered in ${ENTRYPOINT_FILENAME} but the file does not exist`);
-      continue;
+      if (!fs.existsSync(path.join(workspaceDir, rel)))
+        invalid.set(rel, `registered in ${ENTRYPOINT_FILENAME} but the file does not exist`)
+      continue
     }
-    const reason = invalidReason(doc);
-    if (reason) invalid.set(rel, `${reason}; it is registered in ${ENTRYPOINT_FILENAME}`);
+    const reason = invalidReason(doc)
+    if (reason) invalid.set(rel, `${reason}; it is registered in ${ENTRYPOINT_FILENAME}`)
   }
 
   for (const [rel, detail] of [...invalid].sort(([a], [b]) => a.localeCompare(b))) {
-    items.push({ type: 'domain-model', name: rel, status: 'invalid', detail });
+    items.push({ type: 'domain-model', name: rel, status: 'invalid', detail })
   }
-  summary.invalid = invalid.size;
-  summary.modelsScanned = scanned.size;
+  summary.invalid = invalid.size
+  summary.modelsScanned = scanned.size
 
   if (manifestText !== null) {
-    const known = new Set(registered);
-    const unregistered = [...scanned].filter((rel) => !known.has(rel) && !invalid.has(rel)).sort();
-    summary.unregistered = unregistered.length;
+    const known = new Set(registered)
+    const unregistered = [...scanned].filter((rel) => !known.has(rel) && !invalid.has(rel)).sort()
+    summary.unregistered = unregistered.length
     if (unregistered.length > 0) {
       items.push({
         type: 'domain-manifest',
@@ -288,11 +308,11 @@ function auditDomain(workspaceDir, options) {
           `${ENTRYPOINT_FILENAME} does not register ${unregistered.length} model(s) that exist in the domaiNN ` +
           `(${unregistered.slice(0, 3).join(', ')}${unregistered.length > 3 ? ', ...' : ''}). ` +
           'Sync it (nn-mcp `sync_domain_manifest`).',
-      });
+      })
     }
   }
 
-  return { summary, items };
+  return { summary, items }
 }
 
-module.exports = { auditDomain, registeredPaths, placementPatterns, installCommand };
+module.exports = { auditDomain, registeredPaths, placementPatterns, installCommand }

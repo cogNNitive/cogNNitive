@@ -16,10 +16,17 @@ const SKILL = fs.readFileSync(path.join(__dirname, '..', 'SKILL.md'), 'utf8')
 function run() {
   console.log('Running nn-update SKILL.md contract tests...')
 
-  for (const required of ['Blueprint Lineage Reconciliation', '--freeze-slugs', '--import-as-source', 'new domain']) {
+  for (const required of [
+    'Blueprint Lineage Reconciliation',
+    '--freeze-slugs',
+    '--import-as-source',
+    'new domain',
+  ]) {
     assert.ok(SKILL.includes(required), `SKILL.md must describe "${required}"`)
   }
-  console.log('✔ SKILL.md describes Blueprint Lineage Reconciliation, --freeze-slugs and the new-domain pointer')
+  console.log(
+    '✔ SKILL.md describes Blueprint Lineage Reconciliation, --freeze-slugs and the new-domain pointer',
+  )
 
   assert.ok(
     /nn-innfo/.test(SKILL) && /MARKERS_REMOVED/.test(SKILL),
@@ -31,14 +38,29 @@ function run() {
   )
   console.log('✔ SKILL.md links the MARKERS_REMOVED recipe instead of asking marker mapping')
 
-  const retiredFlows = [/Flow B/, /Flow A/, /Flow C/, /batch-update/, /--layout-only/, /--restore/, /--migrate-references/, /Layout Migration/i]
+  const retiredFlows = [
+    /Flow B/,
+    /Flow A/,
+    /Flow C/,
+    /batch-update/,
+    /--layout-only/,
+    /--restore/,
+    /--migrate-references/,
+    /Layout Migration/i,
+  ]
   for (const re of retiredFlows) {
     assert.ok(!re.test(SKILL), `SKILL.md must not mention the retired ${re}`)
   }
   console.log('✔ SKILL.md names no Flow A, Flow C or in-place migration option')
 
   // "workspace_NN.md" is matched only as a whole file name: the procedure's own name ends with it.
-  const retiredPaths = [/models\//, /specs\/templates/, /sources\/nn\//, /sources\/original\//, /(?<![A-Za-z_])workspace_NN\.md/]
+  const retiredPaths = [
+    /models\//,
+    /specs\/templates/,
+    /sources\/nn\//,
+    /sources\/original\//,
+    /(?<![A-Za-z_])workspace_NN\.md/,
+  ]
   for (const re of retiredPaths) {
     assert.ok(!re.test(SKILL), `SKILL.md must not name the retired path ${re}`)
   }

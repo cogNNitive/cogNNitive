@@ -65,18 +65,35 @@ describe('Element Card Redesign Contract', () => {
 
     it('a chip calls onTag with its tag; without onTag chips are not interactive', () => {
       const seen = []
-      const card = UI.ElementCard({ id: 't', name: 'T', tags: ['pricing', 'ai'] }, { doc: document, onTag: (t) => seen.push(t) })
+      const card = UI.ElementCard(
+        { id: 't', name: 'T', tags: ['pricing', 'ai'] },
+        { doc: document, onTag: (t) => seen.push(t) },
+      )
       document.body.appendChild(card)
-      card.querySelector('[data-tag="pricing"]').dispatchEvent(new window.Event('click', { bubbles: true }))
+      card
+        .querySelector('[data-tag="pricing"]')
+        .dispatchEvent(new window.Event('click', { bubbles: true }))
       assert.deepEqual(seen, ['pricing'])
       const plain = UI.ElementCard({ id: 'p', name: 'P', tags: ['x'] }, { doc: document })
       assert.equal(plain.querySelector('[data-tag]').getAttribute('role'), null)
     })
 
     it('review mode still offers "+ tag" on an element without tags', () => {
-      const card = UI.ElementCard({ id: 'u', name: 'U', fields: [{ name: 'f', value: 'v' }] }, { doc: document, domId: 'el-u' })
+      const card = UI.ElementCard(
+        { id: 'u', name: 'U', fields: [{ name: 'f', value: 'v' }] },
+        { doc: document, domId: 'el-u' },
+      )
       document.body.appendChild(card)
-      const elements = [{ id: 'u', concept: 'C', name: 'U', fields: { f: 'v' }, tags: [], hash: '0123456789abcdef' }]
+      const elements = [
+        {
+          id: 'u',
+          concept: 'C',
+          name: 'U',
+          fields: { f: 'v' },
+          tags: [],
+          hash: '0123456789abcdef',
+        },
+      ]
       const store = nnReview.createDraftStore(null, 'm')
       const ctl = nnReview.createReviewController(document, {
         elements,
@@ -86,17 +103,39 @@ describe('Element Card Redesign Contract', () => {
       ctl.enable()
       assert.ok(card.querySelector('[data-nn-ctl="tag-add"]'), 'tag add on an untagged card')
       ctl.disable()
-      assert.equal(card.querySelector('[data-nn-component="tag-row"]'), null, 'the helper row goes away with review mode')
+      assert.equal(
+        card.querySelector('[data-nn-component="tag-row"]'),
+        null,
+        'the helper row goes away with review mode',
+      )
     })
 
     it('"+ tag" proposes the tag in place, without opening the element modal', () => {
-      const card = UI.ElementCard({ id: 'u', name: 'U', fields: [{ name: 'f', value: 'v' }] }, { doc: document, domId: 'el-u' })
+      const card = UI.ElementCard(
+        { id: 'u', name: 'U', fields: [{ name: 'f', value: 'v' }] },
+        { doc: document, domId: 'el-u' },
+      )
       document.body.appendChild(card)
-      const elements = [{ id: 'u', concept: 'C', name: 'U', fields: { f: 'v' }, tags: ['old'], hash: '0123456789abcdef' }]
+      const elements = [
+        {
+          id: 'u',
+          concept: 'C',
+          name: 'U',
+          fields: { f: 'v' },
+          tags: ['old'],
+          hash: '0123456789abcdef',
+        },
+      ]
       const store = nnReview.createDraftStore(null, 'm')
-      const ctl = nnReview.createReviewController(document, { elements, store, meta: { modelId: 'ghostbusters' } })
+      const ctl = nnReview.createReviewController(document, {
+        elements,
+        store,
+        meta: { modelId: 'ghostbusters' },
+      })
       ctl.enable()
-      card.querySelector('[data-nn-ctl="tag-add"]').dispatchEvent(new window.Event('click', { bubbles: true }))
+      card
+        .querySelector('[data-nn-ctl="tag-add"]')
+        .dispatchEvent(new window.Event('click', { bubbles: true }))
       const input = card.querySelector('[data-nn-ctl="tag-input"]')
       assert.ok(input, 'the button became an input')
       assert.equal(card.querySelector('[data-nn-ctl="tag-add"]'), null, 'in the same place')
@@ -111,13 +150,31 @@ describe('Element Card Redesign Contract', () => {
     })
 
     it('"+ tag" gives the button back on Escape and proposes nothing', () => {
-      const card = UI.ElementCard({ id: 'u', name: 'U', fields: [{ name: 'f', value: 'v' }] }, { doc: document, domId: 'el-u' })
+      const card = UI.ElementCard(
+        { id: 'u', name: 'U', fields: [{ name: 'f', value: 'v' }] },
+        { doc: document, domId: 'el-u' },
+      )
       document.body.appendChild(card)
-      const elements = [{ id: 'u', concept: 'C', name: 'U', fields: { f: 'v' }, tags: [], hash: '0123456789abcdef' }]
+      const elements = [
+        {
+          id: 'u',
+          concept: 'C',
+          name: 'U',
+          fields: { f: 'v' },
+          tags: [],
+          hash: '0123456789abcdef',
+        },
+      ]
       const store = nnReview.createDraftStore(null, 'm')
-      const ctl = nnReview.createReviewController(document, { elements, store, meta: { modelId: 'ghostbusters' } })
+      const ctl = nnReview.createReviewController(document, {
+        elements,
+        store,
+        meta: { modelId: 'ghostbusters' },
+      })
       ctl.enable()
-      card.querySelector('[data-nn-ctl="tag-add"]').dispatchEvent(new window.Event('click', { bubbles: true }))
+      card
+        .querySelector('[data-nn-ctl="tag-add"]')
+        .dispatchEvent(new window.Event('click', { bubbles: true }))
       const input = card.querySelector('[data-nn-ctl="tag-input"]')
       input.value = 'half'
       input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -194,8 +251,16 @@ describe('Element Card Redesign Contract', () => {
         { doc: document, open: false, collapsible: true, lazy: true },
       )
       document.body.appendChild(collapsed)
-      assert.equal(collapsed.querySelector('.nn-card-body'), null, 'collapsed card has no body in DOM')
-      assert.equal(collapsed.querySelector('.nn-card-path'), null, 'collapsed card has no footer in DOM')
+      assert.equal(
+        collapsed.querySelector('.nn-card-body'),
+        null,
+        'collapsed card has no body in DOM',
+      )
+      assert.equal(
+        collapsed.querySelector('.nn-card-path'),
+        null,
+        'collapsed card has no footer in DOM',
+      )
 
       collapsed.setOpen(true)
       assert.ok(collapsed.querySelector('.nn-card-body'), 'opening mounts the card body')
@@ -286,7 +351,9 @@ describe('Element Card Redesign Contract', () => {
 
     it('the badge carries the + flyout, and openEdit opens the KU modal', () => {
       const { card, ctl } = decorated()
-      const wrap = card.querySelector('.nn-card-head [data-ku-kind="element"]').closest('.nn-ku-wrap')
+      const wrap = card
+        .querySelector('.nn-card-head [data-ku-kind="element"]')
+        .closest('.nn-ku-wrap')
       assert.ok(wrap.querySelector('.nn-ku-more'), 'the + affordance sits beside the badge')
       assert.ok(wrap.querySelector('[data-ku-action="edit"]'), 'the flyout carries the edit action')
       // This fixture wires a bare controller with no Ku delegation, so the entry point
@@ -363,7 +430,9 @@ describe('Single shell end-to-end (runtime renderElement)', () => {
         /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
         '$1{"concepts": [{"name": "Fleet"}]}$2',
       )
-      .replace(/<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/, () => modelSlotMarkup(model))
+      .replace(/<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/, () =>
+        modelSlotMarkup(model),
+      )
       .replace(
         /(<script type="application\/json" id="nn-config">)[\s\S]*?(<\/script>)/,
         '$1{"needs":["concept-rail","fulltext-search"]}$2',
@@ -384,10 +453,7 @@ describe('Single shell end-to-end (runtime renderElement)', () => {
     const card = global.document.querySelector('#el-ecto-1')
     assert.ok(card, 'card renders with domId')
     card.setOpen(true)
-    assert.match(
-      card.querySelector('.nn-card-path').textContent,
-      /ghostbusters_NN\.md/,
-    )
+    assert.match(card.querySelector('.nn-card-path').textContent, /ghostbusters_NN\.md/)
     const rel = card.querySelector('[data-nn-component="rel-list"] .nn-rel-row')
     assert.ok(rel, 'structured relation list (no legacy .rel-list)')
     assert.match(

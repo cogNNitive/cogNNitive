@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { planDomainScaffold, DOMAIN_BLUEPRINT_URL, parseKnowledge, slugify } from '../../src/index.js'
+import {
+  planDomainScaffold,
+  DOMAIN_BLUEPRINT_URL,
+  parseKnowledge,
+  slugify,
+} from '../../src/index.js'
 
 describe('planDomainScaffold', () => {
   const plan = planDomainScaffold({ name: 'ACME Corp' })

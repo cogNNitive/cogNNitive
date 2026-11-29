@@ -1,4 +1,4 @@
-'use strict';
+'use strict'
 
 /**
  * scripts/lib/console-fixture-freshness.js
@@ -32,17 +32,17 @@
  * Usage: node scripts/lib/console-fixture-freshness.js --check
  */
 
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { execFileSync } = require('node:child_process')
 
 /** The committed fixture domain, repo-relative. */
-const FIXTURE_DOMAIN = 'test/fixtures/testlab';
+const FIXTURE_DOMAIN = 'test/fixtures/testlab'
 /** The file `--domain` writes: the whole-domaiNN console at the domain root. */
-const CONSOLE_FILE = 'domaiNN_console.html';
+const CONSOLE_FILE = 'domaiNN_console.html'
 /** The exact command that rewrites the fixture; printed verbatim on failure. */
-const REGEN_COMMAND = `node scripts/export-console.mjs ${FIXTURE_DOMAIN} --domain --no-open`;
+const REGEN_COMMAND = `node scripts/export-console.mjs ${FIXTURE_DOMAIN} --domain --no-open`
 
 /**
  * The fields that move on every export or checkout: the export wall clock, the citation
@@ -55,10 +55,10 @@ const REGEN_COMMAND = `node scripts/export-console.mjs ${FIXTURE_DOMAIN} --domai
  * it masked, the artifact only ever reproduces on the machine that wrote it. Content drift
  * still fails the comparison through `size`, `sha256` and the `snippet` of every entry.
  */
-const STAMP_RE = /("(?:generated|citationsResolvedAt|mtime)":")[^"]*"/g;
+const STAMP_RE = /("(?:generated|citationsResolvedAt|mtime)":")[^"]*"/g
 
 /** The compressed nn-model slot of a console page: open tag, body, close tag. */
-const MODEL_SLOT_RE = /(<script type="[^"]*" id="nn-model">)([\s\S]*?)(<\/script>)/;
+const MODEL_SLOT_RE = /(<script type="[^"]*" id="nn-model">)([\s\S]*?)(<\/script>)/
 
 /**
  * The page with its nn-model slot decoded (deflate-raw + base64, see `encodeConsoleModel`
@@ -71,12 +71,12 @@ const MODEL_SLOT_RE = /(<script type="[^"]*" id="nn-model">)([\s\S]*?)(<\/script
 function withDecodedModel(html) {
   return html.replace(MODEL_SLOT_RE, (whole, open, body, close) => {
     try {
-      const { decodeConsoleModelText } = require('../export-console.mjs');
-      return `${open}\n${decodeConsoleModelText(body)}\n${close}`;
+      const { decodeConsoleModelText } = require('../export-console.mjs')
+      return `${open}\n${decodeConsoleModelText(body)}\n${close}`
     } catch {
-      return whole;
+      return whole
     }
-  });
+  })
 }
 
 /**
@@ -84,13 +84,13 @@ function withDecodedModel(html) {
  * @returns {string} the artifact with its model decoded and its wall-clock fields masked
  */
 function withoutStamps(html) {
-  return withDecodedModel(html).replace(STAMP_RE, '$1<stamp>"');
+  return withDecodedModel(html).replace(STAMP_RE, '$1<stamp>"')
 }
 
 /** A copy of `text` short enough to read inside a failure message. */
 function excerpt(text) {
-  const oneLine = text.replace(/\s+/g, ' ').trim();
-  return oneLine.length > 160 ? `${oneLine.slice(0, 160)}…` : oneLine;
+  const oneLine = text.replace(/\s+/g, ' ').trim()
+  return oneLine.length > 160 ? `${oneLine.slice(0, 160)}…` : oneLine
 }
 
 /**
@@ -100,17 +100,17 @@ function excerpt(text) {
  * @returns {{ line: number, committed: string, fresh: string } | null}
  */
 function firstDifference(committed, fresh) {
-  const a = committed.split('\n');
-  const b = fresh.split('\n');
-  const shared = Math.min(a.length, b.length);
+  const a = committed.split('\n')
+  const b = fresh.split('\n')
+  const shared = Math.min(a.length, b.length)
   for (let i = 0; i < shared; i++) {
-    if (a[i] !== b[i]) return { line: i + 1, committed: a[i], fresh: b[i] };
+    if (a[i] !== b[i]) return { line: i + 1, committed: a[i], fresh: b[i] }
   }
   if (a.length !== b.length) {
-    const i = shared;
-    return { line: i + 1, committed: a[i] ?? '(end of file)', fresh: b[i] ?? '(end of file)' };
+    const i = shared
+    return { line: i + 1, committed: a[i] ?? '(end of file)', fresh: b[i] ?? '(end of file)' }
   }
-  return null;
+  return null
 }
 
 /**
@@ -121,18 +121,22 @@ function firstDifference(committed, fresh) {
  * @returns {{ domain: string, cwd: string }}
  */
 function seedCheckout(fixtureDir, scratchRoot) {
-  const cwd = path.join(scratchRoot, 'checkout');
+  const cwd = path.join(scratchRoot, 'checkout')
   // `.git` is what makes the copy a project root: without it the export would fall back
   // to the last-resort identity a folder outside any project gets.
-  fs.mkdirSync(path.join(cwd, '.git'), { recursive: true });
-  const domain = path.join(cwd, FIXTURE_DOMAIN.split('/').slice(0, -1).join(path.sep), path.basename(fixtureDir));
-  fs.mkdirSync(path.dirname(domain), { recursive: true });
+  fs.mkdirSync(path.join(cwd, '.git'), { recursive: true })
+  const domain = path.join(
+    cwd,
+    FIXTURE_DOMAIN.split('/').slice(0, -1).join(path.sep),
+    path.basename(fixtureDir),
+  )
+  fs.mkdirSync(path.dirname(domain), { recursive: true })
   fs.cpSync(fixtureDir, domain, {
     recursive: true,
     // A build output of a previous run: the export writes it and never reads it as content.
     filter: (src) => path.basename(src) !== CONSOLE_FILE,
-  });
-  return { domain, cwd };
+  })
+  return { domain, cwd }
 }
 
 /**
@@ -148,22 +152,23 @@ function seedCheckout(fixtureDir, scratchRoot) {
  * @returns {{ ok: boolean, message: string }}
  */
 function checkConsoleFixtureFreshness(options = {}) {
-  const repoRoot = options.repoRoot || path.join(__dirname, '..', '..');
-  const fixtureDir = options.fixtureDomain || path.join(repoRoot, FIXTURE_DOMAIN.split('/').join(path.sep));
-  const consoleFile = options.consoleFile || CONSOLE_FILE;
-  const exporter = options.exportFile || path.join(repoRoot, 'scripts', 'export-console.mjs');
-  const committedFile = path.join(fixtureDir, consoleFile);
+  const repoRoot = options.repoRoot || path.join(__dirname, '..', '..')
+  const fixtureDir =
+    options.fixtureDomain || path.join(repoRoot, FIXTURE_DOMAIN.split('/').join(path.sep))
+  const consoleFile = options.consoleFile || CONSOLE_FILE
+  const exporter = options.exportFile || path.join(repoRoot, 'scripts', 'export-console.mjs')
+  const committedFile = path.join(fixtureDir, consoleFile)
 
   if (!fs.existsSync(committedFile)) {
     return {
       ok: false,
       message: `FAIL: ${path.join(FIXTURE_DOMAIN, consoleFile)} is missing. Regenerate it with:\n    ${REGEN_COMMAND}`,
-    };
+    }
   }
 
-  const scratchRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-console-fixture-'));
+  const scratchRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-console-fixture-'))
   try {
-    const { domain, cwd } = seedCheckout(fixtureDir, scratchRoot);
+    const { domain, cwd } = seedCheckout(fixtureDir, scratchRoot)
     const runExport =
       options.spawnExport ||
       ((target, workingDir) => {
@@ -172,11 +177,11 @@ function checkConsoleFixtureFreshness(options = {}) {
           encoding: 'utf-8',
           stdio: ['ignore', 'pipe', 'pipe'],
           env: { ...process.env, NN_OFFLINE: '1', INNFO_CONSOLE_NO_OPEN: '1' },
-        });
-      });
+        })
+      })
 
     try {
-      runExport(domain, cwd);
+      runExport(domain, cwd)
     } catch (err) {
       return {
         ok: false,
@@ -184,50 +189,57 @@ function checkConsoleFixtureFreshness(options = {}) {
           `FAIL: a fresh export of ${FIXTURE_DOMAIN} failed, so the committed console cannot be ` +
           `compared. Re-run it by hand with:\n    ${REGEN_COMMAND}\n` +
           `${(err.stdout || '') + (err.stderr || err.message || '')}`,
-      };
+      }
     }
 
-    const freshFile = path.join(domain, consoleFile);
+    const freshFile = path.join(domain, consoleFile)
     if (!fs.existsSync(freshFile)) {
       return {
         ok: false,
         message: `FAIL: the export wrote no ${consoleFile} for ${FIXTURE_DOMAIN}. Re-run it by hand with:\n    ${REGEN_COMMAND}`,
-      };
+      }
     }
 
-    const committed = withoutStamps(fs.readFileSync(committedFile, 'utf-8'));
-    const fresh = withoutStamps(fs.readFileSync(freshFile, 'utf-8'));
+    const committed = withoutStamps(fs.readFileSync(committedFile, 'utf-8'))
+    const fresh = withoutStamps(fs.readFileSync(freshFile, 'utf-8'))
     if (committed === fresh) {
       return {
         ok: true,
         message: `console fixture is fresh: ${path.join(FIXTURE_DOMAIN, consoleFile)} reproduces a fresh export apart from the wall-clock fields (generated, citationsResolvedAt, mtime).`,
-      };
+      }
     }
 
-    const where = firstDifference(committed, fresh);
+    const where = firstDifference(committed, fresh)
     const lines = [
       `FAIL: ${path.join(FIXTURE_DOMAIN, consoleFile)} is stale: it does not match a fresh export of the same domain.`,
-    ];
+    ]
     if (where) {
-      lines.push(`  first difference at line ${where.line}:`);
-      lines.push(`    committed: ${excerpt(where.committed)}`);
-      lines.push(`    fresh    : ${excerpt(where.fresh)}`);
+      lines.push(`  first difference at line ${where.line}:`)
+      lines.push(`    committed: ${excerpt(where.committed)}`)
+      lines.push(`    fresh    : ${excerpt(where.fresh)}`)
     } else {
-      lines.push('  the files differ in bytes but not line by line (line ending drift).');
+      lines.push('  the files differ in bytes but not line by line (line ending drift).')
     }
-    lines.push('  Regenerate it with:');
-    lines.push(`    ${REGEN_COMMAND}`);
-    lines.push('  and commit the regenerated file with the change that moved it.');
-    return { ok: false, message: lines.join('\n') };
+    lines.push('  Regenerate it with:')
+    lines.push(`    ${REGEN_COMMAND}`)
+    lines.push('  and commit the regenerated file with the change that moved it.')
+    return { ok: false, message: lines.join('\n') }
   } finally {
-    fs.rmSync(scratchRoot, { recursive: true, force: true });
+    fs.rmSync(scratchRoot, { recursive: true, force: true })
   }
 }
 
-module.exports = { checkConsoleFixtureFreshness, withoutStamps, withDecodedModel, FIXTURE_DOMAIN, CONSOLE_FILE, REGEN_COMMAND };
+module.exports = {
+  checkConsoleFixtureFreshness,
+  withoutStamps,
+  withDecodedModel,
+  FIXTURE_DOMAIN,
+  CONSOLE_FILE,
+  REGEN_COMMAND,
+}
 
 if (require.main === module) {
-  const { ok, message } = checkConsoleFixtureFreshness();
-  process.stdout.write(`${message}\n`);
-  process.exit(ok ? 0 : 1);
+  const { ok, message } = checkConsoleFixtureFreshness()
+  process.stdout.write(`${message}\n`)
+  process.exit(ok ? 0 : 1)
 }

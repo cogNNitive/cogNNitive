@@ -3,7 +3,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseChangeset, reviewGateProblems } from '../../src/changeset/parser.js'
-import { parseGateDeclarations, gateDeclarationProblems, reviewGateProvenanceProblems } from '../../src/changeset/gates.js'
+import {
+  parseGateDeclarations,
+  gateDeclarationProblems,
+  reviewGateProvenanceProblems,
+} from '../../src/changeset/gates.js'
 import { serializeChangeset } from '../../src/changeset/serializer.js'
 import { computeProposalSha } from '../../src/changeset/hasher.js'
 import type { ChangeItem, ChangesetDocument } from '../../src/changeset/types.js'
@@ -172,7 +176,14 @@ describe('gate declarations come from the bluepriNNt', () => {
     for (const name of readdirSync(dir)) {
       if (!name.endsWith('.ts')) continue
       const text = readFileSync(join(dir, name), 'utf-8')
-      for (const literal of ["'script'", '"script"', "'preview'", '"preview"', "'budget'", '"budget"']) {
+      for (const literal of [
+        "'script'",
+        '"script"',
+        "'preview'",
+        '"preview"',
+        "'budget'",
+        '"budget"',
+      ]) {
         if (text.includes(literal)) hits.push(`${name}: ${literal}`)
       }
     }
@@ -242,7 +253,10 @@ describe('applying a verdict requires a human console changeset', () => {
   })
 
   it('a mixed agent changeset is refused whole by the same policy', () => {
-    const problems = reviewGateProvenanceProblems([content(), verdict()], fm({ author_kind: 'agent' }))
+    const problems = reviewGateProvenanceProblems(
+      [content(), verdict()],
+      fm({ author_kind: 'agent' }),
+    )
     expect(problems.some((p) => p.startsWith('GATE_NOT_HUMAN'))).toBe(true)
   })
 })

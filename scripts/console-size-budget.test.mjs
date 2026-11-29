@@ -15,7 +15,10 @@ describe('resolveSizeBudget', () => {
   })
 
   it('takes both thresholds from the manifest frontmatter', () => {
-    const budget = resolveSizeBudget({ console_size_budget_warn: '40000000', console_size_budget_fail: 120000000 })
+    const budget = resolveSizeBudget({
+      console_size_budget_warn: '40000000',
+      console_size_budget_fail: 120000000,
+    })
     assert.equal(budget.warnBytes, 40_000_000)
     assert.equal(budget.failBytes, 120_000_000)
     assert.equal(budget.source, 'domain')
@@ -30,7 +33,10 @@ describe('resolveSizeBudget', () => {
   })
 
   it('refuses a warn threshold that is not below the fail threshold', () => {
-    const budget = resolveSizeBudget({ console_size_budget_warn: 900, console_size_budget_fail: 900 })
+    const budget = resolveSizeBudget({
+      console_size_budget_warn: 900,
+      console_size_budget_fail: 900,
+    })
     assert.equal(budget.warnBytes, CONSOLE_SIZE_BUDGET.warnBytes)
     assert.equal(budget.failBytes, CONSOLE_SIZE_BUDGET.failBytes)
     assert.match(budget.problems.join(' '), /must be lower than/)
@@ -62,7 +68,11 @@ describe('evaluateSizeBudget', () => {
   })
 
   it('honours a per-domain budget', () => {
-    const gate = evaluateSizeBudget({ ...parts, total: 1_500, budget: { warnBytes: 1_000, failBytes: 2_000 } })
+    const gate = evaluateSizeBudget({
+      ...parts,
+      total: 1_500,
+      budget: { warnBytes: 1_000, failBytes: 2_000 },
+    })
     assert.equal(gate.status, 'warn')
     assert.equal(gate.limit, 1_000)
     assert.equal(gate.failBytes, 2_000)
@@ -94,7 +104,11 @@ describe('evaluateSizeBudget', () => {
   })
 
   it('names the history degrade step by what it drops', () => {
-    const gate = evaluateSizeBudget({ ...parts, total: CONSOLE_SIZE_BUDGET.failBytes + 1, strategy: 'strip-citations+history' })
+    const gate = evaluateSizeBudget({
+      ...parts,
+      total: CONSOLE_SIZE_BUDGET.failBytes + 1,
+      strategy: 'strip-citations+history',
+    })
     assert.match(gate.message, /\[strategy: strip-citations\+history\]/)
     assert.match(gate.message, /larger than/)
   })

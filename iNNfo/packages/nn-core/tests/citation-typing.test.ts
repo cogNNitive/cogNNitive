@@ -84,7 +84,11 @@ describe('citation fields are resolved from the schema', () => {
 
   it('validates a field declared `citation` regardless of its name', () => {
     const diags = validateWorkspaceSources(
-      resultWith('evidence', 'sources/import/missing.md@## Q4 Outlook', schemaWith('evidence', 'citation')),
+      resultWith(
+        'evidence',
+        'sources/import/missing.md@## Q4 Outlook',
+        schemaWith('evidence', 'citation'),
+      ),
       emptyResolver,
     )
     expect(diags.some((d) => d.code === 'KU_DANGLING_FILE')).toBe(true)
@@ -98,7 +102,6 @@ describe('citation fields are resolved from the schema', () => {
     expect(diags.some((d) => d.code === 'KU_DANGLING_FILE')).toBe(true)
   })
 })
-
 
 describe('citation text fidelity', () => {
   it('emits the human-readable heading, not its slug', () => {

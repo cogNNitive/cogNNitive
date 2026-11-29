@@ -74,7 +74,9 @@ describe('section order (AD-2)', () => {
       ].join('\n'),
     )
     const serialized = serializeKnowledge(parseKnowledge(source))
-    expect(serialized.indexOf('# NN Analysis')).toBeLessThan(serialized.indexOf('# NN Stakeholders'))
+    expect(serialized.indexOf('# NN Analysis')).toBeLessThan(
+      serialized.indexOf('# NN Stakeholders'),
+    )
     expectRoundTrip(source)
   })
 })
@@ -142,7 +144,9 @@ describe('explicit slugs survive a save', () => {
         '',
       ].join('\n'),
     )
-    expect(serializeKnowledge(parseKnowledge(source))).toContain('slug:: shareholders-dr-peter-venkman')
+    expect(serializeKnowledge(parseKnowledge(source))).toContain(
+      'slug:: shareholders-dr-peter-venkman',
+    )
     expectRoundTrip(source)
   })
 

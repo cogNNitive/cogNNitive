@@ -464,7 +464,9 @@ title: Model B
       expect(index.pathToNodeId['model_b_01.md']).toBe(bNode.id)
 
       // Titles, file names and element names are display data: the index keys identity by none of them.
-      expect(Object.keys(index).filter((k) => /title|filename|elementconcepts/i.test(k))).toEqual([])
+      expect(Object.keys(index).filter((k) => /title|filename|elementconcepts/i.test(k))).toEqual(
+        [],
+      )
 
       expect(index.nodeBlueprint[rootNode.id]).toEqual({
         name: 'workspace_spec_01',

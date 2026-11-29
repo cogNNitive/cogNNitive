@@ -8,10 +8,10 @@
  * is the caller's stop signal, and the scan still owns the single writer.
  */
 
-const guards = require('./duplicate-guards');
+const guards = require('./duplicate-guards')
 
 /** The three answers the import guard offers, in the order the prompt presents them. */
-const IMPORT_GUARD_DECISIONS = ['reuse', 'adjust', 'scratch'];
+const IMPORT_GUARD_DECISIONS = ['reuse', 'adjust', 'scratch']
 
 /**
  * How the guard describes what it found, for the registry line.
@@ -20,14 +20,15 @@ const IMPORT_GUARD_DECISIONS = ['reuse', 'adjust', 'scratch'];
  * @returns {string}
  */
 function describeGuard(verdict) {
-  const parts = [];
-  if (verdict.duplicate.exact.length > 0) parts.push(`duplicate of \`${verdict.duplicate.exact[0]}\``);
+  const parts = []
+  if (verdict.duplicate.exact.length > 0)
+    parts.push(`duplicate of \`${verdict.duplicate.exact[0]}\``)
   if (verdict.duplicate.near.length > 0) {
-    const top = verdict.duplicate.near[0];
-    parts.push(`near duplicate of \`${top.path}\` (score ${top.score})`);
+    const top = verdict.duplicate.near[0]
+    parts.push(`near duplicate of \`${top.path}\` (score ${top.score})`)
   }
-  if (verdict.history.length > 0) parts.push(`prior handling in \`${verdict.history[0].file}\``);
-  return parts.join('; ');
+  if (verdict.history.length > 0) parts.push(`prior handling in \`${verdict.history[0].file}\``)
+  return parts.join('; ')
 }
 
 /**
@@ -44,17 +45,17 @@ async function resolveDecision(item, verdict, options) {
     const answer = await options.duplicatePrompt(item.sourceFileField, verdict, {
       decisions: IMPORT_GUARD_DECISIONS,
       recommended: guards.defaultDuplicateDecision(verdict),
-    });
-    if (IMPORT_GUARD_DECISIONS.includes(answer)) return answer;
+    })
+    if (IMPORT_GUARD_DECISIONS.includes(answer)) return answer
   }
-  return guards.defaultDuplicateDecision(verdict);
+  return guards.defaultDuplicateDecision(verdict)
 }
 
 /**
  * What `reviewIncomingSource` returns for a source that needs no review: already
  * up to date, or the guards are disabled for this run.
  */
-const IDLE_REVIEW = { verdict: null, decision: null, reuse: false, suffix: '', action: '' };
+const IDLE_REVIEW = { verdict: null, decision: null, reuse: false, suffix: '', action: '' }
 
 /**
  * Run both guards over an incoming source and settle the answer.
@@ -74,7 +75,7 @@ const IDLE_REVIEW = { verdict: null, decision: null, reuse: false, suffix: '', a
  * }>}
  */
 async function reviewIncomingSource(projectDir, item, context, options) {
-  if (!context.index) context.index = guards.indexWorkspaceSources(projectDir);
+  if (!context.index) context.index = guards.indexWorkspaceSources(projectDir)
   const verdict = guards.guardIncomingSource(
     projectDir,
     { absPath: item.absPath, relPath: item.sourceFileField },
@@ -84,21 +85,21 @@ async function reviewIncomingSource(projectDir, item, context, options) {
       batch: context.batch,
       history: options.historyGuard !== false,
     },
-  );
-  if (!verdict.flagged) return IDLE_REVIEW;
-  const decision = await resolveDecision(item, verdict, options);
-  const top = verdict.duplicate.near[0];
-  const target = verdict.duplicate.exact[0] || (top ? top.path : null);
+  )
+  if (!verdict.flagged) return IDLE_REVIEW
+  const decision = await resolveDecision(item, verdict, options)
+  const top = verdict.duplicate.near[0]
+  const target = verdict.duplicate.exact[0] || (top ? top.path : null)
   // The reason restates the target for an exact duplicate, so it only earns a
   // place in the sentence when the guard found something else as well.
-  const extra = verdict.duplicate.near.length > 0 || verdict.history.length > 0;
+  const extra = verdict.duplicate.near.length > 0 || verdict.history.length > 0
   return {
     verdict,
     decision,
     reuse: decision === 'reuse',
     suffix: guardSuffix(verdict, decision),
     action: `Reused existing source \`${target}\` instead of importing a duplicate${extra ? ` — ${describeGuard(verdict)}` : ''}.`,
-  };
+  }
 }
 
 /**
@@ -108,11 +109,11 @@ async function reviewIncomingSource(projectDir, item, context, options) {
  * @returns {string}
  */
 function guardSuffix(verdict, decision) {
-  const reason = verdict ? describeGuard(verdict) : '';
-  if (!reason) return '';
-  if (decision === 'adjust') return ` Import guard: adjusted (${reason}).`;
-  if (decision === 'scratch') return ` Import guard: from scratch (${reason}).`;
-  return '';
+  const reason = verdict ? describeGuard(verdict) : ''
+  if (!reason) return ''
+  if (decision === 'adjust') return ` Import guard: adjusted (${reason}).`
+  if (decision === 'scratch') return ` Import guard: from scratch (${reason}).`
+  return ''
 }
 
 /**
@@ -120,14 +121,18 @@ function guardSuffix(verdict, decision) {
  * classified against it without rebuilding the workspace index.
  */
 function recordSource(context, item, rawHash) {
-  context.batch.push({ relativePath: item.sourceFileField, rawSha256: rawHash, primaryPath: item.sourceFileField });
+  context.batch.push({
+    relativePath: item.sourceFileField,
+    rawSha256: rawHash,
+    primaryPath: item.sourceFileField,
+  })
 }
 
 /**
  * The registry field for a flagged source, or nothing when it was not flagged.
  */
 function registryField(verdict, decision) {
-  if (!verdict) return {};
+  if (!verdict) return {}
   return {
     importGuard: {
       decision,
@@ -135,7 +140,7 @@ function registryField(verdict, decision) {
       near: verdict.duplicate.near,
       history: verdict.history,
     },
-  };
+  }
 }
 
 module.exports = {
@@ -146,4 +151,4 @@ module.exports = {
   guardSuffix,
   recordSource,
   registryField,
-};
+}

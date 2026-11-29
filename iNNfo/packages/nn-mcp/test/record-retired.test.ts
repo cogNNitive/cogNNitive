@@ -38,7 +38,9 @@ describe('the lineage record is retired', () => {
   })
 
   it('treats a cogNNitive document as ordinary knowledge', () => {
-    expect(roleOf({ path: 'Acme_cogNNitive_NN.md', parentSpecName: 'cogNNitive_V_0-1-0' })).toBe('knowledge')
+    expect(roleOf({ path: 'Acme_cogNNitive_NN.md', parentSpecName: 'cogNNitive_V_0-1-0' })).toBe(
+      'knowledge',
+    )
   })
 
   it('has no record symbols in live code', () => {

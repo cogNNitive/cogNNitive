@@ -1,9 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { createConsoleEnv, shellPath, encodeModelSlot, decodedModelText, MODEL_SLOT_RE } from './helpers/console-review-env'
-
-
+import {
+  createConsoleEnv,
+  shellPath,
+  encodeModelSlot,
+  decodedModelText,
+  MODEL_SLOT_RE,
+} from './helpers/console-review-env'
 
 const env = createConsoleEnv()
 
@@ -16,7 +20,13 @@ const sampleModel = {
     sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
   },
   elements: [
-    { id: 'a', concept: 'ParanormalThreat', name: 'Alpha', hash: 'aaaaaaaaaaaaaaaa', fields: { owner: 'A' } },
+    {
+      id: 'a',
+      concept: 'ParanormalThreat',
+      name: 'Alpha',
+      hash: 'aaaaaaaaaaaaaaaa',
+      fields: { owner: 'A' },
+    },
     { id: 'b', concept: 'ParanormalThreat', name: 'Beta', hash: 'bbbbbbbbbbbbbbbb', fields: {} },
     { id: 'c', concept: 'ParanormalThreat', name: 'Gamma', hash: 'cccccccccccccccc', fields: {} },
   ],
@@ -29,10 +39,7 @@ function renderModelConsole(): void {
       /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
       `$1${JSON.stringify(sampleSchema)}$2`,
     )
-    .replace(
-      MODEL_SLOT_RE,
-      `$1${encodeModelSlot(sampleModel)}$2`,
-    )
+    .replace(MODEL_SLOT_RE, `$1${encodeModelSlot(sampleModel)}$2`)
     .replace(
       /(<script type="application\/json" id="nn-config">)[\s\S]*?(<\/script>)/,
       '$1{"needs":["feedback-export","concept-rail","fulltext-search"]}$2',

@@ -46,7 +46,9 @@ const BLUEPRINT = [
   '',
 ].join('\n')
 
-const LEVEL0 = ['---', 'spec_version: "V_0-1-0"', 'level: 0', 'title: "defiNNe"', '---', ''].join('\n')
+const LEVEL0 = ['---', 'spec_version: "V_0-1-0"', 'level: 0', 'title: "defiNNe"', '---', ''].join(
+  '\n',
+)
 const LEVEL1 = [
   '---',
   'spec_version: "V_0-7-0"',
@@ -74,7 +76,9 @@ function frontmatter(title: string): string[] {
 }
 
 function seriesModel(slug: string): string {
-  return [...frontmatter(`Series ${slug}`), '# NN Series', '', `## NN Series: ${slug}`, ''].join('\n')
+  return [...frontmatter(`Series ${slug}`), '# NN Series', '', `## NN Series: ${slug}`, ''].join(
+    '\n',
+  )
 }
 
 function videoModel(slug: string, status: string, sceneSlug = '00-gancho'): string {
@@ -104,7 +108,10 @@ async function buildDomain(): Promise<void> {
   await write(BP, BLUEPRINT)
   await write('specs/iNNfo_V_0-7-0_NN.md', LEVEL1)
   await write('specs/defiNNe_V_0-1-0_NN.md', LEVEL0)
-  await write('series/villabotijos-today/villabotijos-today_coNNtent_NN.md', seriesModel('villabotijos-today'))
+  await write(
+    'series/villabotijos-today/villabotijos-today_coNNtent_NN.md',
+    seriesModel('villabotijos-today'),
+  )
   await write('series/innteresante/innteresante_coNNtent_NN.md', seriesModel('innteresante'))
   await write(
     'series/villabotijos-today/assets/pepper-mapache/pepper-mapache_coNNtent_NN.md',
@@ -130,7 +137,7 @@ describe('query_units over a collection (distributed-storage S5a)', () => {
     await rmWithRetry(rootDir)
   })
 
-  it('filters across a concept\'s instances and returns the matching owners', async () => {
+  it("filters across a concept's instances and returns the matching owners", async () => {
     const result = await queryUnits(rootDir, 'collection:Video?status=published')
     expect(result.diagnostics).toEqual([])
     const owners = result.uris.map((uri) => uri.split('@')[0])
@@ -169,7 +176,14 @@ describe('query_units over a collection (distributed-storage S5a)', () => {
   it('gives the same logical result for a compact copy', async () => {
     await write(
       'flat/flat_coNNtent_NN.md',
-      [...frontmatter('Flat'), '# NN Video', '', '## NN Video: solo', 'status:: published', ''].join('\n'),
+      [
+        ...frontmatter('Flat'),
+        '# NN Video',
+        '',
+        '## NN Video: solo',
+        'status:: published',
+        '',
+      ].join('\n'),
     )
     const result = await queryUnits(rootDir, 'collection:Video?status=published')
     const owners = result.uris.map((uri) => uri.split('@')[0])
@@ -205,7 +219,9 @@ describe('list_knowledge exposes collections (distributed-storage S5a)', () => {
     expect(intros).toHaveLength(2)
     expect(intros.map((m) => m.id)).toEqual(['innteresante/intro', 'villabotijos-today/intro'])
     expect(new Set(intros.map((m) => m.path)).size).toBe(2)
-    expect(videos.every((m) => m.storage?.kind === 'instance' && m.storage.concept === 'Video')).toBe(true)
+    expect(
+      videos.every((m) => m.storage?.kind === 'instance' && m.storage.concept === 'Video'),
+    ).toBe(true)
   })
 
   it('lists a misplaced instance with its placement finding', async () => {

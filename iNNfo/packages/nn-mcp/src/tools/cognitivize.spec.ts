@@ -43,7 +43,9 @@ describe('cognitivize tool', () => {
 
   it('defers a binary to the CLI when no normalizer is available', async () => {
     await readdir(importDir)
-    const result = await cognitivizeTool(rootDir, 'sources/import/report.pdf', { normalizer: null as any })
+    const result = await cognitivizeTool(rootDir, 'sources/import/report.pdf', {
+      normalizer: null as any,
+    })
     expect(result.status).toBe('requires-cli')
     expect((result as { message: string }).message).toContain('use the nn-sources CLI')
   })
@@ -51,7 +53,11 @@ describe('cognitivize tool', () => {
   it('rejects traversal and absolute paths and writes nothing', async () => {
     await writeFile(join(rootDir, '..', 'outside-cognitivize.md'), '# x\n', 'utf-8')
     try {
-      for (const p of ['../outside-cognitivize.md', join(rootDir, '..', 'outside-cognitivize.md'), '']) {
+      for (const p of [
+        '../outside-cognitivize.md',
+        join(rootDir, '..', 'outside-cognitivize.md'),
+        '',
+      ]) {
         expect(await cognitivizeTool(rootDir, p)).toMatchObject({
           status: 'rejected',
           reason: 'outside-root',
@@ -65,9 +71,10 @@ describe('cognitivize tool', () => {
 
   it('rejects sidecar and _NN.md targets', async () => {
     await cognitivizeTool(rootDir, 'sources/import/notes.md')
-    expect(
-      await cognitivizeTool(rootDir, 'sources/import/notes.md_sidecar_NN.md'),
-    ).toMatchObject({ status: 'rejected', reason: 'sidecar' })
+    expect(await cognitivizeTool(rootDir, 'sources/import/notes.md_sidecar_NN.md')).toMatchObject({
+      status: 'rejected',
+      reason: 'sidecar',
+    })
     await writeFile(join(rootDir, 'Client_NN.md'), '# c\n', 'utf-8')
     expect(await cognitivizeTool(rootDir, 'Client_NN.md')).toMatchObject({
       status: 'rejected',

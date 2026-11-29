@@ -10,24 +10,29 @@
  * process more local, never less.
  */
 
-const client = require('../github-client.js');
+const client = require('../github-client.js')
 
-const GITHUB_HOSTS = new Set(['codeload.github.com', 'raw.githubusercontent.com', 'api.github.com', 'github.com']);
+const GITHUB_HOSTS = new Set([
+  'codeload.github.com',
+  'raw.githubusercontent.com',
+  'api.github.com',
+  'github.com',
+])
 
 function rewrite(url) {
-  const port = process.env.SM_TEST_GITHUB_PORT;
-  if (!port) return url;
-  let parsed;
+  const port = process.env.SM_TEST_GITHUB_PORT
+  if (!port) return url
+  let parsed
   try {
-    parsed = new URL(url);
+    parsed = new URL(url)
   } catch (_) {
-    return url;
+    return url
   }
-  if (!GITHUB_HOSTS.has(parsed.hostname)) return url;
-  return `http://127.0.0.1:${port}/${parsed.hostname}${parsed.pathname}${parsed.search}`;
+  if (!GITHUB_HOSTS.has(parsed.hostname)) return url
+  return `http://127.0.0.1:${port}/${parsed.hostname}${parsed.pathname}${parsed.search}`
 }
 
 for (const name of ['apiRequest', 'fetchString', 'fetchJson', 'downloadFile']) {
-  const original = client[name];
-  client[name] = (url, ...rest) => original(rewrite(url), ...rest);
+  const original = client[name]
+  client[name] = (url, ...rest) => original(rewrite(url), ...rest)
 }

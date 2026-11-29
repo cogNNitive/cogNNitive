@@ -25,31 +25,29 @@
  *   --state-file    Override ~/.agents/bootstrap-state.json
  */
 
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const http = require('http');
-const https = require('https');
-const crypto = require('crypto');
-const { parseFocusedYaml, parseFrontmatter } = require('./lib/yaml-lite');
-const { diffSkillDir } = require('./lib/skill-content-hash');
-const { discoverModels, scanWorkspaceLineage } = require('./lineage-audit');
-const { auditDomain } = require('./domain-audit');
-const { isProjectableName, classifyProjection, hashTree } = require('./lib/projection');
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const http = require('http')
+const https = require('https')
+const crypto = require('crypto')
+const { parseFocusedYaml, parseFrontmatter } = require('./lib/yaml-lite')
+const { diffSkillDir } = require('./lib/skill-content-hash')
+const { discoverModels, scanWorkspaceLineage } = require('./lineage-audit')
+const { auditDomain } = require('./domain-audit')
+const { isProjectableName, classifyProjection, hashTree } = require('./lib/projection')
 // The bundle is a generated CJS mirror whose exports tsc cannot infer; the cast restates its contract.
-const { SPEC_FILENAME, ensureNNFilename, isSidecarName, rawPathOfSidecar, sidecarPathOf } = /** @type {any} */ (
-  require('./lib/naming-contract.generated.cjs')
-);
+const { SPEC_FILENAME, ensureNNFilename, isSidecarName, rawPathOfSidecar, sidecarPathOf } =
+  /** @type {any} */ (require('./lib/naming-contract.generated.cjs'))
 
-const DEFAULT_MANIFEST_URL = process.env.SM_MANIFEST_URL ||
-  'https://cognnitive.com/use/manifest.md';
+const DEFAULT_MANIFEST_URL = process.env.SM_MANIFEST_URL || 'https://cognnitive.com/use/manifest.md'
 const FALLBACK_MANIFEST_URL =
-  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/docs/use/manifest.md';
+  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/docs/use/manifest.md'
 
-const DEFAULT_SKILLS_DIR = path.join(os.homedir(), '.agents', 'skills');
-const DEFAULT_BLUEPRINTS_DIR = path.join(os.homedir(), '.agents', 'bluepriNNts');
-const DEFAULT_MCP_DIR = path.join(os.homedir(), '.agents', 'mcp');
-const DEFAULT_STATE_FILE = path.join(os.homedir(), '.agents', 'bootstrap-state.json');
+const DEFAULT_SKILLS_DIR = path.join(os.homedir(), '.agents', 'skills')
+const DEFAULT_BLUEPRINTS_DIR = path.join(os.homedir(), '.agents', 'bluepriNNts')
+const DEFAULT_MCP_DIR = path.join(os.homedir(), '.agents', 'mcp')
+const DEFAULT_STATE_FILE = path.join(os.homedir(), '.agents', 'bootstrap-state.json')
 
 /**
  * Canonical Level-2 template catalog. Wired in as a Tier-3 workspace check:
@@ -59,63 +57,74 @@ const DEFAULT_STATE_FILE = path.join(os.homedir(), '.agents', 'bootstrap-state.j
  * (same-origin for the editor), the raw.githubusercontent copy is the
  * fallback. When both fail, upgrade detection degrades to offline.
  */
-const DEFAULT_BLUEPRINT_CATALOG_URL =
-  'https://cognnitive.com/innfo/blueprints/catalog.json';
+const DEFAULT_BLUEPRINT_CATALOG_URL = 'https://cognnitive.com/innfo/blueprints/catalog.json'
 const FALLBACK_BLUEPRINT_CATALOG_URL =
-  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/catalog.json';
+  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/catalog.json'
 
 /**
  * Installed-blueprint catalog (`release_tag` per optional vertical). Same
  * resolution sources as the workspace template catalog plus the in-repo copy;
  * used to compare installed catalog bluepriNNts against their release pin.
  */
-const DEFAULT_CATALOG_URL = process.env.SM_CATALOG || DEFAULT_BLUEPRINT_CATALOG_URL;
-const FALLBACK_CATALOG_URL = FALLBACK_BLUEPRINT_CATALOG_URL;
-const REPO_CATALOG_PATH = path.resolve(__dirname, '..', '..', '..', 'iNNfo', 'specs', 'bluepriNNts', 'catalog.json');
+const DEFAULT_CATALOG_URL = process.env.SM_CATALOG || DEFAULT_BLUEPRINT_CATALOG_URL
+const FALLBACK_CATALOG_URL = FALLBACK_BLUEPRINT_CATALOG_URL
+const REPO_CATALOG_PATH = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  '..',
+  'iNNfo',
+  'specs',
+  'bluepriNNts',
+  'catalog.json',
+)
 
 /**
  * Canonical channel freshness summary published by CI on every push to main.
  * Read-only informational signal: reports pin identity, pin age, and commit drift.
  * Single URL, no raw.githubusercontent fallback (file is not committed to git, ADR-004).
  */
-const FRESHNESS_URL = process.env.SM_FRESHNESS_URL ||
-  'https://cognnitive.com/use/freshness.json';
+const FRESHNESS_URL = process.env.SM_FRESHNESS_URL || 'https://cognnitive.com/use/freshness.json'
 
 function formatAge(isoDateStr) {
-  if (!isoDateStr) return 'unknown age';
-  const tagTime = new Date(isoDateStr).getTime();
-  if (Number.isNaN(tagTime)) return 'unknown age';
-  const diffMs = Date.now() - tagTime;
-  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  if (days <= 0) return '0 days old';
-  if (days === 1) return '1 day old';
-  return `${days} days old`;
+  if (!isoDateStr) return 'unknown age'
+  const tagTime = new Date(isoDateStr).getTime()
+  if (Number.isNaN(tagTime)) return 'unknown age'
+  const diffMs = Date.now() - tagTime
+  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+  if (days <= 0) return '0 days old'
+  if (days === 1) return '1 day old'
+  return `${days} days old`
 }
 
 function requestFor(url) {
-  return url.startsWith('https:') ? https.request : http.request;
+  return url.startsWith('https:') ? https.request : http.request
 }
 
 function fetchString(url, timeoutMs = 6000) {
   return new Promise((resolve, reject) => {
-    const req = requestFor(url)(url, {
-      headers: { 'User-Agent': 'cogNNitive-preflight-auditor' },
-      timeout: timeoutMs,
-    }, (res) => {
-      if (res.statusCode !== 200) {
-        return reject(new Error(`HTTP ${res.statusCode} while fetching ${url}`));
-      }
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => resolve(data));
-    });
+    const req = requestFor(url)(
+      url,
+      {
+        headers: { 'User-Agent': 'cogNNitive-preflight-auditor' },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          return reject(new Error(`HTTP ${res.statusCode} while fetching ${url}`))
+        }
+        let data = ''
+        res.on('data', (chunk) => (data += chunk))
+        res.on('end', () => resolve(data))
+      },
+    )
     req.on('timeout', () => {
-      req.destroy();
-      reject(new Error(`Timeout fetching manifest after ${timeoutMs}ms`));
-    });
-    req.on('error', reject);
-    req.end();
-  });
+      req.destroy()
+      reject(new Error(`Timeout fetching manifest after ${timeoutMs}ms`))
+    })
+    req.on('error', reject)
+    req.end()
+  })
 }
 
 /**
@@ -124,19 +133,19 @@ function fetchString(url, timeoutMs = 6000) {
  */
 function loadState(file) {
   if (!fs.existsSync(file)) {
-    return { manifest: DEFAULT_MANIFEST_URL, skills: {}, blueprints: {}, mcp: {}, projections: {} };
+    return { manifest: DEFAULT_MANIFEST_URL, skills: {}, blueprints: {}, mcp: {}, projections: {} }
   }
-  const raw = fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '');
-  let data;
+  const raw = fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '')
+  let data
   try {
-    data = JSON.parse(raw);
+    data = JSON.parse(raw)
   } catch (err) {
-    const copy = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-    fs.copyFileSync(file, copy);
+    const copy = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`
+    fs.copyFileSync(file, copy)
     throw new Error(
       `State file ${file} is not valid JSON (${err.message}). A copy was saved to ${copy}. ` +
         'Fix or delete the state file, then run the check again.',
-    );
+    )
   }
   return {
     manifest: data.manifest || DEFAULT_MANIFEST_URL,
@@ -144,14 +153,14 @@ function loadState(file) {
     blueprints: data.blueprints || {},
     mcp: data.mcp || {},
     projections: data.projections || {},
-  };
+  }
 }
 
 function parseManifest(text) {
-  const doc = parseFocusedYaml(parseFrontmatter(text));
-  const bootstrap = doc['agent-bootstrap'];
+  const doc = parseFocusedYaml(parseFrontmatter(text))
+  const bootstrap = doc['agent-bootstrap']
   if (!bootstrap || typeof bootstrap !== 'object') {
-    throw new Error('agent-bootstrap block missing from manifest');
+    throw new Error('agent-bootstrap block missing from manifest')
   }
   return {
     version: bootstrap.version || 'unknown',
@@ -161,15 +170,22 @@ function parseManifest(text) {
     // compared against the freshness JSON's `nn-console` pin, the same way
     // `skills`/`templates` already are (Defect 1 fix).
     consoleAssets: Array.isArray(bootstrap['console-assets']) ? bootstrap['console-assets'] : [],
-  };
+  }
 }
 
 /* ── Workspace spec freshness scan (--workspace-dir) ───────────────── */
 
-const SPEC_SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.spec-cache', 'backups', 'archive']);
+const SPEC_SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  '.spec-cache',
+  'backups',
+  'archive',
+])
 
 function sha256(text) {
-  return crypto.createHash('sha256').update(text, 'utf-8').digest('hex');
+  return crypto.createHash('sha256').update(text, 'utf-8').digest('hex')
 }
 
 /**
@@ -178,9 +194,11 @@ function sha256(text) {
  * name carries none (legacy versionless caches).
  */
 function specIdentity(fileName) {
-  const stem = String(fileName).toLowerCase().replace(/\.(md|markdown)$/, '');
-  const [namePart, version] = stem.split('_v_');
-  return { base: namePart.replace(/_(nn|spec|f)$/, ''), version: version || null };
+  const stem = String(fileName)
+    .toLowerCase()
+    .replace(/\.(md|markdown)$/, '')
+  const [namePart, version] = stem.split('_v_')
+  return { base: namePart.replace(/_(nn|spec|f)$/, ''), version: version || null }
 }
 
 /**
@@ -195,55 +213,55 @@ function specIdentity(fileName) {
  * (or `spec.md`) — the URL's parent directory matching the local directory.
  */
 function urlIdentifiesLocalFile(url, filePath) {
-  let segments;
+  let segments
   try {
-    const parsed = new URL(url);
-    if (!/^https?:$/i.test(parsed.protocol)) return false;
-    segments = parsed.pathname.split('/').filter(Boolean);
+    const parsed = new URL(url)
+    if (!/^https?:$/i.test(parsed.protocol)) return false
+    segments = parsed.pathname.split('/').filter(Boolean)
   } catch {
-    return false;
+    return false
   }
-  const urlName = segments[segments.length - 1] || '';
-  const localName = path.basename(filePath);
-  if (urlName.toLowerCase() === localName.toLowerCase()) return true;
+  const urlName = segments[segments.length - 1] || ''
+  const localName = path.basename(filePath)
+  if (urlName.toLowerCase() === localName.toLowerCase()) return true
   if (urlName.toLowerCase() === 'spec_nn.md' || urlName.toLowerCase() === 'spec.md') {
-    const urlDir = (segments[segments.length - 2] || '').toLowerCase();
-    const localDir = path.basename(path.dirname(filePath)).toLowerCase();
-    return urlDir !== '' && urlDir === localDir;
+    const urlDir = (segments[segments.length - 2] || '').toLowerCase()
+    const localDir = path.basename(path.dirname(filePath)).toLowerCase()
+    return urlDir !== '' && urlDir === localDir
   }
-  const a = specIdentity(localName);
-  const b = specIdentity(urlName);
-  return a.base === b.base && (a.version === null) !== (b.version === null);
+  const a = specIdentity(localName)
+  const b = specIdentity(urlName)
+  return a.base === b.base && (a.version === null) !== (b.version === null)
 }
 
 /** Node native fetch with an AbortController timeout (mirrors `fetchString`). */
 async function fetchWithTimeout(url, timeoutMs = 6000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const resp = await fetch(url, { signal: controller.signal });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status} while fetching ${url}`);
-    return await resp.text();
+    const resp = await fetch(url, { signal: controller.signal })
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} while fetching ${url}`)
+    return await resp.text()
   } finally {
-    clearTimeout(timer);
+    clearTimeout(timer)
   }
 }
 
 /** Recursive `.md` walk of `<workspace>/specs/`, skipping staging and cache dirs. */
 function walkSpecs(dir, files) {
-  let entries;
+  let entries
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = fs.readdirSync(dir, { withFileTypes: true })
   } catch {
-    return;
+    return
   }
   for (const entry of entries) {
     if (entry.isDirectory()) {
-      if (entry.name.startsWith('.staging-')) continue;
-      if (SPEC_SKIP_DIRS.has(entry.name)) continue;
-      walkSpecs(path.join(dir, entry.name), files);
+      if (entry.name.startsWith('.staging-')) continue
+      if (SPEC_SKIP_DIRS.has(entry.name)) continue
+      walkSpecs(path.join(dir, entry.name), files)
     } else if (entry.isFile() && entry.name.endsWith('.md')) {
-      files.push(path.join(dir, entry.name));
+      files.push(path.join(dir, entry.name))
     }
   }
 }
@@ -257,76 +275,84 @@ function walkSpecs(dir, files) {
  * as `offline` (warning only, never a blocker).
  */
 async function scanWorkspaceSpecs(workspaceDir) {
-  const files = [];
-  walkSpecs(path.join(workspaceDir, 'specs'), files);
+  const files = []
+  walkSpecs(path.join(workspaceDir, 'specs'), files)
 
-  let stale = 0;
-  let fresh = 0;
-  let offline = 0;
-  const items = [];
+  let stale = 0
+  let fresh = 0
+  let offline = 0
+  const items = []
 
   for (const file of files) {
-    let content;
+    let content
     try {
-      content = fs.readFileSync(file, 'utf-8');
+      content = fs.readFileSync(file, 'utf-8')
     } catch {
-      continue;
+      continue
     }
-    let fm;
+    let fm
     try {
-      fm = parseFocusedYaml(parseFrontmatter(content));
+      fm = parseFocusedYaml(parseFrontmatter(content))
     } catch {
-      continue; // no frontmatter → not an iNNfo spec, skip silently
+      continue // no frontmatter → not an iNNfo spec, skip silently
     }
-    const url = fm.spec_url;
-    if (!url || !urlIdentifiesLocalFile(url, file)) continue;
+    const url = fm.spec_url
+    if (!url || !urlIdentifiesLocalFile(url, file)) continue
 
-    const relPath = path.relative(workspaceDir, file).replace(/\\/g, '/');
-    const localHash = sha256(content);
-    let status;
-    let detail;
+    const relPath = path.relative(workspaceDir, file).replace(/\\/g, '/')
+    const localHash = sha256(content)
+    let status
+    let detail
     try {
-      const remote = await fetchWithTimeout(url);
-      status = sha256(remote) === localHash ? 'fresh' : 'stale';
+      const remote = await fetchWithTimeout(url)
+      status = sha256(remote) === localHash ? 'fresh' : 'stale'
     } catch (err) {
-      status = 'offline';
-      detail = err.message;
+      status = 'offline'
+      detail = err.message
     }
 
-    if (status === 'stale') stale++;
-    else if (status === 'fresh') fresh++;
-    else offline++;
+    if (status === 'stale') stale++
+    else if (status === 'fresh') fresh++
+    else offline++
 
-    const item = { type: 'spec-freshness', name: relPath, url, status };
-    if (detail) item.detail = detail;
-    items.push(item);
+    const item = { type: 'spec-freshness', name: relPath, url, status }
+    if (detail) item.detail = detail
+    items.push(item)
   }
 
-  return { stale, fresh, offline, items };
+  return { stale, fresh, offline, items }
 }
 
 /* ── Workspace source integrity scan (--workspace-dir) ─────────────── */
 
-const SOURCE_SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.spec-cache', 'backups', 'archive', 'staging']);
+const SOURCE_SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  '.spec-cache',
+  'backups',
+  'archive',
+  'staging',
+])
 
 function walkSourceDir(dir, onFile) {
-  let entries;
+  let entries
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = fs.readdirSync(dir, { withFileTypes: true })
   } catch {
-    return;
+    return
   }
   for (const entry of entries) {
     if (entry.name.startsWith('.') || entry.name.startsWith('~$') || entry.name === 'desktop.ini') {
-      continue;
+      continue
     }
-    const fullPath = path.join(dir, entry.name);
+    const fullPath = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      if (entry.name.startsWith('.staging-')) continue;
-      if (SOURCE_SKIP_DIRS.has(entry.name)) continue;
-      walkSourceDir(fullPath, onFile);
+      if (entry.name.startsWith('.staging-')) continue
+      if (SOURCE_SKIP_DIRS.has(entry.name)) continue
+      walkSourceDir(fullPath, onFile)
     } else if (entry.isFile()) {
-      onFile(fullPath, entry.name);
+      onFile(fullPath, entry.name)
     }
   }
 }
@@ -339,119 +365,127 @@ function walkSourceDir(dir, onFile) {
  * is gone is an orphan. Nothing is ever deleted. `staging/` is scratch.
  */
 function scanWorkspaceSources(workspaceDir) {
-  const sourcesDir = path.join(workspaceDir, 'sources');
+  const sourcesDir = path.join(workspaceDir, 'sources')
 
   const subtrees = {
     import: { total: 0, normalized: 0, unnormalized: 0 },
     conversations: { total: 0, normalized: 0, unnormalized: 0 },
-  };
+  }
 
-  const unnormalizedList = [];
-  const orphanedList = [];
-  const items = [];
-  let totalCount = 0;
-  let normalizedCount = 0;
-  let unnormalizedCount = 0;
-  let danglingCount = 0;
+  const unnormalizedList = []
+  const orphanedList = []
+  const items = []
+  let totalCount = 0
+  let normalizedCount = 0
+  let unnormalizedCount = 0
+  let danglingCount = 0
 
-  const MEDIA_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.mp4', '.ogg', '.flac', '.aac']);
-  const toRel = (abs) => path.relative(workspaceDir, abs).replace(/\\/g, '/');
+  const MEDIA_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.mp4', '.ogg', '.flac', '.aac'])
+  const toRel = (abs) => path.relative(workspaceDir, abs).replace(/\\/g, '/')
 
   for (const treeName of ['import', 'conversations']) {
-    const treeDir = path.join(sourcesDir, treeName);
-    if (!fs.existsSync(treeDir)) continue;
+    const treeDir = path.join(sourcesDir, treeName)
+    if (!fs.existsSync(treeDir)) continue
 
-    const rawFiles = [];
-    const sidecars = [];
+    const rawFiles = []
+    const sidecars = []
     walkSourceDir(treeDir, (filePath, name) => {
-      (isSidecarName(name) ? sidecars : rawFiles).push(filePath);
-    });
+      ;(isSidecarName(name) ? sidecars : rawFiles).push(filePath)
+    })
 
     for (const file of rawFiles) {
-      const relPath = toRel(file);
-      const isMedia = MEDIA_EXTENSIONS.has(path.extname(file).toLowerCase());
-      subtrees[treeName].total++;
-      totalCount++;
+      const relPath = toRel(file)
+      const isMedia = MEDIA_EXTENSIONS.has(path.extname(file).toLowerCase())
+      subtrees[treeName].total++
+      totalCount++
 
-      const sidecarFile = path.join(workspaceDir, sidecarPathOf(relPath));
+      const sidecarFile = path.join(workspaceDir, sidecarPathOf(relPath))
       if (fs.existsSync(sidecarFile)) {
-        let storedHash = '';
+        let storedHash = ''
         try {
-          const fm = parseFocusedYaml(parseFrontmatter(fs.readFileSync(sidecarFile, 'utf-8'))) || {};
-          storedHash = String(fm.sha256 || '').trim().toLowerCase();
+          const fm = parseFocusedYaml(parseFrontmatter(fs.readFileSync(sidecarFile, 'utf-8'))) || {}
+          storedHash = String(fm.sha256 || '')
+            .trim()
+            .toLowerCase()
         } catch {
           // unreadable sidecar: treated as unverifiable below
         }
-        let currentHash = null;
+        let currentHash = null
         try {
-          currentHash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+          currentHash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
         } catch {
           // cannot read file
         }
         if (!storedHash || storedHash !== currentHash) {
-          unnormalizedCount++;
-          subtrees[treeName].unnormalized++;
-          unnormalizedList.push({ path: relPath, subtree: treeName, reason: 'hash_mismatch' });
+          unnormalizedCount++
+          subtrees[treeName].unnormalized++
+          unnormalizedList.push({ path: relPath, subtree: treeName, reason: 'hash_mismatch' })
           items.push({
             type: 'source-integrity',
             name: relPath,
             status: 'stale',
-            detail: 'Source content has changed since it was cognitivized (sidecar sha256 mismatch). Run `node scripts/index.js --scan` or `--cognitivize <path>`.',
-          });
+            detail:
+              'Source content has changed since it was cognitivized (sidecar sha256 mismatch). Run `node scripts/index.js --scan` or `--cognitivize <path>`.',
+          })
         } else {
-          normalizedCount++;
-          subtrees[treeName].normalized++;
+          normalizedCount++
+          subtrees[treeName].normalized++
         }
       } else if (isMedia) {
         // Un-transcribed raw media is informational, non-blocking
-        subtrees[treeName].normalized++;
-        normalizedCount++;
+        subtrees[treeName].normalized++
+        normalizedCount++
         items.push({
           type: 'source-integrity',
           name: relPath,
           status: 'raw-media',
           detail: 'Raw media primary source (pending transcription). Non-blocking.',
-        });
+        })
       } else {
-        unnormalizedCount++;
-        subtrees[treeName].unnormalized++;
-        unnormalizedList.push({ path: relPath, subtree: treeName, reason: 'missing' });
+        unnormalizedCount++
+        subtrees[treeName].unnormalized++
+        unnormalizedList.push({ path: relPath, subtree: treeName, reason: 'missing' })
         items.push({
           type: 'source-integrity',
           name: relPath,
           status: 'unnormalized',
-          detail: 'Source has no co-located sidecar. Run `node scripts/index.js --scan` or `--cognitivize <path>`.',
-        });
+          detail:
+            'Source has no co-located sidecar. Run `node scripts/index.js --scan` or `--cognitivize <path>`.',
+        })
       }
     }
 
     for (const sidecar of sidecars) {
-      const relSidecar = toRel(sidecar);
-      const missingSource = rawPathOfSidecar(relSidecar);
-      if (!missingSource || fs.existsSync(path.join(workspaceDir, missingSource))) continue;
-      danglingCount++;
-      orphanedList.push({ path: relSidecar, missing_source: missingSource });
+      const relSidecar = toRel(sidecar)
+      const missingSource = rawPathOfSidecar(relSidecar)
+      if (!missingSource || fs.existsSync(path.join(workspaceDir, missingSource))) continue
+      danglingCount++
+      orphanedList.push({ path: relSidecar, missing_source: missingSource })
       items.push({
         type: 'source-integrity',
         name: relSidecar,
         status: 'dangling',
         detail: `Orphaned sidecar: its raw file does not exist: ${missingSource}. It is kept; only a consent-gated GC deletes it.`,
-      });
+      })
     }
   }
 
   // Text policy: raw-byte hashes survive a checkout only when the domaiNN carries `* -text`.
-  const attributesFile = path.join(workspaceDir, '.gitattributes');
+  const attributesFile = path.join(workspaceDir, '.gitattributes')
   const textPolicyOk =
     fs.existsSync(attributesFile) &&
-    fs.readFileSync(attributesFile, 'utf-8').split(/\r?\n/).some((line) => line.trim() === '* -text');
+    fs
+      .readFileSync(attributesFile, 'utf-8')
+      .split(/\r?\n/)
+      .some((line) => line.trim() === '* -text')
   if (!textPolicyOk) {
     items.push({
       type: 'source-integrity',
       name: '.gitattributes',
       status: 'text-policy-missing',
-      detail: 'The domaiNN has no `* -text` line in .gitattributes; line-ending conversion can break raw-byte sha256 checks.',
-    });
+      detail:
+        'The domaiNN has no `* -text` line in .gitattributes; line-ending conversion can break raw-byte sha256 checks.',
+    })
   }
 
   return {
@@ -467,7 +501,7 @@ function scanWorkspaceSources(workspaceDir) {
       orphaned: orphanedList,
     },
     items,
-  };
+  }
 }
 
 /* ── Template Composition & Semantic AST Validator ─────────────────── */
@@ -486,52 +520,56 @@ function scanWorkspaceSources(workspaceDir) {
  * @returns {{ validCount: number, blockerCount: number, warningCount: number, items: Array<any> }}
  */
 function validateBlueprintCompositions(options = {}) {
-  const { workspaceDir, blueprintsDir } = options;
-  const searchDirs = [];
+  const { workspaceDir, blueprintsDir } = options
+  const searchDirs = []
 
   if (workspaceDir) {
-    const wsSpecs = path.join(workspaceDir, 'specs');
-    if (fs.existsSync(wsSpecs)) searchDirs.push(wsSpecs);
+    const wsSpecs = path.join(workspaceDir, 'specs')
+    if (fs.existsSync(wsSpecs)) searchDirs.push(wsSpecs)
   } else if (blueprintsDir && fs.existsSync(blueprintsDir)) {
-    searchDirs.push(blueprintsDir);
+    searchDirs.push(blueprintsDir)
   } else {
-    const repoRoot = path.resolve(__dirname, '../../../..');
-    const repoSpecs = path.join(repoRoot, 'specs');
-    if (fs.existsSync(repoSpecs)) searchDirs.push(repoSpecs);
+    const repoRoot = path.resolve(__dirname, '../../../..')
+    const repoSpecs = path.join(repoRoot, 'specs')
+    if (fs.existsSync(repoSpecs)) searchDirs.push(repoSpecs)
   }
 
   // Also include resolver fallback search dirs
-  const resolverDirs = [...searchDirs];
-  const repoRoot = path.resolve(__dirname, '../../../..');
-  const repoSpecs = path.join(repoRoot, 'specs');
+  const resolverDirs = [...searchDirs]
+  const repoRoot = path.resolve(__dirname, '../../../..')
+  const repoSpecs = path.join(repoRoot, 'specs')
   if (fs.existsSync(repoSpecs) && !resolverDirs.includes(repoSpecs)) {
-    resolverDirs.push(repoSpecs);
+    resolverDirs.push(repoSpecs)
   }
 
-  const templateFiles = new Map();
+  const templateFiles = new Map()
 
   function walkBlueprints(dir) {
-    let entries;
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    let entries
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
     for (const ent of entries) {
-      if (ent.name.startsWith('.') || SPEC_SKIP_DIRS.has(ent.name)) continue;
-      const fullPath = path.join(dir, ent.name);
+      if (ent.name.startsWith('.') || SPEC_SKIP_DIRS.has(ent.name)) continue
+      const fullPath = path.join(dir, ent.name)
       if (ent.isDirectory()) {
-        walkBlueprints(fullPath);
+        walkBlueprints(fullPath)
       } else if (ent.isFile() && ent.name.endsWith('.md')) {
         try {
-          const content = fs.readFileSync(fullPath, 'utf8');
-          let fm = {};
+          const content = fs.readFileSync(fullPath, 'utf8')
+          let fm = {}
           try {
-            fm = parseFocusedYaml(parseFrontmatter(content)) || {};
+            fm = parseFocusedYaml(parseFrontmatter(content)) || {}
           } catch {}
           // Note: fm.level here is always a string — this file parses with
           // ./lib/yaml-lite, a separate parser from nn-core's
           // parseFrontmatter, whose parseScalar never coerces to a number
           // (design ADR-007). The numeric comparisons removed here were dead.
-          if (fm.level === '1') continue;
+          if (fm.level === '1') continue
           if (fm.level === '2' || Array.isArray(fm.includes)) {
-            templateFiles.set(fullPath, { name: ent.name, content, fm });
+            templateFiles.set(fullPath, { name: ent.name, content, fm })
           }
         } catch {}
       }
@@ -539,7 +577,7 @@ function validateBlueprintCompositions(options = {}) {
   }
 
   for (const d of searchDirs) {
-    walkBlueprints(d);
+    walkBlueprints(d)
   }
 
   const results = {
@@ -547,25 +585,34 @@ function validateBlueprintCompositions(options = {}) {
     blockerCount: 0,
     warningCount: 0,
     items: [],
-  };
+  }
 
   if (templateFiles.size === 0) {
-    return results;
+    return results
   }
 
   function resolveIncludeFile(incName, parentFilePath) {
-    const rawName = typeof incName === 'object' && incName !== null ? (incName.name || incName.path || '') : String(incName);
-    const cleanName = rawName.replace(/\\/g, '/');
-    const slug = path.basename(cleanName, '.md').toLowerCase().replace(/[\s_]+/g, '-');
-    const baseNoVersion = cleanName.replace(/_V_[\d.-]+/i, '');
-    const slugNoVersion = slug.replace(/-v-[\d-]+/i, '');
-    const urlStem = typeof incName === 'object' && incName?.url ? path.basename(incName.url, '.md') : '';
-    const urlSlug = urlStem ? urlStem.toLowerCase().replace(/[\s_]+/g, '-') : '';
+    const rawName =
+      typeof incName === 'object' && incName !== null
+        ? incName.name || incName.path || ''
+        : String(incName)
+    const cleanName = rawName.replace(/\\/g, '/')
+    const slug = path
+      .basename(cleanName, '.md')
+      .toLowerCase()
+      .replace(/[\s_]+/g, '-')
+    const baseNoVersion = cleanName.replace(/_V_[\d.-]+/i, '')
+    const slugNoVersion = slug.replace(/-v-[\d-]+/i, '')
+    const urlStem =
+      typeof incName === 'object' && incName?.url ? path.basename(incName.url, '.md') : ''
+    const urlSlug = urlStem ? urlStem.toLowerCase().replace(/[\s_]+/g, '-') : ''
 
-    const parentDir = path.dirname(parentFilePath);
-    const namesToTry = [cleanName, baseNoVersion, slug, slugNoVersion, urlStem, urlSlug].filter(Boolean);
+    const parentDir = path.dirname(parentFilePath)
+    const namesToTry = [cleanName, baseNoVersion, slug, slugNoVersion, urlStem, urlSlug].filter(
+      Boolean,
+    )
 
-    const candidates = [];
+    const candidates = []
     for (const n of namesToTry) {
       candidates.push(
         path.resolve(parentDir, n),
@@ -576,28 +623,35 @@ function validateBlueprintCompositions(options = {}) {
         path.resolve(parentDir, '..', n),
         path.resolve(parentDir, '..', `${n}.md`),
         path.resolve(parentDir, '..', ensureNNFilename(n)),
-        path.resolve(parentDir, '..', n, SPEC_FILENAME)
-      );
+        path.resolve(parentDir, '..', n, SPEC_FILENAME),
+      )
       for (const searchDir of resolverDirs) {
         candidates.push(
           path.join(searchDir, n),
           path.join(searchDir, `${n}.md`),
           path.join(searchDir, ensureNNFilename(n)),
           path.join(searchDir, n, SPEC_FILENAME),
-          path.join(searchDir, n, ensureNNFilename(n))
-        );
+          path.join(searchDir, n, ensureNNFilename(n)),
+        )
       }
     }
 
     for (const cand of candidates) {
       if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
-        return cand;
+        return cand
       }
     }
 
     for (const [absPath, info] of templateFiles.entries()) {
-      const stem = path.basename(absPath, '.md').toLowerCase().replace(/_nn$/, '').replace(/[\s_]+/g, '-');
-      const folder = path.basename(path.dirname(absPath)).toLowerCase().replace(/[\s_]+/g, '-');
+      const stem = path
+        .basename(absPath, '.md')
+        .toLowerCase()
+        .replace(/_nn$/, '')
+        .replace(/[\s_]+/g, '-')
+      const folder = path
+        .basename(path.dirname(absPath))
+        .toLowerCase()
+        .replace(/[\s_]+/g, '-')
       if (
         stem === slug ||
         folder === slug ||
@@ -609,175 +663,185 @@ function validateBlueprintCompositions(options = {}) {
         info.name === baseNoVersion ||
         info.name === `${baseNoVersion}.md`
       ) {
-        return absPath;
+        return absPath
       }
     }
 
-    return null;
+    return null
   }
 
   function extractConceptsAndMatrices(content) {
-    const concepts = new Set();
-    const matrices = [];
+    const concepts = new Set()
+    const matrices = []
 
-    const indexMatch = content.match(/# NN index\b([\s\S]*?)(?=\n# NN |\n# [^#]|$)/i);
+    const indexMatch = content.match(/# NN index\b([\s\S]*?)(?=\n# NN |\n# [^#]|$)/i)
     if (indexMatch) {
-      const itemMatches = indexMatch[1].matchAll(/\*\s*\[\[(.*?)\]\]/g);
+      const itemMatches = indexMatch[1].matchAll(/\*\s*\[\[(.*?)\]\]/g)
       for (const m of itemMatches) {
-        const c = m[1].trim();
-        if (c) concepts.add(c);
+        const c = m[1].trim()
+        if (c) concepts.add(c)
       }
     }
 
-    const conceptDefMatches = content.matchAll(/## NN Concept Definition:\s*(.+?)(?:\r?\n|$)/gi);
+    const conceptDefMatches = content.matchAll(/## NN Concept Definition:\s*(.+?)(?:\r?\n|$)/gi)
     for (const m of conceptDefMatches) {
-      const c = m[1].trim();
-      if (c) concepts.add(c);
+      const c = m[1].trim()
+      if (c) concepts.add(c)
     }
 
-    const sectionMatches = content.matchAll(/^# NN (?!index|Matrix|Field|Marker|Relation|Procedure|Procedures|Sources|Models|Artifacts|Concept Definition|Actions)(.+?)(?:\r?\n|$)/gim);
+    const sectionMatches = content.matchAll(
+      /^# NN (?!index|Matrix|Field|Marker|Relation|Procedure|Procedures|Sources|Models|Artifacts|Concept Definition|Actions)(.+?)(?:\r?\n|$)/gim,
+    )
     for (const m of sectionMatches) {
-      const c = m[1].trim();
-      if (c) concepts.add(c);
+      const c = m[1].trim()
+      if (c) concepts.add(c)
     }
 
-    const matrixBlocks = content.split(/## NN Matrix Definition:\s*/i);
+    const matrixBlocks = content.split(/## NN Matrix Definition:\s*/i)
     for (let i = 1; i < matrixBlocks.length; i++) {
-      const block = matrixBlocks[i];
-      const name = block.split(/\r?\n/)[0].trim();
-      const sourceMatch = block.match(/^\s*source::\s*(.+?)\s*$/m);
-      const targetMatch = block.match(/^\s*target::\s*(.+?)\s*$/m);
+      const block = matrixBlocks[i]
+      const name = block.split(/\r?\n/)[0].trim()
+      const sourceMatch = block.match(/^\s*source::\s*(.+?)\s*$/m)
+      const targetMatch = block.match(/^\s*target::\s*(.+?)\s*$/m)
       if (sourceMatch && targetMatch) {
         matrices.push({
           name,
           source: sourceMatch[1].trim(),
           target: targetMatch[1].trim(),
-        });
+        })
       }
     }
 
-    return { concepts, matrices };
+    return { concepts, matrices }
   }
 
   for (const [absPath, tmplInfo] of templateFiles.entries()) {
-    const relName = workspaceDir ? path.relative(workspaceDir, absPath).replace(/\\/g, '/') : path.basename(absPath);
-    const fm = tmplInfo.fm;
-    const includes = Array.isArray(fm.includes) ? fm.includes : [];
+    const relName = workspaceDir
+      ? path.relative(workspaceDir, absPath).replace(/\\/g, '/')
+      : path.basename(absPath)
+    const fm = tmplInfo.fm
+    const includes = Array.isArray(fm.includes) ? fm.includes : []
 
-    const rootData = extractConceptsAndMatrices(tmplInfo.content);
-    const composedConcepts = new Map();
+    const rootData = extractConceptsAndMatrices(tmplInfo.content)
+    const composedConcepts = new Map()
     // Reserved L1 pseudo-concepts are always resolvable.
     for (const r of ['concepts', 'elements']) {
-      composedConcepts.set(r, { originalName: r, sourceFile: '<reserved>' });
+      composedConcepts.set(r, { originalName: r, sourceFile: '<reserved>' })
     }
     for (const c of rootData.concepts) {
-      composedConcepts.set(c.toLowerCase(), { originalName: c, sourceFile: relName });
+      composedConcepts.set(c.toLowerCase(), { originalName: c, sourceFile: relName })
     }
 
-    const allMatrices = [...rootData.matrices];
-    let hasBlocker = false;
-    let hasWarning = false;
-    const blockerDetails = [];
-    const warningDetails = [];
+    const allMatrices = [...rootData.matrices]
+    let hasBlocker = false
+    let hasWarning = false
+    const blockerDetails = []
+    const warningDetails = []
 
-    const queue = includes.map((inc) => ({ inc, chain: [absPath] }));
+    const queue = includes.map((inc) => ({ inc, chain: [absPath] }))
 
     while (queue.length > 0) {
-      const { inc, chain } = queue.shift();
-      const incPath = resolveIncludeFile(inc, chain[chain.length - 1]);
-      const incLabel = typeof inc === 'object' && inc !== null ? inc.name : String(inc);
+      const { inc, chain } = queue.shift()
+      const incPath = resolveIncludeFile(inc, chain[chain.length - 1])
+      const incLabel = typeof inc === 'object' && inc !== null ? inc.name : String(inc)
 
       if (!incPath) {
-        hasBlocker = true;
-        blockerDetails.push(`Unresolved include "${incLabel}"`);
-        continue;
+        hasBlocker = true
+        blockerDetails.push(`Unresolved include "${incLabel}"`)
+        continue
       }
 
       if (chain.includes(incPath)) {
-        hasBlocker = true;
-        blockerDetails.push(`Cyclic include detected: ${[...chain, incPath].map((p) => path.basename(p)).join(' -> ')}`);
-        continue;
+        hasBlocker = true
+        blockerDetails.push(
+          `Cyclic include detected: ${[...chain, incPath].map((p) => path.basename(p)).join(' -> ')}`,
+        )
+        continue
       }
 
-      let subContent;
+      let subContent
       try {
-        subContent = fs.readFileSync(incPath, 'utf8');
+        subContent = fs.readFileSync(incPath, 'utf8')
       } catch {
-        hasBlocker = true;
-        blockerDetails.push(`Cannot read included template "${incLabel}" at "${incPath}"`);
-        continue;
+        hasBlocker = true
+        blockerDetails.push(`Cannot read included template "${incLabel}" at "${incPath}"`)
+        continue
       }
 
-      const subData = extractConceptsAndMatrices(subContent);
-      const subRelName = workspaceDir ? path.relative(workspaceDir, incPath).replace(/\\/g, '/') : path.basename(incPath);
+      const subData = extractConceptsAndMatrices(subContent)
+      const subRelName = workspaceDir
+        ? path.relative(workspaceDir, incPath).replace(/\\/g, '/')
+        : path.basename(incPath)
 
       for (const c of subData.concepts) {
-        const key = c.toLowerCase();
-        const existing = composedConcepts.get(key);
+        const key = c.toLowerCase()
+        const existing = composedConcepts.get(key)
         if (existing && existing.sourceFile !== subRelName && existing.sourceFile !== relName) {
-          hasWarning = true;
-          warningDetails.push(`Concept collision: "${c}" is defined in both "${existing.sourceFile}" and "${subRelName}"`);
+          hasWarning = true
+          warningDetails.push(
+            `Concept collision: "${c}" is defined in both "${existing.sourceFile}" and "${subRelName}"`,
+          )
         } else if (!existing) {
-          composedConcepts.set(key, { originalName: c, sourceFile: subRelName });
+          composedConcepts.set(key, { originalName: c, sourceFile: subRelName })
         }
       }
 
-      allMatrices.push(...subData.matrices);
+      allMatrices.push(...subData.matrices)
 
-      let subFm = {};
+      let subFm = {}
       try {
-        subFm = parseFocusedYaml(parseFrontmatter(subContent)) || {};
+        subFm = parseFocusedYaml(parseFrontmatter(subContent)) || {}
       } catch {}
       if (Array.isArray(subFm.includes)) {
         for (const nextInc of subFm.includes) {
-          queue.push({ inc: nextInc, chain: [...chain, incPath] });
+          queue.push({ inc: nextInc, chain: [...chain, incPath] })
         }
       }
     }
 
     for (const mat of allMatrices) {
-      const srcKey = mat.source.toLowerCase();
-      const tgtKey = mat.target.toLowerCase();
-      const hasSrc = composedConcepts.has(srcKey);
-      const hasTgt = composedConcepts.has(tgtKey);
+      const srcKey = mat.source.toLowerCase()
+      const tgtKey = mat.target.toLowerCase()
+      const hasSrc = composedConcepts.has(srcKey)
+      const hasTgt = composedConcepts.has(tgtKey)
 
       if (!hasSrc || !hasTgt) {
-        hasBlocker = true;
-        const missing = [];
-        if (!hasSrc) missing.push(`source "${mat.source}"`);
-        if (!hasTgt) missing.push(`target "${mat.target}"`);
-        blockerDetails.push(`Matrix "${mat.name}" references unresolvable ${missing.join(' and ')}`);
+        hasBlocker = true
+        const missing = []
+        if (!hasSrc) missing.push(`source "${mat.source}"`)
+        if (!hasTgt) missing.push(`target "${mat.target}"`)
+        blockerDetails.push(`Matrix "${mat.name}" references unresolvable ${missing.join(' and ')}`)
       }
     }
 
     if (hasBlocker) {
-      results.blockerCount++;
+      results.blockerCount++
       results.items.push({
         type: 'template-composition',
         name: relName,
         status: 'blocker',
         detail: blockerDetails.join('; '),
-      });
+      })
     } else if (hasWarning) {
-      results.warningCount++;
+      results.warningCount++
       results.items.push({
         type: 'template-composition',
         name: relName,
         status: 'warning',
         detail: warningDetails.join('; '),
-      });
+      })
     } else {
-      results.validCount++;
+      results.validCount++
       results.items.push({
         type: 'template-composition',
         name: relName,
         status: 'ok',
         detail: `Valid composition (${composedConcepts.size} concepts, ${allMatrices.length} matrices)`,
-      });
+      })
     }
   }
 
-  return results;
+  return results
 }
 
 /**
@@ -788,65 +852,68 @@ function validateBlueprintCompositions(options = {}) {
  * @returns {{ total: number, inSync: number, drift: number, items: Array<any> }}
  */
 function auditSkillProjections(state, skillsDir, homedir = os.homedir()) {
-  const items = [];
-  let total = 0;
-  let inSync = 0;
-  let drift = 0;
+  const items = []
+  let total = 0
+  let inSync = 0
+  let drift = 0
 
-  const projections = state.projections || {};
+  const projections = state.projections || {}
   for (const [agent, agentEntry] of Object.entries(projections)) {
-    if (!agentEntry || typeof agentEntry !== 'object') continue;
-    const skills = agentEntry.skills || {};
+    if (!agentEntry || typeof agentEntry !== 'object') continue
+    const skills = agentEntry.skills || {}
 
     for (const [skillName, proj] of Object.entries(skills)) {
-      if (!proj || typeof proj !== 'object') continue;
-      total++;
-      const canonicalSrc = path.resolve(proj.source || path.join(skillsDir, skillName));
-      const targetDir = agentEntry.dir || (
-        agent === 'opencode' ? path.join(homedir, '.config', 'opencode', 'skills') :
-        agent === 'claude' ? path.join(homedir, '.claude', 'skills') :
-        agent === 'antigravity' ? path.join(homedir, '.gemini', 'config', 'skills') :
-        path.join(homedir, `.${agent}`, 'skills')
-      );
-      const dest = path.resolve(targetDir, skillName);
+      if (!proj || typeof proj !== 'object') continue
+      total++
+      const canonicalSrc = path.resolve(proj.source || path.join(skillsDir, skillName))
+      const targetDir =
+        agentEntry.dir ||
+        (agent === 'opencode'
+          ? path.join(homedir, '.config', 'opencode', 'skills')
+          : agent === 'claude'
+            ? path.join(homedir, '.claude', 'skills')
+            : agent === 'antigravity'
+              ? path.join(homedir, '.gemini', 'config', 'skills')
+              : path.join(homedir, `.${agent}`, 'skills'))
+      const dest = path.resolve(targetDir, skillName)
 
-      const classification = classifyProjection(dest, canonicalSrc);
-      let status = 'in-sync';
-      let detail = 'In sync with canonical.';
+      const classification = classifyProjection(dest, canonicalSrc)
+      let status = 'in-sync'
+      let detail = 'In sync with canonical.'
 
       if (classification === 'absent') {
-        status = 'missing';
-        detail = 'Projected skill directory or link does not exist.';
+        status = 'missing'
+        detail = 'Projected skill directory or link does not exist.'
       } else if (classification === 'link-dangling') {
-        status = 'dangling';
-        detail = 'Projected symlink points to non-existent target.';
+        status = 'dangling'
+        detail = 'Projected symlink points to non-existent target.'
       } else if (classification === 'link-wrong') {
-        status = 'wrong-target';
-        detail = 'Projected symlink points to unexpected target.';
+        status = 'wrong-target'
+        detail = 'Projected symlink points to unexpected target.'
       } else if (classification === 'link-ok') {
-        status = 'in-sync';
-        detail = 'Symlink projection in sync with canonical.';
+        status = 'in-sync'
+        detail = 'Symlink projection in sync with canonical.'
       } else if (classification === 'dir') {
         if (proj.method === 'copy') {
-          const srcHash = hashTree(canonicalSrc, isProjectableName);
-          const destHash = hashTree(dest, isProjectableName);
+          const srcHash = hashTree(canonicalSrc, isProjectableName)
+          const destHash = hashTree(dest, isProjectableName)
           if (srcHash && destHash && srcHash === destHash) {
-            status = 'in-sync';
-            detail = 'Mirror copy projection in sync with canonical.';
+            status = 'in-sync'
+            detail = 'Mirror copy projection in sync with canonical.'
           } else {
-            status = 'stale';
-            detail = 'Projected copy content has drifted from canonical.';
+            status = 'stale'
+            detail = 'Projected copy content has drifted from canonical.'
           }
         } else {
-          status = 'stale';
-          detail = 'Expected symlink projection but found unlinked directory.';
+          status = 'stale'
+          detail = 'Expected symlink projection but found unlinked directory.'
         }
       }
 
       if (status === 'in-sync') {
-        inSync++;
+        inSync++
       } else {
-        drift++;
+        drift++
       }
 
       items.push({
@@ -859,11 +926,11 @@ function auditSkillProjections(state, skillsDir, homedir = os.homedir()) {
         detail,
         dest,
         source: canonicalSrc,
-      });
+      })
     }
   }
 
-  return { total, inSync, drift, items };
+  return { total, inSync, drift, items }
 }
 
 /* ── Installed catalog blueprints + declared dependencies ─────────── */
@@ -878,24 +945,24 @@ function auditSkillProjections(state, skillsDir, homedir = os.homedir()) {
  * @returns {Promise<object | null>}
  */
 async function loadPreflightCatalog(options = {}) {
-  const explicit = options.catalogUrl || process.env.COGNNITIVE_CATALOG || process.env.SM_CATALOG;
+  const explicit = options.catalogUrl || process.env.COGNNITIVE_CATALOG || process.env.SM_CATALOG
   const sources = explicit
     ? [explicit]
-    : [REPO_CATALOG_PATH, DEFAULT_CATALOG_URL, FALLBACK_CATALOG_URL];
+    : [REPO_CATALOG_PATH, DEFAULT_CATALOG_URL, FALLBACK_CATALOG_URL]
   for (const source of sources) {
     try {
-      if (isUrl(source)) return JSON.parse(await fetchWithTimeout(source, 4000));
-      if (fs.existsSync(source)) return JSON.parse(fs.readFileSync(source, 'utf-8'));
+      if (isUrl(source)) return JSON.parse(await fetchWithTimeout(source, 4000))
+      if (fs.existsSync(source)) return JSON.parse(fs.readFileSync(source, 'utf-8'))
     } catch {
       // try the next source
     }
   }
-  return null;
+  return null
 }
 
 /** @param {string} value */
 function isUrl(value) {
-  return /^https?:\/\//i.test(String(value));
+  return /^https?:\/\//i.test(String(value))
 }
 
 /**
@@ -906,13 +973,13 @@ function isUrl(value) {
  * @returns {object | null}
  */
 function findCatalogEntry(catalog, name) {
-  if (!catalog) return null;
-  const wanted = String(name).toLowerCase();
+  if (!catalog) return null
+  const wanted = String(name).toLowerCase()
   for (const [key, entry] of Object.entries(catalog.blueprints || {})) {
-    if (key.toLowerCase() === wanted) return entry;
-    if (entry && entry.name && String(entry.name).toLowerCase() === wanted) return entry;
+    if (key.toLowerCase() === wanted) return entry
+    if (entry && entry.name && String(entry.name).toLowerCase() === wanted) return entry
   }
-  return null;
+  return null
 }
 
 /**
@@ -922,21 +989,22 @@ function findCatalogEntry(catalog, name) {
  * @returns {boolean}
  */
 function binaryOnPath(name) {
-  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  const exts = process.platform === 'win32'
-    ? (process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean)
-    : [''];
+  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean)
+  const exts =
+    process.platform === 'win32'
+      ? (process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean)
+      : ['']
   for (const dir of dirs) {
     for (const ext of exts) {
       try {
-        const candidate = path.join(dir, name + ext.toLowerCase());
-        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return true;
+        const candidate = path.join(dir, name + ext.toLowerCase())
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return true
       } catch {
         // unreadable PATH entry: keep scanning
       }
     }
   }
-  return false;
+  return false
 }
 
 /**
@@ -946,10 +1014,10 @@ function binaryOnPath(name) {
  * @returns {boolean}
  */
 function nodeBelowFloor(floor) {
-  const match = String(floor).match(/(\d+)/);
-  if (!match) return false;
-  const running = parseInt(process.versions.node.split('.')[0], 10);
-  return running < parseInt(match[1], 10);
+  const match = String(floor).match(/(\d+)/)
+  if (!match) return false
+  const running = parseInt(process.versions.node.split('.')[0], 10)
+  return running < parseInt(match[1], 10)
 }
 
 /**
@@ -966,126 +1034,130 @@ function nodeBelowFloor(floor) {
  * @returns {{ items: Array<any>, catalogTotal: number, catalogOutdated: number, dependencyIssues: number, envWarnings: number }}
  */
 function auditCatalogAndDependencies(state, manifestBlueprintNames, catalog, skillsDir) {
-  const items = [];
-  let catalogTotal = 0;
-  let catalogOutdated = 0;
-  let dependencyIssues = 0;
-  let envWarnings = 0;
+  const items = []
+  let catalogTotal = 0
+  let catalogOutdated = 0
+  let dependencyIssues = 0
+  let envWarnings = 0
 
-  const manifestNames = new Set(manifestBlueprintNames);
+  const manifestNames = new Set(manifestBlueprintNames)
 
   for (const [name, entry] of Object.entries(state.blueprints || {})) {
-    if (manifestNames.has(name)) continue;
-    catalogTotal++;
-    const catalogEntry = findCatalogEntry(catalog, name);
-    const installedTag = entry && entry.commit;
-    let status;
-    if (!catalogEntry) status = 'unknown';
-    else if (!catalogEntry.release_tag) status = 'unreleased';
-    else if (installedTag === catalogEntry.release_tag) status = 'current';
-    else status = 'outdated';
-    if (status === 'outdated') catalogOutdated++;
+    if (manifestNames.has(name)) continue
+    catalogTotal++
+    const catalogEntry = findCatalogEntry(catalog, name)
+    const installedTag = entry && entry.commit
+    let status
+    if (!catalogEntry) status = 'unknown'
+    else if (!catalogEntry.release_tag) status = 'unreleased'
+    else if (installedTag === catalogEntry.release_tag) status = 'current'
+    else status = 'outdated'
+    if (status === 'outdated') catalogOutdated++
     items.push({
       type: 'catalog',
       name,
       status,
       installed: installedTag || null,
       release_tag: catalogEntry ? catalogEntry.release_tag || null : null,
-    });
+    })
 
     if (catalogEntry && catalogEntry.release_tag) {
       for (const [skillName, skillEntry] of Object.entries(state.skills || {})) {
-        if (!skillEntry || skillEntry.source_blueprint !== name) continue;
-        const skillStatus = skillEntry.commit === catalogEntry.release_tag ? 'current' : 'outdated';
-        if (skillStatus === 'outdated') catalogOutdated++;
-        items.push({ type: 'catalog-skill', name: skillName, blueprint: name, status: skillStatus });
+        if (!skillEntry || skillEntry.source_blueprint !== name) continue
+        const skillStatus = skillEntry.commit === catalogEntry.release_tag ? 'current' : 'outdated'
+        if (skillStatus === 'outdated') catalogOutdated++
+        items.push({ type: 'catalog-skill', name: skillName, blueprint: name, status: skillStatus })
       }
     }
   }
 
   for (const [skillName, skillEntry] of Object.entries(state.skills || {})) {
-    if (!skillEntry) continue;
-    const skillDir = path.join(skillsDir, skillName);
-    const skillFile = path.join(skillDir, 'SKILL.md');
-    if (!fs.existsSync(skillFile)) continue;
+    if (!skillEntry) continue
+    const skillDir = path.join(skillsDir, skillName)
+    const skillFile = path.join(skillDir, 'SKILL.md')
+    if (!fs.existsSync(skillFile)) continue
 
-    let deps = null;
+    let deps = null
     try {
-      deps = parseFocusedYaml(parseFrontmatter(fs.readFileSync(skillFile, 'utf-8'))).depends_on || null;
+      deps =
+        parseFocusedYaml(parseFrontmatter(fs.readFileSync(skillFile, 'utf-8'))).depends_on || null
     } catch {
-      deps = null;
+      deps = null
     }
-    if (!deps || typeof deps !== 'object') continue;
+    if (!deps || typeof deps !== 'object') continue
 
     /** @type {Record<string, string>} */
-    let pinned = {};
+    let pinned = {}
     try {
-      pinned = JSON.parse(fs.readFileSync(path.join(skillDir, 'package.json'), 'utf-8')).dependencies || {};
+      pinned =
+        JSON.parse(fs.readFileSync(path.join(skillDir, 'package.json'), 'utf-8')).dependencies || {}
     } catch {
-      pinned = {};
+      pinned = {}
     }
 
     for (const cli of deps.cli || []) {
-      if (!cli || !cli.name || !Object.prototype.hasOwnProperty.call(pinned, cli.name)) continue;
-      let installedVersion;
+      if (!cli || !cli.name || !Object.prototype.hasOwnProperty.call(pinned, cli.name)) continue
+      let installedVersion
       try {
-        installedVersion = JSON.parse(fs.readFileSync(path.join(skillDir, 'node_modules', cli.name, 'package.json'), 'utf-8')).version;
+        installedVersion = JSON.parse(
+          fs.readFileSync(path.join(skillDir, 'node_modules', cli.name, 'package.json'), 'utf-8'),
+        ).version
       } catch {
-        installedVersion = undefined;
+        installedVersion = undefined
       }
       if (installedVersion && installedVersion !== String(pinned[cli.name])) {
-        dependencyIssues++;
+        dependencyIssues++
         items.push({
           type: 'blueprint-dependency',
           name: skillName,
           dependency: cli.name,
           status: 'cli-version-mismatch',
           detail: `CLI '${cli.name}' is ${installedVersion}, expected ${pinned[cli.name]}. Run: node skills-manager.js update ${skillName}`,
-        });
+        })
       }
     }
 
     for (const bin of deps.binaries || []) {
-      if (!bin) continue;
+      if (!bin) continue
       if (!binaryOnPath(bin)) {
-        dependencyIssues++;
+        dependencyIssues++
         items.push({
           type: 'blueprint-dependency',
           name: skillName,
           dependency: bin,
           status: 'binary-missing',
           detail: `Required binary '${bin}' was not found on PATH. Install it and re-run preflight.`,
-        });
+        })
       }
     }
 
     if (deps.node && nodeBelowFloor(deps.node)) {
-      dependencyIssues++;
+      dependencyIssues++
       items.push({
         type: 'blueprint-dependency',
         name: skillName,
         dependency: 'node',
         status: 'node-below-floor',
         detail: `Node ${deps.node} required, detected v${process.versions.node}`,
-      });
+      })
     }
 
     for (const env of deps.env || []) {
-      if (!env || !env.name || env.required === false) continue;
+      if (!env || !env.name || env.required === false) continue
       if (!process.env[env.name]) {
-        envWarnings++;
+        envWarnings++
         items.push({
           type: 'blueprint-dependency',
           name: skillName,
           dependency: env.name,
           status: 'env-missing',
           detail: `Required environment key '${env.name}' is not set${env.purpose ? ` (${env.purpose})` : ''}.`,
-        });
+        })
       }
     }
   }
 
-  return { items, catalogTotal, catalogOutdated, dependencyIssues, envWarnings };
+  return { items, catalogTotal, catalogOutdated, dependencyIssues, envWarnings }
 }
 
 /**
@@ -1098,44 +1170,44 @@ function auditCatalogAndDependencies(state, manifestBlueprintNames, catalog, ski
  * @returns {{ items: Array<any>, count: number }}
  */
 function auditModifiedSkills(state, skillsDir) {
-  const items = [];
-  let count = 0;
+  const items = []
+  let count = 0
   for (const [skillName, entry] of Object.entries(state.skills || {})) {
-    if (!entry || !entry.files) continue;
-    const dir = path.join(skillsDir, skillName);
-    if (!fs.existsSync(dir)) continue;
-    let diff;
+    if (!entry || !entry.files) continue
+    const dir = path.join(skillsDir, skillName)
+    if (!fs.existsSync(dir)) continue
+    let diff
     try {
-      diff = diffSkillDir(dir, entry.files);
+      diff = diffSkillDir(dir, entry.files)
     } catch {
-      continue;
+      continue
     }
-    if (!diff.modified) continue;
-    count++;
-    const files = [...diff.changed, ...diff.added, ...diff.removed];
+    if (!diff.modified) continue
+    count++
+    const files = [...diff.changed, ...diff.added, ...diff.removed]
     items.push({
       type: 'skill-modification',
       name: skillName,
       status: 'modified-locally',
       files,
       detail: `Hand-edited file(s): ${files.join(', ')}`,
-    });
+    })
   }
-  return { items, count };
+  return { items, count }
 }
 
 /** Invalid domaiNN models or an engine older than the domaiNN declares need action; an unsynced manifest only warns. */
 function hasDomainIssues(summary) {
-  return (summary.domainModelsInvalid || 0) > 0 || (summary.blueprintEnginesBehind || 0) > 0;
+  return (summary.domainModelsInvalid || 0) > 0 || (summary.blueprintEnginesBehind || 0) > 0
 }
 
 async function runCheck(options = {}) {
-  const manifestUrl = options.manifestUrl || process.env.SM_MANIFEST_URL || DEFAULT_MANIFEST_URL;
-  const skillsDir = options.skillsDir || DEFAULT_SKILLS_DIR;
-  const blueprintsDir = options.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-  const mcpDir = options.mcpDir || DEFAULT_MCP_DIR;
-  const stateFile = options.stateFile || DEFAULT_STATE_FILE;
-  const workspaceDir = options.workspaceDir || null;
+  const manifestUrl = options.manifestUrl || process.env.SM_MANIFEST_URL || DEFAULT_MANIFEST_URL
+  const skillsDir = options.skillsDir || DEFAULT_SKILLS_DIR
+  const blueprintsDir = options.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
+  const mcpDir = options.mcpDir || DEFAULT_MCP_DIR
+  const stateFile = options.stateFile || DEFAULT_STATE_FILE
+  const workspaceDir = options.workspaceDir || null
 
   const results = {
     timestamp: new Date().toISOString(),
@@ -1205,151 +1277,166 @@ async function runCheck(options = {}) {
     },
     freshnessLines: [],
     items: [],
-  };
+  }
 
   // 1. Node.js check
   if (results.node.major < 18) {
-    results.node.ok = false;
-    results.status = 'BLOCKER';
-    results.exitCode = 2;
+    results.node.ok = false
+    results.status = 'BLOCKER'
+    results.exitCode = 2
     results.items.push({
       type: 'runtime',
       name: 'node',
       status: 'blocker',
       detail: `Node.js >= 18 required, detected v${process.versions.node}`,
-    });
-    return results;
+    })
+    return results
   }
 
   // 1b. Workspace scans (opt-in via --workspace-dir). Runs
   // before the manifest fetch so the manifest-offline early return below can
   // still fold staleness or unnormalized sources into ACTION_REQUIRED / exit 1.
   if (workspaceDir) {
-    const specResults = await scanWorkspaceSpecs(workspaceDir);
-    results.summary.specsStale = specResults.stale;
-    results.summary.specsFresh = specResults.fresh;
-    results.summary.specsOffline = specResults.offline;
-    results.items.push(...specResults.items);
+    const specResults = await scanWorkspaceSpecs(workspaceDir)
+    results.summary.specsStale = specResults.stale
+    results.summary.specsFresh = specResults.fresh
+    results.summary.specsOffline = specResults.offline
+    results.items.push(...specResults.items)
 
-    const sourceResults = scanWorkspaceSources(workspaceDir);
-    results.summary.sourcesTotal = sourceResults.total;
-    results.summary.sourcesNormalized = sourceResults.normalized;
-    results.summary.sourcesUnnormalized = sourceResults.unnormalized;
-    results.summary.sourcesDangling = sourceResults.dangling;
-    results.sources_integrity = sourceResults.sources_integrity;
-    results.items.push(...sourceResults.items);
+    const sourceResults = scanWorkspaceSources(workspaceDir)
+    results.summary.sourcesTotal = sourceResults.total
+    results.summary.sourcesNormalized = sourceResults.normalized
+    results.summary.sourcesUnnormalized = sourceResults.unnormalized
+    results.summary.sourcesDangling = sourceResults.dangling
+    results.sources_integrity = sourceResults.sources_integrity
+    results.items.push(...sourceResults.items)
 
     // Tier 3 — workspace template upgrade detection (read-only, informational).
     // Only queries the catalog when the workspace actually contains Level-3 models.
     if (discoverModels(workspaceDir).length > 0) {
       const catalogUrls = options.templateCatalogUrl
         ? [options.templateCatalogUrl]
-        : [DEFAULT_BLUEPRINT_CATALOG_URL, FALLBACK_BLUEPRINT_CATALOG_URL];
-      let catalog = null;
+        : [DEFAULT_BLUEPRINT_CATALOG_URL, FALLBACK_BLUEPRINT_CATALOG_URL]
+      let catalog = null
       for (const catalogUrl of catalogUrls) {
         try {
-          catalog = JSON.parse(await fetchWithTimeout(catalogUrl, 4000));
-          break;
+          catalog = JSON.parse(await fetchWithTimeout(catalogUrl, 4000))
+          break
         } catch {
           // try the next catalog URL
         }
       }
       if (!catalog) {
-        results.summary.templateCatalogOffline = 1;
+        results.summary.templateCatalogOffline = 1
         results.items.push({
           type: 'template-catalog',
           name: 'catalog.json',
           status: 'offline',
           detail: `Template catalog unreachable (${catalogUrls.join(' / ')}); upgrade detection skipped.`,
-        });
+        })
       }
       if (catalog) {
-        const upgrade = scanWorkspaceLineage(workspaceDir, catalog);
-        results.summary.blueprintModelsScanned = upgrade.summary.modelsScanned;
-        results.summary.templateUpgradesAvailable = upgrade.summary.upgradeAvailable;
-        results.summary.blueprintModelsCurrent = upgrade.summary.current;
-        results.summary.blueprintModelsAhead = upgrade.summary.ahead;
-        results.summary.blueprintModelsUnlisted = upgrade.summary.unlisted;
-        results.summary.blueprintModelsUnpinned = upgrade.summary.unpinned;
-        results.items.push(...upgrade.items);
+        const upgrade = scanWorkspaceLineage(workspaceDir, catalog)
+        results.summary.blueprintModelsScanned = upgrade.summary.modelsScanned
+        results.summary.templateUpgradesAvailable = upgrade.summary.upgradeAvailable
+        results.summary.blueprintModelsCurrent = upgrade.summary.current
+        results.summary.blueprintModelsAhead = upgrade.summary.ahead
+        results.summary.blueprintModelsUnlisted = upgrade.summary.unlisted
+        results.summary.blueprintModelsUnpinned = upgrade.summary.unpinned
+        results.items.push(...upgrade.items)
       }
     }
 
     // 1b-ii. domaiNN audit: models wherever the manifest and the placement rules
     // put them (not only kNNowledge/), engine drift, unsynced manifest. Catalog-free.
-    const domain = auditDomain(workspaceDir, { blueprintsDir });
-    results.summary.blueprintModelsScanned = Math.max(results.summary.blueprintModelsScanned, domain.summary.modelsScanned);
-    results.summary.domainModelsInvalid = domain.summary.invalid;
-    results.summary.domainManifestUnregistered = domain.summary.unregistered;
-    results.summary.blueprintEnginesBehind = domain.summary.enginesBehind;
-    results.items.push(...domain.items);
+    const domain = auditDomain(workspaceDir, { blueprintsDir })
+    results.summary.blueprintModelsScanned = Math.max(
+      results.summary.blueprintModelsScanned,
+      domain.summary.modelsScanned,
+    )
+    results.summary.domainModelsInvalid = domain.summary.invalid
+    results.summary.domainManifestUnregistered = domain.summary.unregistered
+    results.summary.blueprintEnginesBehind = domain.summary.enginesBehind
+    results.items.push(...domain.items)
   }
 
-  const state = loadState(stateFile);
+  const state = loadState(stateFile)
 
   // 1c. Audit skill projections recorded in state (runs offline before manifest fetch)
-  const projAudit = auditSkillProjections(state, skillsDir, options.homedir);
-  results.summary.projectionsTotal = projAudit.total;
-  results.summary.projectionsInSync = projAudit.inSync;
-  results.summary.projectionsDrift = projAudit.drift;
-  results.items.push(...projAudit.items);
+  const projAudit = auditSkillProjections(state, skillsDir, options.homedir)
+  results.summary.projectionsTotal = projAudit.total
+  results.summary.projectionsInSync = projAudit.inSync
+  results.summary.projectionsDrift = projAudit.drift
+  results.items.push(...projAudit.items)
 
   // 2. Fetch Manifest
-  let manifest;
-  let manifestFetchError = null;
+  let manifest
+  let manifestFetchError = null
   const manifestUrlsToTry = options.manifestUrl
     ? [options.manifestUrl]
-    : [manifestUrl, options.fallbackManifestUrl || FALLBACK_MANIFEST_URL];
-  let primaryError = null;
+    : [manifestUrl, options.fallbackManifestUrl || FALLBACK_MANIFEST_URL]
+  let primaryError = null
 
   for (const [index, url] of manifestUrlsToTry.entries()) {
     try {
-      const raw = await fetchString(url);
-      manifest = parseManifest(raw);
-      results.manifest.url = url;
-      results.manifest.source = options.manifestUrl ? 'override' : index === 0 ? 'primary' : 'fallback';
-      results.manifest.primaryError = index === 0 ? null : primaryError;
-      results.manifest.primaryUrl = index === 0 ? null : manifestUrlsToTry[0];
-      manifestFetchError = null;
-      break;
+      const raw = await fetchString(url)
+      manifest = parseManifest(raw)
+      results.manifest.url = url
+      results.manifest.source = options.manifestUrl
+        ? 'override'
+        : index === 0
+          ? 'primary'
+          : 'fallback'
+      results.manifest.primaryError = index === 0 ? null : primaryError
+      results.manifest.primaryUrl = index === 0 ? null : manifestUrlsToTry[0]
+      manifestFetchError = null
+      break
     } catch (err) {
-      if (index === 0) primaryError = err.message;
-      manifestFetchError = err.message;
+      if (index === 0) primaryError = err.message
+      manifestFetchError = err.message
     }
   }
 
   if (!manifest) {
-    results.manifest.reachable = false;
-    results.manifest.error = manifestFetchError;
+    results.manifest.reachable = false
+    results.manifest.error = manifestFetchError
     results.items.push({
       type: 'network',
       name: 'manifest',
       status: 'warning',
       detail: `Could not verify remote manifest (${manifestFetchError}). Using local state offline.`,
-    });
+    })
     // Offline mode: do not block if local files exist — but stale workspace
     // specs, unnormalized sources, or projection drift are still a hard failure and must not be masked by the early return.
-    if (results.summary.specsStale > 0 || results.summary.sourcesUnnormalized > 0 || results.summary.sourcesDangling > 0 || results.summary.projectionsDrift > 0 || hasDomainIssues(results.summary)) {
-      results.status = 'ACTION_REQUIRED';
-      results.exitCode = 1;
+    if (
+      results.summary.specsStale > 0 ||
+      results.summary.sourcesUnnormalized > 0 ||
+      results.summary.sourcesDangling > 0 ||
+      results.summary.projectionsDrift > 0 ||
+      hasDomainIssues(results.summary)
+    ) {
+      results.status = 'ACTION_REQUIRED'
+      results.exitCode = 1
     }
-    return results;
+    return results
   }
 
   // 2b. Fetch Freshness (informational only, non-blocking, silent on any failure, ADR-004/ADR-005)
-  const targetFreshnessUrl = options.freshnessUrl || FRESHNESS_URL;
-  let freshnessData = null;
+  const targetFreshnessUrl = options.freshnessUrl || FRESHNESS_URL
+  let freshnessData = null
   try {
-    const rawFreshness = await fetchWithTimeout(targetFreshnessUrl, 4000);
-    freshnessData = JSON.parse(rawFreshness);
+    const rawFreshness = await fetchWithTimeout(targetFreshnessUrl, 4000)
+    freshnessData = JSON.parse(rawFreshness)
   } catch {
     // Silent omission on any error / timeout / invalid JSON (ADR-005)
   }
 
   if (freshnessData && freshnessData.subsystems && typeof freshnessData.subsystems === 'object') {
-    const nnMcpSkill = manifest.skills.find(s => Array.isArray(s.mcp) && s.mcp.some(m => m && m.name === 'nn-mcp'));
-    const nnMcpEntry = nnMcpSkill ? nnMcpSkill.mcp.find(m => m && m.name === 'nn-mcp') : null;
-    const nnConsoleEntry = manifest.consoleAssets.find(a => a && a.ref);
+    const nnMcpSkill = manifest.skills.find(
+      (s) => Array.isArray(s.mcp) && s.mcp.some((m) => m && m.name === 'nn-mcp'),
+    )
+    const nnMcpEntry = nnMcpSkill ? nnMcpSkill.mcp.find((m) => m && m.name === 'nn-mcp') : null
+    const nnConsoleEntry = manifest.consoleAssets.find((a) => a && a.ref)
 
     // Fallback path label shown only when a subsystem reports no touched files
     // (e.g. zero drift), per the published tracked-subsystem prefixes.
@@ -1358,83 +1445,84 @@ async function runCheck(options = {}) {
       templates: 'iNNfo/specs/bluepriNNts/',
       'nn-mcp': 'iNNfo/packages/nn-mcp/',
       'nn-console': 'iNNfo/specs/bluepriNNts/console/',
-    };
-    const MAX_FILES_SHOWN = 3;
+    }
+    const MAX_FILES_SHOWN = 3
 
     const targets = [
-      { key: 'skills', manifestRef: (manifest.skills.find(s => s && s.ref) || {}).ref },
-      { key: 'templates', manifestRef: (manifest.blueprints.find(t => t && t.ref) || {}).ref },
+      { key: 'skills', manifestRef: (manifest.skills.find((s) => s && s.ref) || {}).ref },
+      { key: 'templates', manifestRef: (manifest.blueprints.find((t) => t && t.ref) || {}).ref },
       { key: 'nn-mcp', manifestRef: nnMcpEntry ? nnMcpEntry.ref : undefined },
       { key: 'nn-console', manifestRef: nnConsoleEntry ? nnConsoleEntry.ref : undefined },
-    ];
+    ]
     for (const { key, manifestRef } of targets) {
-      const entry = freshnessData.subsystems[key];
+      const entry = freshnessData.subsystems[key]
       if (
         entry &&
         manifestRef &&
         entry.pinnedTag === manifestRef &&
         typeof entry.commitsSincePin === 'number'
       ) {
-        const age = formatAge(entry.pinnedTagDate);
-        const filesTouched = Array.isArray(entry.filesTouched) ? entry.filesTouched : [];
-        let filesDisplay;
+        const age = formatAge(entry.pinnedTagDate)
+        const filesTouched = Array.isArray(entry.filesTouched) ? entry.filesTouched : []
+        let filesDisplay
         if (filesTouched.length === 0) {
-          filesDisplay = SUBSYSTEM_PATH_LABELS[key] || key;
+          filesDisplay = SUBSYSTEM_PATH_LABELS[key] || key
         } else if (filesTouched.length <= MAX_FILES_SHOWN) {
-          filesDisplay = filesTouched.join(', ');
+          filesDisplay = filesTouched.join(', ')
         } else {
-          const shown = filesTouched.slice(0, MAX_FILES_SHOWN).join(', ');
-          filesDisplay = `${shown}, and ${filesTouched.length - MAX_FILES_SHOWN} more`;
+          const shown = filesTouched.slice(0, MAX_FILES_SHOWN).join(', ')
+          filesDisplay = `${shown}, and ${filesTouched.length - MAX_FILES_SHOWN} more`
         }
         results.freshnessLines.push(
-          `ℹ️  Channel freshness: ${key} pinned to ${entry.pinnedTag} (${age}); main has ${entry.commitsSincePin} later commit(s) touching ${filesDisplay} — informational, not a blocker.`
-        );
+          `ℹ️  Channel freshness: ${key} pinned to ${entry.pinnedTag} (${age}); main has ${entry.commitsSincePin} later commit(s) touching ${filesDisplay} — informational, not a blocker.`,
+        )
       }
     }
   }
 
   // 3. Audit Skills & declared MCPs
   for (const skill of manifest.skills) {
-    results.summary.skillsTotal++;
-    const skillDir = path.join(skillsDir, skill.name);
-    const dirExists = fs.existsSync(skillDir);
-    const recorded = state.skills[skill.name];
-    let skillStatus = 'up-to-date';
+    results.summary.skillsTotal++
+    const skillDir = path.join(skillsDir, skill.name)
+    const dirExists = fs.existsSync(skillDir)
+    const recorded = state.skills[skill.name]
+    let skillStatus = 'up-to-date'
 
     if (!dirExists) {
-      skillStatus = 'missing';
-      results.summary.skillsMissing++;
+      skillStatus = 'missing'
+      results.summary.skillsMissing++
     } else if (!recorded || recorded.commit !== skill.commit) {
-      skillStatus = 'outdated';
-      results.summary.skillsOutdated++;
+      skillStatus = 'outdated'
+      results.summary.skillsOutdated++
     }
 
     if (dirExists) {
-      const pkgPath = path.join(skillDir, 'package.json');
+      const pkgPath = path.join(skillDir, 'package.json')
       if (fs.existsSync(pkgPath)) {
         try {
-          const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-          const nodeModulesDir = path.join(skillDir, 'node_modules');
-          const hasNodeModules = fs.existsSync(nodeModulesDir);
-          const deps = Object.keys(pkg.dependencies || {});
-          const missingDeps = [];
+          const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+          const nodeModulesDir = path.join(skillDir, 'node_modules')
+          const hasNodeModules = fs.existsSync(nodeModulesDir)
+          const deps = Object.keys(pkg.dependencies || {})
+          const missingDeps = []
           if (!hasNodeModules) {
-            missingDeps.push(...deps);
+            missingDeps.push(...deps)
           } else {
             for (const dep of deps) {
               if (!fs.existsSync(path.join(nodeModulesDir, dep))) {
-                missingDeps.push(dep);
+                missingDeps.push(dep)
               }
             }
           }
           if (missingDeps.length > 0) {
-            results.summary.skillsDependenciesMissing = (results.summary.skillsDependenciesMissing || 0) + 1;
+            results.summary.skillsDependenciesMissing =
+              (results.summary.skillsDependenciesMissing || 0) + 1
             results.items.push({
               type: 'skill-dependency',
               name: skill.name,
               status: 'missing',
               detail: `Missing npm dependencies (${missingDeps.join(', ')}) in skill "${skill.name}". Run: cd "${skillDir}" && npm install`,
-            });
+            })
           }
         } catch {
           // ignore malformed package.json
@@ -1449,52 +1537,61 @@ async function runCheck(options = {}) {
       installedCommit: recorded ? recorded.commit.slice(0, 7) : null,
       pinnedCommit: skill.commit ? skill.commit.slice(0, 7) : null,
       status: skillStatus,
-    });
+    })
 
     // Audit MCP declared inside skill
     if (Array.isArray(skill.mcp)) {
       for (const mcp of skill.mcp) {
-        results.summary.mcpTotal++;
-        const bundlePath = path.join(mcpDir, `${mcp.name}.bundle.js`);
-        const localRepoBundle = path.join(process.cwd(), '.cogNNitive', 'mcp-bundle.js');
-        const bundleExists = fs.existsSync(bundlePath) || fs.existsSync(localRepoBundle);
-        const recordedMcp = state.mcp[mcp.name];
-        let mcpStatus = 'up-to-date';
+        results.summary.mcpTotal++
+        const bundlePath = path.join(mcpDir, `${mcp.name}.bundle.js`)
+        const localRepoBundle = path.join(process.cwd(), '.cogNNitive', 'mcp-bundle.js')
+        const bundleExists = fs.existsSync(bundlePath) || fs.existsSync(localRepoBundle)
+        const recordedMcp = state.mcp[mcp.name]
+        let mcpStatus = 'up-to-date'
 
         if (!bundleExists) {
-          mcpStatus = 'missing';
-          results.summary.mcpMissing++;
-        } else if (mcp.version && recordedMcp && recordedMcp.version && recordedMcp.version !== mcp.version) {
-          mcpStatus = 'outdated';
-          results.summary.mcpOutdated++;
+          mcpStatus = 'missing'
+          results.summary.mcpMissing++
+        } else if (
+          mcp.version &&
+          recordedMcp &&
+          recordedMcp.version &&
+          recordedMcp.version !== mcp.version
+        ) {
+          mcpStatus = 'outdated'
+          results.summary.mcpOutdated++
         }
 
         results.items.push({
           type: 'mcp',
           name: mcp.name,
           version: mcp.version,
-          installedVersion: recordedMcp ? recordedMcp.version : (bundleExists ? 'local-bundle' : null),
+          installedVersion: recordedMcp
+            ? recordedMcp.version
+            : bundleExists
+              ? 'local-bundle'
+              : null,
           status: mcpStatus,
-        });
+        })
       }
     }
   }
 
   // 4. Audit Templates
   for (const tmpl of manifest.blueprints) {
-    results.summary.templatesTotal++;
-    const fileName = tmpl.name.endsWith('.md') ? tmpl.name : `${tmpl.name}.md`;
-    const tmplPath = path.join(blueprintsDir, fileName);
-    const tmplExists = fs.existsSync(tmplPath) || fs.existsSync(path.join(blueprintsDir, tmpl.name));
-    const recorded = state.blueprints[tmpl.name];
-    let tmplStatus = 'up-to-date';
+    results.summary.templatesTotal++
+    const fileName = tmpl.name.endsWith('.md') ? tmpl.name : `${tmpl.name}.md`
+    const tmplPath = path.join(blueprintsDir, fileName)
+    const tmplExists = fs.existsSync(tmplPath) || fs.existsSync(path.join(blueprintsDir, tmpl.name))
+    const recorded = state.blueprints[tmpl.name]
+    let tmplStatus = 'up-to-date'
 
     if (!tmplExists) {
-      tmplStatus = 'missing';
-      results.summary.templatesMissing++;
+      tmplStatus = 'missing'
+      results.summary.templatesMissing++
     } else if (!recorded || recorded.commit !== tmpl.commit) {
-      tmplStatus = 'outdated';
-      results.summary.templatesOutdated++;
+      tmplStatus = 'outdated'
+      results.summary.templatesOutdated++
     }
 
     results.items.push({
@@ -1504,289 +1601,364 @@ async function runCheck(options = {}) {
       installedCommit: recorded ? recorded.commit.slice(0, 7) : null,
       pinnedCommit: tmpl.commit ? tmpl.commit.slice(0, 7) : null,
       status: tmplStatus,
-    });
+    })
   }
 
   // 4b. Installed catalog bluepriNNts (not in the manifest) vs the catalog
   // `release_tag`, plus the declared `depends_on` of every installed skill and
   // the `modified locally` content-hash diff. All non-fatal except a wrong CLI
   // version, a missing binary or a Node below the floor.
-  const catalog = await loadPreflightCatalog({ catalogUrl: options.catalogUrl });
-  const catalogAudit = auditCatalogAndDependencies(state, manifest.blueprints.map((t) => t.name), catalog, skillsDir);
-  results.summary.catalogTotal = catalogAudit.catalogTotal;
-  results.summary.catalogOutdated = catalogAudit.catalogOutdated;
-  results.summary.blueprintDependencyIssues = catalogAudit.dependencyIssues;
-  results.summary.blueprintDependencyWarnings = catalogAudit.envWarnings;
-  results.items.push(...catalogAudit.items);
+  const catalog = await loadPreflightCatalog({ catalogUrl: options.catalogUrl })
+  const catalogAudit = auditCatalogAndDependencies(
+    state,
+    manifest.blueprints.map((t) => t.name),
+    catalog,
+    skillsDir,
+  )
+  results.summary.catalogTotal = catalogAudit.catalogTotal
+  results.summary.catalogOutdated = catalogAudit.catalogOutdated
+  results.summary.blueprintDependencyIssues = catalogAudit.dependencyIssues
+  results.summary.blueprintDependencyWarnings = catalogAudit.envWarnings
+  results.items.push(...catalogAudit.items)
 
-  const modifiedAudit = auditModifiedSkills(state, skillsDir);
-  results.summary.skillsModifiedLocally = modifiedAudit.count;
-  results.items.push(...modifiedAudit.items);
+  const modifiedAudit = auditModifiedSkills(state, skillsDir)
+  results.summary.skillsModifiedLocally = modifiedAudit.count
+  results.items.push(...modifiedAudit.items)
 
   // 5. Template Composition Integrity Validation
   const compositionResults = validateBlueprintCompositions({
     workspaceDir,
     blueprintsDir,
-  });
-  results.summary.templatesCompositionValid = compositionResults.validCount;
-  results.summary.templatesCompositionBlockers = compositionResults.blockerCount;
-  results.summary.templatesCompositionWarnings = compositionResults.warningCount;
-  results.items.push(...compositionResults.items);
+  })
+  results.summary.templatesCompositionValid = compositionResults.validCount
+  results.summary.templatesCompositionBlockers = compositionResults.blockerCount
+  results.summary.templatesCompositionWarnings = compositionResults.warningCount
+  results.items.push(...compositionResults.items)
 
-  const hasSkillDeps = (results.summary.skillsDependenciesMissing || 0) > 0;
-  const hasOutdated = results.summary.skillsOutdated > 0 ||
-                      results.summary.mcpOutdated > 0 ||
-                      results.summary.templatesOutdated > 0;
-  const hasMissing = results.summary.skillsMissing > 0 ||
-                     results.summary.mcpMissing > 0 ||
-                     results.summary.templatesMissing > 0 ||
-                     hasSkillDeps;
-  const hasStaleSpecs = results.summary.specsStale > 0;
-  const hasSourceIssues = results.summary.sourcesUnnormalized > 0 ||
-                          results.summary.sourcesDangling > 0;
-  const hasCompositionBlockers = results.summary.templatesCompositionBlockers > 0;
-  const hasProjectionDrift = (results.summary.projectionsDrift || 0) > 0;
-  const hasCatalogOutdated = (results.summary.catalogOutdated || 0) > 0;
-  const hasDependencyIssues = (results.summary.blueprintDependencyIssues || 0) > 0;
+  const hasSkillDeps = (results.summary.skillsDependenciesMissing || 0) > 0
+  const hasOutdated =
+    results.summary.skillsOutdated > 0 ||
+    results.summary.mcpOutdated > 0 ||
+    results.summary.templatesOutdated > 0
+  const hasMissing =
+    results.summary.skillsMissing > 0 ||
+    results.summary.mcpMissing > 0 ||
+    results.summary.templatesMissing > 0 ||
+    hasSkillDeps
+  const hasStaleSpecs = results.summary.specsStale > 0
+  const hasSourceIssues =
+    results.summary.sourcesUnnormalized > 0 || results.summary.sourcesDangling > 0
+  const hasCompositionBlockers = results.summary.templatesCompositionBlockers > 0
+  const hasProjectionDrift = (results.summary.projectionsDrift || 0) > 0
+  const hasCatalogOutdated = (results.summary.catalogOutdated || 0) > 0
+  const hasDependencyIssues = (results.summary.blueprintDependencyIssues || 0) > 0
 
-  if (hasOutdated || hasMissing || hasStaleSpecs || hasSourceIssues || hasCompositionBlockers || hasProjectionDrift || hasCatalogOutdated || hasDependencyIssues || hasDomainIssues(results.summary)) {
-    results.status = 'ACTION_REQUIRED';
-    results.exitCode = 1;
+  if (
+    hasOutdated ||
+    hasMissing ||
+    hasStaleSpecs ||
+    hasSourceIssues ||
+    hasCompositionBlockers ||
+    hasProjectionDrift ||
+    hasCatalogOutdated ||
+    hasDependencyIssues ||
+    hasDomainIssues(results.summary)
+  ) {
+    results.status = 'ACTION_REQUIRED'
+    results.exitCode = 1
   } else {
-    results.status = 'OK';
-    results.exitCode = 0;
+    results.status = 'OK'
+    results.exitCode = 0
   }
 
-  return results;
+  return results
 }
 
 function printHumanReport(results) {
-  console.log('=== cogNNitive Environment & Integrity Gate ===');
-  console.log(`Node.js: v${results.node.version} (${results.node.ok ? 'OK' : 'BLOCKER'})`);
+  console.log('=== cogNNitive Environment & Integrity Gate ===')
+  console.log(`Node.js: v${results.node.version} (${results.node.ok ? 'OK' : 'BLOCKER'})`)
 
   if (results.summary.skillsDependenciesMissing > 0) {
-    console.log(`\n⚠️  Missing skill dependencies detected:`);
+    console.log(`\n⚠️  Missing skill dependencies detected:`)
     for (const item of results.items) {
       if (item.type === 'skill-dependency' && item.status === 'missing') {
-        console.log(`  - [DEPENDENCY] ${item.name}`);
-        console.log(`    ${item.detail}`);
+        console.log(`  - [DEPENDENCY] ${item.name}`)
+        console.log(`    ${item.detail}`)
       }
     }
-    console.log('');
+    console.log('')
   }
 
   if (results.summary.specsStale > 0) {
-    console.log(`\n⚠️  Stale workspace spec(s) detected (${results.summary.specsStale}):`);
+    console.log(`\n⚠️  Stale workspace spec(s) detected (${results.summary.specsStale}):`)
     for (const item of results.items) {
       if (item.type === 'spec-freshness' && item.status === 'stale') {
-        console.log(`  - [STALE] ${item.name}`);
-        console.log(`    canonical: ${item.url}`);
+        console.log(`  - [STALE] ${item.name}`)
+        console.log(`    canonical: ${item.url}`)
       }
     }
-    console.log('  Remediation: rehydrate the local copy from its canonical URL (e.g. run check_workspace). Do NOT hand-delete or hand-edit files under specs/.\n');
+    console.log(
+      '  Remediation: rehydrate the local copy from its canonical URL (e.g. run check_workspace). Do NOT hand-delete or hand-edit files under specs/.\n',
+    )
   }
 
-  if (results.summary.blueprintEnginesBehind > 0 || results.summary.domainModelsInvalid > 0 || results.summary.domainManifestUnregistered > 0) {
-    console.log('\nWARNING: domaiNN issues detected:');
+  if (
+    results.summary.blueprintEnginesBehind > 0 ||
+    results.summary.domainModelsInvalid > 0 ||
+    results.summary.domainManifestUnregistered > 0
+  ) {
+    console.log('\nWARNING: domaiNN issues detected:')
     for (const item of results.items) {
       if (item.type === 'blueprint-engine' && item.status === 'behind') {
-        console.log(`  - [ENGINE BEHIND] ${item.name}: installed ${item.installed} < declared ${item.declared}`);
-        console.log(`    Run: ${item.command}`);
+        console.log(
+          `  - [ENGINE BEHIND] ${item.name}: installed ${item.installed} < declared ${item.declared}`,
+        )
+        console.log(`    Run: ${item.command}`)
       } else if (item.type === 'domain-model' && item.status === 'invalid') {
-        console.log(`  - [INVALID MODEL] ${item.name}`);
-        console.log(`    ${item.detail}`);
+        console.log(`  - [INVALID MODEL] ${item.name}`)
+        console.log(`    ${item.detail}`)
       } else if (item.type === 'domain-manifest' && item.status === 'warning') {
-        console.log(`  - [MANIFEST UNSYNCED] ${item.detail}`);
+        console.log(`  - [MANIFEST UNSYNCED] ${item.detail}`)
       }
     }
-    console.log('');
+    console.log('')
   }
 
   if (results.summary.projectionsDrift > 0) {
-    console.log(`\n⚠️  Skill projection drift detected (${results.summary.projectionsDrift}):`);
+    console.log(`\n⚠️  Skill projection drift detected (${results.summary.projectionsDrift}):`)
     for (const item of results.items) {
       if (item.type === 'skill-projection' && item.status !== 'in-sync') {
-        console.log(`  - [${item.status.toUpperCase()}] ${item.name}`);
-        console.log(`    ${item.detail}`);
+        console.log(`  - [${item.status.toUpperCase()}] ${item.name}`)
+        console.log(`    ${item.detail}`)
       }
     }
-    console.log('  Remediation: run `node scripts/skills-manager.js update` to synchronize projections.\n');
+    console.log(
+      '  Remediation: run `node scripts/skills-manager.js update` to synchronize projections.\n',
+    )
   }
 
   if (results.summary.sourcesUnnormalized > 0 || results.summary.sourcesDangling > 0) {
-    console.log(`\n⚠️  Workspace source integrity issue(s) detected:`);
+    console.log(`\n⚠️  Workspace source integrity issue(s) detected:`)
     for (const item of results.items) {
       if (item.type === 'source-integrity') {
         if (item.status === 'unnormalized') {
-          console.log(`  - [UNNORMALIZED] ${item.name}`);
-          console.log(`    ${item.detail || 'Source has no co-located sidecar.'}`);
+          console.log(`  - [UNNORMALIZED] ${item.name}`)
+          console.log(`    ${item.detail || 'Source has no co-located sidecar.'}`)
         } else if (item.status === 'stale') {
-          console.log(`  - [STALE] ${item.name}`);
-          console.log(`    ${item.detail || 'Source content has changed since normalization.'}`);
+          console.log(`  - [STALE] ${item.name}`)
+          console.log(`    ${item.detail || 'Source content has changed since normalization.'}`)
         } else if (item.status === 'dangling') {
-          console.log(`  - [DANGLING] ${item.name}`);
-          console.log(`    ${item.detail || 'Normalized source references missing file.'}`);
+          console.log(`  - [DANGLING] ${item.name}`)
+          console.log(`    ${item.detail || 'Normalized source references missing file.'}`)
         }
       }
     }
-    console.log('  Remediation: Run `node scripts/index.js --scan` (nn-sources --scan) or `--cognitivize <path>` to synchronize sources.\n');
+    console.log(
+      '  Remediation: Run `node scripts/index.js --scan` (nn-sources --scan) or `--cognitivize <path>` to synchronize sources.\n',
+    )
   }
 
-  const textPolicyItem = results.items.find((item) => item.type === 'source-integrity' && item.status === 'text-policy-missing');
+  const textPolicyItem = results.items.find(
+    (item) => item.type === 'source-integrity' && item.status === 'text-policy-missing',
+  )
   if (textPolicyItem) {
-    console.log(`\n⚠️  ${textPolicyItem.detail}`);
-    console.log('  Remediation: add the line `* -text` to the domaiNN .gitattributes (nn-sources bootstrap writes it).\n');
+    console.log(`\n⚠️  ${textPolicyItem.detail}`)
+    console.log(
+      '  Remediation: add the line `* -text` to the domaiNN .gitattributes (nn-sources bootstrap writes it).\n',
+    )
   }
 
-  if (results.summary.templatesCompositionBlockers > 0 || results.summary.templatesCompositionWarnings > 0) {
-    console.log(`\n⚠️  Template composition issue(s) detected (${results.summary.templatesCompositionBlockers} blocker(s), ${results.summary.templatesCompositionWarnings} warning(s)):`);
+  if (
+    results.summary.templatesCompositionBlockers > 0 ||
+    results.summary.templatesCompositionWarnings > 0
+  ) {
+    console.log(
+      `\n⚠️  Template composition issue(s) detected (${results.summary.templatesCompositionBlockers} blocker(s), ${results.summary.templatesCompositionWarnings} warning(s)):`,
+    )
     for (const item of results.items) {
-      if (item.type === 'template-composition' && (item.status === 'blocker' || item.status === 'warning')) {
-        console.log(`  - [${item.status.toUpperCase()}] ${item.name}`);
-        console.log(`    ${item.detail}`);
+      if (
+        item.type === 'template-composition' &&
+        (item.status === 'blocker' || item.status === 'warning')
+      ) {
+        console.log(`  - [${item.status.toUpperCase()}] ${item.name}`)
+        console.log(`    ${item.detail}`)
       }
     }
-    console.log('  Remediation: Resolve template concept collisions or broken matrix endpoints in specs/.\n');
+    console.log(
+      '  Remediation: Resolve template concept collisions or broken matrix endpoints in specs/.\n',
+    )
   } else if (results.summary.templatesCompositionValid > 0) {
-    console.log(`✨ Template Composition: OK (${results.summary.templatesCompositionValid} templates valid)`);
+    console.log(
+      `✨ Template Composition: OK (${results.summary.templatesCompositionValid} templates valid)`,
+    )
   }
 
   if (results.summary.templateUpgradesAvailable > 0) {
-    console.log(`\n🆙  Workspace template upgrade(s) available (${results.summary.templateUpgradesAvailable}):`);
+    console.log(
+      `\n🆙  Workspace template upgrade(s) available (${results.summary.templateUpgradesAvailable}):`,
+    )
     for (const item of results.items) {
       if (item.type === 'template-upgrade' && item.status === 'upgrade-available') {
-        console.log(`  - ${item.name}: ${item.template} ${item.pinned} -> ${item.adopted} (${item.kind})`);
+        console.log(
+          `  - ${item.name}: ${item.template} ${item.pinned} -> ${item.adopted} (${item.kind})`,
+        )
       }
     }
-    console.log('  Invoke the nn-update skill to migrate with backup and re-validation (or continue as-is).\n');
+    console.log(
+      '  Invoke the nn-update skill to migrate with backup and re-validation (or continue as-is).\n',
+    )
   }
 
   if (results.summary.templateCatalogOffline > 0) {
-    console.log('ℹ️  Template catalog offline — workspace template upgrade detection skipped (non-blocking).\n');
+    console.log(
+      'ℹ️  Template catalog offline — workspace template upgrade detection skipped (non-blocking).\n',
+    )
   }
 
   if (results.summary.catalogOutdated > 0) {
-    console.log(`\n⚠️  Outdated catalog blueprint(s) detected (${results.summary.catalogOutdated}):`);
+    console.log(
+      `\n⚠️  Outdated catalog blueprint(s) detected (${results.summary.catalogOutdated}):`,
+    )
     for (const item of results.items) {
-      if ((item.type === 'catalog' && item.status === 'outdated') || (item.type === 'catalog-skill' && item.status === 'outdated')) {
-        console.log(`  - [OUTDATED] ${item.name}${item.blueprint ? ` (embedded in ${item.blueprint})` : ''}`);
+      if (
+        (item.type === 'catalog' && item.status === 'outdated') ||
+        (item.type === 'catalog-skill' && item.status === 'outdated')
+      ) {
+        console.log(
+          `  - [OUTDATED] ${item.name}${item.blueprint ? ` (embedded in ${item.blueprint})` : ''}`,
+        )
       }
     }
-    console.log('  Remediation: run `node skills-manager.js update` to sync the installed catalog copy.\n');
+    console.log(
+      '  Remediation: run `node skills-manager.js update` to sync the installed catalog copy.\n',
+    )
   }
 
   if (results.summary.blueprintDependencyIssues > 0) {
-    console.log(`\n⚠️  Missing or mismatched blueprint dependenc(ies) detected (${results.summary.blueprintDependencyIssues}):`);
+    console.log(
+      `\n⚠️  Missing or mismatched blueprint dependenc(ies) detected (${results.summary.blueprintDependencyIssues}):`,
+    )
     for (const item of results.items) {
       if (item.type === 'blueprint-dependency' && item.status !== 'env-missing') {
-        console.log(`  - [${item.status.toUpperCase()}] ${item.name}: ${item.detail}`);
+        console.log(`  - [${item.status.toUpperCase()}] ${item.name}: ${item.detail}`)
       }
     }
-    console.log('');
+    console.log('')
   }
 
   if (results.summary.blueprintDependencyWarnings > 0) {
-    console.log(`\nℹ️  Missing environment key(s) (warning only, non-blocking):`);
+    console.log(`\nℹ️  Missing environment key(s) (warning only, non-blocking):`)
     for (const item of results.items) {
       if (item.type === 'blueprint-dependency' && item.status === 'env-missing') {
-        console.log(`  - ${item.name}: ${item.detail}`);
+        console.log(`  - ${item.name}: ${item.detail}`)
       }
     }
-    console.log('');
+    console.log('')
   }
 
   if (results.summary.skillsModifiedLocally > 0) {
-    console.log(`\n⚠️  Skill(s) modified locally (hand-edited copy, version unchanged — warning only):`);
+    console.log(
+      `\n⚠️  Skill(s) modified locally (hand-edited copy, version unchanged — warning only):`,
+    )
     for (const item of results.items) {
       if (item.type === 'skill-modification') {
-        console.log(`  - ${item.name}: ${(item.files || []).join(', ')}`);
+        console.log(`  - ${item.name}: ${(item.files || []).join(', ')}`)
       }
     }
-    console.log('  Remediation: run `node skills-manager.js update` to restore the canonical copy.\n');
+    console.log(
+      '  Remediation: run `node skills-manager.js update` to restore the canonical copy.\n',
+    )
   }
 
   if (results.freshnessLines && results.freshnessLines.length > 0) {
     for (const line of results.freshnessLines) {
-      console.log(line);
+      console.log(line)
     }
-    console.log('');
+    console.log('')
   }
 
   if (results.manifest.source === 'fallback') {
-    console.log(`Manifest: fallback ${results.manifest.url} (primary ${results.manifest.primaryUrl} failed: ${results.manifest.primaryError})`);
+    console.log(
+      `Manifest: fallback ${results.manifest.url} (primary ${results.manifest.primaryUrl} failed: ${results.manifest.primaryError})`,
+    )
   } else if (results.manifest.source) {
-    console.log(`Manifest: ${results.manifest.source} ${results.manifest.url}`);
+    console.log(`Manifest: ${results.manifest.source} ${results.manifest.url}`)
   }
 
   if (!results.manifest.reachable) {
-    console.log(`⚠️  Remote manifest unreachable: ${results.manifest.error}`);
-    console.log('Operating in offline cache mode.\n');
-    return;
+    console.log(`⚠️  Remote manifest unreachable: ${results.manifest.error}`)
+    console.log('Operating in offline cache mode.\n')
+    return
   }
 
   if (results.status === 'OK') {
-    let msg = `Status: OK — All ${results.summary.skillsTotal} skills, ${results.summary.mcpTotal} MCP servers, and ${results.summary.templatesTotal} templates are up-to-date.`;
+    let msg = `Status: OK — All ${results.summary.skillsTotal} skills, ${results.summary.mcpTotal} MCP servers, and ${results.summary.templatesTotal} templates are up-to-date.`
     if (results.summary.templatesCompositionValid > 0) {
-      msg += ` All ${results.summary.templatesCompositionValid} template compositions verified.`;
+      msg += ` All ${results.summary.templatesCompositionValid} template compositions verified.`
     }
     if (results.summary.sourcesTotal > 0) {
-      msg += ` All ${results.summary.sourcesTotal} sources normalized and verified.`;
+      msg += ` All ${results.summary.sourcesTotal} sources normalized and verified.`
     }
-    console.log(`${msg}\n`);
-    return;
+    console.log(`${msg}\n`)
+    return
   }
 
-  console.log(`Status: ⚠️  UPDATES OR MISSING COMPONENTS DETECTED\n`);
+  console.log(`Status: ⚠️  UPDATES OR MISSING COMPONENTS DETECTED\n`)
 
-  const pending = results.items.filter(i =>
-    i.status === 'outdated' ||
-    i.status === 'missing' ||
-    i.status === 'stale' ||
-    i.status === 'unnormalized' ||
-    i.status === 'dangling' ||
-    i.status === 'wrong-target' ||
-    i.status === 'cli-version-mismatch' ||
-    i.status === 'binary-missing' ||
-    i.status === 'node-below-floor' ||
-    (i.type === 'template-composition' && i.status === 'blocker') ||
-    (i.type === 'skill-projection' && i.status !== 'in-sync')
-  );
-  console.log('Detected items needing attention:');
+  const pending = results.items.filter(
+    (i) =>
+      i.status === 'outdated' ||
+      i.status === 'missing' ||
+      i.status === 'stale' ||
+      i.status === 'unnormalized' ||
+      i.status === 'dangling' ||
+      i.status === 'wrong-target' ||
+      i.status === 'cli-version-mismatch' ||
+      i.status === 'binary-missing' ||
+      i.status === 'node-below-floor' ||
+      (i.type === 'template-composition' && i.status === 'blocker') ||
+      (i.type === 'skill-projection' && i.status !== 'in-sync'),
+  )
+  console.log('Detected items needing attention:')
   for (const item of pending) {
-    let detail;
-    if (item.type === 'source-integrity' || item.type === 'template-composition' || item.type === 'blueprint-dependency') {
-      detail = item.detail ? `(${item.detail})` : `(${item.status})`;
+    let detail
+    if (
+      item.type === 'source-integrity' ||
+      item.type === 'template-composition' ||
+      item.type === 'blueprint-dependency'
+    ) {
+      detail = item.detail ? `(${item.detail})` : `(${item.status})`
     } else if (item.type === 'catalog') {
-      detail = `(installed: ${item.installed ? String(item.installed).slice(0, 7) : 'unknown'} -> release: ${item.release_tag ? String(item.release_tag).slice(0, 7) : 'unreleased'})`;
+      detail = `(installed: ${item.installed ? String(item.installed).slice(0, 7) : 'unknown'} -> release: ${item.release_tag ? String(item.release_tag).slice(0, 7) : 'unreleased'})`
     } else if (item.status === 'outdated') {
-      detail = `(installed: ${item.installedCommit || item.installedVersion || 'unknown'} -> pinned: ${item.pinnedCommit || item.version})`;
+      detail = `(installed: ${item.installedCommit || item.installedVersion || 'unknown'} -> pinned: ${item.pinnedCommit || item.version})`
     } else {
-      detail = '(not installed)';
+      detail = '(not installed)'
     }
-    console.log(`  - [${item.status.toUpperCase()}] ${item.type} "${item.name}" ${detail}`);
+    console.log(`  - [${item.status.toUpperCase()}] ${item.type} "${item.name}" ${detail}`)
   }
 
-  console.log('\nDecision needed before continuing:');
-  console.log('  [a] (Recommended) Update components now');
-  console.log('  [b] Continue with current version\n');
+  console.log('\nDecision needed before continuing:')
+  console.log('  [a] (Recommended) Update components now')
+  console.log('  [b] Continue with current version\n')
 }
 
 function getArg(flag) {
-  const idx = process.argv.indexOf(flag);
-  return idx !== -1 && idx + 1 < process.argv.length ? process.argv[idx + 1] : null;
+  const idx = process.argv.indexOf(flag)
+  return idx !== -1 && idx + 1 < process.argv.length ? process.argv[idx + 1] : null
 }
 
 async function main() {
-  const isJson = process.argv.includes('--json');
-  const manifestUrl = getArg('--manifest-url');
-  const skillsDir = getArg('--skills-dir');
-  const blueprintsDir = getArg('--blueprints-dir');
-  const mcpDir = getArg('--mcp-dir');
-  const stateFile = getArg('--state-file');
-  const workspaceDir = getArg('--workspace-dir');
-  const templateCatalogUrl = getArg('--template-catalog-url');
-  const freshnessUrl = getArg('--freshness-url');
-  const catalogUrl = getArg('--catalog-url');
+  const isJson = process.argv.includes('--json')
+  const manifestUrl = getArg('--manifest-url')
+  const skillsDir = getArg('--skills-dir')
+  const blueprintsDir = getArg('--blueprints-dir')
+  const mcpDir = getArg('--mcp-dir')
+  const stateFile = getArg('--state-file')
+  const workspaceDir = getArg('--workspace-dir')
+  const templateCatalogUrl = getArg('--template-catalog-url')
+  const freshnessUrl = getArg('--freshness-url')
+  const catalogUrl = getArg('--catalog-url')
 
   try {
     const results = await runCheck({
@@ -1800,25 +1972,25 @@ async function main() {
       templateCatalogUrl,
       freshnessUrl,
       catalogUrl,
-    });
+    })
     if (isJson) {
-      console.log(JSON.stringify(results, null, 2));
+      console.log(JSON.stringify(results, null, 2))
     } else {
-      printHumanReport(results);
+      printHumanReport(results)
     }
-    process.exit(results.exitCode);
+    process.exit(results.exitCode)
   } catch (err) {
     if (isJson) {
-      console.log(JSON.stringify({ status: 'ERROR', error: err.message, exitCode: 2 }));
+      console.log(JSON.stringify({ status: 'ERROR', error: err.message, exitCode: 2 }))
     } else {
-      console.error(`Preflight error: ${err.message}`);
+      console.error(`Preflight error: ${err.message}`)
     }
-    process.exit(2);
+    process.exit(2)
   }
 }
 
 if (require.main === module) {
-  main();
+  main()
 }
 
 module.exports = {
@@ -1837,4 +2009,4 @@ module.exports = {
   FRESHNESS_URL,
   FALLBACK_MANIFEST_URL,
   formatAge,
-};
+}

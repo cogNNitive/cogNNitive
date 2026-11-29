@@ -53,7 +53,8 @@ describe('parseYaml error surfacing', () => {
   })
 
   it('parses model starting with UTF-8 BOM cleanly', () => {
-    const content = '\uFEFF---\nknowledge_version: V_0-1-0\nlevel: 3\n---\n\n# NN index\n* [[ConceptA]]\n\n# NN ConceptA\n## NN ConceptA: Item1\n'
+    const content =
+      '\uFEFF---\nknowledge_version: V_0-1-0\nlevel: 3\n---\n\n# NN index\n* [[ConceptA]]\n\n# NN ConceptA\n## NN ConceptA: Item1\n'
     const model = parseKnowledge(content)
     expect(model.frontmatter.knowledge_version).toBe('V_0-1-0')
     expect(model.elements.get('ConceptA')).toHaveLength(1)

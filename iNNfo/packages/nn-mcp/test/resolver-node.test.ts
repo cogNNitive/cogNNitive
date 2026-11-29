@@ -64,15 +64,11 @@ title: Local Parent Spec
 
   it('throws a controlled error on missing local path without network fetch', async () => {
     const missingPath = join(tmpDir, 'non-existent-spec.md')
-    await expect(
-      resolveParentChainNode(tmpDir, missingPath, 'non-existent-spec'),
-    ).rejects.toThrow()
+    await expect(resolveParentChainNode(tmpDir, missingPath, 'non-existent-spec')).rejects.toThrow()
   })
 
   it('throws a controlled error on traversal attempts like ../../secret', async () => {
     const secretUrl = 'file:///../../secret'
-    await expect(
-      resolveParentChainNode(tmpDir, secretUrl, 'secret'),
-    ).rejects.toThrow()
+    await expect(resolveParentChainNode(tmpDir, secretUrl, 'secret')).rejects.toThrow()
   })
 })

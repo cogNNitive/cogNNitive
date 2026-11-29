@@ -12,15 +12,15 @@
  * are excluded from the diff. CNAME is compared if provided.
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
+const fs = require('node:fs')
+const path = require('node:path')
 
 // Files that the public distribution repository owns and which should be
 // preserved across site rebuilds unless explicitly provided by the source artifact.
-const PUBLIC_OWNED = ['.nojekyll'];
+const PUBLIC_OWNED = ['.nojekyll']
 
 // Paths the public repo owns and the publish diff must ignore:
-const PUBLISH_EXCLUDED = new Set(['.git', ...PUBLIC_OWNED]);
+const PUBLISH_EXCLUDED = new Set(['.git', ...PUBLIC_OWNED])
 
 /**
  * Recursively collects `<relative posix path> -> file bytes` for every file
@@ -31,25 +31,25 @@ const PUBLISH_EXCLUDED = new Set(['.git', ...PUBLIC_OWNED]);
  */
 function collectTree(dir) {
   /** @type {Map<string, Buffer>} */
-  const out = new Map();
-  if (!fs.existsSync(dir)) return out;
+  const out = new Map()
+  if (!fs.existsSync(dir)) return out
 
   /** @param {string} absDir @param {string} relPrefix */
   const walk = (absDir, relPrefix) => {
     for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
-      if (relPrefix === '' && PUBLISH_EXCLUDED.has(entry.name)) continue;
-      const abs = path.join(absDir, entry.name);
-      const rel = relPrefix === '' ? entry.name : `${relPrefix}/${entry.name}`;
+      if (relPrefix === '' && PUBLISH_EXCLUDED.has(entry.name)) continue
+      const abs = path.join(absDir, entry.name)
+      const rel = relPrefix === '' ? entry.name : `${relPrefix}/${entry.name}`
       if (entry.isDirectory()) {
-        walk(abs, rel);
+        walk(abs, rel)
       } else if (entry.isFile()) {
-        out.set(rel, fs.readFileSync(abs));
+        out.set(rel, fs.readFileSync(abs))
       }
     }
-  };
+  }
 
-  walk(dir, '');
-  return out;
+  walk(dir, '')
+  return out
 }
 
 /**
@@ -62,32 +62,32 @@ function collectTree(dir) {
  */
 function diffTrees(sourceDir, targetDir) {
   /** @type {Map<string, Buffer>} */
-  const source = collectTree(sourceDir);
+  const source = collectTree(sourceDir)
   /** @type {Map<string, Buffer>} */
-  const target = collectTree(targetDir);
+  const target = collectTree(targetDir)
 
-  const added = [];
-  const modified = [];
-  const removed = [];
+  const added = []
+  const modified = []
+  const removed = []
 
   for (const [rel, content] of source) {
-    if (!target.has(rel)) added.push(rel);
-    else if (!content.equals(/** @type {Buffer} */ (target.get(rel)))) modified.push(rel);
+    if (!target.has(rel)) added.push(rel)
+    else if (!content.equals(/** @type {Buffer} */ (target.get(rel)))) modified.push(rel)
   }
   for (const rel of target.keys()) {
-    if (!source.has(rel)) removed.push(rel);
+    if (!source.has(rel)) removed.push(rel)
   }
 
-  added.sort();
-  modified.sort();
-  removed.sort();
+  added.sort()
+  modified.sort()
+  removed.sort()
 
   return {
     added,
     modified,
     removed,
     identical: added.length === 0 && modified.length === 0 && removed.length === 0,
-  };
+  }
 }
 
-module.exports = { diffTrees, collectTree, PUBLISH_EXCLUDED, PUBLIC_OWNED };
+module.exports = { diffTrees, collectTree, PUBLISH_EXCLUDED, PUBLIC_OWNED }

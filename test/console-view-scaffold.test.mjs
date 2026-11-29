@@ -27,19 +27,13 @@ describe('scaffoldConsoleView (--new-view)', () => {
   })
 
   it('rejects invalid or reserved view slugs', async () => {
-    await assert.rejects(
-      async () => {
-        await execFileAsync(process.execPath, [scriptPath, tmp, '--new-view', 'Invalid_Slug'])
-      },
-      /VIEWS_INVALID|Invalid view slug/,
-    )
+    await assert.rejects(async () => {
+      await execFileAsync(process.execPath, [scriptPath, tmp, '--new-view', 'Invalid_Slug'])
+    }, /VIEWS_INVALID|Invalid view slug/)
 
-    await assert.rejects(
-      async () => {
-        await execFileAsync(process.execPath, [scriptPath, tmp, '--new-view', 'explorer'])
-      },
-      /VIEWS_INVALID|reserved/,
-    )
+    await assert.rejects(async () => {
+      await execFileAsync(process.execPath, [scriptPath, tmp, '--new-view', 'explorer'])
+    }, /VIEWS_INVALID|reserved/)
   })
 
   it('scaffolds a domain table view and compiles it into domaiNN_console.html', async () => {
@@ -63,9 +57,13 @@ describe('scaffoldConsoleView (--new-view)', () => {
     assert.match(code, /nnUI\.DataTable/)
 
     // Export domain console and verify new view is recognized and inlined
-    const exportRes = await execFileAsync(process.execPath, [scriptPath, tmp, '--domain', '--no-open'], {
-      maxBuffer: 64 * 1024 * 1024,
-    })
+    const exportRes = await execFileAsync(
+      process.execPath,
+      [scriptPath, tmp, '--domain', '--no-open'],
+      {
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    )
     assert.match(exportRes.stdout, /domaiNN_console\.html/)
 
     const html = await readFile(join(tmp, 'domaiNN_console.html'), 'utf8')
@@ -86,7 +84,14 @@ describe('scaffoldConsoleView (--new-view)', () => {
     ])
     assert.match(stdout, /Created console view/)
 
-    const targetFile = join(tmp, 'specs', 'bluepriNNts', 'metrics', 'assets', `console-view-${slug}.js`)
+    const targetFile = join(
+      tmp,
+      'specs',
+      'bluepriNNts',
+      'metrics',
+      'assets',
+      `console-view-${slug}.js`,
+    )
     assert.equal(existsSync(targetFile), true)
     const code = await readFile(targetFile, 'utf8')
     assert.match(code, /nnUI\.KpiGrid/)
@@ -131,7 +136,11 @@ describe('scaffoldConsoleView (--new-view)', () => {
           return true
         },
       )
-      assert.equal(existsSync(outside), false, `nothing was created for ${JSON.stringify(blueprint)}`)
+      assert.equal(
+        existsSync(outside),
+        false,
+        `nothing was created for ${JSON.stringify(blueprint)}`,
+      )
       assert.equal(
         existsSync(join(tmp, 'consoles', 'views', 'blueprint-name.js')),
         false,
@@ -158,7 +167,11 @@ describe('scaffoldConsoleView (--new-view)', () => {
       const code = await readFile(join(tmp, 'consoles', 'views', `${slug}.js`), 'utf8')
       const registered = []
       runInNewContext(code, { registerView: (view) => registered.push(view) })
-      assert.equal(registered.length, 1, `${template}: the generated source compiles and registers one view`)
+      assert.equal(
+        registered.length,
+        1,
+        `${template}: the generated source compiles and registers one view`,
+      )
       assert.equal(registered[0].title, title, `${template}: the title is the literal text`)
     }
   })

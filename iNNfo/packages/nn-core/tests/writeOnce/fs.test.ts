@@ -26,7 +26,8 @@ const put = (rel: string, content: Uint8Array | string): void => {
   fs.mkdirSync(path.dirname(abs(rel)), { recursive: true })
   fs.writeFileSync(abs(rel), content)
 }
-const list = (dir: string): string[] => (fs.existsSync(abs(dir)) ? fs.readdirSync(abs(dir)).sort() : [])
+const list = (dir: string): string[] =>
+  fs.existsSync(abs(dir)) ? fs.readdirSync(abs(dir)).sort() : []
 const sidecarFor = (raw: string, hash: string): string =>
   `---\nlevel: 3\nparent_spec:\n  name: "sidecar"\nsource_file: "${raw}"\nsha256: "${hash}"\n---\n`
 
@@ -62,7 +63,10 @@ describe('writeOnce', () => {
 
   it('dedups against the latest sidecar sha256 when the member has one', async () => {
     put('artifacts/report_20261002T101500Z.md', 'stored-differently')
-    put(sidecarPathOf('artifacts/report_20261002T101500Z.md'), sidecarFor('artifacts/report_20261002T101500Z.md', sha('Y')))
+    put(
+      sidecarPathOf('artifacts/report_20261002T101500Z.md'),
+      sidecarFor('artifacts/report_20261002T101500Z.md', sha('Y')),
+    )
     const r = await writeOnce(root, TARGET, 'Y', { now: at('2026-10-03T00:00:00Z') })
     expect(r).toEqual({ status: 'deduplicated', path: 'artifacts/report_20261002T101500Z.md' })
   })
@@ -72,7 +76,10 @@ describe('writeOnce', () => {
     await writeOnce(root, TARGET, 'A', { now })
     const second = await writeOnce(root, TARGET, 'B', { now })
     expect(second.path).toBe('artifacts/report_20261002T101500Z-2.md')
-    expect(list('artifacts')).toEqual(['report_20261002T101500Z-2.md', 'report_20261002T101500Z.md'])
+    expect(list('artifacts')).toEqual([
+      'report_20261002T101500Z-2.md',
+      'report_20261002T101500Z.md',
+    ])
   })
 
   it('a slow clock still writes a member that sorts after the latest', async () => {
@@ -98,7 +105,10 @@ describe('writeOnce', () => {
   it('hashes raw bytes: a CRLF input whose sidecar hashes the raw bytes passes the guard', async () => {
     const crlf = Buffer.from(['a,b', '1,2', ''].join(String.fromCharCode(13, 10)))
     put('sources/import/prices.csv', crlf)
-    put(sidecarPathOf('sources/import/prices.csv'), sidecarFor('sources/import/prices.csv', sha(crlf)))
+    put(
+      sidecarPathOf('sources/import/prices.csv'),
+      sidecarFor('sources/import/prices.csv', sha(crlf)),
+    )
     const r = await writeOnce(root, TARGET, 'out', { inputs: ['sources/import/prices.csv'] })
     expect(r.status).toBe('written')
   })
@@ -107,18 +117,29 @@ describe('writeOnce', () => {
     const crlf = Buffer.from(['a,b', '1,2', ''].join(String.fromCharCode(13, 10)))
     const lf = Buffer.from(['a,b', '1,2', ''].join('\n'))
     put('sources/import/prices.csv', crlf)
-    put(sidecarPathOf('sources/import/prices.csv'), sidecarFor('sources/import/prices.csv', sha(lf)))
-    await expect(writeOnce(root, TARGET, 'out', { inputs: ['sources/import/prices.csv'] })).rejects.toMatchObject({
+    put(
+      sidecarPathOf('sources/import/prices.csv'),
+      sidecarFor('sources/import/prices.csv', sha(lf)),
+    )
+    await expect(
+      writeOnce(root, TARGET, 'out', { inputs: ['sources/import/prices.csv'] }),
+    ).rejects.toMatchObject({
       code: 'HASH_MISMATCH',
     })
   })
 
   it('fails with HASH_MISMATCH naming the stale input and writes nothing', async () => {
     put('sources/import/prices.csv', 'edited after cognitivize')
-    put(sidecarPathOf('sources/import/prices.csv'), sidecarFor('sources/import/prices.csv', sha('original')))
+    put(
+      sidecarPathOf('sources/import/prices.csv'),
+      sidecarFor('sources/import/prices.csv', sha('original')),
+    )
     const attempt = writeOnce(root, TARGET, 'out', { inputs: ['sources/import/prices.csv'] })
     await expect(attempt).rejects.toBeInstanceOf(WriteOnceError)
-    await expect(attempt).rejects.toMatchObject({ code: 'HASH_MISMATCH', path: 'sources/import/prices.csv' })
+    await expect(attempt).rejects.toMatchObject({
+      code: 'HASH_MISMATCH',
+      path: 'sources/import/prices.csv',
+    })
     await expect(attempt).rejects.toThrow(/sources\/import\/prices\.csv/)
     expect(fs.existsSync(abs('artifacts'))).toBe(false)
   })
@@ -143,7 +164,9 @@ describe('writeOnce', () => {
   })
 
   it('accepts a directory inside the root whose name starts with two dots', async () => {
-    const r = await writeOnce(root, { ...TARGET, dir: '..cache' }, 'A', { now: at('2026-10-02T10:15:00Z') })
+    const r = await writeOnce(root, { ...TARGET, dir: '..cache' }, 'A', {
+      now: at('2026-10-02T10:15:00Z'),
+    })
     expect(r).toEqual({ status: 'written', path: '..cache/report_20261002T101500Z.md' })
   })
 })
@@ -196,7 +219,9 @@ describe('applyGc', () => {
 
   it('ignores confirmed paths that are not family members', async () => {
     put('kNNowledge/Acme_cogNNitive_NN.md', '# record')
-    const r = await applyGc(root, ['kNNowledge/Acme_cogNNitive_NN.md', '../escape.md'], { citedPaths: none })
+    const r = await applyGc(root, ['kNNowledge/Acme_cogNNitive_NN.md', '../escape.md'], {
+      citedPaths: none,
+    })
     expect(r.deleted).toEqual([])
     expect(fs.existsSync(abs('kNNowledge/Acme_cogNNitive_NN.md'))).toBe(true)
   })

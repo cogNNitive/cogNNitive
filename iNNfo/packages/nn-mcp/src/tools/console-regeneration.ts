@@ -98,9 +98,11 @@ class ConsoleAssetsNotFoundError extends Error {
 }
 
 /** The shared writer, imported from the resolved console asset directory. */
-async function loadSharedWriter(
-  opts: { env?: NodeJS.ProcessEnv; home?: string; devRoot?: string | null },
-): Promise<ConsoleWriter> {
+async function loadSharedWriter(opts: {
+  env?: NodeJS.ProcessEnv
+  home?: string
+  devRoot?: string | null
+}): Promise<ConsoleWriter> {
   const modulePath = resolveConsoleModulePath(opts)
   if (!modulePath) {
     throw new ConsoleAssetsNotFoundError(
@@ -112,7 +114,9 @@ async function loadSharedWriter(
     writeConsole?: (options: Record<string, unknown>) => Promise<ConsoleWriterResult>
   }
   if (typeof mod.writeConsole !== 'function') {
-    throw new ConsoleAssetsNotFoundError(`${modulePath} does not export writeConsole; update the console assets.`)
+    throw new ConsoleAssetsNotFoundError(
+      `${modulePath} does not export writeConsole; update the console assets.`,
+    )
   }
   const writeConsole = mod.writeConsole
   return (options) => writeConsole({ ...options, log: () => {} })
@@ -122,14 +126,18 @@ async function loadSharedWriter(
  * Regenerate the domain console (or one model-scoped console). Never throws:
  * missing assets, a render error or a blocked write become `status: "failed"`.
  */
-export async function regenerateConsole(root: string, opts: RegenerateOptions = {}): Promise<ConsoleOutcome> {
+export async function regenerateConsole(
+  root: string,
+  opts: RegenerateOptions = {},
+): Promise<ConsoleOutcome> {
   const env = opts.env ?? process.env
   // Default: do NOT open. Every apply used to launch a browser tab, and each
   // domain console is heavy enough that the tabs piled up until the machine hit
   // memory pressure and every renderer burned a core. Opening is now explicit.
   const open = (opts.open ?? false) && env[NO_OPEN_ENV] !== '1'
   try {
-    const writer = opts.writer ?? (await loadSharedWriter({ env, home: opts.home, devRoot: opts.devRoot }))
+    const writer =
+      opts.writer ?? (await loadSharedWriter({ env, home: opts.home, devRoot: opts.devRoot }))
     const result = await writer({
       rootDir: root,
       scope: opts.scope ?? 'domain',
@@ -186,7 +194,8 @@ function consoleStep(outcome: ConsoleOutcome, what: string): string[] {
     outcome.status === 'unchanged'
       ? `The domain console was already up to date (${outcome.path}).`
       : `The domain console was regenerated (${outcome.path}).`
-  if (outcome.opened) return [regenerated, `It was opened in a browser tab, where you can review ${what}.`]
+  if (outcome.opened)
+    return [regenerated, `It was opened in a browser tab, where you can review ${what}.`]
   if (outcome.alreadyOpen) {
     return [
       regenerated,
@@ -209,8 +218,11 @@ export function buildNextSteps(kind: NextStepsKind, input: NextStepsInput): Next
   if (kind === 'proposal') {
     parts.push(`The changeset was generated: ${changeset}.`)
     parts.push(...consoleStep(outcome, 'the proposed changes'))
-    if (failed) parts.push(`Review the proposed changes in the changeset file ${changeset} instead.`)
-    parts.push('If you trust the changes you may skip the review and simply reply OK to apply them.')
+    if (failed)
+      parts.push(`Review the proposed changes in the changeset file ${changeset} instead.`)
+    parts.push(
+      'If you trust the changes you may skip the review and simply reply OK to apply them.',
+    )
   } else if (kind === 'apply') {
     parts.push(`The changeset was applied: ${changeset}.`)
     if (conflicted && conflicted.length > 0) {
@@ -287,7 +299,9 @@ export async function applyWithConsole<T extends ApplyOutcomeLike>(
   const outcome = await regenerateConsole(root, opts)
   const changeset = result.changeset ?? result.changesetPath
   const conflicted =
-    result.status === 'partially_applied' && changeset ? await conflictedChangeIds(root, changeset) : []
+    result.status === 'partially_applied' && changeset
+      ? await conflictedChangeIds(root, changeset)
+      : []
   payload.console = outcome
   payload.next_steps = buildNextSteps('apply', { console: outcome, changeset, conflicted })
   return payload

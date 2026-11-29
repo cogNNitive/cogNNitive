@@ -29,7 +29,9 @@ const put = (rel: string, content: Uint8Array | string): void => {
   fs.mkdirSync(path.dirname(abs(rel)), { recursive: true })
   fs.writeFileSync(abs(rel), content)
 }
-const readSidecar = (rawRel: string): { fm: Record<string, unknown>; body: string; text: string } => {
+const readSidecar = (
+  rawRel: string,
+): { fm: Record<string, unknown>; body: string; text: string } => {
   const text = fs.readFileSync(abs(sidecarPathOf(rawRel)), 'utf8')
   const fm = parseFrontmatter(text) as unknown as Record<string, unknown>
   const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
@@ -98,7 +100,10 @@ describe('cognitivize: text-native subjects', () => {
     })
     await cognitivize(root, 'sources/conversations/chat.md', { now: NOW, normalizer: tagging })
     const { fm, body } = readSidecar('sources/conversations/chat.md')
-    expect(fm).toMatchObject({ source_type: 'conversation_transcript', normalized_by: 'test-normalizer' })
+    expect(fm).toMatchObject({
+      source_type: 'conversation_transcript',
+      normalized_by: 'test-normalizer',
+    })
     expect(body.trim()).toBe('')
   })
 
@@ -143,7 +148,9 @@ describe('cognitivize: idempotence and refresh', () => {
     const side = abs(sidecarPathOf('report.pdf'))
     fs.writeFileSync(
       side,
-      fs.readFileSync(side, 'utf8').replace('\n---\n', '\nsources:\n  - "kNNowledge/A_NN.md"\ncustom: keep\n---\n'),
+      fs
+        .readFileSync(side, 'utf8')
+        .replace('\n---\n', '\nsources:\n  - "kNNowledge/A_NN.md"\ncustom: keep\n---\n'),
     )
     put('report.pdf', 'v2')
     await cognitivize(root, 'report.pdf', { now: NOW, normalizer: pdfNormalizer })
@@ -157,7 +164,10 @@ describe('cognitivize: idempotence and refresh', () => {
     put('notes.md', 'x')
     await cognitivize(root, 'notes.md', { now: NOW })
     const side = abs(sidecarPathOf('notes.md'))
-    fs.writeFileSync(side, fs.readFileSync(side, 'utf8').replace('\n---\n', '\nderived_from: old\n---\n'))
+    fs.writeFileSync(
+      side,
+      fs.readFileSync(side, 'utf8').replace('\n---\n', '\nderived_from: old\n---\n'),
+    )
     put('notes.md', 'y')
     await cognitivize(root, 'notes.md', { now: NOW })
     expect(readSidecar('notes.md').text).not.toContain('derived_from')
@@ -167,23 +177,37 @@ describe('cognitivize: idempotence and refresh', () => {
 describe('cognitivize: binary subjects', () => {
   it('writes the normalized body and normalizer metadata', async () => {
     put('sources/import/report.pdf', 'pdf-bytes')
-    const r = await cognitivize(root, 'sources/import/report.pdf', { now: NOW, normalizer: pdfNormalizer })
+    const r = await cognitivize(root, 'sources/import/report.pdf', {
+      now: NOW,
+      normalizer: pdfNormalizer,
+    })
     expect(r.status).toBe('written')
     const { fm, body } = readSidecar('sources/import/report.pdf')
     expect(body).toContain('# Summary')
-    expect(fm).toMatchObject({ normalized_by: 'test-normalizer', source_type: 'pdf', source_format: 'pdf' })
+    expect(fm).toMatchObject({
+      normalized_by: 'test-normalizer',
+      source_type: 'pdf',
+      source_format: 'pdf',
+    })
   })
 
   it('lets core fields win over normalizer metadata', async () => {
     put('report.pdf', 'pdf-bytes')
-    const sneaky: Normalizer = async () => ({ body: '# S\n', normalizedBy: 'n', metadata: { sha256: 'forged' } })
+    const sneaky: Normalizer = async () => ({
+      body: '# S\n',
+      normalizedBy: 'n',
+      metadata: { sha256: 'forged' },
+    })
     await cognitivize(root, 'report.pdf', { now: NOW, normalizer: sneaky })
     expect(readSidecar('report.pdf').fm['sha256']).toBe(sha('pdf-bytes'))
   })
 
   it('returns requires-normalizer and writes nothing without a normalizer', async () => {
     put('report.pdf', 'pdf-bytes')
-    expect(await cognitivize(root, 'report.pdf', { now: NOW })).toEqual({ status: 'requires-normalizer', path: 'report.pdf' })
+    expect(await cognitivize(root, 'report.pdf', { now: NOW })).toEqual({
+      status: 'requires-normalizer',
+      path: 'report.pdf',
+    })
     expect(fs.existsSync(abs(sidecarPathOf('report.pdf')))).toBe(false)
   })
 
@@ -199,14 +223,22 @@ describe('cognitivize: rejections', () => {
     put('prices.csv', 'a')
     await cognitivize(root, 'prices.csv', { now: NOW })
     const side = sidecarPathOf('prices.csv')
-    expect(await cognitivize(root, side, { now: NOW })).toEqual({ status: 'rejected', path: side, reason: 'sidecar' })
+    expect(await cognitivize(root, side, { now: NOW })).toEqual({
+      status: 'rejected',
+      path: side,
+      reason: 'sidecar',
+    })
     expect(fs.existsSync(abs(sidecarPathOf(side)))).toBe(false)
   })
 
   it('rejects any other _NN document', async () => {
     put('kNNowledge/Client_business_NN.md', '# c')
     const r = await cognitivize(root, 'kNNowledge/Client_business_NN.md', { now: NOW })
-    expect(r).toEqual({ status: 'rejected', path: 'kNNowledge/Client_business_NN.md', reason: 'nn-document' })
+    expect(r).toEqual({
+      status: 'rejected',
+      path: 'kNNowledge/Client_business_NN.md',
+      reason: 'nn-document',
+    })
   })
 
   it('rejects excluded paths such as staging', async () => {
@@ -224,11 +256,19 @@ describe('cognitivize: rejections', () => {
 
   it('rejects an extensionless file, whose sidecar name would be unrecognizable', async () => {
     put('LICENSE', 'text')
-    expect(await cognitivize(root, 'LICENSE', { now: NOW })).toEqual({ status: 'rejected', path: 'LICENSE', reason: 'no-extension' })
+    expect(await cognitivize(root, 'LICENSE', { now: NOW })).toEqual({
+      status: 'rejected',
+      path: 'LICENSE',
+      reason: 'no-extension',
+    })
   })
 
   it('rejects a missing file', async () => {
-    expect(await cognitivize(root, 'nope.md', { now: NOW })).toEqual({ status: 'rejected', path: 'nope.md', reason: 'not-found' })
+    expect(await cognitivize(root, 'nope.md', { now: NOW })).toEqual({
+      status: 'rejected',
+      path: 'nope.md',
+      reason: 'not-found',
+    })
   })
 
   it('rejects a directory as not-found', async () => {
@@ -249,14 +289,25 @@ describe('importRaw', () => {
     fs.writeFileSync(p, content)
     return p
   }
-  const importDir = (): string[] => (fs.existsSync(abs('sources/import')) ? fs.readdirSync(abs('sources/import')).sort() : [])
+  const importDir = (): string[] =>
+    fs.existsSync(abs('sources/import')) ? fs.readdirSync(abs('sources/import')).sort() : []
 
   it('copies the bytes verbatim into sources/import with a UTC suffix, then cognitivizes the copy', async () => {
     const bytes = Buffer.from([0, 1, 2, 250, 251])
-    const r = await importRaw(root, external('budget.xlsx', bytes), { now: NOW, normalizer: pdfNormalizer })
-    expect(r).toMatchObject({ status: 'imported', path: 'sources/import/budget_20261002T101500Z.xlsx' })
-    expect(sha(fs.readFileSync(abs('sources/import/budget_20261002T101500Z.xlsx')))).toBe(sha(bytes))
-    expect(fs.existsSync(abs(sidecarPathOf('sources/import/budget_20261002T101500Z.xlsx')))).toBe(true)
+    const r = await importRaw(root, external('budget.xlsx', bytes), {
+      now: NOW,
+      normalizer: pdfNormalizer,
+    })
+    expect(r).toMatchObject({
+      status: 'imported',
+      path: 'sources/import/budget_20261002T101500Z.xlsx',
+    })
+    expect(sha(fs.readFileSync(abs('sources/import/budget_20261002T101500Z.xlsx')))).toBe(
+      sha(bytes),
+    )
+    expect(fs.existsSync(abs(sidecarPathOf('sources/import/budget_20261002T101500Z.xlsx')))).toBe(
+      true,
+    )
   })
 
   it('writes nothing new when the identical bytes are imported again', async () => {
@@ -264,7 +315,10 @@ describe('importRaw', () => {
     await importRaw(root, file, { now: NOW })
     const before = importDir()
     const r = await importRaw(root, file, { now: at('2026-10-03T00:00:00Z') })
-    expect(r).toMatchObject({ status: 'deduplicated', path: 'sources/import/notes_20261002T101500Z.md' })
+    expect(r).toMatchObject({
+      status: 'deduplicated',
+      path: 'sources/import/notes_20261002T101500Z.md',
+    })
     expect(importDir()).toEqual(before)
   })
 
@@ -273,7 +327,10 @@ describe('importRaw', () => {
     await importRaw(root, file, { now: NOW })
     fs.writeFileSync(file, '# changed')
     const r = await importRaw(root, file, { now: at('2026-10-03T00:00:00Z') })
-    expect(r).toMatchObject({ status: 'imported', path: 'sources/import/notes_20261003T000000Z.md' })
+    expect(r).toMatchObject({
+      status: 'imported',
+      path: 'sources/import/notes_20261003T000000Z.md',
+    })
     expect(fs.readFileSync(abs('sources/import/notes_20261002T101500Z.md'), 'utf8')).toBe('# n')
     expect(fs.existsSync(abs(sidecarPathOf('sources/import/notes_20261003T000000Z.md')))).toBe(true)
   })
@@ -286,7 +343,10 @@ describe('importRaw', () => {
 
   it('rejects an _NN document and a missing file without copying', async () => {
     const nn = external('Client_business_NN.md', '# c')
-    expect(await importRaw(root, nn, { now: NOW })).toMatchObject({ status: 'rejected', reason: 'nn-document' })
+    expect(await importRaw(root, nn, { now: NOW })).toMatchObject({
+      status: 'rejected',
+      reason: 'nn-document',
+    })
     expect(await importRaw(root, path.join(outside, 'missing.md'), { now: NOW })).toMatchObject({
       status: 'rejected',
       reason: 'not-found',

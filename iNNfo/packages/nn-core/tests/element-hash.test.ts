@@ -18,9 +18,13 @@ describe('Element Hashes (canonical JSON of concept, name, description, fields)'
     // Changing description changes hash
     expect(computeElementHash({ ...element, description: 'Leads engineering' })).not.toBe(hash)
     // Changing an own field changes hash
-    expect(computeElementHash({ ...element, fields: { ...element.fields, importance: 'critical' } })).not.toBe(hash)
+    expect(
+      computeElementHash({ ...element, fields: { ...element.fields, importance: 'critical' } }),
+    ).not.toBe(hash)
     // Changing own tags changes hash
-    expect(computeElementHash({ ...element, fields: { ...element.fields, tags: ['leadership'] } })).not.toBe(hash)
+    expect(
+      computeElementHash({ ...element, fields: { ...element.fields, tags: ['leadership'] } }),
+    ).not.toBe(hash)
   })
 
   it('drops markers from the canonical hash input', () => {

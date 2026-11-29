@@ -6,9 +6,9 @@
  * Zero external dependencies — native Node.js CommonJS.
  */
 
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
+const fs = require('fs')
+const path = require('path')
+const crypto = require('crypto')
 
 /**
  * Checks if a file or directory name belongs to the managed projectable namespace.
@@ -17,7 +17,7 @@ const crypto = require('crypto');
  * @returns {boolean}
  */
 function isProjectableName(name) {
-  return typeof name === 'string' && !name.startsWith('.') && name !== 'node_modules';
+  return typeof name === 'string' && !name.startsWith('.') && name !== 'node_modules'
 }
 
 /**
@@ -28,70 +28,70 @@ function isProjectableName(name) {
  * @returns {'absent' | 'link-ok' | 'link-wrong' | 'link-dangling' | 'dir'}
  */
 function classifyProjection(dest, src) {
-  let lstat;
+  let lstat
   try {
-    lstat = fs.lstatSync(dest);
+    lstat = fs.lstatSync(dest)
   } catch (err) {
     if (err.code === 'ENOENT') {
-      return 'absent';
+      return 'absent'
     }
-    throw err;
+    throw err
   }
 
   if (lstat.isSymbolicLink()) {
-    let rawTarget;
+    let rawTarget
     try {
-      rawTarget = fs.readlinkSync(dest);
+      rawTarget = fs.readlinkSync(dest)
     } catch {
-      return 'link-dangling';
+      return 'link-dangling'
     }
 
     const resolvedTarget = path.isAbsolute(rawTarget)
       ? path.resolve(rawTarget)
-      : path.resolve(path.dirname(dest), rawTarget);
+      : path.resolve(path.dirname(dest), rawTarget)
 
-    const canonicalResolved = path.resolve(src);
+    const canonicalResolved = path.resolve(src)
 
-    let targetExists = false;
+    let targetExists = false
     try {
-      targetExists = fs.existsSync(dest);
+      targetExists = fs.existsSync(dest)
     } catch {
-      targetExists = false;
+      targetExists = false
     }
 
     if (!targetExists) {
-      return 'link-dangling';
+      return 'link-dangling'
     }
 
-    let realDestTarget;
+    let realDestTarget
     try {
-      realDestTarget = path.resolve(fs.realpathSync(dest));
+      realDestTarget = path.resolve(fs.realpathSync(dest))
     } catch {
-      realDestTarget = resolvedTarget;
+      realDestTarget = resolvedTarget
     }
 
-    let realCanonical;
+    let realCanonical
     try {
-      realCanonical = path.resolve(fs.realpathSync(src));
+      realCanonical = path.resolve(fs.realpathSync(src))
     } catch {
-      realCanonical = canonicalResolved;
+      realCanonical = canonicalResolved
     }
 
     if (
       resolvedTarget.toLowerCase() === canonicalResolved.toLowerCase() ||
       realDestTarget.toLowerCase() === realCanonical.toLowerCase()
     ) {
-      return 'link-ok';
+      return 'link-ok'
     }
 
-    return 'link-wrong';
+    return 'link-wrong'
   }
 
   if (lstat.isDirectory()) {
-    return 'dir';
+    return 'dir'
   }
 
-  return 'dir';
+  return 'dir'
 }
 
 /**
@@ -103,48 +103,48 @@ function classifyProjection(dest, src) {
  */
 function hashTree(dir, isIncluded = isProjectableName) {
   if (!fs.existsSync(dir)) {
-    return null;
+    return null
   }
 
   /** @type {Array<{ relPath: string, hash: string }>} */
-  const entries = [];
+  const entries = []
 
   function walk(currentDir, baseDir) {
-    let items;
+    let items
     try {
-      items = fs.readdirSync(currentDir, { withFileTypes: true });
+      items = fs.readdirSync(currentDir, { withFileTypes: true })
     } catch {
-      return;
+      return
     }
 
     for (const item of items) {
-      if (!isIncluded(item.name)) continue;
+      if (!isIncluded(item.name)) continue
 
-      const fullPath = path.join(currentDir, item.name);
-      const relPath = path.relative(baseDir, fullPath).replace(/\\/g, '/');
+      const fullPath = path.join(currentDir, item.name)
+      const relPath = path.relative(baseDir, fullPath).replace(/\\/g, '/')
 
       if (item.isDirectory()) {
-        walk(fullPath, baseDir);
+        walk(fullPath, baseDir)
       } else if (item.isFile()) {
         try {
-          const content = fs.readFileSync(fullPath);
-          const fileHash = crypto.createHash('sha256').update(content).digest('hex');
-          entries.push({ relPath, hash: fileHash });
+          const content = fs.readFileSync(fullPath)
+          const fileHash = crypto.createHash('sha256').update(content).digest('hex')
+          entries.push({ relPath, hash: fileHash })
         } catch {}
       }
     }
   }
 
-  walk(dir, dir);
+  walk(dir, dir)
 
-  entries.sort((a, b) => a.relPath.localeCompare(b.relPath));
+  entries.sort((a, b) => a.relPath.localeCompare(b.relPath))
 
-  const manifest = entries.map(e => `${e.relPath}:${e.hash}`).join('\n');
-  return crypto.createHash('sha256').update(manifest, 'utf-8').digest('hex');
+  const manifest = entries.map((e) => `${e.relPath}:${e.hash}`).join('\n')
+  return crypto.createHash('sha256').update(manifest, 'utf-8').digest('hex')
 }
 
 module.exports = {
   isProjectableName,
   classifyProjection,
   hashTree,
-};
+}

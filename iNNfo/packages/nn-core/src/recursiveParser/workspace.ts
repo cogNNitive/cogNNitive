@@ -89,7 +89,6 @@ async function resolveFileHandle(
   return current.getFileHandle(last)
 }
 
-
 async function findCanonicalDomainEntrypoint(
   root: DirectoryHandleLike,
   driver?: KnowledgeDriver,
@@ -201,11 +200,11 @@ export function extractSubmodelRefs(
     for (const [, elementNodes] of parsed.elements.entries()) {
       for (const el of elementNodes) {
         for (const [key, val] of Object.entries(el.fields)) {
-          const normKey = key.toLowerCase().trim().replace(/[\s_-]+/g, '')
-          if (
-            modelFieldNames.has(key.toLowerCase()) ||
-            modelFieldNames.has(normKey)
-          ) {
+          const normKey = key
+            .toLowerCase()
+            .trim()
+            .replace(/[\s_-]+/g, '')
+          if (modelFieldNames.has(key.toLowerCase()) || modelFieldNames.has(normKey)) {
             const rawVal = typeof val === 'string' ? val : undefined
             if (rawVal) {
               const author =
@@ -358,11 +357,7 @@ export async function recursiveParse(
     if (!driver) {
       const modelRefsFromScan: Array<{ name: string; path: string }> = []
       for await (const [name, entry] of root.entries()) {
-        if (
-          entry.kind === 'file' &&
-          name.endsWith(INNFO_FILE_SUFFIX) &&
-          !isIgnoredPath(name)
-        ) {
+        if (entry.kind === 'file' && name.endsWith(INNFO_FILE_SUFFIX) && !isIgnoredPath(name)) {
           modelRefsFromScan.push({ name: stripMdSuffix(name), path: name })
         }
       }
@@ -388,7 +383,13 @@ export async function recursiveParse(
           if (child.name.endsWith(INNFO_FILE_SUFFIX) && !isIgnoredPath(child.name)) {
             const parsed = await driver.readKnowledge(child.uri || child.name)
             visitedPaths.add(normalizePathKey(child.name))
-            await parseAndRegisterKnowledge(parsed.rawContent, child.name, stripMdSuffix(child.name), ctx, elementNameToModel)
+            await parseAndRegisterKnowledge(
+              parsed.rawContent,
+              child.name,
+              stripMdSuffix(child.name),
+              ctx,
+              elementNameToModel,
+            )
           }
         }
       } catch (scanErr) {

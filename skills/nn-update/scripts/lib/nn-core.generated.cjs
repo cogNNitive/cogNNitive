@@ -7446,7 +7446,9 @@ function parseYaml(yamlStr, onError) {
   try {
     return (0, import_yaml.parse)(sanitized) || {};
   } catch (err) {
-    onError?.(`Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`);
+    onError?.(
+      `Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`
+    );
     return {};
   }
 }

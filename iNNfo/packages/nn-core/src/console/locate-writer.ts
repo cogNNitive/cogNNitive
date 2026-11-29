@@ -4,7 +4,13 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Marker file that identifies the cogNNitive repo itself (not any repo that has scripts/). */
-export const DEV_ROOT_MARKER = join('iNNfo', 'specs', 'bluepriNNts', 'console', 'artifact_shell.html')
+export const DEV_ROOT_MARKER = join(
+  'iNNfo',
+  'specs',
+  'bluepriNNts',
+  'console',
+  'artifact_shell.html',
+)
 
 /** The single shared console writer module name. */
 export const EXPORT_MODULE = 'export-console.mjs'
@@ -28,7 +34,11 @@ export function devCheckoutRoot(opts: DevCheckoutOptions = {}): string | null {
   const requires = opts.requires ?? []
   let dir = opts.startDir ?? dirname(fileURLToPath(import.meta.url))
   for (;;) {
-    if (existsSync(join(dir, DEV_ROOT_MARKER)) && requires.every((rel) => existsSync(join(dir, rel)))) return dir
+    if (
+      existsSync(join(dir, DEV_ROOT_MARKER)) &&
+      requires.every((rel) => existsSync(join(dir, rel)))
+    )
+      return dir
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent
@@ -55,8 +65,11 @@ export function resolveConsoleModulePath(opts: ConsoleModuleOptions = {}): strin
   const candidates: string[] = []
   if (env.INNFO_CONSOLE_DIR) candidates.push(join(env.INNFO_CONSOLE_DIR, EXPORT_MODULE))
   const devRoot =
-    opts.devRoot === undefined ? devCheckoutRoot({ requires: [join('scripts', EXPORT_MODULE)] }) : opts.devRoot
-  if (devRoot && existsSync(join(devRoot, DEV_ROOT_MARKER))) candidates.push(join(devRoot, 'scripts', EXPORT_MODULE))
+    opts.devRoot === undefined
+      ? devCheckoutRoot({ requires: [join('scripts', EXPORT_MODULE)] })
+      : opts.devRoot
+  if (devRoot && existsSync(join(devRoot, DEV_ROOT_MARKER)))
+    candidates.push(join(devRoot, 'scripts', EXPORT_MODULE))
   candidates.push(join(opts.home ?? homedir(), '.agents', 'console', EXPORT_MODULE))
   return candidates.find((candidate) => existsSync(candidate)) ?? null
 }
@@ -78,8 +91,11 @@ export function resolveConsoleBundlePath(opts: ConsoleModuleOptions = {}): strin
   const candidates: string[] = []
   if (env.INNFO_CONSOLE_DIR) candidates.push(join(env.INNFO_CONSOLE_DIR, CONSOLE_BUNDLE))
   const devRoot =
-    opts.devRoot === undefined ? devCheckoutRoot({ requires: [join(DEV_CONSOLE_DIR, CONSOLE_BUNDLE)] }) : opts.devRoot
-  if (devRoot && existsSync(join(devRoot, DEV_ROOT_MARKER))) candidates.push(join(devRoot, DEV_CONSOLE_DIR, CONSOLE_BUNDLE))
+    opts.devRoot === undefined
+      ? devCheckoutRoot({ requires: [join(DEV_CONSOLE_DIR, CONSOLE_BUNDLE)] })
+      : opts.devRoot
+  if (devRoot && existsSync(join(devRoot, DEV_ROOT_MARKER)))
+    candidates.push(join(devRoot, DEV_CONSOLE_DIR, CONSOLE_BUNDLE))
   candidates.push(join(opts.home ?? homedir(), '.agents', 'console', CONSOLE_BUNDLE))
   return candidates.find((candidate) => existsSync(candidate)) ?? null
 }

@@ -31,10 +31,19 @@ owner:: Ana
 
 const OPS = [
   { op: 'add_element', args: { conceptName: 'Concept 1', elementName: 'Goal 2' } },
-  { op: 'update_field', args: { conceptName: 'Concept 1', elementName: 'Goal 2', fieldName: 'owner', value: 'Bea' } },
+  {
+    op: 'update_field',
+    args: { conceptName: 'Concept 1', elementName: 'Goal 2', fieldName: 'owner', value: 'Bea' },
+  },
   { op: 'update_element_text', args: { target: 'strategy@goal-1', text: 'Prose body' } },
-  { op: 'rename_element', args: { conceptName: 'Concept 1', elementName: 'Goal 2', newName: 'Goal Two' } },
-  { op: 'update_field', args: { conceptName: 'Concept 1', elementName: 'goal-1', fieldName: 'owner', value: 'Carla' } },
+  {
+    op: 'rename_element',
+    args: { conceptName: 'Concept 1', elementName: 'Goal 2', newName: 'Goal Two' },
+  },
+  {
+    op: 'update_field',
+    args: { conceptName: 'Concept 1', elementName: 'goal-1', fieldName: 'owner', value: 'Carla' },
+  },
 ]
 
 afterEach(() => {
@@ -74,8 +83,14 @@ describe('replayMutations', () => {
     const model = parseKnowledge(MODEL)
     const before = serializeKnowledge(model)
     const replay = replayMutations(model, [
-      { op: 'update_field', args: { conceptName: 'Concept 1', elementName: 'missing', fieldName: 'owner', value: 'X' } },
-      { op: 'update_field', args: { conceptName: 'Concept 1', elementName: 'goal-1', fieldName: 'owner', value: 'Bea' } },
+      {
+        op: 'update_field',
+        args: { conceptName: 'Concept 1', elementName: 'missing', fieldName: 'owner', value: 'X' },
+      },
+      {
+        op: 'update_field',
+        args: { conceptName: 'Concept 1', elementName: 'goal-1', fieldName: 'owner', value: 'Bea' },
+      },
     ])
 
     expect(serializeKnowledge(model)).toBe(before)

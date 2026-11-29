@@ -21,65 +21,107 @@
  * Every allowlist entry carries a reason; an entry without one fails the guard.
  */
 
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
 
-const CONTRACT_DIR = 'iNNfo/packages/nn-core/src/naming/';
+const CONTRACT_DIR = 'iNNfo/packages/nn-core/src/naming/'
 
 /** `id` is stable, `re` is the match, `label` says what to use instead. */
 const PATTERNS = [
-  { id: 'nn-md-regex', re: /_NN\\+\.md/, label: 'parseName / isNNName / displayStem from the naming contract' },
-  { id: 'nn-md-literal', re: /['"`]_NN\.md['"`]/, label: 'isNNName / ensureNNFilename from the naming contract' },
-  { id: 'stamp-8digit', re: /\\d\{8\}/, label: 'parseName / compareMembers (UTC stamp) from the naming contract' },
-  { id: 'local-time-stamp', re: /\.getHours\(\)/, label: 'formatUtcStamp from the naming contract' },
-];
+  {
+    id: 'nn-md-regex',
+    re: /_NN\\+\.md/,
+    label: 'parseName / isNNName / displayStem from the naming contract',
+  },
+  {
+    id: 'nn-md-literal',
+    re: /['"`]_NN\.md['"`]/,
+    label: 'isNNName / ensureNNFilename from the naming contract',
+  },
+  {
+    id: 'stamp-8digit',
+    re: /\\d\{8\}/,
+    label: 'parseName / compareMembers (UTC stamp) from the naming contract',
+  },
+  {
+    id: 'local-time-stamp',
+    re: /\.getHours\(\)/,
+    label: 'formatUtcStamp from the naming contract',
+  },
+]
 
 /**
  * Files allowed to carry a pattern, each with a mandatory reason. Prefix match.
  * @type {Array<{ pattern: string, reason: string }>}
  */
 const ALLOWLIST = [
-  { pattern: 'scripts/check-spec-version.mjs', reason: 'published-spec URL tooling: identifies the published L0-L2 spec files, not workspace files' },
-  { pattern: 'scripts/lib/engine-facts.js', reason: 'lists the published iNNfo format specs (iNNfo/specs/iNNfo_V_*), spec identity, not workspace files' },
-  { pattern: 'skills/nn-skills-lifecycle/scripts/skills-manager.js', reason: 'generated bundle of scripts/skills-manager.js + scripts/lib/*; its sources are scanned here, so a second definition fails at the source' },
-  { pattern: 'scripts/lib/tag-pin-freshness.js', reason: 'matches the canonical blueprint spec filename (a fixed package asset identity), not the workspace model name pattern' },
-  { pattern: 'scripts/lib/nn-name-regex-guard.js', reason: 'this guard carries the pattern table itself' },
-  { pattern: 'iNNfo/packages/nn-core/src/schema/canonical-registry.ts', reason: 'published-spec URL matching in the offline registry (spec identity, not workspace files)' },
-  { pattern: 'iNNfo/packages/nn-core/src/workspace/integrity/versionStatus.ts', reason: 'parses pinned published-spec URLs (spec identity, not workspace files)' },
-  { pattern: 'skills/nn-update/scripts/backup-workspace.js', reason: 'local-time backup folder name, not a write-once family stamp; revisited with the backup rework' },
-];
+  {
+    pattern: 'scripts/check-spec-version.mjs',
+    reason:
+      'published-spec URL tooling: identifies the published L0-L2 spec files, not workspace files',
+  },
+  {
+    pattern: 'scripts/lib/engine-facts.js',
+    reason:
+      'lists the published iNNfo format specs (iNNfo/specs/iNNfo_V_*), spec identity, not workspace files',
+  },
+  {
+    pattern: 'skills/nn-skills-lifecycle/scripts/skills-manager.js',
+    reason:
+      'generated bundle of scripts/skills-manager.js + scripts/lib/*; its sources are scanned here, so a second definition fails at the source',
+  },
+  {
+    pattern: 'scripts/lib/tag-pin-freshness.js',
+    reason:
+      'matches the canonical blueprint spec filename (a fixed package asset identity), not the workspace model name pattern',
+  },
+  {
+    pattern: 'scripts/lib/nn-name-regex-guard.js',
+    reason: 'this guard carries the pattern table itself',
+  },
+  {
+    pattern: 'iNNfo/packages/nn-core/src/schema/canonical-registry.ts',
+    reason:
+      'published-spec URL matching in the offline registry (spec identity, not workspace files)',
+  },
+  {
+    pattern: 'iNNfo/packages/nn-core/src/workspace/integrity/versionStatus.ts',
+    reason: 'parses pinned published-spec URLs (spec identity, not workspace files)',
+  },
+  {
+    pattern: 'skills/nn-update/scripts/backup-workspace.js',
+    reason:
+      'local-time backup folder name, not a write-once family stamp; revisited with the backup rework',
+  },
+]
 
-const SCOPE_RE = [
-  /^iNNfo\/packages\/[^/]+\/src\//,
-  /^scripts\//,
-  /^skills\/[^/]+\/scripts\//,
-];
+const SCOPE_RE = [/^iNNfo\/packages\/[^/]+\/src\//, /^scripts\//, /^skills\/[^/]+\/scripts\//]
 
-const CODE_EXT_RE = /\.(ts|js|vue|mjs)$/;
+const CODE_EXT_RE = /\.(ts|js|vue|mjs)$/
 
 /** @param {string} relPath posix-style relative path */
 function inScope(relPath) {
-  return CODE_EXT_RE.test(relPath) && SCOPE_RE.some((re) => re.test(relPath));
+  return CODE_EXT_RE.test(relPath) && SCOPE_RE.some((re) => re.test(relPath))
 }
 
 /** @param {string} relPath posix-style relative path */
 function isExcluded(relPath) {
-  if (relPath.startsWith(CONTRACT_DIR)) return true;
-  if (relPath.startsWith('openspec/') || relPath.startsWith('docs/')) return true;
-  if (relPath.includes('/cdn/') || relPath.includes('/dist/')) return true;
-  if (relPath.startsWith('temp/') || relPath.includes('/temp/')) return true;
-  if (/\.generated\./.test(relPath)) return true;
-  if (/\.(test|spec)\.(js|mjs|ts|vue)$/.test(relPath)) return true;
-  if (/(^|\/)(tests?|__tests__|fixtures|test-fixtures)\//.test(relPath)) return true;
-  if (/_V_\d+-\d+-\d+/.test(relPath)) return true;
-  return false;
+  if (relPath.startsWith(CONTRACT_DIR)) return true
+  if (relPath.startsWith('openspec/') || relPath.startsWith('docs/')) return true
+  if (relPath.includes('/cdn/') || relPath.includes('/dist/')) return true
+  if (relPath.startsWith('temp/') || relPath.includes('/temp/')) return true
+  if (/\.generated\./.test(relPath)) return true
+  if (/\.(test|spec)\.(js|mjs|ts|vue)$/.test(relPath)) return true
+  if (/(^|\/)(tests?|__tests__|fixtures|test-fixtures)\//.test(relPath)) return true
+  if (/_V_\d+-\d+-\d+/.test(relPath)) return true
+  return false
 }
 
 /** A pure comment line (`//`, block-comment body, HTML comment) is never a definition. */
 function isCommentLine(line) {
-  const t = line.trim();
-  return t.startsWith('//') || t.startsWith('*') || t.startsWith('/*') || t.startsWith('<!--');
+  const t = line.trim()
+  return t.startsWith('//') || t.startsWith('*') || t.startsWith('/*') || t.startsWith('<!--')
 }
 
 /**
@@ -87,17 +129,17 @@ function isCommentLine(line) {
  * @returns {string[]} errors
  */
 function validateAllowlist(allowlist = ALLOWLIST) {
-  const errors = [];
+  const errors = []
   for (const entry of allowlist) {
     if (!entry || typeof entry.pattern !== 'string' || !entry.pattern.trim()) {
-      errors.push('Allowlist entry is missing a pattern');
-      continue;
+      errors.push('Allowlist entry is missing a pattern')
+      continue
     }
     if (typeof entry.reason !== 'string' || !entry.reason.trim()) {
-      errors.push(`Allowlist entry "${entry.pattern}" is missing a reason`);
+      errors.push(`Allowlist entry "${entry.pattern}" is missing a reason`)
     }
   }
-  return errors;
+  return errors
 }
 
 /**
@@ -109,67 +151,85 @@ function validateAllowlist(allowlist = ALLOWLIST) {
  * @returns {{ ok: boolean, errors: string[], hits: Array<{ file: string, pattern: string, line: number }> }}
  */
 function checkNnNameRegexGuard(options = {}) {
-  const repoRoot = options.repoRoot || path.resolve(__dirname, '..', '..');
-  const readFile = options.readFile || ((f) => fs.readFileSync(f, 'utf8'));
-  const allowlist = options.allowlist || ALLOWLIST;
-  const errors = validateAllowlist(allowlist);
-  const hits = [];
+  const repoRoot = options.repoRoot || path.resolve(__dirname, '..', '..')
+  const readFile = options.readFile || ((f) => fs.readFileSync(f, 'utf8'))
+  const allowlist = options.allowlist || ALLOWLIST
+  const errors = validateAllowlist(allowlist)
+  const hits = []
 
-  const injected = Array.isArray(options.files);
-  let files = options.files;
+  const injected = Array.isArray(options.files)
+  let files = options.files
   if (!files) {
     try {
-      const output = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024,
-      });
-      files = output.split(/\r?\n/).filter(Boolean);
+      const output = execFileSync(
+        'git',
+        ['ls-files', '--cached', '--others', '--exclude-standard'],
+        {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          maxBuffer: 64 * 1024 * 1024,
+        },
+      )
+      files = output.split(/\r?\n/).filter(Boolean)
     } catch (err) {
-      errors.push(`Failed to list files: ${err.message}`);
-      files = [];
+      errors.push(`Failed to list files: ${err.message}`)
+      files = []
     }
   }
 
   for (const raw of files) {
-    const relPath = raw.split(path.sep).join('/');
-    if (!inScope(relPath) || isExcluded(relPath)) continue;
-    if (allowlist.some((e) => e.reason && e.reason.trim() && relPath.startsWith(e.pattern))) continue;
+    const relPath = raw.split(path.sep).join('/')
+    if (!inScope(relPath) || isExcluded(relPath)) continue
+    if (allowlist.some((e) => e.reason && e.reason.trim() && relPath.startsWith(e.pattern)))
+      continue
 
-    const fullPath = path.isAbsolute(raw) ? raw : path.join(repoRoot, raw);
-    if (!injected && !fs.existsSync(fullPath)) continue;
+    const fullPath = path.isAbsolute(raw) ? raw : path.join(repoRoot, raw)
+    if (!injected && !fs.existsSync(fullPath)) continue
 
-    let content;
+    let content
     try {
-      content = readFile(injected ? raw : fullPath);
+      content = readFile(injected ? raw : fullPath)
     } catch {
-      continue;
+      continue
     }
 
-    const lines = content.split(/\r?\n/);
+    const lines = content.split(/\r?\n/)
     for (let i = 0; i < lines.length; i++) {
-      if (isCommentLine(lines[i])) continue;
+      if (isCommentLine(lines[i])) continue
       for (const pattern of PATTERNS) {
-        if (pattern.re.test(lines[i])) hits.push({ file: relPath, pattern: pattern.id, line: i + 1, label: pattern.label });
+        if (pattern.re.test(lines[i]))
+          hits.push({ file: relPath, pattern: pattern.id, line: i + 1, label: pattern.label })
       }
     }
   }
 
   for (const hit of hits) {
-    errors.push(`Second definition of NN naming (${hit.pattern}) in ${hit.file}:${hit.line}; use ${hit.label}`);
+    errors.push(
+      `Second definition of NN naming (${hit.pattern}) in ${hit.file}:${hit.line}; use ${hit.label}`,
+    )
   }
 
-  return { ok: errors.length === 0, errors, hits };
+  return { ok: errors.length === 0, errors, hits }
 }
 
 if (require.main === module) {
-  const result = checkNnNameRegexGuard();
+  const result = checkNnNameRegexGuard()
   if (!result.ok) {
-    console.error('❌ NN Name Regex Guard failed:');
-    result.errors.forEach((err) => console.error(`  - ${err}`));
-    process.exit(1);
+    console.error('❌ NN Name Regex Guard failed:')
+    result.errors.forEach((err) => console.error(`  - ${err}`))
+    process.exit(1)
   }
-  console.log('▶ NN Name Regex Guard: the naming contract is the only definition of `_NN.md` and stamps.');
+  console.log(
+    '▶ NN Name Regex Guard: the naming contract is the only definition of `_NN.md` and stamps.',
+  )
 }
 
-module.exports = { checkNnNameRegexGuard, inScope, isExcluded, isCommentLine, validateAllowlist, PATTERNS, ALLOWLIST };
+module.exports = {
+  checkNnNameRegexGuard,
+  inScope,
+  isExcluded,
+  isCommentLine,
+  validateAllowlist,
+  PATTERNS,
+  ALLOWLIST,
+}

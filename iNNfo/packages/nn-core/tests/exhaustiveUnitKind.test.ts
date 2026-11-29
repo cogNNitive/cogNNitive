@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { assertNever } from '../src/assertNever.js'
 
 const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc')
-const fixture = (name: string): string => fileURLToPath(new URL(`./fixtures/exhaustive/${name}.ts`, import.meta.url))
+const fixture = (name: string): string =>
+  fileURLToPath(new URL(`./fixtures/exhaustive/${name}.ts`, import.meta.url))
 
 function compile(name: string): { status: number | null; output: string } {
   const r = spawnSync(

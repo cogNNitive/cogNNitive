@@ -86,10 +86,7 @@ export function validateFieldValue(
         max?: number
         step?: number
       }
-      if (
-        (typeof min === 'number' && value < min) ||
-        (typeof max === 'number' && value > max)
-      ) {
+      if ((typeof min === 'number' && value < min) || (typeof max === 'number' && value > max)) {
         diagnostics.push({
           path,
           message: `Value ${value} for "${def.name}" is outside declared bounds [${min ?? '-Infinity'}..${max ?? 'Infinity'}]`,

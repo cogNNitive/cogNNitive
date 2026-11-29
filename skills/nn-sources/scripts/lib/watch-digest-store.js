@@ -1,5 +1,5 @@
-const fs = require('fs');
-const path = require('path');
+const fs = require('fs')
+const path = require('path')
 
 /**
  * Persistent workspace-local state: convergence records per source family and the
@@ -9,9 +9,9 @@ const path = require('path');
  * never a source, never a citation target.
  */
 
-const STATE_REL_DIR = '.cognnitive';
-const STATE_FILE = 'watch-digest.json';
-const STATE_VERSION = 1;
+const STATE_REL_DIR = '.cognnitive'
+const STATE_FILE = 'watch-digest.json'
+const STATE_VERSION = 1
 
 /**
  * Absolute path to the digest state file for a workspace.
@@ -19,7 +19,7 @@ const STATE_VERSION = 1;
  * @returns {string}
  */
 function statePath(projectDir) {
-  return path.join(projectDir, STATE_REL_DIR, STATE_FILE);
+  return path.join(projectDir, STATE_REL_DIR, STATE_FILE)
 }
 
 /**
@@ -29,16 +29,21 @@ function statePath(projectDir) {
  */
 function loadState(projectDir) {
   try {
-    const raw = fs.readFileSync(statePath(projectDir), 'utf8');
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !parsed.items || typeof parsed.items !== 'object') {
-      return { version: STATE_VERSION, items: {}, convergence: {} };
+    const raw = fs.readFileSync(statePath(projectDir), 'utf8')
+    const parsed = JSON.parse(raw)
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !parsed.items ||
+      typeof parsed.items !== 'object'
+    ) {
+      return { version: STATE_VERSION, items: {}, convergence: {} }
     }
     const convergence =
-      parsed.convergence && typeof parsed.convergence === 'object' ? parsed.convergence : {};
-    return { version: STATE_VERSION, items: parsed.items, convergence };
+      parsed.convergence && typeof parsed.convergence === 'object' ? parsed.convergence : {}
+    return { version: STATE_VERSION, items: parsed.items, convergence }
   } catch {
-    return { version: STATE_VERSION, items: {}, convergence: {} };
+    return { version: STATE_VERSION, items: {}, convergence: {} }
   }
 }
 
@@ -49,23 +54,23 @@ function loadState(projectDir) {
  */
 function serializeState(state) {
   /** @type {Record<string, unknown>} */
-  const items = {};
+  const items = {}
   for (const key of Object.keys(state.items || {}).sort()) {
-    items[key] = state.items[key];
+    items[key] = state.items[key]
   }
   /** @type {{ version: number, items: Record<string, unknown>, convergence?: Record<string, unknown> }} */
-  const out = { version: STATE_VERSION, items };
+  const out = { version: STATE_VERSION, items }
   // Convergence state shares this file (no second store); it is emitted only
   // when present so the digest-only shape is byte-identical to before.
   if (state.convergence && Object.keys(state.convergence).length > 0) {
     /** @type {Record<string, unknown>} */
-    const convergence = {};
+    const convergence = {}
     for (const key of Object.keys(state.convergence).sort()) {
-      convergence[key] = state.convergence[key];
+      convergence[key] = state.convergence[key]
     }
-    out.convergence = convergence;
+    out.convergence = convergence
   }
-  return `${JSON.stringify(out, null, 2)}\n`;
+  return `${JSON.stringify(out, null, 2)}\n`
 }
 
 /**
@@ -75,10 +80,10 @@ function serializeState(state) {
  * @returns {string} the written path
  */
 function saveState(projectDir, state) {
-  const target = statePath(projectDir);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, serializeState(state), 'utf8');
-  return target;
+  const target = statePath(projectDir)
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.writeFileSync(target, serializeState(state), 'utf8')
+  return target
 }
 
 /**
@@ -88,8 +93,8 @@ function saveState(projectDir, state) {
  * @returns {{ appliedToSha?: string, appliedVersion?: string, appliedAt?: string } | null}
  */
 function getConvergence(projectDir, family) {
-  const state = loadState(projectDir);
-  return state.convergence[family] || null;
+  const state = loadState(projectDir)
+  return state.convergence[family] || null
 }
 
 /**
@@ -101,28 +106,28 @@ function getConvergence(projectDir, family) {
  * @returns {object} the updated state
  */
 function recordConvergence(projectDir, family, entry) {
-  const state = loadState(projectDir);
+  const state = loadState(projectDir)
   state.convergence[family] = {
     appliedToSha: entry.appliedToSha,
     appliedVersion: entry.appliedVersion || '',
     appliedAt: new Date().toISOString(),
-  };
-  saveState(projectDir, state);
-  return state;
+  }
+  saveState(projectDir, state)
+  return state
 }
 
 /** Every content hash the user has explicitly `ignore`d in this workspace. */
 function ignoredShas(projectDir) {
-  const state = loadState(projectDir);
-  const shas = new Set();
+  const state = loadState(projectDir)
+  const shas = new Set()
   for (const [key, record] of Object.entries(state.items)) {
-    if (!record || record.status !== 'ignore') continue;
+    if (!record || record.status !== 'ignore') continue
     // Keys are `root::relPath::sha256`; the trailing segment is the hash.
-    const parts = String(key).split('::');
-    const sha = parts[parts.length - 1];
-    if (sha) shas.add(sha);
+    const parts = String(key).split('::')
+    const sha = parts[parts.length - 1]
+    if (sha) shas.add(sha)
   }
-  return shas;
+  return shas
 }
 
 module.exports = {
@@ -136,4 +141,4 @@ module.exports = {
   getConvergence,
   recordConvergence,
   ignoredShas,
-};
+}

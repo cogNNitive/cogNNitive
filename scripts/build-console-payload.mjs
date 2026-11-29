@@ -21,22 +21,41 @@ import { build } from 'esbuild'
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(here, '..')
 const entryPoint = join(repoRoot, 'iNNfo', 'packages', 'nn-core', 'src', 'console', 'index.ts')
-const defaultOutfile = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'console-payload.generated.cjs')
+const defaultOutfile = join(
+  repoRoot,
+  'iNNfo',
+  'specs',
+  'bluepriNNts',
+  'console',
+  'console-payload.generated.cjs',
+)
 
 const slugEntryPoint = join(repoRoot, 'iNNfo', 'packages', 'nn-core', 'src', 'parser', 'slug.ts')
-const defaultSlugOutfile = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'nn-slug.generated.js')
+const defaultSlugOutfile = join(
+  repoRoot,
+  'iNNfo',
+  'specs',
+  'bluepriNNts',
+  'console',
+  'nn-slug.generated.js',
+)
 
 // The exporter CJS ships a stub registry instead of the ~500 KB canonical one: only the `changes`
 // version (read from its blueprint) is kept; every other blueprint must resolve from disk, else the
 // console falls back to the derived schema. The MCP and core keep the full registry.
 const changesSpecPath = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'changes', 'spec_NN.md')
-const changesBlueprintVersion = /^blueprint_version:\s*"?([^"\r\n]+)"?/m.exec(readFileSync(changesSpecPath, 'utf8'))?.[1]
+const changesBlueprintVersion = /^blueprint_version:\s*"?([^"\r\n]+)"?/m.exec(
+  readFileSync(changesSpecPath, 'utf8'),
+)?.[1]
 if (!changesBlueprintVersion) throw new Error(`blueprint_version not found in ${changesSpecPath}`)
 
 const offlineRegistryStub = {
   name: 'offline-registry-stub',
   setup(b) {
-    b.onResolve({ filter: /canonical-registry/ }, () => ({ path: 'canonical-registry-stub', namespace: 'stub' }))
+    b.onResolve({ filter: /canonical-registry/ }, () => ({
+      path: 'canonical-registry-stub',
+      namespace: 'stub',
+    }))
     b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
       loader: 'js',
       contents: `export const CANONICAL_BLUEPRINTS = {}
@@ -50,9 +69,15 @@ export function findCanonicalBlueprint(key) {
 const args = process.argv.slice(2)
 const isCheck = args.includes('--check')
 const outIndex = args.indexOf('--out')
-const targetOutfile = outIndex !== -1 && args[outIndex + 1] ? resolve(process.cwd(), args[outIndex + 1]) : defaultOutfile
+const targetOutfile =
+  outIndex !== -1 && args[outIndex + 1]
+    ? resolve(process.cwd(), args[outIndex + 1])
+    : defaultOutfile
 const slugOutIndex = args.indexOf('--slug-out')
-const targetSlugOutfile = slugOutIndex !== -1 && args[slugOutIndex + 1] ? resolve(process.cwd(), args[slugOutIndex + 1]) : defaultSlugOutfile
+const targetSlugOutfile =
+  slugOutIndex !== -1 && args[slugOutIndex + 1]
+    ? resolve(process.cwd(), args[slugOutIndex + 1])
+    : defaultSlugOutfile
 
 async function run() {
   const result = await build({
@@ -80,7 +105,8 @@ async function run() {
   const rawCode = result.outputFiles[0].text
   const strict = '"use strict";\n'
   const prologueEnd = rawCode.indexOf(strict)
-  if (prologueEnd === -1) throw new Error('[build-console-payload] generated code has no "use strict" directive')
+  if (prologueEnd === -1)
+    throw new Error('[build-console-payload] generated code has no "use strict" directive')
   const generatedCode =
     rawCode.slice(0, prologueEnd + strict.length) +
     "const __nnImportMetaUrl = require('node:url').pathToFileURL(__filename).href;\n" +
@@ -110,24 +136,32 @@ async function run() {
   if (isCheck) {
     let hasError = false
     if (!existsSync(targetOutfile)) {
-      console.error(`[build-console-payload] Drift detected: mirror file ${targetOutfile} does not exist.`)
+      console.error(
+        `[build-console-payload] Drift detected: mirror file ${targetOutfile} does not exist.`,
+      )
       hasError = true
     } else {
       const existingCode = readFileSync(targetOutfile, 'utf8')
       if (existingCode !== generatedCode) {
-        console.error(`[build-console-payload] Drift detected: mirror file ${targetOutfile} is out of date.`)
+        console.error(
+          `[build-console-payload] Drift detected: mirror file ${targetOutfile} is out of date.`,
+        )
         hasError = true
       }
     }
 
     if (slugOutIndex !== -1 || outIndex === -1) {
       if (!existsSync(targetSlugOutfile)) {
-        console.error(`[build-console-payload] Drift detected: mirror file ${targetSlugOutfile} does not exist.`)
+        console.error(
+          `[build-console-payload] Drift detected: mirror file ${targetSlugOutfile} does not exist.`,
+        )
         hasError = true
       } else {
         const existingSlugCode = readFileSync(targetSlugOutfile, 'utf8')
         if (existingSlugCode !== generatedSlugCode) {
-          console.error(`[build-console-payload] Drift detected: mirror file ${targetSlugOutfile} is out of date.`)
+          console.error(
+            `[build-console-payload] Drift detected: mirror file ${targetSlugOutfile} is out of date.`,
+          )
           hasError = true
         }
       }
@@ -146,7 +180,9 @@ async function run() {
   console.log(`wrote ${targetOutfile} (${Buffer.byteLength(generatedCode, 'utf8')} bytes)`)
   if (slugOutIndex !== -1 || outIndex === -1) {
     writeFileSync(targetSlugOutfile, generatedSlugCode, 'utf8')
-    console.log(`wrote ${targetSlugOutfile} (${Buffer.byteLength(generatedSlugCode, 'utf8')} bytes)`)
+    console.log(
+      `wrote ${targetSlugOutfile} (${Buffer.byteLength(generatedSlugCode, 'utf8')} bytes)`,
+    )
   }
 }
 

@@ -33,58 +33,60 @@
  * Every step runs; the run ends with a summary and exits 1 if any step failed.
  */
 
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { pathToFileURL } = require('url');
-const { freshnessGuard } = require('./lib/freshness-guards.js');
-const { runStep, runStepAsync } = require('./lib/verify-reporter.js');
+const { execFileSync } = require('child_process')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const { pathToFileURL } = require('url')
+const { freshnessGuard } = require('./lib/freshness-guards.js')
+const { runStep, runStepAsync } = require('./lib/verify-reporter.js')
 const {
   FAILURE_CLASS,
   classifyVerifyFailures,
   driftSummary,
   failureClassLine,
   writeFailureClass,
-} = require('./lib/verify-failure-class.js');
+} = require('./lib/verify-failure-class.js')
 
 // Ensure local node_modules/.bin is accessible on PATH for standalone node invocations
-const binDir = path.join(__dirname, '..', 'node_modules', '.bin');
-const pathKey = Object.keys(process.env).find(k => k.toLowerCase() === 'path') || 'PATH';
+const binDir = path.join(__dirname, '..', 'node_modules', '.bin')
+const pathKey = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') || 'PATH'
 if (fs.existsSync(binDir) && !(process.env[pathKey] || '').includes(binDir)) {
-  process.env[pathKey] = `${binDir}${path.delimiter}${process.env[pathKey] || ''}`;
+  process.env[pathKey] = `${binDir}${path.delimiter}${process.env[pathKey] || ''}`
 }
 
 function extractDeclaredBlueprints(sourceText) {
   /** @type {Set<string>} */
-  const declaredBlueprints = new Set();
-  const matchRegex = /-\s+name:\s+([^\s\n]+)/g;
+  const declaredBlueprints = new Set()
+  const matchRegex = /-\s+name:\s+([^\s\n]+)/g
   for (const block of ['blueprints:', 'seam_dirs:']) {
-    const templatesMatch = sourceText.match(new RegExp(`(?:^|\\n)${block}\\s*\\r?\\n([\\s\\S]*?)(?=\\r?\\n[a-z_]+:|$)`));
-    const templatesBlock = templatesMatch ? templatesMatch[1] : '';
-    let match;
+    const templatesMatch = sourceText.match(
+      new RegExp(`(?:^|\\n)${block}\\s*\\r?\\n([\\s\\S]*?)(?=\\r?\\n[a-z_]+:|$)`),
+    )
+    const templatesBlock = templatesMatch ? templatesMatch[1] : ''
+    let match
     while ((match = matchRegex.exec(templatesBlock)) !== null) {
-      declaredBlueprints.add(match[1]);
+      declaredBlueprints.add(match[1])
     }
   }
-  return declaredBlueprints;
+  return declaredBlueprints
 }
 
 function checkBlueprintInventory(blueprintsDir, sourceYamlPath, repoRoot = null) {
-  const sourceText = fs.readFileSync(sourceYamlPath, 'utf8');
-  const declaredBlueprints = extractDeclaredBlueprints(sourceText);
+  const sourceText = fs.readFileSync(sourceYamlPath, 'utf8')
+  const declaredBlueprints = extractDeclaredBlueprints(sourceText)
 
   // Optional vertical bluepriNNts are governed by catalog.json rather than
   // source.yaml. When present, its `blueprints`/`frozen` partitions also
   // satisfy the inventory guard; when absent, behavior is unchanged (the
   // source.yaml partitions are the sole authority).
-  const catalogPath = path.join(blueprintsDir, 'catalog.json');
+  const catalogPath = path.join(blueprintsDir, 'catalog.json')
   if (fs.existsSync(catalogPath)) {
     try {
-      const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+      const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
       for (const partition of ['blueprints', 'frozen']) {
         if (catalog[partition] && typeof catalog[partition] === 'object') {
-          for (const name of Object.keys(catalog[partition])) declaredBlueprints.add(name);
+          for (const name of Object.keys(catalog[partition])) declaredBlueprints.add(name)
         }
       }
     } catch {
@@ -93,46 +95,52 @@ function checkBlueprintInventory(blueprintsDir, sourceYamlPath, repoRoot = null)
     }
   }
 
-  let diskFolders = [];
+  let diskFolders = []
   if (fs.existsSync(blueprintsDir)) {
-    diskFolders = fs.readdirSync(blueprintsDir, { withFileTypes: true })
-      .filter(d => d.isDirectory() && d.name !== 'assets')
-      .map(d => d.name);
+    diskFolders = fs
+      .readdirSync(blueprintsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && d.name !== 'assets')
+      .map((d) => d.name)
   }
 
-  const missing = diskFolders.filter(name => !declaredBlueprints.has(name));
-  const missingPaths = [];
+  const missing = diskFolders.filter((name) => !declaredBlueprints.has(name))
+  const missingPaths = []
 
   if (repoRoot) {
-    const { parseFocusedYaml } = require('./lib/yaml-parser.js');
+    const { parseFocusedYaml } = require('./lib/yaml-parser.js')
     try {
-      const doc = parseFocusedYaml(sourceText) || {};
-      for (const s of (doc.skills || [])) {
+      const doc = parseFocusedYaml(sourceText) || {}
+      for (const s of doc.skills || []) {
         if (s.path && !fs.existsSync(path.join(repoRoot, s.path, 'SKILL.md'))) {
-          missingPaths.push(`Skill '${s.name || s.path}' missing at ${s.path}/SKILL.md`);
+          missingPaths.push(`Skill '${s.name || s.path}' missing at ${s.path}/SKILL.md`)
         }
-        for (const m of (s.mcp || [])) {
+        for (const m of s.mcp || []) {
           if (m.path && !fs.existsSync(path.join(repoRoot, m.path))) {
-            missingPaths.push(`Skill MCP '${m.name || m.path}' missing at ${m.path}`);
+            missingPaths.push(`Skill MCP '${m.name || m.path}' missing at ${m.path}`)
           }
         }
       }
-      for (const b of (doc.blueprints || [])) {
+      for (const b of doc.blueprints || []) {
         if (b.path && !fs.existsSync(path.join(repoRoot, b.path))) {
-          missingPaths.push(`Blueprint '${b.name || b.path}' missing at ${b.path}`);
+          missingPaths.push(`Blueprint '${b.name || b.path}' missing at ${b.path}`)
         }
       }
-      for (const a of (doc.console_assets || [])) {
+      for (const a of doc.console_assets || []) {
         if (a.file && !fs.existsSync(path.join(repoRoot, a.file))) {
-          missingPaths.push(`Console asset '${a.name || a.file}' missing at ${a.file}`);
+          missingPaths.push(`Console asset '${a.name || a.file}' missing at ${a.file}`)
         }
       }
     } catch (err) {
-      missingPaths.push(`Failed to parse source.yaml: ${err.message}`);
+      missingPaths.push(`Failed to parse source.yaml: ${err.message}`)
     }
   }
 
-  return { ok: missing.length === 0 && missingPaths.length === 0, missing, missingPaths, diskFolders };
+  return {
+    ok: missing.length === 0 && missingPaths.length === 0,
+    missing,
+    missingPaths,
+    diskFolders,
+  }
 }
 
 /**
@@ -163,10 +171,10 @@ function checkBlueprintInventory(blueprintsDir, sourceYamlPath, repoRoot = null)
  * @returns {{ ok: boolean, output: string }}
  */
 function checkHandTypedFactsAtRef(repoRoot, ref, deps = {}) {
-  const exec = deps.execFileSync || execFileSync;
-  const scriptsDir = deps.scriptsDir || __dirname;
-  const libHref = pathToFileURL(path.join(scriptsDir, 'lib', 'docs-facts.mjs')).href;
-  const generateManifestPath = path.join(scriptsDir, 'manifest', 'generate-manifest.js');
+  const exec = deps.execFileSync || execFileSync
+  const scriptsDir = deps.scriptsDir || __dirname
+  const libHref = pathToFileURL(path.join(scriptsDir, 'lib', 'docs-facts.mjs')).href
+  const generateManifestPath = path.join(scriptsDir, 'manifest', 'generate-manifest.js')
 
   const bridgeSource = [
     `import { findHandTypedFacts } from ${JSON.stringify(libHref)};`,
@@ -182,7 +190,7 @@ function checkHandTypedFactsAtRef(repoRoot, ref, deps = {}) {
     '}',
     '',
     "const listing = git(['ls-tree', '-r', '--name-only', ref, '--', 'docs/innfo']);",
-    "const docPaths = listing.split(/\\r?\\n/).filter((p) => p && /\\.(md|txt)$/.test(p));",
+    'const docPaths = listing.split(/\\r?\\n/).filter((p) => p && /\\.(md|txt)$/.test(p));',
     '',
     '// One batched read for every blob: ls-tree + cat-file are the only two git spawns.',
     "const specs = [...docPaths, 'manifest/source.yaml'];",
@@ -233,17 +241,20 @@ function checkHandTypedFactsAtRef(repoRoot, ref, deps = {}) {
     "console.log('OK: no hand-typed docs facts found across ' + files.length + ' file(s) at ' + ref);",
     'process.exit(0);',
     '',
-  ].join('\n');
+  ].join('\n')
 
-  const tmpFile = path.join(os.tmpdir(), `cognnitive-hand-typed-facts-${process.pid}-${Date.now()}.mjs`);
-  fs.writeFileSync(tmpFile, bridgeSource, 'utf-8');
+  const tmpFile = path.join(
+    os.tmpdir(),
+    `cognnitive-hand-typed-facts-${process.pid}-${Date.now()}.mjs`,
+  )
+  fs.writeFileSync(tmpFile, bridgeSource, 'utf-8')
   try {
-    const output = exec(process.execPath, [tmpFile], { encoding: 'utf-8' });
-    return { ok: true, output };
+    const output = exec(process.execPath, [tmpFile], { encoding: 'utf-8' })
+    return { ok: true, output }
   } catch (err) {
-    return { ok: false, output: (err.stdout || '') + (err.stderr || err.message || '') };
+    return { ok: false, output: (err.stdout || '') + (err.stderr || err.message || '') }
   } finally {
-    fs.rmSync(tmpFile, { force: true });
+    fs.rmSync(tmpFile, { force: true })
   }
 }
 
@@ -269,39 +280,37 @@ function checkHandTypedFactsAtRef(repoRoot, ref, deps = {}) {
  * @returns {{ ok: boolean, failures: string[] }}
  */
 function checkDocsFactsDriftAtRef(repoRoot, ref, deps = {}) {
-  const exec = deps.execFileSync || execFileSync;
-  const scriptsDir = deps.scriptsDir || __dirname;
-  const failures = [];
-  const workspace = deps.workspace === true;
+  const exec = deps.execFileSync || execFileSync
+  const scriptsDir = deps.scriptsDir || __dirname
+  const failures = []
+  const workspace = deps.workspace === true
 
-  const generatorChecks = [
-    ['generate-docs-facts.mjs', 'MCP tool facts region'],
-  ];
+  const generatorChecks = [['generate-docs-facts.mjs', 'MCP tool facts region']]
 
-  const prWorkspaceDerived = workspace;
+  const prWorkspaceDerived = workspace
 
   for (const [scriptName, label] of generatorChecks) {
     const checkArgs = prWorkspaceDerived
       ? [path.join(scriptsDir, scriptName), '--check']
-      : [path.join(scriptsDir, scriptName), '--check', '--against', ref];
+      : [path.join(scriptsDir, scriptName), '--check', '--against', ref]
     try {
       exec(process.execPath, checkArgs, {
         cwd: repoRoot,
         encoding: 'utf-8',
-      });
+      })
     } catch (err) {
       failures.push(
         `${label} (${scriptName} --check${prWorkspaceDerived ? '' : ` --against ${ref}`}) is stale:\n${(err.stdout || '') + (err.stderr || err.message || '')}`,
-      );
+      )
     }
   }
 
-  const scan = checkHandTypedFactsAtRef(repoRoot, ref, deps);
+  const scan = checkHandTypedFactsAtRef(repoRoot, ref, deps)
   if (!scan.ok) {
-    failures.push(`Hand-typed docs facts reintroduced at ${ref}:\n${scan.output}`);
+    failures.push(`Hand-typed docs facts reintroduced at ${ref}:\n${scan.output}`)
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures }
 }
 
 /**
@@ -324,15 +333,15 @@ function checkDocsFactsDriftAtRef(repoRoot, ref, deps = {}) {
  * @returns {string[]} Repo-relative POSIX paths, sorted for a stable run order.
  */
 function collectTestSuites(dir, found = []) {
-  if (!fs.existsSync(dir)) return found;
+  if (!fs.existsSync(dir)) return found
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     // skills/nn-sources ships its own dependency tree; never walk into it.
-    if (entry.name === 'node_modules') continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) collectTestSuites(full, found);
-    else if (/\.test\.(js|mjs)$/.test(entry.name)) found.push(full);
+    if (entry.name === 'node_modules') continue
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) collectTestSuites(full, found)
+    else if (/\.test\.(js|mjs)$/.test(entry.name)) found.push(full)
   }
-  return found.sort();
+  return found.sort()
 }
 
 /**
@@ -369,7 +378,7 @@ const SLOW_SUITES = new Set([
   'test/console-view-context.test.mjs',
   'test/init-domain-blueprints.test.mjs',
   'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/test/video-engine-cli.test.mjs',
-]);
+])
 
 /**
  * Suites that must not share the machine with another suite. Run one at a time after the
@@ -381,7 +390,7 @@ const SERIAL_SUITES = new Set([
   // (staleMs: 60000, the ghost PID is dead anyway) edits an embedded skill, which needs a
   // coNNtent blueprint_version bump: left to the maintainer. Remove this entry with that fix.
   'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/test/guard-hardening.test.mjs',
-]);
+])
 
 /**
  * Resolves the pool size: `--jobs=N` beats `VERIFY_JOBS`, which beats
@@ -392,17 +401,18 @@ const SERIAL_SUITES = new Set([
  * @returns {number} an integer >= 1
  */
 function resolveJobs(argv = process.argv, env = process.env, cpuCount = os.cpus().length) {
-  const flag = argv.find((a) => a.startsWith('--jobs='));
-  const raw = flag ? flag.slice('--jobs='.length) : env.VERIFY_JOBS;
+  const flag = argv.find((a) => a.startsWith('--jobs='))
+  const raw = flag ? flag.slice('--jobs='.length) : env.VERIFY_JOBS
   if (raw !== undefined && raw !== '') {
-    const n = Number(raw);
-    if (!Number.isInteger(n) || n < 1) throw new Error(`invalid job count: ${raw} (expected an integer >= 1)`);
-    return n;
+    const n = Number(raw)
+    if (!Number.isInteger(n) || n < 1)
+      throw new Error(`invalid job count: ${raw} (expected an integer >= 1)`)
+    return n
   }
-  return Math.min(8, Math.max(1, Math.floor(cpuCount * 0.75)));
+  return Math.min(8, Math.max(1, Math.floor(cpuCount * 0.75)))
 }
 
-const OFFLINE_GUARD = path.join(__dirname, 'lib', 'offline-guard.js').split(path.sep).join('/');
+const OFFLINE_GUARD = path.join(__dirname, 'lib', 'offline-guard.js').split(path.sep).join('/')
 
 /**
  * Environment for every child process: offline mode is enforced, never optional.
@@ -416,12 +426,12 @@ const OFFLINE_GUARD = path.join(__dirname, 'lib', 'offline-guard.js').split(path
  */
 function childEnv(base = process.env) {
   /** @type {NodeJS.ProcessEnv} */
-  const childEnvironment = { ...base, NN_OFFLINE: '1', INNFO_CONSOLE_NO_OPEN: '1' };
-  const options = childEnvironment.NODE_OPTIONS || '';
+  const childEnvironment = { ...base, NN_OFFLINE: '1', INNFO_CONSOLE_NO_OPEN: '1' }
+  const options = childEnvironment.NODE_OPTIONS || ''
   if (!options.includes(OFFLINE_GUARD)) {
-    childEnvironment.NODE_OPTIONS = `${options} --require "${OFFLINE_GUARD}"`.trim();
+    childEnvironment.NODE_OPTIONS = `${options} --require "${OFFLINE_GUARD}"`.trim()
   }
-  return childEnvironment;
+  return childEnvironment
 }
 
 /**
@@ -432,9 +442,9 @@ function childEnv(base = process.env) {
  */
 function inline(check) {
   return () => {
-    const { ok, lines } = check();
-    return { ok, output: lines.join('\n') + '\n' };
-  };
+    const { ok, lines } = check()
+    return { ok, output: lines.join('\n') + '\n' }
+  }
 }
 
 /**
@@ -445,15 +455,15 @@ function inline(check) {
  * @returns {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>}
  */
 function filterSteps(steps, only) {
-  if (only === undefined || only === null || only === '') return steps;
-  const needle = String(only).toLowerCase();
+  if (only === undefined || only === null || only === '') return steps
+  const needle = String(only).toLowerCase()
   return steps.filter((step) => {
     const haystack = [step.id, step.desc, step.script, step.cmd, ...(step.args || [])]
       .filter(Boolean)
       .join(' ')
-      .toLowerCase();
-    return haystack.includes(needle);
-  });
+      .toLowerCase()
+    return haystack.includes(needle)
+  })
 }
 
 /**
@@ -465,16 +475,16 @@ function filterSteps(steps, only) {
  * @returns {Array<{ id: string, desc: string, parallel?: boolean, cmd?: string, args?: string[], run?: () => { ok: boolean, output?: string } }>}
  */
 function buildSteps(repoRoot, options = {}) {
-  const node = (id, desc, ...args) => ({ id, desc, cmd: process.execPath, args });
+  const node = (id, desc, ...args) => ({ id, desc, cmd: process.execPath, args })
   const freshness = (id) => {
-    const g = freshnessGuard(id);
-    return node(g.id, g.desc, g.script, ...g.args);
-  };
+    const g = freshnessGuard(id)
+    return node(g.id, g.desc, g.script, ...g.args)
+  }
   // Read-only child-process guards are pool-eligible (quality-gates spec: they can
   // run concurrently with the discovered test suites).
-  const ro = (id, desc, ...args) => ({ ...node(id, desc, ...args), parallel: true });
-  const roFresh = (id) => ({ ...freshness(id), parallel: true });
-  const steps = [];
+  const ro = (id, desc, ...args) => ({ ...node(id, desc, ...args), parallel: true })
+  const roFresh = (id) => ({ ...freshness(id), parallel: true })
+  const steps = []
 
   // 0a. Workspace links must resolve into this checkout. A build or a test run from a tree
   //     whose `@cognnitive/*` points at another worktree exercises someone else's code, so a
@@ -485,9 +495,9 @@ function buildSteps(repoRoot, options = {}) {
       'Check Workspace Links',
       'scripts/nn-session.mjs',
       'status',
-      '--assert-linked'
-    )
-  );
+      '--assert-linked',
+    ),
+  )
 
   // 0b. Every `*.test.js` / `*.test.mjs` suite under scripts/, skills/, test/ and the skills
   //     embedded in bluepriNNt packages,
@@ -500,21 +510,41 @@ function buildSteps(repoRoot, options = {}) {
     // Skills embedded in a bluepriNNt (e.g. video/skills/nn-conntent). Vitest suites
     // are `*.spec.ts` under iNNfo/packages, so this tree is never double-run.
     ...collectTestSuites(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts')),
-  ];
+  ]
   for (const suite of suites) {
-    const rel = path.relative(repoRoot, suite).split(path.sep).join('/');
-    if (options.fast && SLOW_SUITES.has(rel)) continue;
-    const step = node('test-' + rel.replace(/[^A-Za-z0-9]+/g, '-'), 'Test ' + rel, rel);
+    const rel = path.relative(repoRoot, suite).split(path.sep).join('/')
+    if (options.fast && SLOW_SUITES.has(rel)) continue
+    const step = node('test-' + rel.replace(/[^A-Za-z0-9]+/g, '-'), 'Test ' + rel, rel)
     // Child-process suites are pool-eligible; SERIAL_SUITES opt out.
-    step.parallel = !SERIAL_SUITES.has(rel);
-    steps.push(step);
+    step.parallel = !SERIAL_SUITES.has(rel)
+    steps.push(step)
   }
 
   // 0c. Suites whose filenames do not match the `*.test.*` shape. Keep explicit.
-  steps.push(ro('test-nn-sources', 'Test nn-sources Skill Suite', 'skills/nn-sources/test/run.js'));
-  steps.push(ro('test-vocabulary', 'Test Canonical Vocabulary Guard', 'iNNfo/specs/scripts/test-vocabulary.js'));
-  steps.push(ro('vocabulary-doc', 'Check Canonical Vocabulary Doc Fresh', 'scripts/generate-vocabulary-doc.mjs', '--check'));
-  steps.push(ro('video-parameters-doc', 'Check Video Script Parameter Reference Fresh', 'scripts/generate-video-parameters-doc.mjs', '--check'));
+  steps.push(ro('test-nn-sources', 'Test nn-sources Skill Suite', 'skills/nn-sources/test/run.js'))
+  steps.push(
+    ro(
+      'test-vocabulary',
+      'Test Canonical Vocabulary Guard',
+      'iNNfo/specs/scripts/test-vocabulary.js',
+    ),
+  )
+  steps.push(
+    ro(
+      'vocabulary-doc',
+      'Check Canonical Vocabulary Doc Fresh',
+      'scripts/generate-vocabulary-doc.mjs',
+      '--check',
+    ),
+  )
+  steps.push(
+    ro(
+      'video-parameters-doc',
+      'Check Video Script Parameter Reference Fresh',
+      'scripts/generate-video-parameters-doc.mjs',
+      '--check',
+    ),
+  )
   // 0c. Field registry (design A11): the machine-readable list every engine consumer reads.
   // Unconditional: a missing coNNtent script fails this step loudly instead of dropping it.
   steps.push(
@@ -522,46 +552,55 @@ function buildSteps(repoRoot, options = {}) {
       'field-registry',
       'Check Field Registry Fresh',
       'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/build-field-registry.mjs',
-      '--check'
-    )
-  );
+      '--check',
+    ),
+  )
 
   // 1. Template Inventory Guard: every template folder is declared in manifest/source.yaml.
   steps.push({
     id: 'blueprint-inventory',
     desc: 'Template Inventory Guard',
     run: inline(() => {
-      const blueprintsDir = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts');
-      const sourceYamlPath = path.join(repoRoot, 'manifest', 'source.yaml');
+      const blueprintsDir = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts')
+      const sourceYamlPath = path.join(repoRoot, 'manifest', 'source.yaml')
       if (!fs.existsSync(blueprintsDir) || !fs.existsSync(sourceYamlPath)) {
-        return { ok: true, lines: ['skipped: blueprints dir or source.yaml missing'] };
+        return { ok: true, lines: ['skipped: blueprints dir or source.yaml missing'] }
       }
-      const { ok, missing, missingPaths, diskFolders } = checkBlueprintInventory(blueprintsDir, sourceYamlPath, repoRoot);
-      const errLines = [];
+      const { ok, missing, missingPaths, diskFolders } = checkBlueprintInventory(
+        blueprintsDir,
+        sourceYamlPath,
+        repoRoot,
+      )
+      const errLines = []
       if (missing && missing.length > 0) {
-        errLines.push(`Folders exist in specs/bluepriNNts/ but are missing from manifest/source.yaml: ${missing.join(', ')}`);
+        errLines.push(
+          `Folders exist in specs/bluepriNNts/ but are missing from manifest/source.yaml: ${missing.join(', ')}`,
+        )
       }
       if (missingPaths && missingPaths.length > 0) {
-        errLines.push(...missingPaths.map((p) => `Missing source path: ${p}`));
+        errLines.push(...missingPaths.map((p) => `Missing source path: ${p}`))
       }
       return ok
-        ? { ok, lines: [`all ${diskFolders.length} template folders and declared source paths exist.`] }
-        : { ok: false, lines: errLines };
+        ? {
+            ok,
+            lines: [`all ${diskFolders.length} template folders and declared source paths exist.`],
+          }
+        : { ok: false, lines: errLines }
     }),
-  });
+  })
 
   // 1b. Console Shell Integrity Guard: shells match needs registry & pins.
   steps.push({
     id: 'console-shell',
     desc: 'Console Shell Integrity Guard',
     run: inline(() => {
-      const { checkConsoleShellIntegrity } = require('./lib/console-shell-guard.js');
-      const res = checkConsoleShellIntegrity(repoRoot);
+      const { checkConsoleShellIntegrity } = require('./lib/console-shell-guard.js')
+      const res = checkConsoleShellIntegrity(repoRoot)
       return res.ok
         ? { ok: true, lines: [`all ${res.shells.length} shells adhere to contract.`] }
-        : { ok: false, lines: res.errors.map((e) => `  - ${e}`) };
+        : { ok: false, lines: res.errors.map((e) => `  - ${e}`) }
     }),
-  });
+  })
 
   // 2. Orchestrator Line-Count Guard: strictly < 200 physical lines per orchestrator.
   steps.push({
@@ -573,31 +612,42 @@ function buildSteps(repoRoot, options = {}) {
         'scripts/skills-manager.js',
         'scripts/release/run-release.js',
         'skills/nn-sources/scripts/scanner.js',
-      ];
-      const MAX_LINES = 200;
-      const lines = [];
-      let ok = true;
+      ]
+      const MAX_LINES = 200
+      const lines = []
+      let ok = true
       for (const relPath of ORCHESTRATORS) {
-        const fullPath = path.join(repoRoot, relPath);
-        if (!fs.existsSync(fullPath)) continue;
-        const lineCount = fs.readFileSync(fullPath, 'utf8').split('\n').length;
+        const fullPath = path.join(repoRoot, relPath)
+        if (!fs.existsSync(fullPath)) continue
+        const lineCount = fs.readFileSync(fullPath, 'utf8').split('\n').length
         if (lineCount >= MAX_LINES) {
-          ok = false;
-          lines.push(`${relPath} has ${lineCount} lines (limit: strictly < ${MAX_LINES}).`);
+          ok = false
+          lines.push(`${relPath} has ${lineCount} lines (limit: strictly < ${MAX_LINES}).`)
         } else {
-          lines.push(`${relPath} (${lineCount} lines < ${MAX_LINES}).`);
+          lines.push(`${relPath} (${lineCount} lines < ${MAX_LINES}).`)
         }
       }
-      return { ok, lines };
+      return { ok, lines }
     }),
-  });
+  })
 
   // 4. Script static type checking.
-  steps.push(ro('typecheck-scripts', 'Typecheck Scripts', 'node_modules/typescript/bin/tsc', '--noEmit', '-p', 'tsconfig.scripts.json'));
+  steps.push(
+    ro(
+      'typecheck-scripts',
+      'Typecheck Scripts',
+      'node_modules/typescript/bin/tsc',
+      '--noEmit',
+      '-p',
+      'tsconfig.scripts.json',
+    ),
+  )
 
   // 4b. Third-party license gate (offline, reads installed node_modules): no denied/unknown
   //     license, vendored assets unchanged, THIRD_PARTY.md fresh.
-  steps.push(ro('check-licenses', 'Check Third-Party Licenses', 'scripts/check-licenses.mjs', '--check'));
+  steps.push(
+    ro('check-licenses', 'Check Third-Party Licenses', 'scripts/check-licenses.mjs', '--check'),
+  )
 
   // 4c. Referenced external skills guard: every external `skills:` entry a bluepriNNt
   //     declares is pinned (commit + license) and integrity-anchored (sha256). Structural
@@ -607,14 +657,16 @@ function buildSteps(repoRoot, options = {}) {
     id: 'external-skills',
     desc: 'Referenced External Skills Guard',
     run: inline(() => {
-      const { collectExternalSkillViolations } = require('./manifest/lib/external-skill-policy.js');
-      const res = collectExternalSkillViolations(repoRoot);
-      if (res.errors.length) return { ok: false, lines: res.errors.map((e) => `  - ${e}`) };
-      const lines = res.warnings.map((w) => `  ⚠️ ${w}`);
-      lines.push(`${res.checked} referenced external skill entr${res.checked === 1 ? 'y' : 'ies'} satisfy the pin/license policy.`);
-      return { ok: true, lines };
+      const { collectExternalSkillViolations } = require('./manifest/lib/external-skill-policy.js')
+      const res = collectExternalSkillViolations(repoRoot)
+      if (res.errors.length) return { ok: false, lines: res.errors.map((e) => `  - ${e}`) }
+      const lines = res.warnings.map((w) => `  ⚠️ ${w}`)
+      lines.push(
+        `${res.checked} referenced external skill entr${res.checked === 1 ? 'y' : 'ies'} satisfy the pin/license policy.`,
+      )
+      return { ok: true, lines }
     }),
-  });
+  })
 
   // 5. Derived-artifact gate: ONE pass (`scripts/regen.js --check`) regenerates every
   //    committed derived artifact — console bundle, console payload mirror, nn-mcp
@@ -634,7 +686,7 @@ function buildSteps(repoRoot, options = {}) {
       // the write-back lane, so the branch must not carry it. A path whose generator is not
       // allowed to own it still fails here.
       args: ['scripts/regen.js', '--check', '--tolerant'],
-    });
+    })
   }
   // 5e. Artifact-lane exhaustiveness: every generator in the repository must write into a
   //     declared lane — lane-owned (regenerated on `main`) or must-commit (the branch
@@ -646,20 +698,20 @@ function buildSteps(repoRoot, options = {}) {
     id: 'artifact-lanes',
     desc: 'Generator Outputs Are Classified (artifact lanes)',
     run: inline(() => {
-      const { checkArtifactExhaustiveness } = require('./check-artifact-exhaustiveness.mjs');
-      const res = checkArtifactExhaustiveness({ repoRoot });
+      const { checkArtifactExhaustiveness } = require('./check-artifact-exhaustiveness.mjs')
+      const res = checkArtifactExhaustiveness({ repoRoot })
       if (res.ok) {
-        const { generators, outputs, mustCommit } = res.checked;
+        const { generators, outputs, mustCommit } = res.checked
         return {
           ok: true,
           lines: [
             `${generators} generator(s) and ${outputs} declared output(s) are classified; ${mustCommit} must-commit entr${mustCommit === 1 ? 'y' : 'ies'}.`,
           ],
-        };
+        }
       }
-      return { ok: false, lines: res.errors.map((e) => `  - ${e}`) };
+      return { ok: false, lines: res.errors.map((e) => `  - ${e}`) }
     }),
-  });
+  })
   // 5d. Workflow reachability: a gate can be correct and unreachable. On 2026-11-29 the
   //     release lane's `allow_major` input existed and `plan-auto-tags.js` honoured it, but
   //     `auto-tag.if` was push-only, so a manual dispatch never reached the plan. Every unit
@@ -668,46 +720,72 @@ function buildSteps(repoRoot, options = {}) {
     id: 'workflow-reachability',
     desc: 'Workflow Reachability Guard',
     run: inline(() => {
-      const { checkWorkflowReachability } = require('./check-workflow-reachability.mjs');
-      return checkWorkflowReachability(repoRoot);
+      const { checkWorkflowReachability } = require('./check-workflow-reachability.mjs')
+      return checkWorkflowReachability(repoRoot)
     }),
-  });
+  })
   // 5c. Distributed skills are self-contained: referenced `node scripts/<file>` exists in the skill folder.
   steps.push({
     id: 'skill-script-refs',
     desc: 'Distributed Skill Script References Guard',
     run: inline(() => {
-      const { checkSkillScriptReferences } = require('./lib/skill-script-refs.js');
-      const res = checkSkillScriptReferences(repoRoot);
+      const { checkSkillScriptReferences } = require('./lib/skill-script-refs.js')
+      const res = checkSkillScriptReferences(repoRoot)
       return res.ok
-        ? { ok: true, lines: [`${res.checked} script reference(s) resolve inside their skill folders.`] }
-        : { ok: false, lines: res.errors.map((e) => `  - ${e}`) };
+        ? {
+            ok: true,
+            lines: [`${res.checked} script reference(s) resolve inside their skill folders.`],
+          }
+        : { ok: false, lines: res.errors.map((e) => `  - ${e}`) }
     }),
-  });
+  })
   // 7. Blueprint Catalog Drift Guard. Deliberately not part of the gate above: its write
   //    path stamps `release_tag` from the `blueprints-v*` git tags while this --check
   //    compares the catalog with that field normalised away, so a byte diff would redden
   //    on every tag cut instead of on real drift (the regen gate excludes it for the same reason).
-  steps.push(roFresh('blueprint-catalog'));
+  steps.push(roFresh('blueprint-catalog'))
   // 7b-ter-bis. The committed console fixture must reproduce a fresh export of its domain
   // (the export itself, not a digest: `regen` exports it but cannot diff it, because the
   // export stamps `meta.generated` on every run; this check masks the stamps and names
   // the first line that diverged).
   steps.push(
-    ro('console-fixture', 'Check Console Fixture Fresh', 'scripts/lib/console-fixture-freshness.js', '--check'),
-  );
+    ro(
+      'console-fixture',
+      'Check Console Fixture Fresh',
+      'scripts/lib/console-fixture-freshness.js',
+      '--check',
+    ),
+  )
   // 7c-bis. Samples version coherence: every sample tracks a current shipped blueprint_version.
-  steps.push(ro('samples-version', 'Check Samples Version Coherence', 'scripts/check-samples-version.mjs'));
+  steps.push(
+    ro('samples-version', 'Check Samples Version Coherence', 'scripts/check-samples-version.mjs'),
+  )
   // 7c-ter. Procedures version coherence: every procedure tracks the current `procedures` blueprint_version.
-  steps.push(ro('procedures-version', 'Check Procedures Version Coherence', 'scripts/check-procedures-version.mjs'));
+  steps.push(
+    ro(
+      'procedures-version',
+      'Check Procedures Version Coherence',
+      'scripts/check-procedures-version.mjs',
+    ),
+  )
   // 7c-quater. Usage procedure convention: every procedure-bearing blueprint declares a `usage` procedure.
-  steps.push(ro('usage-procedure', 'Check Usage Procedure Convention', 'scripts/check-usage-procedure.mjs'));
+  steps.push(
+    ro('usage-procedure', 'Check Usage Procedure Convention', 'scripts/check-usage-procedure.mjs'),
+  )
   // 7c-quinquies. Runnable procedures: nn-core's procedureGraph reports no error for any shipped procedure.
-  steps.push(ro('procedures-runnable', 'Check Shipped Procedures Runnable', 'scripts/check-procedures-runnable.mjs'));
+  steps.push(
+    ro(
+      'procedures-runnable',
+      'Check Shipped Procedures Runnable',
+      'scripts/check-procedures-runnable.mjs',
+    ),
+  )
   // 4d. OpenSpec delta guard: offline mirror of the `openspec validate` delta rules.
   //     The CLI is a global tool, not a CI gate, so an invalid delta used to commit
   //     silently and only fail when a maintainer ran validate by hand.
-  steps.push(ro('openspec-deltas', 'Check OpenSpec Delta Specs', 'scripts/check-openspec-deltas.mjs'));
+  steps.push(
+    ro('openspec-deltas', 'Check OpenSpec Delta Specs', 'scripts/check-openspec-deltas.mjs'),
+  )
 
   // 7e. Docs-Derived Facts Drift Guard, checked against HEAD, never the working tree (design D5).
   //     A child step (verify.js re-enters with --check-docs-facts-drift) so its batched
@@ -718,16 +796,26 @@ function buildSteps(repoRoot, options = {}) {
     cmd: process.execPath,
     args: [__filename, '--check-docs-facts-drift', '--root', repoRoot],
     parallel: true,
-  });
+  })
 
   // 12-15. Repository guards.
-  steps.push(ro('template-immutability', 'Template Immutability Guard', 'scripts/guard-template-immutability.js'));
-  steps.push(ro('skill-package-paths', 'Skill Package Path Guard', 'scripts/guard-skill-package-paths.js'));
-  steps.push(ro('text-encoding', 'Guard Tracked Text Encoding', 'scripts/guard-text-encoding.js'));
-  steps.push(ro('nn-name-regex', 'NN Name Regex Guard', 'scripts/lib/nn-name-regex-guard.js'));
-  steps.push(ro('nn-name-invariant', 'NN Name Invariant Guard', 'scripts/lib/nn-name-invariant-guard.js'));
+  steps.push(
+    ro(
+      'template-immutability',
+      'Template Immutability Guard',
+      'scripts/guard-template-immutability.js',
+    ),
+  )
+  steps.push(
+    ro('skill-package-paths', 'Skill Package Path Guard', 'scripts/guard-skill-package-paths.js'),
+  )
+  steps.push(ro('text-encoding', 'Guard Tracked Text Encoding', 'scripts/guard-text-encoding.js'))
+  steps.push(ro('nn-name-regex', 'NN Name Regex Guard', 'scripts/lib/nn-name-regex-guard.js'))
+  steps.push(
+    ro('nn-name-invariant', 'NN Name Invariant Guard', 'scripts/lib/nn-name-invariant-guard.js'),
+  )
 
-  return filterSteps(steps, options.only);
+  return filterSteps(steps, options.only)
 }
 
 /**
@@ -739,32 +827,33 @@ function buildSteps(repoRoot, options = {}) {
  * @returns {Promise<{ ok: boolean, results: any[], failed: any[] }>}
  */
 async function runSteps(steps, options) {
-  const write = options.write || ((line) => console.log(line));
-  const stepOptions = { ...options, write };
+  const write = options.write || ((line) => console.log(line))
+  const stepOptions = { ...options, write }
   // Verbose streams straight to the terminal, which only makes sense one step at a time.
-  const jobs = options.verbose ? 1 : Math.max(1, options.jobs || 1);
-  const results = new Array(steps.length);
+  const jobs = options.verbose ? 1 : Math.max(1, options.jobs || 1)
+  const results = new Array(steps.length)
 
-  const pooled = jobs > 1 ? steps.map((s, i) => i).filter((i) => steps[i].parallel && !steps[i].run) : [];
-  let next = 0;
+  const pooled =
+    jobs > 1 ? steps.map((s, i) => i).filter((i) => steps[i].parallel && !steps[i].run) : []
+  let next = 0
   const worker = async () => {
     while (next < pooled.length) {
-      const i = pooled[next++];
-      results[i] = await runStepAsync(steps[i], stepOptions);
+      const i = pooled[next++]
+      results[i] = await runStepAsync(steps[i], stepOptions)
     }
-  };
-  await Promise.all(Array.from({ length: Math.min(jobs, pooled.length) }, worker));
+  }
+  await Promise.all(Array.from({ length: Math.min(jobs, pooled.length) }, worker))
 
   steps.forEach((step, i) => {
-    if (!results[i]) results[i] = runStep(step, stepOptions);
-  });
-  const failed = results.filter((r) => !r.ok);
+    if (!results[i]) results[i] = runStep(step, stepOptions)
+  })
+  const failed = results.filter((r) => !r.ok)
   if (failed.length > 0) {
     write(`
-❌ ${failed.length} of ${results.length} step(s) failed:`);
-    failed.forEach((f) => write(`  - ${f.desc}${f.logPath ? ` → ${f.logPath}` : ''}`));
+❌ ${failed.length} of ${results.length} step(s) failed:`)
+    failed.forEach((f) => write(`  - ${f.desc}${f.logPath ? ` → ${f.logPath}` : ''}`))
   }
-  return { ok: failed.length === 0, results, failed };
+  return { ok: failed.length === 0, results, failed }
 }
 
 /**
@@ -772,47 +861,47 @@ async function runSteps(steps, options) {
  * @returns {Promise<boolean>} true when every step passed
  */
 async function runVerification(options = {}) {
-  const repoRoot = path.join(__dirname, '..');
+  const repoRoot = path.join(__dirname, '..')
   // In-process checks (and the children they spawn) must be offline too.
-  const previousOffline = process.env.NN_OFFLINE;
-  process.env.NN_OFFLINE = '1';
-  console.log('🔍 [cogNNitive Verify] Running workspace verification (offline)...');
+  const previousOffline = process.env.NN_OFFLINE
+  process.env.NN_OFFLINE = '1'
+  console.log('🔍 [cogNNitive Verify] Running workspace verification (offline)...')
 
-  const steps = buildSteps(repoRoot, options);
+  const steps = buildSteps(repoRoot, options)
   if (options.only && steps.length === 0) {
-    console.error(`✖ --only=${options.only} matched no steps or suites.`);
-    if (previousOffline === undefined) delete process.env.NN_OFFLINE;
-    else process.env.NN_OFFLINE = previousOffline;
-    return false;
+    console.error(`✖ --only=${options.only} matched no steps or suites.`)
+    if (previousOffline === undefined) delete process.env.NN_OFFLINE
+    else process.env.NN_OFFLINE = previousOffline
+    return false
   }
-  const jobs = options.jobs || resolveJobs();
-  console.log(`▶ ${steps.length} steps, ${jobs} job(s).`);
-  const logDir = path.join(repoRoot, '.verify-logs');
-  let ok;
-  let failed = [];
+  const jobs = options.jobs || resolveJobs()
+  console.log(`▶ ${steps.length} steps, ${jobs} job(s).`)
+  const logDir = path.join(repoRoot, '.verify-logs')
+  let ok
+  let failed = []
   try {
-    ({ ok, failed } = await runSteps(steps, {
+    ;({ ok, failed } = await runSteps(steps, {
       jobs,
       logDir,
       verbose: options.verbose === true,
       ci: Boolean(process.env.GITHUB_ACTIONS),
       cwd: repoRoot,
       env: childEnv(),
-    }));
+    }))
   } finally {
     // Do not leak offline mode into a caller (check-integrity runs more after us).
-    if (previousOffline === undefined) delete process.env.NN_OFFLINE;
-    else process.env.NN_OFFLINE = previousOffline;
+    if (previousOffline === undefined) delete process.env.NN_OFFLINE
+    else process.env.NN_OFFLINE = previousOffline
   }
   // The class is written even on success, so a class from an earlier run can never be read
   // back. `main` red on this ONE reason is what the `regen` lane may repair; every other
   // failure keeps it skipped. ci.yml reads the file, never this console output.
-  const failureClass = classifyVerifyFailures(failed);
-  writeFailureClass({ logDir, className: failureClass });
-  if (failureClass === FAILURE_CLASS.drift) console.log(`\n${driftSummary()}`);
-  console.log(failureClassLine(failureClass));
-  if (ok) console.log('\n✅ [cogNNitive Verify] All deterministic pre-checks passed.');
-  return ok;
+  const failureClass = classifyVerifyFailures(failed)
+  writeFailureClass({ logDir, className: failureClass })
+  if (failureClass === FAILURE_CLASS.drift) console.log(`\n${driftSummary()}`)
+  console.log(failureClassLine(failureClass))
+  if (ok) console.log('\n✅ [cogNNitive Verify] All deterministic pre-checks passed.')
+  return ok
 }
 
 /**
@@ -821,10 +910,10 @@ async function runVerification(options = {}) {
  * @returns {string|undefined}
  */
 function parseOnly(argv) {
-  const eq = argv.find((a) => a.startsWith('--only='));
-  if (eq) return eq.slice('--only='.length);
-  const i = argv.indexOf('--only');
-  return i !== -1 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : undefined;
+  const eq = argv.find((a) => a.startsWith('--only='))
+  if (eq) return eq.slice('--only='.length)
+  const i = argv.indexOf('--only')
+  return i !== -1 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : undefined
 }
 
 /**
@@ -833,21 +922,21 @@ function parseOnly(argv) {
  * @param {string[]} argv
  */
 function runDocsFactsCheck(argv) {
-  const rootFlag = argv.find((a) => a.startsWith('--root='));
-  const rootIdx = argv.indexOf('--root');
+  const rootFlag = argv.find((a) => a.startsWith('--root='))
+  const rootIdx = argv.indexOf('--root')
   const root =
     (rootFlag && rootFlag.slice('--root='.length)) ||
     (rootIdx !== -1 && argv[rootIdx + 1]) ||
-    path.join(__dirname, '..');
+    path.join(__dirname, '..')
   const res = checkDocsFactsDriftAtRef(root, 'HEAD', {
     workspace: process.env.NN_PR_DERIVED_IN_WORKSPACE === '1',
-  });;
+  })
   if (!res.ok) {
-    process.stderr.write(res.failures.map((f) => `  - ${f}`).join('\n') + '\n');
-    return 1;
+    process.stderr.write(res.failures.map((f) => `  - ${f}`).join('\n') + '\n')
+    return 1
   }
-  process.stdout.write('no drift detected against HEAD.\n');
-  return 0;
+  process.stdout.write('no drift detected against HEAD.\n')
+  return 0
 }
 
 if (require.main === module) {
@@ -856,29 +945,29 @@ if (require.main === module) {
   // under OpenCode too, which reads neither PreToolUse hook config. GitHub Actions steps
   // aside inside the guard: a CI runner's only checkout IS a primary checkout.
   try {
-    execFileSync(
-      process.execPath,
-      [path.join(__dirname, 'guard-primary-checkout.mjs'), 'verify'],
-      { stdio: 'inherit' },
-    );
+    execFileSync(process.execPath, [path.join(__dirname, 'guard-primary-checkout.mjs'), 'verify'], {
+      stdio: 'inherit',
+    })
   } catch {
-    process.exit(1);
+    process.exit(1)
   }
   if (process.argv.includes('--check-docs-facts-drift')) {
-    process.exit(runDocsFactsCheck(process.argv.slice(2)));
+    process.exit(runDocsFactsCheck(process.argv.slice(2)))
   }
   Promise.resolve()
-    .then(() => runVerification({
-      release: process.argv.includes('--release'),
-      fast: process.argv.includes('--fast'),
-      verbose: process.argv.includes('--verbose'),
-      only: parseOnly(process.argv),
-    }))
+    .then(() =>
+      runVerification({
+        release: process.argv.includes('--release'),
+        fast: process.argv.includes('--fast'),
+        verbose: process.argv.includes('--verbose'),
+        only: parseOnly(process.argv),
+      }),
+    )
     .then((ok) => process.exit(ok ? 0 : 1))
     .catch((err) => {
-      console.error(err.message);
-      process.exit(1);
-    });
+      console.error(err.message)
+      process.exit(1)
+    })
 }
 
 module.exports = {
@@ -894,4 +983,4 @@ module.exports = {
   extractDeclaredBlueprints,
   checkHandTypedFactsAtRef,
   checkDocsFactsDriftAtRef,
-};
+}

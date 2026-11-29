@@ -47,7 +47,8 @@ function makeFakeFs(modelContent: string): DirectoryHandleLike {
       yield ['Company_V_0-1-0_business_NN.md', fileHandle]
     },
     async getFileHandle(name: string) {
-      if (name !== fileHandle.name) throw Object.assign(new Error('File not found'), { code: 'ENOENT' })
+      if (name !== fileHandle.name)
+        throw Object.assign(new Error('File not found'), { code: 'ENOENT' })
       return fileHandle
     },
     async getDirectoryHandle(name: string) {
@@ -74,8 +75,16 @@ describe('UTF-8 BOM frontmatter tolerance (C1)', () => {
   })
 
   it('normalizeSingleKnowledge: BOM input yields identical nodes and issues', () => {
-    const plain = normalizeSingleKnowledge(modelContent, 'Company_V_0-1-0_business_NN.md', 'Company')
-    const bom = normalizeSingleKnowledge(BOM + modelContent, 'Company_V_0-1-0_business_NN.md', 'Company')
+    const plain = normalizeSingleKnowledge(
+      modelContent,
+      'Company_V_0-1-0_business_NN.md',
+      'Company',
+    )
+    const bom = normalizeSingleKnowledge(
+      BOM + modelContent,
+      'Company_V_0-1-0_business_NN.md',
+      'Company',
+    )
     expect(bom.issues).toEqual(plain.issues)
     expect(Object.keys(bom.nodes).sort()).toEqual(Object.keys(plain.nodes).sort())
     const bomRoot = Object.values(bom.nodes).find((n) => n.kind === 'root')

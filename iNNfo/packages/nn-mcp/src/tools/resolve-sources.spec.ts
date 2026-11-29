@@ -465,7 +465,6 @@ describe('resolve_sources', () => {
       expect(results).toHaveLength(1)
       expect(results[0].origin).toBe('document')
     })
-
   })
 })
 

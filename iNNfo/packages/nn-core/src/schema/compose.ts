@@ -137,7 +137,8 @@ export function applyAliasToSchema(schema: BlueprintSchema, alias?: AliasMap): B
     const storage = c.storage?.container
       ? {
           ...c.storage,
-          container: conceptRenameLookup.get(c.storage.container.toLowerCase()) ?? c.storage.container,
+          container:
+            conceptRenameLookup.get(c.storage.container.toLowerCase()) ?? c.storage.container,
         }
       : c.storage
 
@@ -197,7 +198,11 @@ function familySlug(raw: unknown): string {
 }
 
 /** Derive the declaring-blueprint identity from a blueprint's frontmatter. */
-function declMetaOf(fm: Record<string, any> | undefined, label: string, location?: string): DeclMeta {
+function declMetaOf(
+  fm: Record<string, any> | undefined,
+  label: string,
+  location?: string,
+): DeclMeta {
   const family = familySlug(fm?.blueprint_name || fm?.title || label)
   const version = fm?.blueprint_version ? String(fm.blueprint_version) : undefined
   return { family, ...(version ? { version } : {}), ...(location ? { location } : {}) }
@@ -207,7 +212,11 @@ function declMetaOf(fm: Record<string, any> | undefined, label: string, location
  * Attaches `declaredBy` to every concept, field and matrix from the composition
  * provenance, so a definition keeps the identity of the bluepriNNt that declared it.
  */
-function attachDeclaredBy(schema: BlueprintSchema, provenance: Provenance, fallback?: DeclMeta): void {
+function attachDeclaredBy(
+  schema: BlueprintSchema,
+  provenance: Provenance,
+  fallback?: DeclMeta,
+): void {
   const metaFor = (source?: string): DeclMeta | undefined =>
     (source ? provenance.meta.get(source) : undefined) ?? fallback
 
@@ -521,7 +530,9 @@ export function resolveBlueprintSchema(
   if (_depth === 0) {
     attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel))
     // A composition that failed to resolve an include is incomplete, same as above.
-    if (!errors.some((e) => e.path.startsWith('includes.') && /could not be resolved/.test(e.message))) {
+    if (
+      !errors.some((e) => e.path.startsWith('includes.') && /could not be resolved/.test(e.message))
+    ) {
       errors.push(...validateStorage(base.concepts), ...validateWritePolicy(base.concepts))
     }
   }

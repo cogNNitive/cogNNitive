@@ -1,4 +1,9 @@
-import type { LocalMetamodel, MetamodelConcept, KnowledgeNode, TaxonomyEdge } from './types/index.js'
+import type {
+  LocalMetamodel,
+  MetamodelConcept,
+  KnowledgeNode,
+  TaxonomyEdge,
+} from './types/index.js'
 
 /**
  * Builds the ancestor chain for `nodeId`, root-first (e.g. `[Root, Root/A,

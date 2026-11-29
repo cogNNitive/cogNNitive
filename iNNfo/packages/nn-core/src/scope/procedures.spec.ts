@@ -7,13 +7,22 @@ import type { JsonValue, ProcedureDef, ScopeNode, SlotDecl } from './types.js'
 const docOf = (scope: string, id: string) =>
   `${scope === '' ? '' : `${scope}/`}procedures/${id}_procedures_NN.md`
 
-function def(scope: string, id: string, slots: SlotDecl[] = [], extra: Partial<ProcedureDef> = {}): ProcedureDef {
+function def(
+  scope: string,
+  id: string,
+  slots: SlotDecl[] = [],
+  extra: Partial<ProcedureDef> = {},
+): ProcedureDef {
   return { id, scope, doc: docOf(scope, id), version: 'V_0-1-0', slots, ...extra }
 }
 
 function node(
   id: string,
-  extra: { procedures?: ProcedureDef[]; fills?: Record<string, Record<string, JsonValue>>; isolate?: boolean } = {},
+  extra: {
+    procedures?: ProcedureDef[]
+    fills?: Record<string, Record<string, JsonValue>>
+    isolate?: boolean
+  } = {},
 ): ScopeNode {
   return {
     id,
@@ -34,7 +43,10 @@ const floorNode = (procedures: ProcedureDef[]): ScopeNode => ({
   procedures,
 })
 
-const chain = (nodes: ScopeNode[], floor: ScopeNode | null = null): LoadedChain => ({ floor, nodes })
+const chain = (nodes: ScopeNode[], floor: ScopeNode | null = null): LoadedChain => ({
+  floor,
+  nodes,
+})
 
 const STYLE: SlotDecl = { name: 'style', kind: 'value', required: true }
 const POST: SlotDecl = { name: 'post_step', kind: 'procedure', required: false }
@@ -56,14 +68,20 @@ function deepFreeze<T>(value: T): T {
 
 describe('slots', () => {
   it('lists a slotted root procedure with its slot contracts', () => {
-    const r = resolveProcedures(chain([node('', { procedures: [def('', 'draft-visuals', [STYLE, POST])] })]))
+    const r = resolveProcedures(
+      chain([node('', { procedures: [def('', 'draft-visuals', [STYLE, POST])] })]),
+    )
     expect(byId(r, 'draft-visuals').def.slots).toEqual([STYLE, POST])
     expect(r.diagnostics.filter((d) => d.code === 'DUPLICATE_SLOT')).toEqual([])
   })
 
   it('reports DUPLICATE_SLOT naming the procedure and the slot', () => {
     const r = resolveProcedures(
-      chain([node('', { procedures: [def('', 'draft-visuals', [STYLE, { ...STYLE, required: false }])] })]),
+      chain([
+        node('', {
+          procedures: [def('', 'draft-visuals', [STYLE, { ...STYLE, required: false }])],
+        }),
+      ]),
     )
     const dup = r.diagnostics.find((d) => d.code === 'DUPLICATE_SLOT')
     expect(dup).toMatchObject({ severity: 'error', procedure: 'draft-visuals', scope: '' })
@@ -77,7 +95,9 @@ describe('slots', () => {
         node('s', { procedures: [def('s', 'p', [STYLE])] }),
       ]),
     )
-    expect(r.diagnostics.filter((d) => d.code === 'DUPLICATE_SLOT').map((d) => d.scope)).toEqual([''])
+    expect(r.diagnostics.filter((d) => d.code === 'DUPLICATE_SLOT').map((d) => d.scope)).toEqual([
+      '',
+    ])
   })
 })
 
@@ -104,7 +124,10 @@ describe('child scopes fill slots', () => {
     const project = node('prog/proj', { fills: { 'draft-visuals': { style: 'casual' } } })
 
     const forProject = byId(resolveProcedures(chain([base, program, project])), 'draft-visuals')
-    expect(forProject.bindings['style']).toMatchObject({ value: 'casual', from: { scope: 'prog/proj' } })
+    expect(forProject.bindings['style']).toMatchObject({
+      value: 'casual',
+      from: { scope: 'prog/proj' },
+    })
     expect(forProject.bindings['style'].shadowed.map((c) => [c.scope, c.value, c.by])).toEqual([
       ['prog', 'formal', 'prog/proj'],
       ['', 'plain', 'prog/proj'],
@@ -115,8 +138,15 @@ describe('child scopes fill slots', () => {
   })
 
   it('uses the slot default, supplied by the defining scope, when nobody fills it', () => {
-    const withDefault: SlotDecl = { name: 'format', kind: 'value', required: false, default: 'markdown' }
-    const r = resolveProcedures(chain([node('', { procedures: [def('', 'report', [withDefault])] }), node('s')]))
+    const withDefault: SlotDecl = {
+      name: 'format',
+      kind: 'value',
+      required: false,
+      default: 'markdown',
+    }
+    const r = resolveProcedures(
+      chain([node('', { procedures: [def('', 'report', [withDefault])] }), node('s')]),
+    )
     expect(byId(r, 'report').bindings['format']).toMatchObject({
       value: 'markdown',
       from: { scope: '', doc: docOf('', 'report') },
@@ -138,7 +168,10 @@ describe('child scopes fill slots', () => {
         node('s', { fills: { p: { post_step: { procedure: 'alpha-review' } } } }),
       ]),
     )
-    expect(byId(r, 'p').bindings['post_step']).toMatchObject({ value: { procedure: 'alpha-review' }, from: { scope: 's' } })
+    expect(byId(r, 'p').bindings['post_step']).toMatchObject({
+      value: { procedure: 'alpha-review' },
+      from: { scope: 's' },
+    })
     expect(r.diagnostics).toEqual([])
   })
 
@@ -159,21 +192,29 @@ describe('slot contract', () => {
   it('reports REQUIRED_SLOT_UNFILLED naming procedure and slot', () => {
     const r = resolveProcedures(chain([root, node('s')]))
     expect(r.diagnostics).toEqual([
-      expect.objectContaining({ code: 'REQUIRED_SLOT_UNFILLED', severity: 'error', procedure: 'p' }),
+      expect.objectContaining({
+        code: 'REQUIRED_SLOT_UNFILLED',
+        severity: 'error',
+        procedure: 'p',
+      }),
     ])
     expect(r.diagnostics[0].detail).toContain('style')
     expect(byId(r, 'p').bindings['style']).toBeUndefined()
   })
 
   it('reports UNKNOWN_SLOT naming the slot, the procedure and the supplying scope', () => {
-    const r = resolveProcedures(chain([root, node('s', { fills: { p: { style: 'x', colour: 'red' } } })]))
+    const r = resolveProcedures(
+      chain([root, node('s', { fills: { p: { style: 'x', colour: 'red' } } })]),
+    )
     const unknown = r.diagnostics.find((d) => d.code === 'UNKNOWN_SLOT')
     expect(unknown).toMatchObject({ severity: 'error', procedure: 'p', scope: 's' })
     expect(unknown?.detail).toContain('colour')
   })
 
   it('reports FILLER_KIND_MISMATCH for a plain value in a sub-procedure slot', () => {
-    const r = resolveProcedures(chain([root, node('s', { fills: { p: { style: 'x', post_step: 'just text' } } })]))
+    const r = resolveProcedures(
+      chain([root, node('s', { fills: { p: { style: 'x', post_step: 'just text' } } })]),
+    )
     const mismatch = r.diagnostics.find((d) => d.code === 'FILLER_KIND_MISMATCH')
     expect(mismatch).toMatchObject({ severity: 'error', procedure: 'p', scope: 's' })
     expect(mismatch?.detail).toContain('post_step')
@@ -181,17 +222,20 @@ describe('slot contract', () => {
   })
 
   it('reports FILLER_KIND_MISMATCH for a sub-procedure reference in a value slot', () => {
-    const r = resolveProcedures(chain([root, node('s', { fills: { p: { style: { procedure: 'x' } } } })]))
+    const r = resolveProcedures(
+      chain([root, node('s', { fills: { p: { style: { procedure: 'x' } } } })]),
+    )
     expect(codes(r)).toContain('FILLER_KIND_MISMATCH')
   })
 
   it('reports UNKNOWN_FILLER_PROCEDURE when the referenced procedure is not in the chain', () => {
-    const r = resolveProcedures(chain([root, node('s', { fills: { p: { style: 'x', post_step: { procedure: 'ghost' } } } })]))
+    const r = resolveProcedures(
+      chain([root, node('s', { fills: { p: { style: 'x', post_step: { procedure: 'ghost' } } } })]),
+    )
     const unknown = r.diagnostics.find((d) => d.code === 'UNKNOWN_FILLER_PROCEDURE')
     expect(unknown).toMatchObject({ severity: 'error', procedure: 'p', scope: 's' })
     expect(unknown?.detail).toContain('ghost')
   })
-
 })
 
 describe('forks and shadows', () => {
@@ -209,7 +253,11 @@ describe('forks and shadows', () => {
     const r = resolveProcedures(chain([root, { ...filled(), procedures: [fork('V_0-2-0')] }]))
     const effective = byId(r, 'draft-visuals')
     expect(effective.def.scope).toBe('series')
-    expect(effective.def.forkOf).toEqual({ procedure: 'draft-visuals', scope: '', version: 'V_0-2-0' })
+    expect(effective.def.forkOf).toEqual({
+      procedure: 'draft-visuals',
+      scope: '',
+      version: 'V_0-2-0',
+    })
     expect(effective.shadowed).toEqual([
       { scope: '', doc: original.doc, version: 'V_0-2-0', by: 'series' },
     ])
@@ -219,7 +267,11 @@ describe('forks and shadows', () => {
   it('warns ORIGINAL_ADVANCED when the original moved past the recorded version, without blocking', () => {
     const r = resolveProcedures(chain([root, { ...filled(), procedures: [fork('V_0-1-0')] }]))
     const advanced = r.diagnostics.find((d) => d.code === 'ORIGINAL_ADVANCED')
-    expect(advanced).toMatchObject({ severity: 'warning', procedure: 'draft-visuals', scope: 'series' })
+    expect(advanced).toMatchObject({
+      severity: 'warning',
+      procedure: 'draft-visuals',
+      scope: 'series',
+    })
     expect(advanced?.detail).toContain('V_0-1-0')
     expect(advanced?.detail).toContain('V_0-2-0')
     expect(byId(r, 'draft-visuals').def.scope).toBe('series')
@@ -230,12 +282,18 @@ describe('forks and shadows', () => {
     const undeclared = def('series', 'draft-visuals', [STYLE])
     const r = resolveProcedures(chain([root, { ...filled(), procedures: [undeclared] }]))
     const warning = r.diagnostics.find((d) => d.code === 'UNDECLARED_SHADOW')
-    expect(warning).toMatchObject({ severity: 'warning', procedure: 'draft-visuals', scope: 'series' })
+    expect(warning).toMatchObject({
+      severity: 'warning',
+      procedure: 'draft-visuals',
+      scope: 'series',
+    })
     expect(byId(r, 'draft-visuals').shadowed.map((s) => s.scope)).toEqual([''])
   })
 
   it('does not warn when a model procedure shadows a scope procedure', () => {
-    const r = resolveProcedures(chain([root]), { model: [def('model:doc', 'draft-visuals', [STYLE])] })
+    const r = resolveProcedures(chain([root]), {
+      model: [def('model:doc', 'draft-visuals', [STYLE])],
+    })
     expect(byId(r, 'draft-visuals').def.scope).toBe('model:doc')
     expect(byId(r, 'draft-visuals').shadowed.map((s) => s.scope)).toEqual([''])
     expect(codes(r)).not.toContain('UNDECLARED_SHADOW')
@@ -252,7 +310,11 @@ describe('forks and shadows', () => {
     })
     const r = resolveProcedures(chain([root, { ...filled(), procedures: [wrongScope] }]))
     const warning = r.diagnostics.find((d) => d.code === 'FORK_ORIGINAL_NOT_FOUND')
-    expect(warning).toMatchObject({ severity: 'warning', procedure: 'draft-visuals', scope: 'series' })
+    expect(warning).toMatchObject({
+      severity: 'warning',
+      procedure: 'draft-visuals',
+      scope: 'series',
+    })
     expect(warning?.detail).toContain('elsewhere')
     expect(codes(r)).not.toContain('ORIGINAL_ADVANCED')
   })
@@ -280,7 +342,12 @@ describe('fills that name no procedure', () => {
   })
 
   it('does not report a fill for a procedure the blueprint floor defines', () => {
-    const r = resolveProcedures(chain([node('s', { fills: { kit: { style: 'y' } } })], floorNode([def('bluepriNNt:kit', 'kit', [STYLE])])))
+    const r = resolveProcedures(
+      chain(
+        [node('s', { fills: { kit: { style: 'y' } } })],
+        floorNode([def('bluepriNNt:kit', 'kit', [STYLE])]),
+      ),
+    )
     expect(codes(r)).not.toContain('UNKNOWN_FILL_PROCEDURE')
   })
 })
@@ -312,14 +379,22 @@ describe('precedence', () => {
 
   it('lets a model procedure outrank every scope', () => {
     const { floor, root, alpha } = sources()
-    const r = resolveProcedures(chain([root, alpha], floor), { model: [def('model:m', 'status-report')] })
+    const r = resolveProcedures(chain([root, alpha], floor), {
+      model: [def('model:m', 'status-report')],
+    })
     expect(byId(r, 'status-report').def.scope).toBe('model:m')
-    expect(byId(r, 'status-report').shadowed.map((s) => s.scope)).toEqual(['alpha', '', 'bluepriNNt:kit'])
+    expect(byId(r, 'status-report').shadowed.map((s) => s.scope)).toEqual([
+      'alpha',
+      '',
+      'bluepriNNt:kit',
+    ])
   })
 
   it('accounts for every procedure found, selected or shadowed, never dropped', () => {
     const { floor, root, alpha } = sources()
-    const r = resolveProcedures(chain([root, alpha], floor), { model: [def('model:m', 'status-report')] })
+    const r = resolveProcedures(chain([root, alpha], floor), {
+      model: [def('model:m', 'status-report')],
+    })
     // model 1 + root 2 + alpha 1 + blueprint 2
     const found = 6
     const accounted = r.procedures.length + r.procedures.reduce((n, p) => n + p.shadowed.length, 0)
@@ -343,11 +418,16 @@ describe('precedence', () => {
 describe('serialization and purity', () => {
   it('round-trips through JSON with a fork, a warning and bindings', () => {
     const original = def('', 'p', [STYLE, POST], { version: 'V_0-2-0' })
-    const forked = def('s', 'p', [STYLE], { forkOf: { procedure: 'p', scope: '', version: 'V_0-1-0' } })
+    const forked = def('s', 'p', [STYLE], {
+      forkOf: { procedure: 'p', scope: '', version: 'V_0-1-0' },
+    })
     const r = resolveProcedures(
       chain([
         node('', { procedures: [original, def('', 'sub')] }),
-        node('s', { procedures: [forked], fills: { p: { style: 'x', post_step: { procedure: 'sub' } } } }),
+        node('s', {
+          procedures: [forked],
+          fills: { p: { style: 'x', post_step: { procedure: 'sub' } } },
+        }),
       ]),
     )
     expect(codes(r)).toContain('ORIGINAL_ADVANCED')
@@ -357,7 +437,10 @@ describe('serialization and purity', () => {
   it('is deterministic and never mutates its input', () => {
     const input = deepFreeze(
       chain(
-        [node('', { procedures: [def('', 'p', [STYLE])] }), node('s', { fills: { p: { style: 'x' } } })],
+        [
+          node('', { procedures: [def('', 'p', [STYLE])] }),
+          node('s', { fills: { p: { style: 'x' } } }),
+        ],
         floorNode([def('bluepriNNt:kit', 'p')]),
       ),
     )

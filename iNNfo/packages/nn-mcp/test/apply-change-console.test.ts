@@ -5,7 +5,11 @@ import { existsSync } from 'node:fs'
 import { computeProposalSha, serializeChangeset } from '@cognnitive/nn-core'
 import type { ChangeItem } from '@cognnitive/nn-core'
 import { applyChange } from '../src/tools/apply-change.js'
-import { applyWithConsole, type ConsoleOutcome, type ConsoleWriter } from '../src/tools/console-regeneration.js'
+import {
+  applyWithConsole,
+  type ConsoleOutcome,
+  type ConsoleWriter,
+} from '../src/tools/console-regeneration.js'
 
 const root = join(import.meta.dirname!, '..', 'temp-test-apply-console')
 const knowledgeDir = join(root, 'kNNowledge')
@@ -124,7 +128,10 @@ describe('apply_change regenerates the console after commit', () => {
       observed.modelHasNewValue = live.includes('Accelerate clean energy')
       return NOOP_WRITER(options)
     }
-    const payload = await applyWithConsole(root, () => applyChange(root, changeset), { writer, open: false })
+    const payload = await applyWithConsole(root, () => applyChange(root, changeset), {
+      writer,
+      open: false,
+    })
 
     expect(payload.status).toBe('applied')
     expect(observed).toEqual({ lockPresent: false, modelHasNewValue: true })
@@ -151,7 +158,10 @@ describe('apply_change regenerates the console after commit', () => {
     const writer: ConsoleWriter = async () => {
       throw new Error('console assets unavailable')
     }
-    const payload = await applyWithConsole(root, () => applyChange(root, changeset), { writer, open: false })
+    const payload = await applyWithConsole(root, () => applyChange(root, changeset), {
+      writer,
+      open: false,
+    })
 
     expect(payload.success).toBe(true)
     expect(payload.status).toBe('applied')
@@ -168,7 +178,10 @@ describe('apply_change regenerates the console after commit', () => {
       called = true
       return NOOP_WRITER(options)
     }
-    const payload = await applyWithConsole(root, () => applyChange(root, changeset), { writer, open: false })
+    const payload = await applyWithConsole(root, () => applyChange(root, changeset), {
+      writer,
+      open: false,
+    })
 
     expect(payload.status).toBe('conflict')
     expect(payload.console).toBeUndefined()
@@ -179,7 +192,11 @@ describe('apply_change regenerates the console after commit', () => {
     const writer: ConsoleWriter = async () => {
       throw new Error('must not run')
     }
-    const payload = await applyWithConsole(root, () => applyChange(root, 'changes/missing_changes_NN.md'), { writer })
+    const payload = await applyWithConsole(
+      root,
+      () => applyChange(root, 'changes/missing_changes_NN.md'),
+      { writer },
+    )
     expect(payload.status).toBe('rejected')
     expect(payload.console).toBeUndefined()
   })

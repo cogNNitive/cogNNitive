@@ -16,7 +16,12 @@ global.nnIcons = require(join(consoleDir, 'nn-icons.js'))
 export const nnConsole = require(join(consoleDir, 'nn-runtime.js'))
 
 export const MODEL = {
-  meta: { title: 'Ghost Busters Model', modelId: 'ghost-busters', modelVersion: 'V_1-0-0', changesBlueprintVersion: 'V_0-3-0' },
+  meta: {
+    title: 'Ghost Busters Model',
+    modelId: 'ghost-busters',
+    modelVersion: 'V_1-0-0',
+    changesBlueprintVersion: 'V_0-3-0',
+  },
   elements: [
     {
       id: 'ecto-1',
@@ -64,11 +69,25 @@ export function installSandboxedStorage() {
 }
 
 // `drafts` fills the nn-drafts slot (`{ drafts, uiState }`); absent, the slot is `{}`.
-export function bootConsole({ registry, model = MODEL, schema, config, url = 'http://localhost', before, runScripts, viewData, drafts, sandboxedStorage = false } = {}) {
+export function bootConsole({
+  registry,
+  model = MODEL,
+  schema,
+  config,
+  url = 'http://localhost',
+  before,
+  runScripts,
+  viewData,
+  drafts,
+  sandboxedStorage = false,
+} = {}) {
   const schemaSlot = schema || { concepts: [{ name: 'Fleet' }] }
   const configSlot = config || { needs: ['feedback-export'] }
   // Absent viewData keeps the slot out, so the "no data" path is the real shell path.
-  const viewDataSlot = viewData === undefined ? '' : `<script type="application/json" id="nn-view-data">${JSON.stringify(viewData)}</script>`
+  const viewDataSlot =
+    viewData === undefined
+      ? ''
+      : `<script type="application/json" id="nn-view-data">${JSON.stringify(viewData)}</script>`
   const dom = new JSDOM(
     `<!doctype html><html><head></head><body>
       <div id="nn-layout">
@@ -102,7 +121,10 @@ export function bootConsole({ registry, model = MODEL, schema, config, url = 'ht
   // The real page decodes nn-model asynchronously before boot; tests pre-decode it with
   // the Node codec so boot stays synchronous.
   const modelText = decodedModelTextOf(dom.window.document)
-  const res = nnConsole.boot(dom.window.document, registry ? { registry, modelText } : { modelText })
+  const res = nnConsole.boot(
+    dom.window.document,
+    registry ? { registry, modelText } : { modelText },
+  )
   return { dom, document: dom.window.document, res }
 }
 
@@ -113,10 +135,7 @@ export function bootConsoleFromShell() {
   const shell = readFileSync(join(consoleDir, 'artifact_shell.html'), 'utf8')
   const html = shell
     .replace(/<script\s+src=[^>]*><\/script>/g, '')
-    .replace(
-      /<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/,
-      () => modelSlotMarkup(MODEL),
-    )
+    .replace(/<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/, () => modelSlotMarkup(MODEL))
     .replace(
       /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
       (_m, open, close) => open + JSON.stringify({ concepts: [{ name: 'Fleet' }] }) + close,
@@ -126,7 +145,9 @@ export function bootConsoleFromShell() {
   global.document = dom.window.document
   global.CustomEvent = dom.window.CustomEvent
   setGlobalStorage(dom.window.localStorage)
-  const res = nnConsole.boot(dom.window.document, { modelText: decodedModelTextOf(dom.window.document) })
+  const res = nnConsole.boot(dom.window.document, {
+    modelText: decodedModelTextOf(dom.window.document),
+  })
   return { dom, document: dom.window.document, res }
 }
 
@@ -134,11 +155,14 @@ export function bootConsoleFromShell() {
 // word is typed and Enter proposes it as a correction of the element's `tags`.
 export function addCommentDraft(document) {
   const Ev = document.defaultView.Event
-  document.querySelector('[data-nn-ctl="tag-add"]').dispatchEvent(new Ev('click', { bubbles: true }))
+  document
+    .querySelector('[data-nn-ctl="tag-add"]')
+    .dispatchEvent(new Ev('click', { bubbles: true }))
   // "+ tag" turns into an inline input: type the tag and press Enter.
   const input = document.querySelector('[data-nn-ctl="tag-input"]')
   if (!input) throw new Error('addCommentDraft: the inline tag input did not open')
   input.value = 'looks-wrong'
-  input.dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  input.dispatchEvent(
+    new document.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+  )
 }
-

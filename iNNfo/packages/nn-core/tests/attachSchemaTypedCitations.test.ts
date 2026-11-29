@@ -94,7 +94,10 @@ describe('attachSchemaTypedCitations (wired through recursiveParse)', () => {
       ['domaiNN_NN.md', fakeFile('domaiNN_NN.md', makeIndex(['plan_NN.md']))],
       [
         'plan_NN.md',
-        fakeFile('plan_NN.md', planModel('precio_source:: sources/import/pricing.md@## Q3 Pricing')),
+        fakeFile(
+          'plan_NN.md',
+          planModel('precio_source:: sources/import/pricing.md@## Q3 Pricing'),
+        ),
       ],
     ])
 
@@ -126,7 +129,10 @@ describe('attachSchemaTypedCitations (wired through recursiveParse)', () => {
     }
     const root = fakeDir('workspace', [
       ['domaiNN_NN.md', fakeFile('domaiNN_NN.md', makeIndex(['plan_NN.md']))],
-      ['plan_NN.md', fakeFile('plan_NN.md', planModel('sources:: sources/import/pricing.md@## Q3 Pricing'))],
+      [
+        'plan_NN.md',
+        fakeFile('plan_NN.md', planModel('sources:: sources/import/pricing.md@## Q3 Pricing')),
+      ],
     ])
 
     const result = await recursiveParse(root, undefined, {
@@ -178,7 +184,10 @@ describe('attachSchemaTypedCitations (wired through recursiveParse)', () => {
       ['domaiNN_NN.md', fakeFile('domaiNN_NN.md', makeIndex(['plan_NN.md']))],
       [
         'plan_NN.md',
-        fakeFile('plan_NN.md', planModel('precio_source:: sources/import/pricing.md@## Q3 Pricing')),
+        fakeFile(
+          'plan_NN.md',
+          planModel('precio_source:: sources/import/pricing.md@## Q3 Pricing'),
+        ),
       ],
     ])
 
@@ -212,12 +221,16 @@ describe('visual-catalog blueprint fields (real package)', () => {
   it('declares Entry.source and Evidence.source as addresses, not citations', async () => {
     expect(existsSync(visualCatalogSpecPath)).toBe(true)
 
-    const schema = extractBlueprintSchema(parseKnowledge(readFileSync(visualCatalogSpecPath, 'utf8')))
-    expect(schema.concepts.find((c) => c.name === 'Entry')?.fields?.find((f) => f.name === 'source')?.type).toBe(
-      'address',
+    const schema = extractBlueprintSchema(
+      parseKnowledge(readFileSync(visualCatalogSpecPath, 'utf8')),
     )
     expect(
-      schema.concepts.find((c) => c.name === 'Evidence')?.fields?.find((f) => f.name === 'source')?.type,
+      schema.concepts.find((c) => c.name === 'Entry')?.fields?.find((f) => f.name === 'source')
+        ?.type,
+    ).toBe('address')
+    expect(
+      schema.concepts.find((c) => c.name === 'Evidence')?.fields?.find((f) => f.name === 'source')
+        ?.type,
     ).toBe('address')
 
     const model = [

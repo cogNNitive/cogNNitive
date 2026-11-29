@@ -77,7 +77,12 @@ describe('view data hook (A12)', () => {
     await mkdir(lonely, { recursive: true })
     await writeFile(join(lonely, 'console-view-ghost.data.mjs'), DATA, 'utf-8')
     await assert.rejects(
-      () => discoverViews({ domainRoot: root, specNames: ['lonely'], packagesDir: join(root, 'packages') }),
+      () =>
+        discoverViews({
+          domainRoot: root,
+          specNames: ['lonely'],
+          packagesDir: join(root, 'packages'),
+        }),
       /ghost.*no matching view|no matching view.*ghost/s,
     )
     await rm(join(root, 'specs', 'bluepriNNts', 'lonely'), { recursive: true, force: true })
@@ -88,7 +93,9 @@ describe('view data hook (A12)', () => {
       maxBuffer: 64 * 1024 * 1024,
     })
     const html = await readFile(join(root, 'domaiNN_console.html'), 'utf-8')
-    const slot = /<script type="application\/json" id="nn-view-data">([\s\S]*?)<\/script>/.exec(html)
+    const slot = /<script type="application\/json" id="nn-view-data">([\s\S]*?)<\/script>/.exec(
+      html,
+    )
     assert.ok(slot, 'the console carries an nn-view-data slot')
     const data = JSON.parse(slot[1])
     assert.equal(data.probe.modelCount, 1, 'collect received the payload models')

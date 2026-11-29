@@ -24,8 +24,11 @@ export default async function run() {
     SOURCE_FIELD_NAMES,
     resolveBlueprintSchema,
   } = await loadCore()
-  const s = createScenario('S07', 'Opening the shipped sample workspace',
-    'A new user opens the workspace we ship. Everything they see on day one is what this scenario measures.')
+  const s = createScenario(
+    'S07',
+    'Opening the shipped sample workspace',
+    'A new user opens the workspace we ship. Everything they see on day one is what this scenario measures.',
+  )
 
   try {
     // Mirror what the editor does (`modelStore.parseFromHandle`): warm a
@@ -66,8 +69,14 @@ export default async function run() {
     const files = (await readdir(join(WS, 'kNNowledge'))).filter((f) => f.endsWith('.md')).sort()
     const perFile = []
     for (const f of files) {
-      const report = validateDocument(await readFile(join(WS, 'kNNowledge', f), 'utf-8'), { fileName: f })
-      perFile.push({ file: f, errors: report.errors.map((e) => e.code ?? e.path), warnings: report.warnings.length })
+      const report = validateDocument(await readFile(join(WS, 'kNNowledge', f), 'utf-8'), {
+        fileName: f,
+      })
+      perFile.push({
+        file: f,
+        errors: report.errors.map((e) => e.code ?? e.path),
+        warnings: report.warnings.length,
+      })
     }
     s.expect(
       'Every shipped sample passes document hygiene with no errors',
@@ -105,7 +114,9 @@ export default async function run() {
     // workspace ACTUALLY declares rather than assuming a fixed artifact: a
     // workspace that declares none trivially satisfies it.
     const workspaceDoc = await readFile(join(WS, 'domaiNN_NN.md'), 'utf-8')
-    const declaredArtifacts = [...workspaceDoc.matchAll(/^path:: (artifacts\/\S+)$/gm)].map((m) => m[1])
+    const declaredArtifacts = [...workspaceDoc.matchAll(/^path:: (artifacts\/\S+)$/gm)].map(
+      (m) => m[1],
+    )
     const missingArtifacts = declaredArtifacts.filter((p) => !existsSync(join(WS, p)))
     s.expect(
       'Every artifact the shipped workspace declares actually exists',
@@ -116,14 +127,18 @@ export default async function run() {
 
     // Field NAME vs field TYPE: the citation vocabulary is keyed on the name.
     const docSpec = await readFile(join(TEMPLATES, 'documentation', 'spec_NN.md'), 'utf-8')
-    const declaredType = docSpec.match(/## NN Field Definition: source\n(?:.*\n)*?type:: (\S+)/)?.[1]
+    const declaredType = docSpec.match(
+      /## NN Field Definition: source\n(?:.*\n)*?type:: (\S+)/,
+    )?.[1]
     s.expect(
       'A field named `source` that is declared as a content path is not treated as a citation',
       {
         template: 'documentation',
         declaredType,
         citationFieldNames: [...SOURCE_FIELD_NAMES],
-        diagnosticsOnDocumentationSample: sourceDiags.filter((d) => d.path.includes('documentation')).map((d) => d.code),
+        diagnosticsOnDocumentationSample: sourceDiags
+          .filter((d) => d.path.includes('documentation'))
+          .map((d) => d.code),
       },
       (v) => v.diagnosticsOnDocumentationSample.length === 0,
       'the Citation vocabulary should key on the declared field TYPE, not on the field NAME',

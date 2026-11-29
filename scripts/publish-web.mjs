@@ -12,24 +12,24 @@
  * Exit: 0 on success or no-op; 1 on a real failure.
  */
 
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
-const require = createRequire(import.meta.url);
-const { runPublish } = require('./lib/publish-web.js');
+const require = createRequire(import.meta.url)
+const { runPublish } = require('./lib/publish-web.js')
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, '..');
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const repoRoot = resolve(__dirname, '..')
 
-const DRY_RUN = process.argv.includes('--dry-run');
+const DRY_RUN = process.argv.includes('--dry-run')
 const docsRoot = process.env.INNFO_DOCS_OUT
   ? resolve(process.env.INNFO_DOCS_OUT)
-  : join(repoRoot, 'docs');
-const targetRepo = process.env.WEB_PUBLISH_REPO || 'cogNNitive/cogNNitive-web';
-const subdir = (process.env.WEB_PUBLISH_SUBDIR || 'docs').replace(/^\/+|\/+$/g, '');
-const skipDistribution = process.env.WEB_PUBLISH_SKIP_DISTRIBUTION === '1';
-const token = process.env.WEB_PUBLISH_TOKEN;
+  : join(repoRoot, 'docs')
+const targetRepo = process.env.WEB_PUBLISH_REPO || 'cogNNitive/cogNNitive-web'
+const subdir = (process.env.WEB_PUBLISH_SUBDIR || 'docs').replace(/^\/+|\/+$/g, '')
+const skipDistribution = process.env.WEB_PUBLISH_SKIP_DISTRIBUTION === '1'
+const token = process.env.WEB_PUBLISH_TOKEN
 
 async function main() {
   try {
@@ -41,11 +41,11 @@ async function main() {
       skipDistribution,
       token,
       dryRun: DRY_RUN,
-    });
+    })
   } catch (err) {
-    console.error(`publish-web: ${err.message}`);
-    process.exitCode = 1;
+    console.error(`publish-web: ${err.message}`)
+    process.exitCode = 1
   }
 }
 
-main();
+main()

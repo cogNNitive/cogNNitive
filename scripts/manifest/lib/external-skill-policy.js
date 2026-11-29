@@ -11,28 +11,28 @@
  * Pure and offline: the structural checks run everywhere.
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('fs')
+const path = require('path')
 
-const COMMIT_RE = /^[0-9a-f]{40}$/i;
+const COMMIT_RE = /^[0-9a-f]{40}$/i
 
 /**
  * @param {object} skill a frontmatter skill entry
  * @returns {{ errors: string[], warnings: string[] }}
  */
 function validateExternalSkill(skill) {
-  const errors = [];
-  const warnings = [];
-  if (!skill || typeof skill !== 'object' || skill.embedded) return { errors, warnings };
+  const errors = []
+  const warnings = []
+  if (!skill || typeof skill !== 'object' || skill.embedded) return { errors, warnings }
 
-  const label = skill.name ? `skill '${skill.name}'` : 'external skill';
+  const label = skill.name ? `skill '${skill.name}'` : 'external skill'
   for (const field of ['name', 'repo', 'path', 'commit', 'license']) {
-    if (!skill[field]) errors.push(`${label}: missing field '${field}'`);
+    if (!skill[field]) errors.push(`${label}: missing field '${field}'`)
   }
   if (skill.commit && !COMMIT_RE.test(String(skill.commit))) {
-    errors.push(`${label}: commit '${skill.commit}' is not a 40-char hex sha`);
+    errors.push(`${label}: commit '${skill.commit}' is not a 40-char hex sha`)
   }
-  return { errors, warnings };
+  return { errors, warnings }
 }
 
 /**
@@ -40,33 +40,36 @@ function validateExternalSkill(skill) {
  * @returns {{ errors: string[], warnings: string[] }}
  */
 function validateExternalSkills(skills) {
-  const errors = [];
-  const warnings = [];
+  const errors = []
+  const warnings = []
   for (const skill of skills || []) {
-    const result = validateExternalSkill(skill);
-    errors.push(...result.errors);
-    warnings.push(...result.warnings);
+    const result = validateExternalSkill(skill)
+    errors.push(...result.errors)
+    warnings.push(...result.warnings)
   }
-  return { errors, warnings };
+  return { errors, warnings }
 }
 
-const SKIP_DIRS = new Set(['skills', 'procedures', 'samples', 'assets', 'scripts', 'node_modules']);
+const SKIP_DIRS = new Set(['skills', 'procedures', 'samples', 'assets', 'scripts', 'node_modules'])
 
 function findSpecFiles(dir, depth, out) {
-  if (depth > 2) return;
-  let entries;
+  if (depth > 2) return
+  let entries
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = fs.readdirSync(dir, { withFileTypes: true })
   } catch {
-    return;
+    return
   }
   for (const entry of entries) {
-    const abs = path.join(dir, entry.name);
+    const abs = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') || SKIP_DIRS.has(entry.name)) continue;
-      findSpecFiles(abs, depth + 1, out);
-    } else if (entry.isFile() && (entry.name === 'spec_NN.md' || entry.name.endsWith('_spec_NN.md'))) {
-      out.push(abs);
+      if (entry.name.startsWith('.') || SKIP_DIRS.has(entry.name)) continue
+      findSpecFiles(abs, depth + 1, out)
+    } else if (
+      entry.isFile() &&
+      (entry.name === 'spec_NN.md' || entry.name.endsWith('_spec_NN.md'))
+    ) {
+      out.push(abs)
     }
   }
 }
@@ -77,34 +80,34 @@ function findSpecFiles(dir, depth, out) {
  * @returns {{ errors: string[], warnings: string[], checked: number }}
  */
 function collectExternalSkillViolations(repoRoot) {
-  const errors = [];
-  const warnings = [];
-  let checked = 0;
+  const errors = []
+  const warnings = []
+  let checked = 0
 
   const { parseFocusedYaml, parseFrontmatter } = require(
     path.join(repoRoot, 'skills', 'nn-preflight', 'scripts', 'lib', 'yaml-lite.js'),
-  );
+  )
 
-  const specs = [];
-  findSpecFiles(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts'), 0, specs);
+  const specs = []
+  findSpecFiles(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts'), 0, specs)
 
   for (const specPath of specs) {
-    let skills;
+    let skills
     try {
-      const fmText = parseFrontmatter(fs.readFileSync(specPath, 'utf8'));
-      skills = parseFocusedYaml(fmText).skills;
+      const fmText = parseFrontmatter(fs.readFileSync(specPath, 'utf8'))
+      skills = parseFocusedYaml(fmText).skills
     } catch {
-      continue; // no/unparseable frontmatter — not this gate's concern
+      continue // no/unparseable frontmatter — not this gate's concern
     }
-    if (!Array.isArray(skills)) continue;
-    const rel = path.relative(repoRoot, specPath).split(path.sep).join('/');
-    const result = validateExternalSkills(skills);
-    checked += skills.length;
-    errors.push(...result.errors.map((e) => `${rel}: ${e}`));
-    warnings.push(...result.warnings.map((w) => `${rel}: ${w}`));
+    if (!Array.isArray(skills)) continue
+    const rel = path.relative(repoRoot, specPath).split(path.sep).join('/')
+    const result = validateExternalSkills(skills)
+    checked += skills.length
+    errors.push(...result.errors.map((e) => `${rel}: ${e}`))
+    warnings.push(...result.warnings.map((w) => `${rel}: ${w}`))
   }
 
-  return { errors, warnings, checked };
+  return { errors, warnings, checked }
 }
 
 module.exports = {
@@ -112,4 +115,4 @@ module.exports = {
   validateExternalSkill,
   validateExternalSkills,
   collectExternalSkillViolations,
-};
+}

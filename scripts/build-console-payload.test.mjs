@@ -77,10 +77,14 @@ function testSlugMirrorCheck() {
       encoding: 'utf8',
     })
 
-    const output = execFileSync('node', [scriptPath, '--check', '--out', tempOut, '--slug-out', tempSlugOut], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    })
+    const output = execFileSync(
+      'node',
+      [scriptPath, '--check', '--out', tempOut, '--slug-out', tempSlugOut],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      },
+    )
     assert.match(output, /matches generated bundle/)
 
     // Corrupt slug file
@@ -111,4 +115,3 @@ console.log('✔ Passed')
 console.log('▶ Testing build-console-payload.mjs --check (slug mirror check)')
 testSlugMirrorCheck()
 console.log('✔ Passed')
-

@@ -76,7 +76,9 @@ export function loadBaseline(raw: string | null | undefined): ValidationBaseline
   try {
     parsed = JSON.parse(raw)
   } catch (err) {
-    throw new Error(`[BASELINE_INVALID] Baseline is not valid JSON: ${err instanceof Error ? err.message : String(err)}`)
+    throw new Error(
+      `[BASELINE_INVALID] Baseline is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    )
   }
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error('[BASELINE_INVALID] Baseline must be a JSON object.')

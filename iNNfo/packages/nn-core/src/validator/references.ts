@@ -218,7 +218,7 @@ export function validateElementFieldReferences(
         }
 
         const isRef =
-            (fieldDef && (fieldDef.type === 'reference' || fieldDef.type === 'knowledge')) ||
+          (fieldDef && (fieldDef.type === 'reference' || fieldDef.type === 'knowledge')) ||
           IMPLICIT_REF_FIELDS.has(fieldName.toLowerCase())
         if (!isRef) continue
 
@@ -309,13 +309,19 @@ export function validateElementFieldReferences(
               message: `${parsed.code}: field "${fieldDef?.name ?? fieldName}" value "${rawValue}" - ${parsed.message}`,
               severity: 'error',
               code: parsed.code,
-              promptHint: 'Write the target as an address: `@<slug>` inside this model, `<hierarchical-id>@<slug>` for another.',
+              promptHint:
+                'Write the target as an address: `@<slug>` inside this model, `<hierarchical-id>@<slug>` for another.',
               meta: { field: fieldDef?.name ?? fieldName },
             })
             continue
           }
           // A mirror address is resolved by the workspace pass, which sees the mirror folders.
-          if (parsed.kind === 'source' && fieldDef?.type === 'reference' && parseMirrorAddress(rawValue)) continue
+          if (
+            parsed.kind === 'source' &&
+            fieldDef?.type === 'reference' &&
+            parseMirrorAddress(rawValue)
+          )
+            continue
           if (parsed.kind === 'blueprint' || parsed.kind === 'source') {
             diagnostics.push({
               path: fieldPath,

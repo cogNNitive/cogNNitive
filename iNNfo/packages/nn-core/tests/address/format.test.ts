@@ -7,24 +7,24 @@ const id = (value: string) => value as ModelId
 describe('formatAddress - canonical output for every kind', () => {
   it.each<[string, Address, string]>([
     ['model', { kind: 'model', model: id('villabotijos-today/intro') }, 'villabotijos-today/intro'],
-    [
-      'element',
-      { kind: 'unit', model: id('a/b'), unit: { kind: 'element', slug: 's' } },
-      'a/b@s',
-    ],
+    ['element', { kind: 'unit', model: id('a/b'), unit: { kind: 'element', slug: 's' } }, 'a/b@s'],
     [
       'field',
-      { kind: 'unit', model: id('a/b'), unit: { kind: 'element', slug: '00-gancho', field: 'voice' } },
+      {
+        kind: 'unit',
+        model: id('a/b'),
+        unit: { kind: 'element', slug: '00-gancho', field: 'voice' },
+      },
       'a/b@00-gancho&voice',
     ],
-    [
-      'body',
-      { kind: 'unit', model: id('a/b'), unit: { kind: 'body', slug: 's' } },
-      'a/b@s&#body',
-    ],
+    ['body', { kind: 'unit', model: id('a/b'), unit: { kind: 'body', slug: 's' } }, 'a/b@s&#body'],
     [
       'cell',
-      { kind: 'unit', model: id('m'), unit: { kind: 'cell', matrix: 'swot', row: 'r1', col: 'c1' } },
+      {
+        kind: 'unit',
+        model: id('m'),
+        unit: { kind: 'cell', matrix: 'swot', row: 'r1', col: 'c1' },
+      },
       'm@swot&r1&c1',
     ],
     [
@@ -71,7 +71,11 @@ describe('formatAddress - canonical output for every kind', () => {
       formatAddress({ kind: 'unit', model: id('a'), unit: { kind: 'element', slug: 'Not Slug' } }),
     ).toThrow(/Not Slug/)
     expect(() =>
-      formatAddress({ kind: 'unit', model: id('a'), unit: { kind: 'element', slug: 's', field: 'a&b' } }),
+      formatAddress({
+        kind: 'unit',
+        model: id('a'),
+        unit: { kind: 'element', slug: 's', field: 'a&b' },
+      }),
     ).toThrow(/a&b/)
   })
 })

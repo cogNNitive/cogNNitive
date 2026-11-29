@@ -24,7 +24,12 @@ export interface PackageOptions {
 
 export type FloorLocation =
   | { ok: true; floorDoc: { label: string; path: string } | null }
-  | { ok: false; code: 'AMBIGUOUS_FLOOR' | 'INVALID_PARENT_SPEC' | 'FLOOR_UNREADABLE'; detail: string; path?: string }
+  | {
+      ok: false
+      code: 'AMBIGUOUS_FLOOR' | 'INVALID_PARENT_SPEC' | 'FLOOR_UNREADABLE'
+      detail: string
+      path?: string
+    }
 
 /** Absence (no such file or folder) is "no floor"; any other I/O failure is an error. */
 const isAbsence = (error: unknown): boolean => {
@@ -41,9 +46,15 @@ const unreadable = (error: unknown) => ({
 /** `parent_spec.name` of a document, or null when it cannot be read or names none. */
 function parentSpecName(path: string): string | null {
   try {
-    const fm = parseFrontmatter(readFileSync(path, 'utf-8'), () => {}) as unknown as Record<string, unknown> | null
+    const fm = parseFrontmatter(readFileSync(path, 'utf-8'), () => {}) as unknown as Record<
+      string,
+      unknown
+    > | null
     const parent = fm?.['parent_spec']
-    const name = parent !== null && typeof parent === 'object' ? (parent as Record<string, unknown>)['name'] : undefined
+    const name =
+      parent !== null && typeof parent === 'object'
+        ? (parent as Record<string, unknown>)['name']
+        : undefined
     return typeof name === 'string' && name !== '' ? name : null
   } catch {
     return null
@@ -61,7 +72,10 @@ export type FloorPackageLocation =
  * chain, or null when there is none (not an error). Shared by the floor document and the floor
  * procedures so both read the same package.
  */
-export async function locateFloorPackage(chain: ScopeChain, opts: PackageOptions = {}): Promise<FloorPackageLocation> {
+export async function locateFloorPackage(
+  chain: ScopeChain,
+  opts: PackageOptions = {},
+): Promise<FloorPackageLocation> {
   const innermost = chain.links.filter((link) => link.valuesDoc !== null).at(-1)
   if (!innermost?.valuesDoc) return { ok: true, pkg: null }
   const name = parentSpecName(join(chain.root, innermost.valuesDoc))
@@ -77,13 +91,19 @@ export async function locateFloorPackage(chain: ScopeChain, opts: PackageOptions
   }
 
   try {
-    return { ok: true, pkg: (await resolveBlueprintPackage(chain.root, name, undefined, opts)) ?? null }
+    return {
+      ok: true,
+      pkg: (await resolveBlueprintPackage(chain.root, name, undefined, opts)) ?? null,
+    }
   } catch (error) {
     return isAbsence(error) ? { ok: true, pkg: null } : unreadable(error)
   }
 }
 
-export async function locateFloor(chain: ScopeChain, opts: PackageOptions = {}): Promise<FloorLocation> {
+export async function locateFloor(
+  chain: ScopeChain,
+  opts: PackageOptions = {},
+): Promise<FloorLocation> {
   const located = await locateFloorPackage(chain, opts)
   if (!located.ok) return located
   const pkg = located.pkg

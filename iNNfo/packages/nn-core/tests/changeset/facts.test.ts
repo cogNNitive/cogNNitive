@@ -81,7 +81,9 @@ describe('PROPOSAL_KEYS', () => {
       evidence_sha256: 'deadbeef',
     })
     expect(computeProposalSha([stamped])).toBe(sealed)
-    expect(verifyProposalSha({ frontmatter: { proposal_sha: sealed } as never, changes: [stamped] })).toBe(true)
+    expect(
+      verifyProposalSha({ frontmatter: { proposal_sha: sealed } as never, changes: [stamped] }),
+    ).toBe(true)
   })
 })
 
@@ -132,7 +134,9 @@ describe('annotation round trip', () => {
   })
 
   it('still parses a change that carries no seed', () => {
-    const parsed = parseChangeset(doc(['## NN Change: c-01', 'op:: update_field', 'target:: m@e&f', 'to:: v'].join('\n')))
+    const parsed = parseChangeset(
+      doc(['## NN Change: c-01', 'op:: update_field', 'target:: m@e&f', 'to:: v'].join('\n')),
+    )
     expect(parsed.changes[0].seed).toBeUndefined()
   })
 })
@@ -146,22 +150,36 @@ describe('resolved targets are canonical unified addresses', () => {
   it('equals formatAddress and the console unitAddress builders', () => {
     const model = 'villabotijos-today/pepper-mapache'
     expect(resolvedTarget.field(model, '00-gancho', 'voice')).toBe(
-      formatAddress({ kind: 'unit', model: model as ModelId, unit: { kind: 'element', slug: '00-gancho', field: 'voice' } }),
+      formatAddress({
+        kind: 'unit',
+        model: model as ModelId,
+        unit: { kind: 'element', slug: '00-gancho', field: 'voice' },
+      }),
     )
     expect(resolvedTarget.field(model, '00-gancho', 'voice')).toBe(
       unitAddress.value(`${model}@00-gancho`, 'voice'),
     )
     expect(resolvedTarget.body(model, '00-gancho')).toBe(
-      formatAddress({ kind: 'unit', model: model as ModelId, unit: { kind: 'body', slug: '00-gancho' } }),
+      formatAddress({
+        kind: 'unit',
+        model: model as ModelId,
+        unit: { kind: 'body', slug: '00-gancho' },
+      }),
     )
     expect(resolvedTarget.element(model, '00-gancho')).toBe(unitAddress.element(model, '00-gancho'))
     expect(resolvedTarget.concept('strategy', 'Goal', 'owner')).toBe(
-      formatAddress({ kind: 'unit', model: 'strategy' as ModelId, unit: { kind: 'concept', concept: 'goal', field: 'owner' } }),
+      formatAddress({
+        kind: 'unit',
+        model: 'strategy' as ModelId,
+        unit: { kind: 'concept', concept: 'goal', field: 'owner' },
+      }),
     )
   })
 
   it('builds a matrix cell target equal to unitAddress.cell', () => {
-    expect(resolvedTarget.cell('strategy', 'swot', 'r1', 'c1')).toBe(unitAddress.cell('strategy', 'swot', 'r1', 'c1'))
+    expect(resolvedTarget.cell('strategy', 'swot', 'r1', 'c1')).toBe(
+      unitAddress.cell('strategy', 'swot', 'r1', 'c1'),
+    )
   })
 
   it('rejects a file path or a backslash as the model part', () => {
@@ -176,7 +194,9 @@ describe('resolved targets are canonical unified addresses', () => {
 
 describe('unitAddress builders take hierarchical ids', () => {
   it('accepts every segment of a hierarchical id and rejects an invalid one', () => {
-    expect(unitAddress.element('villabotijos-today/intro', '00-gancho')).toBe('villabotijos-today/intro@00-gancho')
+    expect(unitAddress.element('villabotijos-today/intro', '00-gancho')).toBe(
+      'villabotijos-today/intro@00-gancho',
+    )
     expect(unitAddress.document('a/b/c')).toBe('a/b/c')
     expect(() => unitAddress.element('a b', 's')).toThrow(TypeError)
     expect(() => unitAddress.document('x.md')).toThrow(TypeError)
@@ -186,6 +206,9 @@ describe('unitAddress builders take hierarchical ids', () => {
   it('emits a concept address the grammar parses back, including the boundary slug', () => {
     const address = unitAddress.section('strategy', 'Vision--Mission')
     expect(address).toBe('strategy@concept:vision--mission')
-    expect(parseAddress(address)).toMatchObject({ kind: 'unit', unit: { kind: 'concept', concept: 'vision--mission' } })
+    expect(parseAddress(address)).toMatchObject({
+      kind: 'unit',
+      unit: { kind: 'concept', concept: 'vision--mission' },
+    })
   })
 })

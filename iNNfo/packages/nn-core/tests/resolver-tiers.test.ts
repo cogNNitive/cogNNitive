@@ -2,10 +2,7 @@ import { describe, it, expect } from 'vitest'
 import path from 'node:path'
 import os from 'node:os'
 import fs from 'node:fs/promises'
-import {
-  getBlueprintSearchPaths,
-  resolveBlueprintPath,
-} from '../src/resolver.js'
+import { getBlueprintSearchPaths, resolveBlueprintPath } from '../src/resolver.js'
 
 describe('Task 7.4: Resolver Tiers and Canonical BluepriNNt Resolution', () => {
   it('searches specs/bluepriNNts, globalBlueprintsDir and skillsDir in precedence order and excludes templates/', async () => {
@@ -20,7 +17,12 @@ describe('Task 7.4: Resolver Tiers and Canonical BluepriNNt Resolution', () => {
       await fs.mkdir(path.join(skillsDir, 'test-skill', 'bluepriNNts'), { recursive: true })
 
       // Create dummy blueprint in skill
-      const skillBpPath = path.join(skillsDir, 'test-skill', 'bluepriNNts', 'projects_V_0-1-0_NN.md')
+      const skillBpPath = path.join(
+        skillsDir,
+        'test-skill',
+        'bluepriNNts',
+        'projects_V_0-1-0_NN.md',
+      )
       await fs.writeFile(skillBpPath, '# NN Concept Definition\n', 'utf8')
 
       // Resolve blueprint present in skill
@@ -80,7 +82,9 @@ describe('Task 7.4: Resolver Tiers and Canonical BluepriNNt Resolution', () => {
         workspaceDir,
       })
       // Retired templates/ path should not be in search paths
-      const hasRetiredTemplates = searchPaths.some((p) => p.includes(path.join('workspace', 'bluepriNNts')))
+      const hasRetiredTemplates = searchPaths.some((p) =>
+        p.includes(path.join('workspace', 'bluepriNNts')),
+      )
       expect(hasRetiredTemplates).toBe(false)
 
       const res = await resolveBlueprintPath('legacy_spec_NN.md', {

@@ -12,7 +12,12 @@ import type { UnitState } from '../../src/changelog/units.js'
  */
 
 let stamp = 0
-function logOf(changesets: Array<{ status?: string; changes: Array<Partial<ChangeLike> & Pick<ChangeLike, 'id' | 'op' | 'target'>> }>) {
+function logOf(
+  changesets: Array<{
+    status?: string
+    changes: Array<Partial<ChangeLike> & Pick<ChangeLike, 'id' | 'op' | 'target'>>
+  }>,
+) {
   const records: ChangesetLike[] = changesets.map((cs) => {
     stamp += 1
     return {
@@ -30,7 +35,17 @@ const unitsOf = (log: ReturnType<typeof logOf>, model = 'm'): UnitState[] => [..
 describe('fold: elements and fields', () => {
   it('add_element marks the element alive with no units', () => {
     const log = logOf([
-      { changes: [{ id: 'c-01', op: 'add_element', target: 'm@Grow', name: 'Grow', resolved_target: 'm@grow' }] },
+      {
+        changes: [
+          {
+            id: 'c-01',
+            op: 'add_element',
+            target: 'm@Grow',
+            name: 'Grow',
+            resolved_target: 'm@grow',
+          },
+        ],
+      },
     ])
     expect(unitsOf(log)).toEqual([])
     expect(log.elementOrigin('m@grow')?.id).toBe('c-01')
@@ -41,12 +56,32 @@ describe('fold: elements and fields', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_field', target: 'm@grow&owner', to: 'Ana', resolved_target: 'm@grow&owner' },
-          { id: 'c-02', op: 'update_field', target: 'm@grow&amount', to: '5', resolved_target: 'm@grow&amount' },
+          {
+            id: 'c-01',
+            op: 'update_field',
+            target: 'm@grow&owner',
+            to: 'Ana',
+            resolved_target: 'm@grow&owner',
+          },
+          {
+            id: 'c-02',
+            op: 'update_field',
+            target: 'm@grow&amount',
+            to: '5',
+            resolved_target: 'm@grow&amount',
+          },
         ],
       },
       {
-        changes: [{ id: 'c-03', op: 'update_field', target: 'm@grow&owner', to: '', resolved_target: 'm@grow&owner' }],
+        changes: [
+          {
+            id: 'c-03',
+            op: 'update_field',
+            target: 'm@grow&owner',
+            to: '',
+            resolved_target: 'm@grow&owner',
+          },
+        ],
       },
     ])
     const units = unitsOf(log)
@@ -60,14 +95,46 @@ describe('fold: elements and fields', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_element_text', target: 'm@grow', to: 'Prose', resolved_target: 'm@grow&#body' },
-          { id: 'c-02', op: 'update_concept_text', target: 'm@concept:Goal', to: 'Concept prose', resolved_target: 'm@concept:Goal' },
-          { id: 'c-03', op: 'update_concept_field', target: 'm@concept:Goal&color', to: 'blue', resolved_target: 'm@concept:Goal&color' },
-          { id: 'c-04', op: 'update_matrix_cell', target: 'm@risk&a&b', to: 'High', resolved_target: 'm@risk&a&b' },
+          {
+            id: 'c-01',
+            op: 'update_element_text',
+            target: 'm@grow',
+            to: 'Prose',
+            resolved_target: 'm@grow&#body',
+          },
+          {
+            id: 'c-02',
+            op: 'update_concept_text',
+            target: 'm@concept:Goal',
+            to: 'Concept prose',
+            resolved_target: 'm@concept:Goal',
+          },
+          {
+            id: 'c-03',
+            op: 'update_concept_field',
+            target: 'm@concept:Goal&color',
+            to: 'blue',
+            resolved_target: 'm@concept:Goal&color',
+          },
+          {
+            id: 'c-04',
+            op: 'update_matrix_cell',
+            target: 'm@risk&a&b',
+            to: 'High',
+            resolved_target: 'm@risk&a&b',
+          },
         ],
       },
       {
-        changes: [{ id: 'c-05', op: 'update_element_text', target: 'm@grow', to: '', resolved_target: 'm@grow&#body' }],
+        changes: [
+          {
+            id: 'c-05',
+            op: 'update_element_text',
+            target: 'm@grow',
+            to: '',
+            resolved_target: 'm@grow&#body',
+          },
+        ],
       },
     ])
     const byKey = new Map(unitsOf(log).map((u) => [u.key, u]))
@@ -81,7 +148,15 @@ describe('fold: elements and fields', () => {
     const log = logOf([
       {
         status: 'proposed',
-        changes: [{ id: 'c-01', op: 'update_field', target: 'm@grow&owner', to: 'Ana', resolved_target: 'm@grow&owner' }],
+        changes: [
+          {
+            id: 'c-01',
+            op: 'update_field',
+            target: 'm@grow&owner',
+            to: 'Ana',
+            resolved_target: 'm@grow&owner',
+          },
+        ],
       },
     ])
     expect(unitsOf(log)).toEqual([])
@@ -93,13 +168,40 @@ describe('fold: rename_element relinks', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_field', target: 'm@grow&owner', to: '[[Alpha]] owns it', resolved_target: 'm@grow&owner' },
-          { id: 'c-02', op: 'update_element_text', target: 'm@grow', to: 'See [[Alpha]].', resolved_target: 'm@grow&#body' },
-          { id: 'c-03', op: 'update_matrix_cell', target: 'm@risk&alpha&beta', to: '[[Alpha]]', resolved_target: 'm@risk&alpha&beta' },
+          {
+            id: 'c-01',
+            op: 'update_field',
+            target: 'm@grow&owner',
+            to: '[[Alpha]] owns it',
+            resolved_target: 'm@grow&owner',
+          },
+          {
+            id: 'c-02',
+            op: 'update_element_text',
+            target: 'm@grow',
+            to: 'See [[Alpha]].',
+            resolved_target: 'm@grow&#body',
+          },
+          {
+            id: 'c-03',
+            op: 'update_matrix_cell',
+            target: 'm@risk&alpha&beta',
+            to: '[[Alpha]]',
+            resolved_target: 'm@risk&alpha&beta',
+          },
         ],
       },
       {
-        changes: [{ id: 'c-04', op: 'rename_element', target: 'm@alpha', name: 'Beta', from: 'Alpha', resolved_target: 'm@alpha' }],
+        changes: [
+          {
+            id: 'c-04',
+            op: 'rename_element',
+            target: 'm@alpha',
+            name: 'Beta',
+            from: 'Alpha',
+            resolved_target: 'm@alpha',
+          },
+        ],
       },
     ])
     const byKey = new Map(unitsOf(log).map((u) => [u.key, u]))
@@ -115,11 +217,26 @@ describe('fold: rename_element relinks', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_field', target: 'm@grow&owner', to: 'Alpha', resolved_target: 'm@grow&owner' },
+          {
+            id: 'c-01',
+            op: 'update_field',
+            target: 'm@grow&owner',
+            to: 'Alpha',
+            resolved_target: 'm@grow&owner',
+          },
         ],
       },
       {
-        changes: [{ id: 'c-02', op: 'rename_element', target: 'm@alpha', name: 'Beta', from: 'Alpha', resolved_target: 'm@alpha' }],
+        changes: [
+          {
+            id: 'c-02',
+            op: 'rename_element',
+            target: 'm@alpha',
+            name: 'Beta',
+            from: 'Alpha',
+            resolved_target: 'm@alpha',
+          },
+        ],
       },
     ])
     expect(unitsOf(log)[0].value).toBe('Beta')
@@ -131,12 +248,32 @@ describe('fold: rename_concept', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_concept_text', target: 'm@concept:Goal', to: 'About [[Goal]]', resolved_target: 'm@concept:Goal' },
-          { id: 'c-02', op: 'update_concept_field', target: 'm@concept:Goal&source', to: '[[Goal]]', resolved_target: 'm@concept:Goal&source' },
+          {
+            id: 'c-01',
+            op: 'update_concept_text',
+            target: 'm@concept:Goal',
+            to: 'About [[Goal]]',
+            resolved_target: 'm@concept:Goal',
+          },
+          {
+            id: 'c-02',
+            op: 'update_concept_field',
+            target: 'm@concept:Goal&source',
+            to: '[[Goal]]',
+            resolved_target: 'm@concept:Goal&source',
+          },
         ],
       },
       {
-        changes: [{ id: 'c-03', op: 'rename_concept', target: 'm@concept:Goal', name: 'Objective', resolved_target: 'm@concept:Goal' }],
+        changes: [
+          {
+            id: 'c-03',
+            op: 'rename_concept',
+            target: 'm@concept:Goal',
+            name: 'Objective',
+            resolved_target: 'm@concept:Goal',
+          },
+        ],
       },
     ])
     const byKey = new Map(unitsOf(log).map((u) => [u.key, u]))
@@ -151,14 +288,46 @@ describe('fold: removal and epoch cut', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_field', target: 'm@grow&owner', to: 'Ana', resolved_target: 'm@grow&owner' },
-          { id: 'c-02', op: 'update_matrix_cell', target: 'm@risk&grow&beta', to: 'High', resolved_target: 'm@risk&grow&beta' },
-          { id: 'c-03', op: 'update_matrix_cell', target: 'm@risk&alpha&grow', to: 'Low', resolved_target: 'm@risk&alpha&grow' },
-          { id: 'c-04', op: 'update_matrix_cell', target: 'm@risk&alpha&beta', to: 'Mid', resolved_target: 'm@risk&alpha&beta' },
+          {
+            id: 'c-01',
+            op: 'update_field',
+            target: 'm@grow&owner',
+            to: 'Ana',
+            resolved_target: 'm@grow&owner',
+          },
+          {
+            id: 'c-02',
+            op: 'update_matrix_cell',
+            target: 'm@risk&grow&beta',
+            to: 'High',
+            resolved_target: 'm@risk&grow&beta',
+          },
+          {
+            id: 'c-03',
+            op: 'update_matrix_cell',
+            target: 'm@risk&alpha&grow',
+            to: 'Low',
+            resolved_target: 'm@risk&alpha&grow',
+          },
+          {
+            id: 'c-04',
+            op: 'update_matrix_cell',
+            target: 'm@risk&alpha&beta',
+            to: 'Mid',
+            resolved_target: 'm@risk&alpha&beta',
+          },
         ],
       },
       {
-        changes: [{ id: 'c-05', op: 'remove_element', target: 'm@grow', name: 'Grow', resolved_target: 'm@grow' }],
+        changes: [
+          {
+            id: 'c-05',
+            op: 'remove_element',
+            target: 'm@grow',
+            name: 'Grow',
+            resolved_target: 'm@grow',
+          },
+        ],
       },
     ])
     expect(unitsOf(log).map((u) => u.key)).toEqual(['m@risk&alpha&beta'])
@@ -171,12 +340,32 @@ describe('fold: removal and epoch cut', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_matrix_cell', target: 'm@risk&a&b', to: 'High', resolved_target: 'm@risk&a&b' },
-          { id: 'c-02', op: 'update_matrix_cell', target: 'm@other&a&b', to: 'Low', resolved_target: 'm@other&a&b' },
+          {
+            id: 'c-01',
+            op: 'update_matrix_cell',
+            target: 'm@risk&a&b',
+            to: 'High',
+            resolved_target: 'm@risk&a&b',
+          },
+          {
+            id: 'c-02',
+            op: 'update_matrix_cell',
+            target: 'm@other&a&b',
+            to: 'Low',
+            resolved_target: 'm@other&a&b',
+          },
         ],
       },
       {
-        changes: [{ id: 'c-03', op: 'remove_matrix', target: 'm@matrix:risk', name: 'risk', resolved_target: 'm@risk' }],
+        changes: [
+          {
+            id: 'c-03',
+            op: 'remove_matrix',
+            target: 'm@matrix:risk',
+            name: 'risk',
+            resolved_target: 'm@risk',
+          },
+        ],
       },
     ])
     expect(unitsOf(log).map((u) => u.key)).toEqual(['m@other&a&b'])
@@ -187,9 +376,27 @@ describe('fold: removal and epoch cut', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_field', target: 'm@grow&owner', to: 'Ana', resolved_target: 'm@grow&owner' },
-          { id: 'c-02', op: 'remove_element', target: 'm@grow', name: 'Grow', resolved_target: 'm@grow' },
-          { id: 'c-03', op: 'add_element', target: 'm@Grow2', name: 'Grow2', resolved_target: 'm@grow' },
+          {
+            id: 'c-01',
+            op: 'update_field',
+            target: 'm@grow&owner',
+            to: 'Ana',
+            resolved_target: 'm@grow&owner',
+          },
+          {
+            id: 'c-02',
+            op: 'remove_element',
+            target: 'm@grow',
+            name: 'Grow',
+            resolved_target: 'm@grow',
+          },
+          {
+            id: 'c-03',
+            op: 'add_element',
+            target: 'm@Grow2',
+            name: 'Grow2',
+            resolved_target: 'm@grow',
+          },
         ],
       },
     ])
@@ -204,14 +411,41 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'add_element', target: 'innteresante/intro@Video', name: 'Intro', resolved_target: 'innteresante/intro@intro' },
-          { id: 'c-02', op: 'update_field', target: 'innteresante/intro@intro&title', to: 'Intro', resolved_target: 'innteresante/intro@intro&title' },
+          {
+            id: 'c-01',
+            op: 'add_element',
+            target: 'innteresante/intro@Video',
+            name: 'Intro',
+            resolved_target: 'innteresante/intro@intro',
+          },
+          {
+            id: 'c-02',
+            op: 'update_field',
+            target: 'innteresante/intro@intro&title',
+            to: 'Intro',
+            resolved_target: 'innteresante/intro@intro&title',
+          },
         ],
       },
-      { changes: [{ id: 'c-03', op: 'move_model', target: 'innteresante/intro', to: 'villabotijos-today/intro' }] },
       {
         changes: [
-          { id: 'c-04', op: 'update_field', target: 'villabotijos-today/intro@intro&title', to: 'Intro v2', resolved_target: 'villabotijos-today/intro@intro&title' },
+          {
+            id: 'c-03',
+            op: 'move_model',
+            target: 'innteresante/intro',
+            to: 'villabotijos-today/intro',
+          },
+        ],
+      },
+      {
+        changes: [
+          {
+            id: 'c-04',
+            op: 'update_field',
+            target: 'villabotijos-today/intro@intro&title',
+            to: 'Intro v2',
+            resolved_target: 'villabotijos-today/intro@intro&title',
+          },
         ],
       },
     ])
@@ -224,7 +458,10 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
     expect(log.elementOrigin('villabotijos-today/intro@intro')?.id).toBe('c-01')
 
     // Both the old and the new address resolve to the full chain.
-    expect(log.history('villabotijos-today/intro@intro&title').map((c) => c.id)).toEqual(['c-02', 'c-04'])
+    expect(log.history('villabotijos-today/intro@intro&title').map((c) => c.id)).toEqual([
+      'c-02',
+      'c-04',
+    ])
     expect(log.history('innteresante/intro@intro&title').map((c) => c.id)).toEqual(['c-02', 'c-04'])
     expect(log.identities('villabotijos-today/intro')).toEqual(['innteresante/intro'])
   })
@@ -233,11 +470,32 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'add_element', target: 'innteresante/intro@Video', name: 'Intro', resolved_target: 'innteresante/intro@intro' },
-          { id: 'c-02', op: 'update_field', target: 'innteresante/intro@intro&title', to: 'Intro', resolved_target: 'innteresante/intro@intro&title' },
+          {
+            id: 'c-01',
+            op: 'add_element',
+            target: 'innteresante/intro@Video',
+            name: 'Intro',
+            resolved_target: 'innteresante/intro@intro',
+          },
+          {
+            id: 'c-02',
+            op: 'update_field',
+            target: 'innteresante/intro@intro&title',
+            to: 'Intro',
+            resolved_target: 'innteresante/intro@intro&title',
+          },
         ],
       },
-      { changes: [{ id: 'c-03', op: 'move_model', target: 'innteresante/intro', to: 'innteresante/welcome' }] },
+      {
+        changes: [
+          {
+            id: 'c-03',
+            op: 'move_model',
+            target: 'innteresante/intro',
+            to: 'innteresante/welcome',
+          },
+        ],
+      },
     ])
 
     const units = [...log.units('innteresante/welcome')]
@@ -252,11 +510,27 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_field', target: 'innteresante/intro@00-gancho&voice', to: 'warm', resolved_target: 'innteresante/intro@00-gancho&voice' },
-          { id: 'c-02', op: 'remove_element', target: 'innteresante/old', name: 'Old', resolved_target: 'innteresante/old' },
+          {
+            id: 'c-01',
+            op: 'update_field',
+            target: 'innteresante/intro@00-gancho&voice',
+            to: 'warm',
+            resolved_target: 'innteresante/intro@00-gancho&voice',
+          },
+          {
+            id: 'c-02',
+            op: 'remove_element',
+            target: 'innteresante/old',
+            name: 'Old',
+            resolved_target: 'innteresante/old',
+          },
         ],
       },
-      { changes: [{ id: 'c-03', op: 'move_model', target: 'innteresante', to: 'villabotijos-today' }] },
+      {
+        changes: [
+          { id: 'c-03', op: 'move_model', target: 'innteresante', to: 'villabotijos-today' },
+        ],
+      },
     ])
 
     expect([...log.units('villabotijos-today/intro')].map((u) => u.key)).toEqual([
@@ -283,10 +557,34 @@ describe('fold: remove_model drops the model and records the tombstone', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'add_element', target: 'villabotijos-today/intro@Video', name: 'Intro', resolved_target: 'villabotijos-today/intro@intro' },
-          { id: 'c-02', op: 'update_field', target: 'villabotijos-today/intro@intro&title', to: 'Intro', resolved_target: 'villabotijos-today/intro@intro&title' },
-          { id: 'c-03', op: 'add_element', target: 'other/pitch@Video', name: 'Pitch', resolved_target: 'other/pitch@pitch' },
-          { id: 'c-04', op: 'update_field', target: 'other/pitch@pitch&title', to: 'Pitch', resolved_target: 'other/pitch@pitch&title' },
+          {
+            id: 'c-01',
+            op: 'add_element',
+            target: 'villabotijos-today/intro@Video',
+            name: 'Intro',
+            resolved_target: 'villabotijos-today/intro@intro',
+          },
+          {
+            id: 'c-02',
+            op: 'update_field',
+            target: 'villabotijos-today/intro@intro&title',
+            to: 'Intro',
+            resolved_target: 'villabotijos-today/intro@intro&title',
+          },
+          {
+            id: 'c-03',
+            op: 'add_element',
+            target: 'other/pitch@Video',
+            name: 'Pitch',
+            resolved_target: 'other/pitch@pitch',
+          },
+          {
+            id: 'c-04',
+            op: 'update_field',
+            target: 'other/pitch@pitch&title',
+            to: 'Pitch',
+            resolved_target: 'other/pitch@pitch&title',
+          },
         ],
       },
       { changes: [{ id: 'c-05', op: 'remove_model', target: 'villabotijos-today/intro' }] },
@@ -323,11 +621,41 @@ describe('fold: extract_instance rekeys the extracted slug set (distributed-stor
     logOf([
       {
         changes: [
-          { id: 'c-01', op: 'add_element', target: 'InnteresanteVideos@Video', name: 'Intro', resolved_target: 'InnteresanteVideos@intro' },
-          { id: 'c-02', op: 'add_element', target: 'InnteresanteVideos@Video', name: 'Nuevo', resolved_target: 'InnteresanteVideos@nuevo' },
-          { id: 'c-03', op: 'update_field', target: 'InnteresanteVideos@intro&status', to: 'published', resolved_target: 'InnteresanteVideos@intro&status' },
-          { id: 'c-04', op: 'update_field', target: 'InnteresanteVideos@00-gancho&voice', to: 'warm', resolved_target: 'InnteresanteVideos@00-gancho&voice' },
-          { id: 'c-05', op: 'update_field', target: 'InnteresanteVideos@nuevo&status', to: 'draft', resolved_target: 'InnteresanteVideos@nuevo&status' },
+          {
+            id: 'c-01',
+            op: 'add_element',
+            target: 'InnteresanteVideos@Video',
+            name: 'Intro',
+            resolved_target: 'InnteresanteVideos@intro',
+          },
+          {
+            id: 'c-02',
+            op: 'add_element',
+            target: 'InnteresanteVideos@Video',
+            name: 'Nuevo',
+            resolved_target: 'InnteresanteVideos@nuevo',
+          },
+          {
+            id: 'c-03',
+            op: 'update_field',
+            target: 'InnteresanteVideos@intro&status',
+            to: 'published',
+            resolved_target: 'InnteresanteVideos@intro&status',
+          },
+          {
+            id: 'c-04',
+            op: 'update_field',
+            target: 'InnteresanteVideos@00-gancho&voice',
+            to: 'warm',
+            resolved_target: 'InnteresanteVideos@00-gancho&voice',
+          },
+          {
+            id: 'c-05',
+            op: 'update_field',
+            target: 'InnteresanteVideos@nuevo&status',
+            to: 'draft',
+            resolved_target: 'InnteresanteVideos@nuevo&status',
+          },
         ],
       },
       {
@@ -378,7 +706,13 @@ describe('fold: extract_instance rekeys the extracted slug set (distributed-stor
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'update_field', target: 'm@intro&status', to: 'published', resolved_target: 'm@intro&status' },
+          {
+            id: 'c-01',
+            op: 'update_field',
+            target: 'm@intro&status',
+            to: 'published',
+            resolved_target: 'm@intro&status',
+          },
         ],
       },
       { changes: [{ id: 'c-02', op: 'extract_instance', target: 'm@intro', to: 'n/intro' }] },
@@ -394,7 +728,12 @@ describe('fold: artifacts', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'produce_artifact', target: 'artifacts/r_20261002T101500Z.md', resolved_target: 'artifacts/r_20261002T101500Z.md' },
+          {
+            id: 'c-01',
+            op: 'produce_artifact',
+            target: 'artifacts/r_20261002T101500Z.md',
+            resolved_target: 'artifacts/r_20261002T101500Z.md',
+          },
         ],
       },
     ])

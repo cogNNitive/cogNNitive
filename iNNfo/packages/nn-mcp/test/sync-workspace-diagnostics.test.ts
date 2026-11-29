@@ -14,7 +14,10 @@ title: "Sources"
 # NN Synchronization
 
 ${aliases
-  .map((alias, i) => `## NN Synchronization: Origin ${i}\nalias:: ${alias}\norigin_uri:: ../origin\nkind:: folder\nstate:: active\n`)
+  .map(
+    (alias, i) =>
+      `## NN Synchronization: Origin ${i}\nalias:: ${alias}\norigin_uri:: ../origin\nkind:: folder\nstate:: active\n`,
+  )
   .join('\n')}`
 
 describe('collectWorkspaceDiagnostics: synchronization catalog', () => {
@@ -27,12 +30,20 @@ describe('collectWorkspaceDiagnostics: synchronization catalog', () => {
   })
 
   it('reports an invalid and a duplicate alias against the catalog', async () => {
-    await writeFile(join(rootDir, 'sources', 'sources_NN.md'), catalog('../x', 'org', 'org'), 'utf-8')
+    await writeFile(
+      join(rootDir, 'sources', 'sources_NN.md'),
+      catalog('../x', 'org', 'org'),
+      'utf-8',
+    )
     const diagnostics = await collectWorkspaceDiagnostics(rootDir, null)
     const codes = diagnostics.map((d) => d.code)
     expect(codes).toContain('SYNC_ALIAS_INVALID')
     expect(codes).toContain('SYNC_ALIAS_DUPLICATE')
-    expect(diagnostics.every((d) => d.path.startsWith('sources/sources_NN.md#') || d.code !== 'SYNC_ALIAS_INVALID')).toBe(true)
+    expect(
+      diagnostics.every(
+        (d) => d.path.startsWith('sources/sources_NN.md#') || d.code !== 'SYNC_ALIAS_INVALID',
+      ),
+    ).toBe(true)
   })
 
   it('reports nothing for a clean catalog', async () => {

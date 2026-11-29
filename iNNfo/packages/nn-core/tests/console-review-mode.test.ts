@@ -1,9 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { createConsoleEnv, shellPath, encodeModelSlot, decodedModelText, MODEL_SLOT_RE } from './helpers/console-review-env'
-
-
+import {
+  createConsoleEnv,
+  shellPath,
+  encodeModelSlot,
+  decodedModelText,
+  MODEL_SLOT_RE,
+} from './helpers/console-review-env'
 
 /**
  * There is NO review mode. An edit only ever creates a draft, so the edit
@@ -65,10 +69,7 @@ function fillShell(modelToUse: any, overrideConfig?: any): string {
       /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
       `$1${JSON.stringify(sampleSchema)}$2`,
     )
-    .replace(
-      MODEL_SLOT_RE,
-      `$1${encodeModelSlot(modelToUse)}$2`,
-    )
+    .replace(MODEL_SLOT_RE, `$1${encodeModelSlot(modelToUse)}$2`)
     .replace(
       /(<script type="application\/json" id="nn-config">)[\s\S]*?(<\/script>)/,
       overrideConfig
@@ -79,7 +80,9 @@ function fillShell(modelToUse: any, overrideConfig?: any): string {
 }
 
 function renderModelConsole(overrideConfig?: any, overrideMeta?: any): void {
-  const modelToUse = overrideMeta ? Object.assign({}, sampleModel, { meta: overrideMeta }) : sampleModel
+  const modelToUse = overrideMeta
+    ? Object.assign({}, sampleModel, { meta: overrideMeta })
+    : sampleModel
   env.setup(fillShell(modelToUse, overrideConfig))
 }
 

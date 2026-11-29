@@ -24,7 +24,8 @@ const require = createRequire(import.meta.url)
 const here = dirname(fileURLToPath(import.meta.url))
 const ui = require(join(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console', 'ui-kit.js'))
 
-const newDoc = () => new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>').window.document
+const newDoc = () =>
+  new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>').window.document
 
 const CITATIONS = {
   sources: [{ origin: 'document', path: 'sources/interview.md', exists: true }],
@@ -57,9 +58,17 @@ describe('citation affordance contract', () => {
   it('(a) a change sheet paints no evidence icon when the host gave no handler', () => {
     const doc = newDoc()
     const history = [
-      CHANGE('ch-1', { field: 'status', from: 'draft', to: 'published', evidence: 'sources/review-evidence.md' }),
+      CHANGE('ch-1', {
+        field: 'status',
+        from: 'draft',
+        to: 'published',
+        evidence: 'sources/review-evidence.md',
+      }),
     ]
-    const modal = ui.EditModal({ title: 'Alpha', elementId: 'e1', history, startTab: 'history' }, { doc })
+    const modal = ui.EditModal(
+      { title: 'Alpha', elementId: 'e1', history, startTab: 'history' },
+      { doc },
+    )
     doc.body.appendChild(modal)
     assert.equal(historyEntries(modal).length, 1, 'the change is still listed')
     assert.deepEqual(getCitationAffordance(modal), [])
@@ -68,7 +77,12 @@ describe('citation affordance contract', () => {
   it('(a) the same change sheet shows the evidence source once the host can open it', () => {
     const doc = newDoc()
     const history = [
-      CHANGE('ch-1', { field: 'status', from: 'draft', to: 'published', evidence: 'sources/review-evidence.md' }),
+      CHANGE('ch-1', {
+        field: 'status',
+        from: 'draft',
+        to: 'published',
+        evidence: 'sources/review-evidence.md',
+      }),
     ]
     const modal = ui.EditModal(
       { title: 'Alpha', elementId: 'e1', history, startTab: 'history' },
@@ -111,26 +125,47 @@ describe('citation affordance contract', () => {
       model: {
         meta: { title: 'M', modelId: 'm', modelVersion: 'V_1-0-0' },
         elements: [
-          { id: 'e1', concept: 'Fleet', name: 'E1', fields: {}, hash: '0123456789abcdef', citations: { sources: [{ path: 'sources/a.md' }] } },
+          {
+            id: 'e1',
+            concept: 'Fleet',
+            name: 'E1',
+            fields: {},
+            hash: '0123456789abcdef',
+            citations: { sources: [{ path: 'sources/a.md' }] },
+          },
         ],
         matrices: [],
       },
     })
-    const rendered = getCitationAffordance(document.querySelector('[data-nn-component="element-card"]'), { field: 'sources' })
-    assert.deepEqual(rendered.map((i) => i.sourcePath), ['sources/a.md'])
+    const rendered = getCitationAffordance(
+      document.querySelector('[data-nn-component="element-card"]'),
+      { field: 'sources' },
+    )
+    assert.deepEqual(
+      rendered.map((i) => i.sourcePath),
+      ['sources/a.md'],
+    )
   })
 })
 
 describe('unit modal contract', () => {
   const ENTRIES = [
     CHANGE('ch-status', { field: 'status', from: 'a', to: 'b', timestamp: '2026-11-03T10:00:00Z' }),
-    CHANGE('ch-element', { op: 'rename_element', from: 'Old', to: 'Alpha', timestamp: '2026-11-04T10:00:00Z' }),
+    CHANGE('ch-element', {
+      op: 'rename_element',
+      from: 'Old',
+      to: 'Alpha',
+      timestamp: '2026-11-04T10:00:00Z',
+    }),
     CHANGE('ch-other', { field: 'owner', from: 'x', to: 'y', timestamp: '2026-11-05T10:00:00Z' }),
   ]
 
   const modalFor = (fieldName) => {
     const doc = newDoc()
-    const modal = ui.EditModal({ title: 'Alpha', elementId: 'e1', fieldName, value: 'a', history: ENTRIES }, { doc })
+    const modal = ui.EditModal(
+      { title: 'Alpha', elementId: 'e1', fieldName, value: 'a', history: ENTRIES },
+      { doc },
+    )
     doc.body.appendChild(modal)
     return modal
   }
@@ -147,7 +182,12 @@ describe('unit modal contract', () => {
 
   it('(c) an element-scoped Changes tab lists every entry', () => {
     const modal = modalFor(undefined)
-    assert.deepEqual(historyEntries(modal).map((e) => e.id).sort(), ['ch-element', 'ch-other', 'ch-status'])
+    assert.deepEqual(
+      historyEntries(modal)
+        .map((e) => e.id)
+        .sort(),
+      ['ch-element', 'ch-other', 'ch-status'],
+    )
   })
 
   const booted = () => bootConsole()

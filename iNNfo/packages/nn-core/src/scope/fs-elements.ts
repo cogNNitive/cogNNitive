@@ -3,7 +3,13 @@ import { relative, resolve as resolvePath, sep } from 'node:path'
 import { normalizeSource, parseElementHeadingFull, parseKnowledge } from '../parser/index.js'
 import type { ElementNode } from '../types/index.js'
 import { elementChain } from './elements.js'
-import type { ElementErrorCode, ElementScopeDecl, ElementSource, ElementTarget, ScopeElement } from './elements.js'
+import type {
+  ElementErrorCode,
+  ElementScopeDecl,
+  ElementSource,
+  ElementTarget,
+  ScopeElement,
+} from './elements.js'
 import { findScopeChain } from './fs-chain.js'
 import { loadChain } from './fs-layers.js'
 import { asJson } from './json.js'
@@ -35,8 +41,7 @@ export interface ElementLoadFailure {
 }
 
 export type ElementChainLoad =
-  | { ok: true; loaded: LoadedChain; chain: ScopeChain }
-  | ElementLoadFailure
+  { ok: true; loaded: LoadedChain; chain: ScopeChain } | ElementLoadFailure
 
 export interface ScopeElementRef {
   concept: string
@@ -45,20 +50,24 @@ export interface ScopeElementRef {
 }
 
 export type ScopeElementList =
-  | { ok: true; doc: string; elements: ScopeElementRef[] }
-  | ElementLoadFailure
+  { ok: true; doc: string; elements: ScopeElementRef[] } | ElementLoadFailure
 
 /** One element of a document and the chain that places it (or why it cannot be placed). */
 export interface ElementChainEntry extends ScopeElementRef {
   result: ElementChainLoad
 }
 
-export type ElementChainsLoad = { ok: true; doc: string; chains: ElementChainEntry[] } | ElementLoadFailure
+export type ElementChainsLoad =
+  { ok: true; doc: string; chains: ElementChainEntry[] } | ElementLoadFailure
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v)
 
-const fail = (code: ElementLoadErrorCode, detail: string, searched?: string[]): ElementLoadFailure =>
+const fail = (
+  code: ElementLoadErrorCode,
+  detail: string,
+  searched?: string[],
+): ElementLoadFailure =>
   searched ? { ok: false, code, detail, searched } : { ok: false, code, detail }
 
 /** The `scope_elements` declarations of a frontmatter; undefined means none were declared. */
@@ -66,18 +75,30 @@ function declsOf(frontmatter: unknown, doc: string): ElementScopeDecl[] | Elemen
   const raw = isPlainObject(frontmatter) ? frontmatter['scope_elements'] : undefined
   if (raw === undefined || raw === null) return []
   if (!Array.isArray(raw) || !raw.every(isPlainObject)) {
-    return fail('INVALID_SCOPE_DECLARATION', `${doc}: scope_elements must be a list of { concept, parent? } entries`)
+    return fail(
+      'INVALID_SCOPE_DECLARATION',
+      `${doc}: scope_elements must be a list of { concept, parent? } entries`,
+    )
   }
   // Entries are handed on as written: elementChain rejects an empty or repeated concept.
   return raw.map((entry) => entry as unknown as ElementScopeDecl)
 }
 
-const documentFailure = (f: DocumentFailure): ElementLoadFailure => ({ ok: false, code: f.code, detail: f.detail, path: f.path })
+const documentFailure = (f: DocumentFailure): ElementLoadFailure => ({
+  ok: false,
+  code: f.code,
+  detail: f.detail,
+  path: f.path,
+})
 
 function chainFailure(found: Exclude<ScopeChainResult, { ok: true }>): ElementLoadFailure {
-  if (found.code === 'NO_DOMAIN_ROOT') return fail('NO_DOMAIN_ROOT', 'no domaiNN_NN.md in the ancestry', found.searched)
+  if (found.code === 'NO_DOMAIN_ROOT')
+    return fail('NO_DOMAIN_ROOT', 'no domaiNN_NN.md in the ancestry', found.searched)
   if (found.code === 'DUPLICATE_SCOPE_MARKER') {
-    return fail('DUPLICATE_SCOPE_MARKER', `${found.dir || '.'} holds more than one scope marker: ${found.markers.join(', ')}`)
+    return fail(
+      'DUPLICATE_SCOPE_MARKER',
+      `${found.dir || '.'} holds more than one scope marker: ${found.markers.join(', ')}`,
+    )
   }
   return documentFailure(found)
 }
@@ -91,7 +112,8 @@ function chainFailure(found: Exclude<ScopeChainResult, { ok: true }>): ElementLo
  */
 function inDocumentOrder(text: string, parsed: ReturnType<typeof parseKnowledge>): ElementNode[] {
   const queues = new Map<string, { nodes: ElementNode[]; next: number }>()
-  for (const [concept, nodes] of parsed.elements.entries()) queues.set(concept.toLowerCase(), { nodes, next: 0 })
+  for (const [concept, nodes] of parsed.elements.entries())
+    queues.set(concept.toLowerCase(), { nodes, next: 0 })
   const ordered: ElementNode[] = []
   for (const line of normalizeSource(text).split('\n')) {
     const heading = parseElementHeadingFull(line)
@@ -113,8 +135,13 @@ interface Opened {
 }
 
 /** The declaration for `concept`: one rule, case-insensitive, for sections and for targets alike. */
-const declared = (decls: readonly ElementScopeDecl[], concept: string): ElementScopeDecl | undefined =>
-  decls.find((d) => typeof d.concept === 'string' && d.concept.toLowerCase() === concept.toLowerCase())
+const declared = (
+  decls: readonly ElementScopeDecl[],
+  concept: string,
+): ElementScopeDecl | undefined =>
+  decls.find(
+    (d) => typeof d.concept === 'string' && d.concept.toLowerCase() === concept.toLowerCase(),
+  )
 
 /** Finds the chain of `path` and reads the document into the shape `elementChain` takes. */
 function open(path: string): Opened | ElementLoadFailure {
@@ -129,7 +156,10 @@ function open(path: string): Opened | ElementLoadFailure {
     text = readFileSync(abs, 'utf-8')
     parsed = parseKnowledge(text)
   } catch (error) {
-    return fail('UNREADABLE_DOCUMENT', `${doc}: ${error instanceof Error ? error.message : String(error)}`)
+    return fail(
+      'UNREADABLE_DOCUMENT',
+      `${doc}: ${error instanceof Error ? error.message : String(error)}`,
+    )
   }
   const decls = declsOf(parsed.frontmatter, doc)
   if (!Array.isArray(decls)) return decls
@@ -165,7 +195,9 @@ export function loadElementChain(
     const found = findScopeChain(path)
     if (!found.ok) return chainFailure(found)
     const folder = loadChain(found.chain, opts)
-    return folder.ok ? { ok: true, loaded: folder.loaded, chain: found.chain } : documentFailure(folder)
+    return folder.ok
+      ? { ok: true, loaded: folder.loaded, chain: found.chain }
+      : documentFailure(folder)
   }
   const opened = open(path)
   if (!('source' in opened)) return opened
@@ -179,7 +211,11 @@ function placeOn(opened: Opened, folder: LoadedChain, target: ElementTarget): El
   const concept = declared(opened.source.decls, target.concept)?.concept ?? target.concept
   const placed = elementChain(opened.source, { ...target, concept })
   if (!placed.ok) return fail(placed.code, placed.detail)
-  return { ok: true, loaded: { floor: folder.floor, nodes: [...folder.nodes, ...placed.nodes] }, chain: opened.chain }
+  return {
+    ok: true,
+    loaded: { floor: folder.floor, nodes: [...folder.nodes, ...placed.nodes] },
+    chain: opened.chain,
+  }
 }
 
 /**
@@ -196,7 +232,10 @@ export function loadElementChains(
   if (!('source' in opened)) return opened
   const { source, doc } = opened
   if (source.scopeFlag === true && source.decls.length > 0) {
-    return fail('AMBIGUOUS_SCOPE_DECLARATION', `${doc} declares both scope: true and scope_elements`)
+    return fail(
+      'AMBIGUOUS_SCOPE_DECLARATION',
+      `${doc} declares both scope: true and scope_elements`,
+    )
   }
   const folder = loadChain(opened.chain, opts)
   if (!folder.ok) return documentFailure(folder)
@@ -218,7 +257,10 @@ export function listScopeElements(path: string): ScopeElementList {
   if (!('source' in opened)) return opened
   const { source, doc } = opened
   if (source.scopeFlag === true && source.decls.length > 0) {
-    return fail('AMBIGUOUS_SCOPE_DECLARATION', `${doc} declares both scope: true and scope_elements`)
+    return fail(
+      'AMBIGUOUS_SCOPE_DECLARATION',
+      `${doc} declares both scope: true and scope_elements`,
+    )
   }
   return {
     ok: true,

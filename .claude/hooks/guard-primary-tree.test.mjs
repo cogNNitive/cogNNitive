@@ -26,7 +26,11 @@ writeFileSync(path.join(worktree, '.git'), 'gitdir: ../repo/.git/worktrees/wt\n'
 const run = (payload) =>
   spawnSync('node', [HOOK], { input: JSON.stringify(payload), encoding: 'utf8' }).status
 
-const claude = (cwd, tool_name, command) => ({ cwd, tool_name, tool_input: command ? { command } : {} })
+const claude = (cwd, tool_name, command) => ({
+  cwd,
+  tool_name,
+  tool_input: command ? { command } : {},
+})
 
 let failures = 0
 const expect = (label, status, want) => {
@@ -84,13 +88,21 @@ expect(
   run(claudeFile(worktree, 'Write', path.join('src', 'a.ts'))),
   0,
 )
-expect('primary cwd + relative path (block)', run(claudeFile(primary, 'Write', path.join('src', 'a.ts'))), 2)
+expect(
+  'primary cwd + relative path (block)',
+  run(claudeFile(primary, 'Write', path.join('src', 'a.ts'))),
+  2,
+)
 
 console.log('\nANTIGRAVITY — TargetFile resolves the target:')
 const antigravity = (cwd, name, args) => ({ toolCall: { name, args }, workspacePaths: [cwd] })
 expect(
   'primary cwd → replace_file_content in WORKTREE (allow)',
-  run(antigravity(primary, 'replace_file_content', { TargetFile: path.join(worktree, 'src', 'a.ts') })),
+  run(
+    antigravity(primary, 'replace_file_content', {
+      TargetFile: path.join(worktree, 'src', 'a.ts'),
+    }),
+  ),
   0,
 )
 expect(
@@ -103,10 +115,26 @@ expect(
 const git = (cwd, args) => claude(cwd, 'Bash', `${G} ${args}`)
 
 console.log('\ngit -C target:')
-expect(`git -C worktree add (from primary) → allow`, run(git(primary, `-C "${worktree}" add -A`)), 0)
-expect(`git -C primary add (from worktree) → block`, run(git(worktree, `-C "${primary}" add -A`)), 2)
-expect(`git -C primary commit (from primary) → block`, run(git(primary, `-C "${primary}" commit -m x`)), 2)
-expect(`git -C worktree stash (from primary) → allow`, run(git(primary, `-C "${worktree}" stash push -u`)), 0)
+expect(
+  `git -C worktree add (from primary) → allow`,
+  run(git(primary, `-C "${worktree}" add -A`)),
+  0,
+)
+expect(
+  `git -C primary add (from worktree) → block`,
+  run(git(worktree, `-C "${primary}" add -A`)),
+  2,
+)
+expect(
+  `git -C primary commit (from primary) → block`,
+  run(git(primary, `-C "${primary}" commit -m x`)),
+  2,
+)
+expect(
+  `git -C worktree stash (from primary) → allow`,
+  run(git(primary, `-C "${worktree}" stash push -u`)),
+  0,
+)
 
 rmSync(base, { recursive: true, force: true })
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`)

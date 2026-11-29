@@ -61,7 +61,11 @@ beforeEach(async () => {
     '---\nspec_version: "V_0-3-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNition_V_0-1-0"\n  url: "specs/defiNNition_V_0-1-0_NN.md"\n---\n',
     'utf-8',
   )
-  await writeFile(join(specsDir, 'defiNNition_V_0-1-0_NN.md'), '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNition"\n---\n', 'utf-8')
+  await writeFile(
+    join(specsDir, 'defiNNition_V_0-1-0_NN.md'),
+    '---\nspec_version: "V_0-1-0"\nlevel: 0\ntitle: "defiNNition"\n---\n',
+    'utf-8',
+  )
   await writeFile(join(specsDir, 'strategy_V_0-2-0_NN.md'), BLUEPRINT, 'utf-8')
   await writeFile(join(knowledgeDir, 'strategy_NN.md'), MODEL, 'utf-8')
   // A level-2 document for the schema operations (they are level-gated).
@@ -84,23 +88,40 @@ describe('direct apply_change operations are a closed, classified set', () => {
     // Every operation the engine implements (plus the apply-owned bump_version) ...
     const implemented = new Set([...listMutationOperations(), 'bump_version'])
     for (const op of implemented) {
-      const owners = Object.entries(lists).filter(([, ops]) => ops.includes(op)).map(([name]) => name)
+      const owners = Object.entries(lists)
+        .filter(([, ops]) => ops.includes(op))
+        .map(([name]) => name)
       expect(owners, `operation "${op}"`).toHaveLength(1)
     }
     // ... and every classified operation is real (a ChangeOp may be apply-only).
     // `review_gate` is apply-only: the bare-intent path refuses it (GATE_VERDICT_REFUSED),
     // exactly like `comment`.
-    const apply_only = new Set(['comment', 'add_model', 'move_model', 'move_source', 'remove_model', 'produce_artifact', 'review_gate', 'set_fields'])
+    const apply_only = new Set([
+      'comment',
+      'add_model',
+      'move_model',
+      'move_source',
+      'remove_model',
+      'produce_artifact',
+      'review_gate',
+      'set_fields',
+    ])
     for (const [name, ops] of Object.entries(lists)) {
       for (const op of ops) {
-        expect(implemented.has(op) || (name === 'ChangeOp' && apply_only.has(op)), `${name}.${op}`).toBe(true)
+        expect(
+          implemented.has(op) || (name === 'ChangeOp' && apply_only.has(op)),
+          `${name}.${op}`,
+        ).toBe(true)
       }
     }
   })
 
   it('an unclassified operation fails UNKNOWN_OPERATION and writes nothing', async () => {
     const before = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
-    const res = await applyChange(root, 'strategy', 'set_field', { elementName: 'Vision', value: 'x' })
+    const res = await applyChange(root, 'strategy', 'set_field', {
+      elementName: 'Vision',
+      value: 'x',
+    })
     expect(res.success).toBe(false)
     expect(res.errors![0].code).toBe('UNKNOWN_OPERATION')
     expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toBe(before)

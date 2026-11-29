@@ -19,9 +19,7 @@ describe('unitAddress builders (Task 1.1)', () => {
     expect(unitAddress.section('strategy', 'Vision--Mission')).toBe(
       'strategy@concept:vision--mission',
     )
-    expect(unitAddress.section('kNNowledge/X', 'Goals')).toBe(
-      'kNNowledge/X@concept:goals',
-    )
+    expect(unitAddress.section('kNNowledge/X', 'Goals')).toBe('kNNowledge/X@concept:goals')
   })
 
   it('builds element address', () => {
@@ -32,30 +30,22 @@ describe('unitAddress builders (Task 1.1)', () => {
   })
 
   it('builds own and concept-level value addresses', () => {
-    expect(unitAddress.value('strategy@vision', 'statement')).toBe(
-      'strategy@vision&statement',
+    expect(unitAddress.value('strategy@vision', 'statement')).toBe('strategy@vision&statement')
+    expect(unitAddress.value('strategy@concept:vision--mission', 'tags')).toBe(
+      'strategy@concept:vision--mission&tags',
     )
-    expect(
-      unitAddress.value('strategy@concept:vision--mission', 'tags'),
-    ).toBe('strategy@concept:vision--mission&tags')
   })
 
   it('builds matrix cell address with two subunits', () => {
-    expect(
-      unitAddress.cell('swot', 'swot-matrix', 'strength-1', 'opportunity-1'),
-    ).toBe('swot@swot-matrix&strength-1&opportunity-1')
+    expect(unitAddress.cell('swot', 'swot-matrix', 'strength-1', 'opportunity-1')).toBe(
+      'swot@swot-matrix&strength-1&opportunity-1',
+    )
   })
 
   it('builds blueprint definition addresses with specs/ prefix', () => {
-    expect(unitAddress.concept('business', 'Goal')).toBe(
-      'specs/business@concept:goal',
-    )
-    expect(unitAddress.field('business', 'Goal', 'owner')).toBe(
-      'specs/business@concept:goal&owner',
-    )
-    expect(unitAddress.matrix('business', 'swot-matrix')).toBe(
-      'specs/business@matrix:swot-matrix',
-    )
+    expect(unitAddress.concept('business', 'Goal')).toBe('specs/business@concept:goal')
+    expect(unitAddress.field('business', 'Goal', 'owner')).toBe('specs/business@concept:goal&owner')
+    expect(unitAddress.matrix('business', 'swot-matrix')).toBe('specs/business@matrix:swot-matrix')
   })
 
   it('rejects empty or invalid inputs', () => {
@@ -223,5 +213,3 @@ describe('unitHome derivation (Task 1.7)', () => {
     expect(unitHome('https://external.com')).toBeNull()
   })
 })
-
-

@@ -27,8 +27,11 @@ function makeResolver(root, extractHeadings) {
 }
 
 export default async function run() {
-  const s = createScenario('S01', 'Source ingestion & citation traceability', 
-    'An analyst imports a primary source, cites its sections from model elements, and relies on the workspace to prove every citation resolves.')
+  const s = createScenario(
+    'S01',
+    'Source ingestion & citation traceability',
+    'An analyst imports a primary source, cites its sections from model elements, and relies on the workspace to prove every citation resolves.',
+  )
 
   const {
     recursiveParse,
@@ -43,7 +46,11 @@ export default async function run() {
     const parsed = await recursiveParse(createNodeDirectoryHandle(WS))
     s.expect(
       'Workspace parses from the canonical entrypoint',
-      { entrypointPath: parsed.entrypointPath, nodes: Object.keys(parsed.nodes).length, issues: parsed.issues.length },
+      {
+        entrypointPath: parsed.entrypointPath,
+        nodes: Object.keys(parsed.nodes).length,
+        issues: parsed.issues.length,
+      },
       (v) => v.nodes > 0 && v.issues === 0,
       'domaiNN_NN.md resolves as entrypoint, models load, no parse issues',
     )
@@ -96,11 +103,16 @@ export default async function run() {
     // --- Now break it, the way a real user breaks it -------------------------
     const broken = structuredClone2(parsed)
     const target = Object.values(broken.nodes).find((n) => n.name === 'Demand Grows In Q4')
-    s.observe('Element carrying the citation', target ? { name: target.name, fields: target.fields } : 'NOT FOUND')
+    s.observe(
+      'Element carrying the citation',
+      target ? { name: target.name, fields: target.fields } : 'NOT FOUND',
+    )
 
     // Case A: the source file is renamed/deleted outside the app.
     const danglingDiags = validateWorkspaceSources(parsed, (refPath) =>
-      refPath.includes('market-report') ? { exists: false } : makeResolver(WS, extractHeadings)(refPath),
+      refPath.includes('market-report')
+        ? { exists: false }
+        : makeResolver(WS, extractHeadings)(refPath),
     )
     s.expect(
       'Deleting the source file outside the app is reported, not silently ignored',

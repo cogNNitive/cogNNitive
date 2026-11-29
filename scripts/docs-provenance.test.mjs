@@ -47,9 +47,7 @@ test('no user-facing doc teaches a removed provenance surface', () => {
 })
 
 test('the docs name the change-based capabilities', () => {
-  const corpus = [...walk(CONTENT)]
-    .map((file) => fs.readFileSync(file, 'utf8'))
-    .join('\n')
+  const corpus = [...walk(CONTENT)].map((file) => fs.readFileSync(file, 'utf8')).join('\n')
   for (const term of ['read_lineage', 'produce_artifact', 'evidence']) {
     assert.ok(corpus.includes(term), `docs must mention ${term}`)
   }

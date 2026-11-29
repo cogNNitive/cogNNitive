@@ -16,7 +16,9 @@ export function parseYaml(
   try {
     return yamlParse(sanitized) || {}
   } catch (err) {
-    onError?.(`Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`)
+    onError?.(
+      `Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`,
+    )
     return {}
   }
 }
@@ -31,7 +33,9 @@ type MutableFrontmatter = Record<string, unknown>
 /* ── narrowing helpers ─────────────────────────────────────────── */
 
 function asRecord(v: unknown): Record<string, unknown> | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined
+  return v && typeof v === 'object' && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : undefined
 }
 
 /** `String(v ?? '')` — matches the historical coercion used by every list block. */

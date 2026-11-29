@@ -49,7 +49,8 @@ const RULES = [
   },
   {
     pattern: /git\s+branch\s+-D/,
-    reason: 'git branch -D force-deletes a branch without a merge check. Use -d, or confirm with the user first.',
+    reason:
+      'git branch -D force-deletes a branch without a merge check. Use -d, or confirm with the user first.',
   },
   {
     pattern: /git\s+(checkout|restore)\s+(--\s+)?\.(?![A-Za-z0-9_.-])/,
@@ -57,42 +58,44 @@ const RULES = [
       'Reverting the whole tree discards your uncommitted work. ' +
       'Name the file: `git checkout HEAD -- <explicit/path>`.',
   },
-];
+]
 
-let raw = '';
-process.stdin.setEncoding('utf8');
+let raw = ''
+process.stdin.setEncoding('utf8')
 process.stdin.on('data', (chunk) => {
-  raw += chunk;
-});
+  raw += chunk
+})
 process.stdin.on('end', () => {
-  let command;
+  let command
   try {
-    command = JSON.parse(raw)?.tool_input?.command;
+    command = JSON.parse(raw)?.tool_input?.command
   } catch {
     // Fail loudly rather than silently: we cannot judge what we cannot read,
     // but a guardrail that disappears without a word is how this repo lost
     // 58 uncommitted changes once already.
-    process.stderr.write('block-dangerous-git: could not parse hook payload; command NOT checked.\n');
-    process.exit(0);
+    process.stderr.write(
+      'block-dangerous-git: could not parse hook payload; command NOT checked.\n',
+    )
+    process.exit(0)
   }
 
   if (typeof command !== 'string' || command.length === 0) {
-    process.exit(0);
+    process.exit(0)
   }
 
   // Judge each shell segment on its own, so a read-only escape in one segment
   // (`ls -n`, `stash list`) cannot excuse a destructive command in another.
-  const segments = command.split(/&&|\|\||[;|\n]/);
+  const segments = command.split(/&&|\|\||[;|\n]/)
   const blocks = ({ pattern, unless }) =>
-    segments.some((segment) => pattern.test(segment) && !(unless && unless.test(segment)));
+    segments.some((segment) => pattern.test(segment) && !(unless && unless.test(segment)))
 
   for (const rule of RULES) {
-    const { reason } = rule;
+    const { reason } = rule
     if (blocks(rule)) {
-      process.stderr.write(`BLOCKED: ${command}\n\n${reason}\n`);
-      process.exit(2);
+      process.stderr.write(`BLOCKED: ${command}\n\n${reason}\n`)
+      process.exit(2)
     }
   }
 
-  process.exit(0);
-});
+  process.exit(0)
+})

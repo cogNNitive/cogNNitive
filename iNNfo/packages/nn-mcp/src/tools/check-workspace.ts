@@ -35,7 +35,11 @@ import {
 import type { SpecCache } from '@cognnitive/nn-core'
 import { checkDomainProvenance } from './provenance-strict.js'
 import { listKnowledge } from './list-read.js'
-import { buildNodeDomainIndex, domainLayoutDiagnostics, type NodeDomainIndex } from './domain-index.js'
+import {
+  buildNodeDomainIndex,
+  domainLayoutDiagnostics,
+  type NodeDomainIndex,
+} from './domain-index.js'
 import { readDomainLineage, type DomainLineage } from './domain-lineage.js'
 import { deriveNameFromUrl } from './spec.js'
 import {
@@ -474,7 +478,12 @@ export async function checkWorkspace(
   }
   const base = await buildWorkspaceIntegrityReport(buildCheckWorkspacePorts(ctx))
   const index = await domainIndexOf(ctx)
-  const provenance = await provenanceWithArtifacts(rootDir, options.strict === true, index, domainLineageOf(ctx))
+  const provenance = await provenanceWithArtifacts(
+    rootDir,
+    options.strict === true,
+    index,
+    domainLineageOf(ctx),
+  )
   const layoutDiagnostics = (await domainLayoutDiagnostics(rootDir, { index })).diagnostics
   const report = {
     ...base,
@@ -498,9 +507,7 @@ export async function checkWorkspace(
     models: modelsCut ? included.slice(0, 25) : included,
     layout: {
       ok: report.layout.ok,
-      diagnostics: layoutCut
-        ? report.layout.diagnostics.slice(0, 25)
-        : report.layout.diagnostics,
+      diagnostics: layoutCut ? report.layout.diagnostics.slice(0, 25) : report.layout.diagnostics,
     },
     aggregate: summarizeWorkspaceIntegrity(report.models),
     ...(modelsCut || layoutCut ? { truncated: true } : {}),
@@ -509,4 +516,3 @@ export async function checkWorkspace(
 }
 
 export const checkDomain = checkWorkspace
-

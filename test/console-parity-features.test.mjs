@@ -49,10 +49,16 @@ describe('SankeyFlow (KU modal Connections)', () => {
     const document = dom()
     const modal = UI.EditModal({
       title: 'Ecto-1',
-      connections: { center: 'Ecto-1', incoming: [{ label: 'HQ', field: 'parked-at' }], outgoing: [] },
+      connections: {
+        center: 'Ecto-1',
+        incoming: [{ label: 'HQ', field: 'parked-at' }],
+        outgoing: [],
+      },
     })
     document.body.appendChild(modal)
-    const tab = [...modal.querySelectorAll('.nn-modal-tab-btn')].find((b) => b.textContent === 'Connections')
+    const tab = [...modal.querySelectorAll('.nn-modal-tab-btn')].find(
+      (b) => b.textContent === 'Connections',
+    )
     assert.ok(tab, 'Connections tab button exists')
     assert.ok(modal.querySelector('.nn-sankey'), 'flow mounted in the modal')
     tab.dispatchEvent(new document.defaultView.Event('click', { bubbles: true }))
@@ -100,7 +106,13 @@ describe('Concept guidance sidebar', () => {
   const MODEL = {
     meta: { title: 'Fleet Model', modelId: 'fleet', modelVersion: 'V_1-0-0' },
     elements: [
-      { id: 'a', concept: 'Fleet', name: 'Ecto-1', fields: { role: 'Interceptor' }, hash: '0'.repeat(16) },
+      {
+        id: 'a',
+        concept: 'Fleet',
+        name: 'Ecto-1',
+        fields: { role: 'Interceptor' },
+        hash: '0'.repeat(16),
+      },
       { id: 'b', concept: 'Ghost', name: 'Slimer', fields: {}, hash: '1'.repeat(16) },
     ],
     matrices: [{ name: 'Duty', source: 'Fleet', target: 'Ghost', rows: [], cols: [], cells: {} }],
@@ -175,7 +187,10 @@ describe('Media lightbox', () => {
     const dialog = document.getElementById('nn-media-dialog')
     assert.ok(dialog, 'media dialog created')
     assert.equal(dialog.querySelector('.nn-media-image').getAttribute('src'), './a.png')
-    assert.ok(dialog.querySelectorAll('.nn-media-nav').length >= 2 || dialog.querySelector('.nn-media-count'))
+    assert.ok(
+      dialog.querySelectorAll('.nn-media-nav').length >= 2 ||
+        dialog.querySelector('.nn-media-count'),
+    )
     assert.equal(dialog.querySelector('.nn-media-count').textContent, '1 / 2')
   })
 

@@ -19,8 +19,11 @@ const SAMPLES = join(ROOT, 'test', '_samples_nn', 'kNNowledge')
 
 export default async function run() {
   const { parseKnowledge, serializeKnowledge } = await loadCore()
-  const s = createScenario('S03', 'Save/load fidelity of shipped models',
-    'A user opens a shipped sample, changes nothing meaningful, saves — and expects a clean git diff.')
+  const s = createScenario(
+    'S03',
+    'Save/load fidelity of shipped models',
+    'A user opens a shipped sample, changes nothing meaningful, saves — and expects a clean git diff.',
+  )
 
   try {
     const files = (await readdir(SAMPLES)).filter((f) => f.endsWith('.md')).sort()
@@ -41,14 +44,20 @@ export default async function run() {
 
     s.expect(
       'A no-op save leaves every shipped model byte-identical',
-      results.map((r) => ({ file: r.file, identical: r.identical, lines: `${r.linesBefore}->${r.linesAfter}` })),
+      results.map((r) => ({
+        file: r.file,
+        identical: r.identical,
+        lines: `${r.linesBefore}->${r.linesAfter}`,
+      })),
       (rs) => rs.every((r) => r.identical),
       'parse -> serialize is the identity on canonical, spec-conformant files',
     )
 
     s.expect(
       'Matrix axis labels survive a save',
-      results.filter((r) => r.matrixAxesLost > 0).map((r) => ({ file: r.file, axesLost: r.matrixAxesLost })),
+      results
+        .filter((r) => r.matrixAxesLost > 0)
+        .map((r) => ({ file: r.file, axesLost: r.matrixAxesLost })),
       (lost) => lost.length === 0,
       'a header reading `| Metrics \ Variables |` must not become `| Row \ Col |`',
     )
@@ -62,7 +71,9 @@ export default async function run() {
 
     s.expect(
       'Bracketed list values survive a save',
-      results.filter((r) => r.bracketListsUnwrapped > 0).map((r) => ({ file: r.file, unwrapped: r.bracketListsUnwrapped })),
+      results
+        .filter((r) => r.bracketListsUnwrapped > 0)
+        .map((r) => ({ file: r.file, unwrapped: r.bracketListsUnwrapped })),
       (lost) => lost.length === 0,
       '`tags:: [a, b]` must not silently become `tags:: a, b`',
     )
@@ -111,11 +122,20 @@ function countAxisLabelLoss(before, after) {
 }
 
 function sectionOrder(text) {
-  return text.split(/\r?\n/).filter((l) => /^# NN /.test(l)).map((l) => l.trim())
+  return text
+    .split(/\r?\n/)
+    .filter((l) => /^# NN /.test(l))
+    .map((l) => l.trim())
 }
 
 function countBracketLoss(before, after) {
-  const bracket = (t) => new Set(t.split(/\r?\n/).filter((l) => /^\s*\w[\w-]*::\s*\[/.test(l)).map((l) => l.trim()))
+  const bracket = (t) =>
+    new Set(
+      t
+        .split(/\r?\n/)
+        .filter((l) => /^\s*\w[\w-]*::\s*\[/.test(l))
+        .map((l) => l.trim()),
+    )
   const b = bracket(before)
   const a = bracket(after)
   let lost = 0

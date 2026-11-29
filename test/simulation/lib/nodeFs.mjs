@@ -9,7 +9,14 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
-const DEFAULT_IGNORE = new Set(['node_modules', '.git', 'dist', '.spec-cache', 'backups', 'archive'])
+const DEFAULT_IGNORE = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  '.spec-cache',
+  'backups',
+  'archive',
+])
 
 function createFileHandle(filePath, name) {
   return {
@@ -36,7 +43,12 @@ export function createNodeDirectoryHandle(dirPath, ignore = DEFAULT_IGNORE) {
       for (const d of dirents) {
         if (ignore.has(d.name)) continue
         const full = join(dirPath, d.name)
-        yield [d.name, d.isDirectory() ? createNodeDirectoryHandle(full, ignore) : createFileHandle(full, d.name)]
+        yield [
+          d.name,
+          d.isDirectory()
+            ? createNodeDirectoryHandle(full, ignore)
+            : createFileHandle(full, d.name),
+        ]
       }
     },
     async getDirectoryHandle(name) {

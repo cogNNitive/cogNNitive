@@ -87,7 +87,11 @@ test('the agent prompt never signs a changeset with the placeholder reviewer', (
   const prompt = nnConsole.composeAgentPrompt(state)
   assert.doesNotMatch(prompt, /^reviewer: "reviewer"$/m)
   assert.doesNotMatch(prompt, /^author: "reviewer"$/m)
-  assert.doesNotMatch(prompt, /^op:: review_gate$/m, 'no changeset is embedded without a reviewer name')
+  assert.doesNotMatch(
+    prompt,
+    /^op:: review_gate$/m,
+    'no changeset is embedded without a reviewer name',
+  )
   assert.match(prompt, /reviewer name/i, 'the prompt says a reviewer name is needed')
 })
 

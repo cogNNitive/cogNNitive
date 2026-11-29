@@ -96,7 +96,11 @@ function twoModels(
   targetOpts: { parentSpec?: { name: string; url?: string } } = {},
 ): { result: RecursiveParseResult; index: WorkspaceIndex } {
   const referrerSchema = makeSchema([
-    { name: 'Founder', type: 'text', fields: [{ name: 'fundadores', type: 'reference', ...fieldDef }] },
+    {
+      name: 'Founder',
+      type: 'text',
+      fields: [{ name: 'fundadores', type: 'reference', ...fieldDef }],
+    },
   ])
   const target = makeRoot({
     id: 'target',
@@ -106,8 +110,20 @@ function twoModels(
     childIds: ['jane', 'john'],
     ...targetOpts,
   })
-  const jane = makeElement({ id: 'jane', name: 'Jane Doe', parentId: 'target', parentPath: 'acme_org_NN.md', elementType: 'Person' })
-  const john = makeElement({ id: 'john', name: 'John Smith', parentId: 'target', parentPath: 'acme_org_NN.md', elementType: 'Person' })
+  const jane = makeElement({
+    id: 'jane',
+    name: 'Jane Doe',
+    parentId: 'target',
+    parentPath: 'acme_org_NN.md',
+    elementType: 'Person',
+  })
+  const john = makeElement({
+    id: 'john',
+    name: 'John Smith',
+    parentId: 'target',
+    parentPath: 'acme_org_NN.md',
+    elementType: 'Person',
+  })
   const referrer = makeRoot({
     id: 'referrer',
     path: 'referrer_NN.md',
@@ -139,7 +155,9 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
     expect(diagnostics[0]).toMatchObject({ severity: 'error', code: 'REF_MODEL_NOT_FOUND' })
     expect(diagnostics[0].message).toContain('ghost@jane-doe')
     expect(diagnostics[0].message).toContain('referrer_NN.md')
-    expect(diagnostics[0].path).toBe('referrer_NN.md#elements.Founder.Some Founder.fields.fundadores')
+    expect(diagnostics[0].path).toBe(
+      'referrer_NN.md#elements.Founder.Some Founder.fields.fundadores',
+    )
   })
 
   it('a dangling element in an existing model is REF_ELEMENT_NOT_FOUND', () => {
@@ -151,7 +169,9 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
 
   it('a bare slug resolves neither as a model nor as an element', () => {
     const { result, index } = twoModels('jane-doe')
-    expect(validateWorkspaceReferences(result, index).map((d) => d.code)).toEqual(['REF_MODEL_NOT_FOUND'])
+    expect(validateWorkspaceReferences(result, index).map((d) => d.code)).toEqual([
+      'REF_MODEL_NOT_FOUND',
+    ])
   })
 
   it('a stale address after a move names the old id', () => {
@@ -163,7 +183,8 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
 
   it('a stale address names the recorded successor of a moved instance (A-11)', () => {
     const { result, index } = twoModels('innteresante/intro@00-gancho')
-    const successor = (id: string) => (id === 'innteresante/intro' ? 'villabotijos-today/intro' : undefined)
+    const successor = (id: string) =>
+      id === 'innteresante/intro' ? 'villabotijos-today/intro' : undefined
 
     const [d] = validateWorkspaceReferences(result, index, undefined, successor)
     expect(d.code).toBe('REF_MODEL_NOT_FOUND')
@@ -171,7 +192,9 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
     expect(d.message).toContain('villabotijos-today/intro')
 
     // Without a recorded move there is no successor to name.
-    expect(validateWorkspaceReferences(result, index)[0].message).not.toContain('recorded successor')
+    expect(validateWorkspaceReferences(result, index)[0].message).not.toContain(
+      'recorded successor',
+    )
   })
 
   it('an address to a removed model names the changeset that recorded the removal', () => {
@@ -202,7 +225,9 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
 
   it('a bare wikilink in a typed field is a removed form too', () => {
     const { result, index } = twoModels('[[Jane Doe]]')
-    expect(validateWorkspaceReferences(result, index).map((d) => d.code)).toEqual(['ADDRESS_MALFORMED'])
+    expect(validateWorkspaceReferences(result, index).map((d) => d.code)).toEqual([
+      'ADDRESS_MALFORMED',
+    ])
   })
 
   it('an absolute self-reference is ADDRESS_NOT_CANONICAL', () => {
@@ -220,24 +245,46 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
   it('a target_concepts mismatch warns, and does not error', () => {
     const { result, index } = twoModels('acme_org@jane-doe', { target_concepts: ['Company'] })
     const diagnostics = validateWorkspaceReferences(result, index)
-    expect(diagnostics.map((d) => [d.severity, d.code])).toEqual([['warning', 'REF_CONCEPT_MISMATCH']])
+    expect(diagnostics.map((d) => [d.severity, d.code])).toEqual([
+      ['warning', 'REF_CONCEPT_MISMATCH'],
+    ])
   })
 
   it('a target_blueprint mismatch warns, and a match is silent', () => {
-    const mismatch = twoModels('acme_org@jane-doe', { target_blueprint: 'projects' }, { parentSpec: { name: 'business_V_0-1-0' } })
+    const mismatch = twoModels(
+      'acme_org@jane-doe',
+      { target_blueprint: 'projects' },
+      { parentSpec: { name: 'business_V_0-1-0' } },
+    )
     expect(
       validateWorkspaceReferences(mismatch.result, mismatch.index).map((d) => [d.severity, d.code]),
     ).toEqual([['warning', 'REF_BLUEPRINT_MISMATCH']])
 
-    const match = twoModels('acme_org@jane-doe', { target_blueprint: 'business_V_0-1-0' }, { parentSpec: { name: 'business_V_0-1-0' } })
+    const match = twoModels(
+      'acme_org@jane-doe',
+      { target_blueprint: 'business_V_0-1-0' },
+      { parentSpec: { name: 'business_V_0-1-0' } },
+    )
     expect(validateWorkspaceReferences(match.result, match.index)).toEqual([])
   })
 
   it('an address inside prose, an untyped field or a node without schema is never scanned', () => {
     const referrerSchema = makeSchema([
-      { name: 'Founder', type: 'text', fields: [{ name: 'fundadores', type: 'reference' }, { name: 'note', type: 'string' }] },
+      {
+        name: 'Founder',
+        type: 'text',
+        fields: [
+          { name: 'fundadores', type: 'reference' },
+          { name: 'note', type: 'string' },
+        ],
+      },
     ])
-    const referrer = makeRoot({ id: 'r', path: 'r_NN.md', templateSchema: referrerSchema, childIds: ['f'] })
+    const referrer = makeRoot({
+      id: 'r',
+      path: 'r_NN.md',
+      templateSchema: referrerSchema,
+      childIds: ['f'],
+    })
     const founder = makeElement({
       id: 'f',
       name: 'F',
@@ -256,14 +303,40 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
   })
 
   it('equal titles are legal: no duplicate-title issue, both models stay addressable', () => {
-    const a = makeRoot({ id: 'a', path: 'org_one_NN.md', title: 'Acme Org', templateSchema: PERSON, childIds: ['ea'] })
-    const ea = makeElement({ id: 'ea', name: 'Ann', parentId: 'a', parentPath: 'org_one_NN.md', elementType: 'Person' })
-    const b = makeRoot({ id: 'b', path: 'org_two_NN.md', title: 'Acme Org', templateSchema: PERSON, childIds: ['eb'] })
-    const eb = makeElement({ id: 'eb', name: 'Bob', parentId: 'b', parentPath: 'org_two_NN.md', elementType: 'Person' })
+    const a = makeRoot({
+      id: 'a',
+      path: 'org_one_NN.md',
+      title: 'Acme Org',
+      templateSchema: PERSON,
+      childIds: ['ea'],
+    })
+    const ea = makeElement({
+      id: 'ea',
+      name: 'Ann',
+      parentId: 'a',
+      parentPath: 'org_one_NN.md',
+      elementType: 'Person',
+    })
+    const b = makeRoot({
+      id: 'b',
+      path: 'org_two_NN.md',
+      title: 'Acme Org',
+      templateSchema: PERSON,
+      childIds: ['eb'],
+    })
+    const eb = makeElement({
+      id: 'eb',
+      name: 'Bob',
+      parentId: 'b',
+      parentPath: 'org_two_NN.md',
+      elementType: 'Person',
+    })
     const referrer = makeRoot({
       id: 'r',
       path: 'r_NN.md',
-      templateSchema: makeSchema([{ name: 'Founder', type: 'text', fields: [{ name: 'fundadores', type: 'reference' }] }]),
+      templateSchema: makeSchema([
+        { name: 'Founder', type: 'text', fields: [{ name: 'fundadores', type: 'reference' }] },
+      ]),
       childIds: ['f'],
     })
     const f = makeElement({

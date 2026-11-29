@@ -7564,7 +7564,9 @@ function parseYaml(yamlStr, onError) {
   try {
     return (0, import_yaml.parse)(sanitized) || {};
   } catch (err) {
-    onError?.(`Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`);
+    onError?.(
+      `Frontmatter YAML failed to parse: ${err instanceof Error ? err.message : String(err)}`
+    );
     return {};
   }
 }
@@ -8226,8 +8228,10 @@ function invalid(template, why) {
 }
 function parsePlacement(template, opts) {
   if (template.trim() === "") return invalid(template, "the template is empty");
-  if (template.includes("\\")) return invalid(template, 'use POSIX separators ("/"), not backslashes');
-  if (template.startsWith("/")) return invalid(template, "the path must be relative to the domaiNN root");
+  if (template.includes("\\"))
+    return invalid(template, 'use POSIX separators ("/"), not backslashes');
+  if (template.startsWith("/"))
+    return invalid(template, "the path must be relative to the domaiNN root");
   if (!template.endsWith("/")) return invalid(template, 'the template must end with "/"');
   const parts = template.slice(0, -1).split("/");
   const segments = [];
@@ -8236,7 +8240,11 @@ function parsePlacement(template, opts) {
     const part = parts[i];
     if (part === "") return invalid(template, "it contains an empty segment");
     if (part === "..") return invalid(template, 'a ".." segment is not allowed');
-    if (part.startsWith(".")) return invalid(template, `segment "${part}" starts with "." (a "."-prefixed segment is not allowed)`);
+    if (part.startsWith("."))
+      return invalid(
+        template,
+        `segment "${part}" starts with "." (a "."-prefixed segment is not allowed)`
+      );
     if (part === SLUG_TOKEN) {
       slugCount2++;
       segments.push({ kind: "slug" });
@@ -8244,26 +8252,32 @@ function parsePlacement(template, opts) {
     }
     if (part === CONTAINER_TOKEN) {
       if (i !== 0) return invalid(template, "{container} is allowed only as the first segment");
-      if (!opts.hasContainer) return invalid(template, "{container} requires the concept to declare container::");
+      if (!opts.hasContainer)
+        return invalid(template, "{container} requires the concept to declare container::");
       segments.push({ kind: "container" });
       continue;
     }
     if (part.includes("{") || part.includes("}")) {
-      return invalid(template, `unknown token "${part}"; the only tokens are {slug} and {container}`);
+      return invalid(
+        template,
+        `unknown token "${part}"; the only tokens are {slug} and {container}`
+      );
     }
     const folded = part.toLowerCase();
     if (folded === "knowledge") {
       return invalid(template, 'the literal "kNNowledge" is reserved for compact models');
     }
     if (RESERVED_LITERALS.has(part)) return invalid(template, `the literal "${part}" is reserved`);
-    if (i === 0 && part === "sources") return invalid(template, 'the literal "sources" is reserved at the domaiNN root');
+    if (i === 0 && part === "sources")
+      return invalid(template, 'the literal "sources" is reserved at the domaiNN root');
     if (!LITERAL_RE.test(part)) {
       return invalid(template, `literal "${part}" must be kebab-case ([a-z0-9]+(-[a-z0-9]+)*)`);
     }
     segments.push({ kind: "literal", value: part });
   }
   if (slugCount2 === 0) return invalid(template, "it must contain exactly one {slug} (found none)");
-  if (slugCount2 > 1) return invalid(template, `it must contain exactly one {slug} (found ${slugCount2})`);
+  if (slugCount2 > 1)
+    return invalid(template, `it must contain exactly one {slug} (found ${slugCount2})`);
   return { ok: true, segments, slugIndex: segments.findIndex((s) => s.kind === "slug") };
 }
 function nonEmpty(v) {
@@ -8330,7 +8344,9 @@ function validateStorage(concepts) {
       );
       continue;
     }
-    const result = parsePlacement(storage.placement, { hasContainer: storage.container !== void 0 });
+    const result = parsePlacement(storage.placement, {
+      hasContainer: storage.container !== void 0
+    });
     if (!result.ok) {
       report("PLACEMENT_INVALID", name, "placement", `${result.message}; fix the template`);
       continue;
@@ -8501,7 +8517,15 @@ function resolveOverride(key, order, cutAt, consulted, options) {
     strategy: "override",
     present: true,
     value: winnerNode.values[key],
-    explain: { v: 1, key, strategy: "override", consulted, cutAt, winner: supplierOf(winnerNode), overridden }
+    explain: {
+      v: 1,
+      key,
+      strategy: "override",
+      consulted,
+      cutAt,
+      winner: supplierOf(winnerNode),
+      overridden
+    }
   };
 }
 function toStringList(raw) {
@@ -8544,7 +8568,15 @@ function resolveRestrict(key, order, cutAt, consulted, options) {
     strategy: "restrict",
     present: true,
     value: allowed,
-    explain: { v: 1, key, strategy: "restrict", consulted, cutAt, winner: supplierOf(winnerNode), overridden }
+    explain: {
+      v: 1,
+      key,
+      strategy: "restrict",
+      consulted,
+      cutAt,
+      winner: supplierOf(winnerNode),
+      overridden
+    }
   };
 }
 function resolveUnion(key, order, cutAt, consulted, options) {
@@ -8573,7 +8605,17 @@ function resolveUnion(key, order, cutAt, consulted, options) {
     strategy: "union",
     present,
     value: kept.map((c) => ({ name: c.name, value: c.value })),
-    explain: { v: 1, key, strategy: "union", consulted, cutAt, winner: null, overridden: [], entries, skipped }
+    explain: {
+      v: 1,
+      key,
+      strategy: "union",
+      consulted,
+      cutAt,
+      winner: null,
+      overridden: [],
+      entries,
+      skipped
+    }
   };
 }
 function resolveNone(key, floor, nodes, cutAt, options) {
@@ -8621,7 +8663,8 @@ function parseWritePolicy(raw) {
 }
 function readWritePolicy(fields) {
   const raw = fields[WRITE_POLICY_KEY];
-  if (raw === void 0 || raw === null || typeof raw === "string" && raw.trim() === "") return void 0;
+  if (raw === void 0 || raw === null || typeof raw === "string" && raw.trim() === "")
+    return void 0;
   const policy = parseWritePolicy(raw);
   return policy ? { policy } : { unknown: String(raw).trim() };
 }
@@ -9893,15 +9936,18 @@ function parseAddress(input) {
   if (raw.startsWith("[[") || raw.endsWith("]]")) {
     return raw.includes("::") ? removedForm(raw, "title-qualified reference", "[[Title :: Name]]") : removedForm(raw, "wikilink reference", "[[Name]]");
   }
-  if (raw.includes(" :: ")) return removedForm(raw, "title-qualified reference", "[[Title :: Name]]");
+  if (raw.includes(" :: "))
+    return removedForm(raw, "title-qualified reference", "[[Title :: Name]]");
   if (URL_RE.test(raw) || raw.startsWith("/") || raw.startsWith("\\") || WINDOWS_ABSOLUTE_RE.test(raw)) {
     return malformed(raw, "a model address (URLs and absolute paths are not addresses)");
   }
-  if (LINE_ANCHOR_RE.test(raw)) return malformed(raw, "a model address (line anchors are not addresses)");
+  if (LINE_ANCHOR_RE.test(raw))
+    return malformed(raw, "a model address (line anchors are not addresses)");
   const at = raw.indexOf("@");
   const modelPart = at === -1 ? raw : raw.slice(0, at);
   const rest = at === -1 ? null : raw.slice(at + 1);
-  if (modelPart.includes("\\")) return malformed(modelPart, "a model id (path separators are not allowed)");
+  if (modelPart.includes("\\"))
+    return malformed(modelPart, "a model id (path separators are not allowed)");
   if (modelPart.split("/").includes("..")) return malformed("..", "a model-id segment");
   if (SOURCE_EXTENSION_RE.test(modelPart)) return parseSourceClass(modelPart, raw);
   if (modelPart === RESERVED_HEAD) {
@@ -9943,7 +9989,10 @@ function formatUnit(unit) {
     case "cell":
       return [unit.matrix, unit.row, unit.col].map((s) => check(s, SLUG_RE, "a lowercase slug")).join("&");
     case "concept":
-      return withField(`${CONCEPT_PREFIX}${check(unit.concept, CONCEPT_RE, "a concept name")}`, unit.field);
+      return withField(
+        `${CONCEPT_PREFIX}${check(unit.concept, CONCEPT_RE, "a concept name")}`,
+        unit.field
+      );
     case "matrix":
       return `${MATRIX_PREFIX}${check(unit.matrix, SLUG_RE, "a lowercase slug")}`;
   }
@@ -10156,9 +10205,14 @@ function classifyModel(input, rules) {
   }
   const held = [...byRule.values()];
   if (held.length === 0) return { kind: "compact" };
-  if (held.length > 1) return { kind: "compact", problem: { type: "mixed", concepts: held.map((h) => h.rule.concept) } };
+  if (held.length > 1)
+    return {
+      kind: "compact",
+      problem: { type: "mixed", concepts: held.map((h) => h.rule.concept) }
+    };
   const { rule, slugs } = held[0];
-  if (slugs.length > 1) return { kind: "compact", problem: { type: "registry", concept: rule.concept, slugs, rule } };
+  if (slugs.length > 1)
+    return { kind: "compact", problem: { type: "registry", concept: rule.concept, slugs, rule } };
   const dirs = directoriesOf(input.path);
   const matched = matchFolder(dirs, rule);
   const blueprint = blueprintNameOf(parentSpecOf(input.frontmatter).name ?? "");
@@ -10392,7 +10446,8 @@ function pinOf(m) {
   const token = versionTokenOf(name);
   if (!token) return { blueprint, key, version: "unpinned", incomparable: "unpinned" };
   const classifiable = !url?.trim() || parsePinnedUrl(url) !== null || parseUnversionedBlueprintName(url) !== null;
-  if (!classifiable) return { blueprint, key, version: "unclassifiable-url", incomparable: "unclassifiable-url" };
+  if (!classifiable)
+    return { blueprint, key, version: "unclassifiable-url", incomparable: "unclassifiable-url" };
   return { blueprint, key, version: token.toUpperCase() };
 }
 function versionSkew(models) {
@@ -10401,14 +10456,20 @@ function versionSkew(models) {
     const pin = pinOf(m);
     if (!pin) continue;
     const group = groups.get(pin.key) ?? { blueprint: pin.blueprint, members: [] };
-    group.members.push({ path: m.path, version: pin.version, incomparable: pin.incomparable, concepts: m.concepts ?? [] });
+    group.members.push({
+      path: m.path,
+      version: pin.version,
+      incomparable: pin.incomparable,
+      concepts: m.concepts ?? []
+    });
     groups.set(pin.key, group);
   }
   const findings = [];
   for (const [key, { blueprint, members }] of [...groups].sort(([a], [b]) => byText(a, b))) {
     void key;
     const byVersion = /* @__PURE__ */ new Map();
-    for (const { version, path: path3 } of members) byVersion.set(version, [...byVersion.get(version) ?? [], path3]);
+    for (const { version, path: path3 } of members)
+      byVersion.set(version, [...byVersion.get(version) ?? [], path3]);
     if (byVersion.size < 2) continue;
     const versions = [...byVersion].map(([version, paths]) => ({ version, count: paths.length, paths: [...paths].sort(byText) })).sort((a, b) => b.count - a.count || byText(a.version, b.version));
     const concepts = [...new Set(members.flatMap((m) => m.concepts))].sort(byText);
@@ -10971,7 +11032,10 @@ function resolveUnitPathResult(rawPath) {
   if (removed) return { ok: false, error: removed };
   return {
     ok: true,
-    value: { filePath: forward, kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source" }
+    value: {
+      filePath: forward,
+      kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source"
+    }
   };
 }
 function resolveUnitPath(rawPath) {
@@ -11009,7 +11073,12 @@ function parseModelUnitRef(raw) {
         subunits: unit.field === void 0 ? [] : [unit.field]
       };
     case "body":
-      return { ...base, slug: unit.slug, unit: { kind: "element", slug: unit.slug }, subunits: ["#body"] };
+      return {
+        ...base,
+        slug: unit.slug,
+        unit: { kind: "element", slug: unit.slug },
+        subunits: ["#body"]
+      };
     case "cell":
       return {
         ...base,
@@ -11018,7 +11087,12 @@ function parseModelUnitRef(raw) {
         subunits: [unit.row, unit.col]
       };
     case "matrix":
-      return { ...base, slug: unit.matrix, unit: { kind: "matrix", matrixSlug: unit.matrix }, subunits: [] };
+      return {
+        ...base,
+        slug: unit.matrix,
+        unit: { kind: "matrix", matrixSlug: unit.matrix },
+        subunits: []
+      };
     case "concept": {
       const slug = slugifyHeading(unit.concept);
       return {
@@ -11063,7 +11137,8 @@ function parseKnowledgeUnitRef(input) {
   if (!SOURCE_FILE_RE.test(clean.slice(0, at))) return parseModelUnitRef(clean);
   const resolved = resolveUnitPath(clean.slice(0, at));
   if (!resolved) return null;
-  if (/\.json$/i.test(resolved.filePath)) return parsePointerRef(resolved, clean.slice(at + 1), clean);
+  if (/\.json$/i.test(resolved.filePath))
+    return parsePointerRef(resolved, clean.slice(at + 1), clean);
   const rawSegments = clean.slice(at + 1).split("&");
   if (rawSegments.some((s) => s.trim() === "")) return null;
   const decoded = [];
@@ -12142,7 +12217,10 @@ function foldChanges(changes) {
           if (key !== oldPrefix && !key.startsWith(`${oldPrefix}&`)) continue;
           const unit = units.get(key);
           units.delete(key);
-          units.set(`${newPrefix}${key.slice(oldPrefix.length)}`, { ...unit, key: `${newPrefix}${key.slice(oldPrefix.length)}` });
+          units.set(`${newPrefix}${key.slice(oldPrefix.length)}`, {
+            ...unit,
+            key: `${newPrefix}${key.slice(oldPrefix.length)}`
+          });
         }
         addRelink(model, oldName, newName, order);
         return;
@@ -12682,7 +12760,11 @@ async function guardInputs(root, inputs) {
     const raw = await readOrNull(resolveInside(root, input));
     const actual = raw === null ? "(missing)" : sha256Hex(raw);
     if (recorded !== actual) {
-      throw new WriteOnceError("HASH_MISMATCH", toPosix(input), "raw bytes differ from the sidecar sha256; cognitivize it again");
+      throw new WriteOnceError(
+        "HASH_MISMATCH",
+        toPosix(input),
+        "raw bytes differ from the sidecar sha256; cognitivize it again"
+      );
     }
   }
 }
@@ -12709,7 +12791,11 @@ function budgetOrThrow(root, rel, platform) {
   const abs = resolveInside(root, rel);
   const budget = checkPathBudget(abs, platform);
   if (!budget.ok) {
-    throw new WriteOnceError("PATH_TOO_LONG", toPosix(rel), `${budget.length} characters exceeds the ${budget.limit} limit`);
+    throw new WriteOnceError(
+      "PATH_TOO_LONG",
+      toPosix(rel),
+      `${budget.length} characters exceeds the ${budget.limit} limit`
+    );
   }
 }
 async function writeOnce(root, t, bytes, o = {}) {
@@ -13265,7 +13351,10 @@ function readValuesDoc(path3) {
   for (const [, elements] of parsed.elements.entries()) {
     const first = elements[0];
     if (first) {
-      return { values: Object.fromEntries(Object.entries(first.fields).map(([k, v]) => [k, asJson(v)])), fills };
+      return {
+        values: Object.fromEntries(Object.entries(first.fields).map(([k, v]) => [k, asJson(v)])),
+        fills
+      };
     }
   }
   return { values: {}, fills };
@@ -13276,7 +13365,12 @@ function nodeOf(base, path3, shown) {
   try {
     read = readValuesDoc(path3);
   } catch (error) {
-    return { ok: false, code: "UNREADABLE_DOCUMENT", path: shown, detail: error instanceof Error ? error.message : String(error) };
+    return {
+      ok: false,
+      code: "UNREADABLE_DOCUMENT",
+      path: shown,
+      detail: error instanceof Error ? error.message : String(error)
+    };
   }
   return read.fills ? { ...base, values: read.values, fills: read.fills } : { ...base, values: read.values };
 }
@@ -13295,7 +13389,12 @@ function loadChain(chain, opts = {}) {
   const { floorDoc } = opts;
   if (!floorDoc) return { ok: true, loaded: { floor: null, nodes } };
   const floor = nodeOf(
-    { id: `bluepriNNt:${floorDoc.label}`, kind: "floor", doc: (0, import_node_path6.basename)(floorDoc.path), isolate: false },
+    {
+      id: `bluepriNNt:${floorDoc.label}`,
+      kind: "floor",
+      doc: (0, import_node_path6.basename)(floorDoc.path),
+      isolate: false
+    },
     floorDoc.path,
     (0, import_node_path6.basename)(floorDoc.path)
   );
@@ -13322,7 +13421,8 @@ function slotOf(raw) {
 function forkOf(raw) {
   if (!isPlainObject2(raw)) return null;
   const { procedure, scope, version } = raw;
-  if (typeof procedure !== "string" || typeof scope !== "string" || typeof version !== "string") return null;
+  if (typeof procedure !== "string" || typeof scope !== "string" || typeof version !== "string")
+    return null;
   return { procedure, scope, version };
 }
 function checkSlotSteps(slots, text2, id, scope, docPath, diagnostics) {
@@ -13369,12 +13469,19 @@ function readProcedureDoc(path3, name, scope, docPath, diagnostics) {
   const declared = frontmatter["slots"];
   if (declared !== void 0) {
     if (!Array.isArray(declared)) {
-      invalid2("INVALID_SLOT_DECL", `"slots" of procedure "${id}" in ${docPath} must be a list of { name, kind, required }.`);
+      invalid2(
+        "INVALID_SLOT_DECL",
+        `"slots" of procedure "${id}" in ${docPath} must be a list of { name, kind, required }.`
+      );
     } else {
       for (const raw of declared) {
         const slot = slotOf(raw);
         if (slot) slots.push(slot);
-        else invalid2("INVALID_SLOT_DECL", `Procedure "${id}" in ${docPath} declares a slot that is not { name, kind: value | procedure, required }: ${JSON.stringify(raw)}.`);
+        else
+          invalid2(
+            "INVALID_SLOT_DECL",
+            `Procedure "${id}" in ${docPath} declares a slot that is not { name, kind: value | procedure, required }: ${JSON.stringify(raw)}.`
+          );
       }
     }
   }
@@ -13389,7 +13496,11 @@ function readProcedureDoc(path3, name, scope, docPath, diagnostics) {
   if (frontmatter["fork_of"] !== void 0) {
     const fork = forkOf(frontmatter["fork_of"]);
     if (fork) def.forkOf = fork;
-    else invalid2("INVALID_FORK_RECORD", `"fork_of" of procedure "${id}" in ${docPath} must be { procedure, scope, version }: ${JSON.stringify(frontmatter["fork_of"])}.`);
+    else
+      invalid2(
+        "INVALID_FORK_RECORD",
+        `"fork_of" of procedure "${id}" in ${docPath} must be { procedure, scope, version }: ${JSON.stringify(frontmatter["fork_of"])}.`
+      );
   }
   return def;
 }
@@ -13401,7 +13512,9 @@ function loadDirProcedures(dir, scope, docPrefix) {
   } catch {
     names = [];
   }
-  const procedures = names.map((name) => readProcedureDoc((0, import_node_path7.join)(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics)).filter((def) => def !== null);
+  const procedures = names.map(
+    (name) => readProcedureDoc((0, import_node_path7.join)(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics)
+  ).filter((def) => def !== null);
   return { procedures, diagnostics };
 }
 
@@ -13453,7 +13566,12 @@ function resolveProcedures(loaded, opts = {}) {
   }
   const procedures = [...groups.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([id, defs]) => {
     const [def, ...losers] = defs;
-    const shadowed = losers.map((l) => ({ scope: l.scope, doc: l.doc, version: l.version, by: def.scope }));
+    const shadowed = losers.map((l) => ({
+      scope: l.scope,
+      doc: l.doc,
+      version: l.version,
+      by: def.scope
+    }));
     checkShadow(def, shadowed, modelDefs.has(def), diagnostics);
     const bindings = bindSlots(def, fillSources, visible, loaded.floor, selectedIds, diagnostics);
     return { def, bindings, shadowed };
@@ -13503,7 +13621,11 @@ function acceptFills(def, fillSources, selectedIds, diagnostics) {
     for (const [slotName, filler] of Object.entries(source.fills?.[def.id] ?? {})) {
       const slot = def.slots.find((s) => s.name === slotName);
       if (!slot) {
-        report("UNKNOWN_SLOT", source.id, `Scope "${source.id}" fills the slot "${slotName}", which procedure "${def.id}" does not declare.`);
+        report(
+          "UNKNOWN_SLOT",
+          source.id,
+          `Scope "${source.id}" fills the slot "${slotName}", which procedure "${def.id}" does not declare.`
+        );
         continue;
       }
       const isRef = isProcedureRef(filler);
@@ -13536,14 +13658,32 @@ function bindSlots(def, fillSources, visible, floor, selectedIds, diagnostics) {
   for (const slot of def.slots) {
     const asNode = (n) => {
       const filler = accepted.get(n.id)?.get(slot.name);
-      return { id: n.id, kind: n.kind, doc: n.doc, isolate: n.isolate, values: filler === void 0 ? {} : { [slot.name]: filler } };
+      return {
+        id: n.id,
+        kind: n.kind,
+        doc: n.doc,
+        isolate: n.isolate,
+        values: filler === void 0 ? {} : { [slot.name]: filler }
+      };
     };
-    const result = resolve2({ floor: floor ? asNode(floor) : null, nodes: visible.map(asNode) }, slot.name, "override");
+    const result = resolve2(
+      { floor: floor ? asNode(floor) : null, nodes: visible.map(asNode) },
+      slot.name,
+      "override"
+    );
     if (!result.ok) continue;
     if (result.present && result.explain.winner) {
-      bindings[slot.name] = { value: result.value, from: result.explain.winner, shadowed: result.explain.overridden };
+      bindings[slot.name] = {
+        value: result.value,
+        from: result.explain.winner,
+        shadowed: result.explain.overridden
+      };
     } else if (slot.default !== void 0) {
-      bindings[slot.name] = { value: slot.default, from: { scope: def.scope, doc: def.doc }, shadowed: [] };
+      bindings[slot.name] = {
+        value: slot.default,
+        from: { scope: def.scope, doc: def.doc },
+        shadowed: []
+      };
     } else if (slot.required) {
       diagnostics.push({
         code: "REQUIRED_SLOT_UNFILLED",
@@ -14065,7 +14205,12 @@ function runModelOf(model) {
 // iNNfo/packages/nn-core/src/console/citations.ts
 var EXCERPT_CHAR_CAP = 500;
 var CHANGE_CONCEPT = "NN Change";
-var KNOWN_AGENT_TOOL_IDS = ["agent", "ClaudeCode", "OpenCode", "Antigravity"];
+var KNOWN_AGENT_TOOL_IDS = [
+  "agent",
+  "ClaudeCode",
+  "OpenCode",
+  "Antigravity"
+];
 function normalizeToolId(value) {
   return value.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
@@ -14188,13 +14333,28 @@ function resolveCitation(raw, field, resolver2, modelPath = "") {
   const anchor = anchorOf(ref);
   const resolved = resolver2(ref.filePath, modelPath);
   if (!resolved || !resolved.exists) {
-    return { path: ref.filePath, anchor, exists: false, field, origin: "document", error: "DANGLING_FILE" };
+    return {
+      path: ref.filePath,
+      anchor,
+      exists: false,
+      field,
+      origin: "document",
+      error: "DANGLING_FILE"
+    };
   }
   const currentPath = resolved.movedTo ?? ref.filePath;
   const moved = currentPath !== ref.filePath ? { movedFrom: ref.filePath } : {};
   const content = resolved.content;
   if (!content) {
-    return { path: currentPath, href: currentPath, anchor, exists: true, field, origin: "document", ...moved };
+    return {
+      path: currentPath,
+      href: currentPath,
+      anchor,
+      exists: true,
+      field,
+      origin: "document",
+      ...moved
+    };
   }
   const fm = parseFrontmatter(content);
   const sha256 = fm?.sha256;
@@ -14798,14 +14958,21 @@ var import_node_fs7 = require("node:fs");
 var import_node_os2 = require("node:os");
 var import_node_path10 = require("node:path");
 var import_node_url = require("node:url");
-var DEV_ROOT_MARKER = (0, import_node_path10.join)("iNNfo", "specs", "bluepriNNts", "console", "artifact_shell.html");
+var DEV_ROOT_MARKER = (0, import_node_path10.join)(
+  "iNNfo",
+  "specs",
+  "bluepriNNts",
+  "console",
+  "artifact_shell.html"
+);
 var EXPORT_MODULE = "export-console.mjs";
 var NO_OPEN_ENV = "INNFO_CONSOLE_NO_OPEN";
 function devCheckoutRoot(opts = {}) {
   const requires = opts.requires ?? [];
   let dir = opts.startDir ?? (0, import_node_path10.dirname)((0, import_node_url.fileURLToPath)(__nnImportMetaUrl));
   for (; ; ) {
-    if ((0, import_node_fs7.existsSync)((0, import_node_path10.join)(dir, DEV_ROOT_MARKER)) && requires.every((rel) => (0, import_node_fs7.existsSync)((0, import_node_path10.join)(dir, rel)))) return dir;
+    if ((0, import_node_fs7.existsSync)((0, import_node_path10.join)(dir, DEV_ROOT_MARKER)) && requires.every((rel) => (0, import_node_fs7.existsSync)((0, import_node_path10.join)(dir, rel))))
+      return dir;
     const parent = (0, import_node_path10.dirname)(dir);
     if (parent === dir) return null;
     dir = parent;
@@ -14816,7 +14983,8 @@ function resolveConsoleModulePath(opts = {}) {
   const candidates = [];
   if (env.INNFO_CONSOLE_DIR) candidates.push((0, import_node_path10.join)(env.INNFO_CONSOLE_DIR, EXPORT_MODULE));
   const devRoot = opts.devRoot === void 0 ? devCheckoutRoot({ requires: [(0, import_node_path10.join)("scripts", EXPORT_MODULE)] }) : opts.devRoot;
-  if (devRoot && (0, import_node_fs7.existsSync)((0, import_node_path10.join)(devRoot, DEV_ROOT_MARKER))) candidates.push((0, import_node_path10.join)(devRoot, "scripts", EXPORT_MODULE));
+  if (devRoot && (0, import_node_fs7.existsSync)((0, import_node_path10.join)(devRoot, DEV_ROOT_MARKER)))
+    candidates.push((0, import_node_path10.join)(devRoot, "scripts", EXPORT_MODULE));
   candidates.push((0, import_node_path10.join)(opts.home ?? (0, import_node_os2.homedir)(), ".agents", "console", EXPORT_MODULE));
   return candidates.find((candidate) => (0, import_node_fs7.existsSync)(candidate)) ?? null;
 }
@@ -14827,7 +14995,8 @@ function resolveConsoleBundlePath(opts = {}) {
   const candidates = [];
   if (env.INNFO_CONSOLE_DIR) candidates.push((0, import_node_path10.join)(env.INNFO_CONSOLE_DIR, CONSOLE_BUNDLE));
   const devRoot = opts.devRoot === void 0 ? devCheckoutRoot({ requires: [(0, import_node_path10.join)(DEV_CONSOLE_DIR, CONSOLE_BUNDLE)] }) : opts.devRoot;
-  if (devRoot && (0, import_node_fs7.existsSync)((0, import_node_path10.join)(devRoot, DEV_ROOT_MARKER))) candidates.push((0, import_node_path10.join)(devRoot, DEV_CONSOLE_DIR, CONSOLE_BUNDLE));
+  if (devRoot && (0, import_node_fs7.existsSync)((0, import_node_path10.join)(devRoot, DEV_ROOT_MARKER)))
+    candidates.push((0, import_node_path10.join)(devRoot, DEV_CONSOLE_DIR, CONSOLE_BUNDLE));
   candidates.push((0, import_node_path10.join)(opts.home ?? (0, import_node_os2.homedir)(), ".agents", "console", CONSOLE_BUNDLE));
   return candidates.find((candidate) => (0, import_node_fs7.existsSync)(candidate)) ?? null;
 }
@@ -14887,9 +15056,7 @@ function consoleOutputPath(scope) {
     const e = String(delivery.episode || "").trim();
     let v = String(delivery.version != null ? delivery.version : "").trim();
     if (!s || !e || !v) {
-      throw new Error(
-        "consoleOutputPath: a delivery scope needs series, episode and version"
-      );
+      throw new Error("consoleOutputPath: a delivery scope needs series, episode and version");
     }
     if (/^\d+$/.test(v)) v = "v" + v;
     else if (!/^v\d+$/i.test(v)) {

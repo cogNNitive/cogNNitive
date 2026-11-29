@@ -36,7 +36,9 @@ description:: Final approval
     expect(reviewNode).toBeDefined()
     expect(reviewNode!.relationships).toHaveLength(1)
     expect(reviewNode!.relationships.every((r) => r.origin === 'matrix')).toBe(true)
-    const approveRel = reviewNode!.relationships.find((r) => r.label === 'Dependencies' && r.value === 'blocks')
+    const approveRel = reviewNode!.relationships.find(
+      (r) => r.label === 'Dependencies' && r.value === 'blocks',
+    )
     expect(approveRel).toEqual({
       targetId: Object.values(nodes).find((n) => n.name === 'Approve')!.id,
       label: 'Dependencies',

@@ -197,7 +197,10 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     await mkdir(globalDir, { recursive: true })
     await mkdir(join(skillsDir, 'nn-innfo', 'bluepriNNts'), { recursive: true })
 
-    await writeFile(join(rootDir, 'specs', 'bluepriNNts', 'ws_tmpl.md'), '---\nversion: V_1-0-0\n---')
+    await writeFile(
+      join(rootDir, 'specs', 'bluepriNNts', 'ws_tmpl.md'),
+      '---\nversion: V_1-0-0\n---',
+    )
     await writeFile(join(globalDir, 'global_tmpl.md'), '---\nversion: V_1-0-0\n---')
     await writeFile(
       join(skillsDir, 'nn-innfo', 'bluepriNNts', 'skill_tmpl.md'),
@@ -258,7 +261,10 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
       '# NN concept: Workspace\n* type:: text',
     )
 
-    const res = await hydrateBlueprint(rootDir, 'workspace_V_0-3-0_spec_NN', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(rootDir, 'workspace_V_0-3-0_spec_NN', {
+      globalDir,
+      skillsDir,
+    })
 
     expect(res.success).toBe(true)
     expect(res.templateName).toBe('workspace_V_0-3-0_spec_NN')
@@ -334,7 +340,9 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     const skillsRes = await listBlueprintSkills(rootDir, { blueprint_name: 'base_spec_NN' })
     expect(skillsRes.skills).toHaveLength(2)
     expect(skillsRes.skills.map((s) => s.name)).toEqual(['nn-base', 'nn-included'])
-    expect((skillsRes.skills[0] as { source_template?: string }).source_template).toBe('base_spec_NN')
+    expect((skillsRes.skills[0] as { source_template?: string }).source_template).toBe(
+      'base_spec_NN',
+    )
   })
 
   it('S-01: discoverTransitiveAssets parses version strings from inc.url to resolve package templates', async () => {
@@ -397,12 +405,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
 
     await writeFile(
       join(procsDir, 'generate_script_procedures_NN.md'),
-      [
-        '---',
-        'title: "Generate Script SOP"',
-        '---',
-        '# NN Procedure',
-      ].join('\n'),
+      ['---', 'title: "Generate Script SOP"', '---', '# NN Procedure'].join('\n'),
       'utf-8',
     )
 
@@ -421,9 +424,14 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
       await mkdir(embeddedPkgDir(), { recursive: true })
       await writeFile(
         join(embeddedPkgDir(), 'spec_NN.md'),
-        ['---', 'level: 2', 'spec_version: "V_1-0-0"', 'title: "Embedded"', ...extraFrontmatter, '---'].join(
-          '\n',
-        ),
+        [
+          '---',
+          'level: 2',
+          'spec_version: "V_1-0-0"',
+          'title: "Embedded"',
+          ...extraFrontmatter,
+          '---',
+        ].join('\n'),
         'utf-8',
       )
     }
@@ -431,13 +439,21 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     async function writeSkill(name: string, frontmatter: string[]) {
       const dir = join(embeddedPkgDir(), 'skills', name)
       await mkdir(dir, { recursive: true })
-      await writeFile(join(dir, 'SKILL.md'), ['---', ...frontmatter, '---', '# Skill'].join('\n'), 'utf-8')
+      await writeFile(
+        join(dir, 'SKILL.md'),
+        ['---', ...frontmatter, '---', '# Skill'].join('\n'),
+        'utf-8',
+      )
       return dir
     }
 
     it('lists an on-disk skill with embedded:true and a resolved absolute path', async () => {
       await writeOwnerSpec()
-      const skillDir = await writeSkill('x', ['name: x', 'version: "V_0-4-0"', 'description: "An embedded skill"'])
+      const skillDir = await writeSkill('x', [
+        'name: x',
+        'version: "V_0-4-0"',
+        'description: "An embedded skill"',
+      ])
 
       const res = await listBlueprintSkills(rootDir, { blueprint_name: 'emb_pkg' })
       expect(res.skills).toHaveLength(1)
@@ -546,7 +562,8 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     const scope2 = join(rootDir, 'series', 'beta')
     await mkdir(scope1, { recursive: true })
     await mkdir(scope2, { recursive: true })
-    const model = '---\nlevel: 3\nparent_spec:\n  name: business_V_0-2-0\n  url: https://example.com/business_V_0-2-0_NN.md\n---\n'
+    const model =
+      '---\nlevel: 3\nparent_spec:\n  name: business_V_0-2-0\n  url: https://example.com/business_V_0-2-0_NN.md\n---\n'
     await writeFile(join(scope1, 'script_NN.md'), model, 'utf-8')
     await writeFile(join(scope2, 'script_NN.md'), model, 'utf-8')
 
@@ -661,7 +678,8 @@ describe('coNNtent blueprint embedded skill discovery (real package)', () => {
 
 describe('blueprint name derivation for spec_NN.md packages', () => {
   it('names a spec_NN.md package by its folder, skipping a V_x version dir', () => {
-    const base = 'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts'
+    const base =
+      'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts'
     expect(deriveNameFromUrl(`${base}/business/spec_NN.md`)).toBe('business')
     expect(deriveNameFromUrl(`${base}/business/V_0-4-1/spec_NN.md`)).toBe('business')
     expect(deriveNameFromUrl('https://example.com/iNNfo_V_0-1-0_NN.md')).toBe('iNNfo_V_0-1-0')
@@ -793,10 +811,14 @@ describe('catalog-driven discovery and on-demand hydration', () => {
   it('hydrateBlueprint never fetches: the typed error is raised even without network', async () => {
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network down'))
 
-    const err = await hydrateBlueprint(catRoot, 'organization', { globalDir, skillsDir, catalog }).catch(
-      (e: unknown) => e,
-    )
+    const err = await hydrateBlueprint(catRoot, 'organization', {
+      globalDir,
+      skillsDir,
+      catalog,
+    }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(UninstalledBlueprintError)
-    expect((err as UninstalledBlueprintError).installCommand).toMatch(/install --blueprint organization/)
+    expect((err as UninstalledBlueprintError).installCommand).toMatch(
+      /install --blueprint organization/,
+    )
   })
 })

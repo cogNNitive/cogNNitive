@@ -145,6 +145,7 @@ describe('Ku static guard', () => {
       let m
       while ((m = re.exec(text))) seen.add(m[1])
     }
-    for (const reason of seen) assert.ok(reasons.includes(reason), `unknown exempt reason: ${reason}`)
+    for (const reason of seen)
+      assert.ok(reasons.includes(reason), `unknown exempt reason: ${reason}`)
   })
 })

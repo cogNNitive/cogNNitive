@@ -157,9 +157,17 @@ describe('listKnowledge (recursive scan)', () => {
   it('lists a misplaced file under kNNowledge and never lists a changeset', async () => {
     const root = await makeRoot()
     await mkdir(join(root, 'kNNowledge', 'deep', 'er'), { recursive: true })
-    await writeFile(join(root, 'kNNowledge', 'deep', 'er', 'Odd_business_NN.md'), MODEL_FRONTMATTER, 'utf-8')
+    await writeFile(
+      join(root, 'kNNowledge', 'deep', 'er', 'Odd_business_NN.md'),
+      MODEL_FRONTMATTER,
+      'utf-8',
+    )
     await mkdir(join(root, 'changes'), { recursive: true })
-    await writeFile(join(root, 'changes', 'x_changes_NN.md'), MODEL_FRONTMATTER.replace('business_V_0-2-0', 'changes_V_0-1-0'), 'utf-8')
+    await writeFile(
+      join(root, 'changes', 'x_changes_NN.md'),
+      MODEL_FRONTMATTER.replace('business_V_0-2-0', 'changes_V_0-1-0'),
+      'utf-8',
+    )
     expect((await listKnowledge(root)).map((m) => m.id)).toEqual(['Odd_business'])
   })
 })

@@ -54,12 +54,21 @@ const PROVENANCE_ABSENCE_PINS = new Set([
   'iNNfo/packages/nn-core/tests/naming/contract.test.ts',
   'iNNfo/packages/nn-mcp/src/server.spec.ts',
 ])
-const PROVENANCE_SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'temp', '.verify-logs', 'openspec', '_samples_nn'])
+const PROVENANCE_SKIP_DIRS = new Set([
+  '.git',
+  'node_modules',
+  'dist',
+  'temp',
+  '.verify-logs',
+  'openspec',
+  '_samples_nn',
+])
 const PROVENANCE_SKIP_PREFIXES = ['test/fixtures/', 'iNNfo/packages/nn-core/tests/fixtures/']
 const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|eot|pdf|zip|mp4|webm|svg)$/i
 const provenanceAllowed = (rel) => {
   const dirs = rel.split('/').slice(0, -1)
-  if (dirs.some((d) => PROVENANCE_SKIP_DIRS.has(d) || (d.startsWith('.') && d !== '.agents'))) return true
+  if (dirs.some((d) => PROVENANCE_SKIP_DIRS.has(d) || (d.startsWith('.') && d !== '.agents')))
+    return true
   return (
     PROVENANCE_ABSENCE_PINS.has(rel) ||
     PROVENANCE_SKIP_PREFIXES.some((p) => rel.startsWith(p)) ||
@@ -84,7 +93,14 @@ const HUB_ALLOWLIST = [
   'test/simulation/results/',
   SELF,
 ]
-const HUB_NEEDLES = ['workspacehub', 'workspaceconsoleshub', 'workspaceconsolehub', 'consolehubview', 'compileworkspacehub', 'compilehub']
+const HUB_NEEDLES = [
+  'workspacehub',
+  'workspaceconsoleshub',
+  'workspaceconsolehub',
+  'consolehubview',
+  'compileworkspacehub',
+  'compilehub',
+]
 const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 // --- preview-URL review path (S6) -------------------------------------------
@@ -193,7 +209,9 @@ const GUARDS = [
   },
   {
     name: 'preview-URL review path',
-    patterns: [/PREVIEW_APP_URL|preview_app_url|INNFO_PREVIEW|live[- ]preview|hosted app|cognnitive[.]com[/]innfo[/]app/i],
+    patterns: [
+      /PREVIEW_APP_URL|preview_app_url|INNFO_PREVIEW|live[- ]preview|hosted app|cognnitive[.]com[/]innfo[/]app/i,
+    ],
     files: PREVIEW_FILES,
     allow: () => false,
     plant: 'open the Hosted App to review',
@@ -347,11 +365,19 @@ describe('the renamed package and generated paths stay retired', () => {
     const guard = GUARDS.find((g) => g.name === 'retired MCP name in blueprint procedures')
     assert.ok(guard, 'the MCP-name guard row must exist')
     assert.deepEqual(
-      scan(guard, 'iNNfo/specs/bluepriNNts/visual-catalog/procedures/x_NN.md', 'tool:: [[innfo-mcp]]'),
+      scan(
+        guard,
+        'iNNfo/specs/bluepriNNts/visual-catalog/procedures/x_NN.md',
+        'tool:: [[innfo-mcp]]',
+      ),
       ['iNNfo/specs/bluepriNNts/visual-catalog/procedures/x_NN.md:1'],
     )
     assert.deepEqual(
-      scan(guard, 'iNNfo/specs/bluepriNNts/procedures/procedures/x_NN.md', '## NN Tools: innfo-mcp Server'),
+      scan(
+        guard,
+        'iNNfo/specs/bluepriNNts/procedures/procedures/x_NN.md',
+        '## NN Tools: innfo-mcp Server',
+      ),
       ['iNNfo/specs/bluepriNNts/procedures/procedures/x_NN.md:1'],
     )
     assert.equal(guard.allow('iNNfo/specs/bluepriNNts/workspace/procedures/x_NN.md'), true)
@@ -408,7 +434,10 @@ describe('the retired editor and hosted app', () => {
   it('jsdom is a root devDependency and happy-dom is gone (gated suites import jsdom)', () => {
     const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'))
     assert.ok(pkg.devDependencies.jsdom, 'jsdom missing from root devDependencies')
-    assert.ok(!pkg.devDependencies['happy-dom'], 'happy-dom must not return; DOM suites run under jsdom')
+    assert.ok(
+      !pkg.devDependencies['happy-dom'],
+      'happy-dom must not return; DOM suites run under jsdom',
+    )
   })
 
   it('the editor source is gone', () => {

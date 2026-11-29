@@ -20,7 +20,10 @@ let document
 before(async () => {
   global.nnIcons = require(join(consoleDir, 'nn-icons.js'))
   const nnConsole = require(join(consoleDir, 'nn-runtime.js'))
-  const html = readFileSync(join(root, 'test', 'fixtures', 'testlab', 'domaiNN_console.html'), 'utf8')
+  const html = readFileSync(
+    join(root, 'test', 'fixtures', 'testlab', 'domaiNN_console.html'),
+    'utf8',
+  )
   const dom = new JSDOM(html, { url: 'http://localhost' })
   global.window = dom.window
   global.document = dom.window.document
@@ -45,7 +48,9 @@ describe('Ku jsdom tree guard (testlab console)', () => {
   it('every data-ku-address parses and its kind matches the descriptor', () => {
     const kindsByAddress = new Map()
     const failures = []
-    for (const unit of document.querySelectorAll('[data-nn-component="ku-unit"][data-ku-address]')) {
+    for (const unit of document.querySelectorAll(
+      '[data-nn-component="ku-unit"][data-ku-address]',
+    )) {
       const address = unit.getAttribute('data-ku-address')
       const kind = unit.getAttribute('data-ku-kind')
       const parsed = parseUnitAddress(address)
@@ -53,7 +58,8 @@ describe('Ku jsdom tree guard (testlab console)', () => {
         failures.push(`${address} does not parse`)
         continue
       }
-      if (parsed.kind !== kind) failures.push(`${address} parses as ${parsed.kind}, badge says ${kind}`)
+      if (parsed.kind !== kind)
+        failures.push(`${address} parses as ${parsed.kind}, badge says ${kind}`)
       const prev = kindsByAddress.get(address)
       if (prev && prev !== kind) failures.push(`${address} has kinds ${prev} and ${kind}`)
       kindsByAddress.set(address, kind)
@@ -63,10 +69,13 @@ describe('Ku jsdom tree guard (testlab console)', () => {
 
   it('parity: unitHome(address) equals the badge home', () => {
     const failures = []
-    for (const unit of document.querySelectorAll('[data-nn-component="ku-unit"][data-ku-address]')) {
+    for (const unit of document.querySelectorAll(
+      '[data-nn-component="ku-unit"][data-ku-address]',
+    )) {
       const address = unit.getAttribute('data-ku-address')
       const home = unit.getAttribute('data-ku-home')
-      if (unitHome(address) !== home) failures.push(`${address}: unitHome=${unitHome(address)} badge=${home}`)
+      if (unitHome(address) !== home)
+        failures.push(`${address}: unitHome=${unitHome(address)} badge=${home}`)
     }
     assert.deepEqual(failures, [])
   })

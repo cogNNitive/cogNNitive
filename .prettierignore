@@ -23,3 +23,28 @@ docs/innfo/blueprints/catalog.json
 iNNfo/packages/nn-core/src/schema/canonical-registry.ts
 iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
 iNNfo/specs/bluepriNNts/console/vendor/**
+
+# Lote 2 carve-outs. Two areas are deliberately excluded from the repo-wide pass.
+#
+# iNNfo/specs/bluepriNNts/** is frozen bluepriNNt content. The template
+# immutability guard requires a blueprint_version bump for every change under a
+# published bluepriNNt, so reformatting 189 files there is a new coNNtent
+# release rather than a formatting change. Paying that debt needs its own
+# release, not a formatting PR.
+#
+# The long scripts are held under a strict sub-200-line orchestrator limit. A
+# prettier pass expands them past it (run-release.js 194 -> 261), so formatting
+# them is a refactor decision, not a formatting one.
+#
+# manifest/source.yaml is not valid YAML to prettier (a ':' inside an unquoted
+# description, and [s] / [k] markers it reads as flow sequences). It parses
+# under the repo's own focused parser and is left alone here rather than
+# rewritten by hand into a different shape.
+manifest/source.yaml
+
+# Everything else is formatted by `npm run format`.
+iNNfo/specs/bluepriNNts/**
+scripts/manifest/validate-manifest.js
+scripts/release/run-release.js
+skills/nn-sources/scripts/scanner.js
+scripts/skills-manager.js

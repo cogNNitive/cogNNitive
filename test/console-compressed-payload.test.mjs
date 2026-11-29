@@ -57,8 +57,15 @@ describe('the exported console compresses its model slot', () => {
 
   it('writes nn-model as deflate-raw + base64 in a non-JSON script type', () => {
     assert.equal(CONSOLE_MODEL_SLOT_TYPE, 'application/x-nn-deflate-base64')
-    assert.ok(html.includes(`<script type="${CONSOLE_MODEL_SLOT_TYPE}" id="nn-model">`), 'the slot declares the codec type')
-    assert.equal(html.includes('<script type="application/json" id="nn-model">'), false, 'no plain JSON model slot')
+    assert.ok(
+      html.includes(`<script type="${CONSOLE_MODEL_SLOT_TYPE}" id="nn-model">`),
+      'the slot declares the codec type',
+    )
+    assert.equal(
+      html.includes('<script type="application/json" id="nn-model">'),
+      false,
+      'no plain JSON model slot',
+    )
     const body = slotTextOf(html, 'nn-model').trim()
     assert.match(body, /^[A-Za-z0-9+/]+=*$/, 'the body is one base64 line')
     // The body is raw deflate: zlib inflates it with no gzip or zlib header.
@@ -72,7 +79,11 @@ describe('the exported console compresses its model slot', () => {
     assert.equal(model.drafts, undefined, 'the model carries no drafts')
     assert.equal(model.uiState, undefined, 'the model carries no UI state')
     const summary = model.elements.find((e) => e.slug === 'enterprise').fields.summary
-    assert.match(summary, /<\/script><script>alert\(1\)<\/script>/, 'markup stays data inside the compressed payload')
+    assert.match(
+      summary,
+      /<\/script><script>alert\(1\)<\/script>/,
+      'markup stays data inside the compressed payload',
+    )
   })
 
   it('writes an empty nn-drafts plain JSON slot an agent can read', () => {
@@ -84,8 +95,14 @@ describe('the exported console compresses its model slot', () => {
     const csp = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(html)
     assert.ok(csp, 'the page declares a CSP')
     const hashes = csp[1].match(/'sha256-[^']+'/g) || []
-    const executable = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*type="application\/)[^>]*>/g)]
-    assert.equal(hashes.length, executable.length, 'one hash per executable inline script, none for data slots')
+    const executable = [
+      ...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*type="application\/)[^>]*>/g),
+    ]
+    assert.equal(
+      hashes.length,
+      executable.length,
+      'one hash per executable inline script, none for data slots',
+    )
   })
 
   it('encodes byte-identically for the same model (deterministic deflate-raw)', () => {
@@ -93,7 +110,11 @@ describe('the exported console compresses its model slot', () => {
     const a = encodeConsoleModel(model)
     const b = encodeConsoleModel(JSON.parse(JSON.stringify(model)))
     assert.equal(a, b)
-    assert.deepEqual(JSON.parse(decodeConsoleModelText(a)), model, 'and decodes back to the same model')
+    assert.deepEqual(
+      JSON.parse(decodeConsoleModelText(a)),
+      model,
+      'and decodes back to the same model',
+    )
     assert.deepEqual(readConsoleModel(html), model, 'the exporter reads its own slot back')
   })
 
@@ -106,7 +127,8 @@ describe('the exported console compresses its model slot', () => {
 
   it('measures models in the size gate as the bytes of the schema slot plus the compressed model slot', () => {
     const reported = Number(/models (\d+) B/.exec(first.stdout)?.[1])
-    const expected = bytes(slotTextOf(html, 'nn-schema').trim()) + bytes(slotTextOf(html, 'nn-model').trim())
+    const expected =
+      bytes(slotTextOf(html, 'nn-schema').trim()) + bytes(slotTextOf(html, 'nn-model').trim())
     assert.equal(reported, expected)
     assert.ok(
       reported < bytes(JSON.stringify(modelOf(html))) + bytes(slotTextOf(html, 'nn-schema').trim()),
@@ -116,8 +138,16 @@ describe('the exported console compresses its model slot', () => {
 
   it('does not read a plain JSON model slot as a current console, and rewrites it on export', async () => {
     const file = join(root, 'domaiNN_console.html')
-    await writeFile(file, html.replace(/(id="nn-model">)[\s\S]*?(<\/script>)/, '$1\n{"meta":{}}\n$2'), 'utf-8')
-    assert.equal(readConsoleModel(await readFile(file, 'utf-8')), null, 'plain JSON is not a readable slot')
+    await writeFile(
+      file,
+      html.replace(/(id="nn-model">)[\s\S]*?(<\/script>)/, '$1\n{"meta":{}}\n$2'),
+      'utf-8',
+    )
+    assert.equal(
+      readConsoleModel(await readFile(file, 'utf-8')),
+      null,
+      'plain JSON is not a readable slot',
+    )
     const status = await runExportConsole([root, '--status'], { open: false })
     assert.equal(status.exitCode, 0, status.stderr)
     assert.doesNotMatch(status.stdout, /Domain console: .* \[fresh\]/)

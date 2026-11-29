@@ -8,4 +8,4 @@
  * (same pattern as scripts/lib/yaml-lite.js).
  */
 
-module.exports = require('../../skills/nn-preflight/scripts/lib/skill-content-hash');
+module.exports = require('../../skills/nn-preflight/scripts/lib/skill-content-hash')

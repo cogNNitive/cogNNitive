@@ -22,13 +22,13 @@
  * extension candidate.
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
-const { collectGitVisible } = require('./lib/git-visible.js');
+const fs = require('node:fs')
+const path = require('node:path')
+const { collectGitVisible } = require('./lib/git-visible.js')
 
-const REPO_ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(__dirname, '..')
 
-const GENERATED_RE = /\.bundle\.js$/;
+const GENERATED_RE = /\.bundle\.js$/
 
 const FALLBACK_SKIP_DIRS = new Set([
   '.git',
@@ -40,7 +40,7 @@ const FALLBACK_SKIP_DIRS = new Set([
   'home-page',
   '.claude',
   'coverage',
-]);
+])
 
 /**
  * Classifies a file buffer.
@@ -48,12 +48,12 @@ const FALLBACK_SKIP_DIRS = new Set([
  * @returns {string | null} a violation reason, or null when valid/skipped.
  */
 function checkTextBuffer(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length === 0) return null;
-  if (buf.includes(0)) return null; // binary content
-  const text = buf.toString('utf8');
-  if (!Buffer.from(text, 'utf8').equals(buf)) return 'invalid-utf8 (undecodable bytes)';
-  if (text.includes('\uFFFD')) return 'replacement-character (U+FFFD)';
-  return null;
+  if (!Buffer.isBuffer(buf) || buf.length === 0) return null
+  if (buf.includes(0)) return null // binary content
+  const text = buf.toString('utf8')
+  if (!Buffer.from(text, 'utf8').equals(buf)) return 'invalid-utf8 (undecodable bytes)'
+  if (text.includes('\uFFFD')) return 'replacement-character (U+FFFD)'
+  return null
 }
 
 /**
@@ -62,39 +62,39 @@ function checkTextBuffer(buf) {
  * @returns {{ file: string, reason: string }[]}
  */
 function scanForEncodingViolations(files, options = {}) {
-  const repoRoot = options.repoRoot || REPO_ROOT;
-  const violations = [];
+  const repoRoot = options.repoRoot || REPO_ROOT
+  const violations = []
   for (const file of files) {
-    const rel = path.relative(repoRoot, file).replace(/\\/g, '/');
-    if (GENERATED_RE.test(rel)) continue;
-    let buf;
+    const rel = path.relative(repoRoot, file).replace(/\\/g, '/')
+    if (GENERATED_RE.test(rel)) continue
+    let buf
     try {
-      buf = fs.readFileSync(file);
+      buf = fs.readFileSync(file)
     } catch {
-      continue;
+      continue
     }
-    const reason = checkTextBuffer(buf);
-    if (reason) violations.push({ file: rel, reason });
+    const reason = checkTextBuffer(buf)
+    if (reason) violations.push({ file: rel, reason })
   }
-  return violations;
+  return violations
 }
 
 function walkFiles(dir, out) {
-  let entries;
+  let entries
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = fs.readdirSync(dir, { withFileTypes: true })
   } catch {
-    return out;
+    return out
   }
   for (const entry of entries) {
     if (entry.isDirectory()) {
-      if (FALLBACK_SKIP_DIRS.has(entry.name)) continue;
-      walkFiles(path.join(dir, entry.name), out);
+      if (FALLBACK_SKIP_DIRS.has(entry.name)) continue
+      walkFiles(path.join(dir, entry.name), out)
     } else if (entry.isFile()) {
-      out.push(path.join(dir, entry.name));
+      out.push(path.join(dir, entry.name))
     }
   }
-  return out;
+  return out
 }
 
 /**
@@ -102,33 +102,33 @@ function walkFiles(dir, out) {
  * @returns {string[]} absolute candidate file paths.
  */
 function discoverTextCandidates(repoRoot = REPO_ROOT) {
-  const visible = collectGitVisible(repoRoot);
+  const visible = collectGitVisible(repoRoot)
   if (visible) {
     return [...visible].filter((p) => {
       try {
-        return fs.statSync(p).isFile();
+        return fs.statSync(p).isFile()
       } catch {
-        return false;
+        return false
       }
-    });
+    })
   }
-  return walkFiles(repoRoot, []);
+  return walkFiles(repoRoot, [])
 }
 
 function main() {
-  console.log('🔍 [cogNNitive] Guarding tracked text encoding...');
-  const files = discoverTextCandidates(REPO_ROOT);
-  const violations = scanForEncodingViolations(files, { repoRoot: REPO_ROOT });
+  console.log('🔍 [cogNNitive] Guarding tracked text encoding...')
+  const files = discoverTextCandidates(REPO_ROOT)
+  const violations = scanForEncodingViolations(files, { repoRoot: REPO_ROOT })
   if (violations.length > 0) {
-    console.error(`❌ Tracked text encoding violations (${violations.length}):`);
-    for (const v of violations) console.error(`  - ${v.file}: ${v.reason}`);
-    process.exit(1);
+    console.error(`❌ Tracked text encoding violations (${violations.length}):`)
+    for (const v of violations) console.error(`  - ${v.file}: ${v.reason}`)
+    process.exit(1)
   }
-  console.log(`✅ Encoding guard: ${files.length} text file(s) valid UTF-8, no U+FFFD.`);
+  console.log(`✅ Encoding guard: ${files.length} text file(s) valid UTF-8, no U+FFFD.`)
 }
 
 if (require.main === module) {
-  main();
+  main()
 }
 
 module.exports = {
@@ -136,4 +136,4 @@ module.exports = {
   scanForEncodingViolations,
   discoverTextCandidates,
   GENERATED_RE,
-};
+}

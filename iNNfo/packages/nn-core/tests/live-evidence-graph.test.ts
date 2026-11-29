@@ -11,7 +11,9 @@ import type { LoggedChange } from '../src/changelog/index.js'
 import { attachLiveEvidence } from '../src/recursiveParser/normalize.js'
 import type { KnowledgeNode } from '../src/types/index.js'
 
-function change(over: Partial<LoggedChange> & { id: string; op: LoggedChange['op'] }): LoggedChange {
+function change(
+  over: Partial<LoggedChange> & { id: string; op: LoggedChange['op'] },
+): LoggedChange {
   return {
     changeset: 'changes/dom_agent_20261010T120000Z_changes_NN.md',
     index: 0,
@@ -79,8 +81,20 @@ describe('attachLiveEvidence', () => {
       n,
       createChangeLog([
         change({ id: 'c-01', op: 'update_field', to: 'Ana', evidence: 'sources/a.md@## A' }),
-        change({ id: 'c-02', op: 'update_element_text', target: 'm@goal-1&#body', to: 'Prose', evidence: 'sources/b.md' }),
-        change({ id: 'c-03', op: 'update_field', target: 'm@goal-1&note', to: 'Bea', evidence: 'sources/b.md@## Other' }),
+        change({
+          id: 'c-02',
+          op: 'update_element_text',
+          target: 'm@goal-1&#body',
+          to: 'Prose',
+          evidence: 'sources/b.md',
+        }),
+        change({
+          id: 'c-03',
+          op: 'update_field',
+          target: 'm@goal-1&note',
+          to: 'Bea',
+          evidence: 'sources/b.md@## Other',
+        }),
       ]),
     )
     expect(n.sources?.map((ref) => ref.filePath)).toEqual(['sources/a.md', 'sources/b.md'])
@@ -93,7 +107,13 @@ describe('attachLiveEvidence', () => {
       n,
       createChangeLog([
         change({ id: 'c-01', op: 'update_field', to: 'Ana', evidence: 'decision' }),
-        change({ id: 'c-02', op: 'update_matrix_cell', target: 'm@impact&goal-1&goal-2', to: 'high', evidence: 'sources/c.md' }),
+        change({
+          id: 'c-02',
+          op: 'update_matrix_cell',
+          target: 'm@impact&goal-1&goal-2',
+          to: 'high',
+          evidence: 'sources/c.md',
+        }),
       ]),
     )
     expect(n.sources ?? []).toEqual([])

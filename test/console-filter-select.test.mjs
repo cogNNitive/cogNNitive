@@ -17,7 +17,9 @@ describe('FilterSelect (shared multi-select facet)', () => {
 
   beforeEach(() => {
     const { JSDOM } = require('jsdom')
-    const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'http://localhost' })
+    const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', {
+      url: 'http://localhost',
+    })
     window = dom.window
     document = window.document
     global.window = window
@@ -36,7 +38,13 @@ describe('FilterSelect (shared multi-select facet)', () => {
   })
 
   it('renders a details facet with one checkbox per option', () => {
-    const node = build({ label: 'Estado', options: [{ value: 'active', label: 'active' }, { value: 'paused', label: 'paused' }] })
+    const node = build({
+      label: 'Estado',
+      options: [
+        { value: 'active', label: 'active' },
+        { value: 'paused', label: 'paused' },
+      ],
+    })
     assert.equal(node.getAttribute('data-nn-component'), 'filter-select')
     assert.equal(node.tagName, 'DETAILS')
     assert.equal(node.querySelectorAll('.nn-filter-option input[type=checkbox]').length, 2)
@@ -44,11 +52,30 @@ describe('FilterSelect (shared multi-select facet)', () => {
   })
 
   it('summarises all, none, one and many selections', () => {
-    const all = build({ label: 'Mes', options: [{ value: 'a', label: 'a', selected: true }, { value: 'b', label: 'b', selected: true }] })
+    const all = build({
+      label: 'Mes',
+      options: [
+        { value: 'a', label: 'a', selected: true },
+        { value: 'b', label: 'b', selected: true },
+      ],
+    })
     assert.equal(all.querySelector('.nn-filter-summary').textContent, 'Mes: todos (2)')
-    const one = build({ label: 'Mes', options: [{ value: 'a', label: 'a', selected: true }, { value: 'b', label: 'b' }] })
+    const one = build({
+      label: 'Mes',
+      options: [
+        { value: 'a', label: 'a', selected: true },
+        { value: 'b', label: 'b' },
+      ],
+    })
     assert.equal(one.querySelector('.nn-filter-summary').textContent, 'Mes: a')
-    const many = build({ label: 'Mes', options: [{ value: 'a', label: 'a', selected: true }, { value: 'b', label: 'b', selected: true }, { value: 'c', label: 'c' }] })
+    const many = build({
+      label: 'Mes',
+      options: [
+        { value: 'a', label: 'a', selected: true },
+        { value: 'b', label: 'b', selected: true },
+        { value: 'c', label: 'c' },
+      ],
+    })
     assert.equal(many.querySelector('.nn-filter-summary').textContent, 'Mes: 2/3')
   })
 
@@ -61,7 +88,10 @@ describe('FilterSelect (shared multi-select facet)', () => {
 
   it('reports the next selection through onChange when a checkbox toggles', () => {
     const seen = []
-    const node = build({ label: 'Estado', options: ['active', 'paused'] }, { onChange: (values) => seen.push(values) })
+    const node = build(
+      { label: 'Estado', options: ['active', 'paused'] },
+      { onChange: (values) => seen.push(values) },
+    )
     const boxes = node.querySelectorAll('input[type=checkbox]')
     boxes[0].checked = true
     boxes[0].dispatchEvent(new window.Event('change', { bubbles: true }))
@@ -87,7 +117,10 @@ describe('FilterSelect (shared multi-select facet)', () => {
       { onChange: (values) => seen.push(values) },
     )
     const buttons = node.querySelectorAll('.nn-filter-quick button')
-    assert.deepEqual([...buttons].map((b) => b.textContent), ['Todos', 'Ninguno', '2026'])
+    assert.deepEqual(
+      [...buttons].map((b) => b.textContent),
+      ['Todos', 'Ninguno', '2026'],
+    )
     buttons[1].dispatchEvent(new window.Event('click', { bubbles: true }))
     assert.deepEqual(seen[0], [])
     buttons[0].dispatchEvent(new window.Event('click', { bubbles: true }))

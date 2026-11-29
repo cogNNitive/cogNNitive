@@ -62,11 +62,7 @@ export function consoleOutputPath(scope: ConsoleScope): string {
   // Delivery console scope: series, episode, version
   let delivery: ConsoleDeliveryScope | null = null
 
-  if (
-    'delivery' in scopeObj &&
-    scopeObj.delivery &&
-    typeof scopeObj.delivery === 'object'
-  ) {
+  if ('delivery' in scopeObj && scopeObj.delivery && typeof scopeObj.delivery === 'object') {
     delivery = scopeObj.delivery as ConsoleDeliveryScope
     const deliveryPath = delivery.targetPath || delivery.outputPath
     if (typeof deliveryPath === 'string' && deliveryPath.trim()) {
@@ -109,9 +105,7 @@ export function consoleOutputPath(scope: ConsoleScope): string {
     const e = String(delivery.episode || '').trim()
     let v = String(delivery.version != null ? delivery.version : '').trim()
     if (!s || !e || !v) {
-      throw new Error(
-        'consoleOutputPath: a delivery scope needs series, episode and version',
-      )
+      throw new Error('consoleOutputPath: a delivery scope needs series, episode and version')
     }
     if (/^\d+$/.test(v)) v = 'v' + v
     else if (!/^v\d+$/i.test(v)) {
@@ -127,4 +121,3 @@ export function consoleOutputPath(scope: ConsoleScope): string {
   }
   return `artifacts/${key}_console/${key}_console.html`
 }
-

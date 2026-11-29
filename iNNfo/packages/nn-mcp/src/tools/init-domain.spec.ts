@@ -13,7 +13,17 @@ import { SPEC_L0, SPEC_L1 } from '../../test/helpers/scaffold-fixtures'
 const base = join(import.meta.dirname!, '..', '..', 'temp-test-init-domain')
 const domainDir = join(base, 'acme-domain')
 const DOMAIN_SPEC = readFileSync(
-  join(import.meta.dirname!, '..', '..', '..', '..', 'specs', 'bluepriNNts', 'domaiNN', 'spec_NN.md'),
+  join(
+    import.meta.dirname!,
+    '..',
+    '..',
+    '..',
+    '..',
+    'specs',
+    'bluepriNNts',
+    'domaiNN',
+    'spec_NN.md',
+  ),
   'utf-8',
 )
 const BUSINESS = `---
@@ -62,7 +72,16 @@ describe('init_domain', () => {
     expect(result.success).toBe(true)
     expect(result.workspace_id).toBe('acme')
 
-    for (const dir of ['kNNowledge', 'sources/import', 'sources/conversations', 'conversations', 'artifacts', 'procedures', 'staging', 'changes']) {
+    for (const dir of [
+      'kNNowledge',
+      'sources/import',
+      'sources/conversations',
+      'conversations',
+      'artifacts',
+      'procedures',
+      'staging',
+      'changes',
+    ]) {
       expect((await stat(join(domainDir, dir))).isDirectory(), dir).toBe(true)
     }
     expect(await readFile(join(domainDir, '.gitattributes'), 'utf-8')).toBe('* -text\n')
@@ -98,7 +117,9 @@ describe('init_domain', () => {
 
   it('rejects a missing name and an unsafe workspace_id', async () => {
     expect((await initDomain(domainDir, '  ')).success).toBe(false)
-    expect((await initDomain(domainDir, 'ACME', '../evil')).errors?.[0].code).toBe('INVALID_ARGUMENT')
+    expect((await initDomain(domainDir, 'ACME', '../evil')).errors?.[0].code).toBe(
+      'INVALID_ARGUMENT',
+    )
   })
 
   it('an add_model changeset then applies into the new domain, and propose_changeset names it by workspace_id', async () => {
@@ -109,17 +130,30 @@ describe('init_domain', () => {
       domainDir,
       {
         operations: [
-          { op: 'add_model', target: 'strategy', blueprint_name: 'business_V_0-2-0', blueprint_url: 'specs/business_V_0-2-0_NN.md' },
+          {
+            op: 'add_model',
+            target: 'strategy',
+            blueprint_name: 'business_V_0-2-0',
+            blueprint_url: 'specs/business_V_0-2-0_NN.md',
+          },
         ],
         open: false,
       },
-      { writer: async () => ({ path: join(domainDir, 'domaiNN_console.html'), status: 'written', opened: false }) },
+      {
+        writer: async () => ({
+          path: join(domainDir, 'domaiNN_console.html'),
+          status: 'written',
+          opened: false,
+        }),
+      },
     )
     expect(proposed.success).toBe(true)
     expect(proposed.changeset).toMatch(/^changes\/acme_tester_/)
 
     const applied = await applyChange(domainDir, proposed.changeset!)
     expect(applied.status).toBe('applied')
-    expect((await stat(join(domainDir, 'kNNowledge', 'strategy_business_NN.md'))).isFile()).toBe(true)
+    expect((await stat(join(domainDir, 'kNNowledge', 'strategy_business_NN.md'))).isFile()).toBe(
+      true,
+    )
   })
 })

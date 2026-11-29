@@ -70,7 +70,9 @@ describe('parent spec resolution failure diagnostics', () => {
   })
 
   it('validates the official Ghostbusters sample successfully against the updated Business template', () => {
-    const modelContent = readSpec('bluepriNNts/business/samples/Ghostbusters_V_0-2-1_business_NN.md')
+    const modelContent = readSpec(
+      'bluepriNNts/business/samples/Ghostbusters_V_0-2-1_business_NN.md',
+    )
     const templateContent = readSpec('bluepriNNts/business/spec_NN.md')
 
     // Canonical `business` composes its schema from the five decomposed templates (shared fixture).
@@ -85,9 +87,9 @@ describe('parent spec resolution failure diagnostics', () => {
     }
 
     const result = validateKnowledge(model, mockTemplate, null, resolveInclude)
-    const undefinedConceptErrors = result.errors.filter((e) => e.message.includes('is not defined in template'))
+    const undefinedConceptErrors = result.errors.filter((e) =>
+      e.message.includes('is not defined in template'),
+    )
     expect(undefinedConceptErrors).toEqual([])
   })
 })
-
-

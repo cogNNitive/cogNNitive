@@ -45,9 +45,15 @@ describe('console-review-math', () => {
   it('isTargetChanged is true if element is missing or hash drift', () => {
     const Review = loadReview()
     const byId = { a: { id: 'a', hash: 'aaaaaaaaaaaaaaaa' } }
-    expect(Review.isTargetChanged({ element_id: 'a', base_hash: 'aaaaaaaaaaaaaaaa' }, byId)).toBe(false)
-    expect(Review.isTargetChanged({ element_id: 'a', base_hash: 'stale____________' }, byId)).toBe(true)
-    expect(Review.isTargetChanged({ element_id: 'zz', base_hash: 'aaaaaaaaaaaaaaaa' }, byId)).toBe(true)
+    expect(Review.isTargetChanged({ element_id: 'a', base_hash: 'aaaaaaaaaaaaaaaa' }, byId)).toBe(
+      false,
+    )
+    expect(Review.isTargetChanged({ element_id: 'a', base_hash: 'stale____________' }, byId)).toBe(
+      true,
+    )
+    expect(Review.isTargetChanged({ element_id: 'zz', base_hash: 'aaaaaaaaaaaaaaaa' }, byId)).toBe(
+      true,
+    )
   })
 
   it('isAlreadyApplied is true for a stale draft whose value now matches, including a clear', () => {
@@ -56,9 +62,24 @@ describe('console-review-math', () => {
       a: { id: 'a', hash: 'aaaaaaaaaaaaaaaa', fields: { statement: 'New value' } },
       b: { id: 'b', hash: 'bbbbbbbbbbbbbbbb', fields: {} },
     }
-    const staleApplied = { element_id: 'a', field: 'statement', proposed: 'New value', base_hash: 'stale____________' }
-    const staleDiverged = { element_id: 'a', field: 'statement', proposed: 'Other value', base_hash: 'stale____________' }
-    const fresh = { element_id: 'a', field: 'statement', proposed: 'New value', base_hash: 'aaaaaaaaaaaaaaaa' }
+    const staleApplied = {
+      element_id: 'a',
+      field: 'statement',
+      proposed: 'New value',
+      base_hash: 'stale____________',
+    }
+    const staleDiverged = {
+      element_id: 'a',
+      field: 'statement',
+      proposed: 'Other value',
+      base_hash: 'stale____________',
+    }
+    const fresh = {
+      element_id: 'a',
+      field: 'statement',
+      proposed: 'New value',
+      base_hash: 'aaaaaaaaaaaaaaaa',
+    }
     const noProposed = { element_id: 'a', field: 'statement', base_hash: 'stale____________' }
     expect(Review.isAlreadyApplied(staleApplied, byId)).toBe(true)
     expect(Review.isAlreadyApplied(staleDiverged, byId)).toBe(false)
@@ -67,9 +88,19 @@ describe('console-review-math', () => {
     expect(Review.isAlreadyApplied(staleApplied, {})).toBe(false)
 
     // An empty proposed value on a field the element no longer has is the applied clear.
-    const staleClear = { element_id: 'b', field: 'owner', proposed: '', base_hash: 'stale____________' }
+    const staleClear = {
+      element_id: 'b',
+      field: 'owner',
+      proposed: '',
+      base_hash: 'stale____________',
+    }
     expect(Review.isAlreadyApplied(staleClear, byId)).toBe(true)
-    const clearStillPresent = { element_id: 'a', field: 'statement', proposed: '', base_hash: 'stale____________' }
+    const clearStillPresent = {
+      element_id: 'a',
+      field: 'statement',
+      proposed: '',
+      base_hash: 'stale____________',
+    }
     expect(Review.isAlreadyApplied(clearStillPresent, byId)).toBe(false)
   })
 

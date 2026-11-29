@@ -65,12 +65,27 @@ describe('Staleness reads the whole applied log once per apply (changeset-apply-
     for (let i = 0; i < 20; i++) {
       const pad = String(i).padStart(2, '0')
       await writeApplied(`core_agent_202611${pad}T000000Z_changes_NN.md`, [
-        { id: `c-${i}`, op: 'update_field', target: 'core@other&field', to: 'v', status: 'applied' },
+        {
+          id: `c-${i}`,
+          op: 'update_field',
+          target: 'core@other&field',
+          to: 'v',
+          status: 'applied',
+        },
       ])
     }
 
     const elements = new ElementsMap()
-    elements.set('Item', [{ type: 'Item', name: 'Alpha', description: '', fields: { topics: 'a' }, markers: {}, slug: 'alpha' }])
+    elements.set('Item', [
+      {
+        type: 'Item',
+        name: 'Alpha',
+        description: '',
+        fields: { topics: 'a' },
+        markers: {},
+        slug: 'alpha',
+      },
+    ])
     const model: ParsedKnowledge = {
       frontmatter: {
         spec_version: 'V_0-5-0',
