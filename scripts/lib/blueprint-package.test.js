@@ -82,11 +82,10 @@ describe('renderReadme', () => {
     assert.match(readme, /MIT — Someone/)
   })
 
-  test('refuses a manifest that still carries origin', () => {
-    assert.throws(
-      () => renderReadme(manifest({ origin: { domain: 'acme-consulting_NN' } })),
-      /origin/,
-    )
+  test('projects origin away instead of refusing the manifest', () => {
+    const readme = renderReadme(manifest({ origin: { domain: 'acme-consulting_NN' } }))
+    assert.match(readme, /Model bands/)
+    assert.equal(readme.includes('acme-consulting'), false)
   })
 
   test('a published render contains no origin value', () => {

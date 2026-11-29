@@ -51,43 +51,45 @@ async function hashPackage(dir, opts = {}) {
 
 const section = (title, body) => (body ? `## ${title}\n\n${body}\n\n` : '')
 
+/** The publishable projection: everything a reader may see, and no `origin`. */
+function toPublicManifest(manifest) {
+  const { origin: _origin, ...rest } = manifest
+  return rest
+}
+
 /**
  * The in-package README, rendered from the public projection of the manifest.
  *
- * Refuses a manifest that still carries `origin`: rendering the private block is not possible
- * by oversight, only by passing the wrong object, and that is an error rather than a leak.
+ * `origin` is dropped before anything is written: the source domain cannot reach a published
+ * byte through this function, whether the caller passed the raw manifest or its projection.
  */
 function renderReadme(manifest) {
-  if (manifest && Object.prototype.hasOwnProperty.call(manifest, 'origin')) {
-    throw new Error(
-      'renderReadme received a manifest with origin; pass toPublicManifest(manifest) instead',
-    )
-  }
-  const pub = manifest.public ?? {}
-  const title = pub.tagline
-    ? `# ${manifest.name} ${manifest.version}\n\n${pub.tagline}\n\n`
-    : `# ${manifest.name} ${manifest.version}\n\n`
-  const install = pub.install
+  const pub = toPublicManifest(manifest)
+  const copy = pub.public ?? {}
+  const title = copy.tagline
+    ? `# ${pub.name} ${pub.version}\n\n${copy.tagline}\n\n`
+    : `# ${pub.name} ${pub.version}\n\n`
+  const install = copy.install
     ? section(
         'Install',
         [
-          pub.install,
+          copy.install,
           '```',
-          `nn-mcp install --blueprint-file ${manifest.name}_${manifest.version}.zip`,
+          `nn-mcp install --blueprint-file ${pub.name}_${pub.version}.zip`,
           '```',
         ].join('\n'),
       )
     : ''
-  const contents = (manifest.contents ?? []).map((c) => `- \`${c.path}\``).join('\n')
-  const license = manifest.license
-    ? `## License\n\n${manifest.license}${manifest.author?.name ? ` — ${manifest.author.name}` : ''}${manifest.author?.url ? ` (${manifest.author.url})` : ''}\n`
+  const contents = (pub.contents ?? []).map((c) => `- \`${c.path}\``).join('\n')
+  const license = pub.license
+    ? `## License\n\n${pub.license}${pub.author?.name ? ` — ${pub.author.name}` : ''}${pub.author?.url ? ` (${pub.author.url})` : ''}\n`
     : ''
   return [
     title,
-    section('What it solves', pub.problem),
-    section('What it adds', pub.value),
+    section('What it solves', copy.problem),
+    section('What it adds', copy.value),
     install,
-    section('Usage', pub.usage),
+    section('Usage', copy.usage),
     contents ? `## Contents\n\n${contents}\n\n` : '',
     license,
   ].join('')
@@ -210,6 +212,7 @@ async function zipPackage(dir, outFile, opts = {}) {
 module.exports = {
   listFiles,
   hashPackage,
+  toPublicManifest,
   renderReadme,
   writePackageArtifacts,
   createZip,
