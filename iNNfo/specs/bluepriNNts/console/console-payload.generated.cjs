@@ -12606,16 +12606,159 @@ function canonicalUnitModelId(model) {
   return String(model ?? "").trim().replace(VERSION_TOKEN_RE2, "");
 }
 
+// iNNfo/packages/nn-core/src/writeOnce/fs.ts
+var import_node_fs = require("node:fs");
+var path = __toESM(require("node:path"), 1);
+var import_node_crypto = require("node:crypto");
+
+// iNNfo/packages/nn-core/src/cognitivize/sidecar.ts
+var import_yaml8 = __toESM(require_dist(), 1);
+var SIDECAR_SPEC_URL = `https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/${SIDECAR_BLUEPRINT}/${SPEC_FILENAME}`;
+var FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+function parseSidecarFrontmatter(text2) {
+  const normalized = text2.charCodeAt(0) === 65279 ? text2.slice(1) : text2;
+  const match = FRONTMATTER_RE.exec(normalized);
+  if (!match) return null;
+  try {
+    const value = (0, import_yaml8.parse)(match[1]);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+// iNNfo/packages/nn-core/src/writeOnce/plan.ts
+function latestOfFamily(members) {
+  let latest;
+  for (const member of members) {
+    if (!latest || compareMembers(latest.path, member.path) <= 0) latest = member;
+  }
+  return latest;
+}
+
+// iNNfo/packages/nn-core/src/writeOnce/fs.ts
+var WriteOnceError = class extends Error {
+  code;
+  /** The offending workspace-relative path (the stale input, or the over-long target). */
+  path;
+  constructor(code, offending, detail) {
+    super(`${code}: ${offending}: ${detail}`);
+    this.name = "WriteOnceError";
+    this.code = code;
+    this.path = offending;
+  }
+};
+function sha256Hex(bytes) {
+  return (0, import_node_crypto.createHash)("sha256").update(bytes).digest("hex");
+}
+var toPosix = (p) => p.replace(/\\/g, "/");
+function resolveInside(root, rel) {
+  const rootAbs = path.resolve(root);
+  const target = path.resolve(rootAbs, rel);
+  const within = path.relative(rootAbs, target);
+  if (within === ".." || within.startsWith(".." + path.sep) || path.isAbsolute(within)) {
+    throw new WriteOnceError("OUTSIDE_ROOT", rel, "path escapes the workspace root");
+  }
+  return target;
+}
+async function readOrNull(file) {
+  try {
+    return await import_node_fs.promises.readFile(file);
+  } catch (e) {
+    if (e.code === "ENOENT") return null;
+    throw e;
+  }
+}
+async function readSidecarSha256(root, rawRel) {
+  const text2 = await readOrNull(resolveInside(root, sidecarPathOf(rawRel)));
+  if (text2 === null) return null;
+  const value = parseSidecarFrontmatter(text2.toString("utf8"))?.["sha256"];
+  return typeof value === "string" ? value.toLowerCase() : "";
+}
+async function guardInputs(root, inputs) {
+  for (const input of inputs) {
+    const recorded = await readSidecarSha256(root, input);
+    if (recorded === null) continue;
+    const raw = await readOrNull(resolveInside(root, input));
+    const actual = raw === null ? "(missing)" : sha256Hex(raw);
+    if (recorded !== actual) {
+      throw new WriteOnceError("HASH_MISMATCH", toPosix(input), "raw bytes differ from the sidecar sha256; cognitivize it again");
+    }
+  }
+}
+async function listFamily(root, t) {
+  let names;
+  try {
+    names = await import_node_fs.promises.readdir(resolveInside(root, t.dir));
+  } catch (e) {
+    if (e.code === "ENOENT") return [];
+    throw e;
+  }
+  const dir = toPosix(t.dir).replace(/^\/+|\/+$/g, "");
+  return names.filter((name) => {
+    const parsed = parseName(name);
+    return parsed.kind === "file" && parsed.key === t.key && parsed.ext === t.ext;
+  }).map((name) => ({ path: dir ? `${dir}/${name}` : name }));
+}
+function stampOf(member) {
+  if (!member) return void 0;
+  const parsed = parseName(member.path.slice(member.path.lastIndexOf("/") + 1));
+  return parsed.kind === "file" ? parsed.stamp : void 0;
+}
+function budgetOrThrow(root, rel, platform) {
+  const abs = resolveInside(root, rel);
+  const budget = checkPathBudget(abs, platform);
+  if (!budget.ok) {
+    throw new WriteOnceError("PATH_TOO_LONG", toPosix(rel), `${budget.length} characters exceeds the ${budget.limit} limit`);
+  }
+}
+async function writeOnce(root, t, bytes, o = {}) {
+  const now = o.now ?? (() => /* @__PURE__ */ new Date());
+  const platform = o.platform ?? process.platform;
+  const dirRel = toPosix(t.dir).replace(/^\/+|\/+$/g, "");
+  const memberRel = (stamp2) => {
+    const name = formatMemberName(t.key, t.ext, stamp2);
+    return dirRel ? `${dirRel}/${name}` : name;
+  };
+  const buffer = typeof bytes === "string" ? Buffer.from(bytes, "utf8") : Buffer.from(bytes);
+  budgetOrThrow(root, memberRel(nextStamp(now())), platform);
+  await guardInputs(root, o.inputs ?? []);
+  const latest = latestOfFamily(await listFamily(root, t));
+  if (latest) {
+    const recorded = await readSidecarSha256(root, latest.path);
+    const stored = recorded ? recorded : sha256Hex(await readOrNull(resolveInside(root, latest.path)) ?? Buffer.alloc(0));
+    if (stored === sha256Hex(buffer)) return { status: "deduplicated", path: latest.path };
+  }
+  await import_node_fs.promises.mkdir(resolveInside(root, dirRel), { recursive: true });
+  let stamp = nextStamp(now(), stampOf(latest));
+  for (; ; ) {
+    const rel = memberRel(stamp);
+    budgetOrThrow(root, rel, platform);
+    try {
+      const handle = await import_node_fs.promises.open(resolveInside(root, rel), "wx");
+      try {
+        await handle.writeFile(buffer);
+      } finally {
+        await handle.close();
+      }
+      return { status: "written", path: rel };
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      stamp = { stamp: stamp.stamp, seq: stamp.seq + 1 };
+    }
+  }
+}
+
 // iNNfo/packages/nn-core/src/helpers.ts
 var import_promises = require("node:fs/promises");
 var import_node_path3 = require("node:path");
 
 // iNNfo/packages/nn-core/src/scope/root.ts
-var import_node_fs = require("node:fs");
+var import_node_fs2 = require("node:fs");
 var import_node_path2 = require("node:path");
 function isFile(path3) {
   try {
-    return (0, import_node_fs.statSync)(path3).isFile();
+    return (0, import_node_fs2.statSync)(path3).isFile();
   } catch {
     return false;
   }
@@ -12724,8 +12867,8 @@ async function discoverDomainModels(rootDir) {
 
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var fs = __toESM(require("node:fs"), 1);
-var path = __toESM(require("node:path"), 1);
-var import_node_crypto = require("node:crypto");
+var path2 = __toESM(require("node:path"), 1);
+var import_node_crypto2 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cache-dir.ts
 var import_node_os = require("node:os");
@@ -12736,9 +12879,9 @@ function defaultCacheDir() {
 
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var INDEX_FORMAT = 1;
-var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
+var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto2.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
 function canonicalRoot(rootDir) {
-  const resolved = path.resolve(rootDir);
+  const resolved = path2.resolve(rootDir);
   let real = resolved;
   try {
     real = fs.realpathSync.native(resolved);
@@ -12747,8 +12890,8 @@ function canonicalRoot(rootDir) {
   return process.platform === "win32" ? real.toLowerCase() : real;
 }
 function changesetIndexFile(rootDir) {
-  const key = (0, import_node_crypto.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
-  return path.join(defaultCacheDir(), "changeset-index", `${key}-${INDEX_VERSION}.json`);
+  const key = (0, import_node_crypto2.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
+  return path2.join(defaultCacheDir(), "changeset-index", `${key}-${INDEX_VERSION}.json`);
 }
 function isEntry(value) {
   if (typeof value !== "object" || value === null) return false;
@@ -12774,9 +12917,9 @@ function readIndex(file, root) {
 }
 function writeIndex(file, root, entries) {
   const body = { version: INDEX_VERSION, root, entries: Object.fromEntries(entries) };
-  const tmp = `${file}.${process.pid}.${(0, import_node_crypto.randomBytes)(6).toString("hex")}.tmp`;
+  const tmp = `${file}.${process.pid}.${(0, import_node_crypto2.randomBytes)(6).toString("hex")}.tmp`;
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.mkdirSync(path2.dirname(file), { recursive: true });
     fs.writeFileSync(tmp, JSON.stringify(body));
     fs.renameSync(tmp, file);
   } catch {
@@ -12801,7 +12944,7 @@ function indexedChangesets(rootDir, candidates, listing) {
   let dirty = false;
   const out = /* @__PURE__ */ new Map();
   for (const rel of candidates) {
-    const abs = path.join(rootDir, rel);
+    const abs = path2.join(rootDir, rel);
     let stat;
     try {
       stat = fs.statSync(abs, { throwIfNoEntry: false });
@@ -12846,10 +12989,10 @@ function readChangesDir(changesDir, accept) {
   } catch {
     return [];
   }
-  const dir = path.basename(path.resolve(changesDir));
+  const dir = path2.basename(path2.resolve(changesDir));
   const relOf = (name) => `${dir}/${name}`;
   const accepted = names.filter((name) => accept(name));
-  const parses = indexedChangesets(path.dirname(path.resolve(changesDir)), accepted.map(relOf), {
+  const parses = indexedChangesets(path2.dirname(path2.resolve(changesDir)), accepted.map(relOf), {
     dirs: /* @__PURE__ */ new Set([dir]),
     seen: new Set(names.map(relOf))
   });
@@ -12860,149 +13003,6 @@ function readChangesDir(changesDir, accept) {
     out.push({ name, doc: parses.get(rel) });
   }
   return out;
-}
-
-// iNNfo/packages/nn-core/src/writeOnce/plan.ts
-function latestOfFamily(members) {
-  let latest;
-  for (const member of members) {
-    if (!latest || compareMembers(latest.path, member.path) <= 0) latest = member;
-  }
-  return latest;
-}
-
-// iNNfo/packages/nn-core/src/writeOnce/fs.ts
-var import_node_fs2 = require("node:fs");
-var path2 = __toESM(require("node:path"), 1);
-var import_node_crypto2 = require("node:crypto");
-
-// iNNfo/packages/nn-core/src/cognitivize/sidecar.ts
-var import_yaml8 = __toESM(require_dist(), 1);
-var SIDECAR_SPEC_URL = `https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/${SIDECAR_BLUEPRINT}/${SPEC_FILENAME}`;
-var FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
-function parseSidecarFrontmatter(text2) {
-  const normalized = text2.charCodeAt(0) === 65279 ? text2.slice(1) : text2;
-  const match = FRONTMATTER_RE.exec(normalized);
-  if (!match) return null;
-  try {
-    const value = (0, import_yaml8.parse)(match[1]);
-    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-// iNNfo/packages/nn-core/src/writeOnce/fs.ts
-var WriteOnceError = class extends Error {
-  code;
-  /** The offending workspace-relative path (the stale input, or the over-long target). */
-  path;
-  constructor(code, offending, detail) {
-    super(`${code}: ${offending}: ${detail}`);
-    this.name = "WriteOnceError";
-    this.code = code;
-    this.path = offending;
-  }
-};
-function sha256Hex(bytes) {
-  return (0, import_node_crypto2.createHash)("sha256").update(bytes).digest("hex");
-}
-var toPosix = (p) => p.replace(/\\/g, "/");
-function resolveInside(root, rel) {
-  const rootAbs = path2.resolve(root);
-  const target = path2.resolve(rootAbs, rel);
-  const within = path2.relative(rootAbs, target);
-  if (within === ".." || within.startsWith(".." + path2.sep) || path2.isAbsolute(within)) {
-    throw new WriteOnceError("OUTSIDE_ROOT", rel, "path escapes the workspace root");
-  }
-  return target;
-}
-async function readOrNull(file) {
-  try {
-    return await import_node_fs2.promises.readFile(file);
-  } catch (e) {
-    if (e.code === "ENOENT") return null;
-    throw e;
-  }
-}
-async function readSidecarSha256(root, rawRel) {
-  const text2 = await readOrNull(resolveInside(root, sidecarPathOf(rawRel)));
-  if (text2 === null) return null;
-  const value = parseSidecarFrontmatter(text2.toString("utf8"))?.["sha256"];
-  return typeof value === "string" ? value.toLowerCase() : "";
-}
-async function guardInputs(root, inputs) {
-  for (const input of inputs) {
-    const recorded = await readSidecarSha256(root, input);
-    if (recorded === null) continue;
-    const raw = await readOrNull(resolveInside(root, input));
-    const actual = raw === null ? "(missing)" : sha256Hex(raw);
-    if (recorded !== actual) {
-      throw new WriteOnceError("HASH_MISMATCH", toPosix(input), "raw bytes differ from the sidecar sha256; cognitivize it again");
-    }
-  }
-}
-async function listFamily(root, t) {
-  let names;
-  try {
-    names = await import_node_fs2.promises.readdir(resolveInside(root, t.dir));
-  } catch (e) {
-    if (e.code === "ENOENT") return [];
-    throw e;
-  }
-  const dir = toPosix(t.dir).replace(/^\/+|\/+$/g, "");
-  return names.filter((name) => {
-    const parsed = parseName(name);
-    return parsed.kind === "file" && parsed.key === t.key && parsed.ext === t.ext;
-  }).map((name) => ({ path: dir ? `${dir}/${name}` : name }));
-}
-function stampOf(member) {
-  if (!member) return void 0;
-  const parsed = parseName(member.path.slice(member.path.lastIndexOf("/") + 1));
-  return parsed.kind === "file" ? parsed.stamp : void 0;
-}
-function budgetOrThrow(root, rel, platform) {
-  const abs = resolveInside(root, rel);
-  const budget = checkPathBudget(abs, platform);
-  if (!budget.ok) {
-    throw new WriteOnceError("PATH_TOO_LONG", toPosix(rel), `${budget.length} characters exceeds the ${budget.limit} limit`);
-  }
-}
-async function writeOnce(root, t, bytes, o = {}) {
-  const now = o.now ?? (() => /* @__PURE__ */ new Date());
-  const platform = o.platform ?? process.platform;
-  const dirRel = toPosix(t.dir).replace(/^\/+|\/+$/g, "");
-  const memberRel = (stamp2) => {
-    const name = formatMemberName(t.key, t.ext, stamp2);
-    return dirRel ? `${dirRel}/${name}` : name;
-  };
-  const buffer = typeof bytes === "string" ? Buffer.from(bytes, "utf8") : Buffer.from(bytes);
-  budgetOrThrow(root, memberRel(nextStamp(now())), platform);
-  await guardInputs(root, o.inputs ?? []);
-  const latest = latestOfFamily(await listFamily(root, t));
-  if (latest) {
-    const recorded = await readSidecarSha256(root, latest.path);
-    const stored = recorded ? recorded : sha256Hex(await readOrNull(resolveInside(root, latest.path)) ?? Buffer.alloc(0));
-    if (stored === sha256Hex(buffer)) return { status: "deduplicated", path: latest.path };
-  }
-  await import_node_fs2.promises.mkdir(resolveInside(root, dirRel), { recursive: true });
-  let stamp = nextStamp(now(), stampOf(latest));
-  for (; ; ) {
-    const rel = memberRel(stamp);
-    budgetOrThrow(root, rel, platform);
-    try {
-      const handle = await import_node_fs2.promises.open(resolveInside(root, rel), "wx");
-      try {
-        await handle.writeFile(buffer);
-      } finally {
-        await handle.close();
-      }
-      return { status: "written", path: rel };
-    } catch (e) {
-      if (e.code !== "EEXIST") throw e;
-      stamp = { stamp: stamp.stamp, seq: stamp.seq + 1 };
-    }
-  }
 }
 
 // iNNfo/packages/nn-core/src/changeset/hasher.ts
