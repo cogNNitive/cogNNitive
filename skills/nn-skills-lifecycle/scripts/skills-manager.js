@@ -571,9 +571,9 @@ var require_blueprint_provenance = __commonJS({
         tag: entry.tag || null,
         commit,
         distribution_url: entry.distribution_url || null,
-        digests: entry.digests || {},
-        source: entry.source || null
+        digests: entry.digests || {}
       };
+      if (entry.source) record.source = entry.source;
       lock.blueprints[name] = record;
       writeLock(blueprintsDir, lock);
       return record;
@@ -11626,10 +11626,8 @@ async function main() {
   try {
     if (command === "bootstrap") await commands.cmdBootstrap(resolvedArgs);
     else if (command === "status") await commands.cmdStatus(resolvedArgs);
-    else if (command === "install" && resolvedArgs.blueprintFile)
-      await commands.cmdInstallBlueprintFile(resolvedArgs);
-    else if (command === "install" && resolvedArgs.blueprint)
-      await commands.cmdInstallBlueprint(resolvedArgs);
+    else if (command === "install" && resolvedArgs.blueprintFile) await commands.cmdInstallBlueprintFile(resolvedArgs);
+    else if (command === "install" && resolvedArgs.blueprint) await commands.cmdInstallBlueprint(resolvedArgs);
     else if (command === "install") await commands.cmdInstall(resolvedArgs);
     else if (command === "install-external") await commands.cmdInstallExternal(resolvedArgs);
     else if (command === "update") await commands.cmdUpdate(resolvedArgs);
@@ -11639,22 +11637,19 @@ async function main() {
     process.exit(1);
   }
 }
-module.exports = Object.defineProperties(
-  {
-    ...commands,
-    parseArgs,
-    usage,
-    main
-  },
-  {
-    MANIFEST_URL: {
-      get() {
-        return commands.getManifestUrl();
-      },
-      enumerable: true
-    }
+module.exports = Object.defineProperties({
+  ...commands,
+  parseArgs,
+  usage,
+  main
+}, {
+  MANIFEST_URL: {
+    get() {
+      return commands.getManifestUrl();
+    },
+    enumerable: true
   }
-);
+});
 if (require.main === module) {
   main();
 }

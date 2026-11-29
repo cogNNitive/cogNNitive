@@ -110,8 +110,10 @@ function recordProvenance(blueprintsDir, name, entry) {
     commit,
     distribution_url: entry.distribution_url || null,
     digests: entry.digests || {},
-    source: entry.source || null,
   }
+  // Only a package installed from a file carries a source: every other record keeps the
+  // exact shape it had before this field existed.
+  if (entry.source) record.source = entry.source
   lock.blueprints[name] = record
   writeLock(blueprintsDir, lock)
   return record

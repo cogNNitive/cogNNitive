@@ -10,8 +10,8 @@
  * Zero dependencies. Requires Node >= 18.
  */
 
-const path = require('path')
-const commands = require('./lib/skills-commands.js')
+const path = require('path');
+const commands = require('./lib/skills-commands.js');
 
 /**
  * Parses CLI command line arguments into structured SkillManagerArgs.
@@ -40,7 +40,7 @@ function parseArgs(argv) {
     // on-demand catalog install flag
     blueprint: null,
     blueprintFile: null,
-  }
+  };
   const valueFlags = {
     '--direction': 'direction',
     '--agent': 'agent',
@@ -58,25 +58,25 @@ function parseArgs(argv) {
     '--sha256': 'sha256',
     '--blueprint': 'blueprint',
     '--blueprint-file': 'blueprintFile',
-  }
+  };
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i]
+    const arg = argv[i];
     if (arg === '--yes' || arg === '-y') {
-      args.yes = true
+      args.yes = true;
     } else if (valueFlags[arg]) {
-      const value = argv[i + 1]
+      const value = argv[i + 1];
       if (value === undefined || value.startsWith('--')) {
-        throw new Error(`Option ${arg} requires a value`)
+        throw new Error(`Option ${arg} requires a value`);
       }
-      args[valueFlags[arg]] = value
-      i++
+      args[valueFlags[arg]] = value;
+      i++;
     } else if (arg.startsWith('--')) {
-      throw new Error(`Unknown option: ${arg}`)
+      throw new Error(`Unknown option: ${arg}`);
     } else {
-      args.positional.push(arg)
+      args.positional.push(arg);
     }
   }
-  return args
+  return args;
 }
 
 /**
@@ -113,7 +113,7 @@ Flags:
   --yes, -y               Skip the interactive consent prompt.
 
 Consent is mandatory. Without a TTY and without --yes, the script prints
-"needs decision: ..." and exits 2 without applying anything.`)
+"needs decision: ..." and exits 2 without applying anything.`);
 }
 
 /**
@@ -121,33 +121,26 @@ Consent is mandatory. Without a TTY and without --yes, the script prints
  * @returns {Promise<void>}
  */
 async function main() {
-  let args
+  let args;
   try {
-    args = parseArgs(process.argv.slice(2))
+    args = parseArgs(process.argv.slice(2));
   } catch (err) {
-    console.error(`skills-manager: ${err.message}`)
-    process.exit(1)
+    console.error(`skills-manager: ${err.message}`);
+    process.exit(1);
   }
 
-  const command = args.positional.shift()
-  if (
-    !command ||
-    !['bootstrap', 'status', 'install', 'install-external', 'update', 'sync'].includes(command)
-  ) {
-    usage()
-    process.exit(1)
+  const command = args.positional.shift();
+  if (!command || !['bootstrap', 'status', 'install', 'install-external', 'update', 'sync'].includes(command)) {
+    usage();
+    process.exit(1);
   }
 
-  const isWorkspaceScope = args.scope === 'workspace'
-  const defaultSkills = isWorkspaceScope ? './.agents/skills' : commands.DEFAULT_SKILLS_DIR
-  const defaultBlueprints = isWorkspaceScope
-    ? './specs/bluepriNNts'
-    : commands.DEFAULT_BLUEPRINTS_DIR
-  const defaultMcp = isWorkspaceScope ? './.agents/mcp' : commands.DEFAULT_MCP_DIR
-  const defaultConsole = isWorkspaceScope ? './.agents/console' : commands.DEFAULT_CONSOLE_DIR
-  const defaultState = isWorkspaceScope
-    ? './.agents/bootstrap-state.json'
-    : commands.DEFAULT_STATE_FILE
+  const isWorkspaceScope = args.scope === 'workspace';
+  const defaultSkills = isWorkspaceScope ? './.agents/skills' : commands.DEFAULT_SKILLS_DIR;
+  const defaultBlueprints = isWorkspaceScope ? './specs/bluepriNNts' : commands.DEFAULT_BLUEPRINTS_DIR;
+  const defaultMcp = isWorkspaceScope ? './.agents/mcp' : commands.DEFAULT_MCP_DIR;
+  const defaultConsole = isWorkspaceScope ? './.agents/console' : commands.DEFAULT_CONSOLE_DIR;
+  const defaultState = isWorkspaceScope ? './.agents/bootstrap-state.json' : commands.DEFAULT_STATE_FILE;
 
   const resolvedArgs = {
     positional: args.positional,
@@ -166,42 +159,35 @@ async function main() {
     commit: args.commit,
     sha256: args.sha256,
     blueprint: args.blueprint,
-  }
+  };
 
   try {
-    if (command === 'bootstrap') await commands.cmdBootstrap(resolvedArgs)
-    else if (command === 'status') await commands.cmdStatus(resolvedArgs)
-    else if (command === 'install' && resolvedArgs.blueprintFile)
-      await commands.cmdInstallBlueprintFile(resolvedArgs)
-    else if (command === 'install' && resolvedArgs.blueprint)
-      await commands.cmdInstallBlueprint(resolvedArgs)
-    else if (command === 'install') await commands.cmdInstall(resolvedArgs)
-    else if (command === 'install-external') await commands.cmdInstallExternal(resolvedArgs)
-    else if (command === 'update') await commands.cmdUpdate(resolvedArgs)
-    else await commands.cmdSync(resolvedArgs)
+    if (command === 'bootstrap') await commands.cmdBootstrap(resolvedArgs);
+    else if (command === 'status') await commands.cmdStatus(resolvedArgs);
+    else if (command === 'install' && resolvedArgs.blueprintFile) await commands.cmdInstallBlueprintFile(resolvedArgs);
+  else if (command === 'install' && resolvedArgs.blueprint) await commands.cmdInstallBlueprint(resolvedArgs);
+    else if (command === 'install') await commands.cmdInstall(resolvedArgs);
+    else if (command === 'install-external') await commands.cmdInstallExternal(resolvedArgs);
+    else if (command === 'update') await commands.cmdUpdate(resolvedArgs);
+    else await commands.cmdSync(resolvedArgs);
   } catch (err) {
-    console.error(`skills-manager: ${err.message}`)
-    process.exit(1)
+    console.error(`skills-manager: ${err.message}`);
+    process.exit(1);
   }
 }
 
-module.exports = Object.defineProperties(
-  {
-    ...commands,
-    parseArgs,
-    usage,
-    main,
+module.exports = Object.defineProperties({
+  ...commands,
+  parseArgs,
+  usage,
+  main,
+}, {
+  MANIFEST_URL: {
+    get() { return commands.getManifestUrl(); },
+    enumerable: true,
   },
-  {
-    MANIFEST_URL: {
-      get() {
-        return commands.getManifestUrl()
-      },
-      enumerable: true,
-    },
-  },
-)
+});
 
 if (require.main === module) {
-  main()
+  main();
 }
