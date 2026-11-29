@@ -1,6 +1,6 @@
 ---
 name: nn-dev-orchestrator
-version: "1.3.0"
+version: "1.4.0"
 description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, is the only place PRs get merged, settles finished sessions, snoozes waiting ones, and revives sessions stopped by a model error on the default model. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, settle threads, model quota error, nn-dev-orchestrator.
 ---
 
@@ -70,6 +70,24 @@ Work out who is alive before you rule on anything. Run these in one batch:
 The announced plan matters as much as the diff. Collisions start before a PR exists. Two
 sessions that both plan to edit `verify.js` will collide, even if neither has pushed yet.
 
+4. **Ground truth, not the session's account of it.** Anything a session claims — that a
+   skill exists, that a file changed, that a requirement landed — is a claim about
+   `origin/main` until you verify it there. Never settle a thread, never rule a collision
+   resolved, and never report an item finished from a thread's own description or from a
+   tracker document it wrote. §8 is where that rule gets enforced.
+
+**A search that finds nothing here has not proved absence.** `.agents/`, `.claude/` and
+`temp/` are hidden, and `ripgrep` and a `hidden: false` glob both skip them without saying
+so. Ask git instead:
+
+```powershell
+git ls-tree -r --name-only origin/main          # every path, hidden ones included
+git grep -n "<pattern>" origin/main -- <path>   # reliable; Select-String "dir\*.ts" does not recurse
+```
+
+Observed 2026-11-29: a skill was reported missing because the search ran without `--hidden`
+while the working tree sat 457 commits behind `origin/main`. Neither fact announced itself.
+
 ## 2. Collision map
 
 For every pair of live work items (open PRs plus announced plans), classify each file
@@ -113,7 +131,11 @@ contains, in English:
 3. the items it must defer, and the event that unblocks them;
 4. the standing rules: run `pr-overlap` before every push and stop on BLOCKING; never run
    `npm ci` through a `node_modules` junction to the primary; **do not merge, report the
-   PR number and head SHA when green**.
+   PR number and head SHA when green**;
+5. the coordination boundary: **do not invoke `nn-dev-orchestrator` and do not spawn a
+   reviewer or a second coordinator.** Coordination and review arrive from this thread and
+   from nowhere else. A session that orchestrates or reviews its own work duplicates a seat
+   this thread already fills, and its verdict counts for nothing.
 
 After every merge and every completion event, tell each session that was waiting on it
 that it is unblocked and what to do next. Example: "merge origin/main, resolve X by hand,
@@ -188,7 +210,26 @@ gh pr view <n> --json state,mergeCommit
 Save the current ownership table, landing order and blocked items with `mem_save`, topic
 `orchestration/<yyyy-mm-dd>-sessions`, and update the same topic after each ruling or
 wave. That record is what lets a later orchestrator turn, or another session after
-compaction, resume without re-deriving the map.
+compaction, resume without re-deriving the map. Start it with its own identity, so a turn
+that finds it knows what it is holding:
+
+```
+# Orchestrator ledger — <yyyy-mm-dd> — <repository>
+```
+
+**Resume before you re-derive.** On the first turn of a session, and on every turn after a
+compaction, look for the ledger *before* running the census:
+
+```
+mem_search(query: "orchestration/", project: "<project>")
+mem_get_observation(id)          # the full ledger, never the search preview
+```
+
+A ledger that exists is the map: read it, run the census only to refresh the parts it
+names, and say what changed since it was written. A ledger that is absent means you derive
+the map once and the first thing you write is the new one. Never rebuild the map from
+memory — after a compaction the ledger and `git log` are the two things still true, and
+your recollection of the rulings is not one of them.
 
 ## 7. Wait without polling
 
@@ -208,6 +249,10 @@ of this repository that meets **all** of these conditions:
   that a merge has already answered counts as answered;
 - its worktree has no uncommitted or unpushed work (`nn-session status` shows `clean`, and
   `git log origin/main..HEAD` is empty or holds only merged commits);
+- **the work it says it did is on `origin/main`.** Not "its PR is merged": check the
+  requirements it claims against the merged tree, `git grep -n "<pattern>" origin/main --
+  <path>` per requirement, or the PR's file list against `main` when the claim is a whole
+  file (§1 has the reliable forms);
 - no ruling in §3 is still waiting on it.
 
 Do not settle:
@@ -223,6 +268,16 @@ A subagent thread is settled together with its parent, never on its own.
 When the only blocker is uncommitted work, such as an analysis document or a decision
 record, do not settle the thread. Queue it an instruction to commit exactly those paths,
 push and open a PR, which the orchestrator then merges. Settle it after the merge.
+
+**A merged PR is not evidence that the work is there.** Measured 2026-11-29:
+`odd/tasks/code-audit-2026-11-28.md` still read `- [ ] T3 ... PR #1040, open, head
+65a2ea96` after #1040 had merged as `bfbc4b19`. The line was written before the merge and
+nothing rewrote it. A settle that trusted that tracker would have kept a finished thread
+open; the mirror case — a tracker claiming done over work that never landed — closes a
+thread that is not finished, and that one loses work instead of delaying it. Verify against
+`origin/main`, never against the document that makes the claim. One pass with
+`Select-String -Path "dir\*.ts"` reported three requirements missing that were present: it
+does not recurse.
 
 Report every thread you settled, by its link, in the final table.
 
