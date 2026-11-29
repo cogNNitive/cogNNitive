@@ -19,6 +19,14 @@ export {
   verifyPackageContents,
   PACKAGE_VERSION_RE,
 } from './packageManifest.js'
+export { validateSampleCoverage } from './sampleCoverage.js'
+export type {
+  SampleConcept,
+  SampleSchema,
+  SampleElement,
+  CoverageProblem,
+  CoverageResult,
+} from './sampleCoverage.js'
 export type {
   PackageManifest,
   PublicPackageManifest,
