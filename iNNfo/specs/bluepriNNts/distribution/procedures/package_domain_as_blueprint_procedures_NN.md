@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-1-0"
 title: "Package a domaiNN as an Independent Blueprint Procedure"
@@ -13,10 +13,11 @@ title: "Package a domaiNN as an Independent Blueprint Procedure"
 
 ## NN Procedure: Package a domaiNN as an Independent Blueprint
 slug:: package-a-domain-as-an-independent-blueprint
+short_name:: Package a domaiNN
 summary:: Consolidate what the domaiNN already declares into one portable package.
 inputs_required:: @domaiNN-directory
 outputs_expected:: @blueprint-package-archive
-Route: consolidate the declared structure, confirm the public story, rebuild the samples from a theme the author chooses, gate the private data, then let the script write the bytes. No step publishes anything: publishing is a later, separate decision.
+Covers one domaiNN directory from its declared structure to a portable blueprint package. It does not cover publishing the package, which stays a later and separate decision. It starts when a domaiNN is ready to leave its author's repository as a distributable blueprint.
 
 ### NN Work: Consolidate the Declared Structure
 slug:: consolidate-the-declared-structure

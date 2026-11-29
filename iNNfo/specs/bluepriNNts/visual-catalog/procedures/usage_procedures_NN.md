@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the Visual Catalog Blueprint"
@@ -11,11 +11,12 @@ title: "Using the Visual Catalog Blueprint"
 
 ## NN Procedure: Using the Visual Catalog Blueprint
 slug:: using-the-visual-catalog-blueprint
+short_name:: Curate a visual catalog
 summary:: Getting started with the Visual Catalog blueprint: create catalog entries, define their categories, attach evidence, then ingest the catalog.
 inputs_required:: @visual-catalog-model
 outputs_expected:: @ingested-catalog
 
-It starts when: You want to curate a visual asset catalog.
+Covers one visual catalog model from its first `Entry` to a normalized catalog with its provenance recorded. It does not cover the vision extraction and dedupe the ingestion procedure owns, and it does not cover a taxonomy shared with another catalog. It starts when a visual asset catalog has to be curated.
 
 ### NN Work: Create Catalog Entries
 slug:: create-catalog-entries
@@ -27,7 +28,7 @@ output:: @visual-catalog-model
 tool:: @console
 executor:: human
 scope:: internal
-Add `Entry` elements for each asset to catalog.
+Add an `Entry` element for each asset the catalog must carry.
 
 ### NN Work: Define Categories
 slug:: define-categories
@@ -39,7 +40,7 @@ output:: @visual-catalog-model
 tool:: @console
 executor:: human
 scope:: internal
-Add the `Category` elements and assign every entry to one.
+Add the `Category` elements. Assign each entry to a category.
 
 ### NN Work: Attach Evidence
 slug:: attach-evidence
@@ -51,7 +52,7 @@ output:: @visual-catalog-model
 tool:: @console
 executor:: human
 scope:: internal
-Attach `Evidence` elements (source paths, hashes) backing each entry.
+Attach the `Evidence` elements, with the source path and hashes, that back each entry.
 
 ### NN Work: Ingest the Visual Catalog
 slug:: ingest-the-visual-catalog
@@ -62,7 +63,7 @@ output:: @ingested-catalog
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `ingest-visual-catalog` procedure to normalize the assets and their provenance.
+Start a run of the `ingest-visual-catalog` procedure. That run normalizes the assets and records their provenance.
 
 # NN Artifact
 

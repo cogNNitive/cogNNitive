@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Audit Skill Gaps Procedure"
@@ -11,11 +11,12 @@ title: "Audit Skill Gaps Procedure"
 
 ## NN Procedure: Audit Skill Gaps
 slug:: audit-skill-gaps
+short_name:: Audit skill gaps
 summary:: Analyze required organizational functions, active positions, and assigned persons against their declared skills to identify competency shortages and hiring/training needs.
 inputs_required:: @active-organization-model
 outputs_expected:: @skill-gap-analysis-report
 
-It starts when: An organization model is loaded.
+Covers the declared functions, positions, people and skills of an organization model, up to the gap report. It does not cover the hiring or training that report recommends. It starts when an organization model is loaded.
 
 ### NN Work: Map Functions to Positions
 slug:: map-functions-to-positions
@@ -28,7 +29,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Examine the functions-positions matrix and positions-roles matrix to determine the complete functional coverage and accountability required for each seat.
+Read the functions-positions matrix and the positions-roles matrix. Establish the functional coverage and the accountability each seat requires.
 
 ### NN Work: Evaluate Person Skills
 slug:: evaluate-person-skills
@@ -41,7 +42,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Compare the declared skills of persons currently occupying each position with the competencies necessary to execute assigned organizational functions.
+Compare the declared skills of the person in each position with the competencies its functions require.
 
 ### NN Work: Generate Gap Report
 slug:: generate-gap-report
@@ -53,7 +54,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Format the skill deficiencies, redundant coverage areas, and actionable recruitment/training recommendations into a structured Markdown audit report.
+Format the skill deficiencies, the redundant coverage and the recruitment or training recommendations into a structured Markdown report.
 
 # NN Artifact
 

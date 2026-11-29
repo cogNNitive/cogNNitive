@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the Documentation Blueprint"
@@ -11,11 +11,12 @@ title: "Using the Documentation Blueprint"
 
 ## NN Procedure: Using the Documentation Blueprint
 slug:: using-the-documentation-blueprint
+short_name:: Build a documentation site
 summary:: Getting started with the Documentation blueprint: create the DocSite, structure its sections and pages, configure the navbar and assets, then generate the Docsify suite.
 inputs_required:: @documentation-model
 outputs_expected:: @docsify-suite
 
-It starts when: You want to publish a documentation site from a model.
+Covers one documentation model from an empty blueprint to a generated Docsify suite. It does not cover writing the page content the model points to. It starts when a documentation site has to be published from a model.
 
 ### NN Work: Create the DocSite
 slug:: create-the-docsite
@@ -39,7 +40,7 @@ output:: @documentation-model
 tool:: @console
 executor:: human
 scope:: internal
-Populate `Section` and `Page` elements in the order they should read.
+Populate the `Section` and `Page` elements in the order they should appear.
 
 ### NN Work: Configure Navbar and Assets
 slug:: configure-navbar-and-assets
@@ -62,7 +63,7 @@ output:: @docsify-suite
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `generate-docsify-suite` procedure to emit the publishable site.
+Start the `generate-docsify-suite` procedure, which emits the publishable site.
 
 # NN Artifact
 

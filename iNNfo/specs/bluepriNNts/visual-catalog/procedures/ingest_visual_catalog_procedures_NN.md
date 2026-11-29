@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-5-0"
 title: "Ingest Visual Catalog Procedure"
@@ -11,13 +11,12 @@ title: "Ingest Visual Catalog Procedure"
 
 ## NN Procedure: Ingest Visual Catalog
 slug:: ingest-visual-catalog
+short_name:: Ingest a visual catalog
 category:: ingestion
 summary:: Turn raw visual sources into a validated `visual-catalog` catalogue: stage raw images in sources/import/, establish provenance via co-located sidecars and original_ref, extract Entries/Categories/Evidence, deduplicate by stable keys, upsert idempotently, wire the Entry x Evidence cells and markers, then validate and report.
 inputs_required:: Raw visual files in sources/import/, target `visual-catalog` L3 catalogue document
 outputs_expected:: [[Updated Visual Catalog]], [[Ingestion Report]]
-Orchestrate catalog-specific ingestion end to end. Stage raw visual sources in sources/import/, establish provenance via co-located sidecars and original_ref, extract candidate Entries, Categories, and Evidence, deduplicate by stable key, upsert without duplicating, wire matrix cells and markers, validate, and report. This procedure **references and does not duplicate** `iNNfo/specs/bluepriNNts/workspace/procedures/import_and_analyze_visual_source_procedures_NN.md`, which owns the generic image staging, sidecar provenance, and vision-extraction mechanics; only the catalog-specific identity, dedupe, upsert, and provenance verification steps are added here.
-
-It starts when: Visual files are present in sources/import/ and a target catalogue document exists.
+Covers one catalog ingestion from raw images staged in `sources/import/` to a validated `visual-catalog` document and its ingestion report. It does not cover the generic image staging, sidecar provenance and vision extraction that `iNNfo/specs/bluepriNNts/workspace/procedures/import_and_analyze_visual_source_procedures_NN.md` owns; this procedure references that one and never duplicates it. It starts when visual files sit in `sources/import/` and a target catalogue document exists.
 
 ### NN Work: Normalize Source
 slug:: normalize-source
@@ -30,7 +29,7 @@ output_status:: verified
 tool:: @nn-sources-ingestion-engine
 executor:: agent
 scope:: internal
-Stage raw visual sources in sources/import/ and cognitivize them in place via `process-images` or `nn-sources` to generate co-located sidecars recording original sha256, dimensions, and origin metadata. Images remain raw assets without text conversion.
+Cognitivize each staged image in place through `process-images` or `nn-sources`. Every co-located sidecar records the original `sha256`, the dimensions and the origin metadata. An image stays a raw asset, with no text conversion.
 
 ### NN Work: Derive and Optimize Derivative
 slug:: derive-and-optimize-derivative
@@ -43,7 +42,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Create optimized/derived images under artifacts/photos/ or the owning model's assets/ folder, keeping traceability back to original_ref and its co-located sidecar.
+Create the optimized images under `artifacts/photos/` or the owning model's `assets/` folder. Each derivative keeps a trace back to `original_ref` and its co-located sidecar.
 
 ### NN Work: Extract Entities
 slug:: extract-entities
@@ -56,7 +55,7 @@ output_status:: verified
 tool:: @vision-analysis-engine
 executor:: agent
 scope:: external
-Via an external Vision LLM / OCR, extract candidate Entries (the things), Categories (their taxonomy), and Evidence (the witness images). `Entry.name` MUST be a domain identity proposed from the image CONTENT — never derived from the image filename or path.
+Extract candidate Entries, the Categories that classify them, and the Evidence images that witness them, through the external vision engine. Propose every `Entry.name` from the image content as a domain identity. Never derive a name from the image filename or its path.
 
 ### NN Work: Resolve and Deduplicate
 slug:: resolve-and-deduplicate
@@ -70,7 +69,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Canonicalize `Entry.name` (normalize case and whitespace) and merge synonyms into one Entry. Collapse duplicate Evidence by image path (preferred) or normalized-source `sha256`. Resolve `Category` parents against the existing taxonomy. Unresolvable or conflicting candidates are reported rather than silently dropped.
+Canonicalize `Entry.name` by normalizing its case and whitespace. Merge every synonym into that one Entry. Collapse duplicate Evidence by image path first, by normalized-source `sha256` second. Resolve each `Category` parent against the existing taxonomy. Report an unresolvable or conflicting candidate instead of dropping it.
 
 ### NN Work: Upsert Idempotently
 slug:: upsert-idempotently
@@ -83,7 +82,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Find-or-create every record by its deterministic key (see the Idempotency Keys table). Never append a new element when the key already exists — update the existing element in place. Re-ingesting the same source must be a no-op on element count.
+Find or create every record by its deterministic key. Update an existing element in place, never beside it. Re-ingesting the same source must leave the element count unchanged.
 
 ### NN Work: Wire Matrix Cells
 slug:: wire-matrix-cells
@@ -96,7 +95,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Upsert the N:M `Entry x Evidence matrix` cell keyed by the `(entry, evidence)` tuple with one of `primary`, `visible`, or `partial`. Many Entries may share one Evidence; each cell is independent.
+Upsert each `Entry x Evidence matrix` cell keyed by the `(entry, evidence)` tuple. Give the cell one of `primary`, `visible` or `partial`. Many Entries may share one Evidence, and each cell stays independent.
 
 ### NN Work: Record Confidence and Review
 slug:: record-confidence-and-review
@@ -109,7 +108,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Write `confidence` (0–10 score, extraction certainty) as an Entry field value and `tags:: [reviewed]` for each verified Entry.
+Record `confidence` as an Entry field value on a 0 to 10 extraction-certainty scale. Add `tags:: [reviewed]` to every verified Entry.
 
 ### NN Work: Validate Catalog
 slug:: validate-catalog
@@ -122,7 +121,7 @@ output_status:: verified
 tool:: @nn-mcp
 executor:: agent
 scope:: internal
-Run nn-mcp `validate_knowledge` on the catalogue to confirm zero schema or reference errors, then run `resolve_sources` on every Evidence `source` to confirm the citation resolves and to read back the `sha256` / `media_sha256` provenance. Verify the hash-pair discipline: when both hashes are present on the cited normalized source, the on-disk original must match `sha256`. Any failure stops the procedure before the report.
+Run `validate_knowledge` on the catalogue and read zero schema or reference errors. Run `resolve_sources` on every Evidence `source` so that each citation resolves. Read back the `sha256` and `media_sha256` provenance from that run. When both hashes sit on the cited normalized source, the on-disk original must match `sha256`. Stop the procedure at the first failure, before the report.
 
 ### NN Work: Report Ingestion
 slug:: report-ingestion
@@ -134,7 +133,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Emit an ingestion report: sources processed, Entries/Categories/Evidence created vs updated, cells wired, markers recorded, and any dedupe or hash warnings surfaced during the run.
+Report the sources processed, with the Entries, Categories and Evidence created versus updated. Report the cells wired, the markers recorded, and every dedupe or hash warning the run raised.
 
 # NN index
 

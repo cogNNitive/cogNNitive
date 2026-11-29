@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Generate Project Status Report Procedure"
@@ -11,11 +11,12 @@ title: "Generate Project Status Report Procedure"
 
 ## NN Procedure: Generate Project Status Report
 slug:: generate-project-status-report
+short_name:: Generate a status report
 summary:: Synthesize milestone completion, active deliverable progress, open risks, and task assignments into an executive project health report.
 inputs_required:: @active-projects-model
 outputs_expected:: @project-status-report
 
-It starts when: A projects model is loaded.
+Covers one projects model from its milestone markers to an executive health briefing. It does not cover collecting the milestones it reads, and it does not cover acting on the risks the report names. It starts when a projects model with milestone and deliverable elements is loaded.
 
 ### NN Work: Aggregate Milestone Progress
 slug:: aggregate-milestone-progress
@@ -28,7 +29,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Evaluate milestone completion markers (`completion`, `health`) and measure deliverable status against target schedule dates.
+Evaluate the milestone `completion` and `health` markers. Measure each deliverable against its target schedule date.
 
 ### NN Work: Compile Health Dashboard
 slug:: compile-health-dashboard
@@ -40,7 +41,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Format the milestone progress, open blockers, upcoming deadlines, and risk mitigation status into a structured Markdown executive briefing.
+Format milestone progress, open blockers, upcoming deadlines and risk mitigation status into one executive briefing.
 
 # NN Artifact
 

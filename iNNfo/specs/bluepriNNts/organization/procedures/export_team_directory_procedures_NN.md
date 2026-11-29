@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Export Team Directory Procedure"
@@ -11,11 +11,12 @@ title: "Export Team Directory Procedure"
 
 ## NN Procedure: Export Team Directory
 slug:: export-team-directory
+short_name:: Export team directory
 summary:: Compile all Person, Position, Role, and Skill elements from the active organization model into a human-readable team directory and accountability roster.
 inputs_required:: @active-organization-model
 outputs_expected:: @team-directory-markdown
 
-It starts when: An organization model is loaded.
+Covers the Person, Position, Role and Skill elements of an organization model, compiled into one team directory and accountability roster. It does not cover editing the model it reads. It starts when an organization model is loaded.
 
 ### NN Work: Extract Personnel Records
 slug:: extract-personnel-records
@@ -28,7 +29,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Iterate through all Person elements, resolving their `position_ref`, assumed Roles via the matrix, associated Skills, and direct contact/contribution details.
+Read every Person element. Resolve its `position_ref`, the Roles it holds through the matrix, its Skills and its contact and contribution details.
 
 ### NN Work: Assemble Roster Markdown
 slug:: assemble-roster-markdown
@@ -40,7 +41,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Format the structured directory containing avatar previews, role summaries, compensation categories, and skill badges.
+Format the structured directory with avatar previews, role summaries, compensation categories and skill badges.
 
 # NN Artifact
 

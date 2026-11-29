@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Prioritize Experiments Procedure"
@@ -11,11 +11,12 @@ title: "Prioritize Experiments Procedure"
 
 ## NN Procedure: Prioritize Experiments
 slug:: prioritize-experiments
+short_name:: Prioritize experiments
 summary:: Rank all validation experiments based on the criticality and uncertainty of the assumptions they validate.
 inputs_required:: @active-analysis-model
 outputs_expected:: @prioritized-experiment-backlog
 
-It starts when: An analysis model is loaded.
+Ranks every validation experiment of an analysis model by the criticality and uncertainty of the assumption it tests. It does not cover running an experiment or recording its evidence. It starts when an analysis model with declared assumptions is loaded.
 
 ### NN Work: Score Assumption Criticality
 slug:: score-assumption-criticality
@@ -28,7 +29,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Evaluate assumption markers (`importance`, `certainty`, `priority`) to determine which hypotheses pose the greatest existential risk if false.
+Read the `importance`, `certainty` and `priority` markers on every assumption. Score each hypothesis by the existential risk its failure would pose to the model.
 
 ### NN Work: Rank Experiments by Impact
 slug:: rank-experiments-by-impact
@@ -40,7 +41,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Order validation experiments using the experiments-assumptions matrix so high-leverage tests are executed first.
+Read the experiments-assumptions matrix that links each experiment to the assumption it tests. Order the experiments so the highest-leverage test runs first.
 
 # NN Artifact
 

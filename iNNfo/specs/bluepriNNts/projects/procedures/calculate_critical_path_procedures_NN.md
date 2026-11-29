@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Calculate Critical Path Procedure"
@@ -11,11 +11,12 @@ title: "Calculate Critical Path Procedure"
 
 ## NN Procedure: Calculate Critical Path
 slug:: calculate-critical-path
+short_name:: Calculate the critical path
 summary:: Traverse task dependency chains, deliverable milestones, and risk impacts to compute the critical path sequence and bottleneck points.
 inputs_required:: @active-projects-model
 outputs_expected:: @critical-path-analysis
 
-It starts when: A projects model is loaded.
+Covers one projects model from its task dependencies to a critical path analysis of the schedule. It does not cover planning the tasks it reads, and it does not cover mitigating the risks it highlights. It starts when a projects model with task dependencies is loaded.
 
 ### NN Work: Build Dependency Graph
 slug:: build-dependency-graph
@@ -28,7 +29,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Parse all `depends_on` and `milestone_ref` references across Task and Deliverable elements to construct a directed acyclic dependency graph.
+Read every `depends_on` and `milestone_ref` reference across the Task and Deliverable elements. Build a directed graph from them that holds no cycle.
 
 ### NN Work: Compute Path Durations
 slug:: compute-path-durations
@@ -41,7 +42,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Calculate longest-path sequences across project phases to identify zero-slack activities that govern the final project delivery date.
+Calculate the longest path across each project phase. Identify the zero-slack activities that set the final delivery date.
 
 ### NN Work: Highlight Critical Risks
 slug:: highlight-critical-risks
@@ -53,7 +54,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Cross-reference critical path tasks with the risks-milestones matrix and output an executive schedule risk summary with mitigation steps.
+Cross-reference the critical path tasks with the risks-milestones matrix. Write an executive schedule risk summary that carries a mitigation step for each risk.
 
 # NN Artifact
 

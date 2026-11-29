@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-4-0"
 title: "Modeling a Business"
@@ -11,12 +11,12 @@ title: "Modeling a Business"
 
 ## NN Procedure: Modeling a Business
 slug:: modeling-a-business
+short_name:: Model a business
 summary:: Walk the business from its segments to its numbers, gating each step on the previous one.
 inputs_required:: @business-model
 outputs_expected:: @validated-business-model
-Walk the business from its segments to its numbers, gating each step on the previous one. The business-model, analysis, organization, projects and metrics apps each own a piece; this procedure is the order that makes the pieces a model.
 
-It starts when: You have a business to describe end to end.
+Covers one business from its customer segments to its quantified goals, in the order that turns five apps into one model. It does not cover the guidance the apps it composes already give. It starts when a business has to be described end to end.
 
 ### NN Work: Name the Segments and the Value Proposition
 slug:: name-the-segments-and-the-value-proposition
@@ -28,7 +28,7 @@ output:: [@customer-segments, @balanced-exchange]
 tool:: @console
 executor:: human
 scope:: internal
-Declare the Customer segments, the Value propositions and the Problems they address, and for each segment the Contributions it makes and the Compensations it receives. Do not open Analysis yet: a suggestion with no segment to serve is noise.
+Declare the Customer segments, the Value propositions and the Problems they address. For each segment, declare the Contributions it makes and the Compensations it receives. Keep Analysis closed until a segment exists to serve: a suggestion with no segment is noise.
 
 ### NN Work: Close the Exchange
 slug:: close-the-exchange
@@ -40,7 +40,7 @@ tool:: @console
 executor:: human
 decision:: Is the exchange closed: does every Customer segment have at least one Contribution and one Compensation?
 scope:: internal
-GATE. Contributions and Compensations are the two halves of the same exchange (business-model guidance). A contribution with no compensation is an unpriced dependency, and the model is not ready to describe capabilities until every segment is closed on both sides. Record the outcome `closed` or `open`: an open exchange goes back to its segments, never forward.
+Contributions and Compensations are the two halves of one exchange (business-model guidance); a contribution with no compensation is an unpriced dependency. Record `closed` when every Customer segment has at least one Contribution and one Compensation. Record `open` when a segment lacks either half. An open segment goes back to its Contributions and Compensations, never forward.
 
 ### NN Work: Close the Open Segments
 slug:: close-the-open-segments
@@ -51,7 +51,7 @@ input:: @balanced-exchange
 tool:: @console
 executor:: human
 scope:: internal
-Add the missing Contribution or Compensation to every segment the gate found open, then take the exchange back to the gate.
+Add the missing Contribution or Compensation to every segment the gate found open. Take the exchange back to the gate once each segment has both halves.
 
 ### NN Work: Describe the Capabilities
 slug:: describe-the-capabilities
@@ -63,7 +63,7 @@ output:: @keys-and-resources
 tool:: @console
 executor:: human
 scope:: internal
-Declare the Keys, Resources and Activities that deliver the value proposition, and the Key partners that supply what the venture does not own.
+Declare the Keys, Resources and Activities that deliver the value proposition. Declare the Key partners that supply what the venture does not own.
 
 ### NN Work: Test the Analysis
 slug:: test-the-analysis
@@ -75,7 +75,7 @@ tool:: @console
 executor:: human
 decision:: Does every Key and Suggestion have a Validation entry, or is it marked a hypothesis?
 scope:: internal
-GATE. Analysis guidance requires evidence behind each claim: a Key with no validation entry is a hypothesis, and the model must say so rather than present it as fact. Run the validation procedure before moving on. Record the outcome `evidenced` or `unevidenced`.
+Analysis guidance requires evidence behind each claim, so a Key with no validation entry is a hypothesis the model must label as one. The validation procedure supplies that evidence. Record `evidenced` when every Key and Suggestion has a validation entry or is marked a hypothesis. Record `unevidenced` when any of them lacks both. An unevidenced analysis goes back to its validations.
 
 ### NN Work: Record the Missing Validations
 slug:: record-the-missing-validations
@@ -86,7 +86,7 @@ input:: @keys-and-resources
 tool:: @console
 executor:: human
 scope:: internal
-Give every Key and Suggestion the gate named a Validation entry, or mark it a hypothesis, then take the analysis back to the gate.
+Give a Validation entry to each Key and Suggestion the gate flagged. Mark as a hypothesis any that has no evidence to cite. Take the analysis back to the gate afterwards.
 
 ### NN Work: Staff the Model
 slug:: staff-the-model
@@ -98,7 +98,7 @@ output:: @organization-chart
 tool:: @console
 executor:: human
 scope:: internal
-Assign the roles that own each capability. The organization app's Project roles guidance applies here: name the decision a role owns, never the activities it performs.
+Assign the roles that own each capability. Name the decision a role owns, never the activities it performs (organization app, Project roles guidance).
 
 ### NN Work: Quantify the Model
 slug:: quantify-the-model
@@ -122,7 +122,7 @@ output:: @project-plan
 tool:: @console
 executor:: human
 scope:: internal
-Create the project and its milestones with the projects app, ordering the Phases with the `order` field. Each milestone should name the artifact that proves it.
+Create the project and its milestones with the projects app. Order the Phases with the `order` field. Each milestone names the artifact that proves it.
 
 ### NN Work: Review the Model
 slug:: review-the-model
@@ -134,7 +134,7 @@ tool:: @console
 executor:: human
 decision:: Does validation over the whole domain report no PARENT_CONCEPT_GUIDANCE_INCOMPLETE and no dangling reference?
 scope:: internal
-GATE. Run validation over the whole domain and read the diagnostics. A model that still reports PARENT_CONCEPT_GUIDANCE_INCOMPLETE or a dangling reference is not finished; fix it at the source blueprint or in the model, never by silencing the check. Record the outcome `valid` or `invalid`; only a valid model is recorded as the validated deliverable.
+Validation over the whole domain reports no PARENT_CONCEPT_GUIDANCE_INCOMPLETE and no dangling reference. A reported diagnostic is fixed at the source blueprint or in the model, never by silencing the check. Record `valid` when that check reports neither finding. Only a valid model is recorded as the validated deliverable. Record `invalid` when it reports either one.
 
 ### NN Work: Fix the Reported Diagnostics
 slug:: fix-the-reported-diagnostics
@@ -145,7 +145,7 @@ input:: @project-plan
 tool:: @console
 executor:: human
 scope:: internal
-Fix each reported diagnostic at the source blueprint or in the model, then run the review again.
+Fix each reported diagnostic at the source blueprint or in the model. Then run the review again.
 
 ### NN Work: Confirm the Validated Model
 slug:: confirm-the-validated-model

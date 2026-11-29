@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-1-0"
 blueprint_version: "V_0-32-6"
@@ -12,10 +12,14 @@ title: "Create a Series"
 
 ## NN Procedure: Create a Series
 slug:: create-a-series
+short_name:: Create a series
 summary:: The wizard that produces `series/<s>/<s>_coNNtent_NN.md` (Kinds, Chrome, Presets, `review_gates`, budgets) and a dry-run test episode.
 level:: series
 outputs_expected:: @series-document
-It starts when: Set up the Domain is applied. A frame and a character are optional (the package `neutral` frame and no character are valid).
+Covers one series from its identity to a first test episode: its Scene Kinds, its Chrome, its
+Presets, its gates and its budgets. It does not cover the frame or the character a series
+uses. It starts when Set up the Domain is applied, with the package `neutral` frame and no
+character both valid.
 
 ### NN Work: Choose the series identity and language
 slug:: choose-the-series-identity-and-language
@@ -24,7 +28,7 @@ step_type:: decision
 executor:: human
 decision:: the series slug, its title and its `language`
 scope:: internal
-The language drives the Chrome lookup, the voice check and the whisper model.
+The chosen language drives the Chrome lookup, the voice check and the whisper model.
 
 ### NN Work: Choose the host character and the frame
 slug:: choose-the-host-character-and-the-frame
@@ -51,7 +55,8 @@ step_type:: decision
 executor:: human
 decision:: the watermark, CTA, bumper and music for every language the series produces in
 scope:: internal
-A series whose language is `es` needs `es` Chrome; the dry run fails and names the missing Chrome when it does not exist.
+A series whose language is `es` needs `es` Chrome. The dry run fails and names the missing
+Chrome when it does not exist.
 
 ### NN Work: Define the Presets
 slug:: define-the-presets
@@ -60,7 +65,8 @@ step_type:: decision
 executor:: human
 decision:: the ordered Preset lists for the series, each level's fields, and any scene or video override
 scope:: internal
-When the series has a host character, do not set `voice` or `avatar` in a Preset: setting them raises `CHARACTER_OVERRIDDEN`, and the warning is shown before the proposal.
+With a host character, never set `voice` or `avatar` in a Preset. Setting either raises
+`CHARACTER_OVERRIDDEN`, and the warning is shown before the proposal.
 
 ### NN Work: Choose the gates and the budgets
 slug:: choose-the-gates-and-the-budgets
@@ -69,7 +75,8 @@ step_type:: decision
 executor:: human
 decision:: `review_gates` (default `[script, preview]`, `[]` for autopilot) and `budget`/`daily_budget`
 scope:: internal
-An unset `budget` means the budget gate always asks; set it when the series has a spending envelope.
+An unset `budget` makes the budget gate always ask. Set it when the series has a spending
+envelope.
 
 ### NN Work: Deliver the series proposal
 slug:: deliver-the-series-proposal
@@ -78,7 +85,8 @@ step_type:: task
 executor:: agent
 produces:: one sealed `proposed` changeset written with `writeProposedChangeset` holding the series document and the dry-run test episode document
 scope:: internal
-One `add_element` per Scene Kind, Chrome and Preset, and one `produce_artifact` per created file. Dry-apply it. The agent does not apply it.
+One `add_element` covers each Scene Kind, Chrome and Preset, and one `produce_artifact` covers
+each created file. Dry-run the changeset. This step never applies it.
 
 ### NN Work: Approve the series proposal
 slug:: approve-the-series-proposal
@@ -87,7 +95,8 @@ step_type:: decision
 executor:: human
 decision:: approve or reject the proposed changeset in the console (`Series > Config`) or by replying OK
 scope:: internal
-Applying the changeset is the engine's step; the series and its test episode exist before the dry run.
+The apply is performed by the engine. The series and its test episode exist before the dry
+run.
 
 ### NN Work: Run the dry-run test episode
 slug:: run-the-dry-run-test-episode
@@ -96,7 +105,13 @@ step_type:: task
 executor:: agent
 produces:: the dry-run report of the test episode
 scope:: internal
-Run `~/.agents/skills/nn-conntent/scripts/produce.mjs <test-episode-dir> --dry-run` on the test episode the applied series proposal created; its path is known only inside the run, so it is not a run parameter. Validation and the persisted plan only: no synthesis, no render, no spend, no ledger record. It reports every resolved value with its source trace, the library names and the files they resolved to, the Chrome and the voice found for the series language, and the plan estimate. A missing item fails and is named, and the procedure does not complete while the dry run fails.
+Run `~/.agents/skills/nn-conntent/scripts/produce.mjs <test-episode-dir> --dry-run` on the test
+episode the applied series proposal created. Its path is known only inside the run, so it is
+not a run parameter. Validation and the persisted plan only: no synthesis, no render, no
+spend, no ledger record. It reports every resolved value with its source trace. It also
+reports the library names and the files they resolved to. It names the Chrome and the voice
+found for the series language, and the plan estimate. A missing item fails and is named. The
+procedure does not complete while the dry run fails.
 
 ### NN Work: Keep or discard the test episode
 slug:: keep-or-discard-the-test-episode
@@ -104,7 +119,9 @@ step_type:: decision
 executor:: human
 decision:: keep the test episode as the series' first episode, or discard it
 scope:: internal
-Keeping makes it the first episode and leaves it at `idea` or `draft`, with no spend. Discarding removes it through an engine changeset and leaves the series with no episodes. This is the last step.
+Keeping makes it the first episode and leaves it at `idea` or `draft`, with no spend.
+Discarding removes it through an engine changeset and leaves the series with no episodes. No
+step follows this one.
 
 # NN Artifact
 
