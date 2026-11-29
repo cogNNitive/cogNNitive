@@ -16,6 +16,11 @@ on:
   # forever. On a merge group the full gate runs, never the `refs/heads/session/**` tier.
   merge_group:
   workflow_dispatch:
+    inputs:
+      allow_major:
+        description: 'Cut major release tags too. A major is irreversible once published, so the lane holds it until someone asks explicitly.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -431,6 +436,10 @@ jobs:
 
       - name: Plan release tags
         id: plan
+        env:
+          # A major is the one irreversible step: the lane holds it unless a maintainer asked
+          # for it deliberately through workflow_dispatch.
+          RELEASE_ALLOW_MAJOR: ${{ github.event.inputs.allow_major == 'true' && '1' || '' }}
         run: |
           set -euo pipefail
           # Plan (and tag) the tree that ships: `main` as it stands now. Since `regen` no longer
@@ -440,6 +449,24 @@ jobs:
           git checkout --detach FETCH_HEAD
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           node scripts/release/plan-auto-tags.js
+
+      - name: Report a held major release
+        if: steps.plan.outputs.pending_major == 'true'
+        run: |
+          # A hold that only exists in a log line is a hold nobody acts on. This is the job
+          # summary: the run goes green, the patch and minor keys ship, and the major sits here
+          # with the exact command that releases it.
+          {
+            echo '### A major release is held'
+            echo
+            echo 'This push planned a `major` tag. Major versions are irreversible once published,'
+            echo 'so `auto-tag` does not cut them on its own: the other keys in this wave shipped'
+            echo 'normally. Re-run the workflow with `allow_major` to cut it deliberately:'
+            echo
+            echo '```'
+            echo 'gh workflow run ci.yml --ref main -f allow_major=true'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create and push tags
         env:
