@@ -10337,8 +10337,7 @@ function buildLineageChangeset(input) {
   const skipped = [];
   const prefix = input.idPrefix ?? `${input.modelId}-lineage`;
   const nextId = () => `${prefix}-${String(changes.length + 1).padStart(2, "0")}`;
-  const fm = input.model.frontmatter;
-  const currentPin = fm.parent_spec ?? {};
+  const currentPin = input.model.frontmatter.parent_spec ?? {};
   const targetVersion = input.target.version ?? String(input.target.name).match(/V_\d+-\d+-\d+/)?.[0] ?? null;
   if (String(currentPin.name ?? "").toLowerCase() !== input.target.name.toLowerCase() || String(currentPin.url ?? "") !== input.target.url) {
     changes.push({
@@ -10354,9 +10353,7 @@ function buildLineageChangeset(input) {
   }
   for (const mapping of input.mappings ?? []) {
     if (!modelCarriesField(input.model, mapping.from, mapping.concept)) {
-      skipped.push(
-        `mapping ${mapping.from} -> ${mapping.to}: no element carries "${mapping.from}"`
-      );
+      skipped.push(`mapping ${mapping.from} -> ${mapping.to}: no element carries "${mapping.from}"`);
       continue;
     }
     changes.push({
