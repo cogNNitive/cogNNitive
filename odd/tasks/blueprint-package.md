@@ -49,7 +49,7 @@ S13 — The machine contract for an agent is the manifest served beside the land
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T0 | S11 | inline (engine fix + test) | pending | — |
+| T0 | S11 | inline (engine fix + test) | done — no code change needed; behaviour already present, pinned by `nn-mcp/src/tools/procedure-floor.spec.ts` (4/4 green first run, no RED observed) | pending commit |
 | T1 | S2 S3 S4 S5 S6 S7 S8 | delegated, split per unit (script, procedure, renderer, guards) | pending | — |
 | T2 | S12 | inline (installer path + tests) | pending | — |
 | T3 | S9 S10 | delegated (registry, catalog, `check_domain`) | pending | — |
@@ -74,3 +74,7 @@ L2 (2026-11-29): thirteen decisions locked in a grill with the maintainer; full 
 L3 (2026-11-29): correction to the earlier proposal — `compatibility.min_core` was my invention; `requires.engine` already exists and is enforced at the same point. S10 reuses it pending T3's confirmation.
 
 L4 (2026-11-29): the primary checkout lost 687 tracked files (`iNNfo/packages/nn-core` 534, `nn-mcp` 153) at 11:28 while this session ran; cause matches the junction-following `nn-session.mjs stop` data-loss bug recorded on 2026-10-02. Restored with `git checkout HEAD -- iNNfo/packages` (0 dirty entries after) plus `nn-session.mjs relink`, which repaired the `@cognnitive/*` links. No uncommitted work was in those paths.
+
+L5 (2026-11-29): T0 verified, not fixed. `procedure-state.ts:129-142` already scans the packages installed under `specs/bluepriNNts/<name>/` when no scope declares the id and refuses an ambiguous one naming every candidate, so defect 9 of Engram `#3674` was fixed after the PoC measured it. New `nn-mcp/src/tools/procedure-floor.spec.ts` pins the contract (4 cases, green on the first run — characterisation, not RED-first): listing a package's procedures, resolving an id only a package declares, refusing an ambiguous id naming both packages, and refusing an unknown id. No production code changed.
+
+L6 (2026-11-29): T1 splits into units — U1 the package manifest schema and its validator (nn-core, one parse authority), U2 the deterministic packager (tree, sha256, README render, zip), U3 the `distribution` blueprint plus its procedure document, U4 the samples builder with coverage enforcement. Each unit ships with its tests; U1 is the keystone because T2's installer reads the same validator.
