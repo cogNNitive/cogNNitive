@@ -17,7 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { SceneCompiler } from '../scripts/scene-compiler.mjs'
+import { SceneCompiler, effectiveLayers } from '../scripts/scene-compiler.mjs'
 import { loadCascadeBags, withScriptPresets } from '../scripts/lib/video-scope.mjs'
 import { loadKnowledgeModel } from '../scripts/lib/knowledge-model.mjs'
 
@@ -224,6 +224,53 @@ text:: Hola
     pip.properties.layer_placement,
     undefined,
     'no inherited field leaks into the override (full is the default)',
+  )
+})
+
+test('a scene layer that omits type inherits every field the type declares', () => {
+  const { lowered, guard } = lower(`## NN Scene: One
+slug:: one
+kind:: Talk
+presets:: [Studio]
+
+Uno.
+
+### NN Layer: PiP
+slug:: pip
+asset:: media/pip-own.png
+`)
+  assert.equal(guard.ok, true, JSON.stringify(guard.errors))
+  const one = lowered.scenes[0]
+  assert.deepEqual(
+    one.layers.map((l) => l.slug),
+    ['logo', 'pip'],
+    'the merged layer keeps the position of the scene layer',
+  )
+  const pip = one.layers.find((l) => l.slug === 'pip')
+  assert.equal(pip.properties.layer_asset_source, 'media/pip-own.png', 'the field the scene declares wins')
+  assert.equal(
+    pip.properties.layer_placement,
+    'inset',
+    'the placement the scene does not declare is inherited from the kind',
+  )
+})
+
+test('a scene layer that declares type replaces the inherited one whole', () => {
+  const inherited = [{ name: 'PiP', slug: 'pip', fields: { type: 'media', placement: 'inset', asset: 'k.png' } }]
+  const own = [{ name: 'PiP', slug: 'pip', fields: { type: 'text', text: 'Hola' } }]
+  assert.deepEqual(
+    effectiveLayers(inherited, own).map((l) => l.fields),
+    [{ type: 'text', text: 'Hola' }],
+    'declaring type:: is the opt-out of the merge',
+  )
+})
+
+test('a scene layer that omits type with no inherited counterpart gets nothing invented', () => {
+  const own = [{ name: 'Solo', slug: 'solo', fields: { asset: 'media/solo.png' } }]
+  assert.deepEqual(
+    effectiveLayers([], own)[0].fields,
+    { asset: 'media/solo.png' },
+    'no base means no inherited field, so the validator still reports the missing type',
   )
 })
 

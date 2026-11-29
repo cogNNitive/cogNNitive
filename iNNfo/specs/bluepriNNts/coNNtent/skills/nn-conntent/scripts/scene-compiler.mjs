@@ -359,12 +359,25 @@ function withoutPresets(bags) {
 
 /**
  * A scene's effective Layer elements: the inherited ones not overridden, in fold order,
- * then the scene's own in document order. A scene Layer replaces an inherited one of the
- * same slug whole; no inherited field leaks into it.
+ * then the scene's own in document order.
+ *
+ * A scene Layer that declares `type::` owns itself whole: it replaces an inherited one of
+ * the same slug and no inherited field leaks into it.
+ *
+ * A scene Layer that omits `type::` opts into the merge: it inherits every field of the
+ * same-slug inherited Layer that it does not declare, so a scene type states the
+ * composition and the scene supplies only the content. Declaring `type::` is the opt-out,
+ * which keeps every pre-existing override replacing whole exactly as before.
  */
 export function effectiveLayers(inherited, own) {
   const ownKeys = new Set(own.map(layerKey));
-  return [...inherited.filter((layer) => !ownKeys.has(layerKey(layer))), ...own];
+  const inheritedByKey = new Map(inherited.map((layer) => [layerKey(layer), layer]));
+  const resolved = own.map((layer) => {
+    const base = inheritedByKey.get(layerKey(layer));
+    if (!base || (layer?.fields || {}).type !== undefined) return layer;
+    return { ...base, ...layer, fields: { ...(base.fields || {}), ...(layer.fields || {}) } };
+  });
+  return [...inherited.filter((layer) => !ownKeys.has(layerKey(layer))), ...resolved];
 }
 
 /**
@@ -484,14 +497,10 @@ export class SceneCompiler {
     const entries = [];
     const ownLayers = (elements.Layer || []).filter((l) => !isInheritedLayer(l));
     const ownBuckets = assignLayersToScenes(elements.Scene || [], ownLayers);
-    const ownerOf = new Map();
-    ownBuckets.forEach((bucket, i) => {
-      for (const l of bucket) ownerOf.set(l, elements.Scene[i] || {});
-    });
-    for (const l of ownLayers) {
-      const owner = ownerOf.get(l);
-      entries.push({ layer: l, scene: owner, sceneFields: owner?.fields || sceneFieldsBySlug.get(l.parentSlug) || {}, inherited: false });
-    }
+    // Every Layer is checked in the form lowering renders it: inherited contributions in
+    // their merged state, and a scene Layer that omits `type::` merged over the inherited
+    // one of its slug. The raw element is never validated on its own, so the merge cannot
+    // be reported as a missing type::.
     ownBuckets.forEach((bucket, i) => {
       const owner = elements.Scene[i] || {};
       const fields = owner.fields || {};
@@ -507,10 +516,17 @@ export class SceneCompiler {
         // A broken preset reference is reported once by the preset check below.
         if (!err?.code) throw err;
       }
-      for (const l of effectiveLayers(inherited, bucket).filter((x) => !bucket.includes(x))) {
-        entries.push({ layer: l, scene: owner, sceneFields: fields, inherited: true });
+      for (const l of effectiveLayers(inherited, bucket)) {
+        entries.push({ layer: l, scene: owner, sceneFields: fields, inherited: !bucket.includes(l) });
       }
     });
+    // A Layer no Scene owns still has to be checked: a document with Layers and no Scene
+    // would otherwise skip validation entirely.
+    const assigned = new Set(ownBuckets.flat());
+    for (const l of ownLayers) {
+      if (assigned.has(l)) continue;
+      entries.push({ layer: l, scene: undefined, sceneFields: sceneFieldsBySlug.get(l.parentSlug) || {}, inherited: false });
+    }
     const layerBags = (entry) => {
       const kindBag = kindBagOf(grammar, entry.sceneFields.kind);
       return { ...(guardBags || {}), ...(kindBag ? { kind: kindBag } : {}), video: videoFields, scene: entry.sceneFields, layer: entry.layer.fields || {} };
