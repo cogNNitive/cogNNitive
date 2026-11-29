@@ -1,6 +1,6 @@
 ---
 name: nn-dev-development
-version: "3.1.0"
+version: "3.2.0"
 description: Internal developer skill for cogNNitive maintainers. The whole development and release process for a single maintainer driving several AI agents - session worktrees cut from main, collision checks against open PRs and live dirty worktrees, the light/heavy lane, PRs to main, and release by merging (CI tags and publishes). Trigger: any development session, session start, branch decision, worktree, parallel sessions, release, version bump, UI feedback loop.
 ---
 
@@ -73,7 +73,16 @@ node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirt
     do not assume a delegate is sandboxed because a sibling provider was. The read-only
     primary is enforced anyway, one layer lower: `.githooks/pre-commit`,
     `pre-merge-commit` and `pre-rebase` call `scripts/guard-primary-checkout.mjs`, and a
-    git hook sits below every harness — `core.hooksPath` is already `.githooks`.
+    git hook sits below every harness — `core.hooksPath` is already `.githooks`. A git
+     hook covers **git** operations only, so the two commands that rewrite the tree ask the
+     same guard before doing any work: `scripts/verify.js` and `scripts/regen.js` exit 1
+     with `BLOCKED: <action> in the primary checkout` and point at `nn-session start`.
+     Give any new script that mutates the working tree the same guard. On 2026-11-29 a
+     build ran in the primary and emptied `iNNfo/packages/nn-core` and then
+     `iNNfo/packages/nn-mcp` while several sessions were live; nothing blocked it, and
+     `git status` merely said `687 dirty`. It is tracked content, so the repair is
+     `git checkout -- <path>` and nothing is really lost — but the checkout is unusable
+     until you do it.
   - **`nn-session status` asks git which checkout is primary** (`git worktree list` lists
     the main worktree first), so it reports the truth from any worktree. Do not derive it
     from where `scripts/nn-session.mjs` itself lives: every session worktree has its own
@@ -240,7 +249,8 @@ Gentle-AI's ODD runs the agent; this repository narrows it:
 - **No independent verifier, no review receipts.** RDD is off globally
   (`gentle-ai review mode status`). Verification is the focused test plus CI.
 - **Inner loop:** `node --test <file>` for what you touched, or `npm run verify:fast`.
-  The full `node scripts/verify.js` is CI's job. The PR's format gate checks a file when
+  The full `node scripts/verify.js` is CI's job, and it now refuses to start in the primary
+  checkout at all (§1). The PR's format gate checks a file when
   it was prettier-clean on the base branch or when the PR adds it, and the repo is not
   prettier-clean as a whole, so run prettier on the files you touched before pushing:
   one unformatted file reds the PR, and the fix lands as a second PR (#759 → #760).

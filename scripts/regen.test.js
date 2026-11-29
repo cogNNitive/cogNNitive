@@ -27,6 +27,12 @@ function makeRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'regen-missing-'))
   fs.mkdirSync(path.join(root, 'scripts', 'lib'), { recursive: true })
   fs.copyFileSync(path.join(__dirname, 'regen.js'), path.join(root, 'scripts', 'regen.js'))
+  // regen.js asks the primary-checkout guard before doing anything; the fixture has to
+  // carry it too, or the copy exits on a missing sibling instead of reaching its own work.
+  fs.copyFileSync(
+    path.join(__dirname, 'guard-primary-checkout.mjs'),
+    path.join(root, 'scripts', 'guard-primary-checkout.mjs'),
+  )
   for (const lib of LIBS) {
     fs.copyFileSync(path.join(__dirname, 'lib', lib), path.join(root, 'scripts', 'lib', lib))
   }
