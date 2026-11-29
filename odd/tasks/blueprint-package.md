@@ -51,7 +51,7 @@ S13 — The machine contract for an agent is the manifest served beside the land
 | --- | --- | --- | --- | --- |
 | T0 | S11 | inline (engine fix + test) | done — no code change needed; behaviour already present, pinned by `nn-mcp/src/tools/procedure-floor.spec.ts` (4/4 green first run, no RED observed) | pending commit |
 | T1 | S2 S3 S4 S5 S6 S7 S8 | delegated, split per unit (script, procedure, renderer, guards) | in progress — U1, U2, U2b, U3 done; U4 pending | `d052ca83d`, `1a5bb8862`, `f0eb1bca1`, this PR |
-| T2 | S12 | inline (installer path + tests) | in PR #1066; status label missing | — |
+| T2 | S12 | inline (installer path + tests) | merged in #1066; status label added in this PR | — |
 | T3 | S9 S10 | delegated (registry, catalog, `check_domain`) | pending | — |
 | T4 | S1 S13 | delegated (landing render + served manifest) | pending | — |
 | T5 | S1 | coNNtent applies T1–T4, publishes to its own library, leaves the shared tag | pending | — |
