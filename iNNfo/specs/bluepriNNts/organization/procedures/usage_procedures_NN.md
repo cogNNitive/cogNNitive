@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the Organization Blueprint"
@@ -11,11 +11,12 @@ title: "Using the Organization Blueprint"
 
 ## NN Procedure: Using the Organization Blueprint
 slug:: using-the-organization-blueprint
+short_name:: Build an organization model
 summary:: Getting started with the Organization blueprint: create the Organization, add its roles, functions, positions, people and skills, then audit skill gaps and export the team directory.
 inputs_required:: @organization-model
 outputs_expected:: @team-directory
 
-It starts when: You want to describe how a team or company is structured.
+Covers one organization model from an empty blueprint to a reviewed team directory. It does not cover the workforce decisions its gap report informs. It starts when a team or company structure has to be described.
 
 ### NN Work: Define the Organization
 slug:: define-the-organization
@@ -51,7 +52,7 @@ output:: @organization-model
 tool:: @console
 executor:: human
 scope:: internal
-Assign `Person` elements to positions and capture the required `Skills`.
+Assign `Person` elements to positions. Capture the `Skills` those positions require.
 
 ### NN Work: Audit Skill Gaps
 slug:: audit-skill-gaps
@@ -63,7 +64,7 @@ output:: @skill-gap-report
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `audit-skill-gaps` procedure to flag missing or thin coverage per function.
+Start the `audit-skill-gaps` procedure, which flags missing or thin coverage per function.
 
 ### NN Work: Export the Team Directory
 slug:: export-the-team-directory
@@ -74,7 +75,7 @@ output:: @team-directory
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `export-team-directory` procedure to produce the shareable directory.
+Start the `export-team-directory` procedure, which produces the shareable directory.
 
 # NN Artifact
 

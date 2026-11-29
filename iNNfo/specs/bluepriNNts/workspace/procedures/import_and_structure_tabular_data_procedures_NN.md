@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Tabular Data Import & Structure Procedure"
@@ -14,11 +14,12 @@ title: "Tabular Data Import & Structure Procedure"
 
 ## NN Procedure: Import and Structure Tabular Data
 slug:: import-and-structure-tabular-data
+short_name:: Structure tabular data
 summary:: Ingest tabular files, inspect column schemas and records, normalize raw tables to Markdown under sources/nn/, map rows to semantic Level 3 domain elements (e.g., Costs, Revenue, Products, Inventory), and validate model integrity.
 inputs_required:: @raw-tabular-data-directory
 outputs_expected:: @verified-target-domain-model
 
-It starts when: Tabular data files (.csv, .xlsx, .json) present in import folder.
+Covers one batch of tabular files from the import folder through schema inspection and row mapping to a validated domain model populated from those records. It does not cover the external parser that reads a workbook, and it does not cover the business rules a mapping plan must apply. It starts when tabular files sit in the import folder.
 
 ### NN Work: Discover Raw Tabular Files
 slug:: discover-raw-tabular-files
@@ -31,7 +32,7 @@ output_status:: verified
 tool:: @command-line-interface
 executor:: agent
 scope:: internal
-Scan sources/import/ or drop folders for tabular spreadsheets (.xlsx, .csv, .tsv, .json).
+Scan `sources/import/` and the drop folders for `.xlsx`, `.csv`, `.tsv` and `.json` spreadsheets.
 
 ### NN Work: Verify and Deduplicate Tabular Sources
 slug:: verify-and-deduplicate-tabular-sources
@@ -45,7 +46,7 @@ output_status:: verified
 tool:: @command-line-interface
 executor:: agent
 scope:: internal
-Compute SHA-256 hashes of tabular files to ensure updated or new files only are processed.
+Hash each tabular file with SHA-256. A file enters the queue when no processed file carries the same hash, so updated and new files pass and unchanged ones drop out.
 
 ### NN Work: Parse and Synthesize Tabular Schema
 slug:: parse-and-synthesize-tabular-schema
@@ -58,7 +59,7 @@ output_status:: verified
 tool:: @tabular-data-parser
 executor:: agent
 scope:: external
-Parse tabular columns, data types, header rows, and aggregated statistical summaries using external data parsing tools.
+Read the header rows, the column names and the data types of each table. Aggregate a statistical summary over the records it holds.
 
 ### NN Work: Map Table Rows to Domain Model Elements
 slug:: map-table-rows-to-domain-model-elements
@@ -72,7 +73,7 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Map table columns to concept fields and table rows to target Level 3 model elements. Confirm field mappings with the workspace maintainer.
+Map each table column to one concept field. Map each table row to one target Level 3 model element. A mapping that is not evident is confirmed with the Workspace Maintainer.
 
 ### NN Work: Normalize Tabular Source to Markdown
 slug:: normalize-tabular-source-to-markdown
@@ -85,7 +86,7 @@ output_status:: verified
 tool:: @nn-trannsform-scanner
 executor:: agent
 scope:: internal
-Convert raw tabular files into structured Markdown tables under sources/nn/ with scanner provenance frontmatter.
+Convert each raw table into a Markdown table under `sources/nn/`. Keep the scanner provenance frontmatter on the file.
 
 ### NN Work: Populate and Bind Domain Model Elements
 slug:: populate-and-bind-domain-model-elements
@@ -98,7 +99,7 @@ output_status:: verified
 tool:: @file-editor
 executor:: agent
 scope:: internal
-Instantiate or update Level 3 model elements with properties extracted from table rows and bind provenance citations in sources::.
+Create or update each Level 3 element with the properties taken from its row. Bind the provenance citation in `sources::`.
 
 ### NN Work: Validate Target Model
 slug:: validate-target-model
@@ -110,7 +111,7 @@ output_status:: verified
 tool:: @innfo-mcp
 executor:: agent
 scope:: internal
-Validate the populated domain model using innfo-mcp to ensure reference integrity and schema compliance.
+Validate the populated model so that every reference resolves and the schema holds.
 
 # NN index
 

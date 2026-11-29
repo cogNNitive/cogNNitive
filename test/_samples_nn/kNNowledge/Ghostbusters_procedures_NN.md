@@ -1,8 +1,8 @@
 ---
 level: 3
-blueprint_version: "V_0-8-0"
+blueprint_version: "V_0-9-0"
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "undefined"
 title: "Ghostbusters Inc. Standard Containment Procedure Model"
@@ -12,12 +12,13 @@ title: "Ghostbusters Inc. Standard Containment Procedure Model"
 
 ## NN Procedure: Standard Ghost Containment Protocol
 slug:: standard-ghost-containment-protocol
+short_name:: Contain a spectral entity
 summary:: Standard operating procedure for responding to NYC spectral emergency calls, entrapping psychokinetic entities, and securing them inside the headquarters containment grid.
 inputs_required:: @client-emergency-intake-call
 outputs_expected:: @vault-containment-log
 tags:: [procedure, standard-protocol, core-workflow, containment]
 
-It starts when: Emergency call received.
+Covers one spectral emergency from the intake call to the containment log. It does not cover grid repair after a power failure, and it does not cover an entity above class V. It starts when an emergency call reaches the dispatch console.
 
 ### NN Work: Emergency Call Triage
 slug:: emergency-call-triage
@@ -30,7 +31,7 @@ output_status:: verified
 tool:: @headquarters-dispatch-console
 scope:: internal
 tags:: [procedure, triage, dispatch, intake]
-Janine Melnitz logs incoming calls, confirms commercial billing terms, and dispatches the Ecto-1 field crew.
+Log the incoming call, confirm the commercial billing terms and dispatch the Ecto-1 field crew.
 
 ### NN Work: Site PKE Scanning
 slug:: site-pke-scanning
@@ -43,7 +44,7 @@ output_status:: verified
 tool:: @pke-meter
 scope:: internal
 tags:: [procedure, field-recon, pke-scanning, telemetry]
-Dr. Egon Spengler scans the target location using the PKE Meter to measure psychokinetic energy intensity and locate spectral class-V entities.
+Scan the target location with the PKE meter to measure psychokinetic energy intensity and locate spectral class-V entities.
 
 ### NN Work: Proton Stream Target Lock
 slug:: proton-stream-target-lock
@@ -56,7 +57,7 @@ output_status:: verified
 tool:: @proton-pack-particle-accelerator
 scope:: internal
 tags:: [procedure, frontline, particle-beam, high-voltage]
-Dr. Ray Stantz and Winston Zeddemore unholster particle throwers, fire proton streams, and hold the entity in a stable containment field.
+Fire the proton streams and hold the entity in a stable containment field.
 
 ### NN Work: Muon Trap Deployment
 slug:: muon-trap-deployment
@@ -69,7 +70,7 @@ output_status:: verified
 tool:: @muon-ghost-trap
 scope:: internal
 tags:: [procedure, trap-deployment, capture, muon]
-Dr. Peter Venkman slides the muon trap beneath the entrapped entity, steps on the foot pedal, and seals the entity inside the containment canister.
+Slide the muon trap beneath the entrapped entity and press the foot pedal to seal it inside the canister.
 
 ### NN Work: Subterranean Facility Transfer
 slug:: subterranean-facility-transfer
@@ -81,7 +82,7 @@ output_status:: verified
 tool:: @high-voltage-subterranean-containment-grid
 scope:: internal
 tags:: [procedure, facility-transfer, vault, permanent-containment]
-The crew returns to headquarters, inserts the sealed trap into the containment vault access port, and opens the deposit valve.
+Return to headquarters, insert the sealed trap into the containment vault access port and open the deposit valve.
 
 # NN Artifact
 

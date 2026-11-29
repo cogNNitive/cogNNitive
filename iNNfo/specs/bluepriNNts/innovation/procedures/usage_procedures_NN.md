@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the Innovation Blueprint"
@@ -11,11 +11,12 @@ title: "Using the Innovation Blueprint"
 
 ## NN Procedure: Using the Innovation Blueprint
 slug:: using-the-innovation-blueprint
+short_name:: Build an innovation portfolio
 summary:: Getting started with the Innovation blueprint: create a Program, capture Opportunities, shape Initiatives, then score the pipeline.
 inputs_required:: @innovation-portfolio
 outputs_expected:: @scored-pipeline
 
-It starts when: You want to run and rank an innovation portfolio.
+Covers one innovation model from an empty blueprint to a ranked set of initiatives. It does not cover executing the initiatives it ranks. It starts when an innovation portfolio has to be run and ranked.
 
 ### NN Work: Create a Program
 slug:: create-a-program
@@ -39,7 +40,7 @@ output:: @innovation-portfolio
 tool:: @console
 executor:: human
 scope:: internal
-Add `Opportunity` elements and the `Person` elements who surface or sponsor them.
+Add `Opportunity` elements. Add the `Person` elements who surface or sponsor them.
 
 ### NN Work: Shape Initiatives
 slug:: shape-initiatives
@@ -62,7 +63,7 @@ output:: @scored-pipeline
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Execute the `score-innovation-pipeline` procedure to rank initiatives for investment.
+Start the `score-innovation-pipeline` procedure, which ranks the initiatives for investment.
 
 # NN Artifact
 

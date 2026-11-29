@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-8-0"
+blueprint_version: "V_0-9-0"
 title: "Procedures App"
 relationship_types:
   hierarchy:
@@ -93,6 +93,11 @@ description:: Functional classification of the procedure workflow.
 concept:: Procedure
 type:: string
 description:: Mandatory concise summary of the workflow intent and transformation steps.
+
+## NN Field Definition: short_name
+concept:: Procedure
+type:: string
+description:: Mandatory compact label: two to five words, at most 60 characters, no trailing period. It is the name a list, a run header and a step that calls this procedure show. Nothing derives it: a Procedure without one is an authoring defect, and `title`, the slug and the file name never stand in for it.
 
 ## NN Field Definition: inputs_required
 concept:: Procedure
@@ -216,7 +221,7 @@ values:: [Creates, Modifies, Validates, Reviews]
 ## Philosophy
 
 The Procedures Template operates on two complementary tiers:
-1. **Header (Procedure)**: Every procedure document holds exactly one `Procedure` element, its header. Its `summary`, `category`, `inputs_required` and `outputs_expected` are what the derived procedure catalog shows, so an agent can route by summary without opening the steps (progressive disclosure).
+1. **Header (Procedure)**: Every procedure document holds exactly one `Procedure` element, its header. Its `short_name` is the label a list, a run header and a caller show for it, and its `summary`, `category`, `inputs_required` and `outputs_expected` are what the derived procedure catalog shows, so an agent can route by summary without opening the steps (progressive disclosure).
 2. **Steps (Work, Artifact, Tools, Roles)**: The `Work` steps nest under the header and are linked by `next`; artifacts, tools and the RACI matrices describe what each step consumes, produces, uses and who answers for it.
 
 ## Specification
@@ -225,7 +230,7 @@ The Procedures Template operates on two complementary tiers:
 
 | Concept | Type | Purpose |
 |---|---|---|
-| **Procedure** | `list` | The header of one procedure document: summary, category, required inputs and expected outputs. Exactly one per document |
+| **Procedure** | `list` | The header of one procedure document: short name, summary, category, required inputs and expected outputs. Exactly one per document |
 | **Work** | `list` | A step of the procedure, nested under its `Procedure` header (`### NN Work:`) and ordered by `next` |
 | **Artifact** | `list` | Documents, deliverables, or data produced or consumed by work steps |
 | **Tools** | `list` | Software or hardware used to execute work steps |
@@ -235,7 +240,7 @@ The Procedures Template operates on two complementary tiers:
 
 ### Level 3 Procedure Document Template
 
-A procedure document holds one `Procedure` header and nests its steps under it. The procedure catalog is derived from the headers of every procedure document; no catalog document is written by hand. A header with no steps is a declared procedure: it is listed with its `summary`, and starting a run of it is refused with `PROCEDURE_NOT_IMPLEMENTED`. A procedure an agent skill carries out is one `executor:: agent` step whose `tool` names that skill as a `Tools` element.
+A procedure document holds one `Procedure` header and nests its steps under it. The procedure catalog is derived from the headers of every procedure document; no catalog document is written by hand. Every header declares its `short_name`. A header with no steps is a declared procedure: it is listed with its `short_name` and `summary`, and starting a run of it is refused with `PROCEDURE_NOT_IMPLEMENTED`. A procedure an agent skill carries out is one `executor:: agent` step whose `tool` names that skill as a `Tools` element.
 
 ```yaml
 ---
@@ -251,11 +256,14 @@ title: "<Procedure Name>"
 
 ## NN Procedure: Review a Draft
 slug:: review-a-draft
+short_name:: Review a draft
 category:: audit
 summary:: Reviews one draft and either publishes it or sends it back.
 inputs_required:: @draft-doc
 outputs_expected:: @published-doc
 Covers one draft from the moment it is written to the moment it is published or returned.
+It does not cover writing the draft, and it does not cover revisions made after publication.
+It starts when a draft exists at the path its author declared.
 
 ### NN Work: Write the draft
 slug:: draft
@@ -291,14 +299,15 @@ A Work element's fields are its contract; the Markdown under them is its body, a
 - **No positional references.** `read_knowledge` returns bounded slices, so "the table below" or "the previous section" resolves to nothing in the reader's context. Name the element or the field.
 - **The body never contradicts a field.** A body may restate a field; it may not disagree with one. `input`, `output`, `produces`, `tool`, `executor` and `condition` are the contract, and prose never overrides them.
 
-**Six defaults.** Each carries the reason it exists. Depart from one when that reason does not apply to your step, and say why in the body or the commit.
+**Seven defaults.** Each carries the reason it exists. Depart from one when that reason does not apply to your step, and say why in the body or the commit.
 
-- **The element decides the mood.** The `Procedure` header documents: third person, what the procedure covers, what it does not cover, and what triggers it. A step performed by `human` or `agent` instructs: it opens with the verb the actor performs. An `engine` step describes: nobody executes it, the command does, so the body states what running that command establishes instead of ordering a person to do it. When `condition` cannot express why a step is optional, open the body with `Optional:`.
+- **The element decides the mood.** The `Procedure` header documents: third person, what the procedure covers, what it does not cover, and what triggers it. It states the trigger as a sentence of its own, never as a labelled line such as `It starts when:`. A step performed by `human` or `agent` instructs: it opens with the verb the actor performs. An `engine` step describes: nobody executes it, the command does, so the body states what running that command establishes instead of ordering a person to do it. When `condition` cannot express why a step is optional, open the body with `Optional:`.
 - **A decision step states criteria.** Its `decision` field asks the question, and the body makes each answer checkable. A command the decider must run first belongs in a step of its own, not inside the question.
 - **A body does not restate a field.** Repeating `produces` or `tool` in prose creates a second source of truth, and the two drift. Restate one when the reader cannot see the fields at all — an exported runbook — and say that is why.
 - **A body does not restate the grammar.** When a step applies a rule the blueprint already defines, cite the field definition instead of re-explaining it: an explanation that lives in two places ages in one.
 - **Context before action, action before result.** A reader needs to know where the work happens before what to do, and the action before its consequence. A result that must follow the action stays in that action's paragraph.
 - **Name the effect of a command, not the command.** `command` already carries the command. The body says what running it establishes, so the step still reads without running it.
+- **One phrase names the performer.** A body that says who performs the work says it as `performed by <actor>`. `<actor>` comes from the fields: `executor` gives the kind (`a person`, `an agent`, or, for `engine`, the command itself), and a Responsible role of the `work-roles` matrix names it when the matrix assigns one. It is prose, never a labelled line such as `Performed by:`. A body never invents a second vocabulary for the same actor (`the user`, `the AI`, `you`). A reader would then have to decide which of the two is the contract.
 
 **Two measured limits.** Borrowed from ASD-STE100 Simplified Technical English, because they are the only rules here that a linter could check without judgement.
 
@@ -316,10 +325,10 @@ The convention is by file name, not frontmatter, so it never collides with the t
 ## Procedure
 
 ### Summary
-The header of one procedure document: its summary, functional category, required inputs and expected outputs.
+The header of one procedure document: its short name, summary, functional category, required inputs and expected outputs.
 
 ### Description
-A Procedure is the header of a procedure document, and every procedure document holds exactly one. It names a standard operating procedure (SOP), a repeatable transformation routine, a verification pipeline or a governance checklist. It captures its functional domain through `category` (ingestion, transformation, audit, reporting, custom), its prerequisites in `inputs_required` and its outcomes in `outputs_expected`, and its `summary` is what the derived catalog shows. Its body documents the procedure; its steps are the `Work` elements nested under it. Who answers for the procedure and its steps is the `work-roles matrix`.
+A Procedure is the header of a procedure document, and every procedure document holds exactly one. It names a standard operating procedure (SOP), a repeatable transformation routine, a verification pipeline or a governance checklist. It captures its functional domain through `category` (ingestion, transformation, audit, reporting, custom), its prerequisites in `inputs_required` and its outcomes in `outputs_expected`. Its mandatory `short_name` is the label a list shows for it, and its `summary` is what the derived catalog shows. Its body documents the procedure; its steps are the `Work` elements nested under it. Who answers for the procedure and its steps is the `work-roles matrix`.
 
 ### Methodologies
 **Standard Operating Procedure (SOP) Framework**
@@ -336,6 +345,7 @@ Structures procedure categorization and I/O contracts into clean business proces
 `Specify the required inputs and expected deliverables for the release workflow.`
 `Categorize all workspace procedures and map their execution owners.`
 `Write the summary an agent reads to decide whether this procedure applies.`
+`Write the short label a list shows for this procedure.`
 
 ---
 

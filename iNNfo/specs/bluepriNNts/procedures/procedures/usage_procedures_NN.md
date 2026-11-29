@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-8-0"
+  name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the Procedures Blueprint"
@@ -11,10 +11,11 @@ title: "Using the Procedures Blueprint"
 
 ## NN Procedure: Using the Procedures Blueprint
 slug:: using-the-procedures-blueprint
+short_name:: Build a procedure document
 summary:: Builds one procedure document: its Procedure header, the Work steps nested under it, the Artifacts, Tools and Roles they use, and a first run in the guided stepper.
 inputs_required:: @procedures-model
 outputs_expected:: @executable-procedure
-Covers one procedure document from an empty model to a first run. It does not cover publishing the procedure or composing it into another one. It starts when you want to model a repeatable, executable workflow.
+Covers one procedure document from an empty model to a first run. It does not cover publishing the procedure or composing it into another one. It starts when a repeatable, executable workflow has to be modelled.
 
 ### NN Work: Declare the Procedure
 slug:: declare-the-procedure
@@ -26,7 +27,7 @@ output:: @procedures-model
 tool:: @console
 executor:: human
 scope:: internal
-Add the one `Procedure` element of the document, its header, with `summary`, `category`, `inputs_required` and `outputs_expected`. Write the summary an agent reads to decide whether this procedure applies: the derived catalog shows it.
+Add the document's one `Procedure` element, its header, and fill the fields the Procedures Template defines. A list shows its `short_name`; an agent routes by its `summary`.
 
 ### NN Work: Decompose into Work Steps
 slug:: decompose-into-work-steps
@@ -38,7 +39,7 @@ output:: @procedures-model
 tool:: @console
 executor:: human
 scope:: internal
-Nest the steps under the header as `### NN Work:` headings, link them with `next`, and mark each `step_type` and `executor`. The step with no incoming `next` is where a run starts.
+Nest one `### NN Work:` element per step under the header. Order them with `next`, and give each its `step_type` and `executor`.
 
 ### NN Work: Name Artifacts, Tools and Roles
 slug:: name-artifacts-tools-and-roles
@@ -50,7 +51,7 @@ output:: @procedures-model
 tool:: @console
 executor:: human
 scope:: internal
-Declare the `Artifact`, `Tools` and `Roles` elements, wire them to steps through `input`, `output` and `tool`, and record who answers for each step in the `work-roles matrix`.
+Declare the `Artifact`, `Tools` and `Roles` elements and wire them to the steps through `input`, `output` and `tool`. Record who answers for each step in the `work-roles matrix`.
 
 ### NN Work: Run the Guided Stepper
 slug:: run-the-guided-stepper
@@ -61,7 +62,7 @@ output:: @executed-procedure
 tool:: @console
 executor:: human
 scope:: internal
-Open the `guided-procedure` viewer to walk the Work steps end to end.
+Walk every Work step end to end in the `guided-procedure` viewer.
 
 # NN Artifact
 
