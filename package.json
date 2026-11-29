@@ -48,6 +48,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@opencode/plugin": "^2.4.2",
     "@types/node": "^22.13.9",
     "eslint": "^9.39.4",
     "eslint-config-prettier": "^9.1.2",

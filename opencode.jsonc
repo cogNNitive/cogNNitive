@@ -1,0 +1,5 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "//": "Loads the project plugin that keeps sessions out of the read-only primary checkout. It lives under scripts/ because .opencode/ is gitignored here.",
+  "plugins": ["./scripts/opencode/plugins/primary-readonly"],
+}
