@@ -355,7 +355,7 @@ export async function partitionChangeset(
           if (change.base_hash) {
             const normalizedBaseHash = change.base_hash.trim().toLowerCase()
             const matchByHash = candidates.find(
-              (c) => hashParsedElement(c.concept, c.element as any) === normalizedBaseHash,
+              (c) => hashParsedElement(c.concept, c.element) === normalizedBaseHash,
             )
             if (matchByHash) {
               foundElement = matchByHash.element
