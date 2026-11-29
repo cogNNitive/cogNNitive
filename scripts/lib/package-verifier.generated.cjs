@@ -1,3 +1,4 @@
+// @ts-nocheck - generated from nn-core sources; the types live in the engine, not here.
 /**
  * GENERATED FILE - DO NOT EDIT.
  * Source: iNNfo/packages/nn-core/src/validator/packageManifest.ts

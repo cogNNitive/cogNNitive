@@ -96,7 +96,7 @@ function writeLock(blueprintsDir, lock) {
  * @param {string} blueprintsDir
  * @param {string} name
  * @param {{ version?: string|null, tag?: string|null, commit?: string|null, distribution_url?: string|null, digests?: Record<string, string>, source?: string|null }} entry
- * @returns {{ version: string|null, tag: string|null, commit: string|null, distribution_url: string|null, digests: Record<string, string>, source: string|null }}
+ * @returns {{ version: string|null, tag: string|null, commit: string|null, distribution_url: string|null, digests: Record<string, string>, source?: string|null }}
  */
 function recordProvenance(blueprintsDir, name, entry) {
   const lock = readLock(blueprintsDir)

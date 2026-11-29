@@ -55,6 +55,7 @@ const result = await loadEsbuild().build({
 
 const body = result.outputFiles[0].text
 const banner =
+  '// @ts-nocheck - generated from nn-core sources; the types live in the engine, not here.\n' +
   '/**\n' +
   ' * GENERATED FILE - DO NOT EDIT.\n' +
   ' * Source: iNNfo/packages/nn-core/src/validator/packageManifest.ts\n' +
