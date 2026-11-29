@@ -1,0 +1,76 @@
+# blueprint-package
+
+Objective: let a domaiNN owner turn their domain into an independent, self-contained bluepriNNt package (`.zip`), publishable later by any means, installable without Git, and updatable by core.
+Branch: `session/blueprint-package`. Delivery: one PR per task; lane **heavy** (new public blueprint, package manifest schema, install path).
+Test runner: `node --test <file>` for `scripts/` and `skills/`; `npx vitest run <file>` inside `iNNfo/packages/nn-core` and `nn-mcp`; `npm run verify:fast` before push.
+
+## Specs
+
+S1 — The feature has two independent stages. **Generate** produces a portable package and completes offline, with no network call and no publish decision. **Publish** is a separate, optional step owned by the author (e-mail, own site, GitHub Pages, paywall).
+  - Acceptance: generating a package on a machine with networking disabled produces the same bytes as with it enabled.
+
+S2 — The artifact is a plain `.zip` named `<name>_V_<x-y-z>.zip` whose root is the package tree: `spec_NN.md`, `blueprint.json`, `procedures/`, `samples/`, `skills/`, `README.md`. No custom extension, no git repository inside, no versioned subdirectory.
+  - Acceptance: `unzip` of a released package reproduces a directory that resolves as a blueprint package; the archive contains no `.git` and no absolute paths.
+
+S3 — There is exactly one manifest: `blueprint.json`, extended with `license`, `author`, `public`, `origin` and `contents[]` (path + sha256). The in-package `README.md` and the published landing page are both rendered from it. No second manifest file exists.
+  - Acceptance: re-rendering from an unmodified manifest reproduces the committed `README.md` byte for byte, and a `--check` mode fails when it does not.
+
+S4 — A procedure owns the steps and a single deterministic script does the packaging (assemble the tree, hash every file, render the README, write the zip). The procedure asks, confirms and gates; it never describes byte-level work as the guarantee.
+  - Acceptance: the procedure document contains no hashing, archiving or rendering instruction that the script does not perform.
+
+S5 — Structure comes from deterministic consolidation: the model's `parent_spec` chain, the domain's local `specs/*_spec_NN.md` specializations, and the fields the models actually use. No inference from element values.
+  - Acceptance: two runs over the same domain produce identical structure; a concept declared differently by two specializations is reported as a conflict and refuses to consolidate automatically.
+
+S6 — Public narrative comes from an interview whose drafts are derived from the domain (procedures, artifacts, applied changes, concepts). Every public section is author-confirmed; nothing is published unconfirmed.
+  - Acceptance: a package whose `public` block was never confirmed cannot be built.
+
+S7 — Samples are rebuilt with the real shape of two or three domain elements, with every value discarded and re-filled from the theme the author chooses. Coverage is enforced: one element per concept, every conditional field exercised, every `select` option present.
+  - Acceptance: a sample set that misses one concept, one conditional field or one declared option fails the build.
+
+S8 — `origin` (domain, blueprint_version, domain_commit, extracted_at) lives in the manifest and is never rendered publicly. `--strip-origin` removes it for hand-off; a test asserts no `origin.*` value appears in any public render.
+  - Acceptance: with a populated `origin`, neither the README nor the landing output contains any of its values; removing the block changes nothing else in the renders.
+
+S9 — Distribution has three levels: a library registry in core, a per-library catalog JSON, and the package. Third-party libraries are flagged (`third-party: true`) and never presented as vetted; core guarantees nothing about their content.
+  - Acceptance: adding a third-party library requires explicit consent and its entries are labelled as unvetted in every listing.
+
+S10 — Updates stay in core. The publisher writes `versions.json` beside the package; each blueprint declares the engine it needs and the format it is written against; `check_domain` reports the real state of a known library's blueprint and never falls back to `unlisted`.
+  - Acceptance: an installed blueprint from a registered library reports `up to date`, `outdated` or `newer than published`; `unlisted` appears only for a blueprint absent from every registered library.
+
+S11 — Precondition to S4: `procedure_start` must resolve a procedure shipped inside a blueprint when called from the domain root. Today it resolves against the server root (Engram `#3674`, defect 9), so a blueprint-shipped procedure is not resolvable by id and a probe wrote a stray run into the wrong domain.
+  - Acceptance: a procedure shipped in an installed blueprint starts by id from a domain that only carries that blueprint, and writes its run under that domain.
+
+S12 — Installation goes through core: `install --blueprint-file <zip>`. Every sha256 in `contents[]` is verified before any write; a mismatch aborts the whole install with no partial write. Provenance records `source: "file"`, and `status` labels the package `installed from file, no update source`.
+  - Acceptance: a zip with one corrupted file installs nothing and reports which file failed; a clean zip installs and `status` shows the file-source label rather than `outdated` or `unlisted`.
+
+S13 — The machine contract for an agent is the manifest served beside the landing page; the human page is its render. `llms.txt` may exist only if generated from the manifest.
+  - Acceptance: an agent given only the landing URL can locate and read the manifest without parsing prose, and the manifest it reads is byte-identical to the one inside the zip.
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+| --- | --- | --- | --- | --- |
+| T0 | S11 | inline (engine fix + test) | pending | — |
+| T1 | S2 S3 S4 S5 S6 S7 S8 | delegated, split per unit (script, procedure, renderer, guards) | pending | — |
+| T2 | S12 | inline (installer path + tests) | pending | — |
+| T3 | S9 S10 | delegated (registry, catalog, `check_domain`) | pending | — |
+| T4 | S1 S13 | delegated (landing render + served manifest) | pending | — |
+| T5 | S1 | coNNtent applies T1–T4, publishes to its own library, leaves the shared tag | pending | — |
+
+T0 must land before T1's procedure is usable.
+T3 must confirm whether `requires.engine` already applies to blueprints (`scripts/lib/skills-commands.js:71` enforces it and `format_version` before any write). If it does, S10 reuses it; if it does not, add the field it needs — do not add a parallel `min_core`.
+
+## Parked
+
+- coNNtent today is declared in `manifest/source.yaml:85` with `ref_key: blueprints`, so it is visible to `status`/`update` but still ships in the shared `blueprints-v*` tag with 22 directories. Leaving that tag needs its own release key or its own library; that decision is T5's, not T1's.
+- Re-extraction versioning (`V_0-2-0` → release notes from a diff against `origin`) is named, not designed.
+- The landing generator (script vs template repository) is decided in shape only.
+
+## Log
+
+L1 (2026-11-29, user, verbatim): "Se supone que la nueva forma de estructurar los skills en core y de terceros debería hacer que un skill core fuera el que utilizan los dominios que generan skills de terceros, como content intake, para generar el blueprint. Tal vez también la utilicen los skill core, es decir, un skill que, a partir de un dominio, le quite el contenido y lo deje solo en la estructura del blueprint. Tenemos ese skill ya generado o cómo funciona todo ?"
+
+L2 (2026-11-29): thirteen decisions locked in a grill with the maintainer; full record in Engram topic `architecture/blueprint-package-distribution` (observation #3804). Verified before locking: `metaschema.ts:108` rejects undeclared properties (so structure is never implicit in data); `skills-manager.js:1342` parses repo/ref from `distribution_url` and `:1366` reads `versions.json` (the consumer half already exists); `skills-commands.js:131` enforces `format_version` at install; `skills-manager.js:1505` and `:2880` explain why the music-bands PoC package is invisible to `status`/`update` (no `blueprint.json`, no `versions.json`).
+
+L3 (2026-11-29): correction to the earlier proposal — `compatibility.min_core` was my invention; `requires.engine` already exists and is enforced at the same point. S10 reuses it pending T3's confirmation.
+
+L4 (2026-11-29): the primary checkout lost 687 tracked files (`iNNfo/packages/nn-core` 534, `nn-mcp` 153) at 11:28 while this session ran; cause matches the junction-following `nn-session.mjs stop` data-loss bug recorded on 2026-10-02. Restored with `git checkout HEAD -- iNNfo/packages` (0 dirty entries after) plus `nn-session.mjs relink`, which repaired the `@cognnitive/*` links. No uncommitted work was in those paths.
