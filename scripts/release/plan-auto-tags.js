@@ -229,13 +229,59 @@ if (require.main === module) {
     }
     throw err;
   }
-  const json = JSON.stringify(plan.map((p) => p.tag));
+
+  // A `major` is the one irreversible step, so it waits for a human. Set
+  // RELEASE_ALLOW_MAJOR=1 on a workflow_dispatch run to cut it deliberately.
+  const hold = process.env.RELEASE_ALLOW_MAJOR !== '1';
+  const { approved, held, pending } = partitionPlanByApproval(plan, { hold });
+  if (held.length > 0) {
+    console.error(
+      'plan-auto-tags: holding a major release for explicit approval: ' +
+        held.map((h) => h.tag).join(', ') +
+        '\n  re-run with RELEASE_ALLOW_MAJOR=1 (workflow_dispatch) to cut it',
+    );
+  }
+  const json = JSON.stringify(approved.map((p) => p.tag));
   console.log(json);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `tags=${json}\n`);
+  if (process.env.GITHUB_OUTPUT) {
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `tags=${json}\n`);
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `pending_major=${pending ? 'true' : 'false'}\n`);
+  }
+}
+
+/**
+ * Splits a plan into the tags that may be cut automatically and the ones a human must approve.
+ *
+ * Every push to `main` reschedules a release, so the lane batches a wave into one cut instead of
+ * one tag per merge. That speed is fine for most of the semver range and wrong for exactly one
+ * step: a `major` is irreversible once published, and the two that shipped by accident
+ * (`skills-v5.0.0`, `nn-mcp-v1.0.0`) both arrived inside a diff of regenerated artifacts where
+ * nobody was reading the version. A `!` in a subject line is a commit-level claim; spending the
+ * project's stability promise on it silently is a decision, and the lane does not get to make it.
+ *
+ * `pending` is reported rather than thrown so the rest of the wave still ships: holding every key
+ * because one has a breaking change would rebuild the manual backlog the lane exists to remove.
+ *
+ * @param {Array<{ key: string, version: string, tag: string }>} plan
+ * @param {{ hold?: boolean }} [options] `hold: false` releases without the gate, for a deliberate
+ *   call by a maintainer; absent means the gate is on.
+ * @returns {{ approved: Array<object>, held: Array<object>, pending: boolean }}
+ */
+function partitionPlanByApproval(plan, { hold = true } = {}) {
+  if (!hold) return { approved: plan, held: [], pending: false };
+  const approved = [];
+  const held = [];
+  for (const entry of plan) {
+    // The major digit is the first component; a 0.x series never spends it (see `bump`).
+    if (entry.version.split('.')[0] === '0') approved.push(entry);
+    else held.push(entry);
+  }
+  return { approved, held, pending: held.length > 0 };
 }
 
 module.exports = {
   planAutoTags,
+  partitionPlanByApproval,
   bump,
   bumpFor,
   readRepoState,

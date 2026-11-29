@@ -16,6 +16,11 @@ on:
   # forever. On a merge group the full gate runs, never the `refs/heads/session/**` tier.
   merge_group:
   workflow_dispatch:
+    inputs:
+      allow_major:
+        description: 'Cut major release tags too. A major is irreversible once published, so the lane holds it until someone asks explicitly.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -418,7 +423,23 @@ jobs:
     # the regenerated artifacts or the derived version yet. When that PR merges, its merge is a
     # push to `main`, `regen` finds nothing to write, `pending` is false, and this job plans and
     # tags the commit that does carry them.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.regen.outputs.pending != 'true'
+    #
+    # `workflow_dispatch` is the lift for a held major, so it must reach this job: with a
+    # `push`-only guard the flag was unreachable and an approved major waited forever, the
+    # failure mode that reads as "it just didn't release".
+    #
+    # `regen` is skipped on a manual run, and a skipped `needs` skips its dependants, so the
+    # guard has to opt back in with `always()` rather than inherit the skip. On a manual run
+    # the other gates still have to be green; only `regen` is legitimately absent. The checkout
+    # below always reads the current `main`, so there is no stale tree to plan from.
+    if: >-
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name == 'workflow_dispatch' ||
+        (needs.verify.result == 'success' && needs.site.result == 'success' &&
+         needs.quality.result == 'success' && needs.spec-integrity.result == 'success')) &&
+      needs.regen.outputs.pending != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -431,6 +452,10 @@ jobs:
 
       - name: Plan release tags
         id: plan
+        env:
+          # A major is the one irreversible step: the lane holds it unless a maintainer asked
+          # for it deliberately through workflow_dispatch.
+          RELEASE_ALLOW_MAJOR: ${{ github.event.inputs.allow_major == 'true' && '1' || '' }}
         run: |
           set -euo pipefail
           # Plan (and tag) the tree that ships: `main` as it stands now. Since `regen` no longer
@@ -440,6 +465,24 @@ jobs:
           git checkout --detach FETCH_HEAD
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           node scripts/release/plan-auto-tags.js
+
+      - name: Report a held major release
+        if: steps.plan.outputs.pending_major == 'true'
+        run: |
+          # A hold that only exists in a log line is a hold nobody acts on. This is the job
+          # summary: the run goes green, the patch and minor keys ship, and the major sits here
+          # with the exact command that releases it.
+          {
+            echo '### A major release is held'
+            echo
+            echo 'This push planned a `major` tag. Major versions are irreversible once published,'
+            echo 'so `auto-tag` does not cut them on its own: the other keys in this wave shipped'
+            echo 'normally. Re-run the workflow with `allow_major` to cut it deliberately:'
+            echo
+            echo '```'
+            echo 'gh workflow run ci.yml --ref main -f allow_major=true'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create and push tags
         env:

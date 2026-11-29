@@ -405,6 +405,39 @@ test('the workflow wires the lane: pending gates auto-tag, and nothing pushes to
   assert.doesNotMatch(workflow, /HEAD:main/, 'nothing in CI may push to main')
 })
 
+test('a held major is actually liftable: workflow_dispatch reaches auto-tag, and reads the flag', () => {
+  // The gate is worthless if its escape hatch cannot run. `auto-tag` used to be guarded on
+  // `event_name == 'push'` alone, so a `workflow_dispatch` carrying `allow_major=true` never
+  // reached the planner: the flag existed, was honoured by the script, and was unreachable
+  // from the workflow. The major then waited forever behind a green run, which reads as
+  // "it just didn't release" and is exactly the failure nobody investigates.
+  const workflow = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8')
+
+  const autoTag = workflow.slice(workflow.indexOf('  auto-tag:'))
+  const guard = autoTag.slice(0, autoTag.indexOf('runs-on:'))
+
+  assert.match(guard, /workflow_dispatch/, 'auto-tag must admit a manual run')
+  // `regen` is skipped on a manual run, and a skipped `needs` skips its dependants unless the
+  // guard opts back in. Without `always()` the lift is still unreachable.
+  assert.match(
+    guard,
+    /always\(\)/,
+    'a skipped regen would skip auto-tag; the guard must opt back in with always()',
+  )
+
+  // The planner has to receive the input, not just the trigger.
+  assert.match(
+    workflow,
+    /RELEASE_ALLOW_MAJOR: \$\{\{ github\.event\.inputs\.allow_major == 'true' && '1' \|\| '' \}\}/,
+    'the allow_major input must reach plan-auto-tags.js on the run that plans',
+  )
+  assert.match(
+    workflow,
+    /allow_major:[\s\S]{0,400}?type: boolean/,
+    'workflow_dispatch must declare the allow_major input',
+  )
+})
+
 // ── The release preview on the write-back pull request ────────────────────────
 // The merge of `chore/regen` IS the release. Before this, the body said nothing about what it
 // would cut, so a maintainer merged blind and a `major` could ship unnoticed (skills-v5.0.0,

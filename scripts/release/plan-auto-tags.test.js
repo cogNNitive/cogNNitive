@@ -8,6 +8,7 @@ const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const {
   planAutoTags,
+  partitionPlanByApproval,
   bump,
   bumpFor,
   readRepoState,
@@ -349,3 +350,119 @@ test('a real commit with an unreadable subject fails the plan naming its SHA and
     },
   );
 });
+
+// ── Major holds ────────────────────────────────────────────────────────────────────────────
+// A major is the one irreversible step in the lane. The two that shipped by accident
+// (skills-v5.0.0, nn-mcp-v1.0.0) both arrived inside a diff of regenerated artifacts, where
+// nobody was reading a version number.
+
+test('partitionPlanByApproval holds majors and releases the rest of the wave', () => {
+  const plan = [
+    { key: 'skills', version: '6.0.0', tag: 'skills-v6.0.0' },
+    { key: 'nn-mcp', version: '1.0.0', tag: 'nn-mcp-v1.0.0' },
+    { key: 'blueprints', version: '0.12.1', tag: 'blueprints-v0.12.1' },
+  ]
+  const { approved, held, pending } = partitionPlanByApproval(plan)
+  assert.deepStrictEqual(
+    approved.map((p) => p.tag),
+    ['blueprints-v0.12.1'],
+  )
+  assert.deepStrictEqual(
+    held.map((p) => p.tag),
+    ['skills-v6.0.0', 'nn-mcp-v1.0.0'],
+  )
+  assert.strictEqual(pending, true, 'a held major must be reported, not swallowed')
+})
+
+test('a 0.x key never trips the hold: bump() spends its minor digit, not the major', () => {
+  // 0.64.2 --breaking--> 0.65.0, so every pre-1.0 key stays auto-releasable. Otherwise the
+  // gate would hold almost every key in this repository, which is a manual backlog again.
+  const plan = [{ key: 'nn-core', version: '0.65.0', tag: 'nn-core-v0.65.0' }]
+  const { approved, held, pending } = partitionPlanByApproval(plan)
+  assert.strictEqual(pending, false)
+  assert.deepStrictEqual(approved.map((p) => p.tag), ["nn-core-v0.65.0"])
+  assert.deepStrictEqual(held, [])
+})
+
+test('hold: false releases a major deliberately, leaving nothing pending', () => {
+  const plan = [{ key: 'nn-mcp', version: '1.0.0', tag: 'nn-mcp-v1.0.0' }]
+  const { approved, held, pending } = partitionPlanByApproval(plan, { hold: false })
+  assert.strictEqual(pending, false)
+  assert.deepStrictEqual(approved.map((p) => p.tag), ['nn-mcp-v1.0.0'])
+  assert.deepStrictEqual(held, [])
+})
+
+test('an empty plan neither approves nor holds anything', () => {
+  const { approved, held, pending } = partitionPlanByApproval([])
+  assert.deepStrictEqual(approved, [])
+  assert.deepStrictEqual(held, [])
+  assert.strictEqual(pending, false)
+})
+
+test('the CLI writes tags and pending_major to GITHUB_OUTPUT, and exits 0 on a hold', () => {
+  // A hold must not redden the run: the rest of the wave still ships. Exit 1 here would stop
+  // the workflow before push-release-tags, taking the approved tags down with the hold.
+  const dir = mkdtempSync(join(tmpdir(), 'plan-hold-'))
+  const outFile = join(dir, 'github-output')
+  writeFileSync(outFile, '')
+  // A throwaway repo whose latest skills tag is 5.1.1 and whose only commit is breaking, so
+  // the plan is exactly one major.
+  const repo = join(dir, 'repo')
+  mkdirSync(repo, { recursive: true })
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' })
+  git('init', '-q')
+  git('config', 'user.email', 't@example.invalid')
+  git('config', 'user.name', 'test')
+  writeFileSync(join(repo, 'README.md'), 'x\n')
+  git('add', '.')
+  git('commit', '-q', '-m', 'chore: init')
+  git('tag', '-a', 'skills-v5.1.1', '-m', 'release: skills-v5.1.1')
+  const skillsPath = pathspecsFor('skills')[0]
+  mkdirSync(join(repo, 'skills'), { recursive: true })
+  writeFileSync(join(repo, 'skills', 'demo.md'), 'x\n')
+  git('add', '.')
+  git('commit', '-q', '-m', 'feat(skills)!: break it')
+
+  const run = execFileSync(process.execPath, [join(__dirname, "plan-auto-tags.js")], {
+    cwd: repo,
+    encoding: 'utf8',
+    env: { ...process.env, GITHUB_OUTPUT: outFile, RELEASE_ALLOW_MAJOR: '' },
+  })
+  const written = require("node:fs").readFileSync(outFile, "utf8")
+  assert.match(run, /^\[\]\s*$/m, 'the held major must not appear in tags')
+  assert.match(written, /^tags=\[\]$/m)
+  assert.match(written, /^pending_major=true$/m)
+})
+
+test('RELEASE_ALLOW_MAJOR=1 releases that same plan, which is what makes the hold escapable', () => {
+  // The pair matters more than either half. A hold nobody can lift is worse than no gate: the
+  // tag silently never ships, the run stays green, and "it just didn't release" is a failure
+  // nobody investigates. This asserts the flag is read on the same run that plans the tag, so
+  // an approved major leaves here as a tag instead of waiting forever.
+  const dir = mkdtempSync(join(tmpdir(), 'plan-allow-'))
+  const outFile = join(dir, 'github-output')
+  writeFileSync(outFile, '')
+  const repo = join(dir, 'repo')
+  mkdirSync(repo, { recursive: true })
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' })
+  git('init', '-q')
+  git('config', 'user.email', 't@example.invalid')
+  git('config', 'user.name', 'test')
+  writeFileSync(join(repo, 'README.md'), 'x\n')
+  git('add', '.')
+  git('commit', '-q', '-m', 'chore: init')
+  git('tag', '-a', 'skills-v5.1.1', '-m', 'release: skills-v5.1.1')
+  mkdirSync(join(repo, 'skills'), { recursive: true })
+  writeFileSync(join(repo, 'skills', 'demo.md'), 'x\n')
+  git('add', '.')
+  git('commit', '-q', '-m', 'feat(skills)!: break it')
+
+  execFileSync(process.execPath, [join(__dirname, 'plan-auto-tags.js')], {
+    cwd: repo,
+    encoding: 'utf8',
+    env: { ...process.env, GITHUB_OUTPUT: outFile, RELEASE_ALLOW_MAJOR: '1' },
+  })
+  const written = require('node:fs').readFileSync(outFile, 'utf8')
+  assert.match(written, /^tags=\["skills-v6\.0\.0"\]$/m, 'the approved major must be planned')
+  assert.match(written, /^pending_major=false$/m)
+})
