@@ -182,11 +182,20 @@ async function listPackageFiles(root: string): Promise<string[]> {
 }
 
 /**
+ * The two files a package derives from its manifest rather than shipping as authored content:
+ * the manifest itself (which cannot carry the hash of its own bytes) and the README rendered
+ * from it. `contents` covers everything else, and verification allows exactly these two to be
+ * present without being listed.
+ */
+const GENERATED_PACKAGE_FILES = new Set(['blueprint.json', 'README.md'])
+
+/**
  * Compares a package directory against its manifest.
  *
- * Reads only: a missing file, a byte that no longer matches its hash, or a file the manifest
- * does not list each fail, and nothing is written. The caller installs only on `ok`, so a
- * tampered archive never half-lands.
+ * Reads only: a missing file, a byte that no longer matches its hash, or an authored file the
+ * manifest does not list each fail, and nothing is written. `blueprint.json` and `README.md`
+ * are derived, so they are expected without being listed. The caller installs only on `ok`, so
+ * a tampered archive never half-lands.
  */
 export async function verifyPackageContents(
   root: string,
@@ -220,7 +229,9 @@ export async function verifyPackageContents(
   }
 
   for (const file of await listPackageFiles(base)) {
-    if (!listed.has(file)) problems.push({ path: file, reason: 'unlisted' })
+    if (!listed.has(file) && !GENERATED_PACKAGE_FILES.has(file)) {
+      problems.push({ path: file, reason: 'unlisted' })
+    }
   }
 
   if (problems.length > 0) return { ok: false, problems }

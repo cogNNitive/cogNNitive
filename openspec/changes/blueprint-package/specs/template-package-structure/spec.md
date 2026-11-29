@@ -47,7 +47,7 @@ A `--strip-origin` option MUST remove the block from the distributed manifest wi
 
 ### Requirement: Package Contents Are Verifiable
 
-`contents` MUST list every file the package ships, each with its package-relative `path` and a `sha256` of its bytes.
+`contents` MUST list every authored file the package ships, each with its package-relative `path` and a `sha256` of its bytes; `blueprint.json` and the rendered `README.md` are derived from the manifest, so they are expected without being listed.
 
 A verifier MUST compare every listed file against its declared hash, MUST fail when a listed file is missing or differs, MUST fail when a shipped file is not listed, and MUST write nothing when it fails.
 

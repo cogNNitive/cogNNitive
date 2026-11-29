@@ -156,4 +156,11 @@ describe('verifyPackageContents', () => {
     if (result.ok) return
     expect(result.problems[0]).toMatchObject({ reason: 'no-contents' })
   })
+
+  it('accepts the manifest and the rendered README without listing them', async () => {
+    const { dir, manifest } = makePackage({ 'spec_NN.md': 'level: 2\n' })
+    writeFileSync(join(dir, 'blueprint.json'), JSON.stringify(manifest))
+    writeFileSync(join(dir, 'README.md'), '# demo\n')
+    await expect(verifyPackageContents(dir, manifest)).resolves.toEqual({ ok: true, files: 1 })
+  })
 })
