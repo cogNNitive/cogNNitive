@@ -5,16 +5,23 @@ const assert = require('node:assert/strict')
 
 const { validateSampleCoverage } = require('@cognnitive/nn-core')
 const { checkSampleCoverage } = require('./blueprint-package.js')
+const { validateSampleCoverage: mirroredCoverage } = require('./sample-coverage.mirror.js')
 
 /**
- * Parity: the packaged builder restates nn-core's coverage rule because a package carries no
- * nn-core to import, and a second implementation is only safe while something proves the two
+ * Parity: the packaged builder ships a copy of nn-core's coverage rule because a package carries
+ * no nn-core to import, and a second implementation is only safe while something proves the two
  * agree. Each fixture is written twice on purpose — as markdown, which is all the builder gets,
- * and as the typed `SampleSchema`/`SampleElement` nn-core takes — and both implementations must
- * produce the same verdict, problem for problem and in the same order.
+ * and as the typed `SampleSchema`/`SampleElement` nn-core takes.
+ *
+ * Two things are pinned here:
+ * - the repository build path (`checkSampleCoverage`) parses a package into exactly the shapes
+ *   the engine judges, so delegating to nn-core changes no verdict;
+ * - the shipped mirror (`sample-coverage.mirror.js`, inlined into the generated
+ *   `build-package.cjs`) reaches the same verdict as the engine, problem for problem and in the
+ *   same order.
  *
  * Changing the rule in `iNNfo/packages/nn-core/src/validator/sampleCoverage.ts` breaks this test
- * until `validateCoverage` in `blueprint-package.js` follows. That is the point.
+ * until the mirror follows. That is the point.
  */
 
 const MARKDOWN_SPEC = [
@@ -103,11 +110,18 @@ const fixtures = [
 
 for (const fixture of fixtures) {
   test(`parity with nn-core: ${fixture.name}`, () => {
-    const fromBuilder = checkSampleCoverage(
+    const expected = validateSampleCoverage(TYPED_SCHEMA, fixture.elements)
+
+    // The repository build path parses markdown into the engine's shapes; the verdict is the
+    // engine's, so any divergence is a parsing bug, not a second rule.
+    const fromRepo = checkSampleCoverage(
       MARKDOWN_SPEC,
       fixture.samples.map((text, index) => ({ path: `samples/${index}_NN.md`, text })),
     )
-    assert.deepEqual(fromBuilder, validateSampleCoverage(TYPED_SCHEMA, fixture.elements))
+    assert.deepEqual(fromRepo, expected)
+
+    // The copy the package ships, fed the same typed input, must not drift from the engine.
+    assert.deepEqual(mirroredCoverage(TYPED_SCHEMA, fixture.elements), expected)
   })
 }
 
@@ -115,4 +129,5 @@ test('parity guard: the two implementations are actually reachable', () => {
   // A silent skip would turn this file into a green light that measures nothing.
   assert.equal(typeof validateSampleCoverage, 'function')
   assert.equal(typeof checkSampleCoverage, 'function')
+  assert.equal(typeof mirroredCoverage, 'function')
 })

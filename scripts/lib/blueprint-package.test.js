@@ -9,12 +9,14 @@ const { join } = require('node:path')
 const {
   checkSampleCoverage,
   createZip,
+  describeCoverageProblem,
   hashPackage,
   renderReadme,
   sha256,
   writePackageArtifacts,
   zipPackage,
 } = require('./blueprint-package.js')
+const { validateSampleCoverage } = require('@cognnitive/nn-core')
 
 /**
  * Packaging is the only step whose output someone else's installer verifies, so the contract
@@ -285,6 +287,53 @@ describe('checkSampleCoverage', () => {
 
   test('has nothing to check when the specification declares no concept', () => {
     assert.deepEqual(checkSampleCoverage('level: 2\n', []), { ok: true })
+  })
+})
+
+/**
+ * The wiring, not the rule. `validateSampleCoverage` is nn-core's and has its own spec; what can
+ * regress here is the packager no longer asking it, or asking a copy of it instead.
+ */
+describe('sample coverage wiring', () => {
+  const spec = [
+    '## NN Concept Definition: Album',
+    'type:: text',
+    '',
+    '## NN Field Definition: album_status',
+    'concept:: Album',
+    'type:: select',
+    'options:: [draft, published]',
+    '',
+  ].join('\n')
+
+  const typedSchema = {
+    concepts: [{ name: 'Album', selects: { album_status: ['draft', 'published'] } }],
+  }
+  const typedElements = [{ concept: 'Album', fields: { album_status: 'draft' } }]
+
+  test("fails the build with the engine validator's own problem, and it reaches the caller", () => {
+    // One Album, one of the two declared options: the sample set does not cover the schema.
+    const result = checkSampleCoverage(spec, [
+      { path: 'samples/demo_NN.md', text: '## NN Album: One\nalbum_status:: draft\n' },
+    ])
+
+    assert.equal(result.ok, false)
+    // Same verdict the engine reaches for the same shapes — the repository path adds no rule.
+    assert.deepEqual(result, validateSampleCoverage(typedSchema, typedElements))
+    // And the finding is reported by name, which is the message a build prints before failing.
+    assert.deepEqual(result.problems.map(describeCoverageProblem), [
+      "samples: field 'album_status' option 'published' never appears",
+    ])
+  })
+
+  test('keeps no second copy of the rule on the repository path', () => {
+    const source = readFileSync(join(__dirname, 'blueprint-package.js'), 'utf-8')
+    // It asks the engine...
+    assert.match(source, /require\('@cognnitive\/nn-core'\)/)
+    // ...and the restated implementation (the map of declared concepts) is gone from this file.
+    assert.equal(source.includes('new Map(schema.concepts'), false)
+    // The mirror exists only to be vendored into the package, never to be built from here.
+    assert.equal(source.includes('sample-coverage.mirror'), false)
   })
 })
 
