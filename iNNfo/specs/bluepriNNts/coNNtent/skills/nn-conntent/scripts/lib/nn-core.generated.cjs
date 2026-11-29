@@ -15420,6 +15420,50 @@ var init_workspaceSources = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/dist/cognitivize/sidecar.js
+var import_yaml15, SIDECAR_SPEC_URL;
+var init_sidecar = __esm({
+  "iNNfo/packages/nn-core/dist/cognitivize/sidecar.js"() {
+    "use strict";
+    import_yaml15 = __toESM(require_dist(), 1);
+    init_contract();
+    SIDECAR_SPEC_URL = `https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/${SIDECAR_BLUEPRINT}/${SPEC_FILENAME2}`;
+  }
+});
+
+// iNNfo/packages/nn-core/dist/writeOnce/plan.js
+var init_plan = __esm({
+  "iNNfo/packages/nn-core/dist/writeOnce/plan.js"() {
+    "use strict";
+    init_contract();
+  }
+});
+
+// iNNfo/packages/nn-core/dist/writeOnce/fs.js
+var init_fs = __esm({
+  "iNNfo/packages/nn-core/dist/writeOnce/fs.js"() {
+    "use strict";
+    init_sidecar();
+    init_contract();
+    init_plan();
+  }
+});
+
+// iNNfo/packages/nn-core/dist/validator/packageManifest.js
+var init_packageManifest = __esm({
+  "iNNfo/packages/nn-core/dist/validator/packageManifest.js"() {
+    "use strict";
+    init_fs();
+  }
+});
+
+// iNNfo/packages/nn-core/dist/validator/sampleCoverage.js
+var init_sampleCoverage = __esm({
+  "iNNfo/packages/nn-core/dist/validator/sampleCoverage.js"() {
+    "use strict";
+  }
+});
+
 // iNNfo/packages/nn-core/dist/validator/index.js
 var init_validator = __esm({
   "iNNfo/packages/nn-core/dist/validator/index.js"() {
@@ -15433,6 +15477,8 @@ var init_validator = __esm({
     init_hierarchy();
     init_workspaceReferences();
     init_workspaceSources();
+    init_packageManifest();
+    init_sampleCoverage();
   }
 });
 
@@ -17697,17 +17743,6 @@ var init_element_history = __esm({
   }
 });
 
-// iNNfo/packages/nn-core/dist/cognitivize/sidecar.js
-var import_yaml15, SIDECAR_SPEC_URL;
-var init_sidecar = __esm({
-  "iNNfo/packages/nn-core/dist/cognitivize/sidecar.js"() {
-    "use strict";
-    import_yaml15 = __toESM(require_dist(), 1);
-    init_contract();
-    SIDECAR_SPEC_URL = `https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/${SIDECAR_BLUEPRINT}/${SPEC_FILENAME2}`;
-  }
-});
-
 // iNNfo/packages/nn-core/dist/console/files-inventory.js
 var init_files_inventory = __esm({
   "iNNfo/packages/nn-core/dist/console/files-inventory.js"() {
@@ -18317,24 +18352,6 @@ var init_declarations = __esm({
     "use strict";
     init_grammar();
     init_parser2();
-  }
-});
-
-// iNNfo/packages/nn-core/dist/writeOnce/plan.js
-var init_plan = __esm({
-  "iNNfo/packages/nn-core/dist/writeOnce/plan.js"() {
-    "use strict";
-    init_contract();
-  }
-});
-
-// iNNfo/packages/nn-core/dist/writeOnce/fs.js
-var init_fs = __esm({
-  "iNNfo/packages/nn-core/dist/writeOnce/fs.js"() {
-    "use strict";
-    init_sidecar();
-    init_contract();
-    init_plan();
   }
 });
 
@@ -20144,6 +20161,7 @@ var init_dist = __esm({
     init_parser2();
     init_schema();
     init_resolver();
+    init_validator();
     init_validator();
     init_address();
     init_domain();
