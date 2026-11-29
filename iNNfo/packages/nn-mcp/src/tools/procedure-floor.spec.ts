@@ -58,7 +58,9 @@ describe('procedure resolution reaches a package installed in the domaiNN (S11)'
     const resolved = await resolveProcedure(dir, 'only-here')
     expect(resolved.ok).toBe(true)
     if (!resolved.ok) return
-    expect(resolved.procedure.address).toBe('bluepriNNt:mypkg/procedures/only-here_procedures_NN.md')
+    expect(resolved.procedure.address).toBe(
+      'bluepriNNt:mypkg/procedures/only-here_procedures_NN.md',
+    )
   })
 
   it('refuses an ambiguous id naming every declaring package instead of choosing by scan order', async () => {
