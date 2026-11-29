@@ -384,6 +384,65 @@ function writeBackAuthorRefusal(login) {
   return null
 }
 
+/**
+ * Renders the "what this merge will release" table for the write-back pull request body.
+ *
+ * The write-back merge is the release: `auto-tag` plans and tags the commit it lands. That is
+ * the one irreversible step in the lane — a tag can be deleted locally but a published release
+ * cannot be un-published — and until now the pull request said nothing about what it would cut.
+ * A maintainer merged it blind, which is how `skills-v5.0.0` and `nn-mcp-v1.0.0` shipped
+ * unnoticed.
+ *
+ * Every row is derived from the same `planAutoTags` the tagger runs, on the same input, so the
+ * table cannot drift from the plan it previews. A plan that throws (a non-conventional commit in
+ * range) is reported as a refusal rather than an empty table: an empty table would read as
+ * "nothing to release", which is the opposite of what a throw means.
+ *
+ * @param {{ plan: Array<{key: string, version: string, tag: string}>, latestByKey?: Record<string, string|null> }} input
+ * @returns {string} markdown, one line per key, ordered as the release table orders them
+ */
+function releaseTable({ plan, latestByKey = {} }) {
+  if (!Array.isArray(plan) || plan.length === 0) {
+    return 'This merge releases nothing: no release key changed since its last tag.'
+  }
+  const lines = ['| key | next tag |', '| --- | --- |']
+  for (const { key, tag, version } of plan) {
+    const latest = latestByKey[key]
+    const from = latest === undefined || latest === null ? '(unreleased)' : `${key}-v${latest}`
+    lines.push(`| \`${key}\` | ${from} → \`${tag}\` |`)
+  }
+  return lines.join('\n')
+}
+
+/**
+ * The complete pull-request body: the lane's standing explanation plus the release preview.
+ *
+ * @param {{ plan?: Array<{key: string, version: string, tag: string}>, latestByKey?: Record<string, string|null>, planError?: string|null }} [input]
+ * @returns {string}
+ */
+function pullRequestBody({ plan = [], latestByKey = {}, planError = null } = {}) {
+  const body = [
+    'Derived artifacts and the pending release versions belong to `main`, and `regen` no longer',
+    'pushes them there: this pull request carries the write-back instead.',
+    '',
+    '- Every push to `main` rebuilds this branch from that tip, so this pull request is refreshed in',
+    '  place rather than duplicated.',
+    '- `auto-tag` is skipped while it is open (`regen` reports `pending=true`), because the tag must',
+    '  point at the tree that carries the versions.',
+    '- Merging it is the push that lets `regen` find nothing left to write and `auto-tag` plan and',
+    '  tag that commit.',
+    '',
+    '## This merge releases',
+    '',
+    planError === null
+      ? releaseTable({ plan, latestByKey })
+      : `The release plan could not be computed, so this merge must not be taken on trust:\n\n\`\`\`\n${planError}\n\`\`\``,
+    '',
+    'Nothing here is hand-written: it is the output of `node scripts/regen-writeback.js`.',
+  ]
+  return body.join('\n')
+}
+
 module.exports = {
   AUTOMATION_AUTHOR,
   WRITE_BACK_SUBJECT,
@@ -395,7 +454,9 @@ module.exports = {
   isStalePushRejection,
   leaseArgument,
   planPullRequest,
+  pullRequestBody,
   regenOutputs,
+  releaseTable,
   remoteBranchSha,
   syncToRemoteBranch,
   writeBack,
