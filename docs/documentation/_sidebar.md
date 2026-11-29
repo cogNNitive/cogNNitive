@@ -40,6 +40,7 @@
   - [bluepriNNts catalog](content/reference/blueprints.md)
   - [CLI and scripts](content/reference/cli.md)
   - [Glossary](content/reference/glossary.md)
+  - [Query languages](content/reference/query-languages.md)
 
 - **⚡ Agent Skills**
   - [nn](content/skills/nn.md)
@@ -47,5 +48,4 @@
   - [nn-innfo](content/skills/nn-innfo.md)
   - [nn-preflight](content/skills/nn-preflight.md)
   - [nn-update](content/skills/nn-update.md)
-  - [nn-site-generator](content/skills/nn-site-generator.md)
   - [nn-skills-lifecycle](content/skills/nn-skills-lifecycle.md)
