@@ -8,12 +8,17 @@
  * construction.
  *
  * There is no approval file: the decision lives in the Episode's `status::` and in the
- * `--approve` value, and nothing on disk can be hand-edited into consent.
+ * console verdicts, and nothing on disk can be hand-edited into consent.
+ *
+ * `plan.json` IS persisted (see `writePlanFile`), but only as a record of what the run
+ * priced: the console reads it to compare a preview verdict against the episode hash and
+ * the per-scene slice hashes, and the engine recomputes it on every run.
  *
  * Zero external dependencies. ESM module.
  */
 
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 import { normalizeModelId } from './video-guard.mjs'
 import { canonicalJson, sha256Hex } from './canonical.mjs'
@@ -21,6 +26,73 @@ import { canonicalJson, sha256Hex } from './canonical.mjs'
 /** The persisted plan location: `<episode>/plan.json` (design D-S5; conntent-run-facts). */
 export const PLAN_FILENAME = 'plan.json'
 export const planPath = ({ dir }) => path.join(dir, PLAN_FILENAME)
+
+/**
+ * Persist the plan before any spend: `<episode>/plan.json`, rewritten every run.
+ *
+ * The body is a record, never an approval (see `planBodyIsTrusted`): `produce` writes it so
+ * the console can read the episode `plan_hash` and the per-scene slice hashes a preview
+ * verdict is compared against (#1125). Without the file the console fed the preview gate
+ * `planHashes: {}`, so every verdict reopened as `plan-hash-missing` and the export refused
+ * it.
+ *
+ * The write is atomic (temp file + rename in the same directory), so a reader never sees a
+ * half-written plan.
+ *
+ * @param {{ dir: string, plan: Record<string, unknown> }} input
+ * @returns {{ path: string, plan: Record<string, unknown> }}
+ */
+export function writePlanFile({ dir, plan }) {
+  if (!dir) throw new Error('plan: writePlanFile needs the episode directory')
+  const target = planPath({ dir })
+  const body = { written_at: new Date().toISOString(), ...plan }
+  fs.mkdirSync(dir, { recursive: true })
+  const temp = `${target}.${process.pid}.tmp`
+  fs.writeFileSync(temp, JSON.stringify(body, null, 2) + '\n', 'utf8')
+  fs.renameSync(temp, target)
+  return { path: target, plan: body }
+}
+
+/**
+ * Reads the persisted plan back. A missing, unreadable or plan-less file reads as `null`:
+ * the caller keeps whatever it knows and the engine recomputes regardless.
+ * @param {string} dir
+ * @returns {{ plan_hash: string|null, total_usd: number|null, models: string[],
+ *   blueprint_version: string|null, scenes: Array<{ scene: string, slice_hash: string }> } | null}
+ */
+export function readPlanFile(dir) {
+  let raw
+  try {
+    raw = JSON.parse(fs.readFileSync(planPath({ dir }), 'utf8'))
+  } catch {
+    return null
+  }
+  if (!raw || typeof raw !== 'object') return null
+  const scenes = Array.isArray(raw.scenes)
+    ? raw.scenes
+        .filter((entry) => entry && typeof entry.scene === 'string' && entry.slice_hash)
+        .map((entry) => ({ scene: entry.scene, slice_hash: String(entry.slice_hash) }))
+    : []
+  return {
+    plan_hash: typeof raw.plan_hash === 'string' ? raw.plan_hash : null,
+    total_usd: Number.isFinite(raw.total_usd) ? raw.total_usd : null,
+    models: Array.isArray(raw.models) ? raw.models.map(String) : [],
+    blueprint_version:
+      typeof raw.blueprint_version === 'string' ? raw.blueprint_version : null,
+    scenes,
+  }
+}
+
+/**
+ * The per-scene plan hashes a preview verdict is compared against: `scene slug -> slice
+ * hash`, read from the persisted plan. An absent scene has no entry, so the gate stays
+ * `open` for it and no verdict can be replayed against a plan that never covered it.
+ * @param {{ scenes: Array<{ scene: string, slice_hash: string }> }} plan
+ * @returns {Record<string, string>}
+ */
+export function planHashesOf(plan) {
+  return Object.fromEntries((plan?.scenes || []).map((entry) => [entry.scene, entry.slice_hash]))
+}
 
 /**
  * The engine never trusts a persisted plan body: it recomputes every run. This is a
@@ -155,6 +227,34 @@ export function buildPlanSlices(scenes = []) {
     items: entry.items || [],
     slice_hash: planSliceHash(entry.scene, entry.items || []),
   }))
+}
+
+/**
+ * The `plan.json` body for one estimate: the episode hash, what it was priced with, and one
+ * slice per scene so the console can compare a preview verdict against the plan (#1125).
+ * @param {{ episode: string, estimate: object }} input
+ */
+export function buildPlanDocument({ episode, estimate }) {
+  // Keyed by the SLUG, never the lowered `id` (`scene_one`): the preview gate looks a scene
+  // up by the slug it shares with the console, so a slice filed under the id is dead weight.
+  const scenes = (estimate.scenes || []).map((scene) => {
+    const name = String(scene.sceneSlug || scene.scene || scene.sceneId || scene.sceneNumber)
+    return { scene: name, slice_hash: planSliceHash(name, scene.planSliceItems || []) }
+  })
+  return {
+    plan_hash: estimate.planHash,
+    total_usd: estimate.summary?.grandTotalCost ?? null,
+    currency: estimate.summary?.currency || 'USD',
+    models: estimate.planModels || [],
+    blueprint_version: estimate.blueprintVersion ?? null,
+    episode: String(episode),
+    slices_hash: episodePlanHash({
+      episode,
+      blueprintVersion: estimate.blueprintVersion ?? null,
+      slices: scenes,
+    }),
+    scenes,
+  }
 }
 
 /**

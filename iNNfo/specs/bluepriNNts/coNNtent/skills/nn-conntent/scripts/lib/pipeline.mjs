@@ -57,6 +57,7 @@ import { CacheManager } from '../cache-manager.mjs'
 import { normalizeModelId, resolveDefaultCacheDir } from './video-guard.mjs'
 import { resolve as cascadeResolve } from './cascade.mjs'
 import { estimateScriptCost } from '../asset-cost-estimator.mjs'
+import { buildPlanDocument, writePlanFile } from './plan.mjs'
 import { randomUUID } from 'node:crypto'
 import { readTimingRows, sumLedgerSpend } from './facts.mjs'
 import { chapterLines, readManifestForFinalize, writeDescriptionFile } from './description.mjs'
@@ -409,6 +410,23 @@ async function runStages({ scriptPath, rootDir, options, deps, log }) {
   )
   const planHash = estimate.planHash
   const total = estimate.summary.grandTotalCost
+
+  // 4a. The plan is persisted before any spend, so the console can read the same identity
+  // the run is about to charge against: the episode `plan_hash` and one slice per scene.
+  // Without it the console fed the preview gate `planHashes: {}` and every verdict reopened
+  // (#1125). Best-effort by design: a read-only episode folder cannot make a run fail here,
+  // and the engine never trusts the file anyway (`planBodyIsTrusted`).
+  try {
+    const planDocument = buildPlanDocument({
+      episode: episode.slug,
+      estimate: { ...estimate, planModels: estimate.planModels || [] },
+    })
+    const persisted = writePlanFile({ dir: episodeDir, plan: planDocument })
+    log(`plan: ${persisted.path} written for ${planDocument.scenes.length} scene(s)`)
+  } catch (err) {
+    log(`plan: could not persist plan.json in ${episodeDir}: ${err?.message || err}`)
+  }
+
   const budget = resolveForEpisode(episode.model, scriptPath, 'budget').value
   const budgetUsd = budget === null || budget === undefined || budget === '' ? null : Number(budget)
   const spend = spendPlan({

@@ -319,6 +319,66 @@ test('an over-budget estimate with preview on asks for the budget gate before ch
   }
 })
 
+test('produce persists plan.json before any spend, with a slice per scene (#1125)', async () => {
+  // The gate this file was missing: it used to manufacture its own plan.json, so a writer
+  // that does not exist stayed green. HERE the engine produces the fixture.
+  const ws = workspace(episodeDoc({ status: 'draft', review: 'skip' }))
+  const { render, calls } = fakeRender()
+  try {
+    assert.equal(fs.existsSync(path.join(ws.episode, 'plan.json')), false, 'nothing yet')
+
+    await produce({ episodePath: ws.scriptPath, deps: { ...thumbStubs(), render, log: () => {} } })
+    assert.equal(calls.length, 1, 'the run really spent')
+    const planPathOnDisk = path.join(ws.episode, 'plan.json')
+    assert.ok(fs.existsSync(planPathOnDisk), 'produce wrote plan.json')
+    const plan = JSON.parse(fs.readFileSync(planPathOnDisk, 'utf8'))
+    assert.match(plan.plan_hash, /^[0-9a-f]{64}$/, 'the episode plan hash is the stamped one')
+    assert.match(plan.slices_hash, /^[0-9a-f]{64}$/)
+    assert.equal(plan.episode, 'e')
+    assert.deepEqual(
+      plan.scenes.map((entry) => entry.scene),
+      ['one'],
+      'one slice per scene, named by its slug',
+    )
+    assert.match(plan.scenes[0].slice_hash, /^[0-9a-f]{64}$/)
+    assert.equal(plan.total_usd, plan.total_usd, 'the plan records the estimate')
+    assert.equal(
+      fs.existsSync(path.join(ws.episode, 'e_plan.md')),
+      false,
+      'never the retired <slug>_plan.md',
+    );
+  } finally {
+    done(ws.root)
+  }
+})
+
+test('plan.json is written even when the run stops before spending anything (#1125)', async () => {
+  // The plan has to precede the spend it authorizes: a budget stop still leaves the console
+  // with an identity a verdict can name.
+  const ws = workspace(episodeDoc({ status: 'draft', budget: '0.0001', review: 'skip' }))
+  const { render, calls } = fakeRender()
+  try {
+    let stop
+    await assert.rejects(
+      produce({ episodePath: ws.scriptPath, deps: { ...thumbStubs(), render, log: () => {} } }),
+      (error) => {
+        stop = error
+        assert.equal(error.code, 'budget-gate')
+        return true
+      },
+    )
+    assert.equal(calls.length, 0, 'nothing was spent at the stop')
+    const plan = JSON.parse(fs.readFileSync(path.join(ws.episode, 'plan.json'), 'utf8'))
+    assert.equal(
+      plan.plan_hash,
+      stop.details.planHash,
+      'the persisted plan is the exact plan the gate asked to be approved',
+    )
+  } finally {
+    done(ws.root)
+  }
+})
+
 test('produce writes the e_description.md chapter block and never overwrites an authored body', async () => {
   const ws = workspace(episodeDoc({ status: 'draft', review: 'skip' }))
   try {
