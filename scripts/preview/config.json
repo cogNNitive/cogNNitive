@@ -37,6 +37,14 @@
       "tab": "files",
       "ready": ["#nn-tab-files"],
       "note": "The workspace file tree with its per-file badges."
+    },
+    {
+      "id": "procedure",
+      "title": "Procedures",
+      "tab": "procedure",
+      "open": ".proc-inbox-open",
+      "ready": [".proc-stepper .doc-step", ".dag-list .dag-node"],
+      "note": "The procedure runner with a run opened: the step timeline on the left and the flow graph on the right. T13's subject, and the view whose mount failure no jsdom test could see."
     }
   ]
 }

@@ -579,6 +579,11 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description:
               'Skip all network: no catalog fetch, no hydration, no freshness. Default false.',
           },
+          fetch_published: {
+            type: 'boolean',
+            description:
+              "Opt in to reading each recorded unit's own `<origin>/versions.json`, so a classification can report a newer published version from the unit's origin rather than the catalog. Off by default: a routine pass makes no such call and never contacts a third-party domain. A failed read degrades to a note in degraded[] and keeps the catalog answer. Ignored when offline is true.",
+          },
           strict: {
             type: 'boolean',
             description:
@@ -1397,6 +1402,7 @@ async function handleCheckDomain(args: Record<string, unknown>): Promise<CallToo
     summaryOnly: Boolean(args.summary_only),
     offline: Boolean(args.offline),
     strict: Boolean(args.strict),
+    fetchPublished: Boolean(args.fetch_published),
   })
   return textResult(JSON.stringify(envelope('innfo-check-domain', report), null, 2))
 }

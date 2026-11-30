@@ -35,7 +35,7 @@ maintainer's call. Test runner: `node --test`, `npm run verify:fast`.
 | A3 | — | inline | complete | `session-tooling`: `neverCommitted` counts only commits, `sweep` uses the path git reports (#721), `claim-check` shares one loose JSON reader, skill/hook wording corrected. `skills status --json` dropped, see L2 |
 | B1 | — | inline | verified, no change | `remove-model-hardening`: the row was a **dependency note**, never a spec — `215d9d8bc` wrote it as "waits for #730 → #731 → T5 to merge (all rewrite `apply-change.ts`)". That chain closed (#730/#731 merged 2026-11-19; T5 in #734, `dbba83bd9`), which is what "unblocked 2026-11-22" records. The hardening itself is write-policy slice T2b/T2c, shipped inside #730 (`def9e76b`, `565c3c4c`). Verified against current `main` in L8 |
 | C1a | S2 | inline | complete | `console-cleanup`: the size gate also reads the model's **uncompressed** bytes, because the slot ships deflate-raw + base64 and the file size cannot see the inflation |
-| C1b | S6 | inline | pending | console: history cap of 12 **with its Changes-tab notice**, changeset-aware freshness, dead code in `nn-runtime.js`, one `nn-model` reader, CSP hashes, deep link, output name, "QA passed" |
+| C1b | S6 | inline | complete | Verified all seven against `origin/main` `33900d7c5`, and re-checked on the merged base `80585c5f7` (nothing under the seven changed between the two). **History cap + notice: already shipped** (`CONSOLE_HISTORY_LIMIT = 12`, `element-history.ts:258`; truncation `:305-311`; notice `ui-kit.js:3617-3637` pointing at the changes model) — but **untested**, so this PR pins the cap, the at-cap non-truncation, and the notice. **Changeset-aware freshness: verified done** (`export-console.mjs:889-899`). **One nn-model reader: verified done** (`decodeModelText`/`decodeModelSlot`, `nn-runtime.js:284-337`; `modelSlotText` throws rather than half-reading a compressed slot). **CSP hashes: verified done** (`console-views.mjs:774` `allowInlineScripts`, computed per export, pinned by `export-console.test.mjs:1783`). **Deep link: verified done** (`nn-runtime.js:5116-5169`, hash routing + `hashchange`). **Output name: verified done** (pinned by the runner test: `intake-sim_lucas_20261123T112806Z_changes_NN.md`). **Dead code: implemented** — `conceptMeta` and `openCitePayload` were declared and never referenced; removed (−17 lines). **"QA passed": out of scope** — it lives only in `iNNfo/specs/bluepriNNts/coNNtent/assets/console-view-conntent.js:869`, the T5 area this lane is told not to touch |
 | D1 | — | complete | `conntent-avatar`: avatar resolutions keyed by exact `api_id` in `video-guard.mjs`. #657 is a different bug (`output_formats master`) and is untouched here |
 | E1 | S5 | inline | deferred 2026-11-30 | coNNtent animation T1 + T2 (heavy: published spec change, needs a delta spec). Maintainer decision: defer; its sibling T3 already waits for a real episode. |
 | F1 | S4 | verified, no change | Read all 24 tool definitions: each names its inputs and its mode. `list_knowledge` (documents/collection) vs `read_knowledge` (one document, slices) vs `query_units` (query DSL returning URIs); `resolve_sources` (citations → files) vs `resolve_effective` (cascade fold); `get_spec` (level 1) vs `get_blueprint`. None is ambiguous enough to justify a text change that would force a version bump and a bundle regen. |
@@ -118,3 +118,25 @@ Dropped from the audit after verification (evidence, not opinion):
   it is unrelated to B1's scope, it would drag an nn-mcp release bump for a regression test
   alone, and this lane had no installed `node_modules` to observe RED honestly. Recorded so
   it is not lost, per the L2 precedent.
+- **L9** (C1b, 2026-11-30): every one of the seven was checked against `origin/main`
+  `33900d7c5` before any edit, and **five were already done**. That is the repo's own pattern,
+  and it is the reason the row said "pending" while the code said otherwise: the tracker
+  recorded an intent, not a measurement. Two things kept this from being a no-op:
+  - **The cap shipped without a test.** `CONSOLE_HISTORY_LIMIT = 12` and the
+    `historyTotal` truncation exist in `element-history.ts`, and `ui-kit.js:3617-3637`
+    renders "Showing the last N of M … the full lineage is in the changes model". Nothing
+    exercised either: no test drove 30 hops through `attachChangesetHistory`, and no test
+    asserted the notice. A cap is invisible to its own tests when they only ever see three
+    hops. Both are pinned now, and the cap test was proven red by raising the limit to 100.
+  - **Dead code was real.** A declaration-versus-reference pass over the file found exactly
+    two unreferenced functions — `conceptMeta` (superseded by `conceptMetaOf`) and
+    `openCitePayload` (superseded by direct `openSourceCitation` calls) — both removed.
+  - **"QA passed" is not console work.** It appears only in
+    `bluepriNNts/coNNtent/assets/console-view-conntent.js:869`, the T5 area this lane must
+    not touch. Recorded here rather than silently dropped: it is a coNNtent item and needs
+    the T5 thread, not this one.
+  - A note on the *measurement* this row now carries: `historyTotal` is a **top-level**
+    field on the modal data (`review.js:890` passes `historyTotal: el.historyTotal` beside
+    `history`), not a property of `element`. The first draft of the UI test put it on
+    `element` and the notice did not fire — the test was wrong, not the notice. Worth
+    remembering, because the payload type and the modal's input type are not the same shape.

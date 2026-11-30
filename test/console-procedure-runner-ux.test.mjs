@@ -1298,8 +1298,6 @@ describe('procedure flow graph through the shared chart API', () => {
   let doc
   let container
   let stepper
-  let calls
-  let originalRenderChart
   let width
   let reduced
 
@@ -1384,44 +1382,24 @@ describe('procedure flow graph through the shared chart API', () => {
     global.nnProcedureCore = core
     stepper = require(stepperPath)
 
-    // A recording stand-in for the shared chart API: the stepper must go through it.
-    calls = []
-    originalRenderChart = runtime.renderChart
-    runtime.renderChart = (host, option, opts) => {
-      const handlers = {}
-      const chart = {
-        handlers,
-        setOptions: [],
-        on(name, fn) {
-          handlers[name] = fn
-        },
-        setOption(o) {
-          this.setOptions.push(o)
-        },
-        resize() {},
-        isDisposed: () => false,
-        dispose() {
-          this.disposed = true
-        },
-      }
-      calls.push({ host, option, opts, chart })
-      return chart
-    }
+    // The graph is the DOM the stepper draws itself: no chart library, no stub. Asserting
+    // against a recording stand-in is how the ECharts-to-Chart.js removal shipped a view that
+    // threw on mount while every test passed, so these tests read the real nodes.
   })
 
   afterEach(() => {
-    runtime.renderChart = originalRenderChart
     delete global.echarts
   })
 
   const click = (el) => el.dispatchEvent(new doc.defaultView.Event('click'))
   const key = (el, k) =>
     el.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: k, bubbles: true }))
-  const lastCall = () => calls[calls.length - 1]
-  // The option the chart last drew: the one it was made with, or the latest setOption.
-  const optionOf = (call) => call.chart.setOptions.at(-1) ?? call.option
-  const graphOf = (call) => optionOf(call).series.find((s) => s.type === 'graph')
-  const pick = (call, slug) => call.chart.handlers.click({ dataType: 'node', data: { id: slug } })
+  // The graph is the DOM: a node is a button carrying the contract, its row is its layer.
+  const graphEl = () => container.querySelector('[data-proc-graph]')
+  const nodes = () => [...container.querySelectorAll('.dag-node')]
+  const node = (slug) => container.querySelector(`.dag-node[data-step="${slug}"]`)
+  const layerOf = (slug) => Number(node(slug).getAttribute('data-layer'))
+  const focusSlug = () => graphEl().getAttribute('data-focused') || null
   const cardStep = () => container.querySelector('.exec-step-card').getAttribute('data-step')
 
   it('says in English whether the run has branches, and never calls a branching run linear', () => {
@@ -1432,59 +1410,53 @@ describe('procedure flow graph through the shared chart API', () => {
     assert.match(note, /branch/i)
   })
 
-  it('draws the flow with the shared chart API: every step a node, every branch a labelled link', () => {
+  it('draws the flow as nodes: every step a node on its layer, with the branch inside the graph', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    assert.equal(calls.length, 1, 'one chart for the one flow')
-    const { host, option } = calls[0]
-    assert.ok(host.closest('.exec-dag-view'), 'drawn inside the flow card')
-    assert.equal(container.querySelector('.dag-canvas'), null, 'no native renderer beside it')
-    const graph = graphOf(calls[0])
-    assert.deepEqual(graph.data.map((d) => d.id).sort(), [
-      'discard',
-      'normalize',
-      'review',
-      'transcribe',
-    ])
-    const links = graph.links.map((l) => `${l.source}>${l.target}`).sort()
-    assert.deepEqual(links, ['review>discard', 'review>normalize', 'transcribe>review'])
-    const labelOf = (to) => graph.links.find((l) => l.target === to).label
-    assert.equal(labelOf('normalize').formatter, 'approve')
-    assert.equal(labelOf('discard').formatter, 'reject')
-    assert.ok(
-      !graph.links.find((l) => l.target === 'review').label?.show,
-      'a single path is unlabelled',
+    // The bug this replaced: the view handed an ECharts option to a Chart.js-only API and
+    // failed to mount, so nothing below existed at all. Mounting is the first assertion.
+    assert.equal(container.querySelector('.nn-view-error'), null, 'the view mounts')
+    const box = graphEl()
+    assert.ok(box, 'a graph')
+    assert.ok(box.closest('.exec-dag-view'), 'drawn inside the flow card')
+    assert.deepEqual(
+      nodes()
+        .map((n) => n.getAttribute('data-step'))
+        .sort(),
+      ['discard', 'normalize', 'review', 'transcribe'],
     )
-    assert.ok(option.xAxis && option.yAxis, 'positions are fractions of the host, so it resizes')
+    for (const n of nodes())
+      assert.equal(
+        n.getAttribute('data-status'),
+        n.className.match(/\b(done|waiting|pending|active|failed)\b/)[1],
+      )
+    // Layers are the rows: transcribe first, review second, and the two branches together last.
+    assert.ok(layerOf('transcribe') < layerOf('review'))
+    assert.equal(layerOf('normalize'), layerOf('discard'), 'the two branches share a row')
+    assert.ok(layerOf('review') < layerOf('normalize'))
   })
 
   it('says each status in words on the node, never by colour alone', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    const node = (slug) => graphOf(calls[0]).data.find((d) => d.id === slug)
-    assert.match(node('review').label.formatter, /Review/)
-    assert.match(node('review').label.formatter, /waiting/i)
-    assert.match(node('transcribe').label.formatter, /done/i)
-    assert.match(node('normalize').label.formatter, /pending/i)
-    assert.equal(node('normalize').itemStyle.borderType, 'dashed', 'pending also differs in shape')
+    assert.match(node('review').textContent, /Review/)
+    assert.match(node('review').getAttribute('aria-label'), /waiting/i)
+    assert.match(node('transcribe').getAttribute('aria-label'), /done/i)
+    assert.match(node('normalize').getAttribute('aria-label'), /pending/i)
+    // Shape carries it too: the CSS draws a pending node with a dashed border.
+    assert.match(node('normalize').className, /pending/)
   })
 
-  it('opens the step card of a node picked in the chart', () => {
+  it('opens the step card of a node picked in the graph', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    pick(calls[0], 'transcribe')
+    click(node('transcribe'))
     assert.equal(cardStep(), 'transcribe')
-    assert.ok(lastCall() !== calls[0], 'the graph is drawn again')
-    const picked = graphOf(lastCall()).data.find((d) => d.id === 'transcribe')
-    assert.ok(picked.selected, 'and marks the picked node')
+    assert.match(node('transcribe').className, /selected/, 'and marks the picked node')
   })
 
-  it('ignores a click on an edge or on nothing', () => {
+  it('leaves the card alone when the click lands between nodes', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    calls[0].chart.handlers.click({
-      dataType: 'edge',
-      data: { source: 'review', target: 'discard' },
-    })
-    calls[0].chart.handlers.click({})
+    click(container.querySelector('.dag-layer'))
+    click(graphEl())
     assert.equal(cardStep(), 'review')
-    assert.equal(calls.length, 1)
   })
 
   it('picking the active node follows the Runner; inspecting another node pins the card', () => {
@@ -1492,63 +1464,49 @@ describe('procedure flow graph through the shared chart API', () => {
 
     const following = liveStore()
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), following.ctx)
-    pick(lastCall(), 'review')
+    click(node('review'))
     assert.equal(cardStep(), 'review')
     following.add(draft)
     assert.equal(cardStep(), 'normalize', 'the card moved on with the run')
 
     const pinned = liveStore()
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), pinned.ctx)
-    pick(lastCall(), 'transcribe')
+    click(node('transcribe'))
     pinned.add(draft)
     assert.equal(cardStep(), 'transcribe', 'a manual inspection stays put')
   })
 
   it('pulses the active step, and draws it still under prefers-reduced-motion', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    const pulse = optionOf(calls[0]).series.find((s) => s.type === 'effectScatter')
-    assert.ok(pulse, 'an animated ring')
-    assert.equal(pulse.data.length, 1)
-    assert.equal(pulse.data[0].id, 'review', 'on the current step only')
-    assert.equal(container.querySelector('[data-proc-graph]').getAttribute('data-pulse'), 'on')
+    assert.equal(graphEl().getAttribute('data-pulse'), 'on', 'the graph asks for the pulse')
+    const pulsing = nodes().filter((n) => n.classList.contains('current'))
+    assert.deepEqual(
+      pulsing.map((n) => n.getAttribute('data-step')),
+      ['review'],
+      'on the current step only',
+    )
 
     reduced = true
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    const still = lastCall()
-    assert.equal(
-      optionOf(still).series.find((s) => s.type === 'effectScatter'),
-      undefined,
-      'no animated series',
-    )
-    assert.equal(container.querySelector('[data-proc-graph]').getAttribute('data-pulse'), 'off')
-    const current = graphOf(still).data.find((d) => d.id === 'review')
-    const others = graphOf(still).data.filter((d) => d.id !== 'review' && d.itemStyle)
-    assert.ok(
-      others.every((d) => current.itemStyle.borderWidth > d.itemStyle.borderWidth),
-      'the active step is still marked, without motion: its border is the heaviest one',
-    )
-    assert.ok(
-      others.every((d) => d.itemStyle.borderWidth <= 1.5),
-      'every other node keeps a hairline border',
-    )
-    assert.equal(current.symbol, 'rect', 'boxes are plain rectangles, not pills')
+    assert.equal(graphEl().getAttribute('data-pulse'), 'off', 'no animation under reduced motion')
+    // The active step is still marked without motion, by class rather than by the animation.
+    assert.match(node('review').className, /current/)
+    assert.equal(nodes().filter((n) => n.classList.contains('current')).length, 1)
   })
 
-  it('lays the flow out for the width it has: wide nodes on a wide host, narrow ones on a phone', () => {
-    width = 1200
+  it('sizes a node so a step name reads whole, and keeps two branches on one row', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    const wide = graphOf(calls[0]).data[0].symbolSize
-    width = 360
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    const narrow = graphOf(lastCall()).data[0].symbolSize
-    assert.ok(wide[0] >= 180, 'wide: ' + wide[0])
-    assert.ok(narrow[0] < wide[0] && narrow[0] * 2 <= 360, 'two branches fit: ' + narrow[0])
-    assert.ok(narrow[0] >= 80, 'but stay readable')
+    // The name is the text of the node, never cut: this is the whole point of the list.
+    assert.equal(node('transcribe').querySelector('.node-title').textContent, 'Transcribe')
+    assert.equal(node('normalize').querySelector('.node-title').textContent, 'Normalize')
+    // Two branches sit in the same layer, so a narrow host wraps rather than dropping one.
+    const row = node('normalize').closest('.dag-layer')
+    assert.ok(row.contains(node('discard')), 'both branches share the row')
   })
 
   it('summarises the graph for assistive technology on a focusable group', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    const g = container.querySelector('[data-proc-graph]')
+    const g = graphEl()
     assert.equal(g.getAttribute('tabindex'), '0')
     assert.equal(g.getAttribute('role'), 'group')
     const label = g.getAttribute('aria-label')
@@ -1561,30 +1519,26 @@ describe('procedure flow graph through the shared chart API', () => {
 
   it('moves between connected steps with the arrow keys and selects with Enter or Space', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    const g = container.querySelector('[data-proc-graph]')
-    const focused = () => {
-      const d = graphOf(lastCall()).data.find((n) => n.focused)
-      return d && d.id
-    }
+    const g = graphEl()
     g.dispatchEvent(new doc.defaultView.Event('focus'))
-    assert.equal(focused(), 'review', 'starts on the active step')
+    assert.equal(focusSlug(), 'review', 'starts on the active step')
     key(g, 'ArrowDown')
-    assert.equal(focused(), 'normalize', 'down: the next step')
+    assert.equal(focusSlug(), 'normalize', 'down: the next step')
     key(g, 'ArrowRight')
-    assert.equal(focused(), 'discard', 'right: the sibling branch')
+    assert.equal(focusSlug(), 'discard', 'right: the sibling branch')
     key(g, 'ArrowLeft')
-    assert.equal(focused(), 'normalize')
+    assert.equal(focusSlug(), 'normalize')
     key(g, 'ArrowUp')
-    assert.equal(focused(), 'review', 'up: where it came from')
+    assert.equal(focusSlug(), 'review', 'up: where it came from')
     assert.match(g.querySelector('[aria-live]').textContent, /Review/, 'announced')
     key(g, 'ArrowUp')
-    assert.equal(focused(), 'transcribe')
+    assert.equal(focusSlug(), 'transcribe')
     assert.equal(cardStep(), 'review', 'moving alone selects nothing')
 
-    key(container.querySelector('[data-proc-graph]'), 'Enter')
+    // Enter and Space on the focused node open it, as they do on any button here.
+    key(node('transcribe'), 'Enter')
     assert.equal(cardStep(), 'transcribe')
-    key(container.querySelector('[data-proc-graph]'), 'ArrowDown')
-    key(container.querySelector('[data-proc-graph]'), ' ')
+    key(node('review'), ' ')
     assert.equal(cardStep(), 'review', 'Space selects too')
   })
 
@@ -1617,14 +1571,14 @@ describe('procedure flow graph through the shared chart API', () => {
     )
     assert.deepEqual(loop.model.procedureGraphs[0].graph.steps.discard.next, ['review'])
     stepper.mount(container, loop, storeSpy().ctx)
-    // The row a node is drawn on is its layer: the chart's own data is the order.
-    const nodes = graphOf(lastCall()).data
-    assert.equal(nodes.length, 4)
-    const rowOf = (slug) => nodes.find((d) => d.id === slug).value[1]
-    const order = ['transcribe', 'review', 'normalize', 'discard'].map((s) => s + '@' + rowOf(s))
-    assert.ok(rowOf('review') < rowOf('normalize'), order.join(' > '))
-    assert.ok(rowOf('review') < rowOf('discard'), order.join(' > '))
-    assert.equal(rowOf('transcribe'), Math.min(...nodes.map((d) => d.value[1])))
+    // The row a node is drawn on is its layer.
+    const order = ['transcribe', 'review', 'normalize', 'discard'].map((s) => s + '@' + layerOf(s))
+    assert.ok(layerOf('review') < layerOf('normalize'), order.join(' > '))
+    assert.ok(layerOf('review') < layerOf('discard'), order.join(' > '))
+    assert.equal(
+      layerOf('transcribe'),
+      Math.min(...nodes().map((n) => layerOf(n.getAttribute('data-step')))),
+    )
   })
 
   it('filters the run list, and drops a selection the filter hides', () => {
@@ -1649,8 +1603,9 @@ describe('procedure flow graph through the shared chart API', () => {
     assert.match(container.querySelector('.rail-hint').textContent, /^The selected node/)
   })
 
-  it('falls back to the native svg when ECharts is not there', () => {
-    runtime.renderChart = originalRenderChart // the real entry point, no library loaded
+  it('draws the graph as real buttons, with no library in sight', () => {
+    // The regression this pins: the view used to call a chart API that only accepts a Chart.js
+    // config, with an ECharts option, and threw on mount. Drawing must not depend on a library.
     const warn = console.warn
     console.warn = () => {}
     try {
@@ -1658,76 +1613,46 @@ describe('procedure flow graph through the shared chart API', () => {
     } finally {
       console.warn = warn
     }
-    assert.ok(container.querySelector('.dag-canvas'), 'native flow drawn')
+    assert.equal(container.querySelector('.nn-view-error'), null, 'the view mounts')
+    assert.ok(container.querySelector('.dag-canvas'), 'the flow is drawn')
     assert.equal(container.querySelectorAll('.dag-node').length, 4)
-    assert.ok(container.querySelector('.dag-canvas[data-proc-graph]'), 'the same graph hook')
-    assert.ok(container.querySelector('.exec-dag-view-native'), 'marked, so narrow CSS can hide it')
-    const node = container.querySelector('.dag-node[data-step="review"]')
-    assert.equal(node.tagName, 'BUTTON', 'native nodes are real buttons, not divs with a role')
-    assert.equal(node.getAttribute('type'), 'button')
-    key(container.querySelector('.dag-node[data-step="transcribe"]'), 'Enter')
+    assert.ok(container.querySelector('.dag-canvas[data-proc-graph]'), 'the graph hook')
+    const review = node('review')
+    assert.equal(review.tagName, 'BUTTON', 'nodes are real buttons, not divs with a role')
+    assert.equal(review.getAttribute('type'), 'button')
+    key(node('transcribe'), 'Enter')
     assert.equal(cardStep(), 'transcribe')
   })
 
-  it('pulses the same step in both renderers, pending or active, and neither under reduced motion', () => {
-    const recording = runtime.renderChart
-    const pulseOf = (events, chart) => {
-      runtime.renderChart = chart ? recording : undefined
+  it('pulses the active step whatever its status, and never under reduced motion', () => {
+    const pulseOf = (events) => {
       stepper.mount(container, payload([runOf('r1', events)]), storeSpy().ctx)
-      return container.querySelector('[data-proc-graph]').getAttribute('data-pulse')
+      return graphEl().getAttribute('data-pulse')
     }
     for (const events of [DONE_TRANSCRIBE, WAITING_REVIEW]) {
-      const chart = pulseOf(events, true)
-      const native = pulseOf(events, false)
-      assert.equal(chart, 'on')
-      assert.equal(native, chart, 'the native svg pulses the step ECharts pulses')
+      assert.equal(pulseOf(events), 'on', 'motion is allowed')
     }
     reduced = true
-    assert.equal(pulseOf(WAITING_REVIEW, true), 'off')
-    assert.equal(pulseOf(WAITING_REVIEW, false), 'off')
+    assert.equal(pulseOf(WAITING_REVIEW), 'off')
   })
 
-  it('scrolls the flow box so the step the arrow keys reach stays visible', () => {
+  it('keeps the arrow keys from scrolling the page and lets the focused node reach the box', () => {
     stepper.mount(container, payload([runOf('r1', AT_TRANSCRIBE)]), storeSpy().ctx)
-    const view = container.querySelector('.exec-dag-view')
-    const g = container.querySelector('[data-proc-graph]')
-    // jsdom has no layout: a 100 px box over a chart that starts at its top.
-    Object.defineProperty(view, 'clientHeight', { configurable: true, value: 100 })
-    view.getBoundingClientRect = () => ({
-      top: 0,
-      bottom: 100,
-      left: 0,
-      right: 0,
-      width: 0,
-      height: 100,
-    })
-    g.querySelector('.dag-chart').getBoundingClientRect = () => ({
-      top: -view.scrollTop,
-      bottom: 0,
-      left: 0,
-      right: 0,
-      width: 0,
-      height: 0,
-    })
+    const g = graphEl()
     g.dispatchEvent(new doc.defaultView.Event('focus'))
-    assert.equal(view.scrollTop, 0, 'the first row is already in view')
-    key(g, 'ArrowDown')
-    key(g, 'ArrowDown')
-    assert.ok(view.scrollTop > 0, 'a row below the box scrolls into it')
-    const reached = view.scrollTop
-    key(g, 'ArrowUp')
-    key(g, 'ArrowUp')
-    assert.ok(view.scrollTop < reached, 'and back up again')
-  })
-
-  it('falls back when the console has no chart entry point at all', () => {
-    runtime.renderChart = undefined
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    assert.equal(container.querySelectorAll('.dag-node').length, 4)
+    let prevented = false
+    const ev = new doc.defaultView.KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    })
+    g.dispatchEvent(ev)
+    prevented = ev.defaultPrevented
+    assert.ok(prevented, 'the arrow key is handled, so the page does not scroll under it')
+    assert.ok(focusSlug(), 'and a node holds the focus ring')
   })
 
   it('draws the procedure flow graph with the steps in it', () => {
-    runtime.renderChart = undefined
     const mounted = stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     try {
       const el = container.querySelector('.exec-dag-view')
@@ -1736,7 +1661,7 @@ describe('procedure flow graph through the shared chart API', () => {
       for (const name of ['Transcribe', 'Review', 'Normalize', 'Discard'])
         assert.ok(words.includes(name), name + ' is drawn')
     } finally {
-      mounted.unmount() // stops the pulse animation, which would keep the process alive
+      mounted.unmount()
     }
   })
 

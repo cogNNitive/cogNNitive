@@ -36,7 +36,7 @@ import {
 } from '@cognnitive/nn-core'
 import type { SpecCache } from '@cognnitive/nn-core'
 import { checkDomainProvenance } from './provenance-strict.js'
-import { readWorkspaceProvenance } from './check-workspace-provenance.js'
+import { fetchPublishedVersion, readWorkspaceProvenance } from './check-workspace-provenance.js'
 import { listKnowledge } from './list-read.js'
 import {
   buildNodeDomainIndex,
@@ -71,11 +71,22 @@ export interface CheckWorkspaceOptions {
   offline?: boolean
   /** Strict provenance: replay the applied changes and compare serialized bodies. */
   strict?: boolean
+  /**
+   * Deliberate opt-in: read each recorded unit's own `<origin>/versions.json` so a
+   * classification can answer "is there a newer published version?" from the unit's
+   * origin instead of the catalog. Default false — a routine pass makes no such call
+   * and never contacts a third-party domain. `offline: true` wins over this.
+   */
+  fetchPublished?: boolean
 }
 
 interface CheckContext {
   rootDir: string
   offline: boolean
+  /** Whether this call may read a recorded unit's `versions.json` (see the option). */
+  fetchPublished: boolean
+  /** Per-call notes on what a deliberate version read could NOT determine. */
+  degraded: string[]
   models: WorkspaceModelRef[]
   resolutions: Map<string, TemplateResolutionResult>
   /** Merged across every model's `resolveParentChainNode`, first-wins. */
@@ -369,12 +380,19 @@ export function buildCheckWorkspacePorts(
       return cached ? Promise.resolve(cached) : resolveBlueprintForKnowledge(ctx, model)
     },
     checkFreshness: makeCheckFreshness(),
-    // The ONE precedence rule, shared with the preflight CLI. `published` stays null: an
-    // integrity pass never fetches a unit's versions.json, so a record classifies exactly
-    // as the catalog does until somebody deliberately opts into the fetch.
+    // The ONE precedence rule, shared with the preflight CLI. `published` is the settled
+    // contract's opt-in: a routine pass leaves it null, so a record classifies exactly as
+    // the catalog does. Only `fetchPublished` (and not `offline`) reads the unit's own
+    // versions.json, and a failure degrades to a named note instead of failing the pass.
     readProvenance: async (model) => {
       const link = resolveProvenance({ parentUrl: model.parentUrl, locks: await locks, channels })
-      return provenanceInput(link)
+      if (!ctx.fetchPublished || !link.record?.distribution_url) return provenanceInput(link)
+      const read = await fetchPublishedVersion(link.record.distribution_url)
+      if ('reason' in read) {
+        ctx.degraded.push(`Published version not checked: ${read.reason}`)
+        return provenanceInput(link)
+      }
+      return provenanceInput(link, read.published)
     },
   }
 }
@@ -487,6 +505,10 @@ export async function checkWorkspace(
   const ctx: CheckContext = {
     rootDir,
     offline: options.offline ?? false,
+    // Offline wins: a deliberate version read is still network, and `offline: true` has
+    // always meant "no network at all".
+    fetchPublished: (options.fetchPublished ?? false) && !(options.offline ?? false),
+    degraded: [],
     models: [],
     resolutions: new Map(),
     mergedCache: newSpecCache(),
@@ -503,6 +525,9 @@ export async function checkWorkspace(
   const layoutDiagnostics = (await domainLayoutDiagnostics(rootDir, { index })).diagnostics
   const report = {
     ...base,
+    // A deliberate version read that could not answer is reported, never swallowed: the
+    // unit kept its catalog answer and this names why.
+    degraded: [...base.degraded, ...ctx.degraded],
     provenance,
     layout: {
       ok: layoutDiagnostics.every((d) => d.severity !== 'error'),

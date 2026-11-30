@@ -30,7 +30,7 @@ var __commonJS = (cb, mod) => function __require() {
 var define_NN_ENGINE_FACTS_default;
 var init_define_NN_ENGINE_FACTS = __esm({
   "<define:__NN_ENGINE_FACTS__>"() {
-    define_NN_ENGINE_FACTS_default = { engineVersion: "0.71.0", formatVersions: ["V_0-1-0", "V_0-2-0", "V_0-2-1", "V_0-2-2", "V_0-3-0", "V_0-4-0", "V_0-5-0", "V_0-6-0", "V_0-7-0", "V_0-8-0", "V_0-9-0"] };
+    define_NN_ENGINE_FACTS_default = { engineVersion: "0.72.0", formatVersions: ["V_0-1-0", "V_0-2-0", "V_0-2-1", "V_0-2-2", "V_0-3-0", "V_0-4-0", "V_0-5-0", "V_0-6-0", "V_0-7-0", "V_0-8-0", "V_0-9-0"] };
   }
 });
 
@@ -11765,74 +11765,92 @@ Projected skills to agent directories:`);
   }
 });
 
-// scripts/skills-manager.js
-init_define_NN_ENGINE_FACTS();
-var path = require("path");
-var commands = require_skills_commands();
-function parseArgs(argv) {
-  const args = {
-    positional: [],
-    skillsDir: null,
-    blueprintsDir: null,
-    mcpDir: null,
-    consoleDir: null,
-    state: null,
-    stateFile: null,
-    yes: false,
-    direction: "local-to-global",
-    agent: "auto",
-    scope: "global",
-    // install-external flags
-    name: null,
-    repo: null,
-    path: null,
-    commit: null,
-    sha256: null,
-    // on-demand catalog install flag
-    blueprint: null,
-    blueprintFile: null,
-    blueprintUrl: null
-  };
-  const valueFlags = {
-    "--direction": "direction",
-    "--agent": "agent",
-    "--scope": "scope",
-    "--skills-dir": "skillsDir",
-    "--blueprints-dir": "blueprintsDir",
-    "--templates-dir": "blueprintsDir",
-    "--mcp-dir": "mcpDir",
-    "--console-dir": "consoleDir",
-    "--state": "state",
-    "--name": "name",
-    "--repo": "repo",
-    "--path": "path",
-    "--commit": "commit",
-    "--sha256": "sha256",
-    "--blueprint": "blueprint",
-    "--blueprint-file": "blueprintFile",
-    "--blueprint-url": "blueprintUrl"
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === "--yes" || arg === "-y") {
-      args.yes = true;
-    } else if (valueFlags[arg]) {
-      const value = argv[i + 1];
-      if (value === void 0 || value.startsWith("--")) {
-        throw new Error(`Option ${arg} requires a value`);
-      }
-      args[valueFlags[arg]] = value;
-      i++;
-    } else if (arg.startsWith("--")) {
-      throw new Error(`Unknown option: ${arg}`);
-    } else {
-      args.positional.push(arg);
+// scripts/lib/cli-args.js
+var require_cli_args = __commonJS({
+  "scripts/lib/cli-args.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var VALUE_FLAGS = {
+      "--direction": "direction",
+      "--agent": "agent",
+      "--scope": "scope",
+      "--skills-dir": "skillsDir",
+      "--blueprints-dir": "blueprintsDir",
+      "--templates-dir": "blueprintsDir",
+      "--mcp-dir": "mcpDir",
+      "--console-dir": "consoleDir",
+      "--state": "state",
+      "--name": "name",
+      "--repo": "repo",
+      "--path": "path",
+      "--commit": "commit",
+      "--sha256": "sha256",
+      "--blueprint": "blueprint",
+      "--blueprint-file": "blueprintFile",
+      "--blueprint-url": "blueprintUrl"
+    };
+    var BOOLEAN_FLAGS = { "--yes": true, "-y": true };
+    function createArgs() {
+      return {
+        positional: [],
+        skillsDir: null,
+        blueprintsDir: null,
+        mcpDir: null,
+        consoleDir: null,
+        state: null,
+        stateFile: null,
+        yes: false,
+        direction: "local-to-global",
+        agent: "auto",
+        scope: "global",
+        // install-external flags
+        name: null,
+        repo: null,
+        path: null,
+        commit: null,
+        sha256: null,
+        // on-demand catalog install flag
+        blueprint: null,
+        blueprintFile: null,
+        blueprintUrl: null
+      };
     }
+    function parseArgs2(argv) {
+      const args = createArgs();
+      for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (BOOLEAN_FLAGS[arg]) {
+          args.yes = true;
+        } else if (VALUE_FLAGS[arg]) {
+          const value = argv[i + 1];
+          if (value === void 0 || value.startsWith("--")) {
+            throw new Error(`Option ${arg} requires a value`);
+          }
+          args[VALUE_FLAGS[arg]] = value;
+          i++;
+        } else if (arg.startsWith("--")) {
+          throw new Error(`Unknown option: ${arg}`);
+        } else {
+          args.positional.push(arg);
+        }
+      }
+      return args;
+    }
+    var surface = {
+      valueFlags: Object.keys(VALUE_FLAGS),
+      booleanFlags: Object.keys(BOOLEAN_FLAGS),
+      destinations: [...new Set(Object.values(VALUE_FLAGS))].sort(),
+      commands: ["bootstrap", "status", "install", "install-external", "update", "sync"]
+    };
+    module2.exports = { parseArgs: parseArgs2, createArgs, surface, VALUE_FLAGS, BOOLEAN_FLAGS };
   }
-  return args;
-}
-function usage() {
-  console.log(`Usage:
+});
+
+// scripts/lib/cli-usage.js
+var require_cli_usage = __commonJS({
+  "scripts/lib/cli-usage.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    function usage2() {
+      console.log(`Usage:
   node scripts/skills-manager.js bootstrap [--scope <global|workspace>] [--agent <auto|all|opencode|claude|antigravity|hermes>] [--yes]
   node scripts/skills-manager.js status    [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>]
   node scripts/skills-manager.js install   [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--blueprint <name>] [--yes]
@@ -11862,7 +11880,17 @@ Flags:
 
 Consent is mandatory. Without a TTY and without --yes, the script prints
 "needs decision: ..." and exits 2 without applying anything.`);
-}
+    }
+    module2.exports = { usage: usage2 };
+  }
+});
+
+// scripts/skills-manager.js
+init_define_NN_ENGINE_FACTS();
+var path = require("path");
+var commands = require_skills_commands();
+var { parseArgs } = require_cli_args();
+var { usage } = require_cli_usage();
 async function main() {
   let args;
   try {
@@ -11905,9 +11933,12 @@ async function main() {
   try {
     if (command === "bootstrap") await commands.cmdBootstrap(resolvedArgs);
     else if (command === "status") await commands.cmdStatus(resolvedArgs);
-    else if (command === "install" && resolvedArgs.blueprintFile) await commands.cmdInstallBlueprintFile(resolvedArgs);
-    else if (command === "install" && resolvedArgs.blueprintUrl) await commands.cmdInstallBlueprintUrl(resolvedArgs);
-    else if (command === "install" && resolvedArgs.blueprint) await commands.cmdInstallBlueprint(resolvedArgs);
+    else if (command === "install" && resolvedArgs.blueprintFile)
+      await commands.cmdInstallBlueprintFile(resolvedArgs);
+    else if (command === "install" && resolvedArgs.blueprintUrl)
+      await commands.cmdInstallBlueprintUrl(resolvedArgs);
+    else if (command === "install" && resolvedArgs.blueprint)
+      await commands.cmdInstallBlueprint(resolvedArgs);
     else if (command === "install") await commands.cmdInstall(resolvedArgs);
     else if (command === "install-external") await commands.cmdInstallExternal(resolvedArgs);
     else if (command === "update") await commands.cmdUpdate(resolvedArgs);
@@ -11917,19 +11948,22 @@ async function main() {
     process.exit(1);
   }
 }
-module.exports = Object.defineProperties({
-  ...commands,
-  parseArgs,
-  usage,
-  main
-}, {
-  MANIFEST_URL: {
-    get() {
-      return commands.getManifestUrl();
-    },
-    enumerable: true
+module.exports = Object.defineProperties(
+  {
+    ...commands,
+    parseArgs,
+    usage,
+    main
+  },
+  {
+    MANIFEST_URL: {
+      get() {
+        return commands.getManifestUrl();
+      },
+      enumerable: true
+    }
   }
-});
+);
 if (require.main === module) {
   main();
 }

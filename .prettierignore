@@ -34,7 +34,10 @@ iNNfo/specs/bluepriNNts/console/vendor/**
 #
 # The long scripts are held under a strict sub-200-line orchestrator limit. A
 # prettier pass expands them past it (run-release.js 194 -> 261), so formatting
-# them is a refactor decision, not a formatting one.
+# them is a refactor decision, not a formatting one. scripts/skills-manager.js
+# left this list after #1061 split its argv parser and usage banner into
+# scripts/lib/cli-*.js: the entry now sits at 111 lines and formats to the same
+# 111 bytes. The other three can follow that seam.
 #
 # manifest/source.yaml is not valid YAML to prettier (a ':' inside an unquoted
 # description, and [s] / [k] markers it reads as flow sequences). It parses
@@ -47,4 +50,3 @@ iNNfo/specs/bluepriNNts/**
 scripts/manifest/validate-manifest.js
 scripts/release/run-release.js
 skills/nn-sources/scripts/scanner.js
-scripts/skills-manager.js

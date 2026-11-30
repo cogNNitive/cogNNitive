@@ -160,8 +160,12 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
       type: 'template-upgrade',
       name: model.rel,
       status: cls.status,
-      // Canonical lineage vocabulary; `status` keeps the legacy value for one
-      // release so existing consumers keep parsing it.
+      // DELIBERATE, not debt: `updateStatus` still maps the legacy
+      // `upgrade-available` to `update-available`. This alias predates the
+      // canonical rename in the 2026-11-05 domain-lineage-update change and was
+      // kept, by maintainer decision, for consumers that parse the old value.
+      // Do not "clean it up" — the test at lineage-audit.test.js:382 pins it.
+      // Filed as audit residue in #1044 and resolved as kept-with-comment.
       updateStatus: cls.status === 'upgrade-available' ? 'update-available' : cls.status,
       template: cls.template,
       pinned: cls.pinned,

@@ -13,10 +13,23 @@
  */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { lockRecords, type ChannelRef, type ProvenanceLockDocument } from '@cognnitive/nn-core'
+import {
+  compareVersions,
+  lockRecords,
+  originOf,
+  type ChannelRef,
+  type ProvenanceLockDocument,
+} from '@cognnitive/nn-core'
 
 /** Where `install` writes the provenance record for a workspace. */
 export const WORKSPACE_LOCK_FILE = '.blueprint-lock.json'
+
+/**
+ * How long a deliberate `versions.json` read may take. A routine integrity pass never
+ * makes this call (see `fetchPublishedVersion` below); an opted-in one must still not
+ * hang the tool, so it is bounded like the catalog fetch.
+ */
+export const PUBLISHED_VERSION_TIMEOUT_MS = 2500
 
 type LockIndex = ReturnType<typeof lockRecords>
 
@@ -60,5 +73,63 @@ export function provenanceLinkInputs(
       ...(c.third_party === true ? { third_party: true } : {}),
     })),
     locks,
+  }
+}
+
+/**
+ * The newest version a recorded unit's own origin publishes, read from its
+ * `<origin>/versions.json`.
+ *
+ * OPT-IN ONLY. A routine integrity pass leaves `published` null and classifies from the
+ * catalog, so a unit the catalog does not carry is `unlisted` and nobody — least of all a
+ * third party whose domain a routine scan would otherwise contact — pays for a network
+ * call they did not ask for. `check_domain`'s `fetch_published` is the deliberate opt-in;
+ * `status`/`update`/`install` are the always-remote family and do not come through here.
+ *
+ * Never throws. A remote that is unreachable, 404, or malformed degrades to a named
+ * reason so the caller can report it in `degraded[]` and keep the catalog answer — the
+ * same discipline `checkFreshness` follows.
+ *
+ * The body is a HINT: this reads the version list only. The digest/commit verification a
+ * real install requires lives in `scripts/lib/blueprint-provenance.js` and is not
+ * repeated here — a version read is all a classification needs.
+ *
+ * @param distributionUrl The unit's recorded distribution URL (never a guess).
+ * @returns `{ published }` on success, `{ reason }` when it could not be determined.
+ */
+export async function fetchPublishedVersion(
+  distributionUrl: string,
+  timeoutMs: number = PUBLISHED_VERSION_TIMEOUT_MS,
+): Promise<{ published: string } | { reason: string }> {
+  const origin = originOf(distributionUrl)
+  if (!origin) return { reason: `${distributionUrl}: not an http(s) URL, so it publishes nothing` }
+  const url = `${origin}/versions.json`
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const resp = await fetch(url, { signal: controller.signal })
+    if (!resp.ok) return { reason: `${url}: versions.json is not published (HTTP ${resp.status})` }
+    const body = (await resp.json()) as unknown
+    const list = Array.isArray(body)
+      ? body
+      : body && typeof body === 'object' && Array.isArray((body as { versions?: unknown }).versions)
+        ? ((body as { versions: unknown[] }).versions as unknown[])
+        : null
+    if (!list) return { reason: `${url}: versions.json is not a version list` }
+
+    let newest: string | null = null
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object') continue
+      const version = (entry as { version?: unknown }).version
+      if (typeof version !== 'string') continue
+      if (newest === null || compareVersions(version, newest) > 0) newest = version
+    }
+    if (newest === null) return { reason: `${url}: versions.json lists no parsable version` }
+    return { published: newest }
+  } catch (err) {
+    return { reason: `${url}: ${err instanceof Error ? err.message : String(err)}` }
+  } finally {
+    clearTimeout(timer)
   }
 }

@@ -7,6 +7,7 @@ import {
   attachChangesetHistory,
   loadChangesetRecords,
   parseChangesetTarget,
+  CONSOLE_HISTORY_LIMIT,
 } from '../src/index.js'
 
 const MODEL = `---
@@ -283,6 +284,50 @@ fields:: {"owner":"ana"}
     // on every export (console-unread-provenance-payload).
     expect(Object.prototype.hasOwnProperty.call(el, 'provenance')).toBe(false)
     expect(JSON.stringify(payload.model)).not.toContain('"provenance"')
+  })
+
+  it('caps each element at the last 12 hops and records the total it dropped', () => {
+    const elements: any[] = [{ id: 'el-1', name: 'Element 1A', slug: 'el-1a' }]
+    const changes = Array.from({ length: 30 }, (_, i) => {
+      const n = i + 1
+      return {
+        id: `c-${String(n).padStart(2, '0')}`,
+        op: 'update_field',
+        target: 'M@el-1a&owner',
+        applied_at: `2026-10-${String(n).padStart(2, '0')}T10:00:00Z`,
+      }
+    })
+    attachChangesetHistory(elements, [
+      { path: 'changes/dom_lucas_1_changes_NN.md', status: 'applied', changes } as any,
+    ])
+    const el = elements[0]
+    // The cap is the newest hops, not the first ones: a lineage that kept the oldest twelve
+    // would hide the changes a reader is actually asking about.
+    expect(el.history).toHaveLength(CONSOLE_HISTORY_LIMIT)
+    expect(CONSOLE_HISTORY_LIMIT).toBe(12)
+    expect(el.history.map((h: any) => h.id)).toEqual(
+      Array.from({ length: 12 }, (_, i) => `c-${String(19 + i).padStart(2, '0')}`),
+    )
+    // `historyTotal` is what lets the modal say "Showing the last 12 of 30" instead of
+    // presenting twelve as though it were all of them.
+    expect(el.historyTotal).toBe(30)
+  })
+
+  it('leaves an element under the cap exactly as it was, with no total', () => {
+    const elements: any[] = [{ id: 'el-1', name: 'Element 1A', slug: 'el-1a' }]
+    const changes = Array.from({ length: 12 }, (_, i) => ({
+      id: `c-${String(i + 1).padStart(2, '0')}`,
+      op: 'update_field',
+      target: 'M@el-1a&owner',
+      applied_at: `2026-10-${String(i + 1).padStart(2, '0')}T10:00:00Z`,
+    }))
+    attachChangesetHistory(elements, [
+      { path: 'changes/dom_lucas_1_changes_NN.md', status: 'applied', changes } as any,
+    ])
+    const el = elements[0]
+    expect(el.history).toHaveLength(12)
+    // Exactly at the cap is not a truncation, so the notice must not fire.
+    expect(el.historyTotal).toBeUndefined()
   })
 
   it('matches the element part exactly, so a-b and ab never collide', () => {

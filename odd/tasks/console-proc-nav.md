@@ -109,10 +109,44 @@ density, and two greys for the same job.
 | T10 | S7   | done | `.nn-edit-modal-close`, `.nn-modal-tab-btn` and `.nn-btn` had no focus ring at all; they now use the kit's ring (`2px var(--nn-focus)`) |
 | T11 | S7   | **blocked** | The 19 selectors that exist in both `COMPONENT_CSS` and `nn-ui.css` are not all duplicates by accident: `COMPONENT_CSS` exists so a component works without the app sheet. Some pairs agree (`.nn-kpi-card` padding), some do not (`.nn-chip` is `2px 4px 2px 8px` in the kit and `4px 12px` in the sheet). Fixing them one by one changes whichever rule loses today, across 19 selectors, with no way to preview. Needs one decision first: which layer owns component appearance. |
 | T12 | S7   | **blocked** | Measured: `nn-ui.css` uses **46 distinct font sizes**, including `0.78/0.76/0.74/0.73/0.72rem` and `12.5/11.5/10.5px`. Collapsing that to a 5-step scale touches ~300 declarations and repaints every screen. It needs a preview loop, not a blind edit. |
-| T13 | S7   | todo | Vertical density: the timeline row and the graph node use different paddings for the same rank of content |
+| T13 | S7   | done | One rank scale (`--nn-rank-pad/gap/line/dot`) applied to both the timeline row and the graph node: 14px name, 20px line, 10px dot, 6px vertical band in either column. Measured with `scripts/preview/`: only the procedure view moved (14.8% narrow / 8.75% wide), the other eight at 0% |
 
 The two blocked items are not laziness: both are "change what the user sees" jobs, and this session has no
 way to look at the rendered result before committing. T9 and T10 change only values that were provably
 wrong (a fallback for a token that never existed, a missing ring).
+
+**2026-11-30 — T13 done, and the view it measured was not rendering.**
+
+Before touching padding I opened `scripts/preview/` and pointed it at the procedure view, which is
+when the real finding surfaced: **the Procedures view did not mount at all on `origin/main`
+`33900d7c5`**. It failed with `nn-console: renderChart takes a Chart.js config { type, data, options }`.
+`render-procedure-stepper.js` still built an ECharts option (`animation`, `grid`, `xAxis`, `series`)
+in `flowOption()` and handed it to `runtime.renderChart()`, which has only accepted a Chart.js config
+since #967 removed ECharts; `drawChartGraph` guarded for a *missing* `renderChart`, not a *throwing*
+one, so the exception escaped the view mount. There was no timeline row and no graph node to pad.
+
+Why CI never saw it: `console-procedure-runner-ux.test.mjs` stubbed `runtime.renderChart` with a
+recorder that accepted any shape, and jsdom never runs the real one. **66 tests passed against a view
+that rendered nothing.** The suite now asserts the real nodes, and a node list is the only renderer
+left (the chart path is deleted, ~450 lines).
+
+Measured with the preview loop at 1440 and 760, before tightening:
+
+| | timeline row | graph node |
+|---|---|---|
+| name font | 14px | 12px |
+| vertical inset | 2px top / 6px in the toggle | 8px |
+| line box | 21.7px | 15.6px |
+| dot | 10px | 8px |
+
+After: one `--nn-rank-*` scale, 14px / 20px / 10px / 6px in both columns. The loop proves the change is
+confined: reverting only the three padding declarations moves the procedure view (14.8% narrow,
+8.75% wide) and leaves the other eight views at 0%. The pre-change console cannot even be captured —
+its readiness marker (`.proc-stepper .doc-step`) fails, which is the loop doing its job.
+
+Two preview-harness bugs turned up while wiring the view and are fixed with it: `ready` was checked
+*before* the tab was activated (so every non-landing view reported its own marker missing), and a view
+whose content needs a click had no way to declare it. `ready` now runs after activation, and a view may
+declare an `open` selector.
 
 

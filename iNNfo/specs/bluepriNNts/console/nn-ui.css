@@ -5482,6 +5482,16 @@ details.collapse summary {
   --nn-text-title-sm: 18px;
   --nn-text-title: 21px;
   --nn-text-display: clamp(24px, 2.4vw, 32px);
+  /* One vertical rhythm for a rank of content (S7). A step is drawn twice -- once in the
+     timeline row, once in the graph -- and the two used to disagree on every number that
+     decides how tall it sits: the name was 14px in the row and 12px in the node, the vertical
+     inset 2px against 8px, the dot 10px against 8px. A rank now names its own padding,
+     line-height and dot, and both views read the same token, so one step occupies the same
+     band in either column and cannot drift apart again. */
+  --nn-rank-pad: 6px;
+  --nn-rank-gap: 8px;
+  --nn-rank-line: 20px;
+  --nn-rank-dot: 10px;
   --bg: var(--nn-bg);
   --surface: var(--nn-surface);
   --surface-2: var(--nn-surface-2);
@@ -6030,11 +6040,12 @@ svg.dag-canvas {
 .dag-list .dag-node {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--nn-rank-gap, 8px);
   width: 100%;
   max-width: 260px;
   text-align: left;
-  padding: 8px 10px;
+  /* One rank of content: the same vertical inset it gets in the timeline row (S7). */
+  padding: var(--nn-rank-pad, 6px) 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
@@ -6065,9 +6076,9 @@ svg.dag-canvas {
   outline-offset: -3px;
 }
 .dag-list .node-dot {
-  width: 8px;
-  height: 8px;
-  margin-top: 5px;
+  width: var(--nn-rank-dot, 10px);
+  height: var(--nn-rank-dot, 10px);
+  margin-top: calc((var(--nn-rank-line, 20px) - var(--nn-rank-dot, 10px)) / 2);
   border-radius: 50%;
   flex: 0 0 auto;
   background: var(--faint);
@@ -6092,14 +6103,16 @@ svg.dag-canvas {
 }
 .dag-list .node-sub {
   font-size: var(--nn-text-micro);
+  line-height: 1.3;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .dag-list .node-title {
-  font-size: var(--nn-text-micro);
+  /* The same rank the timeline row gives the step name: one size, one line box. */
+  font-size: var(--nn-text-small);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: var(--nn-rank-line, 20px);
   color: var(--text);
 }
 .dag-node {
@@ -11552,7 +11565,8 @@ button.proc-run.proc-run-unsent {
 /* Document definition */
 .doc-step {
   border-left: 2px solid var(--border);
-  padding: 2px 0 14px 16px;
+  /* One rank of content: the same vertical band the graph node occupies (S7). */
+  padding: var(--nn-rank-pad, 6px) 0 var(--nn-rank-pad, 6px) 16px;
   margin-left: 8px;
   cursor: pointer;
 }
@@ -11825,14 +11839,14 @@ table.proc-artifacts-table tbody tr:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 2rem;
+  min-height: var(--nn-rank-line, 20px);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .proc-timeline-dot {
-  width: 10px;
-  height: 10px;
-  flex: 0 0 10px;
+  width: var(--nn-rank-dot, 10px);
+  height: var(--nn-rank-dot, 10px);
+  flex: 0 0 var(--nn-rank-dot, 10px);
   border: 2px solid var(--muted);
   border-radius: 50%;
   background: var(--surface);
@@ -11862,13 +11876,15 @@ table.proc-artifacts-table tbody tr:hover {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 6px 0;
+  /* The row's padding carries the rank band now; the toggle adds no inset of its own. */
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   font-size: var(--nn-text-title-sm);
   font-weight: 700;
+  line-height: var(--nn-rank-line, 20px);
   text-align: start;
   cursor: pointer;
 }
@@ -11943,8 +11959,10 @@ button.proc-run.active {
 /* The stepper: a light list. Name in regular weight, status as a small tag, the
    number quiet; the weight of the page is carried by the open step's card. */
 .proc-step-toggle {
+  /* One rank with the graph node's title: the step name is the step name in both views. */
   font-size: var(--nn-text-small);
-  font-weight: 500;
+  font-weight: 600;
+  line-height: var(--nn-rank-line, 20px);
 }
 .proc-step-toggle .badge {
   flex: 0 0 auto;
