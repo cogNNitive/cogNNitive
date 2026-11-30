@@ -101,6 +101,40 @@ git grep -n "<pattern>" origin/main -- <path>   # reliable; Select-String "dir\*
 Observed 2026-11-29: a skill was reported missing because the search ran without `--hidden`
 while the working tree sat 457 commits behind `origin/main`. Neither fact announced itself.
 
+### 1.1 Pending work lives in the trackers, not in GitHub
+
+A repository can have no open PR, every check green and nothing running, and still carry
+weeks of unfinished work, because the queue lives in `odd/tasks/` and `openspec/changes/`.
+"0 open PRs" is not "no work", and reporting a repository idle from the PR list alone is
+the most expensive mistake this skill can make: it schedules cleanup for the tree while
+the real work sits unattended.
+
+Before calling anything idle, inventory the trackers in the same batch as the PR census:
+
+```powershell
+git ls-tree -r --name-only origin/main -- odd/tasks        # one tracker per area
+git ls-tree --name-only origin/main -- openspec/changes/   # delta specs, archived or not
+```
+
+For every tracker on `origin/main`, read its task table or checklist and keep every row
+that is **not** `done`, `complete`, `closed`, `merged` or `verified, no change`. That set
+is the work queue: `pending`, `todo`, `in progress`, `blocked`, `partial`, `deferred`,
+`later`, `parked`. Report it per tracker with the status of each row; that table, not the
+PR list, is what the maintainer needs to choose the next session.
+
+Then resolve every `blocked by` and `in review` reference against GitHub before repeating
+it, because blockers rot faster than anything else in the repository. Measured
+2026-11-30: four `procedures-scope` rows still read as blocked by #972, #975 and #1000,
+all three merged two days earlier. A reader who trusted the tracker called the area
+closed; a reader who checked found four tasks waiting.
+
+Order follows the queue, not the mess. Cleanup, branch deletion, a release with nothing
+to release and any other chore come **after** the pending tracker work, unless the
+maintainer says otherwise.
+
+One session per tracker area is the natural unit, not one per task: tasks in the same
+tracker share a surface, so they share a session and a worktree, while different trackers
+are what can run in parallel.
 ## 2. Collision map
 
 For every pair of live work items (open PRs plus announced plans), classify each file
@@ -448,6 +482,7 @@ or "none" when there were no deferrals. That column is what makes a settlement a
 later than the turn that performed it.
 
 Do not report "everything is done" on the strength of merges. Report the merges, then the
-deferrals and their owners, then the open decisions. A batch with three unowned items is
+deferrals and their owners, then the open decisions. A repository with no open PR but a non-empty tracker queue is
+not finished: report the queue first, then the merges. A batch with three unowned items is
 more honestly reported as "landed, with three leftovers that need a home" than as
 "finished".
