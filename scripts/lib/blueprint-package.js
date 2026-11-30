@@ -69,6 +69,13 @@ function toPublicManifest(manifest) {
 }
 
 /**
+ * The command that installs the archive this README ships beside. install --blueprint-file is a
+ * subcommand of the skills manager, not of nn-mcp: nn-mcp is an MCP server with no install.
+ * The path is the one skills/nn-skills-lifecycle/SKILL.md gives for an installed machine.
+ */
+const INSTALL_COMMAND = 'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js'
+
+/**
  * The in-package README, rendered from the public projection of the manifest.
  *
  * `origin` is dropped before anything is written: the source domain cannot reach a published
@@ -86,7 +93,7 @@ function renderReadme(manifest) {
         [
           copy.install,
           '```',
-          `nn-mcp install --blueprint-file ${pub.name}_${pub.version}.zip`,
+          `${INSTALL_COMMAND} install --blueprint-file ${pub.name}_${pub.version}.zip`,
           '```',
         ].join('\n'),
       )

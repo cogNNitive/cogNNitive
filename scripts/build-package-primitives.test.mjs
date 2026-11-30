@@ -86,6 +86,48 @@ test('generates a self-contained builder that packages a domaiNN on its own', ()
   }
 })
 
+test('a build then --check on the same directory stays fresh, never hashing its own archive', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+
+    // The archive land beside the package, which is the documented default. If `compute()` hashes
+    // it, the manifest becomes self-referential and `--check` can never pass again.
+    const defaultArchive = join(pkgDir, 'demo_V_0-1-0.zip')
+    const built = run([builder, pkgDir])
+    assert.equal(built.status, 0, built.stderr)
+    assert.equal(existsSync(defaultArchive), true)
+
+    const fresh = run([builder, pkgDir, '--check'])
+    assert.equal(fresh.status, 0, fresh.stderr)
+
+    const manifest = JSON.parse(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8'))
+    assert.equal(
+      manifest.contents.some((c) => c.path.endsWith('.zip')),
+      false,
+      `contents[] must not list the archive: ${manifest.contents.map((c) => c.path).join(', ')}`,
+    )
+
+    // `--out` inside the tree must stay fresh too: any loose `.zip` under the root is an artifact,
+    // not content.
+    const insideOut = join(pkgDir, 'in-tree.zip')
+    assert.equal(run([builder, pkgDir, '--out', insideOut]).status, 0)
+    assert.equal(
+      run([builder, pkgDir, '--check']).status,
+      0,
+      '--out inside the tree must not poison --check',
+    )
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
 test('names the archive after the manifest, not the folder it was built from', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
   try {
