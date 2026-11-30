@@ -32,6 +32,7 @@ const fs = require('fs')
 const path = require('path')
 const { FRESHNESS_GUARDS } = require('./lib/freshness-guards.js')
 const { checkRegen, parseRegenMode } = require('./lib/regen-gate.js')
+const { findStaleMustCommitPaths } = require('./lib/stale-must-commit.js')
 const {
   withoutStamps,
   FIXTURE_DOMAIN,
@@ -191,6 +192,19 @@ if (run(npm, ['--workspace=@cognnitive/nn-core', 'run', 'build']) !== 0) fail('n
 if (run(npm, ['--workspace=@cognnitive/nn-mcp', 'run', 'build:dist']) !== 0)
   fail('nn-mcp build:dist')
 
+/**
+ * The PR lane's second half: a must-commit artifact is never repaired on `main`, so a
+ * branch that commits a stale one has to be told here.
+ *
+ * CI materializes the derived artifacts in the PR's own checkout before `verify` runs, so
+ * `checkRegen`'s diff against HEAD sees the bytes it just wrote and is green by
+ * construction. `--stale-must-commit` therefore names the opt-in: only the PR lane passes
+ * it (`NN_PR_DERIVED_IN_WORKSPACE=1`), and a local run stays silent because an author's
+ * regeneration is not committed yet and a lane-owned artifact is theirs to leave alone.
+ *
+ * It runs AFTER the pass below, on the tree the pass just materialized, so it needs no
+ * second pass of its own.
+ */
 if (isCheck) {
   console.log('regen: regenerating every derived artifact, then diffing against HEAD...')
   const gate = checkRegen({
@@ -199,7 +213,14 @@ if (isCheck) {
     tolerant: process.argv.includes('--tolerant'),
   })
   console.log(gate.message)
-  process.exit(gate.ok ? 0 : 1)
+  if (!gate.ok) process.exit(1)
+
+  if (process.argv.includes('--stale-must-commit')) {
+    const stale = findStaleMustCommitPaths({ root: repoRoot })
+    console.log(stale.message)
+    if (!stale.ok) process.exit(1)
+  }
+  process.exit(0)
 }
 
 const pass = runPass()
