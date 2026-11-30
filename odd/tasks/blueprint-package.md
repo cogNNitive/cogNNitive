@@ -73,7 +73,7 @@ S18 — Verification by commit is **not** required for a URL install. It stays o
 | T3 | S9 S10 | delegated (registry, catalog, `check_domain`) | **blocked — needs a design decision, see L18** | — |
 | T4 | S1 S13 | inline (published tree emitter + tests) | done — tree emitter, `--publish`, S13 superseded; see L20 | this PR |
 | T5 | S1 | coNNtent applies T1–T4, publishes to its own library, leaves the shared tag | pending | — |
-| T6 | S14 S15 S16 S17 S18 | inline (URL download + label + disclaimer, tests) | in progress | — |
+| T6 | S14 S15 S16 S17 S18 | inline (URL download + label + disclaimer, tests) | done — merged in #1104 (`274df98f8`); S16 disclaimer and S17 status label verified on `origin/main` | `a4111a6f1` |
 
 T0 must land before T1's procedure is usable.
 

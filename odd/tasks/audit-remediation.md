@@ -39,7 +39,7 @@ maintainer's call. Test runner: `node --test`, `npm run verify:fast`.
 | D1 | — | complete | `conntent-avatar`: avatar resolutions keyed by exact `api_id` in `video-guard.mjs`. #657 is a different bug (`output_formats master`) and is untouched here |
 | E1 | S5 | inline | deferred 2026-11-30 | coNNtent animation T1 + T2 (heavy: published spec change, needs a delta spec). Maintainer decision: defer; its sibling T3 already waits for a real episode. |
 | F1 | S4 | verified, no change | Read all 24 tool definitions: each names its inputs and its mode. `list_knowledge` (documents/collection) vs `read_knowledge` (one document, slices) vs `query_units` (query DSL returning URIs); `resolve_sources` (citations → files) vs `resolve_effective` (cascade fold); `get_spec` (level 1) vs `get_blueprint`. None is ambiguous enough to justify a text change that would force a version bump and a bundle regen. |
-| G1 | — | inline | pending | docs: D8–D10 wording + the `master.md` fenced-block generator bug |
+| G1 | — | inline | done | Closed by #1086 (`757b799a6`): the `master.md` composer no longer leaves a fence open and the D8-D10 wording is named. Verified on `origin/main` |
 
 Dropped from the audit after verification (evidence, not opinion):
 
