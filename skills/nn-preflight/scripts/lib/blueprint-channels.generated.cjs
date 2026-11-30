@@ -66,7 +66,7 @@ var require_github_client = __commonJS({
     function fetchJson(url) {
       return fetchString2(url).then((text) => JSON.parse(text));
     }
-    async function downloadFile(url, destPath, redirectsLeft = 5) {
+    async function downloadFile2(url, destPath, redirectsLeft = 5) {
       const dir = path2.dirname(destPath);
       if (!fs2.existsSync(dir)) {
         fs2.mkdirSync(dir, { recursive: true });
@@ -146,7 +146,7 @@ var require_github_client = __commonJS({
       apiRequest,
       fetchString: fetchString2,
       fetchJson,
-      downloadFile,
+      downloadFile: downloadFile2,
       resolveRef
     };
   }
@@ -322,7 +322,7 @@ var require_blueprint_provenance = __commonJS({
     var os2 = require("os");
     var path2 = require("path");
     var crypto = require("crypto");
-    var { fetchString: fetchString2, downloadFile } = require_github_client();
+    var { fetchString: fetchString2, downloadFile: downloadFile2 } = require_github_client();
     var { saveJsonAtomic } = require_atomic_fs();
     var LOCK_FILE = ".blueprint-lock.json";
     var LOCK_FORMAT_VERSION = 1;
@@ -657,7 +657,7 @@ var require_blueprint_provenance = __commonJS({
     async function blueprintVerdict(target, deps = {}) {
       const resolvedDeps = {
         fetchString: deps.fetchString || fetchString2,
-        downloadFile: deps.downloadFile || downloadFile
+        downloadFile: deps.downloadFile || downloadFile2
       };
       const provenance = readProvenance(target.blueprintsDir, target.name);
       if (!provenance.ok) {
@@ -822,7 +822,7 @@ var fs = require("fs");
 var os = require("os");
 var path = require("path");
 var { resolvePublished } = require_blueprint_provenance();
-var { fetchString } = require_github_client();
+var { fetchString, downloadFile } = require_github_client();
 var CHANNELS_FILE = "channels.json";
 function defaultChannelsFile(home = os.homedir()) {
   return path.join(home, ".agents", CHANNELS_FILE);
@@ -941,7 +941,10 @@ async function loadChannels(options = {}) {
   return { ...parseChannels(parsed, candidate), source: candidate };
 }
 async function resolveBlueprintInChannels(request, deps = {}) {
-  const resolvedDeps = { fetchString: deps.fetchString || fetchString };
+  const resolvedDeps = {
+    fetchString: deps.fetchString || fetchString,
+    downloadFile: deps.downloadFile || downloadFile
+  };
   const name = String(request.name || "").trim();
   if (!name) throw new Error("resolveBlueprintInChannels: a blueprint name is required");
   const consentThirdParty = request.consentThirdParty === true;
