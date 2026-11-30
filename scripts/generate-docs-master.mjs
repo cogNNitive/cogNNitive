@@ -29,7 +29,7 @@ export const MASTER_PATH = path.join(DOCS_ROOT, MASTER_FILE)
 
 /** `![alt](target "title")` and `[text](target "title")`. */
 const INLINE_LINK = /(!?\[[^\]]*\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g
-const FENCE = /^\s{0,3}(```|~~~)/
+const FENCE = /^\s{0,3}(`{3,}|~{3,})/
 
 /** A target the docs root can resolve: not a fragment, not absolute, not a URL. */
 function isRelativeTarget(target) {
@@ -55,15 +55,20 @@ function toPosix(relativePath) {
  */
 export function rewriteRelativeLinks(markdown, fromDir, toDir) {
   const lines = []
-  let inFence = false
+  let fence = null
 
   for (const line of markdown.split('\n')) {
-    if (FENCE.test(line)) {
-      inFence = !inFence
+    const opened = FENCE.exec(line)
+    if (fence) {
+      // A closing fence carries no info string and is at least as long as its opener.
+      if (opened && opened[1][0] === fence.char && opened[1].length >= fence.length) {
+        if (!line.slice(opened[0].length).trim()) fence = null
+      }
       lines.push(line)
       continue
     }
-    if (inFence) {
+    if (opened) {
+      fence = { char: opened[1][0], length: opened[1].length }
       lines.push(line)
       continue
     }
@@ -79,6 +84,29 @@ export function rewriteRelativeLinks(markdown, fromDir, toDir) {
   }
 
   return lines.join('\n')
+}
+
+/**
+ * Closes a fence `markdown` leaves open, so the next page cannot be swallowed by it.
+ * A fence that is already closed is returned byte-exact.
+ * @param {string} markdown
+ * @returns {string}
+ */
+export function closeDanglingFence(markdown) {
+  let fence = null
+
+  for (const line of markdown.split('\n')) {
+    const opened = FENCE.exec(line)
+    if (fence) {
+      if (opened && opened[1][0] === fence.char && opened[1].length >= fence.length) {
+        if (!line.slice(opened[0].length).trim()) fence = null
+      }
+      continue
+    }
+    if (opened) fence = { char: opened[1][0], length: opened[1].length, marker: opened[1] }
+  }
+
+  return fence ? `${markdown}\n${fence.marker}` : markdown
 }
 
 /**
@@ -148,7 +176,9 @@ export function renderDocsMaster(docsRoot = DOCS_ROOT) {
       .replace(/\r\n/g, '\n')
       .trimEnd()
 
-    parts.push(`---\n\n${rewriteRelativeLinks(body, path.dirname(sourcePath), docsRoot)}`)
+    parts.push(
+      `---\n\n${closeDanglingFence(rewriteRelativeLinks(body, path.dirname(sourcePath), docsRoot))}`,
+    )
   }
 
   return `${parts.join('\n\n').trimEnd()}\n`
