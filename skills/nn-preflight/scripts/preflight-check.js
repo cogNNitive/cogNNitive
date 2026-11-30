@@ -44,7 +44,8 @@ const { loadChannels: loadBlueprintChannels } = /** @type {any} */ (
 )
 const { auditDomain } = require('./domain-audit')
 const { isProjectableName, classifyProjection, hashTree } = require('./lib/projection')
-const { isOsShellFile, isBackupDir } = require('./lib/fs-noise.generated.cjs')
+// Generated CJS mirror: tsc cannot infer its exports, so the cast restates the contract.
+const { isOsShellFile, isBackupDir } = /** @type {any} */ (require('./lib/fs-noise.generated.cjs'))
 // The bundle is a generated CJS mirror whose exports tsc cannot infer; the cast restates its contract.
 const { SPEC_FILENAME, ensureNNFilename, isSidecarName, rawPathOfSidecar, sidecarPathOf } =
   /** @type {any} */ (require('./lib/naming-contract.generated.cjs'))
