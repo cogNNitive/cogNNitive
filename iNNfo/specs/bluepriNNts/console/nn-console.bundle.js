@@ -22306,6 +22306,35 @@ if (typeof window !== 'undefined') {
       return set
     }
 
+    // The element concepts the `executions` blueprint declares, ceded to the view that
+    // owns them. The concept stays model-scoped: `storage.kind` is a placement rule (a
+    // compact Procedure Execution and a distributed Step Run can live in one model, and
+    // the step-status table is the useful case), so it cannot decide ownership. The
+    // `executions` model in the payload carries that list: its summaries are built from
+    // `parent_spec` (blueprint `executions`), while `conceptNames` is the concepts the
+    // model actually declares. Reading it from the payload keeps this view free of any
+    // domaiNN or blueprint literal. Returns null when no such model exists, in which case
+    // Knowledge keeps rendering every content card instead of guessing which types drop.
+    function executionTypeSet() {
+      var list = meta && Array.isArray(meta.models) ? meta.models : []
+      var concepts = {}
+      var found = false
+      list.forEach(function (m) {
+        if (!m) return
+        var blueprint = String(m.blueprint || m.family || '')
+          .trim()
+          .toLowerCase()
+          .split('_')[0]
+        if (blueprint !== 'executions') return
+        found = true
+        ;(Array.isArray(m.conceptNames) ? m.conceptNames : []).forEach(function (c) {
+          if (c) concepts[String(c)] = true
+        })
+      })
+      if (!found) return null
+      return Object.keys(concepts).length ? concepts : null
+    }
+
     function updateDraftSurfaces() {
       var currentDrafts = state.store.drafts()
       var n = currentDrafts.length
@@ -22392,18 +22421,29 @@ if (typeof window !== 'undefined') {
       // content models, Structure the declared collections. Only a model the payload
       // positively classifies is moved between the views; an element whose model is
       // absent from `meta.models[]` stays where it is instead of vanishing.
+      //
+      // An element belongs to the view that owns its model, because that is the same
+      // declaration (`natureOfBlueprint`, CORE_BLUEPRINT_NATURE in nn-core: sources,
+      // artifacts and procedures are `catalog`; changes, executions and sidecar are
+      // `members`). The issue's 36 header-only shells were the Procedure Execution and
+      // Step Run elements of `executions` and the change-sheet elements of `changes`:
+      // a card with no body, because the view that owns them is Structure.
       var structuralTab = structureTabActive()
       var railModels = scopedModelsOf(structuralTab)
       var excludedIds = null
       if (Array.isArray(meta.models) && meta.models.length) {
         excludedIds = modelIdSetOf(scopedModelsOf(!structuralTab))
       }
-      var visibleElements = excludedIds
-        ? elements.filter(function (e) {
-            var owner = String((e && (e.modelId || e.modelFile)) || '')
-            return !owner || !excludedIds[owner]
-          })
-        : elements
+      var executionTypes = scopedView ? null : executionTypeSet()
+      var visibleElements = elements
+      if (executionTypes || excludedIds) {
+        visibleElements = elements.filter(function (e) {
+          if (!e) return false
+          var owner = String(e.modelId || e.modelFile || '')
+          if (owner && excludedIds && excludedIds[owner]) return false
+          return !(executionTypes && executionTypes[String(e.concept || '')])
+        })
+      }
 
       var filteredElements = filterElements(visibleElements, activeSearchQuery || '', filterCtx)
       lastFilteredElements = filteredElements
