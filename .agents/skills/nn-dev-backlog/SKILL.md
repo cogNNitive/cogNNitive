@@ -161,7 +161,8 @@ a self-contained text brief (the receiving session starts with no memory) and st
 - Start in an isolated session worktree (`node scripts/nn-session.mjs start --id <id>`);
   never write to the primary checkout.
 - One commit per work unit; PR to `main` (merge commit, not squash), per `nn-dev-development`
-  §4. Merging the PR is the maintainer's call.
+  §4. **Do not merge the PR** — with `nn-dev-orchestrator` active, merges happen there.
+  Report the PR number and its full 40-character head SHA, then stop.
 - Verify with `node scripts/verify.js --only=<suite>` before pushing.
 - Retire this batch's items in `openspec/backlog_NN.md` **in the same PR** as the code.
 - If an item is obsolete or larger than described, STOP and report. Do not widen scope.

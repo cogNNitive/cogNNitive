@@ -191,15 +191,15 @@ Run all three again before you push and before you ask for a merge: the answer c
 other branches land, and on `session/*` the pre-push hook is a fast path, so this is yours
 to run.
 
-**A conflicting PR receives no CI run at all.** GitHub cannot build the test merge commit,
-so no `pull_request` run is created: nothing is red, only absent (§1). A `DIRTY` /
-`CONFLICTING` PR whose checks read "no checks reported on the branch" is that failure, not
-a queue position and not a GitHub outage.
+**A conflicting PR receives no CI run at all** (§1). A `DIRTY` / `CONFLICTING` PR whose checks
+read "no checks reported on the branch" is that failure, not a queue position and not a GitHub
+outage.
 
-**A hot hand-written file is serial by construction.** Console sources, the TestLab
-sources, `canonical-registry.ts`, `server.ts`, `apply-change.ts`: one session at a time.
-Two threads on a hot file is a rebase you scheduled yourself, and the collision shows up
-as a conflict in the most load-bearing file of the change.
+**A hot file is serial by construction.** The hand-written ones — console sources, the TestLab
+sources, `canonical-registry.ts`, `server.ts`, `apply-change.ts` — and the generated ones every
+change rewrites, `nn-console.bundle.js`, `catalog.json` and the TestLab fixture: one session at a
+time. Two threads on a hot file is a rebase you scheduled yourself, and on a hand-written one the
+collision shows up as a conflict in the most load-bearing file of the change.
 
 ## 2. Pick the lane
 
@@ -317,9 +317,7 @@ gate on every PR to provide it. The cheap fix is arithmetic, not machinery.
 
 - **One thread, one area, 3-5 items, one PR.** Twenty-eight landings became five, and the pairs
   that can collide fall from 378 to 10, with no waiting added anywhere.
-- **A hot area is serial by construction.** Console sources, `nn-console.bundle.js`,
-  `catalog.json` and the TestLab fixture: one session at a time. Two threads on a hot file is a
-  rebase you scheduled yourself.
+- **A hot area is serial by construction** (§1a).
 - **Never merge, rebase or amend in the primary checkout.** The git hooks refuse it, under every
   harness (`scripts/guard-primary-checkout.mjs`). A branch that fell behind rebases inside its
   own worktree.
@@ -329,22 +327,31 @@ gate on every PR to provide it. The cheap fix is arithmetic, not machinery.
   `--match-head-commit <sha>` to guard against a moved head.
   Not `--squash`: the merge commit
   keeps the session branch an ancestor of `main`, so `nn-session stop`/`sweep` can remove it.
-  Two assertions make "green" mean something: every check is `SUCCESS` in `gh pr checks <n>`
-  — the ruleset has required all five since 2026-11-25, so a red `quality` is `BLOCKED` rather
-  than `MERGEABLE`, and #759 only merged because the old ruleset required none — and
-  `git rev-list --count origin/<branch>..origin/main` is `0` (a green head four commits behind
-  is not ready either).
-  A third assertion makes green mean *yours*: `git diff origin/main --stat` lists only files the
-  PR declares. A branch that also rewrote a test to match its own rewritten behaviour is green
-  against a contract `main` does not have — the test passes and measures nothing. Read the
+- **`node scripts/pr-ready.mjs --pr <n>` is the gate; this paragraph is not.** It checks the
+  three assertions below and exits `0` ready / `1` not ready / `2` nothing could be verified,
+  naming the assertion that failed:
+  1. **`not-draft`** — a draft is not a candidate.
+  2. **`checks-on-head`** — every required check (`verify`, `quality`, `site`, `spec-integrity`,
+     `ui-smoke`) is `success` on the pull request's *current* head SHA, read from
+     `/commits/<sha>/check-runs`. `gh pr checks` reports the branch and
+     `gh pr view --json statusCheckRollup` carries no head SHA at all, so neither can prove "on
+     the exact head". The ruleset has required all five since 2026-11-25, so a red `quality` is
+     `BLOCKED` rather than `MERGEABLE`; #759 only merged because the old ruleset required none.
+  3. **`disjoint-from-main`** — no hand-written file that `main` changed since the merge base is
+     also changed by this pull request. A generated file both sides touched is reported
+     `MECHANICAL` and allowed: `npm run regen` after the merge (see §3).
+- **The backlog is a single-writer surface** (§3): the PR that lands a batch edits its row, last.
+- **A conflicted generated artifact:** rebase, then `npm run regen` (§3), never a hand-resolved
+  bundle.
+- **A head behind `main` is not ready either.** `git rev-list --count origin/<branch>..origin/main`
+  is `0`. `pr-ready` does not assert this; `pr-board` prints it as `behind:N`.
+- **Green must also mean *yours*.** `git diff origin/main --stat` lists only files the PR declares.
+  A branch that also rewrote a test to match its own rewritten behaviour is green against a
+  contract `main` does not have — the test passes and measures nothing. Read the
   comparison from the remote (`git show origin/main:<path>`), never from the checkout: a session
   worktree carries the branch's own rewrite and reads as if it were `main`. Measured 2026-11-28:
   three rounds of diagnosis on one renderer, wrong every time the evidence came from the working
   tree instead of `origin/main`.
-- **The backlog is a single-writer surface.** Only the PR that lands a batch edits its row, and
-  it edits it last, so a conflict is one line and not a rebase of the whole file.
-- **A conflicted generated artifact means rebase + `npm run regen`**, never a hand-resolved
-  bundle.
 
 **The ruleset is five checks and a pull request.** Measured 2026-11-25, because this section
 described the opposite until then: repo ruleset 27391067 ("main: protected (pr + required
@@ -417,11 +424,9 @@ author's `pull_request` run for approval, so the five required checks never repo
 refused the merge (`bypass_actors` is `[]`, so `--admin` is refused too), and the release stalled
 one commit behind every merge while the run stayed green. The lane now reads the author it actually
 got and fails when it is the App or any bot, and fails by name when the secret is missing, so a
-write-back that cannot land is a red run instead of a silent queue. A pull request left over from
-the old contract has to be closed once, so the next run opens one under the maintainer identity. It
-carries nothing hand-written: it is the output of the generators the gate already ran on its
-parent, and the `regen` job's own `node scripts/regen.js --check` step proves the next pass
-reproduces it byte for byte.
+write-back that cannot land is a red run instead of a silent queue. It carries nothing hand-written:
+it is the output of the generators the gate already ran on its parent, and the `regen` job's own
+`node scripts/regen.js --check` step proves the next pass reproduces it byte for byte.
 
 `repoPaths` and `changePaths` are different on purpose: `repoPaths` is what gets copied into the
 distribution repo, `changePaths` is what counts as a change. For `nn-mcp` the only repo path is
