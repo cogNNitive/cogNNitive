@@ -44,6 +44,7 @@ const { loadChannels: loadBlueprintChannels } = /** @type {any} */ (
 )
 const { auditDomain } = require('./domain-audit')
 const { isProjectableName, classifyProjection, hashTree } = require('./lib/projection')
+const { isOsShellFile, isBackupDir } = require('./lib/fs-noise.generated.cjs')
 // The bundle is a generated CJS mirror whose exports tsc cannot infer; the cast restates its contract.
 const { SPEC_FILENAME, ensureNNFilename, isSidecarName, rawPathOfSidecar, sidecarPathOf } =
   /** @type {any} */ (require('./lib/naming-contract.generated.cjs'))
@@ -351,12 +352,13 @@ function walkSourceDir(dir, onFile) {
     return
   }
   for (const entry of entries) {
-    if (entry.name.startsWith('.') || entry.name.startsWith('~$') || entry.name === 'desktop.ini') {
+    if (entry.name.startsWith('.') || entry.name.startsWith('~$') || isOsShellFile(entry.name)) {
       continue
     }
     const fullPath = path.join(dir, entry.name)
     if (entry.isDirectory()) {
       if (entry.name.startsWith('.staging-')) continue
+      if (isBackupDir(entry.name)) continue
       if (SOURCE_SKIP_DIRS.has(entry.name)) continue
       walkSourceDir(fullPath, onFile)
     } else if (entry.isFile()) {
