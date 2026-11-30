@@ -1,0 +1,42 @@
+{
+  "$comment": "Views the preview loop screenshots. Only views this console version renders without user data belong here: a view that needs a file handle, an edit session or a saved draft would show its empty state and pin that as the baseline. `tab` is the #nn-view-tabs token; `null` means the view the artifact lands on. `ready` is a selector that must exist after the view is shown; `null` narrows it to a non-blank body. Add a view here when it is observable in jsdom no longer: that is the whole reason this tool exists (T11, T12, T13).",
+  "console": "test/fixtures/testlab/domaiNN_console.html",
+  "fixture": "inline",
+  "minHeight": 900,
+  "browser": { "deviceScaleFactor": 1 },
+  "histogram": [
+    { "from": 0, "to": 0.05, "level": "ok" },
+    { "from": 0.05, "to": 0.5, "level": "warn" },
+    { "from": 0.5, "to": null, "level": "fail" }
+  ],
+  "views": [
+    {
+      "id": "domain",
+      "title": "Domain",
+      "tab": "domain",
+      "ready": [".nn-summary-model"],
+      "note": "Model summary: the domain header with its model cards. The landing view's real content."
+    },
+    {
+      "id": "explorer",
+      "title": "Knowledge",
+      "tab": "explorer",
+      "ready": ["#nn-content [data-nn-component=\"element-card\"]"],
+      "note": "Knowledge explorer: element cards, insets and nested fields. T12's subject."
+    },
+    {
+      "id": "matrices",
+      "title": "Matrices",
+      "tab": "matrices",
+      "ready": ["#nn-matrices"],
+      "note": "Matrix grids, cells and row/column headers."
+    },
+    {
+      "id": "files",
+      "title": "Files",
+      "tab": "files",
+      "ready": ["#nn-tab-files"],
+      "note": "The workspace file tree with its per-file badges."
+    }
+  ]
+}
