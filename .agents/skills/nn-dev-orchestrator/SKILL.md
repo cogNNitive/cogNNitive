@@ -48,8 +48,14 @@ It may **not**:
 - implement product work itself. Its own writes are coordination artifacts, such as this
   skill, and they go through a session worktree like any other change.
 
-When a session's task needs a human product decision, the orchestrator relays the
-question. It never answers that question for the maintainer.
+### Coordination contract
+
+The maintainer talks to this thread and to no other. Every other session reports here and asks here.
+
+- A session never asks the maintainer directly, never invokes `nn-dev-orchestrator`, and never spawns a reviewer or a second coordinator. Its questions land in its report, addressed to the orchestrator.
+- The orchestrator answers everything technical or operational: which surface a change owns, how to test it, whether it collides, who waits for whom, when to rebase, what to drop.
+- Everything that changes product behaviour, a contract others consume, a release shape, a guard or a doctrine goes to the maintainer as two to four options with a recommendation, never as a sentence buried in a report.
+- When the report of a session contradicts its brief, the brief loses. Its verification against the current code is evidence; the brief is a guess written earlier. Measured 2026-11-30: a brief asked for four tests `79ba7a944` had already written and named two paths that do not exist. The session stopped, proved both, and was right.
 
 ## 1. Census
 
@@ -326,6 +332,18 @@ the notifications that arrive. Do not loop with sleep or poll `gh pr checks`. Re
 census (§1) when a thread finishes, a PR changes state, or the maintainer asks.
 
 ## 8. Settle finished sessions
+### A finished turn is never an idle thread
+
+Every thread that ends a turn lands in exactly one state, and the orchestrator picks it:
+
+| State | Condition | Action |
+| --- | --- | --- |
+| working | a live run or a queued message | nothing |
+| waiting on the orchestrator | finished its turn with an open PR or an open question | review, merge or answer, then settle |
+| snoozed | idle and only waiting on an event from another thread | `snooze` with the wake event |
+| settled | task done, PRs merged or closed, work on `origin/main`, nothing left to say | `settle` |
+
+A thread that sits `completed` with an open PR is not finished: it is the queue of the orchestrator, and leaving it there is the orchestrator being late, not the thread being idle. Measured 2026-11-30: three threads sat `completed` with green PRs while the orchestrator called them not settleable yet; the correct reading was that the orchestrator owed three merges.
 
 At every census, settle (`t3_thread_organize`, `action: "settle"`) each top-level thread
 of this repository that meets **all** of these conditions:
