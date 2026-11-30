@@ -45,6 +45,24 @@ S12 — Installation goes through core: `install --blueprint-file <zip>`. Every 
 S13 — The machine contract for an agent is the manifest served beside the landing page; the human page is its render. `llms.txt` may exist only if generated from the manifest.
   - Acceptance: an agent given only the landing URL can locate and read the manifest without parsing prose, and the manifest it reads is byte-identical to the one inside the zip.
 
+S14 — `install --blueprint-url <url>` treats the URL as a **package address**. It fetches `<base>/versions.json` — the same machine document `status` already reads — takes the **last** entry, downloads the `file` that entry names and compares its sha256 with the entry's `digest`. The downloaded archive goes to a scratch file outside the repository and into the existing `installBlueprintFromFile` path; the install itself is not reimplemented.
+  - Acceptance: installing from an `http://` base the test serves installs the latest declared version and fetches no other archive, and the scratch file is gone afterwards.
+
+S15 — Every declared sha256 is verified before any write: the archive's `digest` from `versions.json` first, then every `contents[]` entry. A mismatch installs nothing and names what failed. The URL path adds no second verification and no weaker one.
+  - Acceptance: a served archive whose bytes do not match `digest` writes no blueprint directory and the message names the archive and its version; an archive whose `digest` matches but whose `contents[]` does not still names the file that failed.
+
+S14b — A base that publishes no `versions.json`, or whose entries declare no digest, is **not** a compliant package address: it is refused with an explicit code and nothing is downloaded. A loose archive is `--blueprint-file`, not this path.
+  - Acceptance: a 404 `versions.json` is reported as such and no archive request is made; an entry without `digest` names `--blueprint-file` as the alternative.
+
+S16 — The installer, never the publisher, prints, verbatim and unconditionally, that the blueprint is **not official from Cognitive** and that Cognitive **is not liable** for blueprints published by third parties.
+  - Acceptance: a successful URL install prints both sentences; a file install does not.
+
+S17 — `status` labels a URL-installed unit `installed from URL, unofficial, no update source`, the same way S12 labels a file install. No update channel is invented for it.
+  - Acceptance: the status row for that unit carries that label, not `outdated` and not `unlisted`.
+
+S18 — Verification by commit is **not** required for a URL install. It stays optional and applies only to entries of the curated official catalog; a third party's URL is "at your own risk", never "verified".
+  - Acceptance: `install --blueprint-url` reads no commit and verifies none; no remote instruction document is read on any path.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Commit |
@@ -55,6 +73,7 @@ S13 — The machine contract for an agent is the manifest served beside the land
 | T3 | S9 S10 | delegated (registry, catalog, `check_domain`) | **blocked — needs a design decision, see L18** | — |
 | T4 | S1 S13 | delegated (landing render + served manifest) | pending | — |
 | T5 | S1 | coNNtent applies T1–T4, publishes to its own library, leaves the shared tag | pending | — |
+| T6 | S14 S15 S16 S17 S18 | inline (URL download + label + disclaimer, tests) | in progress | — |
 
 T0 must land before T1's procedure is usable.
 
@@ -115,3 +134,7 @@ L17 (2026-11-30): U4 closed with **no code change**, verified in a clean worktre
 L18 (2026-11-30): T3 is not started, and it should not be started inside this tracker. Verified against the code: there is no `libraries.json` anywhere (S9's registry does not exist), and `check_domain` is the nn-mcp tool in `check-workspace.ts`, which classifies a blueprint through `nn-core/src/workspace/integrity/versionStatus.ts` against the **catalog** — so a registered third-party blueprint still reports `unlisted` there. That is the exact divergence `odd/tasks/blueprints-p1-provenance.md:154` and `:175` already measured and deliberately deferred: *"That is P2/P3 shape, and it belongs to whoever takes the next phase."* T3 is that phase, and the deferral explains why it is not a small fix: `versionStatus.ts` is pure by contract — `purity.spec.ts` fails the build on `node:*`, `fs`/`path`/`crypto`, `require(`, `import(` or `fetch(` — because the module is re-exported from `browser.ts` for the console. Provenance therefore has to arrive through a port shared with the preflight CLI, with the fetch a deliberate opt-in, exactly as that note says. Separately, S9's "library registry" overlaps `scripts/lib/blueprint-channels.js`, which already resolves a unit across channels (`channels.json`, `DEFAULT_CHANNELS`, `resolveBlueprintInChannels`) and is already consumed by `skills-commands.js`; S9's three levels (registry → per-library catalog → package) are a **restructure of the channel model, plus a `third-party` flag**, not a new parallel file. Building `libraries.json` beside `channels.json` would give the repo two registries and two resolution orders — the same second-source-of-truth defect `blueprint-channels.js:7-11` exists to refuse.
 
   So T3 needs a decision this tracker cannot make on its own: (a) extend `blueprint-channels.js` with a registry level and a `third-party` flag, or (b) keep three levels as a genuinely separate model; and for S10, confirm the port shape for provenance into `versionStatus.ts` before any code. Also confirmed for S10's reuse question: `requires.engine` **is** already enforced for blueprints at install — `skills-commands.js:110-116` validates `requires: { engine: "<range>" }` and rejects any other form before a write — so L3 stands and no parallel `min_core` is needed.
+
+L19 (2026-11-30, maintainer, verbatim): "Hoy `install --blueprint-file` exige un archivo local. El escenario real es que un usuario le diga a su agente 'quiero usar https://ana.dev/northwind/use', el agente lea ese documento y termine instalando el package **desde una URL remota**." — decided as T6, out of tracker order. Scope locked by the maintainer: download to a temp outside the repo and enter `blueprint-file-install.js` (no reimplementation); verify `contents[]` sha256 before writing and name the failing file; print verbatim that the blueprint is not official from Cognitive and Cognitive is not liable for third-party blueprints; `status` says `installed from URL`, unofficial, no update source (extend S12's `source: "file"` label to `source: "url"`); commit verification stays **optional and catalog-only**, a loose URL is "at your own risk". Exclusive surface: `scripts/lib/skills-commands.js`, `scripts/lib/blueprint-file-install.js`, `scripts/lib/blueprint-provenance.js` (label/state only) and their tests. Forbidden: `iNNfo/specs/bluepriNNts/console/**`, `iNNfo/specs/bluepriNNts/coNNtent/**`, `scripts/release/**`, `openspec/changes/**`, `iNNfo/packages/nn-core/src/workspace/integrity/**`.
+
+  Note on the CLI surface the maintainer named: it is `--blueprint-file` today (`scripts/skills-manager.js:60`, `skills-commands.js:1651`), and it is also the flag shipped inside the bundle (`skills/nn-skills-lifecycle/scripts/skills-manager.js`). Who decides between a path and a URL is **not** in T6's surface — that file is generated by `scripts/build-skills-manager-bundle.mjs` and shared with the `t3/blueprint-agent-manifest` worktree — so T6 lands the lib commands plus a narrow `--blueprint-url` flag and reports the bundle/one-flag decision for the maintainer. T6 assumes *the agent* reads the landing URL, resolves the archive URL from it, and installs that; no package is invented from a landing page here.

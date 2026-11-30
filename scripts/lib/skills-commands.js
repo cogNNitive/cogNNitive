@@ -30,7 +30,7 @@ const {
 } = require('../../skills/nn-preflight/scripts/lib/projection.js')
 
 const { skillTreeDigest } = require('./skill-tree-digest.js')
-const { installBlueprintFromFile } = require('./blueprint-file-install.js')
+const { installBlueprintFromFile, installBlueprintFromUrl } = require('./blueprint-file-install.js')
 const { hashSkillDir, diffSkillDir } = require('./skill-content-hash.js')
 
 const { fetchString, fetchJson, downloadFile, resolveRef } = require('./github-client.js')
@@ -1121,9 +1121,12 @@ async function cmdStatus(args) {
     const catalogEntry = item.kind === 'dir' ? findCatalogEntry(catalog, name) : null
     const provenance =
       item.kind === 'dir' ? readProvenance(args.blueprintsDir, name) : { entry: null }
+    // A package that arrived as one archive has no channel to compare against: a file or URL
+    // install says so instead of borrowing a catalog verdict (S12, S17). Copied without
+    // provenance never carries a source, so it keeps its own status.
+    const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source)
     let status
-    if (provenance.entry && provenance.entry.source === 'file')
-      status = 'installed from file, no update source'
+    if (offChannelLabel) status = offChannelLabel
     else if (verdict && verdict.recorded) status = verdict.status
     else if (!catalogEntry) status = unmatchedCatalogStatus(catalog)
     else status = 'unknown'
@@ -1139,7 +1142,7 @@ async function cmdStatus(args) {
       installed: verdict && verdict.installed ? verdict.installed : version || '-',
       status,
     })
-    if (verdict && verdict.detail && !(provenance.entry && provenance.entry.source === 'file'))
+    if (verdict && verdict.detail && !offChannelLabel)
       blueprintDetails.push(`${untrackedDisplayName(item)}: ${verdict.detail}`)
   }
 
@@ -1573,6 +1576,23 @@ function untrackedInstalledBlueprints(blueprintsDir, state, manifestNames) {
 }
 
 /**
+ * Status label for a package that arrived as one archive instead of through a channel.
+ *
+ * `file` is a local archive (S12) and `url` one fetched from the author's address (S17).
+ * Both say the package is off-channel — there is no update source to compare it against —
+ * and the URL one adds that it is not ours: a URL is published by whoever owns it, and this
+ * label is the only place the install gets to say so a second time, in `status`.
+ *
+ * @param {string | null | undefined} source
+ * @returns {string | null}
+ */
+function offChannelStatus(source) {
+  if (source === 'file') return 'installed from file, no update source'
+  if (source === 'url') return 'installed from URL, unofficial, no update source'
+  return null
+}
+
+/**
  * Display name of an untracked install: the on-disk name, plus the declared
  * name when the two disagree, so a stray copy reads as one.
  * @param {{ name: string, declared: string | null }} item
@@ -1665,6 +1685,51 @@ async function cmdInstallBlueprintFile(args) {
       ' file(s) verified)',
   )
   console.log('  status: installed from file, no update source')
+  return result
+}
+
+/**
+ * Installs one blueprint package fetched from a URL (T6).
+ *
+ * The maintainer's own case: an agent reads someone's landing page, resolves the package
+ * address it publishes, and installs it. Everything the file path promises still holds —
+ * the archive is downloaded to a scratch file outside the repository and `contents[]` is
+ * verified before any write, naming the file that failed. What a URL adds is honesty: it is
+ * printed that the package is not ours, and `status` says so too.
+ *
+ * Verification by commit is deliberately not part of this: it belongs to the curated
+ * catalog, and a loose URL is "at your own risk", never "verified" (S18).
+ *
+ * @param {{ blueprintUrl: string, blueprintsDir?: string }} args
+ * @returns {Promise<
+ *   | { ok: true, name: string, version: string, files: number, path: string, source: 'url', download: string, url: string, published_version: string, archive_url: string }
+ *   | { ok: false, code: string, detail: string, download?: string, url?: string }
+ * >}
+ */
+async function cmdInstallBlueprintUrl(args) {
+  const url = args.blueprintUrl
+  if (!url) throw new Error('install --blueprint-url requires an http(s) URL to an archive')
+  const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
+  const result = await installBlueprintFromUrl({ url, blueprintsDir })
+  if (result.ok !== true) {
+    throw new Error(result.code + ': ' + result.detail)
+  }
+  console.log(
+    '  installed blueprint ' +
+      result.name +
+      ' ' +
+      result.version +
+      ' from ' +
+      url +
+      ' (' +
+      result.files +
+      ' file(s) verified)',
+  )
+  console.log(
+    '  warning: this blueprint is NOT official from Cognitive. Cognitive is not liable for ' +
+      'blueprints published by third parties.',
+  )
+  console.log('  status: installed from URL, unofficial, no update source')
   return result
 }
 
@@ -2732,6 +2797,7 @@ module.exports = {
   THIRD_PARTY_SKILL_DOC_URL,
   cmdInstallBlueprint,
   cmdInstallBlueprintFile,
+  cmdInstallBlueprintUrl,
   loadBlueprintCatalog,
   findCatalogEntry,
   untrackedInstalledBlueprints,
