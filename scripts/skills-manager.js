@@ -40,6 +40,7 @@ function parseArgs(argv) {
     // on-demand catalog install flag
     blueprint: null,
     blueprintFile: null,
+    blueprintUrl: null,
   };
   const valueFlags = {
     '--direction': 'direction',
@@ -58,6 +59,7 @@ function parseArgs(argv) {
     '--sha256': 'sha256',
     '--blueprint': 'blueprint',
     '--blueprint-file': 'blueprintFile',
+    '--blueprint-url': 'blueprintUrl',
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -160,12 +162,14 @@ async function main() {
     sha256: args.sha256,
     blueprint: args.blueprint,
     blueprintFile: args.blueprintFile,
+    blueprintUrl: args.blueprintUrl,
   };
 
   try {
     if (command === 'bootstrap') await commands.cmdBootstrap(resolvedArgs);
     else if (command === 'status') await commands.cmdStatus(resolvedArgs);
     else if (command === 'install' && resolvedArgs.blueprintFile) await commands.cmdInstallBlueprintFile(resolvedArgs);
+    else if (command === 'install' && resolvedArgs.blueprintUrl) await commands.cmdInstallBlueprintUrl(resolvedArgs);
   else if (command === 'install' && resolvedArgs.blueprint) await commands.cmdInstallBlueprint(resolvedArgs);
     else if (command === 'install') await commands.cmdInstall(resolvedArgs);
     else if (command === 'install-external') await commands.cmdInstallExternal(resolvedArgs);

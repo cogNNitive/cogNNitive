@@ -29,10 +29,11 @@
 'use strict'
 
 const fs = require('fs')
+const os = require('os')
 const path = require('path')
 const crypto = require('crypto')
 
-const { fetchString } = require('./github-client.js')
+const { fetchString, downloadFile } = require('./github-client.js')
 const { saveJsonAtomic } = require('./atomic-fs.js')
 
 const LOCK_FILE = '.blueprint-lock.json'
@@ -313,12 +314,45 @@ function commitUrlFor(url, commit) {
 }
 
 /**
- * Fetches `<distribution_url>/versions.json`. The body is a hint: nothing here
- * is trusted until `verifyCommit` has looked at the tree it names.
+ * The pin a `versions.json` entry carries. A core-published blueprint pins a git commit; a
+ * third party pins the bytes, because their package has no repository to point at. One entry
+ * is trusted only when it declares one of the two in a known shape — never both guessed at.
+ *
+ * @param {any} item
+ * @returns {{ version: string, tag: string|null, commit: string } | { version: string, tag: string|null, digest: string, file: string } | null}
+ */
+function publishedVersionOf(item) {
+  if (!item || typeof item !== 'object' || typeof item.version !== 'string') return null
+  const version = item.version.trim()
+  if (version === '') return null
+  const tag = typeof item.tag === 'string' && item.tag.trim() !== '' ? item.tag : null
+
+  if (/^[0-9a-f]{40}$/i.test(String(item.commit || ''))) {
+    return { version, tag, commit: String(item.commit).toLowerCase() }
+  }
+  if (
+    /^sha256:[0-9a-f]{64}$/i.test(String(item.digest || '')) &&
+    typeof item.file === 'string' &&
+    item.file.trim() !== ''
+  ) {
+    return {
+      version,
+      tag,
+      digest: String(item.digest).toLowerCase(),
+      file: item.file.trim(),
+    }
+  }
+  return null
+}
+
+/**
+ * Fetches `<distribution_url>/versions.json`. The body is a hint: a commit is not trusted
+ * until `verifyCommit` has looked at the tree it names, and a digest is not trusted until the
+ * archive that names it has been hashed.
  *
  * @param {string} distributionUrl
  * @param {{ fetchString: (url: string) => Promise<string> }} deps
- * @returns {Promise<{ ok: boolean, versions: Array<{ version: string, tag: string|null, commit: string }>, reason: string|null }>}
+ * @returns {Promise<{ ok: boolean, versions: Array<{ version: string, tag: string|null, commit?: string, digest?: string, file?: string }>, reason: string|null }>}
  */
 async function fetchPublishedVersions(distributionUrl, deps) {
   const url = `${String(distributionUrl).replace(/\/+$/, '')}/versions.json`
@@ -356,20 +390,13 @@ async function fetchPublishedVersions(distributionUrl, deps) {
       reason: `${url}: expected { "versions": [ { version, tag, commit } ] }`,
     }
   }
-  const versions = list
-    .filter(
-      (item) =>
-        item &&
-        typeof item.version === 'string' &&
-        /^[0-9a-f]{40}$/i.test(String(item.commit || '')),
-    )
-    .map((item) => ({
-      version: String(item.version).trim(),
-      tag: typeof item.tag === 'string' && item.tag.trim() !== '' ? item.tag : null,
-      commit: String(item.commit).toLowerCase(),
-    }))
+  const versions = list.map(publishedVersionOf).filter(Boolean)
   if (versions.length === 0) {
-    return { ok: false, versions: [], reason: `${url}: no entry carries a verifiable commit` }
+    return {
+      ok: false,
+      versions: [],
+      reason: `${url}: no entry carries a verifiable commit or digest`,
+    }
   }
   return { ok: true, versions, reason: null }
 }
@@ -422,12 +449,76 @@ async function verifyCommit(candidate, deps) {
 }
 
 /**
+ * Verifies one `versions.json` entry.
+ *
+ * A commit entry is proven by reading the tree that commit publishes. A digest entry has no
+ * tree to read — a third party's package carries its own bytes — so it is proven by fetching
+ * the archive and hashing it, which is exactly the guarantee `digest` makes.
+ *
+ * @param {{ distributionUrl: string, name: string, entry: any }} candidate
+ * @param {{ fetchString: (url: string) => Promise<string>, downloadFile?: (url: string, dest: string) => Promise<void> }} deps
+ * @returns {Promise<{ ok: boolean, reason: string|null }>}
+ */
+async function verifyPublishedEntry(candidate, deps) {
+  const entry = candidate.entry || {}
+  if (!entry.commit) {
+    return verifyDigestEntry(candidate, deps)
+  }
+  return verifyCommit(candidate, deps)
+}
+
+/**
+ * Proves a digest entry: the archive at `file` must hash to `digest`.
+ *
+ * Same download-then-hash shape the installer uses, and the same rule: the bytes are checked
+ * before anything reads them as a package.
+ *
+ * @param {{ distributionUrl: string, name: string, entry: any }} candidate
+ * @param {{ downloadFile?: (url: string, dest: string) => Promise<void> }} deps
+ * @returns {Promise<{ ok: boolean, reason: string|null }>}
+ */
+async function verifyDigestEntry(candidate, deps) {
+  const base = String(candidate.distributionUrl).replace(/\/+$/, '')
+  let archiveUrl
+  try {
+    archiveUrl = new URL(candidate.entry.file, base + '/').toString()
+  } catch (err) {
+    return { ok: false, reason: `${base}: ${err instanceof Error ? err.message : String(err)}` }
+  }
+  if (!deps.downloadFile) {
+    return { ok: false, reason: `${archiveUrl}: cannot verify a digest without a downloader` }
+  }
+
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-digest-'))
+  const dest = path.join(scratch, 'package.zip')
+  try {
+    await deps.downloadFile(archiveUrl, dest)
+    const actual =
+      'sha256:' + crypto.createHash('sha256').update(fs.readFileSync(dest)).digest('hex')
+    if (actual !== String(candidate.entry.digest).toLowerCase()) {
+      return {
+        ok: false,
+        reason: `${archiveUrl}: hashes to ${actual}, but versions.json declares ${candidate.entry.digest}`,
+      }
+    }
+    return { ok: true, reason: null }
+  } catch (err) {
+    return {
+      ok: false,
+      reason: `${archiveUrl}: ${err instanceof Error ? err.message : String(err)}`,
+    }
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+/**
  * Resolves what is published for one unit: the highest version that can be
- * parsed AND whose commit verifies.
+ * parsed AND whose pin verifies — a commit's tree, or a digest's bytes.
  *
  * @param {{ distributionUrl: string, name: string }} target
  * @param {{ fetchString: (url: string) => Promise<string> }} deps
- * @returns {Promise<{ ok: boolean, reason: string|null, entry: { version: string, tag: string|null, commit: string }|null }>}
+ * @returns {Promise<{ ok: boolean, reason: string|null, entry: { version: string, tag: string|null, commit?: string, digest?: string, file?: string }|null }>}
  */
 async function resolvePublished(target, deps) {
   const fetched = await fetchPublishedVersions(target.distributionUrl, deps)
@@ -453,7 +544,7 @@ async function resolvePublished(target, deps) {
 
   const rejected = []
   for (const item of ordered) {
-    const verified = await verifyCommit(
+    const verified = await verifyPublishedEntry(
       { distributionUrl: target.distributionUrl, name: target.name, entry: item.entry },
       deps,
     )
@@ -478,7 +569,10 @@ async function resolvePublished(target, deps) {
  * @returns {Promise<{ status: string, recorded: boolean, installed: string|null, published: string|null, commit: string|null, tag: string|null, detail: string|null, differing?: string[] }>}
  */
 async function blueprintVerdict(target, deps = {}) {
-  const resolvedDeps = { fetchString: deps.fetchString || fetchString }
+  const resolvedDeps = {
+    fetchString: deps.fetchString || fetchString,
+    downloadFile: deps.downloadFile || downloadFile,
+  }
   const provenance = readProvenance(target.blueprintsDir, target.name)
 
   if (!provenance.ok) {
