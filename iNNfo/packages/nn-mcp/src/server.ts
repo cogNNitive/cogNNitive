@@ -1045,6 +1045,34 @@ const handlersByName = new Map<string, ToolHandler>(
   TOOL_REGISTRY.map((entry) => [entry.definition.name, entry.handler]),
 )
 
+/**
+ * `resolveRootDir` falls back to `cwd` when it finds no domaiNN, so a server booted
+ * in a directory that is not a domaiNN (the report saw `~/.agents/mcp`, and
+ * `~/.agents` is a legitimate read source for bluepriNNts) would write into its own
+ * working directory. Reads already refuse that root with `NO_DOMAIN_ROOT`; a write
+ * refuses it here, before the handler runs, so nothing is created anywhere.
+ *
+ * `init_domain` is the one mutating tool that must run without a root: it creates one.
+ */
+/** A mutating call whose resolved root is not a domaiNN; carried to `dispatchTool`. */
+class NoDomainRootError extends Error {
+  readonly payload: Record<string, unknown>
+
+  constructor(root: string, tool: string) {
+    const domain =
+      `${root} holds no domaiNN_NN.md, so it is not a domaiNN and a mutating tool ` +
+      `never writes there. Point the server at a domaiNN (or pass domain) before "${tool}" writes.`
+    super(`NO_DOMAIN_ROOT: ${domain}`)
+    this.name = 'NoDomainRootError'
+    this.payload = { ok: false, code: 'NO_DOMAIN_ROOT', root, tool, detail: domain }
+  }
+}
+
+/** Throws when a mutating tool resolved a root that is not a domaiNN. */
+export function assertDomainRootForWrite(tool: string, root: string): void {
+  if (!isDomainRoot(root)) throw new NoDomainRootError(root, tool)
+}
+
 export async function dispatchTool(
   name: string,
   args: Record<string, unknown>,
@@ -1054,6 +1082,9 @@ export async function dispatchTool(
     if (!handler) return errorResult(`Unknown tool: ${name}`)
     return await handler(args)
   } catch (err) {
+    if (err instanceof NoDomainRootError) {
+      return errorResult(JSON.stringify(err.payload, null, 2))
+    }
     if (err instanceof ModelIdError) {
       return {
         content: [
@@ -1225,6 +1256,7 @@ async function handleApplyChange(args: Record<string, unknown>): Promise<CallToo
   }
 
   const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('apply_change', root)
 
   const open = args.open === undefined ? false : Boolean(args.open)
   const run = () =>
@@ -1250,6 +1282,7 @@ async function handleProposeChangeset(args: Record<string, unknown>): Promise<Ca
     )
   }
   const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('propose_changeset', root)
   const open = args.open === undefined ? false : Boolean(args.open)
   const result = await proposeChangeset(root, {
     operations: args.operations,
@@ -1265,6 +1298,8 @@ async function handleInitDomain(args: Record<string, unknown>): Promise<CallTool
   const dir = typeof args.dir === 'string' ? args.dir : ''
   const name = typeof args.name === 'string' ? args.name : ''
   if (!dir || !name) return errorResult('Missing required arguments: dir, name')
+  // `init_domain` CREATES a domaiNN, so there is no domaiNN root to require: it is the
+  // one mutating tool that must work in a directory no domaiNN resolves from.
   const workspaceId = typeof args.workspace_id === 'string' ? args.workspace_id : undefined
   const result = await initDomain(dir, name, workspaceId)
   const text = JSON.stringify(envelope('innfo-init-domain', result), null, 2)
@@ -1273,6 +1308,7 @@ async function handleInitDomain(args: Record<string, unknown>): Promise<CallTool
 
 async function handleRegenerateConsole(args: Record<string, unknown>): Promise<CallToolResult> {
   const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('regenerate_console', root)
   const model = typeof args.model === 'string' && args.model !== '' ? args.model : undefined
   const open = args.open === undefined ? false : Boolean(args.open)
   const outcome = await regenerateConsole(root, { scope: model ? { model } : 'domain', open })
@@ -1304,6 +1340,7 @@ async function handleInitKnowledge(args: Record<string, unknown>): Promise<CallT
   if (!id || !blueprintUrl || !blueprintName) {
     return errorResult('Missing required arguments: id, blueprint_url, blueprint_name')
   }
+  assertDomainRootForWrite('init_knowledge', root)
   const open = args.open === undefined ? false : Boolean(args.open)
   const result = await initKnowledge(
     root,
@@ -1350,6 +1387,7 @@ async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<Ca
   const blueprintName = args.blueprint_name as string
   if (!blueprintName) return errorResult('Missing required argument: blueprint_name')
   const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('hydrate_blueprint', root)
   const targetDir = args.target_dir as string | undefined
   try {
     const result = await hydrateBlueprint(root, blueprintName, { targetDir })
@@ -1390,7 +1428,10 @@ async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<Ca
 
 async function handleSyncDomainManifest(args: Record<string, unknown>): Promise<CallToolResult> {
   const root = (args.domain as string) || ROOT_DIR
+  // A dry run writes nothing, so it is the one mode a non-domaiNN root may inspect:
+  // refusing it would hide the diagnosis that explains why the real sync must be refused.
   const dryRun = args.dry_run !== undefined ? Boolean(args.dry_run) : true
+  if (!dryRun) assertDomainRootForWrite('sync_domain_manifest', root)
   const result = await syncDomainManifest(root, { dry_run: dryRun })
   const payload: Record<string, unknown> = { ...result }
   return textResult(JSON.stringify(envelope('innfo-sync-domain-manifest', payload), null, 2))
@@ -1419,6 +1460,7 @@ async function handleCognitivize(args: Record<string, unknown>): Promise<CallToo
   const root = (args.domain as string) || ROOT_DIR
   const path = String(args.path ?? '')
   if (!path) return errorResult('Missing required argument: path')
+  assertDomainRootForWrite('cognitivize', root)
   const result = await cognitivizeTool(root, path)
   const text = JSON.stringify(envelope('innfo-cognitivize', result), null, 2)
   return result.status === 'rejected' ? errorResult(text) : textResult(text)
@@ -1521,15 +1563,18 @@ async function runnerResult(
   kind: string,
   call: (root: string, args: Record<string, unknown>) => Promise<{ ok: boolean }>,
   args: Record<string, unknown>,
+  /** Set for the writers of this family: a run or a handoff is written beside the domaiNN. */
+  mutates = false,
 ): Promise<CallToolResult> {
   const root = (args.domain as string) || ROOT_DIR
+  if (mutates) assertDomainRootForWrite(kind.replace('innfo-', ''), root)
   const result = await call(root, args)
   const text = JSON.stringify(envelope(kind, result as Record<string, unknown>), null, 2)
   return result.ok ? textResult(text) : errorResult(text)
 }
 
 function handleProcedureStart(args: Record<string, unknown>): Promise<CallToolResult> {
-  return runnerResult('innfo-procedure-start', procedureStart, args)
+  return runnerResult('innfo-procedure-start', procedureStart, args, true)
 }
 
 function handleProcedureState(args: Record<string, unknown>): Promise<CallToolResult> {
@@ -1537,7 +1582,7 @@ function handleProcedureState(args: Record<string, unknown>): Promise<CallToolRe
 }
 
 function handleProcedureRecord(args: Record<string, unknown>): Promise<CallToolResult> {
-  return runnerResult('innfo-procedure-record', procedureRecord, args)
+  return runnerResult('innfo-procedure-record', procedureRecord, args, true)
 }
 
 function handleProcedurePending(args: Record<string, unknown>): Promise<CallToolResult> {
@@ -1545,7 +1590,7 @@ function handleProcedurePending(args: Record<string, unknown>): Promise<CallTool
 }
 
 function handleImportConsole(args: Record<string, unknown>): Promise<CallToolResult> {
-  return runnerResult('innfo-import-console', (root, a) => importConsole(root, a), args)
+  return runnerResult('innfo-import-console', (root, a) => importConsole(root, a), args, true)
 }
 
 /* ── Response helpers ────────────────────────────────────────── */

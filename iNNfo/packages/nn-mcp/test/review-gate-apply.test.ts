@@ -205,6 +205,33 @@ describe('a gate must be declared by the target bluepriNNt', () => {
     const doc = verdictDoc().replace('target:: strategy@Vision', 'target:: strategy')
     await expectRefused(await writeChangeset(doc, 'bad-unit'), 'GATE_TARGET_INVALID')
   })
+
+  // The gate IS declared (`script: element`); its bluepriNNt simply cannot be read.
+  // Reporting GATE_UNDECLARED would name the wrong cause and hide the resolution failure.
+  it('a gate whose bluepriNNt cannot be resolved is BLUEPRINT_UNRESOLVED, not GATE_UNDECLARED', async () => {
+    const broken = BLUEPRINT.replace(
+      '  name: "iNNfo_V_0-3-0"\n  url: "specs/iNNfo_V_0-3-0_NN.md"',
+      '  name: "iNNfo_V_9-9-9"\n  url: "specs/iNNfo_V_9-9-9_NN.md"',
+    )
+    await writeFile(join(specsDir, 'strategy_V_0-2-0_NN.md'), broken, 'utf-8')
+
+    const res = await applyChange(root, await writeChangeset(verdictDoc(), 'unresolved'))
+    expect(res.success).toBe(false)
+    expect(res.status).toBe('rejected')
+    const codes = res.errors?.map((e) => e.code) ?? []
+    expect(codes).toContain('BLUEPRINT_UNRESOLVED')
+    expect(codes).not.toContain('GATE_UNDECLARED')
+    const message = res.errors?.find((e) => e.code === 'BLUEPRINT_UNRESOLVED')?.message ?? ''
+    expect(message).toContain('strategy')
+    expect(message).toContain('iNNfo_V_9-9-9')
+    expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toBe(MODEL)
+    // A resolution failure depends on workspace state, so the changeset stays
+    // retryable (`proposed`) instead of being recorded as an intrinsic rejection.
+    const doc = parseChangeset(
+      await readFile(join(root, 'changes/unresolved_changes_NN.md'), 'utf-8'),
+    )
+    expect(doc.frontmatter.status).toBe('proposed')
+  })
 })
 
 describe('a human console verdict applies without touching the model', () => {

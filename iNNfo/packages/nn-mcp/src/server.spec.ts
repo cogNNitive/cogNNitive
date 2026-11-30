@@ -9,6 +9,8 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
 const rootDir = join(import.meta.dirname!, '..', 'temp-test-server')
 const specsDir = join(rootDir, 'specs')
+/** The marker `isDomainRoot` reads: without it the root is not a domaiNN. */
+const ENTRYPOINT = ['---', 'title: "test domaiNN"', '---', ''].join('\n')
 process.env.INNFO_DOMAIN_DIR = rootDir
 
 const { server, toolDefinitions, resolveRootDir } = await import('./server')
@@ -113,6 +115,10 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     process.env.INNFO_CACHE_DIR = join(rootDir, 'isolated-cache')
     await rm(rootDir, { recursive: true, force: true })
     await mkdir(specsDir, { recursive: true })
+    // The server this suite drives is a real one that writes: a mutating tool refuses
+    // a root with no domaiNN_NN.md, so the fixture is the domaiNN it claims to be. The
+    // tests that need a root WITHOUT the marker write and remove it themselves.
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), ENTRYPOINT, 'utf-8')
     vi.restoreAllMocks()
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
   })
@@ -462,13 +468,8 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       '',
     ].join('\n')
 
-    /** The marker `isDomainRoot` reads: without it the root is not a domaiNN. */
     const writeEntrypoint = (dir: string) =>
-      writeFile(
-        join(dir, 'domaiNN_NN.md'),
-        ['---', 'title: "test domaiNN"', '---', ''].join('\n'),
-        'utf-8',
-      )
+      writeFile(join(dir, 'domaiNN_NN.md'), ENTRYPOINT, 'utf-8')
 
     it('scans the configured domain and returns knowledge info enveloped under "knowledge"', async () => {
       await writeEntrypoint(rootDir)
@@ -506,8 +507,9 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     })
 
     it('reports NO_DOMAIN_ROOT with the resolved root instead of a bare empty list', async () => {
-      // beforeEach leaves rootDir without a domaiNN_NN.md: a scan there finds no
-      // model, and `knowledge: []` alone would read as "no such model exists".
+      // Without a domaiNN_NN.md a scan there finds no model, and `knowledge: []` alone
+      // would read as "no such model exists".
+      await rm(join(rootDir, 'domaiNN_NN.md'), { force: true })
       const result = await client.callTool({ name: 'list_knowledge', arguments: {} })
       expect(result.isError).toBe(true)
       const parsed = JSON.parse(textOf(result as CallToolResult))
