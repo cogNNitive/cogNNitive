@@ -13,11 +13,12 @@
 import {
   classifyAgainstCatalog,
   type TemplateCatalog,
+  type UnitProvenance,
   type VersionGap,
   type VersionStatus,
 } from './versionStatus.js'
 
-export type { TemplateCatalog, VersionGap, VersionStatus }
+export type { TemplateCatalog, UnitProvenance, VersionGap, VersionStatus }
 
 /** How the Level-2 template catalog was resolved for this pass. */
 export type CatalogSource = 'in-repo' | 'remote' | 'offline'
@@ -72,6 +73,12 @@ export interface WorkspaceIntegrityPorts {
   resolveBlueprint?(model: WorkspaceModelRef): Promise<TemplateResolutionResult>
   /** OPTIONAL. Byte-hash vs canonical remote. Omitted ⇒ 'not-checked'. Never throws. */
   checkFreshness?(templateUrl: string, localContent: string): Promise<'fresh' | 'stale' | 'unknown'>
+  /**
+   * OPTIONAL. The installation's provenance record for this model's unit, keyed by
+   * the unit's origin. Omitted ⇒ provisional classification, reported in `degraded[]`.
+   * A unit with no record classifies exactly as the catalog says. Never throws.
+   */
+  readProvenance?(model: WorkspaceModelRef): Promise<UnitProvenance | null>
 }
 
 export interface ModelIntegrityReport {
@@ -247,6 +254,26 @@ export async function buildWorkspaceIntegrityReport(
     degraded.push('Template resolution not performed on this platform (not-checked).')
   }
 
+  // Provenance (optional port). Omitted ⇒ the catalog decides every model, which is
+  // exactly what a classification without provenance does, so the pass is unchanged.
+  const provenanceByPath = new Map<string, UnitProvenance>()
+  if (ports.readProvenance) {
+    for (const model of models) {
+      try {
+        const record = await ports.readProvenance(model)
+        if (record) provenanceByPath.set(model.path, record)
+      } catch (err) {
+        /* v8 ignore start */
+        // swallow deliberately: an unreadable record is not a recorded unit, so the
+        // catalog decides that model and the pass never fails on it.
+        console.warn(`[integrity] Provenance read failed for ${model.path}: ${err}`)
+        /* v8 ignore stop */
+      }
+    }
+  } else {
+    degraded.push('Installed provenance not performed on this platform (provisional).')
+  }
+
   // Freshness (optional port). Deduplicated by URL, concurrency-capped, and
   // skipped entirely when offline.
   const freshnessByUrl = new Map<string, 'fresh' | 'stale' | 'unknown'>()
@@ -280,7 +307,11 @@ export async function buildWorkspaceIntegrityReport(
 
   const modelReports: ModelIntegrityReport[] = models.map((model) => {
     const diag = diagnostics.get(model.path) ?? { errors: [], warnings: [] }
-    const classification = classifyAgainstCatalog(model.parentUrl, catalog)
+    const classification = classifyAgainstCatalog(
+      model.parentUrl,
+      catalog,
+      provenanceByPath.get(model.path),
+    )
     const resolution = resolutions.get(model.path)
     const templateResolved: TemplateResolution = ports.resolveBlueprint
       ? (resolution?.outcome ?? 'unresolved')

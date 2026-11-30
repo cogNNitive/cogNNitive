@@ -373,6 +373,48 @@ describe('checkWorkspace (AD-5)', () => {
     ).toBe(true)
   }, 30000)
 
+  it('reads installed provenance from the workspace lock and classifies by origin', async () => {
+    stubNetwork()
+    // A unit the catalog does not carry, published at its own origin and installed there.
+    const origin = 'https://packages.example.com/reporting'
+    await mkdir(join(modelsDir, 'reporting'), { recursive: true })
+    await writeFile(
+      join(modelsDir, 'reporting', 'R_V_0-1-0_NN.md'),
+      [
+        '---',
+        'level: 3',
+        'title: "Reporting"',
+        'knowledge_version: "V_0-1-0"',
+        'parent_spec:',
+        '  name: "reporting"',
+        `  url: "${origin}/spec_NN.md"`,
+        '---',
+        '',
+        '# NN Stakeholders',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+    await mkdir(join(rootDir, 'bluepriNNts'), { recursive: true })
+    await writeFile(
+      join(rootDir, 'bluepriNNts', '.blueprint-lock.json'),
+      JSON.stringify({
+        format_version: 1,
+        blueprints: {
+          reporting: { version: 'V_0-1-0', distribution_url: origin, digests: {} },
+        },
+      }),
+      'utf-8',
+    )
+
+    const report = await checkWorkspace(rootDir)
+    // The record carries no published version (nothing is fetched by an integrity pass),
+    // so the catalog still decides: the row is unchanged, not unlisted-by-a-new-rule.
+    expect(report.models.every((m) => m.versionStatus !== 'unknown')).toBe(true)
+    // The port ran: provenance is no longer reported as not performed.
+    expect(report.degraded.join(' ')).not.toMatch(/provenance/i)
+  }, 30000)
+
   it('summary_only caps the layout list like the model list and flags the cut', async () => {
     stubNetwork()
     await mkdir(join(modelsDir, 'alpha'), { recursive: true })

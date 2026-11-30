@@ -7,6 +7,7 @@ import {
   type ModelIntegrityReport,
   type TemplateResolutionResult,
   type IntegrityDiagnostic,
+  type UnitProvenance,
 } from './report.js'
 import type { TemplateCatalog } from './versionStatus.js'
 
@@ -42,6 +43,7 @@ interface FakePortOptions {
   withResolve?: boolean
   withFreshness?: boolean
   freshnessResult?: 'fresh' | 'stale' | 'unknown'
+  provenance?: Map<string, UnitProvenance>
 }
 
 function fakePorts(opts: FakePortOptions = {}): WorkspaceIntegrityPorts {
@@ -67,6 +69,10 @@ function fakePorts(opts: FakePortOptions = {}): WorkspaceIntegrityPorts {
   }
   if (opts.withFreshness) {
     ports.checkFreshness = async () => opts.freshnessResult ?? 'fresh'
+  }
+  if (opts.provenance) {
+    const byPath = opts.provenance
+    ports.readProvenance = async (m) => byPath.get(m.path) ?? null
   }
   return ports
 }
@@ -199,6 +205,57 @@ describe('buildWorkspaceIntegrityReport', () => {
     }
     const report = await buildWorkspaceIntegrityReport(ports)
     expect(report.models.every((m) => m.templateResolved === 'unresolved')).toBe(true)
+  })
+
+  it('reports an omitted provenance port as degraded and keeps the catalog answer', async () => {
+    const withoutPort = await buildWorkspaceIntegrityReport(fakePorts())
+    expect(withoutPort.degraded.join(' ')).toMatch(/provenance/i)
+    // Same answer as the classifier without provenance: the port is additive only.
+    const byPath = Object.fromEntries(withoutPort.models.map((m) => [m.path, m]))
+    expect(byPath['models/A_V_0-2-0_business_NN.md'].versionStatus).toBe('current')
+    expect(byPath['models/B_V_0-1-0_business_NN.md'].versionStatus).toBe('upgrade-available')
+  })
+
+  it('a model with no provenance record classifies exactly as the catalog says', async () => {
+    const provenance = new Map<string, UnitProvenance>()
+    const withPort = await buildWorkspaceIntegrityReport(fakePorts({ provenance }))
+    const withoutPort = await buildWorkspaceIntegrityReport(fakePorts())
+    expect(withPort.models).toEqual(withoutPort.models)
+    expect(withPort.degraded.join(' ')).not.toMatch(/provenance/i)
+  })
+
+  it('a recorded model decides from its own origin, not the catalog', async () => {
+    // A unit the catalog does not carry, recorded with a published version.
+    const url = 'https://packages.example.com/reporting'
+    const models: WorkspaceModelRef[] = [
+      {
+        path: 'models/R_V_0-1-0_reporting_NN.md',
+        id: 'R',
+        parentUrl: url,
+        parentName: 'reporting',
+      },
+    ]
+    const provenance = new Map<string, UnitProvenance>([
+      [
+        'models/R_V_0-1-0_reporting_NN.md',
+        { channel: 'third-party-a', thirdParty: true, installed: 'V_0-1-0', published: 'V_0-2-0' },
+      ],
+    ])
+    const report = await buildWorkspaceIntegrityReport(fakePorts({ models, provenance }))
+    const row = report.models[0]
+    expect(row.versionStatus).toBe('upgrade-available')
+    expect(row.pinnedVersion).toBe('V_0-1-0')
+    expect(row.adoptedVersion).toBe('V_0-2-0')
+  })
+
+  it('never rejects when readProvenance throws — that model falls back to the catalog', async () => {
+    const ports = fakePorts()
+    ports.readProvenance = async () => {
+      throw new Error('lock unreadable')
+    }
+    const report = await buildWorkspaceIntegrityReport(ports)
+    const byPath = Object.fromEntries(report.models.map((m) => [m.path, m]))
+    expect(byPath['models/B_V_0-1-0_business_NN.md'].versionStatus).toBe('upgrade-available')
   })
 
   it('never rejects when checkFreshness throws — that URL is unknown', async () => {

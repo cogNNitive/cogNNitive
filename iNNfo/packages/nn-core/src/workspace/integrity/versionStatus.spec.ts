@@ -209,3 +209,108 @@ describe('classifyAgainstCatalog', () => {
     expect(c.adopted).toBe('V_0-9-0')
   })
 })
+
+/**
+ * Provenance precedence (blueprint-distribution-contract, blueprint-version-status).
+ *
+ * The rule is: provenance applies only when a local record exists, and a reported
+ * `published` version wins over the catalog. A unit with no record must classify
+ * exactly as it did before provenance existed — every case below whose provenance is
+ * omitted or empty repeats a case the suite already pins above.
+ */
+describe('classifyAgainstCatalog with provenance', () => {
+  const ORIGIN = 'https://packages.example.com/reporting'
+
+  it('a core unit without a record is byte-identical to the catalogue answer', () => {
+    const url = `${CANON}/business/business_V_0-2-0_NN.md`
+    const without = classifyAgainstCatalog(url, CATALOG)
+    expect(classifyAgainstCatalog(url, CATALOG, undefined)).toEqual(without)
+    expect(classifyAgainstCatalog(url, CATALOG, null)).toEqual(without)
+    expect(classifyAgainstCatalog(url, CATALOG, {})).toEqual(without)
+  })
+
+  it('a recorded core unit without a published version is unchanged too', () => {
+    const url = `${CANON}/business/business_V_0-1-0_NN.md`
+    expect(
+      classifyAgainstCatalog(url, CATALOG, {
+        channel: 'official',
+        thirdParty: false,
+        installed: 'V_0-1-0',
+        published: null,
+      }),
+    ).toEqual(classifyAgainstCatalog(url, CATALOG))
+  })
+
+  it('a recorded unit takes its status from its published version, not the catalog', () => {
+    const c = classifyAgainstCatalog(ORIGIN, CATALOG, {
+      channel: 'third-party-a',
+      thirdParty: true,
+      installed: 'V_0-1-0',
+      published: 'V_0-2-0',
+    })
+    // The catalog does not carry `reporting` at all — the record keeps it out of
+    // `unlisted` and decides the answer on its own.
+    expect(c.status).toBe('upgrade-available')
+    expect(c.gap).toBe('minor')
+    expect(c.pinned).toBe('V_0-1-0')
+    expect(c.adopted).toBe('V_0-2-0')
+  })
+
+  it('a recorded unit that is level with its origin is current', () => {
+    const c = classifyAgainstCatalog(ORIGIN, CATALOG, {
+      channel: 'third-party-a',
+      thirdParty: true,
+      installed: 'V_0-2-0',
+      published: 'V_0-2-0',
+    })
+    expect(c.status).toBe('current')
+    expect(c.gap).toBe('same')
+    expect(c.adopted).toBe('V_0-2-0')
+  })
+
+  it('a recorded unit that is newer than its origin is ahead', () => {
+    const c = classifyAgainstCatalog(ORIGIN, CATALOG, {
+      channel: 'third-party-a',
+      thirdParty: true,
+      installed: 'V_0-3-0',
+      published: 'V_0-2-0',
+    })
+    expect(c.status).toBe('ahead')
+    expect(c.pinned).toBe('V_0-3-0')
+    expect(c.adopted).toBe('V_0-2-0')
+  })
+
+  it('a recorded unit is never unlisted, even when no source carries its name', () => {
+    const c = classifyAgainstCatalog(ORIGIN, CATALOG, {
+      channel: 'third-party-a',
+      thirdParty: true,
+      installed: 'V_0-1-0',
+      published: 'V_0-1-0',
+    })
+    expect(c.status).not.toBe('unlisted')
+  })
+
+  it('a recorded unit whose versions cannot be compared is unverifiable, not unlisted', () => {
+    const c = classifyAgainstCatalog(ORIGIN, CATALOG, {
+      channel: 'third-party-a',
+      thirdParty: true,
+      installed: null,
+      published: 'V_0-2-0',
+    })
+    expect(c.status).not.toBe('unlisted')
+    expect(c.status).not.toBe('current')
+    expect(c.adopted).toBe('V_0-2-0')
+  })
+
+  it('unlisted survives only for a name no known source carries', () => {
+    const c = classifyAgainstCatalog(`${CANON}/procedures/procedures_V_0-1-0_NN.md`, CATALOG)
+    expect(c.status).toBe('unlisted')
+    const recorded = classifyAgainstCatalog('https://packages.example.com/procedures', CATALOG, {
+      channel: 'third-party-a',
+      thirdParty: true,
+      installed: 'V_0-1-0',
+      published: 'V_0-1-0',
+    })
+    expect(recorded.status).toBe('current')
+  })
+})

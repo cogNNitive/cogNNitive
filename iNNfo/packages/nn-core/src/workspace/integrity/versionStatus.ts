@@ -49,11 +49,39 @@ export interface TemplateCatalogVersion {
   url?: string
 }
 
-/** One template family in the Level-2 template catalog. */
+/**
+ * One template family in the Level-2 template catalog.
+ *
+ * `package_url`, `digest` and `author` describe a curated third-party entry: where the
+ * unit is published, the `sha256:<hex>` pin of its archive, and the publisher the
+ * organization reviewed. A curated third-party entry without a `digest` cannot be
+ * admitted (`scripts/lib/blueprint-catalog-entry.js`), because curation is a claim and
+ * a claim needs something to point at.
+ */
 export interface TemplateCatalogEntry {
   name: string
   adopted: string
   versions: TemplateCatalogVersion[]
+  package_url?: string
+  digest?: string
+  author?: string
+  third_party?: boolean
+}
+
+/**
+ * What the installation knows about one installed unit, read from its provenance
+ * record by the caller. Pure data: this module never reads the lock, the network or
+ * the filesystem.
+ */
+export interface UnitProvenance {
+  /** The channel that published it, when one did. */
+  channel?: string | null
+  /** True when the publishing channel is not the organization's own. */
+  thirdParty?: boolean
+  /** The version recorded as installed locally. */
+  installed?: string | null
+  /** The version the unit's own origin publishes; `null`/absent when unknown. */
+  published?: string | null
 }
 
 /**
@@ -133,6 +161,77 @@ export function parseUnversionedBlueprintName(url: string): string | null {
   return null
 }
 
+/** True for a version token this module can read, i.e. one containing `V_x-y-z`. */
+function isVersionToken(value: unknown): value is string {
+  return typeof value === 'string' && parseSemVer(value) !== null
+}
+
+/** The name part of an origin URL, when the URL names one. */
+function templateNameOf(parentUrl: string | null): string | null {
+  if (!parentUrl) return null
+  return parsePinnedUrl(parentUrl)?.name ?? parseUnversionedBlueprintName(parentUrl) ?? null
+}
+
+/**
+ * Classify a recorded unit from its own origin.
+ *
+ * Reached only when a provenance record names a published version. The catalog does not
+ * participate: a unit is reported against the version its origin publishes, and
+ * `unlisted` — "no known source carries this name" — is therefore unreachable here.
+ * An installed version this module cannot read makes the comparison impossible, which is
+ * `unpinned` (the model carries no pin to compare) rather than a claim about the unit.
+ */
+function classifyRecorded(
+  parentUrl: string | null,
+  recorded: UnitProvenance,
+): VersionClassification {
+  const published = recorded.published as string
+  const template = templateNameOf(parentUrl)
+  const installed = isVersionToken(recorded.installed) ? recorded.installed : null
+  const origin = recorded.channel ? ` from ${recorded.channel}` : ''
+
+  if (installed === null) {
+    return {
+      status: 'unpinned',
+      template,
+      pinned: recorded.installed ?? null,
+      adopted: published,
+      gap: 'none',
+      detail: `Installed version is not recorded, so it cannot be compared with ${published}${origin}`,
+    }
+  }
+
+  const cmp = compareVersions(installed, published)
+  if (cmp === 0) {
+    return {
+      status: 'current',
+      template,
+      pinned: installed,
+      adopted: published,
+      gap: 'same',
+      detail: `Installed ${installed} is the version its origin publishes${origin}`,
+    }
+  }
+  if (cmp < 0) {
+    return {
+      status: 'upgrade-available',
+      template,
+      pinned: installed,
+      adopted: published,
+      gap: gapKind(installed, published) ?? 'none',
+      detail: `Installed ${installed}, published ${published}${origin}`,
+    }
+  }
+  return {
+    status: 'ahead',
+    template,
+    pinned: installed,
+    adopted: published,
+    gap: 'none',
+    detail: `Installed ${installed} is newer than the version its origin publishes (${published})${origin}`,
+  }
+}
+
 /**
  * Classify a Level-3 model's pinned template URL against the resolved catalog.
  *
@@ -140,11 +239,26 @@ export function parseUnversionedBlueprintName(url: string): string | null {
  * exactly for the five published statuses. `catalog === null` (offline) short
  * circuits to `unknown` with `gap: 'none'` — informational `template` / `pinned`
  * fields are still parsed from the URL when possible.
+ *
+ * `provenance` is the optional third input: when it names a published version, that
+ * version decides (see `classifyRecorded`). Omitting it, or passing a record without a
+ * published version, reproduces the catalog-only behaviour exactly.
  */
 export function classifyAgainstCatalog(
   parentUrl: string | null,
   catalog: TemplateCatalog | null,
+  provenance?: UnitProvenance | Record<string, never> | null,
 ): VersionClassification {
+  // Precedence (D5): a record that names a published version decides the answer on its
+  // own, before the catalog — and before the offline short-circuit, because the unit's
+  // own origin is a source that does not go offline with the catalog. No record, or a
+  // record without a published version, falls through to the historical path below,
+  // byte for byte.
+  const recorded = provenance && typeof provenance === 'object' ? provenance : null
+  if (catalog !== null && recorded && isVersionToken(recorded.published)) {
+    return classifyRecorded(parentUrl, recorded)
+  }
+
   const pinned = parentUrl ? parsePinnedUrl(parentUrl) : null
 
   // Additive sixth value: the catalog was unreachable. The pass degrades every

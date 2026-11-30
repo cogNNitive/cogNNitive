@@ -127,7 +127,7 @@ function discoverModels(workspaceDir) {
  * surfaced only for `upgrade-available` items, matching the pre-delegation
  * item shape.
  */
-function scanWorkspaceUpgrades(workspaceDir, catalog) {
+function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
   const models = discoverModels(workspaceDir)
   const items = []
   const summary = {
@@ -138,9 +138,17 @@ function scanWorkspaceUpgrades(workspaceDir, catalog) {
     unlisted: 0,
     unpinned: 0,
   }
+  // Provenance is opt-in and additive: without it this scan is the catalog-only scan it
+  // has always been. `provenanceFor(model)` returns the third argument as-is, so the one
+  // precedence rule (in nn-core) decides, not the CLI.
+  const provenanceFor = typeof provenance === 'function' ? provenance : null
 
   for (const model of models) {
-    const cls = classifyAgainstCatalog(model.parentUrl, catalog)
+    const cls = classifyAgainstCatalog(
+      model.parentUrl,
+      catalog,
+      provenanceFor ? provenanceFor(model) : undefined,
+    )
 
     if (cls.status === 'current') summary.current++
     else if (cls.status === 'upgrade-available') summary.upgradeAvailable++
