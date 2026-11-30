@@ -152,6 +152,20 @@ const BUNDLE_TARGETS = [
       ' */\n// @ts-nocheck',
   },
   {
+    // OS shell files and backup folders. `nn-mcp` (init_domain) and both skills read
+    // this one list, so a name added here reaches every discovery path at once.
+    name: 'fs-noise',
+    entry: path.join(REPO_ROOT, 'iNNfo', 'packages', 'nn-core', 'src', 'fs-noise.ts'),
+    out: path.join(REPO_ROOT, 'skills', 'nn-preflight', 'scripts', 'lib', 'fs-noise.generated.cjs'),
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: iNNfo/packages/nn-core/src/fs-noise.ts\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
     name: 'nn-update-core',
     // Several core modules behind one synthetic entry (the barrel would pull the whole package).
     contents: [

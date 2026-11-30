@@ -7415,18 +7415,22 @@ __export(trannsformPrimitives_exports, {
   importRaw: () => importRaw,
   instanceFileName: () => instanceFileName,
   isAddressError: () => isAddressError,
+  isBackupDir: () => isBackupDir,
   isConsoleModel: () => isConsoleModel,
   isExcludedPath: () => isExcludedPath,
   isJsonPointer: () => isJsonPointer,
   isModelCandidate: () => isModelCandidate,
   isNNName: () => isNNName,
+  isOsShellFile: () => isOsShellFile,
   isProcedureDocument: () => isProcedureDocument,
   isRegenerableView: () => isRegenerableView,
   isSidecarName: () => isSidecarName,
   isUnderRootSources: () => isUnderRootSources,
+  isWorkspaceNoise: () => isWorkspaceNoise,
   latestOfFamily: () => latestOfFamily,
   nextStamp: () => nextStamp,
   normalizeName: () => normalizeName,
+  osShellFileNames: () => osShellFileNames,
   parentSpecNameOf: () => parentSpecNameOf,
   parseAddress: () => parseAddress,
   parseCitation: () => parseCitation,
@@ -12409,6 +12413,22 @@ function readSynchronizations(catalog) {
   }
   return { synchronizations, diagnostics };
 }
+
+// iNNfo/packages/nn-core/src/fs-noise.ts
+var OS_SHELL_FILES = /* @__PURE__ */ new Set(["desktop.ini", "thumbs.db", ".ds_store"]);
+function isOsShellFile(name) {
+  return OS_SHELL_FILES.has(name.toLowerCase());
+}
+function isBackupDir(name) {
+  const lower = name.toLowerCase();
+  return lower.startsWith("_sync-backup-") || lower.startsWith("_quarantine-");
+}
+function isWorkspaceNoise(name) {
+  return isOsShellFile(name) || isBackupDir(name);
+}
+function osShellFileNames() {
+  return [...OS_SHELL_FILES];
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   CORE_BLUEPRINT_ROLE,
@@ -12449,18 +12469,22 @@ function readSynchronizations(catalog) {
   importRaw,
   instanceFileName,
   isAddressError,
+  isBackupDir,
   isConsoleModel,
   isExcludedPath,
   isJsonPointer,
   isModelCandidate,
   isNNName,
+  isOsShellFile,
   isProcedureDocument,
   isRegenerableView,
   isSidecarName,
   isUnderRootSources,
+  isWorkspaceNoise,
   latestOfFamily,
   nextStamp,
   normalizeName,
+  osShellFileNames,
   parentSpecNameOf,
   parseAddress,
   parseCitation,
