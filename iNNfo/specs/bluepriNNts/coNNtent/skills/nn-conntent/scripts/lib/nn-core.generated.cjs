@@ -26557,11 +26557,24 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       const entry = loadedModels.get(modelSlug.toLowerCase());
       if (!entry) continue;
       let gates;
+      let resolveFailure = "";
       try {
         const { template } = await resolveBlueprintForKnowledge(rootDir, entry.model);
+        if (!template && declaresBlueprint(entry.model))
+          resolveFailure = "the declared bluepriNNt did not resolve";
         gates = template?.frontmatter?.gates;
-      } catch {
+      } catch (err) {
+        resolveFailure = err instanceof Error ? err.message : String(err);
         gates = void 0;
+      }
+      if (resolveFailure !== "") {
+        const parent = entry.model.frontmatter.parent_spec;
+        const named = [parent?.name, parent?.url].filter(Boolean).join(" from ");
+        return rejectPhase1(
+          "BLUEPRINT_UNRESOLVED",
+          change.target,
+          `change "${change.id}": the bluepriNNt ${named ? `"${named}" ` : ""}of model "${modelSlug}" could not be resolved (${resolveFailure}), so gate "${change.gate}" cannot be checked against its declaration`
+        );
       }
       const problems = gateDeclarationProblems(change, gates);
       if (problems.length > 0) {
