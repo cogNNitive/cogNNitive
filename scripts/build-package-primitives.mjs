@@ -81,15 +81,16 @@ const CLI = String.raw`
 
 const { resolve: resolvePath, basename: baseName } = require('node:path')
 
-const USAGE = 'usage: build-package.cjs <package-dir> [--out <file.zip>] [--strip-origin] [--check]'
+const USAGE = 'usage: build-package.cjs <package-dir> [--out <file.zip>] [--strip-origin] [--publish <dir>] [--check]'
 
 function parseArgs(argv) {
-  const out = { dir: null, out: null, stripOrigin: false, check: false }
+  const out = { dir: null, out: null, stripOrigin: false, check: false, publish: null }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--strip-origin') out.stripOrigin = true
     else if (arg === '--check') out.check = true
     else if (arg === '--out') out.out = argv[(i += 1)]
+    else if (arg === '--publish') out.publish = argv[(i += 1)]
     else if (!out.dir) out.dir = arg
   }
   return out
@@ -137,6 +138,57 @@ async function main(argv) {
   const dir = resolvePath(opts.dir)
   const computed = await compute(dir, opts)
   const manifestText = JSON.stringify(computed.manifest, null, 2) + '\n'
+
+  // The published tree: the archive beside a versions.json that pins it by content. One machine
+  // file, no per-publisher instructions — a compliant package already declares everything.
+  if (opts.publish) {
+    if (computed.problems.length > 0) {
+      console.error(computed.problems.join('\n'))
+      process.exit(1)
+    }
+    const base = resolvePath(opts.publish)
+    const archive = join(base, archiveNameFor(computed.manifest.name, computed.manifest.version))
+    await mkdir(base, { recursive: true })
+    await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
+    await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
+    await zipPackage(dir, archive, { exclude: [baseName(archive)] })
+    const digest = await digestOfArchive(archive)
+    const tree = renderPublishedTree({
+      name: computed.manifest.name,
+      versions: [{ version: computed.manifest.version, digest }],
+    })
+
+    if (opts.check) {
+      let stale = 0
+      for (const [path, body] of Object.entries(tree.files)) {
+        const onDisk = await readFile(join(base, path), 'utf-8').catch(() => null)
+        if (onDisk === null) {
+          console.error(path + ' is missing')
+          stale += 1
+        } else if (onDisk !== body) {
+          console.error(path + ' is stale')
+          stale += 1
+        }
+      }
+      if (stale > 0) process.exit(1)
+      console.log('published tree is fresh')
+      return
+    }
+
+    for (const [path, body] of Object.entries(tree.files)) {
+      await writeFile(join(base, path), body, 'utf-8')
+    }
+    console.log(
+      JSON.stringify({
+        package: computed.manifest.name,
+        version: computed.manifest.version,
+        base,
+        archive: baseName(archive),
+        digest: 'sha256:' + digest,
+      }),
+    )
+    return
+  }
 
   if (opts.check) {
     const [onDiskManifest, onDiskReadme] = await Promise.all([
