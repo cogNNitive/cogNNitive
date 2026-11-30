@@ -565,7 +565,7 @@ async function resolvePublished(target, deps) {
  * `no-versions`, `unverifiable`, `modified locally`, `lock-unreadable`.
  *
  * @param {{ blueprintsDir: string, installedDir: string, name: string }} target
- * @param {{ fetchString?: (url: string) => Promise<string> }} [deps]
+ * @param {{ fetchString?: (url: string) => Promise<string>, downloadFile?: (url: string, dest: string) => Promise<void> }} [deps]
  * @returns {Promise<{ status: string, recorded: boolean, installed: string|null, published: string|null, commit: string|null, tag: string|null, detail: string|null, differing?: string[] }>}
  */
 async function blueprintVerdict(target, deps = {}) {

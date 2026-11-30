@@ -1701,14 +1701,17 @@ async function cmdInstallBlueprintFile(args) {
  * catalog, and a loose URL is "at your own risk", never "verified" (S18).
  *
  * @param {{ blueprintUrl: string, blueprintsDir?: string }} args
- * @returns {Promise<object>}
+ * @returns {Promise<
+ *   | { ok: true, name: string, version: string, files: number, path: string, source: 'url', download: string, url: string, published_version: string, archive_url: string }
+ *   | { ok: false, code: string, detail: string, download?: string, url?: string }
+ * >}
  */
 async function cmdInstallBlueprintUrl(args) {
   const url = args.blueprintUrl
   if (!url) throw new Error('install --blueprint-url requires an http(s) URL to an archive')
   const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
   const result = await installBlueprintFromUrl({ url, blueprintsDir })
-  if (!result.ok) {
+  if (result.ok !== true) {
     throw new Error(result.code + ': ' + result.detail)
   }
   console.log(

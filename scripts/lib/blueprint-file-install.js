@@ -191,7 +191,7 @@ function pickLatestVersion(list) {
  * same write with the same "name the file that failed" message. Two checks, no third
  * installer, and a scratch copy outside the repository that is removed on every exit path.
  *
- * A base without `versions.json`, or an entry without a digest, is not a compliant package
+ * A base without `versions.json`, or entries nobody can pin, is not a compliant package
  * address: it is refused before any download. A loose archive is not this path — that is
  * `--blueprint-file`.
  *
@@ -199,6 +199,10 @@ function pickLatestVersion(list) {
  * third party's URL is "at your own risk", never "verified" (S18).
  *
  * @param {{ url: string, blueprintsDir: string, downloadsDir?: string }} options
+ * @returns {Promise<
+ *   | { ok: true, name: string, version: string, files: number, path: string, source: 'url', download: string, url: string, published_version: string, archive_url: string }
+ *   | { ok: false, code: string, detail: string, download?: string, url?: string }
+ * >}
  */
 async function installBlueprintFromUrl({ url, blueprintsDir, downloadsDir }) {
   if (!isInstallableUrl(url)) {
@@ -274,7 +278,29 @@ async function installBlueprintFromUrl({ url, blueprintsDir, downloadsDir }) {
       source: 'url',
       download,
     })
-    return { ...result, url, published_version: entry.version, archive_url: archiveUrl }
+    if (!result.ok) {
+      // A refused archive still reports why: the wide `ok` from the file installer would
+      // erase `code`/`detail` from this function's contract.
+      return {
+        ok: false,
+        code: String(result.code),
+        detail: String(result.detail),
+        download,
+        url,
+      }
+    }
+    return {
+      ok: true,
+      name: String(result.name),
+      version: String(result.version),
+      files: Number(result.files),
+      path: String(result.path),
+      source: 'url',
+      download,
+      url,
+      published_version: entry.version,
+      archive_url: archiveUrl,
+    }
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
