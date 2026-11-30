@@ -19,6 +19,7 @@ const {
   assertBlueprintCompatibility,
   getEngineVersion,
   installBlueprintAtCommit,
+  pinPrefix,
 } = require('./skills-commands.js')
 
 const managerScript = path.join(__dirname, '..', 'skills-manager.js')
@@ -317,6 +318,84 @@ function writeZip(files) {
   end.writeUInt32LE(directory.length, 12)
   end.writeUInt32LE(offset, 16)
   return Buffer.concat([...locals, directory, end])
+}
+
+/**
+ * Serves the unit a channel publishes. `unitPath` is the directory `resolveBlueprintInChannels`
+ * asks for (`<base>/<distribution path>/<name>`), so the same publisher can answer both the
+ * channel resolver and the installer it delegates to.
+ *
+ * @param {string|Buffer} bytes
+ * @param {{ versions?: unknown, unitPath?: string, archivePath?: string, archiveStatus?: number, manifestPath?: string, manifest?: unknown }} [options]
+ */
+function serveChannelUnit(
+  bytes,
+  { versions, unitPath, archivePath, archiveStatus, manifestPath, manifest } = {},
+) {
+  const dir = unitPath === undefined ? '/bp/demo' : unitPath
+  const declared =
+    versions === undefined
+      ? { versions: [{ version: 'V_0-1-0', file: 'demo_V_0-1-0.zip', digest: sha256Of(bytes) }] }
+      : versions
+  const body = declared === null ? undefined : JSON.stringify(declared)
+  // The archive is named relative to the versions.json it sits beside, which is how a
+  // static host publishes it: `file` is never absolute.
+  const zipPath = archivePath === undefined ? `${dir}/demo_V_0-1-0.zip` : archivePath
+  return new Promise((resolve) => {
+    const seen = []
+    const server = http.createServer((req, res) => {
+      seen.push(req.url)
+      if (req.url === `${dir}/versions.json`) {
+        if (body === undefined) {
+          res.writeHead(404)
+          res.end('not found')
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(body)
+        return
+      }
+      if (req.url === zipPath) {
+        if (archiveStatus) {
+          res.writeHead(archiveStatus)
+          res.end('not found')
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'application/zip' })
+        res.end(bytes)
+        return
+      }
+      if (manifestPath && req.url === manifestPath) {
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(manifest))
+        return
+      }
+      res.writeHead(404)
+      res.end('not found')
+    })
+    server.listen(0, '127.0.0.1', () =>
+      resolve({
+        url: `http://127.0.0.1:${server.address().port}`,
+        seen,
+        close: () => new Promise((r) => server.close(r)),
+      }),
+    )
+  })
+}
+
+/** A `channels.json` holding one channel that serves the unit above. */
+function channelFile(root, distributionUrl) {
+  const file = path.join(root, 'channels.json')
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ channels: [{ name: 'probe', distribution_url: distributionUrl }] }),
+  )
+  return file
+}
+/** Points the install at one `channels.json`. The CLI has no `--channels` flag; the env path is
+ *  what `loadChannels` already reads (skills-commands.js `cmdInstallBlueprint`). */
+function withChannels(env, file) {
+  return { ...env, COGNNITIVE_CHANNELS: file }
 }
 
 /** Serves one package the way a compliant publisher does: `versions.json` plus its archive. */
@@ -767,6 +846,105 @@ test('install --blueprint-file does not print the third-party warning (S16)', as
     assert.ok(!res.stdout.includes('NOT official from Cognitive'), res.stdout)
     assert.ok(res.stdout.includes('status: installed from file, no update source'))
   } finally {
+    await f.close()
+  }
+})
+
+test('the summary line never assumes a commit: a digest entry prints its digest prefix (#1119)', () => {
+  const digest = 'sha256:' + 'ab'.repeat(32)
+  assert.strictEqual(pinPrefix({ digest, file: 'demo.zip' }), 'abababa')
+  assert.strictEqual(pinPrefix({ commit: '1'.repeat(40) }), '1111111')
+  // The regression the issue names: `commit` was assumed, so this threw.
+  assert.strictEqual(pinPrefix({ digest }), 'abababa')
+  assert.strictEqual(pinPrefix({}), 'unknown')
+})
+
+// A channel entry is `{ name, distribution_url }` — already a library (blueprint-package T5).
+// What it publishes is a `versions.json` whose entry pins either a commit or the bytes. The
+// installer handled only the first, so a digest-pinned hit resolved and then threw on
+// `hit.entry.commit.slice` (issue #1119). These three tests pin both directions.
+test('install --blueprint installs a digest-pinned channel hit and verifies it (issue #1119)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const bytes = archiveBytes('demo')
+  const server = await serveChannelUnit(bytes, { unitPath: '/o/r/main/bp/demo' })
+  try {
+    const channels = channelFile(f.root, `${server.url}/o/r/main/bp`)
+    const res = await run(
+      ['install', '--blueprint', 'demo', '--yes', ...f.flags],
+      withChannels(f.env, channels),
+    )
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.ok(fs.existsSync(path.join(f.blueprintsDir, 'demo', 'spec_NN.md')), res.stdout)
+
+    // The digest is what identifies the bytes: a digest-pinned entry has no commit, so nothing
+    // in the summary line may assume one (that assumption was `reading 'slice'`).
+    assert.ok(!/undefined|reading 'slice'/.test(res.stdout + res.stderr), res.stdout + res.stderr)
+    assert.match(res.stdout, /1 file\(s\) verified/)
+
+    const lock = JSON.parse(fs.readFileSync(path.join(f.blueprintsDir, '.blueprint-lock.json')))
+    assert.strictEqual(lock.blueprints.demo.version, 'V_0-1-0')
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('install --blueprint refuses a channel hit whose digest is wrong (issue #1119)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const bytes = archiveBytes('demo')
+  const server = await serveChannelUnit(bytes, {
+    versions: {
+      versions: [
+        { version: 'V_0-1-0', file: 'demo_V_0-1-0.zip', digest: 'sha256:' + '0'.repeat(64) },
+      ],
+    },
+    unitPath: '/o/r/main/bp/demo',
+  })
+  try {
+    const channels = channelFile(f.root, `${server.url}/o/r/main/bp`)
+    const res = await run(
+      ['install', '--blueprint', 'demo', '--yes', ...f.flags],
+      withChannels(f.env, channels),
+    )
+    assert.strictEqual(res.status, 1, `${res.stdout}\n${res.stderr}`)
+    // The resolver hashes the archive, so a wrong digest never reaches the installer: the refusal
+    // names the bytes it saw and the digest versions.json declared.
+    assert.match(`${res.stdout}\n${res.stderr}`, /hashes to sha256:[0-9a-f]{64}/)
+    assert.match(`${res.stdout}\n${res.stderr}`, /declares sha256:0{64}/)
+    assert.strictEqual(fs.existsSync(path.join(f.blueprintsDir, 'demo')), false)
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('install --blueprint still installs a commit-pinned channel hit exactly as before (#1119)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const CHANNEL_COMMIT = '8888888888888888888888888888888888888888'
+  const server = await serveChannelUnit(Buffer.from(''), {
+    versions: {
+      versions: [{ version: 'V_0-9-0', tag: 'blueprints-v0.9.0', commit: CHANNEL_COMMIT }],
+    },
+    unitPath: '/o/r/main/bp/demo',
+    manifestPath: `/o/r/${CHANNEL_COMMIT}/bp/demo/blueprint.json`,
+    manifest: { name: 'demo', version: 'V_0-9-0', format_version: 'V_0-5-0' },
+  })
+  try {
+    const channels = channelFile(f.root, `${server.url}/o/r/main/bp`)
+    const res = await run(
+      ['install', '--blueprint', 'demo', '--yes', ...f.flags],
+      withChannels(f.env, channels),
+    )
+    // A commit-pinned hit still installs from GitHub's commit tree, which this local publisher
+    // cannot serve. Two things are pinned: nothing threw on the summary line, and no archive was
+    // ever requested — a digest pin is the only thing that downloads one.
+    assert.ok(!/reading 'slice'/.test(`${res.stdout}\n${res.stderr}`), res.stderr)
+    assert.ok(
+      !server.seen.some((p) => /\.zip$/.test(p)),
+      'a commit-pinned hit must never download an archive: ' + server.seen.join(', '),
+    )
+  } finally {
+    await server.close()
     await f.close()
   }
 })
