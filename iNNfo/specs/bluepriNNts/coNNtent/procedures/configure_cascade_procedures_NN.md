@@ -3,7 +3,7 @@ level: 3
 parent_spec:
   name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-2-0"
+knowledge_version: "V_0-3-0"
 blueprint_version: "V_0-32-6"
 title: "Configure Cascade Parameters"
 ---
@@ -57,6 +57,7 @@ there unchanged first. Tune the copy, never the package file.
 slug:: write-the-value-or-the-preset
 next:: @approve-the-cascade-change
 step_type:: task
+condition:: outcome == reject
 executor:: agent
 produces:: a sealed `proposed` changeset written with `writeProposedChangeset` that sets the field on the target element, or adds a `## NN Preset: <name>` element and appends its bare name to that element's `presets::` list
 scope:: internal
@@ -67,17 +68,20 @@ not reset it. Dry-apply the changeset, which is never applied inside this step.
 
 ### NN Work: Approve the cascade change
 slug:: approve-the-cascade-change
-next:: @check-the-resolved-values
+next:: [@check-the-resolved-values, @write-the-value-or-the-preset]
 step_type:: decision
 executor:: human
 decision:: approve or reject the proposed changeset in the console (`Domain > Config` or `Series > Config`) or by replying OK
 scope:: internal
 Only an applied change takes effect. A changed voice, voice model, speed or emotion is part of
 the synthesized-audio cache identity. The next run re-synthesizes the narration it affects.
+Record `approve` once the changeset is applied. Record `reject` when it is not: the value goes
+back to be written again, because checking resolved values would only read the previous ones.
 
 ### NN Work: Check the resolved values
 slug:: check-the-resolved-values
 step_type:: task
+condition:: outcome == approve
 executor:: engine
 command:: node scripts/produce.mjs series/<series>/episodes/<episode>/<episode>_coNNtent_NN.md --dry-run
 scope:: internal

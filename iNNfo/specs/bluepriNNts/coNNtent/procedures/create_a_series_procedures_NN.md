@@ -3,7 +3,7 @@ level: 3
 parent_spec:
   name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 blueprint_version: "V_0-32-6"
 title: "Create a Series"
 ---
@@ -82,6 +82,7 @@ envelope.
 slug:: deliver-the-series-proposal
 next:: @approve-the-series-proposal
 step_type:: task
+condition:: outcome == reject
 executor:: agent
 produces:: one sealed `proposed` changeset written with `writeProposedChangeset` holding the series document and the dry-run test episode document
 scope:: internal
@@ -90,18 +91,21 @@ each created file. Dry-run the changeset. This step never applies it.
 
 ### NN Work: Approve the series proposal
 slug:: approve-the-series-proposal
-next:: @run-the-dry-run-test-episode
+next:: [@run-the-dry-run-test-episode, @deliver-the-series-proposal]
 step_type:: decision
 executor:: human
 decision:: approve or reject the proposed changeset in the console (`Series > Config`) or by replying OK
 scope:: internal
 The apply is performed by the engine. The series and its test episode exist before the dry
-run.
+run. Record `approve` once the changeset is applied. Record `reject` when it is not: the
+proposal goes back to its own preparation and is delivered again, because a series that does
+not exist cannot run a dry run.
 
 ### NN Work: Run the dry-run test episode
 slug:: run-the-dry-run-test-episode
 next:: @keep-or-discard-the-test-episode
 step_type:: task
+condition:: outcome == approve
 executor:: agent
 produces:: the dry-run report of the test episode
 scope:: internal
@@ -115,13 +119,37 @@ procedure does not complete while the dry run fails.
 
 ### NN Work: Keep or discard the test episode
 slug:: keep-or-discard-the-test-episode
+next:: [@complete-the-series, @discard-the-test-episode]
 step_type:: decision
 executor:: human
 decision:: keep the test episode as the series' first episode, or discard it
 scope:: internal
-Keeping makes it the first episode and leaves it at `idea` or `draft`, with no spend.
-Discarding removes it through an engine changeset and leaves the series with no episodes. No
-step follows this one.
+Keeping makes it the first episode and leaves it at `idea` or `draft`, with no spend. Record
+`keep`. Discarding removes it through an engine changeset and leaves the series with no
+episodes, so the series itself is still unproven: record `discard` and the run goes back to
+the series proposal, never forward.
+
+### NN Work: Discard the test episode
+slug:: discard-the-test-episode
+next:: @deliver-the-series-proposal
+condition:: outcome == discard
+step_type:: task
+executor:: agent
+produces:: an engine changeset that removes the test episode, leaving the series with no episodes
+scope:: internal
+Remove the test episode through `writeProposedChangeset`, and never edit the series folder by
+hand. The series now has no episodes, so the proposal is delivered again before it is
+approved a second time. A discarded episode is never kept as the first one.
+
+### NN Work: Complete the series
+slug:: complete-the-series
+step_type:: task
+condition:: outcome == keep
+executor:: agent
+produces:: the finished series, with its kept test episode as the first episode
+scope:: internal
+The series exists, its test episode was kept, and no step follows this one. Hand the run's
+`production-hand-off` to the episode the series kept.
 
 # NN Artifact
 
