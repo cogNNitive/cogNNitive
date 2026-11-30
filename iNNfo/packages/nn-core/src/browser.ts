@@ -130,7 +130,17 @@ export {
   type TemplateCatalog,
   type TemplateCatalogEntry,
   type TemplateCatalogVersion,
+  type UnitProvenance,
 } from './workspace/integrity/versionStatus.js'
+export {
+  lockRecords,
+  originOf,
+  provenanceInput,
+  resolveProvenance,
+  type ProvenanceLink,
+  type ProvenanceLockDocument,
+  type ProvenanceRecord,
+} from './workspace/integrity/provenanceLink.js'
 export {
   buildWorkspaceIntegrityReport,
   summarizeWorkspaceIntegrity,
@@ -145,6 +155,7 @@ export {
   type CatalogSource,
   type FreshnessField,
   type TemplateResolution,
+  type UnitProvenance as WorkspaceUnitProvenance,
 } from './workspace/integrity/report.js'
 export { getSpecForLevel, getBlueprint, getFormatSpec, SpecResolutionError } from './resolver.js'
 export type { SpecResolver } from './resolver.js'

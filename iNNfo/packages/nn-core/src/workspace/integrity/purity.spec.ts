@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
  * free of Node built-ins, `require`, and `fetch`. Guard it statically — a
  * forbidden import here would break the browser bundle.
  */
-const MODULES = ['./versionStatus.ts', './report.ts']
+const MODULES = ['./versionStatus.ts', './report.ts', './provenanceLink.ts']
 
 const FORBIDDEN: Array<[RegExp, string]> = [
   [/from\s+['"]node:/, "import from 'node:*'"],

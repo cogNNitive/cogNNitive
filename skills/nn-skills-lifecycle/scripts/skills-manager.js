@@ -9305,6 +9305,7 @@ var require_blueprint_channels = __commonJS({
       }
     ];
     var FORBIDDEN_CHANNEL_KEYS = ["version", "versions", "latest", "tag", "release_tag", "adopted"];
+    var CHANNEL_OPTIONAL_KEYS = ["third_party"];
     var CHANNEL_URL_HELP = "a channel distribution_url must be <origin>/<owner>/<repo>/<ref>/<path>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts";
     function parseChannelEntry(entry, index, source = CHANNELS_FILE) {
       const where = `channels[${index}]`;
@@ -9321,10 +9322,16 @@ var require_blueprint_channels = __commonJS({
           `${source}: ${where} ("${typeof raw.name === "string" && raw.name ? raw.name : "unnamed"}") carries ${forbidden.join(", ")}. A channel never restates versions (D4): it is { name, distribution_url } and nothing else. The version belongs to the unit's own blueprint.json.`
         );
       }
-      const unknown = Object.keys(raw).filter((key) => !["name", "distribution_url"].includes(key));
+      const allowed = ["name", "distribution_url", ...CHANNEL_OPTIONAL_KEYS];
+      const unknown = Object.keys(raw).filter((key) => !allowed.includes(key));
       if (unknown.length > 0) {
         throw new Error(
-          `${source}: ${where} carries unknown field(s) ${unknown.join(", ")}. A channel entry is { name, distribution_url } and nothing else.`
+          `${source}: ${where} carries unknown field(s) ${unknown.join(", ")}. A channel entry is { name, distribution_url${CHANNEL_OPTIONAL_KEYS.map((k) => `, ${k}?`).join("")} } and nothing else.`
+        );
+      }
+      if (raw.third_party !== void 0 && typeof raw.third_party !== "boolean") {
+        throw new Error(
+          `${source}: ${where} ("${typeof raw.name === "string" && raw.name ? raw.name : "unnamed"}") third_party must be a boolean, got ${JSON.stringify(raw.third_party)}.`
         );
       }
       const name = typeof raw.name === "string" ? raw.name.trim() : "";
@@ -9347,7 +9354,10 @@ var require_blueprint_channels = __commonJS({
           `${source}: ${where} ("${name}") distribution_url is unusable \u2014 ${CHANNEL_URL_HELP}`
         );
       }
-      return { name, distribution_url: url };
+      const channel = { name, distribution_url: url };
+      if (raw.third_party === true) channel.third_party = true;
+      if (raw.third_party === false) channel.third_party = false;
+      return channel;
     }
     function parseChannels(raw, source = CHANNELS_FILE) {
       const doc = raw;
@@ -9405,8 +9415,17 @@ var require_blueprint_channels = __commonJS({
       const resolvedDeps = { fetchString: deps.fetchString || fetchString };
       const name = String(request.name || "").trim();
       if (!name) throw new Error("resolveBlueprintInChannels: a blueprint name is required");
+      const consentThirdParty = request.consentThirdParty === true;
       const tried = [];
       for (const channel of request.channels || []) {
+        const thirdParty = channel.third_party === true;
+        if (thirdParty && !consentThirdParty) {
+          tried.push({
+            channel: channel.name,
+            reason: "is a third-party channel and no explicit consent was given (pass --yes / consentThirdParty), so nothing was fetched from it"
+          });
+          continue;
+        }
         const distributionUrl = unitDistributionUrl(channel, name);
         const published = await resolvePublished({ distributionUrl, name }, resolvedDeps);
         if (published.ok && published.entry) {
@@ -9415,12 +9434,22 @@ var require_blueprint_channels = __commonJS({
             channel,
             distribution_url: distributionUrl,
             entry: published.entry,
+            third_party: thirdParty,
+            verified: !thirdParty,
             tried
           };
         }
         tried.push({ channel: channel.name, reason: published.reason });
       }
-      return { ok: false, channel: null, distribution_url: null, entry: null, tried };
+      return {
+        ok: false,
+        channel: null,
+        distribution_url: null,
+        entry: null,
+        third_party: false,
+        verified: false,
+        tried
+      };
     }
     module2.exports = {
       CHANNELS_FILE,

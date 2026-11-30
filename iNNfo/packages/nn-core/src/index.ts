@@ -210,7 +210,21 @@ export type {
   TemplateCatalog,
   TemplateCatalogEntry,
   TemplateCatalogVersion,
+  UnitProvenance,
 } from './workspace/integrity/versionStatus.js'
+export {
+  lockRecords,
+  originOf,
+  provenanceInput,
+  resolveProvenance,
+} from './workspace/integrity/provenanceLink.js'
+export type {
+  ChannelRef,
+  LockIndex,
+  ProvenanceLink,
+  ProvenanceLockDocument,
+  ProvenanceRecord,
+} from './workspace/integrity/provenanceLink.js'
 export {
   buildWorkspaceIntegrityReport,
   summarizeWorkspaceIntegrity,

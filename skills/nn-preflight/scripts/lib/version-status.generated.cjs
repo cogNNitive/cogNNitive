@@ -72,7 +72,63 @@ function parseUnversionedBlueprintName(url) {
   if (flat) return flat[1];
   return null;
 }
-function classifyAgainstCatalog(parentUrl, catalog) {
+function isVersionToken(value) {
+  return typeof value === "string" && parseSemVer(value) !== null;
+}
+function templateNameOf(parentUrl) {
+  if (!parentUrl) return null;
+  return parsePinnedUrl(parentUrl)?.name ?? parseUnversionedBlueprintName(parentUrl) ?? null;
+}
+function classifyRecorded(parentUrl, recorded) {
+  const published = recorded.published;
+  const template = templateNameOf(parentUrl);
+  const installed = isVersionToken(recorded.installed) ? recorded.installed : null;
+  const origin = recorded.channel ? ` from ${recorded.channel}` : "";
+  if (installed === null) {
+    return {
+      status: "unpinned",
+      template,
+      pinned: recorded.installed ?? null,
+      adopted: published,
+      gap: "none",
+      detail: `Installed version is not recorded, so it cannot be compared with ${published}${origin}`
+    };
+  }
+  const cmp = compareVersions(installed, published);
+  if (cmp === 0) {
+    return {
+      status: "current",
+      template,
+      pinned: installed,
+      adopted: published,
+      gap: "same",
+      detail: `Installed ${installed} is the version its origin publishes${origin}`
+    };
+  }
+  if (cmp < 0) {
+    return {
+      status: "upgrade-available",
+      template,
+      pinned: installed,
+      adopted: published,
+      gap: gapKind(installed, published) ?? "none",
+      detail: `Installed ${installed}, published ${published}${origin}`
+    };
+  }
+  return {
+    status: "ahead",
+    template,
+    pinned: installed,
+    adopted: published,
+    gap: "none",
+    detail: `Installed ${installed} is newer than the version its origin publishes (${published})${origin}`
+  };
+}
+function classifyAgainstCatalog(parentUrl, catalog, provenance) {
+  const recorded = provenance && typeof provenance === "object" ? provenance : null;
+  if (catalog !== null && recorded && isVersionToken(recorded.published)) {
+    return classifyRecorded(parentUrl, recorded);
+  }
   const pinned = parentUrl ? parsePinnedUrl(parentUrl) : null;
   if (catalog === null) {
     const unversionedName = parentUrl ? parseUnversionedBlueprintName(parentUrl) : null;

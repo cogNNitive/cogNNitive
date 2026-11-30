@@ -37,6 +37,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import catalogEntryRules from './lib/blueprint-catalog-entry.js'
+
+const { assertCuratedCatalog } = catalogEntryRules
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..')
@@ -364,6 +367,17 @@ function main() {
   const catalog = generate(rootDir, releaseTagFor)
   const rendered = render(catalog)
 
+  // Curated third-party entries are a claim, and a claim with no pin is not one: a
+  // generated catalog that admits one refuses to be written, in both modes.
+  const curated = assertCuratedCatalog(catalog)
+  if (curated.length > 0) {
+    console.error(
+      `blueprint-catalog: ${curated.length} curated entry problem(s):\n` +
+        curated.map((p) => `  - ${p.message}`).join('\n'),
+    )
+    process.exit(1)
+  }
+
   if (check) {
     const committed = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf-8') : null
     if (committed !== null && withoutReleaseTag(rendered) === withoutReleaseTag(committed)) {
@@ -381,6 +395,13 @@ function main() {
   fs.writeFileSync(outFile, rendered, 'utf-8')
   const count = Object.keys(catalog.blueprints).length
   console.log(`blueprint-catalog: wrote ${outFile} (${count} blueprints).`)
+  return 0
 }
 
-main()
+// Exported so a gate can validate a rendered catalog without spawning the script; the
+// CLI entry point below still runs whenever the file is executed directly.
+export { main }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main()
+}

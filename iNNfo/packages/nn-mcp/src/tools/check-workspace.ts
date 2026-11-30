@@ -19,6 +19,8 @@ import {
   buildWorkspaceIntegrityReport,
   summarizeWorkspaceIntegrity,
   parseFrontmatter,
+  resolveProvenance,
+  provenanceInput,
   SpecResolutionError,
   projectLineage,
   type TemplateCatalog,
@@ -34,6 +36,7 @@ import {
 } from '@cognnitive/nn-core'
 import type { SpecCache } from '@cognnitive/nn-core'
 import { checkDomainProvenance } from './provenance-strict.js'
+import { readWorkspaceProvenance } from './check-workspace-provenance.js'
 import { listKnowledge } from './list-read.js'
 import {
   buildNodeDomainIndex,
@@ -350,7 +353,13 @@ function makeCheckFreshness(): NonNullable<WorkspaceIntegrityPorts['checkFreshne
     freshnessVerdict(templateUrl, localContent, FRESHNESS_TIMEOUT_MS)
 }
 
-export function buildCheckWorkspacePorts(ctx: CheckContext): WorkspaceIntegrityPorts {
+export function buildCheckWorkspacePorts(
+  ctx: CheckContext,
+  channels: Array<{ name: string; distribution_url: string; third_party?: boolean }> = [],
+): WorkspaceIntegrityPorts {
+  // The workspace lock is read once per call and shared by every model, instead of once
+  // per model: the same file answers all of them.
+  const locks = readWorkspaceProvenance(ctx.rootDir).catch(() => [])
   return {
     discoverModels: () => discoverModels(ctx),
     validateAll: (models) => validateAll(ctx, models),
@@ -360,6 +369,13 @@ export function buildCheckWorkspacePorts(ctx: CheckContext): WorkspaceIntegrityP
       return cached ? Promise.resolve(cached) : resolveBlueprintForKnowledge(ctx, model)
     },
     checkFreshness: makeCheckFreshness(),
+    // The ONE precedence rule, shared with the preflight CLI. `published` stays null: an
+    // integrity pass never fetches a unit's versions.json, so a record classifies exactly
+    // as the catalog does until somebody deliberately opts into the fetch.
+    readProvenance: async (model) => {
+      const link = resolveProvenance({ parentUrl: model.parentUrl, locks: await locks, channels })
+      return provenanceInput(link)
+    },
   }
 }
 

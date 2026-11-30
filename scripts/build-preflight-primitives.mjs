@@ -57,6 +57,82 @@ const BUNDLE_TARGETS = [
       ' */\n// @ts-nocheck',
   },
   {
+    // The provenance LINKING rule (origin → the one record that describes it). The lock
+    // itself is read by `scripts/lib/provenance-link.js`, so both the CLI and the skills
+    // bundle share one reading path and one linking rule.
+    name: 'provenance-link',
+    entry: path.join(
+      REPO_ROOT,
+      'iNNfo',
+      'packages',
+      'nn-core',
+      'src',
+      'workspace',
+      'integrity',
+      'provenanceLink.ts',
+    ),
+    out: path.join(
+      REPO_ROOT,
+      'skills',
+      'nn-preflight',
+      'scripts',
+      'lib',
+      'provenance-link.generated.cjs',
+    ),
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: iNNfo/packages/nn-core/src/workspace/integrity/provenanceLink.ts\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
+    // The provider that reads the provenance lock. It is bundled from the repository
+    // source so the distributed skills run the SAME reader as the preflight CLI and the
+    // depth-0 reader (`node_modules` never ships inside a skill).
+    name: 'provenance-link-repo',
+    entry: path.join(REPO_ROOT, 'scripts', 'lib', 'provenance-link.js'),
+    out: path.join(
+      REPO_ROOT,
+      'skills',
+      'nn-preflight',
+      'scripts',
+      'lib',
+      'provenance-link-repo.generated.cjs',
+    ),
+    platform: 'node',
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: scripts/lib/provenance-link.js (which uses the bundled provenanceLink.ts rule)\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
+    // The channel list, same reason: `install` and `check` must resolve a name through one
+    // implementation, including the third-party consent rule.
+    name: 'blueprint-channels',
+    entry: path.join(REPO_ROOT, 'scripts', 'lib', 'blueprint-channels.js'),
+    out: path.join(
+      REPO_ROOT,
+      'skills',
+      'nn-preflight',
+      'scripts',
+      'lib',
+      'blueprint-channels.generated.cjs',
+    ),
+    platform: 'node',
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: scripts/lib/blueprint-channels.js\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
     name: 'naming-contract',
     entry: path.join(REPO_ROOT, 'iNNfo', 'packages', 'nn-core', 'src', 'naming', 'index.ts'),
     out: path.join(
