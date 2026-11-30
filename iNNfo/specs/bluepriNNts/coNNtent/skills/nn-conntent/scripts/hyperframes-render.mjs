@@ -349,8 +349,14 @@ export function stampCanvas(html, width, height) {
 
 /**
  * `extraArgs` are forwarded verbatim to `hyperframes render` (e.g. `--workers 2`).
+ *
+ * `deps.onProgress` receives `{ phase: 'render-progress', done, total, frames, format }` once
+ * per format that actually rendered. The CLI is spawned synchronously, so there is no frame
+ * counter to read from it: the honest tick is per output, and it is emitted here rather than
+ * left to the caller to invent because the render loop owns the only place that knows a
+ * format finished (issue #1128).
  * @param {{ manifest: object, outputPath: string, projectDir?: string, concurrency?: number, pin?: string, extraArgs?: string[], gsapPath?: string }} input
- * @param {{ run?: (cmd: string, args: string[], opts?: object) => any }} [deps]
+ * @param {{ run?: (cmd: string, args: string[], opts?: object) => any, onProgress?: (e: object) => void, done?: number, total?: number }} [deps]
  * @returns {Promise<{ rendered: true } | { rendered: false, reason: string, detail?: string }>}
  */
 export async function tryHyperframesRender(input, deps = {}) {
@@ -435,6 +441,20 @@ export async function tryHyperframesRender(input, deps = {}) {
   }
 
   if (!fs.existsSync(outputPath)) return { rendered: false, reason: 'no-output' }
+
+  // One tick per format that reached an output file. A failed render returns above and never
+  // reports progress it did not make.
+  const onProgress = deps.onProgress
+  if (typeof onProgress === 'function') {
+    onProgress({
+      phase: 'render-progress',
+      done: Number(deps.done ?? 1),
+      total: Number(deps.total ?? 1),
+      frames: Number(input.manifest?.totalDurationInFrames ?? 0),
+      format: `${Number(input.manifest?.width)}x${Number(input.manifest?.height)}`,
+    })
+  }
+
   return { rendered: true }
 }
 

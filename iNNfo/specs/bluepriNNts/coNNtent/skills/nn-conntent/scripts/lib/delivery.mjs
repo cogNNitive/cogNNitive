@@ -13,6 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { canonicalJson } from './canonical.mjs'
+import { LINK_FALLBACK_CODES } from './link-fallback.mjs'
 
 export const DELIVERIES_DIR = 'deliveries'
 export const DELIVERY_META = 'delivery.json'
@@ -59,12 +60,18 @@ export function latestDelivery(episodeDir) {
   return null
 }
 
-/** Hard-link, or copy when the filesystem refuses the link (EXDEV/EPERM/...). */
+/**
+ * Link failures the engine answers with a copy, re-exported from the one shared list so an
+ * asset staged here and a delivery assembled by `stage-assets.mjs` agree on every code.
+ */
+export { LINK_FALLBACK_CODES }
+
+/** Hard-link, or copy when the filesystem refuses the link (EXDEV/EPERM/EISDIR/...). */
 function linkOrCopy(source, destination, linkFile) {
   try {
     linkFile(source, destination)
   } catch (err) {
-    if (!['EXDEV', 'EPERM', 'EACCES', 'EMLINK', 'ENOTSUP'].includes(err?.code)) throw err
+    if (!LINK_FALLBACK_CODES.has(err?.code)) throw err
     fs.copyFileSync(source, destination)
   }
 }

@@ -82,6 +82,11 @@ export async function renderVideo(options) {
       cache: { hits: compRes.cachedAssetsUsed || 0, misses: compRes.newAssetsSynthesized || 0 },
     })
     manifests = compRes.manifests || [compRes.manifest]
+    // The animatic labels its still avatar on the frame (issue #1134); the marker is passed in
+    // by `renderAnimatic` so the render primitive stays unaware of what a placeholder is.
+    if (typeof options.markPlaceholders === 'function') {
+      manifests = manifests.map((m) => options.markPlaceholders(m))
+    }
     cachedAssetsUsed = compRes.cachedAssetsUsed
     newAssetsSynthesized = compRes.newAssetsSynthesized
     spentUsd = compRes.spentUsd || 0
@@ -105,8 +110,15 @@ export async function renderVideo(options) {
   // One pass per format, in the declared order: every pass reads its own project and the
   // assets compile already resolved, so no pass synthesizes anything.
   const outputs = []
-  for (const manifest of manifests) {
-    outputs.push(await renderOneFormat(manifest, options, onProgress))
+  for (const [i, manifest] of manifests.entries()) {
+    onProgress({
+      phase: 'render-start',
+      format: `${Number(manifest.width)}x${Number(manifest.height)}`,
+      frames: manifest.totalDurationInFrames,
+      done: i + 1,
+      total: manifests.length,
+    })
+    outputs.push(await renderOneFormat(manifest, options, onProgress, i + 1, manifests.length))
   }
   const primary = manifests[0]
   const renderTimeMs = Date.now() - startTime
@@ -129,9 +141,14 @@ export async function renderVideo(options) {
 
 /**
  * Renders one format's project and moves its MP4 into place at the episode root.
+ * @param {object} manifest
+ * @param {object} options
+ * @param {(e: object) => void} onProgress
+ * @param {number} [formatIndex] 1-based position of this format in the run
+ * @param {number} [formatTotal] how many formats this run renders
  * @returns {Promise<RenderedOutput>}
  */
-async function renderOneFormat(manifest, options, onProgress) {
+async function renderOneFormat(manifest, options, onProgress, formatIndex, formatTotal) {
   // The output is written in place: render to <project>/render.tmp.mp4, then rename it
   // over E/<slug>_<W>x<H>.mp4 (same volume), so a failed render never touches a
   // previous output and no partial file is ever visible under the output name.
@@ -165,6 +182,11 @@ async function renderOneFormat(manifest, options, onProgress) {
   // linked in by the emitter, whose missing-install failure is loud (never a network load).
   const renderDeps = { onProgress }
   if (options.hyperframesRun) renderDeps.run = options.hyperframesRun
+  // The tick names which format of how many: renderVideo renders one pass per format.
+  if (Number.isFinite(formatIndex) && Number.isFinite(formatTotal)) {
+    renderDeps.done = formatIndex
+    renderDeps.total = formatTotal
+  }
   const renderStart = Date.now()
   const hfResult = await tryHyperframesRender(
     {

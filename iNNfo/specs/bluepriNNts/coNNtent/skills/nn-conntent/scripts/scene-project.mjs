@@ -206,12 +206,33 @@ function layerMarkup(layer, sceneDurationFrames, fps, trackBase, sceneSlug, box)
       `<${tag} id="${id}" class="clip nn-media nn-media-foreground" data-start="0" data-duration="${dur}" ` +
       `data-track-index="${trackBase}" ${mediaAttrs} src="assets/${esc(name)}" ` +
       `style="z-index:${zIndex};${geom}object-position:${objectPos};object-fit:contain;"></${tag}>`;
-    return backdrop() + '\n      ' + foreground;
+    return backdrop() + '\n      ' + foreground + placeholderLabel(layer, dur, zIndex + 1);
   }
   return (
     `<${tag} id="${id}" class="clip nn-media" data-start="0" data-duration="${dur}" ` +
     `data-track-index="${trackBase}" ${mediaAttrs} src="assets/${esc(name)}" ` +
-    `style="z-index:${zIndex};${geom}object-position:${objectPos};"></${tag}>`
+    `style="z-index:${zIndex};${geom}object-position:${objectPos};"></${tag}>` +
+    placeholderLabel(layer, dur, zIndex + 1)
+  );
+}
+
+/**
+ * The "this portrait is a still" label drawn over a placeholder Layer (issue #1134): the
+ * animatic marks a still avatar so a reviewer can SEE it does not move, instead of inferring it
+ * from a comment. Empty for every other Layer, so no frame gains an element it did not ask for.
+ * @param {object} layer the emitted (flat) Layer
+ * @param {number} dur seconds the scene lasts
+ * @param {number} zIndex the label's stacking, one above the media it describes
+ */
+function placeholderLabel(layer, dur, zIndex) {
+  if (!layer?.layer_placeholder) return '';
+  const text = esc(layer.layer_placeholder_label || 'Placeholder');
+  return (
+    `\n      <div class="nn-placeholder-label" data-start="0" data-duration="${dur}" ` +
+    `data-track-index="${zIndex}" role="note" aria-label="${text}" ` +
+    `style="position:absolute;z-index:${zIndex};left:0;right:0;bottom:0;padding:0.6em 0.9em;` +
+    `background:rgba(0,0,0,0.62);color:#fff;font:600 1em/1.3 system-ui,sans-serif;` +
+    `text-align:center;letter-spacing:0.02em;">${text}</div>`
   );
 }
 

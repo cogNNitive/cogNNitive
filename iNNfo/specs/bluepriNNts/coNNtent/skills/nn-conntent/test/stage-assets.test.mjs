@@ -97,6 +97,43 @@ for (const code of ['EXDEV', 'EPERM', 'ENOTSUP']) {
   });
 }
 
+// Issue #1127: a filesystem that reports EISDIR on linkSync (the reported Google Drive case)
+// must copy, not throw. `delivery.mjs` keeps its own list, so the two drifted once already.
+for (const code of ['EISDIR', 'EACCES', 'EMLINK']) {
+  test(`a ${code} link failure also falls back to a copy (issue #1127)`, () => {
+    const dir = tmp();
+    try {
+      resetCopyModeWarning();
+      const src = source(dir);
+      const dest = path.join(dir, 'b', 'asset.mp3');
+      const res = linkOrCopy(src, dest, {
+        link: () => {
+          const err = new Error('link refused');
+          err.code = code;
+          throw err;
+        },
+        warn: () => {},
+      });
+      assert.deepEqual(res, { mode: 'copy', staged: true });
+      assert.equal(fs.readFileSync(dest, 'utf8'), 'asset-bytes');
+    } finally {
+      resetCopyModeWarning();
+      done(dir);
+    }
+  });
+}
+
+test('staging and delivery share ONE link-fallback code list (issue #1127)', async () => {
+  const delivery = await import('../scripts/lib/delivery.mjs');
+  assert.ok(delivery.LINK_FALLBACK_CODES, 'delivery exports the shared constant');
+  assert.equal(
+    delivery.LINK_FALLBACK_CODES,
+    LINK_FALLBACK_CODES,
+    'both modules must import the same set, so the two lists cannot drift again',
+  );
+  assert.ok(LINK_FALLBACK_CODES.has('EISDIR'), 'EISDIR is in the shared set');
+});
+
 test('an error that is not a link-refusal is rethrown, never silently copied', () => {
   const dir = tmp();
   try {

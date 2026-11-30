@@ -17,11 +17,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import { LINK_FALLBACK_CODES } from './link-fallback.mjs';
 
 const require = createRequire(import.meta.url);
 
-/** Link failures the engine may answer with a copy. Any other error is a real failure. */
-export const LINK_FALLBACK_CODES = new Set(['EXDEV', 'EPERM', 'ENOTSUP']);
+/**
+ * Link failures the engine may answer with a copy, re-exported from the one shared list
+ * (`link-fallback.mjs`) so staging and delivery cannot drift apart again (issue #1127).
+ */
+export { LINK_FALLBACK_CODES };
 
 /** Warned once per process: one line per run, not one per asset. */
 let copyModeWarned = false;
