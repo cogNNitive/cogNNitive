@@ -205,6 +205,8 @@ registerCaptionsValidator(assertCaptionsValid);
  */
 export async function alignEpisodeCaptions(options = {}) {
   const { scriptPath, facts, deps = {} } = options;
+  // An animatic is a preview: a low caption match warns there and stops a real delivery.
+  const warn = deps.warn || ((message) => console.warn(message));
   const stageStart = Date.now();
   const episode = options.model
     ? { scriptPath, model: options.model }
@@ -319,10 +321,15 @@ export async function alignEpisodeCaptions(options = {}) {
           (offlinePlaceholderNote(audioPath) ||
             ' Short lines and words the synthesiser pronounces differently are the usual cause: ' +
               'rewrite the line, or set `captions:: off` for the video.');
-        throw new ProduceStop(
-          'caption-alignment-failed',
-          `Caption alignment failed for scene "${sceneSlug}": match ratio ${ratio} is below threshold ${CAPTION_MATCH_MIN}.${detail}`,
-          {
+        const message = `Caption alignment failed for scene "${sceneSlug}": match ratio ${ratio} is below threshold ${CAPTION_MATCH_MIN}.${detail}`;
+        // The animatic is a preview cut, and produce renders it before the preview gate so the
+        // reviewer can see and hear the episode: a caption mismatch there must not block the
+        // review it exists to enable. It is reported once and the run continues (issue #1134).
+        // A real delivery keeps the hard stop: a wrong caption shipped is worse than no render.
+        if (options.kind === 'animatic') {
+          warn(message);
+        } else {
+          throw new ProduceStop('caption-alignment-failed', message, {
             exitCode: 1,
             details: {
               scene: sceneSlug,
@@ -330,8 +337,8 @@ export async function alignEpisodeCaptions(options = {}) {
               cause: aligned?.reason,
               offlinePlaceholder: isOfflinePlaceholder(audioPath),
             },
-          },
-        );
+          });
+        }
       }
 
       fs.writeFileSync(cacheFile, JSON.stringify(aligned), 'utf8');

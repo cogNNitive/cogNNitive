@@ -110,6 +110,127 @@ w0 w1 w2 w3 w4 w5 w6 w7 w8 w9
   }
 });
 
+// Issue #1134: the animatic is a preview, so a low caption match warns instead of stopping.
+test('an animatic warns on low coverage instead of stopping (issue #1134)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-captions-stage-'));
+  try {
+    const scriptPath = path.join(dir, 'test_coNNtent_NN.md');
+    const doc = `---
+level: 3
+parent_spec:
+  name: "coNNtent_V_0-17-0"
+  url: "https://example.invalid"
+knowledge_version: "V_0-1-0"
+blueprint_version: "V_0-17-0"
+title: "Animatic Coverage"
+---
+# NN Video
+## NN Video: Coverage
+slug:: test
+language:: en
+captions:: words
+output_formats:: [1920x1920]
+
+# NN Scene
+## NN Scene: Low Match
+slug:: low_match
+kind:: Libre
+w0 w1 w2 w3 w4 w5 w6 w7 w8 w9
+`;
+    fs.writeFileSync(scriptPath, doc, 'utf8');
+    fs.writeFileSync(path.join(dir, 'dummy.mp3'), 'fake-audio-bytes', 'utf8');
+
+    const tenWords = 'w0 w1 w2 w3 w4 w5 w6 w7 w8 w9'.split(' ');
+    const mockTranscribe = () => ({
+      ok: true,
+      engine: 'parakeet',
+      model: 'small.en',
+      durationSeconds: 5,
+      words: wordsOf(tenWords.slice(0, 8)),
+    });
+    const warnings = [];
+
+    // `kind: 'animatic'` is the flag produce passes for the preview cut.
+    const res = await alignEpisodeCaptions({
+      scriptPath,
+      kind: 'animatic',
+      deps: {
+        runTranscribe: mockTranscribe,
+        audioAssets: { low_match: { assetPath: 'dummy.mp3', sha256: 'dummy-sha' } },
+        audioPath: path.join(dir, 'dummy.mp3'),
+        warn: (m) => warnings.push(m),
+      },
+    });
+
+    assert.equal(res.ok, true, 'the animatic is not blocked');
+    assert.equal(warnings.length, 1, 'the mismatch is reported once, not per frame');
+    assert.match(warnings[0], /low_match/);
+    assert.match(warnings[0], /below threshold/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a real delivery still stops on the same low coverage (issue #1134)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-captions-stage-'));
+  try {
+    const scriptPath = path.join(dir, 'test_coNNtent_NN.md');
+    const doc = `---
+level: 3
+parent_spec:
+  name: "coNNtent_V_0-17-0"
+  url: "https://example.invalid"
+knowledge_version: "V_0-1-0"
+blueprint_version: "V_0-17-0"
+title: "Delivery Coverage"
+---
+# NN Video
+## NN Video: Coverage
+slug:: test
+language:: en
+captions:: words
+output_formats:: [1920x1920]
+
+# NN Scene
+## NN Scene: Low Match
+slug:: low_match
+kind:: Libre
+w0 w1 w2 w3 w4 w5 w6 w7 w8 w9
+`;
+    fs.writeFileSync(scriptPath, doc, 'utf8');
+    fs.writeFileSync(path.join(dir, 'dummy.mp3'), 'fake-audio-bytes', 'utf8');
+
+    const tenWords = 'w0 w1 w2 w3 w4 w5 w6 w7 w8 w9'.split(' ');
+    const mockTranscribe = () => ({
+      ok: true,
+      engine: 'parakeet',
+      model: 'small.en',
+      durationSeconds: 5,
+      words: wordsOf(tenWords.slice(0, 8)),
+    });
+
+    // No `kind`: the hard stop is the delivery contract and must survive the animatic fix.
+    await assert.rejects(
+      alignEpisodeCaptions({
+        scriptPath,
+        deps: {
+          runTranscribe: mockTranscribe,
+          audioAssets: { low_match: { assetPath: 'dummy.mp3', sha256: 'dummy-sha' } },
+          audioPath: path.join(dir, 'dummy.mp3'),
+          warn: () => {},
+        },
+      }),
+      (err) => {
+        assert.ok(err instanceof ProduceStop);
+        assert.equal(err.code, 'caption-alignment-failed');
+        return true;
+      },
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a silent offline placeholder is named as the cause, not blamed on the script line', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-captions-offline-'));
   try {
