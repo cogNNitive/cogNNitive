@@ -33,7 +33,7 @@ maintainer's call. Test runner: `node --test`, `npm run verify:fast`.
 | A1 | S1 | inline | complete | `ci-session-tooling`: `release-claim` deleted, `merge_group` step gone, doc/skill text aligned |
 | A2 | — | inline | complete | same PR: `build:dist` in CI, full-history format check with `set -e`, `release-bump` on `main` |
 | A3 | — | inline | complete | `session-tooling`: `neverCommitted` counts only commits, `sweep` uses the path git reports (#721), `claim-check` shares one loose JSON reader, skill/hook wording corrected. `skills status --json` dropped, see L2 |
-| B1 | — | inline | pending | `remove-model-hardening`: unblocked 2026-11-22 (#730, #731 and the runner tools all merged) |
+| B1 | — | inline | verified, no change | `remove-model-hardening`: the row was a **dependency note**, never a spec — `215d9d8bc` wrote it as "waits for #730 → #731 → T5 to merge (all rewrite `apply-change.ts`)". That chain closed (#730/#731 merged 2026-11-19; T5 in #734, `dbba83bd9`), which is what "unblocked 2026-11-22" records. The hardening itself is write-policy slice T2b/T2c, shipped inside #730 (`def9e76b`, `565c3c4c`). Verified against current `main` in L8 |
 | C1a | S2 | inline | complete | `console-cleanup`: the size gate also reads the model's **uncompressed** bytes, because the slot ships deflate-raw + base64 and the file size cannot see the inflation |
 | C1b | S6 | inline | pending | console: history cap of 12 **with its Changes-tab notice**, changeset-aware freshness, dead code in `nn-runtime.js`, one `nn-model` reader, CSP hashes, deep link, output name, "QA passed" |
 | D1 | — | complete | `conntent-avatar`: avatar resolutions keyed by exact `api_id` in `video-guard.mjs`. #657 is a different bug (`output_formats master`) and is untouched here |
@@ -94,3 +94,27 @@ Dropped from the audit after verification (evidence, not opinion):
   moves to C1b *with its notice*: shipping the cap alone would truncate what the Changes
   tab shows without saying so, which is the failure mode this repo keeps paying for. The
   other six cleanups join it, which also brings C1b back inside the 3–5 item rule.
+- **L8** (B1, reconstruction, 2026-11-30): B1 never named an item, and that is the whole
+  finding. `git show 215d9d8bc` — the commit that created this tracker — wrote the row as
+  `blocked`, with the text "waits for #730 → #731 → T5 to merge (all rewrite
+  `apply-change.ts`)". The `unblocked 2026-11-22` form is the same sentence with the
+  blocker dropped: a dated dependency note, not a scope. The work it waited for is
+  `write-policy.md` T2b ("Whole-model ops (`add_model` distributed, `remove_model`,
+  `move_model`, `extract_instance`)") and T2c ("`append-only` is write-once"), both `done`
+  and both landed inside #730 itself (`def9e76b`, `565c3c4c`), which is why the row
+  references that PR. Verified on current `main`, not on the tracker's word:
+  `writeOperationOf` maps `remove_model`/`extract_instance` to `remove` and
+  `move_model` to `update` (`nn-core/src/schema/writePolicy.ts:117-135`); `apply-change.ts`
+  gates `move_model`/`remove_model`/`extract_instance` through `writePolicyRejection` at
+  `:2595-2617` and `add_model` at `:2110-2121`; `MODEL_CLOSED` runs at `:2576` **before**
+  the removal branch at `:2637`, so a closed model cannot be removed either; the
+  append-only/read-only cases are pinned by 12 tests in
+  `nn-mcp/test/apply-change-write-policy.test.ts` (incl. "refuses removing an append-only
+  instance and keeps its file", `:319`). All three commits are ancestors of `origin/main`.
+  The one genuine residue is **coverage, not behaviour**: `close_model` is only ever tested
+  against `add_element` (`:355-362`), never against `remove_model` or `move_model`, so the
+  closed-model guard on whole-model ops is correct in code and unpinned by a test. That is a
+  one-test follow-up in `apply-change-write-policy.test.ts`, deliberately **not** taken here:
+  it is unrelated to B1's scope, it would drag an nn-mcp release bump for a regression test
+  alone, and this lane had no installed `node_modules` to observe RED honestly. Recorded so
+  it is not lost, per the L2 precedent.
