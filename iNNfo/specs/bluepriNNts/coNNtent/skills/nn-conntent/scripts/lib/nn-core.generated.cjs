@@ -15667,6 +15667,13 @@ var init_reconcileManifest = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/dist/workspace/integrity/provenanceLink.js
+var init_provenanceLink = __esm({
+  "iNNfo/packages/nn-core/dist/workspace/integrity/provenanceLink.js"() {
+    "use strict";
+  }
+});
+
 // iNNfo/packages/nn-core/dist/workspace/integrity/report.js
 var init_report = __esm({
   "iNNfo/packages/nn-core/dist/workspace/integrity/report.js"() {
@@ -20268,6 +20275,7 @@ var init_dist = __esm({
     init_reconcileManifest();
     init_discoverModels();
     init_versionStatus();
+    init_provenanceLink();
     init_report();
     init_helpers();
     init_mutate();
