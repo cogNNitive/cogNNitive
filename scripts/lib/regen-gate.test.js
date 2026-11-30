@@ -238,9 +238,13 @@ test('verify.js carries one derived-artifact gate instead of the twelve freshnes
 
   const gate = byId['regen-gate']
   assert.ok(gate, 'the gate step exists in the full gate')
-  assert.deepEqual(
-    gate.args,
-    ['scripts/regen.js', '--check', '--tolerant'],
+  // The claim is "the tolerant split is on", not "this exact array". Pinning the whole array
+  // made the test pass locally and fail in CI: `--stale-must-commit` is appended only when
+  // `NN_PR_DERIVED_IN_WORKSPACE=1`, which ci.yml sets on a feature PR and a developer's
+  // shell does not. The argv's shape is covered end to end by
+  // scripts/lib/stale-must-commit-wiring.test.js; here only the tolerant half matters.
+  assert.ok(
+    gate.args.includes('--tolerant'),
     'the gate runs with the tolerant split: a derived artifact belongs to the write-back lane',
   )
   assert.equal(gate.parallel, undefined, 'the gate writes the tree, so it never shares the pool')

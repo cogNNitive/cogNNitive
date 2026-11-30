@@ -685,7 +685,20 @@ function buildSteps(repoRoot, options = {}) {
       // `--tolerant`: a derived artifact that moves with this change is committed on `main` by
       // the write-back lane, so the branch must not carry it. A path whose generator is not
       // allowed to own it still fails here.
-      args: ['scripts/regen.js', '--check', '--tolerant'],
+      //
+      // `--stale-must-commit` is the PR lane's second half. CI materializes the derived
+      // artifacts in the PR's own checkout before this step runs, so the pass above is green
+      // by construction; a MUST_COMMIT artifact is never repaired on `main` after the merge, so
+      // the branch that carries a stale copy has to be told here. Deliberately opt-in and
+      // CI-only (`NN_PR_DERIVED_IN_WORKSPACE=1`, set by ci.yml): locally the pass just rewrote
+      // the author's tree, so every must-commit artifact would read as stale and every
+      // regeneration would red a run that is behaving correctly.
+      args: [
+        'scripts/regen.js',
+        '--check',
+        '--tolerant',
+        ...(process.env.NN_PR_DERIVED_IN_WORKSPACE === '1' ? ['--stale-must-commit'] : []),
+      ],
     })
   }
   // 5e. Artifact-lane exhaustiveness: every generator in the repository must write into a
