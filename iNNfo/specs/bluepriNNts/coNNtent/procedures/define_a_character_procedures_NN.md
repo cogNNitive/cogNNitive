@@ -3,7 +3,7 @@ level: 3
 parent_spec:
   name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-2-0"
+knowledge_version: "V_0-1-0"
 blueprint_version: "V_0-32-6"
 title: "Define a Character"
 ---
@@ -77,7 +77,6 @@ few examples. Plan an Episode reads that prose before writing any narration.
 slug:: deliver-the-character-proposal
 next:: @approve-the-character-proposal
 step_type:: task
-condition:: outcome == reject
 executor:: agent
 produces:: a sealed `proposed` changeset written with `writeProposedChangeset` covering the catalog Voice entries and the `character` reference
 scope:: internal
@@ -86,25 +85,12 @@ It is never applied inside this step.
 
 ### NN Work: Approve the character proposal
 slug:: approve-the-character-proposal
-next:: [@complete-the-character, @deliver-the-character-proposal]
 step_type:: decision
 executor:: human
 decision:: approve or reject the proposed changeset in the console (`Series > Config`) or by replying OK
 scope:: internal
 Approve once the folder and its Voices are complete. A character whose proposal is not
-applied is not used by any episode. Record `approve` once the changeset is applied. Record
-`reject` when it is not: the proposal goes back to its own preparation and is delivered
-again, because an unapplied character is never usable.
-
-### NN Work: Complete the character
-slug:: complete-the-character
-step_type:: task
-condition:: outcome == approve
-executor:: agent
-produces:: the applied character, usable by an episode
-scope:: internal
-The character exists and its Voices are applied. No step follows this one; the character is
-offered to any episode that names it.
+applied is not used by any episode.
 
 # NN Artifact
 
