@@ -23,6 +23,7 @@ import { assignLayersToScenes, parseOutputFormats } from '../skills/nn-conntent/
 import { lowerEpisode, scriptSubjectsFromScenes } from '../skills/nn-conntent/scripts/lib/review-subject.mjs'
 import { previewSubjectsFromScenes } from '../skills/nn-conntent/scripts/lib/preview-subject.mjs'
 import { evaluateGate, readAppliedVerdicts, reopenCause } from '../skills/nn-conntent/scripts/lib/gates.mjs'
+import { planHashesOf, readPlanFile } from '../skills/nn-conntent/scripts/lib/plan.mjs'
 import { CacheManager } from '../skills/nn-conntent/scripts/cache-manager.mjs'
 import { resolveDefaultCacheDir } from '../skills/nn-conntent/scripts/lib/video-guard.mjs'
 import { ttsCachePathFor } from '../skills/nn-conntent/scripts/lib/avatar-jobs.mjs'
@@ -66,15 +67,6 @@ async function episodeDirs(seriesDir) {
     if (doc) out.push({ slug: entry.name, dir, scriptPath: join(dir, doc.name) })
   }
   return out.sort((a, b) => a.slug.localeCompare(b.slug))
-}
-
-async function readPlanHash(episodeDir) {
-  try {
-    const plan = JSON.parse(await readFile(join(episodeDir, 'plan.json'), 'utf8'))
-    return typeof plan.plan_hash === 'string' ? plan.plan_hash : null
-  } catch {
-    return null
-  }
 }
 
 /**
@@ -282,18 +274,22 @@ async function episodeFacts({ rootDir, series, episode, sourceHashes = {} }) {
   const parsed = lowerEpisode({ model, bags, scriptDir: episode.dir })
   const scriptEntries = scriptSubjectsFromScenes(parsed.scenes || [], language, {}, sourceHashes)
   const verdicts = readAppliedVerdicts(rootDir, modelId)
-  const planHash = await readPlanHash(episode.dir)
+  const persistedPlan = readPlanFile(episode.dir)
+  const planHash = persistedPlan?.plan_hash ?? null
 
   const cacheManager = new CacheManager({ baseDir: resolveDefaultCacheDir(episode.dir), readOnly: true })
   // The same guard config every engine consumer uses, so the narration audio the view
   // offers is the cache entry `produce` will read (and not a look-alike key).
   const guardConfig = loadGuardWithVoices(episode.dir).config
+  // The per-scene plan hashes `produce` persisted. Without them every preview verdict
+  // reopened as `plan-hash-missing` and the export refused it (#1125). A scene the plan
+  // does not cover keeps `null`, so its gate stays `open` instead of accepting a verdict.
   const previewEntries = previewSubjectsFromScenes(parsed.scenes || [], Object.fromEntries(scriptEntries.map((e) => [e.scene, e])), {
     cacheManager,
     config: {},
     models: {},
     bags,
-    planHashes: {},
+    planHashes: planHashesOf(persistedPlan),
   })
 
   const snapshot = { scenes: {} }
