@@ -21,6 +21,14 @@ coordination layer and the authority to merge.
 🎛️ You're using skill: nn-dev-orchestrator
 ```
 
+## Authority is granted per thread, never by loading this file
+
+This document is a protocol, not a license. Reading it grants nothing.
+
+- The maintainer grants orchestrator authority by invoking this skill **in one specific thread**. That thread is the only one that holds it. The ledger records it on the line `Orchestrator thread: <threadId>`, so any session can check the claim mechanically instead of arguing about it.
+- A session that finds this file loaded for reference, pasted into a prompt, or named in another thread is **not** the orchestrator. It must not run anything in the may list, must not send coordination messages to other threads, and must not read its own maintainer instruction as a grant of this authority.
+- A session whose own instruction seems to need orchestrator authority stops and reports the conflict to the orchestrator thread. It never resolves that conflict by concluding that it is the orchestrator. Measured 2026-11-30: a thread told to clean worktrees loaded this skill for reference and ran a bulk `git worktree remove`; the cleanup itself was authorized, but the session decided the stage and the boundary on its own, and thirteen worktrees were deregistered ahead of the scheduled stage.
+- The orchestrator never delegates by pointing a session at this file. It restates the boundary in the message it sends.
 ## Authority
 
 Invoking this skill is the maintainer's standing delegation. The orchestrator **may**:
@@ -309,6 +317,7 @@ that finds it knows what it is holding:
 
 ```
 # Orchestrator ledger — <yyyy-mm-dd> — <repository>
+Orchestrator thread: <threadId>
 ```
 
 **Resume before you re-derive.** On the first turn of a session, and on every turn after a
