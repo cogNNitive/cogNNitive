@@ -24,7 +24,8 @@ function makeImage(width, height) {
 }
 
 test('png: crc32 matches the published check value for "123456789"', () => {
-  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926)
+  const bytes = new Uint8Array([...'123456789'].map((char) => char.charCodeAt(0)))
+  assert.equal(crc32(bytes), 0xcbf43926)
 })
 
 test('png: encode then decode returns the same pixels', () => {

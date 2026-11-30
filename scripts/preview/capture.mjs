@@ -351,7 +351,7 @@ async function growToContent(page, config, capture) {
     }, config.minHeight)
   }
   await settlePage(page)
-  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.evaluate(() => globalThis.scrollTo(0, 0))
 }
 
 /**
@@ -385,7 +385,10 @@ export async function settleListWindows(page) {
     if (snapshot === previous) return
     previous = snapshot
     await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      () =>
+        new Promise((resolve) =>
+          globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
+        ),
     )
   }
 }
@@ -404,7 +407,9 @@ export async function settlePage(page) {
     // stylesheets applied, see `captureViews`); this only waits for that to be reflected in
     // layout, for the fonts, and for two paint frames.
     if (document.fonts && document.fonts.ready) await document.fonts.ready
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    await new Promise((resolve) =>
+      globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
+    )
   })
   await page.waitForTimeout(120)
 }
