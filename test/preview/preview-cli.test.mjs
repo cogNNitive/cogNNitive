@@ -2,9 +2,21 @@
 // except for the path arithmetic, which resolves against a made-up root.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { join, resolve } from 'node:path'
 
 import { parseArgs, USAGE, DEFAULT_THRESHOLD } from '../../scripts/preview/cli.mjs'
 import { resolveOutputDir } from '../../scripts/preview/report.mjs'
+
+/**
+ * An absolute directory that is not the real repository, built with the platform's own
+ * separator: a literal `C:\\repo` is a relative name on POSIX, which is exactly the kind of
+ * test that passes on the maintainer's machine and fails in CI.
+ *
+ * @param {string} [name]
+ */
+function makeRoot(name = 'repo') {
+  return join(resolve('/'), name)
+}
 
 test('cli: --baseline and --diff each set their mode and directory', () => {
   const base = parseArgs(['--baseline', 'temp/preview/base'])
@@ -50,30 +62,29 @@ test('cli: --threshold rejects a non-numeric value at parse time', () => {
 })
 
 test('output dir: temp/ inside the repository is allowed', () => {
-  const repoRoot = 'C:\\repo'
+  const repoRoot = makeRoot()
   assert.equal(
     resolveOutputDir('temp/preview/base', { repoRoot, what: 'baseline' }),
-    'C:\\repo\\temp\\preview\\base',
+    join(repoRoot, 'temp', 'preview', 'base'),
   )
 })
 
 test('output dir: a path inside the repository outside temp/ is refused', () => {
-  const repoRoot = 'C:\\repo'
+  const repoRoot = makeRoot()
   assert.throws(
     () => resolveOutputDir('artifacts/preview', { repoRoot, what: 'diff' }),
     (error) => error.code === 'PREVIEW_INSIDE_REPO' && /never committed/.test(error.message),
   )
   assert.throws(
-    () => resolveOutputDir('C:\\repo\\test\\preview\\base', { repoRoot, what: 'baseline' }),
+    () =>
+      resolveOutputDir(join(repoRoot, 'test', 'preview', 'base'), { repoRoot, what: 'baseline' }),
     /refusing to write inside the repository/,
   )
 })
 
 test('output dir: a directory outside the repository is allowed as-is', () => {
-  const repoRoot = 'C:\\repo'
-  assert.equal(
-    resolveOutputDir('C:\\shots\\base', { repoRoot, what: 'baseline' }),
-    'C:\\shots\\base',
-  )
-  assert.equal(resolveOutputDir('D:\\elsewhere', { repoRoot, what: 'diff' }), 'D:\\elsewhere')
+  const repoRoot = makeRoot()
+  const outside = makeRoot('shots')
+  assert.equal(resolveOutputDir(outside, { repoRoot, what: 'baseline' }), outside)
+  assert.equal(resolveOutputDir(resolve(outside), { repoRoot, what: 'diff' }), resolve(outside))
 })
