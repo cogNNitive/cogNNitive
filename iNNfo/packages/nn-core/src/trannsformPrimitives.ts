@@ -56,3 +56,4 @@ export {
 } from './sync/index.js'
 
 export { resolveJsonPointer, isJsonPointer } from './jsonPointer.js'
+export { isOsShellFile, isBackupDir, isWorkspaceNoise, osShellFileNames } from './fs-noise.js'

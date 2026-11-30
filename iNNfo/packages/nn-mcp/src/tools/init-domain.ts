@@ -1,6 +1,6 @@
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { planDomainScaffold } from '@cognnitive/nn-core'
+import { isOsShellFile, planDomainScaffold } from '@cognnitive/nn-core'
 
 /**
  * `init_domain`: creates an empty, conformant domaiNN container from the one pure
@@ -43,7 +43,12 @@ export async function initDomain(
   if (existing) {
     if (!existing.isDirectory())
       return fail('dir', 'DOMAIN_DIR_NOT_EMPTY', `"${root}" exists and is not a directory`)
-    if ((await readdir(root)).length > 0) {
+    // An "empty" directory is one holding no content. Explorer and Finder write
+    // their own shell files (`desktop.ini`, `Thumbs.db`, `.DS_Store`) into any
+    // folder a user opens, and refusing on those made init_domain unusable on a
+    // folder the user had merely looked at. They are left in place, not deleted.
+    const content = (await readdir(root)).filter((name) => !isOsShellFile(name))
+    if (content.length > 0) {
       return fail(
         'dir',
         'DOMAIN_DIR_NOT_EMPTY',

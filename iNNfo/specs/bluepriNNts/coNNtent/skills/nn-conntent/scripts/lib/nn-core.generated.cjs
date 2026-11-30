@@ -7524,6 +7524,13 @@ var init_path_guard = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/dist/fs-noise.js
+var init_fs_noise = __esm({
+  "iNNfo/packages/nn-core/dist/fs-noise.js"() {
+    "use strict";
+  }
+});
+
 // iNNfo/packages/nn-core/dist/parser/slug.js
 function nfc2(text) {
   return text.normalize("NFC");
@@ -20253,6 +20260,7 @@ var init_dist = __esm({
     init_types();
     init_layout();
     init_path_guard();
+    init_fs_noise();
     init_parser2();
     init_schema();
     init_resolver();
