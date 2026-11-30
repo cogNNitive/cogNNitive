@@ -27,7 +27,7 @@ const os = require('os')
 const path = require('path')
 
 const { resolvePublished } = require('./blueprint-provenance.js')
-const { fetchString } = require('./github-client.js')
+const { fetchString, downloadFile } = require('./github-client.js')
 
 /** File name an operator or an agent keeps beside the blueprints directory. */
 const CHANNELS_FILE = 'channels.json'
@@ -262,7 +262,7 @@ async function loadChannels(options = {}) {
  * organization's own channel.
  *
  * @param {{ name: string, channels: Array<{ name: string, distribution_url: string, third_party?: boolean }>, consentThirdParty?: boolean }} request
- * @param {{ fetchString?: (url: string) => Promise<string> }} [deps]
+ * @param {{ fetchString?: (url: string) => Promise<string>, downloadFile?: (url: string, dest: string) => Promise<void> }} [deps]
  * @returns {Promise<{
  *   ok: boolean,
  *   channel: { name: string, distribution_url: string } | null,
@@ -274,7 +274,13 @@ async function loadChannels(options = {}) {
  * }>}
  */
 async function resolveBlueprintInChannels(request, deps = {}) {
-  const resolvedDeps = { fetchString: deps.fetchString || fetchString }
+  // Both halves travel together: a commit entry is proven by reading its tree (fetchString)
+  // and a digest entry is proven by hashing its archive (downloadFile). Dropping either one
+  // silently unverifies the pins that need it.
+  const resolvedDeps = {
+    fetchString: deps.fetchString || fetchString,
+    downloadFile: deps.downloadFile || downloadFile,
+  }
   const name = String(request.name || '').trim()
   if (!name) throw new Error('resolveBlueprintInChannels: a blueprint name is required')
   const consentThirdParty = request.consentThirdParty === true
