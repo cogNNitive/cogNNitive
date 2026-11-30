@@ -1448,6 +1448,12 @@ export function recordStage(facts, { stage, start, end, render, cache, outcome }
 }
 
 /**
+ * Where the reporter remembers the last printed render percentage. Module state so a run
+ * that prints several formats keeps one cadence instead of restarting at 10% per format.
+ */
+const renderProgressState = { pct: 0 }
+
+/**
  * Human progress reporter: plan totals + model + estimated cost first, then one
  * `[i/N]` line per asset with its cost and the accumulated spend.
  * @param {object} e Progress event (see `onProgress` in VideoCompileOptions).
@@ -1491,8 +1497,25 @@ export function cliReporter(e) {
       )
       break
     case 'render-start':
-      console.log(`🎬 Renderizando${e.frames ? ` ${e.frames} frames` : ''}...`)
+      console.log(
+        `🎬 Renderizando${e.frames ? ` ${e.frames} frames` : ''}${e.format ? ` (${e.format})` : ''}...`,
+      )
       break
+    case 'render-progress': {
+      // Throttle: a 2000-frame render must not print 2000 lines. One line at 10% steps, and
+      // the last one always lands, so the terminal shows motion and still finishes clean.
+      const done = Number(e.done || 0)
+      const total = Math.max(1, Number(e.total || 1))
+      const pct = Math.min(100, Math.round((done / total) * 100))
+      const step = 10
+      const lastPct = renderProgressState.pct
+      if (pct < 100 && pct - lastPct < step) break
+      renderProgressState.pct = pct
+      console.log(
+        `🎬 Render ${pct}% (${done}/${total})${e.format ? ` — ${e.format}` : ''}${e.frames ? ` · ${e.frames} frames` : ''}`,
+      )
+      break
+    }
     default:
       break
   }
