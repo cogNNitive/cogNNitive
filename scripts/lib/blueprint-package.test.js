@@ -100,6 +100,23 @@ describe('renderReadme', () => {
     assert.equal(readme.includes('acme-consulting'), false)
     assert.equal(readme.includes('f'.repeat(40)), false)
   })
+
+  /**
+   * The README is a machine instruction an agent follows on a machine with no checkout: the
+   * command has to be the one that actually exists. `install --blueprint-file` is a subcommand
+   * of the skills manager (`scripts/skills-manager.js`), never of `nn-mcp`, which is an MCP
+   * server and has no `install` subcommand.
+   */
+  test('names the skills manager, not nn-mcp, for installing the archive it ships beside', () => {
+    const readme = renderReadme(
+      manifest({ public: { tagline: 'Model bands', install: 'Put the zip next to a domaiNN.' } }),
+    )
+    const command =
+      'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint-file music-bands_V_0-1-0.zip'
+    assert.match(readme, /## Install/)
+    assert.ok(readme.includes(command), `expected the README to carry:\n${command}\n---\n${readme}`)
+    assert.equal(readme.includes('nn-mcp install'), false)
+  })
 })
 
 describe('renderPublishedTree', () => {

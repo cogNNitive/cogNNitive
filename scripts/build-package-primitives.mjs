@@ -116,11 +116,44 @@ async function sampleProblems(dir) {
   return result.ok ? [] : result.problems.map(describeCoverageProblem)
 }
 
-async function compute(dir, opts) {
+/**
+ * The archive a run writes, resolved before anything is hashed. compute() must know it: a zip
+ * that sits beside the package is an artifact of a previous run, not content, and hashing it makes
+ * the manifest self-referential so --check can never pass again.
+ */
+function archiveFor(dir, manifest, opts) {
+  return resolvePath(
+    opts.out ?? join(dir, manifest.name + '_' + manifest.version + '.zip'),
+  )
+}
+
+/**
+ * Artifacts under the package root that must never enter contents[]: the archive this run
+ * writes, and any .zip at the root (an --out inside the tree from an earlier run). A relative
+ * --out is resolved against the process cwd by main, so it may sit outside dir; only paths
+ * inside the package are named here.
+ */
+async function archiveExcludes(dir, out) {
+  const inside = relative(dir, out).split(sep).join('/')
+  const excludes = inside.startsWith('..') ? [] : [inside]
+  for (const path of await listFiles(dir)) {
+    if (path.toLowerCase().endsWith('.zip')) excludes.push(path)
+  }
+  return excludes
+}
+
+async function compute(dir, opts, archive) {
   const manifestPath = join(dir, 'blueprint.json')
   const raw = JSON.parse(await readFile(manifestPath, 'utf-8'))
   const manifest = manifestFor(raw, opts)
-  const contents = await hashPackage(dir, { exclude: ['blueprint.json', 'README.md'] })
+  const contents = await hashPackage(dir, {
+    exclude: [
+      ...(opts.exclude ?? []),
+      'blueprint.json',
+      'README.md',
+      ...(await archiveExcludes(dir, archive)),
+    ],
+  })
   const next = { ...manifest, contents }
   return {
     manifest: next,
@@ -136,7 +169,9 @@ async function main(argv) {
     process.exit(2)
   }
   const dir = resolvePath(opts.dir)
-  const computed = await compute(dir, opts)
+  const raw = JSON.parse(await readFile(join(dir, 'blueprint.json'), 'utf-8'))
+  const archive = archiveFor(dir, raw, opts)
+  const computed = await compute(dir, opts, archive)
   const manifestText = JSON.stringify(computed.manifest, null, 2) + '\n'
 
   // The published tree: the archive beside a versions.json that pins it by content. One machine
@@ -147,12 +182,15 @@ async function main(argv) {
       process.exit(1)
     }
     const base = resolvePath(opts.publish)
-    const archive = join(base, archiveNameFor(computed.manifest.name, computed.manifest.version))
+    const publishedArchive = join(
+      base,
+      archiveNameFor(computed.manifest.name, computed.manifest.version),
+    )
     await mkdir(base, { recursive: true })
     await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
     await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
-    await zipPackage(dir, archive, { exclude: [baseName(archive)] })
-    const digest = await digestOfArchive(archive)
+    await zipPackage(dir, publishedArchive, { exclude: [baseName(publishedArchive)] })
+    const digest = await digestOfArchive(publishedArchive)
     const tree = renderPublishedTree({
       name: computed.manifest.name,
       versions: [{ version: computed.manifest.version, digest }],
@@ -183,7 +221,7 @@ async function main(argv) {
         package: computed.manifest.name,
         version: computed.manifest.version,
         base,
-        archive: baseName(archive),
+        archive: baseName(publishedArchive),
         digest: 'sha256:' + digest,
       }),
     )
@@ -215,10 +253,7 @@ async function main(argv) {
   await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
 
   await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
-  const out = resolvePath(
-    opts.out ?? join(dir, computed.manifest.name + '_' + computed.manifest.version + '.zip'),
-  )
-  const zip = await zipPackage(dir, out, { exclude: [baseName(out)] })
+  const zip = await zipPackage(dir, archive, { exclude: [baseName(archive)] })
   console.log(JSON.stringify({ package: computed.manifest.name, version: computed.manifest.version, files: zip.files, archive: zip.outFile, bytes: zip.bytes }))
 }
 
