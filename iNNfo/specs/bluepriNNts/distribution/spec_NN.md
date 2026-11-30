@@ -121,7 +121,7 @@ A published package is a directory, not a page. Its structure is already the one
 | `<name>_<version>.zip` | One archive per listed version, with the structure above. |
 | `index.html` | Optional human page. It is a render of the manifest, never a second contract. |
 
-`versions.json` is `{ "versions": [ { "version", "file", "digest" } ] }`, newest first. `digest` is `sha256:<hex>` over the archive's own bytes.
+`versions.json` is `{ "versions": [ { "version", "file", "digest" } ] }`, oldest first, because the installer takes the last entry. `digest` is `sha256:<hex>` over the archive's own bytes.
 
 `digest` replaces the 40-character git commit a repository-published blueprint pins: a publisher on a static host has no commit to name, so the pin is the content itself. A version that declares no digest cannot be curated, and the builder refuses to publish one.
 

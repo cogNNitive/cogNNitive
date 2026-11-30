@@ -113,7 +113,13 @@ function manifestBody(version) {
  * either recorded (`installed`) or absent (`installed: null`), published at
  * `published` by a local server.
  */
-async function fixture({ installed, published, arms = 'published', withDigests = false } = {}) {
+async function fixture({
+  installed,
+  published,
+  arms = 'published',
+  withDigests = false,
+  source = null,
+} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-commands-bp-'))
   const home = path.join(root, 'home')
   const skillsDir = path.join(root, 'skills')
@@ -181,6 +187,8 @@ async function fixture({ installed, published, arms = 'published', withDigests =
                 commit: INSTALLED_COMMIT,
                 distribution_url: distributionUrl,
                 digests: withDigests ? digestTree(pkgDir) : {},
+                // Only a file- or URL-installed unit carries a source (S12, T6).
+                ...(source ? { source } : {}),
               },
             },
           },
@@ -250,6 +258,111 @@ function rowFor(stdout, name) {
     .find((line) => new RegExp(`^catalog\\s*\\|\\s*${name}\\s*\\|`).test(line))
 }
 
+/** A one-file package, built here so the suite does not need the built engine. */
+function archiveBytes(name) {
+  const spec = Buffer.from('level: 2\n')
+  const manifest = JSON.stringify({
+    name,
+    version: 'V_0-1-0',
+    format_version: 'V_0-5-0',
+    contents: [{ path: 'spec_NN.md', sha256: sha256Hex(spec) }],
+  })
+  return writeZip({
+    'blueprint.json': Buffer.from(manifest),
+    'spec_NN.md': spec,
+  })
+}
+
+const sha256Hex = (bytes) => require('node:crypto').createHash('sha256').update(bytes).digest('hex')
+/** `versions.json` pins content as `sha256:<hex>`; `contents[]` keeps bare hex. */
+const sha256Of = (bytes) => 'sha256:' + sha256Hex(bytes)
+
+/** A deflate ZIP: what every archiver writes, which is what a third party would publish. */
+function writeZip(files) {
+  const { crc32, deflateRawSync } = require('node:zlib')
+  const locals = []
+  const centrals = []
+  let offset = 0
+  for (const [file, raw] of Object.entries(files)) {
+    const name = Buffer.from(file, 'utf8')
+    const packed = deflateRawSync(raw)
+    const crc = crc32(raw)
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(8, 8)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(packed.length, 18)
+    local.writeUInt32LE(raw.length, 22)
+    local.writeUInt16LE(name.length, 26)
+    locals.push(local, name, packed)
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(8, 10)
+    central.writeUInt32LE(crc, 16)
+    central.writeUInt32LE(packed.length, 20)
+    central.writeUInt32LE(raw.length, 24)
+    central.writeUInt16LE(name.length, 28)
+    central.writeUInt32LE(offset, 42)
+    centrals.push(central, name)
+    offset += 30 + name.length + packed.length
+  }
+  const directory = Buffer.concat(centrals)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(Object.keys(files).length, 8)
+  end.writeUInt16LE(Object.keys(files).length, 10)
+  end.writeUInt32LE(directory.length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...locals, directory, end])
+}
+
+/** Serves one package the way a compliant publisher does: `versions.json` plus its archive. */
+function servePackage(bytes, { versions } = {}) {
+  const declared =
+    versions === undefined
+      ? {
+          versions: [
+            {
+              version: 'V_0-1-0',
+              file: 'northwind_V_0-1-0.zip',
+              digest: sha256Of(bytes),
+            },
+          ],
+        }
+      : versions
+  const body = versions === null ? undefined : JSON.stringify(declared)
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/versions.json') {
+        if (body === undefined) {
+          res.writeHead(404)
+          res.end('not found')
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(body)
+        return
+      }
+      if (req.url === '/northwind_V_0-1-0.zip') {
+        res.writeHead(200, { 'Content-Type': 'application/zip' })
+        res.end(bytes)
+        return
+      }
+      res.writeHead(404)
+      res.end('not found')
+    })
+    server.listen(0, '127.0.0.1', () =>
+      resolve({
+        url: `http://127.0.0.1:${server.address().port}`,
+        close: () => new Promise((r) => server.close(r)),
+      }),
+    )
+  })
+}
+
 test('status reports current when the installed unit matches the published version (A1)', async () => {
   const f = await fixture({ installed: 'V_0-18-0', published: 'V_0-18-0' })
   try {
@@ -260,6 +373,42 @@ test('status reports current when the installed unit matches the published versi
     assert.deepStrictEqual(
       row.split('|').map((c) => c.trim()),
       ['catalog', 'coNNtent', 'V_0-18-0', 'V_0-18-0', 'current'],
+    )
+  } finally {
+    await f.close()
+  }
+})
+
+test('status labels a URL-installed unit as unofficial with no update source (T6, S17)', async () => {
+  // The unit was published; the label must win over any verdict, because a loose URL has no
+  // update channel to compare against.
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0', source: 'url' })
+  try {
+    const res = await run(['status', ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, res.stderr)
+    const row = rowFor(res.stdout, 'coNNtent')
+    assert.ok(row, res.stdout)
+    assert.strictEqual(
+      row.split('|').map((c) => c.trim())[4],
+      'installed from URL, unofficial, no update source',
+    )
+    assert.ok(!row.includes('update-available'), res.stdout)
+    assert.ok(!/coNNtent: .*published/.test(res.stdout), res.stdout)
+  } finally {
+    await f.close()
+  }
+})
+
+test('status keeps the file label for a file install, and the URL label does not leak to it', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0', source: 'file' })
+  try {
+    const res = await run(['status', ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, res.stderr)
+    const row = rowFor(res.stdout, 'coNNtent')
+    assert.ok(row, res.stdout)
+    assert.strictEqual(
+      row.split('|').map((c) => c.trim())[4],
+      'installed from file, no update source',
     )
   } finally {
     await f.close()
@@ -550,5 +699,74 @@ test('installBlueprintAtCommit refuses blueprint requiring incompatible engine b
     assert.strictEqual(fs.existsSync(path.join(blueprintsDir, 'future-bp')), false)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('the CLI accepts --blueprint-url and installs the latest version it publishes (T6, S14)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const bytes = archiveBytes('cli-demo')
+  const server = await servePackage(bytes)
+  try {
+    const res = await run(['install', '--blueprint-url', server.url, ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.ok(fs.existsSync(path.join(f.blueprintsDir, 'cli-demo', 'spec_NN.md')), res.stdout)
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('install --blueprint-url prints the third-party warning, and status repeats it (T6, S16, S17)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const server = await servePackage(archiveBytes('demo'))
+  try {
+    const res = await run(['install', '--blueprint-url', server.url, ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.ok(
+      res.stdout.includes(
+        'this blueprint is NOT official from Cognitive. Cognitive is not liable for blueprints published by third parties.',
+      ),
+      res.stdout,
+    )
+    assert.ok(res.stdout.includes('status: installed from URL, unofficial, no update source'))
+
+    const status = await run(['status', ...f.flags], f.env)
+    const row = rowFor(status.stdout, 'demo')
+    assert.ok(row, status.stdout)
+    assert.strictEqual(
+      row.split('|').map((c) => c.trim())[4],
+      'installed from URL, unofficial, no update source',
+    )
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('install --blueprint-url refuses an address with no versions.json, without installing (T6)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const server = await servePackage(archiveBytes('demo'), { versions: null })
+  try {
+    const res = await run(['install', '--blueprint-url', server.url, ...f.flags], f.env)
+    assert.strictEqual(res.status, 1, `${res.stdout}\n${res.stderr}`)
+    assert.match(`${res.stdout}\n${res.stderr}`, /NO_VERSIONS/)
+    assert.strictEqual(fs.existsSync(path.join(f.blueprintsDir, 'demo')), false)
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('install --blueprint-file does not print the third-party warning (S16)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const archive = path.join(f.root, 'local.zip')
+  fs.writeFileSync(archive, archiveBytes('local-demo'))
+  try {
+    const res = await run(['install', '--blueprint-file', archive, ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.ok(!res.stdout.includes('NOT official from Cognitive'), res.stdout)
+    assert.ok(res.stdout.includes('status: installed from file, no update source'))
+  } finally {
+    await f.close()
   }
 })

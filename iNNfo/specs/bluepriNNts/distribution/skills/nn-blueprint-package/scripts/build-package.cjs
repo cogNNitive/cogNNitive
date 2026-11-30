@@ -209,12 +209,13 @@ function renderPublishedTree(tree) {
     return { version, file: archiveNameFor(name, version), digest: `sha256:${raw.toLowerCase()}` }
   })
 
-  // Newest first, so the head of the file is the version an installer should pick.
+  // Oldest first: the install path takes the LAST entry of `versions.json`, so the newest
+  // version has to be last. Getting this backwards installs the oldest package silently.
   const ordered = [...versions].sort((a, b) => {
     const left = VERSION_PATTERN.exec(a.version).slice(1).map(Number)
     const right = VERSION_PATTERN.exec(b.version).slice(1).map(Number)
     for (let i = 0; i < 3; i += 1) {
-      if (left[i] !== right[i]) return right[i] - left[i]
+      if (left[i] !== right[i]) return left[i] - right[i]
     }
     return 0
   })

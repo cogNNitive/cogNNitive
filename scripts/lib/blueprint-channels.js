@@ -233,7 +233,7 @@ async function loadChannels(options = {}) {
  *   ok: boolean,
  *   channel: { name: string, distribution_url: string } | null,
  *   distribution_url: string | null,
- *   entry: { version: string, tag: string | null, commit: string } | null,
+ *   entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string } | null,
  *   tried: Array<{ channel: string, reason: string }>
  * }>}
  */

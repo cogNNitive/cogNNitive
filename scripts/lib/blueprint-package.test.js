@@ -122,8 +122,8 @@ describe('renderPublishedTree', () => {
     })
     assert.deepEqual(JSON.parse(tree.files['versions.json']), {
       versions: [
-        { version: 'V_0-3-0', file: 'northwind_V_0-3-0.zip', digest: `sha256:${'a'.repeat(64)}` },
         { version: 'V_0-2-0', file: 'northwind_V_0-2-0.zip', digest: `sha256:${'b'.repeat(64)}` },
+        { version: 'V_0-3-0', file: 'northwind_V_0-3-0.zip', digest: `sha256:${'a'.repeat(64)}` },
       ],
     })
   })
@@ -137,18 +137,20 @@ describe('renderPublishedTree', () => {
     assert.equal(JSON.parse(tree.files['versions.json']).versions[0].file, 'northwind_V_0-3-0.zip')
   })
 
-  test('lists newest first, so the head of the file is the current version', () => {
+  test('lists oldest first, because the installer takes the last entry', () => {
+    // The install path (`install --blueprint-url`) resolves `<base>/versions.json` and takes the
+    // LAST entry, so the newest version has to be last. Ordering is a contract, not a style.
     const tree = renderPublishedTree({
       name: 'demo',
       versions: [
-        { version: 'V_0-2-0', digest: 'b'.repeat(64) },
         { version: 'V_0-10-0', digest: 'c'.repeat(64) },
+        { version: 'V_0-2-0', digest: 'b'.repeat(64) },
         { version: 'V_0-9-0', digest: 'd'.repeat(64) },
       ],
     })
     assert.deepEqual(
       JSON.parse(tree.files['versions.json']).versions.map((v) => v.version),
-      ['V_0-10-0', 'V_0-9-0', 'V_0-2-0'],
+      ['V_0-2-0', 'V_0-9-0', 'V_0-10-0'],
     )
   })
 

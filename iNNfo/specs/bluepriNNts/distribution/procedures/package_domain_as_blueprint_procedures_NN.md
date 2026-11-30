@@ -133,7 +133,7 @@ Emit the published tree:
 node <skill-dir>/scripts/build-package.cjs <package-dir> --publish <base-dir>
 ```
 
-It writes `<name>_<version>.zip` and `versions.json` into `<base-dir>` and prints the digest it recorded. `versions.json` is the only machine file: `{ "version", "file", "digest" }` per version, newest first, where `digest` is `sha256:` over the archive's own bytes.
+It writes `<name>_<version>.zip` and `versions.json` into `<base-dir>` and prints the digest it recorded. `versions.json` is the only machine file: `{ "version", "file", "digest" }` per version, oldest first: the installer takes the last entry, so the newest version must be last, where `digest` is `sha256:` over the archive's own bytes.
 
 Nothing else is generated. The package's structure is already defined by this blueprint, so there is no per-publisher instruction document, no `/use` page and no required `llms.txt`; an agent that knows the base URL reads `versions.json` and lets the installer resolve the rest. A human landing page is optional and, when present, is a render of the manifest.
 
