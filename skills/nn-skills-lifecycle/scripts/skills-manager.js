@@ -9293,7 +9293,7 @@ var require_blueprint_channels = __commonJS({
     var os = require("os");
     var path2 = require("path");
     var { resolvePublished } = require_blueprint_provenance();
-    var { fetchString } = require_github_client();
+    var { fetchString, downloadFile } = require_github_client();
     var CHANNELS_FILE = "channels.json";
     function defaultChannelsFile(home = os.homedir()) {
       return path2.join(home, ".agents", CHANNELS_FILE);
@@ -9412,7 +9412,10 @@ var require_blueprint_channels = __commonJS({
       return { ...parseChannels(parsed, candidate), source: candidate };
     }
     async function resolveBlueprintInChannels(request, deps = {}) {
-      const resolvedDeps = { fetchString: deps.fetchString || fetchString };
+      const resolvedDeps = {
+        fetchString: deps.fetchString || fetchString,
+        downloadFile: deps.downloadFile || downloadFile
+      };
       const name = String(request.name || "").trim();
       if (!name) throw new Error("resolveBlueprintInChannels: a blueprint name is required");
       const consentThirdParty = request.consentThirdParty === true;

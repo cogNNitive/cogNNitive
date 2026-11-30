@@ -206,6 +206,104 @@ test('a unit URL is the channel root joined with the name, without a double slas
   )
 })
 
+// --- a digest-pinned channel entry resolves (L20 / S13 / S14) ------------
+//
+// A static-host publisher has no git commit to name, so `digest` is the pin the
+// package format was designed around. It is proven by fetching the archive and
+// hashing it, which needs a downloader the resolver has to carry.
+
+const { createHash } = require('node:crypto')
+
+/** A `downloadFile` stand-in over a `{ url: bytes | Error }` map. */
+function serveDownloads(map) {
+  return async (url, dest) => {
+    const bytes = map[url]
+    if (bytes instanceof Error) throw bytes
+    if (bytes === undefined) throw new Error(`Failed to fetch ${url}, status: 404`)
+    fs.writeFileSync(dest, bytes)
+  }
+}
+
+function sha256(bytes) {
+  return 'sha256:' + createHash('sha256').update(bytes).digest('hex')
+}
+
+const PACKAGE_BYTES = Buffer.from('the blueprint package a static host publishes')
+const DIGEST = sha256(PACKAGE_BYTES)
+// The archive is addressed relative to the channel that lists the entry (see
+// verifyDigestEntry), so each test points `file` at its own channel's origin.
+const CURATED_ARCHIVE = `${CURATED}/demo/blueprint.zip`
+const OFFICIAL_ARCHIVE = `${OFFICIAL}/demo/blueprint.zip`
+
+test('a second channel whose versions.json pins by digest resolves, and verifies it', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: new Error('Failed to fetch, status: 404'),
+    [`${CURATED}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-2-0', tag: 'blueprints-v0.2.0', digest: DIGEST, file: 'blueprint.zip' },
+    ]),
+  }
+
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: CHANNELS },
+    {
+      fetchString: serveMap(map),
+      downloadFile: serveDownloads({ [CURATED_ARCHIVE]: PACKAGE_BYTES }),
+    },
+  )
+
+  assert.strictEqual(result.ok, true)
+  assert.strictEqual(result.channel.name, 'curated')
+  assert.deepStrictEqual(result.entry, {
+    version: 'V_0-2-0',
+    tag: 'blueprints-v0.2.0',
+    digest: DIGEST,
+    file: 'blueprint.zip',
+  })
+})
+
+test('a digest entry whose archive hashes differently is refused, not resolved', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-2-0', tag: 'blueprints-v0.2.0', digest: DIGEST, file: 'blueprint.zip' },
+    ]),
+  }
+
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: [CHANNELS[0]] },
+    {
+      fetchString: serveMap(map),
+      // The published bytes are not the bytes the digest names.
+      downloadFile: serveDownloads({ [OFFICIAL_ARCHIVE]: Buffer.from('tampered') }),
+    },
+  )
+
+  assert.strictEqual(result.ok, false)
+  assert.strictEqual(result.entry, null)
+  assert.match(result.tried[0].reason, /hashes to sha256:/)
+  assert.match(result.tried[0].reason, /but versions\.json declares/)
+})
+
+test('a commit-pinned channel entry still resolves (regression pin)', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-3-0', tag: 'blueprints-v0.3.0', commit: COMMIT },
+    ]),
+    [commitUrl(OFFICIAL, 'demo', COMMIT)]: manifestBody('demo', 'V_0-3-0'),
+  }
+
+  // No downloader at all: a commit entry is proven by reading its tree, so it must
+  // keep resolving exactly as it did before the digest path was wired.
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: [CHANNELS[0]] },
+    { fetchString: serveMap(map) },
+  )
+
+  assert.strictEqual(result.ok, true)
+  assert.strictEqual(result.channel.name, 'official')
+  assert.strictEqual(result.entry.commit, COMMIT)
+  assert.strictEqual(result.entry.digest, undefined)
+})
+
 // --- a channel never restates versions (D4) ------------------------------
 
 test('a channel entry carrying a version is refused, naming the field and the rule', () => {
