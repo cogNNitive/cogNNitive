@@ -139,6 +139,7 @@ export async function captureViews(options) {
         await page.goto(`http://127.0.0.1:${server.port}/console.html`)
         await waitForBoot(page, capture)
         await activateView(page, capture)
+        await waitForReady(page, capture)
         await growToContent(page, config, capture)
         const shot = await page.screenshot({ fullPage: true })
         // A page error during a capture is a preview of a broken console, not a capture.
@@ -276,6 +277,19 @@ async function waitForBoot(page, capture) {
       timeout: 15000,
     },
   )
+}
+
+/**
+ * Proves the capture's own readiness markers exist.
+ *
+ * Run *after* the tab is activated (and after an `open` click), because a view's content only
+ * exists once the view does: checking it at boot reported every non-landing view as missing its
+ * own marker.
+ *
+ * @param {any} page - a Playwright page
+ * @param {{ view: import('./views.mjs').ViewSpec }} capture
+ */
+async function waitForReady(page, capture) {
   const { view } = capture
   const ready = view.ready === null ? [] : view.ready || []
   for (const selector of ready) {
@@ -328,6 +342,14 @@ async function activateView(page, capture) {
     )
   }
   await settlePage(page)
+  if (view.open) {
+    const trigger = page.locator(view.open)
+    if ((await trigger.count()) === 0) {
+      throw new Error(`view "${view.id}": nothing matching ${view.open} to open`)
+    }
+    await trigger.first().click()
+    await settlePage(page)
+  }
 }
 
 /**

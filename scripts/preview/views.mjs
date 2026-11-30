@@ -40,6 +40,9 @@ export const DEFAULT_HISTOGRAM = Object.freeze([
  * @property {string[] | null} [ready] - selectors that must exist after the view is shown.
  *   `null` narrows the check to the non-blank body, for a view this console version does not
  *   draw a selector for.
+ * @property {string} [open] - a selector clicked once after the tab is active, for a view that
+ *   draws its content only after a choice (the procedure runner needs a run opened). It is
+ *   clicked before `ready` is awaited, so the readiness marker can be content that choice draws.
  * @property {string} [harness] - `PANEL` when the view belongs to the exporter, which owns its
  *   panel: the harness then skips the unknown-token check for it.
  * @property {string} [note] - why this view is captured
@@ -102,6 +105,9 @@ export function parseConfig(raw) {
     if (spec.tab !== undefined && spec.tab !== null && typeof spec.tab !== 'string') {
       throw new Error(`preview config: views[${index}].tab must be a string or null`)
     }
+    if (spec.open !== undefined && (typeof spec.open !== 'string' || !spec.open)) {
+      throw new Error(`preview config: views[${index}].open must be a non-empty selector`)
+    }
     if (spec.harness !== undefined && spec.harness !== 'PANEL') {
       throw new Error(`preview config: views[${index}].harness must be "PANEL" when set`)
     }
@@ -110,6 +116,7 @@ export function parseConfig(raw) {
       title: typeof spec.title === 'string' ? spec.title : undefined,
       tab: spec.tab === undefined ? id : spec.tab,
       ready: spec.ready === null ? null : spec.ready || [],
+      open: typeof spec.open === 'string' ? spec.open : undefined,
       harness: spec.harness === 'PANEL' ? 'PANEL' : undefined,
       note: typeof spec.note === 'string' ? spec.note : undefined,
     }

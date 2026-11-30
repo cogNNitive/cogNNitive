@@ -1496,84 +1496,16 @@
       )
     }
 
-    // ---- Flow graph: the shared ECharts API, with the native svg as the fallback ----
-    var graphView = null
+    // ---- Flow graph ----
+    // One renderer: the step list the DOM draws (`.dag-node`, data-step, data-status,
+    // data-layer, current/selected, role=button, arrow keys, Enter/Space). It used to share
+    // this job with a chart drawn through the shared chart API, which after the ECharts
+    // removal left behind a second, unmaintained layout path: `renderChart` only accepts a
+    // Chart.js config now, so the old ECharts option it was handed threw, and the throw
+    // escaped the whole view mount. The graph node is also a real element here, which is
+    // what lets the same vertical rhythm apply to it and to the timeline row (S7).
     var graphFocusSlug = null
     var refocusGraph = false
-
-    function disposeGraph() {
-      var g = graphView
-      graphView = null
-      if (!g) return
-      g.disposed = true
-      if (g.observer) g.observer.disconnect()
-      if (g.host && g.host.__nnChartObserver) {
-        g.host.__nnChartObserver.disconnect()
-        g.host.__nnChartObserver = null
-      }
-      try {
-        if (g.chart && typeof g.chart.dispose === 'function') g.chart.dispose()
-      } catch (e) {
-        /* already gone with its DOM */
-      }
-    }
-
-    function parseColor(text) {
-      var s = String(text || '').trim()
-      var hex = /^#([0-9a-f]{6})$/i.exec(s)
-      if (hex) {
-        return [
-          parseInt(hex[1].slice(0, 2), 16),
-          parseInt(hex[1].slice(2, 4), 16),
-          parseInt(hex[1].slice(4, 6), 16),
-        ]
-      }
-      var rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(s)
-      return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null
-    }
-
-    /** `a` over `b` at `t`: ECharts cannot read `color-mix()`, so tints are blended here. */
-    function blend(a, b, t) {
-      var ca = parseColor(a)
-      var cb = parseColor(b)
-      if (!ca || !cb) return b
-      var mix = [0, 1, 2].map(function (i) {
-        return Math.round(ca[i] * t + cb[i] * (1 - t))
-      })
-      return 'rgb(' + mix.join(',') + ')'
-    }
-
-    /** The console's own theme colours, resolved to something ECharts can draw. */
-    function chartPalette(parent) {
-      function resolve(token, fallback) {
-        try {
-          var probe = make('span')
-          probe.style.color = 'var(' + token + ')'
-          parent.appendChild(probe)
-          var c = host.getComputedStyle(probe).color
-          parent.removeChild(probe)
-          return parseColor(c) ? c : fallback
-        } catch (e) {
-          return fallback
-        }
-      }
-      return {
-        surface: resolve('--surface', '#ffffff'),
-        text: resolve('--text', '#111827'),
-        muted: resolve('--muted', '#6b7280'),
-        border: resolve('--border-strong', '#9ca3af'),
-        primary: resolve('--primary', '#2563eb'),
-        success: resolve('--success', '#16a34a'),
-        warning: resolve('--warning', '#d97706'),
-        danger: resolve('--danger', '#dc2626'),
-      }
-    }
-
-    function escapeHtml(text) {
-      return String(text).replace(/[&<>"']/g, function (c) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-      })
-    }
 
     /** Nodes get as wide as the host allows, up to the native 200, down to a readable 84. */
     function flowGeometry(lay, widthPx, steps) {
@@ -1621,476 +1553,24 @@
       }
     }
 
-    function flowOption(lay, current, geo, pal, focusSlug, pulse) {
-      var graph = active.graph
-      var state = viewState()
-      var w = geo.nodeW
-      var h = geo.nodeH
-      // How many definitions reach a step. More than one is a convergence, and the flow says
-      // so in words: the run arrives by one of them, it does not wait for all.
-      var inbound = {}
-      Object.keys(graph.steps).forEach(function (s) {
-        ;(graph.steps[s].next || []).forEach(function (t) {
-          inbound[t] = (inbound[t] || 0) + 1
-        })
-      })
-      // A faint wash, not a fill: a flow of green and amber slabs was the heaviest thing on the page.
-      var tint = function (c) {
-        return blend(c, pal.surface, 0.07)
-      }
-      var data = Object.keys(graph.steps).map(function (slug) {
-        var step = graph.steps[slug]
-        var status = stepStatus(slug)
-        var isCurrent = slug === current
-        var isSelected = slug === selectedStep
-        var projected = isProjected(slug)
-        var border = step.stepType === 'decision' ? pal.warning : pal.border
-        var fill = pal.surface
-        var width = 1
-        var type = 'solid'
-        var opacity = 1
-        if (status === 'done') {
-          border = pal.success
-          fill = tint(pal.success)
-        } else if (status === 'failed') {
-          border = pal.danger
-          fill = tint(pal.danger)
-        } else if (status === 'waiting') {
-          border = pal.warning
-          fill = tint(pal.warning)
-        } else if (status === 'reopened') {
-          border = pal.warning
-          type = 'dashed'
-        } else if (status === 'active') {
-          border = pal.primary
-          fill = tint(pal.primary)
-        } else if (status === 'pending') {
-          type = 'dashed'
-        } else if (status === 'off_path') {
-          type = 'dashed'
-          opacity = 0.55
-        }
-        if (isCurrent) {
-          border = pal.primary
-          width = 2
-          type = 'solid'
-        }
-        if (projected) type = 'dotted'
-        var attempt = state && state.steps && state.steps[slug] ? state.steps[slug].attempt : 0
-        var inboundCount = inbound[slug] || 0
-        var sub = [
-          status !== 'definition' ? status : null,
-          inboundCount > 1 ? inboundCount + ' in' : null,
-          attempt > 1 ? 'attempt ' + attempt : null,
-          projected ? 'projected' : null,
-          isSelected ? 'open' : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-        // Rich text reads braces as markup: a step name must not carry any.
-        var clean = function (s) {
-          return String(s).replace(/[{}]/g, ' ')
-        }
-        var inner = w - 16
-        // Rich-text truncation does not hold in every renderer: measure what fits instead.
-        var subSize = geo.compact ? 9 : 10
-        var titleSize = geo.compact ? 11 : 13
-        // Upper-case bold text is wider per character than the title's mixed case.
-        var cut = function (text, size, em) {
-          var fit = Math.max(6, Math.floor(inner / (size * (em || 0.54))))
-          return text.length > fit ? text.slice(0, fit - 1) + '…' : text
-        }
-        // The title wraps by word. Cutting it by character count broke names mid-word, and
-        // the box is already tall enough for `geo.lines` of them.
-        var wrap = function (text) {
-          var maxChars = Math.max(8, Math.floor(inner / (titleSize * 0.54)))
-          var words = String(text).split(/\s+/).filter(Boolean)
-          var out = []
-          var line = ''
-          words.forEach(function (word) {
-            var candidate = line ? line + ' ' + word : word
-            if (candidate.length <= maxChars) {
-              line = candidate
-              return
-            }
-            if (line) out.push(line)
-            line = word.length > maxChars ? word.slice(0, maxChars - 1) + '…' : word
-          })
-          if (line) out.push(line)
-          if (out.length > geo.lines) {
-            out = out.slice(0, geo.lines)
-            out[geo.lines - 1] = out[geo.lines - 1].slice(0, Math.max(4, maxChars - 1)) + '…'
-          }
-          return out.length ? out : ['']
-        }
-        return {
-          id: slug,
-          name: step.name || slug,
-          value: [geo.pos[slug].x, geo.pos[slug].y],
-          // 'roundRect' rounds by a fixed fraction of the box, which on these wide boxes
-          // made pills; a plain rectangle matches the metamodel boxes.
-          symbol: 'rect',
-          symbolSize: [w, h],
-          status: status,
-          current: isCurrent,
-          selected: isSelected,
-          focused: slug === focusSlug,
-          tooltipText:
-            escapeHtml(step.name || slug) +
-            '<br/>' +
-            escapeHtml(sub) +
-            (step.decision ? '<br/>' + escapeHtml(fillSlots(step.decision, values())) : ''),
-          label: {
-            show: true,
-            position: 'inside',
-            formatter:
-              wrap(clean(step.name || slug))
-                .map(function (line) {
-                  return '{title|' + line + '}'
-                })
-                .join('\n') +
-              '\n{sub|' +
-              cut(clean(sub), subSize, 0.6) +
-              '}',
-            rich: {
-              sub: {
-                width: inner,
-                align: 'left',
-                overflow: 'truncate',
-                ellipsis: '…',
-                fontSize: subSize,
-                lineHeight: 15,
-                color: isCurrent ? pal.primary : pal.muted,
-                fontWeight: 400,
-              },
-              title: {
-                width: inner,
-                align: 'left',
-                overflow: 'truncate',
-                ellipsis: '…',
-                fontSize: titleSize,
-                lineHeight: 18,
-                color: isCurrent ? pal.primary : pal.text,
-                fontWeight: isCurrent ? 600 : 500,
-              },
-            },
-          },
-          itemStyle: {
-            color: fill,
-            borderColor: border,
-            borderWidth: width,
-            borderType: type,
-            opacity: opacity,
-            shadowBlur: isSelected ? 8 : 0,
-            shadowColor: pal.primary,
-          },
-        }
-      })
-      var links = []
-      var strokes = []
-      var half = h / 2 / geo.rowH
-      Object.keys(graph.steps).forEach(function (slug) {
-        graph.steps[slug].next.forEach(function (t) {
-          if (!geo.pos[t]) return
-          var f = edgeFacts(state, current, slug, t)
-          var color = pal.border
-          if (f.status === 'done') color = pal.success
-          else if (f.status === 'failed') color = pal.danger
-          else if (f.status === 'waiting') color = pal.warning
-          else if (f.status === 'active') color = pal.primary
-          if (f.taken) color = f.projected ? pal.warning : pal.success
-          var dashed = f.off || f.projected || f.status === 'waiting' || f.status === 'pending'
-          var stroke = {
-            color: color,
-            width: f.taken ? 2 : 1,
-            type: dashed ? 'dashed' : 'solid',
-            opacity: f.off ? 0.5 : 1,
-          }
-          // The visible line runs from the foot of one box to the head of the next.
-          // ECharts trims a graph edge by the node's average half-size, which swallows it
-          // when the boxes are wider than the rows are apart; so the graph's own links
-          // carry the data and the labels, and an overlay series draws the strokes.
-          strokes.push({
-            coords: [
-              [geo.pos[slug].x, geo.pos[slug].y + half],
-              [geo.pos[t].x, geo.pos[t].y - half],
-            ],
-            lineStyle: stroke,
-          })
-          links.push({
-            source: slug,
-            target: t,
-            lineStyle: { opacity: 0, curveness: 0 },
-            label: f.token
-              ? {
-                  show: true,
-                  formatter: f.token.length > 24 ? f.token.substring(0, 22) + '…' : f.token,
-                  color: f.taken ? pal.success : pal.muted,
-                  fontSize: 11,
-                  fontWeight: 500,
-                  backgroundColor: pal.surface,
-                  padding: [1, 4],
-                  position: 'middle',
-                }
-              : { show: false },
-          })
-        })
-      })
-      var at = function (slug) {
-        return [geo.pos[slug].x, geo.pos[slug].y]
-      }
-      var series = [
-        {
-          type: 'lines',
-          coordinateSystem: 'cartesian2d',
-          silent: true,
-          z: 2,
-          symbol: ['none', 'arrow'],
-          symbolSize: 8,
-          data: strokes,
-        },
-        {
-          type: 'graph',
-          coordinateSystem: 'cartesian2d',
-          layout: 'none',
-          roam: false,
-          z: 3,
-          cursor: 'pointer',
-          data: data,
-          links: links,
-          emphasis: { focus: 'none', scale: false },
-        },
-      ]
-      if (pulse && current && geo.pos[current]) {
-        series.push({
-          type: 'effectScatter',
-          coordinateSystem: 'cartesian2d',
-          silent: true,
-          z: 1,
-          symbol: 'rect',
-          symbolSize: [w, h],
-          showEffectOn: 'render',
-          rippleEffect: { period: 3, scale: 1.2, brushType: 'stroke', color: pal.primary },
-          itemStyle: { color: 'rgba(0,0,0,0)', borderColor: pal.primary, borderWidth: 0 },
-          data: [{ id: current, value: at(current) }],
-        })
-      }
-      if (focusSlug && geo.pos[focusSlug]) {
-        series.push({
-          type: 'scatter',
-          coordinateSystem: 'cartesian2d',
-          silent: true,
-          z: 4,
-          symbol: 'rect',
-          symbolSize: [w + 12, h + 12],
-          itemStyle: { color: 'rgba(0,0,0,0)', borderColor: pal.text, borderWidth: 2 },
-          data: [{ id: focusSlug, value: at(focusSlug) }],
-        })
-      }
-      // The run's cursor, the way Git draws HEAD: a ref on the step it points at, not a colour
-      // the reader has to decode. The pulse stays; this is the label that says which one it is.
-      if (current && geo.pos[current]) {
-        series.push({
-          type: 'scatter',
-          coordinateSystem: 'cartesian2d',
-          silent: true,
-          z: 5,
-          symbol: 'roundRect',
-          symbolSize: [38, 13],
-          symbolOffset: [0, -(h / 2 + 7)],
-          itemStyle: { color: pal.primary, borderColor: pal.primary, borderWidth: 0 },
-          label: {
-            show: true,
-            formatter: 'HEAD',
-            position: 'inside',
-            color: pal.surface,
-            fontSize: 8,
-            fontWeight: 700,
-          },
-          data: [{ id: 'head', value: at(current) }],
-        })
-      }
-      return {
-        animation: false,
-        backgroundColor: pal.surface,
-        grid: { left: 0, right: 0, top: 0, bottom: 0 },
-        xAxis: { type: 'value', min: 0, max: 1, show: false },
-        yAxis: { type: 'value', min: -0.5, max: geo.rows - 0.5, inverse: true, show: false },
-        tooltip: {
-          trigger: 'item',
-          confine: true,
-          formatter: function (p) {
-            return p && p.data && p.data.tooltipText ? p.data.tooltipText : ''
-          },
-        },
-        series: series,
-      }
-    }
-
     function reducedMotion() {
       return !!(host.matchMedia && host.matchMedia('(prefers-reduced-motion: reduce)').matches)
     }
 
-    /** One rule for both renderers: the current step pulses, whatever its status, unless motion is reduced. */
+    /** The current step pulses, whatever its status, unless motion is reduced. */
     function pulseOf(current) {
       return reducedMotion() || !current ? 'off' : 'on'
     }
 
     /**
-     * Draws the flow through the console's shared chart API (`renderChart`). Returns false
-     * when there is none (no ECharts in this page), so the caller draws the native svg.
-     */
-    function drawChartGraph(view, lay, current) {
-      var rt = runtime
-      if (!rt || typeof rt.renderChart !== 'function') return false
-      var graph = active.graph
-      var wrap = make('div', 'dag-graph')
-      wrap.setAttribute('data-proc-graph', '')
-      wrap.setAttribute('tabindex', '0')
-      wrap.setAttribute('role', 'group')
-      wrap.setAttribute('aria-label', graphSummary(viewState(), current))
-      var chartHost = make('div', 'dag-chart')
-      chartHost.setAttribute('aria-hidden', 'true')
-      var live = make('div', 'dag-live')
-      live.setAttribute('aria-live', 'polite')
-      live.setAttribute('aria-atomic', 'true')
-      wrap.appendChild(chartHost)
-      wrap.appendChild(live)
-      view.appendChild(wrap)
-
-      var reduced = reducedMotion()
-      wrap.setAttribute('data-pulse', pulseOf(current))
-      var pal = chartPalette(view)
-      var widthOf = function () {
-        return chartHost.clientWidth || view.clientWidth || 320
-      }
-      var geo = flowGeometry(lay, widthOf(), active.graph.steps)
-      var hasFocus = false
-      var firstStep = function () {
-        return selectedStep || current || graph.start || Object.keys(graph.steps)[0]
-      }
-      var focusSlug = function () {
-        return graph.steps[graphFocusSlug] ? graphFocusSlug : firstStep()
-      }
-      var option = function () {
-        return flowOption(lay, current, geo, pal, hasFocus ? focusSlug() : null, !reduced)
-      }
-      chartHost.style.height = geo.height + 'px'
-      var chart = rt.renderChart(chartHost, option())
-      if (!chart) {
-        view.removeChild(wrap)
-        return false
-      }
-      var g = { chart: chart, host: chartHost, observer: null, disposed: false }
-      graphView = g
-      var redraw = function () {
-        if (g.disposed || (chart.isDisposed && chart.isDisposed())) return
-        chart.setOption(option(), true)
-      }
-      if (typeof chart.on === 'function') {
-        chart.on('click', function (params) {
-          if (params && params.dataType === 'node' && params.data && params.data.id) {
-            graphFocusSlug = params.data.id
-            selectStep(params.data.id)
-          }
-        })
-      }
-
-      // The focus ring is painted inside the chart, so the browser cannot scroll it into view:
-      // keep the focused step's row inside the flow box (`.exec-dag-view` scrolls at 580 px).
-      var reveal = function (slug) {
-        var p = geo.pos[slug]
-        if (!p || !view.getBoundingClientRect || !chartHost.getBoundingClientRect) return
-        var top =
-          chartHost.getBoundingClientRect().top -
-          view.getBoundingClientRect().top +
-          view.scrollTop +
-          p.y * geo.rowH
-        var bottom = top + geo.rowH
-        if (top < view.scrollTop) view.scrollTop = top
-        else if (bottom > view.scrollTop + view.clientHeight)
-          view.scrollTop = bottom - view.clientHeight
-      }
-      var moveTo = function (slug) {
-        if (!slug || !graph.steps[slug]) return
-        graphFocusSlug = slug
-        hasFocus = true
-        redraw()
-        reveal(slug)
-        live.textContent = announceStep(slug)
-      }
-      wrap.addEventListener('focus', function () {
-        hasFocus = true
-        redraw()
-        reveal(focusSlug())
-        live.textContent = announceStep(focusSlug())
-      })
-      wrap.addEventListener('blur', function () {
-        hasFocus = false
-        redraw()
-      })
-      wrap.addEventListener('keydown', function (ev) {
-        var k = ev.key
-        var slug = focusSlug()
-        var target = null
-        if (k === 'ArrowDown') {
-          target = graph.steps[slug].next.filter(function (t) {
-            return !!graph.steps[t]
-          })[0]
-        } else if (k === 'ArrowUp') {
-          target = Object.keys(graph.steps).filter(function (s) {
-            return graph.steps[s].next.indexOf(slug) !== -1
-          })[0]
-        } else if (k === 'ArrowRight' || k === 'ArrowLeft') {
-          var row =
-            lay.rows.filter(function (r) {
-              return r.indexOf(slug) !== -1
-            })[0] || []
-          target = row[row.indexOf(slug) + (k === 'ArrowRight' ? 1 : -1)]
-        } else if (k === 'Enter' || k === ' ' || k === 'Spacebar') {
-          if (ev.preventDefault) ev.preventDefault()
-          graphFocusSlug = slug
-          refocusGraph = true
-          selectStep(slug)
-          return
-        } else {
-          return
-        }
-        if (ev.preventDefault) ev.preventDefault()
-        moveTo(target)
-      })
-
-      // The host is not as wide as it will be when this runs (a hidden tab, a layout still
-      // settling): lay the nodes out again for the width it ends up with.
-      var RO =
-        host.ResizeObserver || (typeof ResizeObserver !== 'undefined' ? ResizeObserver : null)
-      if (RO) {
-        var lastWidth = Math.round(widthOf())
-        g.observer = new RO(function () {
-          var now = Math.round(widthOf())
-          if (g.disposed || !now || now === lastWidth) return
-          lastWidth = now
-          geo = flowGeometry(lay, now, active.graph.steps)
-          chartHost.style.height = geo.height + 'px'
-          redraw()
-          if (chart.resize) chart.resize({ width: 'auto', height: 'auto' })
-        })
-        g.observer.observe(chartHost)
-      }
-      if (refocusGraph) {
-        refocusGraph = false
-        if (wrap.focus) wrap.focus()
-      }
-      return true
-    }
-
-    /** The hand-drawn svg: what draws the flow when the page has no ECharts. */
-    /**
-     * The graph without a chart runtime: the same walk as a list of buttons. It used to be a
-     * hand-drawn svg, which meant a second layout engine, a second truncation rule and a second
-     * place for the node contract to drift. The list carries the same contract the svg did --
+     * The flow graph: the walk as a list of buttons, so a step reads whole and every node is a
+     * real element the DOM and the CSS can address. It keeps the node contract the svg had --
      * `.dag-node`, data-step, data-status, data-layer, current/selected, role=button,
-     * Enter/Space -- so the view behaves the same either way, and the step name is never cut.
+     * Enter/Space -- so nothing downstream can tell them apart, and the step name is never cut.
+     *
+     * The arrow keys move a focus ring over the graph without selecting anything, and Ctrl+Enter
+     * or Space opens the step under it: walking the flow must not be a navigation. The focused
+     * node is published as `data-focused` on the group, which is what the keyboard tests read.
      */
     function buildNativeGraph(lay, current) {
       var graph = active.graph
@@ -2100,7 +1580,21 @@
       box.setAttribute('data-proc-graph', '')
       box.setAttribute('data-pulse', pulseOf(current))
       box.setAttribute('role', 'group')
+      box.setAttribute('tabindex', '0')
       box.setAttribute('aria-label', graphSummary(state, current))
+      var live = document.createElement('div')
+      live.setAttribute('class', 'dag-live')
+      live.setAttribute('aria-live', 'polite')
+      live.setAttribute('aria-atomic', 'true')
+      var firstStep = current || graph.start || Object.keys(graph.steps)[0]
+      var setFocus = function (slug) {
+        if (!slug || !graph.steps[slug]) return
+        graphFocusSlug = slug
+        box.setAttribute('data-focused', slug)
+        nodes[slug].setAttribute('tabindex', '0')
+        live.textContent = announceStep(slug)
+      }
+      var nodes = {}
       lay.rows.forEach(function (row, layer) {
         var rowEl = document.createElement('div')
         rowEl.setAttribute('class', 'dag-layer')
@@ -2122,6 +1616,7 @@
           node.setAttribute('data-status', status)
           node.setAttribute('data-layer', String(layer))
           node.setAttribute('aria-label', announceStep(slug))
+          nodes[slug] = node
           node.addEventListener('click', function () {
             selectStep(slug)
           })
@@ -2154,6 +1649,39 @@
         })
         box.appendChild(rowEl)
       })
+      box.appendChild(live)
+      box.addEventListener('focus', function () {
+        setFocus(graphFocusSlug && graph.steps[graphFocusSlug] ? graphFocusSlug : firstStep)
+      })
+      box.addEventListener('keydown', function (ev) {
+        var k = ev.key
+        var slug = graphFocusSlug || firstStep
+        var target = null
+        if (k === 'ArrowDown') {
+          target = (graph.steps[slug].next || []).filter(function (t) {
+            return !!graph.steps[t]
+          })[0]
+        } else if (k === 'ArrowUp') {
+          target = Object.keys(graph.steps).filter(function (s) {
+            return (graph.steps[s].next || []).indexOf(slug) !== -1
+          })[0]
+        } else if (k === 'ArrowRight' || k === 'ArrowLeft') {
+          var row =
+            lay.rows.filter(function (r) {
+              return r.indexOf(slug) !== -1
+            })[0] || []
+          target = row[row.indexOf(slug) + (k === 'ArrowRight' ? 1 : -1)]
+        } else {
+          return
+        }
+        if (ev.preventDefault) ev.preventDefault()
+        setFocus(target)
+      })
+      if (refocusGraph) {
+        refocusGraph = false
+        var back = graphFocusSlug && nodes[graphFocusSlug] ? nodes[graphFocusSlug] : null
+        if (back && back.focus) back.focus()
+      }
       return box
     }
 
@@ -2178,7 +1706,6 @@
     }
 
     function renderGraph(hostEl) {
-      disposeGraph()
       var graph = active.graph
       var state = viewState()
       var lay = layersOf(graph)
@@ -2213,14 +1740,9 @@
           : 'The selected node is the one that opens below. It stays visible on every tab.',
       )
       col.appendChild(hint)
-      // Attached before the chart is drawn, so the chart measures the width it really has.
       hostEl.appendChild(col)
-      if (!drawChartGraph(view, lay, current)) {
-        view.className += ' exec-dag-view-native'
-        view.appendChild(buildNativeGraph(lay, current))
-      } else {
-        col.insertBefore(flowLegend(), hint)
-      }
+      view.appendChild(buildNativeGraph(lay, current))
+      col.insertBefore(flowLegend(), hint)
     }
 
     // ---- Step card ----
@@ -4278,7 +3800,6 @@
       var focusedNow = document.activeElement
       if (focusedNow && focusedNow.hasAttribute && focusedNow.hasAttribute('data-proc-graph'))
         refocusGraph = true
-      disposeGraph()
       renderResponseBar()
       renderInbox()
       renderTabs()
@@ -4353,7 +3874,6 @@
       matrices: matrices.length,
       unmount: function () {
         if (typeof unsubscribe === 'function') unsubscribe()
-        disposeGraph()
         container.innerHTML = ''
       },
     }
