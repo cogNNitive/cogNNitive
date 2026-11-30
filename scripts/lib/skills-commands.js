@@ -640,6 +640,24 @@ function installEmbeddedSkills(pkgDir, skillsDir, template, state) {
 }
 
 /**
+ * The short pin a resolved channel entry is reported by, for a summary line.
+ *
+ * A commit-pinned entry names its commit; a digest-pinned one has no commit at all, so it names
+ * the digest it was verified against. Assuming `commit` here is what threw `reading 'slice'`
+ * on every digest-pinned hit (issue #1119).
+ *
+ * @param {{ commit?: string, digest?: string }} entry
+ * @returns {string}
+ */
+function pinPrefix(entry) {
+  const commit = typeof entry.commit === 'string' ? entry.commit : ''
+  if (commit !== '') return commit.slice(0, 7)
+  // `sha256:<hex>` — the hex is what identifies the bytes; the algorithm adds nothing to a label.
+  const digest = typeof entry.digest === 'string' ? entry.digest.replace(/^sha256:/i, '') : ''
+  return digest === '' ? 'unknown' : digest.slice(0, 7)
+}
+
+/**
  * Installs or updates a template from GitHub at specified commit.
  * @param {object} template
  * @param {string} blueprintsDir
@@ -1753,8 +1771,10 @@ async function cmdInstallBlueprint(args) {
     catalogError = err
   }
 
-  /** @type {{ template: object, header: string[] }} */
+  /** @type {{ template: object, header: string[], channel?: object, distribution_url?: string }} */
   let plan
+  // Set only on the channel path; a digest-pinned hit is installed from the archive, not a tree.
+  let digestPinned = false
   if (entry) {
     if (!entry.release_tag) {
       // A channel may carry what the catalog still marks unreleased. Refuse before
@@ -1841,11 +1861,22 @@ async function cmdInstallBlueprint(args) {
     // The failure branch above establishes the invariant; the resolver returns nulls
     // instead of a discriminated union so `checkJs` can narrow it here in one place.
     const hit =
-      /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit: string } }} */ (
+      /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string } }} */ (
         resolved
       )
-    const parts = distributionUrlParts(hit.distribution_url)
-    if (!parts) {
+
+    // A channels entry is `{ name, distribution_url }` — already a library (blueprint-package
+    // T5). What it publishes pins either a commit or the bytes, and the two are installed by
+    // different code: a commit is read out of GitHub's commit tree below, while a digest is an
+    // archive beside the channel. The archive half is `installBlueprintFromUrl`'s job, not a
+    // second copy of it: that path already fetches `<base>/versions.json`, hashes the archive
+    // against `digest`, and hands the verified bytes to `installBlueprintFromFile`. Restating
+    // it here would be a second source of truth for "are these the bytes that were published".
+    // The consent gate below still runs first, because both halves install the same way.
+    digestPinned = !hit.entry.commit && Boolean(hit.entry.digest)
+
+    const parts = digestPinned ? null : distributionUrlParts(hit.distribution_url)
+    if (!digestPinned && !parts) {
       throw new Error(
         `blueprint '${name}' resolved in channel '${hit.channel.name}' but ` +
           `${hit.distribution_url} cannot address a commit's tree`,
@@ -1854,16 +1885,21 @@ async function cmdInstallBlueprint(args) {
     plan = {
       template: {
         name,
-        repo: parts.repo,
-        path: `${parts.blueprintPath}/spec_NN.md`,
+        repo: parts ? parts.repo : null,
+        path: parts ? `${parts.blueprintPath}/spec_NN.md` : null,
         version: hit.entry.version,
         tag: hit.entry.tag,
         ref: hit.entry.commit,
         commit: hit.entry.commit,
       },
+      // A digest-pinned unit is installed by fetching the channel's own package address, so the
+      // hit's channel and URL travel with the plan instead of being restated later.
+      channel: hit.channel,
+      distribution_url: hit.distribution_url,
       header: [
         'Optional channel blueprint (on demand):',
-        `  - ${name} (${hit.entry.version}) from ${parts.repo} @ ${hit.entry.commit.slice(0, 7)}`,
+        // A commit-pinned hit reports its commit; a digest-pinned one has no commit to print.
+        `  - ${name} (${hit.entry.version}) from ${parts ? parts.repo : hit.channel.name} @ ${pinPrefix(hit.entry)}`,
         `  channel: ${hit.channel.name} · ${hit.channel.distribution_url}`,
       ],
     }
@@ -1892,6 +1928,25 @@ async function cmdInstallBlueprint(args) {
     args.yes,
   )
   if (!proceed) return
+
+  // A digest-pinned channel hit has no commit tree to read: `installBlueprintFromUrl` fetches and
+  // verifies the archive the channel publishes, and records provenance the same way `install
+  // --blueprint-url` does. The channel base *is* the package address, so nothing is restated.
+  if (digestPinned) {
+    const installed = await installBlueprintFromUrl({
+      url: plan.distribution_url,
+      blueprintsDir,
+    })
+    if (installed.ok !== true) {
+      throw new Error(installed.code + ': ' + installed.detail)
+    }
+    console.log(
+      `installed blueprint ${installed.name} (${installed.version}) from channel ` +
+        `'${plan.channel.name}' (${installed.files} file(s) verified)`,
+    )
+    console.log('  status: installed from channel, digest verified')
+    return
+  }
 
   const state = loadState(args.stateFile)
   let projected = []
@@ -2798,6 +2853,7 @@ module.exports = {
   cmdInstallBlueprint,
   cmdInstallBlueprintFile,
   cmdInstallBlueprintUrl,
+  pinPrefix,
   loadBlueprintCatalog,
   findCatalogEntry,
   untrackedInstalledBlueprints,

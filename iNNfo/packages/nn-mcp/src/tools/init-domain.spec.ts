@@ -115,6 +115,33 @@ describe('init_domain', () => {
     expect((await initDomain(domainDir, 'ACME', 'acme-ws')).workspace_id).toBe('acme-ws')
   })
 
+  it.each(['desktop.ini', 'Thumbs.db', '.DS_Store', 'DESKTOP.INI'])(
+    'scaffolds over a directory holding only the OS shell file %s',
+    async (shellFile) => {
+      await mkdir(domainDir, { recursive: true })
+      await writeFile(join(domainDir, shellFile), '[.ShellClassInfo]\r\n', 'utf-8')
+
+      const result = await initDomain(domainDir, 'ACME')
+
+      expect(result.success).toBe(true)
+      // The shell file is left alone; the scaffold lands beside it.
+      expect(await readdir(domainDir)).toContain(shellFile)
+      expect((await stat(join(domainDir, 'kNNowledge'))).isDirectory()).toBe(true)
+    },
+  )
+
+  it('still refuses a directory holding a shell file plus real content', async () => {
+    await mkdir(domainDir, { recursive: true })
+    await writeFile(join(domainDir, 'desktop.ini'), '[.ShellClassInfo]\r\n', 'utf-8')
+    await writeFile(join(domainDir, 'notes.txt'), 'keep me', 'utf-8')
+
+    const result = await initDomain(domainDir, 'ACME')
+
+    expect(result.success).toBe(false)
+    expect(result.errors?.[0].code).toBe('DOMAIN_DIR_NOT_EMPTY')
+    expect(await readdir(domainDir)).not.toContain('kNNowledge')
+  })
+
   it('rejects a missing name and an unsafe workspace_id', async () => {
     expect((await initDomain(domainDir, '  ')).success).toBe(false)
     expect((await initDomain(domainDir, 'ACME', '../evil')).errors?.[0].code).toBe(

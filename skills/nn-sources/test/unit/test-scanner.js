@@ -101,6 +101,16 @@ async function run() {
     assertEqual(detected['.md'], 1, 'detectFormats finds .md')
     assertEqual(detected['.png'], undefined, 'detectFormats ignores .png')
 
+    // Backup folders are a second copy of the same view, so a scan must not count them
+    // twice; OS shell files are not content at all.
+    const noiseDir = path.join(TEST_TEMP, 'noise')
+    write(path.join(noiseDir, 'view.md'), '# View')
+    write(path.join(noiseDir, '_sync-backup-view', 'view.md'), '# View')
+    write(path.join(noiseDir, '_quarantine-view', 'view.md'), '# View')
+    write(path.join(noiseDir, 'desktop.ini'), '[.ShellClassInfo]')
+    const noisy = scanner.detectFormats(noiseDir)
+    assertEqual(noisy['.md'], 1, 'detectFormats counts a view once, not its backup copies')
+
     const formats = scanner.getSupportedFormats()
     assertTrue(
       formats.includes('txt') && formats.includes('docx'),

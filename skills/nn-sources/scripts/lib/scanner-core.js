@@ -6,6 +6,8 @@ const {
   rawPathOfSidecar,
   sidecarPathOf,
   parseSidecarFrontmatter,
+  isOsShellFile,
+  isBackupDir,
 } = require('./nn-core.generated.cjs')
 
 // Supported extensions by category
@@ -48,14 +50,20 @@ function computeFileHash(filePath) {
 
 /**
  * True for names the walkers never descend into or list: dotfiles, Office lock
- * files, `desktop.ini`, and `staging` (scratch space).
+ * files, `desktop.ini`, `staging` (scratch space), and the backup folders
+ * `_sync-backup-*` / `_quarantine-*` — a backup copy of a view must not
+ * duplicate it in a scan.
  * @param {string} name
  * @returns {boolean}
  */
 function isSkippedEntry(name) {
   const lower = name.toLowerCase()
   return (
-    name.startsWith('.') || name.startsWith('~$') || lower === 'desktop.ini' || lower === 'staging'
+    name.startsWith('.') ||
+    name.startsWith('~$') ||
+    isOsShellFile(lower) ||
+    lower === 'staging' ||
+    isBackupDir(lower)
   )
 }
 
