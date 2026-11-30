@@ -17,7 +17,7 @@ Branch: `session/document-sop-runner`. Uses the shared ECharts chart API; no rem
 - [x] T4b / Follow the next recorded step after selecting the active node; keep manual inspection of a different node. RED transcribe stayed open; GREEN 20 tests passed.
 - [x] T5 / coNNtent usage: preserve guidance and expose individually runnable procedures; fix slot metadata. Resolved 2026-11-30, see L5. The row was stale: L4 had already recorded the resolution on 2026-11-25.
 - [ ] T6 / Audit follow-up: add consequential outcome branches and selective output verification to audited procedures; test via public API. No global rewrite. BLOCKED on a contract conflict, not on effort; see L6 and L8.
-- [ ] T7 / Separate manifest correction: procedures blueprint override V_0-3-2 -> V_0-6-1, verify generator/distribution metadata.
+- [x] T7 / Separate manifest correction: procedures blueprint override V_0-3-2 -> V_0-6-1, verify generator/distribution metadata. Verified done on main by 2c7df4c79 and recorded in the Log; the row was stale.
 - [x] Prior / structural audit of 32 documents, per-procedure recommendations; actual Document SOP Runner pilot; guided typed start form; definition and run presentation, interactive simulations.
 
 ## Log
