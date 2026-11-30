@@ -14,7 +14,7 @@ The merged outcome of each change lives in `openspec/specs/` (the source of trut
 Changes archived after this snapshot keep their folder here until the next prune
 (policy: prune archived changes older than 30 days and append them to this table).
 
-187 changes.
+193 changes.
 
 | Change | Title | Delta specs |
 |---|---|---|
@@ -205,3 +205,9 @@ Changes archived after this snapshot keep their folder here until the next prune
 | `migrate-release-manifest` | Migrate Release Manifest to Monorepo | `monorepo-release-manifest` |
 | `migrate-spec-hosting-to-monorepo` | Migrate Canonical Spec Hosting to the Monorepo | `canonical-spec-hosting`, `submodel-conformance-validation` |
 | `reorder-workspace-template-concepts` | Reorder Workspace Template Concepts | `workspace-template-spec` |
+| `2026-11-30-archive-lifecycle` | Archive Lifecycle: the console separates closed runs behind a filter | `archive-lifecycle` |
+| `2026-11-30-core-compat-removal` | Remove the nn-core backwards-compatibility exports | `nn-core-api` |
+| `2026-11-30-mcp-single-param-names` | One name per nn-mcp tool parameter | `nn-mcp-tools` |
+| `2026-11-30-procedure-document-structure` | A run addresses a procedure document | `procedure-runner`, `procedures-blueprint` |
+| `2026-11-30-procedures-prose` | Every Procedure header declares its short_name | `procedures-blueprint` |
+| `2026-11-30-site-blueprint` | The site blueprint packages the UI skill | `skill-catalog` |
