@@ -56,6 +56,9 @@ beforeEach(async () => {
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
   await rm(root, { recursive: true, force: true })
   for (const dir of [knowledgeDir, specsDir]) await mkdir(dir, { recursive: true })
+  // The dispatcher refuses a mutating tool at a root that is not a domaiNN; this
+  // fixture is the domaiNN the direct-engine tests already assume it to be.
+  await writeFile(join(root, 'domaiNN_NN.md'), '---\ntitle: "test domaiNN"\n---\n', 'utf-8')
   await writeFile(
     join(specsDir, 'iNNfo_V_0-3-0_NN.md'),
     '---\nspec_version: "V_0-3-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNition_V_0-1-0"\n  url: "specs/defiNNition_V_0-1-0_NN.md"\n---\n',
