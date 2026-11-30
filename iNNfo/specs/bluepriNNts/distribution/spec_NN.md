@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-2-1"
+blueprint_version: "V_0-2-2"
 title: "Distribution App"
 relationship_types:
   hierarchy:
@@ -110,6 +110,22 @@ The package is a directory whose root is `spec_NN.md`, `blueprint.json`, `README
 - `public` holds the copy a reader sees: `tagline`, `problem`, `value`, `install`, `usage`. The `README.md` and any landing page are renders of it.
 - `origin` records the `domain`, `blueprint_version`, `domain_commit` and `extracted_at` the package came from. It is private: renderers project it away and `--strip-origin` removes it for hand-off.
 - `distribution_url` appears only when the package is published; a package built offline has none.
+
+## Published tree
+
+A published package is a directory, not a page. Its structure is already the one this blueprint defines, so a publisher who is compliant has nothing left to say, and an agent needs no instruction document from them: it needs to know where the package is and let the installer resolve the rest.
+
+| File | Purpose |
+|---|---|
+| `versions.json` | The only machine file: what versions exist, which archive carries each, and the pin. |
+| `<name>_<version>.zip` | One archive per listed version, with the structure above. |
+| `index.html` | Optional human page. It is a render of the manifest, never a second contract. |
+
+`versions.json` is `{ "versions": [ { "version", "file", "digest" } ] }`, oldest first, because the installer takes the last entry. `digest` is `sha256:<hex>` over the archive's own bytes.
+
+`digest` replaces the 40-character git commit a repository-published blueprint pins: a publisher on a static host has no commit to name, so the pin is the content itself. A version that declares no digest cannot be curated, and the builder refuses to publish one.
+
+There is no `/use` document and no required `llms.txt`. A predictable tree plus one machine file is the whole contract.
 
 ## Template
 

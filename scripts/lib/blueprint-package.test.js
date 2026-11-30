@@ -11,6 +11,7 @@ const {
   createZip,
   describeCoverageProblem,
   hashPackage,
+  renderPublishedTree,
   renderReadme,
   sha256,
   writePackageArtifacts,
@@ -98,6 +99,83 @@ describe('renderReadme', () => {
     const readme = renderReadme(published)
     assert.equal(readme.includes('acme-consulting'), false)
     assert.equal(readme.includes('f'.repeat(40)), false)
+  })
+})
+
+describe('renderPublishedTree', () => {
+  /**
+   * The published tree is predictable: `<base>/versions.json` plus the archives beside it. There
+   * is no per-publisher instruction document — a compliant package already declares everything
+   * an agent needs, and `versions.json` is the one machine file that says what is here.
+   *
+   * `digest` replaces the 40-hex `commit`: a publisher on a static host pins by content, so a
+   * package is curable only when it declares the sha256 of the bytes it ships.
+   */
+
+  test('emits one entry per version with the file name and a real sha256 digest', () => {
+    const tree = renderPublishedTree({
+      name: 'northwind',
+      versions: [
+        { version: 'V_0-3-0', digest: 'a'.repeat(64) },
+        { version: 'V_0-2-0', digest: 'b'.repeat(64) },
+      ],
+    })
+    assert.deepEqual(JSON.parse(tree.files['versions.json']), {
+      versions: [
+        { version: 'V_0-2-0', file: 'northwind_V_0-2-0.zip', digest: `sha256:${'b'.repeat(64)}` },
+        { version: 'V_0-3-0', file: 'northwind_V_0-3-0.zip', digest: `sha256:${'a'.repeat(64)}` },
+      ],
+    })
+  })
+
+  test('names the archive the packager actually writes', () => {
+    const tree = renderPublishedTree({
+      name: 'northwind',
+      versions: [{ version: 'V_0-3-0', digest: 'a'.repeat(64) }],
+    })
+    // The same shape zipPackage builds: <name>_<version>.zip
+    assert.equal(JSON.parse(tree.files['versions.json']).versions[0].file, 'northwind_V_0-3-0.zip')
+  })
+
+  test('lists oldest first, because the installer takes the last entry', () => {
+    // The install path (`install --blueprint-url`) resolves `<base>/versions.json` and takes the
+    // LAST entry, so the newest version has to be last. Ordering is a contract, not a style.
+    const tree = renderPublishedTree({
+      name: 'demo',
+      versions: [
+        { version: 'V_0-10-0', digest: 'c'.repeat(64) },
+        { version: 'V_0-2-0', digest: 'b'.repeat(64) },
+        { version: 'V_0-9-0', digest: 'd'.repeat(64) },
+      ],
+    })
+    assert.deepEqual(
+      JSON.parse(tree.files['versions.json']).versions.map((v) => v.version),
+      ['V_0-2-0', 'V_0-9-0', 'V_0-10-0'],
+    )
+  })
+
+  test('a version with no digest cannot enter the tree', () => {
+    assert.throws(
+      () =>
+        renderPublishedTree({
+          name: 'demo',
+          versions: [{ version: 'V_0-1-0', digest: null }],
+        }),
+      /digest/,
+    )
+  })
+
+  test('a digest that is not a sha256 is refused rather than published', () => {
+    assert.throws(
+      () =>
+        renderPublishedTree({ name: 'demo', versions: [{ version: 'V_0-1-0', digest: 'abc' }] }),
+      /sha256/,
+    )
+  })
+
+  test('emits no per-publisher instruction document', () => {
+    const tree = renderPublishedTree({ name: 'demo', versions: [] })
+    assert.deepEqual(Object.keys(tree.files), ['versions.json'])
   })
 })
 

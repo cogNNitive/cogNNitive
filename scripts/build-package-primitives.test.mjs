@@ -1,7 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -129,6 +138,48 @@ test('refuses to build a package whose samples miss a declared select option', (
     assert.match(built.stderr, /option 'published' never appears/)
     assert.equal(existsSync(join(pkgDir, 'README.md')), false)
     assert.equal(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8').includes('contents'), false)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('--publish emits versions.json with the real digest of the archive it just built', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    const published = join(scratch, 'published')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+    const published_ = run([builder, pkgDir, '--publish', published])
+    assert.equal(published_.status, 0, published_.stderr)
+
+    // The tree is the archive and the one machine file that pins it; nothing else is generated.
+    const files = readdirSync(published)
+    assert.deepEqual(files.sort(), ['demo_V_0-1-0.zip', 'versions.json'])
+
+    const tree = JSON.parse(readFileSync(join(published, 'versions.json'), 'utf-8'))
+    assert.equal(tree.versions.length, 1)
+    assert.equal(tree.versions[0].version, 'V_0-1-0')
+    assert.equal(tree.versions[0].file, 'demo_V_0-1-0.zip')
+
+    // The digest is the sha256 of the archive bytes, not a restatement of anything.
+    const archive = readFileSync(join(published, 'demo_V_0-1-0.zip'))
+    const expected = createHash('sha256').update(archive).digest('hex')
+    assert.equal(tree.versions[0].digest, `sha256:${expected}`)
+    assert.equal(
+      readFileSync(join(pkgDir, 'README.md'), 'utf-8').includes('acme-consulting'),
+      false,
+    )
+
+    assert.equal(run([builder, pkgDir, '--publish', published, '--check']).status, 0)
+    writeFileSync(join(published, 'versions.json'), '{}\n')
+    const stale = run([builder, pkgDir, '--publish', published, '--check'])
+    assert.equal(stale.status, 1)
+    assert.match(stale.stderr, /versions\.json is stale/)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
