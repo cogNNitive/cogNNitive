@@ -199,6 +199,51 @@ describe('an exported payload keeps history and drops provenance (b12)', () => {
     )
   })
 
+  it('says the history is truncated, and points at the changes model, when it is', () => {
+    const { document, window } = boot(html)
+    const el = slot.elements.find((e) => e.slug === 'enterprise')
+    // The shape the payload carries once the cap fires: twelve kept, thirty recorded. The
+    // modal reads `historyTotal` at the top level (review.js kuModalTarget passes it there),
+    // not off `element`.
+    const truncated = {
+      title: el.name,
+      element: el,
+      elementId: el.id,
+      history: el.history,
+      historyTotal: 30,
+    }
+    const panel = window.nnUI
+      .EditModal(truncated, { doc: document })
+      .querySelector('[data-tab="history"]')
+    const sheets = panel.querySelectorAll('[data-nn-change-sheet]').length
+    const notice = [...panel.querySelectorAll('.nn-history-empty')]
+      .map((n) => n.textContent)
+      .find((t) => /Showing the last/.test(t))
+    // A cap without this line is the console claiming the element has fewer changes than it
+    // has (L7): the number of sheets alone cannot say whether it truncated.
+    assert.ok(notice, 'the truncated history carries a notice')
+    assert.match(notice, new RegExp(`last ${sheets} of 30`))
+    assert.match(notice, /full lineage is in the changes model/)
+  })
+
+  it('does not claim truncation when every hop is present', () => {
+    const { document, window } = boot(html)
+    const el = slot.elements.find((e) => e.slug === 'enterprise')
+    const panel = window.nnUI
+      .EditModal(
+        { title: el.name, element: el, elementId: el.id, history: el.history },
+        { doc: document },
+      )
+      .querySelector('[data-tab="history"]')
+    assert.equal(
+      [...panel.querySelectorAll('.nn-history-empty')].some((n) =>
+        /Showing the last/.test(n.textContent),
+      ),
+      false,
+      'an untruncated history says nothing about a cap',
+    )
+  })
+
   it('renders the per-field value history from the exported history', () => {
     const { document, window } = boot(html)
     const el = slot.elements.find((e) => e.slug === 'enterprise')
