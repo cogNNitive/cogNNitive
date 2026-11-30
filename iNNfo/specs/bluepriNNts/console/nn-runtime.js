@@ -3789,13 +3789,6 @@
     if (!host) return
     host.innerHTML = ''
     var conceptList = Array.isArray(concepts) ? concepts : []
-    function conceptMeta(name) {
-      for (var i = 0; i < conceptList.length; i++) {
-        var c = conceptList[i]
-        if ((typeof c === 'string' ? c : c.name) === name) return { meta: c, index: i }
-      }
-      return { meta: null, index: 0 }
-    }
     function headerBadge(entry, key, modelId) {
       var e = entry || {}
       var cMetaFull = conceptMetaOf(conceptList, e.concept)
@@ -10006,16 +9999,6 @@
 
   // Renders the pending changes as change sheets — one ElementCard per draft,
   // collapsed except the newest — and refreshes the modal's counts.
-  // The field citation widget reports the resolved entry (`{ entry, field, value }`);
-  // every change list only needs its address to open the source dialog.
-  function openCitePayload(doc, citeData) {
-    var entry = citeData && citeData.entry
-    var source = (entry && entry.path) || (citeData && citeData.value)
-    if (!source) return
-    if (entry && entry.anchor) source = source + '#' + entry.anchor
-    openSourceCitation(doc, source)
-  }
-
   function updateExportPreview(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal')
     if (!modal) return { ok: false }
