@@ -24,8 +24,10 @@ The probe returns:
 
 - **Preflight status** — Node.js version, `nn-mcp` availability, and domaiNN integrity. Exit
   code `1` signals non-blocking, actionable warnings that are shown without halting the session.
-- **Domain state counts** — pending raw files in `sources/import/`, active kNNowledge documents,
-  and available executable procedures (domain and blueprint scopes).
+- **Domain state counts** - pending raw files in `sources/import/`, compact kNNowledge documents in the
+  canonical `kNNowledge/` folder, and available executable procedures (domain and blueprint scopes).
+  A distributed-concept instance model is counted as a model, not here: it is one document per
+  instance in its own `placement::` folder (`series/{slug}/` and the like), never under `kNNowledge/`.
 
 Because the probe is deterministic, the menu can recommend the right stage instead of asking the
 user to guess.

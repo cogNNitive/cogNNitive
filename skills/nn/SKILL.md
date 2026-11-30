@@ -34,7 +34,7 @@ The probe deterministically returns:
 - **Preflight status**: Checks node version, MCP server availability, and workspace integrity. Exit code 1 indicates non-blocking actionable warnings (surfaced to user without halting the session).
 - **Domain state counts**:
   - `sources.pending_count`: unnormalized raw files in `sources/import/`
-  - `knowledge.count`: active kNNowledge documents in `kNNowledge/`
+  - `knowledge.count`: compact kNNowledge documents in the canonical `kNNowledge/` folder
   - `procedures.domain_count` & `procedures.blueprint_count`: available executable procedures
 
 ---

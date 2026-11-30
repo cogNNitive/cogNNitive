@@ -12,10 +12,18 @@ You can upgrade your domaiNN skills, MCP runtime, and bluepriNNts using your AI 
 
 ### Via AI Agent (Recommended)
 
-Paste the following command directly into your agent's chat (**OpenCode Desktop**, **Claude Code**, **Google Antigravity**, **Cursor**, **Codex**):
+Paste one of these into your agent's chat (**OpenCode Desktop**, **Claude Code**, **Google Antigravity**, **Cursor**, **Codex**):
 
 ```text
 /nn-update
+```
+
+`/nn-update` is the workspace reconciler (bluepriNNt lineage, unfrozen slugs, an old domain).
+To update the cogNNitive installation itself - skills, bluepriNNts, `nn-mcp` and console assets
+under `~/.agents/` - use the lifecycle skill:
+
+```text
+/nn-skills-lifecycle
 ```
 
 Or trigger an explicit update from the public CDN endpoint:
