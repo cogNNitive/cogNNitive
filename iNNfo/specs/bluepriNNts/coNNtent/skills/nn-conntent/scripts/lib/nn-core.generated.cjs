@@ -13182,77 +13182,79 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   const parsed = parseSpecName(reqName);
   const base = parsed.base;
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version;
-  const wsPackageBaseDir = await packageDirOf(rootDir, base);
-  const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base);
-  if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
-    const content = await readFile10(unversionedSpecFile, "utf-8").catch(() => "");
-    const fmVersion = versionFromFrontmatter(content);
-    const bpVersion = blueprintVersionFromFrontmatter(content);
-    return {
-      name: base,
-      version: bpVersion || fmVersion || targetVersion || "V_0-1-0",
-      packagePath: wsPackageBaseDir,
-      specFilePath: unversionedSpecFile,
-      isPackageDir: true,
-      tier: "workspace-package"
-    };
-  }
-  try {
-    const entries = await readdir5(wsPackageBaseDir, { withFileTypes: true });
-    const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
-    let matchDir = null;
-    let matchVer;
-    if (targetVersion) {
-      for (const d of verDirs) {
-        if (normalizeVersion(d.name) === targetVersion) {
-          matchDir = join21(wsPackageBaseDir, d.name);
-          matchVer = targetVersion;
-          break;
-        }
-      }
-    } else if (verDirs.length > 0) {
-      let bestVer = "";
-      for (const d of verDirs) {
-        const v = normalizeVersion(d.name);
-        if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
-          bestVer = v;
-          matchDir = join21(wsPackageBaseDir, d.name);
-          matchVer = v;
-        }
-      }
-    }
-    if (matchDir) {
-      const specFile = await findSpecInPackageDir(matchDir, base);
-      if (specFile) {
-        return {
-          name: base,
-          version: matchVer || "V_0-1-0",
-          packagePath: matchDir,
-          specFilePath: specFile,
-          isPackageDir: true,
-          tier: "workspace-package"
-        };
-      }
-    }
-  } catch (err) {
-    if (err?.code !== "ENOENT") {
-      console.warn(`[resolver] Failed to scan package tier dir: ${err}`);
-    }
-  }
-  const flatSearchDirs = [join21(rootDir, "specs")];
-  for (const dir of flatSearchDirs) {
-    const matchFile = await findLocalSpec(dir, reqName);
-    if (matchFile) {
-      const content = await readFile10(matchFile, "utf-8").catch(() => "");
-      const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
+  if (options?.workspace !== false) {
+    const wsPackageBaseDir = await packageDirOf(rootDir, base);
+    const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base);
+    if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
+      const content = await readFile10(unversionedSpecFile, "utf-8").catch(() => "");
+      const fmVersion = versionFromFrontmatter(content);
+      const bpVersion = blueprintVersionFromFrontmatter(content);
       return {
         name: base,
-        version: v,
-        packagePath: matchFile,
-        specFilePath: matchFile,
-        isPackageDir: false,
-        tier: "workspace-flat"
+        version: bpVersion || fmVersion || targetVersion || "V_0-1-0",
+        packagePath: wsPackageBaseDir,
+        specFilePath: unversionedSpecFile,
+        isPackageDir: true,
+        tier: "workspace-package"
       };
+    }
+    try {
+      const entries = await readdir5(wsPackageBaseDir, { withFileTypes: true });
+      const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
+      let matchDir = null;
+      let matchVer;
+      if (targetVersion) {
+        for (const d of verDirs) {
+          if (normalizeVersion(d.name) === targetVersion) {
+            matchDir = join21(wsPackageBaseDir, d.name);
+            matchVer = targetVersion;
+            break;
+          }
+        }
+      } else if (verDirs.length > 0) {
+        let bestVer = "";
+        for (const d of verDirs) {
+          const v = normalizeVersion(d.name);
+          if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
+            bestVer = v;
+            matchDir = join21(wsPackageBaseDir, d.name);
+            matchVer = v;
+          }
+        }
+      }
+      if (matchDir) {
+        const specFile = await findSpecInPackageDir(matchDir, base);
+        if (specFile) {
+          return {
+            name: base,
+            version: matchVer || "V_0-1-0",
+            packagePath: matchDir,
+            specFilePath: specFile,
+            isPackageDir: true,
+            tier: "workspace-package"
+          };
+        }
+      }
+    } catch (err) {
+      if (err?.code !== "ENOENT") {
+        console.warn(`[resolver] Failed to scan package tier dir: ${err}`);
+      }
+    }
+    const flatSearchDirs = [join21(rootDir, "specs")];
+    for (const dir of flatSearchDirs) {
+      const matchFile = await findLocalSpec(dir, reqName);
+      if (matchFile) {
+        const content = await readFile10(matchFile, "utf-8").catch(() => "");
+        const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
+        return {
+          name: base,
+          version: v,
+          packagePath: matchFile,
+          specFilePath: matchFile,
+          isPackageDir: false,
+          tier: "workspace-flat"
+        };
+      }
     }
   }
   const globalBaseDir = join21(globalDir, base);
