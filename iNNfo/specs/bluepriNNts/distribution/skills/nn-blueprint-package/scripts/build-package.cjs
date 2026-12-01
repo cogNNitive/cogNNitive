@@ -607,9 +607,11 @@ async function publishedArchiveBytes(dir, manifest, readme) {
       path: 'blueprint.json',
       data: Buffer.from(JSON.stringify(toPublicManifest(manifest), null, 2) + '\n', 'utf-8'),
     },
-    { path: 'README.md', data: Buffer.from(readme, 'utf-8') },
+    { path: README_PATH, data: Buffer.from(readme, 'utf-8') },
   ]
   for (const { path } of manifest.contents) {
+    // The README listed in contents[] is the render above, not whatever sits on disk.
+    if (path === README_PATH) continue
     entries.push({ path, data: await readFile(join(dir, path)) })
   }
   entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
@@ -655,22 +657,34 @@ function withVersion(listed, version, digest) {
   return [...listed.filter((entry) => entry.version !== version), { version, digest }]
 }
 
+const README_PATH = 'README.md'
+
 async function compute(dir, opts, archive) {
   const manifestPath = join(dir, 'blueprint.json')
   const raw = JSON.parse(await readFile(manifestPath, 'utf-8'))
   const manifest = manifestFor(raw, opts)
-  const contents = await hashPackage(dir, {
+  const authored = await hashPackage(dir, {
     exclude: [
       ...(opts.exclude ?? []),
       'blueprint.json',
-      'README.md',
+      README_PATH,
       ...(await archiveExcludes(dir, archive)),
     ],
   })
-  const next = { ...manifest, contents }
+  // README.md is listed so an installer installs it: it copies a README only when contents[]
+  // vouches for its bytes. The render reads the listed paths, never their hashes, so the README is
+  // rendered first and its own digest filled in after, with no fixed point to chase.
+  const paths = [...authored, { path: README_PATH, sha256: '' }].sort((a, b) =>
+    a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+  )
+  const readme = renderReadme(toPublicManifest({ ...manifest, contents: paths }))
+  const readmeDigest = sha256(Buffer.from(readme, 'utf-8'))
+  const contents = paths.map((entry) =>
+    entry.path === README_PATH ? { path: README_PATH, sha256: readmeDigest } : entry,
+  )
   return {
-    manifest: next,
-    readme: renderReadme(toPublicManifest(next)),
+    manifest: { ...manifest, contents },
+    readme,
     problems: await sampleProblems(dir),
   }
 }

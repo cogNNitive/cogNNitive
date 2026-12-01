@@ -64,7 +64,7 @@ test('generates a self-contained builder that packages a domaiNN on its own', ()
     assert.equal(manifest.origin.domain, 'acme-consulting_NN')
     assert.deepEqual(
       manifest.contents.map((c) => c.path),
-      ['procedures/a_procedures_NN.md', 'spec_NN.md'],
+      ['README.md', 'procedures/a_procedures_NN.md', 'spec_NN.md'],
     )
     const readme = readFileSync(join(pkgDir, 'README.md'), 'utf-8')
     assert.equal(readme.includes('acme-consulting'), false)
@@ -380,10 +380,10 @@ test('--publish never ships origin, while the package keeps it', () => {
     assert.equal('origin' in shipped, false)
     assert.equal(bytes.includes('acme-consulting'), false)
     assert.equal(bytes.includes('f'.repeat(40)), false)
-    // The archive ships exactly what its manifest lists, plus the two derived files.
+    // The archive ships exactly what its manifest lists, plus the manifest itself.
     assert.deepEqual(
       Object.keys(entries).sort(),
-      ['README.md', 'blueprint.json', ...shipped.contents.map((c) => c.path)].sort(),
+      ['blueprint.json', ...shipped.contents.map((c) => c.path)].sort(),
     )
     for (const { path, sha256 } of shipped.contents) {
       assert.equal(sha256Hex(entries[path]), sha256, path)
@@ -392,6 +392,43 @@ test('--publish never ships origin, while the package keeps it', () => {
     // The private record stays where it is: the package tree is the author's, not the public's.
     const local = JSON.parse(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8'))
     assert.equal(local.origin.domain, 'acme-consulting_NN')
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('contents[] lists README.md with the digest of the README bytes the archive ships', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    const published = join(scratch, 'published')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+
+    // An installer copies README.md only when contents[] vouches for it, so it must be listed.
+    const archive = join(scratch, 'demo.zip')
+    const built = run([builder, pkgDir, '--out', archive])
+    assert.equal(built.status, 0, built.stderr)
+    const local = JSON.parse(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8'))
+    const listed = local.contents.find((c) => c.path === 'README.md')
+    assert.ok(listed, 'README.md must be listed in contents[]')
+    assert.equal(listed.sha256, sha256Hex(readFileSync(join(pkgDir, 'README.md'))))
+    assert.equal(listed.sha256, sha256Hex(readStoredZip(readFileSync(archive))['README.md']))
+    // The README's own Contents section names itself, and a rebuild changes nothing.
+    assert.match(readFileSync(join(pkgDir, 'README.md'), 'utf-8'), /- `README\.md`/)
+    assert.equal(run([builder, pkgDir, '--check']).status, 0)
+
+    const result = run([builder, pkgDir, '--publish', published])
+    assert.equal(result.status, 0, result.stderr)
+    const entries = readStoredZip(readFileSync(join(published, 'demo_V_0-1-0.zip')))
+    const shipped = JSON.parse(entries['blueprint.json'].toString('utf-8'))
+    const shippedReadme = shipped.contents.find((c) => c.path === 'README.md')
+    assert.ok(shippedReadme, 'the published manifest must list README.md')
+    assert.equal(shippedReadme.sha256, sha256Hex(entries['README.md']))
+    assert.equal(run([builder, pkgDir, '--publish', published, '--check']).status, 0)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }

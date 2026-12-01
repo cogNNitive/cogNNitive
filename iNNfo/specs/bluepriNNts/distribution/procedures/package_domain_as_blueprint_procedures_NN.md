@@ -104,7 +104,7 @@ Run the builder from the embedded skill:
 node <skill-dir>/scripts/build-package.cjs <package-dir> [--strip-origin]
 ```
 
-It hashes every authored file into `contents`, renders `README.md` from `public`, keeps `origin` inside the manifest, and writes `<name>_<version>.zip` beside the package. The same command with `--check` reports staleness instead of writing.
+It hashes every authored file into `contents`, renders `README.md` from `public` and lists it in `contents` with the hash of the rendered bytes, keeps `origin` inside the manifest, and writes `<name>_<version>.zip` beside the package. The same command with `--check` reports staleness instead of writing.
 
 ### NN Work: Verify the Package
 slug:: verify-the-package

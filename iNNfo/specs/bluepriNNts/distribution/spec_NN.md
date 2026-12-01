@@ -106,7 +106,7 @@ The package is also the unit of publication. It carries its Level 2 specificatio
 
 The package is a directory whose root is `spec_NN.md`, `blueprint.json`, `README.md`, `procedures/`, `samples/` and `skills/`. `blueprint.json` is the only manifest: `name`, `version`, `format_version`, `license`, `author`, `public`, `contents`, and optionally `origin` and `distribution_url`.
 
-- `contents` lists every **authored** file with the `sha256` of its bytes. `blueprint.json` cannot carry the hash of its own bytes and `README.md` is rendered from the manifest, so both are expected without being listed.
+- `contents` lists every **authored** file with the `sha256` of its bytes, plus `README.md` with the `sha256` of its rendered bytes, so an installer can verify the README before installing it. `blueprint.json` cannot carry the hash of its own bytes, so it is expected without being listed.
 - `public` holds the copy a reader sees: `tagline`, `problem`, `value`, `install`, `usage`. The `README.md` and any landing page are renders of it.
 - `origin` records the `domain`, `blueprint_version`, `domain_commit` and `extracted_at` the package came from. It is private: renderers project it away, `--strip-origin` removes it for hand-off, and a published archive never carries it.
 - `distribution_url` appears only when the package is published; a package built offline has none.
