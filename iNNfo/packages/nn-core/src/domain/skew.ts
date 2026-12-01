@@ -38,7 +38,7 @@ function pinOf(m: SkewModel): {
 } | null {
   const { name, url } = parentSpecOf(m.frontmatter)
   if (!name?.trim()) return null
-  // Group case-insensitively (`coNNtent` and `conntent` are one bluepriNNt) but keep the
+  // Group case-insensitively (`TestLab` and `testlab` are one bluepriNNt) but keep the
   // authored casing: the finding is user-facing and must name the bluepriNNt as it is
   // spelled in its spec.
   const blueprint = blueprintNameOf(name)

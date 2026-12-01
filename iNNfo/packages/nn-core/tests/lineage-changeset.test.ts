@@ -11,14 +11,14 @@ const CHANGES_BLUEPRINT = {
   version: 'V_0-7-0',
 }
 
-const URL_14 = 'https://example.test/bluepriNNts/coNNtent/coNNtent_V_0-14-1_NN.md'
-const URL_15 = 'https://example.test/bluepriNNts/coNNtent/coNNtent_V_0-15-0_NN.md'
+const URL_14 = 'https://example.test/bluepriNNts/TestLab/TestLab_V_0-14-1_NN.md'
+const URL_15 = 'https://example.test/bluepriNNts/TestLab/TestLab_V_0-15-0_NN.md'
 
 const MODEL = `---
 spec_version: "V_0-7-0"
 level: 3
 parent_spec:
-  name: "coNNtent_V_0-14-1"
+  name: "TestLab_V_0-14-1"
   url: "${URL_14}"
 blueprint_version: "V_0-14-1"
 knowledge_version: "V_0-2-0"
@@ -44,22 +44,22 @@ describe('repin_blueprint mutation', () => {
   it('rewrites parent_spec and the blueprint pin', () => {
     const model = parsed()
     const res = applyMutation(model, 'repin_blueprint', {
-      to: 'coNNtent_V_0-15-0',
+      to: 'TestLab_V_0-15-0',
       blueprintUrl: URL_15,
-      from: 'coNNtent_V_0-14-1',
+      from: 'TestLab_V_0-14-1',
     })
     expect(res.success).toBe(true)
     const fm = model.frontmatter as Record<string, any>
-    expect(fm.parent_spec.name).toBe('coNNtent_V_0-15-0')
+    expect(fm.parent_spec.name).toBe('TestLab_V_0-15-0')
     expect(fm.parent_spec.url).toBe(URL_15)
     expect(fm.blueprint_version).toBe('V_0-15-0')
   })
 
   it('rejects a stale precondition', () => {
     const res = applyMutation(parsed(), 'repin_blueprint', {
-      to: 'coNNtent_V_0-15-0',
+      to: 'TestLab_V_0-15-0',
       blueprintUrl: URL_15,
-      from: 'coNNtent_V_0-13-6',
+      from: 'TestLab_V_0-13-6',
     })
     expect(res.success).toBe(false)
     expect(res.errors?.[0]?.message).toContain('precondition')
@@ -104,7 +104,7 @@ describe('lineageChangeProblems', () => {
         ...base,
         op: 'repin_blueprint',
         target: 'series',
-        to: 'coNNtent_V_0-15-0',
+        to: 'TestLab_V_0-15-0',
         blueprint_url: URL_15,
       } as ChangeItem),
     ).toEqual([])
@@ -138,7 +138,7 @@ describe('buildLineageChangeset', () => {
     const { document, skipped } = buildLineageChangeset({
       modelId: 'series',
       model: parsed(),
-      target: { name: 'coNNtent_V_0-15-0', url: URL_15 },
+      target: { name: 'TestLab_V_0-15-0', url: URL_15 },
       mappings: [{ from: 'synopsis', to: 'overview' }],
       defaults: [{ field: 'spoiler', value: 'no' }],
       evidence: 'decision',
@@ -160,7 +160,7 @@ describe('buildLineageChangeset', () => {
     const { document } = buildLineageChangeset({
       modelId: 'series',
       model: parsed(),
-      target: { name: 'coNNtent_V_0-14-1', url: URL_14 },
+      target: { name: 'TestLab_V_0-14-1', url: URL_14 },
       evidence: 'decision',
       changesBlueprint: CHANGES_BLUEPRINT,
     })
@@ -171,7 +171,7 @@ describe('buildLineageChangeset', () => {
     const { document, skipped } = buildLineageChangeset({
       modelId: 'series',
       model: parsed(),
-      target: { name: 'coNNtent_V_0-15-0', url: URL_15 },
+      target: { name: 'TestLab_V_0-15-0', url: URL_15 },
       mappings: [{ from: 'ghost', to: 'phantom' }],
       evidence: 'decision',
       changesBlueprint: CHANGES_BLUEPRINT,
@@ -185,7 +185,7 @@ describe('buildLineageChangeset', () => {
       buildLineageChangeset({
         modelId: 'series',
         model: parsed(),
-        target: { name: 'coNNtent_V_0-15-0', url: URL_15 },
+        target: { name: 'TestLab_V_0-15-0', url: URL_15 },
         evidence: '   ',
         changesBlueprint: CHANGES_BLUEPRINT,
       }),
@@ -197,7 +197,7 @@ describe('buildLineageChangeset', () => {
     const { document } = buildLineageChangeset({
       modelId: 'series',
       model,
-      target: { name: 'coNNtent_V_0-15-0', url: URL_15 },
+      target: { name: 'TestLab_V_0-15-0', url: URL_15 },
       mappings: [{ from: 'synopsis', to: 'overview' }],
       evidence: 'decision',
       changesBlueprint: CHANGES_BLUEPRINT,
@@ -212,7 +212,7 @@ describe('buildLineageChangeset', () => {
       expect(applyMutation(model, change.op, args).success).toBe(true)
     }
     const fm = model.frontmatter as Record<string, any>
-    expect(fm.parent_spec.name).toBe('coNNtent_V_0-15-0')
+    expect(fm.parent_spec.name).toBe('TestLab_V_0-15-0')
     expect(model.elements.get('Scene')!.every((el) => el.fields.overview !== undefined)).toBe(true)
   })
 })

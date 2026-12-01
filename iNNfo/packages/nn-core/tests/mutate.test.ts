@@ -408,8 +408,8 @@ title: "Registry"
 ## NN Video: Intro
 slug:: intro
 status:: published
-### NN Scene: 00 Gancho
-slug:: 00-gancho
+### NN Scene: 00 Opening
+slug:: 00-opening
 voice:: warm
 #### NN Layer: Presenter
 slug:: presenter
@@ -430,7 +430,7 @@ describe('U2: extract_instance cuts an element subtree by parentSlug', () => {
     const subtree = mutateModule.subtreeOf(model, 'intro')
     expect(subtree).not.toBeNull()
     expect(subtree!.concept).toBe('Video')
-    expect(subtree!.slugs).toEqual(['intro', '00-gancho', 'presenter'])
+    expect(subtree!.slugs).toEqual(['intro', '00-opening', 'presenter'])
     expect(subtree!.elements.map(({ concept }) => concept)).toEqual(['Video', 'Scene', 'Layer'])
   })
 
@@ -443,7 +443,7 @@ describe('U2: extract_instance cuts an element subtree by parentSlug', () => {
     const model = parseKnowledge(REGISTRY)
     const result = applyMutation(model, 'extract_instance', { elementName: 'intro' })
     expect(result.success).toBe(true)
-    expect(result.extracted!.slugs).toEqual(['intro', '00-gancho', 'presenter'])
+    expect(result.extracted!.slugs).toEqual(['intro', '00-opening', 'presenter'])
     expect((model.elements.get('Video') ?? []).map((el) => el.slug)).toEqual(['nuevo'])
     expect((model.elements.get('Scene') ?? []).map((el) => el.slug)).toEqual(['suite'])
     expect(model.elements.get('Layer') ?? []).toEqual([])

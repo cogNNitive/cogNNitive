@@ -339,9 +339,9 @@ describe('a model touched by an applied change with no file entry (distributed-s
   const touchedChange = {
     id: 'c-01',
     op: 'update_field',
-    target: 'villabotijos-today/intro@grow&owner',
+    target: 'fiction/intro@grow&owner',
     to: 'Ana',
-    resolved_target: 'villabotijos-today/intro@grow&owner',
+    resolved_target: 'fiction/intro@grow&owner',
   } as const
 
   it('MODEL_WITHOUT_FILE names the id and the change, as a warning in fold mode', () => {
@@ -351,9 +351,9 @@ describe('a model touched by an applied change with no file entry (distributed-s
     expect(d).toMatchObject({
       severity: 'warning',
       changeId: 'c-01',
-      unit: 'villabotijos-today/intro',
+      unit: 'fiction/intro',
     })
-    expect(d?.message).toContain('villabotijos-today/intro')
+    expect(d?.message).toContain('fiction/intro')
     expect(d?.message).toContain('c-01')
     expect(report.ok).toBe(true)
   })
@@ -368,7 +368,7 @@ describe('a model touched by an applied change with no file entry (distributed-s
 
   it('is silent when the model is present', () => {
     const log = logOf([{ changes: [touchedChange] }])
-    const models = [modelOf(MODEL.replace('owner:: Ana', ''), 'villabotijos-today/intro')]
+    const models = [modelOf(MODEL.replace('owner:: Ana', ''), 'fiction/intro')]
     expect(codes(checkProvenance(log, models))).not.toContain('MODEL_WITHOUT_FILE')
   })
 
@@ -379,20 +379,20 @@ describe('a model touched by an applied change with no file entry (distributed-s
           {
             id: 'c-01',
             op: 'update_field',
-            target: 'innteresante/intro@grow&owner',
+            target: 'poetry/intro@grow&owner',
             to: 'Ana',
-            resolved_target: 'innteresante/intro@grow&owner',
+            resolved_target: 'poetry/intro@grow&owner',
           },
           {
             id: 'c-02',
             op: 'move_model',
-            target: 'innteresante/intro',
-            to: 'villabotijos-today/intro',
+            target: 'poetry/intro',
+            to: 'fiction/intro',
           },
         ],
       },
     ])
-    const models = [modelOf(MODEL, 'villabotijos-today/intro')]
+    const models = [modelOf(MODEL, 'fiction/intro')]
     expect(codes(checkProvenance(log, models))).not.toContain('MODEL_WITHOUT_FILE')
   })
 
@@ -403,23 +403,23 @@ describe('a model touched by an applied change with no file entry (distributed-s
           {
             id: 'c-01',
             op: 'add_model',
-            target: 'villabotijos-today/intro',
+            target: 'fiction/intro',
             concept: 'Video',
             name: 'Intro',
           },
           {
             id: 'c-02',
             op: 'update_field',
-            target: 'villabotijos-today/intro@intro&title',
+            target: 'fiction/intro@intro&title',
             to: 'Intro',
-            resolved_target: 'villabotijos-today/intro@intro&title',
+            resolved_target: 'fiction/intro@intro&title',
           },
         ],
       },
     ])
     const d = checkProvenance(log, []).diagnostics.find((x) => x.code === 'MODEL_WITHOUT_FILE')
-    expect(d).toMatchObject({ unit: 'villabotijos-today/intro' })
-    expect(d?.message).toContain('villabotijos-today/intro')
+    expect(d).toMatchObject({ unit: 'fiction/intro' })
+    expect(d?.message).toContain('fiction/intro')
   })
 
   it('a recorded removal is a terminal state, not drift', () => {
@@ -429,20 +429,20 @@ describe('a model touched by an applied change with no file entry (distributed-s
           {
             id: 'c-01',
             op: 'add_model',
-            target: 'villabotijos-today/intro',
+            target: 'fiction/intro',
             concept: 'Video',
             name: 'Intro',
           },
           {
             id: 'c-02',
             op: 'update_field',
-            target: 'villabotijos-today/intro@intro&title',
+            target: 'fiction/intro@intro&title',
             to: 'Intro',
-            resolved_target: 'villabotijos-today/intro@intro&title',
+            resolved_target: 'fiction/intro@intro&title',
           },
         ],
       },
-      { changes: [{ id: 'c-03', op: 'remove_model', target: 'villabotijos-today/intro' }] },
+      { changes: [{ id: 'c-03', op: 'remove_model', target: 'fiction/intro' }] },
     ])
     expect(codes(checkProvenance(log, []))).not.toContain('MODEL_WITHOUT_FILE')
     expect(codes(checkProvenance(log, [], { strict: true }))).not.toContain('MODEL_WITHOUT_FILE')
@@ -455,15 +455,15 @@ describe('a model touched by an applied change with no file entry (distributed-s
           {
             id: 'c-01',
             op: 'add_model',
-            target: 'villabotijos-today/intro',
+            target: 'fiction/intro',
             concept: 'Video',
             name: 'Intro',
           },
-          { id: 'c-02', op: 'remove_model', target: 'villabotijos-today/intro' },
+          { id: 'c-02', op: 'remove_model', target: 'fiction/intro' },
         ],
       },
     ])
-    const models = [modelOf(MODEL, 'villabotijos-today/intro')]
+    const models = [modelOf(MODEL, 'fiction/intro')]
     expect(codes(checkProvenance(log, models))).toContain('UNIT_WITHOUT_RECORD')
   })
 
@@ -474,15 +474,15 @@ describe('a model touched by an applied change with no file entry (distributed-s
           {
             id: 'c-01',
             op: 'add_model',
-            target: 'villabotijos-today/intro',
+            target: 'fiction/intro',
             concept: 'Video',
             name: 'Intro',
           },
-          { id: 'c-02', op: 'remove_model', target: 'villabotijos-today/intro' },
+          { id: 'c-02', op: 'remove_model', target: 'fiction/intro' },
           {
             id: 'c-03',
             op: 'add_model',
-            target: 'villabotijos-today/intro',
+            target: 'fiction/intro',
             concept: 'Video',
             name: 'Intro',
           },
@@ -490,7 +490,7 @@ describe('a model touched by an applied change with no file entry (distributed-s
       },
     ])
     const d = checkProvenance(log, []).diagnostics.find((x) => x.code === 'MODEL_WITHOUT_FILE')
-    expect(d).toMatchObject({ unit: 'villabotijos-today/intro' })
+    expect(d).toMatchObject({ unit: 'fiction/intro' })
   })
 
   it('a removal followed by a move into the same id is live again, so a missing file is drift', () => {
@@ -500,22 +500,22 @@ describe('a model touched by an applied change with no file entry (distributed-s
           {
             id: 'c-01',
             op: 'add_model',
-            target: 'villabotijos-today/intro',
+            target: 'fiction/intro',
             concept: 'Video',
             name: 'Intro',
           },
-          { id: 'c-02', op: 'remove_model', target: 'villabotijos-today/intro' },
+          { id: 'c-02', op: 'remove_model', target: 'fiction/intro' },
           {
             id: 'c-03',
             op: 'move_model',
             target: 'other-series/intro',
-            to: 'villabotijos-today/intro',
+            to: 'fiction/intro',
           },
         ],
       },
     ])
     const d = checkProvenance(log, []).diagnostics.find((x) => x.code === 'MODEL_WITHOUT_FILE')
-    expect(d).toMatchObject({ unit: 'villabotijos-today/intro' })
+    expect(d).toMatchObject({ unit: 'fiction/intro' })
   })
 })
 
@@ -523,15 +523,15 @@ describe('an extraction is drift-free and a hand-made layout is not (distributed
   const REGISTRY_BEFORE = `---
 spec_version: "V_0-4-0"
 level: 3
-title: "Innteresante Videos"
+title: "Poetry Videos"
 ---
 
 # NN Video
 ## NN Video: Intro
 slug:: intro
 status:: published
-### NN Scene: 00 Gancho
-slug:: 00-gancho
+### NN Scene: 00 Opening
+slug:: 00-opening
 voice:: warm
 
 ## NN Video: Nuevo
@@ -542,7 +542,7 @@ status:: draft
   const REGISTRY_AFTER = `---
 spec_version: "V_0-4-0"
 level: 3
-title: "Innteresante Videos"
+title: "Poetry Videos"
 ---
 
 # NN Video
@@ -561,8 +561,8 @@ title: "Intro"
 ## NN Video: Intro
 slug:: intro
 status:: published
-### NN Scene: 00 Gancho
-slug:: 00-gancho
+### NN Scene: 00 Opening
+slug:: 00-opening
 voice:: warm
 `
 
@@ -570,67 +570,64 @@ voice:: warm
     {
       id: 'c-01',
       op: 'add_model',
-      target: 'InnteresanteVideos',
-      blueprint_name: 'coNNtent_V_0-1-0',
+      target: 'PoetryBooks',
+      blueprint_name: 'TestLab_V_0-1-0',
     },
     {
       id: 'c-02',
       op: 'add_element',
-      target: 'InnteresanteVideos@Video',
+      target: 'PoetryBooks@Video',
       name: 'Intro',
-      resolved_target: 'InnteresanteVideos@intro',
+      resolved_target: 'PoetryBooks@intro',
     },
     {
       id: 'c-03',
       op: 'add_element',
-      target: 'InnteresanteVideos@Video',
+      target: 'PoetryBooks@Video',
       name: 'Nuevo',
-      resolved_target: 'InnteresanteVideos@nuevo',
+      resolved_target: 'PoetryBooks@nuevo',
     },
     {
       id: 'c-04',
       op: 'add_element',
-      target: 'InnteresanteVideos@Scene',
-      name: '00 Gancho',
-      resolved_target: 'InnteresanteVideos@00-gancho',
+      target: 'PoetryBooks@Scene',
+      name: '00 Opening',
+      resolved_target: 'PoetryBooks@00-opening',
     },
     {
       id: 'c-05',
       op: 'update_field',
-      target: 'InnteresanteVideos@intro&status',
+      target: 'PoetryBooks@intro&status',
       to: 'published',
-      resolved_target: 'InnteresanteVideos@intro&status',
+      resolved_target: 'PoetryBooks@intro&status',
     },
     {
       id: 'c-06',
       op: 'update_field',
-      target: 'InnteresanteVideos@00-gancho&voice',
+      target: 'PoetryBooks@00-opening&voice',
       to: 'warm',
-      resolved_target: 'InnteresanteVideos@00-gancho&voice',
+      resolved_target: 'PoetryBooks@00-opening&voice',
     },
     {
       id: 'c-07',
       op: 'update_field',
-      target: 'InnteresanteVideos@nuevo&status',
+      target: 'PoetryBooks@nuevo&status',
       to: 'draft',
-      resolved_target: 'InnteresanteVideos@nuevo&status',
+      resolved_target: 'PoetryBooks@nuevo&status',
     },
   ] as const
 
   const extractChange = {
     id: 'c-08',
     op: 'extract_instance',
-    target: 'InnteresanteVideos@intro',
-    to: 'innteresante/intro',
-    extracted_slugs: ['intro', '00-gancho'],
+    target: 'PoetryBooks@intro',
+    to: 'poetry/intro',
+    extracted_slugs: ['intro', '00-opening'],
   } as const
 
   it('no UNIT_WITHOUT_RECORD or EDITED_WITHOUT_RECORD survives the migration', () => {
     const log = logOf([{ changes: [...registryChanges] }, { changes: [extractChange] }])
-    const models = [
-      modelOf(REGISTRY_AFTER, 'InnteresanteVideos'),
-      modelOf(INSTANCE, 'innteresante/intro'),
-    ]
+    const models = [modelOf(REGISTRY_AFTER, 'PoetryBooks'), modelOf(INSTANCE, 'poetry/intro')]
     const report = checkProvenance(log, models)
 
     expect(report.diagnostics).toEqual([])
@@ -640,13 +637,11 @@ voice:: warm
   it('the old target still resolves to the instance through the forward chain', () => {
     const log = logOf([{ changes: [...registryChanges] }, { changes: [extractChange] }])
 
-    expect(log.history('InnteresanteVideos@intro&status').map((c) => c.id)).toEqual(['c-05'])
-    expect([...log.units('InnteresanteVideos')].map((u) => u.key)).toEqual([
-      'InnteresanteVideos@nuevo&status',
-    ])
-    expect([...log.units('innteresante/intro')].map((u) => u.key).sort()).toEqual([
-      'innteresante/intro@00-gancho&voice',
-      'innteresante/intro@intro&status',
+    expect(log.history('PoetryBooks@intro&status').map((c) => c.id)).toEqual(['c-05'])
+    expect([...log.units('PoetryBooks')].map((u) => u.key)).toEqual(['PoetryBooks@nuevo&status'])
+    expect([...log.units('poetry/intro')].map((u) => u.key).sort()).toEqual([
+      'poetry/intro@00-opening&voice',
+      'poetry/intro@intro&status',
     ])
   })
 
@@ -654,10 +649,7 @@ voice:: warm
     // No extract change: the registry lost its Video and a new model appeared,
     // both unrecorded. The fold must say so, not guess.
     const log = logOf([{ changes: [...registryChanges] }])
-    const models = [
-      modelOf(REGISTRY_AFTER, 'InnteresanteVideos'),
-      modelOf(INSTANCE, 'innteresante/intro'),
-    ]
+    const models = [modelOf(REGISTRY_AFTER, 'PoetryBooks'), modelOf(INSTANCE, 'poetry/intro')]
     const found = codes(checkProvenance(log, models))
 
     // The registry lost elements an applied change created, and nothing records
@@ -666,7 +658,7 @@ voice:: warm
     const missing = checkProvenance(log, models).diagnostics.find(
       (d) => d.code === 'EDITED_WITHOUT_RECORD' && /element .*intro/.test(d.message),
     )
-    expect(missing?.message).toContain('InnteresanteVideos@intro')
+    expect(missing?.message).toContain('PoetryBooks@intro')
   })
 })
 

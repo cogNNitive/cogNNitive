@@ -76,7 +76,7 @@ export function consoleOutputPath(scope: ConsoleScope): string {
     delivery = scope as unknown as ConsoleDeliveryScope
   } else if (
     typeof scopeObj.view === 'string' &&
-    (scopeObj.view === 'conntent-delivery' || scopeObj.view.endsWith('-delivery')) &&
+    scopeObj.view.endsWith('-delivery') &&
     ('series' in scopeObj || 'model' in scopeObj)
   ) {
     let s = scopeObj.series ? String(scopeObj.series).trim() : ''

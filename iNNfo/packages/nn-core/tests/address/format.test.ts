@@ -6,16 +6,16 @@ const id = (value: string) => value as ModelId
 
 describe('formatAddress - canonical output for every kind', () => {
   it.each<[string, Address, string]>([
-    ['model', { kind: 'model', model: id('villabotijos-today/intro') }, 'villabotijos-today/intro'],
+    ['model', { kind: 'model', model: id('fiction/intro') }, 'fiction/intro'],
     ['element', { kind: 'unit', model: id('a/b'), unit: { kind: 'element', slug: 's' } }, 'a/b@s'],
     [
       'field',
       {
         kind: 'unit',
         model: id('a/b'),
-        unit: { kind: 'element', slug: '00-gancho', field: 'voice' },
+        unit: { kind: 'element', slug: '00-opening', field: 'voice' },
       },
-      'a/b@00-gancho&voice',
+      'a/b@00-opening&voice',
     ],
     ['body', { kind: 'unit', model: id('a/b'), unit: { kind: 'body', slug: 's' } }, 'a/b@s&#body'],
     [
@@ -80,10 +80,10 @@ describe('formatAddress - canonical output for every kind', () => {
   })
 })
 
-const MODEL_IDS = ['LC_programas_Tutorias', 'intro', 'villabotijos-today/intro', 'a/b/c-d']
+const MODEL_IDS = ['LC_programas_Tutorias', 'intro', 'fiction/intro', 'a/b/c-d']
 const UNITS: Unit[] = [
-  { kind: 'element', slug: '00-gancho' },
-  { kind: 'element', slug: '00-gancho', field: 'voice' },
+  { kind: 'element', slug: '00-opening' },
+  { kind: 'element', slug: '00-opening', field: 'voice' },
   { kind: 'body', slug: 'scene-1' },
   { kind: 'cell', matrix: 'swot', row: 'r1', col: 'c1' },
   { kind: 'concept', concept: 'Goal' },

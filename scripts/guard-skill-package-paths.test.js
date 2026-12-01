@@ -8,7 +8,7 @@
  * through its exported scan so the CLI is not needed here.
  *
  * Fixture shape (one skill package embedded in a blueprint, like the real
- * `iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent`):
+ * `iNNfo/specs/bluepriNNts/TestLab/skills/nn-testlab`):
  *
  *   <tmp>/iNNfo/specs/bluepriNNts/blueprint/skills/demo/scripts/lib/x.mjs
  *

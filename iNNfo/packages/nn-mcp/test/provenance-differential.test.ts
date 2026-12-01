@@ -142,16 +142,16 @@ const moveRoot = join(import.meta.dirname!, '..', 'temp-test-provenance-differen
 const moveChangesDir = join(moveRoot, 'changes')
 const moveSpecsDir = join(moveRoot, 'specs')
 const moveBlueprintsDir = join(moveSpecsDir, 'bluepriNNts')
-const moveSeriesDir = join(moveRoot, 'series', 'villabotijos-today')
-const MOVE_EPISODE_REL = 'series/villabotijos-today/assets/welcome/welcome_coNNtent_NN.md'
-const MOVE_BLUEPRINT_NAME = 'coNNtent_V_0-1-0'
-const MOVE_BLUEPRINT_REL = 'specs/bluepriNNts/coNNtent_V_0-1-0_NN.md'
+const moveShelfDir = join(moveRoot, 'shelves', 'fiction')
+const MOVE_VOLUME_REL = 'shelves/fiction/assets/welcome/welcome_TestLab_NN.md'
+const MOVE_BLUEPRINT_NAME = 'TestLab_V_0-1-0'
+const MOVE_BLUEPRINT_REL = 'specs/bluepriNNts/TestLab_V_0-1-0_NN.md'
 
 const MOVE_BLUEPRINT = [
   '---',
   'spec_version: "V_0-1-0"',
   'level: 2',
-  'title: "Video"',
+  'title: "Book"',
   'parent_spec:',
   '  name: "iNNfo_V_0-7-0"',
   '  url: "specs/iNNfo_V_0-7-0_NN.md"',
@@ -159,42 +159,42 @@ const MOVE_BLUEPRINT = [
   '',
   '# NN Concept Definition',
   '',
-  '## NN Concept Definition: Series',
+  '## NN Concept Definition: Shelf',
   'type:: list',
   'storage:: distributed',
-  'placement:: series/{slug}/',
+  'placement:: shelves/{slug}/',
   '',
-  '## NN Concept Definition: Video',
+  '## NN Concept Definition: Book',
   'type:: list',
-  'container:: Series',
+  'container:: Shelf',
   'storage:: distributed',
   'placement:: {container}/assets/{slug}/',
   '',
-  '## NN Concept Definition: Scene',
+  '## NN Concept Definition: Chapter',
   'type:: list',
   '',
   '# NN Field Definition',
   '',
   '## NN Field Definition: voice',
-  'concept:: Scene',
+  'concept:: Chapter',
   'type:: string',
   '',
 ].join('\n')
 
-const MOVE_SERIES = [
+const MOVE_SHELF = [
   '---',
   'level: 3',
-  'title: "Villabotijos Today"',
+  'title: "Fiction"',
   'knowledge_version: "V_0-1-0"',
   'parent_spec:',
   `  name: "${MOVE_BLUEPRINT_NAME}"`,
   `  url: "${MOVE_BLUEPRINT_REL}"`,
   '---',
   '',
-  '# NN Series',
+  '# NN Shelf',
   '',
-  '## NN Series: Villabotijos Today',
-  'slug:: villabotijos-today',
+  '## NN Shelf: Fiction',
+  'slug:: fiction',
   '',
 ].join('\n')
 
@@ -222,7 +222,7 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
     process.env.INNFO_CACHE_DIR = join(moveRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rm(moveRoot, { recursive: true, force: true })
-    for (const dir of [moveChangesDir, moveBlueprintsDir, moveSeriesDir])
+    for (const dir of [moveChangesDir, moveBlueprintsDir, moveShelfDir])
       await mkdir(dir, { recursive: true })
     await writeFile(
       join(moveSpecsDir, 'defiNNe_V_0-1-0_NN.md'),
@@ -234,8 +234,8 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
       '---\nspec_version: "V_0-7-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNe_V_0-1-0"\n  url: "specs/defiNNe_V_0-1-0_NN.md"\n---\n',
       'utf-8',
     )
-    await writeFile(join(moveBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), MOVE_BLUEPRINT, 'utf-8')
-    await writeFile(join(moveSeriesDir, 'villabotijos-today_coNNtent_NN.md'), MOVE_SERIES, 'utf-8')
+    await writeFile(join(moveBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), MOVE_BLUEPRINT, 'utf-8')
+    await writeFile(join(moveShelfDir, 'fiction_TestLab_NN.md'), MOVE_SHELF, 'utf-8')
   })
 
   afterEach(async () => {
@@ -254,8 +254,8 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
               {
                 id: 'c-01',
                 op: 'add_model',
-                target: 'villabotijos-today/intro',
-                concept: 'Video',
+                target: 'fiction/intro',
+                concept: 'Book',
                 blueprint_name: MOVE_BLUEPRINT_NAME,
                 blueprint_url: MOVE_BLUEPRINT_REL,
                 name: 'Intro',
@@ -263,14 +263,14 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
               {
                 id: 'c-02',
                 op: 'add_element',
-                target: 'villabotijos-today/intro@Scene',
-                concept: 'Scene',
-                name: '00 Gancho',
+                target: 'fiction/intro@Chapter',
+                concept: 'Chapter',
+                name: '00 Opening',
               },
               {
                 id: 'c-03',
                 op: 'update_field',
-                target: 'villabotijos-today/intro@00-gancho&voice',
+                target: 'fiction/intro@00-opening&voice',
                 to: 'raspy',
               },
             ],
@@ -289,8 +289,8 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
               {
                 id: 'c-01',
                 op: 'move_model',
-                target: 'villabotijos-today/intro',
-                to: 'villabotijos-today/welcome',
+                target: 'fiction/intro',
+                to: 'fiction/welcome',
               },
             ],
             'move_changes_NN.md',
@@ -308,7 +308,7 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
               {
                 id: 'c-01',
                 op: 'update_field',
-                target: 'villabotijos-today/welcome@00-gancho&voice',
+                target: 'fiction/welcome@00-opening&voice',
                 to: 'deep',
               },
             ],
@@ -317,7 +317,7 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
         )
       ).success,
     ).toBe(true)
-    expect(await readFile(join(moveRoot, MOVE_EPISODE_REL), 'utf-8')).toContain('voice:: deep')
+    expect(await readFile(join(moveRoot, MOVE_VOLUME_REL), 'utf-8')).toContain('voice:: deep')
 
     const fold = await checkDomainProvenance(moveRoot)
     const strict = await checkDomainProvenance(moveRoot, { strict: true })
@@ -348,8 +348,8 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
               {
                 id: 'c-01',
                 op: 'add_model',
-                target: 'villabotijos-today/intro',
-                concept: 'Video',
+                target: 'fiction/intro',
+                concept: 'Book',
                 blueprint_name: MOVE_BLUEPRINT_NAME,
                 blueprint_url: MOVE_BLUEPRINT_REL,
                 name: 'Intro',
@@ -357,14 +357,14 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
               {
                 id: 'c-02',
                 op: 'add_element',
-                target: 'villabotijos-today/intro@Scene',
-                concept: 'Scene',
-                name: '00 Gancho',
+                target: 'fiction/intro@Chapter',
+                concept: 'Chapter',
+                name: '00 Opening',
               },
               {
                 id: 'c-03',
                 op: 'update_field',
-                target: 'villabotijos-today/intro@00-gancho&voice',
+                target: 'fiction/intro@00-opening&voice',
                 to: 'raspy',
               },
             ],
@@ -382,8 +382,8 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
               {
                 id: 'c-01',
                 op: 'move_model',
-                target: 'villabotijos-today/intro',
-                to: 'villabotijos-today/welcome',
+                target: 'fiction/intro',
+                to: 'fiction/welcome',
               },
             ],
             'move_changes_NN.md',
@@ -392,7 +392,7 @@ describe('fold and strict replay agree across a move (distributed-storage S6c)',
       ).success,
     ).toBe(true)
 
-    const path = join(moveRoot, MOVE_EPISODE_REL)
+    const path = join(moveRoot, MOVE_VOLUME_REL)
     const content = await readFile(path, 'utf-8')
     await writeFile(path, content.replace('voice:: raspy', 'voice:: raspY'), 'utf-8')
 
@@ -409,17 +409,17 @@ const xRoot = join(import.meta.dirname!, '..', 'temp-test-provenance-differentia
 const xChangesDir = join(xRoot, 'changes')
 const xSpecsDir = join(xRoot, 'specs')
 const xBlueprintsDir = join(xSpecsDir, 'bluepriNNts')
-const xSeriesDir = join(xRoot, 'series', 'innteresante')
-const X_INTRO_REL = 'series/innteresante/assets/intro/intro_coNNtent_NN.md'
-const X_BLUEPRINT_NAME = 'coNNtent_V_0-1-0'
-const X_BLUEPRINT_REL = 'specs/bluepriNNts/coNNtent_V_0-1-0_NN.md'
+const xShelfDir = join(xRoot, 'shelves', 'poetry')
+const X_INTRO_REL = 'shelves/poetry/assets/intro/intro_TestLab_NN.md'
+const X_BLUEPRINT_NAME = 'TestLab_V_0-1-0'
+const X_BLUEPRINT_REL = 'specs/bluepriNNts/TestLab_V_0-1-0_NN.md'
 
 /** The S6a blueprint shape without compact concepts: no placeholder field units. */
 const X_BLUEPRINT = [
   '---',
   'spec_version: "V_0-1-0"',
   'level: 2',
-  'title: "Video"',
+  'title: "Book"',
   'parent_spec:',
   '  name: "iNNfo_V_0-7-0"',
   '  url: "specs/iNNfo_V_0-7-0_NN.md"',
@@ -427,21 +427,21 @@ const X_BLUEPRINT = [
   '',
   '# NN Concept Definition',
   '',
-  '## NN Concept Definition: Series',
+  '## NN Concept Definition: Shelf',
   'type:: list',
   'storage:: distributed',
-  'placement:: series/{slug}/',
+  'placement:: shelves/{slug}/',
   '',
-  '## NN Concept Definition: Video',
+  '## NN Concept Definition: Book',
   'type:: list',
-  'container:: Series',
+  'container:: Shelf',
   'storage:: distributed',
   'placement:: {container}/assets/{slug}/',
   '',
   '# NN Field Definition',
   '',
   '## NN Field Definition: status',
-  'concept:: Video',
+  'concept:: Book',
   'type:: select',
   'options:: [draft, published]',
   '',
@@ -470,31 +470,31 @@ const CREATE_REGISTRY: ChangeItem[] = [
   {
     id: 'c-01',
     op: 'add_model',
-    target: 'InnteresanteVideos',
+    target: 'PoetryBooks',
     blueprint_name: X_BLUEPRINT_NAME,
     blueprint_url: X_BLUEPRINT_REL,
-    name: 'Innteresante Videos',
+    name: 'Poetry Books',
   },
   {
     id: 'c-02',
     op: 'remove_element',
-    target: 'InnteresanteVideos@example-video',
-    concept: 'Video',
+    target: 'PoetryBooks@example-book',
+    concept: 'Book',
   },
   {
     id: 'c-03',
     op: 'add_element',
-    target: 'InnteresanteVideos@Video',
-    concept: 'Video',
+    target: 'PoetryBooks@Book',
+    concept: 'Book',
     name: 'Intro',
   },
   {
     id: 'c-04',
     op: 'add_element',
-    target: 'InnteresanteVideos@Video',
-    concept: 'Video',
+    target: 'PoetryBooks@Book',
+    concept: 'Book',
     name: 'Nuevo',
   },
-  { id: 'c-05', op: 'update_field', target: 'InnteresanteVideos@intro&status', to: 'published' },
-  { id: 'c-06', op: 'update_field', target: 'InnteresanteVideos@nuevo&status', to: 'draft' },
+  { id: 'c-05', op: 'update_field', target: 'PoetryBooks@intro&status', to: 'published' },
+  { id: 'c-06', op: 'update_field', target: 'PoetryBooks@nuevo&status', to: 'draft' },
 ]

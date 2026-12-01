@@ -193,17 +193,17 @@ const iRoot = join(import.meta.dirname!, '..', 'temp-test-provenance-instance')
 const iChangesDir = join(iRoot, 'changes')
 const iSpecsDir = join(iRoot, 'specs')
 const iBlueprintsDir = join(iSpecsDir, 'bluepriNNts')
-const iSeriesDir = join(iRoot, 'series', 'villabotijos-today')
-const EPISODE_REL = 'series/villabotijos-today/assets/new-episode/new-episode_coNNtent_NN.md'
+const iShelfDir = join(iRoot, 'shelves', 'fiction')
+const VOLUME_REL = 'shelves/fiction/assets/new-volume/new-volume_TestLab_NN.md'
 
-const VIDEO_BLUEPRINT_NAME = 'coNNtent_V_0-1-0'
-const VIDEO_BLUEPRINT_REL = 'specs/bluepriNNts/coNNtent_V_0-1-0_NN.md'
+const BOOK_BLUEPRINT_NAME = 'TestLab_V_0-1-0'
+const BOOK_BLUEPRINT_REL = 'specs/bluepriNNts/TestLab_V_0-1-0_NN.md'
 
-const VIDEO_BLUEPRINT = [
+const BOOK_BLUEPRINT = [
   '---',
   'spec_version: "V_0-1-0"',
   'level: 2',
-  'title: "Video"',
+  'title: "Book"',
   'parent_spec:',
   '  name: "iNNfo_V_0-7-0"',
   '  url: "specs/iNNfo_V_0-7-0_NN.md"',
@@ -211,24 +211,24 @@ const VIDEO_BLUEPRINT = [
   '',
   '# NN Concept Definition',
   '',
-  '## NN Concept Definition: Series',
+  '## NN Concept Definition: Shelf',
   'type:: list',
   'storage:: distributed',
-  'placement:: series/{slug}/',
+  'placement:: shelves/{slug}/',
   '',
-  '## NN Concept Definition: Video',
+  '## NN Concept Definition: Book',
   'type:: list',
-  'container:: Series',
+  'container:: Shelf',
   'storage:: distributed',
   'placement:: {container}/assets/{slug}/',
   '',
-  '## NN Concept Definition: Scene',
+  '## NN Concept Definition: Chapter',
   'type:: list',
   '',
   '# NN Field Definition',
   '',
   '## NN Field Definition: voice',
-  'concept:: Scene',
+  'concept:: Chapter',
   'type:: string',
   '',
 ].join('\n')
@@ -253,39 +253,39 @@ const LEVEL1_CONTENT = [
   '',
 ].join('\n')
 
-function seriesModel(slug: string, title: string): string {
+function shelfModel(slug: string, title: string): string {
   return [
     '---',
     'level: 3',
     `title: "${title}"`,
     'knowledge_version: "V_0-1-0"',
     'parent_spec:',
-    `  name: "${VIDEO_BLUEPRINT_NAME}"`,
-    `  url: "${VIDEO_BLUEPRINT_REL}"`,
+    `  name: "${BOOK_BLUEPRINT_NAME}"`,
+    `  url: "${BOOK_BLUEPRINT_REL}"`,
     '---',
     '',
-    '# NN Series',
+    '# NN Shelf',
     '',
-    `## NN Series: ${title}`,
+    `## NN Shelf: ${title}`,
     `slug:: ${slug}`,
     '',
   ].join('\n')
 }
 
-/** A Video instance written by hand, with no recorded creation. */
-const UNRECORDED_VIDEO = [
+/** A Book instance written by hand, with no recorded creation. */
+const UNRECORDED_BOOK = [
   '---',
   'level: 3',
   'title: "Hand Made"',
   'knowledge_version: "V_0-1-0"',
   'parent_spec:',
-  `  name: "${VIDEO_BLUEPRINT_NAME}"`,
-  `  url: "${VIDEO_BLUEPRINT_REL}"`,
+  `  name: "${BOOK_BLUEPRINT_NAME}"`,
+  `  url: "${BOOK_BLUEPRINT_REL}"`,
   '---',
   '',
-  '# NN Video',
+  '# NN Book',
   '',
-  '## NN Video: Hand Made',
+  '## NN Book: Hand Made',
   'slug:: hand-made',
   '',
 ].join('\n')
@@ -312,14 +312,14 @@ async function writeInstanceCs(
   return 'changes/' + name
 }
 
-const CREATE_EPISODE: ChangeItem = {
+const CREATE_VOLUME: ChangeItem = {
   id: 'c-01',
   op: 'add_model',
-  target: 'villabotijos-today/new-episode',
-  concept: 'Video',
-  blueprint_name: VIDEO_BLUEPRINT_NAME,
-  blueprint_url: VIDEO_BLUEPRINT_REL,
-  name: 'New Episode',
+  target: 'fiction/new-volume',
+  concept: 'Book',
+  blueprint_name: BOOK_BLUEPRINT_NAME,
+  blueprint_url: BOOK_BLUEPRINT_REL,
+  name: 'New Volume',
 }
 
 describe('strict provenance of instance models (distributed-storage S6a)', () => {
@@ -327,14 +327,14 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
     process.env.INNFO_CACHE_DIR = join(iRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rm(iRoot, { recursive: true, force: true })
-    for (const dir of [iChangesDir, iBlueprintsDir, iSeriesDir])
+    for (const dir of [iChangesDir, iBlueprintsDir, iShelfDir])
       await mkdir(dir, { recursive: true })
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
-    await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), BOOK_BLUEPRINT, 'utf-8')
     await writeFile(
-      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
-      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      join(iShelfDir, 'fiction_TestLab_NN.md'),
+      shelfModel('fiction', 'Fiction'),
       'utf-8',
     )
   })
@@ -349,18 +349,18 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
     const applied = await applyChange(
       iRoot,
       await writeInstanceCs([
-        CREATE_EPISODE,
+        CREATE_VOLUME,
         {
           id: 'c-02',
           op: 'add_element',
-          target: 'villabotijos-today/new-episode@Scene',
-          concept: 'Scene',
-          name: '00 Gancho',
+          target: 'fiction/new-volume@Chapter',
+          concept: 'Chapter',
+          name: '00 Opening',
         },
         {
           id: 'c-03',
           op: 'update_field',
-          target: 'villabotijos-today/new-episode@00-gancho&voice',
+          target: 'fiction/new-volume@00-opening&voice',
           to: 'raspy',
         },
       ]),
@@ -379,18 +379,18 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
         await applyChange(
           iRoot,
           await writeInstanceCs([
-            CREATE_EPISODE,
+            CREATE_VOLUME,
             {
               id: 'c-02',
               op: 'add_element',
-              target: 'villabotijos-today/new-episode@Scene',
-              concept: 'Scene',
-              name: '00 Gancho',
+              target: 'fiction/new-volume@Chapter',
+              concept: 'Chapter',
+              name: '00 Opening',
             },
             {
               id: 'c-03',
               op: 'update_field',
-              target: 'villabotijos-today/new-episode@00-gancho&voice',
+              target: 'fiction/new-volume@00-opening&voice',
               to: 'raspy',
             },
           ]),
@@ -398,7 +398,7 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
       ).success,
     ).toBe(true)
 
-    const path = join(iRoot, EPISODE_REL)
+    const path = join(iRoot, VOLUME_REL)
     const content = await readFile(path, 'utf-8')
     expect(content).toContain('voice:: raspy')
     await writeFile(path, content.replace('voice:: raspy', 'voice:: raspY'), 'utf-8')
@@ -417,18 +417,18 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
           iRoot,
           await writeInstanceCs(
             [
-              CREATE_EPISODE,
+              CREATE_VOLUME,
               {
                 id: 'c-02',
                 op: 'add_element',
-                target: 'villabotijos-today/new-episode@Scene',
-                concept: 'Scene',
-                name: '00 Gancho',
+                target: 'fiction/new-volume@Chapter',
+                concept: 'Chapter',
+                name: '00 Opening',
               },
               {
                 id: 'c-03',
                 op: 'update_field',
-                target: 'villabotijos-today/new-episode@00-gancho&voice',
+                target: 'fiction/new-volume@00-opening&voice',
                 to: 'raspy',
               },
             ],
@@ -448,8 +448,8 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
               {
                 id: 'c-01',
                 op: 'move_model',
-                target: 'villabotijos-today/new-episode',
-                to: 'villabotijos-today/welcome',
+                target: 'fiction/new-volume',
+                to: 'fiction/welcome',
               },
             ],
             'rename_changes_NN.md',
@@ -477,14 +477,14 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
 
   it('a recorded removal is not drift in strict replay either', async () => {
     expect(
-      (await applyChange(iRoot, await writeInstanceCs([CREATE_EPISODE], 'create_changes_NN.md')))
+      (await applyChange(iRoot, await writeInstanceCs([CREATE_VOLUME], 'create_changes_NN.md')))
         .success,
     ).toBe(true)
 
     const removed = await applyChange(
       iRoot,
       await writeInstanceCs(
-        [{ id: 'c-01', op: 'remove_model', target: 'villabotijos-today/new-episode' }],
+        [{ id: 'c-01', op: 'remove_model', target: 'fiction/new-volume' }],
         'remove_changes_NN.md',
       ),
     )
@@ -496,14 +496,14 @@ describe('strict provenance of instance models (distributed-storage S6a)', () =>
   })
 
   it('reports an instance with no recorded creation as not strictly checkable', async () => {
-    const dir = join(iRoot, 'series', 'villabotijos-today', 'assets', 'hand-made')
+    const dir = join(iRoot, 'shelves', 'fiction', 'assets', 'hand-made')
     await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, 'hand-made_coNNtent_NN.md'), UNRECORDED_VIDEO, 'utf-8')
+    await writeFile(join(dir, 'hand-made_TestLab_NN.md'), UNRECORDED_BOOK, 'utf-8')
 
     const strict = await checkDomainProvenance(iRoot, { strict: true })
     const unrecorded = strict.diagnostics.filter((d) => d.code === 'MODEL_WITHOUT_RECORD')
     expect(unrecorded).toHaveLength(1)
-    expect(unrecorded[0]!.message).toContain('villabotijos-today/hand-made')
+    expect(unrecorded[0]!.message).toContain('fiction/hand-made')
     expect(unrecorded[0]!.message).toContain('strict')
     expect(strict.ok).toBe(false)
   })

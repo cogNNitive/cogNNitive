@@ -229,18 +229,18 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
         models: [
           {
             id: 'a1',
-            title: 'Episode A',
+            title: 'Volume A',
             filePath: 'a1.md',
             elementCount: 2,
-            blueprint: 'coNNtent',
+            blueprint: 'TestLab',
           },
-          { id: 'b1', title: 'Series B', filePath: 'b1.md', elementCount: 1, blueprint: 'video' },
+          { id: 'b1', title: 'Shelf B', filePath: 'b1.md', elementCount: 1, blueprint: 'book' },
           {
             id: 'a2',
-            title: 'Episode B',
+            title: 'Volume B',
             filePath: 'a2.md',
             elementCount: 3,
-            blueprint: 'coNNtent',
+            blueprint: 'TestLab',
           },
         ],
       },
@@ -254,7 +254,7 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     const sections = Array.from(rail.querySelectorAll('details[name="nn-rail-blueprint"]'))
     assert.deepEqual(
       sections.map((d) => d.querySelector('summary').textContent),
-      ['coNNtent (2)', 'video (1)'],
+      ['TestLab (2)', 'book (1)'],
     )
     assert.deepEqual(
       sections.map((d) => d.open),
@@ -391,7 +391,7 @@ describe('Hostile text renders as text, never as markup', () => {
       meta: {
         models: [
           { id: 'm1', title: 'One', filePath: 'm1.md', elementCount: 1, blueprint: HOSTILE_IMG },
-          { id: 'm2', title: 'Two', filePath: 'm2.md', elementCount: 1, blueprint: 'video' },
+          { id: 'm2', title: 'Two', filePath: 'm2.md', elementCount: 1, blueprint: 'book' },
         ],
       },
       elements: [],

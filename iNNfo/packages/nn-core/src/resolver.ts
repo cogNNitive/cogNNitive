@@ -425,7 +425,7 @@ function isDirectSpecEntryName(filePath: string, base: string): boolean {
 
 /**
  * Resolves `specs/bluepriNNts/<base>` honouring the on-disk casing. Blueprint folders are
- * mixed-case (`coNNtent`, `business`, ...) while `parseSpecName` lowercases the base, so a
+ * mixed-case (`TestLab`, `business`, ...) while `parseSpecName` lowercases the base, so a
  * case-sensitive filesystem (Linux CI) used to miss a package that exists. The lookup stays
  * exact first and only falls back to a case-insensitive match of the directory name.
  */
@@ -494,7 +494,7 @@ export async function resolveBlueprintPackage(
       const fmVersion = versionFromFrontmatter(content)
       const bpVersion = blueprintVersionFromFrontmatter(content)
       // A flat install holds exactly one version: the installed one. A versioned pin
-      // (`coNNtent_V_0-32-6`) is historical and resolves by bare name, so the version
+      // (`TestLab_V_0-32-6`) is historical and resolves by bare name, so the version
       // reported is the package's own, never the pin's.
       return {
         name: base,

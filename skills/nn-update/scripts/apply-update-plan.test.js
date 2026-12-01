@@ -16,15 +16,15 @@ const upgrade = require('../../nn-preflight/scripts/lineage-audit')
 
 const CATALOG = {
   blueprints: {
-    coNNtent: {
-      name: 'coNNtent',
+    TestLab: {
+      name: 'TestLab',
       adopted: 'V_0-15-0',
       versions: [{ blueprint_version: 'V_0-14-1' }, { blueprint_version: 'V_0-15-0' }],
     },
   },
 }
 
-const URL_OLD = 'https://x/main/iNNfo/specs/bluepriNNts/coNNtent/coNNtent_V_0-14-1_NN.md'
+const URL_OLD = 'https://x/main/iNNfo/specs/bluepriNNts/TestLab/TestLab_V_0-14-1_NN.md'
 
 /**
  * A domaiNN with `count` Videos of one Series, all pinned at `version`.
@@ -37,13 +37,13 @@ function buildDomain(count, version = 'V_0-14-1') {
     const dir = path.join(ws, 'series', 'villa', 'assets', slug)
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(
-      path.join(dir, `${slug}_coNNtent_NN.md`),
+      path.join(dir, `${slug}_TestLab_NN.md`),
       [
         '---',
         'level: 3',
         `title: "Video ${i}"`,
         'parent_spec:',
-        `  name: "coNNtent_${version}"`,
+        `  name: "TestLab_${version}"`,
         `  url: "${URL_OLD.replace('V_0-14-1', version)}"`,
         '---',
         '',
@@ -81,16 +81,16 @@ function runTests() {
       'level: 3',
       'title: "Video 0"',
       'parent_spec:',
-      '  name: "coNNtent_V_0-14-1"',
+      '  name: "TestLab_V_0-14-1"',
       `  url: "${URL_OLD}"`,
       '---',
       '',
       '## NN Video: v00',
       '',
     ].join('\n')
-    const after = reconcileContent(before, 'coNNtent', 'V_0-15-0')
-    assert.ok(after.includes('name: "coNNtent_V_0-15-0"'), after)
-    assert.ok(after.includes('coNNtent_V_0-15-0_NN.md'), after)
+    const after = reconcileContent(before, 'TestLab', 'V_0-15-0')
+    assert.ok(after.includes('name: "TestLab_V_0-15-0"'), after)
+    assert.ok(after.includes('TestLab_V_0-15-0_NN.md'), after)
     assert.ok(after.includes('## NN Video: v00'), 'the body is untouched')
     assert.ok(after.includes('title: "Video 0"'), 'the title is untouched')
     console.log('✔ reconcileContent rewrites the pin and nothing else')
@@ -122,9 +122,9 @@ function runTests() {
       const extra = path.join(ws, 'series', 'villa', 'assets', 'v99')
       fs.mkdirSync(extra, { recursive: true })
       fs.writeFileSync(
-        path.join(extra, 'v99_coNNtent_NN.md'),
+        path.join(extra, 'v99_TestLab_NN.md'),
         fs.readFileSync(
-          path.join(ws, 'series', 'villa', 'assets', 'v00', 'v00_coNNtent_NN.md'),
+          path.join(ws, 'series', 'villa', 'assets', 'v00', 'v00_TestLab_NN.md'),
           'utf-8',
         ),
         'utf-8',
@@ -174,7 +174,7 @@ function runTests() {
       const contents = readAll(ws)
       assert.strictEqual(contents.length, 24)
       assert.ok(
-        contents.every(([, c]) => c.includes('coNNtent_V_0-15-0')),
+        contents.every(([, c]) => c.includes('TestLab_V_0-15-0')),
         'every pin moved',
       )
       assert.ok(
@@ -199,7 +199,7 @@ function runTests() {
     try {
       const plan = upgrade.planUpgrade(ws, CATALOG)
       const before = readAll(ws)
-      const failingRel = 'series/villa/assets/v13/v13_coNNtent_NN.md'
+      const failingRel = 'series/villa/assets/v13/v13_TestLab_NN.md'
       const result = applyUpdatePlan({
         workspaceDir: ws,
         catalog: CATALOG,
@@ -207,7 +207,7 @@ function runTests() {
         consent: true,
         backupTarget,
         validate: (abs) => {
-          if (abs.endsWith(path.join('v13', 'v13_coNNtent_NN.md'))) return false
+          if (abs.endsWith(path.join('v13', 'v13_TestLab_NN.md'))) return false
           return true
         },
       })

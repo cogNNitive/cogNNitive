@@ -39,7 +39,7 @@ test('consoleScopeMeta normalizes view, models, readOnly and label', () => {
 test('the draft-store id is isolated per view and per model set', () => {
   const base = nnConsole.draftStoreId('domain', {})
   assert.equal(base, 'domain')
-  const byView = nnConsole.draftStoreId('domain', { view: 'conntent-delivery' })
+  const byView = nnConsole.draftStoreId('domain', { view: 'testlab-delivery' })
   const byModels = nnConsole.draftStoreId('domain', { models: ['a', 'b'] })
   assert.notEqual(byView, base)
   assert.notEqual(byModels, base)

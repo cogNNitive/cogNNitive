@@ -39,7 +39,7 @@ const SPEC_VERSION_RE = /^(.+?)_(V_\d+-\d+-\d+)$/i
 
 /**
  * `metrics_V_0-4-1` -> `{ base: 'metrics', version: 'V_0-4-1' }`. The base keeps its case
- * (blueprint folders such as `coNNtent` and `domaiNN` are not lowercase); a caller that
+ * (blueprint folders such as `TestLab` and `domaiNN` are not lowercase); a caller that
  * compares against lowercase keys lowercases it itself.
  */
 export function parseSpecName(name) {

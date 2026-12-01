@@ -18,10 +18,10 @@ function fail(input: string): AddressError {
 
 describe('parseAddress - valid addresses (unified-reference-grammar: One grammar)', () => {
   it('parses a hierarchical id with element and field into a unit address', () => {
-    expect(ok('villabotijos-today/intro@00-gancho&voice')).toEqual({
+    expect(ok('fiction/intro@00-opening&voice')).toEqual({
       kind: 'unit',
-      model: 'villabotijos-today/intro',
-      unit: { kind: 'element', slug: '00-gancho', field: 'voice' },
+      model: 'fiction/intro',
+      unit: { kind: 'element', slug: '00-opening', field: 'voice' },
     })
   })
 
@@ -32,14 +32,14 @@ describe('parseAddress - valid addresses (unified-reference-grammar: One grammar
   })
 
   it('treats a stem with a blueprint suffix as a syntactically valid id', () => {
-    expect(ok('intro_coNNtent')).toEqual({ kind: 'model', model: 'intro_coNNtent' })
+    expect(ok('intro_TestLab')).toEqual({ kind: 'model', model: 'intro_TestLab' })
   })
 
   it('parses an element without a field', () => {
-    expect(ok('villabotijos-today/pepper-mapache@00-gancho')).toEqual({
+    expect(ok('fiction/dune@00-opening')).toEqual({
       kind: 'unit',
-      model: 'villabotijos-today/pepper-mapache',
-      unit: { kind: 'element', slug: '00-gancho' },
+      model: 'fiction/dune',
+      unit: { kind: 'element', slug: '00-opening' },
     })
   })
 
@@ -187,7 +187,7 @@ describe('parseAddress - rejections (unified-reference-grammar: Removed forms ar
   })
 
   it('rejects the title-qualified reference naming the removed form', () => {
-    const e = fail('[[Villabotijos Today :: Celedonio Full]]')
+    const e = fail('[[Fiction Shelf :: Dune Hardcover]]')
     expect(e.code).toBe('ADDRESS_MALFORMED')
     expect(e.removed).toBe('title-qualified reference')
     expect(e.message).toContain('[[Title :: Name]]')
@@ -195,7 +195,7 @@ describe('parseAddress - rejections (unified-reference-grammar: Removed forms ar
   })
 
   it('rejects a bare `Title :: Name` naming the removed form', () => {
-    const e = fail('Villabotijos Today :: Celedonio Full')
+    const e = fail('Fiction Shelf :: Dune Hardcover')
     expect(e.removed).toBe('title-qualified reference')
   })
 

@@ -20,11 +20,11 @@ import type { ExplainResponse, ResolveEffectiveResponse, ToolFailure } from './r
  */
 const FIXTURES = resolve(import.meta.dirname!, '..', '..', '..', 'nn-core', 'tests', 'fixtures')
 const FIX = join(FIXTURES, 'scoped-portfolio')
-const GOLD = join(FIXTURES, 'video-golden')
+const GOLD = join(FIXTURES, 'scope-golden')
 const ELFIX = join(FIXTURES, 'programas-golden')
 
 const P1 = 'programs/alpha/projects/p1/p1_NN.md'
-const SCRIPT = 'series/innteresante/assets/bosco-verticale/bosco-verticale_coNNtent_NN.md'
+const SCRIPT = 'shelves/poetry/books/dune/dune_TestLab_NN.md'
 const TUTORIAS = 'kNNowledge/tutorias_NN.md'
 const PRESTACION = 'Prestación de Servicios'
 
@@ -149,40 +149,38 @@ describe('resolve_effective over folder scopes', () => {
 })
 
 describe('resolve_effective over element scopes', () => {
-  it('resolves a scene value declared on the scene, naming the series it overrides', async () => {
+  it('resolves a chapter value declared on the chapter, naming the shelf it overrides', async () => {
     const r = ok(
       await resolveEffective(
         GOLD,
         {
           path: SCRIPT,
-          key: 'music_volume',
+          key: 'theme_volume',
           strategy: 'override',
-          target: { concept: 'Scene', slug: '02-noticia' },
+          target: { concept: 'Chapter', slug: '02-middle' },
         },
         isolated,
       ),
     )
     expect(r.value).toBe(0.06)
-    expect(r.winner?.scope).toBe(`${SCRIPT}#Scene/02-noticia`)
-    expect(r.trace.overridden.map((c) => [c.scope, c.value])).toEqual([
-      ['series/innteresante', 0.4],
-    ])
+    expect(r.winner?.scope).toBe(`${SCRIPT}#Chapter/02-middle`)
+    expect(r.trace.overridden.map((c) => [c.scope, c.value])).toEqual([['shelves/poetry', 0.4]])
   })
 
-  it('falls through to the series for a scene that declares nothing', async () => {
+  it('falls through to the shelf for a chapter that declares nothing', async () => {
     const r = ok(
       await resolveEffective(
         GOLD,
         {
           path: SCRIPT,
-          key: 'music_volume',
+          key: 'theme_volume',
           strategy: 'override',
-          target: { concept: 'Scene', slug: '03-cierre' },
+          target: { concept: 'Chapter', slug: '03-closing' },
         },
         isolated,
       ),
     )
-    expect([r.value, r.winner?.scope]).toEqual([0.4, 'series/innteresante'])
+    expect([r.value, r.winner?.scope]).toEqual([0.4, 'shelves/poetry'])
   })
 
   it('leaves an omitted none value absent and lists the root under notInherited', async () => {
@@ -222,51 +220,50 @@ describe('resolve_effective over element scopes', () => {
 })
 
 describe('storage is orthogonal to the scope chain (distributed-storage S5a)', () => {
-  it('an episode resolves fps from the Series instance model that carries scope: true (S7a)', async () => {
-    const dir = join(scratch, 'video-scope-fps')
-    mkdirSync(join(dir, 'series', 'demo-series', 'assets', 'intro'), { recursive: true })
+  it('a book resolves fps from the Shelf instance model that carries scope: true (S7a)', async () => {
+    const dir = join(scratch, 'book-scope-fps')
+    mkdirSync(join(dir, 'shelves', 'demo-shelf', 'books', 'intro'), { recursive: true })
     writeFileSync(join(dir, 'domaiNN_NN.md'), '---\ntitle: t\n---\n\n# NN domaiNN\n')
     writeFileSync(
-      join(dir, 'series', 'demo-series', 'demo-series_coNNtent_NN.md'),
-      '---\nlevel: 3\nscope: true\ntitle: "Demo series"\n---\n\n# NN Series\n\n## NN Series: Demo series\nfps:: 25\n',
+      join(dir, 'shelves', 'demo-shelf', 'demo-shelf_TestLab_NN.md'),
+      '---\nlevel: 3\nscope: true\ntitle: "Demo shelf"\n---\n\n# NN Shelf\n\n## NN Shelf: Demo shelf\nfps:: 25\n',
     )
     writeFileSync(
-      join(dir, 'series', 'demo-series', 'assets', 'intro', 'intro_coNNtent_NN.md'),
-      '---\nlevel: 3\ntitle: "Intro"\n---\n\n# NN Video\n\n## NN Video: Intro\n',
+      join(dir, 'shelves', 'demo-shelf', 'books', 'intro', 'intro_TestLab_NN.md'),
+      '---\nlevel: 3\ntitle: "Intro"\n---\n\n# NN Book\n\n## NN Book: Intro\n',
     )
-    const path = 'series/demo-series/assets/intro/intro_coNNtent_NN.md'
+    const path = 'shelves/demo-shelf/assets/intro/intro_TestLab_NN.md'
     const r = ok(await resolveEffective(dir, { path, key: 'fps', strategy: 'override' }, isolated))
     expect([r.present, r.value]).toEqual([true, 25])
-    expect(r.winner?.scope).toBe('series/demo-series')
-    expect(r.winner?.doc).toBe('series/demo-series/demo-series_coNNtent_NN.md')
+    expect(r.winner?.scope).toBe('shelves/demo-shelf')
+    expect(r.winner?.doc).toBe('shelves/demo-shelf/demo-shelf_TestLab_NN.md')
   })
 
-  it('an instance model inherits from the series scope through its own folder', async () => {
+  it('an instance model inherits from the shelf scope through its own folder', async () => {
     const r = ok(
       await resolveEffective(
         GOLD,
-        { path: SCRIPT, key: 'voice_id', strategy: 'override' },
+        { path: SCRIPT, key: 'narrator_id', strategy: 'override' },
         isolated,
       ),
     )
-    // The supplier is the SERIES scope, not the instance model: distributing a
+    // The supplier is the SHELF scope, not the instance model: distributing a
     // concept moves the file, never the chain.
     expect(r.present).toBe(true)
-    expect(r.value).toBe('LucasCervera02')
-    expect(r.winner?.scope).toBe('series/innteresante')
+    expect(r.value).toBe('Narrator03')
+    expect(r.winner?.scope).toBe('shelves/poetry')
   })
 
-  it('instances of different series never share a supplier', async () => {
-    const other =
-      'series/villabotijos-today/assets/boa-constrictor-suelta/boa-constrictor-suelta_coNNtent_NN.md'
+  it('instances of different shelf never share a supplier', async () => {
+    const other = 'shelves/fiction/books/emma/emma_TestLab_NN.md'
     const a = ok(
       await resolveEffective(
         GOLD,
         {
           path: SCRIPT,
-          key: 'music_volume',
+          key: 'theme_volume',
           strategy: 'override',
-          target: { concept: 'Scene', slug: '03-cierre' },
+          target: { concept: 'Chapter', slug: '03-closing' },
         },
         isolated,
       ),
@@ -274,29 +271,29 @@ describe('storage is orthogonal to the scope chain (distributed-storage S5a)', (
     const b = ok(
       await resolveEffective(
         GOLD,
-        { path: other, key: 'music_volume', strategy: 'override' },
+        { path: other, key: 'theme_volume', strategy: 'override' },
         isolated,
       ),
     )
     // Membership in a collection adds, removes and reorders nothing: each clone
-    // resolves against its own series.
-    expect(a.winner?.scope).toBe('series/innteresante')
-    expect(b.winner?.scope ?? '').not.toBe('series/innteresante')
+    // resolves against its own shelf.
+    expect(a.winner?.scope).toBe('shelves/poetry')
+    expect(b.winner?.scope ?? '').not.toBe('shelves/poetry')
   })
 
   it('a folder holding instance models without scope: true is not in the chain', async () => {
     const r = okExplain(
       await explainEffective(
         GOLD,
-        { path: SCRIPT, key: 'voice_id', strategy: 'override' },
+        { path: SCRIPT, key: 'narrator_id', strategy: 'override' },
         isolated,
       ),
     )
     const ids = r.chain.map((c) => c.id)
     // The instance folder is a LOOKUP location, never a supplier: it joins the
     // chain only when the model declares scope.
-    expect(ids).not.toContain('series/innteresante/assets/bosco-verticale')
-    expect(ids).toContain('series/innteresante')
+    expect(ids).not.toContain('shelves/poetry/books/dune')
+    expect(ids).toContain('shelves/poetry')
   })
 })
 
@@ -409,8 +406,8 @@ describe('structured errors', () => {
   it('PATH_OUTSIDE_SCOPE refuses a path outside the server domain root, absolute or by traversal', async () => {
     for (const path of [
       GOLD,
-      join(FIX, '..', 'video-golden', 'domaiNN_NN.md'),
-      '../video-golden/domaiNN_NN.md',
+      join(FIX, '..', 'scope-golden', 'domaiNN_NN.md'),
+      '../scope-golden/domaiNN_NN.md',
     ]) {
       const r = await resolveEffective(FIX, { path, key: 'k', strategy: 'override' }, isolated)
       expect(r).toMatchObject({ ok: false, code: 'PATH_OUTSIDE_SCOPE' })
@@ -492,7 +489,7 @@ describe('structured errors', () => {
     ['an array target', { path: P1, key: 'k', strategy: 'override', target: [] }],
     [
       'a target without slug',
-      { path: P1, key: 'k', strategy: 'override', target: { concept: 'Scene' } },
+      { path: P1, key: 'k', strategy: 'override', target: { concept: 'Chapter' } },
     ],
     ['a NUL in the path', { path: 'a\0b', key: 'k', strategy: 'override' }],
   ])('never throws on %s', async (_label, input) => {
@@ -613,9 +610,9 @@ describe('input and element parity', () => {
   it('keeps element-target traces equal between explain and resolve_effective', async () => {
     const input = {
       path: SCRIPT,
-      key: 'music_volume',
+      key: 'theme_volume',
       strategy: 'override',
-      target: { concept: 'Scene', slug: '02-noticia' },
+      target: { concept: 'Chapter', slug: '02-middle' },
     }
     const a = ok(await resolveEffective(GOLD, input, isolated))
     const b = okExplain(await explainEffective(GOLD, input, isolated))
@@ -623,9 +620,9 @@ describe('input and element parity', () => {
   })
 
   it.each([
-    ['a string target', 'Scene'],
+    ['a string target', 'Chapter'],
     ['a numeric target', 3],
-    ['a numeric slug', { concept: 'Scene', slug: 2 }],
+    ['a numeric slug', { concept: 'Chapter', slug: 2 }],
     ['an empty concept', { concept: '', slug: 's' }],
   ])('INVALID_ARGUMENT for %s', async (_label, target) => {
     for (const tool of [resolveEffective, explainEffective]) {
@@ -663,9 +660,9 @@ describe('serialization', () => {
         GOLD,
         {
           path: SCRIPT,
-          key: 'music_volume',
+          key: 'theme_volume',
           strategy: 'override',
-          target: { concept: 'Scene', slug: '02-noticia' },
+          target: { concept: 'Chapter', slug: '02-middle' },
         },
         isolated,
       ),
@@ -692,9 +689,9 @@ describe('serialization', () => {
       GOLD,
       {
         path: join(GOLD, SCRIPT),
-        key: 'music_volume',
+        key: 'theme_volume',
         strategy: 'override',
-        target: { concept: 'Scene', slug: '02-noticia' },
+        target: { concept: 'Chapter', slug: '02-middle' },
       },
       isolated,
     )
