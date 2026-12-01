@@ -33,6 +33,12 @@ jobs:
       # without the shared group two writers rebase over each other. See the note there.
       group: publish-cognnitive-web
       cancel-in-progress: false
+      # `cancel-in-progress: false` protects a RUNNING publish, not a pending one: GitHub
+      # keeps one pending entry per group by default, so each new arrival cancels the job
+      # already waiting. A three-tag wave dispatches three legs here and the third evicted
+      # the second (run 46715902025: blueprints-v0.119.1 cancelled after 1s with zero steps,
+      # its tag existed and its payload never shipped). `queue: max` lets every leg wait.
+      queue: max
     steps:
       - uses: actions/checkout@v7
         with:

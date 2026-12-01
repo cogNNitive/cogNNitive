@@ -347,11 +347,13 @@ jobs:
       #
       # `cancel-in-progress: false` never interrupts a running push. GitHub keeps a
       # single pending entry per group, and a newer arrival replaces a pending one, so
-      # a dropped pending job must be re-run: a `release (<tag>)` leg that never ran is
-      # a tag with no release, recovered with
-      # `gh workflow run release.yml --ref main -f tag=<tag> -f publish=true`.
+      # `queue: max` is what keeps several waiting publishes from evicting each other: a
+      # three-tag wave dispatched three release legs into this group and the third cancelled
+      # the second (run 46715902025, 2026-12-01). A leg that is still dropped is recovered
+      # with `gh workflow run release.yml --ref main -f tag=<tag> -f publish=true`.
       group: publish-cognnitive-web
       cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v7
         with:
