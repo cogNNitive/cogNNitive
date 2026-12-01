@@ -296,7 +296,7 @@
     },
     "repository": {
       "name": "repository",
-      "adopted": "V_0-3-1",
+      "adopted": "V_0-3-2",
       "tier": "free",
       "access": "public",
       "when_to_use": null,
@@ -304,7 +304,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-3-1",
+          "blueprint_version": "V_0-3-2",
           "spec_version": "V_0-5-0",
           "title": "Repository App",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/repository/spec_NN.md"

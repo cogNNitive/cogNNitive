@@ -90,6 +90,16 @@ function composeConsoleBundle(parts, version) {
  *    Copyright (c) 2020-2023 Jukka Kurkela
  *    https://github.com/kurkle/chartjs-chart-treemap
  *
+ * 5. Lucide 1.85.0 (ISC)
+ *    Copyright (c) 2026 Lucide Icons and Contributors
+ *    https://github.com/lucide-icons/lucide
+ *    Icon data is generated into nn-icons.js by scripts/generate-nn-icons.mjs.
+ *    ISC permission notice: Permission to use, copy, modify, and/or distribute
+ *    this software for any purpose with or without fee is hereby granted,
+ *    provided that the above copyright notice and this permission notice appear
+ *    in all copies. Portions of the icons are derived from Feather (MIT),
+ *    Copyright (c) 2013-present Cole Bemis, https://github.com/feathericons/feather.
+ *
  *    MIT permission notice for 3 and 4:
  *    Permission is hereby granted, free of charge, to any person obtaining a copy
  *    of this software and associated documentation files (the "Software"), to deal
