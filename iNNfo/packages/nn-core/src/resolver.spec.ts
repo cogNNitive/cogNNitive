@@ -456,6 +456,32 @@ describe('resolveBlueprintPackage — unversioned workspace package (Tier 1)', (
     expect(pkg?.specFilePath).toBe(path.join(pkgDir, 'spec_NN.md'))
   })
 
+  it('resolves a mixed-case blueprint folder in the global cache on a case-sensitive dir', async () => {
+    const csGlobal = fs.mkdtempSync(path.join(os.tmpdir(), 'innfo-pkg-global-cs-'))
+    try {
+      if (process.platform === 'win32') {
+        const { execFileSync } = await import('node:child_process')
+        execFileSync('fsutil.exe', ['file', 'setCaseSensitiveInfo', csGlobal, 'enable'], {
+          stdio: 'pipe',
+        })
+      }
+      const pkgDir = path.join(csGlobal, 'ShelfNN')
+      fs.mkdirSync(pkgDir, { recursive: true })
+      fs.writeFileSync(path.join(pkgDir, 'spec_NN.md'), SPEC_CONTENT)
+
+      const pkg = await resolveBlueprintPackage(rootDir, 'ShelfNN', undefined, {
+        globalDir: csGlobal,
+        skillsDir: emptySkills,
+      })
+
+      expect(pkg?.tier).toBe('global-cache')
+      expect(pkg?.packagePath).toBe(pkgDir)
+      expect(pkg?.specFilePath).toBe(path.join(pkgDir, 'spec_NN.md'))
+    } finally {
+      fs.rmSync(csGlobal, { recursive: true, force: true })
+    }
+  })
+
   it('does not match a directory that exists with no spec file', async () => {
     const pkgDir = path.join(rootDir, 'specs', 'bluepriNNts', 'empty-pkg')
     fs.mkdirSync(path.join(pkgDir, 'procedures'), { recursive: true })

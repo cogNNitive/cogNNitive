@@ -429,14 +429,14 @@ function isDirectSpecEntryName(filePath: string, base: string): boolean {
  * case-sensitive filesystem (Linux CI) used to miss a package that exists. The lookup stays
  * exact first and only falls back to a case-insensitive match of the directory name.
  */
-async function packageDirOf(rootDir: string, base: string): Promise<string> {
+async function packageDirOf(blueprintsDir: string, base: string): Promise<string> {
   const { readdir } = await import('node:fs/promises')
   const { join } = await import('node:path')
-  const direct = join(rootDir, 'specs', 'bluepriNNts', base)
+  const direct = join(blueprintsDir, base)
   try {
-    const entries = await readdir(join(rootDir, 'specs', 'bluepriNNts'), { withFileTypes: true })
+    const entries = await readdir(blueprintsDir, { withFileTypes: true })
     const match = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === base)
-    return match ? join(rootDir, 'specs', 'bluepriNNts', match.name) : direct
+    return match ? join(blueprintsDir, match.name) : direct
   } catch {
     return direct
   }
@@ -487,7 +487,7 @@ export async function resolveBlueprintPackage(
   // be resolved back and reported as the installed one.
   if (options?.workspace !== false) {
     // Tier 1: Workspace Unversioned Package Directory (./specs/bluepriNNts/<name>/)
-    const wsPackageBaseDir = await packageDirOf(rootDir, base)
+    const wsPackageBaseDir = await packageDirOf(join(rootDir, 'specs', 'bluepriNNts'), base)
     const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base)
     if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
       const content = await readFile(unversionedSpecFile, 'utf-8').catch(() => '')
@@ -575,7 +575,7 @@ export async function resolveBlueprintPackage(
   }
 
   // Tier 3: Global User Cache (~/.agents/bluepriNNts/<name>/<version>/)
-  const globalBaseDir = join(globalDir, base)
+  const globalBaseDir = await packageDirOf(globalDir, base)
 
   try {
     const entries = await readdir(globalBaseDir, { withFileTypes: true })
@@ -662,7 +662,7 @@ export async function resolveBlueprintPackage(
     const skillDirs = skillEntries.filter((e) => e.isDirectory()).map((e) => e.name)
 
     for (const skillName of skillDirs) {
-      const skillPkgBase = join(skillsDir, skillName, 'bluepriNNts', base)
+      const skillPkgBase = await packageDirOf(join(skillsDir, skillName, 'bluepriNNts'), base)
 
       try {
         const entries = await readdir(skillPkgBase, { withFileTypes: true })

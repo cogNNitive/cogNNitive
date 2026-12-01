@@ -145,7 +145,7 @@ function renderReadme(manifest) {
         [
           copy.install,
           '```',
-          `${INSTALL_COMMAND} install --blueprint-file ${pub.name}_${pub.version}.zip`,
+          `${INSTALL_COMMAND} install --blueprint-file ${archiveNameFor(pub.name, pub.version)}`,
           '```',
         ].join('\n'),
       )
@@ -174,11 +174,24 @@ const PUBLISHED_VERSIONS_FILE = 'versions.json'
 const VERSION_PATTERN = /^V_(\d+)-(\d+)-(\d+)$/
 
 /**
+ * Lowercase slug for archive filenames and package ids. Install folders and `blueprint.json`
+ * preserve the bluepriNNt's declared casing (`coNNtent`, `domaiNN`, ...); only the archive name
+ * and package id are slugified.
+ */
+function packageSlug(name) {
+  return String(name)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/**
  * The archive a version ships as. It is the same name `zipPackage` writes, so the tree and the
  * packager cannot disagree about what a `versions.json` entry points at.
  */
 function archiveNameFor(name, version) {
-  return `${name}_${version}.zip`
+  return `${packageSlug(name)}_${version}.zip`
 }
 
 /**
@@ -439,6 +452,9 @@ function describeCoverageProblem(problem) {
   if (problem.kind === 'missing-option') {
     return `samples: field '${problem.field}' option '${problem.option}' never appears`
   }
+  if (problem.kind === 'missing-required-field') {
+    return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`
+  }
   return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`
 }
 
@@ -546,6 +562,7 @@ module.exports = {
   renderReadme,
   renderPublishedTree,
   digestOfArchive,
+  packageSlug,
   archiveNameFor,
   writePackageArtifacts,
   createZip,

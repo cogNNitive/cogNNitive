@@ -37,6 +37,17 @@ describe('validatePackageManifest', () => {
     expect(result.ok).toBe(true)
   })
 
+  it('accepts mixed-case blueprint names while rejecting path traversal or spaces', () => {
+    for (const name of ['coNNtent', 'domaiNN', 'ShelfNN', 'Design-Presets']) {
+      const ok = validatePackageManifest({ ...legacy, name })
+      expect(ok.ok, name).toBe(true)
+    }
+    for (const bad of ['../escape', 'has space', '-leading-dash', 'a/b']) {
+      const badRes = validatePackageManifest({ ...legacy, name: bad })
+      expect(badRes.ok, bad).toBe(false)
+    }
+  })
+
   it('rejects a missing name and a version that is not V_x-y-z', () => {
     const result = validatePackageManifest({ version: '1.0.0', format_version: 'V_0-5-0' })
     expect(result.ok).toBe(false)

@@ -18,7 +18,7 @@ import { sha256Hex } from '../writeOnce/fs.js'
 /** `V_<major>-<minor>-<patch>`, the version shape the whole ecosystem uses. */
 export const PACKAGE_VERSION_RE = /^V_\d+-\d+-\d+$/
 const SHA256_RE = /^[0-9a-f]{64}$/
-const NAME_RE = /^[a-z0-9][a-z0-9-]*$/
+const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9-]*$/
 
 export interface PackageAuthor {
   name: string
@@ -93,7 +93,8 @@ export function validatePackageManifest(input: unknown): PackageManifestResult {
 
   const name = input['name']
   if (!nonEmpty(name)) errors.push('name is required')
-  else if (!NAME_RE.test(name)) errors.push(`name "${name}" must be a lowercase slug`)
+  else if (!NAME_RE.test(name))
+    errors.push(`name "${name}" must contain only letters, digits, and hyphens`)
 
   for (const key of ['version', 'format_version'] as const) {
     const value = input[key]
