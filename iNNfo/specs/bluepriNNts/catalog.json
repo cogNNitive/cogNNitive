@@ -145,7 +145,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.117.1",
+      "release_tag": "blueprints-v0.117.3",
       "embedded_skills": [
         "nn-blueprint-package"
       ],
