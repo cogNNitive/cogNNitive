@@ -16,6 +16,15 @@ export interface ScaffoldSchema {
 }
 
 /**
+ * An instance model's frontmatter flag that makes it the scope document of its
+ * subtree (the `series` level of a cascade).
+ */
+export interface ScaffoldScope {
+  /** Frontmatter level this document supplies (`series`, `domain`, ...). */
+  level: string
+}
+
+/**
  * Root element of an instance model (design A9): the concept the model instantiates,
  * its folder slug (which IS the id's last segment) and its display name.
  */
@@ -24,6 +33,16 @@ export interface ScaffoldRoot {
   slug: string
   /** Display name of the root element; defaults to the slug. */
   name?: string
+  /**
+   * Declared when the concept's instance is the scope document of its subtree. The
+   * document then carries `scope: true` and the identity it declares, and none of the
+   * values of its own level: a scope document holding placeholder values would be a
+   * fact nobody recorded, applied to everything below it.
+   *
+   * `instanceBasisOf` (`scope.ts`) decides this from the declaration; the apply path
+   * passes its answer here, and a document is never given a scope by hand.
+   */
+  scope?: ScaffoldScope
 }
 
 /** True for a concept declared as its own model (`storage:: distributed`). */
@@ -58,6 +77,12 @@ export function scaffoldBodyFromSchema(schema: ScaffoldSchema, root?: ScaffoldRo
     if (root && isRootConcept(c.name)) {
       lines.push(`## NN ${c.name}: ${root.name?.trim() || root.slug}`)
       lines.push(`slug:: ${root.slug}`)
+      // A scope document carries the identity it declares and nothing else: its level's
+      // own values would be the settings of one series applied to every series below it.
+      if (root.scope) {
+        lines.push('')
+        continue
+      }
       for (const f of c.fields ?? []) {
         if (
           f.type === 'reference' ||
@@ -234,6 +259,8 @@ export function scaffoldKnowledgeDocument(input: ScaffoldKnowledgeInput): string
     // after knowledge_version to match the serializer's canonical order.
     ...(blueprintVersion ? [`blueprint_version: ${esc(blueprintVersion)}`] : []),
     `title: ${esc(title)}`,
+    // A scope document announces itself so the levels below it resolve through it.
+    ...(input.root?.scope ? [`scope: true`] : []),
     '---',
   ].join('\n')
 
