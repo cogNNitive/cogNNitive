@@ -16,6 +16,6 @@ const skillMd = fs.readFileSync(path.resolve(here, '..', 'SKILL.md'), 'utf8');
 test('SKILL.md documents the domain Video Defaults adoption copy', () => {
   assert.match(skillMd, /Domain setup/i);
   // The package source path and the domain-root destination are both named.
-  assert.match(skillMd, /defaults\/video-defaults_NN\.md/);
-  assert.match(skillMd, /<domain root>\/video-defaults_NN\.md/);
+  assert.match(skillMd, /defaults\/video-defaults_coNNtent_NN\.md/);
+  assert.match(skillMd, /<domain root>\/video-defaults_coNNtent_NN\.md/);
 });

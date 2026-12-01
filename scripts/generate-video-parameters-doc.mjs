@@ -135,7 +135,7 @@ export function renderParametersDoc(fields, conditionalFields) {
   lines.push('```')
   lines.push('')
   lines.push(
-    '- **Defaults** is `video-defaults_NN.md`: the `domain` level, with the package copy as the `blueprint` level.',
+    '- **Defaults** is `video-defaults_coNNtent_NN.md` (a legacy `video-defaults_NN.md` is also read): the `domain` level, with the package copy as the `blueprint` level.',
   )
   lines.push("- **Series** is the episode's nearest `*_series_NN.md` (frontmatter `scope: true`).")
   lines.push(

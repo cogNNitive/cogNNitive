@@ -66,8 +66,8 @@ function workspace() {
     fs.copyFileSync(path.join(BLUEPRINT, 'spec_NN.md'), path.join(dir, 'spec_NN.md'))
   }
   fs.copyFileSync(
-    path.join(BLUEPRINT, 'defaults', 'video-defaults_NN.md'),
-    path.join(root, 'video-defaults_NN.md'),
+    path.join(BLUEPRINT, 'defaults', 'video-defaults_coNNtent_NN.md'),
+    path.join(root, 'video-defaults_coNNtent_NN.md'),
   )
   fs.writeFileSync(
     path.join(root, 'specs', 'defiNNe_V_0-1-0_NN.md'),

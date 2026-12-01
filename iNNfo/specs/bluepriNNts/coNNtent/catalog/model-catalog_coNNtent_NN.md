@@ -1,18 +1,12 @@
 ---
 level: 3
 parent_spec:
-  name: "coNNtent_V_0-32-6"
+  name: "coNNtent_V_0-35-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md"
 knowledge_version: "V_0-1-0"
-blueprint_version: "V_0-32-6"
+blueprint_version: "V_0-35-1"
 title: "Model Catalog"
 ---
-
-# NN index
-
-* [[Provider]]
-* [[Model]]
-* [[Voice]]
 
 # NN Provider
 

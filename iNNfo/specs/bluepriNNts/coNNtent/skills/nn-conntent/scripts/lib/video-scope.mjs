@@ -81,6 +81,39 @@ function documentFields(file, concept) {
   return el ? el.fields || {} : {};
 }
 
+/**
+ * The two file names a Video Defaults document may carry: the conforming
+ * `<name>_coNNtent_NN.md` first, then the legacy `video-defaults_NN.md` that
+ * several shipped domains still hold. A nearer level wins per name, never per
+ * content: the conforming name is preferred when both exist.
+ */
+export const DEFAULTS_DOCUMENT_NAMES = ['video-defaults_coNNtent_NN.md', 'video-defaults_NN.md'];
+
+/** The Video Defaults document of `dir`, conforming name first, or null. */
+export function findDefaultsDocument(dir) {
+  for (const name of DEFAULTS_DOCUMENT_NAMES) {
+    const file = path.join(dir, name);
+    if (fs.existsSync(file)) return file;
+  }
+  return null;
+}
+
+/**
+ * The blueprint package root, or the skill's grandparent when the package cannot
+ * be located (the installed `~/.agents` layout, where `skills/nn-conntent` and
+ * `bluepriNNts/coNNtent` are siblings). Its `library/` is the floor for frames
+ * and components.
+ * @param {string} [skillDir]
+ * @returns {string}
+ */
+export function blueprintFloor(skillDir = SKILL_DIR) {
+  try {
+    return findBlueprintPackage(skillDir);
+  } catch {
+    return path.resolve(skillDir, '..', '..');
+  }
+}
+
 export function findBlueprintPackage(skillDir = SKILL_DIR) {
   const candidates = [
     path.resolve(skillDir, '..', '..'),
@@ -108,21 +141,56 @@ export function findBlueprintPackage(skillDir = SKILL_DIR) {
  */
 export function findSeriesRoot(startDir) {
   const found = findScopeChain(startDir);
-  if (!found.ok) {
-    // An episode with no domaiNN root above it simply has no series; a broken
-    // chain (a duplicate scope marker) is a real error and is surfaced.
-    if (found.code === 'NO_DOMAIN_ROOT') return undefined;
+  if (!found.ok && found.code !== 'NO_DOMAIN_ROOT') {
+    // A broken chain (a duplicate scope marker) is a real error and is surfaced.
     const detail = found.detail ? `: ${found.detail}` : '';
     throw new Error(`Cannot resolve the series root: ${found.code || 'unreadable scope chain'}${detail}`);
   }
-  const loaded = loadChain(found.chain);
-  if (!loaded.ok) {
-    const detail = loaded.detail ? `: ${loaded.detail}` : '';
-    throw new Error(`Cannot load the scope chain: ${loaded.code || 'unreadable scope chain'}${detail}`);
+  if (found.ok) {
+    const loaded = loadChain(found.chain);
+    if (!loaded.ok) {
+      const detail = loaded.detail ? `: ${loaded.detail}` : '';
+      throw new Error(`Cannot load the scope chain: ${loaded.code || 'unreadable scope chain'}${detail}`);
+    }
+    const scope = (loaded.loaded.nodes || []).find((node) => node.kind === 'scope');
+    if (scope) return path.resolve(found.chain.root, scope.id);
   }
-  const scope = (loaded.loaded.nodes || []).find((node) => node.kind === 'scope');
-  if (!scope) return undefined;
-  return path.resolve(found.chain.root, scope.id);
+  // Defensive fallback until `add_model` writes `scope: true`: the outermost
+  // folder below the domain root holding a single `<series>_coNNtent_NN.md`
+  // Series instance model. The marker still wins above.
+  return findSeriesRootByDocument(startDir);
+}
+
+/** `dir`'s single `_coNNtent_NN.md`, when it is a Series instance model. */
+function seriesInstanceModel(dir) {
+  let names;
+  try {
+    names = fs.readdirSync(dir).filter((name) => /_coNNtent_NN\.md$/.test(name));
+  } catch {
+    return null;
+  }
+  if (names.length !== 1) return null;
+  try {
+    const model = parseKnowledgeDocument(fs.readFileSync(path.join(dir, names[0]), 'utf8'));
+    return (model.elements.Series || []).length > 0 ? path.join(dir, names[0]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function findSeriesRootByDocument(startDir) {
+  const start = path.resolve(String(startDir || '.'));
+  const root = findDomainRoot(start);
+  if (!root) return undefined;
+  let current = start;
+  let found;
+  while (current && current !== root && current.startsWith(root)) {
+    if (seriesInstanceModel(current)) found = current;
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return found;
 }
 
 /**
@@ -167,7 +235,9 @@ function presetSourcesFromScopeChain(scriptDir) {
 export function loadCascadeBags(scriptDir, options = {}) {
   const bags = {};
   const domainRoot = resolveWorkspace(scriptDir).root;
-  const domainFile = path.join(domainRoot, 'video-defaults_NN.md');
+  const domainFile =
+    findDefaultsDocument(domainRoot) ||
+    path.join(domainRoot, DEFAULTS_DOCUMENT_NAMES[0]);
   // The series level comes only from the scope chain: the legacy markers
   // (`series_NN.md`, `series_rules.md`, `script_template.md`) anchor nothing.
   const fromChain = seriesValuesFromScopeChain(scriptDir);
@@ -175,7 +245,10 @@ export function loadCascadeBags(scriptDir, options = {}) {
   const domain = documentFields(domainFile, 'Video Defaults');
   if (domain) bags.domain = domain;
   const pkg = findBlueprintPackage(options.skillDir || SKILL_DIR);
-  bags.blueprint = documentFields(path.join(pkg, 'defaults', 'video-defaults_NN.md'), 'Video Defaults') || {};
+  const packageDefaults =
+    findDefaultsDocument(path.join(pkg, 'defaults')) ||
+    path.join(pkg, 'defaults', DEFAULTS_DOCUMENT_NAMES[0]);
+  bags.blueprint = documentFields(packageDefaults, 'Video Defaults') || {};
   // One lookup order for every reference: script (prepended by withScriptPresets),
   // then the Series chain innermost to outermost, then the domain defaults.
   bags.presetIndex = loadPresetIndex([...presetSourcesFromScopeChain(scriptDir), presetSourceFromFile(domainFile)]);

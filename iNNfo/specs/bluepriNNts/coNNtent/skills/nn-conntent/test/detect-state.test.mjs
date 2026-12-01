@@ -46,7 +46,32 @@ const addSeries = (root, slug, statuses = []) => {
 test('an empty folder asks to set up the domain', () => {
   const ws = workspace();
   try {
-    assert.equal(detectState(ws.root).procedure, PROCEDURE_NAMES.setupDomain);
+    const state = detectState(ws.root);
+    assert.equal(state.procedure, PROCEDURE_NAMES.setupDomain);
+    assert.equal(state.reason, 'no-domain');
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('a manifest without its defaults names the missing defaults, not a missing domain', () => {
+  const ws = workspace();
+  try {
+    write(ws.root, 'domaiNN_NN.md', DOMAIN);
+    const state = detectState(ws.root);
+    assert.equal(state.procedure, PROCEDURE_NAMES.setupDomain);
+    assert.equal(state.reason, 'no-defaults');
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('the conforming defaults name is accepted as the domain level', () => {
+  const ws = workspace();
+  try {
+    write(ws.root, 'domaiNN_NN.md', DOMAIN);
+    write(ws.root, 'video-defaults_coNNtent_NN.md', DEFAULTS);
+    assert.notEqual(detectState(ws.root).reason, 'no-defaults');
   } finally {
     ws.cleanup();
   }
@@ -68,19 +93,36 @@ test('a legacy layout is rejected with the layout message, not adapted', () => {
   }
 });
 
-test('frame then character are proposed before the first series, and are skippable', () => {
+test('the blueprint default frame satisfies the frame step; character comes next', () => {
   const ws = workspace();
   try {
     setupDomain(ws.root);
-    const frame = detectState(ws.root);
+    // The package ships library/frames/neutral/FRAME.md, so a fresh domain has a
+    // frame: Define a Frame has nothing to add and is not proposed.
+    const character = detectState(ws.root);
+    assert.equal(character.procedure, PROCEDURE_NAMES.defineCharacter);
+    assert.equal(character.skippable, true);
+
+    write(ws.root, 'library/characters/lucas/CHARACTER.md', '# CHARACTER\n');
+    assert.equal(detectState(ws.root).procedure, PROCEDURE_NAMES.createSeries);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('without a frame at the blueprint floor, Define a Frame is proposed and is skippable', () => {
+  const ws = workspace();
+  try {
+    setupDomain(ws.root);
+    const frame = detectState(ws.root, { libraryFloor: null });
     assert.equal(frame.procedure, PROCEDURE_NAMES.defineFrame);
     assert.equal(frame.skippable, true);
 
     write(ws.root, 'library/frames/neutral/FRAME.md', '# FRAME\n');
-    assert.equal(detectState(ws.root).procedure, PROCEDURE_NAMES.defineCharacter);
-
-    write(ws.root, 'library/characters/lucas/CHARACTER.md', '# CHARACTER\n');
-    assert.equal(detectState(ws.root).procedure, PROCEDURE_NAMES.createSeries);
+    assert.equal(
+      detectState(ws.root, { libraryFloor: null }).procedure,
+      PROCEDURE_NAMES.defineCharacter,
+    );
   } finally {
     ws.cleanup();
   }

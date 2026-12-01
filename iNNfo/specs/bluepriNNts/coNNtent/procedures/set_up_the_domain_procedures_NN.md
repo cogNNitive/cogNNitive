@@ -39,7 +39,7 @@ slug:: adopt-the-blueprint-defaults
 next:: @choose-the-domainn-defaults
 step_type:: task
 executor:: agent
-produces:: `video-defaults_NN.md` at the domaiNN root, copied unchanged from the package `defaults/video-defaults_NN.md` when absent
+produces:: `video-defaults_coNNtent_NN.md` at the domaiNN root, copied unchanged from the package `defaults/video-defaults_coNNtent_NN.md` when neither it nor a legacy `video-defaults_NN.md` is present
 scope:: internal
 Leave an existing file untouched. Its values become the defaults the next step offers. The
 copy carries no `language` and no `budget`, so both are asked for.
@@ -52,7 +52,7 @@ executor:: human
 decision:: the `language`, `budget`, `daily_budget`, `review_gates`, models and `output_formats` of the domaiNN, answered one at a time
 scope:: internal
 For each item, the default the current domaiNN state implies is offered, one item at a time.
-The answer is awaited before the next question. An existing `video-defaults_NN.md` that sets
+The answer is awaited before the next question. An existing `video-defaults_coNNtent_NN.md` (or a legacy `video-defaults_NN.md`) that sets
 `language: es` makes `es` the offered default.
 
 ### NN Work: Check the provider credentials

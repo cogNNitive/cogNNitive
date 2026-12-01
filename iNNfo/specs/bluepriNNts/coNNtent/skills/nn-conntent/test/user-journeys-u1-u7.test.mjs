@@ -355,9 +355,9 @@ test('User Journeys U1-U7 end to end simulation', async (t) => {
       )
       // Adopt the package defaults and tune the copy: the domain plugs in its vendor models.
       fs.writeFileSync(
-        path.join(root, 'video-defaults_NN.md'),
+        path.join(root, 'video-defaults_coNNtent_NN.md'),
         fs
-          .readFileSync(path.join(BLUEPRINT, 'defaults', 'video-defaults_NN.md'), 'utf8')
+          .readFileSync(path.join(BLUEPRINT, 'defaults', 'video-defaults_coNNtent_NN.md'), 'utf8')
           .replace(
             /^slug:: defaults$/m,
             ['slug:: defaults', 'image_model:: wavespeed-ai/z-image/turbo', 'avatar_model:: wavespeed-ai/infinitetalk-fast'].join('\n'),
@@ -376,9 +376,10 @@ test('User Journeys U1-U7 end to end simulation', async (t) => {
       const findings = assertLayout(root)
       assert.equal(findings.length, 0, 'layout contract holds with 0 findings after setup')
 
-      // Next procedure is Define a Frame (skippable)
+      // The package ships the neutral frame, so the next procedure is Define a
+      // Character (skippable); Define a Frame is never proposed on a fresh domain.
       const nextState = detectState(root)
-      assert.equal(nextState.procedure, PROCEDURE_NAMES.defineFrame)
+      assert.equal(nextState.procedure, PROCEDURE_NAMES.defineCharacter)
       assert.equal(nextState.skippable, true)
     })
 

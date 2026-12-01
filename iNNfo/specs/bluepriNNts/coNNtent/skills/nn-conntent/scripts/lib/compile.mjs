@@ -38,7 +38,7 @@ import {
   loadCascadeBags,
   findSeriesRoot,
   withScriptPresets,
-  findBlueprintPackage,
+  blueprintFloor,
 } from './video-scope.mjs'
 import { resolve, resolveKeyed } from './cascade.mjs'
 import { resolveLibrary } from './library.mjs'
@@ -63,13 +63,7 @@ const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 /** The skill's own folder: the fallback anchor for the nearest-folder walker. */
 const SKILL_DIR = path.resolve(SCRIPTS_DIR, '..', '..')
 /** The blueprint package root: its `library/` is the floor for frames and components. */
-const PACKAGE_FLOOR = (() => {
-  try {
-    return findBlueprintPackage(SKILL_DIR)
-  } catch {
-    return path.resolve(SKILL_DIR, '..', '..')
-  }
-})()
+const PACKAGE_FLOOR = blueprintFloor(SKILL_DIR)
 
 /**
  * Named error raised when the renderer cannot render and no mock was requested. Callers

@@ -43,7 +43,8 @@ so a nearer level always wins. A Preset that omits a parameter does not reset it
 
 Lookup is one order for every reference: the script, then the Series chain from the
 innermost to the outermost scope document, then the domain
-`video-defaults_NN.md`. A deeper definition shadows an outer one with the same name.
+`video-defaults_coNNtent_NN.md` (a legacy `video-defaults_NN.md` is also read). A deeper
+definition shadows an outer one with the same name.
 
 ## Tone and sound-tag rules live once
 

@@ -63,8 +63,8 @@ Two `nn-mcp` tools, **in this order**, and the second one refuses to run without
    `specs/bluepriNNts/` of that domaiNN. It writes inside a domaiNN and returns
    `NO_DOMAIN_ROOT` anywhere else, so it can only come after step 1.
 
-Then complete the setup covered in section 1b: copy `video-defaults_NN.md` to the domain
-root.
+Then complete the setup covered in section 1b: copy `video-defaults_coNNtent_NN.md` to the
+domain root.
 
 ## 0c. Who the agent is talking to
 
@@ -136,12 +136,17 @@ The video engine operates headlessly through programmatic modules:
 ## 1b. Domain Setup (adopt the blueprint)
 
 When a domain adopts the `coNNtent` bluepriNNt, its root carries a Video Defaults document
-(the `domain` cascade level). If `<domain root>/video-defaults_NN.md` is absent, copy the
-package's `defaults/video-defaults_NN.md` there unchanged:
+(the `domain` cascade level). If the root holds neither `video-defaults_coNNtent_NN.md` nor
+the legacy `video-defaults_NN.md`, copy the package's
+`defaults/video-defaults_coNNtent_NN.md` there unchanged:
 
 ```bash
-cp <bluepriNNt package>/defaults/video-defaults_NN.md <domain root>/video-defaults_NN.md
+cp <bluepriNNt package>/defaults/video-defaults_coNNtent_NN.md \
+   <domain root>/video-defaults_coNNtent_NN.md
 ```
+
+The engine reads the conforming name first and still accepts a legacy
+`video-defaults_NN.md`, so an existing domain needs no rename.
 
 Domain tuning is an EDIT of that copy (voice, models, `background_audio_volume`, `transition`, `fit`,
 `frame`, `components`, `sounds`). No script creates it; when it is absent the `domain` level is
@@ -181,7 +186,7 @@ regenerates the domaiNN console, and opens it only when the exit needs a human (
    ```bash
    node scripts/asset-cost-estimator.mjs <script_NN.md> --out <episode-dir>/asset_plan.md
    ```
-   *Model ids come from the documents (layer, scene, video, Scene Kind presets, Series, domain): no flag supplies one, so the estimator and `compile` cannot disagree. The blueprint pins no vendor model: a domain plugs `image_model:: <api_id>` and `avatar_model:: <api_id>` (Models of the merged catalog) into its own `video-defaults_NN.md`, and an avatar job with no resolved model is refused before any spend. Present provider options (WaveSpeed AI, Replicate, OpenAI, Local/Free), quality tiers, and itemized per-scene cost estimates to the user before proceeding. Items already in the cache are priced $0 (marked `cached`), so the total is what the run will charge. The plan is stamped with a `plan_hash`, and it warns when a model price is older than the staleness threshold. Spend is authorized only by applied human console verdicts: the `script` and `preview` gates per scene, and an inserted episode-level `budget` gate when the plan exceeds `budget::` without a preview verdict. There is no `--approve` flag and no approval file: a price or model change produces a different hash, so a stale verdict cannot be replayed. A domain-level `daily_budget::` is a rolling 24h ceiling that no verdict bypasses. NEVER self-approve: the human decides in the console, and the agent never invents a hash. Talking avatars (InfiniteTalk lip-sync, the costliest call) MUST be produced with `scripts/synthesize-avatar.mjs`, never with ad-hoc API or MCP calls: only that script puts them under the budget, daily cap and ledger. Preview uncached billable work with `produce --dry-run`. Budget, the 24h cap, model allow/block lists and prices live in the catalog and cascade fields — see `references/cost-guardrails.md`.*
+   *Model ids come from the documents (layer, scene, video, Scene Kind presets, Series, domain): no flag supplies one, so the estimator and `compile` cannot disagree. The blueprint pins no vendor model: a domain plugs `image_model:: <api_id>` and `avatar_model:: <api_id>` (Models of the merged catalog) into its own `video-defaults_coNNtent_NN.md`, and an avatar job with no resolved model is refused before any spend. Present provider options (WaveSpeed AI, Replicate, OpenAI, Local/Free), quality tiers, and itemized per-scene cost estimates to the user before proceeding. Items already in the cache are priced $0 (marked `cached`), so the total is what the run will charge. The plan is stamped with a `plan_hash`, and it warns when a model price is older than the staleness threshold. Spend is authorized only by applied human console verdicts: the `script` and `preview` gates per scene, and an inserted episode-level `budget` gate when the plan exceeds `budget::` without a preview verdict. There is no `--approve` flag and no approval file: a price or model change produces a different hash, so a stale verdict cannot be replayed. A domain-level `daily_budget::` is a rolling 24h ceiling that no verdict bypasses. NEVER self-approve: the human decides in the console, and the agent never invents a hash. Talking avatars (InfiniteTalk lip-sync, the costliest call) MUST be produced with `scripts/synthesize-avatar.mjs`, never with ad-hoc API or MCP calls: only that script puts them under the budget, daily cap and ledger. Preview uncached billable work with `produce --dry-run`. Budget, the 24h cap, model allow/block lists and prices live in the catalog and cascade fields — see `references/cost-guardrails.md`.*
 4. **Ensure the Render Runtime (consent-gated, idempotent)**:
    ```bash
    node scripts/ensure-hyperframes.mjs

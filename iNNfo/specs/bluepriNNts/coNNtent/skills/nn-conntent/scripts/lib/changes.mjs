@@ -121,7 +121,12 @@ export async function applyPendingHumanChangesets(rootDir) {
 /** Only the workspace files a changeset apply needs, so a dry apply is cheap. */
 function copyApplyScaffold(rootDir, dest) {
   fs.mkdirSync(dest, { recursive: true });
-  for (const name of ['domaiNN_NN.md', 'video-defaults_NN.md', 'model-catalog_NN.md']) {
+  for (const name of [
+    'domaiNN_NN.md',
+    'video-defaults_coNNtent_NN.md',
+    'video-defaults_NN.md',
+    'model-catalog_NN.md',
+  ]) {
     const src = path.join(rootDir, name);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dest, name));
   }
