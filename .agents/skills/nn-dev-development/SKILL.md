@@ -102,6 +102,13 @@ node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirt
   `Cannot find module '@cognnitive/nn-core'` trap: it points at whichever worktree built
   core last, and it dangles when that worktree was swept. It must point at the copy you
   are testing.
+  **A new worktree runs `node scripts/nn-session.mjs hydrate` once** — the cogNNitive T3
+  project registers it as its worktree-create script, so a T3 "New worktree" thread starts
+  hydrated. It prepares only the checkout it runs in: dependencies adopted per entry from a
+  complete primary install with the same lockfile (else a real `npm ci` there), and its own
+  `@cognnitive` scope. Add `--build` when you need `nn-core`/`nn-mcp` `dist/`. Idempotent, and
+  it refuses the primary checkout. `relink` (below) never helped here: it skips a checkout
+  with no `node_modules`.
   **`node scripts/nn-session.mjs relink` is the whole repair** — idempotent, repairs
   every checkout of this repository, and prints what it changed. Do not repair it by hand.
   Neither `rmdir` + `New-Item` from inside a worktree nor editing the import is allowed:

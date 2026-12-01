@@ -121,7 +121,7 @@ test('splitJobs and jobField read indentation, including a folded if:', () => {
   assert.ok(jobs.has('auto-tag'), 'auto-tag must be found as a job')
   assert.ok(jobs.has('regen'), 'regen must be found as a job')
   const ifText = jobField(jobs.get('auto-tag'), 'if')
-  assert.match(ifText, /always\(\)/)
+  assert.match(ifText, /!cancelled\(\)/)
   assert.match(ifText, /workflow_dispatch/)
   const needs = jobField(jobs.get('auto-tag'), 'needs')
   assert.match(needs, /regen/)

@@ -345,27 +345,30 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Publish the commit this run tested (`github.sha`), never `main` as it stands at publish
+      # time: runs of `main` overlap, and a re-fetched tip is a tree this run's gate never saw.
+      # When `main` has moved past it, skip; the newer run publishes that tip. The write-back
+      # lands through the `chore/regen` pull request, whose merge is its own push and run.
+      - name: Act only on the tested commit
+        id: target
+        run: node scripts/release/tested-sha-guard.js
+
       - name: Setup Node.js
+        if: steps.target.outputs.act == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: 22.23.4
           cache: npm
 
-      - run: npm ci
-
-      # Publish `main` as it stands at publish time. The write-back no longer arrives as a push
-      # inside this run: it lands through the `chore/regen` pull request, and that merge is its
-      # own push, so the regenerated artifacts reach the site on the run that merge starts.
-      - name: Check out the current main
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin main
-          git checkout --detach FETCH_HEAD
+      - if: steps.target.outputs.act == 'true'
+        run: npm ci
 
       - name: Build Docs
+        if: steps.target.outputs.act == 'true'
         run: npm run build:docs
 
       - name: Publish to cogNNitive-web
+        if: steps.target.outputs.act == 'true'
         env:
           WEB_PUBLISH_TOKEN: ${{ secrets.WEB_PUBLISH_TOKEN }}
           INNFO_DOCS_OUT: ${{ github.workspace }}/docs
@@ -506,26 +509,29 @@ jobs:
     # push to `main`, `regen` finds nothing to write, `pending` is false, and this job plans and
     # tags the commit that does carry them.
     #
+    # A tag is irreversible, so on a push every gate is PROVEN, never inferred from an absent
+    # output: `regen` must have succeeded AND reported `pending == 'false'`. A `regen` that
+    # failed before writing its outputs leaves `pending` empty, and the old `pending != 'true'`
+    # read that as "nothing pending" and tagged a tree whose write-back never happened
+    # (dev-process-friction D1; injected-failure test in scripts/lib/regen-lane-wiring.test.js).
+    #
     # `workflow_dispatch` is the lift for a held major, so it must reach this job: with a
-    # `push`-only guard the flag was unreachable and an approved major waited forever, the
-    # failure mode that reads as "it just didn't release".
+    # `push`-only guard the flag was unreachable and an approved major waited forever. `regen`
+    # is skipped on a manual run, and a skipped `needs` skips its dependants, so the guard opts
+    # back in with `!cancelled()` rather than inherit the skip. Only `regen` is legitimately
+    # absent on a manual run: the four gates are required on both events.
     #
-    # `regen` is skipped on a manual run, and a skipped `needs` skips its dependants, so the
-    # guard has to opt back in with `always()` rather than inherit the skip. On a manual run
-    # the other gates still have to be green; only `regen` is legitimately absent. The checkout
-    # below always reads the current `main`, so there is no stale tree to plan from.
-    #
-    # Since `regen` now runs for derived-artifact drift on a red `verify`, this condition must
-    # keep reading `verify` itself: a green lane is evidence that the drift was repaired, not
-    # that the tree is releasable. A red `verify` means no tag, however healthy `regen` looks.
+    # Since `regen` runs for derived-artifact drift on a red `verify`, this condition must keep
+    # reading `verify` itself: a green lane is evidence that the drift was repaired, not that the
+    # tree is releasable. A red `verify` means no tag, however healthy `regen` looks.
     if: >-
-      always() &&
+      !cancelled() &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.verify.result == 'success' && needs.site.result == 'success' &&
+      needs.quality.result == 'success' && needs.spec-integrity.result == 'success' &&
       (github.event_name == 'workflow_dispatch' ||
-        (needs.verify.result == 'success' && needs.site.result == 'success' &&
-         needs.quality.result == 'success' && needs.spec-integrity.result == 'success')) &&
-      needs.regen.outputs.pending != 'true'
+        (needs.regen.result == 'success' && needs.regen.outputs.pending == 'false'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -536,24 +542,28 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Tag the commit this run tested (`github.sha`, which the checkout above is at), never a
+      # re-fetched `main`: runs of `main` overlap, and a newer tip is a tree this run's gate never
+      # saw. When `main` has moved past it, skip; the newer run gates and tags that tip, and
+      # `plan-auto-tags` plans from each key's latest tag, so nothing is lost by skipping.
+      - name: Act only on the tested commit
+        id: target
+        run: node scripts/release/tested-sha-guard.js
+
       - name: Plan release tags
         id: plan
+        if: steps.target.outputs.act == 'true'
         env:
           # A major is the one irreversible step: the lane holds it unless a maintainer asked
           # for it deliberately through workflow_dispatch.
           RELEASE_ALLOW_MAJOR: ${{ github.event.inputs.allow_major == 'true' && '1' || '' }}
         run: |
           set -euo pipefail
-          # Plan (and tag) the tree that ships: `main` as it stands now. Since `regen` no longer
-          # pushes a write-back commit mid-run, this is the commit the run started on — and the
-          # `pending` guard above is what guarantees it is not a tree still waiting for one.
-          git fetch --no-tags origin main
-          git checkout --detach FETCH_HEAD
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           node scripts/release/plan-auto-tags.js
 
       - name: Report a held major release
-        if: steps.plan.outputs.pending_major == 'true'
+        if: steps.target.outputs.act == 'true' && steps.plan.outputs.pending_major == 'true'
         run: |
           # A hold that only exists in a log line is a hold nobody acts on. This is the job
           # summary: the run goes green, the patch and minor keys ship, and the major sits here
@@ -575,7 +585,9 @@ jobs:
         # conflict shows up as a readable summary line before anything is created. It cannot
         # block the real run — a dry run that gate-keeps would just be the real run with extra
         # steps, and its refusals are already fatal in `push-release-tags.mjs` itself.
-        if: github.event.inputs.dry_run == 'true' || github.event_name == 'workflow_dispatch'
+        if: >-
+          steps.target.outputs.act == 'true' &&
+          (github.event.inputs.dry_run == 'true' || github.event_name == 'workflow_dispatch')
         continue-on-error: true
         env:
           TAGS: ${{ steps.plan.outputs.tags }}
@@ -584,7 +596,7 @@ jobs:
         run: node scripts/release/push-release-tags.mjs
 
       - name: Create and push tags
-        if: github.event.inputs.dry_run != 'true'
+        if: steps.target.outputs.act == 'true' && github.event.inputs.dry_run != 'true'
         env:
           TAGS: ${{ steps.plan.outputs.tags }}
           # Not GITHUB_SHA: a step cannot override a default variable, so `env: GITHUB_SHA:`

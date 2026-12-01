@@ -275,14 +275,16 @@ blueprints:
     const names = [...text.matchAll(/^    name: '([^']*)',$/gm)].map((m) => m[1]).sort()
     assert.deepStrictEqual(
       names,
-      // Five `innfo` anchors: V_0-5-0 (the historical pin), V_0-6-0 (pinned by 22 shipped
-      // bluepriNNts), V_0-7-0 (distributed storage), V_0-8-0 (write policy) and V_0-9-0
-      // (declared transitions on a select field).
+      // Six `innfo` anchors: V_0-5-0 (the historical pin), V_0-6-0 (pinned by 22 shipped
+      // bluepriNNts), V_0-7-0 (distributed storage), V_0-8-0 (write policy), V_0-9-0
+      // (declared transitions on a select field) and V_0-10-0 (the icon catalog as a
+      // closed member set).
       [
         'blank',
         'changes',
         'defiNNition',
         'domaiNN',
+        'innfo',
         'innfo',
         'innfo',
         'innfo',
@@ -317,6 +319,7 @@ blueprints:
       'INNFO_V_0_7_0_SPEC_CONTENT',
       'INNFO_V_0_8_0_SPEC_CONTENT',
       'INNFO_V_0_9_0_SPEC_CONTENT',
+      'INNFO_V_0_10_0_SPEC_CONTENT',
       'DOMAINN_SPEC_CONTENT',
       'BLANK_SPEC_CONTENT',
       'PROCEDURES_SPEC_CONTENT',

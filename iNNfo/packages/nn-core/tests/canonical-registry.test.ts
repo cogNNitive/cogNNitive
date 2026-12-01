@@ -419,6 +419,74 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     })
   })
 
+  describe('iNNfo V_0-10-0 (the icon catalog as a closed member set)', () => {
+    const l1 = (v: string) => readFileSync(join(specsRoot, `iNNfo_V_${v}_NN.md`), 'utf-8')
+    const v10 = () => l1('0-10-0')
+    const asTemplate = (content: string) =>
+      ['---', 'level: 2', 'title: Metaschema', '---', '', extractMetaschema(content)!, ''].join(
+        '\n',
+      )
+    const l2 = (props: string) =>
+      [
+        '---',
+        'level: 2',
+        'title: "Icon L2"',
+        '---',
+        '',
+        '# NN Concept Definition',
+        '## NN Concept Definition: Work',
+        'type:: list',
+        props,
+        '',
+      ].join('\n')
+    const unknown = (badge: string, content: string) =>
+      validateBlueprintAgainstMetaschema(l2(`icon:: ${badge}`), content)
+        .map((d) => d.path)
+        .filter((p) => p === 'Concept Definition.Work.icon')
+
+    it('is published as spec_version V_0-10-0 and keeps V_0-9-0 as a separate file', () => {
+      expect(v10()).toMatch(/^spec_version: "V_0-10-0"$/m)
+      expect(v10()).toContain('iNNfo_V_0-10-0_NN.md')
+      expect(l1('0-9-0')).toMatch(/^spec_version: "V_0-9-0"$/m)
+    })
+
+    it('resolves offline from the canonical registry with the published content', () => {
+      const entry = findCanonicalBlueprint(
+        'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-10-0_NN.md',
+      )
+      expect(entry?.version).toBe('V_0-10-0')
+      expect(entry?.specContent).toBe(v10())
+    })
+
+    it('binds the icon to the generated console catalog instead of listing names', () => {
+      // The metaschema names the catalog and its generator; it never enumerates 2,490 names.
+      const meta = extractMetaschema(v10())!
+      const icon = meta.slice(meta.indexOf('## NN Field Definition: icon'))
+      const block = icon.slice(0, icon.indexOf('\n\n'))
+      expect(block).toContain('options_source::')
+      expect(block).toContain('iNNfo/specs/bluepriNNts/console/nn-icons.js')
+      expect(block).toContain('INVALID_ICON')
+      expect(v10()).toContain('scripts/generate-nn-icons.mjs')
+      expect(v10()).toContain('#### Icon')
+    })
+
+    it('documents the closed set on Concept Definition', () => {
+      expect(v10()).toContain(
+        '| `icon` | string | Name of an icon in the console icon catalog — lowercase kebab-case.',
+      )
+      expect(l1('0-9-0')).toContain('| `icon` | string | Lucide icon identifier |')
+    })
+
+    it('accepts a catalog name the runtime accepts', () => {
+      expect(unknown('spaceship', v10())).toEqual([])
+    })
+
+    it('stays a fixpoint: the metaschema validates against itself', () => {
+      const diags = validateBlueprintAgainstMetaschema(asTemplate(v10()), v10())
+      expect(diags.filter((d) => d.severity === 'error')).toEqual([])
+    })
+  })
+
   it('resolves iNNfo V_0-5-0 offline from canonical registry and validates against itself', () => {
     const innfoUrl =
       'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-5-0_NN.md'

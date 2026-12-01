@@ -240,6 +240,114 @@ evidence:: `openspec/changes/step-request/specs/executions/spec.md` already defi
 done_when:: `step-request` gains one request kind whose payload declares flat options, the console stepper renders it as a control instead of text, an agent can answer it over MCP, and the choice is recorded as that run's request outcome.
 ref:: openspec/changes/step-request
 
+## NN Item: dev-process-friction-d01-release-guard
+value:: H
+effort:: M
+risk:: H
+status:: shipped
+lane:: heavy
+verdict:: obsolete
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D1
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b1): auto-tag now runs on !cancelled() with the four gates on push and workflow_dispatch and, on push, needs.regen.result == 'success' and pending == 'false'; auto-tag and publish-web run scripts/release/tested-sha-guard.js and act on github.sha or skip when origin/main moved; injected-failure tests in scripts/lib/regen-lane-wiring.test.js; delta spec openspec/changes/release-guard-tested-sha. Original evidence: Verified 2026-12-01 at a1a930bf: auto-tag's if (.github/workflows/ci.yml:521-528) uses always() and never reads needs.regen.result, so a regen that fails before writing outputs leaves pending empty and the tag proceeds; workflow_dispatch short-circuits all four gates despite the comment at ci.yml:514-515; auto-tag (ci.yml:549-552) and publish-web (ci.yml:359-363) fetch current origin/main instead of github.sha while main runs overlap (ci.yml:44-48).
+done_when:: auto-tag requires !cancelled(), needs.regen.result == 'success' and pending == 'false' on push, and the four gates on workflow_dispatch too; auto-tag and publish-web act on github.sha or skip when origin/main moved past it; an injected-failure test (regen failing before outputs) proves no tag is cut.
+batch:: dev-process-friction-b1
+
+## NN Item: dev-process-friction-d02-regen-auto-merge
+value:: H
+effort:: S
+risk:: M
+status:: open
+lane:: light
+verdict:: current
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D2
+evidence:: scripts/regen-writeback.js:250-268 opens or refreshes chore/regen but never arms auto-merge; allow_auto_merge is true on the repo; 19 chore/regen PRs merged 2026-11-29..12-01 (open->merge median 10 min, max 376).
+done_when:: The write-back arms gh pr merge --auto --merge on chore/regen only after the idempotence check (ci.yml:499) passes and when planError is null; required checks and the pending-before-tag barrier are unchanged; no ruleset bypass. Lands after d01.
+batch:: dev-process-friction-b2
+
+## NN Item: dev-process-friction-d03-light-lane-auto-merge
+value:: H
+effort:: S
+risk:: M
+status:: open
+lane:: light
+verdict:: current
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D3
+evidence:: .agents/skills/nn-dev-development/SKILL.md says "Merging the PR is the maintainer's call. Ask, per PR." and requires behind:0 (SKILL.md:365-366) while the ruleset sets strict_required_status_checks_policy false and pr-ready checks disjoint-from-main instead.
+done_when:: The skill grants a standing authorization: a finished light PR opens Ready and arms gh pr merge --auto --merge; heavy lane, UI-screenshot approval, chained PRs and PRs whose local typecheck could not run stay manual; the behind:0 readiness rule is deleted. Lands after d01.
+batch:: dev-process-friction-b3
+
+## NN Item: dev-process-friction-d04-worktree-hydrate
+value:: H
+effort:: M
+risk:: M
+status:: shipped
+lane:: light
+verdict:: obsolete
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D4
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b4): node scripts/nn-session.mjs hydrate prepares only the current checkout (refuses the primary), adopts a complete primary install only (hidden lockfile present) else runs npm ci there, links @cognnitive to the checkout, builds nn-core/nn-mcp dist only with --build; registered as the cogNNitive T3 project runOnWorktreeCreate script after merge; tests include two concurrent fresh worktrees. Original evidence: T3 project cogNNitive has defaultThreadEnvMode worktree and scripts []; nn-session relink is repo-wide, unlocked, and skips any checkout with no node_modules (scripts/nn-session.mjs:478-490), so it does nothing in a fresh T3 worktree; hydrateDependencies and relinkCore are only wired into start().
+done_when:: node scripts/nn-session.mjs hydrate prepares only the current checkout (dependencies linked per entry, @cognnitive scope local) and is registered as the cogNNitive T3 project worktree setup; nn-core and nn-mcp dist are built on demand; tested with two concurrent new worktrees; the skill points to it.
+batch:: dev-process-friction-b4
+
+## NN Item: dev-process-friction-d05-skill-light-lane
+value:: H
+effort:: M
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D5
+evidence:: SKILL.md is 622 lines; pre-edit pr-overlap is a no-op because it diffs origin/main...HEAD and ignores uncommitted work (scripts/pr-overlap.mjs:65-70); pr-overlap already calls gh when --prs is omitted (pr-overlap.mjs:77-85); SKILL.md:411-413 says regen admits one failure class while ci.yml:432-434 admits two; the nn-mcp lock section (SKILL.md:231-246) is product documentation.
+done_when:: The skill leads with a ~80-100 line light-lane path that keeps the one-writer-per-worktree and merge-safety preconditions; incident history and recovery playbooks move to a sibling TROUBLESHOOTING.md; the lock section moves to nn-mcp docs; nn-session status runs before editing and pr-overlap once after committing without --prs; the temp/prs.json + cmd /c ritual and the stale one-class claim are gone. Line count is a target, not a gate.
+batch:: dev-process-friction-b3
+
+## NN Item: dev-process-friction-d06-blueprint-json-generated
+value:: M
+effort:: S
+risk:: M
+status:: open
+lane:: light
+verdict:: current
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D6
+evidence:: verify-inventory.test.js asserts blueprint.json name, version and format_version equal the folder and spec_NN.md blueprint_version and spec_version; the version is authored twice and #1151 failed CI on that.
+done_when:: A regen generator writes each blueprint.json from its folder and spec_NN.md frontmatter; authors edit only the spec; PR CI materializes it before verify-inventory runs; a test covers a version bump that touches only spec_NN.md.
+batch:: dev-process-friction-b5
+
+## NN Item: dev-process-friction-d07-regen-must-commit
+value:: M
+effort:: S
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D7
+evidence:: scripts/lib/stale-must-commit.js:53 tells agents "npm run regen && commit the regenerated files", which runs every generator and dirties lane-owned artifacts; the must-commit set lives in scripts/lib/artifact-lanes.js.
+done_when:: node scripts/regen.js --must-commit regenerates only stale must-commit paths and prints them; the stale-must-commit message points to it; tested.
+batch:: dev-process-friction-b5
+
+## NN Item: dev-process-friction-d08-brief-check
+value:: M
+effort:: S
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D8
+evidence:: Thread audit 2026-12-01: at least five sessions were dispatched for work already on main and produced tracker-only PRs (e.g. 75 min for 13 lines).
+done_when:: nn-dev-orchestrator and nn-dev-development say: before dispatch, fetch and check the requested outcome against current main code and recent merges; a session that finds its work already landed reports and closes without a tracker-only PR.
+batch:: dev-process-friction-b6
+
+## NN Item: dev-process-friction-d09-ci-dead-code
+value:: L
+effort:: S
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D9
+evidence:: ci.yml:110 passes --fast for refs/heads/session/ pushes but push only triggers on main and dev (ci.yml:8); dev no longer exists on origin; the ui-smoke filter (ci.yml:629) omits scripts/console-views.mjs; regen-writeback.js:109 still says GH_TOKEN comes from GITHUB_TOKEN.
+done_when:: The --fast expression and the dev push trigger are removed, scripts/console-views.mjs is in the ui-smoke filter, the token comment is corrected; merge_group stays.
+batch:: dev-process-friction-b6
+
 # NN Batch
 ## NN Batch: b4e-okf-export
 order:: 55
@@ -261,4 +369,46 @@ order:: 53
 lane:: heavy
 items:: blueprints-per-unit-pins, channel-drift-gate-shape, blueprint-mirror-freshness, blueprint-status-repair, component-html-single-source
 risk:: H
+state:: planned
+
+## NN Batch: dev-process-friction-b1
+order:: 56
+lane:: heavy
+items:: dev-process-friction-d01-release-guard
+risk:: H
+state:: done
+
+## NN Batch: dev-process-friction-b2
+order:: 57
+lane:: light
+items:: dev-process-friction-d02-regen-auto-merge
+risk:: M
+state:: planned
+
+## NN Batch: dev-process-friction-b3
+order:: 58
+lane:: light
+items:: dev-process-friction-d03-light-lane-auto-merge, dev-process-friction-d05-skill-light-lane
+risk:: M
+state:: planned
+
+## NN Batch: dev-process-friction-b4
+order:: 59
+lane:: light
+items:: dev-process-friction-d04-worktree-hydrate
+risk:: M
+state:: done
+
+## NN Batch: dev-process-friction-b5
+order:: 60
+lane:: light
+items:: dev-process-friction-d06-blueprint-json-generated, dev-process-friction-d07-regen-must-commit
+risk:: M
+state:: planned
+
+## NN Batch: dev-process-friction-b6
+order:: 61
+lane:: light
+items:: dev-process-friction-d08-brief-check, dev-process-friction-d09-ci-dead-code
+risk:: L
 state:: planned

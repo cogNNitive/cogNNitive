@@ -14,6 +14,7 @@ import {
   statSync,
   symlinkSync,
   unlinkSync,
+  writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -115,6 +116,7 @@ function npmCi(dir) {
   if (process.env.NN_SESSION_TEST_NPM_STUB) {
     console.error(`nn-session: [stub] npm ci in ${dir}`)
     mkdirSync(join(dir, 'node_modules'), { recursive: true })
+    writeFileSync(join(dir, 'node_modules', '.package-lock.json'), '{}')
     return
   }
   console.error(`nn-session: npm ci in ${dir}…`)
@@ -165,7 +167,7 @@ function hydrateDependencies(target, root, fullInstall) {
       !fullInstall &&
       targetLock !== null &&
       targetLock === primaryLock &&
-      existsSync(primaryModules)
+      isCompleteInstall(primaryModules)
     if (reusable) {
       removeLink(linkPath) // drop a stale junction before re-pointing
       try {
@@ -180,6 +182,17 @@ function hydrateDependencies(target, root, fullInstall) {
     }
     npmCi(dir)
   }
+}
+
+/**
+ * True when `modules` holds a finished npm install. npm writes the hidden lockfile
+ * (`node_modules/.package-lock.json`) at the end of every install, so a directory without
+ * it is empty or half-built — measured 2026-12-01: the primary's `node_modules` held only
+ * the `@cognnitive` scope, and adopting it gave a worktree no dependencies at all.
+ * @param {string} modules
+ */
+function isCompleteInstall(modules) {
+  return existsSync(join(modules, '.package-lock.json'))
 }
 
 /**
@@ -368,20 +381,70 @@ function samePath(a, b) {
 
 /** Builds @cognnitive/nn-core in the worktree so its dist matches the session source. */
 function buildCore(target) {
-  const coreDir = join(target, 'iNNfo', 'packages', 'nn-core')
-  if (!existsSync(join(coreDir, 'package.json')) || process.env.NN_SESSION_TEST_NPM_STUB) return
-  console.error('nn-session: building @cognnitive/nn-core…')
+  buildPackage(target, 'nn-core')
+}
+
+/**
+ * Builds one workspace package's `dist/` in `target`. `dist/` is not versioned, so a
+ * checkout that never built it fails like a broken branch (`No matching export in
+ * dist/index.js`, `nn-mcp build artifact not found`).
+ * @param {string} target
+ * @param {string} name
+ */
+function buildPackage(target, name) {
+  const dir = join(target, 'iNNfo', 'packages', name)
+  if (!existsSync(join(dir, 'package.json')) || process.env.NN_SESSION_TEST_NPM_STUB) return
+  console.error(`nn-session: building @cognnitive/${name}…`)
   try {
     execFileSync('npm', ['run', 'build'], {
-      cwd: coreDir,
+      cwd: dir,
       stdio: ['ignore', 2, 2],
       shell: process.platform === 'win32',
     })
   } catch {
     console.error(
-      'WARNING: building @cognnitive/nn-core failed; build it there before using the worktree',
+      `WARNING: building @cognnitive/${name} failed; build it there before using the worktree`,
     )
+    process.exitCode = 1
   }
+}
+
+/**
+ * Prepares ONLY the checkout this command runs in: its dependencies (adopted per entry
+ * from a complete primary install with the same lockfile, else a real `npm ci`), and its
+ * own `@cognnitive` scope pointing at its own packages. `--build` also builds the
+ * `nn-core` and `nn-mcp` `dist/`, which most sessions never need, so it is on demand.
+ *
+ * This is the worktree setup of the cogNNitive T3 project: a T3 "New worktree" has no
+ * `node_modules`, and `relink` skips such a checkout, so it did nothing there. Unlike
+ * `relink` it never writes outside the current checkout, so two new threads can hydrate
+ * at once. Idempotent.
+ * @param {string[]} argv
+ */
+function hydrate(argv) {
+  const checkout = checkoutRoot(argv)
+  const primary = primaryCheckout(checkout)
+  if (!primary || samePath(primary, checkout)) {
+    console.error(
+      'BLOCKED: hydrate prepares a session worktree, not the primary checkout; ' +
+        'open a worktree (nn-session start, or a T3 "New worktree") and run it there',
+    )
+    process.exit(1)
+  }
+  const modules = join(checkout, 'node_modules')
+  const fullInstall = argv.includes('--full-install')
+  const installed = isCompleteInstall(modules)
+  if (!installed || fullInstall) hydrateDependencies(checkout, primary, fullInstall)
+  const link = existsSync(modules) ? relinkCore(checkout, primary) : null
+  if (argv.includes('--build')) {
+    buildPackage(checkout, 'nn-core')
+    buildPackage(checkout, 'nn-mcp')
+  }
+  console.log(
+    installed && link && !link.changed
+      ? `🌿 nn-session hydrate: ${checkout} already hydrated`
+      : `🌿 nn-session hydrate: ${checkout} ready`,
+  )
 }
 
 function removeLink(p) {
@@ -936,7 +999,7 @@ function sweep(argv) {
 }
 
 const USAGE =
-  'usage: nn-session.mjs start|list|status|relink|stop|sweep [--id <id>] [--branch <branch>] [--no-install] [--full-install] [--force] [--root <path>] [--prs <file>] [--assert-linked]'
+  'usage: nn-session.mjs start|list|status|relink|hydrate|stop|sweep [--id <id>] [--branch <branch>] [--no-install] [--full-install] [--build] [--force] [--root <path>] [--prs <file>] [--assert-linked]'
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]
@@ -953,6 +1016,7 @@ if (cmd === 'start') start(argv)
 else if (cmd === 'list') list(argv)
 else if (cmd === 'status') status(argv)
 else if (cmd === 'relink') relink(argv)
+else if (cmd === 'hydrate') hydrate(argv)
 else if (cmd === 'stop') stop(argv)
 else if (cmd === 'sweep') sweep(argv)
 else {
