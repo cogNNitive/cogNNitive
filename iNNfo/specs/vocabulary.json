@@ -103,6 +103,12 @@
       "sense": "The `write_policy` a concept declares: which kinds of write its instances accept. `mutable` accepts adding, updating and removing; `append-only` accepts adding instances and filling values that are still empty, never overwriting or removing; `read-only` accepts none. Declared on the Concept Definition or as a bluepriNNt default, and only tightened by the domaiNN scope chain. A kNNowledge-level rule, not a new level.",
       "excludes": ["file-permissions", "access-control"]
     },
+    "icon catalog": {
+      "canonical": true,
+      "aliases": [],
+      "sense": "The closed set of names a Concept Definition's `icon::` may take: the generated console catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js`, written from the pinned `lucide-static` package by `scripts/generate-nn-icons.mjs` together with the name list the engine validates against. A member is lowercase kebab-case; a name it does not carry is `INVALID_ICON`. Declared on the Field Definition with `options_source::`, because inlining 2,490 names into the meta-spec would version the specification on every upstream icon release.",
+      "excludes": ["emoji-icon", "font-awesome", "custom-svg-icon"]
+    },
     "synchronization": {
       "canonical": true,
       "aliases": [],
