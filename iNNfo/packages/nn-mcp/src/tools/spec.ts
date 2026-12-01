@@ -26,6 +26,8 @@ import {
   resolveProcedures,
   isDomainRoot,
   isDomainChangesDir,
+  isVersionDirName,
+  normalizeVersion,
 } from '@cognnitive/nn-core'
 import { listScopedProcedures } from './scoped-procedures.js'
 import type { ScopedProceduresResult } from './scoped-procedures.js'
@@ -653,6 +655,32 @@ export class UninstalledBlueprintError extends Error {
   }
 }
 
+export class BlueprintHydrationShadowedError extends Error {
+  readonly code = 'BLUEPRINT_HYDRATE_SHADOWED'
+  readonly installedVersion: string
+  readonly domainVersion: string
+  constructor(
+    readonly blueprint: string,
+    installedVersion: string,
+    domainVersion: string,
+    readonly shadowingPath: string,
+  ) {
+    // The version dir name the engine reads, not the resolver's dotted form.
+    const dirName = (v: string) => `V_${normalizeVersion(v).replace(/\./g, '-')}`
+    const installed = dirName(installedVersion)
+    const domain = dirName(domainVersion)
+    super(
+      `Cannot upgrade blueprint "${blueprint}" to the installed ${installed}: the domain's ` +
+        `unversioned copy ${shadowingPath} (${domain}) outranks every version directory, so ` +
+        `${installed} would be written but never read. Remove that copy and reinstall the ` +
+        'blueprint with the skills-manager, or hydrate into a domain that has no unversioned copy.',
+    )
+    this.installedVersion = installed
+    this.domainVersion = domain
+    this.name = 'BlueprintHydrationShadowedError'
+  }
+}
+
 export async function hydrateBlueprint(
   rootDir: string,
   templateName: string,
@@ -702,10 +730,37 @@ export async function hydrateBlueprint(
     }
   }
 
-  const pkg = await resolveBlueprintPackage(rootDir, templateName, undefined, {
+  // Hydration sources the INSTALLED package: resolving the workspace tier first read
+  // the domain's own stale copy back and reported success, so an existing domain could
+  // never be upgraded. `workspace: false` skips Tiers 1–2 for the source.
+  const installed = await resolveBlueprintPackage(rootDir, templateName, undefined, {
+    globalDir: globalBlueprintsDir,
+    skillsDir,
+    workspace: false,
+  })
+  // The domain's current copy is still read, but only to refuse a flat package that
+  // would shadow the version directory this hydration is about to write. Same store
+  // options: the workspace tier wins here, and no default home dir leaks in.
+  const workspace = await resolveBlueprintPackage(rootDir, templateName, undefined, {
     globalDir: globalBlueprintsDir,
     skillsDir,
   })
+
+  if (
+    installed &&
+    workspace &&
+    normalizeVersion(installed.version) !== normalizeVersion(workspace.version) &&
+    (workspace.tier === 'workspace-flat' || !isVersionDirName(basename(workspace.packagePath)))
+  ) {
+    throw new BlueprintHydrationShadowedError(
+      installed.name,
+      installed.version,
+      workspace.version,
+      workspace.specFilePath,
+    )
+  }
+
+  const pkg = installed ?? workspace
 
   if (pkg) {
     let content = ''
