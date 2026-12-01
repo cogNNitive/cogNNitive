@@ -15076,7 +15076,6 @@ function consoleOutputPath(scope) {
 var isProcedureRefValue = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && typeof v["procedure"] === "string" && Object.keys(v).length === 1;
 function bindSlotEntries(entries, inputs) {
   const byPath = new Map(inputs.map((input) => [input.path, input]));
-  const known = new Set(entries.map((entry) => entry.path));
   return entries.map((entry) => {
     const input = byPath.get(entry.path);
     if (!input) return entry;
@@ -15088,7 +15087,7 @@ function bindSlotEntries(entries, inputs) {
         const target = entries.find(
           (candidate) => candidate.id === binding.value.procedure
         );
-        if (target && known.has(target.path)) bound.binding_document = target.path;
+        if (target) bound.binding_document = target.path;
       }
       return bound;
     });
