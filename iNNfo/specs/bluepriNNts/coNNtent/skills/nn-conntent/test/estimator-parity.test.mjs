@@ -90,6 +90,7 @@ test('the estimate summary still prices a narrated scene (TTS line present)', as
     'utf8',
   );
   const est = await estimateScriptCost(doc, {});
+  assert.equal(est.blueprintVersion, 'V_0-16-0', 'the plan carries the episode pin, not null');
   assert.ok(est.summary.totalTtsCost >= 0, 'the estimate prices the narration');
   assert.equal(est.summary.totalAvatars, 0);
   assert.equal('totalVideoCost' in est.summary, false, 'no video line in the summary');

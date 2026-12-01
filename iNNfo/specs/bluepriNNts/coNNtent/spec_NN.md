@@ -6,7 +6,7 @@ parent_spec:
   name: "iNNfo_V_0-7-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"
 blueprint_name: "coNNtent"
-blueprint_version: "V_0-35-2"
+blueprint_version: "V_0-35-3"
 title: "coNNtent App"
 catalog: catalog/model-catalog_coNNtent_NN.md
 procedures:
@@ -847,14 +847,17 @@ record and the script.
 One `## NN Video: <name>` element models one episode. Its `slug::` is the stable identity the
 engine uses to name the output. The record fields — `description`, `status`, `script`,
 `thumbnail` and `translation_of` — make the same document both the
-episode's catalogue entry and its script. The document frontmatter pins
-`blueprint_version: V_0-15-0`; `produce` refuses any other pin. A second Video element in
-the same document violates the one-video-per-script constraint.
+episode's catalogue entry and its script. The document frontmatter pins the installed
+`blueprint_version`; `produce` refuses any other pin. Move an old pin with `produce --repin`:
+it writes a `repin_blueprint` changeset, the only supported way to repoint a model. Patching
+the frontmatter by hand is not a change and leaves no record. A second Video element in the
+same document violates the one-video-per-script constraint.
 
 ### Methodologies
 
 - Keep exactly one Video element per instance model; it is the single entry point of the
   document.
+- Move an old `blueprint_version` with `produce --repin`, never by editing the frontmatter.
 - Never add ordering, duration or timing fields to the Video.
 - Point `script` and `thumbnail` at one file each, resolved under the owning model's
   directory.
@@ -863,7 +866,7 @@ the same document violates the one-video-per-script constraint.
 
 ### Prompts
 
-- "Create a `Video` named `<title>` for this script and pin `blueprint_version: V_0-17-0`."
+- "Create a `Video` named `<title>` for this script and pin the installed `blueprint_version`."
 - "Produce `<video>`; the engine sets `delivered` after a passing QA and a new `deliveries/v<N>/`."
 
 ## Scene

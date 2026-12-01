@@ -36,6 +36,13 @@ validates, plans, and stops at the first open gate. Exit `0` done, `10` an unsat
 `11` a spend stop no verdict can satisfy, `12` `failed_qa`, `1` any other named error. It
 regenerates the console data at every exit.
 
+An episode pinned to an older bluepriNNt stops here with `blueprint-version-mismatch`,
+`blueprint-version-missing` or `parent-spec-mismatch`. Run
+`~/.agents/skills/nn-conntent/scripts/produce.mjs {episode} --repin` (add `--dry-run` to read
+the proposal first): it proposes a `repin_blueprint` changeset that moves the pin to the
+installed version and leaves `parent_spec.name: coNNtent`. Apply it, then run produce again.
+Never patch the frontmatter by hand: a hand edit is not a change and leaves no record.
+
 ### NN Work: Review the script
 slug:: review-the-script
 next:: @decide-the-script-verdicts

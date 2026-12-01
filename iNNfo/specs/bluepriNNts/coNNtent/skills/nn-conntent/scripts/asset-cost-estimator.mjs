@@ -513,10 +513,16 @@ export function estimateScriptCost(scriptContentOrPath, options = {}) {
     ),
   )
 
+  // The pin is frontmatter, not a cascade Field: read it from the parsed model, so plan.json
+  // (and the plan hash that binds a verdict to it) carries the version the episode declares.
+  // The cascade lookup stays as the fallback for documents whose pin comes from a bag.
   const blueprintVersion = (() => {
-    if (!scriptDir) return null
-    const value = resolve('blueprint_version', bags).value
-    return value === undefined || value === null || value === '' ? null : String(value)
+    const declared = model?.frontmatter?.blueprint_version
+    const value =
+      declared === undefined || declared === null || String(declared).trim() === ''
+        ? resolve('blueprint_version', bags).value
+        : declared
+    return value === undefined || value === null || String(value).trim() === '' ? null : String(value)
   })()
 
   return {

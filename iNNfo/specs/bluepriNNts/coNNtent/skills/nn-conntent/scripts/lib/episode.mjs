@@ -189,14 +189,19 @@ export function assertBlueprintPin(episode, installedVersion, { family = 'coNNte
   }
   const pin = episode.blueprintVersion;
   const hasPin = pin !== undefined && pin !== null && String(pin).trim() !== '';
-  const expectedName = expectedParentSpecName(family, installedVersion);
   const declaredParent = episode.parentSpec?.name;
+  // The name is the unversioned family: one blueprint resolves one asset tree, and the
+  // console's view discovery refuses a versioned sibling (VIEWS_INVALID). The version lives
+  // in `blueprint_version` only.
+  const familyName = String(family);
   if (hasPin && pin !== installedVersion) {
     throw new EpisodeError(
       'blueprint-version-mismatch',
       `Cannot produce ${path.basename(episode.scriptPath)}: it pins blueprint_version ` +
         `${pin} but the installed coNNtent blueprint is ${installedVersion}. ` +
-        `Set blueprint_version: ${installedVersion} and parent_spec.name: ${expectedName}. ` +
+        `Move it with \`produce --repin\`: that writes a repin_blueprint changeset, which is recorded ` +
+        `and reviewable, and sets blueprint_version: ${installedVersion} with parent_spec.name: ${familyName}. ` +
+        'Patching the frontmatter by hand is not a change and leaves no record. ' +
         'Old episodes stay archives; nothing was converted.',
     );
   }
@@ -204,13 +209,14 @@ export function assertBlueprintPin(episode, installedVersion, { family = 'coNNte
     throw new EpisodeError(
       'blueprint-version-missing',
       `Cannot produce ${path.basename(episode.scriptPath)}: it declares no blueprint_version and its status is ` +
-        `"${episode.status}". Add blueprint_version: ${installedVersion} (and parent_spec.name: ${expectedName}) ` +
-        'to the frontmatter, or move the episode back to draft while it is still being written.',
+        `"${episode.status}". Record the pin with \`produce --repin\` (a repin_blueprint changeset setting ` +
+        `blueprint_version: ${installedVersion} and parent_spec.name: ${familyName}), or move the episode back ` +
+        'to draft while it is still being written. Editing the frontmatter by hand is not a change and leaves no record.',
     );
   }
   // A declared parent_spec.name that names a DIFFERENT version is the unsatisfiable
   // pair: the console tells the author to track that other value while this gate
-  // refuses it. Report the one value both accept (#694).
+  // refuses it. Report the one value both accept (#694): the unversioned family.
   if (declaredParent && versionOfSpecName(declaredParent) !== undefined) {
     const declaredVersion = versionOfSpecName(declaredParent);
     const expectedVersion = String(installedVersion || '').trim();
@@ -219,8 +225,9 @@ export function assertBlueprintPin(episode, installedVersion, { family = 'coNNte
         'parent-spec-mismatch',
         `Cannot produce ${path.basename(episode.scriptPath)}: parent_spec.name is "${declaredParent}" ` +
           `(${declaredVersion}) but the installed coNNtent blueprint is ${expectedVersion}. ` +
-          `Set parent_spec.name: ${expectedName} and blueprint_version: ${expectedVersion}: one document must ` +
-          'satisfy both gates, and that is the only pair that does.',
+          `Move it with \`produce --repin\`: a repin_blueprint changeset sets parent_spec.name: ${familyName} and ` +
+          `blueprint_version: ${expectedVersion} (one name, one asset tree). Patching the frontmatter by hand is ` +
+          'not a change and leaves no record.',
       );
     }
   }

@@ -40,7 +40,7 @@ test('a document whose pin and parent_spec.name both agree with the install is a
   assert.doesNotThrow(() => assertProducible(episode(), INSTALLED));
 });
 
-test('the unsatisfiable pair is refused and names the value both gates accept', () => {
+test('the unsatisfiable pair is refused and names the operation, not a hand edit', () => {
   // Exactly the reported situation: the console said parent_spec.name was stale
   // against V_0-21-0 while produce demanded V_0-22-0.
   const err = (() => {
@@ -54,8 +54,10 @@ test('the unsatisfiable pair is refused and names the value both gates accept', 
   assert.ok(err instanceof EpisodeError);
   assert.equal(err.code, 'parent-spec-mismatch');
   assert.match(err.message, /coNNtent_V_0-21-0/);
-  assert.match(err.message, /parent_spec\.name: coNNtent_V_0-22-0/, 'the expected value is spelled out');
+  assert.match(err.message, /parent_spec\.name: coNNtent/, 'the unversioned family is the one name');
   assert.match(err.message, /blueprint_version: V_0-22-0/);
+  assert.match(err.message, /repin_blueprint/, 'the recorded operation is named');
+  assert.match(err.message, /not a change and leaves no record/, 'hand-editing is refused');
 });
 
 test('an unversioned parent_spec.name is not treated as a version claim', () => {
@@ -63,7 +65,7 @@ test('an unversioned parent_spec.name is not treated as a version claim', () => 
   assert.doesNotThrow(() => assertProducible(episode({ parentSpec: undefined }), INSTALLED));
 });
 
-test('a pin that is not the install names both values to set', () => {
+test('a pin that is not the install names the repin operation and the target values', () => {
   const err = (() => {
     try {
       assertProducible(episode({ blueprintVersion: 'V_0-19-0', parentSpec: { name: 'coNNtent_V_0-19-0' } }), INSTALLED);
@@ -75,7 +77,9 @@ test('a pin that is not the install names both values to set', () => {
   assert.equal(err.code, 'blueprint-version-mismatch');
   assert.match(err.message, /V_0-19-0/);
   assert.match(err.message, /blueprint_version: V_0-22-0/);
-  assert.match(err.message, /parent_spec\.name: coNNtent_V_0-22-0/);
+  assert.match(err.message, /parent_spec\.name: coNNtent/);
+  assert.match(err.message, /produce --repin/);
+  assert.match(err.message, /not a change and leaves no record/);
 });
 
 test('a missing pin on a producible status is refused with the value to add', () => {
@@ -89,6 +93,8 @@ test('a missing pin on a producible status is refused with the value to add', ()
   })();
   assert.equal(err.code, 'blueprint-version-missing');
   assert.match(err.message, /blueprint_version: V_0-22-0/);
+  assert.match(err.message, /produce --repin/);
+  assert.match(err.message, /parent_spec\.name: coNNtent/);
 });
 
 test('a draft may omit the pin; an archived episode never produces', () => {
