@@ -280,11 +280,11 @@ batch:: dev-process-friction-b3
 value:: H
 effort:: M
 risk:: M
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D4
-evidence:: T3 project cogNNitive has defaultThreadEnvMode worktree and scripts []; nn-session relink is repo-wide, unlocked, and skips any checkout with no node_modules (scripts/nn-session.mjs:478-490), so it does nothing in a fresh T3 worktree; hydrateDependencies and relinkCore are only wired into start().
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b4): node scripts/nn-session.mjs hydrate prepares only the current checkout (refuses the primary), adopts a complete primary install only (hidden lockfile present) else runs npm ci there, links @cognnitive to the checkout, builds nn-core/nn-mcp dist only with --build; registered as the cogNNitive T3 project runOnWorktreeCreate script after merge; tests include two concurrent fresh worktrees. Original evidence: T3 project cogNNitive has defaultThreadEnvMode worktree and scripts []; nn-session relink is repo-wide, unlocked, and skips any checkout with no node_modules (scripts/nn-session.mjs:478-490), so it does nothing in a fresh T3 worktree; hydrateDependencies and relinkCore are only wired into start().
 done_when:: node scripts/nn-session.mjs hydrate prepares only the current checkout (dependencies linked per entry, @cognnitive scope local) and is registered as the cogNNitive T3 project worktree setup; nn-core and nn-mcp dist are built on demand; tested with two concurrent new worktrees; the skill points to it.
 batch:: dev-process-friction-b4
 
@@ -397,7 +397,7 @@ order:: 59
 lane:: light
 items:: dev-process-friction-d04-worktree-hydrate
 risk:: M
-state:: planned
+state:: done
 
 ## NN Batch: dev-process-friction-b5
 order:: 60
