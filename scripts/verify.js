@@ -455,7 +455,18 @@ function inline(check) {
  * @param {string} [only]
  * @returns {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>}
  */
-function filterSteps(steps, only) {
+function filterSteps(steps, only, exclude = undefined) {
+  return excludeSteps(matchesNeedle(steps, only), exclude)
+}
+
+/**
+ * Keeps the steps whose id, desc, script, cmd or args contain `only` (case-insensitive
+ * substring). Powers `--only=<substring>` for targeted inner-loop verification.
+ * @param {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>} steps
+ * @param {string} [only]
+ * @returns {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>}
+ */
+function matchesNeedle(steps, only) {
   if (only === undefined || only === null || only === '') return steps
   const needle = String(only).toLowerCase()
   return steps.filter((step) => {
@@ -468,11 +479,24 @@ function filterSteps(steps, only) {
 }
 
 /**
+ * Drops the steps whose id, desc, script, cmd or args contain `exclude`. The complement of
+ * `--only`, for the half of a split CI gate that must run everything else.
+ * @param {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>} steps
+ * @param {string} [exclude]
+ * @returns {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>}
+ */
+function excludeSteps(steps, exclude) {
+  if (exclude === undefined || exclude === null || exclude === '') return steps
+  const dropped = new Set(matchesNeedle(steps, exclude).map((step) => step))
+  return steps.filter((step) => !dropped.has(step))
+}
+
+/**
  * Builds the ordered list of verification steps. Pure: nothing runs here.
  * @param {string} repoRoot
- * @param {{ release?: boolean, fast?: boolean, only?: string }} [options] - `release` is
+ * @param {{ release?: boolean, fast?: boolean, only?: string, exclude?: string }} [options] - `release` is
  *   accepted for CLI compatibility and changes nothing; `fast` omits SLOW_SUITES;
- *   `only` filters steps by substring.
+ *   `only` filters steps by substring and `exclude` drops them by substring.
  * @returns {Array<{ id: string, desc: string, parallel?: boolean, cmd?: string, args?: string[], run?: () => { ok: boolean, output?: string } }>}
  */
 function buildSteps(repoRoot, options = {}) {
@@ -829,7 +853,7 @@ function buildSteps(repoRoot, options = {}) {
     ro('nn-name-invariant', 'NN Name Invariant Guard', 'scripts/lib/nn-name-invariant-guard.js'),
   )
 
-  return filterSteps(steps, options.only)
+  return filterSteps(steps, options.only, options.exclude)
 }
 
 /**
@@ -871,7 +895,7 @@ async function runSteps(steps, options) {
 }
 
 /**
- * @param {{ release?: boolean, fast?: boolean, verbose?: boolean, jobs?: number, only?: string }} [options]
+ * @param {{ release?: boolean, fast?: boolean, verbose?: boolean, jobs?: number, only?: string, exclude?: string }} [options]
  * @returns {Promise<boolean>} true when every step passed
  */
 async function runVerification(options = {}) {
@@ -931,6 +955,14 @@ function parseOnly(argv) {
   return i !== -1 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : undefined
 }
 
+/** Parses `--exclude=<substring>` / `--exclude <substring>`: the complement of `--only`. */
+function parseExclude(argv) {
+  const eq = argv.find((a) => a.startsWith('--exclude='))
+  if (eq) return eq.slice('--exclude='.length)
+  const i = argv.indexOf('--exclude')
+  return i !== -1 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : undefined
+}
+
 /**
  * Hidden re-entry mode: runs only the docs-derived-facts drift guard as a child
  * step of the worker pool, so the batched `git cat-file --batch` scan is parallel.
@@ -976,6 +1008,7 @@ if (require.main === module) {
         fast: process.argv.includes('--fast'),
         verbose: process.argv.includes('--verbose'),
         only: parseOnly(process.argv),
+        exclude: parseExclude(process.argv),
       }),
     )
     .then((ok) => process.exit(ok ? 0 : 1))
@@ -990,6 +1023,7 @@ module.exports = {
   runVerification,
   buildSteps,
   filterSteps,
+  excludeSteps,
   SLOW_SUITES,
   SERIAL_SUITES,
   resolveJobs,
