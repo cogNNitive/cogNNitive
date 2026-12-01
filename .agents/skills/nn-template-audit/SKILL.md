@@ -59,10 +59,11 @@ Every Level 2 app and Level 3 sample in `iNNfo/specs/bluepriNNts/` MUST pass all
 - **Level 2 Apps:** MUST contain an `# NN index` section listing ONLY Concept names in WikiLinks (`* [[Concept]]`), NEVER Elements or instance names.
 - **Level 3 Models (Instances & Samples):** MUST NOT contain an `# NN index` section. Taxonomy hierarchy is owned by the parent Level 2 app — Level 3 documents instantiate elements directly under `# NN <Concept>` headers.
 
-### Criterion 3: Reference Fields & WikiLink Syntax
+### Criterion 3: Reference Fields
 - **`type:: reference`:** Every field that points to or identifies another Concept/Element MUST use `type:: reference` (never `type:: string`).
-- **Single WikiLink Value:** `field_name:: [[Target Element]]`
-- **Multiple WikiLink Values:** Enclose the list in brackets `[...]` with individual WikiLinks inside: `field_name:: [[[Target A]], [[Target B]]]`
+- **The value is an address:** `field_name:: @element-slug` for a target in the model that holds it, or `field_name:: <hierarchical-id>@<element-slug>` for a target in another model. A title, a bare name and a WikiLink are not values of a reference field.
+- **Multiple values:** the standard field list: `field_name:: [@target-a, @target-b]`. A comma-joined scalar fails with `MULTIVALUE_SYNTAX`.
+- **Removed form:** a WikiLink value (`field_name:: [[Target Element]]`, and the bracketed `[[[Target A]], [[Target B]]]` list) is rejected with `ADDRESS_MALFORMED`. The `# NN index` Concept WikiLinks of Criterion 2 are index prose and are unaffected.
 
 ### Criterion 4: Unified Sample Universe — "Ghostbusters Inc."
 - All canonical Level 3 samples under `templates/<category>/samples/` MUST belong to a single, coherent business universe: **Ghostbusters Inc.** (Cazafantasmas).

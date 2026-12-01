@@ -163,3 +163,98 @@ describe('address field validation (change D)', () => {
     }
   })
 })
+
+describe('a reference field holds an address, never a wikilink (issue #1133)', () => {
+  function modelWithReferenceField(value: string): {
+    model: ParsedKnowledge
+    templateConcepts: Concept[]
+  } {
+    const elements = new ElementsMap()
+    elements.set('Staff', [
+      {
+        type: 'Staff',
+        name: 'Scientist',
+        slug: 'scientist',
+        description: '',
+        fields: { position_ref: value },
+        markers: {},
+      },
+    ])
+    const model: ParsedKnowledge = {
+      frontmatter: {
+        spec_version: 'V_0-9-0',
+        spec_url: '',
+        level: 3,
+      } as ParsedKnowledge['frontmatter'],
+      taxonomy: [],
+      elements,
+      matrices: [],
+      nodeMarkers: {},
+      rawContent: '',
+    }
+    const templateConcepts: Concept[] = [
+      { name: 'Staff', type: 'list', fields: [{ name: 'position_ref', type: 'reference' }] },
+    ]
+    return { model, templateConcepts }
+  }
+
+  it('rejects the removed [[Name]] form even when the named element exists', () => {
+    const { model, templateConcepts } = modelWithReferenceField('[[Scientist]]')
+    const diagnostics = validateElementFieldReferences(model, templateConcepts, {})
+
+    expect(diagnostics).toHaveLength(1)
+    expect(diagnostics[0].code).toBe('ADDRESS_MALFORMED')
+    expect(diagnostics[0].severity).toBe('error')
+    expect(diagnostics[0].promptHint).toContain('@<slug>')
+  })
+
+  it('resolves the canonical @slug form', () => {
+    const { model, templateConcepts } = modelWithReferenceField('@scientist')
+    expect(validateElementFieldReferences(model, templateConcepts, {})).toEqual([])
+  })
+
+  it('keeps by-name resolution for an implicit wikilink field (not a typed reference)', () => {
+    const elements = new ElementsMap()
+    elements.set('Zone', [
+      { type: 'Zone', name: 'Dining Room', description: '', fields: {}, markers: {} },
+    ])
+    elements.set('Room', [
+      {
+        type: 'Room',
+        name: 'Pantry',
+        description: '',
+        fields: { location: '[[Dining Room]]' },
+        markers: {},
+      },
+    ])
+    const model: ParsedKnowledge = {
+      frontmatter: {
+        spec_version: 'V_0-9-0',
+        spec_url: '',
+        level: 3,
+      } as ParsedKnowledge['frontmatter'],
+      taxonomy: [],
+      elements,
+      matrices: [],
+      nodeMarkers: {},
+      rawContent: '',
+    }
+
+    expect(validateElementFieldReferences(model, [], {})).toEqual([])
+  })
+
+  it('still unwraps the documented [[<path>]] wrapper of a knowledge field', () => {
+    const { model, templateConcepts } = modelWithSubmodelField('[[models/auth_NN.md]]')
+    let seen: string | undefined
+    const diagnostics = validateElementFieldReferences(model, templateConcepts, {
+      resolveSubmodel: (refPath) => {
+        seen = refPath
+        return { exists: true, templateName: 'procedures' }
+      },
+      referringPath: 'models/guide_NN.md',
+    })
+
+    expect(diagnostics).toEqual([])
+    expect(seen).toBe('models/auth_NN.md')
+  })
+})

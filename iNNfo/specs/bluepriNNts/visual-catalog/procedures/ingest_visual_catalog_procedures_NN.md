@@ -15,7 +15,7 @@ short_name:: Ingest a visual catalog
 category:: ingestion
 summary:: Turn raw visual sources into a validated `visual-catalog` catalogue: stage raw images in sources/import/, establish provenance via co-located sidecars and original_ref, extract Entries/Categories/Evidence, deduplicate by stable keys, upsert idempotently, wire the Entry x Evidence cells and markers, then validate and report.
 inputs_required:: Raw visual files in sources/import/, target `visual-catalog` L3 catalogue document
-outputs_expected:: [[Updated Visual Catalog]], [[Ingestion Report]]
+outputs_expected:: [@updated-visual-catalog, @ingestion-report]
 Covers one catalog ingestion from raw images staged in `sources/import/` to a validated `visual-catalog` document and its ingestion report. It does not cover the generic image staging, sidecar provenance and vision extraction that `iNNfo/specs/bluepriNNts/workspace/procedures/import_and_analyze_visual_source_procedures_NN.md` owns; this procedure references that one and never duplicates it. It starts when visual files sit in `sources/import/` and a target catalogue document exists.
 
 ### NN Work: Normalize Source
