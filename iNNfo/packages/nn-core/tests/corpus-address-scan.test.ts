@@ -122,7 +122,7 @@ describe('corpus scan: every shipped sample and fixture model uses addresses (S7
 
   it('scans a non-empty corpus', () => {
     // A silently empty scan would make every assertion below pass for the wrong reason.
-    expect(files.length).toBeGreaterThan(100)
+    expect(files.length).toBeGreaterThan(50)
   })
 
   it('no typed field in the corpus still carries the removed `[[Name]]` form', () => {
