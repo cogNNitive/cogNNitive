@@ -5,6 +5,7 @@ const assert = require('node:assert/strict')
 const { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
+const { createHash } = require('node:crypto')
 
 const {
   checkSampleCoverage,
@@ -197,15 +198,20 @@ describe('renderPublishedTree', () => {
 })
 
 describe('writePackageArtifacts', () => {
-  test('writes contents and README, excluding the manifest and the README itself', async () => {
+  test('lists the README in contents with the sha256 of the bytes it wrote', async () => {
     writeTree(scratch, { 'spec_NN.md': 'level: 2\n' })
     writeFileSync(join(scratch, 'blueprint.json'), `${JSON.stringify(manifest(), null, 2)}\n`)
-    const { manifest: next } = await writePackageArtifacts(scratch)
+    const { manifest: next, readme } = await writePackageArtifacts(scratch)
     assert.deepEqual(
       next.contents.map((c) => c.path),
-      ['spec_NN.md'],
+      ['README.md', 'spec_NN.md'],
     )
-    const readme = readFileSync(join(scratch, 'README.md'), 'utf-8')
+    const listed = next.contents.find((c) => c.path === 'README.md')
+    const onDisk = readFileSync(join(scratch, 'README.md'), 'utf-8')
+    assert.equal(onDisk, readme)
+    // An installer copies a README only when contents[] vouches for it, so the hash must be
+    // the one of the rendered bytes, not of a previous render.
+    assert.equal(listed.sha256, createHash('sha256').update(onDisk, 'utf-8').digest('hex'))
     assert.match(readme, /Model bands/)
   })
 
@@ -389,6 +395,69 @@ describe('checkSampleCoverage', () => {
  * The wiring, not the rule. `validateSampleCoverage` is nn-core's and has its own spec; what can
  * regress here is the packager no longer asking it, or asking a copy of it instead.
  */
+/**
+ * Two spellings the packager has to read to be usable at all: a kebab-case field name, which is
+ * how newer blueprints declare their fields, and a bracketed list, which is the only way a
+ * `multiple:: true` select can carry more than one option.
+ */
+describe('sample field spelling and list values', () => {
+  const spec = [
+    '---',
+    'level: 2',
+    '---',
+    '',
+    '# NN Concept Definition',
+    '',
+    '## NN Concept Definition: Music Group',
+    'type:: list',
+    '',
+    '# NN Field Definition',
+    '',
+    '## NN Field Definition: formed-year',
+    'concept:: Music Group',
+    'type:: select',
+    'options:: [1998, 2004]',
+    '',
+    '## NN Field Definition: genres',
+    'concept:: Music Group',
+    'type:: select',
+    'multiple:: true',
+    'options:: [rock, blues]',
+    '',
+  ].join('\n')
+
+  const sample = (body) => [{ path: 'samples/demo_NN.md', text: body }]
+
+  test('reads a kebab-case field name instead of dropping the line', () => {
+    const text = [
+      '## NN Music Group: The Checkpoints',
+      'formed-year:: 1998',
+      'genres:: [rock, blues]',
+      '',
+    ].join('\n')
+    assert.deepEqual(checkSampleCoverage(spec, sample(text)), {
+      ok: false,
+      problems: [
+        { kind: 'missing-option', concept: 'Music Group', field: 'formed-year', option: '2004' },
+      ],
+    })
+  })
+
+  test('accepts a multiple select once its listed options are covered', () => {
+    const text = [
+      '## NN Music Group: The Checkpoints',
+      'formed-year:: 1998',
+      'genres:: [rock, blues]',
+      '',
+      '## NN Music Group: The Others',
+      'formed-year:: 2004',
+      'genres:: [blues]',
+      '',
+    ].join('\n')
+    assert.deepEqual(checkSampleCoverage(spec, sample(text)), { ok: true })
+  })
+})
+
 describe('sample coverage wiring', () => {
   const spec = [
     '## NN Concept Definition: Album',

@@ -48,7 +48,7 @@ export const SAMPLE_MAPPINGS = [
   },
   {
     source: 'Ghostbusters_organization_NN.md',
-    target: path.join('organization', 'samples', 'Ghostbusters_V_0-4-1_organization_NN.md'),
+    target: path.join('organization', 'samples', 'Ghostbusters_V_0-4-2_organization_NN.md'),
   },
   {
     source: 'Ghostbusters_procedures_NN.md',

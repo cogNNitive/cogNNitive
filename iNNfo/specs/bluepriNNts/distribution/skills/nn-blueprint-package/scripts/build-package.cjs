@@ -80,6 +80,9 @@ const validateSampleCoverage = (schema, samples) => {
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
+/** Stable, locale-independent ordering, so a rewrite never reorders what was already written. */
+const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+
 /** Every regular file under `dir`, as forward-slash package-relative paths, sorted. */
 async function listFiles(dir) {
   const out = []
@@ -216,8 +219,9 @@ function renderPublishedTree(tree) {
     return { version, file: archiveNameFor(name, version), digest: `sha256:${raw.toLowerCase()}` }
   })
 
-  // Oldest first: the install path takes the LAST entry of `versions.json`, so the newest
-  // version has to be last. Getting this backwards installs the oldest package silently.
+  // Oldest first, because the list is the history of the base. Position decides nothing: every
+  // reader selects the highest version whose digest verifies (#1147), so a reversed list would
+  // still install the newest archive. The order is kept as documentation, not as a contract.
   const ordered = [...versions].sort((a, b) => {
     const left = VERSION_PATTERN.exec(a.version).slice(1).map(Number)
     const right = VERSION_PATTERN.exec(b.version).slice(1).map(Number)
@@ -250,15 +254,24 @@ async function writePackageArtifacts(dir, opts = {}) {
   const manifestPath = join(dir, 'blueprint.json')
   const readmePath = join(dir, opts.readmeName ?? 'README.md')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf-8'))
-  const contents = await hashPackage(dir, {
+  const authored = await hashPackage(dir, {
     exclude: [
       ...(opts.exclude ?? []),
       'blueprint.json',
       relative(dir, readmePath).split(sep).join('/'),
     ],
   })
+  // README.md is listed so an installer installs it: it copies a README only when contents[]
+  // vouches for its bytes. The render reads the listed paths, never their hashes, so the README is
+  // rendered first and its own digest filled in after, with no fixed point to chase. Same rule the
+  // packaged builder applies in scripts/build-package-primitives.mjs.
+  const paths = [...authored, { path: 'README.md', sha256: '' }].sort(byPath)
+  const readme = renderReadme({ ...manifest, contents: paths })
+  const readmeDigest = sha256(Buffer.from(readme, 'utf-8'))
+  const contents = paths.map((entry) =>
+    entry.sha256 === '' ? { path: entry.path, sha256: readmeDigest } : entry,
+  )
   const next = { ...manifest, contents }
-  const readme = renderReadme(next)
   await writeFile(manifestPath, `${JSON.stringify(next, null, 2)}\n`, 'utf-8')
   await writeFile(readmePath, readme, 'utf-8')
   return { manifest: next, readme }
@@ -266,7 +279,7 @@ async function writePackageArtifacts(dir, opts = {}) {
 
 /* ── sample coverage ────────────────────────────────────────────── */
 
-const MARKER = /^([a-z][a-z0-9_]*)::\s*(.*)$/
+const MARKER = /^([a-z][a-z0-9_-]*)::\s*(.*)$/
 const CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/
 const FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/
 const ELEMENT_HEADING = /^## NN ([^:]+):\s*(.+?)\s*$/
@@ -346,7 +359,18 @@ function parseSpecification(specText) {
   return { concepts, fields }
 }
 
-/** One element per `## NN <Concept>: <Title>` block, shaped as nn-core's `SampleElement`. */
+/**
+ * One element per `## NN <Concept>: <Title>` block, shaped as nn-core's `SampleElement`.
+ * A sample value is a scalar unless it is written as a bracketed list, which is how a field
+ * declared `multiple:: true` carries more than one option. nn-core takes `string | string[]`
+ * and compares option by option, so the list has to come out of the parser as an array: a raw
+ * `[a, b]` string matches no option at all and makes the coverage gate unsatisfiable.
+ */
+function parseSampleValue(raw) {
+  const value = String(raw ?? '').trim()
+  return /^\[.*\]$/.test(value) ? listOf(value) : value
+}
+
 function parseSampleElements(text) {
   const elements = []
   let current = null
@@ -364,7 +388,7 @@ function parseSampleElements(text) {
     }
     if (!current) continue
     const marker = MARKER.exec(line)
-    if (marker) current.fields[marker[1]] = marker[2].trim()
+    if (marker) current.fields[marker[1]] = parseSampleValue(marker[2])
   }
   return elements
 }

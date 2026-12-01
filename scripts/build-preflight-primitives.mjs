@@ -6,10 +6,16 @@
  * Bundles the platform-neutral primitives from `@cognnitive/nn-core` into
  * committed, zero-dependency CommonJS artifacts that distributed skills can `require()`.
  *
- * Targets:
+ * Targets (kept in step with BUNDLE_TARGETS below, and with the `outputs` this generator
+ * declares in scripts/lib/artifact-lanes.js; a path missing from either list is a path no
+ * gate classifies):
  *   1. skills/nn-preflight/scripts/lib/version-status.generated.cjs (versionStatus.ts)
  *   2. skills/nn-preflight/scripts/lib/naming-contract.generated.cjs (naming/index.ts)
  *   3. skills/nn-update/scripts/lib/nn-core.generated.cjs (parser, scaffold, freeze_slugs)
+ *   4. skills/nn-preflight/scripts/lib/provenance-link.generated.cjs (provenanceLink.ts)
+ *   5. skills/nn-preflight/scripts/lib/provenance-link-repo.generated.cjs (provenance-link.js)
+ *   6. skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs (blueprint-channels.js)
+ *   7. skills/nn-preflight/scripts/lib/fs-noise.generated.cjs (fs-noise.ts)
  *
  * Usage:
  *   node scripts/build-preflight-primitives.mjs [--check]
