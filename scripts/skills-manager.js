@@ -37,7 +37,16 @@ async function main() {
   }
   if (
     !command ||
-    !['bootstrap', 'status', 'install', 'install-external', 'update', 'sync'].includes(command)
+    ![
+      'bootstrap',
+      'status',
+      'install',
+      'install-external',
+      'update',
+      'sync',
+      'publish',
+      'fork',
+    ].includes(command)
   ) {
     usage()
     process.exit(1)
@@ -76,6 +85,9 @@ async function main() {
     blueprint: args.blueprint,
     blueprintFile: args.blueprintFile,
     blueprintUrl: args.blueprintUrl,
+    domain: args.domain,
+    out: args.out,
+    as: args.as,
   }
 
   try {
@@ -90,6 +102,8 @@ async function main() {
     else if (command === 'install') await commands.cmdInstall(resolvedArgs)
     else if (command === 'install-external') await commands.cmdInstallExternal(resolvedArgs)
     else if (command === 'update') await commands.cmdUpdate(resolvedArgs)
+    else if (command === 'publish') await commands.cmdPublish(resolvedArgs)
+    else if (command === 'fork') await commands.cmdFork(resolvedArgs)
     else await commands.cmdSync(resolvedArgs)
   } catch (err) {
     console.error(`skills-manager: ${err.message}`)

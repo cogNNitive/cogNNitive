@@ -25,8 +25,15 @@ const { join, relative, sep } = require('node:path')
  * ships outside this workspace and cannot import the engine, so
  * `scripts/build-package-primitives.mjs` replaces this whole block with a mirror of the same
  * function when it vendors the builder.
+ *
+ * The engine is required on first use, not at load: the skills-manager bundle reaches this module
+ * for the archive writer (`publish`) and must not carry the whole engine for a rule it never runs,
+ * so `build-skills-manager-bundle.mjs` leaves `@cognnitive/nn-core` external.
+ *
+ * @param {Parameters<typeof import('@cognnitive/nn-core').validateSampleCoverage>} args
  */
-const { validateSampleCoverage } = require('@cognnitive/nn-core')
+const validateSampleCoverage = (...args) =>
+  require('@cognnitive/nn-core').validateSampleCoverage(...args)
 /* vendor:nn-core:end */
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
