@@ -1577,7 +1577,9 @@ agent-bootstrap:
       )
       assert.match(caught.message, /official:/, 'the failure must name the channel it asked')
 
-      // Unreleased entry (release_tag: null) is refused before any download.
+      // Unreleased entry (release_tag: null): the catalog is not the last word. It is
+      // restamped at publish time, so a stale copy must never turn a published unit into
+      // "not yet released". The channels are asked, and the failure names each one.
       const unreleasedPath = path.join(tmpDir, 'catalog-unreleased.json')
       fs.writeFileSync(
         unreleasedPath,
@@ -1599,22 +1601,32 @@ agent-bootstrap:
         await cmdInstallBlueprint({
           blueprint: 'organization',
           catalogPath: unreleasedPath,
+          channelsPath: emptyChannelsPath,
           repo: 'o/r',
-          // No `.agents/channels.json` under this home: the refusal must not depend on the
-          // machine's own operator channels file.
           home: tmpDir,
           blueprintsDir,
           skillsDir,
           stateFile,
           yes: true,
+          fetchString: async () => {
+            throw new Error('offline test: no channel is reachable')
+          },
         })
       } catch (err) {
         caught = err
       }
+      assert.ok(caught, 'a unit no channel publishes must be refused')
       assert.ok(
-        caught && /not yet released/.test(caught.message),
-        'unreleased blueprint must be refused',
+        !/not yet released/.test(caught.message),
+        'a stale catalog entry is not proof the unit is unpublished',
       )
+      assert.match(caught.message, /no release_tag in the catalog/)
+      assert.match(
+        caught.message,
+        /no channel carries it/,
+        'a release_tag-less entry must fall through to the channels',
+      )
+      assert.match(caught.message, /official:/, 'the failure must name the channel it asked')
       assert.strictEqual(
         downloads.length,
         downloadsBefore,
@@ -2278,6 +2290,30 @@ agent-bootstrap:
       delete require.cache[commandsPath]
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
+  }
+
+  // `--help` must exist and must describe how a blueprint that is not in the catalog
+  // gets installed. It used to be rejected as an unknown option, so the only way to
+  // read the banner was to invoke the CLI wrong, and the banner never mentioned
+  // channels at all: the one mechanism a third-party blueprint needs was invisible.
+  {
+    const help = spawnSync(process.execPath, [managerScript, '--help'], { encoding: 'utf8' })
+    assert.strictEqual(help.status, 0, help.stderr)
+    assert.ok(help.stdout.includes('Usage:'), help.stdout)
+    assert.ok(help.stdout.includes('channels.json'), 'the channels file is documented')
+    assert.ok(
+      help.stdout.includes('COGNNITIVE_CHANNELS'),
+      'the channels env override is documented',
+    )
+    assert.ok(
+      help.stdout.includes('{ "name", "distribution_url" }'),
+      'the entry shape is documented',
+    )
+    assert.ok(
+      help.stdout.includes('--force'),
+      'the flag that replaces a drifted copy is documented',
+    )
+    console.log('ok --help prints the banner and the banner documents channels')
   }
 
   // The argv parser and the usage banner were split out of the orchestrator

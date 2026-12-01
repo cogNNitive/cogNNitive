@@ -23,6 +23,19 @@ const {
 } = require('./skills-commands.js')
 
 const managerScript = path.join(__dirname, '..', 'skills-manager.js')
+/**
+ * Refuses every non-loopback connection before the socket is opened, so a test that
+ * provokes an install of a commit tree fails on the network step at once instead of
+ * reaching GitHub. The install's own decision — refusal, selection, channel lookup —
+ * has already happened by then, which is what these tests assert on.
+ */
+const OFFLINE = {
+  NN_OFFLINE: '1',
+  // Forward slashes: NODE_OPTIONS is split with quote/escape rules, and a Windows
+  // backslash inside the quotes reaches node as an escape sequence.
+  NODE_OPTIONS:
+    `${process.env.NODE_OPTIONS || ''} --require "${path.join(__dirname, 'offline-guard.js').split(path.sep).join('/')}"`.trim(),
+}
 const COMMIT = '1111111111111111111111111111111111111111'
 const INSTALLED_COMMIT = '6666666666666666666666666666666666666666'
 const PUBLISHED_COMMIT = '7777777777777777777777777777777777777777'
@@ -645,6 +658,111 @@ test('update --blueprint refuses when a managed blueprint file is edited by hand
     assert.ok(combinedOutput.includes('locally modified'), combinedOutput)
   } finally {
     await f.close()
+  }
+})
+
+/**
+ * Puts the fixture in the state an install that placed a newer published tree leaves
+ * behind when it failed before recording digests: the copy declares a version ahead of
+ * the lock, and nothing in it was hand-edited.
+ */
+function driftAheadOfLock(f, declaredVersion) {
+  const manifestPath = path.join(f.pkgDir, 'blueprint.json')
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  manifest.version = declaredVersion
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
+  fs.appendFileSync(path.join(f.pkgDir, 'spec_NN.md'), '\n<!-- newer published body -->\n')
+}
+
+test('status separates a version drift from a hand edit and names both versions', async () => {
+  const f = await fixture({ installed: 'V_0-16-1', published: 'V_0-18-0', withDigests: true })
+  try {
+    driftAheadOfLock(f, 'V_0-17-0')
+
+    const res = await run(['status', ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, res.stderr)
+    const row = rowFor(res.stdout, 'coNNtent')
+    assert.ok(row, res.stdout)
+    assert.strictEqual(row.split('|').map((c) => c.trim())[4], 'modified-locally')
+    assert.ok(
+      res.stdout.includes('the copy declares V_0-17-0 while the lock recorded V_0-16-1'),
+      res.stdout,
+    )
+  } finally {
+    await f.close()
+  }
+})
+
+test('update --blueprint replaces a drifted copy when --force is given', async () => {
+  const f = await fixture({ installed: 'V_0-16-1', published: 'V_0-18-0', withDigests: true })
+  try {
+    driftAheadOfLock(f, 'V_0-17-0')
+
+    // Without the flag the unit is still protected: a hand edit and a drift look alike.
+    const without = await run(['update', '--blueprint', 'coNNtent', ...f.flags], f.env)
+    assert.notStrictEqual(without.status, 0, 'refused without consent')
+    assert.ok(`${without.stdout}${without.stderr}`.includes('locally modified'), without.stdout)
+    assert.ok(
+      `${without.stdout}${without.stderr}`.includes('--force'),
+      `the refusal names the way out: ${without.stdout}`,
+    )
+
+    // With it, the unit is selected and replaced instead of the run reporting it up to date.
+    const forced = await run(
+      ['update', '--blueprint', 'coNNtent', '--force', '--yes', ...f.flags],
+      { ...f.env, ...OFFLINE },
+    )
+    const out = `${forced.stdout}${forced.stderr}`
+    assert.ok(!out.includes('refusing to update blueprint'), out)
+    assert.ok(out.includes('FAIL catalog blueprint coNNtent'), out)
+  } finally {
+    await f.close()
+  }
+})
+
+test('install --blueprint consults the built-in channel when the catalog has no release_tag', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-commands-unreleased-'))
+  const home = path.join(root, 'home')
+  const catalogFile = path.join(root, 'catalog.json')
+  fs.mkdirSync(home, { recursive: true })
+  fs.writeFileSync(
+    catalogFile,
+    JSON.stringify({
+      blueprints: { coNNtent: { name: 'coNNtent', adopted: 'V_0-18-0', release_tag: null } },
+    }),
+  )
+  const env = {
+    ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    COGNNITIVE_CATALOG: catalogFile,
+    ...OFFLINE,
+  }
+  delete env.COGNNITIVE_CHANNELS
+  delete env.SM_CATALOG
+  try {
+    const res = await run(
+      [
+        'install',
+        '--blueprint',
+        'coNNtent',
+        '--skills-dir',
+        path.join(root, 'skills'),
+        '--blueprints-dir',
+        path.join(root, 'bluepriNNts'),
+        '--state',
+        path.join(root, 'state.json'),
+        '--yes',
+      ],
+      env,
+    )
+    const out = `${res.stdout}${res.stderr}`
+    // A stale catalog is not evidence that nobody published the unit.
+    assert.ok(!out.includes('is not yet released'), out)
+    assert.ok(out.includes('no channel carries it'), out)
+    assert.ok(out.includes('built-in defaults'), out)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
   }
 })
 
