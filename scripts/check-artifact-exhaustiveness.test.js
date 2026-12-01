@@ -16,6 +16,7 @@ const path = require('node:path')
 const {
   checkArtifactExhaustiveness,
   discoverGeneratorScripts,
+  writtenPathsOf,
 } = require('./check-artifact-exhaustiveness.mjs')
 const { GENERATORS, MUST_COMMIT_ARTIFACTS } = require('./lib/artifact-lanes.js')
 
@@ -150,6 +151,55 @@ test('discovery finds the generators that write into the skills tree', () => {
   )
 })
 
+test('a generator writing a path its own outputs do not list fails (E5)', () => {
+  // The 2026-11-30 shape: build-preflight-primitives wrote six bundles while `outputs`
+  // named three, and `SHARED_ARTIFACTS`' catch-all `.generated.*` shape passed all six, so
+  // E3 was blind to the gap. E5 reads the script instead of trusting the list.
+  const result = checkArtifactExhaustiveness({
+    repoRoot: REPO_ROOT,
+    generators: [synthetic({ outputs: ['artifacts/synthetic.out'] })],
+    discovered: ['scripts/generate-synthetic.mjs'],
+    classify: () => ['lane-owned'],
+    tracked: null,
+    mustCommit: [],
+    scriptExists: () => true,
+    writtenPaths: () => ['artifacts/synthetic.out', 'artifacts/undeclared-mirror.generated.cjs'],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors.length, 1)
+  assert.match(result.errors[0], /undeclared-mirror\.generated\.cjs/, 'the missing path must be named')
+  assert.match(result.errors[0], /'synthetic'/, 'the generator must be named')
+  assert.match(result.errors[0], /outputs/, 'the fix must name the list to extend')
+})
+
+test('E5 stays silent when a script cannot be read statically', () => {
+  const result = checkArtifactExhaustiveness({
+    repoRoot: REPO_ROOT,
+    generators: [synthetic()],
+    discovered: ['scripts/generate-synthetic.mjs'],
+    classify: () => ['lane-owned'],
+    tracked: null,
+    mustCommit: [],
+    scriptExists: () => true,
+    writtenPaths: () => null,
+  })
+
+  assert.deepEqual(result.errors, [], 'an unreadable destination is not evidence of a missing one')
+})
+
+test('writtenPathsOf reads every out: path.join of the primitives generator', () => {
+  const written = writtenPathsOf(REPO_ROOT, 'scripts/build-preflight-primitives.mjs')
+  assert.ok(Array.isArray(written), 'the generator states its destinations literally')
+  assert.equal(written.length, 7, 'six preflight bundles plus the nn-update core bundle')
+  assert.ok(written.includes('skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs'))
+  assert.ok(written.includes('skills/nn-preflight/scripts/lib/fs-noise.generated.cjs'))
+  assert.equal(
+    written.some((p) => p.startsWith('/') || /^[A-Za-z]:/.test(p)),
+    false,
+    'an absolute path must never leak into the comparison',
+  )
+})
 test('this repository is exhaustively classified right now', () => {
   const result = checkArtifactExhaustiveness({ repoRoot: REPO_ROOT })
   assert.deepEqual(
