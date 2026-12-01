@@ -5467,21 +5467,26 @@ details.collapse summary {
   border-bottom-color: var(--fallback-bc, oklch(var(--bc) / 0.2));
 }
 
-/* ===== Procedure stepper view styles (migrated from procedures/assets/procedure_console.html in S2e) ===== */
-/* Semantic tokens come from nnUI (data-theme driven). Local aliases keep
-       this shell's layout variables working without hard-coded colors. */
-.nn-procedure-view,
-.nn-proc-host {
-  /* One 6-step type scale (#914). Candidate A from the specimen: 12 / 14 / 16 /
-     18 / 21, with the display step as a clamp so a hero number cannot collapse
-     into the view title. Names say the job, not the size, so the ramp can move
-     again without renaming 300 call sites. */
+/* One 6-step type scale (#914). Candidate A from the specimen: 12 / 14 / 16 /
+   18 / 21, with the display step as a clamp so a hero number cannot collapse
+   into the view title. Names say the job, not the size, so the ramp can move
+   again without renaming 300 call sites. Declared on :root: every view names
+   these steps, and a step declared on one view's container resolves to nothing
+   everywhere else, where the text silently inherits its parent's size. */
+:root {
   --nn-text-micro: 12px;
   --nn-text-small: 14px;
   --nn-text-body: 16px;
   --nn-text-title-sm: 18px;
   --nn-text-title: 21px;
   --nn-text-display: clamp(24px, 2.4vw, 32px);
+}
+
+/* ===== Procedure stepper view styles (migrated from procedures/assets/procedure_console.html in S2e) ===== */
+/* Semantic tokens come from nnUI (data-theme driven). Local aliases keep
+       this shell's layout variables working without hard-coded colors. */
+.nn-procedure-view,
+.nn-proc-host {
   /* One vertical rhythm for a rank of content (S7). A step is drawn twice -- once in the
      timeline row, once in the graph -- and the two used to disagree on every number that
      decides how tall it sits: the name was 14px in the row and 12px in the node, the vertical
