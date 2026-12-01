@@ -328,11 +328,11 @@ batch:: dev-process-friction-b5
 value:: M
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D8
-evidence:: Thread audit 2026-12-01: at least five sessions were dispatched for work already on main and produced tracker-only PRs (e.g. 75 min for 13 lines).
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b6): nn-dev-orchestrator's coordination contract checks each brief against origin/main (git log, git grep/show) before dispatch, and nn-dev-development's light-lane path checks the brief before the first write; a session that finds its work already landed reports the commit that landed it and closes without a tracker-only PR. Original evidence: Thread audit 2026-12-01: at least five sessions were dispatched for work already on main and produced tracker-only PRs (e.g. 75 min for 13 lines).
 done_when:: nn-dev-orchestrator and nn-dev-development say: before dispatch, fetch and check the requested outcome against current main code and recent merges; a session that finds its work already landed reports and closes without a tracker-only PR.
 batch:: dev-process-friction-b6
 
@@ -340,11 +340,11 @@ batch:: dev-process-friction-b6
 value:: L
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D9
-evidence:: ci.yml:110 passes --fast for refs/heads/session/ pushes but push only triggers on main and dev (ci.yml:8); dev no longer exists on origin; the ui-smoke filter (ci.yml:629) omits scripts/console-views.mjs; regen-writeback.js:109 still says GH_TOKEN comes from GITHUB_TOKEN.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b6): the refs/heads/session/ --fast expression and the dev push trigger are gone (verify.js runs the full gate on every trigger; dev is absent from origin), the merge_group trigger and its comment stay, scripts/console-views.mjs is in the ui-smoke diff filter, and regen-writeback.js names secrets.REGEN_PR_TOKEN; scripts/lib/regen-lane-wiring.test.js pins all four. Original evidence: ci.yml:110 passes --fast for refs/heads/session/ pushes but push only triggers on main and dev (ci.yml:8); dev no longer exists on origin; the ui-smoke filter (ci.yml:629) omits scripts/console-views.mjs; regen-writeback.js:109 still says GH_TOKEN comes from GITHUB_TOKEN.
 done_when:: The --fast expression and the dev push trigger are removed, scripts/console-views.mjs is in the ui-smoke filter, the token comment is corrected; merge_group stays.
 batch:: dev-process-friction-b6
 
@@ -411,4 +411,4 @@ order:: 61
 lane:: light
 items:: dev-process-friction-d08-brief-check, dev-process-friction-d09-ci-dead-code
 risk:: L
-state:: planned
+state:: done

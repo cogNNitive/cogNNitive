@@ -106,7 +106,7 @@ function regenerate() {
 /**
  * Runs one `gh` command and returns its trimmed stdout.
  *
- * `GH_TOKEN` comes from the workflow (`secrets.GITHUB_TOKEN`), and the token needs
+ * `GH_TOKEN` comes from the workflow (`secrets.REGEN_PR_TOKEN`), and the token needs
  * `pull-requests: write` for the calls below. `gh` resolves the repository from the checkout.
  *
  * @param {string[]} args
