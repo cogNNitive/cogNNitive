@@ -171,7 +171,11 @@ const GENERATORS = [
     script: 'scripts/build-preflight-primitives.mjs',
     outputs: [
       'skills/nn-preflight/scripts/lib/version-status.generated.cjs',
+      'skills/nn-preflight/scripts/lib/provenance-link.generated.cjs',
+      'skills/nn-preflight/scripts/lib/provenance-link-repo.generated.cjs',
+      'skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs',
       'skills/nn-preflight/scripts/lib/naming-contract.generated.cjs',
+      'skills/nn-preflight/scripts/lib/fs-noise.generated.cjs',
       'skills/nn-update/scripts/lib/nn-core.generated.cjs',
     ],
   },
