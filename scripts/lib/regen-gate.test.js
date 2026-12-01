@@ -21,8 +21,15 @@ const os = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
 
-const { checkRegen, formatFailure, listChangedPaths, parseRegenMode } = require('./regen-gate.js')
+const {
+  checkRegen,
+  formatFailure,
+  listChangedPaths,
+  parseRegenMode,
+  passOutputGlobs,
+} = require('./regen-gate.js')
 const { FRESHNESS_GUARDS } = require('./freshness-guards.js')
+const { GENERATORS, globToRegExp } = require('./artifact-lanes.js')
 const { buildSteps } = require('../verify.js')
 
 const repoRoot = path.resolve(__dirname, '..', '..')
@@ -144,37 +151,76 @@ test('checkRegen goes red on a stale artifact and names it', () => {
   }
 })
 
-test('checkRegen judges only what the pass moved, not the edits the author already had', () => {
+test('checkRegen reports the artifact a dirty source change moved, and not the source itself', () => {
   const root = makeRepo({ 'src.ts': 'v1\n', 'art.js': 'generated from v1\n' })
   try {
-    // The author's work in progress: a source edit not committed yet. The pass rewrites
-    // the artifact from it. That is the normal `npm run regen` loop, not drift.
+    // The author's work in progress: a source edit not committed yet. The pass rewrites the
+    // artifact from it. The artifact differs from HEAD, so the gate names it; the source file
+    // is hand-written and off the pass's surface, so it is not the gate's business.
     writeFiles(root, { 'src.ts': 'v2\n' })
     const res = checkRegen({
       root,
+      outputs: ['art.js'],
       runPass: () => {
         writeFiles(root, { 'art.js': 'generated from v2\n' })
         return { status: 0, output: '' }
       },
     })
-    assert.equal(res.ok, false, 'the artifact itself is newly dirty: that IS drift')
-    assert.deepEqual(res.paths, ['art.js'], 'only the path the pass moved is reported')
+    assert.equal(res.ok, false, 'the artifact itself does not match HEAD: that IS drift')
+    assert.deepEqual(res.paths, ['art.js'], 'only the path the pass owns is reported')
     assert.equal(
       res.paths.includes('src.ts'),
       false,
-      "the author's own edit is not the gate's business",
+      "the author's own uncommitted edit is not the gate's business",
     )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
 
-    // Now the same artifact is already modified before the pass runs; rewriting it again
-    // cannot be attributed to the pass, so it is not reported.
-    const again = checkRegen({
+test('checkRegen judges an artifact that was already dirty before the pass, against HEAD', () => {
+  // The measured defect, twice in one day: a session regenerated a bundle, so the bundle was
+  // already modified in its worktree; the pass reproduced those same bytes; the old gate
+  // subtracted the path as "already dirty" and went green, while the same content failed in
+  // CI on the clean checkout. The verdict has to be the same on both, so the comparison is
+  // against HEAD and the pre-existing modification cannot mask anything.
+  const root = makeRepo({ 'src.ts': 'v1\n', 'art.js': 'generated from v1\n' })
+  try {
+    writeFiles(root, { 'src.ts': 'v2\n', 'art.js': 'generated from v2\n' })
+    const res = checkRegen({
       root,
+      outputs: ['art.js'],
       runPass: () => {
-        writeFiles(root, { 'art.js': 'generated from v2, second run\n' })
+        // Deterministic: the generator reproduces exactly the bytes already on disk.
+        writeFiles(root, { 'art.js': 'generated from v2\n' })
         return { status: 0, output: '' }
       },
     })
-    assert.equal(again.ok, true, 'a path already dirty before the pass is left to its author')
+    assert.equal(res.ok, false, 'a dirty artifact cannot mask drift by being dirty already')
+    assert.deepEqual(res.paths, ['art.js'], 'the path that differs from HEAD is named')
+    assert.match(res.message, /art\.js/, 'the failure names the file to commit')
+    assert.match(res.message, /HEAD/, 'the failure says what the bytes are compared against')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('checkRegen is green when an already-dirty artifact matches HEAD after the pass', () => {
+  // A path that was dirty before and is rewritten back to the committed bytes is healed, not
+  // drift: the pass produced exactly what HEAD carries, which is all the gate claims.
+  const root = makeRepo({ 'art.js': 'generated from v1\n' })
+  try {
+    writeFiles(root, { 'art.js': 'scratch, wrong\n' })
+    const res = checkRegen({
+      root,
+      outputs: ['art.js'],
+      runPass: () => {
+        writeFiles(root, { 'art.js': 'generated from v1\n' })
+        return { status: 0, output: '' }
+      },
+    })
+    assert.equal(res.ok, true, 'the pass restored the committed bytes: nothing to report')
+    assert.deepEqual(res.paths, [])
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -200,6 +246,7 @@ test('tolerant: a shared artifact that moves with its source belongs to the lane
     const res = checkRegen({
       root,
       tolerant: true,
+      outputs: [SHARED_BUNDLE],
       runPass: () => {
         writeFiles(root, { [SHARED_BUNDLE]: 'bundle from v1, rebuilt\n' })
         return { status: 0, output: '' }
@@ -220,6 +267,9 @@ test('tolerant: a path the generator is not allowed to own still fails the gate'
     const res = checkRegen({
       root,
       tolerant: true,
+      // The pass declares one output; writing a second, clean-before path is a generator
+      // outside its surface, and no lane waiver covers that.
+      outputs: [SHARED_BUNDLE],
       runPass: () => {
         writeFiles(root, { 'scripts/hand-written.mjs': 'b\n' })
         return { status: 0, output: '' }
@@ -230,6 +280,98 @@ test('tolerant: a path the generator is not allowed to own still fails the gate'
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+const FIXTURE = 'test/fixtures/testlab/domaiNN_console.html'
+/** Same shape as `withoutStamps`: the export wall clock carries no content. */
+const maskStamps = (text) => text.replace(/"generated":\s*"[^"]*"/g, '"generated":"<stamp>"')
+
+test('stampMasked: a fixture whose only difference is its wall clock does not fail the gate', () => {
+  const root = makeRepo({
+    [FIXTURE]: '<html>{"generated":"2026-01-01T00:00:00Z","body":"x"}</html>\n',
+  })
+  try {
+    const res = checkRegen({
+      root,
+      outputs: [FIXTURE],
+      stampMasked: [{ path: FIXTURE, mask: maskStamps }],
+      runPass: () => {
+        writeFiles(root, {
+          [FIXTURE]: '<html>{"generated":"2026-12-01T00:00:00Z","body":"x"}</html>\n',
+        })
+        return { status: 0, output: '' }
+      },
+    })
+    assert.equal(res.ok, true, 'the export timestamp is not content drift')
+    assert.deepEqual(res.paths, [])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('stampMasked: content drift in the fixture fails, even when it was already dirty', () => {
+  const committed = '<html>{"generated":"2026-01-01T00:00:00Z","body":"x"}</html>\n'
+  const drifted = '<html>{"generated":"2026-01-01T00:00:00Z","body":"y"}</html>\n'
+  const root = makeRepo({ [FIXTURE]: committed })
+  try {
+    writeFiles(root, { [FIXTURE]: drifted })
+    const res = checkRegen({
+      root,
+      outputs: [FIXTURE],
+      stampMasked: [{ path: FIXTURE, mask: maskStamps }],
+      runPass: () => {
+        writeFiles(root, { [FIXTURE]: drifted })
+        return { status: 0, output: '' }
+      },
+    })
+    assert.equal(res.ok, false, 'the wall clock is masked, the content is not')
+    assert.deepEqual(res.paths, [FIXTURE])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the check surface resolves every guard the pass runs and leaves the stamped catalog out', () => {
+  // Mirrors the pass's own list in `scripts/regen.js`: every freshness guard the pass does not
+  // skip, the four docs generators, the console fixture and the two copies `syncCopies` makes.
+  const generatorIds = [
+    ...FRESHNESS_GUARDS.map((g) => g.id).filter((id) => id !== 'blueprint-catalog'),
+    'docs-facts',
+    'vocabulary-doc',
+    'video-parameters-doc',
+    'docs-master',
+    'console-fixture',
+  ]
+  const { globs, missing } = passOutputGlobs({
+    generatorIds,
+    extraPaths: ['docs/innfo/blueprints/catalog.json', 'docs/update/manifest-next.md'],
+  })
+  assert.deepEqual(missing, [], 'every generator the pass runs declares the paths it writes')
+
+  const onSurface = (p) => globs.some((glob) => globToRegExp(glob).test(p))
+  for (const artifact of [
+    'iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js',
+    'iNNfo/specs/bluepriNNts/console/nn-console.bundle.js',
+    'skills/nn-preflight/SKILL.md',
+    'iNNfo/packages/nn-core/src/schema/canonical-registry.ts',
+    'docs/documentation/master.md',
+    'docs/update/manifest-next.md',
+    'package-lock.json',
+    FIXTURE,
+  ]) {
+    assert.ok(onSurface(artifact), `${artifact} is judged against HEAD`)
+  }
+  assert.equal(
+    onSurface('iNNfo/specs/bluepriNNts/catalog.json'),
+    false,
+    'the release-stamped catalog is left alone: its own --check normalises release_tag',
+  )
+  assert.equal(onSurface('scripts/regen.js'), false, 'a hand-written file is never on the surface')
+})
+
+test('a generator with no declared output is named instead of silently unjudged', () => {
+  const { missing } = passOutputGlobs({ generatorIds: ['ghost'], generators: GENERATORS })
+  assert.deepEqual(missing, ['ghost'])
 })
 
 test('verify.js carries one derived-artifact gate instead of the twelve freshness steps', () => {

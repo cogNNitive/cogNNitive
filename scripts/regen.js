@@ -13,25 +13,28 @@
  * just rewrote. The generators are repeated until the `--check` guards pass (max 3
  * passes), because some generated files feed others.
  *
- * `npm run check:regen` (`--check`): runs that same pass and then fails when it moved a
- * tracked path that was clean before it ran, which means the committed artifacts no
- * longer reproduce from their sources. That is the single gate the twelve per-artifact
- * freshness steps in `scripts/verify.js` were replaced by.
+ * `npm run check:regen` (`--check`): runs that same pass and then fails when a path the
+ * pass owns does not hold the bytes committed at HEAD, which means the committed artifacts
+ * no longer reproduce from their sources. The comparison is against HEAD, never against
+ * "clean before the pass ran": a generated artifact that is already dirty in the worktree
+ * is judged too, so the verdict is the same here as on CI's clean checkout. That is the
+ * single gate the twelve per-artifact freshness steps in `scripts/verify.js` were replaced by.
  *
- * Two entries the diff cannot judge, by construction rather than by omission:
- *  - `iNNfo/specs/bluepriNNts/catalog.json` stamps `release_tag` from the
- *    `blueprints-v*` git tags, so it is generated in write mode and left alone in
- *    check mode (its own `--check` normalises the tag away; `verify.js` keeps it).
+ * Two entries the byte comparison cannot make alone, by construction rather than by omission:
+ *  - `iNNfo/specs/bluepriNNts/catalog.json` stamps `release_tag` from the `blueprints-v*` git
+ *    tags, so the pass leaves it alone in every mode and the gate never judges it (its own
+ *    `--check` normalises the tag away; `verify.js` keeps that step).
  *  - `test/fixtures/testlab/domaiNN_console.html` carries the export wall clock in
- *    `meta.generated`, so the pass restores the committed bytes when only the stamped
- *    fields moved (`withoutStamps`, shared with scripts/lib/console-fixture-freshness.js).
+ *    `meta.generated`, so the gate compares it with the stamped fields masked
+ *    (`withoutStamps`, shared with scripts/lib/console-fixture-freshness.js) and the pass
+ *    leaves the committed bytes in place when only those fields moved.
  */
 
 const { spawnSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 const { FRESHNESS_GUARDS } = require('./lib/freshness-guards.js')
-const { checkRegen, parseRegenMode } = require('./lib/regen-gate.js')
+const { checkRegen, parseRegenMode, passOutputGlobs } = require('./lib/regen-gate.js')
 const { findStaleMustCommitPaths } = require('./lib/stale-must-commit.js')
 const {
   withoutStamps,
@@ -162,6 +165,34 @@ const check = [
 ]
 
 /**
+ * The generators this pass runs, by their `scripts/lib/artifact-lanes.js` id, so `--check`
+ * can ask "what may the pass write" instead of "what is dirty in the tree".
+ *
+ * `blueprint-catalog` is deliberately absent: its guard is in `WRITE_SKIPS`, and its
+ * `release_tag` encodes git tag state, so the pass never writes it and the gate never judges
+ * it (its own `--check` normalises that field away and `verify.js` keeps that step).
+ */
+const PASS_GENERATOR_IDS = [
+  ...guards.map((g) => g.id),
+  'docs-facts',
+  'vocabulary-doc',
+  'video-parameters-doc',
+  'docs-master',
+  // The domain console export `syncConsoleFixture` runs.
+  'console-fixture',
+]
+
+/**
+ * Destinations `syncCopies` writes and no generator declares. The docs catalog mirror is a
+ * copy of `iNNfo/specs/bluepriNNts/catalog.json`, which the pass leaves alone; the source is
+ * not on the surface, so a dirty catalog is never read as this pass's drift.
+ */
+const PASS_COPY_PATHS = ['docs/innfo/blueprints/catalog.json', 'docs/update/manifest-next.md']
+
+/** The committed console fixture: judged with its wall-clock fields masked. */
+const FIXTURE_PATH = `${FIXTURE_DOMAIN}/${CONSOLE_FILE}`
+
+/**
  * One full pass: every generator, then every `--check`, repeated until they agree.
  * Returns the status instead of exiting so the gate can read the tree before it runs.
  * @returns {{ status: number, output: string }}
@@ -197,20 +228,37 @@ if (run(npm, ['--workspace=@cognnitive/nn-mcp', 'run', 'build:dist']) !== 0)
  * branch that commits a stale one has to be told here.
  *
  * CI materializes the derived artifacts in the PR's own checkout before `verify` runs, so
- * `checkRegen`'s diff against HEAD sees the bytes it just wrote and is green by
- * construction. `--stale-must-commit` therefore names the opt-in: only the PR lane passes
- * it (`NN_PR_DERIVED_IN_WORKSPACE=1`), and a local run stays silent because an author's
- * regeneration is not committed yet and a lane-owned artifact is theirs to leave alone.
+ * the pass below finds fresh bytes already in the tree. `checkRegen` still judges them
+ * against HEAD (a must-commit path on the lane's surface is foreign to `--tolerant`), so this
+ * opt-in is now a second, explicitly-named verdict rather than the only one: only the PR lane
+ * passes it (`NN_PR_DERIVED_IN_WORKSPACE=1`), and a local run stays silent because an
+ * author's regeneration is not committed yet and a lane-owned artifact is theirs to leave
+ * alone.
  *
  * It runs AFTER the pass below, on the tree the pass just materialized, so it needs no
  * second pass of its own.
  */
 if (isCheck) {
   console.log('regen: regenerating every derived artifact, then diffing against HEAD...')
+  const { globs: outputGlobs, missing: unjudged } = passOutputGlobs({
+    generatorIds: PASS_GENERATOR_IDS,
+    extraPaths: PASS_COPY_PATHS,
+  })
+  // Fail closed: a generator with no declared output is a script the gate cannot judge, and
+  // "cannot judge" is never a pass. Write mode is untouched by this — it writes the tree.
+  if (unjudged.length > 0) {
+    console.error(
+      `regen: no declared output for generator(s): ${unjudged.join(', ')}, so --check cannot ` +
+        'say what they wrote.\nfix: add them to GENERATORS in scripts/lib/artifact-lanes.js',
+    )
+    process.exit(1)
+  }
   const gate = checkRegen({
     root: repoRoot,
     runPass,
     tolerant: process.argv.includes('--tolerant'),
+    outputs: outputGlobs,
+    stampMasked: [{ path: FIXTURE_PATH, mask: withoutStamps }],
   })
   console.log(gate.message)
   if (!gate.ok) process.exit(1)
