@@ -7,7 +7,7 @@ export interface ScaffoldSchema {
     name: string
     type: string
     /** Declared storage (design A1). A distributed concept is stored as its own model. */
-    storage?: { mode: string }
+    storage?: { mode: string; container?: string }
     /** Declared write policy. Any policy but `mutable` (an unknown one fails closed) gets no placeholder element. */
     writePolicy?: { policy?: string; unknown?: string }
     fields?: Array<{ name: string; type: string; options?: string[] }>
@@ -53,8 +53,8 @@ function isDistributedConcept(concept: { storage?: { mode: string } }): boolean 
 /**
  * Build a starter level-3 body from a resolved template schema: one
  * `# NN <Concept>` section per concept (a prose stub for `text` concepts, one
- * placeholder Element with its declared fields for the rest; no index block,
- * since taxonomy is owned by the Level 2 bluepriNNt),
+ * identity-only placeholder Element for the rest — no invented field value; no
+ * index block, since taxonomy is owned by the Level 2 bluepriNNt),
  * a seeded `# NN matrices:` block per declared Matrix (example row/column
  * from the source/target Concepts).
  *
@@ -79,23 +79,10 @@ export function scaffoldBodyFromSchema(schema: ScaffoldSchema, root?: ScaffoldRo
       lines.push(`slug:: ${root.slug}`)
       // A scope document carries the identity it declares and nothing else: its level's
       // own values would be the settings of one series applied to every series below it.
-      if (root.scope) {
-        lines.push('')
-        continue
-      }
-      for (const f of c.fields ?? []) {
-        if (
-          f.type === 'reference' ||
-          f.type === 'number' ||
-          f.type === 'boolean' ||
-          f.type === 'address'
-        ) {
-          continue
-        }
-        const hint =
-          f.type === 'select' && f.options && f.options.length > 0 ? f.options[0] : `<${f.type}>`
-        lines.push(`${f.name}:: ${hint}`)
-      }
+      // No other root has a value either: an unset field is absent, never a type
+      // placeholder. A literal `<select>` read as a value is a fact the engine then acts
+      // on (a Preset named "<select>"), so the scaffold says nothing and the caller fills
+      // what it knows through `add_element`/`set_fields`.
       lines.push('')
       continue
     }
@@ -123,21 +110,8 @@ export function scaffoldBodyFromSchema(schema: ScaffoldSchema, root?: ScaffoldRo
     const ex = exampleFor(c.name)
     lines.push(`## NN ${c.name}: ${ex}`)
     lines.push(`slug:: ${slugify(ex)}`)
-    for (const f of c.fields ?? []) {
-      // References have no concrete target; number and boolean values are
-      // type-checked, so a `<type>` placeholder would fail validation. Omit them.
-      if (
-        f.type === 'reference' ||
-        f.type === 'number' ||
-        f.type === 'boolean' ||
-        f.type === 'address'
-      ) {
-        continue
-      }
-      const hint =
-        f.type === 'select' && f.options && f.options.length > 0 ? f.options[0] : `<${f.type}>`
-      lines.push(`${f.name}:: ${hint}`)
-    }
+    // Same rule as the root: a stub element carries its identity and no value.
+    // `options[0]` or `<type>` would be an invented fact, not a default.
     lines.push('')
   }
   for (const m of schema.matrices) {

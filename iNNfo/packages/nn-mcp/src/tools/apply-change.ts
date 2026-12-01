@@ -2888,6 +2888,11 @@ export async function executeChangesetApply(
       // An add_element writes its initial fields (`to`) in the same mutation, so the
       // element and its values are one change (and one write for an append-only concept).
       if (change.op === 'add_element' && change.to !== undefined) mutationArgs.to = change.to
+      // A change that addresses an element already carrying its explicit slug fills
+      // that element (the batch resolver decided it): the mutation merges, never appends.
+      if (change.op === 'add_element' && slugResolution.mergedSlugs.has(change.id)) {
+        mutationArgs.merge = true
+      }
 
       // Write policy (write-policy): the concept's declaration, its bluepriNNt default and
       // the domaiNN chain decide which kinds of write the concept's instances accept.
@@ -2950,9 +2955,13 @@ export async function executeChangesetApply(
         if (conceptName) {
           const list = entry.model.elements.get(conceptName)
           if (list && list.length > 0) {
-            const addedEl = list[list.length - 1]
-            if (addedEl.slug) {
-              change.resolved_slug = addedEl.slug
+            // A merge keeps the slug the batch resolver assigned (the existing
+            // element's own); only a fresh append needs it read back from the tail.
+            if (!change.resolved_slug) {
+              const addedEl = list[list.length - 1]
+              if (addedEl.slug) {
+                change.resolved_slug = addedEl.slug
+              }
             }
           }
         }
@@ -3286,6 +3295,18 @@ export async function executeChangesetApply(
     ).size
     const overallStatus: ChangeStatus =
       cleanAppliedCount === totalActionable ? 'applied' : 'partially_applied'
+    const conflictedChangeIds = [...new Set(conflictedSubset.map((c) => recordedIdOf(c.id)))]
+    const conflictErrors = conflictedChangeIds.map((id) => {
+      const diag =
+        conflictDiagnostics.get(id) ??
+        [...conflictDiagnostics.entries()].find(([key]) => recordedIdOf(key) === id)?.[1]
+      const change = csDoc.changes.find((c) => recordedIdOf(c.id) === id && c.status === 'conflict')
+      return {
+        path: change?.target ?? id,
+        code: diag?.code,
+        message: diag?.message ?? change?.resolution ?? 'CONFLICT: the change was dropped',
+      }
+    })
 
     const batchId = displayStem(basename(resolvedChangesetPath))
     csDoc.frontmatter.status = overallStatus
@@ -3360,7 +3381,11 @@ export async function executeChangesetApply(
       status: overallStatus,
       models: modelsTransitionMap,
       appliedCount: cleanAppliedCount,
-      conflictedCount: new Set(conflictedSubset.map((c) => recordedIdOf(c.id))).size,
+      conflictedCount: conflictedChangeIds.length,
+      // A partial apply must not read as a clean success: every dropped change is
+      // named here, with the conflict code that dropped it. `appliedCount` alone
+      // is not a report of loss.
+      ...(conflictErrors.length > 0 ? { errors: conflictErrors } : {}),
       model: loadedModels.size === 1 ? loadedModels.values().next().value?.model : undefined,
       newPath: loadedModels.size === 1 ? loadedModels.values().next().value?.filePath : undefined,
       ...(createdModelIds.length > 0 ? { createdModels: createdModelIds } : {}),

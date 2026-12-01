@@ -40,13 +40,21 @@ export interface SlugResolutionResult {
   changes: ChangeItem[]
   assignedSlugs: Map<string, string> // proposed -> resolved
   conflictedChanges: Map<string, string> // change.id -> reason
+  /** changes that fill an element that already carries their explicit slug (change.id -> slug). */
+  mergedSlugs: Map<string, string>
 }
 
+/**
+ * Element slugs already claimed in a model, each mapped to the concept that holds
+ * it. The concept matters: a collision with the SAME concept addresses an existing
+ * element (its slug is its identity), while a collision with another concept is a
+ * genuine model-wide slug clash.
+ */
 function getClaimedSlugsForModel(
   modelSlug: string,
   loadedModels: Map<string, ParsedKnowledge>,
-): Set<string> {
-  const claimed = new Set<string>()
+): Map<string, string> {
+  const claimed = new Map<string, string>()
   const model =
     loadedModels.get(modelSlug) ||
     Array.from(loadedModels.values()).find(
@@ -54,13 +62,10 @@ function getClaimedSlugsForModel(
     )
 
   if (model?.elements) {
-    for (const [, elements] of model.elements.entries()) {
+    for (const [concept, elements] of model.elements.entries()) {
       for (const el of elements) {
-        if (el.slug) {
-          claimed.add(el.slug.toLowerCase())
-        } else if (el.name) {
-          claimed.add(slugify(el.name).toLowerCase())
-        }
+        const slug = el.slug?.toLowerCase() ?? (el.name ? slugify(el.name).toLowerCase() : '')
+        if (slug) claimed.set(slug, concept.toLowerCase())
       }
     }
   }
@@ -109,10 +114,11 @@ export function resolveBatchSlugs(
   const updatedChanges: ChangeItem[] = changes.map((c) => ({ ...c }))
   const assignedSlugs = new Map<string, string>()
   const conflictedChanges = new Map<string, string>()
+  const mergedSlugs = new Map<string, string>()
 
-  const claimedByModel = new Map<string, Set<string>>()
+  const claimedByModel = new Map<string, Map<string, string>>()
 
-  const getModelSet = (modelSlug: string): Set<string> => {
+  const getModelSet = (modelSlug: string): Map<string, string> => {
     let set = claimedByModel.get(modelSlug.toLowerCase())
     if (!set) {
       set = getClaimedSlugsForModel(modelSlug, loadedModels)
@@ -143,8 +149,17 @@ export function resolveBatchSlugs(
     }
 
     const candidate = rawCandidate.trim().toLowerCase()
+    const changeConcept = change.concept?.trim().toLowerCase()
+    // An EXPLICIT slug that already identifies an element of the same concept is an
+    // address, not a new name: the change fills that element and the mutation merges
+    // into it. Every other collision keeps the old rule (a `-N` suffix for another
+    // concept) or reaches the mutation's own duplicate-name/slug guard, so a real
+    // duplicate is refused instead of silently renamed.
+    const collidesWithSameConcept =
+      changeConcept !== undefined && modelClaimed.get(candidate) === changeConcept
+    const mergesIntoElement = explicitSlug !== undefined && collidesWithSameConcept
     let resolved = candidate
-    if (modelClaimed.has(resolved)) {
+    if (modelClaimed.has(resolved) && !collidesWithSameConcept) {
       let counter = 1
       while (modelClaimed.has(`${candidate}-${counter}`)) {
         counter++
@@ -152,7 +167,8 @@ export function resolveBatchSlugs(
       resolved = `${candidate}-${counter}`
     }
 
-    modelClaimed.add(resolved)
+    if (mergesIntoElement) mergedSlugs.set(change.id, resolved)
+    modelClaimed.set(resolved, changeConcept ?? modelClaimed.get(resolved) ?? '')
     change.resolved_slug = resolved
     assignedSlugs.set(candidate, resolved)
 
@@ -204,5 +220,6 @@ export function resolveBatchSlugs(
     changes: updatedChanges,
     assignedSlugs,
     conflictedChanges,
+    mergedSlugs,
   }
 }

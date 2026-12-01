@@ -179,7 +179,14 @@ export function replayMutations(
   const draft = cloneKnowledge(model)
   const results: MutationResult[] = []
   for (const { op, args } of ops) {
-    results.push(runMutation(draft, op, args ?? {}, schema))
+    // A replayed add_element reproduces what the apply did: when the slug already
+    // identifies an element of that concept in the draft, it filled it (the merge
+    // contract); otherwise it appended. Passing `merge` makes both cases replay.
+    const replayed =
+      op === 'add_element' && args && typeof args.slug === 'string'
+        ? { ...args, merge: true }
+        : args
+    results.push(runMutation(draft, op, replayed ?? {}, schema))
   }
   return { success: results.every((result) => result.success), model: draft, results }
 }
@@ -783,7 +790,39 @@ function addElement(
 
   // Concept-scoped sibling uniqueness check (D3)
   const existingElements = model.elements.get(conceptName) ?? []
-  if (existingElements.some((e) => e.name.toLowerCase() === elementName.toLowerCase())) {
+
+  // An add_element whose slug already identifies an element OF THE SAME CONCEPT in
+  // this model fills that element instead of appending a `-1` duplicate: the slug
+  // IS the element identity, and the documented "add_model then add_element" path
+  // addresses the seeded root by its own slug. A slug held by another concept stays
+  // a hard conflict, because slugs are unique model-wide.
+  const requestedSlug =
+    typeof args.slug === 'string' && args.slug.trim() ? args.slug.trim() : undefined
+  let mergeTarget: ElementNode | undefined
+  if (requestedSlug) {
+    for (const [heldConcept, elements] of model.elements.entries()) {
+      const found = elements.find((el) => el.slug?.toLowerCase() === requestedSlug.toLowerCase())
+      if (!found) continue
+      if (heldConcept.toLowerCase() !== conceptName.toLowerCase() || args.merge !== true) {
+        return {
+          success: false,
+          errors: [
+            {
+              path: 'slug',
+              message: `Slug "${requestedSlug}" already exists in this model — element slugs must be unique model-wide`,
+            },
+          ],
+        }
+      }
+      mergeTarget = found
+      break
+    }
+  }
+
+  if (
+    !mergeTarget &&
+    existingElements.some((e) => e.name.toLowerCase() === elementName.toLowerCase())
+  ) {
     return {
       success: false,
       errors: [
@@ -792,27 +831,6 @@ function addElement(
           message: `Element "${elementName}" already exists in concept "${conceptName}"`,
         },
       ],
-    }
-  }
-
-  // Slug uniqueness check if requested
-  const requestedSlug =
-    typeof args.slug === 'string' && args.slug.trim() ? args.slug.trim() : undefined
-  if (requestedSlug) {
-    for (const [, elements] of model.elements.entries()) {
-      for (const el of elements) {
-        if (el.slug?.toLowerCase() === requestedSlug.toLowerCase()) {
-          return {
-            success: false,
-            errors: [
-              {
-                path: 'slug',
-                message: `Slug "${requestedSlug}" already exists in this model — element slugs must be unique model-wide`,
-              },
-            ],
-          }
-        }
-      }
     }
   }
 
@@ -863,12 +881,32 @@ function addElement(
     'timestamp',
     'scope',
     'change',
+    // The batch slug resolver's instruction to fill an existing element addressed
+    // by the change's explicit slug, never a field of that element.
+    'merge',
   ])
   const fields: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(args)) {
     if (!reservedArgsKeys.has(k) && v !== undefined) {
       fields[k] = v
     }
+  }
+
+  // A merge into the element this slug already identifies: the initial fields are
+  // written onto it (same validation as a new element), the name and description
+  // follow the change, and no sibling row is appended.
+  if (mergeTarget) {
+    for (const entry of addElementFieldsEntries({ op: 'add_element', to: initialTo })) {
+      const written = writeFieldValue(mergeTarget, conceptName, entry.field, entry.to, schema)
+      if (!written.success) return written
+    }
+    for (const [name, value] of Object.entries(fields)) {
+      const written = writeFieldValue(mergeTarget, conceptName, name, value, schema)
+      if (!written.success) return written
+    }
+    mergeTarget.name = elementName
+    if (typeof args.description === 'string') mergeTarget.description = args.description
+    return { success: true }
   }
 
   let elementSlug: string

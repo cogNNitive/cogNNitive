@@ -55,7 +55,8 @@ describe('scaffoldKnowledgeDocument: byte-identical to the pre-change init_knowl
     })
     expect(out).toBe(golden('ref'))
     expect(out).not.toContain('[[Target Element]]')
-    expect(out).toContain('label:: <string>')
+    // No field of the stub element holds a type placeholder as its value.
+    expect(out).not.toContain('label::')
   })
 
   it('the shipped blank bluepriNNt (lone text concept) keeps one placeholder element heading (the validator requires a marker)', () => {
