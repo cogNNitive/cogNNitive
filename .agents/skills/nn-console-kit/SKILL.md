@@ -28,12 +28,13 @@ The console runtime does NOT compile JSX at runtime or during development.
 * Decode the model of an exported console in Node: `node -e "const h=require('fs').readFileSync(process.argv[1],'utf8');const b=/id=.nn-model.>([^<]*)</.exec(h)[1];console.log(require('zlib').inflateRawSync(Buffer.from(b.trim(),'base64')).toString())" domaiNN_console.html`
 
 ### Rule C: No Ad-Hoc NPM Runtime Dependencies
-* All runtime code must belong to the 14 canonical sources listed in `scripts/lib/console-bundle.js`.
+* All runtime code must belong to the canonical sources listed in `scripts/lib/console-bundle.js` (section 2 mirrors that list).
 * Adding a third-party library requires explicit maintainer approval and a standalone UMD vendor file placed under `iNNfo/specs/bluepriNNts/console/vendor/`.
 
 ### Rule D: One Chart Library (Chart.js) and One Diagram Renderer (SVG)
 * Every quantitative chart (built-in tabs and custom views) is a native Chart.js config `{ type, data, options }` drawn with `nnConsole.renderChart(host, config, opts?)`. It sizes the canvas (`opts.width`/`opts.height`, else the host, else 960x400), gives uncoloured datasets the console palette, calls `opts.onPick(item, hit)` with the data item of a clicked element, and returns the Chart, or `null` with a warning when Chart.js is missing. A type Chart.js has not registered (the registered set includes `treemap`) is shown as an error in the host and thrown, never drawn as another type. Never pass an ECharts-shaped option, and never patch `Chart` or add a `window.echarts` shim.
-* Every node-and-edge diagram (the procedure flow, the Schema tab, the Map tab's neighbourhood) is drawn as SVG with `nnConsole.renderGraph(host, spec, opts?)` from the console's own spec (nodes, edges, marks in px; documented on `renderGraph` in `studio.js`). `opts.onPick(node)` gets the clicked spec node. There is no second flow renderer and no fallback.
+* Every node-and-edge diagram that needs geometry (the Schema tab, the Map tab's neighbourhood) is drawn as SVG with `nnConsole.renderGraph(host, spec, opts?)` from the console's own spec (nodes, edges, marks in px; documented on `renderGraph` in `studio.js`). `opts.onPick(node)` gets the clicked spec node.
+* The procedure flow is the exception: `render-procedure-stepper.js` draws it as a layered DOM node list (`buildNativeGraph`: rows of `.dag-node[data-step]` buttons carrying `data-status`, `data-layer` and `current/selected`), and never calls `renderGraph`. It is the only flow renderer; there is no chart or SVG path behind it. Do not add a second one.
 * Production code carries no test-only seams: tests read the real Chart (`Chart.getChart(canvas)`) and the real SVG, and click through the DOM.
 * Never render a whole element graph: a force layout with ~2000 nodes blocks the page for ~18 s. Show concepts, or a one-hop neighbourhood of one element.
 
@@ -65,14 +66,17 @@ The console bundle is composed strictly in dependency order:
 4. `vendor/htm.umd.js` (`htm`) — Hyperscript Tagged Markup
 5. `nn-preact-init.js` (`nnPreact`) — Global `html` binding
 6. `vendor/chart.umd.min.js` (`Chart`) — Chart.js 4.4.7 (MIT), quantitative chart library
-7. `vendor/chartjs-chart-treemap.min.js` (`ChartTreemap`) — chartjs-chart-treemap 2.3.0 (MIT), hierarchical treemap plugin
+7. `vendor/chartjs-chart-treemap.min.js` (`chartjs-chart-treemap`) — chartjs-chart-treemap 2.3.0 (MIT), hierarchical treemap plugin
 8. `visuals.js` (`nnVisuals`) — Colour vocabulary and visual helpers
 9. `nn-icons.js` (`nnIcons`) — Inline SVG icon library
 10. `ui-kit.js` (`nnUI`) — UI primitives (badges, status tags, accordions)
 11. `review.js` (`nnReview`) — Interactive changeset review widgets
 12. `studio.js` (`nnStudio`) — Timeline grid calculations, formulas, charts, and studio analytics
-13. `nn-runtime.js` (`nnConsole`) — Application state, router, and view switcher
-14. `render-procedure-stepper.js` (`nnProcedureStepper`) — Interactive step-by-step procedure runner
+13. `nn-fsa.js` (`nnFsa`) — File System Access writer for a connected domaiNN folder
+14. `nn-procedure-fold.generated.js` (`nnProcedureFold`) — Generated procedure fold (see Rule E)
+15. `nn-procedure-core.js` (`nnProcedureCore`) — Procedure projection over the fold
+16. `nn-runtime.js` (`nnConsole`) — Application state, router, and view switcher
+17. `render-procedure-stepper.js` (`nnProcedureStepper`) — Interactive step-by-step procedure runner
 
 ---
 
@@ -102,4 +106,4 @@ Verifies that:
 ```bash
 node scripts/export-console.test.mjs
 ```
-Ensures metadata injection, HTML compilation, SHA-256 integrity, and model navigation remain green across all 52 tests.
+Ensures metadata injection, HTML compilation, SHA-256 integrity, and model navigation remain green.
