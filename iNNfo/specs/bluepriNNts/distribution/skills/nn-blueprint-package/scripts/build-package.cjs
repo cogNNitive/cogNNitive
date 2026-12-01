@@ -80,6 +80,9 @@ const validateSampleCoverage = (schema, samples) => {
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
+/** Stable, locale-independent ordering, so a rewrite never reorders what was already written. */
+const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+
 /** Every regular file under `dir`, as forward-slash package-relative paths, sorted. */
 async function listFiles(dir) {
   const out = []
@@ -216,8 +219,9 @@ function renderPublishedTree(tree) {
     return { version, file: archiveNameFor(name, version), digest: `sha256:${raw.toLowerCase()}` }
   })
 
-  // Oldest first: the install path takes the LAST entry of `versions.json`, so the newest
-  // version has to be last. Getting this backwards installs the oldest package silently.
+  // Oldest first, because the list is the history of the base. Position decides nothing: every
+  // reader selects the highest version whose digest verifies (#1147), so a reversed list would
+  // still install the newest archive. The order is kept as documentation, not as a contract.
   const ordered = [...versions].sort((a, b) => {
     const left = VERSION_PATTERN.exec(a.version).slice(1).map(Number)
     const right = VERSION_PATTERN.exec(b.version).slice(1).map(Number)
@@ -250,15 +254,24 @@ async function writePackageArtifacts(dir, opts = {}) {
   const manifestPath = join(dir, 'blueprint.json')
   const readmePath = join(dir, opts.readmeName ?? 'README.md')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf-8'))
-  const contents = await hashPackage(dir, {
+  const authored = await hashPackage(dir, {
     exclude: [
       ...(opts.exclude ?? []),
       'blueprint.json',
       relative(dir, readmePath).split(sep).join('/'),
     ],
   })
+  // README.md is listed so an installer installs it: it copies a README only when contents[]
+  // vouches for its bytes. The render reads the listed paths, never their hashes, so the README is
+  // rendered first and its own digest filled in after, with no fixed point to chase. Same rule the
+  // packaged builder applies in scripts/build-package-primitives.mjs.
+  const paths = [...authored, { path: 'README.md', sha256: '' }].sort(byPath)
+  const readme = renderReadme({ ...manifest, contents: paths })
+  const readmeDigest = sha256(Buffer.from(readme, 'utf-8'))
+  const contents = paths.map((entry) =>
+    entry.sha256 === '' ? { path: entry.path, sha256: readmeDigest } : entry,
+  )
   const next = { ...manifest, contents }
-  const readme = renderReadme(next)
   await writeFile(manifestPath, `${JSON.stringify(next, null, 2)}\n`, 'utf-8')
   await writeFile(readmePath, readme, 'utf-8')
   return { manifest: next, readme }

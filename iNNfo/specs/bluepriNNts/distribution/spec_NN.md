@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-2-4"
+blueprint_version: "V_0-2-5"
 title: "Distribution App"
 relationship_types:
   hierarchy:
@@ -121,7 +121,7 @@ A published package is a directory, not a page. Its structure is already the one
 | `<name>_<version>.zip` | One archive per listed version, with the structure above. |
 | `index.html` | Optional human page. It is a render of the manifest, never a second contract. |
 
-`versions.json` is `{ "versions": [ { "version", "file", "digest" } ] }`, oldest first, because the installer takes the last entry. `digest` is `sha256:<hex>` over the archive's own bytes. Publishing a version adds its entry, or replaces the entry of the same version, and keeps every other one: the list is the history of the base, and one base publishes one package.
+`versions.json` is `{ "versions": [ { "version", "file", "digest" } ] }`, oldest first because the list is the history of the base. Position does not decide what installs: the installer and every other reader take the **highest version whose digest verifies**, which one the file lists first is immaterial. `digest` is `sha256:<hex>` over the archive's own bytes. Publishing a version adds its entry, or replaces the entry of the same version, and keeps every other one: the list is the history of the base, and one base publishes one package.
 
 `digest` replaces the 40-character git commit a repository-published blueprint pins: a publisher on a static host has no commit to name, so the pin is the content itself. A version that declares no digest cannot be curated, and the builder refuses to publish one.
 

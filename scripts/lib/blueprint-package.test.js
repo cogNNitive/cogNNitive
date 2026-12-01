@@ -5,6 +5,7 @@ const assert = require('node:assert/strict')
 const { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
+const { createHash } = require('node:crypto')
 
 const {
   checkSampleCoverage,
@@ -197,15 +198,20 @@ describe('renderPublishedTree', () => {
 })
 
 describe('writePackageArtifacts', () => {
-  test('writes contents and README, excluding the manifest and the README itself', async () => {
+  test('lists the README in contents with the sha256 of the bytes it wrote', async () => {
     writeTree(scratch, { 'spec_NN.md': 'level: 2\n' })
     writeFileSync(join(scratch, 'blueprint.json'), `${JSON.stringify(manifest(), null, 2)}\n`)
-    const { manifest: next } = await writePackageArtifacts(scratch)
+    const { manifest: next, readme } = await writePackageArtifacts(scratch)
     assert.deepEqual(
       next.contents.map((c) => c.path),
-      ['spec_NN.md'],
+      ['README.md', 'spec_NN.md'],
     )
-    const readme = readFileSync(join(scratch, 'README.md'), 'utf-8')
+    const listed = next.contents.find((c) => c.path === 'README.md')
+    const onDisk = readFileSync(join(scratch, 'README.md'), 'utf-8')
+    assert.equal(onDisk, readme)
+    // An installer copies a README only when contents[] vouches for it, so the hash must be
+    // the one of the rendered bytes, not of a previous render.
+    assert.equal(listed.sha256, createHash('sha256').update(onDisk, 'utf-8').digest('hex'))
     assert.match(readme, /Model bands/)
   })
 
