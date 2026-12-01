@@ -12,9 +12,11 @@
  *   output: skills/nn-skills-lifecycle/scripts/skills-manager.js
  *
  * Usage:
- *   node scripts/build-skills-manager-bundle.mjs [--check]
+ *   node scripts/build-skills-manager-bundle.mjs [--check] [--out <file>]
  *
  *   --check   render the bundle and compare to the committed file; exit 1 on drift.
+ *   --out     write (or, with --check, compare) at <file> instead of the committed path,
+ *             so a test can hand the guard stale bytes without touching the artifact.
  */
 
 import fs from 'node:fs'
