@@ -77,6 +77,39 @@ test('the jobs under test exist and carry a condition', () => {
   }
 })
 
+test('every job a condition reads is declared in its needs', () => {
+  // On 2026-12-01 #1186 narrowed `regen` to `needs: [verify]` and left `if:` reading
+  // `needs.quality` and `needs.spec-integrity`. GitHub only populates `needs` for declared
+  // dependencies, so both comparisons were false on every push: `regen` was skipped while
+  // all five gates stayed green (runs 46694203615, 46698874218, 46702895171), and nothing
+  // was tagged for hours. The unit tests below missed it because their `context()` helper
+  // injects every key the conditions read, so they never exercised the real `needs` shape.
+  const needsOf = (block) => {
+    const line = block.split('\n').find((l) => /^\s+needs:/.test(l)) || ''
+    const inline = /\[([^\]]*)\]/.exec(line)
+    if (inline) {
+      return inline[1]
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    }
+    const scalar = /needs:\s*(\S+)\s*$/.exec(line)
+    return scalar ? [scalar[1]] : []
+  }
+  for (const [name, block] of jobs) {
+    const condition = jobField(block, 'if')
+    if (condition === '') continue
+    const declared = needsOf(block)
+    const read = new Set([...condition.matchAll(/needs\.([A-Za-z0-9_-]+)/g)].map((m) => m[1]))
+    for (const dep of read) {
+      assert.ok(
+        declared.includes(dep),
+        `${name} reads needs.${dep} but declares needs: [${declared.join(', ')}]; GitHub leaves an undeclared dependency undefined, so the comparison is always false`,
+      )
+    }
+  }
+})
+
 test('deadlock: a main push red on derived-artifact drift alone still runs the regen lane', () => {
   const ctx = context({ verify: 'failure', failureClass: 'derived-artifact-drift' })
   assert.equal(
