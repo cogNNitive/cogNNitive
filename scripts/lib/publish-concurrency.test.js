@@ -144,14 +144,29 @@ function testNoPublisherUsesTheOldPerWorkflowGroup() {
 }
 
 function testRegenWaitsOnlyForVerify() {
-  // `regen` reads `needs.verify.outputs.failure_class` and nothing from `quality` or
-  // `spec-integrity`; both are independent gates that run in parallel with `verify`. Making
-  // `regen` wait for them added their tail to every run for no verdict it consumes.
+  // `regen` reads `needs.verify.outputs.failure_class`; it also gates on `quality` and
+  // `spec-integrity` being green, so all three must be in `needs:`. Narrowing `needs:` to
+  // `[verify]` while the `if:` still read the other two is what killed the lane on
+  // 2026-12-01 (#1186): an undeclared dependency is undefined, so the condition was always
+  // false and `regen` was skipped on every push. The invariant is that `needs:` and `if:`
+  // agree, which `regen-lane-wiring.test.js` now asserts for every job.
   const source = fs.readFileSync(CI, 'utf8')
   const regen = source.slice(source.indexOf('\n  regen:'))
-  const needsLine = regen.split('\n').find((l) => /^\s+needs:/.test(l))
-  assert.equal(needsLine.trim(), 'needs: [verify]', 'regen waits for verify, the one it reads')
-  console.log('PASS: regen waits only for verify')
+  const needsLine = (regen.split('\n').find((l) => /^\s+needs:/.test(l)) || '').trim()
+  const declared = needsLine
+    .replace(/^needs:\s*\[|\]$/g, '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const condition = regen.slice(regen.indexOf('if:'), regen.indexOf('runs-on'))
+  const read = new Set([...condition.matchAll(/needs\.([A-Za-z0-9_-]+)/g)].map((m) => m[1]))
+  for (const dep of read) {
+    assert.ok(
+      declared.includes(dep),
+      `regen reads needs.${dep} but declares needs: [${declared.join(', ')}]`,
+    )
+  }
+  console.log(`PASS: regen needs and if agree (${declared.join(', ')})`)
 }
 
 function testReleaseMatrixSerialisesThroughTheGroupNotMaxParallel() {
