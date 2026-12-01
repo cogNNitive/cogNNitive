@@ -22679,6 +22679,10 @@ function scaffoldBodyFromSchema(schema, root) {
     if (root && isRootConcept(c.name)) {
       lines.push(`## NN ${c.name}: ${root.name?.trim() || root.slug}`);
       lines.push(`slug:: ${root.slug}`);
+      if (root.scope) {
+        lines.push("");
+        continue;
+      }
       for (const f of c.fields ?? []) {
         if (f.type === "reference" || f.type === "number" || f.type === "boolean" || f.type === "address") {
           continue;
@@ -22764,6 +22768,8 @@ function scaffoldKnowledgeDocument(input) {
     // after knowledge_version to match the serializer's canonical order.
     ...blueprintVersion ? [`blueprint_version: ${esc(blueprintVersion)}`] : [],
     `title: ${esc(title)}`,
+    // A scope document announces itself so the levels below it resolve through it.
+    ...input.root?.scope ? [`scope: true`] : [],
     "---"
   ].join("\n");
   return frontmatter + "\n\n" + body.trim() + "\n";
@@ -22801,12 +22807,42 @@ var init_domain2 = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/dist/scaffold/scope.js
+function storageOf3(concept, declarations) {
+  const wanted = concept.trim().toLowerCase();
+  for (const [name, storage] of declarations) {
+    if (String(name ?? "").toLowerCase() === wanted)
+      return storage;
+  }
+  return void 0;
+}
+function instanceBasisOf(concept, declarations) {
+  const own = storageOf3(concept, declarations);
+  if (own?.mode !== "distributed")
+    return { kind: "instance" };
+  const wanted = concept.trim().toLowerCase();
+  const holdsAnother = [...declarations.values()].some((storage) => storage.mode === "distributed" && storage.container?.trim().toLowerCase() === wanted);
+  if (!holdsAnother)
+    return { kind: "instance" };
+  const segments = (own.placement ?? "").split("/").filter(Boolean);
+  const level = own.container?.toLowerCase() ?? (segments.length > 0 && !segments[0].startsWith("{") ? segments[0] : void 0);
+  if (!level)
+    return { kind: "instance" };
+  return { kind: "registry", scope: { level } };
+}
+var init_scope2 = __esm({
+  "iNNfo/packages/nn-core/dist/scaffold/scope.js"() {
+    "use strict";
+  }
+});
+
 // iNNfo/packages/nn-core/dist/scaffold/index.js
 var init_scaffold = __esm({
   "iNNfo/packages/nn-core/dist/scaffold/index.js"() {
     "use strict";
     init_knowledge3();
     init_domain2();
+    init_scope2();
   }
 });
 
@@ -30785,11 +30821,17 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           );
         }
       }
+      const basis = declared2 ? instanceBasisOf(concept, declared2) : { kind: "instance" };
       addModelPlans.set(change.id, {
         folder: placed.folder,
         file: placed.file,
         path: filePath,
-        root: { concept, slug, ...change.name ? { name: change.name } : {} }
+        root: {
+          concept,
+          slug,
+          ...change.name ? { name: change.name } : {},
+          ...basis.kind === "registry" ? { scope: basis.scope } : {}
+        }
       });
       plannedConcepts.set(change.target.toLowerCase(), concept);
     }

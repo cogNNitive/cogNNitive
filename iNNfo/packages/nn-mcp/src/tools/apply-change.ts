@@ -74,6 +74,7 @@ import {
   parseCitation,
   placementForDeclarations,
   isModelClosed,
+  instanceBasisOf,
 } from '@cognnitive/nn-core'
 import type {
   ScopeNode,
@@ -1131,7 +1132,7 @@ export async function executeChangesetApply(
       /** Absolute path of the model file. */
       path: string
       /** Root element of a distributed instance model. */
-      root?: { concept: string; slug: string; name?: string }
+      root?: { concept: string; slug: string; name?: string; scope?: { level: string } }
     }
     const addModelPlans = new Map<string, AddModelPlan>()
     const plannedConcepts = new Map<string, string>()
@@ -1229,11 +1230,22 @@ export async function executeChangesetApply(
           )
         }
       }
+      // A concept another distributed concept is placed inside is the scope document
+      // of that level: it is born declaring itself (`scope: true`), with its root
+      // element and none of its own level's values, so its subtree resolves through it.
+      // The declarations are the ones this change resolved for its placement above;
+      // no reading of the domain is needed, and `undefined` means a plain instance.
+      const basis = declared ? instanceBasisOf(concept, declared) : { kind: 'instance' as const }
       addModelPlans.set(change.id, {
         folder: placed.folder,
         file: placed.file,
         path: filePath,
-        root: { concept, slug, ...(change.name ? { name: change.name } : {}) },
+        root: {
+          concept,
+          slug,
+          ...(change.name ? { name: change.name } : {}),
+          ...(basis.kind === 'registry' ? { scope: basis.scope } : {}),
+        },
       })
       plannedConcepts.set(change.target.toLowerCase(), concept)
     }

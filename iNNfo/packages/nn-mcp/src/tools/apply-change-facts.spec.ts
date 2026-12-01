@@ -787,6 +787,124 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
   })
 })
 
+/* ── a scope document is born as one (`scope: true`, no values of its level) ── */
+
+const PLAIN_VIDEO_BLUEPRINT = 'plain_V_0-1-0'
+
+describe('add_model of a distributed concept placed inside another (scope document)', () => {
+  beforeEach(async () => {
+    process.env.INNFO_CACHE_DIR = join(iRoot, '.cache')
+    vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
+    await rmWithRetry(iRoot)
+    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iSeriesDir]) {
+      await mkdir(dir, { recursive: true })
+    }
+    await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
+    await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
+    await writeFile(
+      join(iBlueprintsDir, `${PLAIN_VIDEO_BLUEPRINT}_NN.md`),
+      PLAIN_BLUEPRINT,
+      'utf-8',
+    )
+    await writeFile(
+      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
+      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      'utf-8',
+    )
+  })
+
+  afterEach(async () => {
+    delete process.env.INNFO_CACHE_DIR
+    vi.restoreAllMocks()
+    await rmWithRetry(iRoot)
+  })
+
+  it('a Series instance carries scope: true, its root element and none of its level values', async () => {
+    const res = await applyInstance([
+      {
+        id: 'c-01',
+        op: 'add_model',
+        target: 'new-series',
+        concept: 'Series',
+        blueprint_name: VIDEO_BLUEPRINT_NAME,
+        blueprint_url: VIDEO_BLUEPRINT_REL,
+        name: 'New Series',
+      },
+    ])
+    expect(res.success, JSON.stringify(res.errors)).toBe(true)
+
+    const rel = 'series/new-series/new-series_coNNtent_NN.md'
+    const text = await readFile(join(iRoot, rel), 'utf-8')
+    const created = parseKnowledge(text)
+    expect(created.frontmatter.scope).toBe(true)
+    // The identity it declares is its whole content: one Series element, no fields.
+    const headings = text.split('\n').filter((line) => line.startsWith('## NN '))
+    expect(headings).toEqual(['## NN Series: New Series'])
+    expect(created.elements.get('Series')?.[0]?.fields).toEqual({})
+
+    // The level values of the Series come from the changes that record them.
+    const withScene = await applyInstance(
+      [
+        {
+          id: 'c-02',
+          op: 'add_element',
+          target: 'new-series@Scene',
+          concept: 'Scene',
+          name: 'Gancho',
+        },
+      ],
+      'series_scene_changes_NN.md',
+    )
+    expect(withScene.success, JSON.stringify(withScene.errors)).toBe(true)
+    const afterScene = await readFile(join(iRoot, rel), 'utf-8')
+    expect(afterScene).toContain('## NN Scene: Gancho')
+    expect(parseKnowledge(afterScene).frontmatter.scope).toBe(true)
+
+    // A Series is the container of Video, never a registry holding one: the index keeps
+    // it as an instance model and reports no MIXED_INSTANCE_MODEL for it.
+    const { index } = await buildNodeDomainIndex(iRoot)
+    expect(index.byId('new-series')?.storage.kind).toBe('instance')
+    const mixed = index.diagnostics.filter((d) => d.code === 'MIXED_INSTANCE_MODEL')
+    expect(mixed).toEqual([])
+    expect(index.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+    const workspace = await checkWorkspace(iRoot, { offline: true })
+    expect(workspace.layout.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+  })
+
+  it('a Video instance (not a container) is still born with its placeholder fields', async () => {
+    const res = await applyInstance([ADD_EPISODE])
+
+    expect(res.success, JSON.stringify(res.errors)).toBe(true)
+    const text = await readFile(join(iRoot, EPISODE_REL), 'utf-8')
+    expect(parseKnowledge(text).frontmatter.scope).toBeUndefined()
+    expect(text).toContain('## NN Video: New Episode')
+    expect(text).toContain('slug:: new-episode')
+    // `related` is a reference field: it has no concrete target and stays omitted.
+    expect(text).not.toMatch(/^related::/m)
+  })
+
+  it('a compact concept is scaffolded exactly as before, with no scope flag', async () => {
+    const res = await applyInstance([
+      {
+        id: 'c-01',
+        op: 'add_model',
+        target: 'plain-model',
+        blueprint_name: PLAIN_VIDEO_BLUEPRINT,
+        blueprint_url: `specs/bluepriNNts/${PLAIN_VIDEO_BLUEPRINT}_NN.md`,
+        name: 'Plain Model',
+      },
+    ])
+
+    expect(res.success, JSON.stringify(res.errors)).toBe(true)
+    expect(existsSync(join(iKnowledgeDir, 'plain-model_plain_NN.md'))).toBe(true)
+    const text = await readFile(join(iKnowledgeDir, 'plain-model_plain_NN.md'), 'utf-8')
+    expect(parseKnowledge(text).frontmatter.scope).toBeUndefined()
+    expect(text).toContain('## NN Note: Example Note')
+    expect(text).toContain('body:: <string>')
+  })
+})
+
 /* ── targeting and atomicity of instance changes (S6a.3) ─────────────────── */
 
 /** Two Videos with the same slug in different series: equal stems, distinct ids. */
