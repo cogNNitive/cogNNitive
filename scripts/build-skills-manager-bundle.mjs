@@ -21,6 +21,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { artifactStaleLine } from './lib/artifact-staleness.js'
 
 const require = createRequire(import.meta.url)
 
@@ -100,6 +101,7 @@ async function main() {
       : null
     if (rendered !== committed) {
       console.error(`build-skills-manager-bundle: DRIFT — ${rel} is stale. Re-run without --check.`)
+      console.error(artifactStaleLine(rel))
       process.exit(1)
     }
     console.log(`build-skills-manager-bundle: OK — ${rel} is up to date.`)

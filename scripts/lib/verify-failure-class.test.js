@@ -20,8 +20,10 @@ const {
   classifyVerifyFailures,
   driftSummary,
   failureClassLine,
+  staleArtifactSummary,
   writeFailureClass,
 } = require('./verify-failure-class.js')
+const { artifactStaleLine } = require('./artifact-staleness.js')
 
 test('drift alone is its own class', () => {
   assert.equal(classifyVerifyFailures([{ id: 'regen-gate' }]), FAILURE_CLASS.drift)
@@ -45,8 +47,64 @@ test('a clean run is none', () => {
   assert.equal(classifyVerifyFailures(undefined), FAILURE_CLASS.none)
 })
 
+/** Writes a step log and returns the `{ id, logPath }` a failed step carries. */
+function failingStep(logDir, id, text) {
+  const logPath = path.join(logDir, `${id}.log`)
+  fs.writeFileSync(logPath, text)
+  return { id, logPath }
+}
+
+test('a stale must-commit artifact is its own class, even when a test reported it', () => {
+  const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-class-'))
+  try {
+    // The measured shape (2026-12-01, b3ec197ea): the preflight test asserts the live repo
+    // reproduces and embeds the guard's stderr, marker included, in its assertion message.
+    const step = failingStep(
+      logDir,
+      'test-scripts-build-preflight-primitives-test-mjs',
+      [
+        'Test failure: AssertionError: build-preflight-primitives: DRIFT - skills/nn-update/scripts/lib/nn-core.generated.cjs is stale.',
+        artifactStaleLine('skills/nn-update/scripts/lib/nn-core.generated.cjs'),
+      ].join('\n'),
+    )
+    assert.equal(classifyVerifyFailures([step]), FAILURE_CLASS.mustCommitStale)
+  } finally {
+    fs.rmSync(logDir, { recursive: true, force: true })
+  }
+})
+
+test('a broken test is still other — the lane must never repair it', () => {
+  const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-class-'))
+  try {
+    const broken = failingStep(
+      logDir,
+      'test-scripts-build-preflight-primitives-test-mjs',
+      'AssertionError [ERR_ASSERTION]: exports planDomainScaffold\n1 !== 0',
+    )
+    assert.equal(classifyVerifyFailures([broken]), FAILURE_CLASS.other)
+
+    // A stale artifact alongside a real broken test is not a lane case either: the lane
+    // cannot make the second one reproduce, so it must stay skipped.
+    const stale = failingStep(logDir, 'stale', artifactStaleLine('a/b.generated.cjs'))
+    assert.equal(classifyVerifyFailures([stale, broken]), FAILURE_CLASS.other)
+  } finally {
+    fs.rmSync(logDir, { recursive: true, force: true })
+  }
+})
+
+test('a marker without a readable log is not evidence — other, not the lane', () => {
+  assert.equal(
+    classifyVerifyFailures([{ id: 'test-x', logPath: path.join(os.tmpdir(), 'missing-log') }]),
+    FAILURE_CLASS.other,
+  )
+})
+
 test('the sentinel line carries the class', () => {
   assert.equal(failureClassLine(FAILURE_CLASS.drift), 'verify:failure-class=derived-artifact-drift')
+  assert.equal(
+    failureClassLine(FAILURE_CLASS.mustCommitStale),
+    'verify:failure-class=must-commit-artifact-stale',
+  )
   assert.equal(failureClassLine(FAILURE_CLASS.other), 'verify:failure-class=other')
 })
 
@@ -54,6 +112,13 @@ test('the drift summary is actionable', () => {
   const summary = driftSummary()
   assert.match(summary, /npm run regen/)
   assert.match(summary, /chore\/regen/)
+})
+
+test('the stale-artifact summary is actionable and names the lane', () => {
+  const summary = staleArtifactSummary()
+  assert.match(summary, /npm run regen/)
+  assert.match(summary, /chore\/regen/)
+  assert.match(summary, /not a broken test/)
 })
 
 test('writeFailureClass writes and overwrites the file the workflow reads', () => {

@@ -44,6 +44,7 @@ const {
   FAILURE_CLASS,
   classifyVerifyFailures,
   driftSummary,
+  staleArtifactSummary,
   failureClassLine,
   writeFailureClass,
 } = require('./lib/verify-failure-class.js')
@@ -912,6 +913,7 @@ async function runVerification(options = {}) {
   const failureClass = classifyVerifyFailures(failed)
   writeFailureClass({ logDir, className: failureClass })
   if (failureClass === FAILURE_CLASS.drift) console.log(`\n${driftSummary()}`)
+  if (failureClass === FAILURE_CLASS.mustCommitStale) console.log(`\n${staleArtifactSummary()}`)
   console.log(failureClassLine(failureClass))
   if (ok) console.log('\n✅ [cogNNitive Verify] All deterministic pre-checks passed.')
   return ok

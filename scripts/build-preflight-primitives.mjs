@@ -27,6 +27,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { artifactStaleLine } from './lib/artifact-staleness.js'
 
 const require = createRequire(import.meta.url)
 
@@ -268,6 +269,7 @@ async function main() {
         console.error(
           `build-preflight-primitives: DRIFT — ${rel} is stale. Re-run without --check.`,
         )
+        console.error(artifactStaleLine(rel))
         driftCount++
       } else {
         console.log(`build-preflight-primitives: OK — ${rel} is up to date.`)
