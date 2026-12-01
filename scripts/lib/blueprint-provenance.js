@@ -251,6 +251,78 @@ function diffBlueprintTree(installedDir, recordedDigests) {
 }
 
 /**
+ * The files a unit carries that its recorded digests do not describe.
+ *
+ * Returns `null` when nothing differs, so a caller reads "no drift" as one value
+ * instead of deriving it from an empty list. When the copy on disk also DECLARES a
+ * version the lock does not record, the detail says so: that is the shape an install
+ * leaves behind when it placed a newer published tree and failed before recording the
+ * digests, and calling it a hand edit sends the reader looking for an edit nobody made.
+ *
+ * @param {string} installedDir
+ * @param {Record<string, string>|null|undefined} recordedDigests
+ * @param {string|null|undefined} recordedVersion
+ * @returns {{ declared: string|null, recorded: string|null, differing: string[], detail: string }|null}
+ */
+function localDrift(installedDir, recordedDigests, recordedVersion) {
+  const diff = diffBlueprintTree(installedDir, recordedDigests)
+  if (!diff.modified) return null
+  const shipped = readBlueprintManifest(installedDir)
+  const declared =
+    shipped.ok && typeof shipped.value.version === 'string' ? shipped.value.version : null
+  const recorded = typeof recordedVersion === 'string' ? recordedVersion : null
+  const versionNote =
+    declared && recorded && declared !== recorded
+      ? `the copy declares ${declared} while the lock recorded ${recorded}: `
+      : ''
+  return {
+    declared,
+    recorded,
+    differing: diff.differing,
+    detail: `${versionNote}${diff.differing.join(', ')}`,
+  }
+}
+
+/**
+ * The one refusal sentence for a unit whose files differ from its recorded digests.
+ *
+ * A drift whose declared version moved is named as such: that is the shape an install
+ * leaves behind when it placed a newer published tree and stopped before recording the
+ * digests, and reporting it as a hand edit sends the reader looking for an edit nobody
+ * made. `--force` is the one way past it, so every refusal names it.
+ *
+ * @param {string} name
+ * @param {{ declared: string|null, recorded: string|null, differing: string[] }} drift
+ * @returns {string}
+ */
+function localModificationRefusal(name, drift) {
+  const moved =
+    drift.declared && drift.recorded && drift.declared !== drift.recorded
+      ? ` The copy declares ${drift.declared} while the lock recorded ${drift.recorded}, which is what an install that stopped before recording its digests leaves behind.`
+      : ''
+  return (
+    `refusing to update blueprint '${name}': locally modified (${drift.differing.join(', ')}).` +
+    `${moved} Update will not overwrite hand edits; re-run with --force to replace it.`
+  )
+}
+
+/**
+ * Forgets one unit. Used when an install places a tree and then has to remove it:
+ * a lock entry that outlives its directory is stale metadata `status` would report.
+ *
+ * @param {string} blueprintsDir
+ * @param {string} name
+ * @returns {boolean} whether an entry was removed
+ */
+function deleteProvenance(blueprintsDir, name) {
+  const lock = readLock(blueprintsDir)
+  if (!lock.ok || !lock.blueprints[name]) return false
+  delete lock.blueprints[name]
+  writeLock(blueprintsDir, lock)
+  return true
+}
+
+/**
  * Parses `V_x-y-z`. Returns null for anything else, so an unparseable version
  * can never be treated as "newest".
  *
@@ -634,7 +706,7 @@ const OFF_CHANNEL_SOURCES = new Set(['file', 'url'])
  *
  * @param {{ blueprintsDir: string, installedDir: string, name: string }} target
  * @param {{ fetchString?: (url: string) => Promise<string>, downloadFile?: (url: string, dest: string) => Promise<void> }} [deps]
- * @returns {Promise<{ status: string, recorded: boolean, installed: string|null, published: string|null, commit: string|null, tag: string|null, detail: string|null, differing?: string[] }>}
+ * @returns {Promise<{ status: string, recorded: boolean, installed: string|null, published: string|null, commit: string|null, tag: string|null, detail: string|null, differing?: string[], drift?: { declared: string|null, recorded: string|null, differing: string[], detail: string } }>}
  */
 async function blueprintVerdict(target, deps = {}) {
   const resolvedDeps = {
@@ -671,8 +743,8 @@ async function blueprintVerdict(target, deps = {}) {
   const recordedTag = typeof entry.tag === 'string' ? entry.tag : null
 
   // P3: Digest verification against local modification (D9)
-  const localDiff = diffBlueprintTree(target.installedDir, entry.digests)
-  if (localDiff.modified) {
+  const localDiff = localDrift(target.installedDir, entry.digests, installed)
+  if (localDiff) {
     let publishedVersion = null
     let publishedCommit = entry.commit || null
     let publishedTag = recordedTag
@@ -697,8 +769,9 @@ async function blueprintVerdict(target, deps = {}) {
       published: publishedVersion,
       commit: publishedCommit,
       tag: publishedTag,
-      detail: `the installed unit has been modified locally: ${localDiff.differing.join(', ')}; update is refused to protect local edits`,
+      detail: `the installed unit has been modified locally: ${localDiff.detail}; update is refused to protect local edits`,
       differing: localDiff.differing,
+      drift: localDiff,
     }
   }
 
@@ -818,6 +891,9 @@ module.exports = {
   readBlueprintManifest,
   digestTree,
   diffBlueprintTree,
+  localDrift,
+  localModificationRefusal,
+  deleteProvenance,
   parseVersion,
   compareVersions,
   distributionUrlParts,

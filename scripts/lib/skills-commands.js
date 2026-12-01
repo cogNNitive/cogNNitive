@@ -49,16 +49,14 @@ const {
   readProvenance,
   readBlueprintManifest,
   digestTree,
-  diffBlueprintTree,
+  localDrift,
+  localModificationRefusal,
+  deleteProvenance,
   distributionUrlParts,
   blueprintVerdict,
 } = require('./blueprint-provenance.js')
 
-const {
-  loadChannels,
-  resolveBlueprintInChannels,
-  defaultChannelsFile,
-} = require('./blueprint-channels.js')
+const { loadChannels, resolveBlueprintInChannels } = require('./blueprint-channels.js')
 const { satisfiesRange } = require('./node-engine-check.js')
 
 const { engineFacts } = require('./engine-facts.js')
@@ -667,9 +665,11 @@ function pinPrefix(entry) {
  * @param {string} blueprintsDir
  * @param {object} state
  * @param {string} [skillsDir] when set, skills embedded in the package are projected here
+ * @param {{ force?: boolean }} [options] `force` replaces a unit whose files differ from
+ *   its recorded digests instead of refusing it as a possible hand edit
  * @returns {Promise<string[]>} names of the embedded skills projected
  */
-async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDir) {
+async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDir, options = {}) {
   const isMdFile = template.path.endsWith('.md') || template.path.endsWith('.markdown')
   const fileName = template.name.endsWith('.md') ? template.name : `${template.name}.md`
   const flatDestPath = path.join(blueprintsDir, fileName)
@@ -680,16 +680,18 @@ async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDi
   let recordedPath = isMdFile ? flatDestPath : pkgDestPath
   const pkgExistedBefore = fs.existsSync(pkgDestPath)
 
-  // P3: Refuse update if the blueprint was modified locally (D9)
+  // P3: Refuse update if the blueprint was modified locally (D9). `--force` is the
+  // explicit consent that replaces it; the drift is printed either way, so a hand edit
+  // is never overwritten without the files being named first.
   if (pkgExistedBefore && fs.existsSync(pkgDestPath)) {
     const prov = readProvenance(blueprintsDir, template.name)
-    if (prov.ok && prov.entry && prov.entry.digests) {
-      const diff = diffBlueprintTree(pkgDestPath, prov.entry.digests)
-      if (diff.modified) {
-        throw new Error(
-          `refusing to update blueprint '${template.name}': locally modified (${diff.differing.join(', ')}). Update will not overwrite hand edits.`,
-        )
-      }
+    const drift = prov.ok
+      ? localDrift(pkgDestPath, prov.entry && prov.entry.digests, prov.entry && prov.entry.version)
+      : null
+    if (drift) {
+      const refusal = localModificationRefusal(template.name, drift)
+      if (options.force !== true) throw new Error(refusal)
+      console.log(`  replacing ${template.name}: ${drift.detail}`)
     }
   }
 
@@ -747,32 +749,12 @@ async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDi
     fs.rmSync(tmpRoot, { recursive: true, force: true })
   }
 
-  // The blueprint is recorded only AFTER its embedded skills projected successfully. Recording it
-  // first would let a projection failure (EBUSY/EPERM, a later skill failing) be persisted as a
-  // success: bootstrap skips an existing package and update sees an equal commit, so the skill
-  // would never be retried. On failure the previous state entry stays (update sees it outdated)
-  // and a freshly created package dir is removed (bootstrap sees it missing and retries).
-  let projected = []
-  if (skillsDir && recordedPath === pkgDestPath) {
-    try {
-      projected = installEmbeddedSkills(pkgDestPath, skillsDir, template, state)
-    } catch (err) {
-      if (!pkgExistedBefore) fs.rmSync(pkgDestPath, { recursive: true, force: true })
-      throw err
-    }
-  }
-
-  state.blueprints[template.name] = {
-    commit: template.commit,
-    version: template.version,
-    path: recordedPath,
-    updated_at: new Date().toISOString(),
-  }
-
-  // Provenance is recorded beside the managed layer, in the directory that holds
-  // it, so it travels with the domain and a clone with no network still reads it
-  // (plan C5). `status` and `update` read it instead of walking a catalog (S5).
-  // The version and the distribution_url come from the unit's own
+  // Provenance describes the TREE that is now on disk, so it is recorded as soon as the
+  // tree is in place — before anything projects out of it. Recording it after the
+  // projection made a failed projection leave a newly installed version on disk beside a
+  // lock that still described the previous one, and the next install then refused an
+  // untouched published tree as a hand edit. `status` and `update` read the lock instead of
+  // a catalog (S5); the version and the distribution_url come from the unit's own
   // `blueprint.json`; `commit` is a sha or it is null, never a tag (S3).
   const installedDir = recordedPath === pkgDestPath ? pkgDestPath : null
   const shipped = installedDir ? readBlueprintManifest(installedDir) : { ok: false, value: null }
@@ -784,6 +766,32 @@ async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDi
     distribution_url: shipped.ok ? shipped.value.distribution_url : null,
     digests: installedDir ? digestTree(installedDir) : {},
   })
+
+  // The unit is recorded in `state` only AFTER its embedded skills projected successfully.
+  // Recording it first would let a projection failure (EBUSY/EPERM, a later skill failing)
+  // be persisted as a success: bootstrap skips an existing package and update sees an equal
+  // commit, so the skill would never be retried. On failure the previous state entry stays
+  // (update sees it outdated) and a freshly created package dir is removed with its
+  // provenance, so bootstrap sees it missing and retries.
+  let projected = []
+  if (skillsDir && recordedPath === pkgDestPath) {
+    try {
+      projected = installEmbeddedSkills(pkgDestPath, skillsDir, template, state)
+    } catch (err) {
+      if (!pkgExistedBefore) {
+        fs.rmSync(pkgDestPath, { recursive: true, force: true })
+        deleteProvenance(blueprintsDir, template.name)
+      }
+      throw err
+    }
+  }
+
+  state.blueprints[template.name] = {
+    commit: template.commit,
+    version: template.version,
+    path: recordedPath,
+    updated_at: new Date().toISOString(),
+  }
 
   return projected
 }
@@ -951,7 +959,7 @@ async function consentOrAbort(label, names, menu, yes) {
  *
  * @param {string} blueprintsDir
  * @param {Iterable<string>} names
- * @returns {Promise<Map<string, { status: string, recorded: boolean, installed: string|null, published: string|null, commit: string|null, tag: string|null, detail: string|null, differing?: string[] }>>}
+ * @returns {Promise<Map<string, { status: string, recorded: boolean, installed: string|null, published: string|null, commit: string|null, tag: string|null, detail: string|null, differing?: string[], drift?: { declared: string|null, recorded: string|null, differing: string[], detail: string } }>>}
  */
 async function collectBlueprintVerdicts(blueprintsDir, names) {
   const verdicts = new Map()
@@ -1809,7 +1817,7 @@ async function cmdInstallBlueprintUrl(args) {
  * (`skills-manager.js install --blueprint <name>`) from its catalog release pin
  * into the blueprints directory, projecting any embedded `<name>/skills/*` into
  * the skills directory. Consent-gated.
- * @param {{ blueprintsDir?: string, skillsDir?: string, stateFile: string, blueprint: string, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, yes?: boolean, thirdParty?: boolean, replace?: boolean, agent?: string, scope?: string }} args
+ * @param {{ blueprintsDir?: string, skillsDir?: string, stateFile: string, blueprint: string, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, yes?: boolean, thirdParty?: boolean, replace?: boolean, force?: boolean, agent?: string, scope?: string }} args
  * @returns {Promise<void>}
  */
 async function cmdInstallBlueprint(args) {
@@ -1836,58 +1844,44 @@ async function cmdInstallBlueprint(args) {
   let plan
   // Set only on the channel path; a digest-pinned hit is installed from the archive, not a tree.
   let digestPinned = false
-  if (entry) {
-    if (!entry.release_tag) {
-      // A channel may carry what the catalog still marks unreleased. Refuse before
-      // consulting them only when nobody configured a source: an explicit path, the
-      // environment, or the operator's own `~/.agents/channels.json` all count — the home
-      // file was ignored here, which is why `install --blueprint` refused a unit the
-      // channel publishes while the catalog still says `release_tag: null`.
-      const hasChannelSource = Boolean(
-        args.channelsPath ||
-        process.env.COGNNITIVE_CHANNELS ||
-        fs.existsSync(defaultChannelsFile(args.home)),
-      )
-      if (!hasChannelSource) {
-        throw new Error(
-          `blueprint '${name}' is not yet released (no matching blueprints-v* tag); update the catalog`,
-        )
-      }
-    } else {
-      const repo = args.repo || DEFAULT_BLUEPRINT_REPO
-      const ref = entry.release_tag
-      const version = entry.adopted
-      const entryName = entry.name || name
+  // A catalog entry without a release_tag is not a verdict that nobody published the unit:
+  // `catalog.json` is restamped at publish time, so the copy an install reads can lag the
+  // tag and the channel behind it. Falling through to the channels below asks the publisher
+  // itself, and their answer — or the list of channels that were tried — is the report.
+  if (entry && entry.release_tag) {
+    const repo = args.repo || DEFAULT_BLUEPRINT_REPO
+    const ref = entry.release_tag
+    const version = entry.adopted
+    const entryName = entry.name || name
 
-      // codeload accepts a tag as the archive ref; reuse the (repo, ref) tarball
-      // cache and the standard blueprint install path for extraction + projection.
-      // A tag is not a commit, so resolve it: provenance must name an immutable tree
-      // (S3). When resolution fails the tag is still recorded, and the lock records
-      // `commit: null` rather than a tag in a commit field.
-      let resolvedCommit = ref
-      try {
-        const resolved = await resolveRef(repo, ref)
-        if (resolved && 'sha' in resolved && resolved.sha) resolvedCommit = resolved.sha
-      } catch (_) {
-        /* offline or rate-limited: the tag still fetches the archive */
-      }
+    // codeload accepts a tag as the archive ref; reuse the (repo, ref) tarball
+    // cache and the standard blueprint install path for extraction + projection.
+    // A tag is not a commit, so resolve it: provenance must name an immutable tree
+    // (S3). When resolution fails the tag is still recorded, and the lock records
+    // `commit: null` rather than a tag in a commit field.
+    let resolvedCommit = ref
+    try {
+      const resolved = await resolveRef(repo, ref)
+      if (resolved && 'sha' in resolved && resolved.sha) resolvedCommit = resolved.sha
+    } catch (_) {
+      /* offline or rate-limited: the tag still fetches the archive */
+    }
 
-      plan = {
-        template: {
-          name: entryName,
-          repo,
-          path: `iNNfo/specs/bluepriNNts/${entryName}/spec_NN.md`,
-          version,
-          tag: ref,
-          ref,
-          commit: resolvedCommit,
-        },
-        header: [
-          'Optional catalog blueprint (on demand):',
-          `  - ${entryName} (${version}) from ${repo} @ ${ref}`,
-          `  tier: ${entry.tier || 'free'} · access: ${entry.access || 'public'}`,
-        ],
-      }
+    plan = {
+      template: {
+        name: entryName,
+        repo,
+        path: `iNNfo/specs/bluepriNNts/${entryName}/spec_NN.md`,
+        version,
+        tag: ref,
+        ref,
+        commit: resolvedCommit,
+      },
+      header: [
+        'Optional catalog blueprint (on demand):',
+        `  - ${entryName} (${version}) from ${repo} @ ${ref}`,
+        `  tier: ${entry.tier || 'free'} · access: ${entry.access || 'public'}`,
+      ],
     }
   }
   if (!plan) {
@@ -1907,19 +1901,19 @@ async function cmdInstallBlueprint(args) {
       { fetchString: args.fetchString },
     )
     if (!resolved.ok) {
-      if (entry && !entry.release_tag) {
-        throw new Error(
-          `blueprint '${name}' is not yet released (no matching blueprints-v* tag); update the catalog`,
-        )
-      }
       const tried = resolved.tried.map((t) => `${t.channel}: ${t.reason}`).join('; ')
-      throw new Error(
-        `blueprint '${name}' is not in the catalog ` +
-          (catalogError
-            ? `(${catalogError.message})`
-            : `(${catalogPath || DEFAULT_CATALOG_PATH})`) +
-          ` and no channel carries it. channels (${loaded.source}): ${tried}`,
-      )
+      // The catalog entry is named when it exists, because "the catalog has no tag yet"
+      // is useful context — but it is a reason the catalog could not answer, never proof
+      // that the unit is unpublished. What was actually tried is the report.
+      const why =
+        entry && !entry.release_tag
+          ? `blueprint '${name}' has no release_tag in the catalog (${catalogPath || DEFAULT_CATALOG_PATH}) and no channel carries it.`
+          : `blueprint '${name}' is not in the catalog ` +
+            (catalogError
+              ? `(${catalogError.message})`
+              : `(${catalogPath || DEFAULT_CATALOG_PATH})`) +
+            ` and no channel carries it.`
+      throw new Error(`${why} channels (${loaded.source}): ${tried}`)
     }
     // The failure branch above establishes the invariant; the resolver returns nulls
     // instead of a discriminated union so `checkJs` can narrow it here in one place.
@@ -2036,7 +2030,9 @@ async function cmdInstallBlueprint(args) {
   const state = loadState(args.stateFile)
   let projected = []
   try {
-    projected = await installBlueprintAtCommit(template, blueprintsDir, state, skillsDir)
+    projected = await installBlueprintAtCommit(template, blueprintsDir, state, skillsDir, {
+      force: args.force === true,
+    })
   } catch (err) {
     if (err.projectedSkills) projected = err.projectedSkills
     throw err
@@ -2060,7 +2056,7 @@ async function cmdInstallBlueprint(args) {
 
 /**
  * Executes update command updating outdated skills and templates with consent.
- * @param {{ skillsDir: string, blueprintsDir: string, consoleDir?: string, mcpDir?: string, stateFile: string, positional: string[], yes: boolean, agent?: string, scope?: string, catalogPath?: string, repo?: string, blueprint?: string | null }} args
+ * @param {{ skillsDir: string, blueprintsDir: string, consoleDir?: string, mcpDir?: string, stateFile: string, positional: string[], yes: boolean, force?: boolean, agent?: string, scope?: string, catalogPath?: string, repo?: string, blueprint?: string | null }} args
  * @returns {Promise<void>}
  */
 async function cmdUpdate(args) {
@@ -2069,6 +2065,10 @@ async function cmdUpdate(args) {
   const state = loadState(args.stateFile)
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
+  // `--force` is the operator saying a file-level difference from the lock is an upgrade
+  // to apply, not a hand edit to protect. It never replaces anything silently: the drift
+  // is printed before the tree is written.
+  const forceReplace = args.force === true
 
   // Provenance for every blueprint on disk, computed once. `update` reads it
   // instead of a catalog (S5); the network is touched only for units that carry a
@@ -2097,9 +2097,14 @@ async function cmdUpdate(args) {
     // Provenance is the answer when it exists: the unit says what it is and where
     // it came from, so the manifest pin is not consulted (S5). A recorded but
     // unknown verdict is selected too — it is the only way a unit can gain the
-    // provenance it lacks.
+    // provenance it lacks. A unit whose files drifted is selected only with `--force`:
+    // that flag is the consent to replace it.
     if (verdict && verdict.recorded)
-      return verdict.status === 'update-available' || verdict.status === 'unknown'
+      return (
+        verdict.status === 'update-available' ||
+        verdict.status === 'unknown' ||
+        (forceReplace && verdict.status === 'modified-locally')
+      )
     const entry = state.blueprints[template.name]
     return !entry || entry.commit !== template.commit
   }
@@ -2134,15 +2139,10 @@ async function cmdUpdate(args) {
   if (args.positional.length > 0) {
     for (const pos of args.positional) {
       const verdict = verdicts.get(pos)
-      if (verdict && verdict.status === 'modified-locally') {
-        const detail =
-          verdict.differing && verdict.differing.length > 0
-            ? verdict.differing.join(', ')
-            : verdict.detail
-        console.error(
-          `refusing to update blueprint '${pos}': locally modified (${detail}). Update will not overwrite hand edits.`,
-        )
-        throw new Error(`refusing to update blueprint '${pos}': locally modified (${detail})`)
+      if (verdict && verdict.status === 'modified-locally' && !forceReplace) {
+        const refusal = localModificationRefusal(pos, verdict.drift)
+        console.error(refusal)
+        throw new Error(refusal)
       }
     }
     selectedSkills = skills.filter((s) => args.positional.includes(s.name) && isOutdatedSkill(s))
@@ -2163,17 +2163,10 @@ async function cmdUpdate(args) {
   // a unit with its own name and version (decision 4, 2026-11-26).
   if (args.blueprint) {
     const verdict = verdicts.get(args.blueprint)
-    if (verdict && verdict.status === 'modified-locally') {
-      const detail =
-        verdict.differing && verdict.differing.length > 0
-          ? verdict.differing.join(', ')
-          : verdict.detail
-      console.error(
-        `refusing to update blueprint '${args.blueprint}': locally modified (${detail}). Update will not overwrite hand edits.`,
-      )
-      throw new Error(
-        `refusing to update blueprint '${args.blueprint}': locally modified (${detail})`,
-      )
+    if (verdict && verdict.status === 'modified-locally' && !forceReplace) {
+      const refusal = localModificationRefusal(args.blueprint, verdict.drift)
+      console.error(refusal)
+      throw new Error(refusal)
     }
     selectedSkills = []
     selectedBlueprints = blueprints.filter(
@@ -2203,7 +2196,9 @@ async function cmdUpdate(args) {
       selectedCatalog.push({ name, verdict })
       continue
     }
-    if (verdict.status !== 'update-available' && verdict.status !== 'unknown') continue
+    if (verdict.status !== 'update-available' && verdict.status !== 'unknown') {
+      if (!(forceReplace && verdict.status === 'modified-locally')) continue
+    }
     selectedCatalog.push({ name, verdict })
   }
 
@@ -2298,7 +2293,9 @@ async function cmdUpdate(args) {
   for (const template of selectedBlueprints) {
     try {
       embeddedSkillNames.push(
-        ...(await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir)),
+        ...(await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir, {
+          force: forceReplace,
+        })),
       )
       console.log(
         `  updated template ${template.name} -> ${template.version} (${template.commit.slice(0, 7)})`,
@@ -2333,7 +2330,9 @@ async function cmdUpdate(args) {
     }
     try {
       embeddedSkillNames.push(
-        ...(await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir)),
+        ...(await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir, {
+          force: forceReplace,
+        })),
       )
       console.log(
         `  updated catalog blueprint ${name} -> ${verdict.published} (${verdict.commit.slice(0, 7)})`,

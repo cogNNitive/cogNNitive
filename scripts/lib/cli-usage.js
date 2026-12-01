@@ -50,7 +50,22 @@ Flags:
                           installs the highest version whose archive matches its sha256 digest. Not official; no update source.
   --replace               Let an archive install replace a unit installed from another origin (catalog, channel, other address).
   --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
+  --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
+                          Without it the difference is refused as a possible hand edit.
+  --help, -h              Print this banner.
   --yes, -y               Skip the interactive consent prompt.
+
+Where a bluepriNNt comes from:
+  The catalog names the release tag of every bluepriNNt it carries. A unit the catalog
+  does not carry — or one whose entry still has no release_tag, because the catalog is
+  rewritten at publish time — is resolved through a CHANNEL: the published directory that
+  holds the unit's own blueprint.json and versions.json.
+  Sources, in this order: COGNNITIVE_CHANNELS (a path or URL), ~/.agents/channels.json,
+  then the built-in official channel
+  (https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts).
+  A channels file is { "channels": [ { "name", "distribution_url" } ] }. A channel never
+  restates a version: the version, tag and commit come from that directory's
+  versions.json, and status reports what each installed unit came from.
 
 Consent is mandatory. Without a TTY and without --yes, the script prints
 "needs decision: ..." and exits 2 without applying anything.`)

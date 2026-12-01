@@ -29,6 +29,12 @@ async function main() {
   }
 
   const command = args.positional.shift()
+  // `--help` and a bare `help` are the documented way to read the banner; they used to
+  // be an "Unknown option" and a "usage + exit 1", so nobody could find the flags.
+  if (args.help || command === 'help') {
+    usage()
+    return
+  }
   if (
     !command ||
     !['bootstrap', 'status', 'install', 'install-external', 'update', 'sync'].includes(command)
@@ -58,6 +64,7 @@ async function main() {
     yes: args.yes,
     replace: args.replace,
     thirdParty: args.thirdParty,
+    force: args.force,
     direction: args.direction,
     agent: args.agent,
     scope: args.scope,
