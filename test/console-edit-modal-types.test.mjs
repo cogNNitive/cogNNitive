@@ -216,50 +216,46 @@ describe('Markdown and reference widgets (S3b groups 10-11)', () => {
 
   it('a reference autocompletes over title and address, and writes the address', () => {
     const candidates = [
-      { address: 'innteresante/intro', title: 'Intro' },
-      { address: 'villabotijos-today/intro', title: 'Intro' },
-      { address: 'villabotijos-today/pepper-mapache', title: 'El mapache fuera de la ley' },
+      { address: 'poetry/intro', title: 'Intro' },
+      { address: 'fiction/intro', title: 'Intro' },
+      { address: 'fiction/dune', title: 'The Desert Planet' },
     ]
     const t = mount({
       title: 'Edit sequel',
       fieldName: 'sequel',
       type: 'reference',
-      value: 'villabotijos-today/intro',
+      value: 'fiction/intro',
       candidates,
     })
     assert.deepEqual(
       [...t.modal.querySelectorAll('[data-nn-reference-option]')].map((o) => o.textContent),
-      [
-        'Intro - innteresante/intro',
-        'Intro - villabotijos-today/intro',
-        'El mapache fuera de la ley - villabotijos-today/pepper-mapache',
-      ],
+      ['Intro - poetry/intro', 'Intro - fiction/intro', 'The Desert Planet - fiction/dune'],
     )
     t.save()
     assert.equal(
       t.getSaved().proposed,
-      'villabotijos-today/intro',
+      'fiction/intro',
       'an unchanged value proposes the original address',
     )
     const changed = mount({
       title: 'Edit sequel',
       fieldName: 'sequel',
       type: 'reference',
-      value: 'villabotijos-today/intro',
+      value: 'fiction/intro',
       candidates,
     })
-    changed.modal.querySelector('.nn-edit-reference input').value = 'innteresante/intro'
+    changed.modal.querySelector('.nn-edit-reference input').value = 'poetry/intro'
     changed.save()
     assert.equal(
       changed.getSaved().proposed,
-      'innteresante/intro',
+      'poetry/intro',
       'the selected address is what is stored',
     )
     const blank = mount({
       title: 'Edit sequel',
       fieldName: 'sequel',
       type: 'reference',
-      value: 'villabotijos-today/intro',
+      value: 'fiction/intro',
       candidates,
     })
     blank.modal.querySelector('.nn-edit-reference input').value = ''
@@ -269,15 +265,15 @@ describe('Markdown and reference widgets (S3b groups 10-11)', () => {
 
   it('a reference only accepts an address among the candidates', () => {
     const candidates = [
-      { address: 'innteresante/intro', title: 'Intro' },
-      { address: 'villabotijos-today/intro', title: 'Intro' },
+      { address: 'poetry/intro', title: 'Intro' },
+      { address: 'fiction/intro', title: 'Intro' },
     ]
     const typed = (text) => {
       const t = mount({
         title: 'Edit sequel',
         fieldName: 'sequel',
         type: 'reference',
-        value: 'villabotijos-today/intro',
+        value: 'fiction/intro',
         candidates,
       })
       t.modal.querySelector('.nn-edit-reference input').value = text
@@ -288,10 +284,10 @@ describe('Markdown and reference widgets (S3b groups 10-11)', () => {
     assert.equal(unknown.saveCount(), 0, 'a title is not an address: nothing is saved')
     assert.notEqual(unknown.errorBox().style.display, 'none', 'the error box is shown')
     // The message names the title and the address of every candidate.
-    assert.match(unknown.errorBox().textContent, /"Intro" \(innteresante\/intro\)/)
+    assert.match(unknown.errorBox().textContent, /"Intro" \(poetry\/intro\)/)
     assert.equal(typed('[[Intro]]').saveCount(), 0, 'the removed bracket form is rejected')
-    const exact = typed('innteresante/intro')
+    const exact = typed('poetry/intro')
     assert.equal(exact.saveCount(), 1)
-    assert.equal(exact.getSaved().proposed, 'innteresante/intro', 'an exact address is accepted')
+    assert.equal(exact.getSaved().proposed, 'poetry/intro', 'an exact address is accepted')
   })
 })

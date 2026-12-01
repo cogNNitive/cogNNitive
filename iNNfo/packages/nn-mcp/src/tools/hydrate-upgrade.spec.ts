@@ -17,15 +17,15 @@ const specOf = (version: string): string =>
     'spec_version: "V_0-5-0"',
     'level: 2',
     `blueprint_version: "${version}"`,
-    'title: "coNNtent"',
+    'title: "TestLab"',
     '---',
     '',
     '# NN Concept Definition',
     '',
-    '## NN Concept Definition: Series',
+    '## NN Concept Definition: Shelf',
     'type:: list',
     'storage:: distributed',
-    'placement:: series/{slug}/',
+    'placement:: shelves/{slug}/',
     '',
   ].join('\n')
 
@@ -35,8 +35,8 @@ describe('hydrate_blueprint upgrades an existing domain from the installed packa
   let globalDir: string
   let skillsDir: string
 
-  const domainPkg = (version: string) => join(domain, 'specs', 'bluepriNNts', 'conntent', version)
-  const installedPkg = (version: string) => join(globalDir, 'conntent', version)
+  const domainPkg = (version: string) => join(domain, 'specs', 'bluepriNNts', 'testlab', version)
+  const installedPkg = (version: string) => join(globalDir, 'testlab', version)
 
   beforeEach(async () => {
     scratch = await mkdtemp(join(tmpdir(), 'nn-hydrate-upgrade-'))
@@ -59,7 +59,7 @@ describe('hydrate_blueprint upgrades an existing domain from the installed packa
     await mkdir(domainPkg('V_0-35-0'), { recursive: true })
     await writeFile(join(domainPkg('V_0-35-0'), 'spec_NN.md'), specOf('V_0-35-0'))
 
-    const res = await hydrateBlueprint(domain, 'conntent', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
 
     expect(res.source).toBe('global')
     expect(res.targetPath).toBe(domainPkg('V_0-35-1'))
@@ -74,11 +74,11 @@ describe('hydrate_blueprint upgrades an existing domain from the installed packa
     // A flat package (spec_NN.md directly in specs/bluepriNNts/<name>/) outranks
     // every version directory, so hydrating the newer version would change nothing
     // the engine reads. Refuse instead of reporting a version that is not in force.
-    const flatDir = join(domain, 'specs', 'bluepriNNts', 'conntent')
+    const flatDir = join(domain, 'specs', 'bluepriNNts', 'testlab')
     await mkdir(flatDir, { recursive: true })
     await writeFile(join(flatDir, 'spec_NN.md'), specOf('V_0-35-0'))
 
-    const err = await hydrateBlueprint(domain, 'conntent', { globalDir, skillsDir }).catch(
+    const err = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir }).catch(
       (e: unknown) => e,
     )
 
@@ -96,7 +96,7 @@ describe('hydrate_blueprint upgrades an existing domain from the installed packa
     await mkdir(domainPkg('V_0-35-1'), { recursive: true })
     await writeFile(join(domainPkg('V_0-35-1'), 'spec_NN.md'), 'domain copy')
 
-    const res = await hydrateBlueprint(domain, 'conntent', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
 
     expect(res.targetPath).toBe(domainPkg('V_0-35-1'))
     expect(await readFile(join(domainPkg('V_0-35-1'), 'spec_NN.md'), 'utf-8')).toBe('domain copy')
