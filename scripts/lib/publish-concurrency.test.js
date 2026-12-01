@@ -82,6 +82,21 @@ function cancelInProgressOf(lines) {
 }
 
 /**
+ * Reads `concurrency.queue` from a job block. GitHub's default is `single`: one pending
+ * entry per group, and a newer arrival cancels it.
+ *
+ * @param {string[]} lines
+ * @returns {string|null}
+ */
+function queueOf(lines) {
+  for (const line of lines) {
+    const m = /^ {6}queue:\s*(.+?)\s*$/.exec(line)
+    if (m) return m[1].replace(/^["']|["']$/g, '').trim()
+  }
+  return null
+}
+
+/**
  * Every job in a workflow that runs a publisher command.
  *
  * @param {string} file
@@ -96,6 +111,7 @@ function publisherJobs(file) {
       name: job.name,
       group: concurrencyGroupOf(job.lines),
       cancel: cancelInProgressOf(job.lines),
+      queue: queueOf(job.lines),
     }))
 }
 
@@ -197,6 +213,32 @@ function testNothingInterruptsARunningPublish() {
   console.log('PASS: no publisher cancels a running push')
 }
 
+function testPublishersQueueInsteadOfEvictingEachOther() {
+  // `cancel-in-progress: false` protects a RUNNING publish. It does nothing for a PENDING
+  // one: GitHub keeps a single pending entry per group by default (`queue: single`), so each
+  // new arrival cancels the job already waiting. A three-tag wave dispatches three legs into
+  // one group, and the third evicted the second.
+  //
+  // Measured 2026-12-01, run 46715902025 (main 8112e350d): release (blueprints-v0.119.1)
+  // started 19:37:33 and was cancelled 1s later with ZERO steps run, while skills-v5.3.4 and
+  // nn-mcp-v0.76.0 succeeded. The tag existed, its payload never reached cogNNitive-web, and
+  // the run was green — versions.json kept V_0-35-0 @ blueprints-v0.119.0 until a manual
+  // dispatch repaired it. The two-leg wave before it (46647157275) was fine, which is why
+  // nothing noticed: one pending entry is enough for two legs and not for three.
+  //
+  // `queue: max` lets up to 100 runs wait in the group, so every leg is eventually published
+  // in FIFO order and none is dropped.
+  const found = [...publisherJobs(CI), ...publisherJobs(RELEASE)]
+  for (const job of found) {
+    assert.strictEqual(
+      job.queue,
+      'max',
+      `${job.file}#${job.name} must set queue: max, or a later leg evicts a pending one`,
+    )
+  }
+  console.log('PASS: publishers queue instead of evicting each other')
+}
+
 function testGroupIsCaseInsensitiveStable() {
   // GitHub treats group names case-insensitively; two spellings would still collide but
   // would read as two groups to a human. Keep one spelling.
@@ -214,6 +256,7 @@ function runAll() {
     testReleaseMatrixSerialisesThroughTheGroupNotMaxParallel()
     testRegenWaitsOnlyForVerify()
     testNothingInterruptsARunningPublish()
+    testPublishersQueueInsteadOfEvictingEachOther()
     testGroupIsCaseInsensitiveStable()
     console.log('\nAll publish-concurrency tests passed!')
   } catch (err) {
