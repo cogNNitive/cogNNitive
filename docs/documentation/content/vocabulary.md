@@ -217,7 +217,7 @@ This mapping is documentation-only; no runtime aliases exist.
 | `workspace_NN.md` | `domaiNN_NN.md` | entrypoint | Domain container entrypoint document |
 | `nn-workspace-git` | `nn-domain-git` | skill | Skill renamed to reflect domaiNN terminology |
 | `capability_folders` | `capability_folders` | mapping | Openspec capability folders retain their existing kebab-case names per D13 |
-| `13 legacy tool names` | `13 canonical blueprint/knowledge tool names` | mcp_tools | list_knowledge, read_knowledge, init_knowledge, validate_knowledge, validate_knowledge_url, get_blueprint, validate_blueprint, list_blueprints, hydrate_blueprint, list_blueprint_procedures, list_blueprint_skills, sync_domain_manifest, check_domain |
+| `13 legacy tool names` | `12 canonical blueprint/knowledge tool names` | mcp_tools | undefined |
 | `editor` | `console` | ui_term | Retired user-facing UI term: the Vue editor app is replaced by the domain console (see the console term). Not used in user-facing copy. |
 | `hosted app` | `console` | ui_term | Retired user-facing UI term for the hosted web application; the domain console replaces it. Distinct from the "app" alias of bluepriNNt, which keeps its entry and is untouched. |
 | `innfo-mcp` | `nn-mcp` | release_key | Distribution prefix rename. Existing `innfo-mcp-v*` git tags, published CDN files and stamped exports remain valid and are not renamed; only new releases use `nn-mcp-v*`. |

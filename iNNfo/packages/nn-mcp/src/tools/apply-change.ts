@@ -3573,7 +3573,7 @@ export async function applyChange(
           path: 'op',
           code: 'ADD_MODEL_REQUIRES_CHANGESET',
           message:
-            'ADD_MODEL_REQUIRES_CHANGESET: add_model is only valid inside a changeset; use propose_changeset or init_knowledge',
+            'ADD_MODEL_REQUIRES_CHANGESET: add_model is only valid inside a changeset; propose it with propose_changeset and apply that changeset with apply_change',
         },
       ],
     }

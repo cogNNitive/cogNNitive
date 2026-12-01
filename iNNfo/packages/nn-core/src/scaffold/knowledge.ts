@@ -205,7 +205,7 @@ export function inferBlueprintVersion(
 /**
  * The single scaffold of a new Level-3 kNNowledge document: canonical frontmatter, the
  * document notice, and a starter body derived from the bluepriNNt schema. Shared by the
- * `add_model` apply path (and so by `init_knowledge`) and by strict replay, which rebuilds
+ * `add_model` apply path and by strict replay, which rebuilds
  * an instance model through this same call (design A9).
  */
 export function scaffoldKnowledgeDocument(input: ScaffoldKnowledgeInput): string {

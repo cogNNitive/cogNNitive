@@ -123,22 +123,7 @@ describe('a mutating tool needs a domaiNN root', () => {
     expect(await inventory(nonDomain)).toEqual(before)
   })
 
-  it('init_knowledge refuses a non-domaiNN root with NO_DOMAIN_ROOT and writes nothing', async () => {
-    const before = await inventory(nonDomain)
-    const res = await dispatchTool('init_knowledge', {
-      domain: nonDomain,
-      id: 'probe_strategy',
-      blueprint_url: 'specs/strategy_V_0-2-0_NN.md',
-      blueprint_name: 'strategy',
-    })
-
-    expect(res.isError).toBe(true)
-    const payload = JSON.parse(res.content[0]!.text as string)
-    expect(payload.code).toBe('NO_DOMAIN_ROOT')
-    expect(await inventory(nonDomain)).toEqual(before)
-  })
-
-  it('every tool declared readOnlyHint:false is gated by the guard', async () => {
+  it('every tool declared readOnlyHint:false is gated by the guard, and init_knowledge is gone', async () => {
     // The gate is explicit, so a new writer must be added to it by hand. Reading the
     // advertised annotations proves no writer was added without one.
     const writers = toolDefinitions
@@ -149,7 +134,6 @@ describe('a mutating tool needs a domaiNN root', () => {
       'apply_change',
       'propose_changeset',
       'regenerate_console',
-      'init_knowledge',
       'hydrate_blueprint',
       'sync_domain_manifest',
       'cognitivize',
@@ -159,6 +143,13 @@ describe('a mutating tool needs a domaiNN root', () => {
     ].sort()
     // `init_domain` creates the domaiNN, so no root can be required of it.
     expect(writers.filter((name) => name !== 'init_domain')).toEqual(gated)
+    // init_knowledge was the ninth writer and is removed: a client that still calls it
+    // gets the unknown-tool answer instead of a scaffolded model.
+    expect(toolDefinitions.map((tool) => tool.name)).not.toContain('init_knowledge')
+    const gone = await dispatchTool('init_knowledge', { domain: nonDomain, id: 'probe_strategy' })
+    expect(gone.isError).toBe(true)
+    expect(gone.content[0]!.text).toContain('Unknown tool: init_knowledge')
+    expect(await inventory(nonDomain)).toEqual([])
   })
 
   it('a read tool keeps its own NO_DOMAIN_ROOT answer, not the write guard', async () => {

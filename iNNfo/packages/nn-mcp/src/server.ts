@@ -45,7 +45,6 @@ import {
   validateKnowledgeUrl,
   applyChange,
   validateBlueprint,
-  initKnowledge,
 } from './tools/mutate.js'
 import { checkDomain } from './tools/check-workspace.js'
 import { queryUnits } from './tools/query-units.js'
@@ -393,7 +392,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       annotations: { readOnlyHint: false, destructiveHint: false },
       description:
         'Create an empty, conformant domaiNN container in a new directory: the canonical folders (kNNowledge/, sources/import/, sources/conversations/, conversations/, artifacts/, procedures/, staging/, changes/), a .gitattributes with * -text and a domaiNN_NN.md manifest listing no models. ' +
-        'Refuses a directory that exists and is not empty. It is not a changeset; add models afterwards with an add_model changeset (propose_changeset) or init_knowledge. ' +
+        'Refuses a directory that exists and is not empty. It is not a changeset; add models afterwards with an add_model changeset (propose_changeset) applied by apply_change. ' +
         'Migration recipe: init_domain for a NEW domain, import the old domain as a source (migrate-domain.js --import-as-source), derive add_model/add_element changes whose evidence cites it, propose_changeset, review, apply_change.',
       inputSchema: {
         type: 'object',
@@ -455,49 +454,6 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       },
     },
     handler: handleValidateBlueprint,
-  },
-  {
-    definition: {
-      name: 'init_knowledge',
-      annotations: { readOnlyHint: false, destructiveHint: false },
-      description:
-        'Create a new level-3 knowledge document. Create-only: it is a wrapper over a one-change add_model changeset (written to changes/ and applied), so the creation is recorded as a change. ' +
-        'It scaffolds canonical YAML frontmatter and a starter body (one section per Concept, no index block: taxonomy lives in the blueprint) from the resolved blueprint schema; an unresolvable blueprint fails and writes nothing. ' +
-        'The model id is `<name>_<blueprint>` and carries no version (the version lives in knowledge_version): the server canonicalizes the id you pass (drops any `_V_x-y-z` token, appends `_<blueprint>` when missing) and returns the canonical id. ' +
-        'An existing id fails with MODEL_EXISTS and the file is untouched (it never repairs or rewrites a document). ' +
-        'Returns filePath, content and changeset on success (none of them on failure), plus console and next_steps: you MUST relay next_steps.notice to the user.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          id: {
-            type: 'string',
-            description:
-              'Knowledge id, `<name>_<blueprint>` with no version (e.g. arenzano_cogNNitive); the server appends the blueprint suffix and drops any version token',
-          },
-          blueprint_url: { type: 'string', description: 'Immutable URL of the parent blueprint' },
-          blueprint_name: {
-            type: 'string',
-            description: 'Name of the parent blueprint (e.g. cogNNitive)',
-          },
-          title: {
-            type: 'string',
-            description: 'Logical title of the knowledge document (defaults to ID)',
-          },
-          knowledge_version: {
-            type: 'string',
-            description:
-              'Initial version of the knowledge document (e.g. V_0-1-0). When omitted it is inferred from the resolved parent blueprint (blueprint_version, else spec_version, else V_0-1-0). An explicit value that differs from the parent version is accepted.',
-          },
-          open: {
-            type: 'boolean',
-            description: 'Open the regenerated domain console in a browser tab (default false).',
-          },
-          domain: { type: 'string', description: 'Optional domain root directory override' },
-        },
-        required: ['id', 'blueprint_url', 'blueprint_name'],
-      },
-    },
-    handler: handleInitKnowledge,
   },
   {
     definition: {
@@ -1339,32 +1295,6 @@ async function handleValidateBlueprint(args: Record<string, unknown>): Promise<C
   const root = (args.domain as string) || ROOT_DIR
   const result = await validateBlueprint(root, id, content, url)
   return textResult(JSON.stringify(envelope('innfo-validate-blueprint', result), null, 2))
-}
-
-async function handleInitKnowledge(args: Record<string, unknown>): Promise<CallToolResult> {
-  const id = args.id as string
-  const blueprintUrl = args.blueprint_url as string
-  const blueprintName = args.blueprint_name as string
-  const title = args.title as string | undefined
-  const knowledgeVersion = args.knowledge_version as string
-  const root = (args.domain as string) || ROOT_DIR
-  if (!id || !blueprintUrl || !blueprintName) {
-    return errorResult('Missing required arguments: id, blueprint_url, blueprint_name')
-  }
-  assertDomainRootForWrite('init_knowledge', root)
-  const open = args.open === undefined ? false : Boolean(args.open)
-  const result = await initKnowledge(
-    root,
-    id,
-    {
-      blueprint_url: blueprintUrl,
-      blueprint_name: blueprintName,
-      title,
-      knowledge_version: knowledgeVersion,
-    },
-    { open },
-  )
-  return textResult(JSON.stringify(envelope('innfo-init-knowledge', result), null, 2))
 }
 
 async function handleListBlueprints(args: Record<string, unknown>): Promise<CallToolResult> {
