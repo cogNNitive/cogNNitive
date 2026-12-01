@@ -333,6 +333,36 @@ function planPullRequest({ hasPending, openNumber }) {
 }
 
 /**
+ * Whether the write-back pull request may be armed for automatic merge.
+ *
+ * The lane is mechanical — regenerate, propose, land — so a hold for a human is friction, not
+ * review. Two facts have to hold before the arming is safe, and both are already known here:
+ *
+ *  - the write-back is pending, so there is a pull request to arm at all; and
+ *  - the release plan is valid (`planError === null`). The pull request carries the release
+ *    preview, and `auto-tag` plans the tag from the merged tree, so arming a merge whose preview
+ *    could not be computed would land a version nobody announced and then tag it.
+ *
+ * The idempotence check (`regen.js --check` after the write-back) is the workflow's own step and
+ * stays exactly where it is: this function only decides about arming, never about landing.
+ * Required checks and the `pending` barrier before `auto-tag` are unchanged, and the merge uses
+ * `--auto --merge`, never a ruleset bypass.
+ *
+ * @param {{ hasPending: boolean, planError: string|null }} input
+ * @returns {{ arm: boolean, reason: string }}
+ */
+function planWriteBackAutoMerge({ hasPending, planError }) {
+  if (!hasPending) return { arm: false, reason: 'nothing to write back; no pull request to arm' }
+  if (planError !== null) {
+    return {
+      arm: false,
+      reason: `release plan is invalid (${planError}); leaving the merge to a human`,
+    }
+  }
+  return { arm: true, reason: 'release plan is valid; the lane may land its own write-back' }
+}
+
+/**
  * The `regen` job's outputs.
  *
  * `pending` is `'true'` while a write-back pull request is open, which is exactly when `main`
@@ -454,6 +484,7 @@ module.exports = {
   isStalePushRejection,
   leaseArgument,
   planPullRequest,
+  planWriteBackAutoMerge,
   pullRequestBody,
   regenOutputs,
   releaseTable,

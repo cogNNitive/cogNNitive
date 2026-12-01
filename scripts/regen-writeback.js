@@ -22,6 +22,7 @@ const {
   WRITE_BACK_BRANCH,
   WRITE_BACK_SUBJECT,
   planPullRequest,
+  planWriteBackAutoMerge,
   pullRequestBody,
   regenOutputs,
   writeBack,
@@ -166,6 +167,21 @@ function pullRequestAuthor(number) {
 }
 
 /**
+ * Arms a merge on the write-back pull request, pinned to the commit whose checks will be read.
+ *
+ * `--match-head-commit` makes GitHub refuse the merge if the branch moved after this decision,
+ * so the commit that lands is the one the idempotence check and the five required checks saw.
+ *
+ * @param {number} number
+ * @param {string|null} sha
+ */
+function armAutoMerge(number, sha) {
+  const args = ['pr', 'merge', String(number), '--auto', '--merge']
+  if (typeof sha === 'string' && sha !== '') args.push('--match-head-commit', sha)
+  gh(args)
+}
+
+/**
  * Opens the write-back pull request and returns its number.
  *
  * A concurrent run can create it between the listing above and this call; GitHub answers that
@@ -264,6 +280,18 @@ function main() {
     `regen: pushed ${result.sha} to ${result.branch}; ` +
       `pull request #${number} ${action === 'reuse' ? 'updated' : 'opened'}`,
   )
+
+  // Arm the merge only after every refusal above: an unlandable pull request is reported as a
+  // failure, never handed to auto-merge where it would wait forever. `--match-head-commit` pins
+  // the merge to the commit whose checks are green, so a later push to the branch cannot land
+  // unnoticed.
+  const arming = planWriteBackAutoMerge({ hasPending, planError: preview.planError })
+  if (arming.arm && number !== null) {
+    armAutoMerge(number, result.sha)
+    console.log(`regen: armed --auto --merge on pull request #${number} (${arming.reason})`)
+  } else if (number !== null) {
+    console.log(`regen: merge not armed: ${arming.reason}`)
+  }
 
   console.log('regen: pending=true; auto-tag is skipped until this pull request lands')
 }
