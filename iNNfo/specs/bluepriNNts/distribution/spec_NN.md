@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-2-3"
+blueprint_version: "V_0-2-4"
 title: "Distribution App"
 relationship_types:
   hierarchy:
@@ -108,7 +108,7 @@ The package is a directory whose root is `spec_NN.md`, `blueprint.json`, `README
 
 - `contents` lists every **authored** file with the `sha256` of its bytes. `blueprint.json` cannot carry the hash of its own bytes and `README.md` is rendered from the manifest, so both are expected without being listed.
 - `public` holds the copy a reader sees: `tagline`, `problem`, `value`, `install`, `usage`. The `README.md` and any landing page are renders of it.
-- `origin` records the `domain`, `blueprint_version`, `domain_commit` and `extracted_at` the package came from. It is private: renderers project it away and `--strip-origin` removes it for hand-off.
+- `origin` records the `domain`, `blueprint_version`, `domain_commit` and `extracted_at` the package came from. It is private: renderers project it away, `--strip-origin` removes it for hand-off, and a published archive never carries it.
 - `distribution_url` appears only when the package is published; a package built offline has none.
 
 ## Published tree
@@ -121,7 +121,7 @@ A published package is a directory, not a page. Its structure is already the one
 | `<name>_<version>.zip` | One archive per listed version, with the structure above. |
 | `index.html` | Optional human page. It is a render of the manifest, never a second contract. |
 
-`versions.json` is `{ "versions": [ { "version", "file", "digest" } ] }`, oldest first, because the installer takes the last entry. `digest` is `sha256:<hex>` over the archive's own bytes.
+`versions.json` is `{ "versions": [ { "version", "file", "digest" } ] }`, oldest first, because the installer takes the last entry. `digest` is `sha256:<hex>` over the archive's own bytes. Publishing a version adds its entry, or replaces the entry of the same version, and keeps every other one: the list is the history of the base, and one base publishes one package.
 
 `digest` replaces the 40-character git commit a repository-published blueprint pins: a publisher on a static host has no commit to name, so the pin is the content itself. A version that declares no digest cannot be curated, and the builder refuses to publish one.
 
