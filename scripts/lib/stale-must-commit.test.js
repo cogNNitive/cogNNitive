@@ -23,11 +23,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { test } = require('node:test')
 
-const { findStaleMustCommitPaths } = require('./stale-must-commit.js')
+const { findStaleMustCommitPaths, regenerateMustCommit } = require('./stale-must-commit.js')
 const { makeGitTestRepo, git } = require('./git-test-repo.js')
 
 const REGISTRY = 'iNNfo/packages/nn-core/src/schema/canonical-registry.ts'
 const BUNDLE = 'iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js'
+const NEW_BUNDLE = 'iNNfo/packages/nn-mcp/bin/new.bundle.js'
 
 /** Writes `{ relativePath: content }` under `root`, creating parent directories. */
 function writeFiles(root, files) {
@@ -181,7 +182,7 @@ test('the failure names the path and says the committed copy is stale', () => {
     assert.match(res.message, new RegExp(REGISTRY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
     assert.match(
       res.message,
-      /committed copy is stale; run regen and commit it/,
+      /committed copy is stale; run --must-commit/,
       'the reader is told exactly what is wrong and what to do',
     )
   } finally {
@@ -199,6 +200,70 @@ test('a failing pass is reported, never treated as "nothing stale"', () => {
 
     assert.equal(res.ok, false, 'no pass means no evidence, which is never green')
     assert.match(res.message, /boom: generator failed/, 'the pass output survives')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('--must-commit keeps only regenerated must-commit outputs in the worktree', () => {
+  const root = makeGitTestRepo({
+    prefix: 'stale-must-commit-only-',
+    files: { [REGISTRY]: 'registry from v1\n', [BUNDLE]: 'bundle from v1\n' },
+  })
+  try {
+    writeFiles(root, { [BUNDLE]: 'bundle with a local edit\n' })
+    const res = regenerateMustCommit({
+      root,
+      outputPaths: [REGISTRY, BUNDLE, NEW_BUNDLE],
+      runPass: () => {
+        writeFiles(root, {
+          [REGISTRY]: 'registry from v2\n',
+          [BUNDLE]: 'bundle from v2\n',
+          [NEW_BUNDLE]: 'new bundle\n',
+        })
+        return { status: 0, output: '' }
+      },
+    })
+
+    assert.equal(res.ok, true, 'generating stale artifacts is a successful command')
+    assert.deepEqual(res.paths, [REGISTRY], 'only stale must-commit outputs are retained')
+    assert.equal(fs.readFileSync(path.join(root, BUNDLE), 'utf8'), 'bundle with a local edit\n')
+    assert.equal(fs.readFileSync(path.join(root, REGISTRY), 'utf8'), 'registry from v2\n')
+    assert.equal(
+      fs.existsSync(path.join(root, NEW_BUNDLE)),
+      false,
+      'new lane-owned outputs are removed',
+    )
+    assert.match(res.message, new RegExp(REGISTRY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('--must-commit restores generated outputs when its regeneration pass fails', () => {
+  const root = makeGitTestRepo({
+    prefix: 'stale-must-commit-failure-',
+    files: { [REGISTRY]: 'registry from v1\n', [BUNDLE]: 'bundle from v1\n' },
+  })
+  try {
+    const res = regenerateMustCommit({
+      root,
+      outputPaths: [REGISTRY, BUNDLE, NEW_BUNDLE],
+      runPass: () => {
+        writeFiles(root, {
+          [REGISTRY]: 'partial registry\n',
+          [BUNDLE]: 'partial bundle\n',
+          [NEW_BUNDLE]: 'partial new bundle\n',
+        })
+        return { status: 1, output: 'generator failed' }
+      },
+    })
+
+    assert.equal(res.ok, false)
+    assert.match(res.message, /generator failed/)
+    assert.equal(fs.readFileSync(path.join(root, BUNDLE), 'utf8'), 'bundle from v1\n')
+    assert.equal(fs.readFileSync(path.join(root, REGISTRY), 'utf8'), 'registry from v1\n')
+    assert.equal(fs.existsSync(path.join(root, NEW_BUNDLE)), false)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
