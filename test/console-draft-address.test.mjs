@@ -93,6 +93,29 @@ describe('draft decoration resolves the exact unit address', () => {
     assert.equal(storedDrafts(document)[0].address, 'ghost-busters@review_sop&tags')
   })
 
+  it('does not prefix an element_id that already carries its model', () => {
+    // A revert used to store only `element_id`, which in a domain export is already
+    // `<model>@<slug>`; prefixing it again gave an address no badge could match.
+    const { document, res } = bootConsole({
+      model: MODEL,
+      drafts: {
+        drafts: [
+          {
+            id: 'fb-003',
+            element_id: 'ghost-busters@review_sop',
+            field: 'tags',
+            kind: 'correction',
+            proposed: 'looks-wrong',
+            base_hash: '2222222222222222',
+          },
+        ],
+      },
+    })
+    res.controller.enable()
+
+    assert.equal(storedDrafts(document)[0].address, 'ghost-busters@review_sop&tags')
+  })
+
   it('paints nothing when no badge carries that address', () => {
     const { document, res } = bootConsole({
       model: MODEL,
