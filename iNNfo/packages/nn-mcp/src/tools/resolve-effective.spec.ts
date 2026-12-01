@@ -164,9 +164,7 @@ describe('resolve_effective over element scopes', () => {
     )
     expect(r.value).toBe(0.06)
     expect(r.winner?.scope).toBe(`${SCRIPT}#Chapter/02-middle`)
-    expect(r.trace.overridden.map((c) => [c.scope, c.value])).toEqual([
-      ['shelves/poetry', 0.4],
-    ])
+    expect(r.trace.overridden.map((c) => [c.scope, c.value])).toEqual([['shelves/poetry', 0.4]])
   })
 
   it('falls through to the shelf for a chapter that declares nothing', async () => {
@@ -257,8 +255,7 @@ describe('storage is orthogonal to the scope chain (distributed-storage S5a)', (
   })
 
   it('instances of different shelf never share a supplier', async () => {
-    const other =
-      'shelves/fiction/books/emma/emma_TestLab_NN.md'
+    const other = 'shelves/fiction/books/emma/emma_TestLab_NN.md'
     const a = ok(
       await resolveEffective(
         GOLD,

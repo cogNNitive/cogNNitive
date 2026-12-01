@@ -3,12 +3,14 @@ import type { DomainModelInput, StorageDeclarationsResolver } from '../../src/do
 import { blueprintNameOf } from '../../src/naming/contract'
 
 /** The `TestLab` shape of design A16: Shelf and Book distributed, Chapter and Passage compact. */
-export const TESTLAB_STORAGE: ReadonlyMap<string, ConceptStorage> = new Map<string, ConceptStorage>([
-  ['Shelf', { mode: 'distributed', placement: 'shelves/{slug}/' }],
-  ['Book', { mode: 'distributed', container: 'Shelf', placement: '{container}/books/{slug}/' }],
-  ['Chapter', { mode: 'compact' }],
-  ['Passage', { mode: 'compact' }],
-])
+export const TESTLAB_STORAGE: ReadonlyMap<string, ConceptStorage> = new Map<string, ConceptStorage>(
+  [
+    ['Shelf', { mode: 'distributed', placement: 'shelves/{slug}/' }],
+    ['Book', { mode: 'distributed', container: 'Shelf', placement: '{container}/books/{slug}/' }],
+    ['Chapter', { mode: 'compact' }],
+    ['Passage', { mode: 'compact' }],
+  ],
+)
 
 /** Resolves `TestLab`; `unresolvable` yields null; every other bluepriNNt declares no storage. */
 export const resolver: StorageDeclarationsResolver = ({ name }) => {

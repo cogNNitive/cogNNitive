@@ -373,9 +373,9 @@ describe('move_model (distributed-storage S6b)', () => {
     })
     expect(computeProposalSha(parsed.changes)).toBe(parsed.frontmatter.proposal_sha)
     // `to` is part of the seal: a different destination is a different proposal.
-    expect(
-      computeProposalSha([{ ...parsed.changes[0]!, to: 'fiction/other' }]),
-    ).not.toBe(parsed.frontmatter.proposal_sha)
+    expect(computeProposalSha([{ ...parsed.changes[0]!, to: 'fiction/other' }])).not.toBe(
+      parsed.frontmatter.proposal_sha,
+    )
   })
 
   it('rejects a move_model with no to, naming the change id', () => {
@@ -433,9 +433,9 @@ describe('remove_model (recorded model removal)', () => {
     })
     expect(computeProposalSha(parsed.changes)).toBe(parsed.frontmatter.proposal_sha)
     // The target is part of the seal: removing another model is another proposal.
-    expect(
-      computeProposalSha([{ ...parsed.changes[0]!, target: 'fiction/other' }]),
-    ).not.toBe(parsed.frontmatter.proposal_sha)
+    expect(computeProposalSha([{ ...parsed.changes[0]!, target: 'fiction/other' }])).not.toBe(
+      parsed.frontmatter.proposal_sha,
+    )
   })
 
   it('rejects a remove_model that carries an element payload or a destination', () => {

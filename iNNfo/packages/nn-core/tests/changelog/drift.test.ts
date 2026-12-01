@@ -627,10 +627,7 @@ voice:: warm
 
   it('no UNIT_WITHOUT_RECORD or EDITED_WITHOUT_RECORD survives the migration', () => {
     const log = logOf([{ changes: [...registryChanges] }, { changes: [extractChange] }])
-    const models = [
-      modelOf(REGISTRY_AFTER, 'PoetryBooks'),
-      modelOf(INSTANCE, 'poetry/intro'),
-    ]
+    const models = [modelOf(REGISTRY_AFTER, 'PoetryBooks'), modelOf(INSTANCE, 'poetry/intro')]
     const report = checkProvenance(log, models)
 
     expect(report.diagnostics).toEqual([])
@@ -641,9 +638,7 @@ voice:: warm
     const log = logOf([{ changes: [...registryChanges] }, { changes: [extractChange] }])
 
     expect(log.history('PoetryBooks@intro&status').map((c) => c.id)).toEqual(['c-05'])
-    expect([...log.units('PoetryBooks')].map((u) => u.key)).toEqual([
-      'PoetryBooks@nuevo&status',
-    ])
+    expect([...log.units('PoetryBooks')].map((u) => u.key)).toEqual(['PoetryBooks@nuevo&status'])
     expect([...log.units('poetry/intro')].map((u) => u.key).sort()).toEqual([
       'poetry/intro@00-opening&voice',
       'poetry/intro@intro&status',
@@ -654,10 +649,7 @@ voice:: warm
     // No extract change: the registry lost its Video and a new model appeared,
     // both unrecorded. The fold must say so, not guess.
     const log = logOf([{ changes: [...registryChanges] }])
-    const models = [
-      modelOf(REGISTRY_AFTER, 'PoetryBooks'),
-      modelOf(INSTANCE, 'poetry/intro'),
-    ]
+    const models = [modelOf(REGISTRY_AFTER, 'PoetryBooks'), modelOf(INSTANCE, 'poetry/intro')]
     const found = codes(checkProvenance(log, models))
 
     // The registry lost elements an applied change created, and nothing records

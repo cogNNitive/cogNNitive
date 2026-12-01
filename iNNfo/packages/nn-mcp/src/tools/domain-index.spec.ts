@@ -72,10 +72,7 @@ describe('buildNodeDomainIndex', () => {
   it('builds hierarchical ids for two shelf that each hold a Book named intro', async () => {
     const url = 'bp/testlab_NN.md'
     await put('shelves/villa/villa_TestLab_NN.md', model(url, 'Shelf', 'villa'))
-    await put(
-      'shelves/poetry/poetry_TestLab_NN.md',
-      model(url, 'Shelf', 'poetry'),
-    )
+    await put('shelves/poetry/poetry_TestLab_NN.md', model(url, 'Shelf', 'poetry'))
     await put('shelves/villa/assets/intro/intro_TestLab_NN.md', model(url, 'Book', 'intro'))
     await put('shelves/poetry/assets/intro/intro_TestLab_NN.md', model(url, 'Book', 'intro'))
 
@@ -115,10 +112,7 @@ describe('buildNodeDomainIndex', () => {
   it('resolves by hierarchical id only: a bare slug or stem does not resolve, a path throws, candidates are listed', async () => {
     const url = 'bp/testlab_NN.md'
     await put('shelves/villa/villa_TestLab_NN.md', model(url, 'Shelf', 'villa'))
-    await put(
-      'shelves/poetry/poetry_TestLab_NN.md',
-      model(url, 'Shelf', 'poetry'),
-    )
+    await put('shelves/poetry/poetry_TestLab_NN.md', model(url, 'Shelf', 'poetry'))
     await put('shelves/villa/assets/intro/intro_TestLab_NN.md', model(url, 'Book', 'intro'))
     await put('shelves/poetry/assets/intro/intro_TestLab_NN.md', model(url, 'Book', 'intro'))
 

@@ -15,14 +15,7 @@ import type { Resolution } from './resolve.js'
 const ELFIX = fileURLToPath(new URL('../../tests/fixtures/programas-golden', import.meta.url))
 const GOLD = fileURLToPath(new URL('../../tests/fixtures/scope-golden', import.meta.url))
 const TUTORIAS = join(ELFIX, 'kNNowledge', 'tutorias_NN.md')
-const SCRIPT = join(
-  GOLD,
-  'shelves',
-  'poetry',
-  'books',
-  'dune',
-  'dune_TestLab_NN.md',
-)
+const SCRIPT = join(GOLD, 'shelves', 'poetry', 'books', 'dune', 'dune_TestLab_NN.md')
 const FLOOR = {
   label: 'scope-golden',
   path: fileURLToPath(

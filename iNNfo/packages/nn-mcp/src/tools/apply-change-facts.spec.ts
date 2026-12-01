@@ -553,9 +553,7 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     const applied = parseResolved(
       await readFile(join(iRoot, 'changes', 'instance_changes_NN.md'), 'utf-8'),
     )
-    expect(applied.frontmatter.models!['fiction/new-volume']).not.toHaveProperty(
-      'base_version',
-    )
+    expect(applied.frontmatter.models!['fiction/new-volume']).not.toHaveProperty('base_version')
     expect(applied.changes[0]!.status).toBe('applied')
     expect(applied.changes[0]!.target).toBe('fiction/new-volume')
   })
@@ -600,9 +598,7 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
 
     expect(res.success).toBe(true)
     expect(existsSync(join(iRoot, 'shelves/new-shelf/new-shelf_TestLab_NN.md'))).toBe(true)
-    expect(existsSync(join(iRoot, 'shelves/new-shelf/assets/intro/intro_TestLab_NN.md'))).toBe(
-      true,
-    )
+    expect(existsSync(join(iRoot, 'shelves/new-shelf/assets/intro/intro_TestLab_NN.md'))).toBe(true)
     expect(Object.keys(res.models!).sort()).toEqual(['new-shelf', 'new-shelf/intro'])
   })
 
@@ -802,11 +798,7 @@ describe('add_model of a distributed concept placed inside another (scope docume
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), BOOK_BLUEPRINT, 'utf-8')
-    await writeFile(
-      join(iBlueprintsDir, `${PLAIN_BOOK_BLUEPRINT}_NN.md`),
-      PLAIN_BLUEPRINT,
-      'utf-8',
-    )
+    await writeFile(join(iBlueprintsDir, `${PLAIN_BOOK_BLUEPRINT}_NN.md`), PLAIN_BLUEPRINT, 'utf-8')
     await writeFile(
       join(iShelfDir, 'fiction_TestLab_NN.md'),
       shelfModel('fiction', 'Fiction'),
@@ -982,9 +974,7 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     expect(await readFile(paths.pepper!, 'utf-8')).toContain('voice:: raspy')
     expect(await readFile(paths.introA!, 'utf-8')).toContain('voice:: warm')
     const doc = parseResolved(await readFile(join(iChangesDir, 'instance_changes_NN.md'), 'utf-8'))
-    expect(doc.changes[0]!.resolved_target).toBe(
-      'fiction/dune@00-opening&voice',
-    )
+    expect(doc.changes[0]!.resolved_target).toBe('fiction/dune@00-opening&voice')
     expect(res.models!['fiction/dune']).toEqual({
       base_version: 'V_0-1-0',
       result_version: 'V_0-1-1',
@@ -1377,24 +1367,14 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       base_version: 'V_0-1-0',
       result_version: 'V_0-1-1',
     })
-    const oldId = await validateKnowledge(
-      iRoot,
-      'fiction/intro',
-      undefined,
-      undefined,
-      false,
-      { checkFreshness: false },
-    )
+    const oldId = await validateKnowledge(iRoot, 'fiction/intro', undefined, undefined, false, {
+      checkFreshness: false,
+    })
     expect(oldId.valid).toBe(false)
     expect(oldId.errors[0]!.message).toContain('Model not found')
-    const newId = await validateKnowledge(
-      iRoot,
-      'fiction/welcome',
-      undefined,
-      undefined,
-      false,
-      { checkFreshness: false },
-    )
+    const newId = await validateKnowledge(iRoot, 'fiction/welcome', undefined, undefined, false, {
+      checkFreshness: false,
+    })
     expect(newId.valid).toBe(true)
   })
 
@@ -1658,9 +1638,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
   })
 
   it('rejects a missing model with MODEL_NOT_FOUND', async () => {
-    const res = await applyInstance([
-      { id: 'c-01', op: 'remove_model', target: 'fiction/ghost' },
-    ])
+    const res = await applyInstance([{ id: 'c-01', op: 'remove_model', target: 'fiction/ghost' }])
 
     expect(res.success).toBe(false)
     expect(res.errors!.map((e) => e.code)).toContain('MODEL_NOT_FOUND')
@@ -1669,9 +1647,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
   it('rejects a model whose folder still holds another model, naming the ids', async () => {
     const paths = await writeThreeVideos()
 
-    const res = await applyInstance([
-      { id: 'c-01', op: 'remove_model', target: 'fiction' },
-    ])
+    const res = await applyInstance([{ id: 'c-01', op: 'remove_model', target: 'fiction' }])
 
     expect(res.success).toBe(false)
     const error = res.errors!.find((e) => e.code === 'REMOVE_MODEL_HAS_DESCENDANTS')
@@ -1716,18 +1692,11 @@ describe('remove_model of an instance (recorded model removal)', () => {
 
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
     expect(existsSync(paths.introA!)).toBe(false)
-    expect(await readFile(referrerPath, 'utf-8')).toContain(
-      'related:: fiction/dune',
-    )
+    expect(await readFile(referrerPath, 'utf-8')).toContain('related:: fiction/dune')
 
-    const workspace = await validateKnowledge(
-      iRoot,
-      'fiction/dune',
-      undefined,
-      undefined,
-      true,
-      { checkFreshness: false },
-    )
+    const workspace = await validateKnowledge(iRoot, 'fiction/dune', undefined, undefined, true, {
+      checkFreshness: false,
+    })
     expect(workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND/.test(e.message))).toEqual([])
   })
 
@@ -1888,11 +1857,7 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     await writeFile(join(xSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(xSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
     await writeFile(join(xBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), EXTRACT_BLUEPRINT, 'utf-8')
-    await writeFile(
-      join(xRoot, xShelfModelRel),
-      shelfModel('poetry', 'Poetry'),
-      'utf-8',
-    )
+    await writeFile(join(xRoot, xShelfModelRel), shelfModel('poetry', 'Poetry'), 'utf-8')
     await writeFile(join(xRoot, REGISTRY_REL), REGISTRY_MODEL, 'utf-8')
   })
 

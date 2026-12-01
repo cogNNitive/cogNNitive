@@ -31,8 +31,7 @@ slug:: element-2a
 | Element 1A | high |
 `
 
-const PLACEMENT_PATH =
-  'series/fiction/assets/dune/dune_TestLab_NN.md'
+const PLACEMENT_PATH = 'series/fiction/assets/dune/dune_TestLab_NN.md'
 
 describe('payload modelId is the domain index id', () => {
   it('uses the id the caller passes, not a path', () => {
@@ -62,11 +61,7 @@ describe('payload modelId is the domain index id', () => {
 describe('the collections slot', () => {
   it('carries the collection members the caller resolved from the index', () => {
     const collections = {
-      Video: [
-        'poetry/intro',
-        'fiction/intro',
-        'fiction/dune',
-      ],
+      Video: ['poetry/intro', 'fiction/intro', 'fiction/dune'],
       Series: ['poetry', 'fiction'],
     }
     const payload = buildConsolePayload({

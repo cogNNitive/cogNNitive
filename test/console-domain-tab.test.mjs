@@ -797,7 +797,13 @@ describe('Domain tab', () => {
         ],
       },
       elements: [
-        { id: 'shelves/e01@e01', modelId: 'shelves/e01', concept: 'Book', slug: 'e01', name: 'E01' },
+        {
+          id: 'shelves/e01@e01',
+          modelId: 'shelves/e01',
+          concept: 'Book',
+          slug: 'e01',
+          name: 'E01',
+        },
       ],
       changes: [{ path: 'changes/c1.md', status: 'proposed', changes: [] }],
     }

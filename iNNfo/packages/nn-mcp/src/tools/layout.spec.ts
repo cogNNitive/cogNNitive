@@ -159,10 +159,7 @@ describe('check_domain layout (distributed-storage S4a)', () => {
   })
 
   it('is present, carries no collisions field, and reports a skew as an error with meta', async () => {
-    await write(
-      'shelves/fiction/assets/intro/intro_TestLab_NN.md',
-      bookModel({ title: 'Intro' }),
-    )
+    await write('shelves/fiction/assets/intro/intro_TestLab_NN.md', bookModel({ title: 'Intro' }))
     await write('shelves/x/assets/one/one_TestLab_NN.md', bookModelPinning('V_0-2-0', 'One'))
 
     const report = await checkWorkspace(rootDir, { offline: true })
@@ -179,15 +176,9 @@ describe('check_domain layout (distributed-storage S4a)', () => {
   })
 
   it('is ok when every model of a bluepriNNt shares one pin', async () => {
-    await write(
-      'shelves/fiction/fiction_TestLab_NN.md',
-      shelfModel('fiction'),
-    )
+    await write('shelves/fiction/fiction_TestLab_NN.md', shelfModel('fiction'))
     await write('shelves/x/x_TestLab_NN.md', shelfModel('x'))
-    await write(
-      'shelves/fiction/assets/intro/intro_TestLab_NN.md',
-      bookModel({ title: 'Intro' }),
-    )
+    await write('shelves/fiction/assets/intro/intro_TestLab_NN.md', bookModel({ title: 'Intro' }))
     await write('shelves/x/assets/one/one_TestLab_NN.md', bookModel({ title: 'One' }))
 
     const report = await checkWorkspace(rootDir, { offline: true })

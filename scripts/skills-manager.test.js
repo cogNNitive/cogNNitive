@@ -1709,12 +1709,7 @@ agent-bootstrap:
       process.env.SM_SKIP_NPM_INSTALL = '1'
       let names
       try {
-        names = installEmbeddedSkills(
-          pkgDir,
-          skillsDir,
-          { name: 'TestLab', commit: 'e2e' },
-          state,
-        )
+        names = installEmbeddedSkills(pkgDir, skillsDir, { name: 'TestLab', commit: 'e2e' }, state)
       } finally {
         if (savedSkip === undefined) delete process.env.SM_SKIP_NPM_INSTALL
         else process.env.SM_SKIP_NPM_INSTALL = savedSkip
@@ -1742,7 +1737,10 @@ agent-bootstrap:
         !/ERR_MODULE_NOT_FOUND|Cannot find (package|module)/.test(`${ok.stdout}${ok.stderr}`),
         `projected CLI must run outside the monorepo: ${ok.stderr}`,
       )
-      assert.ok(/usage: node outline\.mjs/.test(`${ok.stdout}${ok.stderr}`), 'CLI prints its usage banner')
+      assert.ok(
+        /usage: node outline\.mjs/.test(`${ok.stdout}${ok.stderr}`),
+        'CLI prints its usage banner',
+      )
       console.log('✔ End-to-end embedded skill projection test passed')
     } finally {
       fs.rmSync(e2eDir, { recursive: true, force: true })

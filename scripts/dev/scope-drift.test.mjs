@@ -101,14 +101,8 @@ test('--json output equals driftReport over the same chains', async () => {
   const core = await import(
     pathToFileURL(join(REPO, 'iNNfo', 'packages', 'nn-core', 'dist', 'index.js')).href
   )
-  const dune = join(
-    GOLD,
-    'shelves/poetry/books/dune/dune_TestLab_NN.md',
-  )
-  const emma = join(
-    GOLD,
-    'shelves/fiction/books/emma/emma_TestLab_NN.md',
-  )
+  const dune = join(GOLD, 'shelves/poetry/books/dune/dune_TestLab_NN.md')
+  const emma = join(GOLD, 'shelves/fiction/books/emma/emma_TestLab_NN.md')
   const chains = []
   for (const [doc, concept] of [
     [dune, 'Chapter'],

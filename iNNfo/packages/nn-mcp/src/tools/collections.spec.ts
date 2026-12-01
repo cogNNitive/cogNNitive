@@ -76,9 +76,7 @@ function frontmatter(title: string): string[] {
 }
 
 function shelfModel(slug: string): string {
-  return [...frontmatter(`Shelf ${slug}`), '# NN Shelf', '', `## NN Shelf: ${slug}`, ''].join(
-    '\n',
-  )
+  return [...frontmatter(`Shelf ${slug}`), '# NN Shelf', '', `## NN Shelf: ${slug}`, ''].join('\n')
 }
 
 function bookModel(slug: string, status: string, chapterSlug = '00-opening'): string {
@@ -108,23 +106,11 @@ async function buildDomain(): Promise<void> {
   await write(BP, BLUEPRINT)
   await write('specs/iNNfo_V_0-7-0_NN.md', LEVEL1)
   await write('specs/defiNNe_V_0-1-0_NN.md', LEVEL0)
-  await write(
-    'shelves/fiction/fiction_TestLab_NN.md',
-    shelfModel('fiction'),
-  )
+  await write('shelves/fiction/fiction_TestLab_NN.md', shelfModel('fiction'))
   await write('shelves/poetry/poetry_TestLab_NN.md', shelfModel('poetry'))
-  await write(
-    'shelves/fiction/assets/dune/dune_TestLab_NN.md',
-    bookModel('dune', 'published'),
-  )
-  await write(
-    'shelves/fiction/assets/intro/intro_TestLab_NN.md',
-    bookModel('intro', 'draft'),
-  )
-  await write(
-    'shelves/poetry/assets/intro/intro_TestLab_NN.md',
-    bookModel('intro', 'published'),
-  )
+  await write('shelves/fiction/assets/dune/dune_TestLab_NN.md', bookModel('dune', 'published'))
+  await write('shelves/fiction/assets/intro/intro_TestLab_NN.md', bookModel('intro', 'draft'))
+  await write('shelves/poetry/assets/intro/intro_TestLab_NN.md', bookModel('intro', 'published'))
 }
 
 describe('query_units over a collection (distributed-storage S5a)', () => {
@@ -176,14 +162,9 @@ describe('query_units over a collection (distributed-storage S5a)', () => {
   it('gives the same logical result for a compact copy', async () => {
     await write(
       'flat/flat_TestLab_NN.md',
-      [
-        ...frontmatter('Flat'),
-        '# NN Book',
-        '',
-        '## NN Book: solo',
-        'status:: published',
-        '',
-      ].join('\n'),
+      [...frontmatter('Flat'), '# NN Book', '', '## NN Book: solo', 'status:: published', ''].join(
+        '\n',
+      ),
     )
     const result = await queryUnits(rootDir, 'collection:Book?status=published')
     const owners = result.uris.map((uri) => uri.split('@')[0])
@@ -219,16 +200,13 @@ describe('list_knowledge exposes collections (distributed-storage S5a)', () => {
     expect(intros).toHaveLength(2)
     expect(intros.map((m) => m.id)).toEqual(['fiction/intro', 'poetry/intro'])
     expect(new Set(intros.map((m) => m.path)).size).toBe(2)
-    expect(
-      books.every((m) => m.storage?.kind === 'instance' && m.storage.concept === 'Book'),
-    ).toBe(true)
+    expect(books.every((m) => m.storage?.kind === 'instance' && m.storage.concept === 'Book')).toBe(
+      true,
+    )
   })
 
   it('lists a misplaced instance with its placement finding', async () => {
-    await write(
-      'shelves/fiction/books/stray/stray_TestLab_NN.md',
-      bookModel('stray', 'published'),
-    )
+    await write('shelves/fiction/books/stray/stray_TestLab_NN.md', bookModel('stray', 'published'))
     const books = await listKnowledge(rootDir, { collection: 'Book' })
     const stray = books.find((m) => m.path.endsWith('stray_TestLab_NN.md'))
     expect(stray).toBeDefined()

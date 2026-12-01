@@ -71,10 +71,7 @@ describe('autocomplete over a concept collection', () => {
 
   it('lists both Books titled Intro, with their addresses, and filters by concept', () => {
     const candidates = UI.referenceCandidates(index(), ['Book'], 'Intro')
-    expect(candidates.map((c: any) => c.address).sort()).toEqual([
-      'fiction/intro',
-      'poetry/intro',
-    ])
+    expect(candidates.map((c: any) => c.address).sort()).toEqual(['fiction/intro', 'poetry/intro'])
     expect(UI.referenceCandidates(index(), ['Shelf'], 'Intro')).toEqual([])
   })
 
@@ -128,8 +125,8 @@ describe('the editor message names the title and the address', () => {
   })
 
   it('accepts an exact address', () => {
-    expect(
-      UI.referenceError('poetry/intro', UI.referenceCandidates(index(), ['Book'], '')),
-    ).toBe('')
+    expect(UI.referenceError('poetry/intro', UI.referenceCandidates(index(), ['Book'], ''))).toBe(
+      '',
+    )
   })
 })

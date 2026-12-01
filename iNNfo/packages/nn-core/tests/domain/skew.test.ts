@@ -82,11 +82,7 @@ describe('versionSkew (version-uniformity-check; design A14, A-16)', () => {
   it('treats different bluepriNNts as different concepts', () => {
     const models = [at(0, 'fiction_V_0-1-0'), at(1, 'poetry_V_0-1-0')]
     expect(versionSkew(models)).toEqual([])
-    const same = [
-      at(0, 'fiction_V_0-1-0'),
-      at(1, 'fiction_V_0-2-0'),
-      at(2, 'poetry_V_0-1-0'),
-    ]
+    const same = [at(0, 'fiction_V_0-1-0'), at(1, 'fiction_V_0-2-0'), at(2, 'poetry_V_0-1-0')]
     const findings = versionSkew(same)
     expect(findings).toHaveLength(1)
     expect(findings[0].meta?.blueprint).toBe('fiction')

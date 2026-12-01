@@ -274,10 +274,7 @@ Same body.`,
           `${status} under skills/ without an owner bump must exit 1`,
         )
         assert.ok(res.stdout.includes('video/spec_NN.md'), 'names the owning package spec')
-        assert.ok(
-          res.stdout.includes('skills/nn-testlab/SKILL.md'),
-          'names the changed skill file',
-        )
+        assert.ok(res.stdout.includes('skills/nn-testlab/SKILL.md'), 'names the changed skill file')
         assert.ok(/blueprint_version/.test(res.stdout), 'carries the bump remediation')
       }
       console.log('✔ skill edit (M/A/D) without an owner blueprint_version bump fails')

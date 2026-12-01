@@ -458,10 +458,7 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
     expect(log.elementOrigin('fiction/intro@intro')?.id).toBe('c-01')
 
     // Both the old and the new address resolve to the full chain.
-    expect(log.history('fiction/intro@intro&title').map((c) => c.id)).toEqual([
-      'c-02',
-      'c-04',
-    ])
+    expect(log.history('fiction/intro@intro&title').map((c) => c.id)).toEqual(['c-02', 'c-04'])
     expect(log.history('poetry/intro@intro&title').map((c) => c.id)).toEqual(['c-02', 'c-04'])
     expect(log.identities('fiction/intro')).toEqual(['poetry/intro'])
   })
@@ -527,9 +524,7 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
         ],
       },
       {
-        changes: [
-          { id: 'c-03', op: 'move_model', target: 'poetry', to: 'fiction' },
-        ],
+        changes: [{ id: 'c-03', op: 'move_model', target: 'poetry', to: 'fiction' }],
       },
     ])
 
@@ -679,9 +674,7 @@ describe('fold: extract_instance rekeys the extracted slug set (distributed-stor
       'poetry/intro@00-opening&voice',
     ])
     // What the source kept is untouched: an extraction is not a model rename.
-    expect([...log.units('PoetryBooks')].map((u) => u.key)).toEqual([
-      'PoetryBooks@nuevo&status',
-    ])
+    expect([...log.units('PoetryBooks')].map((u) => u.key)).toEqual(['PoetryBooks@nuevo&status'])
     expect(log.elementOrigin('poetry/intro@intro')?.id).toBe('c-01')
     expect(log.elementOrigin('PoetryBooks@nuevo')?.id).toBe('c-02')
   })

@@ -133,12 +133,12 @@ describe('2C: History Reverse-Scan & Staleness Check (checkStaleTarget)', () => 
       ],
     )
 
-    expect(
-      (await checkStaleTarget(tmpDir, 'poetry/intro', '00-opening', 'V_0-1-0')).stale,
-    ).toBe(false)
-    expect(
-      (await checkStaleTarget(tmpDir, 'fiction/intro', '00-opening', 'V_0-1-0')).stale,
-    ).toBe(true)
+    expect((await checkStaleTarget(tmpDir, 'poetry/intro', '00-opening', 'V_0-1-0')).stale).toBe(
+      false,
+    )
+    expect((await checkStaleTarget(tmpDir, 'fiction/intro', '00-opening', 'V_0-1-0')).stale).toBe(
+      true,
+    )
   })
 
   it('follows the identity chain: a removal under the old id stales a change on the new id', async () => {
@@ -172,9 +172,9 @@ describe('2C: History Reverse-Scan & Staleness Check (checkStaleTarget)', () => 
       ],
     )
 
-    expect(
-      (await checkStaleTarget(tmpDir, 'poetry/welcome', '00-opening', 'V_0-1-0')).stale,
-    ).toBe(true)
+    expect((await checkStaleTarget(tmpDir, 'poetry/welcome', '00-opening', 'V_0-1-0')).stale).toBe(
+      true,
+    )
   })
 
   it('a pending change authored against a renamed instance names the new id', async () => {
@@ -199,9 +199,9 @@ describe('2C: History Reverse-Scan & Staleness Check (checkStaleTarget)', () => 
     expect(result.code).toBe('STALE_TARGET_MOVED')
     expect(result.message).toContain('poetry/welcome')
     // A different instance with the same slug is never dragged along.
-    expect(
-      (await checkStaleTarget(tmpDir, 'poetry/pitch', '00-opening', 'V_0-1-0')).stale,
-    ).toBe(false)
+    expect((await checkStaleTarget(tmpDir, 'poetry/pitch', '00-opening', 'V_0-1-0')).stale).toBe(
+      false,
+    )
   })
 
   it('sees a deletion whatever the changeset count and filename order', async () => {

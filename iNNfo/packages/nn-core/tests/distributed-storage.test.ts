@@ -12,7 +12,18 @@ const specsRoot = join(import.meta.dirname!, '..', '..', '..', 'specs')
 const read = (relative: string) => readFileSync(join(specsRoot, relative), 'utf-8')
 
 const TESTLAB = readFileSync(
-  join(import.meta.dirname!, '..', '..', '..', '..', 'test', 'fixtures', 'testlab', 'specs', 'TestLab_V_0-1-0_spec_NN.md'),
+  join(
+    import.meta.dirname!,
+    '..',
+    '..',
+    '..',
+    '..',
+    'test',
+    'fixtures',
+    'testlab',
+    'specs',
+    'TestLab_V_0-1-0_spec_NN.md',
+  ),
   'utf-8',
 )
 
@@ -52,12 +63,7 @@ const bookModel = (
   slug: string,
   extra: ReadonlyArray<[string, string]> = [],
   pin?: string,
-) =>
-  model(
-    `shelves/${shelf}/books/${slug}/${slug}_TestLab_NN.md`,
-    [['Book', slug], ...extra],
-    pin,
-  )
+) => model(`shelves/${shelf}/books/${slug}/${slug}_TestLab_NN.md`, [['Book', slug], ...extra], pin)
 
 const codesOf = (...inputs: DomainModelInput[]) =>
   buildDomainIndex(inputs, resolver).diagnostics.map((d) => d.code)
@@ -101,22 +107,16 @@ describe('books follow the declared placement (placement-validation)', () => {
   })
 
   it('reports PLACEMENT_MISMATCH for a book under kNNowledge/', () => {
-    const misplaced = model('kNNowledge/dune_TestLab_NN.md', [
-      ['Book', 'dune'],
-    ])
+    const misplaced = model('kNNowledge/dune_TestLab_NN.md', [['Book', 'dune']])
     const [finding] = buildDomainIndex([misplaced], resolver).diagnostics
     expect(finding.code).toBe('PLACEMENT_MISMATCH')
     expect(finding.severity).toBe('error')
-    expect(finding.message).toContain(
-      'Book instances live at shelves/{slug}/books/dune/',
-    )
+    expect(finding.message).toContain('Book instances live at shelves/{slug}/books/dune/')
   })
 
   it('reports double storage when the same Book is also a registry element', () => {
     const instance = bookModel('fiction', 'dune')
-    const registry = model('kNNowledge/Fiction_TestLab_NN.md', [
-      ['Book', 'dune'],
-    ])
+    const registry = model('kNNowledge/Fiction_TestLab_NN.md', [['Book', 'dune']])
     const [finding] = buildDomainIndex(
       [shelfModel('fiction'), instance, registry],
       resolver,
@@ -149,7 +149,8 @@ describe('Chapters and Passages are elements, not models', () => {
     if (chapter.ok) expect(chapter.element).toEqual({ concept: 'Chapter', slug: '00-opening' })
     const passage = index.resolve('fiction/intro@00-opening-epigraph')
     expect(passage.ok).toBe(true)
-    if (passage.ok) expect(passage.element).toEqual({ concept: 'Passage', slug: '00-opening-epigraph' })
+    if (passage.ok)
+      expect(passage.element).toEqual({ concept: 'Passage', slug: '00-opening-epigraph' })
   })
 
   it('gives each book its own Chapters instead of one shared Chapter model', () => {
@@ -167,10 +168,7 @@ describe('Chapters and Passages are elements, not models', () => {
       ['Book', 'intro'],
       ['Book', 'outro'],
     ])
-    const [finding] = buildDomainIndex(
-      [shelfModel('fiction'), two],
-      resolver,
-    ).diagnostics
+    const [finding] = buildDomainIndex([shelfModel('fiction'), two], resolver).diagnostics
     expect(finding.code).toBe('DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL')
     expect(finding.message).toContain('holds 2 Book elements (intro, outro)')
     expect(finding.meta).toMatchObject({ concept: 'Book', slugs: ['intro', 'outro'] })

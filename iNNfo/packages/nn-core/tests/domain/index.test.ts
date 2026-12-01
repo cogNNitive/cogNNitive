@@ -68,18 +68,14 @@ describe('buildDomainIndex ids (hierarchical-identity; design A5)', () => {
     const after = buildDomainIndex([...domain(), added, sameStem], resolver)
     for (const m of before.models) expect(after.byPath(m.path)?.id).toBe(m.id)
     expect(after.byPath(sameStem.path)?.id).toBe('other/intro')
-    expect(after.byId('poetry/intro')?.path).toBe(
-      'shelves/poetry/books/intro/intro_TestLab_NN.md',
-    )
+    expect(after.byId('poetry/intro')?.path).toBe('shelves/poetry/books/intro/intro_TestLab_NN.md')
   })
 
   it('does not resolve a bare stem or a bare slug', () => {
     const index = buildDomainIndex(domain(), resolver)
     expect(index.byId('intro_TestLab')).toBeUndefined()
     expect(index.byId('intro')).toBeUndefined()
-    expect(index.byPath('shelves/poetry/books/intro/intro_TestLab_NN.md')?.id).toBe(
-      'poetry/intro',
-    )
+    expect(index.byPath('shelves/poetry/books/intro/intro_TestLab_NN.md')?.id).toBe('poetry/intro')
   })
 
   it('keeps a compact id when a same-stem file appears, and reports the duplicate', () => {
@@ -92,9 +88,7 @@ describe('buildDomainIndex ids (hierarchical-identity; design A5)', () => {
 
 describe('buildDomainIndex identity diagnostics', () => {
   it('reports DUPLICATE_MODEL_ID with every path and resolves neither file', () => {
-    const second = model('shelves/poetry/books/intro/intro2_TestLab_NN.md', [
-      ['Book', 'intro'],
-    ])
+    const second = model('shelves/poetry/books/intro/intro2_TestLab_NN.md', [['Book', 'intro']])
     const index = buildDomainIndex(
       [shelfModel('poetry'), bookModel('poetry', 'intro'), second],
       resolver,
@@ -219,15 +213,11 @@ describe('DomainIndex.resolve (design section 6; A-11)', () => {
   })
 
   it('rejects an absolute self-reference as not canonical', () => {
-    expect(
-      index.resolve('fiction/intro@00-opening', 'fiction/intro'),
-    ).toMatchObject({
+    expect(index.resolve('fiction/intro@00-opening', 'fiction/intro')).toMatchObject({
       ok: false,
       problem: { code: 'ADDRESS_NOT_CANONICAL' },
     })
-    expect(index.resolve('poetry/intro@00-opening', 'fiction/intro')).toMatchObject(
-      { ok: true },
-    )
+    expect(index.resolve('poetry/intro@00-opening', 'fiction/intro')).toMatchObject({ ok: true })
   })
 
   it('warns when the target concept or bluepriNNt differs from the expectation', () => {
@@ -247,9 +237,7 @@ describe('DomainIndex.resolve (design section 6; A-11)', () => {
   })
 
   it('does not resolve an id carried by two files', () => {
-    const second = model('shelves/poetry/books/intro/intro2_TestLab_NN.md', [
-      ['Book', 'intro'],
-    ])
+    const second = model('shelves/poetry/books/intro/intro2_TestLab_NN.md', [['Book', 'intro']])
     const dup = buildDomainIndex(
       [shelfModel('poetry'), bookModel('poetry', 'intro'), second],
       resolver,

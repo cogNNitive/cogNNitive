@@ -23,10 +23,7 @@ describe('placementFor (placement-validation: instance naming; design A2, A4)', 
   it('expands {container} to the container instance root, not its whole folder', () => {
     const custom = new Map<string, ConceptStorage>([
       ['Shelf', { mode: 'distributed', placement: 'shelves/{slug}/models/' }],
-      [
-        'Book',
-        { mode: 'distributed', container: 'Shelf', placement: '{container}/books/{slug}/' },
-      ],
+      ['Book', { mode: 'distributed', container: 'Shelf', placement: '{container}/books/{slug}/' }],
     ])
     expect(placementFor(custom, 'Book', 'a/b', 'TestLab')).toEqual({
       folder: 'shelves/a/books/b/',

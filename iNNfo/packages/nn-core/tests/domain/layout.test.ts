@@ -32,9 +32,7 @@ describe('layout diagnostics (placement-validation; design A12)', () => {
   })
 
   it('INSTANCE_NAME_MISMATCH shows the expected file name', () => {
-    const wrong = model('shelves/x/books/dune/intro_TestLab_NN.md', [
-      ['Book', 'dune'],
-    ])
+    const wrong = model('shelves/x/books/dune/intro_TestLab_NN.md', [['Book', 'dune']])
     expect(diagnose(shelfModel('x'), wrong)).toEqual([
       expect.objectContaining({
         code: 'INSTANCE_NAME_MISMATCH',
@@ -96,9 +94,7 @@ describe('layout diagnostics (placement-validation; design A12)', () => {
 
   it('names both locations when a Book is stored as an instance model and in a registry', () => {
     const instance = bookModel('fiction', 'dune')
-    const registry = model('kNNowledge/Fiction_book_NN.md', [
-      ['Book', 'dune'],
-    ])
+    const registry = model('kNNowledge/Fiction_book_NN.md', [['Book', 'dune']])
     const [d] = diagnose(shelfModel('fiction'), instance, registry)
     expect(d.code).toBe('DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL')
     expect(d.paths).toEqual([registry.path, instance.path])
@@ -157,9 +153,7 @@ describe('layout diagnostics (placement-validation; design A12)', () => {
 
 describe('fileLocalDiagnostics (single-file validation; A-10)', () => {
   it('reports placement for one file without the domaiNN', () => {
-    const misplaced = model('kNNowledge/dune_TestLab_NN.md', [
-      ['Book', 'dune'],
-    ])
+    const misplaced = model('kNNowledge/dune_TestLab_NN.md', [['Book', 'dune']])
     expect(fileLocalDiagnostics(misplaced, TESTLAB_STORAGE).map((d) => d.code)).toEqual([
       'PLACEMENT_MISMATCH',
     ])
@@ -186,7 +180,10 @@ describe('fileLocalDiagnostics (single-file validation; A-10)', () => {
   it('stays silent on a conforming file and leaves cross-file findings to the index', () => {
     expect(fileLocalDiagnostics(bookModel('no-such-shelf', 'intro'), TESTLAB_STORAGE)).toEqual([])
     expect(
-      fileLocalDiagnostics(model('kNNowledge/x_TestLab_NN.md', [['Chapter', 'a']]), TESTLAB_STORAGE),
+      fileLocalDiagnostics(
+        model('kNNowledge/x_TestLab_NN.md', [['Chapter', 'a']]),
+        TESTLAB_STORAGE,
+      ),
     ).toEqual([])
   })
 })

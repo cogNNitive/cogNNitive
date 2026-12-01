@@ -249,9 +249,7 @@ describe('citations on the unified address grammar', () => {
   })
 
   it('parses a mixed sources:: list into a header unit and an element address', () => {
-    const items = splitSourceFieldValue(
-      '[sources/import/a.md@## Intro, fiction/intro@00-opening]',
-    )
+    const items = splitSourceFieldValue('[sources/import/a.md@## Intro, fiction/intro@00-opening]')
     const parsed = items.map((item) => parseCitation(item))
     expect(parsed[0]?.unit?.kind).toBe('header')
     expect(parsed[1]?.unit?.kind).toBe('element')

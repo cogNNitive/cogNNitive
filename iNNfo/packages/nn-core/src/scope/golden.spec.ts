@@ -29,22 +29,8 @@ const FLOOR = {
 }
 
 const VOLUMES = {
-  poetry: join(
-    GOLD,
-    'shelves',
-    'poetry',
-    'books',
-    'dune',
-    'dune_TestLab_NN.md',
-  ),
-  'fiction': join(
-    GOLD,
-    'shelves',
-    'fiction',
-    'books',
-    'emma',
-    'emma_TestLab_NN.md',
-  ),
+  poetry: join(GOLD, 'shelves', 'poetry', 'books', 'dune', 'dune_TestLab_NN.md'),
+  fiction: join(GOLD, 'shelves', 'fiction', 'books', 'emma', 'emma_TestLab_NN.md'),
 }
 
 function load(path: string) {
@@ -177,8 +163,7 @@ describe('element scopes: chapters and books resolve per element, with explain',
   it('the narrator_id of a ## NN Book block of an volume resolves from that element', () => {
     // Under the distributed layout the Book IS the volume's instance model: there is
     // no registry copy of it in the shelf folder (that shape is double storage, S7a).
-    const villaDoc =
-      'shelves/fiction/books/emma/emma_TestLab_NN.md'
+    const villaDoc = 'shelves/fiction/books/emma/emma_TestLab_NN.md'
     const r = loadElementChain(
       VOLUMES['fiction'],
       { concept: 'Book', slug: 'emma' },

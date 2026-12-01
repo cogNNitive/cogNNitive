@@ -166,7 +166,9 @@ describe('resolved targets are canonical unified addresses', () => {
         unit: { kind: 'body', slug: '00-opening' },
       }),
     )
-    expect(resolvedTarget.element(model, '00-opening')).toBe(unitAddress.element(model, '00-opening'))
+    expect(resolvedTarget.element(model, '00-opening')).toBe(
+      unitAddress.element(model, '00-opening'),
+    )
     expect(resolvedTarget.concept('strategy', 'Goal', 'owner')).toBe(
       formatAddress({
         kind: 'unit',
@@ -194,9 +196,7 @@ describe('resolved targets are canonical unified addresses', () => {
 
 describe('unitAddress builders take hierarchical ids', () => {
   it('accepts every segment of a hierarchical id and rejects an invalid one', () => {
-    expect(unitAddress.element('fiction/intro', '00-opening')).toBe(
-      'fiction/intro@00-opening',
-    )
+    expect(unitAddress.element('fiction/intro', '00-opening')).toBe('fiction/intro@00-opening')
     expect(unitAddress.document('a/b/c')).toBe('a/b/c')
     expect(() => unitAddress.element('a b', 's')).toThrow(TypeError)
     expect(() => unitAddress.document('x.md')).toThrow(TypeError)

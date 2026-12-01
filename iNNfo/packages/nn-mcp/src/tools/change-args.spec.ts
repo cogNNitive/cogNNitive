@@ -93,10 +93,12 @@ describe('mutationArgsForChange on the lineage operations', () => {
     expect(
       args({ op: 'rename_field', target: 'shelves', from: 'synopsis', to: 'overview' }),
     ).toEqual({ from: 'synopsis', to: 'overview', conceptName: undefined })
-    expect(args({ op: 'set_field_default', target: 'shelves', name: 'spoiler', to: 'no' })).toEqual({
-      fieldName: 'spoiler',
-      to: 'no',
-      conceptName: undefined,
-    })
+    expect(args({ op: 'set_field_default', target: 'shelves', name: 'spoiler', to: 'no' })).toEqual(
+      {
+        fieldName: 'spoiler',
+        to: 'no',
+        conceptName: undefined,
+      },
+    )
   })
 })

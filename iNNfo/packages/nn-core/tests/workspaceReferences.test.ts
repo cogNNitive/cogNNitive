@@ -183,8 +183,7 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
 
   it('a stale address names the recorded successor of a moved instance (A-11)', () => {
     const { result, index } = twoModels('poetry/intro@00-opening')
-    const successor = (id: string) =>
-      id === 'poetry/intro' ? 'fiction/intro' : undefined
+    const successor = (id: string) => (id === 'poetry/intro' ? 'fiction/intro' : undefined)
 
     const [d] = validateWorkspaceReferences(result, index, undefined, successor)
     expect(d.code).toBe('REF_MODEL_NOT_FOUND')
