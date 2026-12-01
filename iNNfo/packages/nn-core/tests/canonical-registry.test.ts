@@ -270,6 +270,21 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     )
   })
 
+  // 22 shipped bluepriNNts pin iNNfo_V_0-6-0 as their Level-1 parent. Offline, a name
+  // the registry did not carry stem-matched another iNNfo version, so the schema was
+  // composed against the wrong meta-bluepriNNt.
+  it('carries iNNfo_V_0-6-0 exactly, by name and by its canonical url', () => {
+    const disk = readFileSync(join(specsRoot, 'iNNfo_V_0-6-0_NN.md'), 'utf-8')
+    for (const id of [
+      'iNNfo_V_0-6-0',
+      'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md',
+    ]) {
+      const hit = findCanonicalBlueprint(id)
+      expect(hit?.version).toBe('V_0-6-0')
+      expect(hit?.specContent).toBe(disk)
+    }
+  })
+
   describe('iNNfo V_0-7-0 (distributed storage)', () => {
     const l1 = (v: string) => readFileSync(join(specsRoot, `iNNfo_V_${v}_NN.md`), 'utf-8')
     const v07 = () => l1('0-7-0')
