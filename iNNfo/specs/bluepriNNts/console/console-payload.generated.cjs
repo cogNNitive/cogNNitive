@@ -11965,7 +11965,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
     const bpVersion = blueprintVersionFromFrontmatter(content);
     return {
       name: base,
-      version: targetVersion || bpVersion || fmVersion || "V_0-1-0",
+      version: bpVersion || fmVersion || targetVersion || "V_0-1-0",
       packagePath: wsPackageBaseDir,
       specFilePath: unversionedSpecFile,
       isPackageDir: true,
