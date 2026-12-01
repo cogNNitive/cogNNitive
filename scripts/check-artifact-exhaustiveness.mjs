@@ -19,7 +19,8 @@
  *   E1 a generator on disk is not declared in scripts/lib/artifact-lanes.js;
  *   E2 a declared generator's script does not exist (the declaration rotted);
  *   E3 a declared output is classified neither lane-owned nor must-commit;
- *   E4 a must-commit entry matches no tracked file (the entry rotted).
+ *   E4 a must-commit entry matches no tracked file (the entry rotted);
+ *   E5 a declared generator writes a path its own `outputs` does not list.
  *
  * It is deliberately static and offline: ~30 files read, no builds, no generators run, so
  * it belongs in the fast tier. What it cannot see is a declared generator that grew a new
@@ -109,6 +110,49 @@ export function listTrackedFiles(repoRoot) {
 }
 
 /**
+ * The paths a generator script writes, read statically out of its own source.
+ *
+ * E5's whole reason for existing: `outputs` is a hand-maintained list beside a script that
+ * decides at runtime what it writes, so the list can silently fall behind. On 2026-11-30 it
+ * already had: `scripts/build-preflight-primitives.mjs` wrote six bundles and `outputs`
+ * named three, and because `SHARED_ARTIFACTS` has a catch-all `.generated.*` shape, E3
+ * passed all six anyway. A stale `blueprint-channels.generated.cjs` mirror was then only
+ * found by a red `main` (#1141).
+ *
+ * The reading is deliberately narrow and literal: it collects the string literals inside
+ * every `out: path.join(...)` call, which is the shape every generator in this repository
+ * uses for a destination. A script with no such call, or any literal it cannot resolve to a
+ * repository-relative path, returns null and E5 stays silent rather than guessing.
+ *
+ * @param {string} repoRoot
+ * @param {string} script repository-relative path.
+ * @returns {string[] | null} repository-relative POSIX paths, or null when unreadable.
+ */
+export function writtenPathsOf(repoRoot, script) {
+  let source
+  try {
+    source = fs.readFileSync(path.join(repoRoot, script), 'utf-8')
+  } catch {
+    return null
+  }
+  const found = new Set()
+  const call = /\bout:\s*path\.join\(([\s\S]*?)\),\s*\n/g
+  let match
+  while ((match = call.exec(source)) !== null) {
+    const literals = [...match[1].matchAll(/'([^']*)'/g)].map((literal) => literal[1])
+    if (literals.length === 0) continue
+    // `path.join(REPO_ROOT, 'skills', 'nn-preflight', ..., 'x.generated.cjs')`: REPO_ROOT is
+    // an identifier, not a literal, so the literals alone are the repository-relative tail.
+    const relative = literals
+      .map((literal) => literal.replace(/\\/g, '/'))
+      .filter((literal) => literal.length > 0)
+      .join('/')
+    if (relative.startsWith('/') || /^[A-Za-z]:/.test(relative)) continue
+    found.add(relative)
+  }
+  return found.size === 0 ? null : [...found].sort()
+}
+/**
  * Turns a declared output glob into something a human can act on: a real tracked path
  * when one exists, the glob itself otherwise.
  *
@@ -134,6 +178,7 @@ function concretePath(glob, tracked) {
  *   tracked?: string[] | null,
  *   mustCommit?: Array<{ glob: string, reason: string }>,
  *   scriptExists?: (script: string) => boolean,
+ *   writtenPaths?: (script: string) => string[] | null,
  * }} options - every input is injectable so the tests can build a synthetic generator
  *   without touching a real one.
  * @returns {{ ok: boolean, errors: string[], checked: { generators: number, outputs: number, mustCommit: number } }}
@@ -147,6 +192,7 @@ export function checkArtifactExhaustiveness(options) {
     tracked = listTrackedFiles(repoRoot),
     mustCommit = MUST_COMMIT_ARTIFACTS,
     scriptExists = (script) => fs.existsSync(path.join(repoRoot, script)),
+    writtenPaths = (script) => writtenPathsOf(repoRoot, script),
   } = options
 
   const errors = []
@@ -198,6 +244,21 @@ export function checkArtifactExhaustiveness(options) {
     )
   }
 
+  for (const generator of generators) {
+    if (!scriptExists(generator.script)) continue
+    const written = writtenPaths(generator.script)
+    if (written === null) continue
+    const declared = generator.outputs || []
+    const declaredTests = declared.map((glob) => globToRegExp(glob))
+    for (const actual of written) {
+      if (declaredTests.some((test) => test.test(actual))) continue
+      errors.push(
+        `generator '${generator.id}' (${generator.script}) writes ${actual}, which its entry in ` +
+          'scripts/lib/artifact-lanes.js does not list: a path nobody declared is a path nobody ' +
+          'classifies (that is how #1141 shipped a stale vendored mirror). Add it to `outputs`',
+      )
+    }
+  }
   return {
     ok: errors.length === 0,
     errors,
