@@ -409,6 +409,24 @@ describe('resolveBlueprintPackage — unversioned workspace package (Tier 1)', (
     expect(pkg?.tier).toBe('workspace-package')
   })
 
+  it('resolves a stale versioned pin by bare name and reports the INSTALLED version', async () => {
+    // A kNNowledge model pins `coNNtent_V_0-32-6`; the domain installed coNNtent V_0-35-0
+    // flat under specs/bluepriNNts/coNNtent/. The pin is historical: the installed
+    // package is what the domain runs, so its version is the one reported.
+    const pkgDir = path.join(rootDir, 'specs', 'bluepriNNts', 'coNNtent')
+    fs.mkdirSync(pkgDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(pkgDir, 'spec_NN.md'),
+      '---\nspec_version: "V_0-5-0"\nlevel: 2\nblueprint_name: "coNNtent"\nblueprint_version: "V_0-35-0"\n---\n',
+    )
+
+    const pkg = await resolveBlueprintPackage(rootDir, 'coNNtent_V_0-32-6', undefined, options())
+
+    expect(pkg?.tier).toBe('workspace-package')
+    expect(pkg?.specFilePath).toBe(path.join(pkgDir, 'spec_NN.md'))
+    expect(pkg?.version).toBe('0.35.0')
+  })
+
   it('prefers the unversioned package over the global cache', async () => {
     const pkgDir = path.join(rootDir, 'specs', 'bluepriNNts', 'business')
     fs.mkdirSync(pkgDir, { recursive: true })

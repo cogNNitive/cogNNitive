@@ -479,9 +479,12 @@ export async function resolveBlueprintPackage(
     const content = await readFile(unversionedSpecFile, 'utf-8').catch(() => '')
     const fmVersion = versionFromFrontmatter(content)
     const bpVersion = blueprintVersionFromFrontmatter(content)
+    // A flat install holds exactly one version: the installed one. A versioned pin
+    // (`coNNtent_V_0-32-6`) is historical and resolves by bare name, so the version
+    // reported is the package's own, never the pin's.
     return {
       name: base,
-      version: targetVersion || bpVersion || fmVersion || 'V_0-1-0',
+      version: bpVersion || fmVersion || targetVersion || 'V_0-1-0',
       packagePath: wsPackageBaseDir,
       specFilePath: unversionedSpecFile,
       isPackageDir: true,
