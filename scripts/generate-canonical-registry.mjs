@@ -18,6 +18,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { artifactStaleLine } from './lib/artifact-staleness.js'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..')
@@ -128,6 +129,7 @@ function main() {
     console.error(
       `generate-canonical-registry: DRIFT — ${changed.join(', ')}. Re-run without --check.`,
     )
+    console.error(artifactStaleLine(path.relative(REPO_ROOT, REGISTRY).split(path.sep).join('/')))
     process.exit(1)
   }
 
