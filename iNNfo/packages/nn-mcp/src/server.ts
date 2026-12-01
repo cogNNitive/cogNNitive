@@ -18,8 +18,9 @@
  * changes require a new major (see packages/nn-core/src/envelope.ts).
  */
 
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL, fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
+import { openSync, readSync, closeSync } from 'node:fs'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js'
@@ -1073,14 +1074,24 @@ export function assertDomainRootForWrite(tool: string, root: string): void {
   if (!isDomainRoot(root)) throw new NoDomainRootError(root, tool)
 }
 
+/**
+ * Distinguishes "no notice injected" from an injected `null`, which means
+ * "this call carries nothing to say".
+ */
+const NO_NOTICE_INJECTED = Symbol('no-notice-injected')
+
 export async function dispatchTool(
   name: string,
   args: Record<string, unknown>,
+  staleNotice: string | null | typeof NO_NOTICE_INJECTED = NO_NOTICE_INJECTED,
 ): Promise<CallToolResult> {
   try {
     const handler = handlersByName.get(name)
     if (!handler) return errorResult(`Unknown tool: ${name}`)
-    return await handler(args)
+    const result = await handler(args)
+    // Taken only once a call has produced a result: a hint nobody shows is a hint lost.
+    const notice = staleNotice === NO_NOTICE_INJECTED ? takeStaleBuildNotice() : staleNotice
+    return withStaleNotice(result, notice)
   } catch (err) {
     if (err instanceof NoDomainRootError) {
       return errorResult(JSON.stringify(err.payload, null, 2))
@@ -1614,6 +1625,79 @@ function verdictRefusedResult(detail: string): CallToolResult {
       message: `${GATE_VERDICT_REFUSED}: a review_gate is a human verdict written by the console. ${detail}`,
     }),
   )
+}
+
+/* ── Stale build notice ──────────────────────────────────────── */
+
+/**
+ * A package update replaces the bundle on disk while the process that is
+ * serving it keeps the bytes it booted from. Every symptom of that mismatch
+ * reads as a product bug ("the fix is not there", "the tool is missing"), so
+ * the first successful call compares the version baked into this process with
+ * the version baked into the file it was loaded from, and says so once.
+ *
+ * The file is the only usable source: the flat install
+ * (`~/.agents/mcp/`) has no sibling `package.json` that tracks the bundle —
+ * the one it ships declares `0.0.0` — so reading it would report every
+ * install as stale.
+ */
+
+/** Running build version, injected by tsup `define`; absent when imported from source. */
+const RUNNING_VERSION: string | null =
+  typeof __INNFO_MCP_VERSION__ !== 'undefined' ? __INNFO_MCP_VERSION__ : null
+
+/** The `Version:` line of the bundle's legal-comment banner. */
+const BANNER_VERSION = /^\s*\*\s*Version:\s*(\S+)\s*$/m
+
+/** Whether the stale-build check has already run in this process. */
+let staleNoticePending = true
+
+/** The version named by a bundle's banner, or `null` for a file that carries none. */
+export function bannerVersionOf(source: string): string | null {
+  const match = BANNER_VERSION.exec(source)
+  return match ? match[1] : null
+}
+
+/** The one-line restart hint, or `null` when the served file matches this process. */
+export function staleBuildNotice(running: string | null, onDisk: string | null): string | null {
+  if (!running || !onDisk || running === onDisk) return null
+  return (
+    `nn-mcp ${running} is running but the installed bundle is now ${onDisk}: ` +
+    `restart the MCP process to serve the updated build.`
+  )
+}
+
+/** First 2 KB of the file this process runs from — enough for the banner, never the bundle. */
+function readRunningFileHead(): string | null {
+  try {
+    const fd = openSync(fileURLToPath(import.meta.url), 'r')
+    try {
+      const head = Buffer.alloc(2048)
+      const read = readSync(fd, head, 0, head.length, 0)
+      return head.subarray(0, read).toString('utf8')
+    } finally {
+      closeSync(fd)
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Resolves the notice once per process; later calls return `null`. */
+function takeStaleBuildNotice(): string | null {
+  if (!staleNoticePending) return null
+  staleNoticePending = false
+  const head = readRunningFileHead()
+  return head === null ? null : staleBuildNotice(RUNNING_VERSION, bannerVersionOf(head))
+}
+
+/**
+ * Appends the notice as a second text block: the first block is the machine
+ * envelope consumers parse, so the hint never lands inside the JSON.
+ */
+export function withStaleNotice(result: CallToolResult, notice: string | null): CallToolResult {
+  if (!notice) return result
+  return { ...result, content: [...result.content, { type: 'text', text: notice }] }
 }
 
 /* ── Handlers ────────────────────────────────────────────────── */
