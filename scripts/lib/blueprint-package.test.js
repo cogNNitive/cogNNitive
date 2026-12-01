@@ -118,6 +118,21 @@ describe('renderReadme', () => {
     assert.ok(readme.includes(command), `expected the README to carry:\n${command}\n---\n${readme}`)
     assert.equal(readme.includes('nn-mcp install'), false)
   })
+
+  test('preserves declared mixed-case name in title while using the lowercase slug for the zip filename', () => {
+    const readme = renderReadme(
+      manifest({
+        name: 'coNNtent',
+        version: 'V_0-35-1',
+        public: { tagline: 'Video stories', install: 'Install the archive.' },
+      }),
+    )
+    assert.match(readme, /^# coNNtent V_0-35-1/)
+    assert.ok(
+      readme.includes('install --blueprint-file conntent_V_0-35-1.zip'),
+      `expected lowercase slug zip filename:\n${readme}`,
+    )
+  })
 })
 
 describe('renderPublishedTree', () => {

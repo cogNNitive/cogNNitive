@@ -7403,7 +7403,7 @@ function sha256Hex(bytes) {
 // iNNfo/packages/nn-core/src/validator/packageManifest.ts
 var PACKAGE_VERSION_RE = /^V_\d+-\d+-\d+$/;
 var SHA256_RE = /^[0-9a-f]{64}$/;
-var NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+var NAME_RE = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 var isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var nonEmpty = (v) => typeof v === "string" && v.trim() !== "";
 function isPackagePath(p) {
@@ -7416,7 +7416,8 @@ function validatePackageManifest(input) {
   if (!isObject(input)) return { ok: false, errors: ["manifest must be an object"] };
   const name = input["name"];
   if (!nonEmpty(name)) errors.push("name is required");
-  else if (!NAME_RE.test(name)) errors.push(`name "${name}" must be a lowercase slug`);
+  else if (!NAME_RE.test(name))
+    errors.push(`name "${name}" must contain only letters, digits, and hyphens`);
   for (const key of ["version", "format_version"]) {
     const value = input[key];
     if (!nonEmpty(value)) errors.push(`${key} is required`);

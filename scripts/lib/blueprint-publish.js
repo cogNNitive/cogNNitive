@@ -36,6 +36,7 @@ const {
   archiveNameFor,
   createZip,
   listFiles,
+  packageSlug,
   renderPublishedTree,
   sha256,
   writePackageArtifacts,
@@ -49,15 +50,6 @@ const README = 'README.md'
 const VERSIONS = 'versions.json'
 const THROWAWAY_NAME = 'publish-check'
 const AUTHOR = 'nn-publish'
-
-/** The package name of a bluepriNNt: a lowercase slug, as the package manifest requires. */
-function packageSlug(name) {
-  return String(name)
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
 
 /** `<parent of the domaiNN>/_packages/`: the output folder when `--out` is not given. */
 function defaultOutDir(domain) {
@@ -231,7 +223,7 @@ function checkProblems(report) {
  *
  * @param {{ name: string, domain: string, out?: string, mcpBundle: string, tmpRoot?: string, quiet?: boolean }} options
  * @returns {Promise<
- *   | { ok: true, name: string, version: string, archive: string, digest: string, outDir: string, files: number, throwaway: string, checks: { samples: string[], instances: string[], invalid: number } }
+ *   | { ok: true, name: string, slug: string, version: string, archive: string, digest: string, outDir: string, files: number, throwaway: string, checks: { samples: string[], instances: string[], invalid: number } }
  *   | { ok: false, code: string, detail: string, throwaway: string|null }
  * >}
  */
@@ -248,20 +240,31 @@ async function publishBlueprint(options) {
   if (!existsSync(join(owned, 'spec_NN.md'))) {
     return fail('NOT_FOUND', `${owned} holds no spec_NN.md`)
   }
-  const lock = readProvenance(blueprintsDir, name)
-  if (!lock.ok) return fail('LOCK_UNREADABLE', lock.reason)
-  if (lock.entry) {
-    return fail(
-      'NOT_OWNED',
-      `${name} is installed in ${domain} (it has a .blueprint-lock.json entry), not owned by it. ` +
-        `Publish it from the domaiNN that owns it, or fork it first.`,
-    )
-  }
   let manifest
   try {
     manifest = JSON.parse(readFileSync(join(owned, MANIFEST), 'utf-8'))
   } catch (err) {
     return fail('NO_MANIFEST', `${join(owned, MANIFEST)}: ${err.message}`)
+  }
+  const declaredName =
+    typeof manifest.name === 'string' && manifest.name.trim() !== '' ? manifest.name.trim() : name
+  if (declaredName.toLowerCase() !== name.toLowerCase()) {
+    return fail(
+      'NAME_MISMATCH',
+      `blueprint.json declares ${JSON.stringify(declaredName)} but the folder is ${JSON.stringify(name)}`,
+    )
+  }
+  const lock = readProvenance(blueprintsDir, declaredName)
+  if (!lock.ok) return fail('LOCK_UNREADABLE', lock.reason)
+  const fallbackLock =
+    !lock.entry && name !== declaredName ? readProvenance(blueprintsDir, name) : lock
+  if (!fallbackLock.ok) return fail('LOCK_UNREADABLE', fallbackLock.reason)
+  if (lock.entry || fallbackLock.entry) {
+    return fail(
+      'NOT_OWNED',
+      `${declaredName} is installed in ${domain} (it has a .blueprint-lock.json entry), not owned by it. ` +
+        `Publish it from the domaiNN that owns it, or fork it first.`,
+    )
   }
   const specText = readFileSync(join(owned, 'spec_NN.md'), 'utf-8')
   const specVersion = scalar(frontmatterOf(specText), 'blueprint_version')
@@ -280,12 +283,14 @@ async function publishBlueprint(options) {
   }
   let samples
   try {
-    samples = await samplesOf(call, domain, name)
+    samples = await samplesOf(call, domain, declaredName)
   } catch (err) {
     return fail('NOT_A_DOMAIN', `${domain}: ${err.message}`)
   }
 
-  const slug = packageSlug(name)
+  // The install folder and manifest preserve the declared name (`coNNtent`, `ShelfNN`); the
+  // lowercase slug is used only for the archive filename and published package id.
+  const slug = packageSlug(declaredName)
   const stage = mkdtempSync(join(tmpdir(), 'nn-publish-stage-'))
   let archiveBytes
   try {
@@ -296,7 +301,10 @@ async function publishBlueprint(options) {
     if (samples.length > 0) mkdirSync(join(stage, 'samples'), { recursive: true })
     for (const sample of samples) cpSync(sample, join(stage, 'samples', basename(sample)))
     const { origin: _origin, contents: _contents, ...rest } = manifest
-    writeFileSync(join(stage, MANIFEST), `${JSON.stringify({ ...rest, name: slug }, null, 2)}\n`)
+    writeFileSync(
+      join(stage, MANIFEST),
+      `${JSON.stringify({ ...rest, name: declaredName }, null, 2)}\n`,
+    )
     await writePackageArtifacts(stage)
     const files = await listFiles(stage)
     archiveBytes = createZip(files.map((path) => ({ path, data: readFileSync(join(stage, path)) })))
@@ -357,16 +365,16 @@ async function publishBlueprint(options) {
     return fail('INSTANCE_FAILED', err.message, throwaway)
   }
   if (instances.length > 0) {
-    const blueprintUrl = `${BLUEPRINTS_DIR.split(sep).join('/')}/${slug}/spec_NN.md`
+    const blueprintUrl = `${BLUEPRINTS_DIR.split(sep).join('/')}/${declaredName}/spec_NN.md`
     const proposed = await call('propose_changeset', {
       domain: throwaway,
-      title: `publish ${slug}: one instance per distributed concept`,
+      title: `publish ${declaredName}: one instance per distributed concept`,
       author: AUTHOR,
       operations: instances.map((i) => ({
         op: 'add_model',
         target: i.target,
         concept: i.concept,
-        blueprint_name: slug,
+        blueprint_name: declaredName,
         blueprint_url: blueprintUrl,
         name: i.target.split('/').pop(),
       })),
@@ -411,7 +419,8 @@ async function publishBlueprint(options) {
   rmSync(base, { recursive: true, force: true })
   return {
     ok: true,
-    name: slug,
+    name: declaredName,
+    slug,
     version,
     archive: existing,
     digest,
