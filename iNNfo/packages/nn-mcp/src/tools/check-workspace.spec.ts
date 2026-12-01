@@ -395,9 +395,9 @@ describe('checkWorkspace (AD-5)', () => {
       ].join('\n'),
       'utf-8',
     )
-    await mkdir(join(rootDir, 'bluepriNNts'), { recursive: true })
+    await mkdir(join(rootDir, 'specs', 'bluepriNNts'), { recursive: true })
     await writeFile(
-      join(rootDir, 'bluepriNNts', '.blueprint-lock.json'),
+      join(rootDir, 'specs', 'bluepriNNts', '.blueprint-lock.json'),
       JSON.stringify({
         format_version: 1,
         blueprints: {
@@ -436,9 +436,9 @@ describe('checkWorkspace (AD-5)', () => {
         ].join('\n'),
         'utf-8',
       )
-      await mkdir(join(rootDir, 'bluepriNNts'), { recursive: true })
+      await mkdir(join(rootDir, 'specs', 'bluepriNNts'), { recursive: true })
       await writeFile(
-        join(rootDir, 'bluepriNNts', '.blueprint-lock.json'),
+        join(rootDir, 'specs', 'bluepriNNts', '.blueprint-lock.json'),
         JSON.stringify({
           format_version: 1,
           blueprints: {

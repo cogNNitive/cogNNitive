@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     clearMocks: true,
     pool: 'forks',
+    // No test may write the machine's shared resolver/changeset-index cache.
+    setupFiles: ['./tests/setup-isolated-cache.ts'],
     // Files run in parallel. Under that load, tests that dynamically import the whole
     // package entry (tests/writeOnce/plan.test.ts) cross the default 5s timeout.
     testTimeout: 30000,

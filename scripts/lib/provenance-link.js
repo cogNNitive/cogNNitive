@@ -12,7 +12,7 @@
  *
  * Two locks exist and both are consulted:
  *
- *   - the workspace's own `bluepriNNts/.blueprint-lock.json`, which `install` writes;
+ *   - the workspace's own `specs/bluepriNNts/.blueprint-lock.json`, which `install` writes;
  *   - the machine-wide `~/.agents/bluepriNNts/.blueprint-lock.json`, which the distributed
  *     skills-manager writes.
  *
@@ -47,7 +47,7 @@ function lockCandidates(options = {}) {
   const candidates = []
   const workspaceRoot = options.workspaceDir ? path.resolve(options.workspaceDir) : null
   if (workspaceRoot) {
-    candidates.push({ dir: path.join(workspaceRoot, 'bluepriNNts'), label: 'workspace' })
+    candidates.push({ dir: path.join(workspaceRoot, 'specs', 'bluepriNNts'), label: 'workspace' })
   }
   const machineDir = options.blueprintsDir
     ? path.resolve(options.blueprintsDir)
