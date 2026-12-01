@@ -29,7 +29,7 @@ import { validateWritePolicy } from './writePolicy.js'
  * "AST-identical" is decided by `canonicalizeDefinition` (property order,
  * surrounding whitespace and the order of set-like arrays such as `applies_to`
  * / `options` / `target_concepts` do not count). `includes` is orthogonal to
- * the vertical `parent_spec` chain and to the inert `specializes` field.
+ * the vertical `parent_spec` chain.
  */
 
 /** Resolve the raw content of an included template by name (and optionally

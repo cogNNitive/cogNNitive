@@ -243,7 +243,7 @@ Design from scratch, in this order, consulting `nn-mcp_get_spec` for the exact g
 1. **Concepts**: which Concepts the app will have (the root categories of the model) — apply the **Entity-vs-Field Heuristic** (below) before turning a 1:1 relation into a Concept.
 2. **Fields per Concept**, with their `type::` — apply the **Type Heuristic** (below) before assigning `string` to any field.
 3. **Matrices**: which relationships between Concepts warrant a matrix — apply the **Matrix Heuristic** (below). Each Matrix Definition can declare `values::` (set of allowed cell values), `widget::` (`boolean` | `cycle` | `scale` | `set` | `text`), and `widget_config::` (JSON object: `scale`→`{min,max,step}`, `cycle`→`{order}`, `set`→`{max_selections}`, `text`→`{max_length}`). `widget:: scale` without `min`/`max` in `widget_config` is a validation ERROR.
-4. **`includes` (additive composition, optional)**: if the app should reuse Concepts/Fields/Matrices from other *peer* apps, declare them in frontmatter as `includes:` with entries `{ name, url }`. This is horizontal composition (app ∪ app), additive: NOTHING is overridden or deleted, and a name collision between two sources is an ERROR. This is a different axis from `parent_spec` (vertical chain to L1) and `specializes` (inert). See §9.
+4. **`includes` (additive composition, optional)**: if the app should reuse Concepts/Fields/Matrices from other *peer* apps, declare them in frontmatter as `includes:` with entries `{ name, url }`. This is horizontal composition (app ∪ app), additive: NOTHING is overridden or deleted, and a name collision between two sources is an ERROR. This is a different axis from `parent_spec` (vertical chain to L1). See §9.
 
 ##### Entity-vs-Field Heuristic (Concept vs. Field)
 

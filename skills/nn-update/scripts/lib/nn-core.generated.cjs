@@ -11859,7 +11859,28 @@ function addElement(model, args, schema) {
     }
   }
   const existingElements = model.elements.get(conceptName) ?? [];
-  if (existingElements.some((e) => e.name.toLowerCase() === elementName.toLowerCase())) {
+  const requestedSlug = typeof args.slug === "string" && args.slug.trim() ? args.slug.trim() : void 0;
+  let mergeTarget;
+  if (requestedSlug) {
+    for (const [heldConcept, elements] of model.elements.entries()) {
+      const found = elements.find((el) => el.slug?.toLowerCase() === requestedSlug.toLowerCase());
+      if (!found) continue;
+      if (heldConcept.toLowerCase() !== conceptName.toLowerCase() || args.merge !== true) {
+        return {
+          success: false,
+          errors: [
+            {
+              path: "slug",
+              message: `Slug "${requestedSlug}" already exists in this model \u2014 element slugs must be unique model-wide`
+            }
+          ]
+        };
+      }
+      mergeTarget = found;
+      break;
+    }
+  }
+  if (!mergeTarget && existingElements.some((e) => e.name.toLowerCase() === elementName.toLowerCase())) {
     return {
       success: false,
       errors: [
@@ -11869,24 +11890,6 @@ function addElement(model, args, schema) {
         }
       ]
     };
-  }
-  const requestedSlug = typeof args.slug === "string" && args.slug.trim() ? args.slug.trim() : void 0;
-  if (requestedSlug) {
-    for (const [, elements] of model.elements.entries()) {
-      for (const el of elements) {
-        if (el.slug?.toLowerCase() === requestedSlug.toLowerCase()) {
-          return {
-            success: false,
-            errors: [
-              {
-                path: "slug",
-                message: `Slug "${requestedSlug}" already exists in this model \u2014 element slugs must be unique model-wide`
-              }
-            ]
-          };
-        }
-      }
-    }
   }
   if (args.fields !== void 0 && args.fields !== null) {
     return {
@@ -11923,13 +11926,29 @@ function addElement(model, args, schema) {
     "recovered_after",
     "timestamp",
     "scope",
-    "change"
+    "change",
+    // The batch slug resolver's instruction to fill an existing element addressed
+    // by the change's explicit slug, never a field of that element.
+    "merge"
   ]);
   const fields = {};
   for (const [k, v] of Object.entries(args)) {
     if (!reservedArgsKeys.has(k) && v !== void 0) {
       fields[k] = v;
     }
+  }
+  if (mergeTarget) {
+    for (const entry of addElementFieldsEntries({ op: "add_element", to: initialTo })) {
+      const written = writeFieldValue(mergeTarget, conceptName, entry.field, entry.to, schema);
+      if (!written.success) return written;
+    }
+    for (const [name, value] of Object.entries(fields)) {
+      const written = writeFieldValue(mergeTarget, conceptName, name, value, schema);
+      if (!written.success) return written;
+    }
+    mergeTarget.name = elementName;
+    if (typeof args.description === "string") mergeTarget.description = args.description;
+    return { success: true };
   }
   let elementSlug;
   if (requestedSlug) {
