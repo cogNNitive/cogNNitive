@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { buildRepinChanges, repin, REPIN_FAMILY } from '../scripts/lib/repin.mjs';
 import { assertProducible, readEpisode } from '../scripts/lib/episode.mjs';
@@ -23,6 +24,14 @@ import { parseFlags } from '../scripts/produce.mjs';
 const SPEC_URL =
   'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md';
 const INSTALLED = installedBlueprintVersion();
+/** The package's own spec, written into the fixture so resolution never needs the network. */
+const PACKAGE_SPEC = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '..',
+  'spec_NN.md',
+);
 
 function domain() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-repin-'));
@@ -31,6 +40,12 @@ function domain() {
     '---\nlevel: 3\ntitle: "D"\nworkspace_id: "repin-test"\n---\n\n# NN DomaiNN\n',
     'utf8',
   );
+  // A hydrated domain carries the package under specs/; the apply resolves the parent
+  // blueprint from there, so the offline verification run never reaches the network.
+  const pkgDir = path.join(root, 'specs', 'bluepriNNts', 'coNNtent');
+  fs.mkdirSync(path.join(pkgDir, INSTALLED), { recursive: true });
+  fs.copyFileSync(PACKAGE_SPEC, path.join(pkgDir, 'spec_NN.md'));
+  fs.copyFileSync(PACKAGE_SPEC, path.join(pkgDir, INSTALLED, 'spec_NN.md'));
   const series = path.join(root, 'series', 's');
   const episode = path.join(series, 'episodes', 'e');
   fs.mkdirSync(episode, { recursive: true });
@@ -145,7 +160,7 @@ test('without --dry-run it writes a proposal the engine applies, and the frontma
     assert.equal(fs.readFileSync(ws.script, 'utf8'), before, 'writing the proposal does not touch the model');
 
     const result = await executeChangesetApply(ws.root, out.file);
-    assert.equal(result.status, 'applied');
+    assert.equal(result.status, 'applied', JSON.stringify(result.errors || []));
     const after = fs.readFileSync(ws.script, 'utf8');
     assert.match(after, /^  name: "coNNtent"$/m);
     assert.match(after, new RegExp(`^blueprint_version: "${INSTALLED}"$`, 'm'));
