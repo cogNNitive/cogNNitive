@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -190,6 +190,7 @@ test('start reuses matching node_modules by sharing each dependency without npm 
     writeFileSync(join(repo, '.gitignore'), 'node_modules\n')
     mkdirSync(join(repo, 'node_modules'), { recursive: true })
     writeFileSync(join(repo, 'node_modules', 'marker.txt'), 'primary')
+    writeFileSync(join(repo, 'node_modules', '.package-lock.json'), '{}')
     git(['add', '-A'], repo)
     git(['commit', '-m', 'deps'], repo)
 
@@ -647,7 +648,10 @@ test('--help prints usage and mutates nothing', () => {
     for (const args of invocations) {
       const r = run(args)
       assert.equal(r.code, 0, `${args.join(' ')} must exit 0: ${r.out}`)
-      assert.match(r.out, /usage: nn-session\.mjs start\|list\|status\|relink\|stop\|sweep/)
+      assert.match(
+        r.out,
+        /usage: nn-session\.mjs start\|list\|status\|relink\|hydrate\|stop\|sweep/,
+      )
     }
     assert.equal(
       git(['worktree', 'list', '--porcelain'], repo),
@@ -706,6 +710,159 @@ test('sweep cleans merged t3/* worktrees and skips dirty siblings without aborti
     )
     assert.match(sw.out, /skipped session\/dirty-task/)
   } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+// ── hydrate: prepare ONLY the current checkout (dev-process-friction D4). A T3 "New worktree"
+//    has no node_modules at all, and `relink` skips such a checkout, so it did nothing there.
+
+/** A primary with a complete install (npm writes `.package-lock.json` last) and one workspace. */
+function makeHydratableRepo(base, { installed = true } = {}) {
+  const repo = makeRepo(base)
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'r', version: '1.0.0' }))
+  writeFileSync(
+    join(repo, 'package-lock.json'),
+    JSON.stringify({ name: 'r', version: '1.0.0', lockfileVersion: 3 }),
+  )
+  writeFileSync(join(repo, '.gitignore'), 'node_modules\n')
+  mkdirSync(join(repo, 'iNNfo', 'packages', 'nn-core'), { recursive: true })
+  writeFileSync(join(repo, 'iNNfo', 'packages', 'nn-core', 'package.json'), '{"name":"c"}')
+  git(['add', '-A'], repo)
+  git(['commit', '-m', 'deps'], repo)
+  mkdirSync(join(repo, 'node_modules', '@cognnitive'), { recursive: true })
+  if (installed) {
+    writeFileSync(join(repo, 'node_modules', 'marker.txt'), 'primary')
+    writeFileSync(join(repo, 'node_modules', '.package-lock.json'), '{}')
+  }
+  return repo
+}
+
+/** A fresh worktree the way T3 creates one: `git worktree add`, nothing installed. */
+function freshWorktree(repo, name) {
+  const wt = join(dirname(repo), name)
+  git(['worktree', 'add', '-q', '-b', `t3/${name}`, wt, 'main'], repo)
+  return wt
+}
+
+function hydrateIn(cwd, args = [], env) {
+  const r = spawnSync(process.execPath, [SCRIPT, 'hydrate', ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: mergeEnv({ NN_SESSION_TEST_NPM_STUB: '1', ...env }),
+  })
+  return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}` }
+}
+
+test('hydrate prepares the current worktree only: shared deps, its own @cognnitive scope', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  const repo = makeHydratableRepo(base)
+  const wt = freshWorktree(repo, 'h1')
+  const neighbour = freshWorktree(repo, 'h1-neighbour')
+  try {
+    const r = hydrateIn(wt)
+    assert.equal(r.code, 0, r.out)
+    assert.ok(!r.out.includes('npm ci'), 'a complete primary install is adopted, not reinstalled')
+    const modules = join(wt, 'node_modules')
+    assert.ok(!lstatSync(modules).isSymbolicLink(), 'node_modules is a real directory')
+    assert.equal(
+      readlinkSync(join(modules, 'marker.txt')),
+      join(repo, 'node_modules', 'marker.txt'),
+    )
+    assert.equal(
+      readlinkSync(join(modules, '@cognnitive', 'nn-core')),
+      join(wt, 'iNNfo', 'packages', 'nn-core'),
+      '@cognnitive/nn-core resolves to THIS worktree',
+    )
+    assert.ok(!existsSync(join(neighbour, 'node_modules')), 'no other checkout is touched')
+    assert.ok(
+      !existsSync(join(repo, 'node_modules', '@cognnitive', 'nn-core')),
+      'the primary is not touched',
+    )
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('hydrate is idempotent: a second run changes nothing and installs nothing', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  const repo = makeHydratableRepo(base)
+  const wt = freshWorktree(repo, 'h2')
+  try {
+    assert.equal(hydrateIn(wt).code, 0)
+    const again = hydrateIn(wt)
+    assert.equal(again.code, 0, again.out)
+    assert.ok(!again.out.includes('npm ci'), again.out)
+    assert.match(again.out, /already hydrated/)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('hydrate installs for real when the primary install is incomplete', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  // A primary whose node_modules holds only the scope (measured 2026-12-01): adopting it
+  // would give the worktree no dependencies at all.
+  const repo = makeHydratableRepo(base, { installed: false })
+  const wt = freshWorktree(repo, 'h3')
+  try {
+    const r = hydrateIn(wt)
+    assert.equal(r.code, 0, r.out)
+    assert.match(r.out, /npm ci/)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('hydrate refuses to run in the primary checkout', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  const repo = makeHydratableRepo(base)
+  try {
+    const r = hydrateIn(repo)
+    assert.equal(r.code, 1)
+    assert.match(r.out, /primary checkout/)
+    assert.ok(!existsSync(join(repo, 'node_modules', '@cognnitive', 'nn-core')))
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('two fresh worktrees hydrate concurrently without touching each other', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  const repo = makeHydratableRepo(base)
+  const a = freshWorktree(repo, 'h4a')
+  const b = freshWorktree(repo, 'h4b')
+  try {
+    const launch = (cwd) =>
+      new Promise((done) => {
+        const child = spawn(process.execPath, [SCRIPT, 'hydrate'], {
+          cwd,
+          env: mergeEnv({ NN_SESSION_TEST_NPM_STUB: '1' }),
+        })
+        child.on('close', (code) => done(code))
+      })
+    const codes = await Promise.all([launch(a), launch(b)])
+    assert.deepEqual(codes, [0, 0])
+    for (const wt of [a, b]) {
+      assert.equal(
+        readlinkSync(join(wt, 'node_modules', '@cognnitive', 'nn-core')),
+        join(wt, 'iNNfo', 'packages', 'nn-core'),
+      )
+    }
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('start adopts only a complete primary install', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  const repo = makeHydratableRepo(base, { installed: false })
+  try {
+    const s = runAll(['start', '--id', 'h5', '--root', repo], { NN_SESSION_TEST_NPM_STUB: '1' })
+    assert.equal(s.code, 0, s.out)
+    assert.match(s.out, /npm ci/, 'an incomplete primary install falls back to npm ci')
+  } finally {
+    run(['stop', '--id', 'h5', '--root', repo, '--force'])
     rmSync(base, { recursive: true, force: true })
   }
 })
