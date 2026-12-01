@@ -24,6 +24,11 @@
  *  - `iNNfo/specs/bluepriNNts/catalog.json` stamps `release_tag` from the `blueprints-v*` git
  *    tags, so the pass leaves it alone in every mode and the gate never judges it (its own
  *    `--check` normalises the tag away; `verify.js` keeps that step).
+ *  - `docs/innfo/blueprints/catalog.json` is the copy `syncCopies` makes of that catalog. The
+ *    pass writes it, so the gate does judge it — but `release_tag` is release state, not
+ *    content, so it is compared with that field normalised away (`withoutReleaseTag`, shared
+ *    with `blueprint-catalog.mjs`, so the two guards cannot disagree). Only a real content
+ *    change moves that mirror's verdict.
  *  - `test/fixtures/testlab/domaiNN_console.html` carries the export wall clock in
  *    `meta.generated`, so the gate compares it with the stamped fields masked
  *    (`withoutStamps`, shared with scripts/lib/console-fixture-freshness.js) and the pass
@@ -41,6 +46,7 @@ const {
   FIXTURE_DOMAIN,
   CONSOLE_FILE,
 } = require('./lib/console-fixture-freshness.js')
+const { withoutReleaseTag } = require('./lib/release-state.js')
 
 const repoRoot = path.join(__dirname, '..')
 
@@ -187,7 +193,8 @@ const PASS_GENERATOR_IDS = [
  * copy of `iNNfo/specs/bluepriNNts/catalog.json`, which the pass leaves alone; the source is
  * not on the surface, so a dirty catalog is never read as this pass's drift.
  */
-const PASS_COPY_PATHS = ['docs/innfo/blueprints/catalog.json', 'docs/update/manifest-next.md']
+const DOCS_CATALOG_MIRROR = 'docs/innfo/blueprints/catalog.json'
+const PASS_COPY_PATHS = [DOCS_CATALOG_MIRROR, 'docs/update/manifest-next.md']
 
 /** The committed console fixture: judged with its wall-clock fields masked. */
 const FIXTURE_PATH = `${FIXTURE_DOMAIN}/${CONSOLE_FILE}`
@@ -258,7 +265,13 @@ if (isCheck) {
     runPass,
     tolerant: process.argv.includes('--tolerant'),
     outputs: outputGlobs,
-    stampMasked: [{ path: FIXTURE_PATH, mask: withoutStamps }],
+    stampMasked: [
+      { path: FIXTURE_PATH, mask: withoutStamps },
+      // `release_tag` is release state, not catalog content. The mirror is a byte copy of a
+      // catalog the PR may have restamped; judging it byte for byte forced a 25-entry restamp
+      // a session never decided. Same normalisation as `blueprint-catalog --check`.
+      { path: DOCS_CATALOG_MIRROR, mask: withoutReleaseTag },
+    ],
   })
   console.log(gate.message)
   if (!gate.ok) process.exit(1)
