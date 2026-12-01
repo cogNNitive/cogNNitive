@@ -114,7 +114,8 @@ function resolveProvenance(input) {
   }
   const channel = input.channels.find((c) => underChannel(origin, c)) ?? null;
   const firstParty = input.channels.some((c) => c.third_party !== true && underChannel(origin, c));
-  const thirdParty = channel ? channel.third_party === true : !firstParty;
+  const offChannel = record?.source === "url" || record?.source === "file";
+  const thirdParty = offChannel || (channel ? channel.third_party === true : !firstParty);
   return { record, channel: channel?.name ?? null, thirdParty, unreadable };
 }
 function provenanceInput(link, published) {

@@ -39,8 +39,13 @@ const VALUE_FLAGS = {
   '--blueprint-url': 'blueprintUrl',
 }
 
-/** Boolean switches, with their accepted aliases. */
-const BOOLEAN_FLAGS = { '--yes': true, '-y': true }
+/** Boolean switches, with their accepted aliases, to the destination key each one sets. */
+const BOOLEAN_FLAGS = {
+  '--yes': 'yes',
+  '-y': 'yes',
+  '--replace': 'replace',
+  '--third-party': 'thirdParty',
+}
 
 /**
  * Returns a fresh args object holding every destination key at its default.
@@ -56,6 +61,9 @@ function createArgs() {
     state: null,
     stateFile: null,
     yes: false,
+    // archive installs: replace a unit from another origin; consent to a third-party channel
+    replace: false,
+    thirdParty: false,
     direction: 'local-to-global',
     agent: 'auto',
     scope: 'global',
@@ -75,14 +83,14 @@ function createArgs() {
 /**
  * Parses CLI command line arguments into structured SkillManagerArgs.
  * @param {string[]} argv
- * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null, blueprintUrl: string | null }}
+ * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, replace: boolean, thirdParty: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null, blueprintUrl: string | null }}
  */
 function parseArgs(argv) {
   const args = createArgs()
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (BOOLEAN_FLAGS[arg]) {
-      args.yes = true
+      args[BOOLEAN_FLAGS[arg]] = true
     } else if (VALUE_FLAGS[arg]) {
       const value = argv[i + 1]
       if (value === undefined || value.startsWith('--')) {

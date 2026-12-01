@@ -2300,12 +2300,8 @@ agent-bootstrap:
     const banner = printed.join('\n')
 
     // Guards the split: a flag missing from the banner is invisible help, and a
-    // destination without a flag is a dead key. Scoped to the destinations this
-    // table covers, because `--blueprint-url` is parseable but was never
-    // documented on main — a pre-existing gap, tracked separately, not fixed by
-    // a behaviour-preserving split.
-    for (const flag of surface.valueFlags) {
-      if (flag === '--blueprint-url') continue
+    // destination without a flag is a dead key.
+    for (const flag of [...surface.valueFlags, ...surface.booleanFlags]) {
       assert.ok(
         banner.includes(flag),
         `every parseable flag must be documented in the usage banner: missing ${flag}`,

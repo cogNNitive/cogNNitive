@@ -27,7 +27,12 @@ export interface ProvenanceRecord {
   installed: string | null
   /** Where the unit was published, verbatim. */
   distribution_url: string | null
-  /** `url` for an install from an archive URL, `file` for a local archive. */
+  /**
+   * `url` for an install from an archive URL, `file` for a local archive, `channel` for a
+   * digest-pinned channel install; absent for the catalog path. A `url`/`file` record is
+   * never first-party. Records written before archive installs recorded their address carry a
+   * source and no `distribution_url`: they have no origin, so they link to nothing.
+   */
   source?: string | null
   /** 40-hex commit, when the install was pinned to one. */
   commit?: string | null
@@ -183,7 +188,10 @@ export function resolveProvenance(input: {
 
   const channel = input.channels.find((c) => underChannel(origin, c)) ?? null
   const firstParty = input.channels.some((c) => c.third_party !== true && underChannel(origin, c))
-  const thirdParty = channel ? channel.third_party === true : !firstParty
+  // A unit installed from an archive URL or a local file was never resolved through a channel,
+  // whatever address it sits at: its record says so, and that wins over a lookalike origin.
+  const offChannel = record?.source === 'url' || record?.source === 'file'
+  const thirdParty = offChannel || (channel ? channel.third_party === true : !firstParty)
 
   return { record, channel: channel?.name ?? null, thirdParty, unreadable }
 }

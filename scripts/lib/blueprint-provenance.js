@@ -35,6 +35,7 @@ const crypto = require('crypto')
 
 const { fetchString, downloadFile } = require('./github-client.js')
 const { saveJsonAtomic } = require('./atomic-fs.js')
+const { MAX_ARCHIVE_BYTES } = require('./zip-read.js')
 
 const LOCK_FILE = '.blueprint-lock.json'
 const LOCK_FORMAT_VERSION = 1
@@ -96,8 +97,8 @@ function writeLock(blueprintsDir, lock) {
  *
  * @param {string} blueprintsDir
  * @param {string} name
- * @param {{ version?: string|null, tag?: string|null, commit?: string|null, distribution_url?: string|null, digests?: Record<string, string>, source?: string|null }} entry
- * @returns {{ version: string|null, tag: string|null, commit: string|null, distribution_url: string|null, digests: Record<string, string>, source?: string|null }}
+ * @param {{ version?: string|null, tag?: string|null, commit?: string|null, distribution_url?: string|null, digests?: Record<string, string>, source?: string|null, archive_digest?: string|null }} entry
+ * @returns {{ version: string|null, tag: string|null, commit: string|null, distribution_url: string|null, digests: Record<string, string>, source?: string|null, archive_digest?: string|null }}
  */
 function recordProvenance(blueprintsDir, name, entry) {
   const lock = readLock(blueprintsDir)
@@ -112,9 +113,12 @@ function recordProvenance(blueprintsDir, name, entry) {
     distribution_url: entry.distribution_url || null,
     digests: entry.digests || {},
   }
-  // Only a package installed from a file carries a source: every other record keeps the
-  // exact shape it had before this field existed.
+  // Only a package installed from an archive (`file`, `url`, `channel`) carries a source:
+  // every other record keeps the exact shape it had before this field existed.
   if (entry.source) record.source = entry.source
+  // The sha256 of the archive an install came from: `status` compares the digest a publisher
+  // lists against it instead of downloading the archive again to prove the same bytes.
+  if (entry.archive_digest) record.archive_digest = String(entry.archive_digest).toLowerCase()
   lock.blueprints[name] = record
   writeLock(blueprintsDir, lock)
   return record
@@ -457,7 +461,7 @@ async function verifyCommit(candidate, deps) {
  *
  * @param {{ distributionUrl: string, name: string, entry: any }} candidate
  * @param {{ fetchString: (url: string) => Promise<string>, downloadFile?: (url: string, dest: string) => Promise<void> }} deps
- * @returns {Promise<{ ok: boolean, reason: string|null }>}
+ * @returns {Promise<{ ok: boolean, reason: string|null, code?: string, archive?: Buffer|null, archiveUrl?: string, download?: string }>}
  */
 async function verifyPublishedEntry(candidate, deps) {
   const entry = candidate.entry || {}
@@ -467,46 +471,78 @@ async function verifyPublishedEntry(candidate, deps) {
   return verifyCommit(candidate, deps)
 }
 
+/** The archive URL a digest entry names, resolved against its package address. */
+function archiveUrlFor(distributionUrl, file) {
+  const base = String(distributionUrl).replace(/\/+$/, '')
+  return new URL(file, base + '/').toString()
+}
+
 /**
  * Proves a digest entry: the archive at `file` must hash to `digest`.
  *
  * Same download-then-hash shape the installer uses, and the same rule: the bytes are checked
- * before anything reads them as a package.
+ * before anything reads them as a package. The verified bytes are returned (`archive`), so an
+ * installer that asked for this proof installs exactly what was proven instead of downloading
+ * the archive a second time. The download is bounded by `MAX_ARCHIVE_BYTES`.
+ *
+ * `deps.knownDigest` is the digest an earlier install already verified (the lock's
+ * `archive_digest`): an entry declaring exactly that digest names bytes that were proven, so it
+ * is accepted without a download, which is what keeps `status` from fetching every archive.
  *
  * @param {{ distributionUrl: string, name: string, entry: any }} candidate
- * @param {{ downloadFile?: (url: string, dest: string) => Promise<void> }} deps
- * @returns {Promise<{ ok: boolean, reason: string|null }>}
+ * @param {{ downloadFile?: (url: string, dest: string, options?: object) => Promise<void>, scratchRoot?: string, knownDigest?: string|null }} deps
+ * @returns {Promise<{ ok: boolean, reason: string|null, code?: string, archive?: Buffer|null, archiveUrl?: string, download?: string }>}
  */
 async function verifyDigestEntry(candidate, deps) {
   const base = String(candidate.distributionUrl).replace(/\/+$/, '')
   let archiveUrl
   try {
-    archiveUrl = new URL(candidate.entry.file, base + '/').toString()
-  } catch (err) {
-    return { ok: false, reason: `${base}: ${err instanceof Error ? err.message : String(err)}` }
-  }
-  if (!deps.downloadFile) {
-    return { ok: false, reason: `${archiveUrl}: cannot verify a digest without a downloader` }
-  }
-
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-digest-'))
-  const dest = path.join(scratch, 'package.zip')
-  try {
-    await deps.downloadFile(archiveUrl, dest)
-    const actual =
-      'sha256:' + crypto.createHash('sha256').update(fs.readFileSync(dest)).digest('hex')
-    if (actual !== String(candidate.entry.digest).toLowerCase()) {
-      return {
-        ok: false,
-        reason: `${archiveUrl}: hashes to ${actual}, but versions.json declares ${candidate.entry.digest}`,
-      }
-    }
-    return { ok: true, reason: null }
+    archiveUrl = archiveUrlFor(base, candidate.entry.file)
   } catch (err) {
     return {
       ok: false,
-      reason: `${archiveUrl}: ${err instanceof Error ? err.message : String(err)}`,
+      code: 'DOWNLOAD_FAILED',
+      reason: `${base}: ${err instanceof Error ? err.message : String(err)}`,
     }
+  }
+  const declared = String(candidate.entry.digest).toLowerCase()
+  if (deps.knownDigest && String(deps.knownDigest).toLowerCase() === declared) {
+    return { ok: true, reason: null, archive: null, archiveUrl }
+  }
+  if (!deps.downloadFile) {
+    return {
+      ok: false,
+      code: 'DOWNLOAD_FAILED',
+      reason: `${archiveUrl}: cannot verify a digest without a downloader`,
+    }
+  }
+
+  const root = deps.scratchRoot || os.tmpdir()
+  fs.mkdirSync(root, { recursive: true })
+  const scratch = fs.mkdtempSync(path.join(root, 'bp-digest-'))
+  const dest = path.join(scratch, 'package.zip')
+  try {
+    try {
+      await deps.downloadFile(archiveUrl, dest, { maxBytes: MAX_ARCHIVE_BYTES })
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'DOWNLOAD_FAILED',
+        reason: `${archiveUrl}: ${err instanceof Error ? err.message : String(err)}`,
+        download: dest,
+      }
+    }
+    const archive = fs.readFileSync(dest)
+    const actual = 'sha256:' + crypto.createHash('sha256').update(archive).digest('hex')
+    if (actual !== declared) {
+      return {
+        ok: false,
+        code: 'DIGEST_MISMATCH',
+        reason: `${archiveUrl}: hashes to ${actual}, but versions.json declares ${candidate.entry.digest}`,
+        download: dest,
+      }
+    }
+    return { ok: true, reason: null, archive, archiveUrl, download: dest }
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true })
   }
@@ -516,15 +552,26 @@ async function verifyDigestEntry(candidate, deps) {
  * Resolves what is published for one unit: the highest version that can be
  * parsed AND whose pin verifies — a commit's tree, or a digest's bytes.
  *
+ * This is the ONE selection rule. `status`, the channel resolver, the consent menu and every
+ * installer read it, so the version a user is shown is the version that gets installed.
+ *
+ * `options.accept` narrows which entries count (a URL install takes digest entries only);
+ * `options.knownDigest` is forwarded to `verifyDigestEntry`. A digest hit carries the bytes it
+ * verified (`archive`, null when accepted through `knownDigest`); `rejected` names every
+ * version that did not verify, highest first, with a code when one applies.
+ *
  * @param {{ distributionUrl: string, name: string }} target
- * @param {{ fetchString: (url: string) => Promise<string> }} deps
- * @returns {Promise<{ ok: boolean, reason: string|null, entry: { version: string, tag: string|null, commit?: string, digest?: string, file?: string }|null }>}
+ * @param {{ fetchString: (url: string) => Promise<string>, downloadFile?: (url: string, dest: string, options?: object) => Promise<void>, scratchRoot?: string }} deps
+ * @param {{ accept?: (entry: any) => boolean, knownDigest?: string|null }} [options]
+ * @returns {Promise<{ ok: boolean, reason: string|null, entry: { version: string, tag: string|null, commit?: string, digest?: string, file?: string }|null, archive?: Buffer|null, archiveUrl?: string|null, download?: string|null, rejected?: Array<{ version: string, code: string|null, reason: string, download?: string }> }>}
  */
-async function resolvePublished(target, deps) {
+async function resolvePublished(target, deps, options = {}) {
   const fetched = await fetchPublishedVersions(target.distributionUrl, deps)
   if (!fetched.ok) return { ok: false, reason: fetched.reason, entry: null }
 
+  const accept = typeof options.accept === 'function' ? options.accept : () => true
   const ordered = fetched.versions
+    .filter((entry) => accept(entry))
     .map((entry) => ({ entry, parts: parseVersion(entry.version) }))
     .filter((item) => item.parts)
     .sort((a, b) => {
@@ -543,20 +590,41 @@ async function resolvePublished(target, deps) {
   }
 
   const rejected = []
+  const verifyDeps = { ...deps, knownDigest: options.knownDigest || null }
   for (const item of ordered) {
     const verified = await verifyPublishedEntry(
       { distributionUrl: target.distributionUrl, name: target.name, entry: item.entry },
-      deps,
+      verifyDeps,
     )
-    if (verified.ok) return { ok: true, reason: null, entry: item.entry }
-    rejected.push(`${item.entry.version}: ${verified.reason}`)
+    if (verified.ok) {
+      return {
+        ok: true,
+        reason: null,
+        entry: item.entry,
+        archive: verified.archive || null,
+        archiveUrl: verified.archiveUrl || null,
+        download: verified.download || null,
+      }
+    }
+    rejected.push({
+      version: item.entry.version,
+      code: verified.code || null,
+      reason: String(verified.reason),
+      download: verified.download,
+    })
   }
   return {
     ok: false,
-    reason: `no published version could be verified — ${rejected.join('; ')}`,
+    reason: `no published version could be verified — ${rejected
+      .map((r) => `${r.version}: ${r.reason}`)
+      .join('; ')}`,
     entry: null,
+    rejected,
   }
 }
+
+/** Sources that have no update channel: a local archive and a third party's URL. */
+const OFF_CHANNEL_SOURCES = new Set(['file', 'url'])
 
 /**
  * The verdict for one installed unit.
@@ -608,11 +676,12 @@ async function blueprintVerdict(target, deps = {}) {
     let publishedVersion = null
     let publishedCommit = entry.commit || null
     let publishedTag = recordedTag
-    if (entry.distribution_url) {
+    if (entry.distribution_url && !OFF_CHANNEL_SOURCES.has(entry.source)) {
       try {
         const resolved = await resolvePublished(
           { distributionUrl: entry.distribution_url, name: target.name },
           resolvedDeps,
+          { knownDigest: entry.archive_digest || null },
         )
         if (resolved.ok && resolved.entry) {
           publishedVersion = resolved.entry.version
@@ -633,6 +702,20 @@ async function blueprintVerdict(target, deps = {}) {
     }
   }
 
+  // A file or URL install has no update channel (S12, S17): its address is recorded so the unit
+  // can be linked to it, never polled. Nothing is fetched for it.
+  if (OFF_CHANNEL_SOURCES.has(entry.source)) {
+    return {
+      status: 'unknown',
+      recorded: true,
+      installed,
+      published: null,
+      commit: entry.commit || null,
+      tag: recordedTag,
+      detail: `installed from ${entry.source === 'url' ? 'a URL' : 'a file'}; there is no update source to check ${target.name} against`,
+    }
+  }
+
   if (!entry.distribution_url) {
     return {
       status: 'unknown',
@@ -648,6 +731,7 @@ async function blueprintVerdict(target, deps = {}) {
   const resolved = await resolvePublished(
     { distributionUrl: entry.distribution_url, name: target.name },
     resolvedDeps,
+    { knownDigest: entry.archive_digest || null },
   )
   if (!resolved.ok) {
     const status =
@@ -740,6 +824,8 @@ module.exports = {
   commitUrlFor,
   fetchPublishedVersions,
   verifyCommit,
+  verifyDigestEntry,
+  archiveUrlFor,
   resolvePublished,
   blueprintVerdict,
 }
