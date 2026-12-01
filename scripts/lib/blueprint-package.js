@@ -217,7 +217,7 @@ async function writePackageArtifacts(dir, opts = {}) {
 
 /* ── sample coverage ────────────────────────────────────────────── */
 
-const MARKER = /^([a-z][a-z0-9_]*)::\s*(.*)$/
+const MARKER = /^([a-z][a-z0-9_-]*)::\s*(.*)$/
 const CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/
 const FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/
 const ELEMENT_HEADING = /^## NN ([^:]+):\s*(.+?)\s*$/
@@ -297,7 +297,18 @@ function parseSpecification(specText) {
   return { concepts, fields }
 }
 
-/** One element per `## NN <Concept>: <Title>` block, shaped as nn-core's `SampleElement`. */
+/**
+ * One element per `## NN <Concept>: <Title>` block, shaped as nn-core's `SampleElement`.
+ * A sample value is a scalar unless it is written as a bracketed list, which is how a field
+ * declared `multiple:: true` carries more than one option. nn-core takes `string | string[]`
+ * and compares option by option, so the list has to come out of the parser as an array: a raw
+ * `[a, b]` string matches no option at all and makes the coverage gate unsatisfiable.
+ */
+function parseSampleValue(raw) {
+  const value = String(raw ?? '').trim()
+  return /^\[.*\]$/.test(value) ? listOf(value) : value
+}
+
 function parseSampleElements(text) {
   const elements = []
   let current = null
@@ -315,7 +326,7 @@ function parseSampleElements(text) {
     }
     if (!current) continue
     const marker = MARKER.exec(line)
-    if (marker) current.fields[marker[1]] = marker[2].trim()
+    if (marker) current.fields[marker[1]] = parseSampleValue(marker[2])
   }
   return elements
 }
