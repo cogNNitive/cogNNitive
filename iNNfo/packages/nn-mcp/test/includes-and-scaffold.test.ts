@@ -172,7 +172,9 @@ describe('MCP — includes composition + init_model scaffolding', () => {
     expect(content).toContain('# NN Item')
     expect(content).toContain('## NN Item: Example Item')
     expect(content).toContain('slug:: example-item')
-    expect(content).toContain('status:: todo')
+    // A select field with options is not seeded with `options[0]`: the scaffold
+    // writes no value it was not given.
+    expect(content).not.toContain('status::')
     expect(content).not.toContain('# NN matrices: item-markers matrix')
     // the freshly scaffolded model passes validation (hygiene + schema)
     const validated = await validateKnowledge(root, 'my_model_demo_tpl')

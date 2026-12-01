@@ -884,7 +884,7 @@ describe('add_model of a distributed concept placed inside another (scope docume
     expect(text).not.toMatch(/^related::/m)
   })
 
-  it('a compact concept is scaffolded exactly as before, with no scope flag', async () => {
+  it('a compact concept keeps its identity-only stub and no scope flag', async () => {
     const res = await applyInstance([
       {
         id: 'c-01',
@@ -901,7 +901,9 @@ describe('add_model of a distributed concept placed inside another (scope docume
     const text = await readFile(join(iKnowledgeDir, 'plain-model_plain_NN.md'), 'utf-8')
     expect(parseKnowledge(text).frontmatter.scope).toBeUndefined()
     expect(text).toContain('## NN Note: Example Note')
-    expect(text).toContain('body:: <string>')
+    // The stub carries its identity, never a type placeholder as a value.
+    expect(text).not.toContain('body:: <string>')
+    expect(text).not.toMatch(/^[a-z_]+:: </m)
   })
 })
 
