@@ -304,11 +304,11 @@ batch:: dev-process-friction-b3
 value:: M
 effort:: S
 risk:: M
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D6
-evidence:: verify-inventory.test.js asserts blueprint.json name, version and format_version equal the folder and spec_NN.md blueprint_version and spec_version; the version is authored twice and #1151 failed CI on that.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b5): scripts/generate-blueprint-manifests.mjs writes each blueprint.json from its folder and spec_NN.md frontmatter and is registered as freshness guard `blueprint-manifests` (regen lane-owned, shared artifact), so `regen.js --check` materializes it in PR CI before verify-inventory runs; it reproduces all 25 committed manifests byte for byte; scripts/generate-blueprint-manifests.test.mjs covers a version bump touching only spec_NN.md. Original evidence: verify-inventory.test.js asserts blueprint.json name, version and format_version equal the folder and spec_NN.md blueprint_version and spec_version; the version is authored twice and #1151 failed CI on that.
 done_when:: A regen generator writes each blueprint.json from its folder and spec_NN.md frontmatter; authors edit only the spec; PR CI materializes it before verify-inventory runs; a test covers a version bump that touches only spec_NN.md.
 batch:: dev-process-friction-b5
 
@@ -316,11 +316,11 @@ batch:: dev-process-friction-b5
 value:: M
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D7
-evidence:: scripts/lib/stale-must-commit.js:53 tells agents "npm run regen && commit the regenerated files", which runs every generator and dirties lane-owned artifacts; the must-commit set lives in scripts/lib/artifact-lanes.js.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b5): `node scripts/regen.js --must-commit` snapshots every declared generator output, runs the normal pass, then restores all non-must-commit bytes and prints only the stale MUST_COMMIT paths; a failing pass restores everything and exits non-zero; `--check --must-commit` is refused. Verified on this checkout: exit 0, `regen: no stale must-commit artifacts`, hand-edited files untouched. Tests in scripts/lib/stale-must-commit.test.js; the stale-must-commit message points at the command. Original evidence: scripts/lib/stale-must-commit.js:53 tells agents "npm run regen && commit the regenerated files", which runs every generator and dirties lane-owned artifacts; the must-commit set lives in scripts/lib/artifact-lanes.js.
 done_when:: node scripts/regen.js --must-commit regenerates only stale must-commit paths and prints them; the stale-must-commit message points to it; tested.
 batch:: dev-process-friction-b5
 
@@ -404,7 +404,7 @@ order:: 60
 lane:: light
 items:: dev-process-friction-d06-blueprint-json-generated, dev-process-friction-d07-regen-must-commit
 risk:: M
-state:: planned
+state:: done
 
 ## NN Batch: dev-process-friction-b6
 order:: 61
