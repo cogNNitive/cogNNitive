@@ -74,7 +74,7 @@ function workspace(doc = episodeDoc()) {
     path.join(BLUEPRINT, 'spec_NN.md'),
     path.join(root, 'specs', 'bluepriNNts', 'coNNtent', BLUEPRINT_VERSION, 'spec_NN.md'),
   );
-  fs.copyFileSync(path.join(BLUEPRINT, 'defaults', 'video-defaults_NN.md'), path.join(root, 'video-defaults_NN.md'));
+  fs.copyFileSync(path.join(BLUEPRINT, 'defaults', 'video-defaults_coNNtent_NN.md'), path.join(root, 'video-defaults_coNNtent_NN.md'));
   fs.mkdirSync(path.join(root, 'changes'), { recursive: true });
   fs.writeFileSync(
     path.join(root, 'specs', 'defiNNe_V_0-1-0_NN.md'),

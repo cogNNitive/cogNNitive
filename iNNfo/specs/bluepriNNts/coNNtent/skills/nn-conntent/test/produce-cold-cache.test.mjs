@@ -136,7 +136,7 @@ function createWorkspace() {
   fs.writeFileSync(
     path.join(root, 'video-defaults_NN.md'),
     fs
-      .readFileSync(path.join(BLUEPRINT, 'defaults', 'video-defaults_NN.md'), 'utf8')
+      .readFileSync(path.join(BLUEPRINT, 'defaults', 'video-defaults_coNNtent_NN.md'), 'utf8')
       .replace(
         /^slug:: defaults$/m,
         ['slug:: defaults', 'image_model:: wavespeed-ai/z-image/turbo', 'avatar_model:: wavespeed-ai/infinitetalk-fast'].join('\n'),

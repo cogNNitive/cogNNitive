@@ -1,16 +1,12 @@
 ---
 level: 3
 parent_spec:
-  name: "coNNtent_V_0-32-6"
+  name: "coNNtent_V_0-35-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md"
 knowledge_version: "V_0-1-0"
-blueprint_version: "V_0-32-6"
+blueprint_version: "V_0-35-1"
 title: "Video Defaults"
 ---
-
-# NN index
-
-* [[Video Defaults]]
 
 # NN Video Defaults
 
@@ -30,13 +26,14 @@ components:: [title=title, lower-third=lower-third, caption=caption, quote=quote
 
 The blueprint-level `Video Defaults`: every cascade parameter's baseline value, shipped in
 the bluepriNNt package. A domain adopts it by copying this document to its root as
-`video-defaults_NN.md` and tuning the copy. It declares no `budget` and no `language`: an
+`video-defaults_coNNtent_NN.md` and tuning the copy. The engine also accepts a legacy
+`video-defaults_NN.md` copy. It declares no `budget` and no `language`: an
 unset budget always asks at the budget gate, and an unset language is a validation error.
 
 It pins no vendor model either: `image_model` (the model of every generated image Layer,
 including the still of an `avatar` Layer) and `avatar_model` (the lip-sync clip of an
 `avatar` Layer) are the domain's plug point. A domain
-declares them in its own `video-defaults_NN.md` copy as `image_model:: <api_id>` and
+declares them in its own `video-defaults_coNNtent_NN.md` copy as `image_model:: <api_id>` and
 `avatar_model:: <api_id>`, each naming a Model of the merged catalog (the shipped reference
 catalog lists the available ones); a Series, Character, Preset, Scene or Layer may override
 them. A generated image or an avatar job whose model resolves nowhere is refused before any

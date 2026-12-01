@@ -68,7 +68,7 @@ test('script_review is retired: absent from registry and from the blueprint', ()
 });
 
 test('the shipped defaults carry review_gates and captions and no package voice', () => {
-  const defaultsPath = path.resolve(bpsRoot, 'defaults/video-defaults_NN.md');
+  const defaultsPath = path.resolve(bpsRoot, 'defaults/video-defaults_coNNtent_NN.md');
   const text = fs.readFileSync(defaultsPath, 'utf8');
   assert.match(text, /review_gates::\s*\[script, preview\]/, 'defaults declare review_gates [script, preview]');
   assert.match(text, /captions::\s*off/, 'defaults declare captions off');

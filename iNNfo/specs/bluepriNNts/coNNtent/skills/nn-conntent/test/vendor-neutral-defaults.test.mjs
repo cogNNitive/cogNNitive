@@ -4,8 +4,8 @@
  * Backlog `video-vector-actor-catalog`: the blueprint is vendor-neutral. Its Video Defaults
  * pin no vendor model for the avatar layer (neither the still image model nor the lip-sync
  * model); the vendor id is the domain's plug point, declared in the domain's own
- * `video-defaults_NN.md`, and an avatar job with no resolved model is refused before any
- * spend with an error that names that plug point.
+ * `video-defaults_coNNtent_NN.md` (or a legacy `video-defaults_NN.md`), and an avatar job
+ * with no resolved model is refused before any spend with an error that names that plug point.
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,7 +16,14 @@ import { fileURLToPath } from 'node:url'
 import { collectAvatarJobs } from '../scripts/lib/avatar-jobs.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const DEFAULTS = path.resolve(HERE, '..', '..', '..', 'defaults', 'video-defaults_NN.md')
+const DEFAULTS = path.resolve(
+  HERE,
+  '..',
+  '..',
+  '..',
+  'defaults',
+  'video-defaults_coNNtent_NN.md',
+)
 const SPEC = path.resolve(HERE, '..', '..', '..', 'spec_NN.md')
 
 test('the blueprint Video Defaults pin no vendor model for the avatar layer', () => {
@@ -71,7 +78,7 @@ test('an avatar job with no resolved model is refused before spend and names the
     assert.equal(jobs[0].model, undefined)
     assert.equal(problems.length, 1)
     assert.match(problems[0], /no avatar_model/)
-    assert.match(problems[0], /video-defaults_NN\.md/)
+    assert.match(problems[0], /video-defaults_coNNtent_NN\.md/)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -105,7 +112,8 @@ test('an image with no image_model at any level is refused before spend, naming 
       await assert.rejects(
         synth.resolveMedia('a lake', {}),
         (err) =>
-          /image_model:: <api_id>/.test(err.message) && /video-defaults_NN\.md/.test(err.message),
+          /image_model:: <api_id>/.test(err.message) &&
+          /video-defaults_coNNtent_NN\.md/.test(err.message),
       )
       assert.equal(calls.length, 0)
       assert.ok(

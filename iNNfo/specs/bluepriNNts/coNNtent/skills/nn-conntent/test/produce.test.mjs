@@ -85,8 +85,8 @@ function workspace(doc = episodeDoc(), { series = true } = {}) {
     path.join(root, 'specs', 'bluepriNNts', 'coNNtent', BLUEPRINT_VERSION, 'spec_NN.md'),
   )
   fs.copyFileSync(
-    path.join(BLUEPRINT, 'defaults', 'video-defaults_NN.md'),
-    path.join(root, 'video-defaults_NN.md'),
+    path.join(BLUEPRINT, 'defaults', 'video-defaults_coNNtent_NN.md'),
+    path.join(root, 'video-defaults_coNNtent_NN.md'),
   )
   fs.mkdirSync(path.join(root, 'changes'), { recursive: true })
   // The distributed blueprint chain resolves down to the level-0 leaf; there is no
@@ -555,7 +555,7 @@ test('daily_budget stops the run when the 24h window would be exceeded', async (
   const ws = workspace(episodeDoc({ status: 'draft', review: 'skip' }))
   try {
     // daily_budget is a domain-level ceiling (design A14).
-    const defaultsPath = path.join(ws.root, 'video-defaults_NN.md')
+    const defaultsPath = path.join(ws.root, 'video-defaults_coNNtent_NN.md')
     fs.appendFileSync(defaultsPath, '\ndaily_budget:: 0.001\n', 'utf8')
 
     // A row already spent inside the window leaves no headroom for this episode.
@@ -589,7 +589,7 @@ test('daily_budget stops the run when the 24h window would be exceeded', async (
 test('daily_budget leaves a run alone when there is headroom', async () => {
   const ws = workspace(episodeDoc({ status: 'draft', review: 'skip' }))
   try {
-    const defaultsPath = path.join(ws.root, 'video-defaults_NN.md')
+    const defaultsPath = path.join(ws.root, 'video-defaults_coNNtent_NN.md')
     fs.appendFileSync(defaultsPath, '\ndaily_budget:: 100\n', 'utf8')
     const result = await produce({
       episodePath: ws.scriptPath,

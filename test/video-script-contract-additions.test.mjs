@@ -33,7 +33,7 @@ const BP = path.join(ROOT, 'iNNfo/specs/bluepriNNts/coNNtent')
 /** Reads a blueprint file with normalized newlines, so `^…$` assertions work on Windows too. */
 const read = (rel) => fs.readFileSync(path.join(BP, rel), 'utf8').replace(/\r\n/g, '\n')
 const SPEC = read('spec_NN.md')
-const DEFAULTS = read('defaults/video-defaults_NN.md')
+const DEFAULTS = read('defaults/video-defaults_coNNtent_NN.md')
 
 function model({ scenes = [], layers = [] } = {}) {
   return {

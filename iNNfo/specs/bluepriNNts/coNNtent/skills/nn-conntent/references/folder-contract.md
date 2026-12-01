@@ -9,7 +9,7 @@ tools that enforce it.
 
 ```
 <domain>/
-  domaiNN_NN.md  video-defaults_NN.md  .gitignore
+  domaiNN_NN.md  video-defaults_coNNtent_NN.md  .gitignore   # a legacy video-defaults_NN.md is still read
   .cognnitive/{cache/video/{tts,images,temp}, video/ledger.jsonl, pending-predictions.jsonl, locks/}
   library/{music,sounds,frames,components,characters,media}/   # domaiNN-wide reusable files
   procedures/                                                  # optional, plus any other domaiNN content

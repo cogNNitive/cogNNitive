@@ -48,10 +48,11 @@ slug:: locate-the-scope-document
 next:: @write-the-value-or-the-preset
 step_type:: task
 executor:: agent
-produces:: the target document and element — domain `video-defaults_NN.md` at the domaiNN root (its `Video Defaults` element), series `series/<series>/<series>_coNNtent_NN.md` (its `Series` element), or video `series/<series>/episodes/<episode>/<episode>_coNNtent_NN.md` (its `Video` element)
+produces:: the target document and element — domain `video-defaults_coNNtent_NN.md` at the domaiNN root (its `Video Defaults` element), series `series/<series>/<series>_coNNtent_NN.md` (its `Series` element), or video `series/<series>/episodes/<episode>/<episode>_coNNtent_NN.md` (its `Video` element)
 scope:: internal
-When the domain `video-defaults_NN.md` is absent, copy the package `defaults/video-defaults_NN.md`
-there unchanged first. Tune the copy, never the package file.
+When the domain `video-defaults_coNNtent_NN.md` (or a legacy `video-defaults_NN.md`) is absent,
+copy the package `defaults/video-defaults_coNNtent_NN.md` there unchanged first. Tune the copy,
+never the package file.
 
 ### NN Work: Write the value or the Preset
 slug:: write-the-value-or-the-preset

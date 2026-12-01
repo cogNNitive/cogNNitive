@@ -6,7 +6,7 @@ parent_spec:
   name: "iNNfo_V_0-7-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"
 blueprint_name: "coNNtent"
-blueprint_version: "V_0-35-0"
+blueprint_version: "V_0-35-1"
 title: "coNNtent App"
 catalog: catalog/model-catalog_coNNtent_NN.md
 procedures:
@@ -711,8 +711,9 @@ first:
 layer > scene > video > kind > series > domain > blueprint
 ```
 
-The fold runs outermost to innermost: blueprint (`defaults/video-defaults_NN.md` in the
-package), domain (`video-defaults_NN.md` at the domaiNN root), series (the Series document),
+The fold runs outermost to innermost: blueprint (`defaults/video-defaults_coNNtent_NN.md` in
+the package), domain (`video-defaults_coNNtent_NN.md` at the domaiNN root; a legacy
+`video-defaults_NN.md` is also accepted), series (the Series document),
 kind (the `Scene Kind` element named by the scene's `kind::`), video, scene. A layer holds
 explicit fields only. There is no `cli` level: no command-line flag supplies a parameter.
 Each of domain, series, kind, video and scene MAY list `presets`, expanded directly before
@@ -800,7 +801,7 @@ resolved value through the Universal Parameter Cascade.
 | `animation` | `asset` |
 
 `avatar_model` is not a Layer requirement, and it has no blueprint default: the package pins
-no vendor model, so a domain plugs one in at its `video-defaults_NN.md` (or a nearer cascade
+no vendor model, so a domain plugs one in at its `video-defaults_coNNtent_NN.md` (or a nearer cascade
 level), and an avatar job with none resolved is refused before any spend. `style` is required on `text`
 and `placement`/`timing` on `media` through their Field Definitions, not through this table.
 
@@ -950,7 +951,7 @@ it (see Layer Inheritance). Presets are also how appearance reaches a `text` or
 `presets:: [Lucas, Studio Warm]`.
 
 Lookup is one order for every reference: the document, then the Series chain from innermost
-to outermost scope document, then the domain `video-defaults_NN.md`; the first match wins,
+to outermost scope document, then the domain `video-defaults_coNNtent_NN.md`; the first match wins,
 and a nearer definition shadows an outer one. Within a level the last Preset of the list
 wins; an element's explicit fields always beat its own Presets.
 
@@ -1063,9 +1064,9 @@ The `Video Defaults` document: the `blueprint` and `domain` levels of the cascad
 ### Description
 
 One `## NN Video Defaults:` element carries every cascade parameter's baseline. The package
-ships one at `defaults/video-defaults_NN.md` (the `blueprint` level). A domain MAY hold one
-at its root as `video-defaults_NN.md` (the `domain` level); when absent the `domain` level is
-skipped. The package instance declares no `budget` and no `language`: an unset budget always
+ships one at `defaults/video-defaults_coNNtent_NN.md` (the `blueprint` level). A domain MAY hold
+one at its root as `video-defaults_coNNtent_NN.md` (the `domain` level); a legacy
+`video-defaults_NN.md` is also read. When neither is present the `domain` level is skipped. The package instance declares no `budget` and no `language`: an unset budget always
 asks at the budget gate and an unset language is a validation error. It pins no vendor
 model id either: `image_model` (the model of every generated image Layer, including the
 still of an `avatar` Layer) and `avatar_model` (the lip-sync clip of an `avatar` Layer) are the
@@ -1083,7 +1084,7 @@ copy MAY define Presets after its `Video Defaults` section.
 
 ### Prompts
 
-- "Copy the package `defaults/video-defaults_NN.md` to the domain root and tune it."
+- "Copy the package `defaults/video-defaults_coNNtent_NN.md` to the domain root and tune it."
 - "Declare `language:: es` and `budget:: 1.5` in the domaiNN copy."
 - "Plug `avatar_model:: <api_id>` and `image_model:: <api_id>` from the merged catalog into the domaiNN copy."
 

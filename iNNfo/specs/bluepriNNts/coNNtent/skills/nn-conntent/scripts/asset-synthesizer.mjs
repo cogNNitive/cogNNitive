@@ -633,7 +633,7 @@ export class AssetSynthesizer {
       // The blueprint pins no vendor model: the domain plugs one in (refused before any spend or plan line).
       throw new Error(
         'No image_model resolved for this prompted layer. The blueprint pins no vendor model: declare `image_model:: <api_id>` ' +
-          '(a merged-catalog image Model) in the domain video-defaults_NN.md, or on the Series, Preset, Video or Scene. Nothing was spent.',
+          '(a merged-catalog image Model) in the domain video-defaults_coNNtent_NN.md, or on the Series, Preset, Video or Scene. Nothing was spent.',
       );
     }
     const cacheKey = billable ? sha256 : sha256 + '-offline';

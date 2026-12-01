@@ -425,7 +425,7 @@ export function collectAvatarJobs({
           'Scene ' +
             sc.id +
             ': no avatar_model resolved for the avatar layer. The blueprint pins no vendor model: declare `avatar_model:: <api_id>` ' +
-            '(a merged-catalog avatar Model) in the domain video-defaults_NN.md, or on the Series, Character, Scene or Layer.',
+            '(a merged-catalog avatar Model) in the domain video-defaults_coNNtent_NN.md, or on the Series, Character, Scene or Layer.',
         )
       }
       const resolution = normalizeAvatarResolution(

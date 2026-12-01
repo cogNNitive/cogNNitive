@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { assertLayout } from './layout.mjs';
+import { blueprintFloor, findDefaultsDocument } from './video-scope.mjs';
 
 /** The six procedure names, exactly as the procedures document declares them. */
 export const PROCEDURE_NAMES = {
@@ -85,11 +86,30 @@ function statusOf(episodeDir) {
 const PRODUCIBLE = new Set(['draft', 'approved', 'produced', 'failed_qa']);
 
 /**
+ * True when a frame exists at the domain or at the blueprint floor. The package
+ * ships `library/frames/neutral/FRAME.md` as the default frame, so a fresh domain
+ * already has one: the Define a Frame procedure has nothing to add unless both
+ * the domain and the floor are empty.
+ * @param {string} root
+ * @param {string|null} [libraryFloor]
+ * @returns {boolean}
+ */
+function hasFrame(root, libraryFloor) {
+  const domainFrames = foldersWith(path.join(root, 'library', 'frames'), /^FRAME\.md$/).length;
+  if (domainFrames > 0) return true;
+  const floor = libraryFloor === undefined ? blueprintFloor() : libraryFloor;
+  return floor ? foldersWith(path.join(floor, 'library', 'frames'), /^FRAME\.md$/).length > 0 : false;
+}
+
+/**
  * @param {string} rootDir
+ * @param {{ libraryFloor?: string|null }} [options] `libraryFloor` overrides the
+ *   blueprint floor for callers that resolve it elsewhere (tests); `null` means
+ *   no floor.
  * @returns {{ procedure: string, reason: string, series?: string, episode?: string,
  *   skippable?: boolean, legacy?: Array<{ code: string, path: string, message: string }> }}
  */
-export function detectState(rootDir) {
+export function detectState(rootDir, options = {}) {
   const root = path.resolve(String(rootDir || '.'));
 
   // 1. Legacy layout: reject, never adapt.
@@ -98,16 +118,20 @@ export function detectState(rootDir) {
     return { procedure: PROCEDURE_NAMES.setupDomain, reason: 'legacy-layout', legacy };
   }
 
-  // 2. No domaiNN, or no defaults: set the domain up.
-  if (!exists(path.join(root, 'domaiNN_NN.md')) || !exists(path.join(root, 'video-defaults_NN.md'))) {
+  // 2. No domaiNN, or no defaults: set the domain up. The two causes are named
+  //    apart: a domaiNN manifest without its Video Defaults is not "no domain".
+  if (!exists(path.join(root, 'domaiNN_NN.md'))) {
     return { procedure: PROCEDURE_NAMES.setupDomain, reason: 'no-domain' };
+  }
+  if (!findDefaultsDocument(root)) {
+    return { procedure: PROCEDURE_NAMES.setupDomain, reason: 'no-defaults' };
   }
 
   const series = seriesList(root);
 
   // 3. No series: frame, then character (both skippable), then the series.
   if (series.length === 0) {
-    if (foldersWith(path.join(root, 'library', 'frames'), /^FRAME\.md$/).length === 0) {
+    if (!hasFrame(root, options.libraryFloor)) {
       return { procedure: PROCEDURE_NAMES.defineFrame, reason: 'no-frame', skippable: true };
     }
     if (foldersWith(path.join(root, 'library', 'characters'), /^CHARACTER\.md$/).length === 0) {

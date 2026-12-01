@@ -27,7 +27,14 @@ function isScopeDoc(file) {
   return Boolean(fm) && /^scope:\s*true\s*$/m.test(fm[1]);
 }
 
-/** The Series document of a series folder (at most one; the first `scope: true` wins). */
+/**
+ * The Series document of a series folder. The `scope: true` marker is the
+ * primary rule. A series authored before `add_model` wrote that marker has none,
+ * so the single `<series>_coNNtent_NN.md` Series instance model is accepted as a
+ * defensive fallback — the same document `series-doc.mjs` already reads, and the
+ * one whose absence made every pre-fix series report "available: Libre". The
+ * marker still wins whenever it exists.
+ */
 export function findSeriesDocument(seriesRoot) {
   if (!seriesRoot) return null;
   let entries;
@@ -36,11 +43,15 @@ export function findSeriesDocument(seriesRoot) {
   } catch {
     return null;
   }
-  for (const entry of entries.filter((e) => e.isFile()).sort((a, b) => a.name.localeCompare(b.name))) {
-    const file = path.join(seriesRoot, entry.name);
+  const files = entries
+    .filter((e) => e.isFile())
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((entry) => path.join(seriesRoot, entry.name));
+  for (const file of files) {
     if (isScopeDoc(file)) return file;
   }
-  return null;
+  const instanceModels = files.filter((file) => /_coNNtent_NN\.md$/.test(file));
+  return instanceModels.length === 1 ? instanceModels[0] : null;
 }
 
 /**
