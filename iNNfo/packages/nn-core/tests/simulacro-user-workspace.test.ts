@@ -1,6 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import {
   parseKnowledge,
   validateKnowledge,
@@ -8,104 +6,154 @@ import {
   checkRemovedMarkerConstructs,
 } from '../src/index.js'
 
-describe('User Workspace Refactorization (fixtures/simulacro-refactorizacion)', () => {
-  const fixtureRoot = path.join(__dirname, 'fixtures/simulacro-refactorizacion')
-  const wsPath = path.join(fixtureRoot, 'domaiNN_NN.md')
-  const modelPath = path.join(fixtureRoot, 'kNNowledge/solaris_business_NN.md')
-  const tplPath = path.join(fixtureRoot, 'bluepriNNts/business/spec_NN.md')
-  const skillPath = path.join(fixtureRoot, 'skills/nn-innfo/SKILL.md')
+const DOMAIN_DOC = [
+  '---',
+  'level: 3',
+  'blueprint_version: "V_0-1-0"',
+  'parent_spec:',
+  '  name: "workspace"',
+  '  url: "https://example.com/workspace/spec_NN.md"',
+  'knowledge_version: "V_0-1-0"',
+  'title: "TestLab Local Workspace"',
+  '---',
+  '',
+  '# NN Templates',
+  '## NN Templates: Local Shelf',
+  'path:: specs/bluepriNNts/shelf/spec_NN.md',
+  '',
+  '# NN Models',
+  '## NN Models: Local Catalog',
+  'path:: kNNowledge/catalog_NN.md',
+  '',
+  '# NN Skills',
+  '## NN Skills: nn-innfo',
+  'path:: skills/nn-innfo/SKILL.md',
+  '',
+].join('\n')
 
-  it('1. verifies that all required workspace and package files exist', () => {
-    expect(fs.existsSync(wsPath)).toBe(true)
-    expect(fs.existsSync(modelPath)).toBe(true)
-    expect(fs.existsSync(tplPath)).toBe(true)
-    expect(fs.existsSync(skillPath)).toBe(true)
+const PART_SPEC = [
+  '---',
+  'spec_version: "V_0-6-0"',
+  'level: 2',
+  'blueprint_version: "V_0-1-0"',
+  'title: "Catalog Items"',
+  '---',
+  '',
+  '# NN Concept Definition',
+  '## NN Concept Definition: Item',
+  'type:: list',
+  '',
+  '# NN Field Definition',
+  '## NN Field Definition: summary',
+  'concept:: Item',
+  'type:: string',
+  '',
+].join('\n')
 
-    // Verify the modular package structure that git can actually carry. Git does
-    // not store empty directories, so sub-package dirs which exist only as empty
-    // skeletons (every skills/, plus business-model and repository procedures and
-    // assets) are absent from a fresh checkout and must not be asserted here.
-    // spec_NN.md and a populated samples/ are the invariants every template
-    // package in this fixture holds.
-    const templates = [
-      'business',
-      'business-model',
-      'analysis',
-      'organization',
-      'projects',
-      'metrics',
-      'repository',
-    ]
-    for (const t of templates) {
-      const tDir = path.join(fixtureRoot, 'bluepriNNts', t)
-      expect(fs.existsSync(path.join(tDir, 'spec_NN.md')), `Missing spec_NN.md in ${t}`).toBe(true)
-      expect(fs.existsSync(path.join(tDir, 'samples')), `Missing samples in ${t}`).toBe(true)
-    }
-  })
+const SHELL_SPEC = [
+  '---',
+  'spec_version: "V_0-6-0"',
+  'level: 2',
+  'blueprint_version: "V_0-1-0"',
+  'title: "Composed Catalog"',
+  'includes:',
+  '  - name: "catalog-items"',
+  '    url: "https://example.com/catalog-items/spec_NN.md"',
+  '---',
+  '',
+].join('\n')
 
-  it('2. parses workspace_NN.md correctly as Level 3 workspace entrypoint', () => {
-    const wsContent = fs.readFileSync(wsPath, 'utf8')
-    const parsed = parseKnowledge(wsContent)
+const MODEL_DOC = [
+  '---',
+  'spec_version: "V_0-6-0"',
+  'level: 3',
+  'blueprint_version: "V_0-1-0"',
+  'knowledge_version: "V_0-1-0"',
+  'title: "Local Catalog Model"',
+  'parent_spec:',
+  '  name: "composed-catalog_V_0-1-0"',
+  '  url: "https://example.com/composed-catalog/spec_NN.md"',
+  '---',
+  '',
+  '# NN Item',
+  '## NN Item: First Entry',
+  'summary:: Validated through composed include.',
+  '',
+].join('\n')
+
+const LEGACY_MARKER_SPEC = [
+  '---',
+  'spec_version: "V_0-2-0"',
+  'level: 2',
+  'blueprint_version: "V_0-1-0"',
+  'title: "Legacy Marker Spec"',
+  '---',
+  '',
+  '# NN Concept Definition',
+  '## NN Concept Definition: Entry',
+  'type:: list',
+  '',
+  '# NN Marker Definition',
+  '## NN Marker Definition: complexity',
+  'type:: scale',
+  '',
+].join('\n')
+
+const LEGACY_MARKER_MODEL = [
+  '---',
+  'spec_version: "V_0-2-0"',
+  'level: 3',
+  'blueprint_version: "V_0-1-0"',
+  'knowledge_version: "V_0-1-0"',
+  'title: "Legacy Marker Model"',
+  '---',
+  '',
+  '# NN Entry',
+  '## NN Entry: Alpha',
+  '',
+  '# NN matrices: item-markers matrix',
+  '| Entry \\ Marker | complexity |',
+  '| :--- | :---: |',
+  '| Alpha | 50 |',
+  '',
+].join('\n')
+
+describe('User Workspace Refactorization (composed blueprint & removed markers)', () => {
+  it('1. parses a Level 3 workspace entrypoint with Templates, Models, and Skills sections', () => {
+    const parsed = parseKnowledge(DOMAIN_DOC)
     expect(parsed.frontmatter?.level).toBe(3)
-    expect(parsed.frontmatter?.title).toBe('Solaris Technologies Workspace')
+    expect(parsed.frontmatter?.title).toBe('TestLab Local Workspace')
     expect(parsed.elements.has('Templates')).toBe(true)
     expect(parsed.elements.has('Models')).toBe(true)
     expect(parsed.elements.has('Skills')).toBe(true)
   })
 
-  it('3. parses the user domain model conforming to the local business template', () => {
-    const modelContent = fs.readFileSync(modelPath, 'utf8')
-    const parsed = parseKnowledge(modelContent)
+  it('2. validates a user domain model against a local composed blueprint', () => {
+    const parsed = parseKnowledge(MODEL_DOC)
     expect(parsed.frontmatter?.level).toBe(3)
-    expect(parsed.frontmatter?.title).toBe('Solaris Core Business Model')
-    expect(parsed.elements.has('Stakeholders')).toBe(true)
+    expect(parsed.elements.has('Item')).toBe(true)
 
-    const tplContent = fs.readFileSync(tplPath, 'utf8')
-    const template = parseKnowledge(tplContent)
+    const template = parseKnowledge(SHELL_SPEC)
+    const resolveInclude = (inc: { name: string }) =>
+      inc.name === 'catalog-items' ? PART_SPEC : null
 
-    const resolveInclude = (inc: { name: string }) => {
-      const p = path.join(fixtureRoot, 'bluepriNNts', inc.name, 'spec_NN.md')
-      return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null
-    }
-
-    const { schema } = resolveBlueprintSchema(tplContent, resolveInclude)
-    console.log('Available template concepts:', schema.concepts.map((c) => c.name).slice(0, 10))
+    const { schema } = resolveBlueprintSchema(SHELL_SPEC, resolveInclude)
+    expect(schema.concepts.map((c) => c.name)).toContain('Item')
 
     const result = validateKnowledge(parsed, template, null, { resolveInclude })
-    if (!result.valid) {
-      console.log('Validation errors:', JSON.stringify(result.errors, null, 2))
-    }
     expect(result.valid).toBe(true)
     expect(result.errors).toEqual([])
   })
 
-  it('4. confirms the local agent skill has valid YAML frontmatter', () => {
-    const skillContent = fs.readFileSync(skillPath, 'utf8')
-    expect(skillContent.startsWith('---')).toBe(true)
-    expect(skillContent).toContain('name: nn-innfo')
-  })
+  it('3. reports MARKERS_REMOVED with marker names on legacy marker-bearing models and specs', () => {
+    const parsedModel = parseKnowledge(LEGACY_MARKER_MODEL)
+    const modelDiags = checkRemovedMarkerConstructs(parsedModel, 'legacy_model_NN.md')
+    expect(modelDiags).toHaveLength(1)
+    expect(modelDiags[0].code).toBe('MARKERS_REMOVED')
+    expect(modelDiags[0].meta?.matrixColumns).toContain('complexity')
 
-  it('5. asserts that legacy marker-bearing models in the fixture report MARKERS_REMOVED with marker names in meta', () => {
-    // Check organization sample which carries item-markers matrix with complexity
-    const orgSamplePath = path.join(
-      fixtureRoot,
-      'bluepriNNts/organization/samples/Ghostbusters_V_0-2-0_organization_NN.md',
-    )
-    const orgSampleContent = fs.readFileSync(orgSamplePath, 'utf8')
-    const parsedOrg = parseKnowledge(orgSampleContent)
-    const orgDiags = checkRemovedMarkerConstructs(
-      parsedOrg,
-      'Ghostbusters_V_0-2-0_organization_NN.md',
-    )
-    expect(orgDiags).toHaveLength(1)
-    expect(orgDiags[0].code).toBe('MARKERS_REMOVED')
-    expect(orgDiags[0].meta?.matrixColumns).toContain('complexity')
-
-    // Check organization spec which declares Marker Definition: complexity
-    const orgSpecPath = path.join(fixtureRoot, 'bluepriNNts/organization/spec_NN.md')
-    const orgSpecContent = fs.readFileSync(orgSpecPath, 'utf8')
-    const parsedSpec = parseKnowledge(orgSpecContent)
-    const specDiags = checkRemovedMarkerConstructs(parsedSpec, 'organization_spec_NN.md')
+    const parsedSpec = parseKnowledge(LEGACY_MARKER_SPEC)
+    const specDiags = checkRemovedMarkerConstructs(parsedSpec, 'legacy_spec_NN.md')
     expect(specDiags).toHaveLength(1)
     expect(specDiags[0].code).toBe('MARKERS_REMOVED')
     expect(specDiags[0].meta?.markers).toContain('complexity')

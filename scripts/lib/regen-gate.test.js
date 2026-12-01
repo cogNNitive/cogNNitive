@@ -338,7 +338,6 @@ test('the check surface resolves every guard the pass runs and leaves the stampe
     ...FRESHNESS_GUARDS.map((g) => g.id).filter((id) => id !== 'blueprint-catalog'),
     'docs-facts',
     'vocabulary-doc',
-    'video-parameters-doc',
     'docs-master',
     'console-fixture',
   ]
@@ -421,8 +420,7 @@ test('verify.js carries one derived-artifact gate instead of the twelve freshnes
   )
 })
 
-test('the two unwired generators joined the shared freshness list', () => {
+test('the address-module generator joined the shared freshness list', () => {
   const ids = FRESHNESS_GUARDS.map((g) => g.id)
   assert.ok(ids.includes('address-module'), 'nn-address.generated.js has a regen step again')
-  assert.ok(ids.includes('field-registry'), 'field-registry.generated.json has a regen step again')
 })

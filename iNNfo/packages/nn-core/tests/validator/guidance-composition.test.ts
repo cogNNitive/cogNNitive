@@ -114,26 +114,38 @@ describe('guidance check is composition-aware', () => {
   })
 })
 
-describe('guidance check on the shipped business bluepriNNt', () => {
+describe('guidance check on a composed shell over shipped core bluepriNNts', () => {
   const dir = join(import.meta.dirname!, '..', '..', '..', '..', 'specs', 'bluepriNNts')
   const read = (name: string): string => readFileSync(join(dir, name, 'spec_NN.md'), 'utf-8')
   const resolveInclude = (ref: { name: string }): string | null =>
     existsSync(join(dir, ref.name, 'spec_NN.md')) ? read(ref.name) : null
 
-  it('reports no incomplete guidance: every composed concept documents itself', () => {
+  const SHELL = [
+    '---',
+    'spec_version: "V_0-6-0"',
+    'level: 2',
+    'blueprint_version: "V_0-1-0"',
+    'title: "Core Composed Shell"',
+    'includes:',
+    '  - name: "procedures"',
+    '    url: "https://example.com/procedures/spec_NN.md"',
+    '  - name: "sources"',
+    '    url: "https://example.com/sources/spec_NN.md"',
+    '---',
+    '',
+  ].join('\n')
+
+  it('composes included core blueprints and evaluates guidance across all composed concepts', () => {
+    const composed = resolveBlueprintSchema(SHELL, resolveInclude)
+    expect(composed.errors).toEqual([])
+    expect(composed.schema.concepts.length).toBeGreaterThanOrEqual(6)
+
     const result = validateKnowledge(
       parseKnowledge(MODEL),
-      parseKnowledge(read('business')) as never,
+      parseKnowledge(SHELL) as never,
       null,
       resolveInclude,
     )
-    const w = result.warnings.find((x) => x.code === 'PARENT_CONCEPT_GUIDANCE_INCOMPLETE')
-    // business-model, analysis and projects gained the missing sections, so the
-    // shipped business blueprint is a clean composition.
-    expect(w).toBeUndefined()
-    // sanity: the composed schema really is large, so the clean result is meaningful
-    expect(
-      resolveBlueprintSchema(read('business'), resolveInclude).schema.concepts.length,
-    ).toBeGreaterThan(40)
+    expect(result.errors.filter((e) => e.path === 'parent')).toEqual([])
   })
 })

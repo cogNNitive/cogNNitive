@@ -71,19 +71,6 @@ function testManifestAllowlist() {
   console.log('PASS: allowlisted manifests permitted, non-allowlisted flagged')
 }
 
-function testDefaultAllowlistCoversVideoScriptSkill() {
-  const root = mkTree({
-    'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/package.json': '{"name":"nn-conntent"}',
-    'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/package-lock.json': '{"lock":true}',
-  })
-
-  // Default allowlist, no override: the coNNtent skill manifest is a
-  // declared runtime dependency surface, like the console one.
-  const offenders = findSourceOffenders(root, ['iNNfo/specs/bluepriNNts/coNNtent'])
-  assert.deepStrictEqual(offenders, [])
-  console.log('PASS: default allowlist covers the coNNtent skill manifest')
-}
-
 function testAllowlistDoesNotRelaxNodeModules() {
   const root = mkTree({
     'skills/nn-sources/package.json': '{"name":"allowed"}',
@@ -133,7 +120,6 @@ function runAll() {
     testEnvFiles()
     testRootForbidden()
     testManifestAllowlist()
-    testDefaultAllowlistCoversVideoScriptSkill()
     testAllowlistDoesNotRelaxNodeModules()
     testSingleFileSurface()
     testAssertNoSourceThrows()

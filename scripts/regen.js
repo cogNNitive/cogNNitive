@@ -170,15 +170,13 @@ const generate = [
   ...guards.map((g) => [g.script]),
   ['scripts/generate-docs-facts.mjs'],
   ['scripts/generate-vocabulary-doc.mjs'],
-  ['scripts/generate-video-parameters-doc.mjs'],
-  // Last: it concatenates the pages those two generators just rewrote.
+  // Last: it concatenates the pages those generators just rewrote.
   ['scripts/generate-docs-master.mjs'],
 ]
 const check = [
   ...guards.map((g) => [g.script, ...g.args]),
   ['scripts/generate-docs-facts.mjs', '--check'],
   ['scripts/generate-vocabulary-doc.mjs', '--check'],
-  ['scripts/generate-video-parameters-doc.mjs', '--check'],
   ['scripts/generate-docs-master.mjs', '--check'],
 ]
 
@@ -194,7 +192,6 @@ const PASS_GENERATOR_IDS = [
   ...guards.map((g) => g.id),
   'docs-facts',
   'vocabulary-doc',
-  'video-parameters-doc',
   'docs-master',
   // The domain console export `syncConsoleFixture` runs.
   'console-fixture',

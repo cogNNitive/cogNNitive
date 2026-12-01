@@ -56,7 +56,7 @@ function runRegen(root) {
 test('a missing freshness-guard generator fails before any build and names the path', (t) => {
   const root = makeRoot()
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  for (const g of FRESHNESS_GUARDS.filter((g) => g.id !== 'field-registry')) {
+  for (const g of FRESHNESS_GUARDS.filter((g) => g.id !== 'core-mirror')) {
     fs.mkdirSync(path.dirname(path.join(root, g.script)), { recursive: true })
     fs.writeFileSync(path.join(root, g.script), '')
   }
@@ -65,22 +65,7 @@ test('a missing freshness-guard generator fails before any build and names the p
 
   assert.equal(res.status, 1, res.output)
   assert.match(res.output, /regen: missing freshness-guard script/)
-  assert.ok(
-    res.output.includes(
-      path.join(
-        root,
-        'iNNfo',
-        'specs',
-        'bluepriNNts',
-        'coNNtent',
-        'skills',
-        'nn-conntent',
-        'scripts',
-        'build-field-registry.mjs',
-      ),
-    ),
-    res.output,
-  )
+  assert.ok(res.output.includes(path.join(root, 'scripts', 'build-core-mirrors.mjs')), res.output)
   assert.doesNotMatch(res.output, /nn-core build/)
 })
 

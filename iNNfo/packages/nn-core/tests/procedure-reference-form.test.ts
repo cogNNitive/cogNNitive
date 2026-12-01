@@ -13,15 +13,13 @@ import type { SpecDocument } from '../src/index.js'
  * `procedures` blueprint (a step's parent is the document's Procedure header, never a field), so their value is an address — `@<slug>` inside the
  * document — and the wikilink `[[Name]]` form is removed and never resolved by
  * title. The shipped samples already follow that rule
- * (`iNNfo/specs/bluepriNNts/procedures/samples/`), while the shipped coNNtent
- * procedures still wrote `[[Name]]`: every link failed validation, and the
- * console stepper (which stripped `[[...]]`) resolved a form the validator
- * rejects. Both directions are pinned here.
+ * (`iNNfo/specs/bluepriNNts/procedures/samples/`) and the shipped workspace
+ * procedures follow that rule. Both directions are pinned here.
  */
 
 const here = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(here, '..', '..', '..', '..')
-const PROCEDURES_DIR = join(REPO_ROOT, 'iNNfo', 'specs', 'bluepriNNts', 'coNNtent', 'procedures')
+const PROCEDURES_DIR = join(REPO_ROOT, 'iNNfo', 'specs', 'bluepriNNts', 'workspace', 'procedures')
 
 /** The shipped `procedures` blueprint, read from its source of truth. */
 function proceduresTemplate(): SpecDocument {
@@ -38,7 +36,7 @@ function proceduresTemplate(): SpecDocument {
   }
 }
 
-/** Parse one shipped coNNtent procedure document and validate it against the blueprint. */
+/** Parse one shipped workspace procedure document and validate it against the blueprint. */
 function validateProcedureDoc(fileName: string) {
   const path = join(PROCEDURES_DIR, fileName)
   return validateDocument(readFileSync(path, 'utf-8'), {
@@ -49,18 +47,11 @@ function validateProcedureDoc(fileName: string) {
 }
 
 const SHIPPED = [
-  'usage_procedures_NN.md',
-  'set_up_the_domain_procedures_NN.md',
-  'define_a_frame_procedures_NN.md',
-  'define_a_character_procedures_NN.md',
-  'create_a_series_procedures_NN.md',
-  'plan_an_episode_procedures_NN.md',
-  'produce_an_episode_procedures_NN.md',
-  'create_series_procedures_NN.md',
-  'create_character_procedures_NN.md',
-  'configure_cascade_procedures_NN.md',
-  'draft_scene_visuals_procedures_NN.md',
-  'produce_video_procedures_NN.md',
+  'import_and_analyze_visual_source_procedures_NN.md',
+  'import_and_process_multimodal_video_procedures_NN.md',
+  'import_and_structure_tabular_data_procedures_NN.md',
+  'import_and_transcribe_audio_procedures_NN.md',
+  'reconcile_artifact_feedback_procedures_NN.md',
 ]
 
 /** The typed reference fields a procedure document links its Work elements with. */
@@ -157,7 +148,7 @@ describe('procedure references: the address form is the one accepted form', () =
 })
 
 describe.skipIf(!existsSync(PROCEDURES_DIR))(
-  'procedure references: the shipped coNNtent procedures agree on it',
+  'procedure references: the shipped workspace procedures agree on it',
   () => {
     it.each(SHIPPED)('%s validates with zero errors', (fileName) => {
       const result = validateProcedureDoc(fileName)

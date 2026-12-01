@@ -39,7 +39,7 @@ const OFFLINE = {
 const COMMIT = '1111111111111111111111111111111111111111'
 const INSTALLED_COMMIT = '6666666666666666666666666666666666666666'
 const PUBLISHED_COMMIT = '7777777777777777777777777777777777777777'
-const BLUEPRINT_PATH = 'iNNfo/specs/bluepriNNts/coNNtent'
+const BLUEPRINT_PATH = 'iNNfo/specs/bluepriNNts/TestLab'
 
 const MANIFEST = `---
 agent-bootstrap:
@@ -115,7 +115,7 @@ function versionsBody(...list) {
 
 function manifestBody(version) {
   return JSON.stringify({
-    name: 'coNNtent',
+    name: 'TestLab',
     version,
     format_version: 'V_0-5-0',
     distribution_url: 'placeholder',
@@ -123,7 +123,7 @@ function manifestBody(version) {
 }
 
 /**
- * One installed skill, plus one installed `coNNtent` package whose provenance is
+ * One installed skill, plus one installed `TestLab` package whose provenance is
  * either recorded (`installed`) or absent (`installed: null`), published at
  * `published` by a local server.
  */
@@ -148,11 +148,11 @@ async function fixture({
   let publisher = null
   let pkgDir = null
   if (installed !== undefined) {
-    pkgDir = path.join(blueprintsDir, 'coNNtent')
+    pkgDir = path.join(blueprintsDir, 'TestLab')
     fs.mkdirSync(pkgDir, { recursive: true })
     fs.writeFileSync(
       path.join(pkgDir, 'spec_NN.md'),
-      `---\nlevel: 2\nblueprint_name: "coNNtent"\nblueprint_version: "${installed || 'V_0-15-1'}"\n---\n# coNNtent\n`,
+      `---\nlevel: 2\nblueprint_name: "TestLab"\nblueprint_version: "${installed || 'V_0-15-1'}"\n---\n# TestLab\n`,
     )
 
     publisher = await servePublisher({
@@ -178,7 +178,7 @@ async function fixture({
       path.join(pkgDir, 'blueprint.json'),
       JSON.stringify(
         {
-          name: 'coNNtent',
+          name: 'TestLab',
           version: installed,
           format_version: 'V_0-5-0',
           distribution_url: distributionUrl,
@@ -195,7 +195,7 @@ async function fixture({
           {
             format_version: 1,
             blueprints: {
-              coNNtent: {
+              TestLab: {
                 version: installed,
                 tag: 'blueprints-v0.59.0',
                 commit: INSTALLED_COMMIT,
@@ -224,8 +224,8 @@ async function fixture({
     catalogFile,
     JSON.stringify({
       blueprints: {
-        coNNtent: {
-          name: 'coNNtent',
+        TestLab: {
+          name: 'TestLab',
           adopted: 'V_0-18-0',
           release_tag: 'blueprints-v0.58.0',
           versions: [{ blueprint_version: 'V_0-18-0' }],
@@ -483,11 +483,11 @@ test('status reports current when the installed unit matches the published versi
   try {
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
-    const row = rowFor(res.stdout, 'coNNtent')
+    const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
     assert.deepStrictEqual(
       row.split('|').map((c) => c.trim()),
-      ['catalog', 'coNNtent', 'V_0-18-0', 'V_0-18-0', 'current'],
+      ['catalog', 'TestLab', 'V_0-18-0', 'V_0-18-0', 'current'],
     )
   } finally {
     await f.close()
@@ -501,14 +501,14 @@ test('status labels a URL-installed unit as unofficial with no update source (T6
   try {
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
-    const row = rowFor(res.stdout, 'coNNtent')
+    const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
     assert.strictEqual(
       row.split('|').map((c) => c.trim())[4],
       'installed from URL, unofficial, no update source',
     )
     assert.ok(!row.includes('update-available'), res.stdout)
-    assert.ok(!/coNNtent: .*published/.test(res.stdout), res.stdout)
+    assert.ok(!/TestLab: .*published/.test(res.stdout), res.stdout)
   } finally {
     await f.close()
   }
@@ -519,7 +519,7 @@ test('status keeps the file label for a file install, and the URL label does not
   try {
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
-    const row = rowFor(res.stdout, 'coNNtent')
+    const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
     assert.strictEqual(
       row.split('|').map((c) => c.trim())[4],
@@ -535,10 +535,10 @@ test('status detects a version bump at the recorded distribution_url (A2)', asyn
   try {
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
-    const row = rowFor(res.stdout, 'coNNtent')
+    const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
     assert.strictEqual(row.split('|').map((c) => c.trim())[4], 'update-available')
-    assert.ok(res.stdout.includes('update --blueprint coNNtent'), res.stdout)
+    assert.ok(res.stdout.includes('update --blueprint TestLab'), res.stdout)
     assert.ok(res.stdout.includes('published V_0-18-0'), res.stdout)
   } finally {
     await f.close()
@@ -550,7 +550,7 @@ test('status reports an unreachable publisher loudly, naming its URL (A3)', asyn
   try {
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
-    const row = rowFor(res.stdout, 'coNNtent')
+    const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
     assert.strictEqual(row.split('|').map((c) => c.trim())[4], 'unreachable')
     assert.ok(res.stdout.includes('http://127.0.0.1:1/o/r/main/'), res.stdout)
@@ -565,7 +565,7 @@ test('a unit installed before provenance existed reports unknown, never current 
   try {
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
-    const row = rowFor(res.stdout, 'coNNtent')
+    const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
     assert.strictEqual(row.split('|').map((c) => c.trim())[4], 'unknown')
     assert.ok(!row.includes('up-to-date'), res.stdout)
@@ -582,7 +582,7 @@ test('update selects a unit whose provenance reports an available version', asyn
     const res = await run(['update', ...f.flags], f.env)
     assert.strictEqual(res.status, 2, `${res.stdout}\n${res.stderr}`)
     assert.ok(!res.stdout.includes('up to date'), res.stdout)
-    assert.ok(/needs decision: .*catalog:coNNtent/.test(res.stdout), res.stdout)
+    assert.ok(/needs decision: .*catalog:TestLab/.test(res.stdout), res.stdout)
   } finally {
     await f.close()
   }
@@ -635,7 +635,7 @@ test('status reports modified-locally when a managed blueprint file is edited by
 
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
-    const row = rowFor(res.stdout, 'coNNtent')
+    const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
     assert.strictEqual(row.split('|').map((c) => c.trim())[4], 'modified-locally')
     assert.ok(res.stdout.includes('spec_NN.md (modified)'), res.stdout)
@@ -651,10 +651,10 @@ test('update --blueprint refuses when a managed blueprint file is edited by hand
     // Modify a file in the managed blueprint package
     fs.appendFileSync(path.join(f.pkgDir, 'spec_NN.md'), '\n<!-- user hand edit -->\n')
 
-    const res = await run(['update', '--blueprint', 'coNNtent', ...f.flags], f.env)
+    const res = await run(['update', '--blueprint', 'TestLab', ...f.flags], f.env)
     assert.notStrictEqual(res.status, 0, 'Must exit non-zero on refusal')
     const combinedOutput = `${res.stdout}\n${res.stderr}`
-    assert.ok(combinedOutput.includes("refusing to update blueprint 'coNNtent'"), combinedOutput)
+    assert.ok(combinedOutput.includes("refusing to update blueprint 'TestLab'"), combinedOutput)
     assert.ok(combinedOutput.includes('locally modified'), combinedOutput)
   } finally {
     await f.close()
@@ -681,7 +681,7 @@ test('status separates a version drift from a hand edit and names both versions'
 
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
-    const row = rowFor(res.stdout, 'coNNtent')
+    const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
     assert.strictEqual(row.split('|').map((c) => c.trim())[4], 'modified-locally')
     assert.ok(
@@ -699,7 +699,7 @@ test('update --blueprint replaces a drifted copy when --force is given', async (
     driftAheadOfLock(f, 'V_0-17-0')
 
     // Without the flag the unit is still protected: a hand edit and a drift look alike.
-    const without = await run(['update', '--blueprint', 'coNNtent', ...f.flags], f.env)
+    const without = await run(['update', '--blueprint', 'TestLab', ...f.flags], f.env)
     assert.notStrictEqual(without.status, 0, 'refused without consent')
     assert.ok(`${without.stdout}${without.stderr}`.includes('locally modified'), without.stdout)
     assert.ok(
@@ -708,13 +708,13 @@ test('update --blueprint replaces a drifted copy when --force is given', async (
     )
 
     // With it, the unit is selected and replaced instead of the run reporting it up to date.
-    const forced = await run(
-      ['update', '--blueprint', 'coNNtent', '--force', '--yes', ...f.flags],
-      { ...f.env, ...OFFLINE },
-    )
+    const forced = await run(['update', '--blueprint', 'TestLab', '--force', '--yes', ...f.flags], {
+      ...f.env,
+      ...OFFLINE,
+    })
     const out = `${forced.stdout}${forced.stderr}`
     assert.ok(!out.includes('refusing to update blueprint'), out)
-    assert.ok(out.includes('FAIL catalog blueprint coNNtent'), out)
+    assert.ok(out.includes('FAIL catalog blueprint TestLab'), out)
   } finally {
     await f.close()
   }
@@ -728,7 +728,7 @@ test('install --blueprint consults the built-in channel when the catalog has no 
   fs.writeFileSync(
     catalogFile,
     JSON.stringify({
-      blueprints: { coNNtent: { name: 'coNNtent', adopted: 'V_0-18-0', release_tag: null } },
+      blueprints: { TestLab: { name: 'TestLab', adopted: 'V_0-18-0', release_tag: null } },
     }),
   )
   const env = {
@@ -745,7 +745,7 @@ test('install --blueprint consults the built-in channel when the catalog has no 
       [
         'install',
         '--blueprint',
-        'coNNtent',
+        'TestLab',
         '--skills-dir',
         path.join(root, 'skills'),
         '--blueprints-dir',
@@ -774,10 +774,10 @@ test('update proceeds when only unmanaged user content outside the blueprint is 
     fs.mkdirSync(userDocDir, { recursive: true })
     fs.writeFileSync(path.join(userDocDir, 'scene.md'), '# User Scene\n')
 
-    // Without --yes in non-TTY, update detects coNNtent and exits 2 for consent
+    // Without --yes in non-TTY, update detects TestLab and exits 2 for consent
     const res = await run(['update', ...f.flags], f.env)
     assert.strictEqual(res.status, 2, `${res.stdout}\n${res.stderr}`)
-    assert.ok(/needs decision: .*catalog:coNNtent/.test(res.stdout), res.stdout)
+    assert.ok(/needs decision: .*catalog:TestLab/.test(res.stdout), res.stdout)
   } finally {
     await f.close()
   }

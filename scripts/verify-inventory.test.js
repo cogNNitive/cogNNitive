@@ -170,20 +170,36 @@ blueprints:
 
   // 6. Suites embedded in a bluepriNNt package are discovered, not silently dropped.
   {
-    const repoRoot = path.resolve(__dirname, '..')
-    const ids = buildSteps(repoRoot).map((s) => s.desc)
-    const embedded =
-      'Test iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/test/scene-compiler.test.mjs'
-    assert.ok(ids.includes(embedded), `buildSteps must include a step for ${embedded}`)
-    assert.strictEqual(
-      ids.filter((d) => d === embedded).length,
-      1,
-      'an embedded suite must be scheduled exactly once',
-    )
-    console.log('✔ Embedded bluepriNNt skill suites are discovered by verify')
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-embedded-suite-'))
+    try {
+      const suiteDir = path.join(
+        tmpRoot,
+        'iNNfo',
+        'specs',
+        'bluepriNNts',
+        'sample-bp',
+        'skills',
+        'nn-sample',
+        'test',
+      )
+      fs.mkdirSync(suiteDir, { recursive: true })
+      fs.writeFileSync(path.join(suiteDir, 'sample.test.mjs'), '// synthetic suite\n')
+      const ids = buildSteps(tmpRoot).map((s) => s.desc)
+      const embedded =
+        'Test iNNfo/specs/bluepriNNts/sample-bp/skills/nn-sample/test/sample.test.mjs'
+      assert.ok(ids.includes(embedded), `buildSteps must include a step for ${embedded}`)
+      assert.strictEqual(
+        ids.filter((d) => d === embedded).length,
+        1,
+        'an embedded suite must be scheduled exactly once',
+      )
+      console.log('✔ Embedded bluepriNNt skill suites are discovered by verify')
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true })
+    }
   }
 
-  // 7. Real repo: source.yaml declares exactly the 10 Core bluepriNNts
+  // 7. Real repo: source.yaml declares exactly the 8 Core bluepriNNts
   {
     const { parseFocusedYaml } = require('./lib/yaml-parser.js')
     const repoRoot = path.resolve(__dirname, '..')
@@ -196,15 +212,13 @@ blueprints:
         'artifacts',
         'blank',
         'changes',
-        'coNNtent',
         'domaiNN',
         'executions',
         'procedures',
         'sidecar',
-        'site',
         'sources',
       ].sort(),
-      'manifest/source.yaml must declare exactly the 10 Core bluepriNNts',
+      'manifest/source.yaml must declare exactly the 8 Core bluepriNNts',
     )
     // A blueprint is a unit (2026-11-26): the frozen section promised entries the manifest
     // never rendered, so it is gone rather than left as an unfulfilled intention.
@@ -483,8 +497,8 @@ blueprints:
     }
     assert.strictEqual(
       pinned.length,
-      24,
-      `expected 24 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
+      9,
+      `expected 9 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
     )
     console.log('✔ Every published blueprint ships a blueprint.json that agrees with its spec')
   }

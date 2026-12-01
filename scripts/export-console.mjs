@@ -59,42 +59,6 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
 const repoConsoleDir = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console')
 
-/** Lazily loads the coNNtent layout checker, or null when that blueprint is not present. */
-async function loadLayoutChecker() {
-  const candidates = [
-    new URL(
-      '../iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/layout.mjs',
-      import.meta.url,
-    ).href,
-    new URL('../../coNNtent/skills/nn-conntent/scripts/lib/layout.mjs', import.meta.url).href,
-    pathToFileURL(
-      join(
-        homedir(),
-        '.agents',
-        'bluepriNNts',
-        'coNNtent',
-        'skills',
-        'nn-conntent',
-        'scripts',
-        'lib',
-        'layout.mjs',
-      ),
-    ).href,
-  ]
-  for (const cand of candidates) {
-    try {
-      return await import(cand)
-    } catch {}
-  }
-  return null
-}
-
-/** True when the filename is a coNNtent bluepriNNt instance document (from the naming contract). */
-function isCoNNtentDoc(name) {
-  const parsed = payloadHelper.parseName ? payloadHelper.parseName(name) : null
-  return Boolean(parsed && parsed.kind === 'nn' && /_coNNtent$/i.test(parsed.stem))
-}
-
 const SHELL_FILENAME = 'artifact_shell.html'
 /** Consoles installed before the shell rename still carry this file name: read, never written. */
 const LEGACY_SHELL_FILENAME = 'artifact_blueprint.html'
@@ -570,16 +534,6 @@ function scanReadWarning(operation, target, err) {
 async function findModelFiles(dir, onWarning = writeExportWarning) {
   const out = []
   const skip = new Set(['node_modules', '.git', '.cogNNitive', 'artifacts', 'dist', 'docs'])
-  // A legacy episode layout under `series/<s>/assets/` is rejected by coNNtent `layout.mjs`,
-  // not silently skipped (task 1a.4). Only a domaiNN that actually contains coNNtent
-  // documents gets these coNNtent-specific warnings; unrelated blueprints never do. The
-  // warnings are emitted lazily on the first coNNtent document, and the legacy folder is
-  // still skipped so a legacy document is never listed as a real episode next to the real
-  // `episodes/` ones.
-  const layout = await loadLayoutChecker()
-  let legacyFindings = null // computed lazily, only when a coNNtent document is seen
-  let warnedLegacy = false
-  const LEGACY_EPISODE = /(^|[\\/])series[\\/][^\\/]+[\\/]assets([\\/]|$)/
   async function walk(d) {
     let entries
     try {
@@ -594,7 +548,6 @@ async function findModelFiles(dir, onWarning = writeExportWarning) {
       if (e.isDirectory()) {
         const next = join(d, e.name)
         if (skip.has(e.name)) continue
-        if (LEGACY_EPISODE.test(relative(dir, next))) continue
         await walk(next)
       } else if (
         e.isFile() &&
@@ -602,18 +555,6 @@ async function findModelFiles(dir, onWarning = writeExportWarning) {
         !payloadHelper.isSidecarName(e.name)
       ) {
         out.push(join(d, e.name))
-        // Emit the coNNtent legacy findings only once a coNNtent document is actually seen.
-        if (!warnedLegacy && layout && isCoNNtentDoc(e.name)) {
-          warnedLegacy = true
-          try {
-            legacyFindings = layout.assertLayout(dir)
-          } catch {
-            legacyFindings = null
-          }
-          for (const f of legacyFindings ?? []) {
-            onWarning(`${f.path}: ${f.message}`)
-          }
-        }
       }
     }
   }
@@ -2347,7 +2288,7 @@ export async function collectWorkspaceFiles(workspaceRoot, options = {}) {
  * moves it into place); changes (false omits the changesets).
  *
  * A delivery page — a scope that carries `delivery`, an outFile under `deliveries/vN/`,
- * a stagingDir or the conntent-delivery view — carries no cost, budget, ledger or prompt
+ * a stagingDir or a `*-delivery` view — carries no cost, budget, ledger or prompt
  * data, and it is immutable.
  *
  * Resolves to { path, relativePath, status ("written", "unchanged" or "error"),
@@ -2995,7 +2936,7 @@ export async function writeConsole(opts = {}) {
 
   // A field may declare `options_from:: models:<capability>` or `options_from:: voices`: its
   // picklist is this domaiNN's own catalog (the Model/Voice elements the export already
-  // carries), never a hard-coded tier list (conntent-domain-console, "Picklists come from
+  // carries), never a hard-coded tier list ("Picklists come from
   // the catalog"). Models are offered by `api_id` -- what the engine documents, the plan
   // stamps and the cost ledger records -- filtered by the capability the field consumes;
   // Voices by slug, the registry key the TTS layer resolves, and only when the voice has a
@@ -3174,7 +3115,7 @@ export async function writeConsole(opts = {}) {
   const stagingDir =
     opts.stagingDir || opts.staging || scopeObj.stagingDir || scopeObj.staging || null
   const isDelivery =
-    view === 'conntent-delivery' ||
+    (typeof view === 'string' && view.endsWith('-delivery')) ||
     Boolean(scopeObj.delivery) ||
     Boolean(stagingDir) ||
     (typeof scopeObj.outFile === 'string' && /(?:^|\/)deliveries\/v\d+\//.test(scopeObj.outFile))

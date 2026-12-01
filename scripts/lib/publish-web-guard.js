@@ -15,7 +15,6 @@ const MANIFEST_ALLOWLIST = [
   'skills/nn-sources',
   'skills/nn-update',
   'iNNfo/specs/bluepriNNts/console',
-  'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent',
 ]
 
 const ROOT_FORBIDDEN = new Set([

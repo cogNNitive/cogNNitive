@@ -21,19 +21,6 @@ const BUILDER = path.join(SCRIPT_DIR, 'build-core-mirrors.mjs')
 
 const COMMITTED_TARGETS = [
   path.join(SCRIPT_DIR, '..', 'skills', 'nn-sources', 'scripts', 'lib', 'nn-core.generated.cjs'),
-  path.join(
-    SCRIPT_DIR,
-    '..',
-    'iNNfo',
-    'specs',
-    'bluepriNNts',
-    'coNNtent',
-    'skills',
-    'nn-conntent',
-    'scripts',
-    'lib',
-    'nn-core.generated.cjs',
-  ),
 ]
 
 function run(args) {
@@ -47,38 +34,20 @@ async function runTests() {
   {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'core-mirrors-render-'))
     try {
-      const targets = [
-        { name: 'trannsform', file: path.join(tmp, 'trannsform.generated.cjs') },
-        { name: 'coNNtent', file: path.join(tmp, 'coNNtent.generated.cjs') },
-      ]
+      const targets = [{ name: 'trannsform', file: path.join(tmp, 'trannsform.generated.cjs') }]
       for (const t of targets) {
         const res = run(['--target', t.name, '--out', t.file])
         assert.strictEqual(res.status, 0, res.stderr)
         assert.ok(fs.existsSync(t.file), `bundle written: ${path.basename(t.file)}`)
         const mod = require(t.file)
-        if (t.name === 'trannsform') {
-          for (const fn of [
-            'slugifyHeading',
-            'parseCitation',
-            'createFsSourceResolver',
-            'validateCitations',
-            'projectLineage',
-          ]) {
-            assert.strictEqual(typeof mod[fn], 'function', `nn-sources mirror exports ${fn}`)
-          }
-        } else if (t.name === 'coNNtent') {
-          for (const fn of [
-            'findDomainRoot',
-            'resolve',
-            'findScopeChain',
-            'loadChain',
-            'loadElementChain',
-            'elementChain',
-            'driftReport',
-            'resolveProcedures',
-          ]) {
-            assert.strictEqual(typeof mod[fn], 'function', `coNNtent scope mirror exports ${fn}`)
-          }
+        for (const fn of [
+          'slugifyHeading',
+          'parseCitation',
+          'createFsSourceResolver',
+          'validateCitations',
+          'projectLineage',
+        ]) {
+          assert.strictEqual(typeof mod[fn], 'function', `nn-sources mirror exports ${fn}`)
         }
       }
       console.log('✔ Test 1: all core mirrors rendered and export required functions')
@@ -138,27 +107,17 @@ async function runTests() {
         path.join(tmp, 'scripts', 'lib', 'artifact-staleness.js'),
       )
       for (const args of [
-        ['--check', '--target', 'coNNtent'],
-        ['--target', 'coNNtent'],
+        ['--check', '--target', 'trannsform'],
+        ['--target', 'trannsform'],
       ]) {
         const res = spawnSync(process.execPath, [copy, ...args], {
           encoding: 'utf-8',
           cwd: path.join(SCRIPT_DIR, '..'),
         })
         assert.strictEqual(res.status, 1, `${args.join(' ')}: ${res.stdout}${res.stderr}`)
-        const missingOut = path.join(
-          tmp,
-          'iNNfo',
-          'specs',
-          'bluepriNNts',
-          'coNNtent',
-          'skills',
-          'nn-conntent',
-          'scripts',
-          'lib',
-        )
+        const missingOut = path.join(tmp, 'skills', 'nn-sources', 'scripts', 'lib')
         assert.ok(res.stderr.includes(missingOut), res.stderr)
-        assert.strictEqual(fs.existsSync(path.join(tmp, 'iNNfo')), false, 'nothing written')
+        assert.strictEqual(fs.existsSync(path.join(tmp, 'skills')), false, 'nothing written')
       }
       console.log('✔ Test 4: a missing target package fails loudly and names the path')
     } finally {

@@ -94,7 +94,7 @@ describe('the shipped sample workspace', () => {
     // Guard: an empty cache would silently degrade every check below to
     // schema-less parsing, and Requirement 2 would pass for the wrong reason.
     expect(templateCache.size).toBeGreaterThan(5)
-    expect(templateCache.has('documentation')).toBe(true)
+    expect(templateCache.has('procedures')).toBe(true)
   })
 
   async function openWorkspace() {

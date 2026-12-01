@@ -139,11 +139,7 @@ test('a must-commit entry matching no tracked file fails as stale', () => {
 test('discovery finds the generators that write into the skills tree', () => {
   const found = discoverGeneratorScripts(REPO_ROOT)
   assert.ok(found.includes('scripts/generate-canonical-registry.mjs'))
-  assert.ok(
-    found.includes(
-      'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/build-field-registry.mjs',
-    ),
-  )
+  assert.ok(found.includes('scripts/build-preflight-primitives.mjs'))
   assert.equal(
     found.some((file) => /\.test\./.test(file)),
     false,

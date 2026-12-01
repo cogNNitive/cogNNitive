@@ -9,25 +9,14 @@ import { resolveBlueprintSchema } from '../src/schema/compose.js'
 const REPO_ROOT = join(import.meta.dirname, '../../../../')
 const BLUEPRINTS_DIR = join(REPO_ROOT, 'iNNfo/specs/bluepriNNts')
 
-// The shipped L2 blueprints that must declare the shared tags field directly:
+// The shipped core L2 blueprints that must declare the shared tags field directly:
 const EXPECTED_TAGS_L2S = [
-  'analysis',
   'artifacts',
   'blank',
-  'business-model',
   'changes',
-  'design-presets',
-  'documentation',
   'domaiNN',
-  'innovation',
-  'metrics',
-  'organization',
   'procedures',
-  'projects',
-  'repository',
   'sources',
-  'coNNtent',
-  'visual-catalog',
   'workspace',
 ]
 
@@ -93,15 +82,23 @@ describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
     expect(tagsGf).toBeUndefined()
   })
 
-  it('business blueprint gets tags by composition (declares none itself)', async () => {
-    const specPath = join(BLUEPRINTS_DIR, 'business/spec_NN.md')
-    const content = await readFile(specPath, 'utf-8')
-    const parsed = parseKnowledge(content)
-    const local = extractBlueprintSchema(parsed)
+  it('a shell blueprint gets tags by composition without declaring tags itself', async () => {
+    const shellSpec = [
+      '---',
+      'spec_version: "V_0-6-0"',
+      'level: 2',
+      'blueprint_version: "V_0-1-0"',
+      'title: "Composed Shell"',
+      'includes:',
+      '  - name: "procedures"',
+      '    url: "https://example.com/procedures/spec_NN.md"',
+      '---',
+      '',
+    ].join('\n')
+    const local = extractBlueprintSchema(parseKnowledge(shellSpec))
     const localTags = local.globalFields?.find((gf) => gf.field.name.toLowerCase() === 'tags')
-    expect(localTags, 'business should not declare tags directly').toBeUndefined()
+    expect(localTags, 'shell should not declare tags directly').toBeUndefined()
 
-    // When composed with resolver, business gets tags on its concepts
     const resolver = (ref: { name: string; url?: string }) => {
       const p = join(BLUEPRINTS_DIR, ref.name, 'spec_NN.md')
       try {
@@ -110,11 +107,9 @@ describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
         return null
       }
     }
-    const composed = resolveBlueprintSchema(content, resolver)
-    const stakeholderConcept = composed.schema.concepts.find(
-      (c) => c.name.toLowerCase() === 'stakeholders',
-    )
-    expect(stakeholderConcept?.fields?.some((f) => f.name.toLowerCase() === 'tags')).toBe(true)
+    const composed = resolveBlueprintSchema(shellSpec, resolver)
+    const workConcept = composed.schema.concepts.find((c) => c.name.toLowerCase() === 'work')
+    expect(workConcept?.fields?.some((f) => f.name.toLowerCase() === 'tags')).toBe(true)
   })
 
   it('no Tags concept in domaiNN or workspace', async () => {
@@ -132,44 +127,16 @@ describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
   })
 
   it('specific field catalog declarations match table rows', async () => {
-    // organization & procedures: complexity (number, *, scale 0-100 step 5)
-    for (const name of ['organization', 'procedures']) {
-      const content = await readFile(join(BLUEPRINTS_DIR, name, 'spec_NN.md'), 'utf-8')
-      const parsed = parseKnowledge(content)
-      const schema = extractBlueprintSchema(parsed)
-      const complexity = schema.globalFields?.find((gf) => gf.field.name === 'complexity')
-      expect(complexity, `${name} has complexity`).toBeDefined()
-      expect(complexity?.scope).toBe('*')
-      expect(complexity?.field.type).toBe('number')
-      expect(complexity?.field.widget).toBe('scale')
-      expect(complexity?.field.widgetConfig).toEqual({ min: 0, max: 100, step: 5 })
-    }
-
-    // projects: health (*, select [nominal, warning, critical], cycle)
-    {
-      const content = await readFile(join(BLUEPRINTS_DIR, 'projects/spec_NN.md'), 'utf-8')
-      const parsed = parseKnowledge(content)
-      const schema = extractBlueprintSchema(parsed)
-      const health = schema.globalFields?.find((gf) => gf.field.name === 'health')
-      expect(health).toBeDefined()
-      expect(health?.scope).toBe('*')
-      expect(health?.field.type).toBe('select')
-      expect(health?.field.options).toEqual(['nominal', 'warning', 'critical'])
-      expect(health?.field.widget).toBe('cycle')
-    }
-
-    // visual-catalog: confidence on Entry (number, scale 0-10)
-    {
-      const content = await readFile(join(BLUEPRINTS_DIR, 'visual-catalog/spec_NN.md'), 'utf-8')
-      const parsed = parseKnowledge(content)
-      const schema = extractBlueprintSchema(parsed)
-      const entryConcept = schema.concepts.find((c) => c.name === 'Entry')
-      const confidence = entryConcept?.fields?.find((f) => f.name === 'confidence')
-      expect(confidence).toBeDefined()
-      expect(confidence?.type).toBe('number')
-      expect(confidence?.widget).toBe('scale')
-      expect(confidence?.widgetConfig).toEqual({ min: 0, max: 10 })
-    }
+    // procedures: complexity (number, *, scale 0-100 step 5)
+    const content = await readFile(join(BLUEPRINTS_DIR, 'procedures', 'spec_NN.md'), 'utf-8')
+    const parsed = parseKnowledge(content)
+    const schema = extractBlueprintSchema(parsed)
+    const complexity = schema.globalFields?.find((gf) => gf.field.name === 'complexity')
+    expect(complexity, 'procedures has complexity').toBeDefined()
+    expect(complexity?.scope).toBe('*')
+    expect(complexity?.field.type).toBe('number')
+    expect(complexity?.field.widget).toBe('scale')
+    expect(complexity?.field.widgetConfig).toEqual({ min: 0, max: 100, step: 5 })
   })
 
   it('frozen workspace_V_0-2-2_NN.md stays byte-identical', async () => {

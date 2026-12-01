@@ -378,20 +378,13 @@ const SLOW_SUITES = new Set([
   'test/console-sandbox-storage.test.mjs',
   'test/console-view-context.test.mjs',
   'test/init-domain-blueprints.test.mjs',
-  'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/test/video-engine-cli.test.mjs',
 ])
 
 /**
  * Suites that must not share the machine with another suite. Run one at a time after the
  * parallel pool (and before the guards). Add an entry only with the reason.
  */
-const SERIAL_SUITES = new Set([
-  // 'two waiters racing for a stale lock' uses staleMs=100 with a 30s heartbeat, so a CPU-starved
-  // event loop makes the mtime rule rob a live holder (reproduced under 12 busy loops). The fix
-  // (staleMs: 60000, the ghost PID is dead anyway) edits an embedded skill, which needs a
-  // coNNtent blueprint_version bump: left to the maintainer. Remove this entry with that fix.
-  'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/test/guard-hardening.test.mjs',
-])
+const SERIAL_SUITES = new Set([])
 
 /**
  * Resolves the pool size: `--jobs=N` beats `VERIFY_JOBS`, which beats
@@ -532,7 +525,7 @@ function buildSteps(repoRoot, options = {}) {
     ...collectTestSuites(path.join(repoRoot, 'scripts')),
     ...collectTestSuites(path.join(repoRoot, 'skills')),
     ...collectTestSuites(path.join(repoRoot, 'test')),
-    // Skills embedded in a bluepriNNt (e.g. video/skills/nn-conntent). Vitest suites
+    // Skills embedded in a bluepriNNt package. Vitest suites
     // are `*.spec.ts` under iNNfo/packages, so this tree is never double-run.
     ...collectTestSuites(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts')),
   ]
@@ -559,24 +552,6 @@ function buildSteps(repoRoot, options = {}) {
       'vocabulary-doc',
       'Check Canonical Vocabulary Doc Fresh',
       'scripts/generate-vocabulary-doc.mjs',
-      '--check',
-    ),
-  )
-  steps.push(
-    ro(
-      'video-parameters-doc',
-      'Check Video Script Parameter Reference Fresh',
-      'scripts/generate-video-parameters-doc.mjs',
-      '--check',
-    ),
-  )
-  // 0c. Field registry (design A11): the machine-readable list every engine consumer reads.
-  // Unconditional: a missing coNNtent script fails this step loudly instead of dropping it.
-  steps.push(
-    ro(
-      'field-registry',
-      'Check Field Registry Fresh',
-      'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/build-field-registry.mjs',
       '--check',
     ),
   )

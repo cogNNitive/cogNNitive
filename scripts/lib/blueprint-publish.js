@@ -288,7 +288,7 @@ async function publishBlueprint(options) {
     return fail('NOT_A_DOMAIN', `${domain}: ${err.message}`)
   }
 
-  // The install folder and manifest preserve the declared name (`coNNtent`, `ShelfNN`); the
+  // The install folder and manifest preserve the declared name (`TestLab`, `ShelfNN`); the
   // lowercase slug is used only for the archive filename and published package id.
   const slug = packageSlug(declaredName)
   const stage = mkdtempSync(join(tmpdir(), 'nn-publish-stage-'))

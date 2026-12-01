@@ -571,6 +571,23 @@ evolutionFactor:: 5
 slug:: year-1
 scenarioMonths:: 12
 `
+      const bpAssetsDir = join(tempDir, 'specs', 'bluepriNNts', 'metrics', 'assets')
+      await mkdir(bpAssetsDir, { recursive: true })
+      await writeFile(
+        join(bpAssetsDir, 'console-view-timeline.js'),
+        `registerView({
+          title: 'Timeline',
+          icon: 'layout',
+          order: 10,
+          kind: 'readonly',
+          mount(ctx) {
+            const tbl = ctx.container.ownerDocument.createElement('table')
+            tbl.className = 'nn-timeline-table'
+            ctx.container.appendChild(tbl)
+          },
+        })\n`,
+        'utf-8',
+      )
       await writeFile(join(tempDir, 'models', 'm_V_1-0-0_NN.md'), metricsModel, 'utf-8')
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const html = await readFile(domainFile(), 'utf-8')
@@ -620,6 +637,23 @@ evolutionFactor:: 5
 slug:: year-1
 scenarioMonths:: 12
 `
+      const bpAssetsDir = join(tempDir, 'specs', 'bluepriNNts', 'metrics', 'assets')
+      await mkdir(bpAssetsDir, { recursive: true })
+      await writeFile(
+        join(bpAssetsDir, 'console-view-timeline.js'),
+        `registerView({
+          title: 'Timeline',
+          icon: 'layout',
+          order: 10,
+          kind: 'readonly',
+          mount(ctx) {
+            const tbl = ctx.container.ownerDocument.createElement('table')
+            tbl.className = 'nn-timeline-table'
+            ctx.container.appendChild(tbl)
+          },
+        })\n`,
+        'utf-8',
+      )
       await writeFile(join(tempDir, 'models', 'm_V_1-0-0_NN.md'), metricsModel, 'utf-8')
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const dom = new JSDOM(await readFile(domainFile(), 'utf-8'), {

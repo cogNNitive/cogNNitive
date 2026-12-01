@@ -151,7 +151,7 @@ const run = (opts = {}) =>
   })
 
 test('packageSlug lowercases the bluepriNNt name into a package slug', () => {
-  assert.equal(packageSlug('coNNtent'), 'conntent')
+  assert.equal(packageSlug('TestLab'), 'testlab')
   assert.equal(packageSlug('Design Presets'), 'design-presets')
 })
 
