@@ -8860,6 +8860,192 @@ function extractBlueprintSchema(parsed) {
   return result;
 }
 
+// iNNfo/packages/nn-core/src/schema/icons.ts
+var CONSOLE_ICONS = [
+  "activity",
+  "arrow-down",
+  "arrow-left",
+  "arrow-right",
+  "arrow-up",
+  "arrow-up-down",
+  "bar-chart-2",
+  "box",
+  "boxes",
+  "calendar",
+  "check",
+  "chevron-down",
+  "chevron-left",
+  "chevron-right",
+  "chevron-up",
+  "clipboard",
+  "clipboard-check",
+  "clock",
+  "copy",
+  "cpu",
+  "database",
+  "decision",
+  "dollar-sign",
+  "download",
+  "edit",
+  "event",
+  "external-link",
+  "eye",
+  "eye-off",
+  "file",
+  "file-text",
+  "filter",
+  "folder",
+  "folder-tree",
+  "gauge",
+  "git-branch",
+  "hash",
+  "info",
+  "layers",
+  "layout-dashboard",
+  "link",
+  "list-ordered",
+  "maximize-2",
+  "minimize-2",
+  "minus",
+  "more-vertical",
+  "package",
+  "pencil",
+  "pie-chart",
+  "play",
+  "plus",
+  "receipt",
+  "refresh",
+  "refresh-cw",
+  "search",
+  "settings",
+  "shield",
+  "skip",
+  "skip-forward",
+  "sparkles",
+  "split",
+  "table",
+  "tag",
+  "task",
+  "terminal",
+  "trash-2",
+  "trending-down",
+  "trending-up",
+  "upload",
+  "users",
+  "workflow",
+  "wrench",
+  "x",
+  "zoom-in",
+  "zoom-out"
+];
+var LEGACY_ICONS = [
+  "alert-triangle",
+  "award",
+  "banknote",
+  "bar-chart-3",
+  "book-open",
+  "bot",
+  "building-2",
+  "calculator",
+  "check-square",
+  "circle-alert",
+  "circle-help",
+  "clapperboard",
+  "coins",
+  "compass",
+  "contact",
+  "door-open",
+  "ellipsis",
+  "feather",
+  "file-check",
+  "file-cog",
+  "file-input",
+  "file-output",
+  "file-symlink",
+  "film",
+  "flag",
+  "flask-conical",
+  "folder-kanban",
+  "frame",
+  "gavel",
+  "gem",
+  "gift",
+  "git-commit",
+  "git-commit-horizontal",
+  "github",
+  "globe",
+  "goal",
+  "heart",
+  "image",
+  "inbox",
+  "key-round",
+  "landmark",
+  "layout",
+  "layout-list",
+  "lightbulb",
+  "line-chart",
+  "list-checks",
+  "log-in",
+  "map",
+  "megaphone",
+  "message-circle",
+  "message-square",
+  "messages-square",
+  "mic",
+  "microscope",
+  "monitor-play",
+  "mountain",
+  "newspaper",
+  "palette",
+  "paperclip",
+  "play-circle",
+  "plug",
+  "presentation",
+  "radio-tower",
+  "rocket",
+  "route",
+  "ruler",
+  "scale",
+  "scroll-text",
+  "settings-2",
+  "share-2",
+  "shield-alert",
+  "shopping-bag",
+  "sliders",
+  "sliders-horizontal",
+  "store",
+  "swords",
+  "target",
+  "telescope",
+  "user",
+  "user-check",
+  "user-cog",
+  "user-round",
+  "users-round",
+  "zap"
+];
+var VALID_ICONS = /* @__PURE__ */ new Set([...CONSOLE_ICONS, ...LEGACY_ICONS]);
+function normalizeIcon(name) {
+  return name.trim().toLowerCase();
+}
+function isKnownIcon(name) {
+  return VALID_ICONS.has(normalizeIcon(name));
+}
+function validateIcons(concepts) {
+  const diagnostics = [];
+  for (const concept of concepts) {
+    if (concept.icon === void 0 || concept.icon.trim() === "") continue;
+    if (isKnownIcon(concept.icon)) continue;
+    diagnostics.push({
+      code: "INVALID_ICON",
+      severity: "error",
+      path: `Concept Definition.${concept.name}.icon`,
+      message: `INVALID_ICON: concept "${concept.name}" - icon "${concept.icon}" is not a known icon; the console renders: ${CONSOLE_ICONS.join(", ")}; already-published names are also accepted: ${LEGACY_ICONS.join(", ")}`
+    });
+  }
+  return diagnostics;
+}
+
 // iNNfo/packages/nn-core/src/schema/compose.ts
 var SET_LIKE_KEYS = /* @__PURE__ */ new Set(["applies_to", "options", "target_concepts"]);
 function canonicalValue(v, key) {
@@ -9118,7 +9304,11 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
     }
     attachDeclaredBy(local, provenance, declMetaOf(parsed.frontmatter, selfLabel));
     if (_depth === 0 && includes.length === 0) {
-      errors.push(...validateStorage(local.concepts), ...validateWritePolicy(local.concepts));
+      errors.push(
+        ...validateStorage(local.concepts),
+        ...validateWritePolicy(local.concepts),
+        ...validateIcons(local.concepts)
+      );
     }
     return { schema: local, errors };
   }
@@ -9200,7 +9390,11 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
   if (_depth === 0) {
     attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel));
     if (!errors.some((e) => e.path.startsWith("includes.") && /could not be resolved/.test(e.message))) {
-      errors.push(...validateStorage(base.concepts), ...validateWritePolicy(base.concepts));
+      errors.push(
+        ...validateStorage(base.concepts),
+        ...validateWritePolicy(base.concepts),
+        ...validateIcons(base.concepts)
+      );
     }
   }
   return { schema: base, errors };
