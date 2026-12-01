@@ -121,9 +121,9 @@ try {
 
     const specText = readFileSync(join(staging, 'spec_NN.md'), 'utf-8')
     const coverage = checkSampleCoverage(specText, samples)
-    if (!coverage.ok) {
+    if (coverage.ok === false) {
       console.error('build-blueprint-package: refused - the sample does not cover the schema:')
-      for (const problem of coverage.problems.slice(0, 20)) {
+      for (const problem of coverage.problems) {
         console.error(`  - ${describeCoverageProblem(problem)}`)
       }
       process.exit(1)
