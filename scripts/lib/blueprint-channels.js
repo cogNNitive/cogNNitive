@@ -268,6 +268,8 @@ async function loadChannels(options = {}) {
  *   channel: { name: string, distribution_url: string } | null,
  *   distribution_url: string | null,
  *   entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string } | null,
+ *   archive?: Buffer | null,
+ *   archive_url?: string | null,
  *   third_party: boolean,
  *   verified: boolean,
  *   tried: Array<{ channel: string, reason: string }>
@@ -293,7 +295,7 @@ async function resolveBlueprintInChannels(request, deps = {}) {
       tried.push({
         channel: channel.name,
         reason:
-          'is a third-party channel and no explicit consent was given (pass --yes / consentThirdParty), so nothing was fetched from it',
+          'is a third-party channel and no explicit consent was given (install with --third-party), so nothing was fetched from it',
       })
       continue
     }
@@ -305,6 +307,10 @@ async function resolveBlueprintInChannels(request, deps = {}) {
         channel,
         distribution_url: distributionUrl,
         entry: published.entry,
+        // A digest hit carries the bytes it was verified against, so the installer installs
+        // exactly those and never downloads the archive a second time.
+        archive: published.archive || null,
+        archive_url: published.archiveUrl || null,
         third_party: thirdParty,
         verified: !thirdParty,
         tried,

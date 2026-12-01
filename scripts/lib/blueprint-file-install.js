@@ -1,7 +1,8 @@
 'use strict'
 
 /**
- * Installs a blueprint package delivered as one file.
+ * Installs a blueprint package delivered as one archive: a local file, a third party's package
+ * address (`--blueprint-url`), or a digest-pinned channel entry.
  *
  * The archive is read into memory, its manifest is validated and every declared byte is
  * verified against the hash the manifest carries, all before anything is written to the
@@ -10,25 +11,38 @@
  *
  * Verification is nn-core's verifyPackageContents, reused rather than reimplemented: one
  * definition of "the bytes match the manifest" for the installer and the builder alike.
+ *
+ * Three rules sit around that verification:
+ *
+ *   - Origin. A unit already on disk is replaced only by an install from the same origin (same
+ *     `source`, same address). Anything else — an official install, an untracked copy, another
+ *     publisher's package of the same name — is refused with `WOULD_REPLACE` unless the caller
+ *     passes `replace` (`--replace` on the CLI).
+ *   - Name. A channel resolves a unit by name; the package it serves must declare that name,
+ *     or nothing is installed (`NAME_MISMATCH`).
+ *   - README. `README.md` is a render of the manifest that no hash covers, so it is installed
+ *     only when `contents[]` lists (and therefore verifies) it. Unlisted, its bytes are dropped.
  */
 
 const {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   renameSync,
   rmSync,
+  statSync,
+  readFileSync,
   writeFileSync,
 } = require('node:fs')
 const { tmpdir } = require('node:os')
-const { basename, dirname, join } = require('node:path')
+const { dirname, join } = require('node:path')
 const { createHash } = require('node:crypto')
-const { readZip } = require('./zip-read.js')
+const { readZip, MAX_ARCHIVE_BYTES } = require('./zip-read.js')
 const {
   digestTree,
   recordProvenance,
-  fetchPublishedVersions,
+  readProvenance,
+  resolvePublished,
 } = require('./blueprint-provenance.js')
 const { fetchString, downloadFile } = require('./github-client.js')
 const {
@@ -50,13 +64,55 @@ const describeProblems = (problems) =>
 const URL_INSTALL_NOTICE =
   'this blueprint is NOT official from Cognitive. Cognitive is not liable for blueprints published by third parties.'
 
+const README = 'README.md'
+
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+/** What is on disk now, for a refusal message. */
+function describeRecord(record) {
+  if (!record) return 'a unit with no recorded provenance'
+  if (record.source === 'file') return 'a unit installed from a file'
+  if (record.source === 'url') return `a unit installed from ${record.distribution_url || 'a URL'}`
+  if (record.source === 'channel') return `a unit installed from ${record.distribution_url}`
+  return `the catalog install of this unit (${record.tag || record.distribution_url || 'no tag'})`
+}
+
+/** True when the recorded unit came from exactly this origin: same source, same address. */
+function sameOrigin(record, source, distributionUrl) {
+  return (
+    Boolean(record) &&
+    (record.source || null) === source &&
+    (record.distribution_url || null) === (distributionUrl || null)
+  )
+}
+
 /**
- * @param {{ file: string, blueprintsDir: string, source?: 'file'|'url', download?: string }} options
+ * Installs one package from its archive bytes.
+ *
+ * `checkCompatible(name, stagingDir)` runs after verification and before the rename, so an
+ * incompatible package writes nothing; it throws to refuse. `afterPlace(name, installedDir)`
+ * runs after the rename and before provenance is recorded (it projects embedded skills); when it
+ * throws, the previous unit is restored and nothing is recorded.
+ *
+ * @param {Buffer} bytes
+ * @param {{
+ *   blueprintsDir: string,
+ *   source: 'file'|'url'|'channel',
+ *   distributionUrl?: string|null,
+ *   archiveDigest?: string|null,
+ *   expectedName?: string|null,
+ *   replace?: boolean,
+ *   checkCompatible?: (name: string, dir: string) => void,
+ *   afterPlace?: (name: string, dir: string) => Promise<{ projected?: string[] }|void>|{ projected?: string[] }|void,
+ * }} options
  */
-async function installBlueprintFromFile({ file, blueprintsDir, source = 'file', download }) {
+async function installPackageBytes(bytes, options) {
+  const { blueprintsDir, source } = options
+  const distributionUrl = options.distributionUrl || null
+
   let entries
   try {
-    entries = readZip(readFileSync(file))
+    entries = readZip(bytes)
   } catch (err) {
     return { ok: false, code: 'NOT_A_PACKAGE', detail: err.message }
   }
@@ -79,12 +135,42 @@ async function installBlueprintFromFile({ file, blueprintsDir, source = 'file', 
   }
   const manifest = validated.manifest
 
+  if (options.expectedName && manifest.name !== options.expectedName) {
+    return {
+      ok: false,
+      code: 'NAME_MISMATCH',
+      detail:
+        `asked for ${JSON.stringify(options.expectedName)}, but the package's blueprint.json ` +
+        `declares ${JSON.stringify(manifest.name)}; nothing was installed`,
+    }
+  }
+
+  const target = join(blueprintsDir, manifest.name)
+  if (existsSync(target) && !options.replace) {
+    const prior = readProvenance(blueprintsDir, manifest.name)
+    const record = prior.ok ? prior.entry : null
+    if (!sameOrigin(record, source, distributionUrl)) {
+      return {
+        ok: false,
+        code: 'WOULD_REPLACE',
+        detail:
+          `${target} holds ${describeRecord(record)}; installing ${manifest.name} from ` +
+          `${source === 'file' ? 'a file' : distributionUrl} would replace it. ` +
+          'Pass --replace to confirm.',
+      }
+    }
+  }
+
+  const listed = new Set((manifest.contents || []).map((c) => c.path))
+
   mkdirSync(blueprintsDir, { recursive: true })
   // Staging lives beside the destination: a rename across devices would fail, and a partial
   // copy is exactly what verification exists to prevent.
   const staging = mkdtempSync(join(blueprintsDir, '.staging-'))
   try {
     for (const entry of entries) {
+      // An unlisted README is bytes nothing vouches for: it is not installed.
+      if (entry.path === README && !listed.has(README)) continue
       const dest = join(staging, entry.path)
       mkdirSync(dirname(dest), { recursive: true })
       writeFileSync(dest, entry.data)
@@ -99,7 +185,18 @@ async function installBlueprintFromFile({ file, blueprintsDir, source = 'file', 
       }
     }
 
-    const target = join(blueprintsDir, manifest.name)
+    if (options.checkCompatible) {
+      try {
+        options.checkCompatible(manifest.name, staging)
+      } catch (err) {
+        return {
+          ok: false,
+          code: 'INCOMPATIBLE',
+          detail: err instanceof Error ? err.message : String(err),
+        }
+      }
+    }
+
     const backup = target + '.bak-' + Date.now()
     const replacing = existsSync(target)
     if (replacing) renameSync(target, backup)
@@ -109,15 +206,25 @@ async function installBlueprintFromFile({ file, blueprintsDir, source = 'file', 
       if (replacing) renameSync(backup, target)
       throw err
     }
+
+    let placed = null
+    try {
+      if (options.afterPlace) placed = await options.afterPlace(manifest.name, target)
+    } catch (err) {
+      rmSync(target, { recursive: true, force: true })
+      if (replacing) renameSync(backup, target)
+      throw err
+    }
     if (replacing) rmSync(backup, { recursive: true, force: true })
 
     recordProvenance(blueprintsDir, manifest.name, {
       version: manifest.version,
       tag: null,
       commit: null,
-      distribution_url: null,
+      distribution_url: distributionUrl,
       digests: digestTree(target),
       source,
+      archive_digest: options.archiveDigest || null,
     })
 
     return {
@@ -127,189 +234,216 @@ async function installBlueprintFromFile({ file, blueprintsDir, source = 'file', 
       files: verified.files,
       path: target,
       source,
-      download: download || null,
+      projected: (placed && Array.isArray(placed.projected) && placed.projected) || [],
     }
   } finally {
     rmSync(staging, { recursive: true, force: true })
   }
 }
 
-const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+/**
+ * Installs one package from a local archive. The offline door: no address, no update source.
+ *
+ * @param {{ file: string, blueprintsDir: string, replace?: boolean, checkCompatible?: (name: string, dir: string) => void, afterPlace?: (name: string, dir: string) => any }} options
+ */
+async function installBlueprintFromFile({
+  file,
+  blueprintsDir,
+  replace,
+  checkCompatible,
+  afterPlace,
+}) {
+  let bytes
+  try {
+    const size = statSync(file).size
+    if (size > MAX_ARCHIVE_BYTES) {
+      throw new Error(`archive is ${size} bytes, over the ${MAX_ARCHIVE_BYTES}-byte limit`)
+    }
+    bytes = readFileSync(file)
+  } catch (err) {
+    return { ok: false, code: 'NOT_A_PACKAGE', detail: err.message }
+  }
+  return installPackageBytes(bytes, {
+    blueprintsDir,
+    source: 'file',
+    distributionUrl: null,
+    replace,
+    checkCompatible,
+    afterPlace,
+  })
+}
 
-/** A URL install is only ever `http`/`https`: a file already lives on disk. */
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/**
+ * A package address is `https`. Plain `http` is accepted only on a loopback host (a publisher
+ * testing locally): over the network, whoever sits in the middle would choose `versions.json`,
+ * and with it the digest every later check trusts.
+ */
 function isInstallableUrl(value) {
   if (typeof value !== 'string' || value === '') return false
   try {
     const parsed = new URL(value)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    if (parsed.protocol === 'https:') return true
+    return parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname)
   } catch (_) {
     return false
   }
 }
 
-/** The file name an archive URL points at, when it is safe to reuse; `package.zip` otherwise. */
-function archiveNameFor(value) {
-  let name
-  try {
-    name = basename(new URL(value).pathname)
-  } catch (_) {
-    name = ''
-  }
-  return /^[A-Za-z0-9._-]+\.zip$/i.test(name) ? name : 'package.zip'
-}
-
-/**
- * Picks the entry a package address installs: the last one `versions.json` lists.
- *
- * There is no instruction document to read. The publisher's own machine contract is
- * `versions.json`, the same file `status` already reads, and the entry that names the archive
- * is the only thing this path trusts — plus the `digest` beside it, checked below.
- */
-function pickLatestVersion(list) {
-  if (!Array.isArray(list) || list.length === 0) return null
-  // Already normalised by `fetchPublishedVersions`: an entry here either carries a commit or a
-  // `sha256:<hex>` digest plus its `file`. This installer only knows what to do with the latter.
-  const usable = list.filter(
-    (item) =>
-      item &&
-      typeof item === 'object' &&
-      typeof item.version === 'string' &&
-      item.version.trim() !== '' &&
-      typeof item.file === 'string' &&
-      item.file.trim() !== '' &&
-      /^sha256:[0-9a-f]{64}$/i.test(String(item.digest || '')),
+/** A `versions.json` entry this path can install: pinned by digest, naming its archive. */
+function isDigestEntry(entry) {
+  return (
+    Boolean(entry) &&
+    !entry.commit &&
+    /^sha256:[0-9a-f]{64}$/i.test(String(entry.digest || '')) &&
+    typeof entry.file === 'string' &&
+    entry.file.trim() !== ''
   )
-  return usable.length > 0 ? usable[usable.length - 1] : null
 }
 
 /**
  * Installs a package published at a URL, through that address's `versions.json`.
  *
- * The resolution is deliberate and narrow: `<base>/versions.json` names the latest version,
- * `file` and `digest`; the archive is fetched, its sha256 is compared with `digest`, and only
- * then is it handed to `installBlueprintFromFile`, which verifies `contents[]` before the
- * same write with the same "name the file that failed" message. Two checks, no third
- * installer, and a scratch copy outside the repository that is removed on every exit path.
+ * The version installed is the one `resolvePublished` selects — the highest version whose
+ * archive hashes to its declared `digest` — the same rule `status` and the channel resolver
+ * use, so what a user is shown is what lands. The verified bytes are installed as they are;
+ * nothing is downloaded twice. A channel install that already resolved the unit passes its hit
+ * as `resolved` and nothing is fetched at all.
  *
- * A base without `versions.json`, or entries nobody can pin, is not a compliant package
- * address: it is refused before any download. A loose archive is not this path — that is
- * `--blueprint-file`.
+ * A base without `versions.json`, or with no digest-pinned entry, is not a compliant package
+ * address: it is refused before any archive download. Verification by commit is deliberately
+ * absent: it belongs to the curated catalog, and a third party's URL is "at your own risk",
+ * never "verified" (S18).
  *
- * Verification by commit is deliberately absent: it belongs to the curated catalog, and a
- * third party's URL is "at your own risk", never "verified" (S18).
- *
- * @param {{ url: string, blueprintsDir: string, downloadsDir?: string }} options
+ * @param {{
+ *   url: string,
+ *   blueprintsDir: string,
+ *   downloadsDir?: string,
+ *   source?: 'url'|'channel',
+ *   expectedName?: string|null,
+ *   replace?: boolean,
+ *   resolved?: { entry: any, archive: Buffer, archiveUrl?: string|null, download?: string|null },
+ *   checkCompatible?: (name: string, dir: string) => void,
+ *   afterPlace?: (name: string, dir: string) => any,
+ * }} options
  * @returns {Promise<
- *   | { ok: true, name: string, version: string, files: number, path: string, source: 'url', download: string, url: string, published_version: string, archive_url: string }
- *   | { ok: false, code: string, detail: string, download?: string, url?: string }
+ *   | { ok: true, name: string, version: string, files: number, path: string, source: string, projected: string[], download: string|null, url: string, published_version: string, archive_url: string|null }
+ *   | { ok: false, code: string, detail: string, download?: string|null, url?: string }
  * >}
  */
-async function installBlueprintFromUrl({ url, blueprintsDir, downloadsDir }) {
+async function installBlueprintFromUrl(options) {
+  const { url, blueprintsDir, downloadsDir } = options
+  const source = options.source || 'url'
   if (!isInstallableUrl(url)) {
     return {
       ok: false,
       code: 'UNSUPPORTED_URL',
-      detail: 'install from a URL needs an http(s) address, got: ' + String(url),
+      detail:
+        'install from a URL needs an https address (plain http only on localhost), got: ' +
+        String(url),
     }
   }
 
   const base = url.replace(/\/+$/, '')
 
-  // One reader for every consumer: `fetchPublishedVersions` is what `status` already trusts,
-  // so "what counts as a publishable entry" is decided in one place (commit, or digest).
-  const fetched = await fetchPublishedVersions(base, { fetchString })
-  if (!fetched.ok) {
-    // Two causes, two answers: nothing published at all is a wrong address, while an address
-    // that lists versions nobody can pin is a non-compliant package.
-    const listsVersions = /no entry carries a verifiable commit or digest/.test(fetched.reason)
-    return {
-      ok: false,
-      code: listsVersions ? 'NOT_COMPLIANT' : 'NO_VERSIONS',
-      detail: listsVersions
-        ? `${base}/versions.json: entries carry no sha256 digest and no commit; a loose ` +
-          'archive is installed with --blueprint-file, not from a URL'
-        : `${base}/versions.json: a package address must publish it, and it must be readable ` +
-          `(${fetched.reason})`,
+  let hit = options.resolved
+  if (!hit) {
+    // Outside the repository by construction: the OS temp, and its own directory per install.
+    const published = await resolvePublished(
+      { distributionUrl: base, name: options.expectedName || '' },
+      { fetchString, downloadFile, scratchRoot: downloadsDir || tmpdir() },
+      { accept: isDigestEntry },
+    )
+    if (!published.ok) {
+      const firstRejected = published.rejected && published.rejected[0]
+      if (firstRejected) {
+        return {
+          ok: false,
+          code: firstRejected.code || 'DOWNLOAD_FAILED',
+          detail: `${firstRejected.reason} (versions.json entry ${firstRejected.version})`,
+          download: firstRejected.download || null,
+          url,
+        }
+      }
+      // Two causes, two answers: nothing published at all is a wrong address, while an address
+      // that lists versions nobody can pin by digest is a non-compliant package.
+      const listsVersions =
+        /no entry carries a verifiable commit or digest|lists no parsable version/.test(
+          String(published.reason),
+        )
+      return {
+        ok: false,
+        code: listsVersions ? 'NOT_COMPLIANT' : 'NO_VERSIONS',
+        detail: listsVersions
+          ? `${base}/versions.json: no entry declares both a file and a sha256 digest; a loose ` +
+            'archive is installed with --blueprint-file, not from a URL'
+          : `${base}/versions.json: a package address must publish it, and it must be readable ` +
+            `(${published.reason})`,
+        url,
+      }
+    }
+    hit = {
+      entry: published.entry,
+      archive: /** @type {Buffer} */ (published.archive),
+      archiveUrl: published.archiveUrl,
+      download: published.download,
     }
   }
 
-  const entry = pickLatestVersion(fetched.versions)
-  if (!entry) {
+  // The bytes are hashed once more here, whoever verified them: a caller-supplied `resolved`
+  // must still be the archive its entry declares.
+  const archiveDigest = 'sha256:' + sha256(hit.archive || Buffer.alloc(0))
+  if (!hit.archive || archiveDigest !== String(hit.entry.digest).toLowerCase()) {
     return {
       ok: false,
-      code: 'NOT_COMPLIANT',
+      code: 'DIGEST_MISMATCH',
       detail:
-        `${base}/versions.json: no entry declares both a file and a sha256 digest; ` +
-        'a loose archive is installed with --blueprint-file, not from a URL',
+        `${hit.archiveUrl || base} (${archiveDigest}) does not match the digest ` +
+        `versions.json declares for ${hit.entry.version} (${String(hit.entry.digest).toLowerCase()})`,
+      download: hit.download || null,
+      url,
     }
   }
 
-  const archiveUrl = new URL(entry.file, base + '/').toString()
-
-  // Outside the repository by construction: the OS temp, and its own directory per install.
-  const root = downloadsDir || tmpdir()
-  mkdirSync(root, { recursive: true })
-  const scratch = mkdtempSync(join(root, 'nn-blueprint-url-'))
-  const download = join(scratch, archiveNameFor(archiveUrl))
-  try {
-    try {
-      await downloadFile(archiveUrl, download)
-    } catch (err) {
-      return { ok: false, code: 'DOWNLOAD_FAILED', detail: err.message, download, url }
-    }
-
-    // The declared digest is checked here, before the installer sees a byte of it.
-    const actual = 'sha256:' + sha256(readFileSync(download))
-    if (actual !== String(entry.digest).toLowerCase()) {
-      return {
-        ok: false,
-        code: 'DIGEST_MISMATCH',
-        detail:
-          `${archiveUrl} (${actual}) does not match the digest ` +
-          `versions.json declares for ${entry.version} (${String(entry.digest).toLowerCase()})`,
-        download,
-        url,
-      }
-    }
-
-    const result = await installBlueprintFromFile({
-      file: download,
-      blueprintsDir,
-      source: 'url',
-      download,
-    })
-    if (!result.ok) {
-      // A refused archive still reports why: the wide `ok` from the file installer would
-      // erase `code`/`detail` from this function's contract.
-      return {
-        ok: false,
-        code: String(result.code),
-        detail: String(result.detail),
-        download,
-        url,
-      }
-    }
+  const result = await installPackageBytes(hit.archive, {
+    blueprintsDir,
+    source,
+    distributionUrl: base,
+    archiveDigest,
+    expectedName: options.expectedName || null,
+    replace: options.replace,
+    checkCompatible: options.checkCompatible,
+    afterPlace: options.afterPlace,
+  })
+  if (!result.ok) {
     return {
-      ok: true,
-      name: String(result.name),
-      version: String(result.version),
-      files: Number(result.files),
-      path: String(result.path),
-      source: 'url',
-      download,
+      ok: false,
+      code: String(result.code),
+      detail: String(result.detail),
+      download: hit.download || null,
       url,
-      published_version: entry.version,
-      archive_url: archiveUrl,
     }
-  } finally {
-    rmSync(scratch, { recursive: true, force: true })
+  }
+  return {
+    ok: true,
+    name: String(result.name),
+    version: String(result.version),
+    files: Number(result.files),
+    path: String(result.path),
+    source,
+    projected: result.projected || [],
+    download: hit.download || null,
+    url,
+    published_version: hit.entry.version,
+    archive_url: hit.archiveUrl || null,
   }
 }
 
 module.exports = {
   installBlueprintFromFile,
   installBlueprintFromUrl,
+  installPackageBytes,
   isInstallableUrl,
-  pickLatestVersion,
   URL_INSTALL_NOTICE,
 }

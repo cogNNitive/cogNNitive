@@ -56,6 +56,8 @@ async function main() {
     consoleDir: path.resolve(args.consoleDir || defaultConsole),
     stateFile: path.resolve(args.state || defaultState),
     yes: args.yes,
+    replace: args.replace,
+    thirdParty: args.thirdParty,
     direction: args.direction,
     agent: args.agent,
     scope: args.scope,

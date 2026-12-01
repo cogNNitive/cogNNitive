@@ -274,6 +274,29 @@ function archiveBytes(name) {
   })
 }
 
+/**
+ * A package with any files and manifest fields, every file listed in `contents[]`.
+ * @param {string} name
+ * @param {{ version?: string, manifest?: object, files?: Record<string, string> }} [options]
+ */
+function archiveWith(name, { version = 'V_0-1-0', manifest = {}, files = {} } = {}) {
+  const all = { 'spec_NN.md': 'level: 2\n', ...files }
+  const contents = Object.entries(all).map(([p, text]) => ({
+    path: p,
+    sha256: sha256Hex(Buffer.from(text)),
+  }))
+  const declared = JSON.stringify({
+    name,
+    version,
+    format_version: 'V_0-5-0',
+    contents,
+    ...manifest,
+  })
+  const entries = { 'blueprint.json': Buffer.from(declared) }
+  for (const [p, text] of Object.entries(all)) entries[p] = Buffer.from(text)
+  return writeZip(entries)
+}
+
 const sha256Hex = (bytes) => require('node:crypto').createHash('sha256').update(bytes).digest('hex')
 /** `versions.json` pins content as `sha256:<hex>`; `contents[]` keeps bare hex. */
 const sha256Of = (bytes) => 'sha256:' + sha256Hex(bytes)
@@ -384,11 +407,11 @@ function serveChannelUnit(
 }
 
 /** A `channels.json` holding one channel that serves the unit above. */
-function channelFile(root, distributionUrl) {
+function channelFile(root, distributionUrl, extra = {}) {
   const file = path.join(root, 'channels.json')
   fs.writeFileSync(
     file,
-    JSON.stringify({ channels: [{ name: 'probe', distribution_url: distributionUrl }] }),
+    JSON.stringify({ channels: [{ name: 'probe', distribution_url: distributionUrl, ...extra }] }),
   )
   return file
 }
@@ -883,6 +906,15 @@ test('install --blueprint installs a digest-pinned channel hit and verifies it (
 
     const lock = JSON.parse(fs.readFileSync(path.join(f.blueprintsDir, '.blueprint-lock.json')))
     assert.strictEqual(lock.blueprints.demo.version, 'V_0-1-0')
+    // It came from the channel, and the lock says so: the unit has an update source.
+    assert.strictEqual(lock.blueprints.demo.source, 'channel')
+    assert.strictEqual(lock.blueprints.demo.distribution_url, `${server.url}/o/r/main/bp/demo`)
+    assert.strictEqual(lock.blueprints.demo.archive_digest, sha256Of(bytes))
+    // Verified once, installed from the same bytes: the archive is fetched exactly once.
+    assert.deepStrictEqual(
+      server.seen.filter((p) => p.endsWith('.zip')),
+      ['/o/r/main/bp/demo/demo_V_0-1-0.zip'],
+    )
   } finally {
     await server.close()
     await f.close()
@@ -939,6 +971,12 @@ test('install --blueprint still installs a commit-pinned channel hit exactly as 
     // cannot serve. Two things are pinned: nothing threw on the summary line, and no archive was
     // ever requested — a digest pin is the only thing that downloads one.
     assert.ok(!/reading 'slice'/.test(`${res.stdout}\n${res.stderr}`), res.stderr)
+    // The commit tree lives on GitHub, which cannot serve `o/r`: the install fails, says so, and
+    // writes nothing. A green exit here would mean something was installed from somewhere else.
+    assert.strictEqual(res.status, 1, `${res.stdout}\n${res.stderr}`)
+    assert.match(res.stderr, /^skills-manager: /m)
+    assert.ok(!/installed blueprint/.test(res.stdout), res.stdout)
+    assert.strictEqual(fs.existsSync(path.join(f.blueprintsDir, 'demo')), false)
     assert.ok(
       !server.seen.some((p) => /\.zip$/.test(p)),
       'a commit-pinned hit must never download an archive: ' + server.seen.join(', '),
@@ -946,5 +984,238 @@ test('install --blueprint still installs a commit-pinned channel hit exactly as 
   } finally {
     await server.close()
     await f.close()
+  }
+})
+
+test('status on a digest-pinned channel unit reads versions.json only: no archive is downloaded', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const bytes = archiveBytes('demo')
+  const server = await serveChannelUnit(bytes, { unitPath: '/o/r/main/bp/demo' })
+  try {
+    const env = withChannels(f.env, channelFile(f.root, `${server.url}/o/r/main/bp`))
+    const res = await run(['install', '--blueprint', 'demo', '--yes', ...f.flags], env)
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    const before = server.seen.length
+
+    const status = await run(['status', ...f.flags], env)
+    assert.strictEqual(status.status, 0, `${status.stdout}\n${status.stderr}`)
+    const row = rowFor(status.stdout, 'demo')
+    assert.ok(row, status.stdout)
+    assert.strictEqual(row.split('|').map((c) => c.trim())[4], 'current')
+    const during = server.seen.slice(before)
+    assert.ok(during.includes('/o/r/main/bp/demo/versions.json'), during.join(', '))
+    assert.ok(!during.some((p) => p.endsWith('.zip')), during.join(', '))
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('a channel listing versions newest-first installs the version its consent menu shows', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const older = archiveWith('demo', { version: 'V_0-1-0' })
+  const newer = archiveWith('demo', { version: 'V_0-2-0' })
+  const dir = '/o/r/main/bp/demo'
+  const server = await new Promise((resolve) => {
+    const seen = []
+    const srv = http.createServer((req, res) => {
+      seen.push(req.url)
+      const routes = {
+        [`${dir}/versions.json`]: JSON.stringify({
+          versions: [
+            { version: 'V_0-2-0', file: 'demo_V_0-2-0.zip', digest: sha256Of(newer) },
+            { version: 'V_0-1-0', file: 'demo_V_0-1-0.zip', digest: sha256Of(older) },
+          ],
+        }),
+        [`${dir}/demo_V_0-2-0.zip`]: newer,
+        [`${dir}/demo_V_0-1-0.zip`]: older,
+      }
+      const body = routes[req.url]
+      res.writeHead(body === undefined ? 404 : 200)
+      res.end(body === undefined ? 'not found' : body)
+    })
+    srv.listen(0, '127.0.0.1', () =>
+      resolve({
+        url: `http://127.0.0.1:${srv.address().port}`,
+        seen,
+        close: () => new Promise((r) => srv.close(r)),
+      }),
+    )
+  })
+  try {
+    const env = withChannels(f.env, channelFile(f.root, `${server.url}/o/r/main/bp`))
+    const res = await run(['install', '--blueprint', 'demo', '--yes', ...f.flags], env)
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.match(res.stdout, /demo \(V_0-2-0\)/)
+    const lock = JSON.parse(fs.readFileSync(path.join(f.blueprintsDir, '.blueprint-lock.json')))
+    assert.strictEqual(lock.blueprints.demo.version, 'V_0-2-0')
+    assert.ok(!server.seen.includes(`${dir}/demo_V_0-1-0.zip`), server.seen.join(', '))
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('a channel whose archive declares another name installs nothing (NAME_MISMATCH)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  // The channel answers for `demo`, but the bytes it serves say they are `other`.
+  const server = await serveChannelUnit(archiveBytes('other'), {
+    unitPath: '/o/r/main/bp/demo',
+  })
+  const officialSpec = fs.readFileSync(path.join(f.pkgDir, 'spec_NN.md'), 'utf8')
+  try {
+    const env = withChannels(f.env, channelFile(f.root, `${server.url}/o/r/main/bp`))
+    const res = await run(['install', '--blueprint', 'demo', '--yes', ...f.flags], env)
+    assert.strictEqual(res.status, 1, `${res.stdout}\n${res.stderr}`)
+    assert.match(res.stderr, /NAME_MISMATCH/)
+    assert.strictEqual(fs.existsSync(path.join(f.blueprintsDir, 'demo')), false)
+    assert.strictEqual(fs.existsSync(path.join(f.blueprintsDir, 'other')), false)
+    assert.strictEqual(fs.readFileSync(path.join(f.pkgDir, 'spec_NN.md'), 'utf8'), officialSpec)
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('a third-party channel needs --third-party, and its install says it is not official', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const server = await serveChannelUnit(archiveBytes('demo'), { unitPath: '/o/r/main/bp/demo' })
+  try {
+    const env = withChannels(
+      f.env,
+      channelFile(f.root, `${server.url}/o/r/main/bp`, { third_party: true }),
+    )
+    const refused = await run(['install', '--blueprint', 'demo', '--yes', ...f.flags], env)
+    assert.strictEqual(refused.status, 1, `${refused.stdout}\n${refused.stderr}`)
+    assert.match(refused.stderr, /--third-party/)
+    assert.ok(!/consentThirdParty/.test(refused.stderr), refused.stderr)
+    assert.deepStrictEqual(server.seen, [], 'nothing is fetched without consent')
+    assert.strictEqual(fs.existsSync(path.join(f.blueprintsDir, 'demo')), false)
+
+    const res = await run(
+      ['install', '--blueprint', 'demo', '--yes', '--third-party', ...f.flags],
+      env,
+    )
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.ok(
+      res.stdout.includes(
+        'this blueprint is NOT official from Cognitive. Cognitive is not liable for blueprints published by third parties.',
+      ),
+      res.stdout,
+    )
+    assert.match(res.stdout, /third-party channel/)
+    assert.ok(fs.existsSync(path.join(f.blueprintsDir, 'demo', 'spec_NN.md')))
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('install --blueprint-file refuses to replace an official unit without --replace', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  // `demo` is installed and recorded by the catalog path: a commit, a tag, no `source`.
+  const officialDir = path.join(f.blueprintsDir, 'demo')
+  fs.mkdirSync(officialDir, { recursive: true })
+  fs.writeFileSync(path.join(officialDir, 'spec_NN.md'), 'official\n')
+  const lockFile = path.join(f.blueprintsDir, '.blueprint-lock.json')
+  const seeded = JSON.parse(fs.readFileSync(lockFile, 'utf8'))
+  seeded.blueprints.demo = {
+    version: 'V_0-9-0',
+    tag: 'blueprints-v0.9.0',
+    commit: INSTALLED_COMMIT,
+    distribution_url: 'https://raw.githubusercontent.com/o/r/main/bp/demo',
+    digests: digestTree(officialDir),
+  }
+  fs.writeFileSync(lockFile, JSON.stringify(seeded))
+  const archive = path.join(f.root, 'demo.zip')
+  fs.writeFileSync(archive, archiveBytes('demo'))
+  try {
+    const refused = await run(['install', '--blueprint-file', archive, ...f.flags], f.env)
+    assert.strictEqual(refused.status, 1, `${refused.stdout}\n${refused.stderr}`)
+    assert.match(refused.stderr, /WOULD_REPLACE/)
+    assert.match(refused.stderr, /--replace/)
+    assert.strictEqual(fs.readFileSync(path.join(officialDir, 'spec_NN.md'), 'utf8'), 'official\n')
+    let lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'))
+    assert.strictEqual(lock.blueprints.demo.source, undefined)
+    assert.strictEqual(lock.blueprints.demo.version, 'V_0-9-0')
+
+    const res = await run(['install', '--blueprint-file', archive, '--replace', ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.strictEqual(fs.readFileSync(path.join(officialDir, 'spec_NN.md'), 'utf8'), 'level: 2\n')
+    lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'))
+    assert.strictEqual(lock.blueprints.demo.source, 'file')
+    assert.strictEqual(lock.blueprints.demo.version, 'V_0-1-0')
+  } finally {
+    await f.close()
+  }
+})
+
+test('install --blueprint-url refuses a package whose engine requirement is not met', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const server = await servePackage(
+    archiveWith('future-bp', { manifest: { requires: { engine: '>=99.0.0' } } }),
+  )
+  try {
+    const res = await run(['install', '--blueprint-url', server.url, ...f.flags], f.env)
+    assert.strictEqual(res.status, 1, `${res.stdout}\n${res.stderr}`)
+    assert.match(res.stderr, /refusing to install blueprint 'future-bp': incompatible engine/)
+    assert.strictEqual(fs.existsSync(path.join(f.blueprintsDir, 'future-bp')), false)
+    const lockFile = path.join(f.blueprintsDir, '.blueprint-lock.json')
+    assert.strictEqual(JSON.parse(fs.readFileSync(lockFile)).blueprints['future-bp'], undefined)
+  } finally {
+    await server.close()
+    await f.close()
+  }
+})
+
+test('install --blueprint-file refuses an unsupported format_version', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const archive = path.join(f.root, 'future-format.zip')
+  fs.writeFileSync(
+    archive,
+    archiveWith('future-format', { manifest: { format_version: 'V_99-0-0' } }),
+  )
+  try {
+    const res = await run(['install', '--blueprint-file', archive, ...f.flags], f.env)
+    assert.strictEqual(res.status, 1, `${res.stdout}\n${res.stderr}`)
+    assert.match(res.stderr, /unsupported format_version 'V_99-0-0'/)
+    assert.strictEqual(fs.existsSync(path.join(f.blueprintsDir, 'future-format')), false)
+  } finally {
+    await f.close()
+  }
+})
+
+test('install --blueprint-file projects the skills the package embeds, like the catalog path', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  const archive = path.join(f.root, 'skilled.zip')
+  fs.writeFileSync(
+    archive,
+    archiveWith('skilled', {
+      files: {
+        'skills/skilled-helper/SKILL.md':
+          '---\nname: skilled-helper\nversion: 1.2.0\n---\n# helper\n',
+      },
+    }),
+  )
+  try {
+    const res = await run(['install', '--blueprint-file', archive, ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    const skillsDir = f.flags[f.flags.indexOf('--skills-dir') + 1]
+    assert.ok(fs.existsSync(path.join(skillsDir, 'skilled-helper', 'SKILL.md')))
+    assert.match(res.stdout, /projected 1 skill\(s\): skilled-helper/)
+    const stateFile = f.flags[f.flags.indexOf('--state') + 1]
+    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
+    assert.strictEqual(state.skills['skilled-helper'].source_blueprint, 'skilled')
+    assert.strictEqual(state.skills['skilled-helper'].version, '1.2.0')
+  } finally {
+    await f.close()
+  }
+})
+
+test('the usage banner documents --blueprint-url, --replace and --third-party', async () => {
+  const res = await run([], process.env)
+  const text = `${res.stdout}\n${res.stderr}`
+  for (const flag of ['--blueprint-url', '--replace', '--third-party']) {
+    assert.ok(text.includes(flag), `${flag} missing from usage:\n${text}`)
   }
 })

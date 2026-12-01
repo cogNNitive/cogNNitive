@@ -346,6 +346,8 @@ var require_zip_read = __commonJS({
     var EOCD_SIGNATURE = 101010256;
     var CENTRAL_SIGNATURE = 33639248;
     var LOCAL_SIGNATURE = 67324752;
+    var MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+    var MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
     function isSafePackagePath(p) {
       if (typeof p !== "string" || p === "") return false;
       if (p.includes("\\") || p.startsWith("/") || /^[a-zA-Z]:/.test(p)) return false;
@@ -358,13 +360,20 @@ var require_zip_read = __commonJS({
       }
       return -1;
     }
-    function readZip(buf) {
+    function readZip(buf, limits = {}) {
+      const maxArchive = limits.maxArchiveBytes ?? MAX_ARCHIVE_BYTES;
+      const maxUnpacked = limits.maxUnpackedBytes ?? MAX_UNPACKED_BYTES;
       if (!Buffer.isBuffer(buf) || buf.length < 22) throw new Error("not a zip archive");
+      if (buf.length > maxArchive) {
+        throw new Error(`archive is ${buf.length} bytes, over the ${maxArchive}-byte limit`);
+      }
       const eocd = findEndOfCentralDirectory(buf);
       if (eocd < 0) throw new Error("not a zip archive (no end of central directory)");
       const count = buf.readUInt16LE(eocd + 10);
       let offset = buf.readUInt32LE(eocd + 16);
       const entries = [];
+      let unpacked = 0;
+      const tooBig = () => new Error(`archive unpacks to more than ${maxUnpacked} bytes`);
       for (let i = 0; i < count; i += 1) {
         if (offset + 46 > buf.length || buf.readUInt32LE(offset) !== CENTRAL_SIGNATURE) {
           throw new Error("corrupt central directory");
@@ -377,7 +386,11 @@ var require_zip_read = __commonJS({
         const localOffset = buf.readUInt32LE(offset + 42);
         const name = buf.toString("utf8", offset + 46, offset + 46 + nameLength);
         offset += 46 + nameLength + extraLength + commentLength;
-        if (!isSafePackagePath(name)) throw new Error(`unsafe path in archive: ${name}`);
+        const isDirectory = name.endsWith("/");
+        if (!isSafePackagePath(isDirectory ? name.slice(0, -1) : name)) {
+          throw new Error(`unsafe path in archive: ${name}`);
+        }
+        if (isDirectory) continue;
         if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== LOCAL_SIGNATURE) {
           throw new Error(`corrupt entry: ${name}`);
         }
@@ -385,17 +398,28 @@ var require_zip_read = __commonJS({
         const localExtraLength = buf.readUInt16LE(localOffset + 28);
         const dataStart = localOffset + 30 + localNameLength + localExtraLength;
         const raw = buf.subarray(dataStart, dataStart + compressedSize);
+        let data;
         if (method === 0) {
-          entries.push({ path: name, data: Buffer.from(raw) });
+          data = Buffer.from(raw);
         } else if (method === 8) {
-          entries.push({ path: name, data: inflateRawSync(raw) });
+          const budget = maxUnpacked - unpacked;
+          try {
+            data = inflateRawSync(raw, { maxOutputLength: Math.max(1, budget) });
+          } catch (err) {
+            if (err && (err.code === "ERR_BUFFER_TOO_LARGE" || err instanceof RangeError))
+              throw tooBig();
+            throw err;
+          }
         } else {
           throw new Error(`unsupported compression method ${method} for ${name}`);
         }
+        unpacked += data.length;
+        if (unpacked > maxUnpacked) throw tooBig();
+        entries.push({ path: name, data });
       }
       return entries;
     }
-    module2.exports = { readZip, isSafePackagePath };
+    module2.exports = { readZip, isSafePackagePath, MAX_ARCHIVE_BYTES, MAX_UNPACKED_BYTES };
   }
 });
 
@@ -407,16 +431,28 @@ var require_github_client = __commonJS({
     var path2 = require("path");
     var USER_AGENT = "actioNN-Skills-Updater";
     var RATE_LIMIT_HINT = "set GITHUB_TOKEN to raise the rate limit";
-    function authHeaders() {
+    var TOKEN_HOSTS = /* @__PURE__ */ new Set(["api.github.com", "raw.githubusercontent.com", "codeload.github.com"]);
+    function authHeaders(url) {
       const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || process.env.WEB_RELEASE_TOKEN;
-      return token ? { Authorization: `Bearer ${token}` } : {};
+      if (!token || typeof url !== "string") return {};
+      let parsed;
+      try {
+        parsed = new URL(url);
+      } catch (_) {
+        return {};
+      }
+      if (parsed.protocol !== "https:" || !TOKEN_HOSTS.has(parsed.hostname)) return {};
+      return { Authorization: `Bearer ${token}` };
+    }
+    function headersFor(url) {
+      return { "User-Agent": USER_AGENT, ...authHeaders(url) };
     }
     function rateLimited(status) {
       return status === 403 || status === 429;
     }
     async function apiRequest(url) {
       try {
-        const res = await fetch(url, { headers: { "User-Agent": USER_AGENT, ...authHeaders() } });
+        const res = await fetch(url, { headers: headersFor(url) });
         const body = await res.text();
         let data = null;
         try {
@@ -432,10 +468,7 @@ var require_github_client = __commonJS({
       let currentUrl = url;
       let left = redirectsLeft;
       for (; ; ) {
-        const res = await fetch(currentUrl, {
-          redirect: "manual",
-          headers: { "User-Agent": USER_AGENT, ...authHeaders() }
-        });
+        const res = await fetch(currentUrl, { redirect: "manual", headers: headersFor(currentUrl) });
         if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
           if (left <= 0) throw new Error(`Too many redirects fetching ${currentUrl}`);
           currentUrl = new URL(res.headers.get("location"), currentUrl).toString();
@@ -451,18 +484,17 @@ var require_github_client = __commonJS({
     function fetchJson(url) {
       return fetchString(url).then((text) => JSON.parse(text));
     }
-    async function downloadFile(url, destPath, redirectsLeft = 5) {
+    async function downloadFile(url, destPath, options = {}) {
+      const opts = typeof options === "number" ? { redirects: options } : options || {};
+      const maxBytes = typeof opts.maxBytes === "number" ? opts.maxBytes : null;
       const dir = path2.dirname(destPath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
       let currentUrl = url;
-      let left = redirectsLeft;
+      let left = typeof opts.redirects === "number" ? opts.redirects : 5;
       for (; ; ) {
-        const res = await fetch(currentUrl, {
-          redirect: "manual",
-          headers: { "User-Agent": USER_AGENT, ...authHeaders() }
-        });
+        const res = await fetch(currentUrl, { redirect: "manual", headers: headersFor(currentUrl) });
         if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
           if (left <= 0) throw new Error(`Too many redirects downloading ${currentUrl}`);
           currentUrl = new URL(res.headers.get("location"), currentUrl).toString();
@@ -472,9 +504,27 @@ var require_github_client = __commonJS({
         if (res.status !== 200) {
           throw new Error(`Failed to download ${currentUrl}, status: ${res.status}`);
         }
+        const tooLarge = () => new Error(`${currentUrl} exceeds the ${maxBytes}-byte limit for this download`);
         try {
-          const buffer = Buffer.from(await res.arrayBuffer());
-          fs.writeFileSync(destPath, buffer);
+          const declared = Number(res.headers.get("content-length"));
+          if (maxBytes !== null && Number.isFinite(declared) && declared > maxBytes) {
+            if (res.body) await res.body.cancel().catch(() => {
+            });
+            throw tooLarge();
+          }
+          const out = fs.openSync(destPath, "w");
+          try {
+            let total = 0;
+            if (res.body) {
+              for await (const chunk of res.body) {
+                total += chunk.length;
+                if (maxBytes !== null && total > maxBytes) throw tooLarge();
+                fs.writeSync(out, chunk);
+              }
+            }
+          } finally {
+            fs.closeSync(out);
+          }
         } catch (err) {
           if (fs.existsSync(destPath)) {
             try {
@@ -548,6 +598,7 @@ var require_blueprint_provenance = __commonJS({
     var crypto = require("crypto");
     var { fetchString, downloadFile } = require_github_client();
     var { saveJsonAtomic } = require_atomic_fs();
+    var { MAX_ARCHIVE_BYTES } = require_zip_read();
     var LOCK_FILE = ".blueprint-lock.json";
     var LOCK_FORMAT_VERSION = 1;
     var MANIFEST_FILE = "blueprint.json";
@@ -589,6 +640,7 @@ var require_blueprint_provenance = __commonJS({
         digests: entry.digests || {}
       };
       if (entry.source) record.source = entry.source;
+      if (entry.archive_digest) record.archive_digest = String(entry.archive_digest).toLowerCase();
       lock.blueprints[name] = record;
       writeLock(blueprintsDir, lock);
       return record;
@@ -815,42 +867,68 @@ var require_blueprint_provenance = __commonJS({
       }
       return verifyCommit(candidate, deps);
     }
+    function archiveUrlFor(distributionUrl, file) {
+      const base = String(distributionUrl).replace(/\/+$/, "");
+      return new URL(file, base + "/").toString();
+    }
     async function verifyDigestEntry(candidate, deps) {
       const base = String(candidate.distributionUrl).replace(/\/+$/, "");
       let archiveUrl;
       try {
-        archiveUrl = new URL(candidate.entry.file, base + "/").toString();
-      } catch (err) {
-        return { ok: false, reason: `${base}: ${err instanceof Error ? err.message : String(err)}` };
-      }
-      if (!deps.downloadFile) {
-        return { ok: false, reason: `${archiveUrl}: cannot verify a digest without a downloader` };
-      }
-      const scratch = fs.mkdtempSync(path2.join(os.tmpdir(), "bp-digest-"));
-      const dest = path2.join(scratch, "package.zip");
-      try {
-        await deps.downloadFile(archiveUrl, dest);
-        const actual = "sha256:" + crypto.createHash("sha256").update(fs.readFileSync(dest)).digest("hex");
-        if (actual !== String(candidate.entry.digest).toLowerCase()) {
-          return {
-            ok: false,
-            reason: `${archiveUrl}: hashes to ${actual}, but versions.json declares ${candidate.entry.digest}`
-          };
-        }
-        return { ok: true, reason: null };
+        archiveUrl = archiveUrlFor(base, candidate.entry.file);
       } catch (err) {
         return {
           ok: false,
-          reason: `${archiveUrl}: ${err instanceof Error ? err.message : String(err)}`
+          code: "DOWNLOAD_FAILED",
+          reason: `${base}: ${err instanceof Error ? err.message : String(err)}`
         };
+      }
+      const declared = String(candidate.entry.digest).toLowerCase();
+      if (deps.knownDigest && String(deps.knownDigest).toLowerCase() === declared) {
+        return { ok: true, reason: null, archive: null, archiveUrl };
+      }
+      if (!deps.downloadFile) {
+        return {
+          ok: false,
+          code: "DOWNLOAD_FAILED",
+          reason: `${archiveUrl}: cannot verify a digest without a downloader`
+        };
+      }
+      const root = deps.scratchRoot || os.tmpdir();
+      fs.mkdirSync(root, { recursive: true });
+      const scratch = fs.mkdtempSync(path2.join(root, "bp-digest-"));
+      const dest = path2.join(scratch, "package.zip");
+      try {
+        try {
+          await deps.downloadFile(archiveUrl, dest, { maxBytes: MAX_ARCHIVE_BYTES });
+        } catch (err) {
+          return {
+            ok: false,
+            code: "DOWNLOAD_FAILED",
+            reason: `${archiveUrl}: ${err instanceof Error ? err.message : String(err)}`,
+            download: dest
+          };
+        }
+        const archive = fs.readFileSync(dest);
+        const actual = "sha256:" + crypto.createHash("sha256").update(archive).digest("hex");
+        if (actual !== declared) {
+          return {
+            ok: false,
+            code: "DIGEST_MISMATCH",
+            reason: `${archiveUrl}: hashes to ${actual}, but versions.json declares ${candidate.entry.digest}`,
+            download: dest
+          };
+        }
+        return { ok: true, reason: null, archive, archiveUrl, download: dest };
       } finally {
         fs.rmSync(scratch, { recursive: true, force: true });
       }
     }
-    async function resolvePublished(target, deps) {
+    async function resolvePublished(target, deps, options = {}) {
       const fetched = await fetchPublishedVersions(target.distributionUrl, deps);
       if (!fetched.ok) return { ok: false, reason: fetched.reason, entry: null };
-      const ordered = fetched.versions.map((entry) => ({ entry, parts: parseVersion(entry.version) })).filter((item) => item.parts).sort((a, b) => {
+      const accept = typeof options.accept === "function" ? options.accept : () => true;
+      const ordered = fetched.versions.filter((entry) => accept(entry)).map((entry) => ({ entry, parts: parseVersion(entry.version) })).filter((item) => item.parts).sort((a, b) => {
         for (let i = 0; i < 3; i += 1) {
           if (a.parts[i] !== b.parts[i]) return b.parts[i] - a.parts[i];
         }
@@ -864,20 +942,37 @@ var require_blueprint_provenance = __commonJS({
         };
       }
       const rejected = [];
+      const verifyDeps = { ...deps, knownDigest: options.knownDigest || null };
       for (const item of ordered) {
         const verified = await verifyPublishedEntry(
           { distributionUrl: target.distributionUrl, name: target.name, entry: item.entry },
-          deps
+          verifyDeps
         );
-        if (verified.ok) return { ok: true, reason: null, entry: item.entry };
-        rejected.push(`${item.entry.version}: ${verified.reason}`);
+        if (verified.ok) {
+          return {
+            ok: true,
+            reason: null,
+            entry: item.entry,
+            archive: verified.archive || null,
+            archiveUrl: verified.archiveUrl || null,
+            download: verified.download || null
+          };
+        }
+        rejected.push({
+          version: item.entry.version,
+          code: verified.code || null,
+          reason: String(verified.reason),
+          download: verified.download
+        });
       }
       return {
         ok: false,
-        reason: `no published version could be verified \u2014 ${rejected.join("; ")}`,
-        entry: null
+        reason: `no published version could be verified \u2014 ${rejected.map((r) => `${r.version}: ${r.reason}`).join("; ")}`,
+        entry: null,
+        rejected
       };
     }
+    var OFF_CHANNEL_SOURCES = /* @__PURE__ */ new Set(["file", "url"]);
     async function blueprintVerdict(target, deps = {}) {
       const resolvedDeps = {
         fetchString: deps.fetchString || fetchString,
@@ -914,11 +1009,12 @@ var require_blueprint_provenance = __commonJS({
         let publishedVersion = null;
         let publishedCommit = entry.commit || null;
         let publishedTag = recordedTag;
-        if (entry.distribution_url) {
+        if (entry.distribution_url && !OFF_CHANNEL_SOURCES.has(entry.source)) {
           try {
             const resolved2 = await resolvePublished(
               { distributionUrl: entry.distribution_url, name: target.name },
-              resolvedDeps
+              resolvedDeps,
+              { knownDigest: entry.archive_digest || null }
             );
             if (resolved2.ok && resolved2.entry) {
               publishedVersion = resolved2.entry.version;
@@ -939,6 +1035,17 @@ var require_blueprint_provenance = __commonJS({
           differing: localDiff.differing
         };
       }
+      if (OFF_CHANNEL_SOURCES.has(entry.source)) {
+        return {
+          status: "unknown",
+          recorded: true,
+          installed,
+          published: null,
+          commit: entry.commit || null,
+          tag: recordedTag,
+          detail: `installed from ${entry.source === "url" ? "a URL" : "a file"}; there is no update source to check ${target.name} against`
+        };
+      }
       if (!entry.distribution_url) {
         return {
           status: "unknown",
@@ -952,7 +1059,8 @@ var require_blueprint_provenance = __commonJS({
       }
       const resolved = await resolvePublished(
         { distributionUrl: entry.distribution_url, name: target.name },
-        resolvedDeps
+        resolvedDeps,
+        { knownDigest: entry.archive_digest || null }
       );
       if (!resolved.ok) {
         const status = /versions\.json is not published|lists no parsable version|expected \{ "versions"/.test(
@@ -1035,6 +1143,8 @@ var require_blueprint_provenance = __commonJS({
       commitUrlFor,
       fetchPublishedVersions,
       verifyCommit,
+      verifyDigestEntry,
+      archiveUrlFor,
       resolvePublished,
       blueprintVerdict
     };
@@ -8411,19 +8521,21 @@ var require_blueprint_file_install = __commonJS({
       existsSync,
       mkdirSync,
       mkdtempSync,
-      readFileSync,
       renameSync,
       rmSync,
+      statSync,
+      readFileSync,
       writeFileSync
     } = require("node:fs");
     var { tmpdir } = require("node:os");
-    var { basename, dirname, join } = require("node:path");
+    var { dirname, join } = require("node:path");
     var { createHash } = require("node:crypto");
-    var { readZip } = require_zip_read();
+    var { readZip, MAX_ARCHIVE_BYTES } = require_zip_read();
     var {
       digestTree,
       recordProvenance,
-      fetchPublishedVersions
+      readProvenance,
+      resolvePublished
     } = require_blueprint_provenance();
     var { fetchString, downloadFile } = require_github_client();
     var {
@@ -8432,10 +8544,24 @@ var require_blueprint_file_install = __commonJS({
     } = require_package_verifier_generated();
     var describeProblems = (problems) => problems.slice(0, 5).map((p) => p.path + " (" + p.reason + ")").join(", ");
     var URL_INSTALL_NOTICE = "this blueprint is NOT official from Cognitive. Cognitive is not liable for blueprints published by third parties.";
-    async function installBlueprintFromFile({ file, blueprintsDir, source = "file", download }) {
+    var README = "README.md";
+    var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+    function describeRecord(record) {
+      if (!record) return "a unit with no recorded provenance";
+      if (record.source === "file") return "a unit installed from a file";
+      if (record.source === "url") return `a unit installed from ${record.distribution_url || "a URL"}`;
+      if (record.source === "channel") return `a unit installed from ${record.distribution_url}`;
+      return `the catalog install of this unit (${record.tag || record.distribution_url || "no tag"})`;
+    }
+    function sameOrigin(record, source, distributionUrl) {
+      return Boolean(record) && (record.source || null) === source && (record.distribution_url || null) === (distributionUrl || null);
+    }
+    async function installPackageBytes(bytes, options) {
+      const { blueprintsDir, source } = options;
+      const distributionUrl = options.distributionUrl || null;
       let entries;
       try {
-        entries = readZip(readFileSync(file));
+        entries = readZip(bytes);
       } catch (err) {
         return { ok: false, code: "NOT_A_PACKAGE", detail: err.message };
       }
@@ -8454,10 +8580,31 @@ var require_blueprint_file_install = __commonJS({
         return { ok: false, code: "INVALID_MANIFEST", detail: validated.errors.join("; ") };
       }
       const manifest = validated.manifest;
+      if (options.expectedName && manifest.name !== options.expectedName) {
+        return {
+          ok: false,
+          code: "NAME_MISMATCH",
+          detail: `asked for ${JSON.stringify(options.expectedName)}, but the package's blueprint.json declares ${JSON.stringify(manifest.name)}; nothing was installed`
+        };
+      }
+      const target = join(blueprintsDir, manifest.name);
+      if (existsSync(target) && !options.replace) {
+        const prior = readProvenance(blueprintsDir, manifest.name);
+        const record = prior.ok ? prior.entry : null;
+        if (!sameOrigin(record, source, distributionUrl)) {
+          return {
+            ok: false,
+            code: "WOULD_REPLACE",
+            detail: `${target} holds ${describeRecord(record)}; installing ${manifest.name} from ${source === "file" ? "a file" : distributionUrl} would replace it. Pass --replace to confirm.`
+          };
+        }
+      }
+      const listed = new Set((manifest.contents || []).map((c) => c.path));
       mkdirSync(blueprintsDir, { recursive: true });
       const staging = mkdtempSync(join(blueprintsDir, ".staging-"));
       try {
         for (const entry of entries) {
+          if (entry.path === README && !listed.has(README)) continue;
           const dest = join(staging, entry.path);
           mkdirSync(dirname(dest), { recursive: true });
           writeFileSync(dest, entry.data);
@@ -8470,7 +8617,17 @@ var require_blueprint_file_install = __commonJS({
             detail: describeProblems(verified.problems)
           };
         }
-        const target = join(blueprintsDir, manifest.name);
+        if (options.checkCompatible) {
+          try {
+            options.checkCompatible(manifest.name, staging);
+          } catch (err) {
+            return {
+              ok: false,
+              code: "INCOMPATIBLE",
+              detail: err instanceof Error ? err.message : String(err)
+            };
+          }
+        }
         const backup = target + ".bak-" + Date.now();
         const replacing = existsSync(target);
         if (replacing) renameSync(target, backup);
@@ -8480,14 +8637,23 @@ var require_blueprint_file_install = __commonJS({
           if (replacing) renameSync(backup, target);
           throw err;
         }
+        let placed = null;
+        try {
+          if (options.afterPlace) placed = await options.afterPlace(manifest.name, target);
+        } catch (err) {
+          rmSync(target, { recursive: true, force: true });
+          if (replacing) renameSync(backup, target);
+          throw err;
+        }
         if (replacing) rmSync(backup, { recursive: true, force: true });
         recordProvenance(blueprintsDir, manifest.name, {
           version: manifest.version,
           tag: null,
           commit: null,
-          distribution_url: null,
+          distribution_url: distributionUrl,
           digests: digestTree(target),
-          source
+          source,
+          archive_digest: options.archiveDigest || null
         });
         return {
           ok: true,
@@ -8496,121 +8662,149 @@ var require_blueprint_file_install = __commonJS({
           files: verified.files,
           path: target,
           source,
-          download: download || null
+          projected: placed && Array.isArray(placed.projected) && placed.projected || []
         };
       } finally {
         rmSync(staging, { recursive: true, force: true });
       }
     }
-    var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+    async function installBlueprintFromFile({
+      file,
+      blueprintsDir,
+      replace,
+      checkCompatible,
+      afterPlace
+    }) {
+      let bytes;
+      try {
+        const size = statSync(file).size;
+        if (size > MAX_ARCHIVE_BYTES) {
+          throw new Error(`archive is ${size} bytes, over the ${MAX_ARCHIVE_BYTES}-byte limit`);
+        }
+        bytes = readFileSync(file);
+      } catch (err) {
+        return { ok: false, code: "NOT_A_PACKAGE", detail: err.message };
+      }
+      return installPackageBytes(bytes, {
+        blueprintsDir,
+        source: "file",
+        distributionUrl: null,
+        replace,
+        checkCompatible,
+        afterPlace
+      });
+    }
+    var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "[::1]"]);
     function isInstallableUrl(value) {
       if (typeof value !== "string" || value === "") return false;
       try {
         const parsed = new URL(value);
-        return parsed.protocol === "http:" || parsed.protocol === "https:";
+        if (parsed.protocol === "https:") return true;
+        return parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname);
       } catch (_) {
         return false;
       }
     }
-    function archiveNameFor(value) {
-      let name;
-      try {
-        name = basename(new URL(value).pathname);
-      } catch (_) {
-        name = "";
-      }
-      return /^[A-Za-z0-9._-]+\.zip$/i.test(name) ? name : "package.zip";
+    function isDigestEntry(entry) {
+      return Boolean(entry) && !entry.commit && /^sha256:[0-9a-f]{64}$/i.test(String(entry.digest || "")) && typeof entry.file === "string" && entry.file.trim() !== "";
     }
-    function pickLatestVersion(list) {
-      if (!Array.isArray(list) || list.length === 0) return null;
-      const usable = list.filter(
-        (item) => item && typeof item === "object" && typeof item.version === "string" && item.version.trim() !== "" && typeof item.file === "string" && item.file.trim() !== "" && /^sha256:[0-9a-f]{64}$/i.test(String(item.digest || ""))
-      );
-      return usable.length > 0 ? usable[usable.length - 1] : null;
-    }
-    async function installBlueprintFromUrl({ url, blueprintsDir, downloadsDir }) {
+    async function installBlueprintFromUrl(options) {
+      const { url, blueprintsDir, downloadsDir } = options;
+      const source = options.source || "url";
       if (!isInstallableUrl(url)) {
         return {
           ok: false,
           code: "UNSUPPORTED_URL",
-          detail: "install from a URL needs an http(s) address, got: " + String(url)
+          detail: "install from a URL needs an https address (plain http only on localhost), got: " + String(url)
         };
       }
       const base = url.replace(/\/+$/, "");
-      const fetched = await fetchPublishedVersions(base, { fetchString });
-      if (!fetched.ok) {
-        const listsVersions = /no entry carries a verifiable commit or digest/.test(fetched.reason);
-        return {
-          ok: false,
-          code: listsVersions ? "NOT_COMPLIANT" : "NO_VERSIONS",
-          detail: listsVersions ? `${base}/versions.json: entries carry no sha256 digest and no commit; a loose archive is installed with --blueprint-file, not from a URL` : `${base}/versions.json: a package address must publish it, and it must be readable (${fetched.reason})`
-        };
-      }
-      const entry = pickLatestVersion(fetched.versions);
-      if (!entry) {
-        return {
-          ok: false,
-          code: "NOT_COMPLIANT",
-          detail: `${base}/versions.json: no entry declares both a file and a sha256 digest; a loose archive is installed with --blueprint-file, not from a URL`
-        };
-      }
-      const archiveUrl = new URL(entry.file, base + "/").toString();
-      const root = downloadsDir || tmpdir();
-      mkdirSync(root, { recursive: true });
-      const scratch = mkdtempSync(join(root, "nn-blueprint-url-"));
-      const download = join(scratch, archiveNameFor(archiveUrl));
-      try {
-        try {
-          await downloadFile(archiveUrl, download);
-        } catch (err) {
-          return { ok: false, code: "DOWNLOAD_FAILED", detail: err.message, download, url };
-        }
-        const actual = "sha256:" + sha256(readFileSync(download));
-        if (actual !== String(entry.digest).toLowerCase()) {
+      let hit = options.resolved;
+      if (!hit) {
+        const published = await resolvePublished(
+          { distributionUrl: base, name: options.expectedName || "" },
+          { fetchString, downloadFile, scratchRoot: downloadsDir || tmpdir() },
+          { accept: isDigestEntry }
+        );
+        if (!published.ok) {
+          const firstRejected = published.rejected && published.rejected[0];
+          if (firstRejected) {
+            return {
+              ok: false,
+              code: firstRejected.code || "DOWNLOAD_FAILED",
+              detail: `${firstRejected.reason} (versions.json entry ${firstRejected.version})`,
+              download: firstRejected.download || null,
+              url
+            };
+          }
+          const listsVersions = /no entry carries a verifiable commit or digest|lists no parsable version/.test(
+            String(published.reason)
+          );
           return {
             ok: false,
-            code: "DIGEST_MISMATCH",
-            detail: `${archiveUrl} (${actual}) does not match the digest versions.json declares for ${entry.version} (${String(entry.digest).toLowerCase()})`,
-            download,
+            code: listsVersions ? "NOT_COMPLIANT" : "NO_VERSIONS",
+            detail: listsVersions ? `${base}/versions.json: no entry declares both a file and a sha256 digest; a loose archive is installed with --blueprint-file, not from a URL` : `${base}/versions.json: a package address must publish it, and it must be readable (${published.reason})`,
             url
           };
         }
-        const result = await installBlueprintFromFile({
-          file: download,
-          blueprintsDir,
-          source: "url",
-          download
-        });
-        if (!result.ok) {
-          return {
-            ok: false,
-            code: String(result.code),
-            detail: String(result.detail),
-            download,
-            url
-          };
-        }
-        return {
-          ok: true,
-          name: String(result.name),
-          version: String(result.version),
-          files: Number(result.files),
-          path: String(result.path),
-          source: "url",
-          download,
-          url,
-          published_version: entry.version,
-          archive_url: archiveUrl
+        hit = {
+          entry: published.entry,
+          archive: (
+            /** @type {Buffer} */
+            published.archive
+          ),
+          archiveUrl: published.archiveUrl,
+          download: published.download
         };
-      } finally {
-        rmSync(scratch, { recursive: true, force: true });
       }
+      const archiveDigest = "sha256:" + sha256(hit.archive || Buffer.alloc(0));
+      if (!hit.archive || archiveDigest !== String(hit.entry.digest).toLowerCase()) {
+        return {
+          ok: false,
+          code: "DIGEST_MISMATCH",
+          detail: `${hit.archiveUrl || base} (${archiveDigest}) does not match the digest versions.json declares for ${hit.entry.version} (${String(hit.entry.digest).toLowerCase()})`,
+          download: hit.download || null,
+          url
+        };
+      }
+      const result = await installPackageBytes(hit.archive, {
+        blueprintsDir,
+        source,
+        distributionUrl: base,
+        archiveDigest,
+        expectedName: options.expectedName || null,
+        replace: options.replace,
+        checkCompatible: options.checkCompatible,
+        afterPlace: options.afterPlace
+      });
+      if (!result.ok) {
+        return {
+          ok: false,
+          code: String(result.code),
+          detail: String(result.detail),
+          download: hit.download || null,
+          url
+        };
+      }
+      return {
+        ok: true,
+        name: String(result.name),
+        version: String(result.version),
+        files: Number(result.files),
+        path: String(result.path),
+        source,
+        projected: result.projected || [],
+        download: hit.download || null,
+        url,
+        published_version: hit.entry.version,
+        archive_url: hit.archiveUrl || null
+      };
     }
     module2.exports = {
       installBlueprintFromFile,
       installBlueprintFromUrl,
+      installPackageBytes,
       isInstallableUrl,
-      pickLatestVersion,
       URL_INSTALL_NOTICE
     };
   }
@@ -9425,7 +9619,7 @@ var require_blueprint_channels = __commonJS({
         if (thirdParty && !consentThirdParty) {
           tried.push({
             channel: channel.name,
-            reason: "is a third-party channel and no explicit consent was given (pass --yes / consentThirdParty), so nothing was fetched from it"
+            reason: "is a third-party channel and no explicit consent was given (install with --third-party), so nothing was fetched from it"
           });
           continue;
         }
@@ -9437,6 +9631,10 @@ var require_blueprint_channels = __commonJS({
             channel,
             distribution_url: distributionUrl,
             entry: published.entry,
+            // A digest hit carries the bytes it was verified against, so the installer installs
+            // exactly those and never downloads the archive a second time.
+            archive: published.archive || null,
+            archive_url: published.archiveUrl || null,
             third_party: thirdParty,
             verified: !thirdParty,
             tried
@@ -9776,7 +9974,11 @@ var require_skills_commands = __commonJS({
       hashTree
     } = require_projection();
     var { skillTreeDigest } = require_skill_tree_digest();
-    var { installBlueprintFromFile, installBlueprintFromUrl } = require_blueprint_file_install();
+    var {
+      installBlueprintFromFile,
+      installBlueprintFromUrl,
+      URL_INSTALL_NOTICE
+    } = require_blueprint_file_install();
     var { hashSkillDir, diffSkillDir } = require_skill_content_hash2();
     var { fetchString, fetchJson, downloadFile, resolveRef } = require_github_client();
     var { parseManifest } = require_yaml_parser();
@@ -10876,16 +11078,50 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         fs.rmSync(tmpRoot, { recursive: true, force: true });
       }
     }
+    function packageInstallHooks(args) {
+      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
+      const state = loadState(args.stateFile);
+      return {
+        state,
+        skillsDir,
+        /** @param {string} name @param {string} dir */
+        checkCompatible: (name, dir) => assertBlueprintCompatibility(name, dir),
+        /** @param {string} name @param {string} dir */
+        afterPlace: (name, dir) => ({
+          projected: installEmbeddedSkills(dir, skillsDir, { name, commit: null }, state)
+        })
+      };
+    }
+    function finishPackageInstall(args, hooks, projected) {
+      if (!projected || projected.length === 0) return "";
+      projectSkillsToAgents({
+        canonicalSkillsDir: hooks.skillsDir,
+        targetAgent: args.agent,
+        scope: args.scope,
+        state: hooks.state,
+        skillNames: projected
+      });
+      saveState(args.stateFile, hooks.state);
+      return ` and projected ${projected.length} skill(s): ${projected.join(", ")}`;
+    }
     async function cmdInstallBlueprintFile(args) {
       const file = args.blueprintFile;
       if (!file) throw new Error("install --blueprint-file requires a path to an archive");
       const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const result = await installBlueprintFromFile({ file, blueprintsDir });
+      const hooks = packageInstallHooks(args);
+      const result = await installBlueprintFromFile({
+        file,
+        blueprintsDir,
+        replace: args.replace === true,
+        checkCompatible: hooks.checkCompatible,
+        afterPlace: hooks.afterPlace
+      });
       if (!result.ok) {
         throw new Error(result.code + ": " + result.detail);
       }
+      const projectedLine = finishPackageInstall(args, hooks, result.projected);
       console.log(
-        "  installed blueprint " + result.name + " " + result.version + " from file (" + result.files + " file(s) verified)"
+        "  installed blueprint " + result.name + " " + result.version + " from file (" + result.files + " file(s) verified)" + projectedLine
       );
       console.log("  status: installed from file, no update source");
       return result;
@@ -10894,16 +11130,22 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       const url = args.blueprintUrl;
       if (!url) throw new Error("install --blueprint-url requires an http(s) URL to an archive");
       const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const result = await installBlueprintFromUrl({ url, blueprintsDir });
+      const hooks = packageInstallHooks(args);
+      const result = await installBlueprintFromUrl({
+        url,
+        blueprintsDir,
+        replace: args.replace === true,
+        checkCompatible: hooks.checkCompatible,
+        afterPlace: hooks.afterPlace
+      });
       if (result.ok !== true) {
         throw new Error(result.code + ": " + result.detail);
       }
+      const projectedLine = finishPackageInstall(args, hooks, result.projected);
       console.log(
-        "  installed blueprint " + result.name + " " + result.version + " from " + url + " (" + result.files + " file(s) verified)"
+        "  installed blueprint " + result.name + " " + result.version + " from " + url + " (" + result.files + " file(s) verified)" + projectedLine
       );
-      console.log(
-        "  warning: this blueprint is NOT official from Cognitive. Cognitive is not liable for blueprints published by third parties."
-      );
+      console.log("  warning: " + URL_INSTALL_NOTICE);
       console.log("  status: installed from URL, unofficial, no update source");
       return result;
     }
@@ -10969,7 +11211,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           env: process.env
         });
         const resolved = await resolveBlueprintInChannels(
-          { name, channels: loaded.channels },
+          { name, channels: loaded.channels, consentThirdParty: args.thirdParty === true },
           { fetchString: args.fetchString }
         );
         if (!resolved.ok) {
@@ -10984,7 +11226,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           );
         }
         const hit = (
-          /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string } }} */
+          /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string }, archive?: Buffer | null, archive_url?: string | null, third_party: boolean }} */
           resolved
         );
         digestPinned = !hit.entry.commit && Boolean(hit.entry.digest);
@@ -11008,18 +11250,21 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           // hit's channel and URL travel with the plan instead of being restated later.
           channel: hit.channel,
           distribution_url: hit.distribution_url,
+          // The resolver already downloaded and hashed a digest-pinned archive: the install uses
+          // those bytes, so the version the menu shows is the version that lands.
+          hit,
           header: [
             "Optional channel blueprint (on demand):",
             // A commit-pinned hit reports its commit; a digest-pinned one has no commit to print.
             `  - ${name} (${hit.entry.version}) from ${parts ? parts.repo : hit.channel.name} @ ${pinPrefix(hit.entry)}`,
-            `  channel: ${hit.channel.name} \xB7 ${hit.channel.distribution_url}`
+            `  channel: ${hit.channel.name} \xB7 ${hit.channel.distribution_url}` + (hit.third_party ? " \xB7 third-party channel, NOT official" : "")
           ]
         };
       }
       const { template } = plan;
       const entryName = template.name;
       const embedded = Array.isArray(entry && entry.embedded_skills) ? entry.embedded_skills : [];
-      const summary = await describeBlueprintPackage(template);
+      const summary = digestPinned ? null : await describeBlueprintPackage(template);
       const summaryMenu = summary ? (summary.skills.length ? `  embedded skills: ${summary.skills.join(", ")}
 ` : "") + (summary.cli.length ? `  CLI: ${summary.cli.join(", ")} (agent skills)
 ` : "") + (summary.npmDeps.length ? `  npm deps: ${summary.npmDeps.join(", ")}
@@ -11040,16 +11285,31 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       );
       if (!proceed) return;
       if (digestPinned) {
+        const hooks = packageInstallHooks({ skillsDir, stateFile: args.stateFile });
         const installed = await installBlueprintFromUrl({
           url: plan.distribution_url,
-          blueprintsDir
+          blueprintsDir,
+          source: "channel",
+          expectedName: name,
+          replace: args.replace === true,
+          resolved: {
+            entry: plan.hit.entry,
+            archive: plan.hit.archive,
+            archiveUrl: plan.hit.archive_url
+          },
+          checkCompatible: hooks.checkCompatible,
+          afterPlace: hooks.afterPlace
         });
         if (installed.ok !== true) {
           throw new Error(installed.code + ": " + installed.detail);
         }
+        const projectedLine = finishPackageInstall(args, hooks, installed.projected);
         console.log(
-          `installed blueprint ${installed.name} (${installed.version}) from channel '${plan.channel.name}' (${installed.files} file(s) verified)`
+          `installed blueprint ${installed.name} (${installed.version}) from channel '${plan.channel.name}' (${installed.files} file(s) verified)` + projectedLine
         );
+        if (plan.hit.third_party) {
+          console.log("  warning: third-party channel: " + URL_INSTALL_NOTICE);
+        }
         console.log("  status: installed from channel, digest verified");
         return;
       }
@@ -11819,7 +12079,12 @@ var require_cli_args = __commonJS({
       "--blueprint-file": "blueprintFile",
       "--blueprint-url": "blueprintUrl"
     };
-    var BOOLEAN_FLAGS = { "--yes": true, "-y": true };
+    var BOOLEAN_FLAGS = {
+      "--yes": "yes",
+      "-y": "yes",
+      "--replace": "replace",
+      "--third-party": "thirdParty"
+    };
     function createArgs() {
       return {
         positional: [],
@@ -11830,6 +12095,9 @@ var require_cli_args = __commonJS({
         state: null,
         stateFile: null,
         yes: false,
+        // archive installs: replace a unit from another origin; consent to a third-party channel
+        replace: false,
+        thirdParty: false,
         direction: "local-to-global",
         agent: "auto",
         scope: "global",
@@ -11850,7 +12118,7 @@ var require_cli_args = __commonJS({
       for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (BOOLEAN_FLAGS[arg]) {
-          args.yes = true;
+          args[BOOLEAN_FLAGS[arg]] = true;
         } else if (VALUE_FLAGS[arg]) {
           const value = argv[i + 1];
           if (value === void 0 || value.startsWith("--")) {
@@ -11884,7 +12152,8 @@ var require_cli_usage = __commonJS({
       console.log(`Usage:
   node scripts/skills-manager.js bootstrap [--scope <global|workspace>] [--agent <auto|all|opencode|claude|antigravity|hermes>] [--yes]
   node scripts/skills-manager.js status    [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>]
-  node scripts/skills-manager.js install   [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--blueprint <name>] [--yes]
+  node scripts/skills-manager.js install   [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--blueprint <name> [--third-party]] [--yes]
+  node scripts/skills-manager.js install   (--blueprint-file <zip> | --blueprint-url <url>) [--replace] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>]
   node scripts/skills-manager.js install-external --name <n> --repo <owner/repo> --path <skills/x> --commit <40-hex> [--sha256 <64-hex>] [--skills-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js update    [item ...] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js sync      [--skills-dir <dir>] [--blueprints-dir <dir>] [--direction <local-to-global|global-to-local>] [--yes]
@@ -11907,6 +12176,10 @@ Flags:
   --state <file>          State file (default: ~/.agents/bootstrap-state.json)
   --direction <dir>       Sync direction: local-to-global (default) or global-to-local
   --blueprint-file <zip>  Install one package from a local archive, verifying every declared sha256 before writing.
+  --blueprint-url <url>   Install one package from a package address (https; http only on localhost): reads <url>/versions.json,
+                          installs the highest version whose archive matches its sha256 digest. Not official; no update source.
+  --replace               Let an archive install replace a unit installed from another origin (catalog, channel, other address).
+  --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
   --yes, -y               Skip the interactive consent prompt.
 
 Consent is mandatory. Without a TTY and without --yes, the script prints
@@ -11949,6 +12222,8 @@ async function main() {
     consoleDir: path.resolve(args.consoleDir || defaultConsole),
     stateFile: path.resolve(args.state || defaultState),
     yes: args.yes,
+    replace: args.replace,
+    thirdParty: args.thirdParty,
     direction: args.direction,
     agent: args.agent,
     scope: args.scope,

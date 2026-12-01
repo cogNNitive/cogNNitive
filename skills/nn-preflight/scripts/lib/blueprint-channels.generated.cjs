@@ -22,16 +22,28 @@ var require_github_client = __commonJS({
     var path2 = require("path");
     var USER_AGENT = "actioNN-Skills-Updater";
     var RATE_LIMIT_HINT = "set GITHUB_TOKEN to raise the rate limit";
-    function authHeaders() {
+    var TOKEN_HOSTS = /* @__PURE__ */ new Set(["api.github.com", "raw.githubusercontent.com", "codeload.github.com"]);
+    function authHeaders(url) {
       const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || process.env.WEB_RELEASE_TOKEN;
-      return token ? { Authorization: `Bearer ${token}` } : {};
+      if (!token || typeof url !== "string") return {};
+      let parsed;
+      try {
+        parsed = new URL(url);
+      } catch (_) {
+        return {};
+      }
+      if (parsed.protocol !== "https:" || !TOKEN_HOSTS.has(parsed.hostname)) return {};
+      return { Authorization: `Bearer ${token}` };
+    }
+    function headersFor(url) {
+      return { "User-Agent": USER_AGENT, ...authHeaders(url) };
     }
     function rateLimited(status) {
       return status === 403 || status === 429;
     }
     async function apiRequest(url) {
       try {
-        const res = await fetch(url, { headers: { "User-Agent": USER_AGENT, ...authHeaders() } });
+        const res = await fetch(url, { headers: headersFor(url) });
         const body = await res.text();
         let data = null;
         try {
@@ -47,10 +59,7 @@ var require_github_client = __commonJS({
       let currentUrl = url;
       let left = redirectsLeft;
       for (; ; ) {
-        const res = await fetch(currentUrl, {
-          redirect: "manual",
-          headers: { "User-Agent": USER_AGENT, ...authHeaders() }
-        });
+        const res = await fetch(currentUrl, { redirect: "manual", headers: headersFor(currentUrl) });
         if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
           if (left <= 0) throw new Error(`Too many redirects fetching ${currentUrl}`);
           currentUrl = new URL(res.headers.get("location"), currentUrl).toString();
@@ -66,18 +75,17 @@ var require_github_client = __commonJS({
     function fetchJson(url) {
       return fetchString2(url).then((text) => JSON.parse(text));
     }
-    async function downloadFile2(url, destPath, redirectsLeft = 5) {
+    async function downloadFile2(url, destPath, options = {}) {
+      const opts = typeof options === "number" ? { redirects: options } : options || {};
+      const maxBytes = typeof opts.maxBytes === "number" ? opts.maxBytes : null;
       const dir = path2.dirname(destPath);
       if (!fs2.existsSync(dir)) {
         fs2.mkdirSync(dir, { recursive: true });
       }
       let currentUrl = url;
-      let left = redirectsLeft;
+      let left = typeof opts.redirects === "number" ? opts.redirects : 5;
       for (; ; ) {
-        const res = await fetch(currentUrl, {
-          redirect: "manual",
-          headers: { "User-Agent": USER_AGENT, ...authHeaders() }
-        });
+        const res = await fetch(currentUrl, { redirect: "manual", headers: headersFor(currentUrl) });
         if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
           if (left <= 0) throw new Error(`Too many redirects downloading ${currentUrl}`);
           currentUrl = new URL(res.headers.get("location"), currentUrl).toString();
@@ -87,9 +95,27 @@ var require_github_client = __commonJS({
         if (res.status !== 200) {
           throw new Error(`Failed to download ${currentUrl}, status: ${res.status}`);
         }
+        const tooLarge = () => new Error(`${currentUrl} exceeds the ${maxBytes}-byte limit for this download`);
         try {
-          const buffer = Buffer.from(await res.arrayBuffer());
-          fs2.writeFileSync(destPath, buffer);
+          const declared = Number(res.headers.get("content-length"));
+          if (maxBytes !== null && Number.isFinite(declared) && declared > maxBytes) {
+            if (res.body) await res.body.cancel().catch(() => {
+            });
+            throw tooLarge();
+          }
+          const out = fs2.openSync(destPath, "w");
+          try {
+            let total = 0;
+            if (res.body) {
+              for await (const chunk of res.body) {
+                total += chunk.length;
+                if (maxBytes !== null && total > maxBytes) throw tooLarge();
+                fs2.writeSync(out, chunk);
+              }
+            }
+          } finally {
+            fs2.closeSync(out);
+          }
         } catch (err) {
           if (fs2.existsSync(destPath)) {
             try {
@@ -314,6 +340,91 @@ Please close any open files or editors accessing that folder and retry.`
   }
 });
 
+// scripts/lib/zip-read.js
+var require_zip_read = __commonJS({
+  "scripts/lib/zip-read.js"(exports2, module2) {
+    "use strict";
+    var { inflateRawSync } = require("node:zlib");
+    var EOCD_SIGNATURE = 101010256;
+    var CENTRAL_SIGNATURE = 33639248;
+    var LOCAL_SIGNATURE = 67324752;
+    var MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+    var MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
+    function isSafePackagePath(p) {
+      if (typeof p !== "string" || p === "") return false;
+      if (p.includes("\\") || p.startsWith("/") || /^[a-zA-Z]:/.test(p)) return false;
+      return !p.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
+    }
+    function findEndOfCentralDirectory(buf) {
+      const min = Math.max(0, buf.length - 22 - 65535);
+      for (let i = buf.length - 22; i >= min; i -= 1) {
+        if (buf.readUInt32LE(i) === EOCD_SIGNATURE) return i;
+      }
+      return -1;
+    }
+    function readZip(buf, limits = {}) {
+      const maxArchive = limits.maxArchiveBytes ?? MAX_ARCHIVE_BYTES;
+      const maxUnpacked = limits.maxUnpackedBytes ?? MAX_UNPACKED_BYTES;
+      if (!Buffer.isBuffer(buf) || buf.length < 22) throw new Error("not a zip archive");
+      if (buf.length > maxArchive) {
+        throw new Error(`archive is ${buf.length} bytes, over the ${maxArchive}-byte limit`);
+      }
+      const eocd = findEndOfCentralDirectory(buf);
+      if (eocd < 0) throw new Error("not a zip archive (no end of central directory)");
+      const count = buf.readUInt16LE(eocd + 10);
+      let offset = buf.readUInt32LE(eocd + 16);
+      const entries = [];
+      let unpacked = 0;
+      const tooBig = () => new Error(`archive unpacks to more than ${maxUnpacked} bytes`);
+      for (let i = 0; i < count; i += 1) {
+        if (offset + 46 > buf.length || buf.readUInt32LE(offset) !== CENTRAL_SIGNATURE) {
+          throw new Error("corrupt central directory");
+        }
+        const method = buf.readUInt16LE(offset + 10);
+        const compressedSize = buf.readUInt32LE(offset + 20);
+        const nameLength = buf.readUInt16LE(offset + 28);
+        const extraLength = buf.readUInt16LE(offset + 30);
+        const commentLength = buf.readUInt16LE(offset + 32);
+        const localOffset = buf.readUInt32LE(offset + 42);
+        const name = buf.toString("utf8", offset + 46, offset + 46 + nameLength);
+        offset += 46 + nameLength + extraLength + commentLength;
+        const isDirectory = name.endsWith("/");
+        if (!isSafePackagePath(isDirectory ? name.slice(0, -1) : name)) {
+          throw new Error(`unsafe path in archive: ${name}`);
+        }
+        if (isDirectory) continue;
+        if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== LOCAL_SIGNATURE) {
+          throw new Error(`corrupt entry: ${name}`);
+        }
+        const localNameLength = buf.readUInt16LE(localOffset + 26);
+        const localExtraLength = buf.readUInt16LE(localOffset + 28);
+        const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+        const raw = buf.subarray(dataStart, dataStart + compressedSize);
+        let data;
+        if (method === 0) {
+          data = Buffer.from(raw);
+        } else if (method === 8) {
+          const budget = maxUnpacked - unpacked;
+          try {
+            data = inflateRawSync(raw, { maxOutputLength: Math.max(1, budget) });
+          } catch (err) {
+            if (err && (err.code === "ERR_BUFFER_TOO_LARGE" || err instanceof RangeError))
+              throw tooBig();
+            throw err;
+          }
+        } else {
+          throw new Error(`unsupported compression method ${method} for ${name}`);
+        }
+        unpacked += data.length;
+        if (unpacked > maxUnpacked) throw tooBig();
+        entries.push({ path: name, data });
+      }
+      return entries;
+    }
+    module2.exports = { readZip, isSafePackagePath, MAX_ARCHIVE_BYTES, MAX_UNPACKED_BYTES };
+  }
+});
+
 // scripts/lib/blueprint-provenance.js
 var require_blueprint_provenance = __commonJS({
   "scripts/lib/blueprint-provenance.js"(exports2, module2) {
@@ -324,6 +435,7 @@ var require_blueprint_provenance = __commonJS({
     var crypto = require("crypto");
     var { fetchString: fetchString2, downloadFile: downloadFile2 } = require_github_client();
     var { saveJsonAtomic } = require_atomic_fs();
+    var { MAX_ARCHIVE_BYTES } = require_zip_read();
     var LOCK_FILE = ".blueprint-lock.json";
     var LOCK_FORMAT_VERSION = 1;
     var MANIFEST_FILE = "blueprint.json";
@@ -365,6 +477,7 @@ var require_blueprint_provenance = __commonJS({
         digests: entry.digests || {}
       };
       if (entry.source) record.source = entry.source;
+      if (entry.archive_digest) record.archive_digest = String(entry.archive_digest).toLowerCase();
       lock.blueprints[name] = record;
       writeLock(blueprintsDir, lock);
       return record;
@@ -591,42 +704,68 @@ var require_blueprint_provenance = __commonJS({
       }
       return verifyCommit(candidate, deps);
     }
+    function archiveUrlFor(distributionUrl, file) {
+      const base = String(distributionUrl).replace(/\/+$/, "");
+      return new URL(file, base + "/").toString();
+    }
     async function verifyDigestEntry(candidate, deps) {
       const base = String(candidate.distributionUrl).replace(/\/+$/, "");
       let archiveUrl;
       try {
-        archiveUrl = new URL(candidate.entry.file, base + "/").toString();
-      } catch (err) {
-        return { ok: false, reason: `${base}: ${err instanceof Error ? err.message : String(err)}` };
-      }
-      if (!deps.downloadFile) {
-        return { ok: false, reason: `${archiveUrl}: cannot verify a digest without a downloader` };
-      }
-      const scratch = fs2.mkdtempSync(path2.join(os2.tmpdir(), "bp-digest-"));
-      const dest = path2.join(scratch, "package.zip");
-      try {
-        await deps.downloadFile(archiveUrl, dest);
-        const actual = "sha256:" + crypto.createHash("sha256").update(fs2.readFileSync(dest)).digest("hex");
-        if (actual !== String(candidate.entry.digest).toLowerCase()) {
-          return {
-            ok: false,
-            reason: `${archiveUrl}: hashes to ${actual}, but versions.json declares ${candidate.entry.digest}`
-          };
-        }
-        return { ok: true, reason: null };
+        archiveUrl = archiveUrlFor(base, candidate.entry.file);
       } catch (err) {
         return {
           ok: false,
-          reason: `${archiveUrl}: ${err instanceof Error ? err.message : String(err)}`
+          code: "DOWNLOAD_FAILED",
+          reason: `${base}: ${err instanceof Error ? err.message : String(err)}`
         };
+      }
+      const declared = String(candidate.entry.digest).toLowerCase();
+      if (deps.knownDigest && String(deps.knownDigest).toLowerCase() === declared) {
+        return { ok: true, reason: null, archive: null, archiveUrl };
+      }
+      if (!deps.downloadFile) {
+        return {
+          ok: false,
+          code: "DOWNLOAD_FAILED",
+          reason: `${archiveUrl}: cannot verify a digest without a downloader`
+        };
+      }
+      const root = deps.scratchRoot || os2.tmpdir();
+      fs2.mkdirSync(root, { recursive: true });
+      const scratch = fs2.mkdtempSync(path2.join(root, "bp-digest-"));
+      const dest = path2.join(scratch, "package.zip");
+      try {
+        try {
+          await deps.downloadFile(archiveUrl, dest, { maxBytes: MAX_ARCHIVE_BYTES });
+        } catch (err) {
+          return {
+            ok: false,
+            code: "DOWNLOAD_FAILED",
+            reason: `${archiveUrl}: ${err instanceof Error ? err.message : String(err)}`,
+            download: dest
+          };
+        }
+        const archive = fs2.readFileSync(dest);
+        const actual = "sha256:" + crypto.createHash("sha256").update(archive).digest("hex");
+        if (actual !== declared) {
+          return {
+            ok: false,
+            code: "DIGEST_MISMATCH",
+            reason: `${archiveUrl}: hashes to ${actual}, but versions.json declares ${candidate.entry.digest}`,
+            download: dest
+          };
+        }
+        return { ok: true, reason: null, archive, archiveUrl, download: dest };
       } finally {
         fs2.rmSync(scratch, { recursive: true, force: true });
       }
     }
-    async function resolvePublished2(target, deps) {
+    async function resolvePublished2(target, deps, options = {}) {
       const fetched = await fetchPublishedVersions(target.distributionUrl, deps);
       if (!fetched.ok) return { ok: false, reason: fetched.reason, entry: null };
-      const ordered = fetched.versions.map((entry) => ({ entry, parts: parseVersion(entry.version) })).filter((item) => item.parts).sort((a, b) => {
+      const accept = typeof options.accept === "function" ? options.accept : () => true;
+      const ordered = fetched.versions.filter((entry) => accept(entry)).map((entry) => ({ entry, parts: parseVersion(entry.version) })).filter((item) => item.parts).sort((a, b) => {
         for (let i = 0; i < 3; i += 1) {
           if (a.parts[i] !== b.parts[i]) return b.parts[i] - a.parts[i];
         }
@@ -640,20 +779,37 @@ var require_blueprint_provenance = __commonJS({
         };
       }
       const rejected = [];
+      const verifyDeps = { ...deps, knownDigest: options.knownDigest || null };
       for (const item of ordered) {
         const verified = await verifyPublishedEntry(
           { distributionUrl: target.distributionUrl, name: target.name, entry: item.entry },
-          deps
+          verifyDeps
         );
-        if (verified.ok) return { ok: true, reason: null, entry: item.entry };
-        rejected.push(`${item.entry.version}: ${verified.reason}`);
+        if (verified.ok) {
+          return {
+            ok: true,
+            reason: null,
+            entry: item.entry,
+            archive: verified.archive || null,
+            archiveUrl: verified.archiveUrl || null,
+            download: verified.download || null
+          };
+        }
+        rejected.push({
+          version: item.entry.version,
+          code: verified.code || null,
+          reason: String(verified.reason),
+          download: verified.download
+        });
       }
       return {
         ok: false,
-        reason: `no published version could be verified \u2014 ${rejected.join("; ")}`,
-        entry: null
+        reason: `no published version could be verified \u2014 ${rejected.map((r) => `${r.version}: ${r.reason}`).join("; ")}`,
+        entry: null,
+        rejected
       };
     }
+    var OFF_CHANNEL_SOURCES = /* @__PURE__ */ new Set(["file", "url"]);
     async function blueprintVerdict(target, deps = {}) {
       const resolvedDeps = {
         fetchString: deps.fetchString || fetchString2,
@@ -690,11 +846,12 @@ var require_blueprint_provenance = __commonJS({
         let publishedVersion = null;
         let publishedCommit = entry.commit || null;
         let publishedTag = recordedTag;
-        if (entry.distribution_url) {
+        if (entry.distribution_url && !OFF_CHANNEL_SOURCES.has(entry.source)) {
           try {
             const resolved2 = await resolvePublished2(
               { distributionUrl: entry.distribution_url, name: target.name },
-              resolvedDeps
+              resolvedDeps,
+              { knownDigest: entry.archive_digest || null }
             );
             if (resolved2.ok && resolved2.entry) {
               publishedVersion = resolved2.entry.version;
@@ -715,6 +872,17 @@ var require_blueprint_provenance = __commonJS({
           differing: localDiff.differing
         };
       }
+      if (OFF_CHANNEL_SOURCES.has(entry.source)) {
+        return {
+          status: "unknown",
+          recorded: true,
+          installed,
+          published: null,
+          commit: entry.commit || null,
+          tag: recordedTag,
+          detail: `installed from ${entry.source === "url" ? "a URL" : "a file"}; there is no update source to check ${target.name} against`
+        };
+      }
       if (!entry.distribution_url) {
         return {
           status: "unknown",
@@ -728,7 +896,8 @@ var require_blueprint_provenance = __commonJS({
       }
       const resolved = await resolvePublished2(
         { distributionUrl: entry.distribution_url, name: target.name },
-        resolvedDeps
+        resolvedDeps,
+        { knownDigest: entry.archive_digest || null }
       );
       if (!resolved.ok) {
         const status = /versions\.json is not published|lists no parsable version|expected \{ "versions"/.test(
@@ -811,6 +980,8 @@ var require_blueprint_provenance = __commonJS({
       commitUrlFor,
       fetchPublishedVersions,
       verifyCommit,
+      verifyDigestEntry,
+      archiveUrlFor,
       resolvePublished: resolvePublished2,
       blueprintVerdict
     };
@@ -954,7 +1125,7 @@ async function resolveBlueprintInChannels(request, deps = {}) {
     if (thirdParty && !consentThirdParty) {
       tried.push({
         channel: channel.name,
-        reason: "is a third-party channel and no explicit consent was given (pass --yes / consentThirdParty), so nothing was fetched from it"
+        reason: "is a third-party channel and no explicit consent was given (install with --third-party), so nothing was fetched from it"
       });
       continue;
     }
@@ -966,6 +1137,10 @@ async function resolveBlueprintInChannels(request, deps = {}) {
         channel,
         distribution_url: distributionUrl,
         entry: published.entry,
+        // A digest hit carries the bytes it was verified against, so the installer installs
+        // exactly those and never downloads the archive a second time.
+        archive: published.archive || null,
+        archive_url: published.archiveUrl || null,
         third_party: thirdParty,
         verified: !thirdParty,
         tried

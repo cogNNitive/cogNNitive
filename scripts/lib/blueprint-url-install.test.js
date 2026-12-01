@@ -20,7 +20,14 @@
 
 const { test, beforeEach, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { existsSync, mkdirSync, mkdtempSync, rmSync } = require('node:fs')
+const {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} = require('node:fs')
 const http = require('node:http')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
@@ -213,7 +220,9 @@ test('installs the latest version a URL publishes, and records that it came from
     assert.equal(provenance.entry.source, 'url')
     assert.equal(provenance.entry.version, 'V_0-1-0')
     assert.equal(provenance.entry.commit, null)
-    assert.equal(provenance.entry.distribution_url, null)
+    // The package address is where it came from: recorded, so the unit can be linked to it.
+    assert.equal(provenance.entry.distribution_url, server.url)
+    assert.equal(provenance.entry.archive_digest, contentDigest(latest))
   } finally {
     await server.close()
   }
@@ -352,4 +361,128 @@ test('the third-party notice is the maintainer sentence, not a paraphrase', () =
     URL_INSTALL_NOTICE,
     'this blueprint is NOT official from Cognitive. Cognitive is not liable for blueprints published by third parties.',
   )
+})
+
+test('plain http is refused for anything but a loopback address, before any request', async () => {
+  for (const url of ['http://example.test/pkg', 'http://10.0.0.5/pkg']) {
+    const result = await installBlueprintFromUrl({
+      url,
+      blueprintsDir: blueprints,
+      downloadsDir: downloads,
+    })
+    assert.equal(result.ok, false, url)
+    assert.equal(result.code, 'UNSUPPORTED_URL', url)
+    assert.match(result.detail, /https/, url)
+  }
+  assert.equal(existsSync(join(blueprints, 'demo')), false)
+})
+
+test('the version installed is the highest one that verifies, whatever order versions.json lists', async () => {
+  const older = packageBytes({ version: 'V_0-1-0', spec: 'level: 1\n' })
+  const newer = packageBytes({ version: 'V_0-2-0' })
+  const server = await publish({
+    versions: {
+      // Newest first: "the last entry" would pick the older one.
+      versions: [
+        { version: 'V_0-2-0', file: 'northwind_V_0-2-0.zip', digest: contentDigest(newer) },
+        { version: 'V_0-1-0', file: 'northwind_V_0-1-0.zip', digest: contentDigest(older) },
+      ],
+    },
+    archives: { '/northwind_V_0-1-0.zip': older, '/northwind_V_0-2-0.zip': newer },
+  })
+  try {
+    const result = await installBlueprintFromUrl({
+      url: server.url,
+      blueprintsDir: blueprints,
+      downloadsDir: downloads,
+    })
+    assert.equal(result.ok, true, result.detail)
+    assert.equal(result.version, 'V_0-2-0')
+    assert.equal(result.published_version, 'V_0-2-0')
+    assert.equal(readProvenance(blueprints, 'demo').entry.version, 'V_0-2-0')
+    // One archive, fetched once: verification and install share the same bytes.
+    assert.deepEqual(
+      server.seen.filter((p) => p.endsWith('.zip')),
+      ['/northwind_V_0-2-0.zip'],
+    )
+  } finally {
+    await server.close()
+  }
+})
+
+test('a URL install refuses to replace a unit installed from another origin unless told to', async () => {
+  // An official install: recorded by the catalog path, with no `source`.
+  mkdirSync(join(blueprints, 'demo'), { recursive: true })
+  writeFileSync(join(blueprints, 'demo', 'spec_NN.md'), 'official\n')
+  writeFileSync(
+    join(blueprints, '.blueprint-lock.json'),
+    JSON.stringify({
+      format_version: 1,
+      blueprints: {
+        demo: {
+          version: 'V_0-9-0',
+          tag: 'blueprints-v0.9.0',
+          commit: 'a'.repeat(40),
+          distribution_url: 'https://raw.githubusercontent.com/o/r/main/bp/demo',
+          digests: {},
+        },
+      },
+    }),
+  )
+  const server = await publishOne(packageBytes())
+  try {
+    const refused = await installBlueprintFromUrl({
+      url: server.url,
+      blueprintsDir: blueprints,
+      downloadsDir: downloads,
+    })
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'WOULD_REPLACE')
+    assert.match(refused.detail, /--replace/)
+    assert.equal(readFileSync(join(blueprints, 'demo', 'spec_NN.md'), 'utf8'), 'official\n')
+    assert.equal(readProvenance(blueprints, 'demo').entry.version, 'V_0-9-0')
+
+    const replaced = await installBlueprintFromUrl({
+      url: server.url,
+      blueprintsDir: blueprints,
+      downloadsDir: downloads,
+      replace: true,
+    })
+    assert.equal(replaced.ok, true, replaced.detail)
+    assert.equal(readFileSync(join(blueprints, 'demo', 'spec_NN.md'), 'utf8'), 'level: 2\n')
+    assert.equal(readProvenance(blueprints, 'demo').entry.source, 'url')
+  } finally {
+    await server.close()
+  }
+})
+
+test('re-installing from the same address replaces without asking', async () => {
+  const server = await publishOne(packageBytes())
+  try {
+    const options = { url: server.url, blueprintsDir: blueprints, downloadsDir: downloads }
+    assert.equal((await installBlueprintFromUrl(options)).ok, true)
+    const again = await installBlueprintFromUrl(options)
+    assert.equal(again.ok, true, again.detail)
+  } finally {
+    await server.close()
+  }
+})
+
+test('a package whose manifest names another unit than the one asked for installs nothing', async () => {
+  const server = await publishOne(packageBytes({ name: 'business' }))
+  try {
+    const result = await installBlueprintFromUrl({
+      url: server.url,
+      blueprintsDir: blueprints,
+      downloadsDir: downloads,
+      expectedName: 'demo',
+    })
+    assert.equal(result.ok, false)
+    assert.equal(result.code, 'NAME_MISMATCH')
+    assert.match(result.detail, /business/)
+    assert.equal(existsSync(join(blueprints, 'business')), false)
+    assert.equal(existsSync(join(blueprints, 'demo')), false)
+  } finally {
+    await server.close()
+  }
 })

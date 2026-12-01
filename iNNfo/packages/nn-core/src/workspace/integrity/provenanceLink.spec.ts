@@ -254,3 +254,97 @@ describe('resolveProvenance', () => {
     expect(link.record?.installed).toBe('V_0-1-0')
   })
 })
+
+describe('the record shapes the installer really writes', () => {
+  const official = [{ name: 'official', distribution_url: CANON }]
+
+  it('a digest-pinned channel install carries its source and its unit address', () => {
+    const lock = lockRecords({
+      blueprints: {
+        business: {
+          version: 'V_0-5-2',
+          tag: null,
+          commit: null,
+          distribution_url: `${CANON}/business`,
+          digests: {},
+          source: 'channel',
+          archive_digest: `sha256:${'b'.repeat(64)}`,
+        },
+      },
+    })
+    const link = resolveProvenance({
+      parentUrl: `${CANON}/business/spec_NN.md`,
+      locks: [lock],
+      channels: official,
+    })
+    expect(link.record?.source).toBe('channel')
+    expect(link.channel).toBe('official')
+    expect(link.thirdParty).toBe(false)
+  })
+
+  it('a URL install is never first-party, even at an address under a first-party root', () => {
+    const lookalike = `${CANON}/lookalike`
+    const lock = lockRecords({
+      blueprints: {
+        lookalike: {
+          version: 'V_0-1-0',
+          tag: null,
+          commit: null,
+          distribution_url: lookalike,
+          digests: {},
+          source: 'url',
+        },
+      },
+    })
+    const link = resolveProvenance({ parentUrl: lookalike, locks: [lock], channels: official })
+    expect(link.record?.source).toBe('url')
+    expect(link.thirdParty).toBe(true)
+  })
+
+  it('a file install is never first-party either', () => {
+    const lock = lockRecords({
+      blueprints: {
+        handed: {
+          version: 'V_0-1-0',
+          distribution_url: `${CANON}/handed`,
+          digests: {},
+          source: 'file',
+        },
+      },
+    })
+    const link = resolveProvenance({
+      parentUrl: `${CANON}/handed`,
+      locks: [lock],
+      channels: official,
+    })
+    expect(link.thirdParty).toBe(true)
+  })
+
+  it('a legacy record with a source but no address links to nothing and shadows nothing', () => {
+    // What URL installs wrote before they recorded the package address.
+    const lock = lockRecords({
+      blueprints: {
+        reporting: {
+          version: 'V_0-1-0',
+          tag: null,
+          commit: null,
+          distribution_url: null,
+          digests: {},
+          source: 'url',
+        },
+        business: { version: 'V_0-5-2', distribution_url: `${CANON}/business`, digests: {} },
+      },
+    })
+    expect(lock.ok).toBe(true)
+    expect(lock.byOrigin.size).toBe(1)
+    const legacy = resolveProvenance({ parentUrl: PACKAGES, locks: [lock], channels: official })
+    expect(legacy.record).toBeNull()
+    const business = resolveProvenance({
+      parentUrl: `${CANON}/business`,
+      locks: [lock],
+      channels: official,
+    })
+    expect(business.record?.name).toBe('business')
+    expect(business.thirdParty).toBe(false)
+  })
+})

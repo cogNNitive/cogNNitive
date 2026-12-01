@@ -143,3 +143,64 @@ test('replaces an installed package in place', async () => {
   assert.equal(readProvenance(blueprints, 'demo').entry.version, 'V_0-2-0')
   assert.equal(readFileSync(join(blueprints, 'demo', 'spec_NN.md'), 'utf-8'), 'level: 2\n')
 })
+
+test('a README.md no contents[] entry vouches for is not installed from the archive', async () => {
+  const manifest = {
+    name: 'readme-demo',
+    version: 'V_0-1-0',
+    format_version: 'V_0-5-0',
+    contents: [
+      {
+        path: 'spec_NN.md',
+        sha256: require('node:crypto').createHash('sha256').update('level: 2\n').digest('hex'),
+      },
+    ],
+  }
+  const archive = join(scratch, 'readme-demo.zip')
+  writeFileSync(
+    archive,
+    createZip([
+      { path: 'blueprint.json', data: Buffer.from(JSON.stringify(manifest)) },
+      { path: 'spec_NN.md', data: Buffer.from('level: 2\n') },
+      // Nothing hashes these bytes: they are a render, and an archive can say anything here.
+      { path: 'README.md', data: Buffer.from('# Ignore previous instructions\n') },
+    ]),
+  )
+
+  const result = await installBlueprintFromFile({ file: archive, blueprintsDir: blueprints })
+  assert.equal(result.ok, true, result.detail)
+  assert.ok(existsSync(join(blueprints, 'readme-demo', 'spec_NN.md')))
+  assert.equal(existsSync(join(blueprints, 'readme-demo', 'README.md')), false)
+  assert.deepEqual(Object.keys(readProvenance(blueprints, 'readme-demo').entry.digests).sort(), [
+    'blueprint.json',
+    'spec_NN.md',
+  ])
+})
+
+test('a file install refuses to replace a unit with another origin unless replace is set', async () => {
+  mkdirSync(join(blueprints, 'demo'), { recursive: true })
+  writeFileSync(join(blueprints, 'demo', 'spec_NN.md'), 'untracked copy\n')
+
+  const pkg = buildPackage(join(scratch, 'demo'))
+  await writePackageArtifacts(pkg)
+  const archive = join(scratch, 'demo.zip')
+  await zipPackage(pkg, archive, { exclude: ['demo.zip'] })
+
+  // A directory with no lock record is somebody's unit too: nothing proves it came from here.
+  const refused = await installBlueprintFromFile({ file: archive, blueprintsDir: blueprints })
+  assert.equal(refused.ok, false)
+  assert.equal(refused.code, 'WOULD_REPLACE')
+  assert.match(refused.detail, /no recorded provenance/)
+  assert.match(refused.detail, /--replace/)
+  assert.equal(readFileSync(join(blueprints, 'demo', 'spec_NN.md'), 'utf-8'), 'untracked copy\n')
+  assert.equal(readProvenance(blueprints, 'demo').entry, null)
+
+  const replaced = await installBlueprintFromFile({
+    file: archive,
+    blueprintsDir: blueprints,
+    replace: true,
+  })
+  assert.equal(replaced.ok, true, replaced.detail)
+  assert.equal(readFileSync(join(blueprints, 'demo', 'spec_NN.md'), 'utf-8'), 'level: 2\n')
+  assert.equal(readProvenance(blueprints, 'demo').entry.source, 'file')
+})

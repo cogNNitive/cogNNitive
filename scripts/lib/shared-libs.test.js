@@ -204,14 +204,18 @@ async function testGithubClient() {
   try {
     delete process.env.GITHUB_TOKEN
     delete process.env.GH_TOKEN
-    assert.deepStrictEqual(githubClient.authHeaders(), {})
+    assert.deepStrictEqual(githubClient.authHeaders('https://api.github.com/x'), {})
 
     process.env.GITHUB_TOKEN = 'ghp_secret_123'
-    assert.deepStrictEqual(githubClient.authHeaders(), { Authorization: 'Bearer ghp_secret_123' })
+    assert.deepStrictEqual(githubClient.authHeaders('https://api.github.com/x'), {
+      Authorization: 'Bearer ghp_secret_123',
+    })
 
     delete process.env.GITHUB_TOKEN
     process.env.GH_TOKEN = 'ghp_secret_456'
-    assert.deepStrictEqual(githubClient.authHeaders(), { Authorization: 'Bearer ghp_secret_456' })
+    assert.deepStrictEqual(githubClient.authHeaders('https://api.github.com/x'), {
+      Authorization: 'Bearer ghp_secret_456',
+    })
   } finally {
     if (savedToken !== undefined) process.env.GITHUB_TOKEN = savedToken
     else delete process.env.GITHUB_TOKEN
