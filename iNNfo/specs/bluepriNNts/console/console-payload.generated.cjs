@@ -17558,7 +17558,7 @@ function consoleOutputPath(scope) {
     }
   } else if ("series" in scopeObj && "episode" in scopeObj && "version" in scopeObj) {
     delivery = scope;
-  } else if (typeof scopeObj.view === "string" && (scopeObj.view === "conntent-delivery" || scopeObj.view.endsWith("-delivery")) && ("series" in scopeObj || "model" in scopeObj)) {
+  } else if (typeof scopeObj.view === "string" && scopeObj.view.endsWith("-delivery") && ("series" in scopeObj || "model" in scopeObj)) {
     let s = scopeObj.series ? String(scopeObj.series).trim() : "";
     let e = scopeObj.episode ? String(scopeObj.episode).trim() : "";
     const v = scopeObj.version != null ? scopeObj.version : 1;
