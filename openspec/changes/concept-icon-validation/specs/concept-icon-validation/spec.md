@@ -27,6 +27,12 @@ The accepted set is the console map plus the icon names the shipped bluepriNNts 
 - WHEN its schema is composed
 - THEN composition reports no icon diagnostic
 
+#### Scenario: the write path applies the same rule
+
+- GIVEN `add_concept` called with an icon no renderer knows
+- WHEN the mutation runs
+- THEN it fails with `INVALID_ICON` and no Concept is added
+
 ### Requirement: The diagnostic names the icon and the accepted set
 
 An `INVALID_ICON` diagnostic MUST name the Concept and the offending icon and MUST list the accepted icons, so the author can correct it without leaving the compile.

@@ -9,6 +9,7 @@ import {
   validateIcons,
 } from '../../src/schema/icons.js'
 import { resolveBlueprintSchema } from '../../src/schema/index.js'
+import { applyMutation, parseKnowledge } from '../../src/index.js'
 
 /**
  * `icon::` names a glyph the console can draw. Before this check an unknown
@@ -126,5 +127,45 @@ type:: list
       }
     }
     expect(offenders).toEqual([])
+  })
+})
+
+describe('add_concept (the write path)', () => {
+  const BLUEPRINT = `---
+title: Probe
+blueprint_name: probe
+level: 2
+---
+
+# NN Concept Definition
+
+## NN Concept Definition: Work
+slug:: work
+icon:: layers
+type:: list
+`
+
+  it('refuses an icon no renderer knows, before it is written', () => {
+    const model = parseKnowledge(BLUEPRINT)
+    const result = applyMutation(model, 'add_concept', {
+      conceptName: 'Steps',
+      type: 'list',
+      icon: 'made-up-glyph',
+    })
+    expect(result.success).toBe(false)
+    expect(result.errors![0].message).toContain('INVALID_ICON')
+    expect(result.errors![0].message).toContain('made-up-glyph')
+    expect(model.elements.get('Concept Definition')!.some((d) => d.name === 'Steps')).toBe(false)
+  })
+
+  it('writes an icon the console renders', () => {
+    const model = parseKnowledge(BLUEPRINT)
+    const result = applyMutation(model, 'add_concept', {
+      conceptName: 'Steps',
+      type: 'list',
+      icon: 'list-ordered',
+    })
+    expect(result.success).toBe(true)
+    expect(model.elements.get('Concept Definition')!.some((d) => d.name === 'Steps')).toBe(true)
   })
 })

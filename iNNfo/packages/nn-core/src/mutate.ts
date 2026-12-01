@@ -4,6 +4,7 @@ import { ElementsMap } from './types/index.js'
 import type { BlueprintSchema } from './schema/index.js'
 import { MODEL_CLOSED_KEY, isModelClosed } from './schema/writePolicy.js'
 import { CONCEPT_DEFINITION, FIELD_DEFINITION, MATRIX_DEFINITION } from './schema/index.js'
+import { CONSOLE_ICONS, LEGACY_ICONS, isKnownIcon } from './schema/icons.js'
 import { slugify } from './parser/slug.js'
 import { parsePropertyValue } from './parser/sections.js'
 import { RESERVED_CONCEPT_NAMES, WIDGET_CONFIG_KEYS } from './validator/constants.js'
@@ -511,7 +512,25 @@ function addConcept(model: ParsedKnowledge, args: Record<string, unknown>): Muta
   }
 
   const fields: Record<string, unknown> = { type: (args.type as string) ?? 'text' }
-  if (args.icon !== undefined) fields['icon'] = args.icon
+  if (args.icon !== undefined) {
+    // The console substitutes a placeholder for a name it cannot draw, so an
+    // unknown icon is refused here rather than written and reported later.
+    if (typeof args.icon === 'string' && !isKnownIcon(args.icon)) {
+      return {
+        success: false,
+        errors: [
+          {
+            path: 'Concept Definition',
+            message:
+              `INVALID_ICON: icon "${args.icon}" is not a known icon; ` +
+              `the console renders: ${CONSOLE_ICONS.join(', ')}; ` +
+              `already-published names are also accepted: ${LEGACY_ICONS.join(', ')}`,
+          },
+        ],
+      }
+    }
+    fields['icon'] = args.icon
+  }
   if (args.color !== undefined) fields['color'] = args.color
   if (args.weight !== undefined) fields['weight'] = args.weight
   defs.push({ type: CONCEPT_DEFINITION, name: conceptName, description: '', fields, markers: {} })
