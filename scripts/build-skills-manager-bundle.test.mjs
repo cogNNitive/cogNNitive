@@ -95,18 +95,28 @@ function runTests() {
       console.log('✔ --check passes when the artifact is in sync')
     }
 
-    // Test 4: --check exits 1 on a stale bundle
+    // Test 4: --check exits 1 on a stale bundle.
+    //
+    // The stale bytes live in a scratch COPY, named with --out, and the tracked bundle is
+    // only read. Tampering the tracked file and restoring it in a `finally` — what this test
+    // used to do — is indistinguishable from a real build problem: any concurrent reader
+    // (another step of the same verify run, a hand-run `--check`) sees the tampered bytes,
+    // and an overlapping write leaves them behind. Measured 2026-12-01: a parallel run left
+    // `// tampered` in the tracked bundle and read as a bad merge. A test proves a guard
+    // works; it never mutates a tracked artifact to do it.
     {
-      const original = fs.readFileSync(BUNDLE, 'utf-8')
-      try {
-        fs.writeFileSync(BUNDLE, original + '\n// tampered\n')
-        const res = run(['--check'])
-        assert.strictEqual(res.status, 1, '--check must exit 1 on a stale artifact')
-        assert.ok(res.stderr.includes('DRIFT'), 'drift report present')
-        console.log('✔ --check exits 1 with a drift report on a stale artifact')
-      } finally {
-        fs.writeFileSync(BUNDLE, original)
-      }
+      const before = fs.readFileSync(BUNDLE, 'utf-8')
+      const stale = path.join(tmp, 'tampered-skills-manager.js')
+      fs.writeFileSync(stale, `${before}\n// tampered\n`)
+      const res = run(['--check', '--out', stale])
+      assert.strictEqual(res.status, 1, '--check must exit 1 on a stale artifact')
+      assert.ok(res.stderr.includes('DRIFT'), 'drift report present')
+      assert.strictEqual(
+        fs.readFileSync(BUNDLE, 'utf-8'),
+        before,
+        'the tracked bundle must be byte-identical after the guard test',
+      )
+      console.log('✔ --check exits 1 with a drift report on a stale copy')
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
