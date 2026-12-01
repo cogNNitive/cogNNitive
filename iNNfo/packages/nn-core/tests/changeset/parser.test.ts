@@ -359,8 +359,8 @@ describe('move_model (distributed-storage S6b)', () => {
         {
           id: 'c-01',
           op: 'move_model',
-          target: 'villabotijos-today/intro',
-          to: 'villabotijos-today/welcome',
+          target: 'fiction/intro',
+          to: 'fiction/welcome',
         },
       ],
     }
@@ -368,24 +368,24 @@ describe('move_model (distributed-storage S6b)', () => {
     const parsed = parseChangeset(serializeChangeset(doc))
     expect(parsed.changes[0]).toMatchObject({
       op: 'move_model',
-      target: 'villabotijos-today/intro',
-      to: 'villabotijos-today/welcome',
+      target: 'fiction/intro',
+      to: 'fiction/welcome',
     })
     expect(computeProposalSha(parsed.changes)).toBe(parsed.frontmatter.proposal_sha)
     // `to` is part of the seal: a different destination is a different proposal.
     expect(
-      computeProposalSha([{ ...parsed.changes[0]!, to: 'villabotijos-today/other' }]),
+      computeProposalSha([{ ...parsed.changes[0]!, to: 'fiction/other' }]),
     ).not.toBe(parsed.frontmatter.proposal_sha)
   })
 
   it('rejects a move_model with no to, naming the change id', () => {
-    const body = `${header}## NN Change: c-01\nop:: move_model\ntarget:: villabotijos-today/intro\n`
+    const body = `${header}## NN Change: c-01\nop:: move_model\ntarget:: fiction/intro\n`
     expect(() => parseChangeset(body)).toThrow(/c-01/)
     expect(() => parseChangeset(body)).toThrow(/move_model/)
   })
 
   it('rejects a move_model whose to is an element address', () => {
-    const body = `${header}## NN Change: c-01\nop:: move_model\ntarget:: villabotijos-today/intro\nto:: villabotijos-today/welcome@welcome\n`
+    const body = `${header}## NN Change: c-01\nop:: move_model\ntarget:: fiction/intro\nto:: fiction/welcome@welcome\n`
     expect(() => parseChangeset(body)).toThrow(/move_model/)
   })
 })
@@ -419,7 +419,7 @@ describe('remove_model (recorded model removal)', () => {
         {
           id: 'c-01',
           op: 'remove_model',
-          target: 'villabotijos-today/intro',
+          target: 'fiction/intro',
           evidence: 'decision',
         },
       ],
@@ -428,30 +428,30 @@ describe('remove_model (recorded model removal)', () => {
     const parsed = parseChangeset(serializeChangeset(doc))
     expect(parsed.changes[0]).toMatchObject({
       op: 'remove_model',
-      target: 'villabotijos-today/intro',
+      target: 'fiction/intro',
       evidence: 'decision',
     })
     expect(computeProposalSha(parsed.changes)).toBe(parsed.frontmatter.proposal_sha)
     // The target is part of the seal: removing another model is another proposal.
     expect(
-      computeProposalSha([{ ...parsed.changes[0]!, target: 'villabotijos-today/other' }]),
+      computeProposalSha([{ ...parsed.changes[0]!, target: 'fiction/other' }]),
     ).not.toBe(parsed.frontmatter.proposal_sha)
   })
 
   it('rejects a remove_model that carries an element payload or a destination', () => {
     for (const extra of [
       'to:: somewhere/else',
-      'from:: villabotijos-today/intro@intro',
+      'from:: fiction/intro@intro',
       'name:: Intro',
       'slug:: intro',
     ]) {
-      const body = `${header}## NN Change: c-01\nop:: remove_model\ntarget:: villabotijos-today/intro\n${extra}\nevidence:: decision\n`
+      const body = `${header}## NN Change: c-01\nop:: remove_model\ntarget:: fiction/intro\n${extra}\nevidence:: decision\n`
       expect(() => parseChangeset(body), extra).toThrow(/remove_model/)
     }
   })
 
   it('rejects a remove_model whose target is an element address', () => {
-    const body = `${header}## NN Change: c-01\nop:: remove_model\ntarget:: villabotijos-today/intro@00-gancho\nevidence:: decision\n`
+    const body = `${header}## NN Change: c-01\nop:: remove_model\ntarget:: fiction/intro@00-opening\nevidence:: decision\n`
     expect(() => parseChangeset(body)).toThrow(/remove_model/)
     expect(() => parseChangeset(body)).toThrow(/c-01/)
   })

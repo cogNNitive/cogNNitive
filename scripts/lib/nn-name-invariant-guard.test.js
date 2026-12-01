@@ -109,18 +109,18 @@ function main() {
   console.log('✔ package procedures are not carved out')
 
   // 5b. Blueprint package `defaults/` baseline documents are carved out: they are named
-  //     by the blueprint spec (`video-defaults_NN.md`), not by the `_NN` invariant.
+  //     by the blueprint spec (`book-defaults_NN.md`), not by the `_NN` invariant.
   {
     assert.strictEqual(
-      isCarvedOut('iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md'),
+      isCarvedOut('iNNfo/specs/bluepriNNts/TestLab/defaults/book-defaults_NN.md'),
       true,
     )
     const r = run({
-      'iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md': doc('coNNtent'),
+      'iNNfo/specs/bluepriNNts/TestLab/defaults/book-defaults_NN.md': doc('TestLab'),
     })
     assert.strictEqual(r.ok, true, r.errors.join('; '))
     assert.deepStrictEqual(r.carvedOut, [
-      'iNNfo/specs/bluepriNNts/coNNtent/defaults/video-defaults_NN.md',
+      'iNNfo/specs/bluepriNNts/TestLab/defaults/book-defaults_NN.md',
     ])
   }
   console.log('✔ blueprint package defaults/ documents are carved out')

@@ -13366,7 +13366,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
 /* ===== nn-fsa.js (defines nnFsa) ===== */
 /**
- * nn-conntent console: direct write to a connected domaiNN folder.
+ * Domain console: direct write to a connected domaiNN folder.
  *
  * "Connect folder" uses showDirectoryPicker(); the folder is accepted only when its
  * `domaiNN_NN.md` workspace_id matches the payload's. The handle is stored in
@@ -18670,7 +18670,7 @@ if (typeof window !== 'undefined') {
         !scopedView &&
         (v.standaloneOnly ||
           v.deliveryOnly ||
-          (v.kind === 'readonly' && (v.id === 'conntent-delivery' || v.id.endsWith('-delivery'))))
+          (v.kind === 'readonly' && v.id.endsWith('-delivery')))
       )
         return
       var clash = tabs.filter(function (t) {

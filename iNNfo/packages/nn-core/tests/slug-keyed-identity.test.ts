@@ -6,8 +6,8 @@ spec_version: "V_0-3-0"
 level: 3
 blueprint_version: V_0-15-0
 parent_spec:
-  name: coNNtent_V_0-15-0
-  url: https://example.com/coNNtent_V_0-15-0_NN.md
+  name: TestLab_V_0-15-0
+  url: https://example.com/TestLab_V_0-15-0_NN.md
 ---
 `
 
@@ -18,17 +18,17 @@ describe('slug-keyed graph identity (stable-element-identity, hierarchical-ident
   it('two elements with the same name and distinct slugs are both in the graph, with no diagnostic', () => {
     const md = `${FRONT}
 # NN Layer
-## NN Layer: Gancho Presenter
-slug:: gancho-presenter-a
-## NN Layer: Gancho Presenter
-slug:: gancho-presenter-b
+## NN Layer: Opening Presenter
+slug:: opening-presenter-a
+## NN Layer: Opening Presenter
+slug:: opening-presenter-b
 `
-    const r = normalizeSingleKnowledge(md, 'intro_coNNtent_NN.md', 'intro_coNNtent')
+    const r = normalizeSingleKnowledge(md, 'intro_TestLab_NN.md', 'intro_TestLab')
     expect(
       elementsOf(r)
         .map((n) => n.slug)
         .sort(),
-    ).toEqual(['gancho-presenter-a', 'gancho-presenter-b'])
+    ).toEqual(['opening-presenter-a', 'opening-presenter-b'])
     expect(r.issues.filter((i) => i.severity === 'error' || i.severity === undefined)).toEqual([])
   })
 
@@ -40,7 +40,7 @@ slug:: same
 ## NN Layer: Two
 slug:: same
 `
-    const r = normalizeSingleKnowledge(md, 'intro_coNNtent_NN.md', 'intro_coNNtent', undefined, {
+    const r = normalizeSingleKnowledge(md, 'intro_TestLab_NN.md', 'intro_TestLab', undefined, {
       modelId: 'villa/intro',
     })
     const errors = r.issues.filter((i) => i.severity === 'error')
@@ -53,36 +53,36 @@ slug:: same
   it('node ids are <model-id>@<slug>; the same slug in two models is not a duplicate', () => {
     const md = `${FRONT}
 # NN Scene
-## NN Scene: Gancho
-slug:: 00-gancho
+## NN Scene: Opening
+slug:: 00-opening
 `
     const a = normalizeSingleKnowledge(md, 'a_NN.md', 'a', undefined, {
-      modelId: 'villabotijos-today/pepper-mapache',
+      modelId: 'fiction/dune',
     })
     const b = normalizeSingleKnowledge(md, 'b_NN.md', 'b', undefined, {
-      modelId: 'innteresante/intro',
+      modelId: 'poetry/intro',
     })
-    expect(elementsOf(a).map((n) => n.id)).toEqual(['villabotijos-today/pepper-mapache@00-gancho'])
-    expect(elementsOf(b).map((n) => n.id)).toEqual(['innteresante/intro@00-gancho'])
+    expect(elementsOf(a).map((n) => n.id)).toEqual(['fiction/dune@00-opening'])
+    expect(elementsOf(b).map((n) => n.id)).toEqual(['poetry/intro@00-opening'])
   })
 
   it('a single-file parse without a model id uses the relative @<slug> form', () => {
     const md = `${FRONT}
 # NN Scene
-## NN Scene: Gancho
-slug:: 00-gancho
+## NN Scene: Opening
+slug:: 00-opening
 `
     const r = normalizeSingleKnowledge(md, 'a_NN.md', 'a')
-    expect(elementsOf(r).map((n) => n.id)).toEqual(['@00-gancho'])
+    expect(elementsOf(r).map((n) => n.id)).toEqual(['@00-opening'])
   })
 
   it('prefixed slugs stay valid', () => {
     const md = `${FRONT}
 # NN Scene
-## NN Scene: Gancho
-slug:: scene-1-gancho
+## NN Scene: Opening
+slug:: scene-1-opening
 `
     const r = normalizeSingleKnowledge(md, 'a_NN.md', 'a', undefined, { modelId: 'x/y' })
-    expect(elementsOf(r).map((n) => n.id)).toEqual(['x/y@scene-1-gancho'])
+    expect(elementsOf(r).map((n) => n.id)).toEqual(['x/y@scene-1-opening'])
   })
 })

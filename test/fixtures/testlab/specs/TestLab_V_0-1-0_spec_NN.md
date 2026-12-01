@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-5-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-5-0_NN.md"
-blueprint_version: "V_0-1-1"
+blueprint_version: "V_0-2-0"
 title: "TestLab Coverage App"
 relationship_types:
   hierarchy:
@@ -28,6 +28,10 @@ relationship_types:
 * [[Concept 2]]
 * [[Edge Cases]]
 * [[Modification Cases]]
+* [[Shelf]]
+* [[Book]]
+  * [[Chapter]]
+    * [[Passage]]
 
 # NN Concept Definition
 
@@ -58,6 +62,39 @@ type:: list
 color:: violet
 weight:: 70
 description:: One field per Level-1 field type, so the review pass can exercise every kind of modification (a field of each type) with a self-describing name.
+
+## NN Concept Definition: Shelf
+icon:: library
+type:: list
+color:: teal
+weight:: 60
+storage:: distributed
+placement:: "shelves/{slug}/"
+description:: Distributed container concept: every Shelf is its own instance model under shelves/<slug>/. It holds Books.
+
+## NN Concept Definition: Book
+icon:: book
+type:: list
+color:: indigo
+weight:: 50
+storage:: distributed
+container:: Shelf
+placement:: "{container}/books/{slug}/"
+description:: Distributed concept nested in a Shelf: every Book is its own instance model under shelves/<shelf>/books/<slug>/. It holds Chapters.
+
+## NN Concept Definition: Chapter
+icon:: bookmark
+type:: list
+color:: slate
+weight:: 40
+description:: Compact concept stored as an element inside its Book instance model. It holds Passages.
+
+## NN Concept Definition: Passage
+icon:: text
+type:: list
+color:: gray
+weight:: 30
+description:: Compact concept nested under a Chapter inside its Book instance model.
 
 # NN Field Definition
 
@@ -221,6 +258,26 @@ description:: An address field, one of the modification cases.
 concept:: Modification Cases
 type:: citation
 description:: A citation field, one of the modification cases.
+
+## NN Field Definition: summary
+concept:: Shelf
+type:: string
+description:: One-line summary of the shelf.
+
+## NN Field Definition: summary
+concept:: Book
+type:: string
+description:: One-line summary of the book.
+
+## NN Field Definition: title
+concept:: Chapter
+type:: string
+description:: Display title of the chapter.
+
+## NN Field Definition: text
+concept:: Passage
+type:: markdown_inline
+description:: Body text of the passage.
 
 ## NN Field Definition: tags
 concept:: *

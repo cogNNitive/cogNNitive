@@ -263,7 +263,7 @@ Same body.`,
     {
       writeBase('video/spec_NN.md', tpl('V_0-7-2', 'Owner body.'))
       writeWork('video/spec_NN.md', tpl('V_0-7-2', 'Owner body.'))
-      const skillFile = 'iNNfo/specs/bluepriNNts/video/skills/nn-conntent/SKILL.md'
+      const skillFile = 'iNNfo/specs/bluepriNNts/video/skills/nn-testlab/SKILL.md'
 
       for (const status of ['M', 'A', 'D']) {
         const fx = writeFixture([`${status}\t${skillFile}`], `skill-${status}.txt`)
@@ -275,7 +275,7 @@ Same body.`,
         )
         assert.ok(res.stdout.includes('video/spec_NN.md'), 'names the owning package spec')
         assert.ok(
-          res.stdout.includes('skills/nn-conntent/SKILL.md'),
+          res.stdout.includes('skills/nn-testlab/SKILL.md'),
           'names the changed skill file',
         )
         assert.ok(/blueprint_version/.test(res.stdout), 'carries the bump remediation')

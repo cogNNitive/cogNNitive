@@ -661,16 +661,28 @@ describe('visual-catalog blueprint procedure discovery (real package)', () => {
   })
 })
 
-describe('coNNtent blueprint embedded skill discovery (real package)', () => {
-  it('listBlueprintSkills reports nn-conntent with a path that holds the real skill', async () => {
-    const { skills } = await listBlueprintSkills(iNNfoRootDir, { blueprint_name: 'coNNtent' })
-    const skill = skills.find((s) => s.name === 'nn-conntent')
+/** A checkout-local package floor: `specs/bluepriNNts/TestLab/` with an embedded skill. */
+const packageFloorRoot = join(
+  import.meta.dirname!,
+  '..',
+  '..',
+  '..',
+  'nn-core',
+  'tests',
+  'fixtures',
+  'package-floor',
+)
+
+describe('embedded skill discovery (TestLab package floor)', () => {
+  it('listBlueprintSkills reports nn-testlab with a path that holds the real skill', async () => {
+    const { skills } = await listBlueprintSkills(packageFloorRoot, { blueprint_name: 'TestLab' })
+    const skill = skills.find((s) => s.name === 'nn-testlab')
     expect(skill).toBeDefined()
-    if (!skill || !('embedded' in skill)) throw new Error('nn-conntent must be an embedded skill')
+    if (!skill || !('embedded' in skill)) throw new Error('nn-testlab must be an embedded skill')
     expect(skill.embedded).toBe(true)
-    expect(skill.source_blueprint).toBe('coNNtent')
+    expect(skill.source_blueprint).toBe('TestLab')
     expect(existsSync(join(skill.path, 'SKILL.md'))).toBe(true)
-    expect(existsSync(join(skill.path, 'scripts', 'scene-compiler.mjs'))).toBe(true)
+    expect(existsSync(join(skill.path, 'scripts', 'outline.mjs'))).toBe(true)
     expect(skill.version).toMatch(/^V_\d+-\d+-\d+$/)
     expect(skill.description).toBeTruthy()
   })

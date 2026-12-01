@@ -2,18 +2,18 @@ import type { ConceptStorage } from '../../src/schema/storage'
 import type { DomainModelInput, StorageDeclarationsResolver } from '../../src/domain/types'
 import { blueprintNameOf } from '../../src/naming/contract'
 
-/** The `coNNtent` shape of design A16: Series and Video distributed, Scene and Preset compact. */
-export const VIDEO_SCRIPT: ReadonlyMap<string, ConceptStorage> = new Map<string, ConceptStorage>([
-  ['Series', { mode: 'distributed', placement: 'series/{slug}/' }],
-  ['Video', { mode: 'distributed', container: 'Series', placement: '{container}/assets/{slug}/' }],
-  ['Scene', { mode: 'compact' }],
-  ['Preset', { mode: 'compact' }],
+/** The `TestLab` shape of design A16: Shelf and Book distributed, Chapter and Passage compact. */
+export const TESTLAB_STORAGE: ReadonlyMap<string, ConceptStorage> = new Map<string, ConceptStorage>([
+  ['Shelf', { mode: 'distributed', placement: 'shelves/{slug}/' }],
+  ['Book', { mode: 'distributed', container: 'Shelf', placement: '{container}/books/{slug}/' }],
+  ['Chapter', { mode: 'compact' }],
+  ['Passage', { mode: 'compact' }],
 ])
 
-/** Resolves `coNNtent`; `unresolvable` yields null; every other bluepriNNt declares no storage. */
+/** Resolves `TestLab`; `unresolvable` yields null; every other bluepriNNt declares no storage. */
 export const resolver: StorageDeclarationsResolver = ({ name }) => {
   const bp = blueprintNameOf(name).toLowerCase()
-  if (bp === 'conntent') return VIDEO_SCRIPT
+  if (bp === 'testlab') return TESTLAB_STORAGE
   if (bp === 'unresolvable') return null
   return new Map()
 }
@@ -21,7 +21,7 @@ export const resolver: StorageDeclarationsResolver = ({ name }) => {
 export function model(
   path: string,
   elements: ReadonlyArray<[concept: string, slug: string]> = [],
-  parentSpec: Record<string, unknown> | string = { name: 'coNNtent_V_0-15-0' },
+  parentSpec: Record<string, unknown> | string = { name: 'TestLab_V_0-15-0' },
 ): DomainModelInput {
   return {
     path,
@@ -30,11 +30,11 @@ export function model(
   }
 }
 
-export const seriesModel = (slug: string) =>
-  model(`series/${slug}/${slug}_coNNtent_NN.md`, [['Series', slug]])
+export const shelfModel = (slug: string) =>
+  model(`shelves/${slug}/${slug}_TestLab_NN.md`, [['Shelf', slug]])
 
-export const videoModel = (
-  series: string,
+export const bookModel = (
+  shelf: string,
   slug: string,
   extra: ReadonlyArray<[string, string]> = [],
-) => model(`series/${series}/assets/${slug}/${slug}_coNNtent_NN.md`, [['Video', slug], ...extra])
+) => model(`shelves/${shelf}/books/${slug}/${slug}_TestLab_NN.md`, [['Book', slug], ...extra])

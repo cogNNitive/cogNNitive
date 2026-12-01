@@ -42,7 +42,7 @@ const PIN_SEGMENT = /V_\d+-\d+-\d+/
  * Rewrite one model onto a target blueprint version through the AST.
  *
  * @param {string} content The model as read from disk.
- * @param {string} blueprint Canonical blueprint name (`coNNtent`).
+ * @param {string} blueprint Canonical blueprint name (`TestLab`).
  * @param {string} version Target `V_x-y-z`.
  * @param {Record<string,string>} [mapping] Concept renames agreed for the unit.
  * @returns {string} The serialized model.

@@ -10,19 +10,19 @@ import { rmWithRetry } from '../../test/helpers/fs-retry'
  * `query_units` answers `collection:<Concept>?...` across every instance, and
  * `list_knowledge` exposes the same collection with storage.
  *
- * Fixture: one Series container, one Video instance per series, a Scene element
- * inside each Video. Videos are `published`/`draft` so a filter can select.
+ * Fixture: one Shelf container, one Book instance per shelf, a Chapter element
+ * inside each Book. Books are `published`/`draft` so a filter can select.
  */
 const rootDir = join(import.meta.dirname!, '..', '..', 'temp-test-collections')
 const specsDir = join(rootDir, 'specs')
 const blueprintsDir = join(specsDir, 'bluepriNNts')
-const BP = 'specs/bluepriNNts/coNNtent_V_0-1-0_NN.md'
+const BP = 'specs/bluepriNNts/TestLab_V_0-1-0_NN.md'
 
 const BLUEPRINT = [
   '---',
   'spec_version: "V_0-1-0"',
   'level: 2',
-  'title: "Video"',
+  'title: "Book"',
   'parent_spec:',
   '  name: "iNNfo_V_0-7-0"',
   '  url: "specs/iNNfo_V_0-7-0_NN.md"',
@@ -30,18 +30,18 @@ const BLUEPRINT = [
   '',
   '# NN Concept Definition',
   '',
-  '## NN Concept Definition: Series',
+  '## NN Concept Definition: Shelf',
   'type:: list',
   'storage:: distributed',
-  'placement:: series/{slug}/',
+  'placement:: shelves/{slug}/',
   '',
-  '## NN Concept Definition: Video',
+  '## NN Concept Definition: Book',
   'type:: list',
-  'container:: Series',
+  'container:: Shelf',
   'storage:: distributed',
   'placement:: {container}/assets/{slug}/',
   '',
-  '## NN Concept Definition: Scene',
+  '## NN Concept Definition: Chapter',
   'type:: list',
   '',
 ].join('\n')
@@ -68,31 +68,31 @@ function frontmatter(title: string): string[] {
     `title: "${title}"`,
     'knowledge_version: "V_0-1-0"',
     'parent_spec:',
-    '  name: "coNNtent_V_0-1-0"',
+    '  name: "TestLab_V_0-1-0"',
     `  url: "${BP}"`,
     '---',
     '',
   ]
 }
 
-function seriesModel(slug: string): string {
-  return [...frontmatter(`Series ${slug}`), '# NN Series', '', `## NN Series: ${slug}`, ''].join(
+function shelfModel(slug: string): string {
+  return [...frontmatter(`Shelf ${slug}`), '# NN Shelf', '', `## NN Shelf: ${slug}`, ''].join(
     '\n',
   )
 }
 
-function videoModel(slug: string, status: string, sceneSlug = '00-gancho'): string {
+function bookModel(slug: string, status: string, chapterSlug = '00-opening'): string {
   return [
-    ...frontmatter(`Video ${slug}`),
-    '# NN Video',
+    ...frontmatter(`Book ${slug}`),
+    '# NN Book',
     '',
-    `## NN Video: ${slug}`,
+    `## NN Book: ${slug}`,
     `status:: ${status}`,
     '',
-    '# NN Scene',
+    '# NN Chapter',
     '',
-    `## NN Scene: ${sceneSlug}`,
-    `slug:: ${sceneSlug}`,
+    `## NN Chapter: ${chapterSlug}`,
+    `slug:: ${chapterSlug}`,
     `status:: ${status}`,
     '',
   ].join('\n')
@@ -109,21 +109,21 @@ async function buildDomain(): Promise<void> {
   await write('specs/iNNfo_V_0-7-0_NN.md', LEVEL1)
   await write('specs/defiNNe_V_0-1-0_NN.md', LEVEL0)
   await write(
-    'series/villabotijos-today/villabotijos-today_coNNtent_NN.md',
-    seriesModel('villabotijos-today'),
+    'shelves/fiction/fiction_TestLab_NN.md',
+    shelfModel('fiction'),
   )
-  await write('series/innteresante/innteresante_coNNtent_NN.md', seriesModel('innteresante'))
+  await write('shelves/poetry/poetry_TestLab_NN.md', shelfModel('poetry'))
   await write(
-    'series/villabotijos-today/assets/pepper-mapache/pepper-mapache_coNNtent_NN.md',
-    videoModel('pepper-mapache', 'published'),
-  )
-  await write(
-    'series/villabotijos-today/assets/intro/intro_coNNtent_NN.md',
-    videoModel('intro', 'draft'),
+    'shelves/fiction/assets/dune/dune_TestLab_NN.md',
+    bookModel('dune', 'published'),
   )
   await write(
-    'series/innteresante/assets/intro/intro_coNNtent_NN.md',
-    videoModel('intro', 'published'),
+    'shelves/fiction/assets/intro/intro_TestLab_NN.md',
+    bookModel('intro', 'draft'),
+  )
+  await write(
+    'shelves/poetry/assets/intro/intro_TestLab_NN.md',
+    bookModel('intro', 'published'),
   )
 }
 
@@ -138,26 +138,26 @@ describe('query_units over a collection (distributed-storage S5a)', () => {
   })
 
   it("filters across a concept's instances and returns the matching owners", async () => {
-    const result = await queryUnits(rootDir, 'collection:Video?status=published')
+    const result = await queryUnits(rootDir, 'collection:Book?status=published')
     expect(result.diagnostics).toEqual([])
     const owners = result.uris.map((uri) => uri.split('@')[0])
-    expect(owners).toEqual(['innteresante/intro', 'villabotijos-today/pepper-mapache'])
-    expect(result.uris).not.toContain('villabotijos-today/intro@pepper-mapache')
+    expect(owners).toEqual(['fiction/dune', 'poetry/intro'])
+    expect(result.uris).not.toContain('fiction/intro@dune')
   })
 
   it('returns full addresses with the owning instance for a compact concept inside instances', async () => {
-    const result = await queryUnits(rootDir, 'collection:Scene?status=published')
+    const result = await queryUnits(rootDir, 'collection:Chapter?status=published')
     expect(result.diagnostics).toEqual([])
     // Headings keep their human-readable form on the read side (`@## <text>`),
     // and the head is the OWNING instance's id, not a file path.
     expect(result.uris).toEqual([
-      'innteresante/intro@## NN Scene: 00-gancho',
-      'villabotijos-today/pepper-mapache@## NN Scene: 00-gancho',
+      'fiction/dune@## NN Chapter: 00-opening',
+      'poetry/intro@## NN Chapter: 00-opening',
     ])
   })
 
   it('projects a field across the collection', async () => {
-    const result = await queryUnits(rootDir, 'collection:Video?status=published&status')
+    const result = await queryUnits(rootDir, 'collection:Book?status=published&status')
     expect(result.values).toEqual(['published', 'published'])
   })
 
@@ -168,28 +168,28 @@ describe('query_units over a collection (distributed-storage S5a)', () => {
   })
 
   it('still rejects a bare element target mixed with a query', async () => {
-    const result = await queryUnits(rootDir, 'villabotijos-today/intro@00-gancho?status=published')
+    const result = await queryUnits(rootDir, 'fiction/intro@00-opening?status=published')
     expect(result.uris).toEqual([])
     expect(result.diagnostics[0].severity).toBe('error')
   })
 
   it('gives the same logical result for a compact copy', async () => {
     await write(
-      'flat/flat_coNNtent_NN.md',
+      'flat/flat_TestLab_NN.md',
       [
         ...frontmatter('Flat'),
-        '# NN Video',
+        '# NN Book',
         '',
-        '## NN Video: solo',
+        '## NN Book: solo',
         'status:: published',
         '',
       ].join('\n'),
     )
-    const result = await queryUnits(rootDir, 'collection:Video?status=published')
+    const result = await queryUnits(rootDir, 'collection:Book?status=published')
     const owners = result.uris.map((uri) => uri.split('@')[0])
-    expect(owners).toContain('flat_coNNtent')
-    expect(owners).toContain('innteresante/intro')
-    expect(owners).toContain('villabotijos-today/pepper-mapache')
+    expect(owners).toContain('flat_TestLab')
+    expect(owners).toContain('poetry/intro')
+    expect(owners).toContain('fiction/dune')
   })
 })
 
@@ -207,30 +207,30 @@ describe('list_knowledge exposes collections (distributed-storage S5a)', () => {
     const models = await listKnowledge(rootDir)
     const ids = models.map((m) => m.id)
     expect(ids).toEqual([...ids].sort())
-    const video = models.find((m) => m.id === 'villabotijos-today/pepper-mapache')
-    expect(video).toBeDefined()
-    expect(video!.blueprint).toBe('coNNtent')
-    expect(video!.storage).toEqual({ kind: 'instance', concept: 'Video' })
+    const book = models.find((m) => m.id === 'fiction/dune')
+    expect(book).toBeDefined()
+    expect(book!.blueprint).toBe('TestLab')
+    expect(book!.storage).toEqual({ kind: 'instance', concept: 'Book' })
   })
 
   it('returns both intro instances with distinct addresses for a collection', async () => {
-    const videos = await listKnowledge(rootDir, { collection: 'Video' })
-    const intros = videos.filter((m) => m.id.endsWith('/intro'))
+    const books = await listKnowledge(rootDir, { collection: 'Book' })
+    const intros = books.filter((m) => m.id.endsWith('/intro'))
     expect(intros).toHaveLength(2)
-    expect(intros.map((m) => m.id)).toEqual(['innteresante/intro', 'villabotijos-today/intro'])
+    expect(intros.map((m) => m.id)).toEqual(['fiction/intro', 'poetry/intro'])
     expect(new Set(intros.map((m) => m.path)).size).toBe(2)
     expect(
-      videos.every((m) => m.storage?.kind === 'instance' && m.storage.concept === 'Video'),
+      books.every((m) => m.storage?.kind === 'instance' && m.storage.concept === 'Book'),
     ).toBe(true)
   })
 
   it('lists a misplaced instance with its placement finding', async () => {
     await write(
-      'series/villabotijos-today/videos/stray/stray_coNNtent_NN.md',
-      videoModel('stray', 'published'),
+      'shelves/fiction/books/stray/stray_TestLab_NN.md',
+      bookModel('stray', 'published'),
     )
-    const videos = await listKnowledge(rootDir, { collection: 'Video' })
-    const stray = videos.find((m) => m.path.endsWith('stray_coNNtent_NN.md'))
+    const books = await listKnowledge(rootDir, { collection: 'Book' })
+    const stray = books.find((m) => m.path.endsWith('stray_TestLab_NN.md'))
     expect(stray).toBeDefined()
     expect(stray!.placement).toBe('PLACEMENT_MISMATCH')
   })

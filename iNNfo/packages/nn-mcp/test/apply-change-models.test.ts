@@ -415,7 +415,7 @@ describe('remove_model: manifest reconciliation after commit', () => {
         success: true,
         status: 'applied',
         changeset: 'changes/x_changes_NN.md',
-        removedModels: ['villabotijos-today/intro'],
+        removedModels: ['fiction/intro'],
       }),
       { writer, open: false, syncManifest },
     )

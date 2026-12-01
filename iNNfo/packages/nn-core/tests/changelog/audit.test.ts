@@ -96,7 +96,7 @@ describe('auditModelRecords', () => {
             id: 'c-01',
             op: 'add_model',
             target: 'orphan',
-            blueprint_name: 'coNNtent_V_0-1-0',
+            blueprint_name: 'TestLab_V_0-1-0',
           },
         ],
       },
@@ -166,7 +166,7 @@ describe('auditModelRecords', () => {
     const log = logOf([
       {
         changes: [
-          { id: 'c-01', op: 'add_model', target: 'kept', blueprint_name: 'coNNtent_V_0-1-0' },
+          { id: 'c-01', op: 'add_model', target: 'kept', blueprint_name: 'TestLab_V_0-1-0' },
         ],
       },
     ])
@@ -197,7 +197,7 @@ describe('auditModelRecords', () => {
     const model = parseKnowledge(`---
 level: 3
 parent_spec:
-  name: coNNtent_V_0-1-0
+  name: TestLab_V_0-1-0
 ---
 
 # NN Goal

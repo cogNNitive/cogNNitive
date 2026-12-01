@@ -32,24 +32,24 @@ slug:: element-2a
 `
 
 const PLACEMENT_PATH =
-  'series/villabotijos-today/assets/pepper-mapache/pepper-mapache_coNNtent_NN.md'
+  'series/fiction/assets/dune/dune_TestLab_NN.md'
 
 describe('payload modelId is the domain index id', () => {
   it('uses the id the caller passes, not a path', () => {
     const payload = buildConsolePayload({
       content: MODEL('El mapache fuera de la ley'),
       path: PLACEMENT_PATH,
-      modelId: 'villabotijos-today/pepper-mapache',
+      modelId: 'fiction/dune',
     })
-    expect(payload.model.meta.modelId).toBe('villabotijos-today/pepper-mapache')
+    expect(payload.model.meta.modelId).toBe('fiction/dune')
   })
 
   it('falls back to the file stem when the caller has no index', () => {
-    // A placed instance model's id is its container chain (`villabotijos-today/pepper-mapache`),
+    // A placed instance model's id is its container chain (`fiction/dune`),
     // which no file name can express, so a caller WITHOUT an index gets the display stem and
     // nothing more. This is the documented standalone fallback, not an id producer.
     const payload = buildConsolePayload({ content: MODEL('Intro'), path: PLACEMENT_PATH })
-    expect(payload.model.meta.modelId).toBe('pepper-mapache_coNNtent')
+    expect(payload.model.meta.modelId).toBe('dune_TestLab')
     expect(payload.model.meta.modelId).not.toContain('/')
   })
 
@@ -63,22 +63,22 @@ describe('the collections slot', () => {
   it('carries the collection members the caller resolved from the index', () => {
     const collections = {
       Video: [
-        'innteresante/intro',
-        'villabotijos-today/intro',
-        'villabotijos-today/pepper-mapache',
+        'poetry/intro',
+        'fiction/intro',
+        'fiction/dune',
       ],
-      Series: ['innteresante', 'villabotijos-today'],
+      Series: ['poetry', 'fiction'],
     }
     const payload = buildConsolePayload({
       content: MODEL('El mapache fuera de la ley'),
-      modelId: 'villabotijos-today/pepper-mapache',
+      modelId: 'fiction/dune',
       collections,
     })
     expect(payload.model.collections).toEqual(collections)
   })
 
   it('omits the slot when the caller passes no collections', () => {
-    const payload = buildConsolePayload({ content: MODEL('Intro'), modelId: 'innteresante/intro' })
+    const payload = buildConsolePayload({ content: MODEL('Intro'), modelId: 'poetry/intro' })
     expect(payload.model.collections).toBeUndefined()
   })
 
@@ -103,10 +103,10 @@ knowledge_version: "V_0-1-0"
 
 # NN Video
 ${element(videos[0], 'intro')}
-${element(videos[1], 'pepper-mapache')}`
+${element(videos[1], 'dune')}`
 
-    const a = buildConsolePayload({ content: distributed, modelId: 'villabotijos-today/intro' })
-    const b = buildConsolePayload({ content: compact, modelId: 'villabotijos-today/registry' })
+    const a = buildConsolePayload({ content: distributed, modelId: 'fiction/intro' })
+    const b = buildConsolePayload({ content: compact, modelId: 'fiction/registry' })
 
     const view = (payload: ReturnType<typeof buildConsolePayload>) =>
       payload.model.elements

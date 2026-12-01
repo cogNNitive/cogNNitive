@@ -156,7 +156,7 @@ parent_spec:
 blueprint_version: "V_0-7-0"
 status: proposed
 proposal_sha: "0000000000000000000000000000000000000000000000000000000000000000"
-title: "Create a Video instance"
+title: "Create a Book instance"
 ---
 
 # NN index
@@ -167,11 +167,11 @@ title: "Create a Video instance"
 
 ## NN Change: c-01
 op:: add_model
-target:: villabotijos-today/new-episode
-concept:: Video
-blueprint_name:: "coNNtent_V_0-15-0"
-blueprint_url:: "specs/bluepriNNts/coNNtent/spec_NN.md"
-name:: "New Episode"
+target:: fiction/new-volume
+concept:: Book
+blueprint_name:: "TestLab_V_0-15-0"
+blueprint_url:: "specs/bluepriNNts/TestLab/spec_NN.md"
+name:: "New Volume"
 evidence:: decision
 `
 
@@ -204,7 +204,7 @@ parent_spec:
 blueprint_version: "V_0-7-0"
 status: proposed
 proposal_sha: "0000000000000000000000000000000000000000000000000000000000000000"
-title: "Move a Video instance"
+title: "Move a Book instance"
 ---
 
 # NN index
@@ -215,8 +215,8 @@ title: "Move a Video instance"
 
 ## NN Change: c-01
 op:: move_model
-target:: villabotijos-today/intro
-to:: villabotijos-today/welcome
+target:: fiction/intro
+to:: fiction/welcome
 evidence:: decision
 `
 
@@ -248,7 +248,7 @@ blueprint_version: "V_0-7-0"
 knowledge_version: "V_0-1-0"
 status: proposed
 proposal_sha: "0000000000000000000000000000000000000000000000000000000000000000"
-title: "Extract a Video instance"
+title: "Extract a Book instance"
 ---
 
 # NN index
@@ -259,10 +259,10 @@ title: "Extract a Video instance"
 
 ## NN Change: c-01
 op:: extract_instance
-target:: InnteresanteVideos@intro
-to:: innteresante/intro
-blueprint_name:: coNNtent_V_0-1-0
-blueprint_url:: specs/bluepriNNts/coNNtent_V_0-1-0_NN.md
+target:: PoetryBooks@intro
+to:: poetry/intro
+blueprint_name:: TestLab_V_0-1-0
+blueprint_url:: specs/bluepriNNts/TestLab_V_0-1-0_NN.md
 evidence:: decision
 `
 

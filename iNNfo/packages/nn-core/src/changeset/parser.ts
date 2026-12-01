@@ -268,7 +268,7 @@ export function parseChangeset(rawContent: string): ChangesetDocument {
       }
       case 'extracted_slugs': {
         // Execution fact written by `extract_instance` apply: the slug set the
-        // fold re-keys (design A11). Positional, `[intro, 00-gancho]`.
+        // fold re-keys (design A11). Positional, `[intro, 00-opening]`.
         const slugs = splitSourceFieldValue(rawVal)
         if (slugs.length > 0) currentChange.extracted_slugs = slugs
         break

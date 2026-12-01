@@ -22,16 +22,16 @@ agent-bootstrap:
   version: "2.0"
   entrypoint: "domaiNN_NN.md"
   skills:
-    - name: nn-conntent
+    - name: nn-testlab
       repo: cogNNitive/cogNNitive-web
-      path: skills/nn-conntent
+      path: skills/nn-testlab
       version: "V_0-1-0"
       ref: "${ref}"
       commit: "${commit}"
   blueprints:
-    - name: coNNtent
+    - name: TestLab
       repo: cogNNitive/cogNNitive-web
-      path: iNNfo/specs/bluepriNNts/coNNtent
+      path: iNNfo/specs/bluepriNNts/TestLab
       version: "V_0-100-1"
       ref: "blueprints-v0.100.1"
       commit: "${PINNED}"
@@ -51,7 +51,7 @@ const git = (map) => (args) => {
 
 test('an artifact whose main moved ahead of the pin fails, naming artifact and both commits', () => {
   const runGit = git({
-    [`rev-list --count ${PINNED}..${MAIN} -- skills/nn-conntent`]: '3\n',
+    [`rev-list --count ${PINNED}..${MAIN} -- skills/nn-testlab`]: '3\n',
     'rev-parse skills-v4.10.0^{commit}': `${PINNED}\n`,
   })
   const { problems } = checkChannelDrift({
@@ -59,8 +59,8 @@ test('an artifact whose main moved ahead of the pin fails, naming artifact and b
     mainSha: MAIN,
     runGit,
   })
-  const drift = problems.find((p) => p.artifact === 'nn-conntent')
-  assert.ok(drift, `expected a problem for nn-conntent, got ${JSON.stringify(problems)}`)
+  const drift = problems.find((p) => p.artifact === 'nn-testlab')
+  assert.ok(drift, `expected a problem for nn-testlab, got ${JSON.stringify(problems)}`)
   assert.equal(drift.kind, 'ahead')
   assert.match(drift.message, new RegExp(`${PINNED}`))
   assert.match(drift.message, new RegExp(`${MAIN}`))
@@ -69,7 +69,7 @@ test('an artifact whose main moved ahead of the pin fails, naming artifact and b
 
 test('a current pin raises nothing', () => {
   const runGit = git({
-    [`rev-list --count ${PINNED}..${MAIN} -- skills/nn-conntent`]: '0\n',
+    [`rev-list --count ${PINNED}..${MAIN} -- skills/nn-testlab`]: '0\n',
     'rev-parse skills-v4.10.0^{commit}': `${PINNED}\n`,
   })
   const { problems, released } = checkChannelDrift({
@@ -84,7 +84,7 @@ test('a current pin raises nothing', () => {
 test('a re-tagged ref fails even when main is at the pin: the commit is what installs resolve', () => {
   const moved = 'c'.repeat(40)
   const runGit = git({
-    [`rev-list --count ${PINNED}..${PINNED} -- skills/nn-conntent`]: '0\n',
+    [`rev-list --count ${PINNED}..${PINNED} -- skills/nn-testlab`]: '0\n',
     'rev-parse skills-v4.10.0^{commit}': `${moved}\n`,
   })
   const { problems } = checkChannelDrift({
@@ -104,7 +104,7 @@ test('a released entry with no immutable commit is reported, not skipped', () =>
     mainSha: MAIN,
     runGit,
   })
-  assert.ok(problems.some((p) => p.kind === 'unpinned' && p.artifact === 'nn-conntent'))
+  assert.ok(problems.some((p) => p.kind === 'unpinned' && p.artifact === 'nn-testlab'))
 })
 
 test('a preview entry pinned to main is not a released artifact', () => {

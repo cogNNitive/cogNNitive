@@ -9,24 +9,24 @@ import { readKnowledge } from './list-read.js'
 const BLUEPRINT = [
   '---',
   'level: 2',
-  'title: "Video Script"',
-  'blueprint_name: "coNNtent"',
+  'title: "Book Script"',
+  'blueprint_name: "TestLab"',
   'blueprint_version: "V_0-1-0"',
   '---',
   '',
   '# NN Concept Definition',
   '',
-  '## NN Concept Definition: Series',
-  'slug:: series',
+  '## NN Concept Definition: Shelf',
+  'slug:: shelf',
   'type:: list',
   'storage:: distributed',
-  'placement:: "series/{slug}/"',
+  'placement:: "shelves/{slug}/"',
   '',
-  '## NN Concept Definition: Video',
-  'slug:: video',
+  '## NN Concept Definition: Book',
+  'slug:: book',
   'type:: list',
   'storage:: distributed',
-  'container:: Series',
+  'container:: Shelf',
   'placement:: "{container}/assets/{slug}/"',
   '',
 ].join('\n')
@@ -35,7 +35,7 @@ function model(
   blueprintUrl: string,
   concept: string,
   name: string,
-  bp = 'coNNtent_V_0-1-0',
+  bp = 'TestLab_V_0-1-0',
 ): string {
   return [
     '---',
@@ -58,7 +58,7 @@ describe('buildNodeDomainIndex', () => {
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'nn-domain-index-'))
     await mkdir(join(root, 'bp'), { recursive: true })
-    await writeFile(join(root, 'bp', 'coNNtent_NN.md'), BLUEPRINT, 'utf-8')
+    await writeFile(join(root, 'bp', 'testlab_NN.md'), BLUEPRINT, 'utf-8')
   })
   afterEach(async () => {
     await rm(root, { recursive: true, force: true })
@@ -69,25 +69,25 @@ describe('buildNodeDomainIndex', () => {
     await writeFile(join(root, rel), content, 'utf-8')
   }
 
-  it('builds hierarchical ids for two series that each hold a Video named intro', async () => {
-    const url = 'bp/coNNtent_NN.md'
-    await put('series/villa/villa_coNNtent_NN.md', model(url, 'Series', 'villa'))
+  it('builds hierarchical ids for two shelf that each hold a Book named intro', async () => {
+    const url = 'bp/testlab_NN.md'
+    await put('shelves/villa/villa_TestLab_NN.md', model(url, 'Shelf', 'villa'))
     await put(
-      'series/innteresante/innteresante_coNNtent_NN.md',
-      model(url, 'Series', 'innteresante'),
+      'shelves/poetry/poetry_TestLab_NN.md',
+      model(url, 'Shelf', 'poetry'),
     )
-    await put('series/villa/assets/intro/intro_coNNtent_NN.md', model(url, 'Video', 'intro'))
-    await put('series/innteresante/assets/intro/intro_coNNtent_NN.md', model(url, 'Video', 'intro'))
+    await put('shelves/villa/assets/intro/intro_TestLab_NN.md', model(url, 'Book', 'intro'))
+    await put('shelves/poetry/assets/intro/intro_TestLab_NN.md', model(url, 'Book', 'intro'))
 
     const { index, pathOf } = await buildNodeDomainIndex(root)
     expect(index.models.map((m) => m.id)).toEqual([
-      'innteresante',
-      'innteresante/intro',
+      'poetry',
+      'poetry/intro',
       'villa',
       'villa/intro',
     ])
     expect(pathOf('villa/intro')).toBe(
-      join(root, 'series', 'villa', 'assets', 'intro', 'intro_coNNtent_NN.md'),
+      join(root, 'shelves', 'villa', 'assets', 'intro', 'intro_TestLab_NN.md'),
     )
     expect(pathOf('intro')).toBeNull()
   })
@@ -113,22 +113,22 @@ describe('buildNodeDomainIndex', () => {
   })
 
   it('resolves by hierarchical id only: a bare slug or stem does not resolve, a path throws, candidates are listed', async () => {
-    const url = 'bp/coNNtent_NN.md'
-    await put('series/villa/villa_coNNtent_NN.md', model(url, 'Series', 'villa'))
+    const url = 'bp/testlab_NN.md'
+    await put('shelves/villa/villa_TestLab_NN.md', model(url, 'Shelf', 'villa'))
     await put(
-      'series/innteresante/innteresante_coNNtent_NN.md',
-      model(url, 'Series', 'innteresante'),
+      'shelves/poetry/poetry_TestLab_NN.md',
+      model(url, 'Shelf', 'poetry'),
     )
-    await put('series/villa/assets/intro/intro_coNNtent_NN.md', model(url, 'Video', 'intro'))
-    await put('series/innteresante/assets/intro/intro_coNNtent_NN.md', model(url, 'Video', 'intro'))
+    await put('shelves/villa/assets/intro/intro_TestLab_NN.md', model(url, 'Book', 'intro'))
+    await put('shelves/poetry/assets/intro/intro_TestLab_NN.md', model(url, 'Book', 'intro'))
 
     expect(await findKnowledgeFile(root, 'villa/intro')).toBe(
-      join(root, 'series', 'villa', 'assets', 'intro', 'intro_coNNtent_NN.md'),
+      join(root, 'shelves', 'villa', 'assets', 'intro', 'intro_TestLab_NN.md'),
     )
     expect(await findKnowledgeFile(root, 'intro')).toBeNull()
-    expect(await findKnowledgeFile(root, 'intro_coNNtent')).toBeNull()
+    expect(await findKnowledgeFile(root, 'intro_TestLab')).toBeNull()
     await expect(
-      readKnowledge(root, 'series/villa/assets/intro/intro_coNNtent_NN.md'),
+      readKnowledge(root, 'shelves/villa/assets/intro/intro_TestLab_NN.md'),
     ).rejects.toMatchObject({
       code: 'MODEL_ADDRESSED_BY_PATH',
     })
@@ -136,6 +136,6 @@ describe('buildNodeDomainIndex', () => {
     const { index } = await buildNodeDomainIndex(root)
     const res = index.resolve('intro')
     expect(res.ok).toBe(false)
-    if (!res.ok) expect(res.problem.message).toContain('innteresante/intro, villa/intro')
+    if (!res.ok) expect(res.problem.message).toContain('poetry/intro, villa/intro')
   })
 })

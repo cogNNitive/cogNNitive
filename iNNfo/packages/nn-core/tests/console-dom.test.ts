@@ -141,27 +141,27 @@ describe('nn-console — reference rendering', () => {
   const referenceModel = {
     meta: {
       title: 'Videos',
-      modelId: 'villabotijos-today/pepper-mapache',
+      modelId: 'fiction/dune',
       changesBlueprintVersion: 'V_0-3-0',
       models: [
         {
-          id: 'villabotijos-today/pepper-mapache',
+          id: 'fiction/dune',
           title: 'El mapache fuera de la ley',
           version: 'V_0-1-0',
           sha256: 'aa'.repeat(32),
         },
-        { id: 'innteresante/intro', title: 'Intro', version: 'V_0-1-0', sha256: 'bb'.repeat(32) },
+        { id: 'poetry/intro', title: 'Intro', version: 'V_0-1-0', sha256: 'bb'.repeat(32) },
       ],
     },
     collections: {
-      Video: ['innteresante/intro', 'villabotijos-today/pepper-mapache'],
+      Video: ['poetry/intro', 'fiction/dune'],
     },
     elements: [
       {
-        id: 'pepper-mapache',
+        id: 'dune',
         concept: 'Video',
         name: 'El mapache fuera de la ley',
-        fields: { sequel: 'innteresante/intro' },
+        fields: { sequel: 'poetry/intro' },
         sha256: 'aa'.repeat(32),
       },
     ],
@@ -187,9 +187,9 @@ describe('nn-console — reference rendering', () => {
     const link = document.querySelector('.nn-card .nn-field-reference-link') as HTMLAnchorElement
     expect(link).toBeTruthy()
     expect(link.textContent).toBe('Intro')
-    expect(link.getAttribute('data-address')).toBe('innteresante/intro')
+    expect(link.getAttribute('data-address')).toBe('poetry/intro')
     // The rendered console never rewrites the stored value.
-    expect(referenceModel.elements[0].fields.sequel).toBe('innteresante/intro')
+    expect(referenceModel.elements[0].fields.sequel).toBe('poetry/intro')
   })
 })
 

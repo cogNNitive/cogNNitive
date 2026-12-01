@@ -414,16 +414,16 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
           {
             id: 'c-01',
             op: 'add_element',
-            target: 'innteresante/intro@Video',
+            target: 'poetry/intro@Video',
             name: 'Intro',
-            resolved_target: 'innteresante/intro@intro',
+            resolved_target: 'poetry/intro@intro',
           },
           {
             id: 'c-02',
             op: 'update_field',
-            target: 'innteresante/intro@intro&title',
+            target: 'poetry/intro@intro&title',
             to: 'Intro',
-            resolved_target: 'innteresante/intro@intro&title',
+            resolved_target: 'poetry/intro@intro&title',
           },
         ],
       },
@@ -432,8 +432,8 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
           {
             id: 'c-03',
             op: 'move_model',
-            target: 'innteresante/intro',
-            to: 'villabotijos-today/intro',
+            target: 'poetry/intro',
+            to: 'fiction/intro',
           },
         ],
       },
@@ -442,28 +442,28 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
           {
             id: 'c-04',
             op: 'update_field',
-            target: 'villabotijos-today/intro@intro&title',
+            target: 'fiction/intro@intro&title',
             to: 'Intro v2',
-            resolved_target: 'villabotijos-today/intro@intro&title',
+            resolved_target: 'fiction/intro@intro&title',
           },
         ],
       },
     ])
 
-    const units = [...log.units('villabotijos-today/intro')]
-    expect(units.map((u) => u.key)).toEqual(['villabotijos-today/intro@intro&title'])
+    const units = [...log.units('fiction/intro')]
+    expect(units.map((u) => u.key)).toEqual(['fiction/intro@intro&title'])
     expect(units[0]!.value).toBe('Intro v2')
     // The old id no longer owns a unit: the fold re-keyed it.
-    expect([...log.units('innteresante/intro')]).toEqual([])
-    expect(log.elementOrigin('villabotijos-today/intro@intro')?.id).toBe('c-01')
+    expect([...log.units('poetry/intro')]).toEqual([])
+    expect(log.elementOrigin('fiction/intro@intro')?.id).toBe('c-01')
 
     // Both the old and the new address resolve to the full chain.
-    expect(log.history('villabotijos-today/intro@intro&title').map((c) => c.id)).toEqual([
+    expect(log.history('fiction/intro@intro&title').map((c) => c.id)).toEqual([
       'c-02',
       'c-04',
     ])
-    expect(log.history('innteresante/intro@intro&title').map((c) => c.id)).toEqual(['c-02', 'c-04'])
-    expect(log.identities('villabotijos-today/intro')).toEqual(['innteresante/intro'])
+    expect(log.history('poetry/intro@intro&title').map((c) => c.id)).toEqual(['c-02', 'c-04'])
+    expect(log.identities('fiction/intro')).toEqual(['poetry/intro'])
   })
 
   it('maps old@old-slug units to new@new-slug when the slug changes', () => {
@@ -473,16 +473,16 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
           {
             id: 'c-01',
             op: 'add_element',
-            target: 'innteresante/intro@Video',
+            target: 'poetry/intro@Video',
             name: 'Intro',
-            resolved_target: 'innteresante/intro@intro',
+            resolved_target: 'poetry/intro@intro',
           },
           {
             id: 'c-02',
             op: 'update_field',
-            target: 'innteresante/intro@intro&title',
+            target: 'poetry/intro@intro&title',
             to: 'Intro',
-            resolved_target: 'innteresante/intro@intro&title',
+            resolved_target: 'poetry/intro@intro&title',
           },
         ],
       },
@@ -491,19 +491,19 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
           {
             id: 'c-03',
             op: 'move_model',
-            target: 'innteresante/intro',
-            to: 'innteresante/welcome',
+            target: 'poetry/intro',
+            to: 'poetry/welcome',
           },
         ],
       },
     ])
 
-    const units = [...log.units('innteresante/welcome')]
-    expect(units.map((u) => u.key)).toEqual(['innteresante/welcome@welcome&title'])
+    const units = [...log.units('poetry/welcome')]
+    expect(units.map((u) => u.key)).toEqual(['poetry/welcome@welcome&title'])
     // The root element slug changed with the model slug; the old key is gone.
-    expect([...log.units('innteresante/intro')]).toEqual([])
-    expect(log.history('innteresante/welcome@welcome&title').map((c) => c.id)).toEqual(['c-02'])
-    expect(log.history('innteresante/intro@intro&title').map((c) => c.id)).toEqual(['c-02'])
+    expect([...log.units('poetry/intro')]).toEqual([])
+    expect(log.history('poetry/welcome@welcome&title').map((c) => c.id)).toEqual(['c-02'])
+    expect(log.history('poetry/intro@intro&title').map((c) => c.id)).toEqual(['c-02'])
   })
 
   it('rewrites the prefix of descendant instances and re-keys tombstones', () => {
@@ -513,31 +513,31 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
           {
             id: 'c-01',
             op: 'update_field',
-            target: 'innteresante/intro@00-gancho&voice',
+            target: 'poetry/intro@00-opening&voice',
             to: 'warm',
-            resolved_target: 'innteresante/intro@00-gancho&voice',
+            resolved_target: 'poetry/intro@00-opening&voice',
           },
           {
             id: 'c-02',
             op: 'remove_element',
-            target: 'innteresante/old',
+            target: 'poetry/old',
             name: 'Old',
-            resolved_target: 'innteresante/old',
+            resolved_target: 'poetry/old',
           },
         ],
       },
       {
         changes: [
-          { id: 'c-03', op: 'move_model', target: 'innteresante', to: 'villabotijos-today' },
+          { id: 'c-03', op: 'move_model', target: 'poetry', to: 'fiction' },
         ],
       },
     ])
 
-    expect([...log.units('villabotijos-today/intro')].map((u) => u.key)).toEqual([
-      'villabotijos-today/intro@00-gancho&voice',
+    expect([...log.units('fiction/intro')].map((u) => u.key)).toEqual([
+      'fiction/intro@00-opening&voice',
     ])
     const tombstone = log.tombstones[0]!
-    expect(tombstone.resolvedTarget ?? tombstone.target).toBe('villabotijos-today/old')
+    expect(tombstone.resolvedTarget ?? tombstone.target).toBe('fiction/old')
   })
 
   it('identities returns the former ids oldest first, and an unmoved id has none', () => {
@@ -560,16 +560,16 @@ describe('fold: remove_model drops the model and records the tombstone', () => {
           {
             id: 'c-01',
             op: 'add_element',
-            target: 'villabotijos-today/intro@Video',
+            target: 'fiction/intro@Video',
             name: 'Intro',
-            resolved_target: 'villabotijos-today/intro@intro',
+            resolved_target: 'fiction/intro@intro',
           },
           {
             id: 'c-02',
             op: 'update_field',
-            target: 'villabotijos-today/intro@intro&title',
+            target: 'fiction/intro@intro&title',
             to: 'Intro',
-            resolved_target: 'villabotijos-today/intro@intro&title',
+            resolved_target: 'fiction/intro@intro&title',
           },
           {
             id: 'c-03',
@@ -587,18 +587,18 @@ describe('fold: remove_model drops the model and records the tombstone', () => {
           },
         ],
       },
-      { changes: [{ id: 'c-05', op: 'remove_model', target: 'villabotijos-today/intro' }] },
+      { changes: [{ id: 'c-05', op: 'remove_model', target: 'fiction/intro' }] },
     ])
 
     // The removed model owns no live unit any more; its sibling is untouched.
-    expect([...log.units('villabotijos-today/intro')]).toEqual([])
+    expect([...log.units('fiction/intro')]).toEqual([])
     expect([...log.units('other/pitch')].map((u) => u.key)).toEqual(['other/pitch@pitch&title'])
     // The element origins went with it, and the change is the model tombstone.
-    expect(log.elementOrigin('villabotijos-today/intro@intro')).toBeUndefined()
+    expect(log.elementOrigin('fiction/intro@intro')).toBeUndefined()
     expect(log.tombstones.map((t) => t.id)).toContain('c-05')
-    expect(log.removalOf('villabotijos-today/intro' as never)?.id).toBe('c-05')
+    expect(log.removalOf('fiction/intro' as never)?.id).toBe('c-05')
     // History is not erased: the log still answers for the removed units.
-    expect(log.history('villabotijos-today/intro@intro&title').map((c) => c.id)).toEqual(['c-02'])
+    expect(log.history('fiction/intro@intro&title').map((c) => c.id)).toEqual(['c-02'])
   })
 
   it('a later creation of the same id makes the removal non-terminal', () => {
@@ -624,37 +624,37 @@ describe('fold: extract_instance rekeys the extracted slug set (distributed-stor
           {
             id: 'c-01',
             op: 'add_element',
-            target: 'InnteresanteVideos@Video',
+            target: 'PoetryBooks@Video',
             name: 'Intro',
-            resolved_target: 'InnteresanteVideos@intro',
+            resolved_target: 'PoetryBooks@intro',
           },
           {
             id: 'c-02',
             op: 'add_element',
-            target: 'InnteresanteVideos@Video',
+            target: 'PoetryBooks@Video',
             name: 'Nuevo',
-            resolved_target: 'InnteresanteVideos@nuevo',
+            resolved_target: 'PoetryBooks@nuevo',
           },
           {
             id: 'c-03',
             op: 'update_field',
-            target: 'InnteresanteVideos@intro&status',
+            target: 'PoetryBooks@intro&status',
             to: 'published',
-            resolved_target: 'InnteresanteVideos@intro&status',
+            resolved_target: 'PoetryBooks@intro&status',
           },
           {
             id: 'c-04',
             op: 'update_field',
-            target: 'InnteresanteVideos@00-gancho&voice',
+            target: 'PoetryBooks@00-opening&voice',
             to: 'warm',
-            resolved_target: 'InnteresanteVideos@00-gancho&voice',
+            resolved_target: 'PoetryBooks@00-opening&voice',
           },
           {
             id: 'c-05',
             op: 'update_field',
-            target: 'InnteresanteVideos@nuevo&status',
+            target: 'PoetryBooks@nuevo&status',
             to: 'draft',
-            resolved_target: 'InnteresanteVideos@nuevo&status',
+            resolved_target: 'PoetryBooks@nuevo&status',
           },
         ],
       },
@@ -663,9 +663,9 @@ describe('fold: extract_instance rekeys the extracted slug set (distributed-stor
           {
             id: 'c-06',
             op: 'extract_instance',
-            target: 'InnteresanteVideos@intro',
-            to: 'innteresante/intro',
-            extracted_slugs: ['intro', '00-gancho'],
+            target: 'PoetryBooks@intro',
+            to: 'poetry/intro',
+            extracted_slugs: ['intro', '00-opening'],
           },
         ],
       },
@@ -674,32 +674,32 @@ describe('fold: extract_instance rekeys the extracted slug set (distributed-stor
   it('moves the units of the extracted slugs and leaves the rest in the source', () => {
     const log = registryLog()
 
-    expect([...log.units('innteresante/intro')].map((u) => u.key)).toEqual([
-      'innteresante/intro@intro&status',
-      'innteresante/intro@00-gancho&voice',
+    expect([...log.units('poetry/intro')].map((u) => u.key)).toEqual([
+      'poetry/intro@intro&status',
+      'poetry/intro@00-opening&voice',
     ])
     // What the source kept is untouched: an extraction is not a model rename.
-    expect([...log.units('InnteresanteVideos')].map((u) => u.key)).toEqual([
-      'InnteresanteVideos@nuevo&status',
+    expect([...log.units('PoetryBooks')].map((u) => u.key)).toEqual([
+      'PoetryBooks@nuevo&status',
     ])
-    expect(log.elementOrigin('innteresante/intro@intro')?.id).toBe('c-01')
-    expect(log.elementOrigin('InnteresanteVideos@nuevo')?.id).toBe('c-02')
+    expect(log.elementOrigin('poetry/intro@intro')?.id).toBe('c-01')
+    expect(log.elementOrigin('PoetryBooks@nuevo')?.id).toBe('c-02')
   })
 
   it('keeps the history of a moved unit reachable from the old address', () => {
     const log = registryLog()
 
-    expect(log.history('InnteresanteVideos@intro&status').map((c) => c.id)).toEqual(['c-03'])
-    expect(log.history('innteresante/intro@intro&status').map((c) => c.id)).toEqual(['c-03'])
-    expect(log.history('InnteresanteVideos@00-gancho&voice').map((c) => c.id)).toEqual(['c-04'])
+    expect(log.history('PoetryBooks@intro&status').map((c) => c.id)).toEqual(['c-03'])
+    expect(log.history('poetry/intro@intro&status').map((c) => c.id)).toEqual(['c-03'])
+    expect(log.history('PoetryBooks@00-opening&voice').map((c) => c.id)).toEqual(['c-04'])
   })
 
   it('is not an identity change: the source keeps its id and no successor exists', () => {
     const log = registryLog()
 
-    expect(log.identities('innteresante/intro')).toEqual([])
-    expect(log.identities('InnteresanteVideos')).toEqual([])
-    expect(log.successorOf('InnteresanteVideos')).toBeUndefined()
+    expect(log.identities('poetry/intro')).toEqual([])
+    expect(log.identities('PoetryBooks')).toEqual([])
+    expect(log.successorOf('PoetryBooks')).toBeUndefined()
   })
 
   it('an extraction with no recorded slug set rekeys nothing', () => {

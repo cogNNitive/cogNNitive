@@ -188,18 +188,18 @@ describe('resolveHeadingSection', () => {
 
 describe('citations on the unified address grammar', () => {
   it('parses a hierarchical model id with an element as a kNNowledge unit address, not a path', () => {
-    const cit = parseCitation('villabotijos-today/pepper-mapache@00-gancho')
+    const cit = parseCitation('fiction/dune@00-opening')
     expect(cit).toMatchObject({
       kind: 'model',
-      filePath: 'villabotijos-today/pepper-mapache',
-      unit: { kind: 'element', slug: '00-gancho' },
+      filePath: 'fiction/dune',
+      unit: { kind: 'element', slug: '00-opening' },
       subunits: [],
     })
   })
 
   it('keeps the field and the body marker as subunits of an element address', () => {
-    expect(parseCitation('villabotijos-today/intro@00-gancho&voice')?.subunits).toEqual(['voice'])
-    expect(parseCitation('villabotijos-today/intro@00-gancho&#body')?.subunits).toEqual(['#body'])
+    expect(parseCitation('fiction/intro@00-opening&voice')?.subunits).toEqual(['voice'])
+    expect(parseCitation('fiction/intro@00-opening&#body')?.subunits).toEqual(['#body'])
   })
 
   it('parses a matrix cell, a matrix and a concept address', () => {
@@ -220,9 +220,9 @@ describe('citations on the unified address grammar', () => {
   })
 
   it('parses a bare hierarchical id as a file-level model citation', () => {
-    expect(parseCitation('villabotijos-today/intro')).toMatchObject({
+    expect(parseCitation('fiction/intro')).toMatchObject({
       kind: 'model',
-      filePath: 'villabotijos-today/intro',
+      filePath: 'fiction/intro',
     })
   })
 
@@ -250,7 +250,7 @@ describe('citations on the unified address grammar', () => {
 
   it('parses a mixed sources:: list into a header unit and an element address', () => {
     const items = splitSourceFieldValue(
-      '[sources/import/a.md@## Intro, villabotijos-today/intro@00-gancho]',
+      '[sources/import/a.md@## Intro, fiction/intro@00-opening]',
     )
     const parsed = items.map((item) => parseCitation(item))
     expect(parsed[0]?.unit?.kind).toBe('header')
@@ -284,8 +284,8 @@ describe('citations on the unified address grammar', () => {
   })
 
   it('returns the parsed citation from parseCitationResult on success', () => {
-    const result = parseCitationResult('villabotijos-today/intro@00-gancho')
-    expect(result.ok && result.citation.filePath).toBe('villabotijos-today/intro')
+    const result = parseCitationResult('fiction/intro@00-opening')
+    expect(result.ok && result.citation.filePath).toBe('fiction/intro')
   })
 
   it('gives a generic malformed failure for a value that is not a citation at all', () => {
@@ -325,8 +325,8 @@ describe('resolveUnitPath on the unified address grammar', () => {
   })
 
   it('accepts a hierarchical model id as a model target', () => {
-    expect(resolveUnitPath('villabotijos-today/intro')).toEqual({
-      filePath: 'villabotijos-today/intro',
+    expect(resolveUnitPath('fiction/intro')).toEqual({
+      filePath: 'fiction/intro',
       kind: 'model',
     })
   })

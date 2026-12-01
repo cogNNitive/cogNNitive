@@ -182,14 +182,14 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
   })
 
   it('a stale address names the recorded successor of a moved instance (A-11)', () => {
-    const { result, index } = twoModels('innteresante/intro@00-gancho')
+    const { result, index } = twoModels('poetry/intro@00-opening')
     const successor = (id: string) =>
-      id === 'innteresante/intro' ? 'villabotijos-today/intro' : undefined
+      id === 'poetry/intro' ? 'fiction/intro' : undefined
 
     const [d] = validateWorkspaceReferences(result, index, undefined, successor)
     expect(d.code).toBe('REF_MODEL_NOT_FOUND')
-    expect(d.message).toContain('innteresante/intro')
-    expect(d.message).toContain('villabotijos-today/intro')
+    expect(d.message).toContain('poetry/intro')
+    expect(d.message).toContain('fiction/intro')
 
     // Without a recorded move there is no successor to name.
     expect(validateWorkspaceReferences(result, index)[0].message).not.toContain(
@@ -198,15 +198,15 @@ describe('validateWorkspaceReferences: addresses (cross-model-reference-validati
   })
 
   it('an address to a removed model names the changeset that recorded the removal', () => {
-    const { result, index } = twoModels('innteresante/intro@00-gancho')
+    const { result, index } = twoModels('poetry/intro@00-opening')
     const removal = (id: string) =>
-      id === 'innteresante/intro'
+      id === 'poetry/intro'
         ? { changeset: 'changes/2026-11-18_agent_x_changes_NN.md', changeId: 'c-07' }
         : undefined
 
     const [d] = validateWorkspaceReferences(result, index, undefined, undefined, undefined, removal)
     expect(d.code).toBe('REF_MODEL_NOT_FOUND')
-    expect(d.message).toContain('innteresante/intro')
+    expect(d.message).toContain('poetry/intro')
     expect(d.message).toContain('2026-11-18_agent_x_changes_NN.md')
     expect(d.message).toContain('c-07')
     expect(d.meta).toMatchObject({ removal: 'changes/2026-11-18_agent_x_changes_NN.md' })

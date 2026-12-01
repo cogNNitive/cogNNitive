@@ -5,11 +5,11 @@ import type { ChangeItem } from '@cognnitive/nn-core'
 
 describe('parseTargetAddress on the unified address grammar', () => {
   it('splits a hierarchical id, an element and a field', () => {
-    const r = parseTargetAddress('villabotijos-today/pepper-mapache@00-gancho&voice')
+    const r = parseTargetAddress('fiction/dune@00-opening&voice')
     expect(r).toMatchObject({
-      modelSlug: 'villabotijos-today/pepper-mapache',
-      remainder: '00-gancho&voice',
-      parts: ['00-gancho', 'voice'],
+      modelSlug: 'fiction/dune',
+      remainder: '00-opening&voice',
+      parts: ['00-opening', 'voice'],
     })
     expect(r.error).toBeUndefined()
   })
@@ -58,13 +58,13 @@ describe('mutationArgsForChange on the lineage operations', () => {
       '---',
       'level: 3',
       'parent_spec:',
-      '  name: "coNNtent_V_0-14-1"',
-      '  url: "https://example.test/coNNtent_V_0-14-1_NN.md"',
+      '  name: "TestLab_V_0-14-1"',
+      '  url: "https://example.test/TestLab_V_0-14-1_NN.md"',
       '---',
       '',
-      '# NN Scene',
+      '# NN Chapter',
       '',
-      '## NN Scene: Intro',
+      '## NN Chapter: Intro',
       'synopsis:: The opening',
       '',
     ].join('\n'),
@@ -77,23 +77,23 @@ describe('mutationArgsForChange on the lineage operations', () => {
     expect(
       args({
         op: 'repin_blueprint',
-        target: 'series',
-        from: 'coNNtent_V_0-14-1',
-        to: 'coNNtent_V_0-15-0',
-        blueprint_url: 'https://example.test/coNNtent_V_0-15-0_NN.md',
+        target: 'shelves',
+        from: 'TestLab_V_0-14-1',
+        to: 'TestLab_V_0-15-0',
+        blueprint_url: 'https://example.test/TestLab_V_0-15-0_NN.md',
       }),
     ).toEqual({
-      to: 'coNNtent_V_0-15-0',
-      blueprintUrl: 'https://example.test/coNNtent_V_0-15-0_NN.md',
-      from: 'coNNtent_V_0-14-1',
+      to: 'TestLab_V_0-15-0',
+      blueprintUrl: 'https://example.test/TestLab_V_0-15-0_NN.md',
+      from: 'TestLab_V_0-14-1',
     })
   })
 
   it('maps rename_field and set_field_default', () => {
     expect(
-      args({ op: 'rename_field', target: 'series', from: 'synopsis', to: 'overview' }),
+      args({ op: 'rename_field', target: 'shelves', from: 'synopsis', to: 'overview' }),
     ).toEqual({ from: 'synopsis', to: 'overview', conceptName: undefined })
-    expect(args({ op: 'set_field_default', target: 'series', name: 'spoiler', to: 'no' })).toEqual({
+    expect(args({ op: 'set_field_default', target: 'shelves', name: 'spoiler', to: 'no' })).toEqual({
       fieldName: 'spoiler',
       to: 'no',
       conceptName: undefined,

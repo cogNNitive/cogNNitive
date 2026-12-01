@@ -1683,12 +1683,24 @@ agent-bootstrap:
     console.log('✔ Fallback manifest URL agreement test passed')
   }
 
-  // End to end on the REAL coNNtent package: project its embedded skill into a temp skills dir
+  // End to end on the TestLab package-floor fixture: project its embedded skill into a temp skills dir
   // and run the projected CLI from a cwd with no monorepo around it. The projected scripts must run
   // from the committed skill alone (node builtins only), proving there is no monorepo dependency.
   {
     const { installEmbeddedSkills } = require('./lib/skills-commands.js')
-    const videoPkgDir = path.join(__dirname, '..', 'iNNfo', 'specs', 'bluepriNNts', 'coNNtent')
+    const pkgDir = path.join(
+      __dirname,
+      '..',
+      'iNNfo',
+      'packages',
+      'nn-core',
+      'tests',
+      'fixtures',
+      'package-floor',
+      'specs',
+      'bluepriNNts',
+      'TestLab',
+    )
     const e2eDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-e2e-embedded-'))
     try {
       const skillsDir = path.join(e2eDir, 'skills')
@@ -1698,9 +1710,9 @@ agent-bootstrap:
       let names
       try {
         names = installEmbeddedSkills(
-          videoPkgDir,
+          pkgDir,
           skillsDir,
-          { name: 'coNNtent', commit: 'e2e' },
+          { name: 'TestLab', commit: 'e2e' },
           state,
         )
       } finally {
@@ -1709,29 +1721,29 @@ agent-bootstrap:
       }
       assert.deepStrictEqual(
         names,
-        ['nn-conntent'],
-        'the real coNNtent package projects exactly nn-conntent',
+        ['nn-testlab'],
+        'the TestLab package projects exactly nn-testlab',
       )
-      assert.strictEqual(state.skills['nn-conntent'].source_blueprint, 'coNNtent')
+      assert.strictEqual(state.skills['nn-testlab'].source_blueprint, 'TestLab')
       assert.ok(
-        state.skills['nn-conntent'].files &&
-          Object.keys(state.skills['nn-conntent'].files).includes('SKILL.md'),
+        state.skills['nn-testlab'].files &&
+          Object.keys(state.skills['nn-testlab'].files).includes('SKILL.md'),
         'install records a per-file content hash (excludes node_modules/.bak-*)',
       )
 
-      const projected = path.join(skillsDir, 'nn-conntent')
-      const cli = path.join(projected, 'scripts', 'produce.mjs')
+      const projected = path.join(skillsDir, 'nn-testlab')
+      const cli = path.join(projected, 'scripts', 'outline.mjs')
       assert.ok(fs.existsSync(path.join(projected, 'SKILL.md')), 'SKILL.md is projected')
 
-      // produce.mjs with a bogus episode prints its usage banner and exits non-zero;
+      // outline.mjs with no book prints its usage banner and exits non-zero;
       // what matters is that it loads and runs without a monorepo checkout.
       const ok = spawnSync(process.execPath, [cli], { cwd: e2eDir, encoding: 'utf8' })
       assert.ok(
         !/ERR_MODULE_NOT_FOUND|Cannot find (package|module)/.test(`${ok.stdout}${ok.stderr}`),
         `projected CLI must run outside the monorepo: ${ok.stderr}`,
       )
-      assert.ok(/produce/.test(`${ok.stdout}${ok.stderr}`), 'CLI prints its usage banner')
-      console.log('✔ End-to-end embedded coNNtent skill projection test passed')
+      assert.ok(/usage: node outline\.mjs/.test(`${ok.stdout}${ok.stderr}`), 'CLI prints its usage banner')
+      console.log('✔ End-to-end embedded skill projection test passed')
     } finally {
       fs.rmSync(e2eDir, { recursive: true, force: true })
     }

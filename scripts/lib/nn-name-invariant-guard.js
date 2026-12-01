@@ -35,7 +35,7 @@ const FROZEN_PREFIXES = ['iNNfo/specs/bluepriNNts/workspace_spec_NN.md']
 function isCarvedOut(relPath) {
   if (FROZEN_PREFIXES.some((p) => relPath.startsWith(p))) return true
   // Package-level blueprint `defaults/` baseline documents (e.g.
-  // `bluepriNNts/coNNtent/defaults/video-defaults_NN.md`) are blueprint-internal
+  // `bluepriNNts/TestLab/defaults/book-defaults_NN.md`) are blueprint-internal
   // data named by the blueprint spec, not user kNNowledge; the universal `_NN`
   // name invariant does not apply to them.
   if (relPath.startsWith('iNNfo/specs/bluepriNNts/') && relPath.includes('/defaults/')) return true

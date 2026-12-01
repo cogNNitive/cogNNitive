@@ -15,121 +15,121 @@ spec_version: "V_0-4-0"
 level: 3
 blueprint_version: V_0-1-0
 parent_spec:
-  name: "coNNtent"
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md"
+  name: "TestLab"
+  url: "test/fixtures/testlab/specs/TestLab_V_0-1-0_spec_NN.md"
 title: "Sample Nested Script"
 ---
 
 > [!NOTE]
 > This is an **iNNfo document** — a plain-text Markdown file.
 
-# NN Video
+# NN Book
 
-## NN Video: Episode 1
-slug:: episode-1
-title:: "Episode 1: The Beginning"
+## NN Book: Volume 1
+slug:: volume-1
+title:: "Volume 1: The Beginning"
 
-# NN Scene
+# NN Chapter
 
-## NN Scene: Intro Scene
-slug:: intro-scene
+## NN Chapter: Intro Chapter
+slug:: intro-chapter
 template:: [[talking-head]]
 transition:: fade
 
 Welcome to the show everyone.
-This is the intro scene narration.
+This is the intro chapter narration.
 
-### NN Layer: Main Presenter
+### NN Passage: Main Presenter
 slug:: intro-presenter
 type:: presenter
 asset:: https://example.com/avatar.png
 prompt:: Talking head presenter
 
-### NN Layer: Title Overlay
+### NN Passage: Title Overlay
 slug:: intro-title
 type:: title
 text:: Welcome to CogNNitive
 
-## NN Scene: Outro Scene
-slug:: outro-scene
+## NN Chapter: Outro Chapter
+slug:: outro-chapter
 transition:: wipe
 
 Thanks for watching, see you next time!
 
-### NN Layer: Outro Brand
+### NN Passage: Outro Brand
 type:: brand
 asset:: https://example.com/logo.png
 `
 
   it('parses multi-depth headings and tracks headingDepth and parentElement', () => {
     const parsed = parseKnowledge(nestedDoc)
-    const videos = parsed.elements.get('Video')
-    const scenes = parsed.elements.get('Scene')
-    const layers = parsed.elements.get('Layer')
+    const books = parsed.elements.get('Book')
+    const chapters = parsed.elements.get('Chapter')
+    const passages = parsed.elements.get('Passage')
 
-    expect(videos).toBeDefined()
-    expect(videos!.length).toBe(1)
-    expect(videos![0].headingDepth).toBe(2)
-    expect(videos![0].parentElement).toBeUndefined()
-    expect(videos![0].parentSlug).toBeUndefined()
+    expect(books).toBeDefined()
+    expect(books!.length).toBe(1)
+    expect(books![0].headingDepth).toBe(2)
+    expect(books![0].parentElement).toBeUndefined()
+    expect(books![0].parentSlug).toBeUndefined()
 
-    expect(scenes).toBeDefined()
-    expect(scenes!.length).toBe(2)
+    expect(chapters).toBeDefined()
+    expect(chapters!.length).toBe(2)
 
-    const intro = scenes![0]
-    expect(intro.name).toBe('Intro Scene')
+    const intro = chapters![0]
+    expect(intro.name).toBe('Intro Chapter')
     expect(intro.headingDepth).toBe(2)
     expect(intro.parentElement).toBeUndefined()
     expect(intro.parentSlug).toBeUndefined()
     expect(intro.description).toBe(
-      'Welcome to the show everyone.\nThis is the intro scene narration.',
+      'Welcome to the show everyone.\nThis is the intro chapter narration.',
     )
 
-    expect(layers).toBeDefined()
-    expect(layers!.length).toBe(3)
+    expect(passages).toBeDefined()
+    expect(passages!.length).toBe(3)
 
-    const layer1 = layers![0]
-    expect(layer1.name).toBe('Main Presenter')
-    expect(layer1.type).toBe('Layer')
-    expect(layer1.headingDepth).toBe(3)
-    expect(layer1.parentElement).toEqual({
-      concept: 'Scene',
-      name: 'Intro Scene',
-      slug: 'intro-scene',
+    const passage1 = passages![0]
+    expect(passage1.name).toBe('Main Presenter')
+    expect(passage1.type).toBe('Passage')
+    expect(passage1.headingDepth).toBe(3)
+    expect(passage1.parentElement).toEqual({
+      concept: 'Chapter',
+      name: 'Intro Chapter',
+      slug: 'intro-chapter',
     })
-    expect(layer1.parentSlug).toBe('intro-scene')
+    expect(passage1.parentSlug).toBe('intro-chapter')
 
-    const layer2 = layers![1]
-    expect(layer2.name).toBe('Title Overlay')
-    expect(layer2.type).toBe('Layer')
-    expect(layer2.headingDepth).toBe(3)
-    expect(layer2.parentElement).toEqual({
-      concept: 'Scene',
-      name: 'Intro Scene',
-      slug: 'intro-scene',
+    const passage2 = passages![1]
+    expect(passage2.name).toBe('Title Overlay')
+    expect(passage2.type).toBe('Passage')
+    expect(passage2.headingDepth).toBe(3)
+    expect(passage2.parentElement).toEqual({
+      concept: 'Chapter',
+      name: 'Intro Chapter',
+      slug: 'intro-chapter',
     })
-    expect(layer2.parentSlug).toBe('intro-scene')
+    expect(passage2.parentSlug).toBe('intro-chapter')
 
-    const layer3 = layers![2]
-    expect(layer3.name).toBe('Outro Brand')
-    expect(layer3.type).toBe('Layer')
-    expect(layer3.headingDepth).toBe(3)
-    expect(layer3.parentElement).toEqual({
-      concept: 'Scene',
-      name: 'Outro Scene',
-      slug: 'outro-scene',
+    const passage3 = passages![2]
+    expect(passage3.name).toBe('Outro Brand')
+    expect(passage3.type).toBe('Passage')
+    expect(passage3.headingDepth).toBe(3)
+    expect(passage3.parentElement).toEqual({
+      concept: 'Chapter',
+      name: 'Outro Chapter',
+      slug: 'outro-chapter',
     })
-    expect(layer3.parentSlug).toBe('outro-scene')
+    expect(passage3.parentSlug).toBe('outro-chapter')
   })
 
   it('separates parent prose body before the first child heading', () => {
     const parsed = parseKnowledge(nestedDoc)
-    const intro = parsed.elements.get('Scene')![0]
-    // The narration should stop cleanly before ### NN Layer: Main Presenter
+    const intro = parsed.elements.get('Chapter')![0]
+    // The narration should stop cleanly before ### NN Passage: Main Presenter
     expect(intro.description).not.toContain('Main Presenter')
     expect(intro.description).not.toContain('###')
     expect(intro.description).toBe(
-      'Welcome to the show everyone.\nThis is the intro scene narration.',
+      'Welcome to the show everyone.\nThis is the intro chapter narration.',
     )
   })
 
@@ -141,25 +141,25 @@ blueprint_version: V_0-1-0
 title: "Script Without Explicit Slugs"
 ---
 
-# NN Scene
+# NN Chapter
 
-## NN Scene: Act One
+## NN Chapter: Act One
 
 Narration here.
 
-### NN Layer: Background Layer
+### NN Passage: Background Passage
 type:: background
 asset:: bg.jpg
 prompt:: Beautiful sunset
 `
     const parsed = parseKnowledge(docWithoutSlugs)
-    const scene = parsed.elements.get('Scene')![0]
-    const layer = parsed.elements.get('Layer')![0]
+    const chapter = parsed.elements.get('Chapter')![0]
+    const passage = parsed.elements.get('Passage')![0]
 
-    expect(scene.slug).toBe('act-one')
-    expect(layer.parentElement?.name).toBe('Act One')
-    expect(layer.parentElement?.slug).toBe('act-one')
-    expect(layer.parentSlug).toBe('act-one')
+    expect(chapter.slug).toBe('act-one')
+    expect(passage.parentElement?.name).toBe('Act One')
+    expect(passage.parentElement?.slug).toBe('act-one')
+    expect(passage.parentSlug).toBe('act-one')
   })
 
   it('supports deeper nesting (e.g. depth 4 #### NN)', () => {
@@ -189,21 +189,21 @@ prop:: value
     const parsed = parseKnowledge(nestedDoc)
     const serialized = serializeKnowledge(parsed)
 
-    // Child elements should be emitted as ### NN Layer: under ## NN Scene:
-    expect(serialized).toContain('## NN Scene: Intro Scene')
-    expect(serialized).toContain('### NN Layer: Main Presenter')
-    expect(serialized).toContain('### NN Layer: Title Overlay')
-    expect(serialized).toContain('## NN Scene: Outro Scene')
-    expect(serialized).toContain('### NN Layer: Outro Brand')
+    // Child elements should be emitted as ### NN Passage: under ## NN Chapter:
+    expect(serialized).toContain('## NN Chapter: Intro Chapter')
+    expect(serialized).toContain('### NN Passage: Main Presenter')
+    expect(serialized).toContain('### NN Passage: Title Overlay')
+    expect(serialized).toContain('## NN Chapter: Outro Chapter')
+    expect(serialized).toContain('### NN Passage: Outro Brand')
 
-    // Top-level # NN Layer section should NOT be emitted
-    expect(serialized).not.toMatch(/^# NN Layer\b/m)
+    // Top-level # NN Passage section should NOT be emitted
+    expect(serialized).not.toMatch(/^# NN Passage\b/m)
 
     // Re-parsing serialized text produces the exact same structure
     const roundTripped = parseKnowledge(serialized)
-    expect(roundTripped.elements.get('Layer')?.length).toBe(3)
-    expect(roundTripped.elements.get('Layer')![0].parentSlug).toBe('intro-scene')
-    expect(roundTripped.elements.get('Layer')![2].parentSlug).toBe('outro-scene')
+    expect(roundTripped.elements.get('Passage')?.length).toBe(3)
+    expect(roundTripped.elements.get('Passage')![0].parentSlug).toBe('intro-chapter')
+    expect(roundTripped.elements.get('Passage')![2].parentSlug).toBe('outro-chapter')
   })
 
   it('maintains full backward compatibility for flat legacy documents', () => {
@@ -217,59 +217,59 @@ title: "Flat Script"
 > [!NOTE]
 > This is an **iNNfo document** — a plain-text Markdown file. Open it with any text editor; [cogNNitive](https://cognnitive.com/innfo/) shows it in the domain console.
 
-# NN Scene
+# NN Chapter
 
-## NN Scene: S1
+## NN Chapter: S1
 slug:: s1
 
-Scene 1 narration.
+Chapter 1 narration.
 
-## NN Scene: S2
+## NN Chapter: S2
 slug:: s2
 
-Scene 2 narration.
+Chapter 2 narration.
 
-# NN Layer
+# NN Passage
 
-## NN Layer: L1
-slug:: s1-layer1
+## NN Passage: L1
+slug:: s1-passage1
 type:: presenter
 
-## NN Layer: L2
-slug:: s2-layer2
+## NN Passage: L2
+slug:: s2-passage2
 type:: title
 `
     const parsed = parseKnowledge(flatDoc)
-    expect(parsed.elements.get('Scene')?.length).toBe(2)
-    expect(parsed.elements.get('Layer')?.length).toBe(2)
+    expect(parsed.elements.get('Chapter')?.length).toBe(2)
+    expect(parsed.elements.get('Passage')?.length).toBe(2)
 
-    // Flat layers have undefined parentSlug and parentElement
-    for (const l of parsed.elements.get('Layer')!) {
+    // Flat passages have undefined parentSlug and parentElement
+    for (const l of parsed.elements.get('Passage')!) {
       expect(l.parentSlug).toBeUndefined()
       expect(l.parentElement).toBeUndefined()
       expect(l.headingDepth).toBe(2)
     }
 
-    // Serializing flat document emits separate # NN Layer section
+    // Serializing flat document emits separate # NN Passage section
     const serialized = serializeKnowledge(parsed)
-    expect(serialized).toContain('# NN Scene')
-    expect(serialized).toContain('## NN Scene: S1')
-    expect(serialized).toContain('# NN Layer')
-    expect(serialized).toContain('## NN Layer: L1')
-    expect(serialized).toContain('## NN Layer: L2')
+    expect(serialized).toContain('# NN Chapter')
+    expect(serialized).toContain('## NN Chapter: S1')
+    expect(serialized).toContain('# NN Passage')
+    expect(serialized).toContain('## NN Passage: L1')
+    expect(serialized).toContain('## NN Passage: L2')
   })
 })
 
 describe('Nested Level-3 Elements Validator & Graph (Phase 2)', () => {
   const blueprintTaxonomy = [
-    { parent: 'Video', child: 'Scene' },
-    { parent: 'Scene', child: 'Layer' },
+    { parent: 'Book', child: 'Chapter' },
+    { parent: 'Chapter', child: 'Passage' },
   ]
 
   const templateConcepts = [
-    { name: 'Video', type: 'list' as const },
-    { name: 'Scene', type: 'list' as const },
-    { name: 'Layer', type: 'list' as const },
+    { name: 'Book', type: 'list' as const },
+    { name: 'Chapter', type: 'list' as const },
+    { name: 'Passage', type: 'list' as const },
   ]
 
   it('passes validation when nested child element conforms to blueprint taxonomy', () => {
@@ -280,12 +280,12 @@ blueprint_version: V_0-1-0
 title: "Valid Nested"
 ---
 
-# NN Scene
+# NN Chapter
 
-## NN Scene: S1
+## NN Chapter: S1
 slug:: s1
 
-### NN Layer: L1
+### NN Passage: L1
 slug:: l1
 `
     const parsed = parseKnowledge(validNested)
@@ -295,7 +295,7 @@ slug:: l1
   })
 
   it('rejects invalid nested child element with INVALID_NESTED_CONCEPT', () => {
-    // Attempting to nest Scene under Layer (Layer -> Scene is not in blueprint taxonomy)
+    // Attempting to nest Chapter under Passage (Passage -> Chapter is not in blueprint taxonomy)
     const invalidNested = `---
 spec_version: "V_0-4-0"
 level: 3
@@ -303,12 +303,12 @@ blueprint_version: V_0-1-0
 title: "Invalid Nested"
 ---
 
-# NN Layer
+# NN Passage
 
-## NN Layer: L1
+## NN Passage: L1
 slug:: l1
 
-### NN Scene: S1
+### NN Chapter: S1
 slug:: s1
 `
     const parsed = parseKnowledge(invalidNested)
@@ -317,13 +317,13 @@ slug:: s1
 
     expect(invalidConceptErrors.length).toBeGreaterThan(0)
     expect(invalidConceptErrors[0].message).toContain(
-      'Element "S1" of concept "Scene" cannot be nested under "L1" of concept "Layer" per blueprint taxonomy.',
+      'Element "S1" of concept "Chapter" cannot be nested under "L1" of concept "Passage" per blueprint taxonomy.',
     )
-    expect(invalidConceptErrors[0].path).toBe('elements.Scene.S1')
+    expect(invalidConceptErrors[0].path).toBe('elements.Chapter.S1')
   })
 
   it('enforces depth-2 section conformance with SECTION_CONCEPT_MISMATCH', () => {
-    // In section # NN Scene, a depth-2 heading ## NN Layer: RogueLayer violates section conformance
+    // In section # NN Chapter, a depth-2 heading ## NN Passage: RogueLayer violates section conformance
     const mismatchDoc = `---
 spec_version: "V_0-4-0"
 level: 3
@@ -331,10 +331,10 @@ blueprint_version: V_0-1-0
 title: "Section Mismatch"
 ---
 
-# NN Scene
+# NN Chapter
 
-## NN Layer: RogueLayer
-slug:: rogue-layer
+## NN Passage: RogueLayer
+slug:: rogue-passage
 `
     const parsed = parseKnowledge(mismatchDoc)
     const diags = validateTaxonomyHierarchy(parsed, templateConcepts, blueprintTaxonomy)
@@ -342,7 +342,7 @@ slug:: rogue-layer
 
     expect(mismatchErrors.length).toBeGreaterThan(0)
     expect(mismatchErrors[0].message).toContain(
-      'Element "RogueLayer" of concept "Layer" cannot be declared as a top-level heading in section "# NN Scene"',
+      'Element "RogueLayer" of concept "Passage" cannot be declared as a top-level heading in section "# NN Chapter"',
     )
   })
 
@@ -358,12 +358,12 @@ title: "Nested Markers Document"
 > [!NOTE]
 > This is an **iNNfo document**.
 
-# NN Scene
+# NN Chapter
 
-## NN Scene: S1
+## NN Chapter: S1
 Narration.
 
-### NN Layer: L1
+### NN Passage: L1
 type:: presenter
 `
     const report = validateFormatContent(docWithH3, 'nested_doc_NN.md')
@@ -381,30 +381,30 @@ knowledge_version: "0.1.0"
 title: "Graph Script"
 ---
 
-# NN Scene
+# NN Chapter
 
-## NN Scene: Intro Scene
-slug:: intro-scene
+## NN Chapter: Intro Chapter
+slug:: intro-chapter
 
-### NN Layer: Main Avatar
+### NN Passage: Main Avatar
 slug:: main-avatar
 `
     const result = normalizeSingleKnowledge(doc, 'script_NN.md', 'script')
     expect(result.issues).toHaveLength(0)
 
-    const sceneNode = Object.values(result.nodes).find(
-      (n) => n.kind === 'element' && n.name === 'Intro Scene',
+    const chapterNode = Object.values(result.nodes).find(
+      (n) => n.kind === 'element' && n.name === 'Intro Chapter',
     )
     const layerNode = Object.values(result.nodes).find(
       (n) => n.kind === 'element' && n.name === 'Main Avatar',
     )
 
-    expect(sceneNode).toBeDefined()
+    expect(chapterNode).toBeDefined()
     expect(layerNode).toBeDefined()
 
-    // Layer's parentId should be the Scene node's id
-    expect(layerNode!.parentId).toBe(sceneNode!.id)
-    // Scene's childIds should contain the Layer node's id
-    expect(sceneNode!.childIds).toContain(layerNode!.id)
+    // Passage's parentId should be the Chapter node's id
+    expect(layerNode!.parentId).toBe(chapterNode!.id)
+    // Chapter's childIds should contain the Passage node's id
+    expect(chapterNode!.childIds).toContain(layerNode!.id)
   })
 })

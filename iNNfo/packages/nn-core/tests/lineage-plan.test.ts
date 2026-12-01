@@ -13,12 +13,12 @@ const URL = (name: string, version: string) =>
 const catalog: TemplateCatalog = {
   generator: 'scripts/blueprint-catalog.mjs',
   blueprints: {
-    coNNtent: {
-      name: 'coNNtent',
+    TestLab: {
+      name: 'TestLab',
       adopted: 'V_0-15-0',
       versions: [
-        { blueprint_version: 'V_0-15-0', url: URL('coNNtent', 'V_0-15-0') },
-        { blueprint_version: 'V_0-14-1', url: URL('coNNtent', 'V_0-14-1') },
+        { blueprint_version: 'V_0-15-0', url: URL('TestLab', 'V_0-15-0') },
+        { blueprint_version: 'V_0-14-1', url: URL('TestLab', 'V_0-14-1') },
       ],
     },
   },
@@ -27,18 +27,18 @@ const catalog: TemplateCatalog = {
 const instances = (count: number, version: string, prefix = 'episodes'): LineageModelInput[] =>
   Array.from({ length: count }, (_, i) => ({
     path: `${prefix}/scene-${String(i).padStart(2, '0')}_NN.md`,
-    parentUrl: URL('coNNtent', version),
+    parentUrl: URL('TestLab', version),
   }))
 
 describe('lineageAudit', () => {
   it('classifies a pinned model as update-available against the adopted version', () => {
     const audit = lineageAudit(
-      [{ path: 'domaiNN_NN.md', parentUrl: URL('coNNtent', 'V_0-14-1') }],
+      [{ path: 'domaiNN_NN.md', parentUrl: URL('TestLab', 'V_0-14-1') }],
       catalog,
     )
     expect(audit.offline).toBe(false)
     expect(audit.entries[0]).toMatchObject({
-      blueprint: 'coNNtent',
+      blueprint: 'TestLab',
       pinned: 'V_0-14-1',
       adopted: 'V_0-15-0',
       status: 'update-available',
@@ -47,7 +47,7 @@ describe('lineageAudit', () => {
   })
 
   it('degrades to unknown when no catalog is available', () => {
-    const audit = lineageAudit([{ path: 'a_NN.md', parentUrl: URL('coNNtent', 'V_0-14-1') }], null)
+    const audit = lineageAudit([{ path: 'a_NN.md', parentUrl: URL('TestLab', 'V_0-14-1') }], null)
     expect(audit.offline).toBe(true)
     expect(audit.entries[0]!.status).toBe('unknown')
   })
@@ -55,14 +55,14 @@ describe('lineageAudit', () => {
   it('reports a skew when members pin different versions', () => {
     const audit = lineageAudit(
       [
-        { path: 'a_NN.md', parentUrl: URL('coNNtent', 'V_0-14-1') },
-        { path: 'b_NN.md', parentUrl: URL('coNNtent', 'V_0-13-6') },
+        { path: 'a_NN.md', parentUrl: URL('TestLab', 'V_0-14-1') },
+        { path: 'b_NN.md', parentUrl: URL('TestLab', 'V_0-13-6') },
       ],
       catalog,
     )
     expect(audit.skews).toHaveLength(1)
     expect(audit.skews[0]).toMatchObject({
-      blueprint: 'coNNtent',
+      blueprint: 'TestLab',
       pinnedVersions: ['V_0-13-6', 'V_0-14-1'],
     })
   })
@@ -93,8 +93,8 @@ describe('buildReconciliationPlan', () => {
   it('reports hasSkew for a pre-existing skew and still plans one unit', () => {
     const audit = lineageAudit(
       [
-        { path: 'a_NN.md', parentUrl: URL('coNNtent', 'V_0-14-1') },
-        { path: 'b_NN.md', parentUrl: URL('coNNtent', 'V_0-13-6') },
+        { path: 'a_NN.md', parentUrl: URL('TestLab', 'V_0-14-1') },
+        { path: 'b_NN.md', parentUrl: URL('TestLab', 'V_0-13-6') },
       ],
       catalog,
     )
@@ -138,7 +138,7 @@ describe('isPlanFresh', () => {
 
   it('is stale when a member was repinned', () => {
     const changed = models.map((m, i) =>
-      i === 0 ? { ...m, parentUrl: URL('coNNtent', 'V_0-15-0') } : m,
+      i === 0 ? { ...m, parentUrl: URL('TestLab', 'V_0-15-0') } : m,
     )
     expect(isPlanFresh(plan, changed)).toBe(false)
   })
@@ -146,7 +146,7 @@ describe('isPlanFresh', () => {
   it('is stale when a member of the unit appears', () => {
     const added = [
       ...models,
-      { path: 'episodes/scene-99_NN.md', parentUrl: URL('coNNtent', 'V_0-14-1') },
+      { path: 'episodes/scene-99_NN.md', parentUrl: URL('TestLab', 'V_0-14-1') },
     ]
     expect(isPlanFresh(plan, added)).toBe(false)
   })
