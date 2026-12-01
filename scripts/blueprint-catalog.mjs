@@ -38,6 +38,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import catalogEntryRules from './lib/blueprint-catalog-entry.js'
+import { withoutReleaseTag } from './lib/release-state.js'
 
 const { assertCuratedCatalog } = catalogEntryRules
 
@@ -330,20 +331,6 @@ function generate(rootDir, releaseTagFor) {
 
 function render(catalog) {
   return JSON.stringify(catalog, null, 2) + '\n'
-}
-
-/**
- * The catalog text with every `release_tag` value replaced by a fixed placeholder.
- *
- * `release_tag` is release state — it is derived from the newest `blueprints-v*` git
- * tag — and `scripts/verify.js` promises a gate that is deterministic **without**
- * release tags ("Release state (pins, tags, the published manifest) is checked by the
- * release workflow, not here"). Comparing it here made the gate depend on the tag set:
- * cutting a `blueprints-v*` tag instantly reddened every branch until the committed pin
- * was regenerated. The drift guard therefore compares catalog *content* only.
- */
-function withoutReleaseTag(text) {
-  return text.replace(/("release_tag"\s*:\s*)(?:"(?:[^"\\]|\\.)*"|null)/g, '$1"<release-state>"')
 }
 
 function main() {

@@ -34,10 +34,13 @@
  * declare, and on any path a declared generator writes that its `outputs` does not list.
  * That is where the surface's completeness is enforced; this module only applies it.
  *
- * Two entries the byte comparison cannot make alone are handled by their caller:
+ * Three entries the byte comparison cannot make alone are handled by their caller:
  *  - `iNNfo/specs/bluepriNNts/catalog.json` is not on the pass's surface at all: its
  *    `release_tag` comes from the `blueprints-v*` tags, so it is left alone in check mode and
  *    its own `--check` normalises that field away.
+ *  - `docs/innfo/blueprints/catalog.json` (the copy of that catalog) is on the surface, but
+ *    its only non-content field is the same `release_tag`; `scripts/regen.js` passes it in
+ *    `stampMasked` with the shared `withoutReleaseTag` mask, so the two guards agree.
  *  - `test/fixtures/testlab/domaiNN_console.html` carries the export wall clock. It is
  *    passed in `stampMasked` with the same `withoutStamps` mask the fixture check uses, so
  *    the gate judges its content and not its `meta.generated` / `citationsResolvedAt` /

@@ -25,6 +25,8 @@ const LIBS = [
   // carry it or the module loader fails before any of the test's own work runs.
   'stale-must-commit.js',
   'artifact-lanes.js',
+  // `release_tag` is release state; regen.js masks the docs catalog mirror with it.
+  'release-state.js',
 ]
 
 function makeRoot() {
