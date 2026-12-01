@@ -1411,7 +1411,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   // never leaks into a shell. C appends the review components here.
   var COMPONENT_CSS = [
     '[data-nn-component]{box-sizing:border-box}',
-    '.nn-status-badge{display:inline-flex;align-items:center;gap:.35em;font:inherit;font-size:.82rem;line-height:1.2}',
+    '.nn-status-badge{display:inline-flex;align-items:center;gap:.35em;font:inherit;font-size:var(--nn-text-small,14px);line-height:1.2}',
     '.nn-concept-dot{width:.6em;height:.6em;border-radius:50%;background:var(--nn-muted);flex:0 0 auto}',
     '.nn-concept-count{color:var(--nn-muted)}',
     '.nn-element-origin{display:inline-flex;align-items:center;color:var(--nn-origin-document)}',
@@ -1427,13 +1427,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-draft-row{display:flex;align-items:baseline;gap:.5em;padding:.3em 0;border-bottom:1px solid var(--nn-border)}',
     '.nn-draft-kind{font-weight:600;color:var(--nn-muted)}',
     '.nn-draft-text{flex:1 1 auto}',
-    '.nn-draft-target-changed{color:var(--nn-status-stale);font-size:.8rem}',
+    '.nn-draft-target-changed{color:var(--nn-status-stale);font-size:var(--nn-text-micro,12px)}',
     '.nn-annotation-popover{border:1px solid var(--nn-border);border-radius:var(--nn-radius);background:var(--nn-surface);padding:.75em;box-shadow:var(--nn-shadow)}',
     '.nn-popover-original{color:var(--nn-muted)}',
     '.nn-popover-proposed{display:block;width:100%;font:inherit}',
-    '.nn-rail-progress{color:var(--nn-muted);font-size:.75rem}',
-    '.nn-new-element{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:.82rem;font-weight:600;padding:6px 14px;border-radius:var(--nn-radius-sm);cursor:pointer}',
-    '.nn-review-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:.78rem;padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease}',
+    '.nn-rail-progress{color:var(--nn-muted);font-size:var(--nn-text-micro,12px)}',
+    '.nn-new-element{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;padding:6px 14px;border-radius:var(--nn-radius-sm);cursor:pointer}',
+    '.nn-review-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease}',
     '.nn-review-anchor:hover{opacity:1;background:var(--nn-surface);border-color:var(--nn-focus)}',
     '[data-nn-component=element-card]:hover .nn-review-anchor{opacity:.85}',
     '.nn-review-anchor:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px;opacity:1}',
@@ -1441,7 +1441,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // The single change-state signal collapses every per-row change signal (the
     // local edit, the proposed changesets and the applied history) into one badge.
     // The per-state counts live in the badge tooltip.
-    '.nn-change-state{font-size:.76rem;font-weight:700;border-radius:999px;padding:.05em .6em}',
+    '.nn-change-state{font-size:var(--nn-text-micro,12px);font-weight:700;border-radius:999px;padding:.05em .6em}',
     // Change toast: the feedback that a change was recorded but NOT applied. Fixed
     // to the bottom-right, temporary, dismissable; it never blocks the page. The
     // class is `nn-change-toast` so it never collides with the runtime's inline
@@ -1449,9 +1449,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-change-toast{position:fixed;right:1rem;bottom:1rem;z-index:90;display:flex;align-items:flex-start;gap:.6rem;max-width:22rem;padding:.75rem .9rem;background:var(--nn-surface);color:var(--nn-text);border:1px solid var(--nn-border);border-left:3px solid var(--nn-status-unsent);border-radius:var(--nn-radius);box-shadow:0 10px 32px rgba(0,0,0,.18)}',
     '.nn-change-toast-icon{flex:0 0 auto;display:inline-flex;color:var(--nn-status-unsent);margin-top:.1rem}',
     '.nn-change-toast-body{min-width:0}',
-    '.nn-change-toast-title{display:block;font-weight:700;font-size:.85rem;margin-bottom:.15rem}',
-    '.nn-change-toast-text{display:block;font-size:.8rem;line-height:1.4;color:var(--nn-muted)}',
-    '.nn-change-toast-close{flex:0 0 auto;margin-left:auto;appearance:none;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:1rem;line-height:1;cursor:pointer;padding:.05rem .2rem;border-radius:var(--nn-radius-sm)}',
+    '.nn-change-toast-title{display:block;font-weight:700;font-size:var(--nn-text-small,14px);margin-bottom:.15rem}',
+    '.nn-change-toast-text{display:block;font-size:var(--nn-text-micro,12px);line-height:1.4;color:var(--nn-muted)}',
+    '.nn-change-toast-close{flex:0 0 auto;margin-left:auto;appearance:none;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-body,16px);line-height:1;cursor:pointer;padding:.05rem .2rem;border-radius:var(--nn-radius-sm)}',
     '.nn-change-toast-close:hover{color:var(--nn-text);background:var(--nn-surface-2)}',
     '@media (max-width:640px){.nn-change-toast{left:1rem;right:1rem;max-width:none}}',
     '.nn-popover-comment,.nn-popover-proposed{display:block;width:100%;font:inherit;box-sizing:border-box}',
@@ -1462,44 +1462,44 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-view-modal-body{padding:16px 20px}',
     '.nn-view-modal-body .nn-card{border:none;box-shadow:none;background:transparent;padding:0;margin:0}',
     '.nn-field-view-box{display:flex;flex-direction:column;gap:16px;padding:4px 0}',
-    '.nn-field-view-subtitle{margin:0 0 8px 0;font-size:.82rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--nn-muted)}',
+    '.nn-field-view-subtitle{margin:0 0 8px 0;font-size:var(--nn-text-small,14px);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--nn-muted)}',
     '.nn-field-view-val-section{padding:14px;background:var(--nn-surface-2);border-radius:var(--nn-radius-md,8px);border:1px solid var(--nn-border)}',
-    '.nn-field-view-val-text{font-size:.92rem;line-height:1.5;color:var(--nn-text);word-break:break-word}',
-    '.nn-change-diff-preview{font-family:var(--nn-mono);font-size:.78rem;background:var(--nn-surface-2);color:var(--nn-text);padding:2px 8px;border-radius:var(--nn-radius-sm);border:1px solid var(--nn-border);max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:4px}',
+    '.nn-field-view-val-text{font-size:var(--nn-text-small,14px);line-height:1.5;color:var(--nn-text);word-break:break-word}',
+    '.nn-change-diff-preview{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);background:var(--nn-surface-2);color:var(--nn-text);padding:2px 8px;border-radius:var(--nn-radius-sm);border:1px solid var(--nn-border);max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:4px}',
     '.nn-edit-modal::backdrop{background:rgba(0,0,0,.35)}',
     '.nn-edit-modal-head,.nn-export-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--nn-border)}',
-    '.nn-edit-modal-head h2,.nn-export-head h2{margin:0;font-size:1.05rem;font-weight:700}',
-    '.nn-edit-modal-close,.nn-export-close{border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-muted);border-radius:var(--nn-radius-sm);width:28px;height:28px;cursor:pointer;font-size:1.1rem;font-weight:700;display:flex;align-items:center;justify-content:center}',
+    '.nn-edit-modal-head h2,.nn-export-head h2{margin:0;font-size:var(--nn-text-body,16px);font-weight:700}',
+    '.nn-edit-modal-close,.nn-export-close{border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-muted);border-radius:var(--nn-radius-sm);width:28px;height:28px;cursor:pointer;font-size:var(--nn-text-title-sm,18px);font-weight:700;display:flex;align-items:center;justify-content:center}',
     '.nn-edit-modal-body,.nn-export-body{padding:20px}',
     '.nn-edit-mode-selector{display:flex;gap:8px;margin-bottom:16px}',
-    '.nn-edit-mode-btn{padding:6px 14px;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);border-radius:var(--nn-radius-sm);cursor:pointer;font:inherit;font-size:.85rem;font-weight:600}',
+    '.nn-edit-mode-btn{padding:6px 14px;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);border-radius:var(--nn-radius-sm);cursor:pointer;font:inherit;font-size:var(--nn-text-small,14px);font-weight:600}',
     '.nn-edit-mode-btn.active{background:var(--nn-accent);color:var(--nn-bg);border-color:var(--nn-accent)}',
-    '.nn-edit-field-label{display:block;font-size:.82rem;font-weight:600;color:var(--nn-muted);margin-bottom:6px}',
-    '.nn-edit-input,.nn-edit-select,.nn-edit-textarea{width:100%;padding:8px 10px;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:.88rem}',
+    '.nn-edit-field-label{display:block;font-size:var(--nn-text-small,14px);font-weight:600;color:var(--nn-muted);margin-bottom:6px}',
+    '.nn-edit-input,.nn-edit-select,.nn-edit-textarea{width:100%;padding:8px 10px;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-small,14px)}',
     '.nn-edit-input:focus,.nn-edit-select:focus,.nn-edit-textarea:focus{outline:none;border-color:var(--nn-focus);box-shadow:0 0 0 2px rgba(37,99,235,.2)}',
-    '.nn-edit-checkbox-label{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer}',
+    '.nn-edit-checkbox-label{display:inline-flex;align-items:center;gap:6px;font-size:var(--nn-text-small,14px);cursor:pointer}',
     '.nn-edit-multiselect{display:flex;flex-direction:column;gap:6px}',
     '.nn-edit-modal-actions,.nn-export-actions{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--nn-border);background:var(--nn-surface-2);border-radius:0 0 var(--nn-radius-lg) var(--nn-radius-lg)}',
-    '.nn-edit-btn,.nn-export-btn{padding:7px 16px;border-radius:var(--nn-radius-sm);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}',
+    '.nn-edit-btn,.nn-export-btn{padding:7px 16px;border-radius:var(--nn-radius-sm);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;cursor:pointer}',
     '.nn-edit-btn-save,.nn-export-primary{background:var(--nn-accent);color:var(--nn-bg);border:1px solid var(--nn-accent)}',
     '.nn-edit-btn-cancel,.nn-export-secondary{background:var(--nn-surface);color:var(--nn-text);border:1px solid var(--nn-border)}',
     '.nn-modal-tabs{display:flex;border-bottom:1px solid var(--nn-border);background:var(--nn-surface-2);padding:0 12px;gap:4px}',
-    '.nn-modal-tab-btn{padding:8px 16px;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--nn-muted);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}',
+    '.nn-modal-tab-btn{padding:8px 16px;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;cursor:pointer}',
     '.nn-modal-tab-btn.active{color:var(--nn-text);border-bottom-color:var(--nn-accent);background:var(--nn-surface)}',
     '.nn-modal-tab-panel{padding:20px}',
     '.nn-history-section{margin-bottom:16px}',
-    '.nn-history-title{font-size:.85rem;font-weight:700;margin:0 0 8px;color:var(--nn-text)}',
-    '.nn-history-item{padding:8px 10px;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface-2);margin-bottom:6px;font-size:.82rem}',
-    '.nn-history-meta{color:var(--nn-muted);font-size:.75rem;margin-bottom:3px}',
+    '.nn-history-title{font-size:var(--nn-text-small,14px);font-weight:700;margin:0 0 8px;color:var(--nn-text)}',
+    '.nn-history-item{padding:8px 10px;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface-2);margin-bottom:6px;font-size:var(--nn-text-small,14px)}',
+    '.nn-history-meta{color:var(--nn-muted);font-size:var(--nn-text-micro,12px);margin-bottom:3px}',
     '.nn-history-notes{font-weight:500;color:var(--nn-text)}',
-    '.nn-history-empty{color:var(--nn-muted);font-size:.82rem;font-style:italic}',
+    '.nn-history-empty{color:var(--nn-muted);font-size:var(--nn-text-small,14px);font-style:italic}',
     // Element-card redesign: hover-reveal edit anchors (same pattern as
     // .nn-review-anchor), QKUD chip, tags, relations.
-    '.nn-edit-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:.78rem;padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease;display:inline-flex;align-items:center;justify-content:center;min-width:1.9em;min-height:1.6em}',
+    '.nn-edit-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease;display:inline-flex;align-items:center;justify-content:center;min-width:1.9em;min-height:1.6em}',
     '.nn-edit-anchor:hover{opacity:1;background:var(--nn-surface);border-color:var(--nn-focus)}',
     '[data-nn-component=element-card]:hover .nn-edit-anchor{opacity:.85}',
     '.nn-edit-anchor:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px;opacity:1}',
-    '.nn-qud{display:inline-flex;align-items:center;gap:.35em;font-family:var(--nn-mono);font-size:.75rem;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.15em .3em .15em .6em;max-width:100%;min-width:0}',
+    '.nn-qud{display:inline-flex;align-items:center;gap:.35em;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.15em .3em .15em .6em;max-width:100%;min-width:0}',
     // The KU-detail chip holds a long mono id; the wrapper must be able to
     // shrink below its content so a long id never widens the page on narrow
     // viewports (only .nn-qud-id itself truncates with an ellipsis).
@@ -1507,30 +1507,30 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-qud-id{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
     '.nn-qud-btn{appearance:none;border:1px solid transparent;background:transparent;color:var(--nn-muted);font:inherit;padding:.1em .35em;border-radius:var(--nn-radius-sm);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
     '.nn-qud-btn:hover{color:var(--nn-text);border-color:var(--nn-border);background:var(--nn-surface)}',
-    '.nn-qud-detail{display:none;font-family:var(--nn-mono);font-size:.75rem;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.5em .7em;margin:.5em 0 0;word-break:break-all}',
+    '.nn-qud-detail{display:none;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.5em .7em;margin:.5em 0 0;word-break:break-all}',
     '[data-qud-open] .nn-qud-detail{display:block}',
-    '.nn-card-path{font-family:var(--nn-mono);font-size:.75rem;color:var(--nn-muted);border-top:1px solid var(--nn-border);padding:.5em 0 0;margin:.7em 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.nn-card-path{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);border-top:1px solid var(--nn-border);padding:.5em 0 0;margin:.7em 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.nn-tag-row{display:flex;gap:.4em;flex-wrap:wrap;align-items:center;margin:.6em 0 0}',
-    '.nn-tag{display:inline-flex;align-items:center;gap:.3em;font-size:.78rem;background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.1em .3em .1em .55em}',
+    '.nn-tag{display:inline-flex;align-items:center;gap:.3em;font-size:var(--nn-text-micro,12px);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.1em .3em .1em .55em}',
     '.nn-tag-remove{appearance:none;border:none;background:none;color:var(--nn-muted);font:inherit;cursor:pointer;display:inline-flex;padding:.1em;border-radius:4px}',
     '.nn-tag-remove:hover{color:var(--nn-status-rejected)}',
-    '.nn-tag-add{appearance:none;border:1px dashed var(--nn-border);background:none;color:var(--nn-muted);font:inherit;font-size:.78rem;border-radius:var(--nn-radius-sm);padding:.1em .55em;cursor:pointer}',
+    '.nn-tag-add{appearance:none;border:1px dashed var(--nn-border);background:none;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-micro,12px);border-radius:var(--nn-radius-sm);padding:.1em .55em;cursor:pointer}',
     '.nn-tag-add:hover{color:var(--nn-link);border-color:var(--nn-link)}',
     '.nn-rel-list{list-style:none;margin:.6em 0 0;padding:0;display:flex;flex-direction:column;gap:.35em}',
-    '.nn-rel-row{display:flex;align-items:center;gap:.5em;font-size:.85rem}',
-    '.nn-rel-field{color:var(--nn-muted);font-size:.78rem;min-width:5em}',
+    '.nn-rel-row{display:flex;align-items:center;gap:.5em;font-size:var(--nn-text-small,14px)}',
+    '.nn-rel-field{color:var(--nn-muted);font-size:var(--nn-text-micro,12px);min-width:5em}',
     '.nn-rel-act{appearance:none;border:1px solid transparent;background:none;color:var(--nn-muted);font:inherit;cursor:pointer;display:inline-flex;padding:.15em;border-radius:4px;opacity:.45}',
     '.nn-rel-row:hover .nn-rel-act,.nn-rel-act:focus-visible{opacity:1}',
     '.nn-rel-act:hover{color:var(--nn-link);border-color:var(--nn-border)}',
     '.nn-rel-act.danger:hover{color:var(--nn-status-rejected)}',
-    '.nn-rel-add{appearance:none;border:1px dashed var(--nn-border);background:none;color:var(--nn-muted);font:inherit;font-size:.78rem;border-radius:var(--nn-radius-sm);padding:.1em .55em;cursor:pointer;align-self:flex-start}',
+    '.nn-rel-add{appearance:none;border:1px dashed var(--nn-border);background:none;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-micro,12px);border-radius:var(--nn-radius-sm);padding:.1em .55em;cursor:pointer;align-self:flex-start}',
     '.nn-rel-add:hover{color:var(--nn-link);border-color:var(--nn-link)}',
-    '@media (max-width:640px){.nn-edit-anchor,.nn-qud-btn,.nn-rel-act{min-width:32px;min-height:32px}.nn-qud{font-size:.75rem}}',
+    '@media (max-width:640px){.nn-edit-anchor,.nn-qud-btn,.nn-rel-act{min-width:32px;min-height:32px}.nn-qud{font-size:var(--nn-text-micro,12px)}}',
     // Knowledge-unit badge family (Ku) + action cluster + change pip.
     '.nn-ku-unit{display:inline-flex;align-items:center;gap:.25em;max-width:100%}',
     '.nn-card-fields>.nn-ku-unit,.nn-card-fields>.nn-ku{flex:1 1 16rem;min-width:0}',
     '.nn-card-fields>.nn-ku[data-field-wide=true],.nn-card-fields>.nn-ku-unit:has([data-field-wide=true]){flex-basis:100%}',
-    '.nn-ku{position:relative;display:inline-flex;align-items:center;gap:.35em;font:inherit;font-size:.82rem;line-height:1.2;border:0;border-radius:var(--nn-radius-sm);padding:.12em .5em;background:var(--nn-surface-2);color:var(--nn-text);max-width:100%;--c:var(--nn-concept-1);--cb:var(--nn-concept-1-bg)}',
+    '.nn-ku{position:relative;display:inline-flex;align-items:center;gap:.35em;font:inherit;font-size:var(--nn-text-small,14px);line-height:1.2;border:0;border-radius:var(--nn-radius-sm);padding:.12em .5em;background:var(--nn-surface-2);color:var(--nn-text);max-width:100%;--c:var(--nn-concept-1);--cb:var(--nn-concept-1-bg)}',
     // Nature grammar (approved 2026-10-18, borders thinned 2026-11-27): container =
     // ONE 1px border (no double border); structure = SOLID 1px concept-coloured
     // border + mono (no dashed); content = NO border, the concept colour rides on
@@ -1543,7 +1543,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // Element badges read as card titles by size alone (never bold: a page of
     // them is heavy); concept/document badges stay semibold as the hierarchy above.
     '.nn-ku[data-ku-kind=concept],.nn-ku[data-ku-kind=document]{font-weight:600}',
-    '.nn-ku[data-ku-kind=element]{font-size:.9rem}',
+    '.nn-ku[data-ku-kind=element]{font-size:var(--nn-text-small,14px)}',
     '.nn-ku .nn-ku-label{color:var(--nn-muted)}',
     '.nn-ku .nn-ku-value{color:var(--nn-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.nn-field-citation{display:inline-flex;align-items:center;gap:.3em;min-width:0}',
@@ -1560,7 +1560,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-ku[data-ku-home=source] .nn-ku-icon{color:var(--nn-muted)}',
     // Field badges carry free text: under card fields they grow to fill the row,
     // while in tables/grids they remain compact inline-flex elements.
-    '.nn-card-fields>.nn-ku-unit>.nn-ku[data-ku-kind=field],.nn-card-fields>.nn-ku[data-ku-kind=field]{flex:1 1 16em;align-items:flex-start;font-size:.92rem;line-height:1.5;padding:.4em .6em;gap:.45em}',
+    '.nn-card-fields>.nn-ku-unit>.nn-ku[data-ku-kind=field],.nn-card-fields>.nn-ku[data-ku-kind=field]{flex:1 1 16em;align-items:flex-start;font-size:var(--nn-text-small,14px);line-height:1.5;padding:.4em .6em;gap:.45em}',
     '.nn-ku[data-ku-kind=field]{min-width:0;align-items:center;line-height:1.3}',
     '.nn-ku[data-ku-kind=field] .nn-ku-label{flex:0 0 auto;white-space:nowrap;font-weight:600}',
     '.nn-ku[data-ku-kind=field] .nn-ku-value{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-word;text-align:left}',
@@ -1578,7 +1578,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // The name chip is a FIXED column so every value in the sheet starts on the
     // same x. A name longer than the column ellipsizes; the chip keeps the `title`
     // `Ku` already set, so the full name stays reachable.
-    '.nn-ku[data-ku-pair=field][data-ku-kind=value]>.nn-ku-label{box-sizing:content-box;flex:0 0 var(--nn-field-name-w,17ch);width:var(--nn-field-name-w,17ch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--nn-mono);font-size:.76rem;font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:.35em;padding:.1em .45em}',
+    '.nn-ku[data-ku-pair=field][data-ku-kind=value]>.nn-ku-label{box-sizing:content-box;flex:0 0 var(--nn-field-name-w,17ch);width:var(--nn-field-name-w,17ch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:.35em;padding:.1em .45em}',
     '.nn-ku[data-ku-pair=field][data-ku-kind=value]>.nn-ku-icon{display:none}',
     '.nn-ku[data-ku-pair=field][data-ku-kind=value]>.nn-ku-value{min-width:0;color:var(--nn-text);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:.35em;padding:.1em .45em}',
     '.nn-ku[data-ku-pair=field][data-ku-kind=value][data-field-empty=true]>.nn-ku-value{display:none}',
@@ -1589,16 +1589,16 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:18px}',
     '.nn-kpi-card{background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius);padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--nn-shadow)}',
     '.nn-kpi-header{display:flex;align-items:center;justify-content:space-between;gap:8px}',
-    '.nn-kpi-value{font-size:1.4rem;font-weight:700;color:var(--nn-text);line-height:1.2}',
-    '.nn-kpi-hint{font-size:.78rem;color:var(--nn-muted)}',
+    '.nn-kpi-value{font-size:var(--nn-text-title,21px);font-weight:700;color:var(--nn-text);line-height:1.2}',
+    '.nn-kpi-hint{font-size:var(--nn-text-micro,12px);color:var(--nn-muted)}',
     // Data surfaces (Table / MatrixGrid / Timeline): one token-driven grid. The
     // scroll wrapper is the ONLY horizontal scroll port, so a wide matrix never
     // widens the page (the old bug: a missing Tailwind `overflow-x-auto`).
     '.nn-grid-scroll{max-width:100%;min-width:0;overflow:auto;border:1px solid var(--nn-border);border-radius:var(--nn-radius);background:var(--nn-surface)}',
     '.nn-grid-scroll+.nn-grid-scroll{margin-top:.6rem}',
-    '.nn-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:.82rem;color:var(--nn-text)}',
+    '.nn-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--nn-text-small,14px);color:var(--nn-text)}',
     '.nn-grid th,.nn-grid td{padding:.4em .65em;border-bottom:1px solid var(--nn-border);text-align:left;vertical-align:middle}',
-    '.nn-grid thead th{position:sticky;top:0;z-index:2;background:var(--nn-surface-2);color:var(--nn-muted);font-weight:600;font-size:.75rem;white-space:nowrap}',
+    '.nn-grid thead th{position:sticky;top:0;z-index:2;background:var(--nn-surface-2);color:var(--nn-muted);font-weight:600;font-size:var(--nn-text-micro,12px);white-space:nowrap}',
     '.nn-grid tbody tr:last-child>th,.nn-grid tbody tr:last-child>td{border-bottom:0}',
     '.nn-grid tbody tr:hover>td,.nn-grid tbody tr:hover>.nn-grid-rowhead{background:var(--nn-surface-2)}',
     '.nn-grid-cell--center{text-align:center}',
@@ -1613,19 +1613,19 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-grid-scroll[data-pin-first=true] .nn-grid tbody tr:hover>.nn-grid-rowhead{background:var(--nn-surface-2)}',
     // FilterSelect: the shared multi-select facet (state, months, tags).
     '.nn-filter{position:relative;display:inline-block}',
-    '.nn-filter-summary{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;font:inherit;font-size:.8rem;font-weight:600;color:var(--nn-text);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);cursor:pointer;list-style:none}',
+    '.nn-filter-summary{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;font:inherit;font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-text);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);cursor:pointer;list-style:none}',
     '.nn-filter[open] .nn-filter-summary{border-color:var(--nn-link)}',
     '.nn-filter-summary::-webkit-details-marker{display:none}',
     '.nn-filter-menu{position:absolute;top:calc(100% + 4px);left:0;z-index:50;min-width:220px;max-height:340px;overflow-y:auto;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius);box-shadow:0 10px 25px -5px rgba(0,0,0,.15);padding:6px}',
     '.nn-filter-quick{display:flex;flex-wrap:wrap;gap:4px;padding:2px 4px 6px;margin-bottom:4px;border-bottom:1px solid var(--nn-border)}',
-    '.nn-filter-quick button{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:.72rem;padding:2px 8px;border-radius:999px;cursor:pointer}',
+    '.nn-filter-quick button{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:2px 8px;border-radius:999px;cursor:pointer}',
     '.nn-filter-quick button:hover{border-color:var(--nn-link);color:var(--nn-link)}',
-    '.nn-filter-option{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:var(--nn-radius-sm);font-size:.82rem;cursor:pointer}',
+    '.nn-filter-option{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:var(--nn-radius-sm);font-size:var(--nn-text-small,14px);cursor:pointer}',
     '.nn-filter-option:hover{background:var(--nn-surface-2)}',
     '.nn-filter-option input{flex:0 0 auto}',
     '.nn-filter-option-label{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '.nn-filter-option-count{font-family:var(--nn-mono);font-size:.72rem;color:var(--nn-muted)}',
-    '.nn-ku-change-pip{position:absolute;top:-.5em;right:-.5em;min-width:1.2em;height:1.2em;padding:0 .25em;display:inline-flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:700;line-height:1;border-radius:999px;background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border:1px solid var(--nn-status-pending);cursor:pointer}',
+    '.nn-filter-option-count{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted)}',
+    '.nn-ku-change-pip{position:absolute;top:-.5em;right:-.5em;min-width:1.2em;height:1.2em;padding:0 .25em;display:inline-flex;align-items:center;justify-content:center;font-size:var(--nn-text-micro,12px);font-weight:700;line-height:1;border-radius:999px;background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border:1px solid var(--nn-status-pending);cursor:pointer}',
     // ONE affordance sits beside the badge: a borderless "+". The actions float
     // BELOW it on demand, so they take no inline space and never push a neighbour.
     '.nn-ku-more{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--nn-muted);cursor:pointer;flex:0 0 auto}',
@@ -1647,34 +1647,34 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-cite-card[data-origin=reviewer]{border-left-color:var(--nn-origin-reviewer)}',
     '.nn-cite-card[data-origin=error]{border-left-color:var(--nn-origin-error)}',
     '.nn-cite-head{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}',
-    '.nn-cite-prov{display:inline-flex;align-items:center;gap:.3rem;font-size:.76rem;color:var(--nn-muted)}',
+    '.nn-cite-prov{display:inline-flex;align-items:center;gap:.3rem;font-size:var(--nn-text-micro,12px);color:var(--nn-muted)}',
     '.nn-cite-prov svg{width:13px;height:13px}',
-    '.nn-cite-status{margin-left:auto;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:.15em .5em;border-radius:999px;background:var(--nn-surface-2);color:var(--nn-muted)}',
+    '.nn-cite-status{margin-left:auto;font-size:var(--nn-text-micro,12px);font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:.15em .5em;border-radius:999px;background:var(--nn-surface-2);color:var(--nn-muted)}',
     '.nn-cite-status.is-bad{background:var(--nn-origin-error);color:#fff}',
-    '.nn-cite-meta{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.25rem .6rem;font-size:.78rem}',
+    '.nn-cite-meta{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.25rem .6rem;font-size:var(--nn-text-micro,12px)}',
     '.nn-cite-meta dt{color:var(--nn-muted)}',
-    '.nn-cite-meta dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:.74rem}',
-    '.nn-cite-excerpt{margin:0;padding:.5rem .6rem;background:var(--nn-surface-2);border-radius:var(--nn-radius-sm);font-family:ui-monospace,monospace;font-size:.74rem;line-height:1.45;white-space:pre-wrap;max-height:9em;overflow:auto}',
-    '.nn-cite-open{justify-self:start;font-size:.78rem;font-weight:600;color:var(--nn-link)}',
+    '.nn-cite-meta dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:var(--nn-text-micro,12px)}',
+    '.nn-cite-excerpt{margin:0;padding:.5rem .6rem;background:var(--nn-surface-2);border-radius:var(--nn-radius-sm);font-family:ui-monospace,monospace;font-size:var(--nn-text-micro,12px);line-height:1.45;white-space:pre-wrap;max-height:9em;overflow:auto}',
+    '.nn-cite-open{justify-self:start;font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-link)}',
     // Filter: the AND/OR segmented control and the two-step field facet.
     '.nn-op-toggle{display:inline-flex;align-items:center;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden}',
-    '.nn-op-btn{appearance:none;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:.68rem;font-weight:800;letter-spacing:.04em;padding:.1em .5em;cursor:pointer;text-transform:uppercase}',
+    '.nn-op-btn{appearance:none;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-micro,12px);font-weight:800;letter-spacing:.04em;padding:.1em .5em;cursor:pointer;text-transform:uppercase}',
     '.nn-op-btn:hover{background:var(--nn-surface-2);color:var(--nn-text)}',
     '.nn-op-btn.active{background:var(--nn-accent);color:var(--nn-surface)}',
-    '.nn-facet-back{appearance:none;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:.72rem;padding:.3em .5em;cursor:pointer;text-align:left;width:100%}',
+    '.nn-facet-back{appearance:none;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-micro,12px);padding:.3em .5em;cursor:pointer;text-align:left;width:100%}',
     '.nn-facet-back:hover{color:var(--nn-text);background:var(--nn-surface-2)}',
-    '.nn-facet-input{font:inherit;font-size:.78rem;padding:.25em .4em;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-text);width:100%}',
+    '.nn-facet-input{font:inherit;font-size:var(--nn-text-micro,12px);padding:.25em .4em;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-text);width:100%}',
     // View tabs carry a TONE by where the view comes from: the three core views are
     // purple, a bluepriNNt view is blue, a domaiNN/user view is black.
     '.nn-view-tabs .nn-view-tab.tone-core{color:#6d28d9}',
     '.nn-view-tabs .nn-view-tab.tone-blueprint{color:#2563eb}',
     '.nn-view-tabs .nn-view-tab.tone-custom{color:var(--nn-text,#0a0a0a)}',
     // Structure warning inside the edit modal (the structure pencil is ungated).
-    '.nn-edit-warn{display:flex;align-items:flex-start;gap:.6rem;padding:.7rem 1.25rem;border-bottom:1px solid var(--nn-status-pending);background:var(--nn-status-pending-bg);color:var(--nn-status-pending);font-size:.82rem;line-height:1.45}',
+    '.nn-edit-warn{display:flex;align-items:flex-start;gap:.6rem;padding:.7rem 1.25rem;border-bottom:1px solid var(--nn-status-pending);background:var(--nn-status-pending-bg);color:var(--nn-status-pending);font-size:var(--nn-text-small,14px);line-height:1.45}',
     '.nn-edit-warn-icon{flex:0 0 auto;display:inline-flex;margin-top:.1rem}',
     '.nn-edit-warn strong{display:block;margin-bottom:.15rem}',
     // "Proposing as ..." inside the edit modal (just-in-time identity).
-    '.nn-propose-as{padding:.45rem 1.25rem;border-bottom:1px solid var(--nn-border);font-size:.78rem;color:var(--nn-muted)}',
+    '.nn-propose-as{padding:.45rem 1.25rem;border-bottom:1px solid var(--nn-border);font-size:var(--nn-text-micro,12px);color:var(--nn-muted)}',
     '.nn-propose-as[data-default=true]{color:var(--nn-status-pending);background:var(--nn-status-pending-bg)}',
     '.nn-card-fields{display:flex;flex-direction:column;gap:.45em;align-items:stretch;margin:.6em 0 0}',
     '.nn-card-desc-actions{margin-left:.4em}',
@@ -1687,7 +1687,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '[data-nn-component=element-card] .nn-card-thumb{width:40px;height:40px;border-radius:7px;object-fit:cover;border:1.5px solid var(--nn-border);background:var(--nn-surface-2);flex:0 0 auto;display:block}',
     '.nn-field-image-wrap{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}',
     '[data-nn-component=element-card] .nn-card-thumb--empty,[data-nn-component=element-card] .nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--card-concept-color,var(--nn-accent));background:var(--card-concept-bg,var(--nn-surface-2));border:1.5px solid var(--card-concept-color,var(--nn-border))}',
-    '[data-nn-component=element-card] .nn-card-count{font-size:.75rem;font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:999px;padding:1px 8px;white-space:nowrap;flex:0 0 auto}',
+    '[data-nn-component=element-card] .nn-card-count{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:999px;padding:1px 8px;white-space:nowrap;flex:0 0 auto}',
     '[data-nn-component=element-card] .nn-card-toggle{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--nn-radius-sm);flex:0 0 auto;transition:background-color .15s ease,border-color .15s ease;z-index:2;position:relative}',
     '[data-nn-component=element-card] .nn-card-toggle:hover{color:var(--nn-text);border-color:var(--nn-muted);background:var(--nn-surface)}',
     '[data-nn-component=element-card] .nn-card-toggle .nn-icon{transition:transform .15s ease}',
@@ -1696,40 +1696,40 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '[data-nn-component=element-card][data-open=false] .nn-card-footer{display:none}',
     '[data-nn-component=element-card][data-open=true] .nn-card-collapsed-strip{display:none!important}',
     '[data-nn-component=element-card][data-open=true] .nn-card-summary-preview{display:none}',
-    '[data-nn-component=element-card] .nn-card-summary-preview{font-size:.82rem;color:var(--nn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34ch;margin-left:.25em}',
-    '[data-nn-component=element-card] .nn-card-status-pill{display:inline-flex;align-items:center;gap:.28em;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--nn-status-applied-bg);color:var(--nn-status-applied);border:1px solid rgba(22,101,52,.22);white-space:nowrap}',
+    '[data-nn-component=element-card] .nn-card-summary-preview{font-size:var(--nn-text-small,14px);color:var(--nn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34ch;margin-left:.25em}',
+    '[data-nn-component=element-card] .nn-card-status-pill{display:inline-flex;align-items:center;gap:.28em;font-size:var(--nn-text-micro,12px);font-weight:600;padding:1px 8px;border-radius:999px;background:var(--nn-status-applied-bg);color:var(--nn-status-applied);border:1px solid rgba(22,101,52,.22);white-space:nowrap}',
     '[data-nn-component=element-card] .nn-card-status-pill[data-status=draft],[data-nn-component=element-card] .nn-card-status-pill[data-status=pending]{background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border-color:rgba(180,83,9,.22)}',
     '[data-nn-component=element-card] .nn-card-collapsed-strip{display:flex;align-items:center;justify-content:space-between;gap:.65em;padding:7px 12px;margin:8px -12px -10px -12px;background:var(--nn-surface-2);border-top:1px solid var(--nn-border);border-radius:0 0 var(--nn-radius) var(--nn-radius);flex-wrap:wrap}',
     '.nn-collapsed-strip-left,.nn-collapsed-strip-right{display:inline-flex;align-items:center;gap:.4em;flex-wrap:wrap;min-width:0}',
     '.nn-strip-group{display:inline-flex;align-items:center;gap:.35em;flex-wrap:wrap}',
-    '.nn-strip-key{font-family:var(--nn-mono);font-size:.73rem;font-weight:600;color:var(--nn-muted);margin-right:.15em}',
+    '.nn-strip-key{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);margin-right:.15em}',
     '.nn-obj-chips{display:inline-flex;align-items:center;gap:.35em;flex-wrap:wrap}',
-    '.nn-obj-chip{display:inline-flex;align-items:center;border:1px solid var(--nn-border);border-radius:5px;overflow:hidden;font-family:var(--nn-mono);font-size:.73rem;line-height:1.25;background:var(--nn-surface)}',
+    '.nn-obj-chip{display:inline-flex;align-items:center;border:1px solid var(--nn-border);border-radius:5px;overflow:hidden;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);line-height:1.25;background:var(--nn-surface)}',
     '.nn-obj-chip-k{padding:2px 6px;background:var(--nn-surface-2);color:var(--nn-muted);border-right:1px solid var(--nn-border);font-weight:500}',
     '.nn-obj-chip-v{padding:2px 6px;color:var(--nn-text);font-weight:600}',
     '.nn-obj-chip-v[data-bool=true]{color:var(--nn-status-applied)}',
-    '.nn-strip-rel{display:inline-flex;align-items:center;gap:.25em;font-size:.75rem;font-weight:600;color:var(--nn-accent);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:6px;padding:2px 8px;text-decoration:none;white-space:nowrap}',
+    '.nn-strip-rel{display:inline-flex;align-items:center;gap:.25em;font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-accent);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:6px;padding:2px 8px;text-decoration:none;white-space:nowrap}',
     '.nn-strip-rel:hover{border-color:var(--nn-accent);background:var(--nn-surface-2)}',
-    '.nn-file-pill{display:inline-flex;align-items:center;gap:.35em;background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:6px;padding:2px 8px;font-family:var(--nn-mono);font-size:.76rem;color:var(--nn-text)}',
+    '.nn-file-pill{display:inline-flex;align-items:center;gap:.35em;background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:6px;padding:2px 8px;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-text)}',
     '.nn-file-pill-icon{display:inline-flex;color:var(--nn-accent)}',
     '.nn-file-pill-path{font-family:inherit;font-size:inherit;background:transparent;padding:0;border:none}',
-    '.nn-markdown{display:block;font-size:.88rem;line-height:1.5;color:var(--nn-text);overflow-wrap:anywhere}',
+    '.nn-markdown{display:block;font-size:var(--nn-text-small,14px);line-height:1.5;color:var(--nn-text);overflow-wrap:anywhere}',
     '.nn-markdown>:first-child{margin-top:0}',
     '.nn-markdown>:last-child{margin-bottom:0}',
     '.nn-markdown p{margin:.4em 0}',
     '.nn-markdown ul,.nn-markdown ol{margin:.4em 0;padding-left:1.4em}',
-    '.nn-markdown .nn-md-heading{margin:.6em 0 .3em;font-size:1rem;font-weight:700}',
+    '.nn-markdown .nn-md-heading{margin:.6em 0 .3em;font-size:var(--nn-text-body,16px);font-weight:700}',
     '.nn-markdown code{font-family:var(--nn-mono);font-size:.82em;background:var(--nn-surface-2);border-radius:4px;padding:0 .3em}',
     '.nn-markdown a{color:var(--nn-link);text-decoration:underline}',
     '.nn-markdown .nn-md-quote{margin:.5em 0;padding:.2em .8em;border-left:1px solid var(--nn-border);color:var(--nn-muted)}',
     '.nn-markdown .nn-md-quote[data-callout]{border-left-color:var(--nn-accent);background:var(--nn-surface-2)}',
-    '.nn-markdown .nn-md-callout-title{display:block;font-size:.72rem;letter-spacing:.04em;color:var(--nn-accent)}',
+    '.nn-markdown .nn-md-callout-title{display:block;font-size:var(--nn-text-micro,12px);letter-spacing:.04em;color:var(--nn-accent)}',
     '.nn-file-pill[data-knowledge-bound=true]{cursor:pointer}',
     '.nn-file-pill[data-knowledge-bound=true]:hover{border-color:var(--nn-accent)}',
     '.nn-tag[role=button]{cursor:pointer}',
     '.nn-tag[role=button]:hover{border-color:var(--nn-link)}',
     '.nn-card-meta-strip{display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;padding:6px 10px;margin:.55em 0;background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:6px}',
-    '.nn-lineage-pill{display:inline-flex;align-items:center;gap:.3em;font-family:var(--nn-mono);font-size:.73rem;color:var(--nn-muted);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:5px;padding:2px 7px}',
+    '.nn-lineage-pill{display:inline-flex;align-items:center;gap:.3em;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:5px;padding:2px 7px}',
     '[data-nn-component=element-card] .nn-card-fields{display:flex;flex-direction:column;gap:0;align-items:stretch;margin:.6em 0 0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden;background:var(--nn-surface)}',
     // One field per row: a hairline divides the rows and the padding gives the
     // list room to breathe (the container itself carried `gap:0` since the rows
@@ -1742,8 +1742,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-mini:hover{border-color:var(--nn-mini-accent,var(--nn-focus))}',
     '.nn-mini-thumb{width:20px;height:20px;border-radius:5px;flex:0 0 auto}',
     '.nn-mini-text{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}',
-    '.nn-mini-name{font-size:.8rem;font-weight:600;color:var(--nn-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.nn-mini-meta{font-size:.68rem;color:var(--nn-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.nn-mini-name{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.nn-mini-meta{font-size:var(--nn-text-micro,12px);color:var(--nn-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.nn-mini>.nn-card-status-pill{flex:0 0 auto}',
     // ElementPreview (generic floating detail) + the mini's info affordance.
     '.nn-preview{position:fixed;z-index:60;width:clamp(26rem,60vw,52rem);max-width:calc(100vw - 1.5rem);max-height:calc(100vh - 1.5rem);overflow:auto;overscroll-behavior:contain;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius,10px);box-shadow:0 12px 32px rgba(0,0,0,.16);padding:.6rem .8rem}',
@@ -1753,12 +1753,12 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-mini-info:hover,.nn-mini-info[aria-expanded=true]{color:var(--nn-text);background:var(--nn-surface-2)}',
     '.nn-navbar-actions-group{display:inline-flex;align-items:center;gap:.5rem}',
     '.nn-navbar-actions-inner{display:inline-flex;align-items:center;gap:.5rem}',
-    '.nn-navbar-action-btn{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:.8rem;font-weight:600;padding:5px 12px;border-radius:var(--nn-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s ease,border-color .15s ease;line-height:1.2}',
+    '.nn-navbar-action-btn{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);font-weight:600;padding:5px 12px;border-radius:var(--nn-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s ease,border-color .15s ease;line-height:1.2}',
     '.nn-navbar-action-btn:hover{background:var(--nn-surface-2);border-color:var(--nn-focus)}',
     '.nn-navbar-action-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
     '.nn-navbar-action-btn .nn-btn-icon{display:inline-flex;align-items:center;color:var(--nn-muted)}',
     '.nn-navbar-action-btn:hover .nn-btn-icon{color:var(--nn-text)}',
-    '.nn-navbar-action-btn .nn-badge-count{margin-left:4px;font-size:.72rem;background:var(--nn-accent);color:var(--nn-bg);padding:1px 6px;border-radius:999px;font-weight:700}',
+    '.nn-navbar-action-btn .nn-badge-count{margin-left:4px;font-size:var(--nn-text-micro,12px);background:var(--nn-accent);color:var(--nn-bg);padding:1px 6px;border-radius:999px;font-weight:700}',
     // Narrow width: the two header actions collapse behind one menu trigger.
     '.nn-navbar-actions-toggle{display:none}',
     '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;min-width:12rem;padding:4px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
@@ -1767,12 +1767,12 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '@media (max-width:720px){.nn-navbar-actions-inner{display:none}.nn-navbar-actions-toggle{display:inline-flex}.nn-navbar-actions-group{position:relative}}',
     // ChipEditor: a generic multi-value (select/chips) field for views.
     '.nn-chip-editor{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-height:2rem}',
-    '.nn-chip{display:inline-flex;align-items:center;gap:.3rem;padding:2px 4px 2px 8px;border:1px solid var(--nn-border);border-radius:999px;background:var(--nn-surface-2);font-size:.78rem;line-height:1.4}',
+    '.nn-chip{display:inline-flex;align-items:center;gap:.3rem;padding:2px 4px 2px 8px;border:1px solid var(--nn-border);border-radius:999px;background:var(--nn-surface-2);font-size:var(--nn-text-micro,12px);line-height:1.4}',
     '.nn-chip-remove{appearance:none;border:none;background:transparent;color:var(--nn-muted);cursor:pointer;line-height:1;padding:2px;border-radius:50%}',
     '.nn-chip-remove:hover{color:var(--nn-text);background:var(--nn-surface)}',
-    '.nn-chip-input{appearance:none;border:1px dashed var(--nn-border);background:transparent;color:var(--nn-text);font:inherit;font-size:.78rem;padding:3px 8px;border-radius:999px;min-width:8rem}',
+    '.nn-chip-input{appearance:none;border:1px dashed var(--nn-border);background:transparent;color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:3px 8px;border-radius:999px;min-width:8rem}',
     '.nn-chip-input:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
-    '.nn-chip-empty{color:var(--nn-muted);font-size:.78rem}',
+    '.nn-chip-empty{color:var(--nn-muted);font-size:var(--nn-text-micro,12px)}',
   ]
   for (var slot = 1; slot <= 12; slot++) {
     COMPONENT_CSS.push(
@@ -6504,7 +6504,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     style.textContent = [
       ':root{--nn-source-paper:#fff7e6}',
       '.nn-ku-wrap{display:inline-flex;align-items:center;gap:.2em;position:relative;vertical-align:middle}',
-      '.nn-ku{display:inline-flex;align-items:center;gap:.3em;border-radius:.4em;padding:.12em .5em;font-size:.82rem;line-height:1.4;background:var(--nn-surface-2,#f1f5f9);--c:var(--nn-concept-1,#3b82f6);--cb:var(--nn-concept-1-bg,#eff6ff)}',
+      '.nn-ku{display:inline-flex;align-items:center;gap:.3em;border-radius:.4em;padding:.12em .5em;font-size:var(--nn-text-small,14px);line-height:1.4;background:var(--nn-surface-2,#f1f5f9);--c:var(--nn-concept-1,#3b82f6);--cb:var(--nn-concept-1-bg,#eff6ff)}',
       '.nn-ku[data-ku-nature=container]{border:2px solid var(--nn-accent,#0f172a);background:var(--nn-surface,#fff)}',
       '.nn-ku[data-ku-nature=structure]{border:1.5px solid var(--c);font-family:ui-monospace,monospace;color:var(--nn-muted);background:var(--nn-surface,#fff)}',
       '.nn-ku[data-ku-nature=content]{border:0;background:var(--nn-surface-2,#f1f5f9)}',
@@ -6530,7 +6530,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       '.nn-ku[data-ku-kind=source]>.nn-ku-icon,.nn-ku[data-ku-kind=source]>.nn-ku-label{color:var(--nn-cyan-text,#0369a1)}',
       // No mode gates: an edit only ever creates a draft, so the pencil is always
       // emitted and always live. Structure edits warn inside the modal instead.
-      '.nn-ku-change-pip{min-width:1.35em;height:1.35em;border-radius:999px;border:0;background:#b45309;color:#fff;font-size:.72rem;cursor:pointer}',
+      '.nn-ku-change-pip{min-width:1.35em;height:1.35em;border-radius:999px;border:0;background:#b45309;color:#fff;font-size:var(--nn-text-micro,12px);cursor:pointer}',
     ].join('')
     doc.head.appendChild(style)
   }
@@ -7201,8 +7201,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     ) {
       draft.address = String(d.knowledge_id) + '@' + String(d.element_slug) + fieldPart
     } else if (d.element_id != null && d.element_id !== '') {
-      var model = modelId != null ? String(modelId) : ''
-      draft.address = (model ? model + '@' : '') + String(d.element_id) + fieldPart
+      // A domain export's element id is already `<model>@<slug>`: never prefix it twice.
+      var elementId = String(d.element_id)
+      var model = modelId != null && elementId.indexOf('@') === -1 ? String(modelId) : ''
+      draft.address = (model ? model + '@' : '') + elementId + fieldPart
     }
     return draft
   }
@@ -18114,7 +18116,7 @@ if (typeof window !== 'undefined') {
             : elRec.fields
               ? elRec.fields[field]
               : undefined
-      state.store.addDraft({
+      var draft = {
         element_id: elRec.id,
         concept: elRec.concept,
         element: elRec.name,
@@ -18123,7 +18125,14 @@ if (typeof window !== 'undefined') {
         original: current,
         proposed: entry.from != null ? entry.from : '',
         base_hash: elRec.hash,
-      })
+      }
+      // A domain element's id is already `<model>@<slug>`: hand the store its parts so
+      // the draft's address matches the unit exactly, as saveDraft does.
+      if (elRec.modelId && elRec.slug) {
+        draft.knowledge_id = elRec.modelId
+        draft.element_slug = elRec.slug
+      }
+      state.store.addDraft(draft)
       if (typeof onRefresh === 'function') onRefresh()
     }
 
@@ -22434,7 +22443,8 @@ if (typeof window !== 'undefined') {
       if (Array.isArray(meta.models) && meta.models.length) {
         excludedIds = modelIdSetOf(scopedModelsOf(!structuralTab))
       }
-      var executionTypes = scopedView ? null : executionTypeSet()
+      // Structure owns the execution concepts, so only Knowledge cedes them.
+      var executionTypes = scopedView || structuralTab ? null : executionTypeSet()
       var visibleElements = elements
       if (executionTypes || excludedIds) {
         visibleElements = elements.filter(function (e) {
@@ -24552,7 +24562,7 @@ if (typeof window !== 'undefined') {
       render()
     }
 
-    /** What the edge `slug -> t` looks like, shared by the chart and the native fallback. */
+    /** What the edge `slug -> t` looks like in the flow node list (`buildNativeGraph`). */
     function edgeFacts(state, current, slug, t) {
       var graph = active.graph
       var tStatus = stepStatus(t)

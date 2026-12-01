@@ -152,8 +152,10 @@
     ) {
       draft.address = String(d.knowledge_id) + '@' + String(d.element_slug) + fieldPart
     } else if (d.element_id != null && d.element_id !== '') {
-      var model = modelId != null ? String(modelId) : ''
-      draft.address = (model ? model + '@' : '') + String(d.element_id) + fieldPart
+      // A domain export's element id is already `<model>@<slug>`: never prefix it twice.
+      var elementId = String(d.element_id)
+      var model = modelId != null && elementId.indexOf('@') === -1 ? String(modelId) : ''
+      draft.address = (model ? model + '@' : '') + elementId + fieldPart
     }
     return draft
   }

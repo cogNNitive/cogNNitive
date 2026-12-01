@@ -68,11 +68,9 @@ describe('Knowledge shows content, Structure shows the declared collections', ()
     button.click()
     const ids = cardIds(document)
 
-    // Structure keeps rendering the run's step table: ownership is model-level, so a
-    // compact `Step Run` element still shares its model with the execution and stays.
-    // Card count is therefore not equal to `structuralElements.length`; the assertion
-    // that matters is that Structure has every structural card and no content card.
-    assert.ok(ids.length > 0, 'Structure renders the declared collections')
+    // Execution concepts (Procedure Execution, Step Run) are ceded to the view that
+    // owns them: Knowledge drops them, Structure must render every one of them.
+    assert.equal(ids.length, structuralElements.length, 'every structural unit is rendered')
     for (const id of ids) {
       assert.ok(structuralIds.has(modelOfCard(id)), `Structure must not show content unit ${id}`)
     }

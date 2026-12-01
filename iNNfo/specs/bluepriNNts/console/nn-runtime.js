@@ -6413,7 +6413,7 @@
             : elRec.fields
               ? elRec.fields[field]
               : undefined
-      state.store.addDraft({
+      var draft = {
         element_id: elRec.id,
         concept: elRec.concept,
         element: elRec.name,
@@ -6422,7 +6422,14 @@
         original: current,
         proposed: entry.from != null ? entry.from : '',
         base_hash: elRec.hash,
-      })
+      }
+      // A domain element's id is already `<model>@<slug>`: hand the store its parts so
+      // the draft's address matches the unit exactly, as saveDraft does.
+      if (elRec.modelId && elRec.slug) {
+        draft.knowledge_id = elRec.modelId
+        draft.element_slug = elRec.slug
+      }
+      state.store.addDraft(draft)
       if (typeof onRefresh === 'function') onRefresh()
     }
 
@@ -10733,7 +10740,8 @@
       if (Array.isArray(meta.models) && meta.models.length) {
         excludedIds = modelIdSetOf(scopedModelsOf(!structuralTab))
       }
-      var executionTypes = scopedView ? null : executionTypeSet()
+      // Structure owns the execution concepts, so only Knowledge cedes them.
+      var executionTypes = scopedView || structuralTab ? null : executionTypeSet()
       var visibleElements = elements
       if (executionTypes || excludedIds) {
         visibleElements = elements.filter(function (e) {

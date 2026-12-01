@@ -1428,7 +1428,7 @@
       render()
     }
 
-    /** What the edge `slug -> t` looks like, shared by the chart and the native fallback. */
+    /** What the edge `slug -> t` looks like in the flow node list (`buildNativeGraph`). */
     function edgeFacts(state, current, slug, t) {
       var graph = active.graph
       var tStatus = stepStatus(t)
