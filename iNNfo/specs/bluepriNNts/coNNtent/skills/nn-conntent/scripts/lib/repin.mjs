@@ -77,6 +77,13 @@ export function buildRepinChanges({
       to: family,
       blueprint_url: specUrl,
       evidence,
+      // The pair reads like it cancels itself. It does not: the op derives
+      // `blueprint_version` from a versioned `to`, so the first hop writes the version and
+      // this hop only returns the name to the family, keeping it. Say so where a reviewer
+      // reads the change.
+      notes:
+        'Two atomic repins by design: the versioned hop writes blueprint_version; this hop returns ' +
+        'parent_spec.name to the family and keeps that version (one blueprint, one console view tree).',
     });
   } else {
     // The pin is already right; only the versioned name has to return to the family.
@@ -143,6 +150,13 @@ export async function repin({ episodePath, dryRun = false, packageDir = null }) 
   }
 
   const title = `Move the blueprint pin to ${installedVersion}`;
+  // The two-hop proposal is correct but reads as a no-op; name the design at the point the
+  // reader meets it, not only in the source.
+  const designNote =
+    changes.length === 2
+      ? 'Two atomic repins by design: the versioned hop writes blueprint_version; the family hop keeps it and ' +
+        'returns parent_spec.name to coNNtent (one blueprint, one console view tree).'
+      : null;
   if (dryRun) {
     // Render through the same writer the real proposal uses, in a throwaway root, so the
     // printed document is the sealed one (proposal_sha included) and the domain is untouched.
@@ -156,7 +170,13 @@ export async function repin({ episodePath, dryRun = false, packageDir = null }) 
       });
       const text = fs.readFileSync(written.absolutePath, 'utf8');
       parseChangeset(text); // refuses a document the engine could not read
-      return { status: 'written', text, message: 'Proposed changeset (not written; apply it to move the pin):' };
+      return {
+        status: 'written',
+        text,
+        message: ['Proposed changeset (not written; apply it to move the pin):', designNote]
+          .filter(Boolean)
+          .join('\n'),
+      };
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -170,6 +190,7 @@ export async function repin({ episodePath, dryRun = false, packageDir = null }) 
     file: written.absolutePath,
     message:
       `Wrote ${relative}. Apply it (the console, or the next \`produce\`: pending human changesets are applied ` +
-      `on entry) to move ${modelId} to ${installedVersion}. Nothing was written to the frontmatter.`,
+      `on entry) to move ${modelId} to ${installedVersion}. Nothing was written to the frontmatter.` +
+      (designNote ? `\n${designNote}` : ''),
   };
 }
