@@ -30,7 +30,7 @@ var __commonJS = (cb, mod) => function __require() {
 var define_NN_ENGINE_FACTS_default;
 var init_define_NN_ENGINE_FACTS = __esm({
   "<define:__NN_ENGINE_FACTS__>"() {
-    define_NN_ENGINE_FACTS_default = { engineVersion: "0.76.1", formatVersions: ["V_0-1-0", "V_0-2-0", "V_0-2-1", "V_0-2-2", "V_0-3-0", "V_0-4-0", "V_0-5-0", "V_0-6-0", "V_0-7-0", "V_0-8-0", "V_0-9-0", "V_0-10-0"] };
+    define_NN_ENGINE_FACTS_default = { engineVersion: "0.76.2", formatVersions: ["V_0-1-0", "V_0-2-0", "V_0-2-1", "V_0-2-2", "V_0-3-0", "V_0-4-0", "V_0-5-0", "V_0-6-0", "V_0-7-0", "V_0-8-0", "V_0-9-0", "V_0-10-0"] };
   }
 });
 
@@ -8839,6 +8839,737 @@ var require_blueprint_file_install = __commonJS({
   }
 });
 
+// scripts/lib/blueprint-package.js
+var require_blueprint_package = __commonJS({
+  "scripts/lib/blueprint-package.js"(exports2, module2) {
+    "use strict";
+    init_define_NN_ENGINE_FACTS();
+    var { createHash } = require("node:crypto");
+    var { readdir, readFile, stat, writeFile, mkdir } = require("node:fs/promises");
+    var { join, relative, sep } = require("node:path");
+    var validateSampleCoverage = (...args) => require("@cognnitive/nn-core").validateSampleCoverage(...args);
+    var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+    var byPath = (a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+    async function listFiles(dir) {
+      const out = [];
+      const walk = async (current) => {
+        const entries = await readdir(current, { withFileTypes: true });
+        for (const entry of entries) {
+          const abs = join(current, entry.name);
+          if (entry.isDirectory()) await walk(abs);
+          else if (entry.isFile()) out.push(relative(dir, abs).split(sep).join("/"));
+        }
+      };
+      await walk(dir);
+      return out.sort();
+    }
+    async function hashPackage(dir, opts = {}) {
+      const exclude = new Set(opts.exclude ?? []);
+      const files = (await listFiles(dir)).filter((f) => !exclude.has(f));
+      const contents = [];
+      for (const path2 of files) {
+        contents.push({ path: path2, sha256: sha256(await readFile(join(dir, path2))) });
+      }
+      return contents;
+    }
+    var section = (title, body) => body ? `## ${title}
+
+${body}
+
+` : "";
+    function toPublicManifest(manifest) {
+      const { origin: _origin, ...rest } = manifest;
+      return rest;
+    }
+    var INSTALL_COMMAND = "node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js";
+    function renderReadme(manifest) {
+      const pub = toPublicManifest(manifest);
+      const copy = pub.public ?? {};
+      const title = copy.tagline ? `# ${pub.name} ${pub.version}
+
+${copy.tagline}
+
+` : `# ${pub.name} ${pub.version}
+
+`;
+      const install = copy.install ? section(
+        "Install",
+        [
+          copy.install,
+          "```",
+          `${INSTALL_COMMAND} install --blueprint-file ${pub.name}_${pub.version}.zip`,
+          "```"
+        ].join("\n")
+      ) : "";
+      const contents = (pub.contents ?? []).map((c) => `- \`${c.path}\``).join("\n");
+      const license = pub.license ? `## License
+
+${pub.license}${pub.author?.name ? ` \u2014 ${pub.author.name}` : ""}${pub.author?.url ? ` (${pub.author.url})` : ""}
+` : "";
+      return [
+        title,
+        section("What it solves", copy.problem),
+        section("What it adds", copy.value),
+        install,
+        section("Usage", copy.usage),
+        contents ? `## Contents
+
+${contents}
+
+` : "",
+        license
+      ].join("");
+    }
+    var PUBLISHED_VERSIONS_FILE = "versions.json";
+    var VERSION_PATTERN = /^V_(\d+)-(\d+)-(\d+)$/;
+    function archiveNameFor(name, version) {
+      return `${name}_${version}.zip`;
+    }
+    function renderPublishedTree(tree) {
+      const name = String(tree?.name ?? "").trim();
+      if (!name) throw new Error("published tree: needs the package name");
+      const listed = Array.isArray(tree?.versions) ? tree.versions : [];
+      const versions = listed.map((entry, index) => {
+        const version = String(entry?.version ?? "").trim();
+        const where = `published tree: versions[${index}]`;
+        if (!VERSION_PATTERN.test(version)) {
+          throw new Error(`${where}: version ${JSON.stringify(version)} is not V_<x>-<y>-<z>`);
+        }
+        const raw = String(entry?.digest ?? "").trim().replace(/^sha256:/i, "");
+        if (!/^[0-9a-f]{64}$/i.test(raw)) {
+          throw new Error(
+            `${where} (${version}): needs digest "sha256:<64 hex>", got ${JSON.stringify(entry?.digest ?? null)}. A package that declares no digest cannot be curated.`
+          );
+        }
+        return { version, file: archiveNameFor(name, version), digest: `sha256:${raw.toLowerCase()}` };
+      });
+      const ordered = [...versions].sort((a, b) => {
+        const left = VERSION_PATTERN.exec(a.version).slice(1).map(Number);
+        const right = VERSION_PATTERN.exec(b.version).slice(1).map(Number);
+        for (let i = 0; i < 3; i += 1) {
+          if (left[i] !== right[i]) return left[i] - right[i];
+        }
+        return 0;
+      });
+      return {
+        files: {
+          [PUBLISHED_VERSIONS_FILE]: `${JSON.stringify({ versions: ordered }, null, 2)}
+`
+        }
+      };
+    }
+    async function digestOfArchive(zipPath) {
+      return sha256(await readFile(zipPath));
+    }
+    async function writePackageArtifacts(dir, opts = {}) {
+      const manifestPath = join(dir, "blueprint.json");
+      const readmePath = join(dir, opts.readmeName ?? "README.md");
+      const manifest = JSON.parse(await readFile(manifestPath, "utf-8"));
+      const authored = await hashPackage(dir, {
+        exclude: [
+          ...opts.exclude ?? [],
+          "blueprint.json",
+          relative(dir, readmePath).split(sep).join("/")
+        ]
+      });
+      const paths = [...authored, { path: "README.md", sha256: "" }].sort(byPath);
+      const readme = renderReadme({ ...manifest, contents: paths });
+      const readmeDigest = sha256(Buffer.from(readme, "utf-8"));
+      const contents = paths.map(
+        (entry) => entry.sha256 === "" ? { path: entry.path, sha256: readmeDigest } : entry
+      );
+      const next = { ...manifest, contents };
+      await writeFile(manifestPath, `${JSON.stringify(next, null, 2)}
+`, "utf-8");
+      await writeFile(readmePath, readme, "utf-8");
+      return { manifest: next, readme };
+    }
+    var MARKER = /^([a-z][a-z0-9_-]*)::\s*(.*)$/;
+    var CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/;
+    var FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/;
+    var ELEMENT_HEADING = /^## NN ([^:]+):\s*(.+?)\s*$/;
+    var listOf = (raw) => raw.replace(/^\[|\]$/g, "").split(",").map((value) => value.trim()).filter(Boolean);
+    function parseConditionalFields(specText) {
+      const out = {};
+      let inBlock = false;
+      for (const line of String(specText ?? "").split(/\r?\n/)) {
+        if (/^\s*conditional_fields:\s*$/.test(line)) {
+          inBlock = true;
+          continue;
+        }
+        if (!inBlock) continue;
+        const entry = /^\s+([A-Za-z0-9_-]+):\s*\[([^\]]*)\]/.exec(line);
+        if (!entry) break;
+        out[entry[1]] = entry[2].split(",").map((value) => value.trim()).filter(Boolean);
+      }
+      return out;
+    }
+    function parseSpecification(specText) {
+      const concepts = [];
+      const fields = [];
+      let field = null;
+      for (const line of String(specText ?? "").split(/\r?\n/)) {
+        const concept = CONCEPT_HEADING.exec(line);
+        if (concept) {
+          concepts.push({ name: concept[1] });
+          field = null;
+          continue;
+        }
+        const heading = FIELD_HEADING.exec(line);
+        if (heading) {
+          field = { slug: heading[1] };
+          fields.push(field);
+          continue;
+        }
+        if (/^#{1,6}\s/.test(line)) {
+          field = null;
+          continue;
+        }
+        if (!field) continue;
+        const marker = MARKER.exec(line);
+        if (!marker) continue;
+        const [, key, raw] = marker;
+        if (key === "concept") field.concept = raw.trim();
+        else if (key === "type") field.type = raw.trim();
+        else if (key === "options") field.options = listOf(raw);
+      }
+      return { concepts, fields };
+    }
+    function parseSampleValue(raw) {
+      const value = String(raw ?? "").trim();
+      return /^\[.*\]$/.test(value) ? listOf(value) : value;
+    }
+    function parseSampleElements(text) {
+      const elements = [];
+      let current = null;
+      for (const line of String(text ?? "").split(/\r?\n/)) {
+        const heading = ELEMENT_HEADING.exec(line);
+        if (heading) {
+          const concept = heading[1].trim();
+          current = /Definition$/.test(concept) ? null : { concept, fields: {} };
+          if (current) elements.push(current);
+          continue;
+        }
+        if (/^#{1,6}\s/.test(line)) {
+          current = null;
+          continue;
+        }
+        if (!current) continue;
+        const marker = MARKER.exec(line);
+        if (marker) current.fields[marker[1]] = parseSampleValue(marker[2]);
+      }
+      return elements;
+    }
+    function toSampleSchema(specText) {
+      const { concepts, fields } = parseSpecification(specText);
+      const conditional = new Set(Object.values(parseConditionalFields(specText)).flat());
+      return {
+        concepts: concepts.map((concept) => {
+          const declared = fields.filter((field) => field.concept === concept.name);
+          const selects = {};
+          for (const field of declared) {
+            if (field.type === "select") selects[field.slug] = field.options ?? [];
+          }
+          return {
+            name: concept.name,
+            selects,
+            requiredFields: declared.filter((field) => conditional.has(field.slug)).map((f) => f.slug)
+          };
+        })
+      };
+    }
+    function checkSampleCoverage(specText, samples = []) {
+      return validateSampleCoverage(
+        toSampleSchema(specText),
+        samples.flatMap((sample) => parseSampleElements(sample.text))
+      );
+    }
+    function describeCoverageProblem(problem) {
+      if (problem.kind === "missing-concept") {
+        return `samples: concept '${problem.concept}' has no sample element`;
+      }
+      if (problem.kind === "unknown-concept") {
+        return `samples: concept '${problem.concept}' is not declared by the specification`;
+      }
+      if (problem.kind === "missing-option") {
+        return `samples: field '${problem.field}' option '${problem.option}' never appears`;
+      }
+      if (problem.kind === "missing-required-field") {
+        return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`;
+      }
+      return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`;
+    }
+    var CRC_TABLE = (() => {
+      const table = new Int32Array(256);
+      for (let i = 0; i < 256; i += 1) {
+        let c = i;
+        for (let k = 0; k < 8; k += 1) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+        table[i] = c;
+      }
+      return table;
+    })();
+    function crc32(buf) {
+      let c = -1;
+      for (let i = 0; i < buf.length; i += 1) c = CRC_TABLE[(c ^ buf[i]) & 255] ^ c >>> 8;
+      return (c ^ -1) >>> 0;
+    }
+    var DOS_DATE = 33;
+    var DOS_TIME = 0;
+    function createZip(entries) {
+      const locals = [];
+      const centrals = [];
+      let offset = 0;
+      for (const entry of entries) {
+        const name = Buffer.from(entry.path, "utf-8");
+        const data = entry.data;
+        const crc = crc32(data);
+        const local = Buffer.alloc(30 + name.length);
+        local.writeUInt32LE(67324752, 0);
+        local.writeUInt16LE(20, 4);
+        local.writeUInt16LE(0, 6);
+        local.writeUInt16LE(0, 8);
+        local.writeUInt16LE(DOS_TIME, 10);
+        local.writeUInt16LE(DOS_DATE, 12);
+        local.writeUInt32LE(crc, 14);
+        local.writeUInt32LE(data.length, 18);
+        local.writeUInt32LE(data.length, 22);
+        local.writeUInt16LE(name.length, 26);
+        local.writeUInt16LE(0, 28);
+        name.copy(local, 30);
+        locals.push(local, data);
+        const central = Buffer.alloc(46 + name.length);
+        central.writeUInt32LE(33639248, 0);
+        central.writeUInt16LE(20, 4);
+        central.writeUInt16LE(20, 6);
+        central.writeUInt16LE(0, 8);
+        central.writeUInt16LE(0, 10);
+        central.writeUInt16LE(DOS_TIME, 12);
+        central.writeUInt16LE(DOS_DATE, 14);
+        central.writeUInt32LE(crc, 16);
+        central.writeUInt32LE(data.length, 20);
+        central.writeUInt32LE(data.length, 24);
+        central.writeUInt16LE(name.length, 28);
+        central.writeUInt16LE(0, 30);
+        central.writeUInt16LE(0, 32);
+        central.writeUInt16LE(0, 34);
+        central.writeUInt16LE(0, 36);
+        central.writeUInt32LE(0, 38);
+        central.writeUInt32LE(offset, 42);
+        name.copy(central, 46);
+        centrals.push(central);
+        offset += local.length + data.length;
+      }
+      const directory = Buffer.concat(centrals);
+      const end = Buffer.alloc(22);
+      end.writeUInt32LE(101010256, 0);
+      end.writeUInt16LE(0, 4);
+      end.writeUInt16LE(0, 6);
+      end.writeUInt16LE(entries.length, 8);
+      end.writeUInt16LE(entries.length, 10);
+      end.writeUInt32LE(directory.length, 12);
+      end.writeUInt32LE(offset, 16);
+      end.writeUInt16LE(0, 20);
+      return Buffer.concat([...locals, directory, end]);
+    }
+    async function zipPackage(dir, outFile, opts = {}) {
+      const exclude = new Set(opts.exclude ?? []);
+      const files = (await listFiles(dir)).filter((f) => !exclude.has(f));
+      const entries = [];
+      for (const path2 of files) {
+        entries.push({ path: path2, data: await readFile(join(dir, path2)) });
+      }
+      const zip = createZip(entries);
+      await writeFile(outFile, zip);
+      return { outFile, files: files.length, bytes: zip.length };
+    }
+    module2.exports = {
+      checkSampleCoverage,
+      describeCoverageProblem,
+      listFiles,
+      hashPackage,
+      toPublicManifest,
+      renderReadme,
+      renderPublishedTree,
+      digestOfArchive,
+      archiveNameFor,
+      writePackageArtifacts,
+      createZip,
+      zipPackage,
+      sha256
+    };
+  }
+});
+
+// scripts/lib/blueprint-publish.js
+var require_blueprint_publish = __commonJS({
+  "scripts/lib/blueprint-publish.js"(exports2, module2) {
+    "use strict";
+    init_define_NN_ENGINE_FACTS();
+    var {
+      cpSync,
+      existsSync,
+      mkdirSync,
+      mkdtempSync,
+      readFileSync,
+      rmSync,
+      writeFileSync
+    } = require("node:fs");
+    var { tmpdir } = require("node:os");
+    var { basename, dirname, join, relative, resolve, sep } = require("node:path");
+    var { pathToFileURL } = require("node:url");
+    var {
+      archiveNameFor,
+      createZip,
+      listFiles,
+      renderPublishedTree,
+      sha256,
+      writePackageArtifacts
+    } = require_blueprint_package();
+    var { installBlueprintFromFile } = require_blueprint_file_install();
+    var { readLock, readProvenance, writeLock } = require_blueprint_provenance();
+    var BLUEPRINTS_DIR = join("specs", "bluepriNNts");
+    var MANIFEST = "blueprint.json";
+    var README = "README.md";
+    var VERSIONS = "versions.json";
+    var THROWAWAY_NAME = "publish-check";
+    var AUTHOR = "nn-publish";
+    function packageSlug(name) {
+      return String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
+    function defaultOutDir(domain) {
+      return join(dirname(resolve(domain)), "_packages");
+    }
+    var fail = (code, detail, throwaway = null) => ({ ok: false, code, detail, throwaway });
+    var FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
+    function frontmatterOf(text) {
+      const match = FRONTMATTER.exec(text);
+      return match ? match[1] : "";
+    }
+    function scalar(front, key) {
+      const match = new RegExp(`^${key}:\\s*"?([^"\\r\\n]*)"?\\s*$`, "m").exec(front);
+      return match ? match[1].trim() : null;
+    }
+    function distributedConcepts(specText) {
+      const concepts = [];
+      let current = null;
+      for (const line of String(specText).split(/\r?\n/)) {
+        const heading = /^## NN Concept Definition:\s*(.+?)\s*$/.exec(line);
+        if (heading) {
+          current = { name: heading[1], slug: null, storage: null, container: null };
+          concepts.push(current);
+          continue;
+        }
+        if (/^#{1,6}\s/.test(line)) {
+          current = null;
+          continue;
+        }
+        if (!current) continue;
+        const marker = /^(slug|storage|container)::\s*(.*?)\s*$/.exec(line);
+        if (marker) current[marker[1]] = marker[2].replace(/^"|"$/g, "");
+      }
+      return concepts.filter((c) => c.storage === "distributed").map((c) => ({
+        name: c.name,
+        slug: c.slug || packageSlug(c.name),
+        container: c.container || null
+      }));
+    }
+    function probeInstances(concepts) {
+      const byName = new Map(concepts.map((c) => [c.name, c]));
+      const targets = /* @__PURE__ */ new Map();
+      const targetOf = (concept, seen = /* @__PURE__ */ new Set()) => {
+        if (targets.has(concept.name)) return targets.get(concept.name);
+        if (seen.has(concept.name))
+          throw new Error(`concept ${concept.name}: its container chain loops`);
+        seen.add(concept.name);
+        let prefix = "";
+        if (concept.container) {
+          const container = byName.get(concept.container);
+          if (!container) {
+            throw new Error(
+              `concept ${concept.name}: container ${concept.container} is not a distributed concept of this bluepriNNt`
+            );
+          }
+          prefix = targetOf(container, seen) + "/";
+        }
+        const target = `${prefix}probe-${concept.slug}`;
+        targets.set(concept.name, target);
+        return target;
+      };
+      const instances = concepts.map((c) => ({ concept: c.name, target: targetOf(c) }));
+      return instances.sort((a, b) => a.target.split("/").length - b.target.split("/").length);
+    }
+    async function samplesOf(call, domain, name) {
+      const listed = await call("list_knowledge", { domain });
+      if (listed.error && listed.body && listed.body.code === "NO_MODELS") return [];
+      if (listed.error || !listed.body || !Array.isArray(listed.body.knowledge)) {
+        throw new Error(`list_knowledge: ${listed.text}`);
+      }
+      const kNNowledge = join(domain, "kNNowledge") + sep;
+      return listed.body.knowledge.filter(
+        (model) => model.blueprint === name && model.storage && model.storage.kind === "compact"
+      ).map((model) => resolve(model.path)).filter((path2) => path2.startsWith(kNNowledge)).sort();
+    }
+    function insideRepository(dir) {
+      let current = resolve(dir);
+      for (; ; ) {
+        if (existsSync(join(current, ".git"))) return current;
+        const parent = dirname(current);
+        if (parent === current) return null;
+        current = parent;
+      }
+    }
+    async function loadEngine(mcpBundle) {
+      if (!mcpBundle || !existsSync(mcpBundle)) {
+        throw new Error(`nn-mcp bundle not found at ${mcpBundle}; install it or pass --mcp-dir`);
+      }
+      const mod = await import(pathToFileURL(resolve(mcpBundle)).href);
+      if (typeof mod.dispatchTool !== "function") {
+        throw new Error(`${mcpBundle} does not export dispatchTool; it is too old to publish with`);
+      }
+      return async (tool, args) => {
+        const result = await mod.dispatchTool(tool, args);
+        const text = result.content && result.content[0] && result.content[0].text || "";
+        let body = null;
+        try {
+          body = JSON.parse(text);
+        } catch (_) {
+          body = null;
+        }
+        return { error: result.isError === true, body, text };
+      };
+    }
+    function checkProblems(report) {
+      const problems = [];
+      for (const model of report.models || []) {
+        for (const error of model.errors || []) {
+          problems.push(`${model.filePath || model.id || "model"}: ${error.message || error.path}`);
+        }
+      }
+      for (const section of ["provenance", "layout"]) {
+        const part = report[section];
+        if (!part) continue;
+        for (const d of part.diagnostics || []) {
+          if (d.severity === "error") problems.push(`${section}: ${d.message || d.code}`);
+        }
+        if (part.ok === false && problems.length === 0) problems.push(`${section}: not ok`);
+      }
+      return problems;
+    }
+    async function publishBlueprint(options) {
+      const name = options.name;
+      if (!name) return fail("USAGE", "publish needs the name of an owned bluepriNNt");
+      if (!options.domain) return fail("USAGE", "publish needs --domain <dir>");
+      const domain = resolve(options.domain);
+      const blueprintsDir = join(domain, BLUEPRINTS_DIR);
+      const owned = join(blueprintsDir, name);
+      const outDir = resolve(options.out || defaultOutDir(domain));
+      const log = options.quiet ? () => {
+      } : (line) => console.log(line);
+      if (!existsSync(join(owned, "spec_NN.md"))) {
+        return fail("NOT_FOUND", `${owned} holds no spec_NN.md`);
+      }
+      const lock = readProvenance(blueprintsDir, name);
+      if (!lock.ok) return fail("LOCK_UNREADABLE", lock.reason);
+      if (lock.entry) {
+        return fail(
+          "NOT_OWNED",
+          `${name} is installed in ${domain} (it has a .blueprint-lock.json entry), not owned by it. Publish it from the domaiNN that owns it, or fork it first.`
+        );
+      }
+      let manifest;
+      try {
+        manifest = JSON.parse(readFileSync(join(owned, MANIFEST), "utf-8"));
+      } catch (err) {
+        return fail("NO_MANIFEST", `${join(owned, MANIFEST)}: ${err.message}`);
+      }
+      const specText = readFileSync(join(owned, "spec_NN.md"), "utf-8");
+      const specVersion = scalar(frontmatterOf(specText), "blueprint_version");
+      if (specVersion && manifest.version && specVersion !== manifest.version) {
+        return fail(
+          "VERSION_MISMATCH",
+          `blueprint.json declares ${manifest.version} but spec_NN.md declares blueprint_version ${specVersion}`
+        );
+      }
+      let call;
+      try {
+        call = await loadEngine(options.mcpBundle);
+      } catch (err) {
+        return fail("MCP_UNAVAILABLE", err.message);
+      }
+      let samples;
+      try {
+        samples = await samplesOf(call, domain, name);
+      } catch (err) {
+        return fail("NOT_A_DOMAIN", `${domain}: ${err.message}`);
+      }
+      const slug = packageSlug(name);
+      const stage = mkdtempSync(join(tmpdir(), "nn-publish-stage-"));
+      let archiveBytes;
+      try {
+        cpSync(owned, stage, {
+          recursive: true,
+          filter: (src) => relative(owned, src).split(sep).join("/") !== README
+        });
+        if (samples.length > 0) mkdirSync(join(stage, "samples"), { recursive: true });
+        for (const sample of samples) cpSync(sample, join(stage, "samples", basename(sample)));
+        const { origin: _origin, contents: _contents, ...rest } = manifest;
+        writeFileSync(join(stage, MANIFEST), `${JSON.stringify({ ...rest, name: slug }, null, 2)}
+`);
+        await writePackageArtifacts(stage);
+        const files = await listFiles(stage);
+        archiveBytes = createZip(files.map((path2) => ({ path: path2, data: readFileSync(join(stage, path2)) })));
+      } finally {
+        rmSync(stage, { recursive: true, force: true });
+      }
+      const version = manifest.version;
+      const archiveName = archiveNameFor(slug, version);
+      const digest = sha256(archiveBytes);
+      const existing = join(outDir, archiveName);
+      if (existsSync(existing) && sha256(readFileSync(existing)) !== digest) {
+        return fail(
+          "VERSION_EXISTS",
+          `${existing} is already published with other bytes; a published version never changes. Bump the version.`
+        );
+      }
+      const base = mkdtempSync(join(options.tmpRoot || tmpdir(), "nn-publish-"));
+      const repo = insideRepository(base);
+      if (repo) {
+        rmSync(base, { recursive: true, force: true });
+        return fail("THROWAWAY_IN_REPOSITORY", `${base} is inside the git checkout ${repo}`);
+      }
+      const throwaway = join(base, THROWAWAY_NAME);
+      log(`  throwaway domaiNN: ${throwaway}`);
+      const init = await call("init_domain", { dir: throwaway, name: THROWAWAY_NAME });
+      if (init.error) return fail("THROWAWAY_FAILED", `init_domain: ${init.text}`, throwaway);
+      const candidate = join(base, archiveName);
+      writeFileSync(candidate, archiveBytes);
+      const installed = await installBlueprintFromFile({
+        file: candidate,
+        blueprintsDir: join(throwaway, BLUEPRINTS_DIR)
+      });
+      if (!installed.ok) {
+        return fail("INSTALL_FAILED", `${installed.code}: ${installed.detail}`, throwaway);
+      }
+      const sampleNames = samples.map((s) => basename(s));
+      for (const sampleName of sampleNames) {
+        const content = readFileSync(join(installed.path, "samples", sampleName), "utf-8");
+        const checked2 = await call("validate_knowledge", { domain: throwaway, content });
+        const errors = checked2.body && checked2.body.errors || [];
+        if (checked2.error || !checked2.body || checked2.body.valid !== true) {
+          const detail = errors.map((e) => e.message).join("; ") || checked2.text;
+          return fail("SAMPLE_INVALID", `${sampleName}: ${detail}`, throwaway);
+        }
+      }
+      let instances;
+      try {
+        instances = probeInstances(
+          distributedConcepts(readFileSync(join(installed.path, "spec_NN.md"), "utf-8"))
+        );
+      } catch (err) {
+        return fail("INSTANCE_FAILED", err.message, throwaway);
+      }
+      if (instances.length > 0) {
+        const blueprintUrl = `${BLUEPRINTS_DIR.split(sep).join("/")}/${slug}/spec_NN.md`;
+        const proposed = await call("propose_changeset", {
+          domain: throwaway,
+          title: `publish ${slug}: one instance per distributed concept`,
+          author: AUTHOR,
+          operations: instances.map((i) => ({
+            op: "add_model",
+            target: i.target,
+            concept: i.concept,
+            blueprint_name: slug,
+            blueprint_url: blueprintUrl,
+            name: i.target.split("/").pop()
+          }))
+        });
+        if (proposed.error || !proposed.body || !proposed.body.changeset) {
+          return fail("INSTANCE_FAILED", `propose_changeset: ${proposed.text}`, throwaway);
+        }
+        const applied = await call("apply_change", {
+          domain: throwaway,
+          changeset: proposed.body.changeset
+        });
+        if (applied.error || !applied.body || applied.body.success !== true) {
+          return fail("INSTANCE_FAILED", `apply_change: ${applied.text}`, throwaway);
+        }
+      }
+      const checked = await call("check_domain", { domain: throwaway, offline: true });
+      if (checked.error || !checked.body) {
+        return fail("CHECK_FAILED", `check_domain: ${checked.text}`, throwaway);
+      }
+      const problems = checkProblems(checked.body);
+      const invalid = checked.body.aggregate && checked.body.aggregate.invalid || 0;
+      if (invalid > 0 || problems.length > 0) {
+        return fail("CHECK_FAILED", problems.join("; ") || `${invalid} invalid model(s)`, throwaway);
+      }
+      mkdirSync(outDir, { recursive: true });
+      writeFileSync(existing, archiveBytes);
+      const versionsFile = join(outDir, VERSIONS);
+      const prior = existsSync(versionsFile) ? JSON.parse(readFileSync(versionsFile, "utf-8")).versions || [] : [];
+      const tree = renderPublishedTree({
+        name: slug,
+        versions: [
+          ...prior.filter((entry) => entry.version !== version),
+          { version, digest: `sha256:${digest}` }
+        ]
+      });
+      writeFileSync(versionsFile, tree.files[VERSIONS]);
+      rmSync(base, { recursive: true, force: true });
+      return {
+        ok: true,
+        name: slug,
+        version,
+        archive: existing,
+        digest,
+        outDir,
+        files: installed.files,
+        throwaway,
+        checks: { samples: sampleNames, instances: instances.map((i) => i.target), invalid }
+      };
+    }
+    function forkBlueprint(options) {
+      if (!options.from || !options.as)
+        return fail("USAGE", "fork needs <installed-name> --as <new-name>");
+      if (!options.domain) return fail("USAGE", "fork needs --domain <dir>");
+      const blueprintsDir = join(resolve(options.domain), BLUEPRINTS_DIR);
+      const source = join(blueprintsDir, options.from);
+      const target = join(blueprintsDir, options.as);
+      const lock = readLock(blueprintsDir);
+      if (!lock.ok) return fail("LOCK_UNREADABLE", lock.reason);
+      if (!existsSync(source) || !lock.blueprints[options.from]) {
+        return fail(
+          "NOT_INSTALLED",
+          `${options.from} is not an installed bluepriNNt of this domaiNN (no lock entry); an owned one is edited in place`
+        );
+      }
+      if (existsSync(target)) return fail("TARGET_EXISTS", `${target} already exists`);
+      cpSync(source, target, { recursive: true });
+      const manifestPath = join(target, MANIFEST);
+      const prior = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf-8")) : {};
+      const { contents: _contents, distribution_url: _url, origin: _origin, ...rest } = prior;
+      writeFileSync(manifestPath, `${JSON.stringify({ ...rest, name: options.as }, null, 2)}
+`);
+      if (lock.blueprints[options.as]) {
+        const { [options.as]: _dropped, ...kept } = lock.blueprints;
+        writeLock(blueprintsDir, { blueprints: kept });
+      }
+      return { ok: (
+        /** @type {true} */
+        true
+      ), name: options.as, from: options.from, path: target };
+    }
+    module2.exports = {
+      packageSlug,
+      defaultOutDir,
+      distributedConcepts,
+      probeInstances,
+      publishBlueprint,
+      forkBlueprint
+    };
+  }
+});
+
 // skills/nn-preflight/scripts/lib/skill-content-hash.js
 var require_skill_content_hash = __commonJS({
   "skills/nn-preflight/scripts/lib/skill-content-hash.js"(exports2, module2) {
@@ -10008,6 +10739,7 @@ var require_skills_commands = __commonJS({
       installBlueprintFromUrl,
       URL_INSTALL_NOTICE
     } = require_blueprint_file_install();
+    var { publishBlueprint, forkBlueprint } = require_blueprint_publish();
     var { hashSkillDir, diffSkillDir } = require_skill_content_hash2();
     var { fetchString, fetchJson, downloadFile, resolveRef } = require_github_client();
     var { parseManifest } = require_yaml_parser();
@@ -11154,6 +11886,41 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       console.log("  status: installed from file, no update source");
       return result;
     }
+    async function cmdPublish(args) {
+      const name = args.positional[0];
+      if (!name || !args.domain) throw new Error("publish requires <name> --domain <dir>");
+      const result = await publishBlueprint({
+        name,
+        domain: args.domain,
+        out: args.out || void 0,
+        mcpBundle: path2.join(args.mcpDir || DEFAULT_MCP_DIR, "nn-mcp.bundle.js")
+      });
+      if (result.ok === false) {
+        const kept = result.throwaway ? "\n  throwaway domaiNN kept at " + result.throwaway : "";
+        throw new Error(result.code + ": " + result.detail + kept);
+      }
+      console.log(
+        "  published " + result.name + " " + result.version + " (" + result.files + " file(s))"
+      );
+      console.log("  archive: " + result.archive);
+      console.log("  digest: sha256:" + result.digest);
+      console.log(
+        "  checked: " + result.checks.samples.length + " sample(s), " + result.checks.instances.length + " distributed instance(s), check_domain clean"
+      );
+      return result;
+    }
+    async function cmdFork(args) {
+      const from = args.positional[0];
+      if (!from || !args.as || !args.domain) {
+        throw new Error("fork requires <installed-name> --as <new-name> --domain <dir>");
+      }
+      const result = forkBlueprint({ from, as: args.as, domain: args.domain });
+      if (result.ok === false) throw new Error(result.code + ": " + result.detail);
+      console.log(
+        "  forked " + from + " as " + result.name + " (owned, edited in place): " + result.path
+      );
+      return result;
+    }
     async function cmdInstallBlueprintUrl(args) {
       const url = args.blueprintUrl;
       if (!url) throw new Error("install --blueprint-url requires an http(s) URL to an archive");
@@ -12055,6 +12822,8 @@ Projected skills to agent directories:`);
       cmdInstallBlueprint,
       cmdInstallBlueprintFile,
       cmdInstallBlueprintUrl,
+      cmdPublish,
+      cmdFork,
       pinPrefix,
       loadBlueprintCatalog,
       findCatalogEntry,
@@ -12091,7 +12860,10 @@ var require_cli_args = __commonJS({
       "--sha256": "sha256",
       "--blueprint": "blueprint",
       "--blueprint-file": "blueprintFile",
-      "--blueprint-url": "blueprintUrl"
+      "--blueprint-url": "blueprintUrl",
+      "--domain": "domain",
+      "--out": "out",
+      "--as": "as"
     };
     var BOOLEAN_FLAGS = {
       "--yes": "yes",
@@ -12131,7 +12903,11 @@ var require_cli_args = __commonJS({
         // on-demand catalog install flag
         blueprint: null,
         blueprintFile: null,
-        blueprintUrl: null
+        blueprintUrl: null,
+        // publish / fork flags
+        domain: null,
+        out: null,
+        as: null
       };
     }
     function parseArgs2(argv) {
@@ -12178,6 +12954,8 @@ var require_cli_usage = __commonJS({
   node scripts/skills-manager.js install-external --name <n> --repo <owner/repo> --path <skills/x> --commit <40-hex> [--sha256 <64-hex>] [--skills-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js update    [item ...] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js sync      [--skills-dir <dir>] [--blueprints-dir <dir>] [--direction <local-to-global|global-to-local>] [--yes]
+  node scripts/skills-manager.js publish <name> --domain <dir> [--out <dir>] [--mcp-dir <dir>]
+  node scripts/skills-manager.js fork <installed-name> --as <new-name> --domain <dir>
 
 Commands:
   bootstrap Full zero-touch ecosystem setup: skills, blueprints, MCP bundles, and agent registration.
@@ -12186,6 +12964,11 @@ Commands:
   install-external  Install a single referenced external skill (third-party) from its upstream repo at a pinned commit, verifying its sha256 tree digest when given.
   update    Update outdated skills and blueprints at their pinned commit.
   sync      Synchronize skill and blueprint files between local repository and global agent directory.
+  publish   Package a bluepriNNt the domaiNN owns (specs/bluepriNNts/<name>/, no lock entry) as <slug>_<version>.zip.
+            The package is installed into a throwaway domaiNN, its samples validated, one instance of every
+            distributed concept created and check_domain run; only then are the zip and versions.json written.
+            On failure nothing is written and the throwaway domaiNN is kept for inspection.
+  fork      Copy an installed (locked) bluepriNNt as an owned one under a new name, edited in place.
 
 Flags:
   --scope <scope>         Installation scope: global (default, ~/.agents/) or workspace (./.agents/)
@@ -12203,6 +12986,9 @@ Flags:
   --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
   --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
                           Without it the difference is refused as a possible hand edit.
+  --domain <dir>          publish/fork: the domaiNN that owns (publish) or installed (fork) the bluepriNNt.
+  --out <dir>             publish: output folder (default: <parent of --domain>/_packages/).
+  --as <name>             fork: name of the owned copy.
   --help, -h              Print this banner.
   --yes, -y               Skip the interactive consent prompt.
 
@@ -12244,7 +13030,16 @@ async function main() {
     usage();
     return;
   }
-  if (!command || !["bootstrap", "status", "install", "install-external", "update", "sync"].includes(command)) {
+  if (!command || ![
+    "bootstrap",
+    "status",
+    "install",
+    "install-external",
+    "update",
+    "sync",
+    "publish",
+    "fork"
+  ].includes(command)) {
     usage();
     process.exit(1);
   }
@@ -12275,7 +13070,10 @@ async function main() {
     sha256: args.sha256,
     blueprint: args.blueprint,
     blueprintFile: args.blueprintFile,
-    blueprintUrl: args.blueprintUrl
+    blueprintUrl: args.blueprintUrl,
+    domain: args.domain,
+    out: args.out,
+    as: args.as
   };
   try {
     if (command === "bootstrap") await commands.cmdBootstrap(resolvedArgs);
@@ -12289,6 +13087,8 @@ async function main() {
     else if (command === "install") await commands.cmdInstall(resolvedArgs);
     else if (command === "install-external") await commands.cmdInstallExternal(resolvedArgs);
     else if (command === "update") await commands.cmdUpdate(resolvedArgs);
+    else if (command === "publish") await commands.cmdPublish(resolvedArgs);
+    else if (command === "fork") await commands.cmdFork(resolvedArgs);
     else await commands.cmdSync(resolvedArgs);
   } catch (err) {
     console.error(`skills-manager: ${err.message}`);
