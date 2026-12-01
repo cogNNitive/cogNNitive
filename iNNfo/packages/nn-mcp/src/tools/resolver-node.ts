@@ -651,8 +651,11 @@ export async function resolveParentChainNode(
       }
     }
 
-    // 3. Built-in Canonical Fallback Registry (Tier 4 / Offline fallback)
-    if (content === null && !isLocalPath(currentUrl)) {
+    // 3. Built-in Canonical Fallback Registry (Tier 4 / Offline fallback).
+    // Also reached when a local/relative parent path missed: ancestors such as
+    // `defiNNe_V_0-1-0` are declared with a relative `specs/...` url, and a domain
+    // that never vendored them must still resolve them by name.
+    if (content === null) {
       const isRemote = /^https?:\/\//i.test(currentUrl)
       // Host-agnostic: the canonical raw host moved from the private monorepo
       // (cogNNitive/cogNNitive) to the public distribution repo
@@ -667,7 +670,14 @@ export async function resolveParentChainNode(
         const canonical =
           findCanonicalBlueprint(currentName) ||
           (currentUrl ? findCanonicalBlueprint(currentUrl) : null)
-        if (canonical) {
+        // A missed local ancestor takes the canonical copy only for the exact version
+        // it names: the registry stem-matches names, and silently swapping one
+        // meta-spec version for another would hide a genuinely missing ancestor.
+        const pinned = parseSpecName(currentName).version
+        const exactForLocal =
+          !isLocalPath(currentUrl) ||
+          (canonical !== null && !!pinned && normalizeVersion(canonical.version) === pinned)
+        if (canonical && exactForLocal) {
           content = canonical.specContent
           resolvedFromLocalTier = true
         }

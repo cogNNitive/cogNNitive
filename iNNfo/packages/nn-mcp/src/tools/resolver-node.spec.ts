@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { existsSync, writeFileSync } from 'node:fs'
-import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile, readFile, readdir } from 'node:fs/promises'
 import {
   resolveParentChainNode,
   saveSpecOnce,
@@ -1150,6 +1150,35 @@ describe('bearer auth, token resolution, and redaction', () => {
         token: 'tok-secret-value',
       }),
     ).rejects.toBeInstanceOf(BlueprintAuthError)
+  })
+
+  it('falls back to the canonical registry when a relative ancestor is missing on disk', async () => {
+    // Measured 2026-12-01: a cached Level-1 stub whose parent_spec.url is the relative
+    // `specs/defiNNe_V_0-1-0_NN.md` broke every domain on the machine, because a local
+    // path that missed skipped every later tier — including the canonical registry,
+    // which ships defiNNe_V_0-1-0.
+    const base = await mkdtemp(join(tmpdir(), 'nn-resolver-ancestor-'))
+    const cacheDir = join(base, 'cache')
+    const domain = join(base, 'domain')
+    await mkdir(cacheDir, { recursive: true })
+    await mkdir(join(domain, 'specs'), { recursive: true })
+    await writeFile(
+      join(cacheDir, 'iNNfo_V_0-7-0_NN.md'),
+      '---\nspec_version: "V_0-7-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNe_V_0-1-0"\n  url: "specs/defiNNe_V_0-1-0_NN.md"\n---\n',
+    )
+    try {
+      const res = await resolveParentChainNode(
+        domain,
+        'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md',
+        'iNNfo_V_0-7-0',
+        { cacheDir, globalDir: join(base, 'global'), skillsDir: join(base, 'skills') },
+      )
+
+      expect(res.chain).toContain('defiNNe_V_0-1-0')
+      expect(res.specs.get('defiNNe_V_0-1-0')?.level).toBe(0)
+    } finally {
+      await rmWithRetry(base)
+    }
   })
 })
 
