@@ -491,7 +491,7 @@ the change log (`read_lineage`, `resolve_sources`, `check_domain.provenance`).
 
 Every skill-driven `.md` write (new model, app, specialization, or full-file rewrite) MUST go through a single canonical path so files validate cleanly:
 
-1. **Preferred:** create the model with `nn-mcp_init_knowledge` (create-only; it records an applied `add_model` changeset and infers the frontmatter version from the resolved parent, never hand-written), or propose it with `nn-mcp_propose_changeset` (`add_model`). Then change content through a changeset: `nn-mcp_propose_changeset` for reviewed changes, `nn-mcp_apply_change` for direct operations. There is no other file-write path (a changeset file may also be authored by hand for large batches — see *Authoring a changeset by hand*).
+1. **Preferred:** propose the model with `nn-mcp_propose_changeset` (`add_model`), naming the concept with `concept` when the blueprint stores it as its own instance model, then apply it with `nn-mcp_apply_change`. Then change content through a changeset: `nn-mcp_propose_changeset` for reviewed changes, `nn-mcp_apply_change` for direct operations. There is no other file-write path (a changeset file may also be authored by hand for large batches — see *Authoring a changeset by hand*).
 2. **Encoding:** UTF-8 without BOM, LF line endings, exactly one trailing newline.
 3. **FORBIDDEN:** shell `echo` / `printf` redirection for file writes — they mangle encodings, join lines, and drop trailing newlines.
 4. **Verify:** accented characters MUST round-trip byte-identical; re-validate with `nn-mcp_validate_knowledge` — no encoding or line-joining diagnostics may appear.
@@ -505,7 +505,7 @@ Every content change a user should review goes through a changeset, never a dire
 3. The user reviews the proposal in the console, can add drafts there (edit a field, comment, or **New element**), and exports a changeset file from it.
 4. The user replies **OK** and you call `nn-mcp_apply_change({ changeset })`. After an applied or partially applied changeset the console is regenerated again so it shows the result.
 
-The result of `propose_changeset`, `apply_change`, `regenerate_console` and `init_knowledge` carries `next_steps`. You MUST relay `next_steps.notice` to the user verbatim: it lists the numbered steps above, the console path when the browser could not be opened, and the OK shortcut ("simply reply OK to apply them"). The console is static HTML and cannot call the MCP, so approval always comes back through you.
+The result of `propose_changeset`, `apply_change` and `regenerate_console` carries `next_steps`. You MUST relay `next_steps.notice` to the user verbatim: it lists the numbered steps above, the console path when the browser could not be opened, and the OK shortcut ("simply reply OK to apply them"). The console is static HTML and cannot call the MCP, so approval always comes back through you.
 
 #### Authoring a changeset by hand (bulk or agent-generated)
 
@@ -532,7 +532,7 @@ Every change is audited through an immutable changeset:
 #### New domain and migration
 
 - `nn-mcp_init_domain({ dir, name })` creates an empty, conformant domaiNN in a new directory (canonical folders, `changes/`, `.gitattributes` with `* -text`, a manifest listing no models). It refuses a non-empty directory and is not a changeset.
-- Add models afterwards with an `add_model` change (alone or together with `add_element` changes in the same changeset) via `propose_changeset`, or with `init_knowledge`.
+- Add models afterwards with an `add_model` change (alone or together with `add_element` changes in the same changeset) via `propose_changeset`.
 - Migration recipe: `init_domain` for a NEW domain, import the old domain as a source (`node skills/nn-update/scripts/migrate-domain.js --import-as-source`), derive `add_model` / `add_element` changes whose `evidence` cites it, `propose_changeset`, review in the console, reply OK, `apply_change`.
 
 #### Version bump
