@@ -21,6 +21,7 @@ iNNfo/specs/bluepriNNts/catalog.json
 docs/innfo/blueprints/catalog.json
 **/*.generated.json
 iNNfo/packages/nn-core/src/schema/canonical-registry.ts
+iNNfo/packages/nn-core/src/schema/icon-names.generated.ts
 iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
 iNNfo/specs/bluepriNNts/console/vendor/**
 

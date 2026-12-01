@@ -1,13 +1,13 @@
 # Delta for concept-icon-validation
 
-Scope: a Concept's `icon::` names a glyph the console draws from a fixed map. A name outside that map used to be replaced by a placeholder with no diagnostic, so a bluepriNNt looked fine until someone opened the console.
+Scope: a Concept's `icon::` names a glyph the console draws from a generated catalog. A name outside that catalog is an error, and the console substitutes nothing for it, so an unknown name never renders as a generic glyph.
 
 ## ADDED Requirements
 
-### Requirement: A Concept icon names a glyph the console can render
+### Requirement: A Concept icon names a glyph the generated catalog carries
 
-Every `icon::` of a Concept Definition MUST name an icon the console renders, and a name outside that set MUST be an error rather than a silently substituted placeholder.
-The accepted set is the console map plus the icon names the shipped bluepriNNts already publish, so the rule refuses a new unknown name without invalidating an existing document.
+Every `icon::` of a Concept Definition MUST name an icon in the generated Lucide catalog, and a name outside that catalog MUST be an error rather than a silently substituted placeholder.
+The catalog is generated from `lucide-static` by `scripts/generate-nn-icons.mjs`, and the accepted set is exactly the names the generated console map carries, Lucide alias names included; there is no second list and no legacy allowance.
 
 #### Scenario: an invented icon is refused
 
@@ -15,15 +15,15 @@ The accepted set is the console map plus the icon names the shipped bluepriNNts 
 - WHEN its schema is composed
 - THEN composition reports an `INVALID_ICON` error for that Concept
 
-#### Scenario: a rendered icon is accepted
+#### Scenario: a catalogued icon is accepted
 
 - GIVEN a bluepriNNt declaring `icon:: layers` on a Concept
 - WHEN its schema is composed
 - THEN composition reports no icon diagnostic
 
-#### Scenario: a name the shipped bluepriNNts already publish stays valid
+#### Scenario: a Lucide alias name is accepted
 
-- GIVEN a bluepriNNt declaring an icon the shipped bluepriNNts publish but the console map does not carry
+- GIVEN a bluepriNNt declaring `icon:: book-open` on a Concept
 - WHEN its schema is composed
 - THEN composition reports no icon diagnostic
 
@@ -33,16 +33,16 @@ The accepted set is the console map plus the icon names the shipped bluepriNNts 
 - WHEN the mutation runs
 - THEN it fails with `INVALID_ICON` and no Concept is added
 
-### Requirement: The diagnostic names the icon and the accepted set
+### Requirement: The diagnostic names the icon and points at the catalog
 
-An `INVALID_ICON` diagnostic MUST name the Concept and the offending icon and MUST list the accepted icons, so the author can correct it without leaving the compile.
+An `INVALID_ICON` diagnostic MUST name the Concept and the offending icon and MUST point at the generated catalog, because the catalog is too large to print in a diagnostic.
 The check MUST compare the lowercased name, because the console lowercases before it looks a name up.
 
-#### Scenario: the diagnostic names both sides
+#### Scenario: the diagnostic names the icon and the catalog
 
 - GIVEN a Concept `Work` declaring `icon:: made-up-glyph`
 - WHEN composition reports the diagnostic
-- THEN its path is `Concept Definition.Work.icon`, its code is `INVALID_ICON`, and its message names `made-up-glyph` and the accepted icons
+- THEN its path is `Concept Definition.Work.icon`, its code is `INVALID_ICON`, and its message names `made-up-glyph` and `iNNfo/specs/bluepriNNts/console/nn-icons.js`
 
 #### Scenario: a differently-cased known name passes
 

@@ -1,24 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  CONSOLE_ICONS,
-  LEGACY_ICONS,
-  VALID_ICONS,
-  isKnownIcon,
-  validateIcons,
-} from '../../src/schema/icons.js'
+import { CONSOLE_ICONS, VALID_ICONS, isKnownIcon, validateIcons } from '../../src/schema/icons.js'
 import { resolveBlueprintSchema } from '../../src/schema/index.js'
 import { applyMutation, parseKnowledge } from '../../src/index.js'
 
 /**
- * `icon::` names a glyph the console can draw. Before this check an unknown
- * name was silently replaced by a placeholder, so a bluepriNNt looked fine
- * until someone opened the console.
- *
- * The accepted set is the console's map plus the names the shipped
- * bluepriNNts already publish, so the check refuses a NEW invented name
- * without invalidating a published document.
+ * `icon::` names a glyph the console can draw. The accepted set is the generated
+ * Lucide catalog: `nn-icons.js` carries it and `icon-names.generated.ts` lists the
+ * same names, both written by `scripts/generate-nn-icons.mjs`. There is no second
+ * list and no placeholder, so an unknown name is refused rather than drawn.
  */
 
 const here = import.meta.dirname!
@@ -32,8 +23,22 @@ function consoleIconsFromRenderer(): string[] {
   return [...source.matchAll(/^\s+"([a-z0-9-]+)":/gm)].map((match) => match[1]).sort()
 }
 
+/** Every canonical template spec, including the composition roots at the top level. */
+function templateSpecs(): string[] {
+  const specs: string[] = []
+  for (const entry of readdirSync(TEMPLATES, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      const spec = join(TEMPLATES, entry.name, 'spec_NN.md')
+      if (existsSync(spec)) specs.push(spec)
+    } else if (/_spec_NN\.md$/i.test(entry.name)) {
+      specs.push(join(TEMPLATES, entry.name))
+    }
+  }
+  return specs
+}
+
 describe('the icon registry', () => {
-  it('mirrors the console map: adding an icon there means adding it here', () => {
+  it('mirrors the console map: both halves are rendered from the same catalog', () => {
     expect([...CONSOLE_ICONS].sort()).toEqual(consoleIconsFromRenderer())
   })
 
@@ -41,15 +46,12 @@ describe('the icon registry', () => {
     for (const icon of CONSOLE_ICONS) expect(isKnownIcon(icon), icon).toBe(true)
   })
 
-  it('carries no duplicates and no name in both halves', () => {
+  it('carries no duplicates', () => {
     expect(new Set(CONSOLE_ICONS).size).toBe(CONSOLE_ICONS.length)
-    expect(new Set(LEGACY_ICONS).size).toBe(LEGACY_ICONS.length)
-    const shared = LEGACY_ICONS.filter((icon) => CONSOLE_ICONS.includes(icon))
-    expect(shared).toEqual([])
   })
 
-  it('keeps the accepted set equal to both halves', () => {
-    expect(VALID_ICONS.size).toBe(CONSOLE_ICONS.length + LEGACY_ICONS.length)
+  it('accepts exactly the names the map carries, with no second list', () => {
+    expect(VALID_ICONS.size).toBe(CONSOLE_ICONS.length)
   })
 })
 
@@ -63,16 +65,18 @@ describe('validateIcons', () => {
     expect(diagnostics[0].message).toContain('"made-up-glyph"')
   })
 
-  it('lists the valid icons in the error', () => {
+  it('points at the catalog instead of printing its thousands of names', () => {
     const [diagnostic] = validateIcons([{ name: 'Work', icon: 'made-up-glyph' }])
-    for (const icon of CONSOLE_ICONS) expect(diagnostic.message).toContain(icon)
+    expect(diagnostic.message).toContain('nn-icons.js')
+    expect(diagnostic.message).toContain('node scripts/generate-nn-icons.mjs')
+    expect(diagnostic.message).not.toContain('a-arrow-down')
   })
 
   it('accepts an icon the console renders', () => {
     expect(validateIcons([{ name: 'Work', icon: 'users' }])).toEqual([])
   })
 
-  it('accepts an already-published name so the shipped corpus keeps compiling', () => {
+  it('accepts a Lucide alias the catalog carries', () => {
     expect(validateIcons([{ name: 'Work', icon: 'book-open' }])).toEqual([])
   })
 
@@ -112,17 +116,14 @@ type:: list
 
   it('accepts every icon the shipped bluepriNNts publish', () => {
     const offenders: string[] = []
-    for (const entry of readdirSync(TEMPLATES, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue
-      const spec = join(TEMPLATES, entry.name, 'spec_NN.md')
-      if (!existsSync(spec)) continue
+    for (const spec of templateSpecs()) {
       const { errors } = resolveBlueprintSchema(readFileSync(spec, 'utf-8'), (ref) => {
         const included = join(TEMPLATES, ref.name, 'spec_NN.md')
         return existsSync(included) ? readFileSync(included, 'utf-8') : null
       })
       for (const error of errors) {
         if ((error as { code?: string }).code === 'INVALID_ICON') {
-          offenders.push(`${entry.name}: ${error.message}`)
+          offenders.push(`${spec}: ${error.message}`)
         }
       }
     }

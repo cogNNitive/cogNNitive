@@ -104,6 +104,16 @@ const MUST_COMMIT_ARTIFACTS = [
     reason: 'test-gated: scripts/lib/console-bundle.test.js fails on a stale bundle',
   },
   {
+    glob: 'iNNfo/specs/bluepriNNts/console/nn-icons.js',
+    reason:
+      'generated Lucide catalog (scripts/generate-nn-icons.mjs): the bundle, the console export and tests/schema/icons.test.ts read the committed bytes',
+  },
+  {
+    glob: 'iNNfo/packages/nn-core/src/schema/icon-names.generated.ts',
+    reason:
+      'generated Lucide name list (scripts/generate-nn-icons.mjs): nn-core imports it, so a branch that moves the catalog must carry it',
+  },
+  {
     glob: 'test/fixtures/testlab/domaiNN_console.html',
     reason: 'test-gated: test/console-export.test.mjs fails on a stale fixture',
   },
@@ -237,6 +247,14 @@ const GENERATORS = [
     id: 'console-bundle',
     script: 'scripts/build-console-bundle.mjs',
     outputs: ['iNNfo/specs/bluepriNNts/console/nn-console.bundle.js'],
+  },
+  {
+    id: 'nn-icons',
+    script: 'scripts/generate-nn-icons.mjs',
+    outputs: [
+      'iNNfo/specs/bluepriNNts/console/nn-icons.js',
+      'iNNfo/packages/nn-core/src/schema/icon-names.generated.ts',
+    ],
   },
   {
     id: 'mcp-bundle',

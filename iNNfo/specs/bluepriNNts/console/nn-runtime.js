@@ -4377,7 +4377,7 @@
       views.push({
         id: 'metamodel',
         title: 'Schema',
-        icon: 'metamodel',
+        icon: 'boxes',
         order: 10,
         tone: 'core',
         panelId: 'nn-tab-metamodel',
