@@ -9547,6 +9547,200 @@ var init_extract = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/dist/schema/icons.js
+function normalizeIcon2(name) {
+  return name.trim().toLowerCase();
+}
+function isKnownIcon2(name) {
+  return VALID_ICONS2.has(normalizeIcon2(name));
+}
+function validateIcons2(concepts) {
+  const diagnostics = [];
+  for (const concept of concepts) {
+    if (concept.icon === void 0 || concept.icon.trim() === "")
+      continue;
+    if (isKnownIcon2(concept.icon))
+      continue;
+    diagnostics.push({
+      code: "INVALID_ICON",
+      severity: "error",
+      path: `Concept Definition.${concept.name}.icon`,
+      message: `INVALID_ICON: concept "${concept.name}" - icon "${concept.icon}" is not a known icon; the console renders: ${CONSOLE_ICONS2.join(", ")}; already-published names are also accepted: ${LEGACY_ICONS2.join(", ")}`
+    });
+  }
+  return diagnostics;
+}
+var CONSOLE_ICONS2, LEGACY_ICONS2, VALID_ICONS2;
+var init_icons = __esm({
+  "iNNfo/packages/nn-core/dist/schema/icons.js"() {
+    "use strict";
+    CONSOLE_ICONS2 = [
+      "activity",
+      "arrow-down",
+      "arrow-left",
+      "arrow-right",
+      "arrow-up",
+      "arrow-up-down",
+      "bar-chart-2",
+      "box",
+      "boxes",
+      "calendar",
+      "check",
+      "chevron-down",
+      "chevron-left",
+      "chevron-right",
+      "chevron-up",
+      "clipboard",
+      "clipboard-check",
+      "clock",
+      "copy",
+      "cpu",
+      "database",
+      "decision",
+      "dollar-sign",
+      "download",
+      "edit",
+      "event",
+      "external-link",
+      "eye",
+      "eye-off",
+      "file",
+      "file-text",
+      "filter",
+      "folder",
+      "folder-tree",
+      "gauge",
+      "git-branch",
+      "hash",
+      "info",
+      "layers",
+      "layout-dashboard",
+      "link",
+      "list-ordered",
+      "maximize-2",
+      "minimize-2",
+      "minus",
+      "more-vertical",
+      "package",
+      "pencil",
+      "pie-chart",
+      "play",
+      "plus",
+      "receipt",
+      "refresh",
+      "refresh-cw",
+      "search",
+      "settings",
+      "shield",
+      "skip",
+      "skip-forward",
+      "sparkles",
+      "split",
+      "table",
+      "tag",
+      "task",
+      "terminal",
+      "trash-2",
+      "trending-down",
+      "trending-up",
+      "upload",
+      "users",
+      "workflow",
+      "wrench",
+      "x",
+      "zoom-in",
+      "zoom-out"
+    ];
+    LEGACY_ICONS2 = [
+      "alert-triangle",
+      "award",
+      "banknote",
+      "bar-chart-3",
+      "book-open",
+      "bot",
+      "building-2",
+      "calculator",
+      "check-square",
+      "circle-alert",
+      "circle-help",
+      "clapperboard",
+      "coins",
+      "compass",
+      "contact",
+      "door-open",
+      "ellipsis",
+      "feather",
+      "file-check",
+      "file-cog",
+      "file-input",
+      "file-output",
+      "file-symlink",
+      "film",
+      "flag",
+      "flask-conical",
+      "folder-kanban",
+      "frame",
+      "gavel",
+      "gem",
+      "gift",
+      "git-commit",
+      "git-commit-horizontal",
+      "github",
+      "globe",
+      "goal",
+      "heart",
+      "image",
+      "inbox",
+      "key-round",
+      "landmark",
+      "layout",
+      "layout-list",
+      "lightbulb",
+      "line-chart",
+      "list-checks",
+      "log-in",
+      "map",
+      "megaphone",
+      "message-circle",
+      "message-square",
+      "messages-square",
+      "mic",
+      "microscope",
+      "monitor-play",
+      "mountain",
+      "newspaper",
+      "palette",
+      "paperclip",
+      "play-circle",
+      "plug",
+      "presentation",
+      "radio-tower",
+      "rocket",
+      "route",
+      "ruler",
+      "scale",
+      "scroll-text",
+      "settings-2",
+      "share-2",
+      "shield-alert",
+      "shopping-bag",
+      "sliders",
+      "sliders-horizontal",
+      "store",
+      "swords",
+      "target",
+      "telescope",
+      "user",
+      "user-check",
+      "user-cog",
+      "user-round",
+      "users-round",
+      "zap"
+    ];
+    VALID_ICONS2 = /* @__PURE__ */ new Set([...CONSOLE_ICONS2, ...LEGACY_ICONS2]);
+  }
+});
+
 // iNNfo/packages/nn-core/dist/schema/compose.js
 function canonicalValue2(v, key) {
   if (Array.isArray(v)) {
@@ -9802,7 +9996,7 @@ function resolveBlueprintSchema2(templateContent, resolveInclude, _seen = /* @__
     }
     attachDeclaredBy(local, provenance, declMetaOf(parsed.frontmatter, selfLabel));
     if (_depth === 0 && includes.length === 0) {
-      errors.push(...validateStorage2(local.concepts), ...validateWritePolicy2(local.concepts));
+      errors.push(...validateStorage2(local.concepts), ...validateWritePolicy2(local.concepts), ...validateIcons2(local.concepts));
     }
     return { schema: local, errors };
   }
@@ -9875,7 +10069,7 @@ function resolveBlueprintSchema2(templateContent, resolveInclude, _seen = /* @__
   if (_depth === 0) {
     attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel));
     if (!errors.some((e) => e.path.startsWith("includes.") && /could not be resolved/.test(e.message))) {
-      errors.push(...validateStorage2(base.concepts), ...validateWritePolicy2(base.concepts));
+      errors.push(...validateStorage2(base.concepts), ...validateWritePolicy2(base.concepts), ...validateIcons2(base.concepts));
     }
   }
   return { schema: base, errors };
@@ -9887,6 +10081,7 @@ var init_compose = __esm({
     init_parser2();
     init_extract();
     init_storage();
+    init_icons();
     init_writePolicy();
     SET_LIKE_KEYS = /* @__PURE__ */ new Set(["applies_to", "options", "target_concepts"]);
   }
@@ -10424,6 +10619,7 @@ var init_schema = __esm({
     init_transitions();
     init_writePolicy();
     init_storage();
+    init_icons();
     init_metaschema();
     init_canonical_registry();
     init_nature();
@@ -16125,8 +16321,20 @@ function addConcept(model, args) {
     };
   }
   const fields = { type: args.type ?? "text" };
-  if (args.icon !== void 0)
+  if (args.icon !== void 0) {
+    if (typeof args.icon === "string" && !isKnownIcon2(args.icon)) {
+      return {
+        success: false,
+        errors: [
+          {
+            path: "Concept Definition",
+            message: `INVALID_ICON: icon "${args.icon}" is not a known icon; the console renders: ${CONSOLE_ICONS2.join(", ")}; already-published names are also accepted: ${LEGACY_ICONS2.join(", ")}`
+          }
+        ]
+      };
+    }
     fields["icon"] = args.icon;
+  }
   if (args.color !== void 0)
     fields["color"] = args.color;
   if (args.weight !== void 0)
@@ -17384,6 +17592,7 @@ var init_mutate = __esm({
     init_types();
     init_writePolicy();
     init_schema();
+    init_icons();
     init_slug();
     init_sections();
     init_constants();
@@ -24456,6 +24665,172 @@ function serializeChangeset(doc) {
 var CONCEPT_DEFINITION = "Concept Definition";
 var FIELD_DEFINITION = "Field Definition";
 var MATRIX_DEFINITION = "Matrix Definition";
+
+// iNNfo/packages/nn-core/src/schema/icons.ts
+var CONSOLE_ICONS = [
+  "activity",
+  "arrow-down",
+  "arrow-left",
+  "arrow-right",
+  "arrow-up",
+  "arrow-up-down",
+  "bar-chart-2",
+  "box",
+  "boxes",
+  "calendar",
+  "check",
+  "chevron-down",
+  "chevron-left",
+  "chevron-right",
+  "chevron-up",
+  "clipboard",
+  "clipboard-check",
+  "clock",
+  "copy",
+  "cpu",
+  "database",
+  "decision",
+  "dollar-sign",
+  "download",
+  "edit",
+  "event",
+  "external-link",
+  "eye",
+  "eye-off",
+  "file",
+  "file-text",
+  "filter",
+  "folder",
+  "folder-tree",
+  "gauge",
+  "git-branch",
+  "hash",
+  "info",
+  "layers",
+  "layout-dashboard",
+  "link",
+  "list-ordered",
+  "maximize-2",
+  "minimize-2",
+  "minus",
+  "more-vertical",
+  "package",
+  "pencil",
+  "pie-chart",
+  "play",
+  "plus",
+  "receipt",
+  "refresh",
+  "refresh-cw",
+  "search",
+  "settings",
+  "shield",
+  "skip",
+  "skip-forward",
+  "sparkles",
+  "split",
+  "table",
+  "tag",
+  "task",
+  "terminal",
+  "trash-2",
+  "trending-down",
+  "trending-up",
+  "upload",
+  "users",
+  "workflow",
+  "wrench",
+  "x",
+  "zoom-in",
+  "zoom-out"
+];
+var LEGACY_ICONS = [
+  "alert-triangle",
+  "award",
+  "banknote",
+  "bar-chart-3",
+  "book-open",
+  "bot",
+  "building-2",
+  "calculator",
+  "check-square",
+  "circle-alert",
+  "circle-help",
+  "clapperboard",
+  "coins",
+  "compass",
+  "contact",
+  "door-open",
+  "ellipsis",
+  "feather",
+  "file-check",
+  "file-cog",
+  "file-input",
+  "file-output",
+  "file-symlink",
+  "film",
+  "flag",
+  "flask-conical",
+  "folder-kanban",
+  "frame",
+  "gavel",
+  "gem",
+  "gift",
+  "git-commit",
+  "git-commit-horizontal",
+  "github",
+  "globe",
+  "goal",
+  "heart",
+  "image",
+  "inbox",
+  "key-round",
+  "landmark",
+  "layout",
+  "layout-list",
+  "lightbulb",
+  "line-chart",
+  "list-checks",
+  "log-in",
+  "map",
+  "megaphone",
+  "message-circle",
+  "message-square",
+  "messages-square",
+  "mic",
+  "microscope",
+  "monitor-play",
+  "mountain",
+  "newspaper",
+  "palette",
+  "paperclip",
+  "play-circle",
+  "plug",
+  "presentation",
+  "radio-tower",
+  "rocket",
+  "route",
+  "ruler",
+  "scale",
+  "scroll-text",
+  "settings-2",
+  "share-2",
+  "shield-alert",
+  "shopping-bag",
+  "sliders",
+  "sliders-horizontal",
+  "store",
+  "swords",
+  "target",
+  "telescope",
+  "user",
+  "user-check",
+  "user-cog",
+  "user-round",
+  "users-round",
+  "zap"
+];
+var VALID_ICONS = /* @__PURE__ */ new Set([...CONSOLE_ICONS, ...LEGACY_ICONS]);
 
 // iNNfo/packages/nn-core/src/schema/metaschema.ts
 var REQUIRED_BY_PRIMITIVE = {
