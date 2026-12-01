@@ -129,4 +129,4 @@ Adding a package under `iNNfo/specs/bluepriNNts/<name>/` is four obligations. Ea
 
 The last row is the one that ages worst: a hardcoded count makes every new package edit a test. It is the only obligation here that a generator could remove.
 
-A package also declares its procedures in its own frontmatter (`procedures: [{ id, name, path }]`) so they are discoverable before installation, and an embedded skill under `skills/<name>/` must be self-contained: it cannot reference a script that lives in this repository, because a consumer installs the package without a checkout. Vendor what the skill runs, and generate it (see `scripts/build-package-primitives.mjs`) rather than copying it by hand.
+A package also declares its procedures in its own frontmatter (`procedures: [{ id, name, path }]`) so they are discoverable before installation, and an embedded skill under `skills/<name>/` must be self-contained: it cannot reference a script that lives in this repository, because a consumer installs the package without a checkout. Vendor what the skill runs, and generate it (see `scripts/build-core-mirrors.mjs`) rather than copying it by hand.

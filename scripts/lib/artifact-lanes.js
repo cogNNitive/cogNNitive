@@ -152,11 +152,6 @@ const MUST_COMMIT_ARTIFACTS = [
     reason:
       'docs pages rendered by generate-docsify-suite; the source is the docs model, not the page',
   },
-  {
-    glob: 'iNNfo/specs/bluepriNNts/distribution/skills/nn-blueprint-package/scripts/build-package.cjs',
-    reason:
-      'package builder vendored into the embedded skill (build-package-primitives); the skill ships what it runs',
-  },
 ]
 
 /**
@@ -330,13 +325,6 @@ const GENERATORS = [
     id: 'manifest',
     script: 'scripts/manifest/generate-manifest.js',
     outputs: ['docs/use/manifest-next.md'],
-  },
-  {
-    id: 'package-primitives',
-    script: 'scripts/build-package-primitives.mjs',
-    outputs: [
-      'iNNfo/specs/bluepriNNts/distribution/skills/nn-blueprint-package/scripts/build-package.cjs',
-    ],
   },
   {
     id: 'package-verifier-mirror',
