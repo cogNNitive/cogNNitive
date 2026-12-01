@@ -223,7 +223,8 @@ export function normalizeVersion(versionStr: string): string {
   return v.trim()
 }
 
-function isVersionDirName(name: string): boolean {
+/** True when `name` is a version directory (`V_0-35-0`, `<x.y.z>`, ...). */
+export function isVersionDirName(name: string): boolean {
   if (PACKAGE_NON_VERSION_DIRS.has(name.toLowerCase())) return false
   // A version directory is `<something>_V_x-y-z`, `V_x-y-z`, or a bare
   // `<x.y.z>` / `<x_y_z>` / `<x-y-z>`.
@@ -458,7 +459,16 @@ export async function resolveBlueprintPackage(
   rootDir: string,
   reqName: string,
   reqVersion?: string,
-  options?: { globalDir?: string; skillsDir?: string },
+  options?: {
+    globalDir?: string
+    skillsDir?: string
+    /**
+     * `false` skips Tiers 1–2 (the domain's own copy) and resolves only what the
+     * skills-manager installed. Hydration uses it so the stale workspace copy cannot
+     * be read back and reported as the installed package.
+     */
+    workspace?: boolean
+  },
 ): Promise<ResolvedBlueprintPackage | null> {
   const { readdir, readFile } = await import('node:fs/promises')
   const { join } = await import('node:path')
@@ -472,89 +482,94 @@ export async function resolveBlueprintPackage(
   const base = parsed.base
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version
 
-  // Tier 1: Workspace Unversioned Package Directory (./specs/bluepriNNts/<name>/)
-  const wsPackageBaseDir = await packageDirOf(rootDir, base)
-  const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base)
-  if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
-    const content = await readFile(unversionedSpecFile, 'utf-8').catch(() => '')
-    const fmVersion = versionFromFrontmatter(content)
-    const bpVersion = blueprintVersionFromFrontmatter(content)
-    // A flat install holds exactly one version: the installed one. A versioned pin
-    // (`coNNtent_V_0-32-6`) is historical and resolves by bare name, so the version
-    // reported is the package's own, never the pin's.
-    return {
-      name: base,
-      version: bpVersion || fmVersion || targetVersion || 'V_0-1-0',
-      packagePath: wsPackageBaseDir,
-      specFilePath: unversionedSpecFile,
-      isPackageDir: true,
-      tier: 'workspace-package',
-    }
-  }
-
-  // Tier 1b: Workspace Package Directory (./specs/bluepriNNts/<name>/<version>/)
-  try {
-    const entries = await readdir(wsPackageBaseDir, { withFileTypes: true })
-    const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name))
-    let matchDir: string | null = null
-    let matchVer: string | undefined
-
-    if (targetVersion) {
-      for (const d of verDirs) {
-        if (normalizeVersion(d.name) === targetVersion) {
-          matchDir = join(wsPackageBaseDir, d.name)
-          matchVer = targetVersion
-          break
-        }
-      }
-    } else if (verDirs.length > 0) {
-      let bestVer = ''
-      for (const d of verDirs) {
-        const v = normalizeVersion(d.name)
-        if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
-          bestVer = v
-          matchDir = join(wsPackageBaseDir, d.name)
-          matchVer = v
-        }
-      }
-    }
-
-    if (matchDir) {
-      const specFile = await findSpecInPackageDir(matchDir, base)
-      if (specFile) {
-        return {
-          name: base,
-          version: matchVer || 'V_0-1-0',
-          packagePath: matchDir,
-          specFilePath: specFile,
-          isPackageDir: true,
-          tier: 'workspace-package',
-        }
-      }
-    }
-  } catch (err) {
-    /* v8 ignore start */
-    // swallow deliberately: a tier directory may legitimately not exist.
-    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.warn(`[resolver] Failed to scan package tier dir: ${err}`)
-    }
-    /* v8 ignore stop */
-  }
-
-  // Tier 2: Workspace Flat Fallback (./specs/)
-  const flatSearchDirs = [join(rootDir, 'specs')]
-  for (const dir of flatSearchDirs) {
-    const matchFile = await findLocalSpec(dir, reqName)
-    if (matchFile) {
-      const content = await readFile(matchFile, 'utf-8').catch(() => '')
-      const v = targetVersion || versionFromFrontmatter(content) || '0.1.0'
+  // Tiers 1–2 read the DOMAIN's own copy. A hydrating caller that must source the
+  // installed package passes `workspace: false`, so the stale workspace copy cannot
+  // be resolved back and reported as the installed one.
+  if (options?.workspace !== false) {
+    // Tier 1: Workspace Unversioned Package Directory (./specs/bluepriNNts/<name>/)
+    const wsPackageBaseDir = await packageDirOf(rootDir, base)
+    const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base)
+    if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
+      const content = await readFile(unversionedSpecFile, 'utf-8').catch(() => '')
+      const fmVersion = versionFromFrontmatter(content)
+      const bpVersion = blueprintVersionFromFrontmatter(content)
+      // A flat install holds exactly one version: the installed one. A versioned pin
+      // (`coNNtent_V_0-32-6`) is historical and resolves by bare name, so the version
+      // reported is the package's own, never the pin's.
       return {
         name: base,
-        version: v,
-        packagePath: matchFile,
-        specFilePath: matchFile,
-        isPackageDir: false,
-        tier: 'workspace-flat',
+        version: bpVersion || fmVersion || targetVersion || 'V_0-1-0',
+        packagePath: wsPackageBaseDir,
+        specFilePath: unversionedSpecFile,
+        isPackageDir: true,
+        tier: 'workspace-package',
+      }
+    }
+
+    // Tier 1b: Workspace Package Directory (./specs/bluepriNNts/<name>/<version>/)
+    try {
+      const entries = await readdir(wsPackageBaseDir, { withFileTypes: true })
+      const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name))
+      let matchDir: string | null = null
+      let matchVer: string | undefined
+
+      if (targetVersion) {
+        for (const d of verDirs) {
+          if (normalizeVersion(d.name) === targetVersion) {
+            matchDir = join(wsPackageBaseDir, d.name)
+            matchVer = targetVersion
+            break
+          }
+        }
+      } else if (verDirs.length > 0) {
+        let bestVer = ''
+        for (const d of verDirs) {
+          const v = normalizeVersion(d.name)
+          if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
+            bestVer = v
+            matchDir = join(wsPackageBaseDir, d.name)
+            matchVer = v
+          }
+        }
+      }
+
+      if (matchDir) {
+        const specFile = await findSpecInPackageDir(matchDir, base)
+        if (specFile) {
+          return {
+            name: base,
+            version: matchVer || 'V_0-1-0',
+            packagePath: matchDir,
+            specFilePath: specFile,
+            isPackageDir: true,
+            tier: 'workspace-package',
+          }
+        }
+      }
+    } catch (err) {
+      /* v8 ignore start */
+      // swallow deliberately: a tier directory may legitimately not exist.
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        console.warn(`[resolver] Failed to scan package tier dir: ${err}`)
+      }
+      /* v8 ignore stop */
+    }
+
+    // Tier 2: Workspace Flat Fallback (./specs/)
+    const flatSearchDirs = [join(rootDir, 'specs')]
+    for (const dir of flatSearchDirs) {
+      const matchFile = await findLocalSpec(dir, reqName)
+      if (matchFile) {
+        const content = await readFile(matchFile, 'utf-8').catch(() => '')
+        const v = targetVersion || versionFromFrontmatter(content) || '0.1.0'
+        return {
+          name: base,
+          version: v,
+          packagePath: matchFile,
+          specFilePath: matchFile,
+          isPackageDir: false,
+          tier: 'workspace-flat',
+        }
       }
     }
   }
