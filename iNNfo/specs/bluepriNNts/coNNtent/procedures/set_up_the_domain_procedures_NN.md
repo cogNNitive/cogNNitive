@@ -39,10 +39,15 @@ slug:: adopt-the-blueprint-defaults
 next:: @choose-the-domainn-defaults
 step_type:: task
 executor:: agent
-produces:: `video-defaults_coNNtent_NN.md` at the domaiNN root, copied unchanged from the package `defaults/video-defaults_coNNtent_NN.md` when neither it nor a legacy `video-defaults_NN.md` is present
+produces:: the package `defaults/video-defaults_coNNtent_NN.md` read as the baseline; no domain file is written in this step
 scope:: internal
-Leave an existing file untouched. Its values become the defaults the next step offers. The
-copy carries no `language` and no `budget`, so both are asked for.
+Read the package document as the baseline. Do not create a domain Video Defaults here: the
+package document is the `blueprint` level of the cascade and already applies, so a fresh
+domain needs no copy. Never copy a model document into the domaiNN either: a file written
+outside a changeset is `MODEL_WITHOUT_RECORD` and its elements carry no lineage. A domain MAY
+still hold its own `video-defaults_coNNtent_NN.md` (or a legacy `video-defaults_NN.md`); leave
+an existing one untouched and offer its values as the defaults. The baseline carries no
+`language` and no `budget`, so both are asked for.
 
 ### NN Work: Choose the domaiNN defaults
 slug:: choose-the-domainn-defaults
@@ -52,8 +57,11 @@ executor:: human
 decision:: the `language`, `budget`, `daily_budget`, `review_gates`, models and `output_formats` of the domaiNN, answered one at a time
 scope:: internal
 For each item, the default the current domaiNN state implies is offered, one item at a time.
-The answer is awaited before the next question. An existing `video-defaults_coNNtent_NN.md` (or a legacy `video-defaults_NN.md`) that sets
-`language: es` makes `es` the offered default.
+The answer is awaited before the next question. An existing `video-defaults_coNNtent_NN.md` (or
+a legacy `video-defaults_NN.md`) that sets `language: es` makes `es` the offered default. The
+answers reach the domaiNN through a recorded change: the field on the document that owns it
+(a created Series or Video), or the console's `Domain > Config` edit when a domain override is
+created. No answer is written by copying or editing a file outside a changeset.
 
 ### NN Work: Check the provider credentials
 slug:: check-the-provider-credentials
@@ -141,10 +149,11 @@ executor:: agent
 produces:: a sealed `proposed` changeset written with `writeProposedChangeset`, plus its dry-apply result
 scope:: internal
 Summarise every decision before proposing. The changeset carries `add_model` for
-`domaiNN_NN.md` when the folder has none. It also carries the `update_field` changes on the
-adopted Video Defaults and one `add_element` per catalog Voice. One `produce_artifact` record
-holds the sha256 of every file the wizard created. Dry-apply it against the workspace. It must
-pass before a person is asked to approve. It is never applied inside this step.
+`domaiNN_NN.md` when the folder has none, and one `add_element` per catalog Voice. It carries
+no Video Defaults change: the package baseline already applies, and a domain override is
+created later by a recorded change (see Choose the domaiNN defaults). One `produce_artifact`
+record holds the sha256 of every file the wizard created. Dry-apply it against the workspace.
+It must pass before a person is asked to approve. It is never applied inside this step.
 
 ### NN Work: Approve the setup proposal
 slug:: approve-the-setup-proposal

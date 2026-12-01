@@ -3,8 +3,11 @@
  *
  * Guard for the shipped Video Defaults document (defects #1 and #2 of the
  * coNNtent blueprint package audit):
- *   - its `blueprint_version` and `parent_spec.name` follow the package version
- *     in `blueprint.json`, so the pin cannot drift for a whole release again;
+ *   - its `blueprint_version` follows the package version in `blueprint.json`,
+ *     so the pin cannot drift for a whole release again;
+ *   - its `parent_spec.name` is the unversioned family `coNNtent`, like every
+ *     other model of the package. A versioned name makes the console resolve
+ *     two view trees for one blueprint and fail with VIEWS_INVALID;
  *   - it satisfies the two repository rules a level-3 model must meet: no
  *     `# NN index` section and the `_<blueprint>` file-name invariant.
  *
@@ -36,7 +39,30 @@ test('the package ships the conforming defaults name and no stale copy', () => {
 test('the shipped defaults pin follows the package version', () => {
   const text = fs.readFileSync(DEFAULTS, 'utf8');
   assert.match(text, new RegExp(`^blueprint_version: "${MANIFEST.version}"$`, 'm'));
-  assert.match(text, new RegExp(`^  name: "coNNtent_${MANIFEST.version}"$`, 'm'));
+});
+
+test('every shipped model names the unversioned coNNtent family', () => {
+  // A versioned `parent_spec.name` splits the console's view discovery into two
+  // trees (VIEWS_INVALID), so the family is the only name any model may carry.
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules') continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('_NN.md')) {
+        const text = fs.readFileSync(full, 'utf8');
+        const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+        const name = match && /^  name: "?([^"\r\n]+)"?$/m.exec(match[1]);
+        if (!name) continue;
+        if (/^coNNtent_V_/.test(name[1].trim())) {
+          offenders.push(path.relative(PACKAGE, full));
+        }
+      }
+    }
+  };
+  walk(PACKAGE);
+  assert.deepEqual(offenders, [], 'no shipped model may name a versioned coNNtent parent_spec');
 });
 
 test('the package manifest and the blueprint spec agree on the version', () => {
