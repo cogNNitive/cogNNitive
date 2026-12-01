@@ -19,20 +19,24 @@ Eight steps, in order. Everything else in this file is detail for the step that 
    Before the first write, compare Git's absolute worktree path and branch with the
    harness thread's workspace (§1). Hydrate a fresh one with
    `node scripts/nn-session.mjs hydrate` (§1).
-2. **Classify the lane (§2).** Heavy — public contract, stored-data migration, security, a
+2. **Check the brief against `main` before writing a line.** `git log origin/main --oneline -20`
+   and `git grep` the symbol or message the brief changes. Work assigned from a stale tracker
+   row may already be merged; if it is, report the commit that landed it and close — never open
+   a tracker-only PR to record the discovery.
+3. **Classify the lane (§2).** Heavy — public contract, stored-data migration, security, a
    major bump — adds one delta spec. Everything else is light and adds nothing.
-3. **Ask who else is on these files** (§1a): `node scripts/nn-session.mjs status`, then
+4. **Ask who else is on these files** (§1a): `node scripts/nn-session.mjs status`, then
    `node scripts/pr-overlap.mjs`. A `BLOCKING` line means wait or join that branch.
-4. **Write, test-first where a runnable test exists.** Observe the test fail, then pass.
-5. **Verify locally, once each:** the focused test, then the suite. On Windows, CI's
+5. **Write, test-first where a runnable test exists.** Observe the test fail, then pass.
+6. **Verify locally, once each:** the focused test, then the suite. On Windows, CI's
    `Typecheck Scripts` step is `node node_modules/typescript/bin/tsc --noEmit -p
    tsconfig.scripts.json`; `npm run typecheck` alone does not cover `scripts/`.
-6. **Commit in reviewable units** with a conventional subject and no AI attribution. The
+7. **Commit in reviewable units** with a conventional subject and no AI attribution. The
    pre-commit hook regenerates the staged artifacts.
-7. **Run `pr-overlap` once, after the commit**, then push and open the PR to `main` without
+8. **Run `pr-overlap` once, after the commit**, then push and open the PR to `main` without
    asking. Before the commit it diffs `origin/main...HEAD` and uncommitted work reads as
    empty.
-8. **Merge it.** A finished light PR has a standing authorization: mark it ready and arm
+9. **Merge it.** A finished light PR has a standing authorization: mark it ready and arm
    `gh pr merge <n> --auto --merge`, then `gh pr checks <n> --watch`. Heavy lane, UI
    screenshots awaiting approval, chained PRs, and a PR whose local typecheck could not run
    stay the maintainer's call (§4).
@@ -391,7 +395,7 @@ old contract is **closed once**, never pushed an empty commit or merged.
 1. Push the session branch and open a PR to `main` without asking. That is the normal
    end of a unit. After the commit, run `node scripts/pr-overlap.mjs` once: a `BLOCKING`
    line means this PR should wait or join the other branch.
-2. **A finished light-lane PR merges itself** (see the light-lane path, step 8): mark it
+2. **A finished light-lane PR merges itself** (see the light-lane path, step 9): mark it
    ready, arm `gh pr merge <n> --auto --merge`, and wait with
    `gh pr checks <n> --watch`. Heavy lane, UI screenshots awaiting approval, chained PRs,
    and a PR whose local typecheck could not run stay the maintainer's call. If the ruleset
