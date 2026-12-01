@@ -160,16 +160,16 @@ describe('corpus scan: every shipped sample and fixture model uses addresses (S7
     expect(offenders).toEqual([])
   })
 
-  it('the video golden fixture uses the distributed layout and the S7a stems', () => {
-    const videoCorpus = files.filter((file) => file.includes(`${sep}video-golden${sep}`))
-    expect(videoCorpus.length).toBeGreaterThan(3)
-    const retired = videoCorpus.filter((file) => {
+  it('the scope golden fixture uses the distributed layout and the S7a stems', () => {
+    const bookCorpus = files.filter((file) => file.includes(`${sep}scope-golden${sep}`))
+    expect(bookCorpus.length).toBeGreaterThan(3)
+    const retired = bookCorpus.filter((file) => {
       const name = file.split(sep).pop() ?? ''
       if (/_scope_NN\.md$/.test(name)) return true
-      // `<slug>_coNNtent_<series>_NN.md` carried the series name in the instance stem.
+      // `<slug>_TestLab_<shelf>_NN.md` would carry the shelf name in the instance stem.
       return (
-        /_coNNtent_[a-z0-9][a-z0-9-]*_NN\.md$/.test(name) &&
-        !/^[a-z0-9-]+_coNNtent_NN\.md$/.test(name)
+        /_TestLab_[a-z0-9][a-z0-9-]*_NN\.md$/.test(name) &&
+        !/^[a-z0-9-]+_TestLab_NN\.md$/.test(name)
       )
     })
     expect(retired.map((f) => relative(REPO_ROOT, f))).toEqual([])

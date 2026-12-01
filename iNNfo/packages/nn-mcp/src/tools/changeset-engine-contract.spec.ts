@@ -19,7 +19,7 @@ import { rmWithRetry } from '../../test/helpers/fs-retry'
  * the engine that reads it sees real values, one element per slug, stable
  * ids, a scope anchor where the concept is a container, and no silent loss.
  *
- * Each test below is one defect reproduced against the coNNtent shape.
+ * Each test below is one defect reproduced against the TestLab shape.
  */
 
 const root = join(import.meta.dirname!, '..', '..', 'temp-test-engine-contract')
@@ -28,8 +28,8 @@ const specsDir = join(root, 'specs')
 const blueprintsDir = join(specsDir, 'bluepriNNts')
 const knowledgeDir = join(root, 'kNNowledge')
 
-const BP_NAME = 'coNNtent_V_0-1-0'
-const BP_REL = 'specs/bluepriNNts/coNNtent_V_0-1-0_NN.md'
+const BP_NAME = 'TestLab_V_0-1-0'
+const BP_REL = 'specs/bluepriNNts/TestLab_V_0-1-0_NN.md'
 
 const LEVEL0 = ['---', 'spec_version: "V_0-1-0"', 'level: 0', 'title: "defiNNe"', '---', ''].join(
   '\n',
@@ -47,12 +47,12 @@ const LEVEL1 = [
   '',
 ].join('\n')
 
-/** Series is the container of Video; both are distributed. The rest are compact. */
+/** Shelf is the container of Book; both are distributed. The rest are compact. */
 const BLUEPRINT = [
   '---',
   'spec_version: "V_0-1-0"',
   'level: 2',
-  'title: "coNNtent"',
+  'title: "TestLab"',
   'parent_spec:',
   '  name: "iNNfo_V_0-7-0"',
   '  url: "specs/iNNfo_V_0-7-0_NN.md"',
@@ -60,18 +60,18 @@ const BLUEPRINT = [
   '',
   '# NN Concept Definition',
   '',
-  '## NN Concept Definition: Series',
+  '## NN Concept Definition: Shelf',
   'type:: list',
   'storage:: distributed',
-  'placement:: series/{slug}/',
+  'placement:: shelves/{slug}/',
   '',
-  '## NN Concept Definition: Video',
+  '## NN Concept Definition: Book',
   'type:: list',
-  'container:: Series',
+  'container:: Shelf',
   'storage:: distributed',
-  'placement:: {container}/episodes/{slug}/',
+  'placement:: {container}/volumes/{slug}/',
   '',
-  '## NN Concept Definition: Scene',
+  '## NN Concept Definition: Chapter',
   'type:: list',
   '',
   '## NN Concept Definition: Chrome',
@@ -80,28 +80,28 @@ const BLUEPRINT = [
   '# NN Field Definition',
   '',
   '## NN Field Definition: title',
-  'concept:: [Video, Series]',
+  'concept:: [Book, Shelf]',
   'type:: string',
   '',
   '## NN Field Definition: description',
-  'concept:: Video',
+  'concept:: Book',
   'type:: markdown_inline',
   '',
   '## NN Field Definition: presets',
-  'concept:: [Video, Series]',
+  'concept:: [Book, Shelf]',
   'type:: select',
   'multiple:: true',
   '',
   '## NN Field Definition: script',
-  'concept:: Video',
+  'concept:: Book',
   'type:: file',
   '',
   '## NN Field Definition: language',
-  'concept:: [Video, Series]',
+  'concept:: [Book, Shelf]',
   'type:: string',
   '',
   '## NN Field Definition: caption',
-  'concept:: [Scene, Chrome]',
+  'concept:: [Chapter, Chrome]',
   'type:: string',
   '',
 ].join('\n')
@@ -130,21 +130,21 @@ async function applyChanges(items: ChangeItem[]) {
   return applyChange(root, `changes/${name}`)
 }
 
-const ADD_SERIES = (target: string, name: string): ChangeItem =>
+const ADD_SHELF = (target: string, name: string): ChangeItem =>
   change('c-01', {
     op: 'add_model',
     target,
-    concept: 'Series',
+    concept: 'Shelf',
     blueprint_name: BP_NAME,
     blueprint_url: BP_REL,
     name,
   })
 
-const ADD_VIDEO = (target: string, name: string): ChangeItem =>
+const ADD_BOOK = (target: string, name: string): ChangeItem =>
   change('c-01', {
     op: 'add_model',
     target,
-    concept: 'Video',
+    concept: 'Book',
     blueprint_name: BP_NAME,
     blueprint_url: BP_REL,
     name,
@@ -158,7 +158,7 @@ beforeEach(async () => {
   for (const dir of [changesDir, blueprintsDir, knowledgeDir]) await mkdir(dir, { recursive: true })
   await writeFile(join(specsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0, 'utf-8')
   await writeFile(join(specsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1, 'utf-8')
-  await writeFile(join(blueprintsDir, 'coNNtent_V_0-1-0_NN.md'), BLUEPRINT, 'utf-8')
+  await writeFile(join(blueprintsDir, 'TestLab_V_0-1-0_NN.md'), BLUEPRINT, 'utf-8')
   // The scope chain climbs to the domaiNN root marker; the engine's own root is explicit.
   await writeFile(
     join(root, 'domaiNN_NN.md'),
@@ -175,13 +175,13 @@ afterEach(async () => {
 
 describe('a model created by add_model is immediately usable (changeset engine contract)', () => {
   it('writes no type placeholder as a field value', async () => {
-    const series = await applyChanges([ADD_SERIES('ciencia-60', 'Ciencia en 60')])
-    expect(series.success, JSON.stringify(series.errors)).toBe(true)
-    const created = await applyChanges([ADD_VIDEO('ciencia-60/e01', 'Episode 1')])
+    const shelf = await applyChanges([ADD_SHELF('ciencia-60', 'Ciencia en 60')])
+    expect(shelf.success, JSON.stringify(shelf.errors)).toBe(true)
+    const created = await applyChanges([ADD_BOOK('ciencia-60/e01', 'Volume 1')])
     expect(created.success, JSON.stringify(created.errors)).toBe(true)
 
     const text = await readFile(
-      join(root, 'series/ciencia-60/episodes/e01/e01_coNNtent_NN.md'),
+      join(root, 'shelves/ciencia-60/volumes/e01/e01_TestLab_NN.md'),
       'utf-8',
     )
     // The engine reads a field value as a fact: a literal `<select>` becomes a preset
@@ -199,11 +199,11 @@ describe('a model created by add_model is immediately usable (changeset engine c
 
   it('add_element of the root slug merges into the seeded element instead of a -1 duplicate', async () => {
     const res = await applyChanges([
-      ADD_SERIES('ciencia-60', 'Ciencia en 60'),
+      ADD_SHELF('ciencia-60', 'Ciencia en 60'),
       change('c-02', {
         op: 'add_element',
         target: 'ciencia-60',
-        concept: 'Series',
+        concept: 'Shelf',
         name: 'Ciencia en 60 segundos',
         slug: 'ciencia-60',
         to: '{"title":"Ciencia en 60 segundos","language":"es"}',
@@ -212,20 +212,20 @@ describe('a model created by add_model is immediately usable (changeset engine c
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
     expect(res.status).toBe('applied')
 
-    const text = await readFile(join(root, 'series/ciencia-60/ciencia-60_coNNtent_NN.md'), 'utf-8')
+    const text = await readFile(join(root, 'shelves/ciencia-60/ciencia-60_TestLab_NN.md'), 'utf-8')
     const model = parseKnowledge(text)
-    const series = model.elements.get('Series') ?? []
-    expect(series).toHaveLength(1)
-    expect(series[0]!.slug).toBe('ciencia-60')
+    const shelf = model.elements.get('Shelf') ?? []
+    expect(shelf).toHaveLength(1)
+    expect(shelf[0]!.slug).toBe('ciencia-60')
     // The first element is the one a reader takes: it must carry the real values.
-    expect(series[0]!.fields.title).toBe('Ciencia en 60 segundos')
-    expect(series[0]!.fields.language).toBe('es')
+    expect(shelf[0]!.fields.title).toBe('Ciencia en 60 segundos')
+    expect(shelf[0]!.fields.language).toBe('es')
     expect(text).not.toContain('ciencia-60-1')
   })
 
   it('reports every dropped operation in errors instead of a bare partially_applied', async () => {
     const res = await applyChanges([
-      ADD_SERIES('ciencia-60', 'Ciencia en 60'),
+      ADD_SHELF('ciencia-60', 'Ciencia en 60'),
       // A precondition that cannot hold: this change is dropped, which must be reported.
       change('c-02', {
         op: 'update_field',
@@ -247,17 +247,17 @@ describe('a model created by add_model is immediately usable (changeset engine c
   })
 
   it('a second add_element of a distributed concept merges into its root (no registry)', async () => {
-    const series = await applyChanges([ADD_SERIES('ciencia-60', 'Ciencia en 60')])
-    expect(series.success, JSON.stringify(series.errors)).toBe(true)
-    const res = await applyChanges([ADD_VIDEO('ciencia-60/e01', 'Episode 1')])
+    const shelf = await applyChanges([ADD_SHELF('ciencia-60', 'Ciencia en 60')])
+    expect(shelf.success, JSON.stringify(shelf.errors)).toBe(true)
+    const res = await applyChanges([ADD_BOOK('ciencia-60/e01', 'Volume 1')])
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
 
     const second = await applyChanges([
       change('c-01', {
         op: 'add_element',
         target: 'ciencia-60/e01',
-        concept: 'Video',
-        name: 'Episode 1',
+        concept: 'Book',
+        name: 'Volume 1',
         slug: 'e01',
         to: '{"language":"es"}',
       }),
@@ -265,10 +265,10 @@ describe('a model created by add_model is immediately usable (changeset engine c
     expect(second.success, JSON.stringify(second.errors)).toBe(true)
 
     const text = await readFile(
-      join(root, 'series/ciencia-60/episodes/e01/e01_coNNtent_NN.md'),
+      join(root, 'shelves/ciencia-60/volumes/e01/e01_TestLab_NN.md'),
       'utf-8',
     )
-    expect(parseKnowledge(text).elements.get('Video')).toHaveLength(1)
+    expect(parseKnowledge(text).elements.get('Book')).toHaveLength(1)
     expect(text).toContain('language:: es')
 
     const { index } = await buildNodeDomainIndex(root)
@@ -276,17 +276,17 @@ describe('a model created by add_model is immediately usable (changeset engine c
   })
 
   it('keeps the model id stable when a child instance is created under it', async () => {
-    const first = await applyChanges([ADD_SERIES('ciencia-60', 'Ciencia en 60')])
+    const first = await applyChanges([ADD_SHELF('ciencia-60', 'Ciencia en 60')])
     expect(first.success, JSON.stringify(first.errors)).toBe(true)
     const before = (await listKnowledge(root)).find((m) =>
-      m.path.endsWith('ciencia-60_coNNtent_NN.md'),
+      m.path.endsWith('ciencia-60_TestLab_NN.md'),
     )
     expect(before?.id).toBe('ciencia-60')
 
-    const child = await applyChanges([ADD_VIDEO('ciencia-60/e01', 'Episode 1')])
+    const child = await applyChanges([ADD_BOOK('ciencia-60/e01', 'Volume 1')])
     expect(child.success, JSON.stringify(child.errors)).toBe(true)
     const after = (await listKnowledge(root)).find((m) =>
-      m.path.endsWith('ciencia-60_coNNtent_NN.md'),
+      m.path.endsWith('ciencia-60_TestLab_NN.md'),
     )
     expect(after?.id).toBe(before?.id)
 
@@ -305,28 +305,28 @@ describe('a model created by add_model is immediately usable (changeset engine c
   })
 
   it('writes the scope marker when add_model creates a container concept', async () => {
-    const series = await applyChanges([ADD_SERIES('ciencia-60', 'Ciencia en 60')])
-    expect(series.success, JSON.stringify(series.errors)).toBe(true)
-    const seriesText = await readFile(
-      join(root, 'series/ciencia-60/ciencia-60_coNNtent_NN.md'),
+    const shelf = await applyChanges([ADD_SHELF('ciencia-60', 'Ciencia en 60')])
+    expect(shelf.success, JSON.stringify(shelf.errors)).toBe(true)
+    const shelfText = await readFile(
+      join(root, 'shelves/ciencia-60/ciencia-60_TestLab_NN.md'),
       'utf-8',
     )
-    const seriesModel = parseKnowledge(seriesText)
-    expect(seriesModel.frontmatter.scope).toBe(true)
+    const shelfModel = parseKnowledge(shelfText)
+    expect(shelfModel.frontmatter.scope).toBe(true)
 
-    // The folder is now a scope: the engine that reads the episode resolves it.
-    const chain = findScopeChain(join(root, 'series/ciencia-60/episodes/e01'))
+    // The folder is now a scope: the engine that reads the volume resolves it.
+    const chain = findScopeChain(join(root, 'shelves/ciencia-60/volumes/e01'))
     expect(chain.ok).toBe(true)
     if (chain.ok) {
-      expect(chain.chain.links.map((l) => l.dir)).toContain('series/ciencia-60')
+      expect(chain.chain.links.map((l) => l.dir)).toContain('shelves/ciencia-60')
     }
 
     // A non-container instance is not an anchor: the marker is not sprayed everywhere.
-    const video = await applyChanges([ADD_VIDEO('ciencia-60/e01', 'Episode 1')])
-    expect(video.success, JSON.stringify(video.errors)).toBe(true)
-    const videoModel = parseKnowledge(
-      await readFile(join(root, 'series/ciencia-60/episodes/e01/e01_coNNtent_NN.md'), 'utf-8'),
+    const book = await applyChanges([ADD_BOOK('ciencia-60/e01', 'Volume 1')])
+    expect(book.success, JSON.stringify(book.errors)).toBe(true)
+    const bookModel = parseKnowledge(
+      await readFile(join(root, 'shelves/ciencia-60/volumes/e01/e01_TestLab_NN.md'), 'utf-8'),
     )
-    expect(videoModel.frontmatter.scope).toBeUndefined()
+    expect(bookModel.frontmatter.scope).toBeUndefined()
   })
 })

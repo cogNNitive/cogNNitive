@@ -137,11 +137,11 @@ title: "Instance creation"
 
 ## NN Change: c-01
 op:: add_model
-target:: villabotijos-today/new-episode
-concept:: Video
-blueprint_name:: "coNNtent_V_0-15-0"
-blueprint_url:: "specs/bluepriNNts/coNNtent/spec_NN.md"
-name:: "New Episode"
+target:: fiction/new-volume
+concept:: Book
+blueprint_name:: "TestLab_V_0-15-0"
+blueprint_url:: "specs/bluepriNNts/TestLab/spec_NN.md"
+name:: "New Volume"
 evidence:: decision
 `
 
@@ -150,8 +150,8 @@ evidence:: decision
     const change = doc.changes[0]!
 
     expect(change.op).toBe('add_model')
-    expect(change.target).toBe('villabotijos-today/new-episode')
-    expect(change.concept).toBe('Video')
+    expect(change.target).toBe('fiction/new-volume')
+    expect(change.concept).toBe('Book')
   })
 
   it('seals the concept into proposal_sha and re-serializes it byte for byte', () => {
@@ -160,25 +160,25 @@ evidence:: decision
     doc.frontmatter.proposal_sha = sealed
 
     const out = serializeChangeset(doc)
-    expect(out).toContain('concept:: Video')
-    expect(out).toContain('target:: villabotijos-today/new-episode')
+    expect(out).toContain('concept:: Book')
+    expect(out).toContain('target:: fiction/new-volume')
 
     const reparsed = parseChangeset(out)
-    expect(reparsed.changes[0]!.concept).toBe('Video')
+    expect(reparsed.changes[0]!.concept).toBe('Book')
     expect(computeProposalSha(reparsed.changes)).toBe(sealed)
 
     // The concept is proposal input, not an execution annotation.
-    expect(computeProposalSha([{ ...doc.changes[0]!, concept: 'Series' }])).not.toBe(sealed)
+    expect(computeProposalSha([{ ...doc.changes[0]!, concept: 'Shelf' }])).not.toBe(sealed)
   })
 
   it('renders the concept structurally when the document is built in memory', () => {
     const doc = parseChangeset(changeset)
     const structural = serializeChangeset({ frontmatter: doc.frontmatter, changes: doc.changes })
-    expect(structural).toContain('concept:: Video')
+    expect(structural).toContain('concept:: Book')
   })
 
   it('still rejects a hierarchical add_model target that names no concept', () => {
-    expect(() => parseChangeset(changeset.replace('concept:: Video\n', ''))).toThrow(
+    expect(() => parseChangeset(changeset.replace('concept:: Book\n', ''))).toThrow(
       /plain model id/,
     )
   })
@@ -201,24 +201,24 @@ title: "Move an instance"
 
 ## NN Change: c-01
 op:: move_model
-target:: villabotijos-today/intro
-to:: villabotijos-today/welcome
+target:: fiction/intro
+to:: fiction/welcome
 evidence:: decision
 `
 
   it('preserves op and to byte for byte through the raw path', () => {
     const doc = parseChangeset(changeset)
-    expect(doc.changes[0]).toMatchObject({ op: 'move_model', to: 'villabotijos-today/welcome' })
+    expect(doc.changes[0]).toMatchObject({ op: 'move_model', to: 'fiction/welcome' })
     const out = serializeChangeset(doc)
     expect(out).toContain('op:: move_model\n')
-    expect(out).toContain('to:: villabotijos-today/welcome\n')
-    expect(parseChangeset(out).changes[0]!.to).toBe('villabotijos-today/welcome')
+    expect(out).toContain('to:: fiction/welcome\n')
+    expect(parseChangeset(out).changes[0]!.to).toBe('fiction/welcome')
   })
 
   it('renders move_model structurally when the document is built in memory', () => {
     const doc = parseChangeset(changeset)
     const structural = serializeChangeset({ frontmatter: doc.frontmatter, changes: doc.changes })
     expect(structural).toContain('op:: move_model')
-    expect(structural).toContain('to:: villabotijos-today/welcome')
+    expect(structural).toContain('to:: fiction/welcome')
   })
 })

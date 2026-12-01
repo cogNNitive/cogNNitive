@@ -12,39 +12,25 @@ import type { LoadedChain, Resolution } from './resolve.js'
 import type { JsonValue } from './types.js'
 
 /**
- * Golden validation on a REDUCED copy of the video domain (tests/fixtures/video-golden):
- * one root, two series, one episode each, the two music settings and a reduced slotted
+ * Golden validation on a REDUCED copy of the book domain (tests/fixtures/scope-golden):
+ * one root, two shelves, one book each, the two theme settings and a reduced slotted
  * procedure. The same assertions run by hand against a temp copy of the real backup in
  * `scripts/dev/validate-scope-golden.mjs`. CI never reads the real path.
  */
-const GOLD = fileURLToPath(new URL('../../tests/fixtures/video-golden', import.meta.url))
+const GOLD = fileURLToPath(new URL('../../tests/fixtures/scope-golden', import.meta.url))
 const FLOOR = {
-  label: 'video-golden',
+  label: 'scope-golden',
   path: fileURLToPath(
     new URL(
-      '../../tests/fixtures/video-golden-blueprint/defaults/video-defaults_NN.md',
+      '../../tests/fixtures/scope-golden-blueprint/defaults/book-defaults_NN.md',
       import.meta.url,
     ),
   ),
 }
 
-const EPISODES = {
-  innteresante: join(
-    GOLD,
-    'series',
-    'innteresante',
-    'assets',
-    'bosco-verticale',
-    'bosco-verticale_coNNtent_NN.md',
-  ),
-  'villabotijos-today': join(
-    GOLD,
-    'series',
-    'villabotijos-today',
-    'assets',
-    'boa-constrictor-suelta',
-    'boa-constrictor-suelta_coNNtent_NN.md',
-  ),
+const VOLUMES = {
+  poetry: join(GOLD, 'shelves', 'poetry', 'books', 'dune', 'dune_TestLab_NN.md'),
+  fiction: join(GOLD, 'shelves', 'fiction', 'books', 'emma', 'emma_TestLab_NN.md'),
 }
 
 function load(path: string) {
@@ -63,54 +49,54 @@ function value(loaded: LoadedChain, key: string): Extract<Resolution, { ok: true
 }
 
 describe('chain shape', () => {
-  // The episode script declares `scope_elements` instead of `scope: true`, so the episode
-  // FOLDER is no longer a scope (L1.4 finding 3); the episode appears as element nodes.
-  it.each(Object.entries(EPISODES))(
-    '%s episode: the folder chain is root, series (outermost first)',
+  // The volume script declares `scope_elements` instead of `scope: true`, so the volume
+  // FOLDER is no longer a scope (L1.4 finding 3); the volume appears as element nodes.
+  it.each(Object.entries(VOLUMES))(
+    '%s volume: the folder chain is root, shelf (outermost first)',
     (slug, path) => {
       const { chain } = load(path)
-      expect(chain.links.map((l) => l.dir)).toEqual(['', `series/${slug}`])
+      expect(chain.links.map((l) => l.dir)).toEqual(['', `shelves/${slug}`])
       expect(chain.root).toBe(GOLD)
       expect(chain.cutAt).toBeNull()
     },
   )
 })
 
-describe('music and voice reproduce the values of the series today', () => {
-  it('innteresante resolves jazz.mp3, volume 0.4 and its voice; the transition comes from the floor', () => {
-    const { loaded } = load(EPISODES.innteresante)
-    expect(basename(String(value(loaded, 'music').value))).toBe('jazz.mp3')
-    expect(value(loaded, 'music_volume').value).toBe(0.4)
-    expect(value(loaded, 'voice_id').value).toBe('LucasCervera02')
+describe('theme and narrator reproduce the values of the shelf today', () => {
+  it('poetry resolves modern.md, volume 0.4 and its narrator; the transition comes from the floor', () => {
+    const { loaded } = load(VOLUMES.poetry)
+    expect(basename(String(value(loaded, 'theme').value))).toBe('modern.md')
+    expect(value(loaded, 'theme_volume').value).toBe(0.4)
+    expect(value(loaded, 'narrator_id').value).toBe('Narrator03')
     const transition = value(loaded, 'transition')
     expect(transition.value).toBe('none')
     expect(transition.explain.winner).toEqual({
-      scope: 'bluepriNNt:video-golden',
-      doc: 'video-defaults_NN.md',
+      scope: 'bluepriNNt:scope-golden',
+      doc: 'book-defaults_NN.md',
     })
   })
 
-  it('villabotijos-today resolves pasodoble-loop.m4a at volume 0.06, its voice and its own transition', () => {
-    const { loaded } = load(EPISODES['villabotijos-today'])
-    expect(basename(String(value(loaded, 'music').value))).toBe('pasodoble-loop.m4a')
-    expect(value(loaded, 'music_volume').value).toBe(0.06)
-    expect(value(loaded, 'voice_id').value).toBe('Villabotijos01')
+  it('fiction resolves classic.md at volume 0.06, its narrator and its own transition', () => {
+    const { loaded } = load(VOLUMES['fiction'])
+    expect(basename(String(value(loaded, 'theme').value))).toBe('classic.md')
+    expect(value(loaded, 'theme_volume').value).toBe(0.06)
+    expect(value(loaded, 'narrator_id').value).toBe('Narrator01')
     expect(value(loaded, 'transition').value).toBe('fade')
   })
 
-  it('names the series marker as the supplier of a value declared there', () => {
-    const { loaded } = load(EPISODES['villabotijos-today'])
-    expect(value(loaded, 'music').explain.winner).toEqual({
-      scope: 'series/villabotijos-today',
-      doc: 'series/villabotijos-today/villabotijos-today_coNNtent_NN.md',
+  it('names the shelf marker as the supplier of a value declared there', () => {
+    const { loaded } = load(VOLUMES['fiction'])
+    expect(value(loaded, 'theme').explain.winner).toEqual({
+      scope: 'shelves/fiction',
+      doc: 'shelves/fiction/fiction_TestLab_NN.md',
     })
-    expect(value(loaded, 'music_volume').explain.overridden.map((o) => [o.scope, o.value])).toEqual(
-      [['bluepriNNt:video-golden', 0.2]],
+    expect(value(loaded, 'theme_volume').explain.overridden.map((o) => [o.scope, o.value])).toEqual(
+      [['bluepriNNt:scope-golden', 0.2]],
     )
   })
 
-  it('unions the floor components, the series adding none', () => {
-    const { loaded } = load(EPISODES.innteresante)
+  it('unions the floor components, the shelf adding none', () => {
+    const { loaded } = load(VOLUMES.poetry)
     const r = resolve(loaded, 'components', 'union')
     if (!r.ok) throw new Error(r.code)
     expect(r.value).toEqual([
@@ -121,9 +107,9 @@ describe('music and voice reproduce the values of the series today', () => {
   })
 
   it('serializes every explain trace', () => {
-    for (const path of Object.values(EPISODES)) {
+    for (const path of Object.values(VOLUMES)) {
       const { loaded } = load(path)
-      for (const key of ['music', 'music_volume', 'voice_id', 'transition', 'absent_key']) {
+      for (const key of ['theme', 'theme_volume', 'narrator_id', 'transition', 'absent_key']) {
         const r = resolve(loaded, key, 'override')
         expect(JSON.parse(JSON.stringify(r))).toStrictEqual(r)
       }
@@ -133,81 +119,80 @@ describe('music and voice reproduce the values of the series today', () => {
   })
 })
 
-const SCRIPT_DOC = 'series/innteresante/assets/bosco-verticale/bosco-verticale_coNNtent_NN.md'
+const SCRIPT_DOC = 'shelves/poetry/books/dune/dune_TestLab_NN.md'
 
-function scene(slug: string) {
-  const r = loadElementChain(EPISODES.innteresante, { concept: 'Scene', slug }, { floorDoc: FLOOR })
+function chapter(slug: string) {
+  const r = loadElementChain(VOLUMES.poetry, { concept: 'Chapter', slug }, { floorDoc: FLOOR })
   if (!r.ok) throw new Error(`${r.code}: ${r.detail}`)
   return r.loaded
 }
 
-describe('element scopes: scenes and videos resolve per element, with explain', () => {
-  it('the scene declaring music_volume 0.06 wins; the series 0.4 and the floor 0.2 are overridden', () => {
-    const r = value(scene('02-noticia'), 'music_volume')
+describe('element scopes: chapters and books resolve per element, with explain', () => {
+  it('the chapter declaring theme_volume 0.06 wins; the shelf 0.4 and the floor 0.2 are overridden', () => {
+    const r = value(chapter('02-middle'), 'theme_volume')
     expect(r.value).toBe(0.06)
-    expect(r.explain.winner).toEqual({ scope: `${SCRIPT_DOC}#Scene/02-noticia`, doc: SCRIPT_DOC })
+    expect(r.explain.winner).toEqual({ scope: `${SCRIPT_DOC}#Chapter/02-middle`, doc: SCRIPT_DOC })
     expect(r.explain.overridden.map((o) => [o.scope, o.value])).toEqual([
-      ['series/innteresante', 0.4],
-      ['bluepriNNt:video-golden', 0.2],
+      ['shelves/poetry', 0.4],
+      ['bluepriNNt:scope-golden', 0.2],
     ])
   })
 
-  it('a scene without music_volume inherits the series 0.4, not the floor', () => {
-    const r = value(scene('03-cierre'), 'music_volume')
+  it('a chapter without theme_volume inherits the shelf 0.4, not the floor', () => {
+    const r = value(chapter('03-closing'), 'theme_volume')
     expect(r.value).toBe(0.4)
-    expect(r.explain.winner?.scope).toBe('series/innteresante')
+    expect(r.explain.winner?.scope).toBe('shelves/poetry')
   })
 
-  it('a scene inherits the music of the series and declares its own transition', () => {
-    const intro = scene('01-intro')
-    expect(basename(String(value(intro, 'music').value))).toBe('jazz.mp3')
+  it('a chapter inherits the theme of the shelf and declares its own transition', () => {
+    const intro = chapter('01-intro')
+    expect(basename(String(value(intro, 'theme').value))).toBe('modern.md')
     expect(value(intro, 'transition').value).toBe('fade')
-    expect(value(intro, 'transition').explain.winner?.scope).toBe(`${SCRIPT_DOC}#Scene/01-intro`)
+    expect(value(intro, 'transition').explain.winner?.scope).toBe(`${SCRIPT_DOC}#Chapter/01-intro`)
   })
 
-  it('the chain of a scene is root, series, Video, Scene; a Layer is not a node', () => {
-    expect(scene('02-noticia').nodes.map((n) => n.id)).toEqual([
+  it('the chain of a chapter is root, shelf, Book, Chapter; a Passage is not a node', () => {
+    expect(chapter('02-middle').nodes.map((n) => n.id)).toEqual([
       '',
-      'series/innteresante',
-      `${SCRIPT_DOC}#Video/bosco-verticale`,
-      `${SCRIPT_DOC}#Scene/02-noticia`,
+      'shelves/poetry',
+      `${SCRIPT_DOC}#Book/dune`,
+      `${SCRIPT_DOC}#Chapter/02-middle`,
     ])
   })
 
-  it('the voice_id of a ## NN Video block of an episode resolves from that element', () => {
-    // Under the distributed layout the Video IS the episode's instance model: there is
-    // no registry copy of it in the series folder (that shape is double storage, S7a).
-    const villaDoc =
-      'series/villabotijos-today/assets/boa-constrictor-suelta/boa-constrictor-suelta_coNNtent_NN.md'
+  it('the narrator_id of a ## NN Book block of an volume resolves from that element', () => {
+    // Under the distributed layout the Book IS the volume's instance model: there is
+    // no registry copy of it in the shelf folder (that shape is double storage, S7a).
+    const villaDoc = 'shelves/fiction/books/emma/emma_TestLab_NN.md'
     const r = loadElementChain(
-      EPISODES['villabotijos-today'],
-      { concept: 'Video', slug: 'boa-constrictor-suelta' },
+      VOLUMES['fiction'],
+      { concept: 'Book', slug: 'emma' },
       { floorDoc: FLOOR },
     )
     if (!r.ok) throw new Error(`${r.code}: ${r.detail}`)
-    const voice = value(r.loaded, 'voice_id')
-    expect(voice.value).toBe('Villabotijos02')
+    const voice = value(r.loaded, 'narrator_id')
+    expect(voice.value).toBe('Narrator02')
     expect(voice.explain.winner).toEqual({
-      scope: `${villaDoc}#Video/boa-constrictor-suelta`,
+      scope: `${villaDoc}#Book/emma`,
       doc: villaDoc,
     })
-    expect(voice.explain.overridden.map((o) => o.scope)).toEqual(['series/villabotijos-today'])
+    expect(voice.explain.overridden.map((o) => o.scope)).toEqual(['shelves/fiction'])
   })
 
-  it('the scene falls back to the series voice_id; the villabotijos Video still resolves its series values', () => {
-    expect(value(scene('02-noticia'), 'voice_id').explain.winner?.scope).toBe('series/innteresante')
+  it('the chapter falls back to the shelf narrator_id; the fiction Book still resolves its shelf values', () => {
+    expect(value(chapter('02-middle'), 'narrator_id').explain.winner?.scope).toBe('shelves/poetry')
     const villa = loadElementChain(
-      EPISODES['villabotijos-today'],
-      { concept: 'Video', slug: 'boa-constrictor-suelta' },
+      VOLUMES['fiction'],
+      { concept: 'Book', slug: 'emma' },
       { floorDoc: FLOOR },
     )
     if (!villa.ok) throw new Error(villa.code)
-    expect(value(villa.loaded, 'music_volume').value).toBe(0.06)
+    expect(value(villa.loaded, 'theme_volume').value).toBe(0.06)
   })
 
   it('every explain over an element chain serializes', () => {
-    const l = scene('02-noticia')
-    for (const key of ['music', 'music_volume', 'voice_id', 'transition', 'absent_key']) {
+    const l = chapter('02-middle')
+    for (const key of ['theme', 'theme_volume', 'narrator_id', 'transition', 'absent_key']) {
       const r = resolve(l, key, 'override')
       expect(JSON.parse(JSON.stringify(r))).toStrictEqual(r)
     }
@@ -263,7 +248,7 @@ describe('second consumer: element scopes over the tutorias fixture', () => {
   })
 })
 
-/** Strips naming noise so two series copies of one procedure can be compared: frontmatter, banner, names. */
+/** Strips naming noise so two shelf copies of one procedure can be compared: frontmatter, banner, names. */
 function normalize(text: string): string {
   return text
     .replace(/^---\n[\s\S]*?\n---\n/, '')
@@ -271,9 +256,9 @@ function normalize(text: string): string {
     .filter((line) => !line.startsWith('> This is an **iNNfo document**'))
     .map((line) =>
       line
-        .replace(/Villabotijos Today|iNNteresante/g, '{{series_name}}')
-        .replace(/villabotijos-today|innteresante/g, '{{series_slug}}')
-        .replace(/\bCeledonio\b|\bLucas\b/g, '{{presenter}}')
+        .replace(/Fiction|Poetry/g, '{{shelf_name}}')
+        .replace(/fiction|poetry/g, '{{shelf_slug}}')
+        .replace(/\bAda\b|\bGrace\b/g, '{{narrator}}')
         .trimEnd(),
     )
     .join('\n')
@@ -291,11 +276,11 @@ function compose(body: string, bindings: Record<string, { value: JsonValue }>): 
   })
 }
 
-describe('one slotted draft_scene_visuals equals both series copies', () => {
-  const composed = (slug: keyof typeof EPISODES) => {
-    const { loaded, loadDiagnostics } = load(EPISODES[slug])
+describe('one slotted draft_chapter_visuals equals both shelf copies', () => {
+  const composed = (slug: keyof typeof VOLUMES) => {
+    const { loaded, loadDiagnostics } = load(VOLUMES[slug])
     const result = resolveProcedures(loaded)
-    const procedure = result.procedures.find((p) => p.def.id === 'draft-scene-visuals')
+    const procedure = result.procedures.find((p) => p.def.id === 'draft-chapter-outline')
     if (!procedure) throw new Error('procedure not selected')
     const body = readFileSync(join(GOLD, procedure.def.doc), 'utf-8')
     return {
@@ -306,21 +291,21 @@ describe('one slotted draft_scene_visuals equals both series copies', () => {
     }
   }
   const expected = (slug: string) =>
-    normalize(readFileSync(join(GOLD, '_expected', `${slug}.draft-scene-visuals.md`), 'utf-8'))
+    normalize(readFileSync(join(GOLD, '_expected', `${slug}.draft-chapter-outline.md`), 'utf-8'))
 
-  it.each(Object.keys(EPISODES))(
+  it.each(Object.keys(VOLUMES))(
     '%s: composed text equals the existing copy modulo naming noise',
     (slug) => {
-      expect(composed(slug as keyof typeof EPISODES).text).toBe(expected(slug))
+      expect(composed(slug as keyof typeof VOLUMES).text).toBe(expected(slug))
     },
   )
 
-  it('both series share the single root definition and the composition raises no diagnostic', () => {
-    const a = composed('innteresante')
-    const b = composed('villabotijos-today')
+  it('both shelf share the single root definition and the composition raises no diagnostic', () => {
+    const a = composed('poetry')
+    const b = composed('fiction')
     expect(a.procedure.def).toEqual(b.procedure.def)
     expect(a.procedure.def.scope).toBe('')
-    expect(a.procedure.def.doc).toBe('procedures/draft-scene-visuals_procedures_NN.md')
+    expect(a.procedure.def.doc).toBe('procedures/draft-chapter-outline_procedures_NN.md')
     for (const c of [a, b]) {
       expect(c.result.diagnostics).toEqual([])
       expect(c.loadDiagnostics).toEqual([])
@@ -328,18 +313,18 @@ describe('one slotted draft_scene_visuals equals both series copies', () => {
   })
 
   it('the two copies differ only where the fills differ', () => {
-    expect(composed('innteresante').text).not.toBe(composed('villabotijos-today').text)
-    expect(Object.keys(composed('innteresante').procedure.bindings)).toEqual([
-      'presenter_persona',
-      'scene_structure',
+    expect(composed('poetry').text).not.toBe(composed('fiction').text)
+    expect(Object.keys(composed('poetry').procedure.bindings)).toEqual([
+      'narrator_persona',
+      'chapter_structure',
       'tools_invocation',
     ])
   })
 
-  it('names the series marker as the supplier of each slot', () => {
-    const { procedure } = composed('villabotijos-today')
+  it('names the shelf marker as the supplier of each slot', () => {
+    const { procedure } = composed('fiction')
     for (const binding of Object.values(procedure.bindings)) {
-      expect(binding.from.scope).toBe('series/villabotijos-today')
+      expect(binding.from.scope).toBe('shelves/fiction')
     }
   })
 })

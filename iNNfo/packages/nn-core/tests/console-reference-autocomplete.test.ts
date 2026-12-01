@@ -17,13 +17,13 @@ const consoleDir = join(import.meta.dirname!, '..', '..', '..', 'specs', 'bluepr
 const UI = req(join(consoleDir, 'ui-kit.js')) as any
 
 const MODELS = [
-  { id: 'villabotijos-today/pepper-mapache', title: 'El mapache fuera de la ley' },
-  { id: 'villabotijos-today/intro', title: 'Intro' },
-  { id: 'innteresante/intro', title: 'Intro' },
+  { id: 'fiction/dune', title: 'The Desert Planet' },
+  { id: 'fiction/intro', title: 'Intro' },
+  { id: 'poetry/intro', title: 'Intro' },
 ]
 
 const COLLECTIONS = {
-  Video: ['innteresante/intro', 'villabotijos-today/intro', 'villabotijos-today/pepper-mapache'],
+  Book: ['poetry/intro', 'fiction/intro', 'fiction/dune'],
 }
 
 const index = (collections: Record<string, string[]> = COLLECTIONS) =>
@@ -32,30 +32,30 @@ const index = (collections: Record<string, string[]> = COLLECTIONS) =>
 describe('a reference field shows the target title and keeps the address', () => {
   it('renders the title of the addressed model and links to it', () => {
     const node = UI.FieldValue(
-      { name: 'video', type: 'reference', value: 'villabotijos-today/pepper-mapache' },
+      { name: 'book', type: 'reference', value: 'fiction/dune' },
       { doc: document, referenceIndex: index() },
     ) as HTMLElement
 
-    expect(node.textContent).toContain('El mapache fuera de la ley')
+    expect(node.textContent).toContain('The Desert Planet')
     const link = node.querySelector('a[data-address]') as HTMLAnchorElement
     expect(link).toBeTruthy()
-    expect(link.getAttribute('data-address')).toBe('villabotijos-today/pepper-mapache')
-    expect(link.getAttribute('title')).toBe('villabotijos-today/pepper-mapache')
-    expect(String(link.getAttribute('href'))).toContain('pepper-mapache')
+    expect(link.getAttribute('data-address')).toBe('fiction/dune')
+    expect(link.getAttribute('title')).toBe('fiction/dune')
+    expect(String(link.getAttribute('href'))).toContain('dune')
   })
 
   it('keeps the stored value the address, not the title', () => {
-    const field = { name: 'video', type: 'reference', value: 'villabotijos-today/pepper-mapache' }
+    const field = { name: 'book', type: 'reference', value: 'fiction/dune' }
     const node = UI.FieldValue(field, { doc: document, referenceIndex: index() }) as HTMLElement
-    expect(field.value).toBe('villabotijos-today/pepper-mapache')
-    expect(node.getAttribute('data-value')).toBe('villabotijos-today/pepper-mapache')
+    expect(field.value).toBe('fiction/dune')
+    expect(node.getAttribute('data-value')).toBe('fiction/dune')
   })
 
   it('falls back to the plain text when the address is not in the index', () => {
     // No index entry means no title to show: the value renders as plain text, never
     // as a made-up label.
     const node = UI.FieldValue(
-      { name: 'video', type: 'reference', value: 'unknown/model' },
+      { name: 'book', type: 'reference', value: 'unknown/model' },
       { doc: document, referenceIndex: index() },
     )
     expect(node).toBeNull()
@@ -64,25 +64,22 @@ describe('a reference field shows the target title and keeps the address', () =>
 
 describe('autocomplete over a concept collection', () => {
   it('filters by title substring and shows title - address', () => {
-    const candidates = UI.referenceCandidates(index(), ['Video'], 'mapache')
-    expect(candidates.map((c: any) => c.address)).toEqual(['villabotijos-today/pepper-mapache'])
-    expect(candidates[0].title).toBe('El mapache fuera de la ley')
+    const candidates = UI.referenceCandidates(index(), ['Book'], 'Desert')
+    expect(candidates.map((c: any) => c.address)).toEqual(['fiction/dune'])
+    expect(candidates[0].title).toBe('The Desert Planet')
   })
 
-  it('lists both Videos titled Intro, with their addresses, and filters by concept', () => {
-    const candidates = UI.referenceCandidates(index(), ['Video'], 'Intro')
-    expect(candidates.map((c: any) => c.address).sort()).toEqual([
-      'innteresante/intro',
-      'villabotijos-today/intro',
-    ])
-    expect(UI.referenceCandidates(index(), ['Series'], 'Intro')).toEqual([])
+  it('lists both Books titled Intro, with their addresses, and filters by concept', () => {
+    const candidates = UI.referenceCandidates(index(), ['Book'], 'Intro')
+    expect(candidates.map((c: any) => c.address).sort()).toEqual(['fiction/intro', 'poetry/intro'])
+    expect(UI.referenceCandidates(index(), ['Shelf'], 'Intro')).toEqual([])
   })
 
   it('writes nothing until a candidate is selected, then inserts the address', () => {
-    const candidates = UI.referenceCandidates(index(), ['Video'], '')
+    const candidates = UI.referenceCandidates(index(), ['Book'], '')
     const widget = UI.FieldReferenceWidget('', candidates, {
       doc: document,
-      modelId: 'villabotijos-today/pepper-mapache',
+      modelId: 'fiction/dune',
     }) as HTMLElement
     const input = widget.querySelector('input') as HTMLInputElement
 
@@ -91,45 +88,45 @@ describe('autocomplete over a concept collection', () => {
 
     const options = [...widget.querySelectorAll('[data-nn-reference-option]')]
     expect(options.map((o) => o.textContent)).toEqual([
-      'Intro - innteresante/intro',
-      'Intro - villabotijos-today/intro',
+      'Intro - fiction/intro',
+      'Intro - poetry/intro',
     ])
     // Nothing is written until one is picked.
     expect(input.value).toBe('Intro')
     expect(input.getAttribute('data-address')).toBeNull()
 
     ;(options[1] as HTMLElement).dispatchEvent(new Event('click', { bubbles: true }))
-    expect(input.value).toBe('villabotijos-today/intro')
-    expect(input.getAttribute('data-address')).toBe('villabotijos-today/intro')
+    expect(input.value).toBe('poetry/intro')
+    expect(input.getAttribute('data-address')).toBe('poetry/intro')
   })
 
   it('inserts the relative form when the target belongs to the same model', () => {
     const local = UI.buildReferenceIndex({
       models: MODELS,
-      collections: { Scene: ['villabotijos-today/pepper-mapache@00-gancho'] },
+      collections: { Chapter: ['fiction/dune@00-opening'] },
     })
-    const candidates = UI.referenceCandidates(local, ['Scene'], '')
+    const candidates = UI.referenceCandidates(local, ['Chapter'], '')
     const widget = UI.FieldReferenceWidget('', candidates, {
       doc: document,
-      modelId: 'villabotijos-today/pepper-mapache',
+      modelId: 'fiction/dune',
     }) as HTMLElement
     const option = widget.querySelector('[data-nn-reference-option]') as HTMLElement
     option.dispatchEvent(new Event('click', { bubbles: true }))
-    expect((widget.querySelector('input') as HTMLInputElement).value).toBe('@00-gancho')
+    expect((widget.querySelector('input') as HTMLInputElement).value).toBe('@00-opening')
   })
 })
 
 describe('the editor message names the title and the address', () => {
   it('lists candidates by title and address when the typed value is not an address', () => {
-    const message = UI.referenceError('nobody', UI.referenceCandidates(index(), ['Video'], ''))
+    const message = UI.referenceError('nobody', UI.referenceCandidates(index(), ['Book'], ''))
     expect(message).toContain('"Intro"')
-    expect(message).toContain('(innteresante/intro)')
-    expect(message).toContain('(villabotijos-today/intro)')
+    expect(message).toContain('(poetry/intro)')
+    expect(message).toContain('(fiction/intro)')
   })
 
   it('accepts an exact address', () => {
-    expect(
-      UI.referenceError('innteresante/intro', UI.referenceCandidates(index(), ['Video'], '')),
-    ).toBe('')
+    expect(UI.referenceError('poetry/intro', UI.referenceCandidates(index(), ['Book'], ''))).toBe(
+      '',
+    )
   })
 })

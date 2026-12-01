@@ -223,7 +223,7 @@ const ALLOWED_CHANGE_ENTRIES = new Set(['specs', '.openspec.yaml'])
  * An active change holds only its delta specs. Planning and progress live in one
  * place, `odd/tasks/<feature>.md` (nn-dev-development §2): a second copy here
  * (proposal.md, tasks.md, apply-progress.md, handoffs) drifts from it, as the
- * coNNtent redesign showed when 142 stale checkboxes outlived the finished work.
+ * a blueprint redesign showed when 142 stale checkboxes outlived the finished work.
  * @param {string} changesRoot
  * @returns {Array<{ file: string, line: number, message: string }>}
  */

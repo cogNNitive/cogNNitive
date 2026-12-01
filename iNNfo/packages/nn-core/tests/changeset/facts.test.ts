@@ -148,25 +148,27 @@ describe('resolved targets are canonical unified addresses', () => {
   })
 
   it('equals formatAddress and the console unitAddress builders', () => {
-    const model = 'villabotijos-today/pepper-mapache'
-    expect(resolvedTarget.field(model, '00-gancho', 'voice')).toBe(
+    const model = 'fiction/dune'
+    expect(resolvedTarget.field(model, '00-opening', 'voice')).toBe(
       formatAddress({
         kind: 'unit',
         model: model as ModelId,
-        unit: { kind: 'element', slug: '00-gancho', field: 'voice' },
+        unit: { kind: 'element', slug: '00-opening', field: 'voice' },
       }),
     )
-    expect(resolvedTarget.field(model, '00-gancho', 'voice')).toBe(
-      unitAddress.value(`${model}@00-gancho`, 'voice'),
+    expect(resolvedTarget.field(model, '00-opening', 'voice')).toBe(
+      unitAddress.value(`${model}@00-opening`, 'voice'),
     )
-    expect(resolvedTarget.body(model, '00-gancho')).toBe(
+    expect(resolvedTarget.body(model, '00-opening')).toBe(
       formatAddress({
         kind: 'unit',
         model: model as ModelId,
-        unit: { kind: 'body', slug: '00-gancho' },
+        unit: { kind: 'body', slug: '00-opening' },
       }),
     )
-    expect(resolvedTarget.element(model, '00-gancho')).toBe(unitAddress.element(model, '00-gancho'))
+    expect(resolvedTarget.element(model, '00-opening')).toBe(
+      unitAddress.element(model, '00-opening'),
+    )
     expect(resolvedTarget.concept('strategy', 'Goal', 'owner')).toBe(
       formatAddress({
         kind: 'unit',
@@ -194,9 +196,7 @@ describe('resolved targets are canonical unified addresses', () => {
 
 describe('unitAddress builders take hierarchical ids', () => {
   it('accepts every segment of a hierarchical id and rejects an invalid one', () => {
-    expect(unitAddress.element('villabotijos-today/intro', '00-gancho')).toBe(
-      'villabotijos-today/intro@00-gancho',
-    )
+    expect(unitAddress.element('fiction/intro', '00-opening')).toBe('fiction/intro@00-opening')
     expect(unitAddress.document('a/b/c')).toBe('a/b/c')
     expect(() => unitAddress.element('a b', 's')).toThrow(TypeError)
     expect(() => unitAddress.document('x.md')).toThrow(TypeError)

@@ -3,7 +3,7 @@ import type { ChangeItem, ChangesetDocument } from '../types.js'
 
 /** The blueprint pin a reconciliation unit moves to. */
 export interface LineageTargetPin {
-  /** Target `parent_spec.name`, e.g. `coNNtent_V_0-15-0`. */
+  /** Target `parent_spec.name`, e.g. `TestLab_V_0-15-0`. */
   name: string
   /** Target `parent_spec.url`. */
   url: string

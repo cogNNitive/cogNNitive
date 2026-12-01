@@ -121,11 +121,11 @@ describe('validateCitations', () => {
 
   it('validates file-level bare paths without anchor and without KU_DEPRECATED_HASH', () => {
     const site: CitationSite = {
-      value: 'villabotijos-today/intro',
+      value: 'fiction/intro',
       referringPath: 'artifacts/console.html',
       field: 'meta.sources',
     }
-    const resolver: SourceResolver = (p) => ({ exists: p === 'villabotijos-today/intro' })
+    const resolver: SourceResolver = (p) => ({ exists: p === 'fiction/intro' })
 
     const diags = validateCitations([site], resolver)
     expect(diags).toEqual([])

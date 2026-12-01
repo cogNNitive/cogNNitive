@@ -152,7 +152,7 @@ test('writeFailureClass creates the log directory and tolerates none', () => {
 })
 
 test('a stale blueprint catalog is `other`, because the lane cannot regenerate it', () => {
-  // Measured 2026-12-01 on run 46708100532 (#1188, f0f84adfc): the coNNtent spec moved to
+  // Measured 2026-12-01 on run 46708100532 (#1188, f0f84adfc): a blueprint spec moved to
   // V_0-35-1, blueprint.json followed, catalog.json stayed at V_0-35-0. `verify` failed
   // `verify-inventory` and the `blueprint-catalog` freshness guard, and the class was
   // `other`, so the lane refused and `main` stayed red.

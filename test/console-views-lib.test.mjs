@@ -165,7 +165,7 @@ describe('console-views lib', () => {
 
   describe('one spec-name rule for both call sites', () => {
     // View discovery resolves a folder per base, so it keeps the base's case (blueprint
-    // folders are not lowercase: coNNtent, domaiNN). The core-catalog allowlist in
+    // folders are not lowercase: TestLab, domaiNN). The core-catalog allowlist in
     // export-console.mjs lowercases the same base. One rule serves both: trim, match the
     // version suffix in any case, take the rest verbatim.
     it('ignores surrounding whitespace and the case of the version suffix', () => {
@@ -175,7 +175,7 @@ describe('console-views lib', () => {
         base: 'metrics',
         version: 'V_0-4-1',
       })
-      assert.deepEqual(parseSpecName('coNNtent_V_0-2-0'), { base: 'coNNtent', version: 'V_0-2-0' })
+      assert.deepEqual(parseSpecName('TestLab_V_0-2-0'), { base: 'TestLab', version: 'V_0-2-0' })
     })
 
     it('keeps a genuinely different name different, and a non-version suffix in the base', () => {
@@ -210,7 +210,7 @@ describe('console-views lib', () => {
         'sources',
         'artefacts_V_0-1-0',
         'procedures_V_0-2-0',
-        'coNNtent_V_0-2-0',
+        'TestLab_V_0-2-0',
       ]) {
         assert.equal(
           exportConsole.coreBlueprintOf(name),
@@ -912,16 +912,16 @@ describe('console-views lib', () => {
 
     it('inlines a module only once when it registers multiple views, while header documents all ids', () => {
       const view1 = {
-        id: 'conntent',
+        id: 'testlab',
         origin: 'bluepriNNt',
-        source: 'pkg/console-view-conntent.js',
+        source: 'pkg/console-view-testlab.js',
         code: GOOD,
         sha256: 'a'.repeat(64),
       }
       const view2 = {
-        id: 'conntent-delivery',
+        id: 'testlab-delivery',
         origin: 'bluepriNNt',
-        source: 'pkg/console-view-conntent.js',
+        source: 'pkg/console-view-testlab.js',
         code: GOOD,
         sha256: 'a'.repeat(64),
       }
@@ -930,9 +930,9 @@ describe('console-views lib', () => {
         css: '.a{}',
         views: [view1, view2],
       })
-      assert.ok(out.includes('conntent bluepriNNt pkg/console-view-conntent.js'))
-      assert.ok(out.includes('conntent-delivery bluepriNNt pkg/console-view-conntent.js'))
-      const scriptMatches = out.match(/data-nn-view-source="pkg\/console-view-conntent\.js"/g)
+      assert.ok(out.includes('testlab bluepriNNt pkg/console-view-testlab.js'))
+      assert.ok(out.includes('testlab-delivery bluepriNNt pkg/console-view-testlab.js'))
+      const scriptMatches = out.match(/data-nn-view-source="pkg\/console-view-testlab\.js"/g)
       assert.equal(scriptMatches?.length, 1, 'module script is inlined exactly once')
     })
 

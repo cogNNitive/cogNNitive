@@ -893,7 +893,7 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       // The domain carries a flat package (specs/bluepriNNts/<name>/spec_NN.md), which
       // outranks every version dir; the installed package is newer. Hydrating the newer
       // version would write a directory the engine never reads.
-      const flatDir = join(specsDir, 'bluepriNNts', 'conntent')
+      const flatDir = join(specsDir, 'bluepriNNts', 'testlab')
       await mkdir(flatDir, { recursive: true })
       await writeFile(
         join(flatDir, 'spec_NN.md'),
@@ -901,11 +901,11 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
         'utf-8',
       )
       const isolatedHome = join(rootDir, 'isolated-home')
-      await mkdir(join(isolatedHome, '.agents', 'bluepriNNts', 'conntent', 'V_0-35-1'), {
+      await mkdir(join(isolatedHome, '.agents', 'bluepriNNts', 'testlab', 'V_0-35-1'), {
         recursive: true,
       })
       await writeFile(
-        join(isolatedHome, '.agents', 'bluepriNNts', 'conntent', 'V_0-35-1', 'spec_NN.md'),
+        join(isolatedHome, '.agents', 'bluepriNNts', 'testlab', 'V_0-35-1', 'spec_NN.md'),
         ['---', 'level: 2', 'blueprint_version: "V_0-35-1"', '---'].join('\n'),
         'utf-8',
       )
@@ -916,7 +916,7 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       try {
         const result = await client.callTool({
           name: 'hydrate_blueprint',
-          arguments: { blueprint_name: 'conntent', domain: rootDir },
+          arguments: { blueprint_name: 'testlab', domain: rootDir },
         })
         expect(result.isError).toBe(true)
         const parsed = JSON.parse(textOf(result as CallToolResult))

@@ -9,25 +9,18 @@ import type { Resolution } from './resolve.js'
 
 /**
  * The element adapter's filesystem side, on synthetic fixtures only:
- * `programas-golden` (ELFIX, two Programas, three Prestaciones) and `video-golden`
- * (GOLD, a script with a Video and three Scenes) plus throwaway domaiNNs.
+ * `programas-golden` (ELFIX, two Programas, three Prestaciones) and `scope-golden`
+ * (GOLD, a script with a Book and three Chapters) plus throwaway domaiNNs.
  */
 const ELFIX = fileURLToPath(new URL('../../tests/fixtures/programas-golden', import.meta.url))
-const GOLD = fileURLToPath(new URL('../../tests/fixtures/video-golden', import.meta.url))
+const GOLD = fileURLToPath(new URL('../../tests/fixtures/scope-golden', import.meta.url))
 const TUTORIAS = join(ELFIX, 'kNNowledge', 'tutorias_NN.md')
-const SCRIPT = join(
-  GOLD,
-  'series',
-  'innteresante',
-  'assets',
-  'bosco-verticale',
-  'bosco-verticale_coNNtent_NN.md',
-)
+const SCRIPT = join(GOLD, 'shelves', 'poetry', 'books', 'dune', 'dune_TestLab_NN.md')
 const FLOOR = {
-  label: 'video-golden',
+  label: 'scope-golden',
   path: fileURLToPath(
     new URL(
-      '../../tests/fixtures/video-golden-blueprint/defaults/video-defaults_NN.md',
+      '../../tests/fixtures/scope-golden-blueprint/defaults/book-defaults_NN.md',
       import.meta.url,
     ),
   ),
@@ -97,9 +90,9 @@ describe('loadElementChain over the tutorias fixture', () => {
   })
 
   it('injects the floor when the caller supplies one', () => {
-    const withFloor = loaded(SCRIPT, 'Scene', '02-noticia', { floorDoc: FLOOR })
-    expect(withFloor.loaded.floor?.id).toBe('bluepriNNt:video-golden')
-    expect(loaded(SCRIPT, 'Scene', '02-noticia').loaded.floor).toBeNull()
+    const withFloor = loaded(SCRIPT, 'Chapter', '02-middle', { floorDoc: FLOOR })
+    expect(withFloor.loaded.floor?.id).toBe('bluepriNNt:scope-golden')
+    expect(loaded(SCRIPT, 'Chapter', '02-middle').loaded.floor).toBeNull()
   })
 
   it('serializes to plain JSON', () => {
@@ -110,19 +103,19 @@ describe('loadElementChain over the tutorias fixture', () => {
 
 describe('loadElementChain without an element target', () => {
   it('yields only the folder nodes for a document that declares no scope_elements', () => {
-    const series = join(GOLD, 'series', 'innteresante', 'innteresante_coNNtent_NN.md')
-    const r = loadElementChain(series, null)
-    expect(r.ok && r.loaded.nodes.map((n) => n.id)).toEqual(['', 'series/innteresante'])
+    const shelf = join(GOLD, 'shelves', 'poetry', 'poetry_TestLab_NN.md')
+    const r = loadElementChain(shelf, null)
+    expect(r.ok && r.loaded.nodes.map((n) => n.id)).toEqual(['', 'shelves/poetry'])
   })
 
   it('names the folder chain of a document that does declare elements', () => {
     const r = loadElementChain(SCRIPT, null)
-    expect(r.ok && r.loaded.nodes.map((n) => n.id)).toEqual(['', 'series/innteresante'])
+    expect(r.ok && r.loaded.nodes.map((n) => n.id)).toEqual(['', 'shelves/poetry'])
   })
 
   it('asks for an element of a document that declares none as UNKNOWN_ELEMENT', () => {
-    const series = join(GOLD, 'series', 'innteresante', 'innteresante_coNNtent_NN.md')
-    const r = loadElementChain(series, { concept: 'Scene', slug: '02-noticia' })
+    const shelf = join(GOLD, 'shelves', 'poetry', 'poetry_TestLab_NN.md')
+    const r = loadElementChain(shelf, { concept: 'Chapter', slug: '02-middle' })
     expect(r.ok === false && r.code).toBe('UNKNOWN_ELEMENT')
   })
 
@@ -168,34 +161,34 @@ describe('listScopeElements', () => {
     ])
   })
 
-  it('lists the video script elements (Video, then Scenes) and leaves Layers out', () => {
+  it('lists the book script elements (Book, then Chapters) and leaves Passages out', () => {
     const r = listScopeElements(SCRIPT)
     if (!r.ok) throw new Error(r.code)
     expect(r.elements.map((e) => `${e.concept}/${e.slug}`)).toEqual([
-      'Video/bosco-verticale',
-      'Scene/01-intro',
-      'Scene/02-noticia',
-      'Scene/03-cierre',
+      'Book/dune',
+      'Chapter/01-intro',
+      'Chapter/02-middle',
+      'Chapter/03-closing',
     ])
   })
 
   it('lists nothing for a document that declares no scope_elements', () => {
-    const r = listScopeElements(join(GOLD, 'series', 'innteresante', 'innteresante_coNNtent_NN.md'))
+    const r = listScopeElements(join(GOLD, 'shelves', 'poetry', 'poetry_TestLab_NN.md'))
     expect(r.ok && r.elements).toEqual([])
   })
 })
 
 describe('resolution over the loaded element chain', () => {
-  it('resolves the scene volume from the scene, naming the series as overridden', () => {
-    const { loaded: l } = loaded(SCRIPT, 'Scene', '02-noticia', { floorDoc: FLOOR })
-    const r = one(resolve(l, 'music_volume', 'override'))
+  it('resolves the chapter volume from the chapter, naming the shelf as overridden', () => {
+    const { loaded: l } = loaded(SCRIPT, 'Chapter', '02-middle', { floorDoc: FLOOR })
+    const r = one(resolve(l, 'theme_volume', 'override'))
     expect(r.value).toBe(0.06)
     expect(r.explain.winner?.scope).toBe(
-      'series/innteresante/assets/bosco-verticale/bosco-verticale_coNNtent_NN.md#Scene/02-noticia',
+      'shelves/poetry/books/dune/dune_TestLab_NN.md#Chapter/02-middle',
     )
     expect(r.explain.overridden.map((o) => [o.scope, o.value])).toEqual([
-      ['series/innteresante', 0.4],
-      ['bluepriNNt:video-golden', 0.2],
+      ['shelves/poetry', 0.4],
+      ['bluepriNNt:scope-golden', 0.2],
     ])
   })
 
@@ -346,11 +339,11 @@ describe('loadElementChains', () => {
     const all = loadElementChains(SCRIPT, { floorDoc: FLOOR })
     if (!all.ok) throw new Error(all.code)
     for (const c of all.chains)
-      expect(c.result.ok && c.result.loaded.floor?.id).toBe('bluepriNNt:video-golden')
+      expect(c.result.ok && c.result.loaded.floor?.id).toBe('bluepriNNt:scope-golden')
   })
 
   it('has no chains for a document that declares no scope_elements', () => {
-    const r = loadElementChains(join(GOLD, 'series', 'innteresante', 'innteresante_coNNtent_NN.md'))
+    const r = loadElementChains(join(GOLD, 'shelves', 'poetry', 'poetry_TestLab_NN.md'))
     expect(r.ok && r.chains).toEqual([])
   })
 

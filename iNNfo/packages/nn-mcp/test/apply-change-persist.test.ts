@@ -273,17 +273,17 @@ describe('apply persist is crash safe', () => {
 const mRoot = join(import.meta.dirname!, '..', 'temp-test-move-persist')
 const mChangesDir = join(mRoot, 'changes')
 const mSpecsDir = join(mRoot, 'specs')
-const mSeriesDir = join(mRoot, 'series', 'villabotijos-today')
-const mAssetsDir = join(mSeriesDir, 'assets')
-const INTRO_PATH = join(mAssetsDir, 'intro', 'intro_coNNtent_NN.md')
+const mShelfDir = join(mRoot, 'shelves', 'fiction')
+const mAssetsDir = join(mShelfDir, 'assets')
+const INTRO_PATH = join(mAssetsDir, 'intro', 'intro_TestLab_NN.md')
 const WELCOME_DIR = join(mAssetsDir, 'welcome')
-const WELCOME_PATH = join(WELCOME_DIR, 'welcome_coNNtent_NN.md')
+const WELCOME_PATH = join(WELCOME_DIR, 'welcome_TestLab_NN.md')
 
 const MOVE_BLUEPRINT = [
   '---',
   'spec_version: "V_0-1-0"',
   'level: 2',
-  'title: "Video"',
+  'title: "Book"',
   'parent_spec:',
   '  name: "iNNfo_V_0-7-0"',
   '  url: "specs/iNNfo_V_0-7-0_NN.md"',
@@ -291,33 +291,33 @@ const MOVE_BLUEPRINT = [
   '',
   '# NN Concept Definition',
   '',
-  '## NN Concept Definition: Series',
+  '## NN Concept Definition: Shelf',
   'type:: list',
   'storage:: distributed',
-  'placement:: series/{slug}/',
+  'placement:: shelves/{slug}/',
   '',
-  '## NN Concept Definition: Video',
+  '## NN Concept Definition: Book',
   'type:: list',
-  'container:: Series',
+  'container:: Shelf',
   'storage:: distributed',
   'placement:: {container}/assets/{slug}/',
   '',
 ].join('\n')
 
-const MOVE_SERIES = [
+const MOVE_SHELF = [
   '---',
   'level: 3',
-  'title: "Villabotijos Today"',
+  'title: "Fiction"',
   'knowledge_version: "V_0-1-0"',
   'parent_spec:',
-  '  name: "coNNtent_V_0-1-0"',
-  '  url: "specs/bluepriNNts/coNNtent_V_0-1-0_NN.md"',
+  '  name: "TestLab_V_0-1-0"',
+  '  url: "specs/bluepriNNts/TestLab_V_0-1-0_NN.md"',
   '---',
   '',
-  '# NN Series',
+  '# NN Shelf',
   '',
-  '## NN Series: Villabotijos Today',
-  'slug:: villabotijos-today',
+  '## NN Shelf: Fiction',
+  'slug:: fiction',
   '',
 ].join('\n')
 
@@ -327,13 +327,13 @@ const MOVE_INTRO = [
   'title: "Intro"',
   'knowledge_version: "V_0-1-0"',
   'parent_spec:',
-  '  name: "coNNtent_V_0-1-0"',
-  '  url: "specs/bluepriNNts/coNNtent_V_0-1-0_NN.md"',
+  '  name: "TestLab_V_0-1-0"',
+  '  url: "specs/bluepriNNts/TestLab_V_0-1-0_NN.md"',
   '---',
   '',
-  '# NN Video',
+  '# NN Book',
   '',
-  '## NN Video: Intro',
+  '## NN Book: Intro',
   'slug:: intro',
   '',
 ].join('\n')
@@ -343,8 +343,8 @@ async function writeMoveChangeset(): Promise<void> {
     {
       id: 'c-01',
       op: 'move_model',
-      target: 'villabotijos-today/intro',
-      to: 'villabotijos-today/welcome',
+      target: 'fiction/intro',
+      to: 'fiction/welcome',
       evidence: 'decision',
     },
   ]
@@ -381,11 +381,11 @@ describe('move_model persistence is crash safe (distributed-storage S6b)', () =>
       'utf-8',
     )
     await writeFile(
-      join(mSpecsDir, 'bluepriNNts', 'coNNtent_V_0-1-0_NN.md'),
+      join(mSpecsDir, 'bluepriNNts', 'TestLab_V_0-1-0_NN.md'),
       MOVE_BLUEPRINT,
       'utf-8',
     )
-    await writeFile(join(mSeriesDir, 'villabotijos-today_coNNtent_NN.md'), MOVE_SERIES, 'utf-8')
+    await writeFile(join(mShelfDir, 'fiction_TestLab_NN.md'), MOVE_SHELF, 'utf-8')
     await writeFile(INTRO_PATH, MOVE_INTRO, 'utf-8')
     await writeMoveChangeset()
   })
@@ -405,7 +405,7 @@ describe('move_model persistence is crash safe (distributed-storage S6b)', () =>
     await expect(applyChange(mRoot, 'changes/move_changes_NN.md')).rejects.toThrow(/simulated lock/)
     expect(await readFile(INTRO_PATH, 'utf-8')).toBe(MOVE_INTRO)
     expect(existsSync(WELCOME_DIR)).toBe(false)
-    expect(existsSync(join(mAssetsDir, 'intro', 'intro_coNNtent.tmp'))).toBe(false)
+    expect(existsSync(join(mAssetsDir, 'intro', 'intro_TestLab.tmp'))).toBe(false)
 
     // The lock is released and the move can be retried.
     injected.renameFailure = null

@@ -4510,7 +4510,7 @@
         !scopedView &&
         (v.standaloneOnly ||
           v.deliveryOnly ||
-          (v.kind === 'readonly' && (v.id === 'conntent-delivery' || v.id.endsWith('-delivery'))))
+          (v.kind === 'readonly' && v.id.endsWith('-delivery')))
       )
         return
       var clash = tabs.filter(function (t) {

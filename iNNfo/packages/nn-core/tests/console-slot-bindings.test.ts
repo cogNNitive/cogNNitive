@@ -5,12 +5,12 @@ import { buildConsoleSchemaSlot, bindSlotEntries, resolveConsoleSchema } from '.
 import type { ConsoleSlotBinding } from '../src/index.js'
 
 /**
- * The folder the bluepriNNt packages live in (`<root>/specs/bluepriNNts`), so a blueprint
- * resolves from the checkout and never from the machine's install: a CI runner has no
- * `~/.agents/bluepriNNts`, and the canonical registry does not carry `coNNtent`, so relying on
- * either would pass on a developer machine and fail there.
+ * A checkout-local domaiNN whose `specs/bluepriNNts/TestLab/` package ships a `procedures/`
+ * floor, so a blueprint resolves from the fixture and never from the machine's install: a CI
+ * runner has no `~/.agents/bluepriNNts`, and the canonical registry does not carry `TestLab`,
+ * so relying on either would pass on a developer machine and fail there.
  */
-const blueprintsRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..', 'iNNfo')
+const blueprintsRoot = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'package-floor')
 
 /** A `globalDir` with no packages, so the install tier cannot stand in for the checkout. */
 const emptyInstall = resolve(blueprintsRoot, '..', 'no-installed-bluepriNNts')
@@ -126,7 +126,7 @@ describe('a blueprint procedure binds against its package floor', () => {
   it('resolves the slot bindings of a procedure shipped by a package', async () => {
     const res = await resolveConsoleSchema({
       rootDir: blueprintsRoot,
-      parentName: 'coNNtent',
+      parentName: 'TestLab',
       parentUrl: undefined,
       globalDir: emptyInstall,
     })
@@ -140,14 +140,14 @@ describe('a blueprint procedure binds against its package floor', () => {
   it('carries the definition of a procedure that declares slots', async () => {
     const res = await resolveConsoleSchema({
       rootDir: blueprintsRoot,
-      parentName: 'coNNtent',
+      parentName: 'TestLab',
       parentUrl: undefined,
       globalDir: emptyInstall,
     })
 
-    const visuals = res.procedures.find((p) => p.id === 'draft-scene-visuals')
-    expect(visuals?.def?.slots.map((s) => s.name)).toEqual(
-      expect.arrayContaining(['series_profile', 'presenter_recipe']),
+    const outline = res.procedures.find((p) => p.id === 'draft-chapter-outline')
+    expect(outline?.def?.slots.map((s) => s.name)).toEqual(
+      expect.arrayContaining(['shelf_profile', 'narrator_recipe']),
     )
   })
 })

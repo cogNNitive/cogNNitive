@@ -454,9 +454,9 @@ describe('validateWorkspaceSources — LEGACY_DERIVATION_KEY (D3)', () => {
 describe('validateWorkspaceSources — single citation edge updates', () => {
   it('accepts file-level bare paths without emitting KU_DEPRECATED_HASH', () => {
     const diags = validateWorkspaceSources(
-      resultWith(['villabotijos-today/intro', 'artifacts/report.md', 'sources/import/guide.md']),
+      resultWith(['fiction/intro', 'artifacts/report.md', 'sources/import/guide.md']),
       resolver({
-        'villabotijos-today/intro': true,
+        'fiction/intro': true,
         'artifacts/report.md': true,
         'sources/import/guide.md': true,
       }),
@@ -465,7 +465,7 @@ describe('validateWorkspaceSources — single citation edge updates', () => {
   })
 
   it('reports KU_DANGLING_FILE for dangling file-level bare paths', () => {
-    const diags = validateWorkspaceSources(resultWith('villabotijos-today/missing'), resolver({}))
+    const diags = validateWorkspaceSources(resultWith('fiction/missing'), resolver({}))
     expect(diags).toHaveLength(1)
     expect(diags[0].code).toBe('KU_DANGLING_FILE')
   })

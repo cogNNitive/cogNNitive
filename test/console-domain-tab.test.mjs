@@ -393,38 +393,38 @@ describe('Domain tab', () => {
         modelId: 'domain',
         models: [
           {
-            id: 'video-defaults',
-            title: 'Video Defaults',
-            blueprint: 'conntent',
+            id: 'book-defaults',
+            title: 'Book Defaults',
+            blueprint: 'testlab',
             storage: { kind: 'compact' },
             elementCount: 5,
           },
           {
             id: 'model-catalog',
             title: 'Model Catalog',
-            blueprint: 'conntent',
+            blueprint: 'testlab',
             storage: { kind: 'compact' },
             elementCount: 3,
           },
           {
-            id: 'series-1',
-            title: 'Series 1',
-            blueprint: 'conntent',
-            storage: { kind: 'instance', concept: 'Series', container: null, slug: 'series-1' },
+            id: 'shelf-1',
+            title: 'Shelf 1',
+            blueprint: 'testlab',
+            storage: { kind: 'instance', concept: 'Shelf', container: null, slug: 'shelf-1' },
             elementCount: 7,
           },
           {
-            id: 'series-1/ep-1',
+            id: 'shelf-1/ep-1',
             title: 'Ep 1',
-            blueprint: 'conntent',
-            storage: { kind: 'instance', concept: 'Video', container: 'series-1', slug: 'ep-1' },
+            blueprint: 'testlab',
+            storage: { kind: 'instance', concept: 'Book', container: 'shelf-1', slug: 'ep-1' },
             elementCount: 13,
           },
           {
-            id: 'series-1/ep-2',
+            id: 'shelf-1/ep-2',
             title: 'Ep 2',
-            blueprint: 'conntent',
-            storage: { kind: 'instance', concept: 'Video', container: 'series-1', slug: 'ep-2' },
+            blueprint: 'testlab',
+            storage: { kind: 'instance', concept: 'Book', container: 'shelf-1', slug: 'ep-2' },
             elementCount: 10,
           },
           {
@@ -443,25 +443,25 @@ describe('Domain tab', () => {
       },
       elements: [
         {
-          id: 'series-1@series-1',
-          modelId: 'series-1',
-          concept: 'Series',
-          slug: 'series-1',
-          name: 'Series 1',
+          id: 'shelf-1@shelf-1',
+          modelId: 'shelf-1',
+          concept: 'Shelf',
+          slug: 'shelf-1',
+          name: 'Shelf 1',
           status: 'published',
         },
         {
-          id: 'series-1/ep-1@ep-1',
-          modelId: 'series-1/ep-1',
-          concept: 'Video',
+          id: 'shelf-1/ep-1@ep-1',
+          modelId: 'shelf-1/ep-1',
+          concept: 'Book',
           slug: 'ep-1',
           name: 'Ep 1',
           status: 'delivered',
         },
         {
-          id: 'series-1/ep-2@ep-2',
-          modelId: 'series-1/ep-2',
-          concept: 'Video',
+          id: 'shelf-1/ep-2@ep-2',
+          modelId: 'shelf-1/ep-2',
+          concept: 'Book',
           slug: 'ep-2',
           name: 'Ep 2',
           status: 'draft',
@@ -480,18 +480,18 @@ describe('Domain tab', () => {
     const schema = {
       concepts: [
         {
-          name: 'Series',
-          storage: { mode: 'distributed', placement: 'series/{slug}/' },
-          declaredBy: { family: 'conntent', name: 'coNNtent_V_0-32-7' },
+          name: 'Shelf',
+          storage: { mode: 'distributed', placement: 'shelves/{slug}/' },
+          declaredBy: { family: 'testlab', name: 'TestLab_V_0-32-7' },
         },
         {
-          name: 'Video',
+          name: 'Book',
           storage: {
             mode: 'distributed',
-            container: 'Series',
-            placement: 'series/{container}/episodes/{slug}/',
+            container: 'Shelf',
+            placement: 'shelves/{container}/volumes/{slug}/',
           },
-          declaredBy: { family: 'conntent', name: 'coNNtent_V_0-32-7' },
+          declaredBy: { family: 'testlab', name: 'TestLab_V_0-32-7' },
         },
         {
           name: 'Procedure Execution',
@@ -516,7 +516,7 @@ describe('Domain tab', () => {
     )
     assert.equal(
       instCard.querySelector('.kpi-sub').textContent,
-      'Series 1 · Video 2 · Procedure Execution 1',
+      'Shelf 1 · Book 2 · Procedure Execution 1',
     )
 
     // Section headers
@@ -537,51 +537,51 @@ describe('Domain tab', () => {
         '#nn-tab-domain .nn-summary-instances > .nn-summary-instance-group',
       ),
     ]
-    assert.equal(rootGroups.length, 2, 'Series and Procedure Execution root groups')
+    assert.equal(rootGroups.length, 2, 'Shelf and Procedure Execution root groups')
 
-    // Series group
+    // Shelf group
     const seriesGroup = rootGroups[0]
-    assert.equal(seriesGroup.querySelector('.nn-summary-group-title').textContent, 'Series')
+    assert.equal(seriesGroup.querySelector('.nn-summary-group-title').textContent, 'Shelf')
     assert.equal(seriesGroup.querySelector('.nn-summary-group-count').textContent, '1 instance')
     assert.equal(
       seriesGroup.querySelector('.nn-summary-group-blueprint').textContent,
-      'coNNtent_V_0-32-7',
+      'TestLab_V_0-32-7',
     )
 
-    // Series instance row
-    const seriesRow = seriesGroup.querySelector('.nn-summary-instance-row[data-model="series-1"]')
-    assert.ok(seriesRow, 'series-1 row exists')
-    assert.equal(seriesRow.querySelector('.nn-summary-instance-id').textContent, 'series-1')
+    // Shelf instance row
+    const seriesRow = seriesGroup.querySelector('.nn-summary-instance-row[data-model="shelf-1"]')
+    assert.ok(seriesRow, 'shelf-1 row exists')
+    assert.equal(seriesRow.querySelector('.nn-summary-instance-id').textContent, 'shelf-1')
     assert.equal(seriesRow.querySelector('.nn-summary-instance-elements').textContent, '1 element')
     assert.equal(seriesRow.querySelector('.nn-summary-instance-status').textContent, 'published')
     assert.equal(
       seriesRow.querySelector('.nn-summary-instance-link').getAttribute('href'),
-      'artifacts/series-1_console/series-1_console.html',
+      'artifacts/shelf-1_console/shelf-1_console.html',
     )
 
-    // Nested Video group inside series-1
+    // Nested Book group inside shelf-1
     const nestedVideoGroup = seriesGroup.querySelector('.nn-summary-instance-group--nested')
-    assert.ok(nestedVideoGroup, 'nested video group exists inside series')
-    assert.equal(nestedVideoGroup.querySelector('.nn-summary-group-title').textContent, 'Video')
+    assert.ok(nestedVideoGroup, 'nested book group exists inside shelf')
+    assert.equal(nestedVideoGroup.querySelector('.nn-summary-group-title').textContent, 'Book')
     assert.equal(
       nestedVideoGroup.querySelector('.nn-summary-group-container').textContent,
-      'container: Series',
+      'container: Shelf',
     )
     assert.equal(
       nestedVideoGroup.querySelector('.nn-summary-group-count').textContent,
       '2 instances',
     )
 
-    // Video instance rows
+    // Book instance rows
     const ep1Row = nestedVideoGroup.querySelector(
-      '.nn-summary-instance-row[data-model="series-1/ep-1"]',
+      '.nn-summary-instance-row[data-model="shelf-1/ep-1"]',
     )
     assert.ok(ep1Row, 'ep1 row exists')
-    assert.equal(ep1Row.querySelector('.nn-summary-instance-id').textContent, 'series-1/ep-1')
+    assert.equal(ep1Row.querySelector('.nn-summary-instance-id').textContent, 'shelf-1/ep-1')
     assert.equal(ep1Row.querySelector('.nn-summary-instance-status').textContent, 'delivered')
 
     const ep2Row = nestedVideoGroup.querySelector(
-      '.nn-summary-instance-row[data-model="series-1/ep-2"]',
+      '.nn-summary-instance-row[data-model="shelf-1/ep-2"]',
     )
     assert.ok(ep2Row, 'ep2 row exists')
     assert.equal(ep2Row.querySelector('.nn-summary-instance-status').textContent, 'draft')
@@ -642,10 +642,10 @@ describe('Domain tab', () => {
           {
             id: 'lost-ep',
             title: 'Lost Ep',
-            blueprint: 'conntent',
+            blueprint: 'testlab',
             storage: {
               kind: 'instance',
-              concept: 'Video',
+              concept: 'Book',
               container: null,
               slug: 'lost-ep',
               placement: 'PLACEMENT_MISMATCH',
@@ -658,7 +658,7 @@ describe('Domain tab', () => {
         {
           id: 'lost-ep@lost-ep',
           modelId: 'lost-ep',
-          concept: 'Video',
+          concept: 'Book',
           slug: 'lost-ep',
           name: 'Lost Ep',
           status: 'draft',
@@ -669,18 +669,18 @@ describe('Domain tab', () => {
     const schema = {
       concepts: [
         {
-          name: 'Series',
-          storage: { mode: 'distributed', placement: 'series/{slug}/' },
-          declaredBy: { family: 'conntent' },
+          name: 'Shelf',
+          storage: { mode: 'distributed', placement: 'shelves/{slug}/' },
+          declaredBy: { family: 'testlab' },
         },
         {
-          name: 'Video',
+          name: 'Book',
           storage: {
             mode: 'distributed',
-            container: 'Series',
-            placement: 'series/{container}/episodes/{slug}/',
+            container: 'Shelf',
+            placement: 'shelves/{container}/volumes/{slug}/',
           },
-          declaredBy: { family: 'conntent' },
+          declaredBy: { family: 'testlab' },
         },
       ],
     }
@@ -711,19 +711,19 @@ describe('Domain tab', () => {
             id: 'mixed-model',
             title: 'Mixed Model',
             blueprint: 'base',
-            conceptNames: ['Video'],
+            conceptNames: ['Book'],
             storage: { kind: 'compact', problem: 'mixed' },
             elementCount: 2,
           },
         ],
       },
       elements: [
-        { id: 'mixed-model@v1', modelId: 'mixed-model', concept: 'Video', slug: 'v1', name: 'V1' },
+        { id: 'mixed-model@v1', modelId: 'mixed-model', concept: 'Book', slug: 'v1', name: 'V1' },
       ],
       changes: [],
     }
     const schema = {
-      concepts: [{ name: 'Video', storage: { mode: 'distributed', placement: 'videos/{slug}/' } }],
+      concepts: [{ name: 'Book', storage: { mode: 'distributed', placement: 'books/{slug}/' } }],
     }
     const { document } = bootConsole({ model, schema })
     const card = document.querySelector(
@@ -750,10 +750,10 @@ describe('Domain tab', () => {
             elementCount: 3,
           },
           {
-            id: 'series-1',
-            title: 'Series 1',
-            blueprint: 'conntent',
-            storage: { kind: 'instance', concept: 'Series', slug: 'series-1' },
+            id: 'shelf-1',
+            title: 'Shelf 1',
+            blueprint: 'testlab',
+            storage: { kind: 'instance', concept: 'Shelf', slug: 'shelf-1' },
             elementCount: 5,
           },
         ],
@@ -762,7 +762,7 @@ describe('Domain tab', () => {
       changes: [],
     }
     const schema = {
-      concepts: [{ name: 'Client' }, { name: 'Series', storage: { mode: 'distributed' } }],
+      concepts: [{ name: 'Client' }, { name: 'Shelf', storage: { mode: 'distributed' } }],
     }
     const { document } = bootConsole({ model, schema })
     const sectionHeads = document.querySelectorAll('#nn-tab-domain .nn-summary-section-head')
@@ -779,12 +779,12 @@ describe('Domain tab', () => {
         models: [
           // Instance model comes first
           {
-            id: 'series/e01',
+            id: 'shelves/e01',
             title: 'E01',
-            blueprint: 'conntent',
-            declaredConcepts: ['Series', 'Video'],
-            conceptNames: ['Video'],
-            storage: { kind: 'instance', concept: 'Video', slug: 'e01' },
+            blueprint: 'testlab',
+            declaredConcepts: ['Shelf', 'Book'],
+            conceptNames: ['Book'],
+            storage: { kind: 'instance', concept: 'Book', slug: 'e01' },
           },
           {
             id: 'settings',
@@ -797,38 +797,44 @@ describe('Domain tab', () => {
         ],
       },
       elements: [
-        { id: 'series/e01@e01', modelId: 'series/e01', concept: 'Video', slug: 'e01', name: 'E01' },
+        {
+          id: 'shelves/e01@e01',
+          modelId: 'shelves/e01',
+          concept: 'Book',
+          slug: 'e01',
+          name: 'E01',
+        },
       ],
       changes: [{ path: 'changes/c1.md', status: 'proposed', changes: [] }],
     }
     const schema = {
       concepts: [
         {
-          name: 'Video',
+          name: 'Book',
           storage: { mode: 'distributed' },
-          declaredBy: { family: 'conntent', name: 'coNNtent_V_0-32-7' },
+          declaredBy: { family: 'testlab', name: 'TestLab_V_0-32-7' },
         },
         {
-          name: 'Series',
+          name: 'Shelf',
           storage: { mode: 'distributed' },
-          declaredBy: { family: 'conntent', name: 'coNNtent_V_0-32-7' },
+          declaredBy: { family: 'testlab', name: 'TestLab_V_0-32-7' },
         },
         { name: 'Config', declaredBy: { family: 'admin', name: 'admin_V_1-0-0' } },
       ],
     }
     const { document } = bootConsole({ model, schema })
-    // Attention hint for empty concept 'Series': should target specs/conntent, never series/e01
+    // Attention hint for empty concept 'Shelf': should target specs/testlab, never shelves/e01
     const seriesRef = document.querySelector(
-      '#nn-tab-domain .nn-summary-attention [data-concept="Series"] .nn-ku',
+      '#nn-tab-domain .nn-summary-attention [data-concept="Shelf"] .nn-ku',
     )
-    assert.ok(seriesRef, 'Series badge in attention exists')
+    assert.ok(seriesRef, 'Shelf badge in attention exists')
     seriesRef.click()
     const dialog = document.querySelector('dialog.nn-ku-info-panel')
     assert.ok(dialog, 'dialog opened')
     const addr = dialog.getAttribute('data-nn-address')
-    assert.ok(!addr.startsWith('series/e01'), `address "${addr}" must not target the instance`)
+    assert.ok(!addr.startsWith('shelves/e01'), `address "${addr}" must not target the instance`)
     assert.ok(
-      addr.includes('specs/conntent') || addr.includes('specs/coNNtent'),
+      addr.includes('specs/testlab') || addr.includes('specs/TestLab'),
       `address "${addr}" targets the blueprint`,
     )
   })

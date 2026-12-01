@@ -2537,7 +2537,7 @@ agent-bootstrap:
 `
     const catalog = {
       blueprints: {
-        coNNtent: { name: 'coNNtent', release_tag: 'tag-new', adopted: 'V_0-4-0' },
+        TestLab: { name: 'TestLab', release_tag: 'tag-new', adopted: 'V_0-4-0' },
       },
     }
     const server = await serveRoutes({ '/manifest.md': manifestContent, '/catalog.json': catalog })
@@ -2547,14 +2547,14 @@ agent-bootstrap:
       const blueprintsDir = path.join(tmpDir, 'blueprints')
       const stateFile = path.join(tmpDir, 'bootstrap-state.json')
       fs.mkdirSync(blueprintsDir, { recursive: true })
-      fs.mkdirSync(path.join(skillsDir, 'nn-conntent'), { recursive: true })
-      fs.writeFileSync(path.join(blueprintsDir, 'coNNtent.md'), '# bp')
+      fs.mkdirSync(path.join(skillsDir, 'nn-testlab'), { recursive: true })
+      fs.writeFileSync(path.join(blueprintsDir, 'TestLab.md'), '# bp')
       fs.writeFileSync(
         stateFile,
         JSON.stringify({
           manifest: `${server.url}/manifest.md`,
-          skills: { 'nn-conntent': { commit: 'tag-old', source_blueprint: 'coNNtent' } },
-          blueprints: { coNNtent: { commit: 'tag-old', version: 'V_0-3-0' } },
+          skills: { 'nn-testlab': { commit: 'tag-old', source_blueprint: 'TestLab' } },
+          blueprints: { TestLab: { commit: 'tag-old', version: 'V_0-3-0' } },
         }),
       )
 
@@ -2578,11 +2578,11 @@ agent-bootstrap:
         `Drifted catalog blueprint must exit 1. Got: ${res.stdout} ${res.stderr}`,
       )
       const parsedRes = JSON.parse(res.stdout)
-      const bp = parsedRes.items.find((i) => i.type === 'catalog' && i.name === 'coNNtent')
-      assert.ok(bp, 'a catalog row for coNNtent must be reported')
+      const bp = parsedRes.items.find((i) => i.type === 'catalog' && i.name === 'TestLab')
+      assert.ok(bp, 'a catalog row for TestLab must be reported')
       assert.strictEqual(bp.status, 'outdated')
       const skill = parsedRes.items.find(
-        (i) => i.type === 'catalog-skill' && i.name === 'nn-conntent',
+        (i) => i.type === 'catalog-skill' && i.name === 'nn-testlab',
       )
       assert.ok(skill, 'the embedded skill must be reported')
       assert.strictEqual(skill.status, 'outdated')
@@ -2607,13 +2607,13 @@ agent-bootstrap:
     try {
       const skillsDir = path.join(tmpDir, 'skills')
       const stateFile = path.join(tmpDir, 'bootstrap-state.json')
-      const skillDir = path.join(skillsDir, 'nn-conntent')
+      const skillDir = path.join(skillsDir, 'nn-testlab')
       fs.mkdirSync(path.join(skillDir, 'node_modules', 'hyperframes'), { recursive: true })
       fs.writeFileSync(
         path.join(skillDir, 'SKILL.md'),
         [
           '---',
-          'name: nn-conntent',
+          'name: nn-testlab',
           'version: V_0-6-0',
           'depends_on:',
           '  cli:',
@@ -2636,7 +2636,7 @@ agent-bootstrap:
       fs.writeFileSync(
         path.join(skillDir, 'package.json'),
         JSON.stringify({
-          name: 'nn-conntent',
+          name: 'nn-testlab',
           version: '1.0.0',
           dependencies: { hyperframes: '0.8.192' },
         }),
@@ -2652,7 +2652,7 @@ agent-bootstrap:
         stateFile,
         JSON.stringify({
           manifest: server.url,
-          skills: { 'nn-conntent': { commit: 'c1', source_blueprint: 'coNNtent' } },
+          skills: { 'nn-testlab': { commit: 'c1', source_blueprint: 'TestLab' } },
           blueprints: {},
         }),
       )
@@ -2852,7 +2852,7 @@ agent-bootstrap:
 `
     const catalog = {
       blueprints: {
-        coNNtent: { name: 'coNNtent', release_tag: 'tag-new' },
+        TestLab: { name: 'TestLab', release_tag: 'tag-new' },
         'visual-catalog': { name: 'visual-catalog', release_tag: null },
       },
     }
@@ -2866,7 +2866,7 @@ agent-bootstrap:
           manifest: `${server.url}/manifest.md`,
           skills: {},
           blueprints: {
-            coNNtent: { commit: 'tag-new' },
+            TestLab: { commit: 'tag-new' },
             'visual-catalog': { commit: 'some-commit' },
           },
         }),
@@ -2889,7 +2889,7 @@ agent-bootstrap:
       )
       const parsedRes = JSON.parse(res.stdout)
       assert.strictEqual(parsedRes.summary.catalogOutdated, 0)
-      const current = parsedRes.items.find((i) => i.type === 'catalog' && i.name === 'coNNtent')
+      const current = parsedRes.items.find((i) => i.type === 'catalog' && i.name === 'TestLab')
       assert.strictEqual(current.status, 'current')
       const unreleased = parsedRes.items.find(
         (i) => i.type === 'catalog' && i.name === 'visual-catalog',

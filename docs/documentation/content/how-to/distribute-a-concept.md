@@ -2,8 +2,8 @@
 
 Give each instance of a concept its own kNNowledge document: declare the storage in the
 bluepriNNt, create instance models, move or rename them, extract instances out of an existing
-compact document, and remove them as recorded changes. This guide uses the `coNNtent` shape: a
-Series that contains Videos.
+compact document, and remove them as recorded changes. This guide uses the `library` shape: a
+Shelf that contains Books.
 
 Read [Storage and identity](../concepts/storage-and-identity.md) first if the terms *instance
 model*, *placement pattern* or *hierarchical id* are new.
@@ -34,22 +34,22 @@ Add the three properties to the concept's definition and bump the bluepriNNt's `
 The bluepriNNt must pin iNNfo `V_0-7-0` or later.
 
 ```markdown
-## NN Concept Definition: Series
-slug:: series
+## NN Concept Definition: Shelf
+slug:: shelf
 type:: list
 storage:: distributed
-placement:: "series/{slug}/"
+placement:: "shelves/{slug}/"
 
-## NN Concept Definition: Video
-slug:: video
+## NN Concept Definition: Book
+slug:: book
 type:: list
 storage:: distributed
-container:: Series
-placement:: "{container}/assets/{slug}/"
+container:: Shelf
+placement:: "{container}/books/{slug}/"
 ```
 
-- Leave `storage` out for a compact concept. `Scene` and `Layer` stay compact: they are elements of
-  the Video instance model.
+- Leave `storage` out for a compact concept. `Chapter` and `Passage` stay compact: they are elements of
+  the Book instance model.
 - A contained concept names its container with `container::` and starts its pattern with
   `{container}`.
 - The pattern ends in `/`, has exactly one `{slug}` and uses lowercase kebab-case literals.
@@ -74,11 +74,11 @@ hierarchical id; its last segment is the slug and the rest must be an existing c
 ```markdown
 ## NN Change: c-01
 op:: add_model
-target:: villabotijos-today/new-episode
-concept:: Video
-blueprint_name:: coNNtent
-blueprint_url:: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md
-name:: New Episode
+target:: fiction/new-book
+concept:: Book
+blueprint_name:: library
+blueprint_url:: https://example.com/bluepriNNts/library/spec_NN.md
+name:: New Book
 evidence:: decision
 author:: agent
 ```
@@ -86,11 +86,11 @@ author:: agent
 Result:
 
 ```
-series/villabotijos-today/assets/new-episode/new-episode_coNNtent_NN.md
+shelves/fiction/books/new-book/new-book_library_NN.md
 ```
 
-The file starts with its instance root already in it (`## NN Video: New Episode` with the slug
-`new-episode`), so it is valid immediately. Nothing is written under `kNNowledge/`.
+The file starts with its instance root already in it (`## NN Book: New Book` with the slug
+`new-book`), so it is valid immediately. Nothing is written under `kNNowledge/`.
 
 - Name the concept explicitly with `concept::`. A bluepriNNt that declares any distributed concept
   requires it: without it the scaffold would emit one example element per concept into `kNNowledge/`,
@@ -98,15 +98,15 @@ The file starts with its instance root already in it (`## NN Video: New Episode`
   (`MIXED_INSTANCE_MODEL` for two or more distributed concepts, `DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL`
   for one) and nothing is written. With a bluepriNNt whose concepts are all compact, `concept::` is
   optional and the target is a plain id with no `/`, so the file goes to `kNNowledge/` as before.
-- **Create the container first.** In one changeset, an `add_model` for the Series must come before
-  the `add_model` for `new-series/intro`. Otherwise `ADD_MODEL_ORDER`.
+- **Create the container first.** In one changeset, an `add_model` for the Shelf must come before
+  the `add_model` for `new-shelf/intro`. Otherwise `ADD_MODEL_ORDER`.
 - Elements of the instance are added afterwards with `add_element` and `update_field`, as for any
   document.
 
 | Diagnostic | Meaning | Fix |
 |---|---|---|
 | `MIXED_INSTANCE_MODEL` / `DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL` | The bluepriNNt declares distributed concepts and the `add_model` names none, so the model would hold their example elements in `kNNowledge/`. The message names the concepts and their placements. Nothing is written. | Add `concept::` naming the concept to instantiate and address the model by its hierarchical id. |
-| `CONTAINER_MISSING` | The id's prefix is not an existing instance, for example `no-such-series`. Nothing is written. | Create the container first, in the same or an earlier changeset. |
+| `CONTAINER_MISSING` | The id's prefix is not an existing instance, for example `no-such-shelf`. Nothing is written. | Create the container first, in the same or an earlier changeset. |
 | `ADD_MODEL_ORDER` | The container is created later in the changeset. | Reorder so the container comes first. |
 | `ADD_MODEL_INVALID_TARGET` | The id is unsafe, the `concept::` does not belong to the bluepriNNt, or the placement rule rejects the id. | Fix the target or the `concept::` named in the message. |
 | `ADD_MODEL_DUPLICATE` | Two `add_model` changes target the same id. | Merge them, or give one a different slug. |
@@ -120,24 +120,24 @@ The file starts with its instance root already in it (`## NN Video: New Episode`
 instance root folder, renames the file stem if the slug changed, and rewrites the root `slug::`.
 Instances nested under it move with it. Its id, and the ids of those nested instances, change.
 
-Rename `innteresante/intro` to `innteresante/welcome`:
+Rename `poetry/intro` to `poetry/welcome`:
 
 ```markdown
 ## NN Change: c-01
 op:: move_model
-target:: innteresante/intro
-to:: innteresante/welcome
+target:: poetry/intro
+to:: poetry/welcome
 evidence:: decision
 author:: agent
 ```
 
-Move it to another series by changing the container part of `to`:
+Move it to another shelf by changing the container part of `to`:
 
 ```markdown
 ## NN Change: c-01
 op:: move_model
-target:: innteresante/intro
-to:: villabotijos-today/intro
+target:: poetry/intro
+to:: fiction/intro
 evidence:: decision
 author:: agent
 ```
@@ -145,23 +145,23 @@ author:: agent
 **Retarget every referrer in the same changeset.** A reference to the old id that is left
 unchanged is rejected with `MOVE_LEAVES_DANGLING_REFERENCES`. Add one `update_field` per referrer.
 `propose_changeset` runs the same check and returns the missing `update_field` changes ready to
-merge, so you do not have to find them by hand. For a hypothetical field `related_video` in
-`innteresante/pitch`:
+merge, so you do not have to find them by hand. For a hypothetical field `related_book` in
+`poetry/pitch`:
 
 ```markdown
 ## NN Change: c-02
 op:: update_field
-target:: innteresante/pitch@opening&related_video
-from:: innteresante/intro
-to:: villabotijos-today/intro
+target:: poetry/pitch@opening&related_book
+from:: poetry/intro
+to:: fiction/intro
 evidence:: decision
 author:: agent
 ```
 
 What to expect:
 
-- Element slugs do not change: `innteresante/intro@00-gancho` becomes
-  `villabotijos-today/intro@00-gancho`.
+- Element slugs do not change: `poetry/intro@00-opening` becomes
+  `fiction/intro@00-opening`.
 - Earlier changes recorded against the old id keep resolving, and `check_domain` reports no drift
   because of the move. Sealed changesets are never edited.
 - The moved model's version is bumped only if its body changed. Nested instances are relocated
@@ -184,32 +184,32 @@ file are left as they were.
 
 ## 4. Extract instances from a compact document
 
-Use `extract_instance` when a compact document, such as a registry of Videos, holds instances of a
+Use `extract_instance` when a compact document, such as a registry of Books, holds instances of a
 concept that is now distributed. It creates the instance model, moves the element and its
-descendants (for a Video: Scenes and Layers) into it with their slugs unchanged, and removes them
+descendants (for a Book: Chapters and Passages) into it with their slugs unchanged, and removes them
 from the source.
 
 ```markdown
 ## NN Change: c-01
 op:: extract_instance
-target:: InnteresanteVideos@intro
-to:: innteresante/intro
-blueprint_name:: coNNtent
-blueprint_url:: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md
+target:: PoetryBooks@intro
+to:: poetry/intro
+blueprint_name:: library
+blueprint_url:: https://example.com/bluepriNNts/library/spec_NN.md
 evidence:: decision
 author:: agent
 ```
 
-`InnteresanteVideos` is the illustrative id of a compact registry. The target is
+`PoetryBooks` is the illustrative id of a compact registry. The target is
 `<compact-id>@<slug>`, and `to` is the new instance id.
 
 What to expect:
 
-- Field values, descendant slugs and citations are copied unchanged. `innteresante/intro@00-gancho`
+- Field values, descendant slugs and citations are copied unchanged. `poetry/intro@00-opening`
   keeps its slug.
 - The operation is recorded, so the moved units raise neither `UNIT_WITHOUT_RECORD` nor
   `EDITED_WITHOUT_RECORD`. Doing the same move by hand does raise them.
-- Targets recorded for `InnteresanteVideos@intro` keep resolving to `innteresante/intro`.
+- Targets recorded for `PoetryBooks@intro` keep resolving to `poetry/intro`.
 - The source document is bumped once. Each new instance model records only a result version.
 - Extractions of one changeset that share a source are all-or-nothing: if one destination is
   occupied, none is created and every element stays.
@@ -239,7 +239,7 @@ element change.
 ```markdown
 ## NN Change: c-01
 op:: remove_model
-target:: villabotijos-today/intro
+target:: fiction/intro
 evidence:: decision
 author:: agent
 ```
@@ -304,7 +304,7 @@ References have their own codes (`REF_MODEL_NOT_FOUND`, `ADDRESS_MALFORMED` and 
   referrer must be cleared or retargeted in the same changeset.
 - **Migrating existing domaiNNs is a separate change.** `move_model` and `extract_instance` are the
   tools it will use. Until then a domaiNN that stores a concept both ways fails the domain check.
-- **Scene and Layer cannot be split** into their own files.
+- **Chapter and Passage cannot be split** into their own files.
 - **Extraction only goes from compact to distributed.**
 
 ## See also

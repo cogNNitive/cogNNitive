@@ -19,7 +19,7 @@
  * directory that holds its own `domaiNN_NN.md`: a nested domaiNN is another domain.
  *
  *   --unit leaf   one unit per leaf element (default)
- *   --unit doc    one unit per document (use it when the leaf is a Scene and the deviation
+ *   --unit doc    one unit per document (use it when the leaf is a nested element and the deviation
  *                 is a property of the script)
  *   --none a,b    keys compared with the `none` strategy (contractual or identity values:
  *                 never inherited, so no baseline); every other key is `override`

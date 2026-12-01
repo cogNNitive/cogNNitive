@@ -649,7 +649,7 @@ Would you like me to apply the recommended fix automatically?
 There are **4 formal relationship forms** in iNNfo (`hierarchy`, `evaluable_matrix`, `graph_edge`, `sequence`) and two cross-linking mechanisms (`reference` fields and contextual mentions):
 
 1. **Taxonomic hierarchy (`hierarchy`)**: Declared **only** via nested WikiLink lists in the `# NN index` (`* [[Parent]]` -> `  * [[Child]]`).
-2. **Reference fields (`reference`)**: A `type:: reference` field holds an **address**, never a title and never a bare name. Same document: `@<slug>` (e.g. `location:: @dining-room`); cross-model: `<hierarchical-id>@<slug>` (e.g. `villabotijos-today/pepper-mapache@00-gancho`). The removed forms `[[Name]]` and `[[Title :: Name]]` are rejected with `ADDRESS_MALFORMED`.
+2. **Reference fields (`reference`)**: A `type:: reference` field holds an **address**, never a title and never a bare name. Same document: `@<slug>` (e.g. `location:: @dining-room`); cross-model: `<hierarchical-id>@<slug>` (e.g. `fiction/dune@opening`). The removed forms `[[Name]]` and `[[Title :: Name]]` are rejected with `ADDRESS_MALFORMED`.
 3. **Evaluable N-to-M relationships (`evaluable_matrix`)**: Expressed in `# NN matrices:` blocks for complex or scored relationships between concepts.
 4. **Contextual mentions**: WikiLinks `[[Element]]` inside prose are display text, not addressing, and stay.
 

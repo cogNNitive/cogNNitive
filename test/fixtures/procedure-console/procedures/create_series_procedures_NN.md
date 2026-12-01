@@ -94,7 +94,7 @@ verify:: file:staging/series-{series}-folders.txt
 
 ## NN Artifact: Series Document
 slug:: series-document
-verify:: file:staging/{series}_coNNtent_NN.md
+verify:: file:staging/{series}_TestLab_NN.md
 
 ## NN Artifact: Pre-Compile Report
 slug:: pre-compile-report

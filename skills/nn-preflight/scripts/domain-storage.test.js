@@ -20,9 +20,9 @@ const { runCheck } = require('./preflight-check')
 const preflightScript = path.join(__dirname, 'preflight-check.js')
 const UNREACHABLE = 'http://127.0.0.1:1'
 const SPEC_URL =
-  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md'
+  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/TestLab/spec_NN.md'
 const INSTALL_COMMAND =
-  'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint coNNtent --yes'
+  'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint TestLab --yes'
 
 function model(slug, title, blueprintVersion = 'V_0-18-0') {
   return [
@@ -31,7 +31,7 @@ function model(slug, title, blueprintVersion = 'V_0-18-0') {
     `knowledge_slug: "${slug}"`,
     'level: 3',
     'parent_spec:',
-    '  name: "coNNtent"',
+    '  name: "TestLab"',
     `  url: "${SPEC_URL}"`,
     'knowledge_version: "V_0-1-0"',
     `blueprint_version: "${blueprintVersion}"`,
@@ -49,7 +49,7 @@ function manifest(paths) {
   const entries = paths
     .map(
       (p) =>
-        `## NN kNNowledge: ${path.basename(p)}\npath:: ${p}\nblueprint:: coNNtent\nstatus:: active\n`,
+        `## NN kNNowledge: ${path.basename(p)}\npath:: ${p}\nblueprint:: TestLab\nstatus:: active\n`,
     )
     .join('\n')
   return [
@@ -71,7 +71,7 @@ function manifest(paths) {
 }
 
 function installedEngine(blueprintsDir, version) {
-  const dir = path.join(blueprintsDir, 'coNNtent')
+  const dir = path.join(blueprintsDir, 'TestLab')
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(
     path.join(dir, 'spec_NN.md'),
@@ -79,9 +79,9 @@ function installedEngine(blueprintsDir, version) {
       '---',
       'spec_version: "V_0-5-0"',
       'level: 2',
-      'blueprint_name: "coNNtent"',
+      'blueprint_name: "TestLab"',
       `blueprint_version: "${version}"`,
-      'title: "coNNtent App"',
+      'title: "TestLab App"',
       '---',
       '',
       '# NN Concept Definition',
@@ -101,10 +101,10 @@ function installedEngine(blueprintsDir, version) {
   )
 }
 
-const SERIES = 'series/news/news_coNNtent_NN.md'
-const EPISODE = 'series/news/episodes/e01/e01_coNNtent_NN.md'
+const SERIES = 'series/news/news_TestLab_NN.md'
+const EPISODE = 'series/news/episodes/e01/e01_TestLab_NN.md'
 
-/** A coNNtent domaiNN with every model under `series/` and none under `kNNowledge/`. */
+/** A TestLab domaiNN with every model under `series/` and none under `kNNowledge/`. */
 function fixture({ register = [SERIES, EPISODE], engine = 'V_0-18-0' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-domain-storage-'))
   const ws = path.join(root, 'ws')
@@ -150,19 +150,19 @@ test('models stored only under series/ are scanned (non-zero blueprintModelsScan
 })
 
 test('an invalid model in distributed storage and a registered path with no file are surfaced', async () => {
-  const f = fixture({ register: [SERIES, EPISODE, 'series/news/episodes/e09/e09_coNNtent_NN.md'] })
+  const f = fixture({ register: [SERIES, EPISODE, 'series/news/episodes/e09/e09_TestLab_NN.md'] })
   try {
     fs.mkdirSync(path.join(f.ws, 'series', 'news', 'episodes', 'e02'), { recursive: true })
     // No `level` / `parent_spec`: the placement rule says this is a Video, the frontmatter does not.
     fs.writeFileSync(
-      path.join(f.ws, 'series/news/episodes/e02/e02_coNNtent_NN.md'),
+      path.join(f.ws, 'series/news/episodes/e02/e02_TestLab_NN.md'),
       '---\ntitle: "E02"\n---\n# NN Video\n',
     )
     const res = await runCheck(options(f))
     const invalid = res.items.filter((i) => i.type === 'domain-model' && i.status === 'invalid')
     assert.deepStrictEqual(invalid.map((i) => i.name).sort(), [
-      'series/news/episodes/e02/e02_coNNtent_NN.md',
-      'series/news/episodes/e09/e09_coNNtent_NN.md',
+      'series/news/episodes/e02/e02_TestLab_NN.md',
+      'series/news/episodes/e09/e09_TestLab_NN.md',
     ])
     assert.ok(invalid.every((i) => typeof i.detail === 'string' && i.detail.length > 0))
     assert.strictEqual(res.summary.domainModelsInvalid, 2)
@@ -180,7 +180,7 @@ test('an installed engine older than the declared blueprint_version is flagged w
     const res = await runCheck(options(f))
     const item = res.items.find((i) => i.type === 'blueprint-engine')
     assert.ok(item, JSON.stringify(res.items, null, 2))
-    assert.strictEqual(item.name, 'coNNtent')
+    assert.strictEqual(item.name, 'TestLab')
     assert.strictEqual(item.status, 'behind')
     assert.strictEqual(item.installed, 'V_0-15-1')
     assert.strictEqual(item.declared, 'V_0-18-0')
@@ -270,7 +270,7 @@ test('CLI prints the engine drift and the install command and exits 1', async ()
       child.on('close', (status) => resolve({ status, stdout }))
     })
     assert.strictEqual(res.status, 1, res.stdout)
-    assert.ok(res.stdout.includes('coNNtent'), res.stdout)
+    assert.ok(res.stdout.includes('TestLab'), res.stdout)
     assert.ok(res.stdout.includes('V_0-15-1'), res.stdout)
     assert.ok(res.stdout.includes(INSTALL_COMMAND), res.stdout)
   } finally {

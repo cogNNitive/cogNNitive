@@ -235,9 +235,9 @@ describe('execution facts at apply', () => {
 
 /* ── add_model of a distributed instance (distributed-storage S6a) ───────────
  *
- * A self-contained domaiNN whose local bluepriNNt declares `Series` and `Video`
- * as distributed (design A1/A2): `Series` is the container stored at
- * `series/{slug}/`, a `Video` instance at `{container}/assets/{slug}/`. The
+ * A self-contained domaiNN whose local bluepriNNt declares `Shelf` and `Book`
+ * as distributed (design A1/A2): `Shelf` is the container stored at
+ * `shelves/{slug}/`, a `Book` instance at `{container}/assets/{slug}/`. The
  * placement path is therefore real, not mocked, and no network is needed.
  */
 const iRoot = join(import.meta.dirname!, '..', '..', 'temp-test-facts-instance')
@@ -245,17 +245,17 @@ const iChangesDir = join(iRoot, 'changes')
 const iSpecsDir = join(iRoot, 'specs')
 const iBlueprintsDir = join(iSpecsDir, 'bluepriNNts')
 const iKnowledgeDir = join(iRoot, 'kNNowledge')
-const iSeriesDir = join(iRoot, 'series', 'villabotijos-today')
-const EPISODE_REL = 'series/villabotijos-today/assets/new-episode/new-episode_coNNtent_NN.md'
+const iShelfDir = join(iRoot, 'shelves', 'fiction')
+const VOLUME_REL = 'shelves/fiction/assets/new-volume/new-volume_TestLab_NN.md'
 
-const VIDEO_BLUEPRINT_NAME = 'coNNtent_V_0-1-0'
-const VIDEO_BLUEPRINT_REL = 'specs/bluepriNNts/coNNtent_V_0-1-0_NN.md'
+const BOOK_BLUEPRINT_NAME = 'TestLab_V_0-1-0'
+const BOOK_BLUEPRINT_REL = 'specs/bluepriNNts/TestLab_V_0-1-0_NN.md'
 
-const VIDEO_BLUEPRINT = [
+const BOOK_BLUEPRINT = [
   '---',
   'spec_version: "V_0-1-0"',
   'level: 2',
-  'title: "Video"',
+  'title: "Book"',
   'parent_spec:',
   '  name: "iNNfo_V_0-7-0"',
   '  url: "specs/iNNfo_V_0-7-0_NN.md"',
@@ -263,33 +263,33 @@ const VIDEO_BLUEPRINT = [
   '',
   '# NN Concept Definition',
   '',
-  '## NN Concept Definition: Series',
+  '## NN Concept Definition: Shelf',
   'type:: list',
   'storage:: distributed',
-  'placement:: series/{slug}/',
+  'placement:: shelves/{slug}/',
   '',
-  '## NN Concept Definition: Video',
+  '## NN Concept Definition: Book',
   'type:: list',
-  'container:: Series',
+  'container:: Shelf',
   'storage:: distributed',
   'placement:: {container}/assets/{slug}/',
   '',
-  '## NN Concept Definition: Scene',
+  '## NN Concept Definition: Chapter',
   'type:: list',
   '',
   '# NN Field Definition',
   '',
   '## NN Field Definition: voice',
-  'concept:: Scene',
+  'concept:: Chapter',
   'type:: string',
   '',
   '## NN Field Definition: mood',
-  'concept:: Scene',
+  'concept:: Chapter',
   'type:: select',
   'options:: [calm, tense]',
   '',
   '## NN Field Definition: related',
-  'concept:: Video',
+  'concept:: Book',
   'type:: reference',
   '',
 ].join('\n')
@@ -315,31 +315,31 @@ const LEVEL0_CONTENT = [
   '',
 ].join('\n')
 
-/** A `Series` instance model: the container a `Video` instance hangs from. */
-function seriesModel(slug: string, title: string): string {
+/** A `Shelf` instance model: the container a `Book` instance hangs from. */
+function shelfModel(slug: string, title: string): string {
   return [
     '---',
     'level: 3',
     `title: "${title}"`,
     'knowledge_version: "V_0-1-0"',
     'parent_spec:',
-    `  name: "${VIDEO_BLUEPRINT_NAME}"`,
-    `  url: "${VIDEO_BLUEPRINT_REL}"`,
+    `  name: "${BOOK_BLUEPRINT_NAME}"`,
+    `  url: "${BOOK_BLUEPRINT_REL}"`,
     '---',
     '',
-    '# NN Series',
+    '# NN Shelf',
     '',
-    `## NN Series: ${title}`,
+    `## NN Shelf: ${title}`,
     `slug:: ${slug}`,
     '',
   ].join('\n')
 }
 
-/** A `Video` instance model holding one `Scene`. */
-function videoModel(
+/** A `Book` instance model holding one `Chapter`. */
+function bookModel(
   slug: string,
   title: string,
-  scene: { name: string; slug: string; voice: string },
+  chapter: { name: string; slug: string; voice: string },
 ): string {
   return [
     '---',
@@ -347,20 +347,20 @@ function videoModel(
     `title: "${title}"`,
     'knowledge_version: "V_0-1-0"',
     'parent_spec:',
-    `  name: "${VIDEO_BLUEPRINT_NAME}"`,
-    `  url: "${VIDEO_BLUEPRINT_REL}"`,
+    `  name: "${BOOK_BLUEPRINT_NAME}"`,
+    `  url: "${BOOK_BLUEPRINT_REL}"`,
     '---',
     '',
-    '# NN Video',
+    '# NN Book',
     '',
-    `## NN Video: ${title}`,
+    `## NN Book: ${title}`,
     `slug:: ${slug}`,
     '',
-    '# NN Scene',
+    '# NN Chapter',
     '',
-    `## NN Scene: ${scene.name}`,
-    `slug:: ${scene.slug}`,
-    `voice:: ${scene.voice}`,
+    `## NN Chapter: ${chapter.name}`,
+    `slug:: ${chapter.slug}`,
+    `voice:: ${chapter.voice}`,
     'mood:: calm',
     '',
   ].join('\n')
@@ -395,14 +395,14 @@ async function writeInstanceCs(
   return 'changes/' + name
 }
 
-const ADD_EPISODE: ChangeItem = {
+const ADD_VOLUME: ChangeItem = {
   id: 'c-01',
   op: 'add_model',
-  target: 'villabotijos-today/new-episode',
-  concept: 'Video',
-  blueprint_name: VIDEO_BLUEPRINT_NAME,
-  blueprint_url: VIDEO_BLUEPRINT_REL,
-  name: 'New Episode',
+  target: 'fiction/new-volume',
+  concept: 'Book',
+  blueprint_name: BOOK_BLUEPRINT_NAME,
+  blueprint_url: BOOK_BLUEPRINT_REL,
+  name: 'New Volume',
 }
 
 async function applyInstance(changes: ChangeItem[], name?: string) {
@@ -495,16 +495,16 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     process.env.INNFO_CACHE_DIR = join(iRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rmWithRetry(iRoot)
-    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iSeriesDir]) {
+    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iShelfDir]) {
       await mkdir(dir, { recursive: true })
     }
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
-    await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), BOOK_BLUEPRINT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'plain_V_0-1-0_NN.md'), PLAIN_BLUEPRINT, 'utf-8')
     await writeFile(
-      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
-      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      join(iShelfDir, 'fiction_TestLab_NN.md'),
+      shelfModel('fiction', 'Fiction'),
       'utf-8',
     )
   })
@@ -516,26 +516,26 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
   })
 
   it('creates the model at its placement path with the root element and no kNNowledge file', async () => {
-    const res = await applyInstance([ADD_EPISODE])
+    const res = await applyInstance([ADD_VOLUME])
 
     expect(res.success).toBe(true)
     expect(res.status).toBe('applied')
-    expect(existsSync(join(iRoot, EPISODE_REL))).toBe(true)
+    expect(existsSync(join(iRoot, VOLUME_REL))).toBe(true)
     // Not written under kNNowledge/, and the folder there is never required.
     expect(await readdir(iKnowledgeDir)).toEqual([])
     expect(res.errors).toBeUndefined()
 
-    const created = parseKnowledge(await readFile(join(iRoot, EPISODE_REL), 'utf-8'))
-    const videos = created.elements.get('Video') ?? []
-    expect(videos).toHaveLength(1)
-    expect(videos[0]!.slug).toBe('new-episode')
-    expect(videos[0]!.slugExplicit).toBe(true)
-    expect(videos[0]!.name).toBe('New Episode')
-    expect(created.frontmatter.title).toBe('New Episode')
+    const created = parseKnowledge(await readFile(join(iRoot, VOLUME_REL), 'utf-8'))
+    const books = created.elements.get('Book') ?? []
+    expect(books).toHaveLength(1)
+    expect(books[0]!.slug).toBe('new-volume')
+    expect(books[0]!.slugExplicit).toBe(true)
+    expect(books[0]!.name).toBe('New Volume')
+    expect(created.frontmatter.title).toBe('New Volume')
 
     const validated = await validateKnowledge(
       iRoot,
-      'villabotijos-today/new-episode',
+      'fiction/new-volume',
       undefined,
       undefined,
       false,
@@ -547,39 +547,37 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     expect(validated.valid).toBe(true)
 
     // A created model records its result version only.
-    expect(res.models!['villabotijos-today/new-episode']).toEqual({
+    expect(res.models!['fiction/new-volume']).toEqual({
       result_version: String(created.frontmatter.knowledge_version),
     })
     const applied = parseResolved(
       await readFile(join(iRoot, 'changes', 'instance_changes_NN.md'), 'utf-8'),
     )
-    expect(applied.frontmatter.models!['villabotijos-today/new-episode']).not.toHaveProperty(
-      'base_version',
-    )
+    expect(applied.frontmatter.models!['fiction/new-volume']).not.toHaveProperty('base_version')
     expect(applied.changes[0]!.status).toBe('applied')
-    expect(applied.changes[0]!.target).toBe('villabotijos-today/new-episode')
+    expect(applied.changes[0]!.target).toBe('fiction/new-volume')
   })
 
   it('does not scaffold a second element of a distributed concept, nor a placeholder row of any other', async () => {
-    const res = await applyInstance([ADD_EPISODE])
+    const res = await applyInstance([ADD_VOLUME])
     expect(res.success).toBe(true)
-    const text = await readFile(join(iRoot, EPISODE_REL), 'utf-8')
-    // A second `Video` or a `Series` element would make the file a registry
+    const text = await readFile(join(iRoot, VOLUME_REL), 'utf-8')
+    // A second `Book` or a `Shelf` element would make the file a registry
     // (two roots, mixed storage): the skeleton holds the root alone, and no
     // other concept gets a seeded `Example <Concept>` row either, because the
     // rows an instance adds later are its own.
-    expect(text).not.toContain('Example Video')
-    expect(text).not.toContain('Example Series')
-    expect(text).not.toContain('Example Scene')
+    expect(text).not.toContain('Example Book')
+    expect(text).not.toContain('Example Shelf')
+    expect(text).not.toContain('Example Chapter')
   })
 
   it('rejects a missing container naming it and writes nothing', async () => {
-    const res = await applyInstance([{ ...ADD_EPISODE, target: 'no-such-series/intro' }])
+    const res = await applyInstance([{ ...ADD_VOLUME, target: 'no-such-shelf/intro' }])
 
     expect(res.success).toBe(false)
     expect(res.errors![0]!.code).toBe('CONTAINER_MISSING')
-    expect(res.errors![0]!.message).toContain('no-such-series')
-    expect(existsSync(join(iRoot, 'series', 'no-such-series'))).toBe(false)
+    expect(res.errors![0]!.message).toContain('no-such-shelf')
+    expect(existsSync(join(iRoot, 'shelves', 'no-such-shelf'))).toBe(false)
     expect(existsSync(join(iRoot, 'kNNowledge'))).toBe(true)
     expect(await readdir(iKnowledgeDir)).toEqual([])
   })
@@ -589,59 +587,57 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
       {
         id: 'c-01',
         op: 'add_model',
-        target: 'new-series',
-        concept: 'Series',
-        blueprint_name: VIDEO_BLUEPRINT_NAME,
-        blueprint_url: VIDEO_BLUEPRINT_REL,
-        name: 'New Series',
+        target: 'new-shelf',
+        concept: 'Shelf',
+        blueprint_name: BOOK_BLUEPRINT_NAME,
+        blueprint_url: BOOK_BLUEPRINT_REL,
+        name: 'New Shelf',
       },
-      { ...ADD_EPISODE, id: 'c-02', target: 'new-series/intro', name: 'Intro' },
+      { ...ADD_VOLUME, id: 'c-02', target: 'new-shelf/intro', name: 'Intro' },
     ])
 
     expect(res.success).toBe(true)
-    expect(existsSync(join(iRoot, 'series/new-series/new-series_coNNtent_NN.md'))).toBe(true)
-    expect(existsSync(join(iRoot, 'series/new-series/assets/intro/intro_coNNtent_NN.md'))).toBe(
-      true,
-    )
-    expect(Object.keys(res.models!).sort()).toEqual(['new-series', 'new-series/intro'])
+    expect(existsSync(join(iRoot, 'shelves/new-shelf/new-shelf_TestLab_NN.md'))).toBe(true)
+    expect(existsSync(join(iRoot, 'shelves/new-shelf/assets/intro/intro_TestLab_NN.md'))).toBe(true)
+    expect(Object.keys(res.models!).sort()).toEqual(['new-shelf', 'new-shelf/intro'])
   })
 
   it('rejects an instance created before the container that holds it', async () => {
     const res = await applyInstance([
-      { ...ADD_EPISODE, id: 'c-01', target: 'later-series/intro' },
+      { ...ADD_VOLUME, id: 'c-01', target: 'later-shelf/intro' },
       {
         id: 'c-02',
         op: 'add_model',
-        target: 'later-series',
-        concept: 'Series',
-        blueprint_name: VIDEO_BLUEPRINT_NAME,
-        blueprint_url: VIDEO_BLUEPRINT_REL,
-        name: 'Later Series',
+        target: 'later-shelf',
+        concept: 'Shelf',
+        blueprint_name: BOOK_BLUEPRINT_NAME,
+        blueprint_url: BOOK_BLUEPRINT_REL,
+        name: 'Later Shelf',
       },
     ])
 
     expect(res.success).toBe(false)
     expect(res.errors![0]!.code).toBe('ADD_MODEL_ORDER')
-    expect(existsSync(join(iRoot, 'series', 'later-series'))).toBe(false)
+    expect(existsSync(join(iRoot, 'shelves', 'later-shelf'))).toBe(false)
   })
 
   it('an existing id is a conflict and the file stays byte-identical', async () => {
     const path = await writeInstanceFile(
-      'series/villabotijos-today/assets/pepper-mapache/pepper-mapache_coNNtent_NN.md',
-      videoModel('pepper-mapache', 'Pepper Mapache', {
-        name: '00 Gancho',
-        slug: '00-gancho',
+      'shelves/fiction/assets/dune/dune_TestLab_NN.md',
+      bookModel('dune', 'Pepper Mapache', {
+        name: '00 Opening',
+        slug: '00-opening',
         voice: 'warm',
       }),
     )
     const before = await readFile(path, 'utf-8')
 
     const res = await applyInstance([
-      { ...ADD_EPISODE, target: 'villabotijos-today/pepper-mapache' },
+      { ...ADD_VOLUME, target: 'fiction/dune' },
       {
         id: 'c-02',
         op: 'update_field',
-        target: 'villabotijos-today/pepper-mapache@00-gancho&voice',
+        target: 'fiction/dune@00-opening&voice',
         from: 'warm',
         to: 'cold',
       },
@@ -659,12 +655,12 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     // A stale non-model file where the instance would land: the id is free but
     // the path is taken, and add_model never overwrites a file.
     const path = await writeInstanceFile(
-      'series/villabotijos-today/assets/taken/taken_coNNtent_NN.md',
+      'shelves/fiction/assets/taken/taken_TestLab_NN.md',
       'not a model\n',
     )
     const before = await readFile(path, 'utf-8')
 
-    const res = await applyInstance([{ ...ADD_EPISODE, target: 'villabotijos-today/taken' }])
+    const res = await applyInstance([{ ...ADD_VOLUME, target: 'fiction/taken' }])
 
     expect(res.success).toBe(false)
     expect(res.errors!.map((e) => e.code)).toContain('MODEL_EXISTS')
@@ -674,7 +670,7 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
   it('an unresolvable bluepriNNt writes nothing', async () => {
     const res = await applyInstance([
       {
-        ...ADD_EPISODE,
+        ...ADD_VOLUME,
         blueprint_name: 'ghost_V_0-1-0',
         blueprint_url: 'specs/bluepriNNts/ghost_V_0-1-0_NN.md',
       },
@@ -683,28 +679,28 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     expect(res.success).toBe(false)
     expect(res.status).toBe('rejected')
     expect(res.errors![0]!.code).toBe('BLUEPRINT_UNRESOLVED')
-    expect(existsSync(join(iRoot, 'series/villabotijos-today/assets/new-episode'))).toBe(false)
+    expect(existsSync(join(iRoot, 'shelves/fiction/assets/new-volume'))).toBe(false)
   })
 
   it('a failed persist removes the folders it created', async () => {
     // A directory squatting on the second instance's staging path makes the
     // write throw after the first instance has been persisted.
-    await mkdir(join(iSeriesDir, 'assets', 'zeta', 'zeta_coNNtent.tmp'), { recursive: true })
+    await mkdir(join(iShelfDir, 'assets', 'zeta', 'zeta_TestLab.tmp'), { recursive: true })
 
     const outcome = await applyInstance([
-      { ...ADD_EPISODE, id: 'c-01', target: 'villabotijos-today/new-a', name: 'New A' },
-      { ...ADD_EPISODE, id: 'c-02', target: 'villabotijos-today/zeta', name: 'Zeta' },
+      { ...ADD_VOLUME, id: 'c-01', target: 'fiction/new-a', name: 'New A' },
+      { ...ADD_VOLUME, id: 'c-02', target: 'fiction/zeta', name: 'Zeta' },
     ]).then(
       (res) => res,
       (err: unknown) => err as Error,
     )
     if (!(outcome instanceof Error)) expect(outcome.success).toBe(false)
 
-    expect(existsSync(join(iSeriesDir, 'assets', 'new-a'))).toBe(false)
-    expect(existsSync(join(iSeriesDir, 'new-a_coNNtent_NN.md'))).toBe(false)
-    expect(existsSync(join(iSeriesDir, 'zeta_coNNtent_NN.md'))).toBe(false)
+    expect(existsSync(join(iShelfDir, 'assets', 'new-a'))).toBe(false)
+    expect(existsSync(join(iShelfDir, 'new-a_TestLab_NN.md'))).toBe(false)
+    expect(existsSync(join(iShelfDir, 'zeta_TestLab_NN.md'))).toBe(false)
     // The pre-existing folder the test created is not ours to delete.
-    expect(existsSync(join(iSeriesDir, 'assets', 'zeta'))).toBe(true)
+    expect(existsSync(join(iShelfDir, 'assets', 'zeta'))).toBe(true)
     expect(existsSync(join(iRoot, 'changes', '.lock'))).toBe(false)
   })
 
@@ -727,7 +723,7 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     const text = await readFile(join(iKnowledgeDir, 'acme_plain_NN.md'), 'utf-8')
     expect(text).toContain('## NN Note: Example Note')
     expect(text).toContain('## NN Tag: Example Tag')
-    expect(existsSync(join(iRoot, 'series', 'acme'))).toBe(false)
+    expect(existsSync(join(iRoot, 'shelves', 'acme'))).toBe(false)
   })
 
   it('a compact add_model that mixes two distributed concepts is refused, and writes nothing', async () => {
@@ -740,8 +736,8 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
         id: 'c-01',
         op: 'add_model',
         target: 'acme',
-        blueprint_name: VIDEO_BLUEPRINT_NAME,
-        blueprint_url: VIDEO_BLUEPRINT_REL,
+        blueprint_name: BOOK_BLUEPRINT_NAME,
+        blueprint_url: BOOK_BLUEPRINT_REL,
         name: 'ACME',
       },
     ])
@@ -751,21 +747,21 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     // The code is the one check_domain would report for the file that was not written.
     expect(res.errors![0]!.code).toBe('MIXED_INSTANCE_MODEL')
     const message = res.errors![0]!.message
-    expect(message).toContain('Series')
-    expect(message).toContain('Video')
+    expect(message).toContain('Shelf')
+    expect(message).toContain('Book')
     expect(message).toContain('concept')
     expect(await readdir(iKnowledgeDir)).toEqual([])
-    expect(existsSync(join(iRoot, 'series', 'acme'))).toBe(false)
+    expect(existsSync(join(iRoot, 'shelves', 'acme'))).toBe(false)
 
     // The same proposal WITH the concept applies, and the domain it leaves is clean.
-    const named = await applyInstance([{ ...ADD_EPISODE, target: 'villabotijos-today/named' }])
+    const named = await applyInstance([{ ...ADD_VOLUME, target: 'fiction/named' }])
     expect(named.success, JSON.stringify(named.errors)).toBe(true)
     const { index } = await buildNodeDomainIndex(iRoot)
     expect(index.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
   })
 
   it('a registry of one distributed concept is refused too: it belongs in an instance', async () => {
-    // One distributed concept and no other: the scaffold would emit `Example Series`
+    // One distributed concept and no other: the scaffold would emit `Example Shelf`
     // into kNNowledge/, which check_domain rejects as
     // DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL. A registry of distributed elements is not
     // a compact model either way, so the change is refused instead of written.
@@ -774,8 +770,8 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
         id: 'c-01',
         op: 'add_model',
         target: 'registry',
-        blueprint_name: VIDEO_BLUEPRINT_NAME,
-        blueprint_url: VIDEO_BLUEPRINT_REL,
+        blueprint_name: BOOK_BLUEPRINT_NAME,
+        blueprint_url: BOOK_BLUEPRINT_REL,
         name: 'Registry',
       },
     ])
@@ -789,27 +785,23 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
 
 /* ── a scope document is born as one (`scope: true`, no values of its level) ── */
 
-const PLAIN_VIDEO_BLUEPRINT = 'plain_V_0-1-0'
+const PLAIN_BOOK_BLUEPRINT = 'plain_V_0-1-0'
 
 describe('add_model of a distributed concept placed inside another (scope document)', () => {
   beforeEach(async () => {
     process.env.INNFO_CACHE_DIR = join(iRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rmWithRetry(iRoot)
-    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iSeriesDir]) {
+    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iShelfDir]) {
       await mkdir(dir, { recursive: true })
     }
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
-    await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), BOOK_BLUEPRINT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, `${PLAIN_BOOK_BLUEPRINT}_NN.md`), PLAIN_BLUEPRINT, 'utf-8')
     await writeFile(
-      join(iBlueprintsDir, `${PLAIN_VIDEO_BLUEPRINT}_NN.md`),
-      PLAIN_BLUEPRINT,
-      'utf-8',
-    )
-    await writeFile(
-      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
-      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      join(iShelfDir, 'fiction_TestLab_NN.md'),
+      shelfModel('fiction', 'Fiction'),
       'utf-8',
     )
   })
@@ -820,51 +812,51 @@ describe('add_model of a distributed concept placed inside another (scope docume
     await rmWithRetry(iRoot)
   })
 
-  it('a Series instance carries scope: true, its root element and none of its level values', async () => {
+  it('a Shelf instance carries scope: true, its root element and none of its level values', async () => {
     const res = await applyInstance([
       {
         id: 'c-01',
         op: 'add_model',
-        target: 'new-series',
-        concept: 'Series',
-        blueprint_name: VIDEO_BLUEPRINT_NAME,
-        blueprint_url: VIDEO_BLUEPRINT_REL,
-        name: 'New Series',
+        target: 'new-shelf',
+        concept: 'Shelf',
+        blueprint_name: BOOK_BLUEPRINT_NAME,
+        blueprint_url: BOOK_BLUEPRINT_REL,
+        name: 'New Shelf',
       },
     ])
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
 
-    const rel = 'series/new-series/new-series_coNNtent_NN.md'
+    const rel = 'shelves/new-shelf/new-shelf_TestLab_NN.md'
     const text = await readFile(join(iRoot, rel), 'utf-8')
     const created = parseKnowledge(text)
     expect(created.frontmatter.scope).toBe(true)
-    // The identity it declares is its whole content: one Series element, no fields.
+    // The identity it declares is its whole content: one Shelf element, no fields.
     const headings = text.split('\n').filter((line) => line.startsWith('## NN '))
-    expect(headings).toEqual(['## NN Series: New Series'])
-    expect(created.elements.get('Series')?.[0]?.fields).toEqual({})
+    expect(headings).toEqual(['## NN Shelf: New Shelf'])
+    expect(created.elements.get('Shelf')?.[0]?.fields).toEqual({})
 
-    // The level values of the Series come from the changes that record them.
-    const withScene = await applyInstance(
+    // The level values of the Shelf come from the changes that record them.
+    const withChapter = await applyInstance(
       [
         {
           id: 'c-02',
           op: 'add_element',
-          target: 'new-series@Scene',
-          concept: 'Scene',
-          name: 'Gancho',
+          target: 'new-shelf@Chapter',
+          concept: 'Chapter',
+          name: 'Opening',
         },
       ],
-      'series_scene_changes_NN.md',
+      'shelf_chapter_changes_NN.md',
     )
-    expect(withScene.success, JSON.stringify(withScene.errors)).toBe(true)
-    const afterScene = await readFile(join(iRoot, rel), 'utf-8')
-    expect(afterScene).toContain('## NN Scene: Gancho')
-    expect(parseKnowledge(afterScene).frontmatter.scope).toBe(true)
+    expect(withChapter.success, JSON.stringify(withChapter.errors)).toBe(true)
+    const afterChapter = await readFile(join(iRoot, rel), 'utf-8')
+    expect(afterChapter).toContain('## NN Chapter: Opening')
+    expect(parseKnowledge(afterChapter).frontmatter.scope).toBe(true)
 
-    // A Series is the container of Video, never a registry holding one: the index keeps
+    // A Shelf is the container of Book, never a registry holding one: the index keeps
     // it as an instance model and reports no MIXED_INSTANCE_MODEL for it.
     const { index } = await buildNodeDomainIndex(iRoot)
-    expect(index.byId('new-series')?.storage.kind).toBe('instance')
+    expect(index.byId('new-shelf')?.storage.kind).toBe('instance')
     const mixed = index.diagnostics.filter((d) => d.code === 'MIXED_INSTANCE_MODEL')
     expect(mixed).toEqual([])
     expect(index.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
@@ -872,14 +864,14 @@ describe('add_model of a distributed concept placed inside another (scope docume
     expect(workspace.layout.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
   })
 
-  it('a Video instance (not a container) is still born with its placeholder fields', async () => {
-    const res = await applyInstance([ADD_EPISODE])
+  it('a Book instance (not a container) is still born with its placeholder fields', async () => {
+    const res = await applyInstance([ADD_VOLUME])
 
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
-    const text = await readFile(join(iRoot, EPISODE_REL), 'utf-8')
+    const text = await readFile(join(iRoot, VOLUME_REL), 'utf-8')
     expect(parseKnowledge(text).frontmatter.scope).toBeUndefined()
-    expect(text).toContain('## NN Video: New Episode')
-    expect(text).toContain('slug:: new-episode')
+    expect(text).toContain('## NN Book: New Volume')
+    expect(text).toContain('slug:: new-volume')
     // `related` is a reference field: it has no concrete target and stays omitted.
     expect(text).not.toMatch(/^related::/m)
   })
@@ -890,8 +882,8 @@ describe('add_model of a distributed concept placed inside another (scope docume
         id: 'c-01',
         op: 'add_model',
         target: 'plain-model',
-        blueprint_name: PLAIN_VIDEO_BLUEPRINT,
-        blueprint_url: `specs/bluepriNNts/${PLAIN_VIDEO_BLUEPRINT}_NN.md`,
+        blueprint_name: PLAIN_BOOK_BLUEPRINT,
+        blueprint_url: `specs/bluepriNNts/${PLAIN_BOOK_BLUEPRINT}_NN.md`,
         name: 'Plain Model',
       },
     ])
@@ -909,34 +901,34 @@ describe('add_model of a distributed concept placed inside another (scope docume
 
 /* ── targeting and atomicity of instance changes (S6a.3) ─────────────────── */
 
-/** Two Videos with the same slug in different series: equal stems, distinct ids. */
-const PEPPER_REL = 'series/villabotijos-today/assets/pepper-mapache/pepper-mapache_coNNtent_NN.md'
-const INTRO_A_REL = 'series/villabotijos-today/assets/intro/intro_coNNtent_NN.md'
-const INTRO_B_REL = 'series/innteresante/assets/intro/intro_coNNtent_NN.md'
+/** Two Books with the same slug in different shelf: equal stems, distinct ids. */
+const PEPPER_REL = 'shelves/fiction/assets/dune/dune_TestLab_NN.md'
+const INTRO_A_REL = 'shelves/fiction/assets/intro/intro_TestLab_NN.md'
+const INTRO_B_REL = 'shelves/poetry/assets/intro/intro_TestLab_NN.md'
 
 async function writeThreeVideos(): Promise<Record<string, string>> {
-  await mkdir(join(iRoot, 'series', 'innteresante'), { recursive: true })
+  await mkdir(join(iRoot, 'shelves', 'poetry'), { recursive: true })
   await writeFile(
-    join(iRoot, 'series', 'innteresante', 'innteresante_coNNtent_NN.md'),
-    seriesModel('innteresante', 'Innteresante'),
+    join(iRoot, 'shelves', 'poetry', 'poetry_TestLab_NN.md'),
+    shelfModel('poetry', 'Poetry'),
     'utf-8',
   )
   return {
     pepper: await writeInstanceFile(
       PEPPER_REL,
-      videoModel('pepper-mapache', 'Pepper Mapache', {
-        name: '00 Gancho',
-        slug: '00-gancho',
+      bookModel('dune', 'Pepper Mapache', {
+        name: '00 Opening',
+        slug: '00-opening',
         voice: 'warm',
       }),
     ),
     introA: await writeInstanceFile(
       INTRO_A_REL,
-      videoModel('intro', 'Intro', { name: '00 Gancho', slug: '00-gancho', voice: 'warm' }),
+      bookModel('intro', 'Intro', { name: '00 Opening', slug: '00-opening', voice: 'warm' }),
     ),
     introB: await writeInstanceFile(
       INTRO_B_REL,
-      videoModel('intro', 'Intro', { name: '00 Gancho', slug: '00-gancho', voice: 'warm' }),
+      bookModel('intro', 'Intro', { name: '00 Opening', slug: '00-opening', voice: 'warm' }),
     ),
   }
 }
@@ -946,15 +938,15 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     process.env.INNFO_CACHE_DIR = join(iRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rmWithRetry(iRoot)
-    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iSeriesDir]) {
+    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iShelfDir]) {
       await mkdir(dir, { recursive: true })
     }
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
-    await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), BOOK_BLUEPRINT, 'utf-8')
     await writeFile(
-      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
-      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      join(iShelfDir, 'fiction_TestLab_NN.md'),
+      shelfModel('fiction', 'Fiction'),
       'utf-8',
     )
   })
@@ -972,7 +964,7 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
       {
         id: 'c-01',
         op: 'update_field',
-        target: 'villabotijos-today/pepper-mapache@00-gancho&voice',
+        target: 'fiction/dune@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
@@ -982,10 +974,8 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     expect(await readFile(paths.pepper!, 'utf-8')).toContain('voice:: raspy')
     expect(await readFile(paths.introA!, 'utf-8')).toContain('voice:: warm')
     const doc = parseResolved(await readFile(join(iChangesDir, 'instance_changes_NN.md'), 'utf-8'))
-    expect(doc.changes[0]!.resolved_target).toBe(
-      'villabotijos-today/pepper-mapache@00-gancho&voice',
-    )
-    expect(res.models!['villabotijos-today/pepper-mapache']).toEqual({
+    expect(doc.changes[0]!.resolved_target).toBe('fiction/dune@00-opening&voice')
+    expect(res.models!['fiction/dune']).toEqual({
       base_version: 'V_0-1-0',
       result_version: 'V_0-1-1',
     })
@@ -999,14 +989,14 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
       {
         id: 'c-01',
         op: 'update_field',
-        target: 'villabotijos-today/missing@00-gancho&voice',
+        target: 'fiction/missing@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
     ])
 
     expect(res.success).toBe(false)
-    expect(res.errors!.map((e) => e.message).join(' ')).toContain('villabotijos-today/missing')
+    expect(res.errors!.map((e) => e.message).join(' ')).toContain('fiction/missing')
     expect(await readFile(paths.pepper!, 'utf-8')).toBe(before)
   })
 
@@ -1018,7 +1008,7 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
       {
         id: 'c-01',
         op: 'update_field',
-        target: 'intro@00-gancho&voice',
+        target: 'intro@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
@@ -1027,8 +1017,8 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     expect(res.success).toBe(false)
     const message = res.errors!.map((e) => e.message).join(' ')
     expect(message).toContain('intro')
-    expect(message).toContain('innteresante/intro')
-    expect(message).toContain('villabotijos-today/intro')
+    expect(message).toContain('poetry/intro')
+    expect(message).toContain('fiction/intro')
     expect(await readFile(paths.introA!, 'utf-8')).toBe(before)
   })
 
@@ -1040,7 +1030,7 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
       {
         id: 'c-01',
         op: 'update_field',
-        target: 'pepper-mapache_coNNtent@00-gancho&voice',
+        target: 'dune_TestLab@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
@@ -1049,11 +1039,11 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     expect(res.success).toBe(false)
     const message = res.errors!.map((e) => e.message).join(' ')
     expect(message).toContain('filename stem')
-    expect(message).toContain('villabotijos-today/pepper-mapache')
+    expect(message).toContain('fiction/dune')
     expect(await readFile(paths.pepper!, 'utf-8')).toBe(before)
   })
 
-  it('a recorded target keeps resolving when a same-slug Video is added elsewhere', async () => {
+  it('a recorded target keeps resolving when a same-slug Book is added elsewhere', async () => {
     const paths = await writeThreeVideos()
     expect(
       (
@@ -1061,7 +1051,7 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
           {
             id: 'c-01',
             op: 'update_field',
-            target: 'innteresante/intro@00-gancho&voice',
+            target: 'poetry/intro@00-opening&voice',
             from: 'warm',
             to: 'raspy',
           },
@@ -1074,9 +1064,9 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
         await applyInstance(
           [
             {
-              ...ADD_EPISODE,
+              ...ADD_VOLUME,
               id: 'c-01',
-              target: 'villabotijos-today/pepper-mapache-two',
+              target: 'fiction/dune-two',
               name: 'Pepper Mapache Two',
             },
           ],
@@ -1088,7 +1078,7 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
     expect(await readFile(paths.introB!, 'utf-8')).toContain('voice:: raspy')
     expect(await readFile(paths.introA!, 'utf-8')).toContain('voice:: warm')
     const doc = parseResolved(await readFile(join(iChangesDir, 'instance_changes_NN.md'), 'utf-8'))
-    expect(doc.changes[0]!.resolved_target).toBe('innteresante/intro@00-gancho&voice')
+    expect(doc.changes[0]!.resolved_target).toBe('poetry/intro@00-opening&voice')
   })
 
   it('three instances with one invalid write none of them', async () => {
@@ -1110,21 +1100,21 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
       {
         id: 'c-01',
         op: 'update_field',
-        target: 'villabotijos-today/pepper-mapache@00-gancho&voice',
+        target: 'fiction/dune@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
       {
         id: 'c-02',
         op: 'update_field',
-        target: 'villabotijos-today/intro@00-gancho&voice',
+        target: 'fiction/intro@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
       {
         id: 'c-03',
         op: 'update_field',
-        target: 'innteresante/intro@00-gancho&voice',
+        target: 'poetry/intro@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
@@ -1145,21 +1135,21 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
       {
         id: 'c-01',
         op: 'update_field',
-        target: 'villabotijos-today/pepper-mapache@00-gancho&voice',
+        target: 'fiction/dune@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
       {
         id: 'c-02',
         op: 'update_field',
-        target: 'villabotijos-today/intro@00-gancho&voice',
+        target: 'fiction/intro@00-opening&voice',
         from: 'warm',
         to: 'breathy',
       },
       {
         id: 'c-03',
         op: 'update_field',
-        target: 'innteresante/intro@00-gancho&voice',
+        target: 'poetry/intro@00-opening&voice',
         from: 'warm',
         to: 'flat',
       },
@@ -1167,9 +1157,9 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
 
     expect(res.success).toBe(true)
     expect(Object.keys(res.models!).sort()).toEqual([
-      'innteresante/intro',
-      'villabotijos-today/intro',
-      'villabotijos-today/pepper-mapache',
+      'fiction/dune',
+      'fiction/intro',
+      'poetry/intro',
     ])
     for (const transition of Object.values(res.models!)) {
       expect(transition.base_version).toBe('V_0-1-0')
@@ -1179,8 +1169,8 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
 
   it('a misplaced instance aborts before any write', async () => {
     const misplaced = await writeInstanceFile(
-      'series/villabotijos-today/videos/intro/intro_coNNtent_NN.md',
-      videoModel('intro', 'Intro', { name: '00 Gancho', slug: '00-gancho', voice: 'warm' }),
+      'shelves/fiction/books/intro/intro_TestLab_NN.md',
+      bookModel('intro', 'Intro', { name: '00 Opening', slug: '00-opening', voice: 'warm' }),
     )
     const before = await readFile(misplaced, 'utf-8')
 
@@ -1188,7 +1178,7 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
       {
         id: 'c-01',
         op: 'update_field',
-        target: 'villabotijos-today/intro@00-gancho&voice',
+        target: 'fiction/intro@00-opening&voice',
         from: 'warm',
         to: 'raspy',
       },
@@ -1205,7 +1195,7 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
  * One atomic recorded operation: the folder, the file stem and the id agree
  * after the move; recorded targets stay valid through the fold rekey (S6b.1).
  */
-const OTHER_SERIES_DIR = join(iRoot, 'series', 'otra')
+const OTHER_SHELF_DIR = join(iRoot, 'shelves', 'otra')
 
 const PLAIN_BLUEPRINT_NAME = 'plain_V_0-1-0'
 const PLAIN_BLUEPRINT_REL = 'specs/bluepriNNts/plain_V_0-1-0_NN.md'
@@ -1254,19 +1244,19 @@ const PLAIN_MODEL = [
   '',
 ].join('\n')
 
-/** A Video instance that references another model through a typed field on its root. */
-function referringVideoModel(slug: string, title: string, related: string): string {
-  return videoModel(slug, title, { name: '00 Gancho', slug: '00-gancho', voice: 'warm' }).replace(
-    `## NN Video: ${title}\nslug:: ${slug}\n`,
-    `## NN Video: ${title}\nslug:: ${slug}\nrelated:: ${related}\n`,
+/** A Book instance that references another model through a typed field on its root. */
+function referringBookModel(slug: string, title: string, related: string): string {
+  return bookModel(slug, title, { name: '00 Opening', slug: '00-opening', voice: 'warm' }).replace(
+    `## NN Book: ${title}\nslug:: ${slug}\n`,
+    `## NN Book: ${title}\nslug:: ${slug}\nrelated:: ${related}\n`,
   )
 }
 
 const MOVE_INTRO_TO_WELCOME: ChangeItem = {
   id: 'c-01',
   op: 'move_model',
-  target: 'villabotijos-today/intro',
-  to: 'villabotijos-today/welcome',
+  target: 'fiction/intro',
+  to: 'fiction/welcome',
 }
 
 describe('move_model of an instance (distributed-storage S6b)', () => {
@@ -1274,21 +1264,21 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     process.env.INNFO_CACHE_DIR = join(iRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rmWithRetry(iRoot)
-    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iSeriesDir, OTHER_SERIES_DIR]) {
+    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iShelfDir, OTHER_SHELF_DIR]) {
       await mkdir(dir, { recursive: true })
     }
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
-    await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), BOOK_BLUEPRINT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'plain_V_0-1-0_NN.md'), PLAIN_BLUEPRINT, 'utf-8')
     await writeFile(
-      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
-      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      join(iShelfDir, 'fiction_TestLab_NN.md'),
+      shelfModel('fiction', 'Fiction'),
       'utf-8',
     )
     await writeFile(
-      join(OTHER_SERIES_DIR, 'otra_coNNtent_NN.md'),
-      seriesModel('otra', 'Otra'),
+      join(OTHER_SHELF_DIR, 'otra_TestLab_NN.md'),
+      shelfModel('otra', 'Otra'),
       'utf-8',
     )
     await writeFile(join(iKnowledgeDir, 'notes_NN.md'), PLAIN_MODEL, 'utf-8')
@@ -1319,8 +1309,8 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       {
         id: 'c-01',
         op: 'move_model',
-        target: 'villabotijos-today/intro',
-        to: 'villabotijos-today/pepper-mapache',
+        target: 'fiction/intro',
+        to: 'fiction/dune',
       },
     ])
 
@@ -1336,8 +1326,8 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       {
         id: 'c-01',
         op: 'move_model',
-        target: 'villabotijos-today/intro',
-        to: 'no-such-series/intro',
+        target: 'fiction/intro',
+        to: 'no-such-shelf/intro',
       },
     ])
 
@@ -1348,15 +1338,15 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
 
   it('rejects an occupied destination folder, leaving the original in place', async () => {
     const paths = await writeThreeVideos()
-    await mkdir(join(iSeriesDir, 'assets', 'welcome'), { recursive: true })
-    await writeFile(join(iSeriesDir, 'assets', 'welcome', 'stray.txt'), 'occupied', 'utf-8')
+    await mkdir(join(iShelfDir, 'assets', 'welcome'), { recursive: true })
+    await writeFile(join(iShelfDir, 'assets', 'welcome', 'stray.txt'), 'occupied', 'utf-8')
 
     const res = await applyInstance([MOVE_INTRO_TO_WELCOME])
 
     expect(res.success).toBe(false)
     expect(res.errors!.map((e) => e.code)).toContain('MOVE_DESTINATION_OCCUPIED')
     expect(existsSync(paths.introA!)).toBe(true)
-    expect(existsSync(join(iSeriesDir, 'assets', 'welcome', 'stray.txt'))).toBe(true)
+    expect(existsSync(join(iShelfDir, 'assets', 'welcome', 'stray.txt'))).toBe(true)
   })
 
   it('renames folder, stem and id together and the old id stops resolving', async () => {
@@ -1365,36 +1355,26 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     const res = await applyInstance([MOVE_INTRO_TO_WELCOME])
 
     expect(res.success).toBe(true)
-    const newRel = 'series/villabotijos-today/assets/welcome/welcome_coNNtent_NN.md'
+    const newRel = 'shelves/fiction/assets/welcome/welcome_TestLab_NN.md'
     expect(existsSync(join(iRoot, newRel))).toBe(true)
     expect(existsSync(paths.introA!)).toBe(false)
-    expect(existsSync(join(iSeriesDir, 'assets', 'intro'))).toBe(false)
+    expect(existsSync(join(iShelfDir, 'assets', 'intro'))).toBe(false)
 
     const moved = parseKnowledge(await readFile(join(iRoot, newRel), 'utf-8'))
-    expect(moved.elements.get('Video')![0]!.slug).toBe('welcome')
+    expect(moved.elements.get('Book')![0]!.slug).toBe('welcome')
     // The body changed (the root slug), so the moved model is bumped.
-    expect(res.models!['villabotijos-today/welcome']).toEqual({
+    expect(res.models!['fiction/welcome']).toEqual({
       base_version: 'V_0-1-0',
       result_version: 'V_0-1-1',
     })
-    const oldId = await validateKnowledge(
-      iRoot,
-      'villabotijos-today/intro',
-      undefined,
-      undefined,
-      false,
-      { checkFreshness: false },
-    )
+    const oldId = await validateKnowledge(iRoot, 'fiction/intro', undefined, undefined, false, {
+      checkFreshness: false,
+    })
     expect(oldId.valid).toBe(false)
     expect(oldId.errors[0]!.message).toContain('Model not found')
-    const newId = await validateKnowledge(
-      iRoot,
-      'villabotijos-today/welcome',
-      undefined,
-      undefined,
-      false,
-      { checkFreshness: false },
-    )
+    const newId = await validateKnowledge(iRoot, 'fiction/welcome', undefined, undefined, false, {
+      checkFreshness: false,
+    })
     expect(newId.valid).toBe(true)
   })
 
@@ -1403,17 +1383,17 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     const before = await readFile(paths.introB!, 'utf-8')
 
     const res = await applyInstance([
-      { id: 'c-01', op: 'move_model', target: 'innteresante/intro', to: 'otra/intro' },
+      { id: 'c-01', op: 'move_model', target: 'poetry/intro', to: 'otra/intro' },
     ])
 
     expect(res.success).toBe(true)
-    const movedRel = 'series/otra/assets/intro/intro_coNNtent_NN.md'
+    const movedRel = 'shelves/otra/assets/intro/intro_TestLab_NN.md'
     expect(existsSync(join(iRoot, movedRel))).toBe(true)
     expect(existsSync(paths.introB!)).toBe(false)
     expect(await readFile(join(iRoot, movedRel), 'utf-8')).toBe(before)
     // Same slug, same body: the model is relocated, not bumped.
     expect(res.models!['otra/intro']).toBeUndefined()
-    expect(existsSync(join(iRoot, 'series', 'innteresante', 'assets', 'intro'))).toBe(false)
+    expect(existsSync(join(iRoot, 'shelves', 'poetry', 'assets', 'intro'))).toBe(false)
   })
 
   it('rejects an invalid result with VALIDATION_FAILED, changing no file or folder', async () => {
@@ -1432,7 +1412,7 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     expect(res.status).toBe('rejected')
     expect(res.errors!.map((e) => e.code)).toContain('VALIDATION_FAILED')
     expect(await readFile(paths.introA!, 'utf-8')).toBe(before)
-    expect(existsSync(join(iSeriesDir, 'assets', 'welcome'))).toBe(false)
+    expect(existsSync(join(iShelfDir, 'assets', 'welcome'))).toBe(false)
   })
 
   it('is not a title change: renaming the root element moves nothing', async () => {
@@ -1442,7 +1422,7 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       {
         id: 'c-01',
         op: 'rename_element',
-        target: 'villabotijos-today/intro@intro',
+        target: 'fiction/intro@intro',
         from: 'Intro',
         name: 'Welcome',
       },
@@ -1450,15 +1430,15 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
 
     expect(res.success).toBe(true)
     expect(existsSync(paths.introA!)).toBe(true)
-    expect(existsSync(join(iSeriesDir, 'assets', 'welcome'))).toBe(false)
-    expect(await readFile(paths.introA!, 'utf-8')).toContain('## NN Video: Welcome')
+    expect(existsSync(join(iShelfDir, 'assets', 'welcome'))).toBe(false)
+    expect(await readFile(paths.introA!, 'utf-8')).toContain('## NN Book: Welcome')
   })
 
   it('rename_element leaves assets/<slug> untouched', async () => {
     const paths = await writeThreeVideos()
     // The legacy path renamed `<model dir>/assets/<slug>`; slugs are immutable now,
     // so the folder must survive the rename (design A10, F12).
-    const assetDir = join(iSeriesDir, 'assets', 'intro', 'assets', '00-gancho')
+    const assetDir = join(iShelfDir, 'assets', 'intro', 'assets', '00-opening')
     await mkdir(assetDir, { recursive: true })
     await writeFile(join(assetDir, 'still.txt'), 'asset', 'utf-8')
 
@@ -1466,22 +1446,22 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       {
         id: 'c-01',
         op: 'rename_element',
-        target: 'villabotijos-today/intro@00-gancho',
-        from: '00 Gancho',
+        target: 'fiction/intro@00-opening',
+        from: '00 Opening',
         name: 'Hook',
       },
     ])
 
     expect(res.success).toBe(true)
     expect(existsSync(join(assetDir, 'still.txt'))).toBe(true)
-    expect(await readFile(paths.introA!, 'utf-8')).toContain('## NN Scene: Hook')
+    expect(await readFile(paths.introA!, 'utf-8')).toContain('## NN Chapter: Hook')
   })
 
   it('reports MOVE_LEAVES_DANGLING_REFERENCES when the referrer is not retargeted', async () => {
     await writeThreeVideos()
     const referrerPath = await writeInstanceFile(
       PEPPER_REL,
-      referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'),
+      referringBookModel('dune', 'Pepper Mapache', 'fiction/intro'),
     )
     const before = await readFile(referrerPath, 'utf-8')
 
@@ -1490,14 +1470,14 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     expect(res.success).toBe(false)
     expect(res.errors!.map((e) => e.code)).toContain('MOVE_LEAVES_DANGLING_REFERENCES')
     expect(await readFile(referrerPath, 'utf-8')).toBe(before)
-    expect(existsSync(join(iSeriesDir, 'assets', 'intro'))).toBe(true)
+    expect(existsSync(join(iShelfDir, 'assets', 'intro'))).toBe(true)
   })
 
   it('applies when the same changeset retargets every referrer', async () => {
     const paths = await writeThreeVideos()
     const referrerPath = await writeInstanceFile(
       PEPPER_REL,
-      referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'),
+      referringBookModel('dune', 'Pepper Mapache', 'fiction/intro'),
     )
 
     const res = await applyInstance([
@@ -1505,21 +1485,21 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       {
         id: 'c-02',
         op: 'update_field',
-        target: 'villabotijos-today/pepper-mapache@pepper-mapache&related',
-        from: 'villabotijos-today/intro',
-        to: 'villabotijos-today/welcome',
+        target: 'fiction/dune@dune&related',
+        from: 'fiction/intro',
+        to: 'fiction/welcome',
       },
     ])
 
     expect(res.success).toBe(true)
     const referrer = await readFile(referrerPath, 'utf-8')
-    expect(referrer).toContain('related:: villabotijos-today/welcome')
-    expect(referrer).not.toContain('related:: villabotijos-today/intro')
+    expect(referrer).toContain('related:: fiction/welcome')
+    expect(referrer).not.toContain('related:: fiction/intro')
     expect(existsSync(paths.introA!)).toBe(false)
 
     const workspace = await validateKnowledge(
       iRoot,
-      'villabotijos-today/welcome',
+      'fiction/welcome',
       undefined,
       undefined,
       true,
@@ -1534,7 +1514,7 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     await writeThreeVideos()
     await writeInstanceFile(
       PEPPER_REL,
-      referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'),
+      referringBookModel('dune', 'Pepper Mapache', 'fiction/intro'),
     )
 
     const proposed = await proposeChangeset(
@@ -1550,8 +1530,8 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       (error as { missing_referrer_updates?: ChangeItem[] }).missing_referrer_updates ?? []
     expect(missing).toHaveLength(1)
     expect(missing[0]!.op).toBe('update_field')
-    expect(missing[0]!.target).toBe('villabotijos-today/pepper-mapache@pepper-mapache&related')
-    expect(missing[0]!.to).toBe('villabotijos-today/welcome')
+    expect(missing[0]!.target).toBe('fiction/dune@dune&related')
+    expect(missing[0]!.to).toBe('fiction/welcome')
   })
 })
 
@@ -1564,7 +1544,7 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
 const REMOVE_INTRO: ChangeItem = {
   id: 'c-01',
   op: 'remove_model',
-  target: 'villabotijos-today/intro',
+  target: 'fiction/intro',
 }
 
 describe('remove_model of an instance (recorded model removal)', () => {
@@ -1572,21 +1552,21 @@ describe('remove_model of an instance (recorded model removal)', () => {
     process.env.INNFO_CACHE_DIR = join(iRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rmWithRetry(iRoot)
-    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iSeriesDir, OTHER_SERIES_DIR]) {
+    for (const dir of [iChangesDir, iBlueprintsDir, iKnowledgeDir, iShelfDir, OTHER_SHELF_DIR]) {
       await mkdir(dir, { recursive: true })
     }
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
-    await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), BOOK_BLUEPRINT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'plain_V_0-1-0_NN.md'), PLAIN_BLUEPRINT, 'utf-8')
     await writeFile(
-      join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
-      seriesModel('villabotijos-today', 'Villabotijos Today'),
+      join(iShelfDir, 'fiction_TestLab_NN.md'),
+      shelfModel('fiction', 'Fiction'),
       'utf-8',
     )
     await writeFile(
-      join(OTHER_SERIES_DIR, 'otra_coNNtent_NN.md'),
-      seriesModel('otra', 'Otra'),
+      join(OTHER_SHELF_DIR, 'otra_TestLab_NN.md'),
+      shelfModel('otra', 'Otra'),
       'utf-8',
     )
     await writeFile(join(iKnowledgeDir, 'notes_NN.md'), PLAIN_MODEL, 'utf-8')
@@ -1605,13 +1585,13 @@ describe('remove_model of an instance (recorded model removal)', () => {
 
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
     expect(res.status).toBe('applied')
-    expect(res.removedModels).toEqual(['villabotijos-today/intro'])
+    expect(res.removedModels).toEqual(['fiction/intro'])
     expect(existsSync(paths.introA!)).toBe(false)
     // The instance root folder goes with the file; the sibling model stays.
-    expect(existsSync(join(iSeriesDir, 'assets', 'intro'))).toBe(false)
+    expect(existsSync(join(iShelfDir, 'assets', 'intro'))).toBe(false)
     expect(existsSync(paths.pepper!)).toBe(true)
     // A removed model has no next version.
-    expect(res.models!['villabotijos-today/intro']).toBeUndefined()
+    expect(res.models!['fiction/intro']).toBeUndefined()
     expect(Object.keys(res.models!)).toEqual([])
   })
 
@@ -1627,7 +1607,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
     expect(doc.frontmatter.status).toBe('applied')
     expect(verifyProposalSha(doc)).toBe(true)
     expect(text).toContain('op:: remove_model')
-    expect(text).toContain('target:: villabotijos-today/intro')
+    expect(text).toContain('target:: fiction/intro')
     // An applied change carries no per-change resolution: the batch-wide facts are
     // written once, in the frontmatter (change-provenance).
     expect(doc.changes[0]!.status).toBeUndefined()
@@ -1658,9 +1638,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
   })
 
   it('rejects a missing model with MODEL_NOT_FOUND', async () => {
-    const res = await applyInstance([
-      { id: 'c-01', op: 'remove_model', target: 'villabotijos-today/ghost' },
-    ])
+    const res = await applyInstance([{ id: 'c-01', op: 'remove_model', target: 'fiction/ghost' }])
 
     expect(res.success).toBe(false)
     expect(res.errors!.map((e) => e.code)).toContain('MODEL_NOT_FOUND')
@@ -1669,14 +1647,12 @@ describe('remove_model of an instance (recorded model removal)', () => {
   it('rejects a model whose folder still holds another model, naming the ids', async () => {
     const paths = await writeThreeVideos()
 
-    const res = await applyInstance([
-      { id: 'c-01', op: 'remove_model', target: 'villabotijos-today' },
-    ])
+    const res = await applyInstance([{ id: 'c-01', op: 'remove_model', target: 'fiction' }])
 
     expect(res.success).toBe(false)
     const error = res.errors!.find((e) => e.code === 'REMOVE_MODEL_HAS_DESCENDANTS')
     expect(error, JSON.stringify(res.errors)).toBeDefined()
-    expect(error!.message).toContain('villabotijos-today/intro')
+    expect(error!.message).toContain('fiction/intro')
     expect(existsSync(paths.introA!)).toBe(true)
   })
 
@@ -1684,7 +1660,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
     const paths = await writeThreeVideos()
     const referrerPath = await writeInstanceFile(
       PEPPER_REL,
-      referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'),
+      referringBookModel('dune', 'Pepper Mapache', 'fiction/intro'),
     )
     const before = await readFile(referrerPath, 'utf-8')
 
@@ -1700,7 +1676,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
     const paths = await writeThreeVideos()
     const referrerPath = await writeInstanceFile(
       PEPPER_REL,
-      referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'),
+      referringBookModel('dune', 'Pepper Mapache', 'fiction/intro'),
     )
 
     const res = await applyInstance([
@@ -1708,26 +1684,19 @@ describe('remove_model of an instance (recorded model removal)', () => {
       {
         id: 'c-02',
         op: 'update_field',
-        target: 'villabotijos-today/pepper-mapache@pepper-mapache&related',
-        from: 'villabotijos-today/intro',
-        to: 'villabotijos-today/pepper-mapache',
+        target: 'fiction/dune@dune&related',
+        from: 'fiction/intro',
+        to: 'fiction/dune',
       },
     ])
 
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
     expect(existsSync(paths.introA!)).toBe(false)
-    expect(await readFile(referrerPath, 'utf-8')).toContain(
-      'related:: villabotijos-today/pepper-mapache',
-    )
+    expect(await readFile(referrerPath, 'utf-8')).toContain('related:: fiction/dune')
 
-    const workspace = await validateKnowledge(
-      iRoot,
-      'villabotijos-today/pepper-mapache',
-      undefined,
-      undefined,
-      true,
-      { checkFreshness: false },
-    )
+    const workspace = await validateKnowledge(iRoot, 'fiction/dune', undefined, undefined, true, {
+      checkFreshness: false,
+    })
     expect(workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND/.test(e.message))).toEqual([])
   })
 
@@ -1747,7 +1716,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
     await writeThreeVideos()
     await writeInstanceFile(
       PEPPER_REL,
-      referringVideoModel('pepper-mapache', 'Pepper Mapache', 'villabotijos-today/intro'),
+      referringBookModel('dune', 'Pepper Mapache', 'fiction/intro'),
     )
 
     const proposed = await proposeChangeset(
@@ -1762,7 +1731,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
     const missing =
       (error as { missing_referrer_updates?: ChangeItem[] }).missing_referrer_updates ?? []
     expect(missing).toHaveLength(1)
-    expect(missing[0]!.target).toBe('villabotijos-today/pepper-mapache@pepper-mapache&related')
+    expect(missing[0]!.target).toBe('fiction/dune@dune&related')
     expect(missing[0]!.op).toBe('update_field')
   })
 })
@@ -1774,23 +1743,23 @@ const xChangesDir = join(xRoot, 'changes')
 const xSpecsDir = join(xRoot, 'specs')
 const xBlueprintsDir = join(xSpecsDir, 'bluepriNNts')
 const xKnowledgeDir = join(xRoot, 'kNNowledge')
-const xSeriesDir = join(xRoot, 'series', 'innteresante')
-const xSeriesModelRel = 'series/innteresante/innteresante_coNNtent_NN.md'
+const xShelfDir = join(xRoot, 'shelves', 'poetry')
+const xShelfModelRel = 'shelves/poetry/poetry_TestLab_NN.md'
 
-const REGISTRY_REL = 'kNNowledge/InnteresanteVideos_NN.md'
-const INTRO_X_REL = 'series/innteresante/assets/intro/intro_coNNtent_NN.md'
-const NUEVO_X_REL = 'series/innteresante/assets/nuevo/nuevo_coNNtent_NN.md'
+const REGISTRY_REL = 'kNNowledge/PoetryBooks_NN.md'
+const INTRO_X_REL = 'shelves/poetry/assets/intro/intro_TestLab_NN.md'
+const NUEVO_X_REL = 'shelves/poetry/assets/nuevo/nuevo_TestLab_NN.md'
 
-/** The S6a blueprint plus one `Video` field and the Video -> Scene -> Layer taxonomy. */
-const EXTRACT_BLUEPRINT = VIDEO_BLUEPRINT.replace(
+/** The S6a blueprint plus one `Book` field and the Book -> Chapter -> Passage taxonomy. */
+const EXTRACT_BLUEPRINT = BOOK_BLUEPRINT.replace(
   '# NN Concept Definition',
   [
     '# NN index',
     '',
-    '* [[Video]]',
-    '  * [[Scene]]',
-    '    * [[Layer]]',
-    '* [[Series]]',
+    '* [[Book]]',
+    '  * [[Chapter]]',
+    '    * [[Passage]]',
+    '* [[Shelf]]',
     '',
     '# NN Concept Definition',
   ].join('\n'),
@@ -1799,7 +1768,7 @@ const EXTRACT_BLUEPRINT = VIDEO_BLUEPRINT.replace(
     '# NN Field Definition',
     [
       '## NN Field Definition: status',
-      'concept:: Video',
+      'concept:: Book',
       'type:: select',
       'options:: [draft, published]',
       '',
@@ -1807,34 +1776,34 @@ const EXTRACT_BLUEPRINT = VIDEO_BLUEPRINT.replace(
     ].join('\n'),
   )
   .replace(
-    '## NN Concept Definition: Scene\ntype:: list\n',
-    '## NN Concept Definition: Scene\ntype:: list\n\n## NN Concept Definition: Layer\ntype:: list\n',
+    '## NN Concept Definition: Chapter\ntype:: list\n',
+    '## NN Concept Definition: Chapter\ntype:: list\n\n## NN Concept Definition: Passage\ntype:: list\n',
   )
 
-/** A compact registry: two `Video` elements, one carrying a nested `Scene`. */
+/** A compact registry: two `Book` elements, one carrying a nested `Chapter`. */
 const REGISTRY_MODEL = [
   '---',
   'level: 3',
-  'title: "Innteresante Videos"',
+  'title: "Poetry Books"',
   'knowledge_version: "V_0-1-0"',
   'parent_spec:',
-  `  name: "${VIDEO_BLUEPRINT_NAME}"`,
-  `  url: "${VIDEO_BLUEPRINT_REL}"`,
+  `  name: "${BOOK_BLUEPRINT_NAME}"`,
+  `  url: "${BOOK_BLUEPRINT_REL}"`,
   '---',
   '',
-  '# NN Video',
+  '# NN Book',
   '',
-  '## NN Video: Intro',
+  '## NN Book: Intro',
   'slug:: intro',
   'status:: published',
-  '### NN Scene: 00 Gancho',
-  'slug:: 00-gancho',
+  '### NN Chapter: 00 Opening',
+  'slug:: 00-opening',
   'voice:: warm',
   'mood:: calm',
-  '#### NN Layer: Presenter',
+  '#### NN Passage: Presenter',
   'slug:: presenter',
   '',
-  '## NN Video: Nuevo',
+  '## NN Book: Nuevo',
   'slug:: nuevo',
   'status:: draft',
   '',
@@ -1843,19 +1812,19 @@ const REGISTRY_MODEL = [
 const EXTRACT_INTRO: ChangeItem = {
   id: 'c-01',
   op: 'extract_instance',
-  target: 'InnteresanteVideos@intro',
-  to: 'innteresante/intro',
-  blueprint_name: VIDEO_BLUEPRINT_NAME,
-  blueprint_url: VIDEO_BLUEPRINT_REL,
+  target: 'PoetryBooks@intro',
+  to: 'poetry/intro',
+  blueprint_name: BOOK_BLUEPRINT_NAME,
+  blueprint_url: BOOK_BLUEPRINT_REL,
 }
 
 const EXTRACT_NUEVO: ChangeItem = {
   id: 'c-02',
   op: 'extract_instance',
-  target: 'InnteresanteVideos@nuevo',
-  to: 'innteresante/nuevo',
-  blueprint_name: VIDEO_BLUEPRINT_NAME,
-  blueprint_url: VIDEO_BLUEPRINT_REL,
+  target: 'PoetryBooks@nuevo',
+  to: 'poetry/nuevo',
+  blueprint_name: BOOK_BLUEPRINT_NAME,
+  blueprint_url: BOOK_BLUEPRINT_REL,
 }
 
 async function applyExtract(changes: ChangeItem[], name = 'extract_changes_NN.md') {
@@ -1882,17 +1851,13 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     process.env.INNFO_CACHE_DIR = join(xRoot, '.cache')
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
     await rmWithRetry(xRoot)
-    for (const dir of [xChangesDir, xBlueprintsDir, xKnowledgeDir, xSeriesDir]) {
+    for (const dir of [xChangesDir, xBlueprintsDir, xKnowledgeDir, xShelfDir]) {
       await mkdir(dir, { recursive: true })
     }
     await writeFile(join(xSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(xSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
-    await writeFile(join(xBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), EXTRACT_BLUEPRINT, 'utf-8')
-    await writeFile(
-      join(xRoot, xSeriesModelRel),
-      seriesModel('innteresante', 'Innteresante'),
-      'utf-8',
-    )
+    await writeFile(join(xBlueprintsDir, 'TestLab_V_0-1-0_NN.md'), EXTRACT_BLUEPRINT, 'utf-8')
+    await writeFile(join(xRoot, xShelfModelRel), shelfModel('poetry', 'Poetry'), 'utf-8')
     await writeFile(join(xRoot, REGISTRY_REL), REGISTRY_MODEL, 'utf-8')
   })
 
@@ -1912,26 +1877,26 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     expect(existsSync(join(xRoot, NUEVO_X_REL))).toBe(true)
 
     const intro = parseKnowledge(await readFile(join(xRoot, INTRO_X_REL), 'utf-8'))
-    const videos = intro.elements.get('Video') ?? []
-    expect(videos).toHaveLength(1)
-    expect(videos[0]!.slug).toBe('intro')
-    expect(videos[0]!.fields.status).toBe('published')
-    // The descendant Scene came with it, slug and values unchanged.
-    const scenes = intro.elements.get('Scene') ?? []
-    expect(scenes.map((s) => s.slug)).toEqual(['00-gancho'])
-    expect(scenes[0]!.fields.voice).toBe('warm')
-    expect(scenes[0]!.fields.mood).toBe('calm')
-    expect(scenes[0]!.parentSlug).toBe('intro')
-    // The grandchild Layer travelled too, still under its Scene.
-    const layers = intro.elements.get('Layer') ?? []
-    expect(layers.map((l) => l.slug)).toEqual(['presenter'])
-    expect(layers[0]!.parentSlug).toBe('00-gancho')
+    const books = intro.elements.get('Book') ?? []
+    expect(books).toHaveLength(1)
+    expect(books[0]!.slug).toBe('intro')
+    expect(books[0]!.fields.status).toBe('published')
+    // The descendant Chapter came with it, slug and values unchanged.
+    const chapters = intro.elements.get('Chapter') ?? []
+    expect(chapters.map((s) => s.slug)).toEqual(['00-opening'])
+    expect(chapters[0]!.fields.voice).toBe('warm')
+    expect(chapters[0]!.fields.mood).toBe('calm')
+    expect(chapters[0]!.parentSlug).toBe('intro')
+    // The grandchild Passage travelled too, still under its Chapter.
+    const passages = intro.elements.get('Passage') ?? []
+    expect(passages.map((l) => l.slug)).toEqual(['presenter'])
+    expect(passages[0]!.parentSlug).toBe('00-opening')
 
-    // The source no longer holds either Video: no double storage remains.
+    // The source no longer holds either Book: no double storage remains.
     const source = parseKnowledge(await readFile(join(xRoot, REGISTRY_REL), 'utf-8'))
-    expect(source.elements.get('Video') ?? []).toEqual([])
+    expect(source.elements.get('Book') ?? []).toEqual([])
 
-    const ws = await validateKnowledge(xRoot, 'innteresante/intro', undefined, undefined, true, {
+    const ws = await validateKnowledge(xRoot, 'poetry/intro', undefined, undefined, true, {
       checkFreshness: false,
     })
     expect(
@@ -1946,10 +1911,10 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     const res = await applyExtract([EXTRACT_INTRO, EXTRACT_NUEVO])
 
     expect(res.success).toBe(true)
-    const introModels = res.models!['innteresante/intro']!
+    const introModels = res.models!['poetry/intro']!
     expect(introModels).not.toHaveProperty('base_version')
     expect(introModels.result_version).toBeTruthy()
-    const sourceTransition = res.models!['InnteresanteVideos']!
+    const sourceTransition = res.models!['PoetryBooks']!
     expect(sourceTransition.base_version).toBe(String(before.frontmatter.knowledge_version))
     expect(sourceTransition.result_version).not.toBe(sourceTransition.base_version)
 
@@ -1957,36 +1922,36 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
       await readFile(join(xRoot, 'changes', 'extract_changes_NN.md'), 'utf-8'),
     )
     // The extracted slug set is an execution fact: the fold re-keys units through it.
-    expect(applied.changes[0]!.extracted_slugs).toEqual(['intro', '00-gancho', 'presenter'])
+    expect(applied.changes[0]!.extracted_slugs).toEqual(['intro', '00-opening', 'presenter'])
     expect(applied.changes[1]!.extracted_slugs).toEqual(['nuevo'])
     // A recorded target keeps pointing at where the change was applied.
-    expect(applied.changes[0]!.resolved_target).toBe('InnteresanteVideos@intro')
+    expect(applied.changes[0]!.resolved_target).toBe('PoetryBooks@intro')
   })
 
   it('never alters the field values of the extracted element', async () => {
     const res = await applyExtract([EXTRACT_INTRO])
     expect(res.success).toBe(true)
     const nuevo = parseKnowledge(await readFile(join(xRoot, INTRO_X_REL), 'utf-8'))
-    const el = nuevo.elements.get('Video')![0]!
+    const el = nuevo.elements.get('Book')![0]!
     expect(el.fields).toMatchObject({ status: 'published' })
     expect(el.name).toBe('Intro')
   })
 
   it('rejects an element of a concept the blueprint does not distribute', async () => {
-    // `Scene` is compact in the pinned blueprint: only a distributed concept may
+    // `Chapter` is compact in the pinned blueprint: only a distributed concept may
     // become its own model.
     const res = await applyExtract([
-      { ...EXTRACT_INTRO, target: 'InnteresanteVideos@00-gancho', to: 'innteresante/gancho' },
+      { ...EXTRACT_INTRO, target: 'PoetryBooks@00-opening', to: 'poetry/opening' },
     ])
 
     expect(res.success).toBe(false)
     expect(res.errors![0]!.code).toBe('EXTRACT_NOT_DISTRIBUTED')
-    expect(res.errors![0]!.message).toContain('Scene')
+    expect(res.errors![0]!.message).toContain('Chapter')
     expect(existsSync(join(xRoot, INTRO_X_REL))).toBe(false)
   })
 
   it('rejects a destination whose slug is not the element slug', async () => {
-    const res = await applyExtract([{ ...EXTRACT_INTRO, to: 'innteresante/welcome' }])
+    const res = await applyExtract([{ ...EXTRACT_INTRO, to: 'poetry/welcome' }])
 
     expect(res.success).toBe(false)
     expect(res.errors![0]!.code).toBe('EXTRACT_SLUG_MISMATCH')
@@ -1997,7 +1962,7 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     await mkdir(join(xRoot, INTRO_X_REL, '..'), { recursive: true })
     await writeFile(
       join(xRoot, INTRO_X_REL),
-      videoModel('intro', 'Intro', { name: '00 Gancho', slug: '00-gancho', voice: 'warm' }),
+      bookModel('intro', 'Intro', { name: '00 Opening', slug: '00-opening', voice: 'warm' }),
       'utf-8',
     )
 
@@ -2009,12 +1974,12 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     expect(error.message).toContain('remove_element')
     // The source keeps its element: nothing was cut.
     const source = parseKnowledge(await readFile(join(xRoot, REGISTRY_REL), 'utf-8'))
-    expect((source.elements.get('Video') ?? []).map((v) => v.slug)).toEqual(['intro', 'nuevo'])
+    expect((source.elements.get('Book') ?? []).map((v) => v.slug)).toEqual(['intro', 'nuevo'])
   })
 
   it('rejects an instance model as the source', async () => {
     const res = await applyExtract([
-      { ...EXTRACT_INTRO, target: 'innteresante@innteresante', to: 'innteresante/otra' },
+      { ...EXTRACT_INTRO, target: 'poetry@poetry', to: 'poetry/otra' },
     ])
 
     expect(res.success).toBe(false)
@@ -2024,7 +1989,7 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
   it('one occupied destination rejects the whole extraction group (A-14)', async () => {
     // Something already claims the folder `nuevo` would land in. Nothing may be
     // written for either element: the migration is all or nothing.
-    await mkdir(join(xSeriesDir, 'assets', 'nuevo'), { recursive: true })
+    await mkdir(join(xShelfDir, 'assets', 'nuevo'), { recursive: true })
 
     const res = await applyExtract([EXTRACT_INTRO, EXTRACT_NUEVO])
 
@@ -2032,7 +1997,7 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     expect(res.status).toBe('conflict')
     const occupied = res.errors!.find((e) => e.code === 'EXTRACT_DESTINATION_OCCUPIED')!
     expect(occupied).toBeDefined()
-    expect(occupied.message).toContain('innteresante/nuevo')
+    expect(occupied.message).toContain('poetry/nuevo')
     // The sibling extraction of the same source is reported as depending on it.
     const dependent = res.errors!.find((e) => e.code === 'DEPENDS_ON_CONFLICTED_CHANGE')!
     expect(dependent).toBeDefined()
@@ -2042,7 +2007,7 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     expect(existsSync(join(xRoot, NUEVO_X_REL))).toBe(false)
     // Both elements are still in the registry: the cut never ran.
     const source = parseKnowledge(await readFile(join(xRoot, REGISTRY_REL), 'utf-8'))
-    expect((source.elements.get('Video') ?? []).map((v) => v.slug)).toEqual(['intro', 'nuevo'])
-    expect((source.elements.get('Scene') ?? []).map((s) => s.slug)).toEqual(['00-gancho'])
+    expect((source.elements.get('Book') ?? []).map((v) => v.slug)).toEqual(['intro', 'nuevo'])
+    expect((source.elements.get('Chapter') ?? []).map((s) => s.slug)).toEqual(['00-opening'])
   })
 })

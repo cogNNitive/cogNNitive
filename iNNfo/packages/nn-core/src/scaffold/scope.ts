@@ -3,10 +3,10 @@
  * declaration alone.
  *
  * A concept that another distributed concept is placed inside (`container::`) is the
- * scope document of that level: `coNNtent` places `Video` inside a `Series`, so a
- * Series instance is the `series` scope its episodes resolve through. It declares that
+ * scope document of that level: `TestLab` places `Book` inside a `Shelf`, so a
+ * Shelf instance is the `shelf` scope its books resolve through. It declares that
  * about itself (`scope: true`) instead of carrying values of its own level, which would
- * hand one series' settings to every series the template later declares.
+ * hand one shelf's settings to every shelf the template later declares.
  */
 import type { ConceptStorage } from '../schema/storage.js'
 
@@ -30,8 +30,8 @@ function storageOf(
  * concept is placed inside it, the plain instance otherwise.
  *
  * The declaration says which instances are scopes, not which elements a scope holds:
- * `coNNtent` places `Video` inside a `Series` and also keeps `Scene Kind` and `Chrome`
- * as plain elements OF the series, and no rule separates the two. So the basis is the
+ * a blueprint may place `Book` inside a `Shelf` and also keep other concepts
+ * as plain elements OF the shelf, and no rule separates the two. So the basis is the
  * identity an instance declares about itself — its root and its slug — and nothing
  * else; every other element a run needs is added by a recorded change.
  */

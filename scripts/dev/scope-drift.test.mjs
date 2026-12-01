@@ -4,7 +4,7 @@
  * scripts/dev/scope-drift.test.mjs
  *
  * Tests for scripts/dev/scope-drift.mjs, the read-only drift report CLI. Runs the real
- * script as a child process over the committed synthetic fixtures (video GOLD and the
+ * script as a child process over the committed synthetic fixtures (book GOLD and the
  * programas ELFIX) and needs nn-core built (`npm --workspace=@cognnitive/nn-core run build`).
  */
 
@@ -30,7 +30,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = join(HERE, '..', '..')
 const CLI = join(HERE, 'scope-drift.mjs')
 const FIXTURES = join(REPO, 'iNNfo', 'packages', 'nn-core', 'tests', 'fixtures')
-const GOLD = join(FIXTURES, 'video-golden')
+const GOLD = join(FIXTURES, 'scope-golden')
 const ELFIX = join(FIXTURES, 'programas-golden')
 
 const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf-8' })
@@ -63,15 +63,15 @@ const json = (...args) => {
 }
 const rowOf = (report, scope, key) => report.rows.find((r) => r.scope === scope && r.key === key)
 
-test('GOLD with --unit doc: the series volume is deviated by one script', () => {
+test('GOLD with --unit doc: the shelf volume is deviated by one script', () => {
   const report = json(GOLD, '--unit', 'doc', '--ignore', 'slug,title')
   assert.equal(report.v, 1)
-  const row = rowOf(report, 'series/innteresante', 'music_volume')
-  assert.ok(row, 'row for the series volume')
+  const row = rowOf(report, 'shelves/poetry', 'theme_volume')
+  assert.ok(row, 'row for the shelf volume')
   assert.deepEqual(row.baseline.value, 0.4)
   assert.equal(row.baseline.present, true)
-  // Under the distributed layout the series holds exactly one Video (its instance model),
-  // so one unit inherits the series volume, not two.
+  // Under the distributed layout the shelf holds exactly one Book (its instance model),
+  // so one unit inherits the shelf volume, not two.
   assert.deepEqual(row.units, { total: 1, deviating: 1, uniform: false })
   assert.deepEqual(
     row.variants.map((v) => [v.value, v.units]),
@@ -79,20 +79,20 @@ test('GOLD with --unit doc: the series volume is deviated by one script', () => 
   )
 })
 
-test('GOLD with --unit doc: a series value every script inherits is uniform', () => {
+test('GOLD with --unit doc: a shelf value every script inherits is uniform', () => {
   const report = json(GOLD, '--unit', 'doc')
-  const row = rowOf(report, 'series/innteresante', 'voice_id')
-  assert.equal(row.baseline.value, 'LucasCervera02')
+  const row = rowOf(report, 'shelves/poetry', 'narrator_id')
+  assert.equal(row.baseline.value, 'Narrator03')
   assert.deepEqual(row.units, { total: 1, deviating: 0, uniform: true })
-  const other = rowOf(report, 'series/villabotijos-today', 'music_volume')
+  const other = rowOf(report, 'shelves/fiction', 'theme_volume')
   assert.deepEqual(other.units, { total: 1, deviating: 0, uniform: true })
 })
 
 test('GOLD with the default unit counts the leaf elements', () => {
   const report = json(GOLD, '--ignore', 'slug,title')
-  const row = rowOf(report, 'series/innteresante', 'music_volume')
-  // 3 Scenes of the script; the script's own Video is the parent of its Scenes, so it is
-  // not a leaf. There is no second (registry) Video in the series folder: that shape is
+  const row = rowOf(report, 'shelves/poetry', 'theme_volume')
+  // 3 Chapters of the script; the script's own Book is the parent of its Chapters, so it is
+  // not a leaf. There is no second (registry) Book in the shelf folder: that shape is
   // double storage under the distributed layout.
   assert.deepEqual(row.units, { total: 3, deviating: 1, uniform: false })
 })
@@ -101,19 +101,13 @@ test('--json output equals driftReport over the same chains', async () => {
   const core = await import(
     pathToFileURL(join(REPO, 'iNNfo', 'packages', 'nn-core', 'dist', 'index.js')).href
   )
-  const bosco = join(
-    GOLD,
-    'series/innteresante/assets/bosco-verticale/bosco-verticale_coNNtent_NN.md',
-  )
-  const boa = join(
-    GOLD,
-    'series/villabotijos-today/assets/boa-constrictor-suelta/boa-constrictor-suelta_coNNtent_NN.md',
-  )
+  const dune = join(GOLD, 'shelves/poetry/books/dune/dune_TestLab_NN.md')
+  const emma = join(GOLD, 'shelves/fiction/books/emma/emma_TestLab_NN.md')
   const chains = []
   for (const [doc, concept] of [
-    [bosco, 'Scene'],
-    [boa, 'Video'],
-    [boa, 'Scene'],
+    [dune, 'Chapter'],
+    [emma, 'Book'],
+    [emma, 'Chapter'],
   ]) {
     const listed = core.listScopeElements(doc)
     assert.equal(listed.ok, true)
