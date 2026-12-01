@@ -71,6 +71,7 @@ export {
   UnresolvedBlueprintError,
   resolveBlueprintPackage,
   normalizeVersion,
+  isVersionDirName,
   parseSpecName,
   findSpecInPackageDir,
   findLocalSpec,

@@ -35,6 +35,7 @@ import {
   listBlueprints,
   hydrateBlueprint,
   UninstalledBlueprintError,
+  BlueprintHydrationShadowedError,
   listBlueprintProcedures,
   listBlueprintSkills,
   ModelIdError,
@@ -1343,6 +1344,23 @@ async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<Ca
             code: err.code,
             blueprint: err.blueprint,
             installCommand: err.installCommand,
+            message: err.message,
+          }),
+          null,
+          2,
+        ),
+      )
+    }
+    if (err instanceof BlueprintHydrationShadowedError) {
+      return errorResult(
+        JSON.stringify(
+          envelope('innfo-hydrate-blueprint', {
+            ok: false,
+            code: err.code,
+            blueprint: err.blueprint,
+            installedVersion: err.installedVersion,
+            domainVersion: err.domainVersion,
+            shadowingPath: err.shadowingPath,
             message: err.message,
           }),
           null,

@@ -871,6 +871,49 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       })
     })
 
+    it('hydrate_blueprint refuses rather than hydrating a version the domain copy shadows', async () => {
+      // The domain carries a flat package (specs/bluepriNNts/<name>/spec_NN.md), which
+      // outranks every version dir; the installed package is newer. Hydrating the newer
+      // version would write a directory the engine never reads.
+      const flatDir = join(specsDir, 'bluepriNNts', 'conntent')
+      await mkdir(flatDir, { recursive: true })
+      await writeFile(
+        join(flatDir, 'spec_NN.md'),
+        ['---', 'level: 2', 'blueprint_version: "V_0-35-0"', '---'].join('\n'),
+        'utf-8',
+      )
+      const isolatedHome = join(rootDir, 'isolated-home')
+      await mkdir(join(isolatedHome, '.agents', 'bluepriNNts', 'conntent', 'V_0-35-1'), {
+        recursive: true,
+      })
+      await writeFile(
+        join(isolatedHome, '.agents', 'bluepriNNts', 'conntent', 'V_0-35-1', 'spec_NN.md'),
+        ['---', 'level: 2', 'blueprint_version: "V_0-35-1"', '---'].join('\n'),
+        'utf-8',
+      )
+      const previousHome = process.env.HOME
+      const previousProfile = process.env.USERPROFILE
+      process.env.HOME = isolatedHome
+      process.env.USERPROFILE = isolatedHome
+      try {
+        const result = await client.callTool({
+          name: 'hydrate_blueprint',
+          arguments: { blueprint_name: 'conntent', domain: rootDir },
+        })
+        expect(result.isError).toBe(true)
+        const parsed = JSON.parse(textOf(result as CallToolResult))
+        expect(parsed.code).toBe('BLUEPRINT_HYDRATE_SHADOWED')
+        expect(parsed.installedVersion).toBe('V_0-35-1')
+        expect(parsed.domainVersion).toBe('V_0-35-0')
+        expect(parsed.shadowingPath).toBe(join(flatDir, 'spec_NN.md'))
+      } finally {
+        if (previousHome === undefined) delete process.env.HOME
+        else process.env.HOME = previousHome
+        if (previousProfile === undefined) delete process.env.USERPROFILE
+        else process.env.USERPROFILE = previousProfile
+      }
+    })
+
     it('hydrate_blueprint reports BLUEPRINT_NOT_INSTALLED with the install command for a catalog blueprint', async () => {
       // The root carries a catalog so the tool can name the blueprint instead of
       // guessing; nothing is installed, so the read-only contract is what answers.

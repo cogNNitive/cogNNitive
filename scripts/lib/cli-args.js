@@ -37,6 +37,9 @@ const VALUE_FLAGS = {
   '--blueprint': 'blueprint',
   '--blueprint-file': 'blueprintFile',
   '--blueprint-url': 'blueprintUrl',
+  '--domain': 'domain',
+  '--out': 'out',
+  '--as': 'as',
 }
 
 /** Boolean switches, with their accepted aliases, to the destination key each one sets. */
@@ -84,13 +87,17 @@ function createArgs() {
     blueprint: null,
     blueprintFile: null,
     blueprintUrl: null,
+    // publish / fork flags
+    domain: null,
+    out: null,
+    as: null,
   }
 }
 
 /**
  * Parses CLI command line arguments into structured SkillManagerArgs.
  * @param {string[]} argv
- * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, replace: boolean, thirdParty: boolean, force: boolean, help: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null, blueprintUrl: string | null }}
+ * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, replace: boolean, thirdParty: boolean, force: boolean, help: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null, blueprintUrl: string | null, domain: string | null, out: string | null, as: string | null }}
  */
 function parseArgs(argv) {
   const args = createArgs()
