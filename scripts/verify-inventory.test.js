@@ -183,7 +183,7 @@ blueprints:
     console.log('✔ Embedded bluepriNNt skill suites are discovered by verify')
   }
 
-  // 7. Real repo: source.yaml declares exactly the 11 Core bluepriNNts
+  // 7. Real repo: source.yaml declares exactly the 10 Core bluepriNNts
   {
     const { parseFocusedYaml } = require('./lib/yaml-parser.js')
     const repoRoot = path.resolve(__dirname, '..')
@@ -197,7 +197,6 @@ blueprints:
         'blank',
         'changes',
         'coNNtent',
-        'distribution',
         'domaiNN',
         'executions',
         'procedures',
@@ -205,12 +204,44 @@ blueprints:
         'site',
         'sources',
       ].sort(),
-      'manifest/source.yaml must declare exactly the 11 Core bluepriNNts',
+      'manifest/source.yaml must declare exactly the 10 Core bluepriNNts',
     )
     // A blueprint is a unit (2026-11-26): the frozen section promised entries the manifest
     // never rendered, so it is gone rather than left as an unfulfilled intention.
     assert.strictEqual(doc.frozen_blueprints, undefined, 'frozen_blueprints is removed')
-    console.log('✔ source.yaml declares exactly the 11 Core bluepriNNts')
+    assert.strictEqual(
+      fs.existsSync(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'distribution')),
+      false,
+      'retired distribution bluepriNNt folder must not exist',
+    )
+    assert.strictEqual(
+      fs.existsSync(path.join(repoRoot, 'skills', 'nn-blueprint-package', 'SKILL.md')),
+      true,
+      'nn-blueprint-package engine skill must exist under skills/',
+    )
+    assert.strictEqual(
+      fs.existsSync(
+        path.join(
+          repoRoot,
+          'skills',
+          'nn-blueprint-package',
+          'procedures',
+          'package_domain_as_blueprint_procedures_NN.md',
+        ),
+      ),
+      true,
+      'packaging procedure must live under skills/nn-blueprint-package/procedures/',
+    )
+    assert.strictEqual(
+      fs.existsSync(
+        path.join(repoRoot, 'skills', 'nn-blueprint-package', 'scripts', 'build-package.cjs'),
+      ),
+      false,
+      'no vendored build-package.cjs copy may live in nn-blueprint-package',
+    )
+    console.log(
+      '✔ source.yaml declares exactly the 10 Core bluepriNNts and nn-blueprint-package lives under skills/',
+    )
   }
 
   // 8. Real repo: catalog.json carries the enriched metadata and Core/free tiers
@@ -452,8 +483,8 @@ blueprints:
     }
     assert.strictEqual(
       pinned.length,
-      25,
-      `expected 25 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
+      24,
+      `expected 24 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
     )
     console.log('✔ Every published blueprint ships a blueprint.json that agrees with its spec')
   }
