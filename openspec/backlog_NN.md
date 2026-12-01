@@ -256,11 +256,11 @@ batch:: dev-process-friction-b1
 value:: H
 effort:: S
 risk:: M
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D2
-evidence:: scripts/regen-writeback.js:250-268 opens or refreshes chore/regen but never arms auto-merge; allow_auto_merge is true on the repo; 19 chore/regen PRs merged 2026-11-29..12-01 (open->merge median 10 min, max 376).
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b2): scripts/regen-writeback.js calls planWriteBackAutoMerge after the author refusal and, only with a pending write-back and planError === null, runs gh pr merge <n> --auto --merge --match-head-commit <sha>; required checks and the pending-before-tag barrier are untouched and there is no ruleset bypass (asserted in scripts/lib/regen-writeback.test.js). Original evidence: scripts/regen-writeback.js:250-268 opens or refreshes chore/regen but never arms auto-merge; allow_auto_merge is true on the repo; 19 chore/regen PRs merged 2026-11-29..12-01 (open->merge median 10 min, max 376).
 done_when:: The write-back arms gh pr merge --auto --merge on chore/regen only after the idempotence check (ci.yml:499) passes and when planError is null; required checks and the pending-before-tag barrier are unchanged; no ruleset bypass. Lands after d01.
 batch:: dev-process-friction-b2
 
@@ -383,7 +383,7 @@ order:: 57
 lane:: light
 items:: dev-process-friction-d02-regen-auto-merge
 risk:: M
-state:: planned
+state:: done
 
 ## NN Batch: dev-process-friction-b3
 order:: 58
