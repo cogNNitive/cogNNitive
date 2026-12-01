@@ -45,6 +45,11 @@ or exit-code branching. `nn` is the sole gate owner for a session; other skills 
   `artifacts/`, `kNNowledge/`, `procedures/`, and the index). There are no fallbacks to retired
   folders: a domain still on the retired layout is replaced, not classified.
 
+  The **domain state probe** (`scripts/domain-probe.js`, the gate `nn` runs) counts compact
+  documents in `kNNowledge/` only. A distributed-concept instance model is not missing because it
+  is not there: one document per instance lives in the concept's own `placement::` folder outside
+  `kNNowledge/`, so `knowledge.count` reports the compact documents and says nothing about them.
+
 ### Source integrity audit
 
 When `--workspace-dir` is provided, the audit discovers raw files across `sources/import/` and

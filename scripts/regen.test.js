@@ -21,6 +21,12 @@ const LIBS = [
   'regen-gate.js',
   'shared-artifacts.js',
   'console-fixture-freshness.js',
+  // regen.js requires this for the PR lane's `--stale-must-commit` half; the copy has to
+  // carry it or the module loader fails before any of the test's own work runs.
+  'stale-must-commit.js',
+  'artifact-lanes.js',
+  // `release_tag` is release state; regen.js masks the docs catalog mirror with it.
+  'release-state.js',
 ]
 
 function makeRoot() {

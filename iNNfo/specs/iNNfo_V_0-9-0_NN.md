@@ -120,7 +120,7 @@ unit      = element [ "&" ( field / "#body" ) ]
 - **Model identity.** A `model-id` is hierarchical and derived, never stored. A compact model (`kNNowledge/<stem>_NN.md`) has the stem without its `_NN` suffix as its id. An instance model (see Storage Declaration) has an id made of its container chain and its own slug, for example `villabotijos-today/intro`. The same slug under two containers is two distinct models.
 - **Reserved head.** `specs` is reserved as the head of a model id: `specs/<family>@concept:<Name>` addresses a bluepriNNt definition, not a model.
 - **Typed fields.** A field whose type is `reference`, `knowledge`, `model` or `address` holds addresses only. A relative address (`@slug`) is the canonical form inside the model that holds the element; an absolute address to the same model is not canonical.
-- **Removed forms.** A model addressed by file path, a change document addressed by heading, a title-qualified wikilink (a title, `::`, then a name inside double brackets) and a bare title are not addresses. They are rejected naming the form and the address that replaces them.
+- **Removed forms.** A model addressed by file path, a change document addressed by heading, a WikiLink in a typed Field value (a plain `[[Name]]` or a title-qualified `[[Title :: Name]]`), and a bare title are not addresses. They are rejected naming the form and the address that replaces them.
 - **Raw-file citations.** A citation of a raw file under `sources/`, and of any file that is not a model (sidecars, CSV rows, JSON pointers, plain Markdown), keeps its path grammar: `<path>.<md|csv|json>@<unit>`.
 - **Prose wikilinks.** A `[[target]]` wikilink inside Markdown prose is not a typed reference. It still resolves inside its own model by element slug first, then by display name, and a display name shared by elements of different concepts is rejected as ambiguous (`AMBIGUOUS_ELEMENT_NAME`); qualify it by using the element's `slug`.
 - **Resolution.** An address resolves exactly or not at all. An unresolved address reports the candidate model ids that share its last segment, and a stale address names its recorded successor when the history holds one.
@@ -251,7 +251,7 @@ type:: select
 multiple:: true
 ```
 
-**Reference Fields (`type:: reference`).** Property values for fields declared with `type:: reference` MUST be formatted using WikiLink syntax `[[Target Element]]` (e.g. `location:: [[SalÃ³n-Comedor]]`). Bare string values without WikiLink delimiters are not parsed as active element-to-element graph references.
+**Reference Fields (`type:: reference`).** A value of a Field declared `type:: reference` is an address, never a title, a bare name or a WikiLink: `@<slug>` for an element of the model that holds it (e.g. `location:: @dining-room`), or `<hierarchical-id>@<slug>` for an element of another model. The WikiLink form `[[Target Element]]` is a removed form; a `type:: reference` value that starts with `[[` or ends with `]]` MUST be rejected with `ADDRESS_MALFORMED`, with a hint naming the address that replaces it (`@<slug>` inside this model, `<hierarchical-id>@<slug>` across models), and MUST NOT be resolved by name. Prose wikilinks are unaffected (see Prose wikilinks).
 
 **Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document's `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges â€” a diamond is not a cycle.
 
@@ -261,7 +261,7 @@ multiple:: true
 
 **Address Fields (`type:: address`).** A Field declared `type:: address` holds one structural address `<target>@<unit>`: `<target>` is a workspace-relative path or a `knowledge_slug`; `<unit>` is `## Heading`, `RowID&col`, `/json/pointer`, `element-slug`, `element-slug&field`, or `matrix&row&col`. Its value MUST resolve to an existing unit; a dangling address is an **error**. `address` is the base of the address grammar: `citation` is an `address` that additionally asserts derivation (evidence), and `knowledge` is an `address` that is traversed. All three share the same parser.
 
-**Qualified Cross-Knowledge References.** A `reference` or `knowledge` Field MAY target an Element in another kNNowledge document in the same domaiNN using the qualified form `[[Document Title :: Element Name]]` or `[[model_slug@element-slug]]`.
+**Cross-Knowledge References.** A `reference` Field MAY target an Element of another kNNowledge document in the same domaiNN with the absolute address `<hierarchical-id>@<element-slug>`. The title-qualified wikilink `[[Document Title :: Element Name]]` and the bare `[[model_slug@element-slug]]` wikilink are removed forms rejected with `ADDRESS_MALFORMED`, like every other wikilink used as a typed reference value.
 
 ### Matrix Definition
 

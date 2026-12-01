@@ -1,8 +1,8 @@
 ---
 level: 3
-blueprint_version: "V_0-3-1"
+blueprint_version: "V_0-3-2"
 parent_spec:
-  name: "repository_V_0-3-1"
+  name: "repository_V_0-3-2"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/repository/spec_NN.md"
 knowledge_version: "undefined"
 title: "Ghostbusters Inc. Firmware & Telemetry Repository Model"

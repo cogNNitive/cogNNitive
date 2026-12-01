@@ -16,8 +16,8 @@ slug:: package-a-domain-as-an-independent-blueprint
 short_name:: Package a domaiNN
 summary:: Consolidate what the domaiNN already declares into one portable package.
 inputs_required:: @domaiNN-directory
-outputs_expected:: @blueprint-package-archive
-Covers one domaiNN directory from its declared structure to a portable blueprint package. It does not cover publishing the package, which stays a later and separate decision. It starts when a domaiNN is ready to leave its author's repository as a distributable blueprint.
+outputs_expected:: @blueprint-package-archive; @published-tree
+Covers one domaiNN directory from its declared structure to a portable blueprint package and the predictable tree that makes it installable by URL. Publishing — where the tree lives and who may read it — stays the author's separate decision. It starts when a domaiNN is ready to leave its author's repository as a distributable blueprint.
 
 ### NN Work: Consolidate the Declared Structure
 slug:: consolidate-the-declared-structure
@@ -104,11 +104,12 @@ Run the builder from the embedded skill:
 node <skill-dir>/scripts/build-package.cjs <package-dir> [--strip-origin]
 ```
 
-It hashes every authored file into `contents`, renders `README.md` from `public`, keeps `origin` inside the manifest, and writes `<name>_<version>.zip` beside the package. The same command with `--check` reports staleness instead of writing.
+It hashes every authored file into `contents`, renders `README.md` from `public` and lists it in `contents` with the hash of the rendered bytes, keeps `origin` inside the manifest, and writes `<name>_<version>.zip` beside the package. The same command with `--check` reports staleness instead of writing.
 
 ### NN Work: Verify the Package
 slug:: verify-the-package
 step_type:: task
+next:: @publish-the-tree
 input:: @blueprint-package-archive
 output:: @verified-package
 output_status:: verified
@@ -116,3 +117,24 @@ tool:: @innfo-mcp
 executor:: agent
 scope:: internal
 Confirm the archive carries its specification, procedures, embedded skills and samples, and that `--check` reports the package fresh. A package that fails here is rebuilt, never patched: the manifest and the bytes are one artifact.
+
+### NN Work: Publish the Tree
+slug:: publish-the-tree
+step_type:: task
+input:: @verified-package
+output:: @published-tree
+output_status:: verified
+tool:: @ai-agent
+executor:: agent
+scope:: internal
+Emit the published tree:
+
+```
+node <skill-dir>/scripts/build-package.cjs <package-dir> --publish <base-dir>
+```
+
+It writes `<name>_<version>.zip` and `versions.json` into `<base-dir>` and prints the digest it recorded. The archive never carries `origin`, with or without `--strip-origin`; the package's own `blueprint.json` keeps it. A `versions.json` already in `<base-dir>` keeps every version it lists: this version's entry is added, or replaced when it was published before, and a file the builder cannot read stops the publish instead of being overwritten. `versions.json` is the only machine file: `{ "version", "file", "digest" }` per version, oldest first because the list is the base's history, where `digest` is `sha256:` over the archive's own bytes. Order is not a selection rule: readers take the highest version whose digest verifies, so nothing depends on which entry comes last.
+
+Nothing else is generated. The package's structure is already defined by this blueprint, so there is no per-publisher instruction document, no `/use` page and no required `llms.txt`; an agent that knows the base URL reads `versions.json` and lets the installer resolve the rest. A human landing page is optional and, when present, is a render of the manifest.
+
+`digest` is what makes the package curable: a publisher on a static host has no git commit to pin, so the content is the pin. The builder refuses to publish a version it cannot digest. The same command with `--check` reports a stale tree and writes nothing, neither into `<base-dir>` nor into the package.

@@ -373,6 +373,223 @@ describe('checkWorkspace (AD-5)', () => {
     ).toBe(true)
   }, 30000)
 
+  it('reads installed provenance from the workspace lock and classifies by origin', async () => {
+    stubNetwork()
+    // A unit the catalog does not carry, published at its own origin and installed there.
+    const origin = 'https://packages.example.com/reporting'
+    await mkdir(join(modelsDir, 'reporting'), { recursive: true })
+    await writeFile(
+      join(modelsDir, 'reporting', 'R_V_0-1-0_NN.md'),
+      [
+        '---',
+        'level: 3',
+        'title: "Reporting"',
+        'knowledge_version: "V_0-1-0"',
+        'parent_spec:',
+        '  name: "reporting"',
+        `  url: "${origin}/spec_NN.md"`,
+        '---',
+        '',
+        '# NN Stakeholders',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+    await mkdir(join(rootDir, 'bluepriNNts'), { recursive: true })
+    await writeFile(
+      join(rootDir, 'bluepriNNts', '.blueprint-lock.json'),
+      JSON.stringify({
+        format_version: 1,
+        blueprints: {
+          reporting: { version: 'V_0-1-0', distribution_url: origin, digests: {} },
+        },
+      }),
+      'utf-8',
+    )
+
+    const report = await checkWorkspace(rootDir)
+    // The record carries no published version (nothing is fetched by an integrity pass),
+    // so the catalog still decides: the row is unchanged, not unlisted-by-a-new-rule.
+    expect(report.models.every((m) => m.versionStatus !== 'unknown')).toBe(true)
+    // The port ran: provenance is no longer reported as not performed.
+    expect(report.degraded.join(' ')).not.toMatch(/provenance/i)
+  }, 30000)
+
+  describe('published-version opt-in (fetch_published)', () => {
+    /** A recorded third-party unit the catalog does not carry, installed at `V_0-1-0`. */
+    async function writeRecordedUnit(origin: string): Promise<void> {
+      await mkdir(join(modelsDir, 'reporting'), { recursive: true })
+      await writeFile(
+        join(modelsDir, 'reporting', 'R_V_0-1-0_NN.md'),
+        [
+          '---',
+          'level: 3',
+          'title: "Reporting"',
+          'knowledge_version: "V_0-1-0"',
+          'parent_spec:',
+          '  name: "reporting"',
+          `  url: "${origin}/spec_NN.md"`,
+          '---',
+          '',
+          '# NN Stakeholders',
+          '',
+        ].join('\n'),
+        'utf-8',
+      )
+      await mkdir(join(rootDir, 'bluepriNNts'), { recursive: true })
+      await writeFile(
+        join(rootDir, 'bluepriNNts', '.blueprint-lock.json'),
+        JSON.stringify({
+          format_version: 1,
+          blueprints: {
+            reporting: { version: 'V_0-1-0', distribution_url: origin, digests: {} },
+          },
+        }),
+        'utf-8',
+      )
+    }
+
+    /** The catalog stub plus a `versions.json` answering with one published version. */
+    function stubNetworkWithVersions(publishedVersion: string): ReturnType<typeof vi.spyOn> {
+      const base = vi.spyOn(global, 'fetch').mockImplementation((input: string | URL | Request) => {
+        const url = String(input)
+        if (url.endsWith('/versions.json')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ versions: [{ version: publishedVersion }] }),
+          } as unknown as Response)
+        }
+        if (url.endsWith('/catalog.json')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(CATALOG),
+          } as unknown as Response)
+        }
+        if (url.includes('business/V_0-2-0/spec_NN.md') || url.endsWith('business_V_0-2-0_NN.md')) {
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(TEMPLATE_CONTENT),
+          } as unknown as Response)
+        }
+        if (url.includes('iNNfo_V_0-2-1_NN.md')) {
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(LEVEL1_CONTENT),
+          } as unknown as Response)
+        }
+        if (url.includes('defiNNe_V_0-1-0_NN.md')) {
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(LEVEL0_CONTENT),
+          } as unknown as Response)
+        }
+        return Promise.resolve({ ok: false } as unknown as Response)
+      })
+      return base
+    }
+
+    function versionFetches(spy: { mock: { calls: unknown[][] } }): string[] {
+      return spy.mock.calls
+        .map((call: unknown[]) => String(call[0]))
+        .filter((url: string) => url.endsWith('/versions.json'))
+    }
+
+    it('defaults offline: a routine pass never fetches versions.json', async () => {
+      const spy = stubNetworkWithVersions('V_0-2-0')
+      await writeRecordedUnit('https://packages.example.com/reporting')
+
+      const report = await checkWorkspace(rootDir)
+
+      // The contract is the absence of the call, not just a matching answer.
+      expect(versionFetches(spy)).toEqual([])
+      // With no published version the catalog decides: the unit is not in it.
+      expect(report.models[0]?.versionStatus).toBe('unlisted')
+    }, 30000)
+
+    it('with fetch_published: reports the newer published version as upgrade-available', async () => {
+      const spy = stubNetworkWithVersions('V_0-2-0')
+      await writeRecordedUnit('https://packages.example.com/reporting')
+
+      const report = await checkWorkspace(rootDir, { fetchPublished: true })
+
+      const row = report.models[0]
+      // The unit's own origin decided, so a unit the catalog does not carry is no
+      // longer misread as `unlisted`: installed V_0-1-0 < published V_0-2-0.
+      expect(row?.versionStatus).toBe('upgrade-available')
+      expect(row?.pinnedVersion).toBe('V_0-1-0')
+      expect(row?.adoptedVersion).toBe('V_0-2-0')
+      expect(row?.gap).toBe('minor')
+      // Exactly one deliberate fetch, over the recorded unit's own origin.
+      expect(versionFetches(spy)).toEqual(['https://packages.example.com/reporting/versions.json'])
+    }, 30000)
+
+    it('offline: true wins over fetch_published: nothing is fetched', async () => {
+      const spy = stubNetworkWithVersions('V_0-2-0')
+      await writeRecordedUnit('https://packages.example.com/reporting')
+
+      const report = await checkWorkspace(rootDir, { fetchPublished: true, offline: true })
+
+      expect(versionFetches(spy)).toEqual([])
+      expect(report.offline).toBe(true)
+      // Offline degrades the version status to unknown for every model.
+      expect(report.models.every((m) => m.versionStatus === 'unknown')).toBe(true)
+    }, 30000)
+
+    it('an unreachable versions.json degrades to a named state and never fails the pass', async () => {
+      vi.spyOn(global, 'fetch').mockImplementation((input: string | URL | Request) => {
+        const url = String(input)
+        if (url.endsWith('/versions.json')) throw new Error('network down')
+        if (url.endsWith('/catalog.json')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(CATALOG),
+          } as unknown as Response)
+        }
+        return Promise.resolve({ ok: false } as unknown as Response)
+      })
+      await writeRecordedUnit('https://packages.example.com/reporting')
+
+      const report = await checkWorkspace(rootDir, { fetchPublished: true })
+
+      // The pass still resolves, with a full report.
+      expect(report.models).toHaveLength(1)
+      // The unit keeps the catalog answer, and the fetch failure is named in degraded[].
+      expect(report.models[0]?.versionStatus).toBe('unlisted')
+      expect(report.degraded.join(' ')).toMatch(/packages\.example\.com\/reporting/)
+    }, 30000)
+
+    it('unlisted survives for a model whose origin has no lock record', async () => {
+      // A model pinning a unit that was never installed here: no record, so no origin to
+      // fetch from, so the catalog decides and the name is not in it.
+      stubNetwork()
+      await mkdir(join(modelsDir, 'reporting'), { recursive: true })
+      await writeFile(
+        join(modelsDir, 'reporting', 'R_V_0-1-0_NN.md'),
+        [
+          '---',
+          'level: 3',
+          'title: "Reporting"',
+          'knowledge_version: "V_0-1-0"',
+          'parent_spec:',
+          '  name: "reporting"',
+          '  url: "https://uninstalled.example.com/reporting/reporting_V_0-1-0_NN.md"',
+          '---',
+          '',
+          '# NN Stakeholders',
+          '',
+        ].join('\n'),
+        'utf-8',
+      )
+
+      const report = await checkWorkspace(rootDir, { fetchPublished: true })
+
+      // Nothing to fetch (no lock record) and nothing in the catalog: `unlisted` is the
+      // honest answer and stays reachable. The opt-in only removes the case where the
+      // unit has a recorded origin to ask.
+      expect(report.models[0]?.versionStatus).toBe('unlisted')
+    }, 30000)
+  })
+
   it('summary_only caps the layout list like the model list and flags the cut', async () => {
     stubNetwork()
     await mkdir(join(modelsDir, 'alpha'), { recursive: true })

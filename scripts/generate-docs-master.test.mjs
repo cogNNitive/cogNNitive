@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   MASTER_PATH,
+  closeDanglingFence,
   renderDocsMaster,
   rewriteRelativeLinks,
   stripFrontmatter,
@@ -51,6 +52,35 @@ test('URLs and docs-root-absolute targets are untouched', () => {
 
 test('a link inside a fenced block is content, not a link', () => {
   const markdown = ['```markdown', '[Page](levels.md)', '```'].join('\n')
+  assert.equal(rewriteRelativeLinks(markdown, CONCEPTS, DOCS_ROOT), markdown)
+})
+
+test('a page that opens a fence it never closes does not swallow the next page', () => {
+  const page = ['Alpha body.', '', '```bash', 'echo hi'].join('\n')
+  const next = '## Beta heading\n\nBeta body.'
+  const rewritten = rewriteRelativeLinks(page, CONCEPTS, DOCS_ROOT)
+  const master = `---\n\n${closeDanglingFence(rewritten)}\n\n---\n\n${rewriteRelativeLinks(next, CONCEPTS, DOCS_ROOT)}\n`
+
+  let inFence = false
+  let headingsInsideFence = 0
+  for (const line of master.split('\n')) {
+    if (/^\s{0,3}```/.test(line)) inFence = !inFence
+    else if (inFence && /^#{1,2} /.test(line)) headingsInsideFence++
+  }
+
+  assert.equal(headingsInsideFence, 0, 'no heading of the next page may render inside the fence')
+})
+
+test('closing a dangling fence leaves a closed page byte-exact', () => {
+  const closed = ['Alpha.', '', '```bash', 'echo hi', '```'].join('\n')
+  assert.equal(closeDanglingFence(closed), closed)
+
+  const tilde = ['Alpha.', '', '~~~~js', 'let x = 1'].join('\n')
+  assert.equal(closeDanglingFence(tilde), `${tilde}\n~~~~`)
+})
+
+test('a fenced block holds whole while a shorter marker inside it is content', () => {
+  const markdown = ['````markdown', '```bash', '[Page](levels.md)', '```', '````'].join('\n')
   assert.equal(rewriteRelativeLinks(markdown, CONCEPTS, DOCS_ROOT), markdown)
 })
 

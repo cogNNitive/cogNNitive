@@ -239,6 +239,47 @@ test('versions.json is a hint: an entry without a commit is dropped, not trusted
   }
 })
 
+test('an entry pinned by digest is kept: a third party pins content, not a commit', async () => {
+  const t = tmp()
+  try {
+    const digest = 'sha256:' + 'a'.repeat(64)
+    const fetched = await fetchPublishedVersions(URL_BASE, {
+      fetchString: serveMap({
+        [`${URL_BASE}/versions.json`]: versionsBody([
+          { version: 'V_0-3-0', tag: 'blueprints-v0.3.0', commit: NEWER },
+          { version: 'V_0-4-0', file: 'demo_V_0-4-0.zip', digest },
+        ]),
+      }),
+    })
+    assert.strictEqual(fetched.ok, true)
+    assert.deepStrictEqual(fetched.versions, [
+      { version: 'V_0-3-0', tag: 'blueprints-v0.3.0', commit: NEWER },
+      { version: 'V_0-4-0', tag: null, digest, file: 'demo_V_0-4-0.zip' },
+    ])
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('a digest that is not sha256:<64 hex> is dropped, never trusted', async () => {
+  const t = tmp()
+  try {
+    const fetched = await fetchPublishedVersions(URL_BASE, {
+      fetchString: serveMap({
+        [`${URL_BASE}/versions.json`]: versionsBody([
+          { version: 'V_0-4-0', file: 'a.zip', digest: 'a'.repeat(64) },
+          { version: 'V_0-5-0', file: 'b.zip', digest: 'sha256:' + 'b'.repeat(63) },
+          { version: 'V_0-6-0', file: 'c.zip', digest: 'md5:' + 'c'.repeat(32) },
+        ]),
+      }),
+    })
+    assert.strictEqual(fetched.ok, false, JSON.stringify(fetched.versions))
+    assert.ok(/verifiable commit or digest/.test(fetched.reason), fetched.reason)
+  } finally {
+    t.cleanup()
+  }
+})
+
 test('an unpublished versions.json is named, not treated as current', async () => {
   const fetched = await fetchPublishedVersions(URL_BASE, { fetchString: serveMap({}) })
   assert.strictEqual(fetched.ok, false)

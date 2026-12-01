@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-3-1"
+blueprint_version: "V_0-3-2"
 title: "Repository App"
 relationship_types:
   hierarchy:
@@ -29,7 +29,7 @@ relationship_types:
 # NN Concept Definition
 
 ## NN Concept Definition: Repository
-icon:: github
+icon:: folder-git-2
 type:: category
 color:: blue
 weight:: 100

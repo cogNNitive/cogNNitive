@@ -1517,7 +1517,10 @@ export function attachProcedureSlotBindings({ root, entries, helper }) {
   for (const entry of entries) {
     // The package's own definition is the floor of the chain: resolve its slots against the
     // scope fills, so the console reports the binding the scoped listing would report. An entry
-    // whose definition could not be read keeps its declarations and names no binding.
+    // whose definition could not be read keeps its declarations and names no binding. The
+    // chain resolves one definition per id, so a shadowed entry (same id, another source)
+    // never runs and must not borrow the winner's bindings.
+    if (entry.status === 'shadowed') continue
     const resolved = byId.get(entry.id)
     const slots = resolved?.def.slots ?? entry.def?.slots
     if (!slots) continue
@@ -2879,16 +2882,15 @@ export async function writeConsole(opts = {}) {
   // core the runner reads; a document outside the chain, or one that cannot be read, keeps its
   // declarations without bindings rather than inventing them. Nothing is written to the domaiNN.
   //
-  // `attachProcedureSlotBindings` may hand back the very array it was given (a domaiNN with no
-  // resolvable root), so read the result into a fresh array: clearing `allProcedures` in place
-  // would empty the list it just returned.
+  // `attachProcedureSlotBindings` always returns a new array, so `allProcedures` can be
+  // rewritten in place from it.
   if (allProcedures.length > 0) {
     const withBindings = attachProcedureSlotBindings({
       root,
       entries: allProcedures,
       helper: payloadHelper,
     })
-    allProcedures.splice(0, allProcedures.length, ...withBindings.slice())
+    allProcedures.splice(0, allProcedures.length, ...withBindings)
   }
 
   // Change B: materialize the `changes` collection (structure: members) — one unit per

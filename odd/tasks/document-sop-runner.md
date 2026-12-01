@@ -12,9 +12,9 @@ Branch: `session/document-sop-runner` · Delivery: `ask-on-risk` · Verification
 
 - [x] T1 / S1 / inline / `3fcf0a983` / observed RED/GREEN and persisted completion.
 - [x] T4 / S1 / delivered in PR #853 / native required-output gate in `procedure_record` (`MISSING_OUTPUT`). RED then GREEN; 65 runner-suite tests and `tsc --noEmit` clean.
-- [ ] T2 / S2 / pending delivery strategy before next commit / preserve six authored workflows and improve consequential gates and output checks.
-- [ ] T3 / S3 / separate delivery / confirm installer consumer semantics and verify metadata.
-- [ ] T5 / S1 / resumability, duplicate draft reconciliation, and the final choose-to-send-or-register handoff; nothing writes to the canonical domaiNN before that choice.
+- [x] T2 / S2 / verified already resolved on `origin/main` at `c19217bda`; no edit needed (evidence in Log).
+- [x] T3 / S3 / verified already resolved on `origin/main` at `c19217bda`; no edit needed (evidence in Log).
+- [x] T5 / S1 / verified already resolved on `origin/main` at `e8c0bb0ad` (delivered by PR #868, `e602debda`); no edit needed (evidence in Log).
 
 ## Log
 
@@ -37,3 +37,26 @@ Branch: `session/document-sop-runner` · Delivery: `ask-on-risk` · Verification
   - The sequence: answer the decision → save (download) → import → replay the same file (all `duplicate`, seq unchanged) → agent publish + finish → reopen the regenerated console in the same profile, which opens on "r1: Hand off this run" → choose "Register with the agent" → save → import (old answers `duplicate`, handoff `recorded`, then `duplicate` on replay) → reopen, which shows "Handed off: Register with the agent (recorded by ana, …)" with no choices and an empty inbox.
   - The canonical snapshot (everything outside `executions/`, `changes/`, the manifest and the console) was byte-identical at every step, the handoff included. No page errors.
 - Not covered here: a private run cannot record an artifact. `artifact` is not a request action, so a human step with a required output still needs the agent (`MISSING_OUTPUT`).
+- T2 verified resolved on `origin/main` at `c19217bda` (2026-11-30). Both halves of S2 already hold, so nothing was rewritten:
+  - The six authored coNNtent workflows are preserved and pinned by `test/conntent-usage-procedure.test.mjs`: the guide is one procedure with six steps, `usage@<slug>` is refused `PROCEDURE_NOT_FOUND`, each of the six starts on its own with disjoint steps, and only `produce-an-episode` declares the `episode` slot. 3/3 pass.
+  - The consequential gates and output checks already exist on the Document SOP and are pinned by `test/document-sop-runner.test.mjs`: `MISSING_OUTPUT` on both the scope artifact and `validated-innfo-level-3-model`, `INVALID_TRANSITION` when `reject` tries to reach `workflow-step-decomposition`, both `approve` and `reject` outcomes taken, and the `invalid` branch routing to `stop-invalid-model` with the deliverable never `validated`. The decision step records no output, so it never blocks its own `invalid`.
+  - The `X branches on the decision and gates the deliverable` pattern the earlier note wanted is already the shipped shape in `test/procedure-outcome-gates.test.mjs` (Reconcile Artifact Feedback, Upgrade a Workspace).
+  - Ran `document-sop-runner`, `procedure-outcome-gates`, `business-procedure-gates`, `conntent-usage-procedure`: 7/7 pass. No source change; the T2 forecast in this log never had to be spent.
+- T3 verified resolved on `origin/main` at `c19217bda` (2026-11-30). The earlier log entry was imprecise and is corrected here: the fallback does not "read `blueprint_version`" first by accident — `readBlueprintVersion` in `scripts/manifest/lib/entry-version.js` reads `blueprint_version`, then `version`, then `spec_version`, for exactly the reason its comment states (reading `spec_version` stamped one shared version on all eight blueprints). So the field meaning is correct as authored.
+  - Metadata agrees end to end: `spec_NN.md` `blueprint_version` → `V_0-9-0`, `blueprint.json` `version` → `V_0-9-0`, `manifest/source.yaml` override → `V_0-9-0`.
+  - The installer consumer contract is `blueprint.json`'s `name`/`version` at the distribution URL, cross-checked against `versions.json`; `skills-manager.js` refuses a mismatch on either field. `versions.json` is generated at publish time, so no in-repo value can drift from it.
+  - `node --test scripts/manifest/generate-manifest.test.js` passes, including the assertion that every `source.yaml` blueprint override equals its spec's `blueprint_version`.
+  - The V_0-3-2 → V_0-6-1 correction this task was opened for has since moved on (`V_0-9-0`) and was already landed by `2c7df4c79`. Nothing to correct.
+- T5 verified resolved on `origin/main` at `e8c0bb0ad` (2026-11-30). The 2026-11-25 entry above recorded gaps G1–G3 as closed by a real private run, but that evidence lived **outside the repository**, so this pass re-read the shipped code and the committed tests instead of trusting the prose. No source change made.
+  - The invariant holds structurally at four layers, not by convention:
+    - `run-handoff.ts` writes only `executions/<run>/handoff.json` and states so in its header; `run-handoff-record.ts` writes it once with `flag: 'wx'` and re-checks on `EEXIST`, so a record that appeared between check and write is never overwritten.
+    - `import-console.ts` lifts every `run_handoff` draft into `handoffAsks` before `changeDrafts` is composed for the changeset, so a handoff can never ride into `apply_change` as a model change.
+    - The console card (`render-procedure-stepper.js:3143`) only calls `store.propose(...)` — a draft — and the guidance modal writes nothing (`3140-3141`).
+    - `checkHandoff` refuses a run that is not `completed` (`RUN_NOT_COMPLETED`) and a different choice once one is recorded (`HANDOFF_CONFLICT`), both before any write.
+  - Resumability: `test/console-procedure-runner-ux.test.mjs` pins the inbox opening on a completed run a person decided in until its handoff is chosen (G1); `import-console-reconcile.test.ts` "resuming the same private run" proves the regenerated console continues rather than the already-imported HTML.
+  - Duplicate reconciliation: six committed tests under "repeated imports of the same profile" cover the same file twice, an older save carrying stale drafts, an unconsumed pending request, a name reused with other content (refused, nothing written), two answers to one step in one save, and a requested run started once. A handoff replay is `duplicate`; a differing pick is refused without a write.
+  - The `ready_to_finish` notice (G3) is asserted verbatim: `Run r1 reached its end: record procedure_record action=finish outcome=completed`.
+  - The canonical snapshot is a committed assertion, not a scratch measurement: `answers on a private run write nothing to the domaiNN before the choice` diffs every file outside `executions/` across start + decide + ask-for-a-run and expects `[]`; `records the choice with the run and publishes nothing` expects the canonical tree byte-identical **after** the handoff too, with `handoff.json` the only new file and `check_domain` still clean.
+  - Observed: 73/73 across `console-procedure-runner-ux`, `console-run-handoff-store`, `document-sop-runner`, `procedure-outcome-gates`; 18/18 in `import-console-reconcile.test.ts`. This worktree had no install, so `npm ci` ran here (no junction) and nn-core/nn-mcp were rebuilt before the MCP probe. The `export-console` stale-`parent_spec` warnings printed during that probe are pre-existing and unrelated to T5.
+  - Still open, unchanged from 2026-11-25: a private run cannot record an artifact — `artifact` is not a request action, so a human step with a required output still needs the agent (`MISSING_OUTPUT`). That is the T4 gate working as designed, not a T5 gap.
+  - Delivered as PR #1101: tracker only. No source change.

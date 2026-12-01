@@ -206,6 +206,104 @@ test('a unit URL is the channel root joined with the name, without a double slas
   )
 })
 
+// --- a digest-pinned channel entry resolves (L20 / S13 / S14) ------------
+//
+// A static-host publisher has no git commit to name, so `digest` is the pin the
+// package format was designed around. It is proven by fetching the archive and
+// hashing it, which needs a downloader the resolver has to carry.
+
+const { createHash } = require('node:crypto')
+
+/** A `downloadFile` stand-in over a `{ url: bytes | Error }` map. */
+function serveDownloads(map) {
+  return async (url, dest) => {
+    const bytes = map[url]
+    if (bytes instanceof Error) throw bytes
+    if (bytes === undefined) throw new Error(`Failed to fetch ${url}, status: 404`)
+    fs.writeFileSync(dest, bytes)
+  }
+}
+
+function sha256(bytes) {
+  return 'sha256:' + createHash('sha256').update(bytes).digest('hex')
+}
+
+const PACKAGE_BYTES = Buffer.from('the blueprint package a static host publishes')
+const DIGEST = sha256(PACKAGE_BYTES)
+// The archive is addressed relative to the channel that lists the entry (see
+// verifyDigestEntry), so each test points `file` at its own channel's origin.
+const CURATED_ARCHIVE = `${CURATED}/demo/blueprint.zip`
+const OFFICIAL_ARCHIVE = `${OFFICIAL}/demo/blueprint.zip`
+
+test('a second channel whose versions.json pins by digest resolves, and verifies it', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: new Error('Failed to fetch, status: 404'),
+    [`${CURATED}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-2-0', tag: 'blueprints-v0.2.0', digest: DIGEST, file: 'blueprint.zip' },
+    ]),
+  }
+
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: CHANNELS },
+    {
+      fetchString: serveMap(map),
+      downloadFile: serveDownloads({ [CURATED_ARCHIVE]: PACKAGE_BYTES }),
+    },
+  )
+
+  assert.strictEqual(result.ok, true)
+  assert.strictEqual(result.channel.name, 'curated')
+  assert.deepStrictEqual(result.entry, {
+    version: 'V_0-2-0',
+    tag: 'blueprints-v0.2.0',
+    digest: DIGEST,
+    file: 'blueprint.zip',
+  })
+})
+
+test('a digest entry whose archive hashes differently is refused, not resolved', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-2-0', tag: 'blueprints-v0.2.0', digest: DIGEST, file: 'blueprint.zip' },
+    ]),
+  }
+
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: [CHANNELS[0]] },
+    {
+      fetchString: serveMap(map),
+      // The published bytes are not the bytes the digest names.
+      downloadFile: serveDownloads({ [OFFICIAL_ARCHIVE]: Buffer.from('tampered') }),
+    },
+  )
+
+  assert.strictEqual(result.ok, false)
+  assert.strictEqual(result.entry, null)
+  assert.match(result.tried[0].reason, /hashes to sha256:/)
+  assert.match(result.tried[0].reason, /but versions\.json declares/)
+})
+
+test('a commit-pinned channel entry still resolves (regression pin)', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-3-0', tag: 'blueprints-v0.3.0', commit: COMMIT },
+    ]),
+    [commitUrl(OFFICIAL, 'demo', COMMIT)]: manifestBody('demo', 'V_0-3-0'),
+  }
+
+  // No downloader at all: a commit entry is proven by reading its tree, so it must
+  // keep resolving exactly as it did before the digest path was wired.
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: [CHANNELS[0]] },
+    { fetchString: serveMap(map) },
+  )
+
+  assert.strictEqual(result.ok, true)
+  assert.strictEqual(result.channel.name, 'official')
+  assert.strictEqual(result.entry.commit, COMMIT)
+  assert.strictEqual(result.entry.digest, undefined)
+})
+
 // --- a channel never restates versions (D4) ------------------------------
 
 test('a channel entry carrying a version is refused, naming the field and the rule', () => {
@@ -227,6 +325,119 @@ test('a channel entry with an unknown field is refused rather than silently igno
     () => parseChannels({ channels: [{ name: 'x', distribution_url: OFFICIAL, mirror: 'y' }] }),
     /unknown field\(s\) mirror/,
   )
+})
+
+// --- third-party channels are opt-in --------------------------------------
+//
+// `third_party: true` is the one extra key a channel may declare, and the one that
+// turns a channel into something a person has to consent to. Everything else about the
+// model is unchanged: a channel still restates no version.
+
+const THIRD_PARTY = [
+  { name: 'official', distribution_url: OFFICIAL },
+  { name: 'community', distribution_url: CURATED, third_party: true },
+]
+
+test('a channel may declare third_party and keeps it through validation', () => {
+  const { channels } = parseChannels({ channels: THIRD_PARTY })
+  assert.strictEqual(channels[0].third_party, undefined)
+  assert.strictEqual(channels[1].third_party, true)
+})
+
+test('third_party must be a boolean, never a truthy substitute', () => {
+  for (const bad of ['true', 1, {}, null]) {
+    assert.throws(
+      () =>
+        parseChannels({ channels: [{ name: 'x', distribution_url: OFFICIAL, third_party: bad }] }),
+      /third_party must be a boolean/,
+    )
+  }
+})
+
+test('third_party: false is accepted and reported as a first-party channel', () => {
+  const { channels } = parseChannels({
+    channels: [{ name: 'x', distribution_url: OFFICIAL, third_party: false }],
+  })
+  assert.strictEqual(channels[0].third_party, false)
+})
+
+test('third_party does not open the door to any other unknown field', () => {
+  assert.throws(
+    () =>
+      parseChannels({
+        channels: [{ name: 'x', distribution_url: OFFICIAL, third_party: true, mirror: 'y' }],
+      }),
+    /unknown field\(s\) mirror/,
+  )
+})
+
+test('a third-party channel does not resolve without explicit consent', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: new Error('Failed to fetch, status: 404'),
+    [`${CURATED}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-2-0', tag: 'blueprints-v0.2.0', commit: COMMIT },
+    ]),
+    [commitUrl(CURATED, 'demo', COMMIT)]: manifestBody('demo', 'V_0-2-0'),
+  }
+
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: THIRD_PARTY },
+    { fetchString: serveMap(map) },
+  )
+
+  assert.strictEqual(result.ok, false)
+  assert.strictEqual(result.channel, null)
+  // The channel is named as the reason, and the reason says why: consent.
+  const community = result.tried.find((t) => t.channel === 'community')
+  assert.ok(community, 'the refused channel must still be reported')
+  assert.match(community.reason, /third[- ]party/i)
+  assert.match(community.reason, /consent/i)
+  // It must not even be fetched: consent is checked before the network, so the reason
+  // is the missing consent — never a 404, a timeout or anything the fetch produced.
+  assert.doesNotMatch(
+    community.reason,
+    /versions\.json/,
+    'a third-party channel without consent is never fetched',
+  )
+})
+
+test('a third-party channel resolves once consent is explicit, and the hit says so', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: new Error('Failed to fetch, status: 404'),
+    [`${CURATED}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-2-0', tag: 'blueprints-v0.2.0', commit: COMMIT },
+    ]),
+    [commitUrl(CURATED, 'demo', COMMIT)]: manifestBody('demo', 'V_0-2-0'),
+  }
+
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: THIRD_PARTY, consentThirdParty: true },
+    { fetchString: serveMap(map) },
+  )
+
+  assert.strictEqual(result.ok, true)
+  assert.strictEqual(result.channel.name, 'community')
+  assert.strictEqual(result.third_party, true)
+  // The listing labels it: a hit from a third party is never "verified" by the org.
+  assert.strictEqual(result.verified, false)
+})
+
+test('a first-party hit is labelled as one, so a listing can tell them apart', async () => {
+  const map = {
+    [`${OFFICIAL}/demo/versions.json`]: versionsBody([
+      { version: 'V_0-2-0', tag: 'blueprints-v0.2.0', commit: COMMIT },
+    ]),
+    [commitUrl(OFFICIAL, 'demo', COMMIT)]: manifestBody('demo', 'V_0-2-0'),
+  }
+
+  const result = await resolveBlueprintInChannels(
+    { name: 'demo', channels: THIRD_PARTY },
+    { fetchString: serveMap(map) },
+  )
+
+  assert.strictEqual(result.ok, true)
+  assert.strictEqual(result.third_party, false)
+  assert.strictEqual(result.verified, true)
 })
 
 test('a malformed channel list is refused, never replaced by the defaults', async () => {

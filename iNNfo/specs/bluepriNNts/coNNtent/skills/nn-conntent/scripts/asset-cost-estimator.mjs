@@ -23,11 +23,12 @@ import {
   isAvatarLayer,
   collectAvatarJobs,
   ttsCachePathFor,
+  ttsCacheKeyFor,
   AVATAR_CACHE_EXT,
   AVATAR_CACHE_CATEGORY,
   assertAvatarModelRunnable,
 } from './lib/avatar-jobs.mjs'
-import { layerPrompt, imageCachePathFor } from './lib/image-options.mjs'
+import { layerPrompt, imageCachePathFor, imageCacheKeyFor } from './lib/image-options.mjs'
 import { imageModelsFor } from './lib/image-options.mjs'
 import {
   loadMergedCatalog,
@@ -188,6 +189,12 @@ export function estimateCallUsd(kind, model, units = {}, catalog = null) {
       Math.ceil(units.seconds || 0) * (entry?.unitPricePerSecond ?? FALLBACK_RATES.avatarPerSecond)
   else usd = entry?.unitPrice ?? FALLBACK_RATES[kind] ?? FALLBACK_RATES.image
   return Math.round(usd * 1e6) / 1e6
+}
+
+/** The catalog `price_date` of a model, so a plan slice names the price it was priced with. */
+function priceDateOf(kind, model, catalog = null) {
+  const entry = findCatalogEntry(kind, normalizeModelId(model), catalog)
+  return entry?.priceDate ? String(entry.priceDate) : null
 }
 
 /**
@@ -364,6 +371,47 @@ export function estimateScriptCost(scriptContentOrPath, options = {}) {
     const sceneTotalCost =
       Math.round((sceneImageCost + sceneTtsCost + sceneAvatarCost) * 10000) / 10000
 
+    // The slice identity of this scene: its price line, hashed like the plan (#1125). The
+    // console compares a preview verdict against these, so a cached item still names its
+    // model and keeps the cache key the synthesizer will read.
+    const sliceItems = []
+    for (const l of promptLayers) {
+      const cached = Boolean(
+        cache && imageCachePathFor(scene, l, { cacheManager: cache, models }),
+      )
+      sliceItems.push({
+        kind: 'image',
+        model: defaultImageModel,
+        cache_key: cached ? imageCacheKeyFor(scene, l, { cacheManager: cache, models }) : null,
+        units: cached ? 0 : 1,
+        unit_price: estimateCallUsd('image', defaultImageModel, {}, catalog),
+        price_date: priceDateOf('image', defaultImageModel, catalog),
+      })
+    }
+    if (charCount > 0) {
+      sliceItems.push({
+        kind: 'tts',
+        model: ttsModelKey,
+        cache_key: ttsCached
+          ? ttsCacheKeyFor(scene, { cacheManager: cache, config, models, bags: bags })
+          : null,
+        units: charCount,
+        unit_price: estimateCallUsd('tts', ttsModelKey, { chars: charCount }, catalog),
+        price_date: priceDateOf('tts', ttsModelKey, catalog),
+      })
+    }
+    for (const l of avatarLayers) {
+      const m = normalizeModelId(l.properties?.layer_avatar_model)
+      sliceItems.push({
+        kind: 'avatar',
+        model: m,
+        cache_key: null,
+        units: cachedAvatarLayers.has(l) ? 0 : estimatedDurationSec,
+        unit_price: estimateCallUsd('avatar', m, { seconds: estimatedDurationSec }, catalog),
+        price_date: priceDateOf('avatar', m, catalog),
+      })
+    }
+
     totalCharacters += charCount
     totalImages += imageCount
     totalAvatars += avatarCount
@@ -375,6 +423,7 @@ export function estimateScriptCost(scriptContentOrPath, options = {}) {
     sceneEstimates.push({
       sceneNumber: i + 1,
       sceneId: scene.id,
+      sceneSlug: scene.slug || scene.id,
       sceneTitle: scene.name || scene.title || `Scene ${i + 1}`,
       durationSeconds: estimatedDurationSec,
       narrationSnippet: narration.slice(0, 60) + (narration.length > 60 ? '...' : ''),
@@ -393,6 +442,7 @@ export function estimateScriptCost(scriptContentOrPath, options = {}) {
       avatarCost: sceneAvatarCost,
       avatarCached,
       totalCost: sceneTotalCost,
+      planSliceItems: sliceItems,
     })
   }
 
@@ -463,9 +513,16 @@ export function estimateScriptCost(scriptContentOrPath, options = {}) {
     ),
   )
 
+  const blueprintVersion = (() => {
+    if (!scriptDir) return null
+    const value = resolve('blueprint_version', bags).value
+    return value === undefined || value === null || value === '' ? null : String(value)
+  })()
+
   return {
     planHash,
     planModels: [...planModels].sort(),
+    blueprintVersion,
     imageSizing,
     stalePrices: stalePricesOf(
       [...planModels],

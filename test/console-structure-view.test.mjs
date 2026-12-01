@@ -68,6 +68,8 @@ describe('Knowledge shows content, Structure shows the declared collections', ()
     button.click()
     const ids = cardIds(document)
 
+    // Execution concepts (Procedure Execution, Step Run) are ceded to the view that
+    // owns them: Knowledge drops them, Structure must render every one of them.
     assert.equal(ids.length, structuralElements.length, 'every structural unit is rendered')
     for (const id of ids) {
       assert.ok(structuralIds.has(modelOfCard(id)), `Structure must not show content unit ${id}`)

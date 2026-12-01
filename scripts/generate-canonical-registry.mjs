@@ -18,6 +18,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { artifactStaleLine } from './lib/artifact-staleness.js'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..')
@@ -41,6 +42,7 @@ const MAP = {
   INNFO_V_0_7_0_SPEC_CONTENT: 'iNNfo_V_0-7-0_NN.md',
   INNFO_V_0_8_0_SPEC_CONTENT: 'iNNfo_V_0-8-0_NN.md',
   INNFO_V_0_9_0_SPEC_CONTENT: 'iNNfo_V_0-9-0_NN.md',
+  INNFO_V_0_10_0_SPEC_CONTENT: 'iNNfo_V_0-10-0_NN.md',
   DOMAINN_SPEC_CONTENT: 'bluepriNNts/domaiNN/spec_NN.md',
   BLANK_SPEC_CONTENT: 'bluepriNNts/blank/spec_NN.md',
   PROCEDURES_SPEC_CONTENT: 'bluepriNNts/procedures/spec_NN.md',
@@ -128,6 +130,7 @@ function main() {
     console.error(
       `generate-canonical-registry: DRIFT — ${changed.join(', ')}. Re-run without --check.`,
     )
+    console.error(artifactStaleLine(path.relative(REPO_ROOT, REGISTRY).split(path.sep).join('/')))
     process.exit(1)
   }
 

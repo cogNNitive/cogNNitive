@@ -2311,12 +2311,28 @@ export async function executeChangesetApply(
       const { modelSlug } = parseTargetAddress(change.target)
       const entry = loadedModels.get(modelSlug.toLowerCase())
       if (!entry) continue
+      // A bluepriNNt that did not resolve declares nothing this code can read, so
+      // probing the gate against an empty declaration would attribute the failure to
+      // the gate. That is the sibling cause BLUEPRINT_UNRESOLVED, not GATE_UNDECLARED.
       let gates: unknown
+      let resolveFailure = ''
       try {
         const { template } = await resolveBlueprintForKnowledge(rootDir, entry.model)
+        if (!template && declaresBlueprint(entry.model))
+          resolveFailure = 'the declared bluepriNNt did not resolve'
         gates = template?.frontmatter?.gates
-      } catch {
+      } catch (err) {
+        resolveFailure = err instanceof Error ? err.message : String(err)
         gates = undefined
+      }
+      if (resolveFailure !== '') {
+        const parent = entry.model.frontmatter.parent_spec
+        const named = [parent?.name, parent?.url].filter(Boolean).join(' from ')
+        return rejectPhase1(
+          'BLUEPRINT_UNRESOLVED',
+          change.target,
+          `change "${change.id}": the bluepriNNt ${named ? `"${named}" ` : ''}of model "${modelSlug}" could not be resolved (${resolveFailure}), so gate "${change.gate}" cannot be checked against its declaration`,
+        )
       }
       const problems = gateDeclarationProblems(change, gates)
       if (problems.length > 0) {

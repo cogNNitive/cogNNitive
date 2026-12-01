@@ -1,0 +1,59 @@
+/**
+ * actioNN/scripts/lib/cli-usage.js
+ *
+ * The skills-manager usage banner.
+ *
+ * Split out for the same reason as `cli-args.js`: the help text is presentation,
+ * it changes on a different cadence than dispatch does, and it carries no
+ * command logic. Keeping it beside the argument table is what lets an
+ * orchestrator that only dispatches stay well under the 200-line guard.
+ *
+ * The banner text is part of the CLI surface. `scripts/lib/cli-args.js` owns the
+ * flag tables; this file documents them.
+ *
+ * Zero dependencies. Requires Node >= 18.
+ */
+
+/**
+ * Displays usage and flag manual to console.
+ * @returns {void}
+ */
+function usage() {
+  console.log(`Usage:
+  node scripts/skills-manager.js bootstrap [--scope <global|workspace>] [--agent <auto|all|opencode|claude|antigravity|hermes>] [--yes]
+  node scripts/skills-manager.js status    [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>]
+  node scripts/skills-manager.js install   [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--blueprint <name> [--third-party]] [--yes]
+  node scripts/skills-manager.js install   (--blueprint-file <zip> | --blueprint-url <url>) [--replace] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>]
+  node scripts/skills-manager.js install-external --name <n> --repo <owner/repo> --path <skills/x> --commit <40-hex> [--sha256 <64-hex>] [--skills-dir <dir>] [--state <file>] [--yes]
+  node scripts/skills-manager.js update    [item ...] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--yes]
+  node scripts/skills-manager.js sync      [--skills-dir <dir>] [--blueprints-dir <dir>] [--direction <local-to-global|global-to-local>] [--yes]
+
+Commands:
+  bootstrap Full zero-touch ecosystem setup: skills, blueprints, MCP bundles, and agent registration.
+  status    Compare installed commits (state file) against manifest pins.
+  install   Install missing skills and blueprints at their pinned commit. \`--blueprint <name>\` installs one optional catalog blueprint on demand.
+  install-external  Install a single referenced external skill (third-party) from its upstream repo at a pinned commit, verifying its sha256 tree digest when given.
+  update    Update outdated skills and blueprints at their pinned commit.
+  sync      Synchronize skill and blueprint files between local repository and global agent directory.
+
+Flags:
+  --scope <scope>         Installation scope: global (default, ~/.agents/) or workspace (./.agents/)
+  --agent <agent>         Target agent for MCP/Skills: auto (default), all, opencode, claude, antigravity, hermes
+  --skills-dir <dir>      Skills directory (default: ~/.agents/skills)
+  --blueprints-dir <dir>  Blueprints directory (default: ~/.agents/bluepriNNts; --templates-dir accepted as legacy alias)
+  --mcp-dir <dir>         MCP bundle directory (default: ~/.agents/mcp)
+  --console-dir <dir>     Console bundle directory (default: ~/.agents/console)
+  --state <file>          State file (default: ~/.agents/bootstrap-state.json)
+  --direction <dir>       Sync direction: local-to-global (default) or global-to-local
+  --blueprint-file <zip>  Install one package from a local archive, verifying every declared sha256 before writing.
+  --blueprint-url <url>   Install one package from a package address (https; http only on localhost): reads <url>/versions.json,
+                          installs the highest version whose archive matches its sha256 digest. Not official; no update source.
+  --replace               Let an archive install replace a unit installed from another origin (catalog, channel, other address).
+  --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
+  --yes, -y               Skip the interactive consent prompt.
+
+Consent is mandatory. Without a TTY and without --yes, the script prints
+"needs decision: ..." and exits 2 without applying anything.`)
+}
+
+module.exports = { usage }

@@ -91,6 +91,14 @@ const FRESHNESS_GUARDS = [
     args: ['--check'],
     regen: 'node scripts/build-console-payload.mjs',
   },
+  // Renders nn-icons.js, which the console bundle below composes.
+  {
+    id: 'nn-icons',
+    desc: 'Check Console Icon Catalog Fresh',
+    script: 'scripts/generate-nn-icons.mjs',
+    args: ['--check'],
+    regen: 'node scripts/generate-nn-icons.mjs',
+  },
   {
     id: 'console-bundle',
     desc: 'Check Console Bundle Fresh',

@@ -1,6 +1,6 @@
 ---
 name: nn-dev-development
-version: "3.3.0"
+version: "3.4.0"
 description: Internal developer skill for cogNNitive maintainers. The whole development and release process for a single maintainer driving several AI agents - session worktrees cut from main, collision checks against open PRs and live dirty worktrees, the light/heavy lane, PRs to main, and release by merging (CI tags and publishes). Trigger: any development session, session start, branch decision, worktree, parallel sessions, release, version bump, UI feedback loop.
 ---
 
@@ -42,7 +42,8 @@ its first edit, checked by nothing. It got 2 adoptions in 30 PRs and was deleted
 
 ```powershell
 node scripts/nn-session.mjs start --id <short-kebab-id>   # worktree ../cogNNitive-<id>, branch session/<id> from origin/main
-gh pr list --state open --json number,headRefName,files > temp/prs.json
+New-Item -ItemType Directory -Force temp | Out-Null       # a fresh worktree has no temp/: the redirect below fails with ENOENT
+cmd /c "gh pr list --state open --json number,headRefName,files > temp\prs.json"   # not PowerShell `>`: it writes UTF-16 (§1a)
 node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirtiness, last write, its PR, links
 ```
 
@@ -191,15 +192,15 @@ Run all three again before you push and before you ask for a merge: the answer c
 other branches land, and on `session/*` the pre-push hook is a fast path, so this is yours
 to run.
 
-**A conflicting PR receives no CI run at all.** GitHub cannot build the test merge commit,
-so no `pull_request` run is created: nothing is red, only absent (§1). A `DIRTY` /
-`CONFLICTING` PR whose checks read "no checks reported on the branch" is that failure, not
-a queue position and not a GitHub outage.
+**A conflicting PR receives no CI run at all** (§1). A `DIRTY` / `CONFLICTING` PR whose checks
+read "no checks reported on the branch" is that failure, not a queue position and not a GitHub
+outage.
 
-**A hot hand-written file is serial by construction.** Console sources, the TestLab
-sources, `canonical-registry.ts`, `server.ts`, `apply-change.ts`: one session at a time.
-Two threads on a hot file is a rebase you scheduled yourself, and the collision shows up
-as a conflict in the most load-bearing file of the change.
+**A hot file is serial by construction.** The hand-written ones — console sources, the TestLab
+sources, `canonical-registry.ts`, `server.ts`, `apply-change.ts` — and the generated ones every
+change rewrites, `nn-console.bundle.js`, `catalog.json` and the TestLab fixture: one session at a
+time. Two threads on a hot file is a rebase you scheduled yourself, and on a hand-written one the
+collision shows up as a conflict in the most load-bearing file of the change.
 
 ## 2. Pick the lane
 
@@ -255,6 +256,19 @@ Gentle-AI's ODD runs the agent; this repository narrows it:
   is the same conflict as four PRs editing one source file, with none of the value.
 - **No independent verifier, no review receipts.** RDD is off globally
   (`gentle-ai review mode status`). Verification is the focused test plus CI.
+- **No `tsc` means the typecheck did not run, not that it passed.** The push gate tolerates it
+  (§3, below), but for a change that touches types, JSDoc contracts or exported shapes, stop and
+  fix the toolchain instead of letting CI be the compiler. `npx --no-install tsc` printing "this
+  is not the tsc command you are looking for", or `'tsc' is not recognized`, means there is no
+  install; say so in the PR rather than implying a clean typecheck. Measured 2026-11-30 on #1104: five TypeScript errors
+  (JSDoc contracts that no longer matched the code) reached CI because the banner was read as
+  "skip the typecheck". Repair with `nn-session start --full-install`, or install `typescript`
+  plus `@types/node` in a scratch directory **outside the repo** and point it at the files;
+  never a junction to the primary's `node_modules`.
+- **A test that is green only locally measures nothing.** Assert the property you care about, not
+  the whole `argv` or array: #1103's first test pinned the exact argv, passed locally, and failed
+  in CI where the environment added one element (measured 2026-11-30). If a test depends on an
+  environment variable, set it explicitly inside the test.
 - **Inner loop:** `node --test <file>` for what you touched, or `npm run verify:fast`.
   The full `node scripts/verify.js` is CI's job, and it now refuses to start in the primary
   checkout at all (§1). The PR's format gate checks a file when
@@ -273,8 +287,13 @@ Gentle-AI's ODD runs the agent; this repository narrows it:
   derived version and proposes them as a pull request on `chore/regen`, which `auto-tag` waits
   for. So do not commit a catalog, manifest render or
   derived version into a PR: it collides with every other live branch by construction.
-  **Exception: three artifacts are gated by tests, not by the regen gate, and a PR that moves
-  them must commit them.** `scripts/lib/console-bundle.test.js` fails on a stale
+  **Exception: the `MUST_COMMIT` entries of `scripts/lib/artifact-lanes.js` are not the lane's,
+  and a PR that moves one must commit it.** That file is the list (15+ globs, each with its
+  reason): do not memorise it, and do not trust the three examples below as complete. Since #1103
+  the PR lane runs `regen.js --check --stale-must-commit`, so a stale copy now reds the PR itself,
+  naming the path and saying `committed copy is stale; run regen and commit it`; before that it
+  merged and put `main` red five times in one day (2026-11-29). Three of them are gated by their own
+  tests: `scripts/lib/console-bundle.test.js` fails on a stale
   `nn-console.bundle.js` (`npm run build:console`), `test/console-export.test.mjs` fails on a
   stale `test/fixtures/testlab/domaiNN_console.html`
   (`node scripts/export-console.mjs test/fixtures/testlab --domain --no-open`), and
@@ -317,9 +336,7 @@ gate on every PR to provide it. The cheap fix is arithmetic, not machinery.
 
 - **One thread, one area, 3-5 items, one PR.** Twenty-eight landings became five, and the pairs
   that can collide fall from 378 to 10, with no waiting added anywhere.
-- **A hot area is serial by construction.** Console sources, `nn-console.bundle.js`,
-  `catalog.json` and the TestLab fixture: one session at a time. Two threads on a hot file is a
-  rebase you scheduled yourself.
+- **A hot area is serial by construction** (§1a).
 - **Never merge, rebase or amend in the primary checkout.** The git hooks refuse it, under every
   harness (`scripts/guard-primary-checkout.mjs`). A branch that fell behind rebases inside its
   own worktree.
@@ -329,22 +346,31 @@ gate on every PR to provide it. The cheap fix is arithmetic, not machinery.
   `--match-head-commit <sha>` to guard against a moved head.
   Not `--squash`: the merge commit
   keeps the session branch an ancestor of `main`, so `nn-session stop`/`sweep` can remove it.
-  Two assertions make "green" mean something: every check is `SUCCESS` in `gh pr checks <n>`
-  — the ruleset has required all five since 2026-11-25, so a red `quality` is `BLOCKED` rather
-  than `MERGEABLE`, and #759 only merged because the old ruleset required none — and
-  `git rev-list --count origin/<branch>..origin/main` is `0` (a green head four commits behind
-  is not ready either).
-  A third assertion makes green mean *yours*: `git diff origin/main --stat` lists only files the
-  PR declares. A branch that also rewrote a test to match its own rewritten behaviour is green
-  against a contract `main` does not have — the test passes and measures nothing. Read the
+- **`node scripts/pr-ready.mjs --pr <n>` is the gate; this paragraph is not.** It checks the
+  three assertions below and exits `0` ready / `1` not ready / `2` nothing could be verified,
+  naming the assertion that failed:
+  1. **`not-draft`** — a draft is not a candidate.
+  2. **`checks-on-head`** — every required check (`verify`, `quality`, `site`, `spec-integrity`,
+     `ui-smoke`) is `success` on the pull request's *current* head SHA, read from
+     `/commits/<sha>/check-runs`. `gh pr checks` reports the branch and
+     `gh pr view --json statusCheckRollup` carries no head SHA at all, so neither can prove "on
+     the exact head". The ruleset has required all five since 2026-11-25, so a red `quality` is
+     `BLOCKED` rather than `MERGEABLE`; #759 only merged because the old ruleset required none.
+  3. **`disjoint-from-main`** — no hand-written file that `main` changed since the merge base is
+     also changed by this pull request. A generated file both sides touched is reported
+     `MECHANICAL` and allowed: `npm run regen` after the merge (see §3).
+- **The backlog is a single-writer surface** (§3): the PR that lands a batch edits its row, last.
+- **A conflicted generated artifact:** rebase, then `npm run regen` (§3), never a hand-resolved
+  bundle.
+- **A head behind `main` is not ready either.** `git rev-list --count origin/<branch>..origin/main`
+  is `0`. `pr-ready` does not assert this; `pr-board` prints it as `behind:N`.
+- **Green must also mean *yours*.** `git diff origin/main --stat` lists only files the PR declares.
+  A branch that also rewrote a test to match its own rewritten behaviour is green against a
+  contract `main` does not have — the test passes and measures nothing. Read the
   comparison from the remote (`git show origin/main:<path>`), never from the checkout: a session
   worktree carries the branch's own rewrite and reads as if it were `main`. Measured 2026-11-28:
   three rounds of diagnosis on one renderer, wrong every time the evidence came from the working
   tree instead of `origin/main`.
-- **The backlog is a single-writer surface.** Only the PR that lands a batch edits its row, and
-  it edits it last, so a conflict is one line and not a rebase of the whole file.
-- **A conflicted generated artifact means rebase + `npm run regen`**, never a hand-resolved
-  bundle.
 
 **The ruleset is five checks and a pull request.** Measured 2026-11-25, because this section
 described the opposite until then: repo ruleset 27391067 ("main: protected (pr + required
@@ -382,6 +408,17 @@ identity.
    `gh pr reopen <child>`, then `gh pr edit <child> --base main`.
 4. A red `main` is fixed forward. A failure that also reproduces on the previous `main`
    is pre-existing: file an issue, do not fix it as a rider.
+   **Read the run's `verify:failure-class` before deciding who repairs it.** The `regen` lane is
+   admitted for exactly one class, `derived-artifact-drift` (#1111; `ci.yml`), so that drift is
+   repaired by the `chore/regen` PR. Any other class (`other`) leaves the lane skipped and `main`
+   red until a one-file PR regenerates the artifact **with its generator**, never by hand.
+   Measured 2026-11-30 on #1141: #1117 changed `scripts/lib/blueprint-channels.js` and did not
+   rebuild its vendored mirror `skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs`;
+   `build-preflight-primitives --check` failed with class `other`, and the repair was manual.
+   Before you push a change under `scripts/lib/`, grep its filename under
+   `skills/*/scripts/lib/*.generated.cjs` and run the matching `scripts/build-*.mjs`.
+   (That mirror is also missing from the `preflight-primitives` outputs in
+   `artifact-lanes.js`: an unclassified output is how a stale one goes unnoticed.)
 
 ## 5. Release = merge to `main`
 
@@ -417,11 +454,9 @@ author's `pull_request` run for approval, so the five required checks never repo
 refused the merge (`bypass_actors` is `[]`, so `--admin` is refused too), and the release stalled
 one commit behind every merge while the run stayed green. The lane now reads the author it actually
 got and fails when it is the App or any bot, and fails by name when the secret is missing, so a
-write-back that cannot land is a red run instead of a silent queue. A pull request left over from
-the old contract has to be closed once, so the next run opens one under the maintainer identity. It
-carries nothing hand-written: it is the output of the generators the gate already ran on its
-parent, and the `regen` job's own `node scripts/regen.js --check` step proves the next pass
-reproduces it byte for byte.
+write-back that cannot land is a red run instead of a silent queue. It carries nothing hand-written:
+it is the output of the generators the gate already ran on its parent, and the `regen` job's own
+`node scripts/regen.js --check` step proves the next pass reproduces it byte for byte.
 
 `repoPaths` and `changePaths` are different on purpose: `repoPaths` is what gets copied into the
 distribution repo, `changePaths` is what counts as a change. For `nn-mcp` the only repo path is
@@ -497,7 +532,15 @@ bound to the path. If unsure, keep the worktree. A missing `.git` does not make
 ignored files in a leftover directory disposable.
 `stop --id <id>` removes one; it refuses unmerged or dirty worktrees. Never remove a
 worktree with a bare `git worktree remove`: its `node_modules` junctions stop git
-halfway and leave a half-deleted folder; `stop` unlinks them first. Remote branch deletion is the maintainer's, and with
+halfway and leave a half-deleted folder; `stop` unlinks them first. **Never loop over
+`git worktree list` removing entries, and never do it from a session whose task is not cleanup.**
+Measured 2026-11-30: a thread run from the primary checkout removed worktrees in bulk (65 → 49
+registered) until the maintainer interrupted it; 13 were deregistered while Windows could not
+delete their `node_modules`, leaving orphan directories with no `.git` link (8 more orphans
+predated it). Deregistration drops the admin dir and the link, not the content, so nothing was
+lost, and the right response was to **stop, change nothing, and report**: no restore (it
+re-registers clean worktrees into an inventory that is meant to shrink), no further deletion. The
+orchestrator owns removal, with an explicit inventory and boundary, after the batches. Remote branch deletion is the maintainer's, and with
 `deleteBranchOnMerge: true` GitHub already deletes every head branch on merge — do not hand
 out a list of `git push --delete` commands for branches that landed.
 
@@ -564,6 +607,9 @@ Sweeping a genuinely finished set stays a one-liner. The rule is only that git s
   (byte-exact; PowerShell `>` writes UTF-16 and corrupts a JSON or a patch).
   To drop a commit and keep the tree: `git reset --soft HEAD~1`.
 - PowerShell `>` writes UTF-16. For a byte-exact patch: `cmd /c "git diff -- <path> > out.patch"`.
+- PowerShell reports `git push` as failed (exit 1, red text) because git writes its `remote:`
+  lines to stderr. Read the last lines (`<old>..<new>  <branch> -> <branch>`) or run
+  `git ls-remote origin <branch>` before concluding the push failed or retrying it.
 - In PowerShell, quote any `@{...}` ref: `git stash show "stash@{0}"`, `git stash drop "stash@{2}"`.
   Bare `stash@{0}` is parsed as a hashtable literal and reaches git mangled
   (`Too many revisions specified: 'stash@' 'MAA=' ...`). Drop stashes from the highest index

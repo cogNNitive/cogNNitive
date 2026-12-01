@@ -2280,6 +2280,66 @@ agent-bootstrap:
     }
   }
 
+  // The argv parser and the usage banner were split out of the orchestrator
+  // (scripts/lib/cli-args.js, scripts/lib/cli-usage.js) to get under the
+  // sub-200-line guard. The split introduces one contract worth pinning: the
+  // documented flags and the parseable flags are the same set, checked against
+  // the real banner, so a flag cannot be added to one and forgotten in the other.
+  {
+    const { surface, parseArgs } = require('./lib/cli-args.js')
+    const { usage } = require('./lib/cli-usage.js')
+
+    const printed = []
+    const realLog = console.log
+    console.log = (...args) => printed.push(args.join(' '))
+    try {
+      usage()
+    } finally {
+      console.log = realLog
+    }
+    const banner = printed.join('\n')
+
+    // Guards the split: a flag missing from the banner is invisible help, and a
+    // destination without a flag is a dead key.
+    for (const flag of [...surface.valueFlags, ...surface.booleanFlags]) {
+      assert.ok(
+        banner.includes(flag),
+        `every parseable flag must be documented in the usage banner: missing ${flag}`,
+      )
+    }
+
+    // Every documented long flag must actually parse to its destination key.
+    const documented = [...new Set(banner.match(/--[a-z][a-z0-9-]*/g) || [])].filter(
+      (f) => f !== '--yes',
+    )
+    for (const flag of documented) {
+      if (!surface.valueFlags.includes(flag)) continue
+      const parsed = parseArgs(['status', flag, 'value'])
+      assert.strictEqual(
+        parsed.positional[0],
+        'status',
+        `${flag} must consume its value rather than land it as a positional`,
+      )
+    }
+
+    // The template key stays a destination, so --templates-dir keeps working.
+    assert.strictEqual(
+      parseArgs(['sync', '--templates-dir', '/x']).blueprintsDir,
+      '/x',
+      '--templates-dir must remain an accepted alias for --blueprints-dir',
+    )
+
+    // Unknown options and valueless options are still rejected with the same text.
+    assert.throws(() => parseArgs(['--nope']), /Unknown option: --nope/)
+    assert.throws(() => parseArgs(['status', '--state']), /Option --state requires a value/)
+    assert.throws(
+      () => parseArgs(['status', '--state', '--yes']),
+      /Option --state requires a value/,
+    )
+
+    console.log('ok the argv parser and the usage banner document one shared flag surface')
+  }
+
   console.log('All skills-manager unit tests passed successfully!')
 }
 

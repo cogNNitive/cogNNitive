@@ -30,7 +30,11 @@ const {
 } = require('../../skills/nn-preflight/scripts/lib/projection.js')
 
 const { skillTreeDigest } = require('./skill-tree-digest.js')
-const { installBlueprintFromFile } = require('./blueprint-file-install.js')
+const {
+  installBlueprintFromFile,
+  installBlueprintFromUrl,
+  URL_INSTALL_NOTICE,
+} = require('./blueprint-file-install.js')
 const { hashSkillDir, diffSkillDir } = require('./skill-content-hash.js')
 
 const { fetchString, fetchJson, downloadFile, resolveRef } = require('./github-client.js')
@@ -640,6 +644,24 @@ function installEmbeddedSkills(pkgDir, skillsDir, template, state) {
 }
 
 /**
+ * The short pin a resolved channel entry is reported by, for a summary line.
+ *
+ * A commit-pinned entry names its commit; a digest-pinned one has no commit at all, so it names
+ * the digest it was verified against. Assuming `commit` here is what threw `reading 'slice'`
+ * on every digest-pinned hit (issue #1119).
+ *
+ * @param {{ commit?: string, digest?: string }} entry
+ * @returns {string}
+ */
+function pinPrefix(entry) {
+  const commit = typeof entry.commit === 'string' ? entry.commit : ''
+  if (commit !== '') return commit.slice(0, 7)
+  // `sha256:<hex>` — the hex is what identifies the bytes; the algorithm adds nothing to a label.
+  const digest = typeof entry.digest === 'string' ? entry.digest.replace(/^sha256:/i, '') : ''
+  return digest === '' ? 'unknown' : digest.slice(0, 7)
+}
+
+/**
  * Installs or updates a template from GitHub at specified commit.
  * @param {object} template
  * @param {string} blueprintsDir
@@ -1121,9 +1143,12 @@ async function cmdStatus(args) {
     const catalogEntry = item.kind === 'dir' ? findCatalogEntry(catalog, name) : null
     const provenance =
       item.kind === 'dir' ? readProvenance(args.blueprintsDir, name) : { entry: null }
+    // A package that arrived as one archive has no channel to compare against: a file or URL
+    // install says so instead of borrowing a catalog verdict (S12, S17). Copied without
+    // provenance never carries a source, so it keeps its own status.
+    const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source)
     let status
-    if (provenance.entry && provenance.entry.source === 'file')
-      status = 'installed from file, no update source'
+    if (offChannelLabel) status = offChannelLabel
     else if (verdict && verdict.recorded) status = verdict.status
     else if (!catalogEntry) status = unmatchedCatalogStatus(catalog)
     else status = 'unknown'
@@ -1139,7 +1164,7 @@ async function cmdStatus(args) {
       installed: verdict && verdict.installed ? verdict.installed : version || '-',
       status,
     })
-    if (verdict && verdict.detail && !(provenance.entry && provenance.entry.source === 'file'))
+    if (verdict && verdict.detail && !offChannelLabel)
       blueprintDetails.push(`${untrackedDisplayName(item)}: ${verdict.detail}`)
   }
 
@@ -1573,6 +1598,23 @@ function untrackedInstalledBlueprints(blueprintsDir, state, manifestNames) {
 }
 
 /**
+ * Status label for a package that arrived as one archive instead of through a channel.
+ *
+ * `file` is a local archive (S12) and `url` one fetched from the author's address (S17).
+ * Both say the package is off-channel — there is no update source to compare it against —
+ * and the URL one adds that it is not ours: a URL is published by whoever owns it, and this
+ * label is the only place the install gets to say so a second time, in `status`.
+ *
+ * @param {string | null | undefined} source
+ * @returns {string | null}
+ */
+function offChannelStatus(source) {
+  if (source === 'file') return 'installed from file, no update source'
+  if (source === 'url') return 'installed from URL, unofficial, no update source'
+  return null
+}
+
+/**
  * Display name of an untracked install: the on-disk name, plus the declared
  * name when the two disagree, so a stray copy reads as one.
  * @param {{ name: string, declared: string | null }} item
@@ -1633,28 +1675,74 @@ async function describeBlueprintPackage(template) {
 }
 
 /**
- * Installs a single optional catalog bluepriNNt on demand
- * (`skills-manager.js install --blueprint <name>`) from its catalog release pin
- * into the blueprints directory, projecting any embedded `<name>/skills/*` into
- * the skills directory. Consent-gated.
- * @param {{ blueprintsDir?: string, skillsDir?: string, stateFile: string, blueprint: string, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, yes?: boolean, agent?: string, scope?: string }} args
- * @returns {Promise<void>}
+ * The two steps every archive install shares with the catalog path, as hooks for the package
+ * installer: the compatibility contract (`requires.engine`, `format_version`) runs after
+ * verification and before the unit is placed, and the skills a package embeds are projected
+ * after it is placed and before its provenance is recorded — the order
+ * `installBlueprintAtCommit` keeps.
+ *
+ * @param {{ skillsDir?: string, stateFile: string }} args
  */
+function packageInstallHooks(args) {
+  const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR
+  const state = loadState(args.stateFile)
+  return {
+    state,
+    skillsDir,
+    /** @param {string} name @param {string} dir */
+    checkCompatible: (name, dir) => assertBlueprintCompatibility(name, dir),
+    /** @param {string} name @param {string} dir */
+    afterPlace: (name, dir) => ({
+      projected: installEmbeddedSkills(dir, skillsDir, { name, commit: null }, state),
+    }),
+  }
+}
+
+/**
+ * Registers projected skills with the agents and persists state, as the catalog path does.
+ * @param {{ agent?: string, scope?: string, stateFile: string }} args
+ * @param {ReturnType<typeof packageInstallHooks>} hooks
+ * @param {string[]} projected
+ * @returns {string} the summary suffix for the install line
+ */
+function finishPackageInstall(args, hooks, projected) {
+  if (!projected || projected.length === 0) return ''
+  projectSkillsToAgents({
+    canonicalSkillsDir: hooks.skillsDir,
+    targetAgent: args.agent,
+    scope: args.scope,
+    state: hooks.state,
+    skillNames: projected,
+  })
+  saveState(args.stateFile, hooks.state)
+  return ` and projected ${projected.length} skill(s): ${projected.join(', ')}`
+}
+
 /**
  * Installs one blueprint package delivered as a local archive.
  *
  * This is the offline door: a package that arrived by e-mail, in a repository, or behind a
  * paywall has no distribution_url, so nothing can check it for updates. The label says that
  * instead of pretending the package is simply up to date.
+ *
+ * @param {{ blueprintFile: string, blueprintsDir?: string, skillsDir?: string, stateFile: string, replace?: boolean, agent?: string, scope?: string }} args
  */
 async function cmdInstallBlueprintFile(args) {
   const file = args.blueprintFile
   if (!file) throw new Error('install --blueprint-file requires a path to an archive')
   const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
-  const result = await installBlueprintFromFile({ file, blueprintsDir })
+  const hooks = packageInstallHooks(args)
+  const result = await installBlueprintFromFile({
+    file,
+    blueprintsDir,
+    replace: args.replace === true,
+    checkCompatible: hooks.checkCompatible,
+    afterPlace: hooks.afterPlace,
+  })
   if (!result.ok) {
     throw new Error(result.code + ': ' + result.detail)
   }
+  const projectedLine = finishPackageInstall(args, hooks, result.projected)
   console.log(
     '  installed blueprint ' +
       result.name +
@@ -1662,12 +1750,68 @@ async function cmdInstallBlueprintFile(args) {
       result.version +
       ' from file (' +
       result.files +
-      ' file(s) verified)',
+      ' file(s) verified)' +
+      projectedLine,
   )
   console.log('  status: installed from file, no update source')
   return result
 }
 
+/**
+ * Installs one blueprint package fetched from a URL (T6).
+ *
+ * The maintainer's own case: an agent reads someone's landing page, resolves the package
+ * address it publishes, and installs it. Everything the file path promises still holds —
+ * the archive is verified against its `digest` and `contents[]` before any write, naming the
+ * file that failed. What a URL adds is honesty: it is printed that the package is not ours, and
+ * `status` says so too.
+ *
+ * Verification by commit is deliberately not part of this: it belongs to the curated
+ * catalog, and a loose URL is "at your own risk", never "verified" (S18).
+ *
+ * @param {{ blueprintUrl: string, blueprintsDir?: string, skillsDir?: string, stateFile: string, replace?: boolean, agent?: string, scope?: string }} args
+ */
+async function cmdInstallBlueprintUrl(args) {
+  const url = args.blueprintUrl
+  if (!url) throw new Error('install --blueprint-url requires an http(s) URL to an archive')
+  const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
+  const hooks = packageInstallHooks(args)
+  const result = await installBlueprintFromUrl({
+    url,
+    blueprintsDir,
+    replace: args.replace === true,
+    checkCompatible: hooks.checkCompatible,
+    afterPlace: hooks.afterPlace,
+  })
+  if (result.ok !== true) {
+    throw new Error(result.code + ': ' + result.detail)
+  }
+  const projectedLine = finishPackageInstall(args, hooks, result.projected)
+  console.log(
+    '  installed blueprint ' +
+      result.name +
+      ' ' +
+      result.version +
+      ' from ' +
+      url +
+      ' (' +
+      result.files +
+      ' file(s) verified)' +
+      projectedLine,
+  )
+  console.log('  warning: ' + URL_INSTALL_NOTICE)
+  console.log('  status: installed from URL, unofficial, no update source')
+  return result
+}
+
+/**
+ * Installs a single optional catalog bluepriNNt on demand
+ * (`skills-manager.js install --blueprint <name>`) from its catalog release pin
+ * into the blueprints directory, projecting any embedded `<name>/skills/*` into
+ * the skills directory. Consent-gated.
+ * @param {{ blueprintsDir?: string, skillsDir?: string, stateFile: string, blueprint: string, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, yes?: boolean, thirdParty?: boolean, replace?: boolean, agent?: string, scope?: string }} args
+ * @returns {Promise<void>}
+ */
 async function cmdInstallBlueprint(args) {
   const name = args.blueprint
   if (!name) throw new Error('install --blueprint requires a blueprint name')
@@ -1688,8 +1832,10 @@ async function cmdInstallBlueprint(args) {
     catalogError = err
   }
 
-  /** @type {{ template: object, header: string[] }} */
+  /** @type {{ template: object, header: string[], channel?: object, distribution_url?: string, hit?: any }} */
   let plan
+  // Set only on the channel path; a digest-pinned hit is installed from the archive, not a tree.
+  let digestPinned = false
   if (entry) {
     if (!entry.release_tag) {
       // A channel may carry what the catalog still marks unreleased. Refuse before
@@ -1754,8 +1900,10 @@ async function cmdInstallBlueprint(args) {
       home: args.home,
       env: process.env,
     })
+    // A third-party channel is asked only with explicit consent: `--third-party` (S5). `--yes`
+    // answers the install menu; it never stands in for trusting a publisher.
     const resolved = await resolveBlueprintInChannels(
-      { name, channels: loaded.channels },
+      { name, channels: loaded.channels, consentThirdParty: args.thirdParty === true },
       { fetchString: args.fetchString },
     )
     if (!resolved.ok) {
@@ -1776,11 +1924,22 @@ async function cmdInstallBlueprint(args) {
     // The failure branch above establishes the invariant; the resolver returns nulls
     // instead of a discriminated union so `checkJs` can narrow it here in one place.
     const hit =
-      /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit: string } }} */ (
+      /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string }, archive?: Buffer | null, archive_url?: string | null, third_party: boolean }} */ (
         resolved
       )
-    const parts = distributionUrlParts(hit.distribution_url)
-    if (!parts) {
+
+    // A channels entry is `{ name, distribution_url }` — already a library (blueprint-package
+    // T5). What it publishes pins either a commit or the bytes, and the two are installed by
+    // different code: a commit is read out of GitHub's commit tree below, while a digest is an
+    // archive beside the channel. The archive half is `installBlueprintFromUrl`'s job, not a
+    // second copy of it: that path already fetches `<base>/versions.json`, hashes the archive
+    // against `digest`, and hands the verified bytes to `installBlueprintFromFile`. Restating
+    // it here would be a second source of truth for "are these the bytes that were published".
+    // The consent gate below still runs first, because both halves install the same way.
+    digestPinned = !hit.entry.commit && Boolean(hit.entry.digest)
+
+    const parts = digestPinned ? null : distributionUrlParts(hit.distribution_url)
+    if (!digestPinned && !parts) {
       throw new Error(
         `blueprint '${name}' resolved in channel '${hit.channel.name}' but ` +
           `${hit.distribution_url} cannot address a commit's tree`,
@@ -1789,17 +1948,26 @@ async function cmdInstallBlueprint(args) {
     plan = {
       template: {
         name,
-        repo: parts.repo,
-        path: `${parts.blueprintPath}/spec_NN.md`,
+        repo: parts ? parts.repo : null,
+        path: parts ? `${parts.blueprintPath}/spec_NN.md` : null,
         version: hit.entry.version,
         tag: hit.entry.tag,
         ref: hit.entry.commit,
         commit: hit.entry.commit,
       },
+      // A digest-pinned unit is installed by fetching the channel's own package address, so the
+      // hit's channel and URL travel with the plan instead of being restated later.
+      channel: hit.channel,
+      distribution_url: hit.distribution_url,
+      // The resolver already downloaded and hashed a digest-pinned archive: the install uses
+      // those bytes, so the version the menu shows is the version that lands.
+      hit,
       header: [
         'Optional channel blueprint (on demand):',
-        `  - ${name} (${hit.entry.version}) from ${parts.repo} @ ${hit.entry.commit.slice(0, 7)}`,
-        `  channel: ${hit.channel.name} · ${hit.channel.distribution_url}`,
+        // A commit-pinned hit reports its commit; a digest-pinned one has no commit to print.
+        `  - ${name} (${hit.entry.version}) from ${parts ? parts.repo : hit.channel.name} @ ${pinPrefix(hit.entry)}`,
+        `  channel: ${hit.channel.name} · ${hit.channel.distribution_url}` +
+          (hit.third_party ? ' · third-party channel, NOT official' : ''),
       ],
     }
   }
@@ -1808,7 +1976,9 @@ async function cmdInstallBlueprint(args) {
   const entryName = template.name
   const embedded = Array.isArray(entry && entry.embedded_skills) ? entry.embedded_skills : []
 
-  const summary = await describeBlueprintPackage(template)
+  // A digest-pinned unit has no commit tree to describe: asking codeload for one would only
+  // send a request for `null`.
+  const summary = digestPinned ? null : await describeBlueprintPackage(template)
   const summaryMenu = summary
     ? (summary.skills.length ? `  embedded skills: ${summary.skills.join(', ')}\n` : '') +
       (summary.cli.length ? `  CLI: ${summary.cli.join(', ')} (agent skills)\n` : '') +
@@ -1827,6 +1997,41 @@ async function cmdInstallBlueprint(args) {
     args.yes,
   )
   if (!proceed) return
+
+  // A digest-pinned channel hit has no commit tree to read: `installBlueprintFromUrl` fetches and
+  // verifies the archive the channel publishes, and records provenance the same way `install
+  // --blueprint-url` does. The channel base *is* the package address, so nothing is restated.
+  if (digestPinned) {
+    const hooks = packageInstallHooks({ skillsDir, stateFile: args.stateFile })
+    const installed = await installBlueprintFromUrl({
+      url: plan.distribution_url,
+      blueprintsDir,
+      source: 'channel',
+      expectedName: name,
+      replace: args.replace === true,
+      resolved: {
+        entry: plan.hit.entry,
+        archive: plan.hit.archive,
+        archiveUrl: plan.hit.archive_url,
+      },
+      checkCompatible: hooks.checkCompatible,
+      afterPlace: hooks.afterPlace,
+    })
+    if (installed.ok !== true) {
+      throw new Error(installed.code + ': ' + installed.detail)
+    }
+    const projectedLine = finishPackageInstall(args, hooks, installed.projected)
+    console.log(
+      `installed blueprint ${installed.name} (${installed.version}) from channel ` +
+        `'${plan.channel.name}' (${installed.files} file(s) verified)` +
+        projectedLine,
+    )
+    if (plan.hit.third_party) {
+      console.log('  warning: third-party channel: ' + URL_INSTALL_NOTICE)
+    }
+    console.log('  status: installed from channel, digest verified')
+    return
+  }
 
   const state = loadState(args.stateFile)
   let projected = []
@@ -2732,6 +2937,8 @@ module.exports = {
   THIRD_PARTY_SKILL_DOC_URL,
   cmdInstallBlueprint,
   cmdInstallBlueprintFile,
+  cmdInstallBlueprintUrl,
+  pinPrefix,
   loadBlueprintCatalog,
   findCatalogEntry,
   untrackedInstalledBlueprints,

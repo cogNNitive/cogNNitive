@@ -1,7 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,7 +64,7 @@ test('generates a self-contained builder that packages a domaiNN on its own', ()
     assert.equal(manifest.origin.domain, 'acme-consulting_NN')
     assert.deepEqual(
       manifest.contents.map((c) => c.path),
-      ['procedures/a_procedures_NN.md', 'spec_NN.md'],
+      ['README.md', 'procedures/a_procedures_NN.md', 'spec_NN.md'],
     )
     const readme = readFileSync(join(pkgDir, 'README.md'), 'utf-8')
     assert.equal(readme.includes('acme-consulting'), false)
@@ -72,6 +81,48 @@ test('generates a self-contained builder that packages a domaiNN on its own', ()
     const stale = run([builder, pkgDir, '--check'])
     assert.equal(stale.status, 1)
     assert.match(stale.stderr, /blueprint\.json contents are stale/)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('a build then --check on the same directory stays fresh, never hashing its own archive', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+
+    // The archive land beside the package, which is the documented default. If `compute()` hashes
+    // it, the manifest becomes self-referential and `--check` can never pass again.
+    const defaultArchive = join(pkgDir, 'demo_V_0-1-0.zip')
+    const built = run([builder, pkgDir])
+    assert.equal(built.status, 0, built.stderr)
+    assert.equal(existsSync(defaultArchive), true)
+
+    const fresh = run([builder, pkgDir, '--check'])
+    assert.equal(fresh.status, 0, fresh.stderr)
+
+    const manifest = JSON.parse(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8'))
+    assert.equal(
+      manifest.contents.some((c) => c.path.endsWith('.zip')),
+      false,
+      `contents[] must not list the archive: ${manifest.contents.map((c) => c.path).join(', ')}`,
+    )
+
+    // `--out` inside the tree must stay fresh too: any loose `.zip` under the root is an artifact,
+    // not content.
+    const insideOut = join(pkgDir, 'in-tree.zip')
+    assert.equal(run([builder, pkgDir, '--out', insideOut]).status, 0)
+    assert.equal(
+      run([builder, pkgDir, '--check']).status,
+      0,
+      '--out inside the tree must not poison --check',
+    )
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
@@ -129,6 +180,255 @@ test('refuses to build a package whose samples miss a declared select option', (
     assert.match(built.stderr, /option 'published' never appears/)
     assert.equal(existsSync(join(pkgDir, 'README.md')), false)
     assert.equal(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8').includes('contents'), false)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('--publish emits versions.json with the real digest of the archive it just built', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    const published = join(scratch, 'published')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+    const published_ = run([builder, pkgDir, '--publish', published])
+    assert.equal(published_.status, 0, published_.stderr)
+
+    // The tree is the archive and the one machine file that pins it; nothing else is generated.
+    const files = readdirSync(published)
+    assert.deepEqual(files.sort(), ['demo_V_0-1-0.zip', 'versions.json'])
+
+    const tree = JSON.parse(readFileSync(join(published, 'versions.json'), 'utf-8'))
+    assert.equal(tree.versions.length, 1)
+    assert.equal(tree.versions[0].version, 'V_0-1-0')
+    assert.equal(tree.versions[0].file, 'demo_V_0-1-0.zip')
+
+    // The digest is the sha256 of the archive bytes, not a restatement of anything.
+    const archive = readFileSync(join(published, 'demo_V_0-1-0.zip'))
+    const expected = createHash('sha256').update(archive).digest('hex')
+    assert.equal(tree.versions[0].digest, `sha256:${expected}`)
+    assert.equal(
+      readFileSync(join(pkgDir, 'README.md'), 'utf-8').includes('acme-consulting'),
+      false,
+    )
+
+    assert.equal(run([builder, pkgDir, '--publish', published, '--check']).status, 0)
+    writeFileSync(join(published, 'versions.json'), '{}\n')
+    const stale = run([builder, pkgDir, '--publish', published, '--check'])
+    assert.equal(stale.status, 1)
+    assert.match(stale.stderr, /versions\.json is stale/)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+/** The entries of a stored (method 0) zip, as `{ [path]: Buffer }`: what an installer unpacks. */
+function readStoredZip(bytes) {
+  const entries = {}
+  let offset = 0
+  while (bytes.readUInt32LE(offset) === 0x04034b50) {
+    const size = bytes.readUInt32LE(offset + 18)
+    const nameLength = bytes.readUInt16LE(offset + 26)
+    const extraLength = bytes.readUInt16LE(offset + 28)
+    const name = bytes.subarray(offset + 30, offset + 30 + nameLength).toString('utf-8')
+    const start = offset + 30 + nameLength + extraLength
+    entries[name] = bytes.subarray(start, start + size)
+    offset = start + size
+  }
+  return entries
+}
+
+const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+/** Every file under `root`, mapped to its bytes: a before/after snapshot of what a run touched. */
+function snapshot(root) {
+  const out = {}
+  const walk = (dir, prefix) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+      if (entry.isDirectory()) walk(join(dir, entry.name), rel)
+      else out[rel] = sha256Hex(readFileSync(join(dir, entry.name)))
+    }
+  }
+  walk(root, '')
+  return out
+}
+
+function setVersion(pkgDir, version) {
+  const path = join(pkgDir, 'blueprint.json')
+  const manifest = JSON.parse(readFileSync(path, 'utf-8'))
+  writeFileSync(path, `${JSON.stringify({ ...manifest, version }, null, 2)}\n`)
+}
+
+test('--publish --check writes nothing, neither into the package nor into the published tree', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    const published = join(scratch, 'published')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+    assert.equal(run([builder, pkgDir, '--publish', published]).status, 0)
+
+    // A procedure edited after publishing makes the tree stale; --check must say so and stop there.
+    writeFileSync(join(pkgDir, 'procedures', 'a_procedures_NN.md'), 'step\nedited\n')
+    const pkgBefore = snapshot(pkgDir)
+    const publishedBefore = snapshot(published)
+
+    const stale = run([builder, pkgDir, '--publish', published, '--check'])
+    assert.equal(stale.status, 1)
+    assert.match(stale.stderr, /demo_V_0-1-0\.zip is stale/)
+    assert.match(stale.stderr, /versions\.json is stale/)
+    assert.deepEqual(snapshot(pkgDir), pkgBefore, 'the package tree must be left untouched')
+    assert.deepEqual(
+      snapshot(published),
+      publishedBefore,
+      'the published tree must be left untouched',
+    )
+
+    // The pin still verifies the archive it names: an install from this tree keeps working.
+    const tree = JSON.parse(readFileSync(join(published, 'versions.json'), 'utf-8'))
+    const archive = readFileSync(join(published, 'demo_V_0-1-0.zip'))
+    assert.equal(tree.versions[0].digest, `sha256:${sha256Hex(archive)}`)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('--publish keeps every version already listed, oldest first, and refuses an unreadable list', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    const published = join(scratch, 'published')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+
+    assert.equal(run([builder, pkgDir, '--publish', published]).status, 0)
+    setVersion(pkgDir, 'V_0-2-0')
+    assert.equal(run([builder, pkgDir, '--publish', published]).status, 0)
+    // An older version published last still lands before the newest: the install takes the last.
+    setVersion(pkgDir, 'V_0-1-5')
+    const late = run([builder, pkgDir, '--publish', published])
+    assert.equal(late.status, 0, late.stderr)
+    assert.match(late.stderr, /V_0-1-5 is older than V_0-2-0/)
+
+    const tree = JSON.parse(readFileSync(join(published, 'versions.json'), 'utf-8'))
+    assert.deepEqual(
+      tree.versions.map((v) => v.version),
+      ['V_0-1-0', 'V_0-1-5', 'V_0-2-0'],
+    )
+    for (const entry of tree.versions) {
+      const archive = readFileSync(join(published, entry.file))
+      assert.equal(entry.digest, `sha256:${sha256Hex(archive)}`, entry.version)
+    }
+    assert.equal(run([builder, pkgDir, '--publish', published, '--check']).status, 0)
+
+    // Republishing a listed version replaces its entry instead of duplicating it.
+    writeFileSync(join(pkgDir, 'procedures', 'a_procedures_NN.md'), 'step\nedited\n')
+    assert.equal(run([builder, pkgDir, '--publish', published]).status, 0)
+    const again = JSON.parse(readFileSync(join(published, 'versions.json'), 'utf-8'))
+    assert.deepEqual(
+      again.versions.map((v) => v.version),
+      ['V_0-1-0', 'V_0-1-5', 'V_0-2-0'],
+    )
+    assert.equal(
+      again.versions[1].digest,
+      `sha256:${sha256Hex(readFileSync(join(published, 'demo_V_0-1-5.zip')))}`,
+    )
+    assert.equal(again.versions[0].digest, tree.versions[0].digest)
+    assert.equal(again.versions[2].digest, tree.versions[2].digest)
+
+    // A list the builder cannot read is never replaced by a one-entry list: that drops history.
+    writeFileSync(join(published, 'versions.json'), '{ not json\n')
+    const before = snapshot(published)
+    const refused = run([builder, pkgDir, '--publish', published])
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /versions\.json/)
+    assert.deepEqual(snapshot(published), before)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('--publish never ships origin, while the package keeps it', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    const published = join(scratch, 'published')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+
+    const result = run([builder, pkgDir, '--publish', published])
+    assert.equal(result.status, 0, result.stderr)
+
+    const bytes = readFileSync(join(published, 'demo_V_0-1-0.zip'))
+    const entries = readStoredZip(bytes)
+    const shipped = JSON.parse(entries['blueprint.json'].toString('utf-8'))
+    assert.equal('origin' in shipped, false)
+    assert.equal(bytes.includes('acme-consulting'), false)
+    assert.equal(bytes.includes('f'.repeat(40)), false)
+    // The archive ships exactly what its manifest lists, plus the manifest itself.
+    assert.deepEqual(
+      Object.keys(entries).sort(),
+      ['blueprint.json', ...shipped.contents.map((c) => c.path)].sort(),
+    )
+    for (const { path, sha256 } of shipped.contents) {
+      assert.equal(sha256Hex(entries[path]), sha256, path)
+    }
+
+    // The private record stays where it is: the package tree is the author's, not the public's.
+    const local = JSON.parse(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8'))
+    assert.equal(local.origin.domain, 'acme-consulting_NN')
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('contents[] lists README.md with the digest of the README bytes the archive ships', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'nn-package-builder-'))
+  try {
+    const skillDir = join(scratch, 'skill')
+    const pkgDir = join(scratch, 'pkg')
+    const published = join(scratch, 'published')
+    mkdirSync(pkgDir, { recursive: true })
+    makePackage(pkgDir)
+    assert.equal(run([GENERATOR, '--dest', skillDir]).status, 0)
+    const builder = join(skillDir, 'build-package.cjs')
+
+    // An installer copies README.md only when contents[] vouches for it, so it must be listed.
+    const archive = join(scratch, 'demo.zip')
+    const built = run([builder, pkgDir, '--out', archive])
+    assert.equal(built.status, 0, built.stderr)
+    const local = JSON.parse(readFileSync(join(pkgDir, 'blueprint.json'), 'utf-8'))
+    const listed = local.contents.find((c) => c.path === 'README.md')
+    assert.ok(listed, 'README.md must be listed in contents[]')
+    assert.equal(listed.sha256, sha256Hex(readFileSync(join(pkgDir, 'README.md'))))
+    assert.equal(listed.sha256, sha256Hex(readStoredZip(readFileSync(archive))['README.md']))
+    // The README's own Contents section names itself, and a rebuild changes nothing.
+    assert.match(readFileSync(join(pkgDir, 'README.md'), 'utf-8'), /- `README\.md`/)
+    assert.equal(run([builder, pkgDir, '--check']).status, 0)
+
+    const result = run([builder, pkgDir, '--publish', published])
+    assert.equal(result.status, 0, result.stderr)
+    const entries = readStoredZip(readFileSync(join(published, 'demo_V_0-1-0.zip')))
+    const shipped = JSON.parse(entries['blueprint.json'].toString('utf-8'))
+    const shippedReadme = shipped.contents.find((c) => c.path === 'README.md')
+    assert.ok(shippedReadme, 'the published manifest must list README.md')
+    assert.equal(shippedReadme.sha256, sha256Hex(entries['README.md']))
+    assert.equal(run([builder, pkgDir, '--publish', published, '--check']).status, 0)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }

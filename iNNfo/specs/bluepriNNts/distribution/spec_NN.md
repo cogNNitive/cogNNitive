@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-2-1"
+blueprint_version: "V_0-2-6"
 title: "Distribution App"
 relationship_types:
   hierarchy:
@@ -106,10 +106,26 @@ The package is also the unit of publication. It carries its Level 2 specificatio
 
 The package is a directory whose root is `spec_NN.md`, `blueprint.json`, `README.md`, `procedures/`, `samples/` and `skills/`. `blueprint.json` is the only manifest: `name`, `version`, `format_version`, `license`, `author`, `public`, `contents`, and optionally `origin` and `distribution_url`.
 
-- `contents` lists every **authored** file with the `sha256` of its bytes. `blueprint.json` cannot carry the hash of its own bytes and `README.md` is rendered from the manifest, so both are expected without being listed.
+- `contents` lists every **authored** file with the `sha256` of its bytes, plus `README.md` with the `sha256` of its rendered bytes, so an installer can verify the README before installing it. `blueprint.json` cannot carry the hash of its own bytes, so it is expected without being listed.
 - `public` holds the copy a reader sees: `tagline`, `problem`, `value`, `install`, `usage`. The `README.md` and any landing page are renders of it.
-- `origin` records the `domain`, `blueprint_version`, `domain_commit` and `extracted_at` the package came from. It is private: renderers project it away and `--strip-origin` removes it for hand-off.
+- `origin` records the `domain`, `blueprint_version`, `domain_commit` and `extracted_at` the package came from. It is private: renderers project it away, `--strip-origin` removes it for hand-off, and a published archive never carries it.
 - `distribution_url` appears only when the package is published; a package built offline has none.
+
+## Published tree
+
+A published package is a directory, not a page. Its structure is already the one this blueprint defines, so a publisher who is compliant has nothing left to say, and an agent needs no instruction document from them: it needs to know where the package is and let the installer resolve the rest.
+
+| File | Purpose |
+|---|---|
+| `versions.json` | The only machine file: what versions exist, which archive carries each, and the pin. |
+| `<name>_<version>.zip` | One archive per listed version, with the structure above. |
+| `index.html` | Optional human page. It is a render of the manifest, never a second contract. |
+
+`versions.json` is `{ "versions": [ { "version", "file", "digest" } ] }`, oldest first because the list is the history of the base. Position does not decide what installs: the installer and every other reader take the **highest version whose digest verifies**, which one the file lists first is immaterial. `digest` is `sha256:<hex>` over the archive's own bytes. Publishing a version adds its entry, or replaces the entry of the same version, and keeps every other one: the list is the history of the base, and one base publishes one package.
+
+`digest` replaces the 40-character git commit a repository-published blueprint pins: a publisher on a static host has no commit to name, so the pin is the content itself. A version that declares no digest cannot be curated, and the builder refuses to publish one.
+
+There is no `/use` document and no required `llms.txt`. A predictable tree plus one machine file is the whole contract.
 
 ## Template
 

@@ -22,7 +22,7 @@ Branch: `session/write-policy` · Lane: heavy (contract) · Delivery: one change
 | T2b | S2 | Whole-model ops (`add_model` distributed, `remove_model`, `move_model`, `extract_instance`) | inline | done | `def9e76b`; 12/12 write-policy tests, RED 3 without the change |
 | T2c | S3 | `append-only` is write-once: filling an empty value counts as an add | inline | done | `565c3c4c`; 20/20 write-policy tests |
 | T3 | S1 S4 | iNNfo V_0-8-0 metaschema declares `write_policy`; vocabulary + docs | inline | done | `871ac5a3`; 29/29 canonical-registry, vocabulary 67/67 |
-| T4 | S3 | Direct write channel for `append-only` concepts (no changeset), with per-element actor/time | inline | pending | loosens a guard - Risk item 2 |
+| T4 | S3 | Direct write channel for append-only concepts (no changeset), with per-element actor/time | inline | deferred 2026-11-30 | loosens a guard - Risk item 2. Maintainer decision: do not build it without a concrete consumer; deferring costs zero. |
 | T5 | S5 | Closure event `close_model` + `MODEL_CLOSED` (PR #730); a model is citable as evidence only by id and only once closed (`CITATION_NOT_CLOSED`), in `apply_change` and `propose_changeset` | inline | done | `c949aefd`; 9/9 `procedure-execution.test.ts` (RED 3); 654 apply/propose tests |
 | T6 | S7 | Core bluepriNNt `executions` (`Procedure Execution` distributed, `Execution Event` append-only) + first-instance placement fix | inline | done | 5/5 `nn-mcp/test/procedure-execution.test.ts` (RED 5/5 without the placement fix); 650 apply-related tests; preflight, inventory, catalog, specs checks OK |
 | T7 | S6 | Video ledger migration | - | later | |

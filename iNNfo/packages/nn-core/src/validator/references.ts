@@ -167,6 +167,18 @@ export function validateReferences(model: ParsedKnowledge): ReferenceDiagnostic[
 }
 
 /**
+ * Strips the `[[...]]` wrapper from a value that is a `knowledge` path or an
+ * implicit wikilink-style reference.
+ *
+ * A field declared `type:: reference` never calls this helper: its value reaches
+ * `parseAddress` exactly as written, so the removed `[[Name]]` form is reported
+ * as removed instead of being silently normalised to a name.
+ */
+function unwrapWikiWrapper(value: string): string {
+  return value.startsWith('[[') && value.endsWith(']]') ? value.slice(2, -2).trim() : value
+}
+
+/**
  * Validate that element fields declared as `reference` in the template point
  * to existing element names (model-wide, case-insensitive). When the field
  * declares `target_concepts`, the resolved element's owning concept(s) must
@@ -230,14 +242,10 @@ export function validateElementFieldReferences(
           const rawValue = ref.trim()
           if (!rawValue) continue
 
-          // Clean reference syntax: [[Name]] -> Name. Skip qualified cross-model references.
-          let value = rawValue
-          if (value.startsWith('[[') && value.endsWith(']]')) {
-            value = value.slice(2, -2).trim()
-          }
-
           if (fieldDef?.type === 'knowledge') {
-            const cleanPath = value.trim()
+            // A `knowledge` field holds a path, and its documented wrapper form
+            // `[[<path>]]` is accepted here and only here.
+            const cleanPath = unwrapWikiWrapper(rawValue).trim()
             if (options?.resolveSubmodel) {
               const res = options.resolveSubmodel(cleanPath, options.referringPath)
               if (res) {
@@ -280,6 +288,7 @@ export function validateElementFieldReferences(
           // Implicit reference fields (`location`, `room`, ...) are not typed by the
           // template: they keep the by-name resolution of a wikilink target.
           if (!fieldDef || fieldDef.type !== 'reference') {
+            const value = unwrapWikiWrapper(rawValue)
             const implicitPath = `elements.${conceptName}.${el.name}.fields.${fieldName}`
             const resolvedByName = resolveReferenceTarget(value, indexes)
             if (!resolvedByName.found) {
@@ -356,7 +365,7 @@ export function validateElementFieldReferences(
             if (!allowedMatch) {
               diagnostics.push({
                 path: `elements.${conceptName}.${el.name}.fields.${fieldDef.name}`,
-                message: `Reference "${rawValue}" in field "${fieldDef.name}" resolves to element "${resolved.matchedName ?? value}" but that element belongs to concept(s) "${[...resolved.elements!.map((e) => e.type)].join(', ')}" which is not in target_concepts of the field`,
+                message: `Reference "${rawValue}" in field "${fieldDef.name}" resolves to element "${resolved.matchedName}" but that element belongs to concept(s) "${[...resolved.elements!.map((e) => e.type)].join(', ')}" which is not in target_concepts of the field`,
                 severity: 'error',
               })
             }

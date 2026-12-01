@@ -34,8 +34,18 @@ const crypto = require('crypto')
 const { parseFocusedYaml, parseFrontmatter } = require('./lib/yaml-lite')
 const { diffSkillDir } = require('./lib/skill-content-hash')
 const { discoverModels, scanWorkspaceLineage } = require('./lineage-audit')
+// ONE linking rule for the CLI and `check_domain`: the reader lives in the repository and
+// is bundled into the distributed skills, so the two never grow two opinions again.
+const { readLocks: readProvenanceLocks, provenanceForModel: linkProvenance } = /** @type {any} */ (
+  require('./lib/provenance-link-repo.generated.cjs')
+)
+const { loadChannels: loadBlueprintChannels } = /** @type {any} */ (
+  require('./lib/blueprint-channels.generated.cjs')
+)
 const { auditDomain } = require('./domain-audit')
 const { isProjectableName, classifyProjection, hashTree } = require('./lib/projection')
+// Generated CJS mirror: tsc cannot infer its exports, so the cast restates the contract.
+const { isOsShellFile, isBackupDir } = /** @type {any} */ (require('./lib/fs-noise.generated.cjs'))
 // The bundle is a generated CJS mirror whose exports tsc cannot infer; the cast restates its contract.
 const { SPEC_FILENAME, ensureNNFilename, isSidecarName, rawPathOfSidecar, sidecarPathOf } =
   /** @type {any} */ (require('./lib/naming-contract.generated.cjs'))
@@ -343,12 +353,13 @@ function walkSourceDir(dir, onFile) {
     return
   }
   for (const entry of entries) {
-    if (entry.name.startsWith('.') || entry.name.startsWith('~$') || entry.name === 'desktop.ini') {
+    if (entry.name.startsWith('.') || entry.name.startsWith('~$') || isOsShellFile(entry.name)) {
       continue
     }
     const fullPath = path.join(dir, entry.name)
     if (entry.isDirectory()) {
       if (entry.name.startsWith('.staging-')) continue
+      if (isBackupDir(entry.name)) continue
       if (SOURCE_SKIP_DIRS.has(entry.name)) continue
       walkSourceDir(fullPath, onFile)
     } else if (entry.isFile()) {
@@ -1336,7 +1347,40 @@ async function runCheck(options = {}) {
         })
       }
       if (catalog) {
-        const upgrade = scanWorkspaceLineage(workspaceDir, catalog)
+        // Installed provenance: the same rule `check_domain` applies, over the same two
+        // locks, so the CLI and the tool cannot report different statuses for one unit.
+        // A lock that cannot be read is named, never treated as empty.
+        const locks = readProvenanceLocks({ workspaceDir, blueprintsDir })
+        const unreadable = locks.filter((lock) => !lock.ok)
+        if (unreadable.length > 0) {
+          results.items.push({
+            type: 'blueprint-provenance',
+            name: 'provenance-lock',
+            status: 'warning',
+            detail:
+              'Installed provenance could not be read, so recorded units classify against the catalog: ' +
+              unreadable.map((lock) => `${lock.file}: ${lock.reason}`).join('; '),
+          })
+        }
+        let channels = []
+        try {
+          channels = (await loadBlueprintChannels()).channels
+        } catch (err) {
+          // A broken or unreachable channel list must not fail the whole preflight: the
+          // linking rule falls back to "an origin under no known channel is third-party".
+          results.items.push({
+            type: 'blueprint-provenance',
+            name: 'channels',
+            status: 'warning',
+            detail: `Channel list could not be read, so a unit is third-party unless it is in the catalog: ${err && err.message ? err.message : String(err)}`,
+          })
+        }
+        const upgrade = scanWorkspaceLineage(
+          workspaceDir,
+          catalog,
+          (model) =>
+            linkProvenance({ parentUrl: model.parentUrl || null, locks, channels }).provenance,
+        )
         results.summary.blueprintModelsScanned = upgrade.summary.modelsScanned
         results.summary.templateUpgradesAvailable = upgrade.summary.upgradeAvailable
         results.summary.blueprintModelsCurrent = upgrade.summary.current

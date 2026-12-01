@@ -13,6 +13,7 @@ import {
   writeConsole,
   decodeConsoleModelText,
   writeFileAtomic,
+  attachProcedureSlotBindings,
 } from './export-console.mjs'
 import { createHash } from 'node:crypto'
 import { withDecodedModel } from './lib/console-fixture-freshness.js'
@@ -1989,5 +1990,44 @@ describe('Decision D23: writeFileAtomic bounded retry on Windows rename locks', 
     assert.equal(attempts, 1)
     const files = await readdir(tmpDir)
     assert.equal(files.length, 0, 'temp files must be cleaned up on non-lock error')
+  })
+})
+
+describe('procedure slot bindings follow the definition that runs', () => {
+  // The chain resolves one definition per procedure id. A catalog entry another blueprint
+  // shadows shares that id but never runs, so it keeps its own declarations and must not
+  // carry the bindings the chain resolved for the winner.
+  it('binds the selected entry and leaves the shadowed one with its own declarations', async () => {
+    const { bindSlotEntries } = await import('@cognnitive/nn-core')
+    const entries = [
+      { id: 'triage', path: 'a/triage.md', status: 'selected', slots: [{ name: 'queue' }] },
+      {
+        id: 'triage',
+        path: 'b/triage.md',
+        status: 'shadowed',
+        shadowed_by: 'a',
+        slots: [{ name: 'queue' }],
+      },
+    ]
+    const helper = {
+      findScopeChain: () => ({ ok: true, chain: ['root'] }),
+      loadChain: () => ({ ok: true, loaded: {} }),
+      resolveProcedures: () => ({
+        procedures: [
+          {
+            def: { id: 'triage', slots: [{ name: 'queue' }] },
+            bindings: { queue: { value: 'ops' } },
+          },
+        ],
+      }),
+      bindSlotEntries,
+    }
+    const [selected, shadowed] = attachProcedureSlotBindings({ root: '.', entries, helper })
+    assert.equal(selected.slots[0].binding, 'ops', 'the selected entry carries its binding')
+    assert.equal(
+      shadowed.slots[0].binding,
+      undefined,
+      'a shadowed entry never shows the winner binding',
+    )
   })
 })

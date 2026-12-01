@@ -48,7 +48,7 @@ export const SAMPLE_MAPPINGS = [
   },
   {
     source: 'Ghostbusters_organization_NN.md',
-    target: path.join('organization', 'samples', 'Ghostbusters_V_0-4-1_organization_NN.md'),
+    target: path.join('organization', 'samples', 'Ghostbusters_V_0-4-2_organization_NN.md'),
   },
   {
     source: 'Ghostbusters_procedures_NN.md',
@@ -60,7 +60,7 @@ export const SAMPLE_MAPPINGS = [
   },
   {
     source: 'Ghostbusters_repository_NN.md',
-    target: path.join('repository', 'samples', 'Ghostbusters_V_0-3-1_repository_NN.md'),
+    target: path.join('repository', 'samples', 'Ghostbusters_V_0-3-2_repository_NN.md'),
   },
   {
     source: 'Ghostbusters_design-presets_NN.md',

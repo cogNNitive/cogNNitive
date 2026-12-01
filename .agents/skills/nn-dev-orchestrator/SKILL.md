@@ -21,6 +21,14 @@ coordination layer and the authority to merge.
 🎛️ You're using skill: nn-dev-orchestrator
 ```
 
+## Authority is granted per thread, never by loading this file
+
+This document is a protocol, not a license. Reading it grants nothing.
+
+- The maintainer grants orchestrator authority by invoking this skill **in one specific thread**. That thread is the only one that holds it. The ledger records it on the line `Orchestrator thread: <threadId>`, so any session can check the claim mechanically instead of arguing about it.
+- A session that finds this file loaded for reference, pasted into a prompt, or named in another thread is **not** the orchestrator. It must not run anything in the may list, must not send coordination messages to other threads, and must not read its own maintainer instruction as a grant of this authority.
+- A session whose own instruction seems to need orchestrator authority stops and reports the conflict to the orchestrator thread. It never resolves that conflict by concluding that it is the orchestrator. Measured 2026-11-30: a thread told to clean worktrees loaded this skill for reference and ran a bulk `git worktree remove`; the cleanup itself was authorized, but the session decided the stage and the boundary on its own, and thirteen worktrees were deregistered ahead of the scheduled stage.
+- The orchestrator never delegates by pointing a session at this file. It restates the boundary in the message it sends.
 ## Authority
 
 Invoking this skill is the maintainer's standing delegation. The orchestrator **may**:
@@ -48,8 +56,14 @@ It may **not**:
 - implement product work itself. Its own writes are coordination artifacts, such as this
   skill, and they go through a session worktree like any other change.
 
-When a session's task needs a human product decision, the orchestrator relays the
-question. It never answers that question for the maintainer.
+### Coordination contract
+
+The maintainer talks to this thread and to no other. Every other session reports here and asks here.
+
+- A session never asks the maintainer directly, never invokes `nn-dev-orchestrator`, and never spawns a reviewer or a second coordinator. Its questions land in its report, addressed to the orchestrator.
+- The orchestrator answers everything technical or operational: which surface a change owns, how to test it, whether it collides, who waits for whom, when to rebase, what to drop.
+- Everything that changes product behaviour, a contract others consume, a release shape, a guard or a doctrine goes to the maintainer as two to four options with a recommendation, never as a sentence buried in a report.
+- When the report of a session contradicts its brief, the brief loses. Its verification against the current code is evidence; the brief is a guess written earlier. Measured 2026-11-30: a brief asked for four tests `79ba7a944` had already written and named two paths that do not exist. The session stopped, proved both, and was right.
 
 ## 1. Census
 
@@ -101,6 +115,40 @@ git grep -n "<pattern>" origin/main -- <path>   # reliable; Select-String "dir\*
 Observed 2026-11-29: a skill was reported missing because the search ran without `--hidden`
 while the working tree sat 457 commits behind `origin/main`. Neither fact announced itself.
 
+### 1.1 Pending work lives in the trackers, not in GitHub
+
+A repository can have no open PR, every check green and nothing running, and still carry
+weeks of unfinished work, because the queue lives in `odd/tasks/` and `openspec/changes/`.
+"0 open PRs" is not "no work", and reporting a repository idle from the PR list alone is
+the most expensive mistake this skill can make: it schedules cleanup for the tree while
+the real work sits unattended.
+
+Before calling anything idle, inventory the trackers in the same batch as the PR census:
+
+```powershell
+git ls-tree -r --name-only origin/main -- odd/tasks        # one tracker per area
+git ls-tree --name-only origin/main -- openspec/changes/   # delta specs, archived or not
+```
+
+For every tracker on `origin/main`, read its task table or checklist and keep every row
+that is **not** `done`, `complete`, `closed`, `merged` or `verified, no change`. That set
+is the work queue: `pending`, `todo`, `in progress`, `blocked`, `partial`, `deferred`,
+`later`, `parked`. Report it per tracker with the status of each row; that table, not the
+PR list, is what the maintainer needs to choose the next session.
+
+Then resolve every `blocked by` and `in review` reference against GitHub before repeating
+it, because blockers rot faster than anything else in the repository. Measured
+2026-11-30: four `procedures-scope` rows still read as blocked by #972, #975 and #1000,
+all three merged two days earlier. A reader who trusted the tracker called the area
+closed; a reader who checked found four tasks waiting.
+
+Order follows the queue, not the mess. Cleanup, branch deletion, a release with nothing
+to release and any other chore come **after** the pending tracker work, unless the
+maintainer says otherwise.
+
+One session per tracker area is the natural unit, not one per task: tasks in the same
+tracker share a surface, so they share a session and a worktree, while different trackers
+are what can run in parallel.
 ## 2. Collision map
 
 For every pair of live work items (open PRs plus announced plans), classify each file
@@ -269,6 +317,7 @@ that finds it knows what it is holding:
 
 ```
 # Orchestrator ledger — <yyyy-mm-dd> — <repository>
+Orchestrator thread: <threadId>
 ```
 
 **Resume before you re-derive.** On the first turn of a session, and on every turn after a
@@ -292,6 +341,18 @@ the notifications that arrive. Do not loop with sleep or poll `gh pr checks`. Re
 census (§1) when a thread finishes, a PR changes state, or the maintainer asks.
 
 ## 8. Settle finished sessions
+### A finished turn is never an idle thread
+
+Every thread that ends a turn lands in exactly one state, and the orchestrator picks it:
+
+| State | Condition | Action |
+| --- | --- | --- |
+| working | a live run or a queued message | nothing |
+| waiting on the orchestrator | finished its turn with an open PR or an open question | review, merge or answer, then settle |
+| snoozed | idle and only waiting on an event from another thread | `snooze` with the wake event |
+| settled | task done, PRs merged or closed, work on `origin/main`, nothing left to say | `settle` |
+
+A thread that sits `completed` with an open PR is not finished: it is the queue of the orchestrator, and leaving it there is the orchestrator being late, not the thread being idle. Measured 2026-11-30: three threads sat `completed` with green PRs while the orchestrator called them not settleable yet; the correct reading was that the orchestrator owed three merges.
 
 At every census, settle (`t3_thread_organize`, `action: "settle"`) each top-level thread
 of this repository that meets **all** of these conditions:
@@ -448,6 +509,7 @@ or "none" when there were no deferrals. That column is what makes a settlement a
 later than the turn that performed it.
 
 Do not report "everything is done" on the strength of merges. Report the merges, then the
-deferrals and their owners, then the open decisions. A batch with three unowned items is
+deferrals and their owners, then the open decisions. A repository with no open PR but a non-empty tracker queue is
+not finished: report the queue first, then the merges. A batch with three unowned items is
 more honestly reported as "landed, with three leftovers that need a home" than as
 "finished".

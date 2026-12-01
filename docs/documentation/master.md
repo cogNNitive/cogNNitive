@@ -2305,6 +2305,7 @@ this page is the human-readable rendering of it.
 | Ecosystem / Role | **collection** | *(none)* | The domaiNN-wide set of instances of one concept, ordered by id and identical whatever the storage form: instance models and compact elements are members alike. Same word and one meaning as the `members` collection of the `changes` bluepriNNt: the set of units of one kind, grouped by the concept or document that defines them. A kNNowledge-level concept, not a new level. |
 | Ecosystem / Role | **placement rule** | *(none)* | The `placement::` path pattern a distributed concept declares: where each of its instance models lives relative to the domaiNN root, with exactly one `{slug}` and an optional leading `{container}`. It says where an instance lives, never what it inherits. A kNNowledge-level declaration, not a new level. |
 | Ecosystem / Role | **write policy** | *(none)* | The `write_policy` a concept declares: which kinds of write its instances accept. `mutable` accepts adding, updating and removing; `append-only` accepts adding instances and filling values that are still empty, never overwriting or removing; `read-only` accepts none. Declared on the Concept Definition or as a bluepriNNt default, and only tightened by the domaiNN scope chain. A kNNowledge-level rule, not a new level. |
+| Ecosystem / Role | **icon catalog** | *(none)* | The closed set of names a Concept Definition's `icon::` may take: the generated console catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js`, written from the pinned `lucide-static` package by `scripts/generate-nn-icons.mjs` together with the name list the engine validates against. A member is lowercase kebab-case; a name it does not carry is `INVALID_ICON`. Declared on the Field Definition with `options_source::`, because inlining 2,490 names into the meta-spec would version the specification on every upstream icon release. |
 | Ecosystem / Role | **synchronization** | *(none)* | A concept of the sources catalog that declares an origin (a file, a folder or a URL) landed into a domaiNN on demand by `nn-sources --sync [alias]`. Models land as mirrors, other files as sources. A kNNowledge-level concept, not a new level. |
 | Ecosystem / Role | **mirror** | *(none)* | A read-only copy of an origin's kNNowledge document under `sources/sync/<alias>/`, replaced in place on each synchronization. A consumer addresses its elements with a `reference` path such as `sources/sync/org/organization_NN.md@manager`. Never a model of the consumer domaiNN. |
 | Ecosystem / Role | **hierarchical id** | `model id` | The identity of a kNNowledge document, derived only from its own path and the declarations of its bluepriNNt: the stem without `_NN` for a compact model, or a container chain plus slug (`<container-id>/<slug>`) for an instance model. A stem, a title and a path are never ids. A kNNowledge-level concept, not a new level. |
@@ -2391,6 +2392,11 @@ this page is the human-readable rendering of it.
 
 - **Sense**: The `write_policy` a concept declares: which kinds of write its instances accept. `mutable` accepts adding, updating and removing; `append-only` accepts adding instances and filling values that are still empty, never overwriting or removing; `read-only` accepts none. Declared on the Concept Definition or as a bluepriNNt default, and only tightened by the domaiNN scope chain. A kNNowledge-level rule, not a new level.
 - **Excluded Senses** (not renamed): `file-permissions`, `access-control`
+
+### **icon catalog**
+
+- **Sense**: The closed set of names a Concept Definition's `icon::` may take: the generated console catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js`, written from the pinned `lucide-static` package by `scripts/generate-nn-icons.mjs` together with the name list the engine validates against. A member is lowercase kebab-case; a name it does not carry is `INVALID_ICON`. Declared on the Field Definition with `options_source::`, because inlining 2,490 names into the meta-spec would version the specification on every upstream icon release.
+- **Excluded Senses** (not renamed): `emoji-icon`, `font-awesome`, `custom-svg-icon`
 
 ### **synchronization**
 
@@ -3885,8 +3891,10 @@ The probe returns:
 
 - **Preflight status** — Node.js version, `nn-mcp` availability, and domaiNN integrity. Exit
   code `1` signals non-blocking, actionable warnings that are shown without halting the session.
-- **Domain state counts** — pending raw files in `sources/import/`, active kNNowledge documents,
-  and available executable procedures (domain and blueprint scopes).
+- **Domain state counts** - pending raw files in `sources/import/`, compact kNNowledge documents in the
+  canonical `kNNowledge/` folder, and available executable procedures (domain and blueprint scopes).
+  A distributed-concept instance model is counted as a model, not here: it is one document per
+  instance in its own `placement::` folder (`series/{slug}/` and the like), never under `kNNowledge/`.
 
 Because the probe is deterministic, the menu can recommend the right stage instead of asking the
 user to guess.
@@ -4255,6 +4263,11 @@ or exit-code branching. `nn` is the sole gate owner for a session; other skills 
 - **domaiNN layout** — the expected directories exist (`sources/`, `conversations/`,
   `artifacts/`, `kNNowledge/`, `procedures/`, and the index). There are no fallbacks to retired
   folders: a domain still on the retired layout is replaced, not classified.
+
+  The **domain state probe** (`scripts/domain-probe.js`, the gate `nn` runs) counts compact
+  documents in `kNNowledge/` only. A distributed-concept instance model is not missing because it
+  is not there: one document per instance lives in the concept's own `placement::` folder outside
+  `kNNowledge/`, so `knowledge.count` reports the compact documents and says nothing about them.
 
 ### Source integrity audit
 

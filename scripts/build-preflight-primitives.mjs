@@ -6,10 +6,16 @@
  * Bundles the platform-neutral primitives from `@cognnitive/nn-core` into
  * committed, zero-dependency CommonJS artifacts that distributed skills can `require()`.
  *
- * Targets:
+ * Targets (kept in step with BUNDLE_TARGETS below, and with the `outputs` this generator
+ * declares in scripts/lib/artifact-lanes.js; a path missing from either list is a path no
+ * gate classifies):
  *   1. skills/nn-preflight/scripts/lib/version-status.generated.cjs (versionStatus.ts)
  *   2. skills/nn-preflight/scripts/lib/naming-contract.generated.cjs (naming/index.ts)
  *   3. skills/nn-update/scripts/lib/nn-core.generated.cjs (parser, scaffold, freeze_slugs)
+ *   4. skills/nn-preflight/scripts/lib/provenance-link.generated.cjs (provenanceLink.ts)
+ *   5. skills/nn-preflight/scripts/lib/provenance-link-repo.generated.cjs (provenance-link.js)
+ *   6. skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs (blueprint-channels.js)
+ *   7. skills/nn-preflight/scripts/lib/fs-noise.generated.cjs (fs-noise.ts)
  *
  * Usage:
  *   node scripts/build-preflight-primitives.mjs [--check]
@@ -21,6 +27,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { artifactStaleLine } from './lib/artifact-staleness.js'
 
 const require = createRequire(import.meta.url)
 
@@ -57,6 +64,82 @@ const BUNDLE_TARGETS = [
       ' */\n// @ts-nocheck',
   },
   {
+    // The provenance LINKING rule (origin → the one record that describes it). The lock
+    // itself is read by `scripts/lib/provenance-link.js`, so both the CLI and the skills
+    // bundle share one reading path and one linking rule.
+    name: 'provenance-link',
+    entry: path.join(
+      REPO_ROOT,
+      'iNNfo',
+      'packages',
+      'nn-core',
+      'src',
+      'workspace',
+      'integrity',
+      'provenanceLink.ts',
+    ),
+    out: path.join(
+      REPO_ROOT,
+      'skills',
+      'nn-preflight',
+      'scripts',
+      'lib',
+      'provenance-link.generated.cjs',
+    ),
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: iNNfo/packages/nn-core/src/workspace/integrity/provenanceLink.ts\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
+    // The provider that reads the provenance lock. It is bundled from the repository
+    // source so the distributed skills run the SAME reader as the preflight CLI and the
+    // depth-0 reader (`node_modules` never ships inside a skill).
+    name: 'provenance-link-repo',
+    entry: path.join(REPO_ROOT, 'scripts', 'lib', 'provenance-link.js'),
+    out: path.join(
+      REPO_ROOT,
+      'skills',
+      'nn-preflight',
+      'scripts',
+      'lib',
+      'provenance-link-repo.generated.cjs',
+    ),
+    platform: 'node',
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: scripts/lib/provenance-link.js (which uses the bundled provenanceLink.ts rule)\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
+    // The channel list, same reason: `install` and `check` must resolve a name through one
+    // implementation, including the third-party consent rule.
+    name: 'blueprint-channels',
+    entry: path.join(REPO_ROOT, 'scripts', 'lib', 'blueprint-channels.js'),
+    out: path.join(
+      REPO_ROOT,
+      'skills',
+      'nn-preflight',
+      'scripts',
+      'lib',
+      'blueprint-channels.generated.cjs',
+    ),
+    platform: 'node',
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: scripts/lib/blueprint-channels.js\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
     name: 'naming-contract',
     entry: path.join(REPO_ROOT, 'iNNfo', 'packages', 'nn-core', 'src', 'naming', 'index.ts'),
     out: path.join(
@@ -71,6 +154,20 @@ const BUNDLE_TARGETS = [
       '/**\n' +
       ' * GENERATED FILE — DO NOT EDIT.\n' +
       ' * Source: iNNfo/packages/nn-core/src/naming/index.ts\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
+    // OS shell files and backup folders. `nn-mcp` (init_domain) and both skills read
+    // this one list, so a name added here reaches every discovery path at once.
+    name: 'fs-noise',
+    entry: path.join(REPO_ROOT, 'iNNfo', 'packages', 'nn-core', 'src', 'fs-noise.ts'),
+    out: path.join(REPO_ROOT, 'skills', 'nn-preflight', 'scripts', 'lib', 'fs-noise.generated.cjs'),
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: iNNfo/packages/nn-core/src/fs-noise.ts\n' +
       ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
       ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
       ' */\n// @ts-nocheck',
@@ -172,6 +269,7 @@ async function main() {
         console.error(
           `build-preflight-primitives: DRIFT — ${rel} is stale. Re-run without --check.`,
         )
+        console.error(artifactStaleLine(rel))
         driftCount++
       } else {
         console.log(`build-preflight-primitives: OK — ${rel} is up to date.`)

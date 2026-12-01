@@ -26,6 +26,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { artifactStaleLine } from './lib/artifact-staleness.js'
 
 const require = createRequire(import.meta.url)
 
@@ -199,6 +200,7 @@ async function main() {
         console.log(`build-core-mirrors: OK — ${rel} is up to date.`)
       } else {
         console.error(`build-core-mirrors: DRIFT — ${rel} is stale. Re-run without --check.`)
+        console.error(artifactStaleLine(rel))
         if (committed) {
           const rLines = rendered.split('\n')
           const cLines = committed.split('\n')

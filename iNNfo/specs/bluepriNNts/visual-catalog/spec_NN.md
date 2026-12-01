@@ -6,7 +6,7 @@ parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
 title: "Visual Catalog App"
-blueprint_version: "V_0-3-4"
+blueprint_version: "V_0-3-5"
 procedures:
   - id: "ingest-visual-catalog"
     name: "Ingest Visual Catalog Procedure"
@@ -221,7 +221,7 @@ title: "<Catalog Name>"
 
 # NN Entry: <stable identity>
 name:: <stable identity>
-category:: [[<Category>]]
+category:: @<category-slug>
 status:: candidate
 tags:: [tag1, tag2]
 source:: sources/import/<file>.<ext>_sidecar_NN.md@<slug>

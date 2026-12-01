@@ -5,12 +5,14 @@ const assert = require('node:assert/strict')
 const { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
+const { createHash } = require('node:crypto')
 
 const {
   checkSampleCoverage,
   createZip,
   describeCoverageProblem,
   hashPackage,
+  renderPublishedTree,
   renderReadme,
   sha256,
   writePackageArtifacts,
@@ -99,18 +101,117 @@ describe('renderReadme', () => {
     assert.equal(readme.includes('acme-consulting'), false)
     assert.equal(readme.includes('f'.repeat(40)), false)
   })
+
+  /**
+   * The README is a machine instruction an agent follows on a machine with no checkout: the
+   * command has to be the one that actually exists. `install --blueprint-file` is a subcommand
+   * of the skills manager (`scripts/skills-manager.js`), never of `nn-mcp`, which is an MCP
+   * server and has no `install` subcommand.
+   */
+  test('names the skills manager, not nn-mcp, for installing the archive it ships beside', () => {
+    const readme = renderReadme(
+      manifest({ public: { tagline: 'Model bands', install: 'Put the zip next to a domaiNN.' } }),
+    )
+    const command =
+      'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint-file music-bands_V_0-1-0.zip'
+    assert.match(readme, /## Install/)
+    assert.ok(readme.includes(command), `expected the README to carry:\n${command}\n---\n${readme}`)
+    assert.equal(readme.includes('nn-mcp install'), false)
+  })
+})
+
+describe('renderPublishedTree', () => {
+  /**
+   * The published tree is predictable: `<base>/versions.json` plus the archives beside it. There
+   * is no per-publisher instruction document — a compliant package already declares everything
+   * an agent needs, and `versions.json` is the one machine file that says what is here.
+   *
+   * `digest` replaces the 40-hex `commit`: a publisher on a static host pins by content, so a
+   * package is curable only when it declares the sha256 of the bytes it ships.
+   */
+
+  test('emits one entry per version with the file name and a real sha256 digest', () => {
+    const tree = renderPublishedTree({
+      name: 'northwind',
+      versions: [
+        { version: 'V_0-3-0', digest: 'a'.repeat(64) },
+        { version: 'V_0-2-0', digest: 'b'.repeat(64) },
+      ],
+    })
+    assert.deepEqual(JSON.parse(tree.files['versions.json']), {
+      versions: [
+        { version: 'V_0-2-0', file: 'northwind_V_0-2-0.zip', digest: `sha256:${'b'.repeat(64)}` },
+        { version: 'V_0-3-0', file: 'northwind_V_0-3-0.zip', digest: `sha256:${'a'.repeat(64)}` },
+      ],
+    })
+  })
+
+  test('names the archive the packager actually writes', () => {
+    const tree = renderPublishedTree({
+      name: 'northwind',
+      versions: [{ version: 'V_0-3-0', digest: 'a'.repeat(64) }],
+    })
+    // The same shape zipPackage builds: <name>_<version>.zip
+    assert.equal(JSON.parse(tree.files['versions.json']).versions[0].file, 'northwind_V_0-3-0.zip')
+  })
+
+  test('lists oldest first, because the installer takes the last entry', () => {
+    // The install path (`install --blueprint-url`) resolves `<base>/versions.json` and takes the
+    // LAST entry, so the newest version has to be last. Ordering is a contract, not a style.
+    const tree = renderPublishedTree({
+      name: 'demo',
+      versions: [
+        { version: 'V_0-10-0', digest: 'c'.repeat(64) },
+        { version: 'V_0-2-0', digest: 'b'.repeat(64) },
+        { version: 'V_0-9-0', digest: 'd'.repeat(64) },
+      ],
+    })
+    assert.deepEqual(
+      JSON.parse(tree.files['versions.json']).versions.map((v) => v.version),
+      ['V_0-2-0', 'V_0-9-0', 'V_0-10-0'],
+    )
+  })
+
+  test('a version with no digest cannot enter the tree', () => {
+    assert.throws(
+      () =>
+        renderPublishedTree({
+          name: 'demo',
+          versions: [{ version: 'V_0-1-0', digest: null }],
+        }),
+      /digest/,
+    )
+  })
+
+  test('a digest that is not a sha256 is refused rather than published', () => {
+    assert.throws(
+      () =>
+        renderPublishedTree({ name: 'demo', versions: [{ version: 'V_0-1-0', digest: 'abc' }] }),
+      /sha256/,
+    )
+  })
+
+  test('emits no per-publisher instruction document', () => {
+    const tree = renderPublishedTree({ name: 'demo', versions: [] })
+    assert.deepEqual(Object.keys(tree.files), ['versions.json'])
+  })
 })
 
 describe('writePackageArtifacts', () => {
-  test('writes contents and README, excluding the manifest and the README itself', async () => {
+  test('lists the README in contents with the sha256 of the bytes it wrote', async () => {
     writeTree(scratch, { 'spec_NN.md': 'level: 2\n' })
     writeFileSync(join(scratch, 'blueprint.json'), `${JSON.stringify(manifest(), null, 2)}\n`)
-    const { manifest: next } = await writePackageArtifacts(scratch)
+    const { manifest: next, readme } = await writePackageArtifacts(scratch)
     assert.deepEqual(
       next.contents.map((c) => c.path),
-      ['spec_NN.md'],
+      ['README.md', 'spec_NN.md'],
     )
-    const readme = readFileSync(join(scratch, 'README.md'), 'utf-8')
+    const listed = next.contents.find((c) => c.path === 'README.md')
+    const onDisk = readFileSync(join(scratch, 'README.md'), 'utf-8')
+    assert.equal(onDisk, readme)
+    // An installer copies a README only when contents[] vouches for it, so the hash must be
+    // the one of the rendered bytes, not of a previous render.
+    assert.equal(listed.sha256, createHash('sha256').update(onDisk, 'utf-8').digest('hex'))
     assert.match(readme, /Model bands/)
   })
 
@@ -294,6 +395,69 @@ describe('checkSampleCoverage', () => {
  * The wiring, not the rule. `validateSampleCoverage` is nn-core's and has its own spec; what can
  * regress here is the packager no longer asking it, or asking a copy of it instead.
  */
+/**
+ * Two spellings the packager has to read to be usable at all: a kebab-case field name, which is
+ * how newer blueprints declare their fields, and a bracketed list, which is the only way a
+ * `multiple:: true` select can carry more than one option.
+ */
+describe('sample field spelling and list values', () => {
+  const spec = [
+    '---',
+    'level: 2',
+    '---',
+    '',
+    '# NN Concept Definition',
+    '',
+    '## NN Concept Definition: Music Group',
+    'type:: list',
+    '',
+    '# NN Field Definition',
+    '',
+    '## NN Field Definition: formed-year',
+    'concept:: Music Group',
+    'type:: select',
+    'options:: [1998, 2004]',
+    '',
+    '## NN Field Definition: genres',
+    'concept:: Music Group',
+    'type:: select',
+    'multiple:: true',
+    'options:: [rock, blues]',
+    '',
+  ].join('\n')
+
+  const sample = (body) => [{ path: 'samples/demo_NN.md', text: body }]
+
+  test('reads a kebab-case field name instead of dropping the line', () => {
+    const text = [
+      '## NN Music Group: The Checkpoints',
+      'formed-year:: 1998',
+      'genres:: [rock, blues]',
+      '',
+    ].join('\n')
+    assert.deepEqual(checkSampleCoverage(spec, sample(text)), {
+      ok: false,
+      problems: [
+        { kind: 'missing-option', concept: 'Music Group', field: 'formed-year', option: '2004' },
+      ],
+    })
+  })
+
+  test('accepts a multiple select once its listed options are covered', () => {
+    const text = [
+      '## NN Music Group: The Checkpoints',
+      'formed-year:: 1998',
+      'genres:: [rock, blues]',
+      '',
+      '## NN Music Group: The Others',
+      'formed-year:: 2004',
+      'genres:: [blues]',
+      '',
+    ].join('\n')
+    assert.deepEqual(checkSampleCoverage(spec, sample(text)), { ok: true })
+  })
+})
+
 describe('sample coverage wiring', () => {
   const spec = [
     '## NN Concept Definition: Album',

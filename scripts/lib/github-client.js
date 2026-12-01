@@ -13,12 +13,35 @@ const USER_AGENT = 'actioNN-Skills-Updater'
 const RATE_LIMIT_HINT = 'set GITHUB_TOKEN to raise the rate limit'
 
 /**
- * Returns authorization headers if GitHub token is present in the environment.
+ * The only hosts the GitHub token is ever sent to. Blueprint installs fetch untrusted
+ * addresses (`--blueprint-url`, third-party channels) through this client, so the token is a
+ * credential for these three hosts over https and for nothing else.
+ */
+const TOKEN_HOSTS = new Set(['api.github.com', 'raw.githubusercontent.com', 'codeload.github.com'])
+
+/**
+ * Returns the authorization header for one request URL: the GitHub token when the URL is an
+ * https address on one of `TOKEN_HOSTS` and a token is set, otherwise nothing. Callers pass the
+ * URL of every hop, so a redirect to another origin drops the header.
+ * @param {string} [url]
  * @returns {Record<string, string>}
  */
-function authHeaders() {
+function authHeaders(url) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || process.env.WEB_RELEASE_TOKEN
-  return token ? { Authorization: `Bearer ${token}` } : {}
+  if (!token || typeof url !== 'string') return {}
+  let parsed
+  try {
+    parsed = new URL(url)
+  } catch (_) {
+    return {}
+  }
+  if (parsed.protocol !== 'https:' || !TOKEN_HOSTS.has(parsed.hostname)) return {}
+  return { Authorization: `Bearer ${token}` }
+}
+
+/** Request headers for one hop. */
+function headersFor(url) {
+  return { 'User-Agent': USER_AGENT, ...authHeaders(url) }
 }
 
 /**
@@ -38,7 +61,7 @@ function rateLimited(status) {
  */
 async function apiRequest(url) {
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...authHeaders() } })
+    const res = await fetch(url, { headers: headersFor(url) })
     const body = await res.text()
     let data = null
     try {
@@ -63,10 +86,7 @@ async function fetchString(url, redirectsLeft = 5) {
   let left = redirectsLeft
 
   for (;;) {
-    const res = await fetch(currentUrl, {
-      redirect: 'manual',
-      headers: { 'User-Agent': USER_AGENT, ...authHeaders() },
-    })
+    const res = await fetch(currentUrl, { redirect: 'manual', headers: headersFor(currentUrl) })
 
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       if (left <= 0) throw new Error(`Too many redirects fetching ${currentUrl}`)
@@ -93,27 +113,28 @@ function fetchJson(url) {
 
 /**
  * Downloads a remote URL to a local destination file.
- * Handles HTTP redirects up to redirectsLeft times.
+ * Handles HTTP redirects up to `redirects` times, re-deciding the auth header on every hop.
+ * The body is streamed to disk, never buffered whole; with `maxBytes` a body larger than that
+ * is refused (from `content-length` when the server sends one, while streaming otherwise).
  * Cleans up partial file on failure.
  * @param {string} url
  * @param {string} destPath
- * @param {number} [redirectsLeft=5]
+ * @param {number | { redirects?: number, maxBytes?: number }} [options] a number is the redirect budget
  * @returns {Promise<void>}
  */
-async function downloadFile(url, destPath, redirectsLeft = 5) {
+async function downloadFile(url, destPath, options = {}) {
+  const opts = typeof options === 'number' ? { redirects: options } : options || {}
+  const maxBytes = typeof opts.maxBytes === 'number' ? opts.maxBytes : null
   const dir = path.dirname(destPath)
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true })
   }
 
   let currentUrl = url
-  let left = redirectsLeft
+  let left = typeof opts.redirects === 'number' ? opts.redirects : 5
 
   for (;;) {
-    const res = await fetch(currentUrl, {
-      redirect: 'manual',
-      headers: { 'User-Agent': USER_AGENT, ...authHeaders() },
-    })
+    const res = await fetch(currentUrl, { redirect: 'manual', headers: headersFor(currentUrl) })
 
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       if (left <= 0) throw new Error(`Too many redirects downloading ${currentUrl}`)
@@ -125,9 +146,27 @@ async function downloadFile(url, destPath, redirectsLeft = 5) {
       throw new Error(`Failed to download ${currentUrl}, status: ${res.status}`)
     }
 
+    const tooLarge = () =>
+      new Error(`${currentUrl} exceeds the ${maxBytes}-byte limit for this download`)
     try {
-      const buffer = Buffer.from(await res.arrayBuffer())
-      fs.writeFileSync(destPath, buffer)
+      const declared = Number(res.headers.get('content-length'))
+      if (maxBytes !== null && Number.isFinite(declared) && declared > maxBytes) {
+        if (res.body) await res.body.cancel().catch(() => {})
+        throw tooLarge()
+      }
+      const out = fs.openSync(destPath, 'w')
+      try {
+        let total = 0
+        if (res.body) {
+          for await (const chunk of res.body) {
+            total += chunk.length
+            if (maxBytes !== null && total > maxBytes) throw tooLarge()
+            fs.writeSync(out, chunk)
+          }
+        }
+      } finally {
+        fs.closeSync(out)
+      }
     } catch (err) {
       if (fs.existsSync(destPath)) {
         try {

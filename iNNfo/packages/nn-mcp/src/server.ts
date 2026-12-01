@@ -18,8 +18,9 @@
  * changes require a new major (see packages/nn-core/src/envelope.ts).
  */
 
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL, fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
+import { openSync, readSync, closeSync } from 'node:fs'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js'
@@ -579,6 +580,11 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description:
               'Skip all network: no catalog fetch, no hydration, no freshness. Default false.',
           },
+          fetch_published: {
+            type: 'boolean',
+            description:
+              "Opt in to reading each recorded unit's own `<origin>/versions.json`, so a classification can report a newer published version from the unit's origin rather than the catalog. Off by default: a routine pass makes no such call and never contacts a third-party domain. A failed read degrades to a note in degraded[] and keeps the catalog answer. Ignored when offline is true.",
+          },
           strict: {
             type: 'boolean',
             description:
@@ -1040,15 +1046,56 @@ const handlersByName = new Map<string, ToolHandler>(
   TOOL_REGISTRY.map((entry) => [entry.definition.name, entry.handler]),
 )
 
+/**
+ * `resolveRootDir` falls back to `cwd` when it finds no domaiNN, so a server booted
+ * in a directory that is not a domaiNN (the report saw `~/.agents/mcp`, and
+ * `~/.agents` is a legitimate read source for bluepriNNts) would write into its own
+ * working directory. Reads already refuse that root with `NO_DOMAIN_ROOT`; a write
+ * refuses it here, before the handler runs, so nothing is created anywhere.
+ *
+ * `init_domain` is the one mutating tool that must run without a root: it creates one.
+ */
+/** A mutating call whose resolved root is not a domaiNN; carried to `dispatchTool`. */
+class NoDomainRootError extends Error {
+  readonly payload: Record<string, unknown>
+
+  constructor(root: string, tool: string) {
+    const domain =
+      `${root} holds no domaiNN_NN.md, so it is not a domaiNN and a mutating tool ` +
+      `never writes there. Point the server at a domaiNN (or pass domain) before "${tool}" writes.`
+    super(`NO_DOMAIN_ROOT: ${domain}`)
+    this.name = 'NoDomainRootError'
+    this.payload = { ok: false, code: 'NO_DOMAIN_ROOT', root, tool, detail: domain }
+  }
+}
+
+/** Throws when a mutating tool resolved a root that is not a domaiNN. */
+export function assertDomainRootForWrite(tool: string, root: string): void {
+  if (!isDomainRoot(root)) throw new NoDomainRootError(root, tool)
+}
+
+/**
+ * Distinguishes "no notice injected" from an injected `null`, which means
+ * "this call carries nothing to say".
+ */
+const NO_NOTICE_INJECTED = Symbol('no-notice-injected')
+
 export async function dispatchTool(
   name: string,
   args: Record<string, unknown>,
+  staleNotice: string | null | typeof NO_NOTICE_INJECTED = NO_NOTICE_INJECTED,
 ): Promise<CallToolResult> {
   try {
     const handler = handlersByName.get(name)
     if (!handler) return errorResult(`Unknown tool: ${name}`)
-    return await handler(args)
+    const result = await handler(args)
+    // Taken only once a call has produced a result: a hint nobody shows is a hint lost.
+    const notice = staleNotice === NO_NOTICE_INJECTED ? takeStaleBuildNotice() : staleNotice
+    return withStaleNotice(result, notice)
   } catch (err) {
+    if (err instanceof NoDomainRootError) {
+      return errorResult(JSON.stringify(err.payload, null, 2))
+    }
     if (err instanceof ModelIdError) {
       return {
         content: [
@@ -1220,6 +1267,7 @@ async function handleApplyChange(args: Record<string, unknown>): Promise<CallToo
   }
 
   const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('apply_change', root)
 
   const open = args.open === undefined ? false : Boolean(args.open)
   const run = () =>
@@ -1245,6 +1293,7 @@ async function handleProposeChangeset(args: Record<string, unknown>): Promise<Ca
     )
   }
   const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('propose_changeset', root)
   const open = args.open === undefined ? false : Boolean(args.open)
   const result = await proposeChangeset(root, {
     operations: args.operations,
@@ -1260,6 +1309,8 @@ async function handleInitDomain(args: Record<string, unknown>): Promise<CallTool
   const dir = typeof args.dir === 'string' ? args.dir : ''
   const name = typeof args.name === 'string' ? args.name : ''
   if (!dir || !name) return errorResult('Missing required arguments: dir, name')
+  // `init_domain` CREATES a domaiNN, so there is no domaiNN root to require: it is the
+  // one mutating tool that must work in a directory no domaiNN resolves from.
   const workspaceId = typeof args.workspace_id === 'string' ? args.workspace_id : undefined
   const result = await initDomain(dir, name, workspaceId)
   const text = JSON.stringify(envelope('innfo-init-domain', result), null, 2)
@@ -1268,6 +1319,7 @@ async function handleInitDomain(args: Record<string, unknown>): Promise<CallTool
 
 async function handleRegenerateConsole(args: Record<string, unknown>): Promise<CallToolResult> {
   const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('regenerate_console', root)
   const model = typeof args.model === 'string' && args.model !== '' ? args.model : undefined
   const open = args.open === undefined ? false : Boolean(args.open)
   const outcome = await regenerateConsole(root, { scope: model ? { model } : 'domain', open })
@@ -1299,6 +1351,7 @@ async function handleInitKnowledge(args: Record<string, unknown>): Promise<CallT
   if (!id || !blueprintUrl || !blueprintName) {
     return errorResult('Missing required arguments: id, blueprint_url, blueprint_name')
   }
+  assertDomainRootForWrite('init_knowledge', root)
   const open = args.open === undefined ? false : Boolean(args.open)
   const result = await initKnowledge(
     root,
@@ -1345,6 +1398,7 @@ async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<Ca
   const blueprintName = args.blueprint_name as string
   if (!blueprintName) return errorResult('Missing required argument: blueprint_name')
   const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('hydrate_blueprint', root)
   const targetDir = args.target_dir as string | undefined
   try {
     const result = await hydrateBlueprint(root, blueprintName, { targetDir })
@@ -1385,7 +1439,10 @@ async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<Ca
 
 async function handleSyncDomainManifest(args: Record<string, unknown>): Promise<CallToolResult> {
   const root = (args.domain as string) || ROOT_DIR
+  // A dry run writes nothing, so it is the one mode a non-domaiNN root may inspect:
+  // refusing it would hide the diagnosis that explains why the real sync must be refused.
   const dryRun = args.dry_run !== undefined ? Boolean(args.dry_run) : true
+  if (!dryRun) assertDomainRootForWrite('sync_domain_manifest', root)
   const result = await syncDomainManifest(root, { dry_run: dryRun })
   const payload: Record<string, unknown> = { ...result }
   return textResult(JSON.stringify(envelope('innfo-sync-domain-manifest', payload), null, 2))
@@ -1397,6 +1454,7 @@ async function handleCheckDomain(args: Record<string, unknown>): Promise<CallToo
     summaryOnly: Boolean(args.summary_only),
     offline: Boolean(args.offline),
     strict: Boolean(args.strict),
+    fetchPublished: Boolean(args.fetch_published),
   })
   return textResult(JSON.stringify(envelope('innfo-check-domain', report), null, 2))
 }
@@ -1413,6 +1471,7 @@ async function handleCognitivize(args: Record<string, unknown>): Promise<CallToo
   const root = (args.domain as string) || ROOT_DIR
   const path = String(args.path ?? '')
   if (!path) return errorResult('Missing required argument: path')
+  assertDomainRootForWrite('cognitivize', root)
   const result = await cognitivizeTool(root, path)
   const text = JSON.stringify(envelope('innfo-cognitivize', result), null, 2)
   return result.status === 'rejected' ? errorResult(text) : textResult(text)
@@ -1515,15 +1574,18 @@ async function runnerResult(
   kind: string,
   call: (root: string, args: Record<string, unknown>) => Promise<{ ok: boolean }>,
   args: Record<string, unknown>,
+  /** Set for the writers of this family: a run or a handoff is written beside the domaiNN. */
+  mutates = false,
 ): Promise<CallToolResult> {
   const root = (args.domain as string) || ROOT_DIR
+  if (mutates) assertDomainRootForWrite(kind.replace('innfo-', ''), root)
   const result = await call(root, args)
   const text = JSON.stringify(envelope(kind, result as Record<string, unknown>), null, 2)
   return result.ok ? textResult(text) : errorResult(text)
 }
 
 function handleProcedureStart(args: Record<string, unknown>): Promise<CallToolResult> {
-  return runnerResult('innfo-procedure-start', procedureStart, args)
+  return runnerResult('innfo-procedure-start', procedureStart, args, true)
 }
 
 function handleProcedureState(args: Record<string, unknown>): Promise<CallToolResult> {
@@ -1531,7 +1593,7 @@ function handleProcedureState(args: Record<string, unknown>): Promise<CallToolRe
 }
 
 function handleProcedureRecord(args: Record<string, unknown>): Promise<CallToolResult> {
-  return runnerResult('innfo-procedure-record', procedureRecord, args)
+  return runnerResult('innfo-procedure-record', procedureRecord, args, true)
 }
 
 function handleProcedurePending(args: Record<string, unknown>): Promise<CallToolResult> {
@@ -1539,7 +1601,7 @@ function handleProcedurePending(args: Record<string, unknown>): Promise<CallTool
 }
 
 function handleImportConsole(args: Record<string, unknown>): Promise<CallToolResult> {
-  return runnerResult('innfo-import-console', (root, a) => importConsole(root, a), args)
+  return runnerResult('innfo-import-console', (root, a) => importConsole(root, a), args, true)
 }
 
 /* ── Response helpers ────────────────────────────────────────── */
@@ -1563,6 +1625,79 @@ function verdictRefusedResult(detail: string): CallToolResult {
       message: `${GATE_VERDICT_REFUSED}: a review_gate is a human verdict written by the console. ${detail}`,
     }),
   )
+}
+
+/* ── Stale build notice ──────────────────────────────────────── */
+
+/**
+ * A package update replaces the bundle on disk while the process that is
+ * serving it keeps the bytes it booted from. Every symptom of that mismatch
+ * reads as a product bug ("the fix is not there", "the tool is missing"), so
+ * the first successful call compares the version baked into this process with
+ * the version baked into the file it was loaded from, and says so once.
+ *
+ * The file is the only usable source: the flat install
+ * (`~/.agents/mcp/`) has no sibling `package.json` that tracks the bundle —
+ * the one it ships declares `0.0.0` — so reading it would report every
+ * install as stale.
+ */
+
+/** Running build version, injected by tsup `define`; absent when imported from source. */
+const RUNNING_VERSION: string | null =
+  typeof __INNFO_MCP_VERSION__ !== 'undefined' ? __INNFO_MCP_VERSION__ : null
+
+/** The `Version:` line of the bundle's legal-comment banner. */
+const BANNER_VERSION = /^\s*\*\s*Version:\s*(\S+)\s*$/m
+
+/** Whether the stale-build check has already run in this process. */
+let staleNoticePending = true
+
+/** The version named by a bundle's banner, or `null` for a file that carries none. */
+export function bannerVersionOf(source: string): string | null {
+  const match = BANNER_VERSION.exec(source)
+  return match ? match[1] : null
+}
+
+/** The one-line restart hint, or `null` when the served file matches this process. */
+export function staleBuildNotice(running: string | null, onDisk: string | null): string | null {
+  if (!running || !onDisk || running === onDisk) return null
+  return (
+    `nn-mcp ${running} is running but the installed bundle is now ${onDisk}: ` +
+    `restart the MCP process to serve the updated build.`
+  )
+}
+
+/** First 2 KB of the file this process runs from — enough for the banner, never the bundle. */
+function readRunningFileHead(): string | null {
+  try {
+    const fd = openSync(fileURLToPath(import.meta.url), 'r')
+    try {
+      const head = Buffer.alloc(2048)
+      const read = readSync(fd, head, 0, head.length, 0)
+      return head.subarray(0, read).toString('utf8')
+    } finally {
+      closeSync(fd)
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Resolves the notice once per process; later calls return `null`. */
+function takeStaleBuildNotice(): string | null {
+  if (!staleNoticePending) return null
+  staleNoticePending = false
+  const head = readRunningFileHead()
+  return head === null ? null : staleBuildNotice(RUNNING_VERSION, bannerVersionOf(head))
+}
+
+/**
+ * Appends the notice as a second text block: the first block is the machine
+ * envelope consumers parse, so the hint never lands inside the JSON.
+ */
+export function withStaleNotice(result: CallToolResult, notice: string | null): CallToolResult {
+  if (!notice) return result
+  return { ...result, content: [...result.content, { type: 'text', text: notice }] }
 }
 
 /* ── Handlers ────────────────────────────────────────────────── */

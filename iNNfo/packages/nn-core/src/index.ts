@@ -1,6 +1,7 @@
 export * from './types/index.js'
 export * from './layout.js'
 export { isInsideRoot, isSafeRelativeId, isDriveQualified, isDriveContained } from './path-guard.js'
+export { isOsShellFile, isBackupDir, isWorkspaceNoise, osShellFileNames } from './fs-noise.js'
 
 export {
   parseYaml,
@@ -210,7 +211,21 @@ export type {
   TemplateCatalog,
   TemplateCatalogEntry,
   TemplateCatalogVersion,
+  UnitProvenance,
 } from './workspace/integrity/versionStatus.js'
+export {
+  lockRecords,
+  originOf,
+  provenanceInput,
+  resolveProvenance,
+} from './workspace/integrity/provenanceLink.js'
+export type {
+  ChannelRef,
+  LockIndex,
+  ProvenanceLink,
+  ProvenanceLockDocument,
+  ProvenanceRecord,
+} from './workspace/integrity/provenanceLink.js'
 export {
   buildWorkspaceIntegrityReport,
   summarizeWorkspaceIntegrity,

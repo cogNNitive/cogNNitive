@@ -15,7 +15,7 @@
  */
 
 const { createHash } = require('node:crypto')
-const { readdir, readFile, stat, writeFile } = require('node:fs/promises')
+const { readdir, readFile, stat, writeFile, mkdir } = require('node:fs/promises')
 const { join, relative, sep } = require('node:path')
 
 /* vendor:nn-core:start */
@@ -30,6 +30,9 @@ const { validateSampleCoverage } = require('@cognnitive/nn-core')
 /* vendor:nn-core:end */
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+/** Stable, locale-independent ordering, so a rewrite never reorders what was already written. */
+const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 
 /** Every regular file under `dir`, as forward-slash package-relative paths, sorted. */
 async function listFiles(dir) {
@@ -69,6 +72,13 @@ function toPublicManifest(manifest) {
 }
 
 /**
+ * The command that installs the archive this README ships beside. install --blueprint-file is a
+ * subcommand of the skills manager, not of nn-mcp: nn-mcp is an MCP server with no install.
+ * The path is the one skills/nn-skills-lifecycle/SKILL.md gives for an installed machine.
+ */
+const INSTALL_COMMAND = 'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js'
+
+/**
  * The in-package README, rendered from the public projection of the manifest.
  *
  * `origin` is dropped before anything is written: the source domain cannot reach a published
@@ -86,7 +96,7 @@ function renderReadme(manifest) {
         [
           copy.install,
           '```',
-          `nn-mcp install --blueprint-file ${pub.name}_${pub.version}.zip`,
+          `${INSTALL_COMMAND} install --blueprint-file ${pub.name}_${pub.version}.zip`,
           '```',
         ].join('\n'),
       )
@@ -106,20 +116,113 @@ function renderReadme(manifest) {
   ].join('')
 }
 
+/* ── published tree ─────────────────────────────────────────────── */
+
+/** The one machine file of a published package tree. */
+const PUBLISHED_VERSIONS_FILE = 'versions.json'
+
+/** `V_<x>-<y>-<z>` — the only version shape a package declares. */
+const VERSION_PATTERN = /^V_(\d+)-(\d+)-(\d+)$/
+
+/**
+ * The archive a version ships as. It is the same name `zipPackage` writes, so the tree and the
+ * packager cannot disagree about what a `versions.json` entry points at.
+ */
+function archiveNameFor(name, version) {
+  return `${name}_${version}.zip`
+}
+
+/**
+ * The published tree: `<base>/versions.json` plus the archives beside it.
+ *
+ * A package's structure is already defined by the blueprint it is written against, so a publisher
+ * who is compliant has nothing left to say. An agent therefore reads one file — this one — and
+ * the installer resolves the rest; there is no per-publisher instruction document.
+ *
+ * `digest` replaces the git `commit` a repository-published blueprint pins: a publisher on a
+ * static host has no commit to name, so the pin is the content itself. A version that cannot
+ * declare the sha256 of its archive cannot be curated, and is refused here rather than published
+ * and rejected later by whoever reads it.
+ *
+ * @param {{ name: string, versions: Array<{ version: string, digest: string }> }} tree
+ * @returns {{ files: Record<string, string> }} `[relative path]: exact file body`
+ */
+function renderPublishedTree(tree) {
+  const name = String(tree?.name ?? '').trim()
+  if (!name) throw new Error('published tree: needs the package name')
+
+  const listed = Array.isArray(tree?.versions) ? tree.versions : []
+  const versions = listed.map((entry, index) => {
+    const version = String(entry?.version ?? '').trim()
+    const where = `published tree: versions[${index}]`
+    if (!VERSION_PATTERN.test(version)) {
+      throw new Error(`${where}: version ${JSON.stringify(version)} is not V_<x>-<y>-<z>`)
+    }
+    const raw = String(entry?.digest ?? '')
+      .trim()
+      .replace(/^sha256:/i, '')
+    if (!/^[0-9a-f]{64}$/i.test(raw)) {
+      throw new Error(
+        `${where} (${version}): needs digest "sha256:<64 hex>", got ${JSON.stringify(entry?.digest ?? null)}. ` +
+          'A package that declares no digest cannot be curated.',
+      )
+    }
+    return { version, file: archiveNameFor(name, version), digest: `sha256:${raw.toLowerCase()}` }
+  })
+
+  // Oldest first, because the list is the history of the base. Position decides nothing: every
+  // reader selects the highest version whose digest verifies (#1147), so a reversed list would
+  // still install the newest archive. The order is kept as documentation, not as a contract.
+  const ordered = [...versions].sort((a, b) => {
+    const left = VERSION_PATTERN.exec(a.version).slice(1).map(Number)
+    const right = VERSION_PATTERN.exec(b.version).slice(1).map(Number)
+    for (let i = 0; i < 3; i += 1) {
+      if (left[i] !== right[i]) return left[i] - right[i]
+    }
+    return 0
+  })
+
+  return {
+    files: {
+      [PUBLISHED_VERSIONS_FILE]: `${JSON.stringify({ versions: ordered }, null, 2)}\n`,
+    },
+  }
+}
+
+/**
+ * The digest a built archive publishes: the sha256 of the zip's own bytes, which is what a
+ * consumer pins. Hashing the archive (not the tree) is what makes one file verify one install.
+ *
+ * @param {string} zipPath
+ * @returns {Promise<string>} 64 lowercase hex characters
+ */
+async function digestOfArchive(zipPath) {
+  return sha256(await readFile(zipPath))
+}
+
 /** Writes `contents` into the manifest and the rendered README beside it. Idempotent. */
 async function writePackageArtifacts(dir, opts = {}) {
   const manifestPath = join(dir, 'blueprint.json')
   const readmePath = join(dir, opts.readmeName ?? 'README.md')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf-8'))
-  const contents = await hashPackage(dir, {
+  const authored = await hashPackage(dir, {
     exclude: [
       ...(opts.exclude ?? []),
       'blueprint.json',
       relative(dir, readmePath).split(sep).join('/'),
     ],
   })
+  // README.md is listed so an installer installs it: it copies a README only when contents[]
+  // vouches for its bytes. The render reads the listed paths, never their hashes, so the README is
+  // rendered first and its own digest filled in after, with no fixed point to chase. Same rule the
+  // packaged builder applies in scripts/build-package-primitives.mjs.
+  const paths = [...authored, { path: 'README.md', sha256: '' }].sort(byPath)
+  const readme = renderReadme({ ...manifest, contents: paths })
+  const readmeDigest = sha256(Buffer.from(readme, 'utf-8'))
+  const contents = paths.map((entry) =>
+    entry.sha256 === '' ? { path: entry.path, sha256: readmeDigest } : entry,
+  )
   const next = { ...manifest, contents }
-  const readme = renderReadme(next)
   await writeFile(manifestPath, `${JSON.stringify(next, null, 2)}\n`, 'utf-8')
   await writeFile(readmePath, readme, 'utf-8')
   return { manifest: next, readme }
@@ -127,7 +230,7 @@ async function writePackageArtifacts(dir, opts = {}) {
 
 /* ── sample coverage ────────────────────────────────────────────── */
 
-const MARKER = /^([a-z][a-z0-9_]*)::\s*(.*)$/
+const MARKER = /^([a-z][a-z0-9_-]*)::\s*(.*)$/
 const CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/
 const FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/
 const ELEMENT_HEADING = /^## NN ([^:]+):\s*(.+?)\s*$/
@@ -207,7 +310,18 @@ function parseSpecification(specText) {
   return { concepts, fields }
 }
 
-/** One element per `## NN <Concept>: <Title>` block, shaped as nn-core's `SampleElement`. */
+/**
+ * One element per `## NN <Concept>: <Title>` block, shaped as nn-core's `SampleElement`.
+ * A sample value is a scalar unless it is written as a bracketed list, which is how a field
+ * declared `multiple:: true` carries more than one option. nn-core takes `string | string[]`
+ * and compares option by option, so the list has to come out of the parser as an array: a raw
+ * `[a, b]` string matches no option at all and makes the coverage gate unsatisfiable.
+ */
+function parseSampleValue(raw) {
+  const value = String(raw ?? '').trim()
+  return /^\[.*\]$/.test(value) ? listOf(value) : value
+}
+
 function parseSampleElements(text) {
   const elements = []
   let current = null
@@ -225,7 +339,7 @@ function parseSampleElements(text) {
     }
     if (!current) continue
     const marker = MARKER.exec(line)
-    if (marker) current.fields[marker[1]] = marker[2].trim()
+    if (marker) current.fields[marker[1]] = parseSampleValue(marker[2])
   }
   return elements
 }
@@ -381,6 +495,9 @@ module.exports = {
   hashPackage,
   toPublicManifest,
   renderReadme,
+  renderPublishedTree,
+  digestOfArchive,
+  archiveNameFor,
   writePackageArtifacts,
   createZip,
   zipPackage,

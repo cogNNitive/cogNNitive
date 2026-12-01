@@ -57,6 +57,16 @@ describe('the console keeps one 6-step type scale', () => {
     assert.deepEqual(unknown, [], 'every font-size names a step of the scale')
   })
 
+  it('declares the scale on :root, so every view resolves it', () => {
+    // The steps were once declared on `.nn-procedure-view` only, so every
+    // `var(--nn-text-*)` outside the procedure view resolved to nothing and the
+    // text silently inherited its parent's size.
+    const rule = /([^{}]+)\{[^{}]*--nn-text-micro:/.exec(css)
+    assert.ok(rule, 'the scale is declared in a rule')
+    const selector = rule[1].replace(/\/\*[\s\S]*?\*\//g, '').trim()
+    assert.equal(selector, ':root', 'the scale rule targets :root')
+  })
+
   it('does not carry the old per-size override into SVG text', () => {
     // The graph labels used to carry a literal 9px and the matrix corners a
     // literal 11px. Both now take the micro step, so they cannot drift apart.
@@ -64,5 +74,45 @@ describe('the console keeps one 6-step type scale', () => {
       !/font-size:\s*\d+(?:\.\d+)?px/.test(css),
       'no px font-size survives anywhere in the stylesheet',
     )
+  })
+})
+
+// ui-kit.js injects its own component CSS (COMPONENT_CSS, ensureKuCss) so a component
+// works without the app sheet. Those sizes take the same steps, each with its cut point
+// as the fallback for a page that never loaded nn-ui.css.
+const uiKit = readFileSync(join(consoleDir, 'ui-kit.js'), 'utf8')
+
+// Sizes relative to the surrounding text, not a step: a chip inside a pill and inline code
+// in prose scale with whatever text they sit in, and a path inside a pill takes its size.
+const UI_KIT_EXCEPTIONS = new Map([
+  ['.nn-ku .nn-ku-value-chip', '.85em'],
+  ['.nn-file-pill-path', 'inherit'],
+  ['.nn-markdown code', '.82em'],
+])
+
+function uiKitFontSizes() {
+  const out = []
+  for (const match of uiKit.matchAll(/'([^'{]*)\{[^']*?font-size:\s*([^;}']+)/g)) {
+    out.push({ selector: match[1].trim(), value: match[2].replace('!important', '').trim() })
+  }
+  return out
+}
+
+describe('ui-kit component CSS keeps the same 6-step scale', () => {
+  it('finds the component font sizes it checks', () => {
+    assert.ok(uiKitFontSizes().length > 50, 'the scan reads COMPONENT_CSS')
+  })
+
+  it('names a step, with the step cut point as fallback, or a listed exception', () => {
+    const allowed = new Set(
+      Object.entries(SCALE)
+        .filter(([name]) => name !== '--nn-text-display')
+        .map(([name, value]) => `var(${name},${value})`),
+    )
+    const offScale = uiKitFontSizes().filter(
+      ({ selector, value }) =>
+        !allowed.has(value.replace(/\s+/g, '')) && UI_KIT_EXCEPTIONS.get(selector) !== value,
+    )
+    assert.deepEqual(offScale, [], 'a raw font-size in ui-kit.js is how the sizes grew back')
   })
 })

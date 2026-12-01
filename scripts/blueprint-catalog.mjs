@@ -37,6 +37,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import catalogEntryRules from './lib/blueprint-catalog-entry.js'
+import { withoutReleaseTag } from './lib/release-state.js'
+
+const { assertCuratedCatalog } = catalogEntryRules
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..')
@@ -329,20 +333,6 @@ function render(catalog) {
   return JSON.stringify(catalog, null, 2) + '\n'
 }
 
-/**
- * The catalog text with every `release_tag` value replaced by a fixed placeholder.
- *
- * `release_tag` is release state — it is derived from the newest `blueprints-v*` git
- * tag — and `scripts/verify.js` promises a gate that is deterministic **without**
- * release tags ("Release state (pins, tags, the published manifest) is checked by the
- * release workflow, not here"). Comparing it here made the gate depend on the tag set:
- * cutting a `blueprints-v*` tag instantly reddened every branch until the committed pin
- * was regenerated. The drift guard therefore compares catalog *content* only.
- */
-function withoutReleaseTag(text) {
-  return text.replace(/("release_tag"\s*:\s*)(?:"(?:[^"\\]|\\.)*"|null)/g, '$1"<release-state>"')
-}
-
 function main() {
   const argv = process.argv.slice(2)
   const check = argv.includes('--check')
@@ -364,6 +354,17 @@ function main() {
   const catalog = generate(rootDir, releaseTagFor)
   const rendered = render(catalog)
 
+  // Curated third-party entries are a claim, and a claim with no pin is not one: a
+  // generated catalog that admits one refuses to be written, in both modes.
+  const curated = assertCuratedCatalog(catalog)
+  if (curated.length > 0) {
+    console.error(
+      `blueprint-catalog: ${curated.length} curated entry problem(s):\n` +
+        curated.map((p) => `  - ${p.message}`).join('\n'),
+    )
+    process.exit(1)
+  }
+
   if (check) {
     const committed = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf-8') : null
     if (committed !== null && withoutReleaseTag(rendered) === withoutReleaseTag(committed)) {
@@ -381,6 +382,13 @@ function main() {
   fs.writeFileSync(outFile, rendered, 'utf-8')
   const count = Object.keys(catalog.blueprints).length
   console.log(`blueprint-catalog: wrote ${outFile} (${count} blueprints).`)
+  return 0
 }
 
-main()
+// Exported so a gate can validate a rendered catalog without spawning the script; the
+// CLI entry point below still runs whenever the file is executed directly.
+export { main }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main()
+}

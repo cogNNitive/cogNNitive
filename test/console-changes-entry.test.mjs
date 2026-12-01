@@ -88,6 +88,12 @@ describe('one Changes entry for review and export', () => {
   for (const field of ['description', 'role']) {
     it(`reverts ${field} from its actual current value into a pending proposal`, () => {
       const model = structuredClone(MODEL)
+      // A domain export addresses each element as `<model>@<slug>`.
+      Object.assign(model.elements[0], {
+        id: 'ghost-busters@ecto-1',
+        slug: 'ecto-1',
+        modelId: 'ghost-busters',
+      })
       model.changes = [
         {
           status: 'applied',
@@ -110,6 +116,10 @@ describe('one Changes entry for review and export', () => {
       const [draft] = res.state.store.drafts()
       assert.equal(draft.original, field === 'description' ? 'Car.' : 'Interceptor')
       assert.equal(draft.proposed, 'Previous')
+      // The draft addresses the unit it reverts, so the card highlight can find it.
+      assert.equal(draft.address, `ghost-busters@ecto-1&${field}`)
+      assert.equal(draft.knowledge_id, 'ghost-busters')
+      assert.equal(draft.element_slug, 'ecto-1')
       assert.equal(
         model.elements[0][field === 'description' ? field : 'name'],
         field === 'description' ? 'Car.' : 'Ecto-1',

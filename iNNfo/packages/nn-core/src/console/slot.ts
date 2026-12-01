@@ -114,7 +114,6 @@ export function bindSlotEntries(
   inputs: ProcedureBindingInput[],
 ): ConsoleProcedureSlot[] {
   const byPath = new Map(inputs.map((input) => [input.path, input]))
-  const known = new Set(entries.map((entry) => entry.path))
   return entries.map((entry) => {
     const input = byPath.get(entry.path)
     if (!input) return entry
@@ -126,7 +125,8 @@ export function bindSlotEntries(
         const target = entries.find(
           (candidate) => candidate.id === (binding.value as { procedure: string }).procedure,
         )
-        if (target && known.has(target.path)) bound.binding_document = target.path
+        // `target` comes from `entries`, so its document is always one the console carries.
+        if (target) bound.binding_document = target.path
       }
       return bound
     })

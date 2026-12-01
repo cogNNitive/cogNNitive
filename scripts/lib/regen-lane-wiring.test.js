@@ -94,6 +94,23 @@ test('a main push red on a real test failure keeps the regen lane skipped', () =
   assert.equal(runs('regen', context({ verify: 'failure', failureClass: 'other' })), false)
 })
 
+test('a main push red on a stale must-commit artifact also runs the regen lane', () => {
+  assert.equal(
+    runs('regen', context({ verify: 'failure', failureClass: 'must-commit-artifact-stale' })),
+    true,
+    'a committed artifact that does not reproduce is repaired by the same pass, so the lane must run',
+  )
+})
+
+test('the verify job forwards the new class instead of collapsing it to other', () => {
+  const workflow = fs.readFileSync(CI_FILE, 'utf8')
+  assert.match(
+    workflow,
+    /none\|derived-artifact-drift\|must-commit-artifact-stale\|other/,
+    'the case allowlist must carry the class, or ci.yml rewrites it to `other` before regen reads it',
+  )
+})
+
 test('drift does not excuse a red quality or spec-integrity gate', () => {
   assert.equal(
     runs(

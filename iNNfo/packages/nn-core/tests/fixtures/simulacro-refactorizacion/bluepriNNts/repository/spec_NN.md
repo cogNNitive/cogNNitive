@@ -29,7 +29,7 @@ relationship_types:
 # NN Concept Definition
 
 ## NN Concept Definition: Repository
-icon:: github
+icon:: folder-git-2
 type:: category
 color:: blue
 weight:: 100

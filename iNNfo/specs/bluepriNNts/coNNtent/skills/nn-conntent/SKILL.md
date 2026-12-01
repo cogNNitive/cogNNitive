@@ -53,7 +53,49 @@ A request for a video that names no series starts at `procedures/produce_video_p
 declares); `procedures/draft_scene_visuals_procedures_NN.md` drafts single-visual scenes on
 real material only, behind its media gate.
 
-## 0c. Authoring rules (always)
+### Setting up a new domaiNN (the order, not a guess)
+
+Two `nn-mcp` tools, **in this order**, and the second one refuses to run without the first:
+
+1. `init_domain` — creates the domaiNN container itself: the `domaiNN_NN.md` manifest and
+   the canonical folders. It refuses a directory that already exists and is not empty.
+2. `hydrate_blueprint` — copies the `coNNtent` blueprint into
+   `specs/bluepriNNts/` of that domaiNN. It writes inside a domaiNN and returns
+   `NO_DOMAIN_ROOT` anywhere else, so it can only come after step 1.
+
+Then complete the setup covered in section 1b: copy `video-defaults_NN.md` to the domain
+root.
+
+## 0c. Who the agent is talking to
+
+The person using this skill is **not** reading its source. They are the author, the
+reviewer or the customer of a video, and they speak about the episode, not about the
+engine. State every rule in the words they already use, and keep the internal name for
+yourself, in the files you write.
+
+| Internal term (yours) | Say this to the person |
+|---|---|
+| `kind::`, `Scene Kind` | the scene's type |
+| `chrome` | the on-screen furniture (watermark, frame, overlay) |
+| `review gate` | sign-off before the expensive steps |
+| `budget gate` | the spend approval |
+| a cascade level (`domain`, `series`, Video, `Preset`) | where a setting is set (the whole domaiNN, the series, this episode, a scene type) |
+| `plan_hash` / a `sha256` string | the plan the human approves |
+| `lowering`, `manifest`, `overlay slot` | how the scene is drawn |
+
+Rules that follow from that table:
+
+- **Never ask a question in internal vocabulary.** "Which `Scene Kind` do you want?" is the
+  agent's problem restated; ask which scene type, and show the series' declared ones.
+- **Never make the person hold an identifier.** If an approval needs a hash or a plan,
+  read it from the console or the persisted plan (`<episode>/plan.json`); do not ask them
+  to paste one.
+- **A term from the table appears in a reply only when the person must act inside the
+  engine** — an error text they will see, a file they will open. Name the file and its
+  plain-language meaning together, once.
+
+
+## 0d. Authoring rules (always)
 
 - **Load the HyperFrames skills before any visual.** Before authoring or changing any
   visual (an `animation` project, a component, an overlay, a frame), load `hyperframes`,
@@ -65,11 +107,11 @@ real material only, behind its media gate.
   on the project, then `hyperframes snapshot` and inspect the frames it writes. Fix and
   repeat on snapshots. Render the outputs once, at the end, through `produce`: a full render
   takes minutes and is never the way to check a fix.
-- **Scene Kinds come only from the series.** Every `kind::` names a `Scene Kind` the Series
-  document declares. Never invent a kind, or write a field where the blueprint does not
-  define it (for example a `demo` kind, or `role::` on a Scene: `role` belongs to the Scene
-  Kind); propose adding the kind to the
-  Series instead. `Libre` is the only escape hatch, and it takes no chrome (no watermark).
+- **Scene kinds come only from the series.** Every `kind::` names a scene type (a `Scene
+  Kind`) the Series document declares. Never invent one, or write a field where the
+  blueprint does not define it (for example a `demo` kind, or `role::` on a Scene: `role`
+  belongs to the scene type); propose adding the type to the Series instead. `Libre` is the
+  only escape hatch, and it draws no on-screen furniture (no watermark, no frame).
 - **Narration is continuous prose.** The scene body is TTS input: never break a line inside
   a sentence, because the voice reads it as a pause.
 - **Never patch the installed copy silently.** The installed bluepriNNt and this skill under
@@ -113,12 +155,12 @@ This skill owns **authoring, validating, compiling, rendering, and producing** o
 node scripts/produce.mjs <episode-dir> [--dry-run] [--no-open]
 ```
 
-`produce` runs the whole pipeline in order — intake, review gate, `status:: approved`, estimate,
-budget gate, compile + render, delivery formats, `status:: produced` — and returns a predictable
-exit code: `0` produced, `10` stopped for review, `11` stopped for budget, `1` error. Every stage
-below is what `produce` does; the primitive commands are for debugging a single stage. Every exit
-regenerates the domaiNN console, and opens it only when the exit needs a human (`10`, `11`, `12`);
-`--no-open` (or `INNFO_CONSOLE_NO_OPEN=1`) keeps the browser closed.
+`produce` runs the whole pipeline in order — intake, sign-off before the expensive steps
+(the review gate), `status:: approved`, estimate, spend approval (the budget gate), compile +
+render, delivery formats, `status:: produced` — and returns a predictable exit code: `0`produced, `10` stopped for review, `11` stopped for budget, `1` error. Every stage below is
+what `produce` does; the primitive commands are for debugging a single stage. Every exit
+regenerates the domaiNN console, and opens it only when the exit needs a human (`10`, `11`,
+`12`); `--no-open` (or `INNFO_CONSOLE_NO_OPEN=1`) keeps the browser closed.
 
 1. **Author** the episode's Level-3 kNNowledge document (adopting the `coNNtent` blueprint, following the Series' `includes` blueprint and its scope document plus its `Preset` elements; see `references/series-template-convention.md`). Allowed Field names and `type::` values are read from the `coNNtent` blueprint at run time - never restated as prose. Every episode declares `blueprint_version` in its frontmatter and pins the installed blueprint; a `draft` or `idea` may omit it, but an episode that reaches `approved` without it is refused by name (`blueprint-version-missing`), because the pin is what makes a re-produce replayable.
 1b. **Review Gate** (the Episode document is the record; the console view is the UI):
@@ -199,10 +241,10 @@ regenerates the domaiNN console, and opens it only when the exit needs a human (
 | `scripts/cache-manager.mjs` | Deterministic SHA-256 asset cache manager under `.cognnitive/cache/video/`. |
 | `scripts/asset-synthesizer.mjs` | Multi-provider TTS and media synthesis with ffprobe duration measurement and cache support. |
 | `scripts/lib/video-guard.mjs` | Spend guard: validated `video-guard.json`, model allow/block lists, per-run and rolling 24h caps, append-only ledger, avatar limiter. |
-| `scripts/lib/plan.mjs` | `plan_hash` computation and the plan stamp on the first line of the estimate. |
+| `scripts/lib/plan.mjs` | `plan_hash` computation, the plan stamp on the first line of the estimate, and the persisted `<episode>/plan.json` (`writePlanFile`, `readPlanFile`, `planHashesOf`) the console reads to compare a preview sign-off against the plan. |
 | `scripts/lib/file-lock.mjs` | Cross-process lock files (ledger, voice registry, avatar slots). |
 | `scripts/lib/cli-args.mjs` | Strict argv parser shared by the CLIs (`--flag=value`, missing-value errors). |
-| `scripts/produce.mjs` | The single pipeline command: intake, review gate, budget gate, compile + render, formats, status. Exit codes 0/10/11/1. |
+| `scripts/produce.mjs` | The single pipeline command: intake, review gate, budget gate, compile + render, formats, status. Persists `<episode>/plan.json` before any spend. Exit codes 0/10/11/1. |
 | `scripts/synthesize-avatar.mjs` | Guarded talking-avatar synthesis (budget, daily cap, ledger, cross-process slot, pending-task journal, `--resume`). The ONLY allowed way to produce avatars. |
 | `scripts/lib/avatar-jobs.mjs` | Avatar job definition shared by synthesize-avatar and compile: layer predicate, audio source, content-addressed cache key, cached-clip pickup. |
 | `scripts/voice-clone.mjs` | Clone a voice once (pending reservation under a lock, atomic registry write, ledgered); refuses re-cloning without `--force`. |
