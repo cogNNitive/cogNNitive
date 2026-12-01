@@ -72,6 +72,16 @@ export type {
 } from './storage.js'
 
 export {
+  CONSOLE_ICONS,
+  LEGACY_ICONS,
+  VALID_ICONS,
+  isKnownIcon,
+  normalizeIcon,
+  validateIcons,
+} from './icons.js'
+export type { IconConcept, IconDiagnostic, IconDiagnosticCode } from './icons.js'
+
+export {
   extractMetaschema,
   validateBlueprintAgainstMetaschema,
   checkElementsAgainstSchema,
