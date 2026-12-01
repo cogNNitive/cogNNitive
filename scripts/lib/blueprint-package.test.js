@@ -395,6 +395,69 @@ describe('checkSampleCoverage', () => {
  * The wiring, not the rule. `validateSampleCoverage` is nn-core's and has its own spec; what can
  * regress here is the packager no longer asking it, or asking a copy of it instead.
  */
+/**
+ * Two spellings the packager has to read to be usable at all: a kebab-case field name, which is
+ * how newer blueprints declare their fields, and a bracketed list, which is the only way a
+ * `multiple:: true` select can carry more than one option.
+ */
+describe('sample field spelling and list values', () => {
+  const spec = [
+    '---',
+    'level: 2',
+    '---',
+    '',
+    '# NN Concept Definition',
+    '',
+    '## NN Concept Definition: Music Group',
+    'type:: list',
+    '',
+    '# NN Field Definition',
+    '',
+    '## NN Field Definition: formed-year',
+    'concept:: Music Group',
+    'type:: select',
+    'options:: [1998, 2004]',
+    '',
+    '## NN Field Definition: genres',
+    'concept:: Music Group',
+    'type:: select',
+    'multiple:: true',
+    'options:: [rock, blues]',
+    '',
+  ].join('\n')
+
+  const sample = (body) => [{ path: 'samples/demo_NN.md', text: body }]
+
+  test('reads a kebab-case field name instead of dropping the line', () => {
+    const text = [
+      '## NN Music Group: The Checkpoints',
+      'formed-year:: 1998',
+      'genres:: [rock, blues]',
+      '',
+    ].join('\n')
+    assert.deepEqual(checkSampleCoverage(spec, sample(text)), {
+      ok: false,
+      problems: [
+        { kind: 'missing-option', concept: 'Music Group', field: 'formed-year', option: '2004' },
+      ],
+    })
+  })
+
+  test('accepts a multiple select once its listed options are covered', () => {
+    const text = [
+      '## NN Music Group: The Checkpoints',
+      'formed-year:: 1998',
+      'genres:: [rock, blues]',
+      '',
+      '## NN Music Group: The Others',
+      'formed-year:: 2004',
+      'genres:: [blues]',
+      '',
+    ].join('\n')
+    assert.deepEqual(checkSampleCoverage(spec, sample(text)), { ok: true })
+  })
+})
+
 describe('sample coverage wiring', () => {
   const spec = [
     '## NN Concept Definition: Album',
