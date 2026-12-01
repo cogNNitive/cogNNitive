@@ -390,6 +390,9 @@ function describeCoverageProblem(problem) {
   if (problem.kind === 'missing-option') {
     return `samples: field '${problem.field}' option '${problem.option}' never appears`
   }
+  if (problem.kind === 'missing-required-field') {
+    return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`
+  }
   return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`
 }
 
