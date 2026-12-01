@@ -126,10 +126,7 @@ function catalogFixture() {
     `title: "T"\ndescription: "${description}"\n---\n`
   for (const name of ['business', 'documentation']) {
     fs.mkdirSync(path.join(templates, name), { recursive: true })
-    fs.writeFileSync(
-      path.join(templates, name, 'spec_NN.md'),
-      body('V_0-1-0', 'Use when testing.'),
-    )
+    fs.writeFileSync(path.join(templates, name, 'spec_NN.md'), body('V_0-1-0', 'Use when testing.'))
   }
   const out = path.join(root, 'catalog.json')
   return { root, templates, out, body }
