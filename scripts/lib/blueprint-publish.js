@@ -25,9 +25,7 @@ const {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
-  statSync,
   writeFileSync,
 } = require('node:fs')
 const { tmpdir } = require('node:os')
@@ -42,7 +40,6 @@ const {
   sha256,
   writePackageArtifacts,
 } = require('./blueprint-package.js')
-const { isNNName } = require('@cognnitive/nn-core')
 const { installBlueprintFromFile } = require('./blueprint-file-install.js')
 const { readLock, readProvenance, writeLock } = require('./blueprint-provenance.js')
 
@@ -86,12 +83,6 @@ function frontmatterOf(text) {
 
 function scalar(front, key) {
   const match = new RegExp(`^${key}:\\s*"?([^"\\r\\n]*)"?\\s*$`, 'm').exec(front)
-  return match ? match[1].trim() : null
-}
-
-/** `parent_spec.name` of a Level 3 document, or null. */
-function parentSpecName(text) {
-  const match = /^parent_spec:\s*\r?\n\s+name:\s*"?([^"\r\n]*)"?/m.exec(frontmatterOf(text))
   return match ? match[1].trim() : null
 }
 
@@ -158,22 +149,26 @@ function probeInstances(concepts) {
   return instances.sort((a, b) => a.target.split('/').length - b.target.split('/').length)
 }
 
-/** Every `*_NN.md` under `<domain>/kNNowledge/` whose parent_spec is this bluepriNNt. */
-function samplesOf(domain, name) {
-  const root = join(domain, 'kNNowledge')
-  if (!existsSync(root)) return []
-  const found = []
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const abs = join(dir, entry.name)
-      if (entry.isDirectory()) walk(abs)
-      else if (entry.isFile() && isNNName(entry.name)) {
-        if (parentSpecName(readFileSync(abs, 'utf-8')) === name) found.push(abs)
-      }
-    }
+/**
+ * The domaiNN's compact kNNowledge models written against this bluepriNNt, as the engine lists
+ * them: those are the samples the package ships. Instance models of distributed concepts live at
+ * their placement paths, not under kNNowledge/, and are not samples.
+ */
+async function samplesOf(call, domain, name) {
+  const listed = await call('list_knowledge', { domain })
+  // A domaiNN with no model yet is answered NO_MODELS: it simply has no samples to ship.
+  if (listed.error && listed.body && listed.body.code === 'NO_MODELS') return []
+  if (listed.error || !listed.body || !Array.isArray(listed.body.knowledge)) {
+    throw new Error(`list_knowledge: ${listed.text}`)
   }
-  walk(root)
-  return found.sort()
+  const kNNowledge = join(domain, 'kNNowledge') + sep
+  return listed.body.knowledge
+    .filter(
+      (model) => model.blueprint === name && model.storage && model.storage.kind === 'compact',
+    )
+    .map((model) => resolve(model.path))
+    .filter((path) => path.startsWith(kNNowledge))
+    .sort()
 }
 
 /** Refuses a throwaway inside a git checkout: publishing must not write into anybody's repo. */
@@ -277,16 +272,27 @@ async function publishBlueprint(options) {
     )
   }
 
+  let call
+  try {
+    call = await loadEngine(options.mcpBundle)
+  } catch (err) {
+    return fail('MCP_UNAVAILABLE', err.message)
+  }
+  let samples
+  try {
+    samples = await samplesOf(call, domain, name)
+  } catch (err) {
+    return fail('NOT_A_DOMAIN', `${domain}: ${err.message}`)
+  }
+
   const slug = packageSlug(name)
   const stage = mkdtempSync(join(tmpdir(), 'nn-publish-stage-'))
   let archiveBytes
-  let samples
   try {
     cpSync(owned, stage, {
       recursive: true,
       filter: (src) => relative(owned, src).split(sep).join('/') !== README,
     })
-    samples = samplesOf(domain, name)
     if (samples.length > 0) mkdirSync(join(stage, 'samples'), { recursive: true })
     for (const sample of samples) cpSync(sample, join(stage, 'samples', basename(sample)))
     const { origin: _origin, contents: _contents, ...rest } = manifest
@@ -317,13 +323,6 @@ async function publishBlueprint(options) {
   }
   const throwaway = join(base, THROWAWAY_NAME)
   log(`  throwaway domaiNN: ${throwaway}`)
-
-  let call
-  try {
-    call = await loadEngine(options.mcpBundle)
-  } catch (err) {
-    return fail('MCP_UNAVAILABLE', err.message, base)
-  }
 
   const init = await call('init_domain', { dir: throwaway, name: THROWAWAY_NAME })
   if (init.error) return fail('THROWAWAY_FAILED', `init_domain: ${init.text}`, throwaway)
@@ -460,7 +459,7 @@ function forkBlueprint(options) {
     const { [options.as]: _dropped, ...kept } = lock.blueprints
     writeLock(blueprintsDir, { blueprints: kept })
   }
-  return { ok: true, name: options.as, from: options.from, path: target }
+  return { ok: /** @type {true} */ (true), name: options.as, from: options.from, path: target }
 }
 
 module.exports = {

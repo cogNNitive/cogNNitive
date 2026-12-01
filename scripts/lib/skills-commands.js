@@ -35,6 +35,7 @@ const {
   installBlueprintFromUrl,
   URL_INSTALL_NOTICE,
 } = require('./blueprint-file-install.js')
+const { publishBlueprint, forkBlueprint } = require('./blueprint-publish.js')
 const { hashSkillDir, diffSkillDir } = require('./skill-content-hash.js')
 
 const { fetchString, fetchJson, downloadFile, resolveRef } = require('./github-client.js')
@@ -1766,6 +1767,61 @@ async function cmdInstallBlueprintFile(args) {
 }
 
 /**
+ * Publishes one bluepriNNt the domaiNN owns (`publish <name> --domain <dir> [--out <dir>]`).
+ *
+ * The package is proven in a throwaway domaiNN before it is written (blueprint-publish.js);
+ * the engine is the nn-mcp bundle in `--mcp-dir`. On failure the throwaway path is printed and
+ * kept, and nothing reaches the output folder.
+ *
+ * @param {{ positional: string[], domain?: string|null, out?: string|null, mcpDir?: string }} args
+ */
+async function cmdPublish(args) {
+  const name = args.positional[0]
+  if (!name || !args.domain) throw new Error('publish requires <name> --domain <dir>')
+  const result = await publishBlueprint({
+    name,
+    domain: args.domain,
+    out: args.out || undefined,
+    mcpBundle: path.join(args.mcpDir || DEFAULT_MCP_DIR, 'nn-mcp.bundle.js'),
+  })
+  if (result.ok === false) {
+    const kept = result.throwaway ? '\n  throwaway domaiNN kept at ' + result.throwaway : ''
+    throw new Error(result.code + ': ' + result.detail + kept)
+  }
+  console.log(
+    '  published ' + result.name + ' ' + result.version + ' (' + result.files + ' file(s))',
+  )
+  console.log('  archive: ' + result.archive)
+  console.log('  digest: sha256:' + result.digest)
+  console.log(
+    '  checked: ' +
+      result.checks.samples.length +
+      ' sample(s), ' +
+      result.checks.instances.length +
+      ' distributed instance(s), check_domain clean',
+  )
+  return result
+}
+
+/**
+ * Forks an installed bluepriNNt as an owned one (`fork <installed-name> --as <new-name> --domain <dir>`).
+ *
+ * @param {{ positional: string[], as?: string|null, domain?: string|null }} args
+ */
+async function cmdFork(args) {
+  const from = args.positional[0]
+  if (!from || !args.as || !args.domain) {
+    throw new Error('fork requires <installed-name> --as <new-name> --domain <dir>')
+  }
+  const result = forkBlueprint({ from, as: args.as, domain: args.domain })
+  if (result.ok === false) throw new Error(result.code + ': ' + result.detail)
+  console.log(
+    '  forked ' + from + ' as ' + result.name + ' (owned, edited in place): ' + result.path,
+  )
+  return result
+}
+
+/**
  * Installs one blueprint package fetched from a URL (T6).
  *
  * The maintainer's own case: an agent reads someone's landing page, resolves the package
@@ -2937,6 +2993,8 @@ module.exports = {
   cmdInstallBlueprint,
   cmdInstallBlueprintFile,
   cmdInstallBlueprintUrl,
+  cmdPublish,
+  cmdFork,
   pinPrefix,
   loadBlueprintCatalog,
   findCatalogEntry,

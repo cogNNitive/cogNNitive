@@ -82,6 +82,9 @@ async function render() {
     target: 'node20',
     write: false,
     legalComments: 'none',
+    // blueprint-package.js requires the engine lazily, only for the sample-coverage rule the
+    // skills manager never runs; inlining it would quadruple the bundle (measured 0.5 → 2 MB).
+    external: ['@cognnitive/nn-core'],
     banner: { js: BANNER },
     define: { __NN_ENGINE_FACTS__: JSON.stringify(readEngineFacts(REPO_ROOT)) },
   })

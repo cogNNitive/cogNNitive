@@ -13,7 +13,7 @@ const {
   writeFileSync,
 } = require('node:fs')
 const { tmpdir } = require('node:os')
-const { join, resolve } = require('node:path')
+const { dirname, join, resolve } = require('node:path')
 
 const { publishBlueprint, forkBlueprint, packageSlug } = require('./blueprint-publish.js')
 const { installBlueprintFromFile } = require('./blueprint-file-install.js')
@@ -119,6 +119,7 @@ beforeEach(() => {
   mkdirSync(join(owned, 'procedures'), { recursive: true })
   mkdirSync(join(domain, 'kNNowledge'), { recursive: true })
   writeFileSync(join(owned, 'spec_NN.md'), SPEC)
+  writeFileSync(join(domain, 'domaiNN_NN.md'), '---\nlevel: 3\ntitle: "Shelf"\n---\n')
   writeFileSync(join(owned, 'procedures', 'usage_procedures_NN.md'), '# Usage\n')
   writeFileSync(
     join(owned, 'blueprint.json'),
@@ -236,6 +237,14 @@ test('a spec whose distributed concept cannot be instantiated writes no archive'
   assert.ok(existsSync(result.throwaway))
 })
 
+test('publish refuses a --domain that is not a domaiNN', async () => {
+  rmSync(join(domain, 'domaiNN_NN.md'))
+  const result = await run({ out: join(scratch, 'out') })
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'NOT_A_DOMAIN')
+  assert.equal(result.throwaway, null)
+})
+
 test('publish refuses a bluepriNNt the domaiNN installed instead of owning', async () => {
   const blueprintsDir = join(domain, 'specs', 'bluepriNNts')
   recordProvenance(blueprintsDir, 'Shelf', {
@@ -313,4 +322,88 @@ test('fork refuses an owned source and an existing target', () => {
   const taken = forkBlueprint({ from: 'Shelf', as: 'taken', domain })
   assert.equal(taken.ok, false)
   assert.equal(taken.code, 'TARGET_EXISTS')
+})
+
+/* ── the skills-manager CLI ─────────────────────────────────────── */
+
+const { spawnSync } = require('node:child_process')
+
+const CLI = resolve(__dirname, '..', 'skills-manager.js')
+const cli = (...args) =>
+  spawnSync(process.execPath, [CLI, ...args], {
+    encoding: 'utf-8',
+    env: { ...process.env, TMPDIR: scratch, TEMP: scratch, TMP: scratch },
+  })
+
+test('skills-manager publish writes the archive and prints where it went', () => {
+  const out = join(scratch, 'out')
+  const run = cli(
+    'publish',
+    'Shelf',
+    '--domain',
+    domain,
+    '--out',
+    out,
+    '--mcp-dir',
+    dirname(MCP_BUNDLE),
+  )
+  assert.equal(run.status, 0, run.stderr)
+  assert.match(run.stdout, /published shelf V_0-1-0/)
+  assert.ok(existsSync(join(out, 'shelf_V_0-1-0.zip')))
+})
+
+test('skills-manager publish exits 1, writes nothing and prints the throwaway path on failure', () => {
+  writeFileSync(
+    join(domain, 'kNNowledge', 'broken_Shelf_NN.md'),
+    SAMPLE.replace(/# NN Note[\s\S]*$/, 'no elements\n'),
+  )
+  const out = join(scratch, 'out')
+  const run = cli(
+    'publish',
+    'Shelf',
+    '--domain',
+    domain,
+    '--out',
+    out,
+    '--mcp-dir',
+    dirname(MCP_BUNDLE),
+  )
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /SAMPLE_INVALID/)
+  assert.match(run.stderr, /throwaway domaiNN kept at /)
+  assert.equal(existsSync(out), false)
+})
+
+test('skills-manager fork copies an installed bluepriNNt as an owned one', async () => {
+  const published = await run({ out: join(scratch, 'out') })
+  const consumer = join(scratch, 'consumer_NN')
+  await installBlueprintFromFile({
+    file: published.archive,
+    blueprintsDir: join(consumer, 'specs', 'bluepriNNts'),
+  })
+  const forked = cli('fork', 'shelf', '--as', 'my-shelf', '--domain', consumer)
+  assert.equal(forked.status, 0, forked.stderr)
+  assert.match(forked.stdout, /forked shelf as my-shelf/)
+  assert.ok(existsSync(join(consumer, 'specs', 'bluepriNNts', 'my-shelf', 'blueprint.json')))
+})
+
+test('the usage banner documents publish, fork and their options', () => {
+  const help = cli('--help')
+  assert.equal(help.status, 0)
+  for (const fragment of [
+    'publish <name> --domain <dir>',
+    'fork <installed-name> --as <new-name>',
+    '--out <dir>',
+    '--domain <dir>',
+    '--as <name>',
+  ]) {
+    assert.ok(help.stdout.includes(fragment), fragment)
+  }
+})
+
+test('a domaiNN with no models yet publishes a package without samples', async () => {
+  rmSync(join(domain, 'kNNowledge'), { recursive: true })
+  const result = await run({ out: join(scratch, 'out') })
+  assert.equal(result.ok, true, result.detail)
+  assert.deepEqual(result.checks.samples, [])
 })
