@@ -168,7 +168,11 @@ test('a generator writing a path its own outputs do not list fails (E5)', () => 
 
   assert.equal(result.ok, false)
   assert.equal(result.errors.length, 1)
-  assert.match(result.errors[0], /undeclared-mirror\.generated\.cjs/, 'the missing path must be named')
+  assert.match(
+    result.errors[0],
+    /undeclared-mirror\.generated\.cjs/,
+    'the missing path must be named',
+  )
   assert.match(result.errors[0], /'synthetic'/, 'the generator must be named')
   assert.match(result.errors[0], /outputs/, 'the fix must name the list to extend')
 })
