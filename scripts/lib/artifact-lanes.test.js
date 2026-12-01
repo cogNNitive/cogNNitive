@@ -49,6 +49,14 @@ test('the three test-gated artifacts belong to both lanes', () => {
   }
 })
 
+test('blueprint.json is generated from its spec and owned by the regen lane', () => {
+  const manifest = 'iNNfo/specs/bluepriNNts/example/blueprint.json'
+  assert.deepEqual(artifactLanes(manifest), [LANE_OWNED])
+  assert.deepEqual(generatorsFor(manifest), [
+    { id: 'blueprint-manifests', glob: 'iNNfo/specs/bluepriNNts/*/blueprint.json' },
+  ])
+})
+
 test('hand-written sources stay unclassified', () => {
   for (const path of [
     'scripts/verify.js',

@@ -40,6 +40,13 @@ const FRESHNESS_GUARDS = [
     regen: 'node scripts/build-skill-shared-rules.mjs',
   },
   {
+    id: 'blueprint-manifests',
+    desc: 'Check Blueprint Manifests Fresh',
+    script: 'scripts/generate-blueprint-manifests.mjs',
+    args: ['--check'],
+    regen: 'node scripts/generate-blueprint-manifests.mjs',
+  },
+  {
     id: 'blueprint-catalog',
     desc: 'Check Blueprint Catalog Fresh',
     script: 'scripts/blueprint-catalog.mjs',

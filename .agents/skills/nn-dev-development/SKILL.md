@@ -298,7 +298,8 @@ Gentle-AI's ODD runs the agent; this repository narrows it:
   and a PR that moves one must commit it.** That file is the list (15+ globs, each with its
   reason): do not memorise it, and do not trust the three examples below as complete. Since #1103
   the PR lane runs `regen.js --check --stale-must-commit`, so a stale copy now reds the PR itself,
-  naming the path and saying `committed copy is stale; run regen and commit it`; before that it
+  naming the path and saying `committed copy is stale; run --must-commit`; fix it with
+  `node scripts/regen.js --must-commit` and commit only the listed paths; before that it
   merged and put `main` red five times in one day (2026-11-29). Three of them are gated by their own
   tests: `scripts/lib/console-bundle.test.js` fails on a stale
   `nn-console.bundle.js` (`npm run build:console`), `test/console-export.test.mjs` fails on a
