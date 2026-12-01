@@ -155,6 +155,7 @@ This skill owns **authoring, validating, compiling, rendering, and producing** o
 
 ```bash
 node scripts/produce.mjs <episode-dir> [--dry-run] [--no-open]
+node scripts/produce.mjs <episode-dir> --repin [--dry-run]
 ```
 
 `produce` runs the whole pipeline in order — intake, sign-off before the expensive steps
@@ -164,7 +165,13 @@ what `produce` does; the primitive commands are for debugging a single stage. Ev
 regenerates the domaiNN console, and opens it only when the exit needs a human (`10`, `11`,
 `12`); `--no-open` (or `INNFO_CONSOLE_NO_OPEN=1`) keeps the browser closed.
 
-1. **Author** the episode's Level-3 kNNowledge document (adopting the `coNNtent` blueprint, following the Series' `includes` blueprint and its scope document plus its `Preset` elements; see `references/series-template-convention.md`). Allowed Field names and `type::` values are read from the `coNNtent` blueprint at run time - never restated as prose. Every episode declares `blueprint_version` in its frontmatter and pins the installed blueprint; a `draft` or `idea` may omit it, but an episode that reaches `approved` without it is refused by name (`blueprint-version-missing`), because the pin is what makes a re-produce replayable.
+`--repin` is the upgrade path for an episode pinned to an older blueprint: it proposes a
+`repin_blueprint` changeset (`--dry-run` prints it), never a frontmatter edit. Apply it (the
+console, or the next `produce`) and the episode carries the installed version with
+`parent_spec.name: coNNtent` — one name, one asset tree. Patching the pin by hand is not a
+change and leaves no record.
+
+1. **Author** the episode's Level-3 kNNowledge document (adopting the `coNNtent` blueprint, following the Series' `includes` blueprint and its scope document plus its `Preset` elements; see `references/series-template-convention.md`). Allowed Field names and `type::` values are read from the `coNNtent` blueprint at run time - never restated as prose. Every episode declares `blueprint_version` in its frontmatter and pins the installed blueprint; a `draft` or `idea` may omit it, but an episode that reaches `approved` without it is refused by name (`blueprint-version-missing`), because the pin is what makes a re-produce replayable. Move an older pin with `produce --repin`, which records a `repin_blueprint` changeset: editing the frontmatter by hand is not a change and leaves no record.
 1b. **Review Gate** (the Episode document is the record; the console view is the UI):
    The episode declares `review::` (skip or required) and each scene carries its own approval.
    `produce` refuses to spend while a scene is unapproved and, when a reviewer left a
@@ -216,6 +223,7 @@ regenerates the domaiNN console, and opens it only when the exit needs a human (
 8. **Produce (every format + status)**:
    ```bash
    node scripts/produce.mjs <episode-dir> [--dry-run] [--no-open]
+   node scripts/produce.mjs <episode-dir> --repin [--dry-run]
    ```
    *`produce` renders every `output_formats` entry natively (default `[1920x1080, 1080x1920, 1080x1080]`, horizontal primary), runs `hyperframes check` on each format project with the pinned CLI, runs QA on each output against its own manifest and safe area, checks that every format shares the primary's duration and timeline, then writes the thumbnails (first-frame fallback from the primary output), the chapters into `description.md`, and delivers the whole set under `deliveries/v<N>/` with `status:: delivered`. One failing format stops the run at `failed_qa` and nothing is delivered. A format that is not `<W>x<H>` stops before any spend (`unsupported-output-format`). It never writes a manifest by hand: `compile` owns `hyperframes/<W>x<H>/manifest.json`.*
 9. **Housekeeping (optional)**:

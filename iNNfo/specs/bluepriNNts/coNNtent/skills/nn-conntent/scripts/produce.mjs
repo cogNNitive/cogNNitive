@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { ChangesetError, EXIT_ERROR, EpisodeError, ProduceStop, produce } from './lib/pipeline.mjs'
+import { repin } from './lib/repin.mjs'
 
 export * from './lib/pipeline.mjs'
 
@@ -24,6 +25,8 @@ const USAGE = [
   '  --dry-run               estimate and stop before any spend',
   '  --no-open               regenerate the console without opening a browser tab',
   '  --allow-model <name>    unlock a guard-blocked model for this run (repeatable)',
+  '  --repin                 propose a repin_blueprint changeset that moves an old pin to',
+  '                          the installed blueprint (with --dry-run, print it only)',
   '',
   'Exit codes: 0 done, 10 a gate is open, 11 a spend stop no verdict can satisfy, 12 failed QA, 1 error.',
 ].join('\n')
@@ -45,6 +48,7 @@ export function parseFlags(argv) {
     const key = arg.slice(2)
     if (key === 'dry-run') out.dryRun = true
     else if (key === 'no-open') out.noOpen = true
+    else if (key === 'repin') out.repin = true
     else if (key === 'allow-model' || key.startsWith('allow-model=')) {
       const value = key.startsWith('allow-model=') ? key.slice('allow-model='.length) : argv[++i]
       if (!value || String(value).startsWith('--')) {
@@ -69,6 +73,13 @@ async function main() {
     process.exit(EXIT_ERROR)
   }
   try {
+    if (flags.repin) {
+      if (!flags._[0]) throw new ProduceStop('repin-needs-episode', '--repin needs one episode document')
+      const moved = await repin({ episodePath: flags._[0], dryRun: flags.dryRun })
+      console.log(moved.message)
+      if (moved.text) console.log(moved.text)
+      process.exit(0)
+    }
     const result = await produce({
       episodePath: flags._[0],
       dryRun: flags.dryRun,
