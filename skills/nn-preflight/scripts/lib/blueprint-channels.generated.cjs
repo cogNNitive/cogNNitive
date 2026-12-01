@@ -562,6 +562,31 @@ var require_blueprint_provenance = __commonJS({
         differing
       };
     }
+    function localDrift(installedDir, recordedDigests, recordedVersion) {
+      const diff = diffBlueprintTree(installedDir, recordedDigests);
+      if (!diff.modified) return null;
+      const shipped = readBlueprintManifest(installedDir);
+      const declared = shipped.ok && typeof shipped.value.version === "string" ? shipped.value.version : null;
+      const recorded = typeof recordedVersion === "string" ? recordedVersion : null;
+      const versionNote = declared && recorded && declared !== recorded ? `the copy declares ${declared} while the lock recorded ${recorded}: ` : "";
+      return {
+        declared,
+        recorded,
+        differing: diff.differing,
+        detail: `${versionNote}${diff.differing.join(", ")}`
+      };
+    }
+    function localModificationRefusal(name, drift) {
+      const moved = drift.declared && drift.recorded && drift.declared !== drift.recorded ? ` The copy declares ${drift.declared} while the lock recorded ${drift.recorded}, which is what an install that stopped before recording its digests leaves behind.` : "";
+      return `refusing to update blueprint '${name}': locally modified (${drift.differing.join(", ")}).${moved} Update will not overwrite hand edits; re-run with --force to replace it.`;
+    }
+    function deleteProvenance(blueprintsDir, name) {
+      const lock = readLock(blueprintsDir);
+      if (!lock.ok || !lock.blueprints[name]) return false;
+      delete lock.blueprints[name];
+      writeLock(blueprintsDir, lock);
+      return true;
+    }
     function parseVersion(value) {
       if (typeof value !== "string") return null;
       const match = /^V_(\d+)-(\d+)-(\d+)$/i.exec(value.trim());
@@ -841,8 +866,8 @@ var require_blueprint_provenance = __commonJS({
       const entry = provenance.entry;
       const installed = typeof entry.version === "string" ? entry.version : null;
       const recordedTag = typeof entry.tag === "string" ? entry.tag : null;
-      const localDiff = diffBlueprintTree(target.installedDir, entry.digests);
-      if (localDiff.modified) {
+      const localDiff = localDrift(target.installedDir, entry.digests, installed);
+      if (localDiff) {
         let publishedVersion = null;
         let publishedCommit = entry.commit || null;
         let publishedTag = recordedTag;
@@ -868,8 +893,9 @@ var require_blueprint_provenance = __commonJS({
           published: publishedVersion,
           commit: publishedCommit,
           tag: publishedTag,
-          detail: `the installed unit has been modified locally: ${localDiff.differing.join(", ")}; update is refused to protect local edits`,
-          differing: localDiff.differing
+          detail: `the installed unit has been modified locally: ${localDiff.detail}; update is refused to protect local edits`,
+          differing: localDiff.differing,
+          drift: localDiff
         };
       }
       if (OFF_CHANNEL_SOURCES.has(entry.source)) {
@@ -974,6 +1000,9 @@ var require_blueprint_provenance = __commonJS({
       readBlueprintManifest,
       digestTree,
       diffBlueprintTree,
+      localDrift,
+      localModificationRefusal,
+      deleteProvenance,
       parseVersion,
       compareVersions,
       distributionUrlParts,

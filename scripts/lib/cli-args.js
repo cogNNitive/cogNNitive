@@ -45,6 +45,10 @@ const BOOLEAN_FLAGS = {
   '-y': 'yes',
   '--replace': 'replace',
   '--third-party': 'thirdParty',
+  // Explicit consent to replace a unit whose files differ from its recorded digests.
+  '--force': 'force',
+  '--help': 'help',
+  '-h': 'help',
 }
 
 /**
@@ -64,6 +68,9 @@ function createArgs() {
     // archive installs: replace a unit from another origin; consent to a third-party channel
     replace: false,
     thirdParty: false,
+    // install/update: replace a unit whose files differ from its recorded digests
+    force: false,
+    help: false,
     direction: 'local-to-global',
     agent: 'auto',
     scope: 'global',
@@ -83,7 +90,7 @@ function createArgs() {
 /**
  * Parses CLI command line arguments into structured SkillManagerArgs.
  * @param {string[]} argv
- * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, replace: boolean, thirdParty: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null, blueprintUrl: string | null }}
+ * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, replace: boolean, thirdParty: boolean, force: boolean, help: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null, blueprintUrl: string | null }}
  */
 function parseArgs(argv) {
   const args = createArgs()

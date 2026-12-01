@@ -725,6 +725,31 @@ var require_blueprint_provenance = __commonJS({
         differing
       };
     }
+    function localDrift(installedDir, recordedDigests, recordedVersion) {
+      const diff = diffBlueprintTree(installedDir, recordedDigests);
+      if (!diff.modified) return null;
+      const shipped = readBlueprintManifest(installedDir);
+      const declared = shipped.ok && typeof shipped.value.version === "string" ? shipped.value.version : null;
+      const recorded = typeof recordedVersion === "string" ? recordedVersion : null;
+      const versionNote = declared && recorded && declared !== recorded ? `the copy declares ${declared} while the lock recorded ${recorded}: ` : "";
+      return {
+        declared,
+        recorded,
+        differing: diff.differing,
+        detail: `${versionNote}${diff.differing.join(", ")}`
+      };
+    }
+    function localModificationRefusal(name, drift) {
+      const moved = drift.declared && drift.recorded && drift.declared !== drift.recorded ? ` The copy declares ${drift.declared} while the lock recorded ${drift.recorded}, which is what an install that stopped before recording its digests leaves behind.` : "";
+      return `refusing to update blueprint '${name}': locally modified (${drift.differing.join(", ")}).${moved} Update will not overwrite hand edits; re-run with --force to replace it.`;
+    }
+    function deleteProvenance(blueprintsDir, name) {
+      const lock = readLock(blueprintsDir);
+      if (!lock.ok || !lock.blueprints[name]) return false;
+      delete lock.blueprints[name];
+      writeLock(blueprintsDir, lock);
+      return true;
+    }
     function parseVersion(value) {
       if (typeof value !== "string") return null;
       const match = /^V_(\d+)-(\d+)-(\d+)$/i.exec(value.trim());
@@ -1004,8 +1029,8 @@ var require_blueprint_provenance = __commonJS({
       const entry = provenance.entry;
       const installed = typeof entry.version === "string" ? entry.version : null;
       const recordedTag = typeof entry.tag === "string" ? entry.tag : null;
-      const localDiff = diffBlueprintTree(target.installedDir, entry.digests);
-      if (localDiff.modified) {
+      const localDiff = localDrift(target.installedDir, entry.digests, installed);
+      if (localDiff) {
         let publishedVersion = null;
         let publishedCommit = entry.commit || null;
         let publishedTag = recordedTag;
@@ -1031,8 +1056,9 @@ var require_blueprint_provenance = __commonJS({
           published: publishedVersion,
           commit: publishedCommit,
           tag: publishedTag,
-          detail: `the installed unit has been modified locally: ${localDiff.differing.join(", ")}; update is refused to protect local edits`,
-          differing: localDiff.differing
+          detail: `the installed unit has been modified locally: ${localDiff.detail}; update is refused to protect local edits`,
+          differing: localDiff.differing,
+          drift: localDiff
         };
       }
       if (OFF_CHANNEL_SOURCES.has(entry.source)) {
@@ -1137,6 +1163,9 @@ var require_blueprint_provenance = __commonJS({
       readBlueprintManifest,
       digestTree,
       diffBlueprintTree,
+      localDrift,
+      localModificationRefusal,
+      deleteProvenance,
       parseVersion,
       compareVersions,
       distributionUrlParts,
@@ -9989,15 +10018,13 @@ var require_skills_commands = __commonJS({
       readProvenance,
       readBlueprintManifest,
       digestTree,
-      diffBlueprintTree,
+      localDrift,
+      localModificationRefusal,
+      deleteProvenance,
       distributionUrlParts,
       blueprintVerdict
     } = require_blueprint_provenance();
-    var {
-      loadChannels,
-      resolveBlueprintInChannels,
-      defaultChannelsFile
-    } = require_blueprint_channels();
+    var { loadChannels, resolveBlueprintInChannels } = require_blueprint_channels();
     var { satisfiesRange } = require_node_engine_check();
     var { engineFacts } = require_engine_facts();
     function getEngineVersion() {
@@ -10380,7 +10407,7 @@ var require_skills_commands = __commonJS({
       const digest = typeof entry.digest === "string" ? entry.digest.replace(/^sha256:/i, "") : "";
       return digest === "" ? "unknown" : digest.slice(0, 7);
     }
-    async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDir) {
+    async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDir, options = {}) {
       const isMdFile = template.path.endsWith(".md") || template.path.endsWith(".markdown");
       const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
       const flatDestPath = path2.join(blueprintsDir, fileName);
@@ -10390,13 +10417,11 @@ var require_skills_commands = __commonJS({
       const pkgExistedBefore = fs.existsSync(pkgDestPath);
       if (pkgExistedBefore && fs.existsSync(pkgDestPath)) {
         const prov = readProvenance(blueprintsDir, template.name);
-        if (prov.ok && prov.entry && prov.entry.digests) {
-          const diff = diffBlueprintTree(pkgDestPath, prov.entry.digests);
-          if (diff.modified) {
-            throw new Error(
-              `refusing to update blueprint '${template.name}': locally modified (${diff.differing.join(", ")}). Update will not overwrite hand edits.`
-            );
-          }
+        const drift = prov.ok ? localDrift(pkgDestPath, prov.entry && prov.entry.digests, prov.entry && prov.entry.version) : null;
+        if (drift) {
+          const refusal = localModificationRefusal(template.name, drift);
+          if (options.force !== true) throw new Error(refusal);
+          console.log(`  replacing ${template.name}: ${drift.detail}`);
         }
       }
       const tmpRoot = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-blueprints-"));
@@ -10442,21 +10467,6 @@ var require_skills_commands = __commonJS({
       } finally {
         fs.rmSync(tmpRoot, { recursive: true, force: true });
       }
-      let projected = [];
-      if (skillsDir && recordedPath === pkgDestPath) {
-        try {
-          projected = installEmbeddedSkills(pkgDestPath, skillsDir, template, state);
-        } catch (err) {
-          if (!pkgExistedBefore) fs.rmSync(pkgDestPath, { recursive: true, force: true });
-          throw err;
-        }
-      }
-      state.blueprints[template.name] = {
-        commit: template.commit,
-        version: template.version,
-        path: recordedPath,
-        updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
       const installedDir = recordedPath === pkgDestPath ? pkgDestPath : null;
       const shipped = installedDir ? readBlueprintManifest(installedDir) : { ok: false, value: null };
       const isSha = /^[0-9a-f]{40}$/i.test(String(template.commit || ""));
@@ -10467,6 +10477,24 @@ var require_skills_commands = __commonJS({
         distribution_url: shipped.ok ? shipped.value.distribution_url : null,
         digests: installedDir ? digestTree(installedDir) : {}
       });
+      let projected = [];
+      if (skillsDir && recordedPath === pkgDestPath) {
+        try {
+          projected = installEmbeddedSkills(pkgDestPath, skillsDir, template, state);
+        } catch (err) {
+          if (!pkgExistedBefore) {
+            fs.rmSync(pkgDestPath, { recursive: true, force: true });
+            deleteProvenance(blueprintsDir, template.name);
+          }
+          throw err;
+        }
+      }
+      state.blueprints[template.name] = {
+        commit: template.commit,
+        version: template.version,
+        path: recordedPath,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
       return projected;
     }
     async function installMcpAtCommit(mcp, mcpDir, state) {
@@ -11165,44 +11193,33 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       }
       let plan;
       let digestPinned = false;
-      if (entry) {
-        if (!entry.release_tag) {
-          const hasChannelSource = Boolean(
-            args.channelsPath || process.env.COGNNITIVE_CHANNELS || fs.existsSync(defaultChannelsFile(args.home))
-          );
-          if (!hasChannelSource) {
-            throw new Error(
-              `blueprint '${name}' is not yet released (no matching blueprints-v* tag); update the catalog`
-            );
-          }
-        } else {
-          const repo = args.repo || DEFAULT_BLUEPRINT_REPO;
-          const ref = entry.release_tag;
-          const version = entry.adopted;
-          const entryName2 = entry.name || name;
-          let resolvedCommit = ref;
-          try {
-            const resolved = await resolveRef(repo, ref);
-            if (resolved && "sha" in resolved && resolved.sha) resolvedCommit = resolved.sha;
-          } catch (_) {
-          }
-          plan = {
-            template: {
-              name: entryName2,
-              repo,
-              path: `iNNfo/specs/bluepriNNts/${entryName2}/spec_NN.md`,
-              version,
-              tag: ref,
-              ref,
-              commit: resolvedCommit
-            },
-            header: [
-              "Optional catalog blueprint (on demand):",
-              `  - ${entryName2} (${version}) from ${repo} @ ${ref}`,
-              `  tier: ${entry.tier || "free"} \xB7 access: ${entry.access || "public"}`
-            ]
-          };
+      if (entry && entry.release_tag) {
+        const repo = args.repo || DEFAULT_BLUEPRINT_REPO;
+        const ref = entry.release_tag;
+        const version = entry.adopted;
+        const entryName2 = entry.name || name;
+        let resolvedCommit = ref;
+        try {
+          const resolved = await resolveRef(repo, ref);
+          if (resolved && "sha" in resolved && resolved.sha) resolvedCommit = resolved.sha;
+        } catch (_) {
         }
+        plan = {
+          template: {
+            name: entryName2,
+            repo,
+            path: `iNNfo/specs/bluepriNNts/${entryName2}/spec_NN.md`,
+            version,
+            tag: ref,
+            ref,
+            commit: resolvedCommit
+          },
+          header: [
+            "Optional catalog blueprint (on demand):",
+            `  - ${entryName2} (${version}) from ${repo} @ ${ref}`,
+            `  tier: ${entry.tier || "free"} \xB7 access: ${entry.access || "public"}`
+          ]
+        };
       }
       if (!plan) {
         const loaded = await loadChannels({
@@ -11215,15 +11232,9 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           { fetchString: args.fetchString }
         );
         if (!resolved.ok) {
-          if (entry && !entry.release_tag) {
-            throw new Error(
-              `blueprint '${name}' is not yet released (no matching blueprints-v* tag); update the catalog`
-            );
-          }
           const tried = resolved.tried.map((t) => `${t.channel}: ${t.reason}`).join("; ");
-          throw new Error(
-            `blueprint '${name}' is not in the catalog ` + (catalogError ? `(${catalogError.message})` : `(${catalogPath || DEFAULT_CATALOG_PATH})`) + ` and no channel carries it. channels (${loaded.source}): ${tried}`
-          );
+          const why = entry && !entry.release_tag ? `blueprint '${name}' has no release_tag in the catalog (${catalogPath || DEFAULT_CATALOG_PATH}) and no channel carries it.` : `blueprint '${name}' is not in the catalog ` + (catalogError ? `(${catalogError.message})` : `(${catalogPath || DEFAULT_CATALOG_PATH})`) + ` and no channel carries it.`;
+          throw new Error(`${why} channels (${loaded.source}): ${tried}`);
         }
         const hit = (
           /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string }, archive?: Buffer | null, archive_url?: string | null, third_party: boolean }} */
@@ -11316,7 +11327,9 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       const state = loadState(args.stateFile);
       let projected = [];
       try {
-        projected = await installBlueprintAtCommit(template, blueprintsDir, state, skillsDir);
+        projected = await installBlueprintAtCommit(template, blueprintsDir, state, skillsDir, {
+          force: args.force === true
+        });
       } catch (err) {
         if (err.projectedSkills) projected = err.projectedSkills;
         throw err;
@@ -11339,6 +11352,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       const state = loadState(args.stateFile);
       const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
       const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
+      const forceReplace = args.force === true;
       const manifestNames = new Set(blueprints.map((t) => t.name));
       const untrackedUpdate = untrackedInstalledBlueprints(args.blueprintsDir, state, manifestNames);
       const verdicts = await collectBlueprintVerdicts(args.blueprintsDir, [
@@ -11357,7 +11371,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         if (!pathPresent) return false;
         const verdict = verdicts.get(template.name);
         if (verdict && verdict.recorded)
-          return verdict.status === "update-available" || verdict.status === "unknown";
+          return verdict.status === "update-available" || verdict.status === "unknown" || forceReplace && verdict.status === "modified-locally";
         const entry = state.blueprints[template.name];
         return !entry || entry.commit !== template.commit;
       };
@@ -11385,12 +11399,10 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       if (args.positional.length > 0) {
         for (const pos of args.positional) {
           const verdict = verdicts.get(pos);
-          if (verdict && verdict.status === "modified-locally") {
-            const detail = verdict.differing && verdict.differing.length > 0 ? verdict.differing.join(", ") : verdict.detail;
-            console.error(
-              `refusing to update blueprint '${pos}': locally modified (${detail}). Update will not overwrite hand edits.`
-            );
-            throw new Error(`refusing to update blueprint '${pos}': locally modified (${detail})`);
+          if (verdict && verdict.status === "modified-locally" && !forceReplace) {
+            const refusal = localModificationRefusal(pos, verdict.drift);
+            console.error(refusal);
+            throw new Error(refusal);
           }
         }
         selectedSkills = skills.filter((s) => args.positional.includes(s.name) && isOutdatedSkill(s));
@@ -11406,14 +11418,10 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       }
       if (args.blueprint) {
         const verdict = verdicts.get(args.blueprint);
-        if (verdict && verdict.status === "modified-locally") {
-          const detail = verdict.differing && verdict.differing.length > 0 ? verdict.differing.join(", ") : verdict.detail;
-          console.error(
-            `refusing to update blueprint '${args.blueprint}': locally modified (${detail}). Update will not overwrite hand edits.`
-          );
-          throw new Error(
-            `refusing to update blueprint '${args.blueprint}': locally modified (${detail})`
-          );
+        if (verdict && verdict.status === "modified-locally" && !forceReplace) {
+          const refusal = localModificationRefusal(args.blueprint, verdict.drift);
+          console.error(refusal);
+          throw new Error(refusal);
         }
         selectedSkills = [];
         selectedBlueprints = blueprints.filter(
@@ -11436,7 +11444,9 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           selectedCatalog.push({ name, verdict });
           continue;
         }
-        if (verdict.status !== "update-available" && verdict.status !== "unknown") continue;
+        if (verdict.status !== "update-available" && verdict.status !== "unknown") {
+          if (!(forceReplace && verdict.status === "modified-locally")) continue;
+        }
         selectedCatalog.push({ name, verdict });
       }
       const modifiedSkills = selectedSkills.map((skill) => {
@@ -11517,7 +11527,9 @@ Overwrite with the catalog copy?
       for (const template of selectedBlueprints) {
         try {
           embeddedSkillNames.push(
-            ...await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir)
+            ...await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir, {
+              force: forceReplace
+            })
           );
           console.log(
             `  updated template ${template.name} -> ${template.version} (${template.commit.slice(0, 7)})`
@@ -11548,7 +11560,9 @@ Overwrite with the catalog copy?
         };
         try {
           embeddedSkillNames.push(
-            ...await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir)
+            ...await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir, {
+              force: forceReplace
+            })
           );
           console.log(
             `  updated catalog blueprint ${name} -> ${verdict.published} (${verdict.commit.slice(0, 7)})`
@@ -12083,7 +12097,11 @@ var require_cli_args = __commonJS({
       "--yes": "yes",
       "-y": "yes",
       "--replace": "replace",
-      "--third-party": "thirdParty"
+      "--third-party": "thirdParty",
+      // Explicit consent to replace a unit whose files differ from its recorded digests.
+      "--force": "force",
+      "--help": "help",
+      "-h": "help"
     };
     function createArgs() {
       return {
@@ -12098,6 +12116,9 @@ var require_cli_args = __commonJS({
         // archive installs: replace a unit from another origin; consent to a third-party channel
         replace: false,
         thirdParty: false,
+        // install/update: replace a unit whose files differ from its recorded digests
+        force: false,
+        help: false,
         direction: "local-to-global",
         agent: "auto",
         scope: "global",
@@ -12180,7 +12201,22 @@ Flags:
                           installs the highest version whose archive matches its sha256 digest. Not official; no update source.
   --replace               Let an archive install replace a unit installed from another origin (catalog, channel, other address).
   --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
+  --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
+                          Without it the difference is refused as a possible hand edit.
+  --help, -h              Print this banner.
   --yes, -y               Skip the interactive consent prompt.
+
+Where a bluepriNNt comes from:
+  The catalog names the release tag of every bluepriNNt it carries. A unit the catalog
+  does not carry \u2014 or one whose entry still has no release_tag, because the catalog is
+  rewritten at publish time \u2014 is resolved through a CHANNEL: the published directory that
+  holds the unit's own blueprint.json and versions.json.
+  Sources, in this order: COGNNITIVE_CHANNELS (a path or URL), ~/.agents/channels.json,
+  then the built-in official channel
+  (https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts).
+  A channels file is { "channels": [ { "name", "distribution_url" } ] }. A channel never
+  restates a version: the version, tag and commit come from that directory's
+  versions.json, and status reports what each installed unit came from.
 
 Consent is mandatory. Without a TTY and without --yes, the script prints
 "needs decision: ..." and exits 2 without applying anything.`);
@@ -12204,6 +12240,10 @@ async function main() {
     process.exit(1);
   }
   const command = args.positional.shift();
+  if (args.help || command === "help") {
+    usage();
+    return;
+  }
   if (!command || !["bootstrap", "status", "install", "install-external", "update", "sync"].includes(command)) {
     usage();
     process.exit(1);
@@ -12224,6 +12264,7 @@ async function main() {
     yes: args.yes,
     replace: args.replace,
     thirdParty: args.thirdParty,
+    force: args.force,
     direction: args.direction,
     agent: args.agent,
     scope: args.scope,
