@@ -31475,6 +31475,35 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
           });
           if (rejected) return rejected;
         }
+        if (!plan) {
+          const found = fileLocalDiagnostics(
+            {
+              path: `kNNowledge/${cleanId}_NN.md`,
+              frontmatter: {},
+              elements: composed.schema.concepts.filter((c) => c.type !== "text").map((c) => ({ concept: c.name, slug: slugify2(`Example ${c.name}`) }))
+            },
+            new Map(
+              composed.schema.concepts.flatMap((c) => c.storage ? [[c.name, c.storage]] : [])
+            )
+          ).find(
+            (d) => d.severity === "error" && (d.code === "MIXED_INSTANCE_MODEL" || d.code === "DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL")
+          );
+          if (found) {
+            const distributed = composed.schema.concepts.filter((c) => c.storage?.mode === "distributed").map((c) => `${c.name} (${c.storage?.placement ?? "no placement"})`);
+            return recordRejection(
+              [
+                {
+                  path: change.target,
+                  message: `${found.message}; name the concept to instantiate with "concept" so the model is an instance of it (distributed: ${distributed.join(", ")})`,
+                  code: found.code
+                }
+              ],
+              void 0,
+              void 0,
+              false
+            );
+          }
+        }
         const content = scaffoldKnowledgeDocument({
           id: cleanId,
           blueprintName,

@@ -16,6 +16,7 @@ import {
 import type { ChangeItem } from '@cognnitive/nn-core'
 import { proposeChangeset } from './propose-changeset'
 import { applyChange } from './apply-change'
+import { buildNodeDomainIndex } from './domain-index'
 import { validateKnowledge } from './validate'
 import { checkWorkspace } from './check-workspace'
 import { rmWithRetry } from '../../test/helpers/fs-retry'
@@ -500,6 +501,7 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     await writeFile(join(iSpecsDir, 'defiNNe_V_0-1-0_NN.md'), LEVEL0_CONTENT, 'utf-8')
     await writeFile(join(iSpecsDir, 'iNNfo_V_0-7-0_NN.md'), LEVEL1_CONTENT, 'utf-8')
     await writeFile(join(iBlueprintsDir, 'coNNtent_V_0-1-0_NN.md'), VIDEO_BLUEPRINT, 'utf-8')
+    await writeFile(join(iBlueprintsDir, 'plain_V_0-1-0_NN.md'), PLAIN_BLUEPRINT, 'utf-8')
     await writeFile(
       join(iSeriesDir, 'villabotijos-today_coNNtent_NN.md'),
       seriesModel('villabotijos-today', 'Villabotijos Today'),
@@ -706,7 +708,33 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     expect(existsSync(join(iRoot, 'changes', '.lock'))).toBe(false)
   })
 
-  it('a compact add_model is unchanged', async () => {
+  it('a compact add_model of a bluepriNNt with no distributed concept is unchanged', async () => {
+    // iNNtake's bluepriNNts are entirely compact: their models stay under kNNowledge/
+    // and keep the scaffold's one-example-element-per-concept body.
+    const res = await applyInstance([
+      {
+        id: 'c-01',
+        op: 'add_model',
+        target: 'acme',
+        blueprint_name: PLAIN_BLUEPRINT_NAME,
+        blueprint_url: PLAIN_BLUEPRINT_REL,
+        name: 'ACME',
+      },
+    ])
+
+    expect(res.success, JSON.stringify(res.errors)).toBe(true)
+    expect(await readdir(iKnowledgeDir)).toEqual(['acme_plain_NN.md'])
+    const text = await readFile(join(iKnowledgeDir, 'acme_plain_NN.md'), 'utf-8')
+    expect(text).toContain('## NN Note: Example Note')
+    expect(text).toContain('## NN Tag: Example Tag')
+    expect(existsSync(join(iRoot, 'series', 'acme'))).toBe(false)
+  })
+
+  it('a compact add_model that mixes two distributed concepts is refused, and writes nothing', async () => {
+    // Without `concept` the scaffold emits one example element per concept, so a
+    // bluepriNNt with two distributed concepts would land a single document holding
+    // both roots. The apply used to report success and check_domain then rejected the
+    // file with MIXED_INSTANCE_MODEL: a model nobody can create validly.
     const res = await applyInstance([
       {
         id: 'c-01',
@@ -718,9 +746,44 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
       },
     ])
 
-    expect(res.success).toBe(true)
-    expect(await readdir(iKnowledgeDir)).toEqual(['acme_coNNtent_NN.md'])
+    expect(res.success).toBe(false)
+    expect(res.status).toBe('rejected')
+    // The code is the one check_domain would report for the file that was not written.
+    expect(res.errors![0]!.code).toBe('MIXED_INSTANCE_MODEL')
+    const message = res.errors![0]!.message
+    expect(message).toContain('Series')
+    expect(message).toContain('Video')
+    expect(message).toContain('concept')
+    expect(await readdir(iKnowledgeDir)).toEqual([])
     expect(existsSync(join(iRoot, 'series', 'acme'))).toBe(false)
+
+    // The same proposal WITH the concept applies, and the domain it leaves is clean.
+    const named = await applyInstance([{ ...ADD_EPISODE, target: 'villabotijos-today/named' }])
+    expect(named.success, JSON.stringify(named.errors)).toBe(true)
+    const { index } = await buildNodeDomainIndex(iRoot)
+    expect(index.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+  })
+
+  it('a registry of one distributed concept is refused too: it belongs in an instance', async () => {
+    // One distributed concept and no other: the scaffold would emit `Example Series`
+    // into kNNowledge/, which check_domain rejects as
+    // DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL. A registry of distributed elements is not
+    // a compact model either way, so the change is refused instead of written.
+    const res = await applyInstance([
+      {
+        id: 'c-01',
+        op: 'add_model',
+        target: 'registry',
+        blueprint_name: VIDEO_BLUEPRINT_NAME,
+        blueprint_url: VIDEO_BLUEPRINT_REL,
+        name: 'Registry',
+      },
+    ])
+
+    expect(res.success).toBe(false)
+    expect(res.status).toBe('rejected')
+    expect(res.errors![0]!.code).toBe('MIXED_INSTANCE_MODEL')
+    expect(await readdir(iKnowledgeDir)).toEqual([])
   })
 })
 
@@ -1024,6 +1087,9 @@ describe('change targets of instance models (distributed-storage S6a)', () => {
  */
 const OTHER_SERIES_DIR = join(iRoot, 'series', 'otra')
 
+const PLAIN_BLUEPRINT_NAME = 'plain_V_0-1-0'
+const PLAIN_BLUEPRINT_REL = 'specs/bluepriNNts/plain_V_0-1-0_NN.md'
+
 const PLAIN_BLUEPRINT = [
   '---',
   'spec_version: "V_0-1-0"',
@@ -1037,6 +1103,9 @@ const PLAIN_BLUEPRINT = [
   '# NN Concept Definition',
   '',
   '## NN Concept Definition: Note',
+  'type:: list',
+  '',
+  '## NN Concept Definition: Tag',
   'type:: list',
   '',
   '# NN Field Definition',

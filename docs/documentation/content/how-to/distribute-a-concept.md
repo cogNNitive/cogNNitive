@@ -92,8 +92,12 @@ series/villabotijos-today/assets/new-episode/new-episode_coNNtent_NN.md
 The file starts with its instance root already in it (`## NN Video: New Episode` with the slug
 `new-episode`), so it is valid immediately. Nothing is written under `kNNowledge/`.
 
-- Name the concept explicitly with `concept::`. Without it, or with a compact concept, the target is
-  a plain id with no `/` and the file goes to `kNNowledge/` as before.
+- Name the concept explicitly with `concept::`. A bluepriNNt that declares any distributed concept
+  requires it: without it the scaffold would emit one example element per concept into `kNNowledge/`,
+  so the change is refused with the code the domain check reports for that file
+  (`MIXED_INSTANCE_MODEL` for two or more distributed concepts, `DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL`
+  for one) and nothing is written. With a bluepriNNt whose concepts are all compact, `concept::` is
+  optional and the target is a plain id with no `/`, so the file goes to `kNNowledge/` as before.
 - **Create the container first.** In one changeset, an `add_model` for the Series must come before
   the `add_model` for `new-series/intro`. Otherwise `ADD_MODEL_ORDER`.
 - Elements of the instance are added afterwards with `add_element` and `update_field`, as for any
@@ -101,6 +105,7 @@ The file starts with its instance root already in it (`## NN Video: New Episode`
 
 | Diagnostic | Meaning | Fix |
 |---|---|---|
+| `MIXED_INSTANCE_MODEL` / `DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL` | The bluepriNNt declares distributed concepts and the `add_model` names none, so the model would hold their example elements in `kNNowledge/`. The message names the concepts and their placements. Nothing is written. | Add `concept::` naming the concept to instantiate and address the model by its hierarchical id. |
 | `CONTAINER_MISSING` | The id's prefix is not an existing instance, for example `no-such-series`. Nothing is written. | Create the container first, in the same or an earlier changeset. |
 | `ADD_MODEL_ORDER` | The container is created later in the changeset. | Reorder so the container comes first. |
 | `ADD_MODEL_INVALID_TARGET` | The id is unsafe, the `concept::` does not belong to the bluepriNNt, or the placement rule rejects the id. | Fix the target or the `concept::` named in the message. |
