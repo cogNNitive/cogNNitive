@@ -14,6 +14,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
+  CANONICAL_BLUEPRINTS_DIR,
   compareVersions,
   lockRecords,
   originOf,
@@ -41,7 +42,9 @@ type LockIndex = ReturnType<typeof lockRecords>
  * slice instead of pretending nothing is installed.
  */
 export async function readWorkspaceProvenance(rootDir: string): Promise<LockIndex[]> {
-  const file = join(rootDir, 'bluepriNNts', WORKSPACE_LOCK_FILE)
+  // The installer writes the lock beside the installed units, under specs/bluepriNNts
+  // (scripts/lib/blueprint-provenance.js); reading `<root>/bluepriNNts` saw no lock at all.
+  const file = join(rootDir, CANONICAL_BLUEPRINTS_DIR, WORKSPACE_LOCK_FILE)
   let text: string
   try {
     text = await readFile(file, 'utf-8')

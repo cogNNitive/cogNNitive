@@ -115,9 +115,10 @@ test('the reader finds a workspace lock and a machine lock, most specific first'
     )
     // A workspace bluepriNNts dir that IS the machine dir is read once, not twice.
     assert.deepStrictEqual(
-      lockCandidates({ workspaceDir: root, blueprintsDir: path.join(root, 'bluepriNNts') }).map(
-        (c) => c.label,
-      ),
+      lockCandidates({
+        workspaceDir: root,
+        blueprintsDir: path.join(root, 'specs', 'bluepriNNts'),
+      }).map((c) => c.label),
       ['workspace'],
     )
   } finally {
@@ -130,7 +131,7 @@ test('both locks are read and a unit in either resolves by origin', () => {
   const root = workspace({})
   const machine = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-prov-machine-'))
   try {
-    writeLock(path.join(root, 'bluepriNNts'), {})
+    writeLock(path.join(root, 'specs', 'bluepriNNts'), {})
     writeLock(machine, {
       reporting: { version: 'V_0-1-0', distribution_url: PACKAGES, digests: {} },
     })
@@ -155,8 +156,12 @@ test('an unreadable lock is named, never treated as empty', () => {
   const root = workspace({})
   const machine = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-prov-machine-'))
   try {
-    fs.mkdirSync(path.join(root, 'bluepriNNts'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'bluepriNNts', '.blueprint-lock.json'), '{not json', 'utf-8')
+    fs.mkdirSync(path.join(root, 'specs', 'bluepriNNts'), { recursive: true })
+    fs.writeFileSync(
+      path.join(root, 'specs', 'bluepriNNts', '.blueprint-lock.json'),
+      '{not json',
+      'utf-8',
+    )
     const locks = readLocks({ workspaceDir: root, blueprintsDir: machine })
     assert.strictEqual(locks[0].ok, false)
     // The reason names the file and what went wrong; it is never just "empty".

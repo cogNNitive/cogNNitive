@@ -9,9 +9,9 @@ const CANON =
 const PACKAGES = 'https://packages.example.com/reporting'
 
 async function writeLock(blueprints: Record<string, unknown>): Promise<void> {
-  await mkdir(join(root, 'bluepriNNts'), { recursive: true })
+  await mkdir(join(root, 'specs', 'bluepriNNts'), { recursive: true })
   await writeFile(
-    join(root, 'bluepriNNts', '.blueprint-lock.json'),
+    join(root, 'specs', 'bluepriNNts', '.blueprint-lock.json'),
     JSON.stringify({ format_version: 1, blueprints }),
     'utf-8',
   )
@@ -71,8 +71,12 @@ describe('readWorkspaceProvenance', () => {
 
   it('an unreadable lock is reported, never treated as empty', async () => {
     await rm(root, { recursive: true, force: true })
-    await mkdir(join(root, 'bluepriNNts'), { recursive: true })
-    await writeFile(join(root, 'bluepriNNts', '.blueprint-lock.json'), '{not json', 'utf-8')
+    await mkdir(join(root, 'specs', 'bluepriNNts'), { recursive: true })
+    await writeFile(
+      join(root, 'specs', 'bluepriNNts', '.blueprint-lock.json'),
+      '{not json',
+      'utf-8',
+    )
     try {
       const locks = await readWorkspaceProvenance(root)
       expect(locks[0].ok).toBe(false)
