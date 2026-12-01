@@ -150,3 +150,29 @@ test('writeFailureClass creates the log directory and tolerates none', () => {
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('a stale blueprint catalog is `other`, because the lane cannot regenerate it', () => {
+  // Measured 2026-12-01 on run 46708100532 (#1188, f0f84adfc): the coNNtent spec moved to
+  // V_0-35-1, blueprint.json followed, catalog.json stayed at V_0-35-0. `verify` failed
+  // `verify-inventory` and the `blueprint-catalog` freshness guard, and the class was
+  // `other`, so the lane refused and `main` stayed red.
+  //
+  // That verdict is CORRECT, and this test pins why. `regen.js` lists `blueprint-catalog`
+  // in WRITE_SKIPS: a pass never rewrites the catalog, because it stamps `release_tag` from
+  // the `blueprints-v*` tags and rewriting it would propose a bookkeeping commit after every
+  // release. A lane admitted for this class would therefore run its pass, find nothing to
+  // change, and propose no write-back — `main` would stay red while the job reported
+  // success. Regenerating the catalog is a `scripts/blueprint-catalog.mjs` run, which is
+  // what the freshness guard's own message tells the maintainer to do.
+  const regenSource = fs.readFileSync(path.join(__dirname, '..', 'regen.js'), 'utf8')
+  assert.match(
+    regenSource,
+    /WRITE_SKIPS\s*=\s*new Set\(\[\s*'blueprint-catalog'\s*\]\)/,
+    'if the lane ever stops skipping blueprint-catalog, this class may be reopened',
+  )
+  const failed = [
+    { id: `freshness-blueprint-catalog` },
+    { id: `test-scripts-verify-inventory-test-js` },
+  ]
+  assert.equal(classifyVerifyFailures(failed), FAILURE_CLASS.other)
+})
