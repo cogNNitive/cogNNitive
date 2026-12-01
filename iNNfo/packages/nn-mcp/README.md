@@ -143,3 +143,19 @@ when it is set (tests point it at a temp folder). Nothing is written inside the 
   changed files are parsed, and entries of deleted files are dropped. A missing,
   corrupt or older-format index is rebuilt silently. It is derived data: delete the file or
   the folder whenever you like and the next tool call returns the same results.
+
+## The changeset lock is a contract, not a file
+
+A filesystem lock (`changes/.lock`, `changes/.lock.procedure-<run>`) is the whole
+single-writer guarantee of a read-decide-write window. Two properties are load-bearing, and
+both were got wrong by copy-paste in the procedure runner:
+
+- the payload carries an owner token and release compares it before unlinking. Unlinking
+  by path lets a holder that was robbed while still running delete its successor's lock,
+  and a third caller then walks in on a run nobody is serializing;
+- every caller-supplied timeout is bounded below the window the lock calls stale. With an
+  unbounded `timeout_ms` (and `0`, which means "no timeout"), a legitimate slow step is
+  indistinguishable from a crash, so it gets robbed mid-write.
+
+Age is not liveness. Probe the holder, and treat a payload that cannot name its holder as
+broken rather than as a permanent `RUN_BUSY`.
