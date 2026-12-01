@@ -129,7 +129,7 @@ function restorePath(root, relativePath, snapshot) {
  * All other generator writes are restored to their pre-command bytes, including pre-existing
  * user edits. A failed pass restores every generated output before returning failure.
  *
- * @param {{ root: string, runPass: () => { status: number, output?: string }, getOutputPaths: () => string[], lanes?: (path: string) => string[] }} options
+ * @param {{ root: string, runPass: () => { status: number, output?: string }, outputPaths?: string[], getOutputPaths?: () => string[], lanes?: (path: string) => string[] }} options
  * @returns {{ ok: boolean, paths: string[], message: string }}
  */
 function regenerateMustCommit({
