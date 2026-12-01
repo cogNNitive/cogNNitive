@@ -81,10 +81,6 @@ blueprints:
     repo: cogNNitive/cogNNitive-web
     path: iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md
     ref_key: blueprints
-  - name: distribution
-    repo: cogNNitive/cogNNitive-web
-    path: iNNfo/specs/bluepriNNts/distribution/spec_NN.md
-    ref_key: blueprints
   - name: site
     repo: cogNNitive/cogNNitive-web
     path: iNNfo/specs/bluepriNNts/site/spec_NN.md

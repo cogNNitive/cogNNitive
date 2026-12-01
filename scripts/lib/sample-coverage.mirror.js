@@ -1,21 +1,15 @@
 'use strict'
 
 /**
- * The packaged builder's copy of the engine's sample-coverage rule.
+ * Standalone zero-dependency mirror of the engine's sample-coverage rule.
  *
  * `validateSampleCoverage` in `iNNfo/packages/nn-core/src/validator/sampleCoverage.ts` is the
- * authority, and the repository build path requires the engine itself
- * (`blueprint-package.js`). A package, however, ships outside this workspace and cannot import
- * `@cognnitive/nn-core`, so the rule has to travel as source:
- * `scripts/build-package-primitives.mjs` inlines this very function into the generated
- * `build-package.cjs`.
+ * authority, and the repository build path requires the engine itself (`blueprint-package.js`).
+ * This mirror keeps a self-contained copy available for any standalone bundle that cannot import
+ * `@cognnitive/nn-core`.
  *
- * Nothing in this repository calls it. `scripts/lib/blueprint-package.parity.test.js` feeds the
- * same fixtures to this copy and to the engine and fails on any divergence, which is what makes
- * a second implementation safe to ship.
- *
- * The function is self-contained on purpose: the generator embeds `Function.prototype.toString()`
- * of it, so it may not close over a module-level helper.
+ * `scripts/lib/blueprint-package.parity.test.js` feeds the same fixtures to this copy and to
+ * the engine and fails on any divergence, keeping the mirror pinned to the authority.
  */
 const validateSampleCoverage = (schema, samples) => {
   const valuesOf = (value) =>

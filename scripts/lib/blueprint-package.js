@@ -18,13 +18,9 @@ const { createHash } = require('node:crypto')
 const { readdir, readFile, stat, writeFile, mkdir } = require('node:fs/promises')
 const { join, relative, sep } = require('node:path')
 
-/* vendor:nn-core:start */
 /**
  * The coverage rule is `@cognnitive/nn-core`'s `validateSampleCoverage`: this module parses a
- * package into the shapes the engine takes and never restates the rule. The packaged builder
- * ships outside this workspace and cannot import the engine, so
- * `scripts/build-package-primitives.mjs` replaces this whole block with a mirror of the same
- * function when it vendors the builder.
+ * package into the shapes the engine takes and never restates the rule.
  *
  * The engine is required on first use, not at load: the skills-manager bundle reaches this module
  * for the archive writer (`publish`) and must not carry the whole engine for a rule it never runs,
@@ -34,7 +30,6 @@ const { join, relative, sep } = require('node:path')
  */
 const validateSampleCoverage = (...args) =>
   require('@cognnitive/nn-core').validateSampleCoverage(...args)
-/* vendor:nn-core:end */
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
@@ -103,7 +98,7 @@ function renderReadme(manifest) {
         [
           copy.install,
           '```',
-          `${INSTALL_COMMAND} install --blueprint-file ${pub.name}_${pub.version}.zip`,
+          `${INSTALL_COMMAND} install --blueprint-file ${archiveNameFor(pub.name, pub.version)}`,
           '```',
         ].join('\n'),
       )
@@ -132,11 +127,24 @@ const PUBLISHED_VERSIONS_FILE = 'versions.json'
 const VERSION_PATTERN = /^V_(\d+)-(\d+)-(\d+)$/
 
 /**
+ * Lowercase slug for archive filenames and package ids. Install folders and `blueprint.json`
+ * preserve the bluepriNNt's declared casing (`coNNtent`, `domaiNN`, ...); only the archive name
+ * and package id are slugified.
+ */
+function packageSlug(name) {
+  return String(name)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/**
  * The archive a version ships as. It is the same name `zipPackage` writes, so the tree and the
  * packager cannot disagree about what a `versions.json` entry points at.
  */
 function archiveNameFor(name, version) {
-  return `${name}_${version}.zip`
+  return `${packageSlug(name)}_${version}.zip`
 }
 
 /**
@@ -221,8 +229,7 @@ async function writePackageArtifacts(dir, opts = {}) {
   })
   // README.md is listed so an installer installs it: it copies a README only when contents[]
   // vouches for its bytes. The render reads the listed paths, never their hashes, so the README is
-  // rendered first and its own digest filled in after, with no fixed point to chase. Same rule the
-  // packaged builder applies in scripts/build-package-primitives.mjs.
+  // rendered first and its own digest filled in after, with no fixed point to chase.
   const paths = [...authored, { path: 'README.md', sha256: '' }].sort(byPath)
   const readme = renderReadme({ ...manifest, contents: paths })
   const readmeDigest = sha256(Buffer.from(readme, 'utf-8'))
@@ -507,6 +514,7 @@ module.exports = {
   renderReadme,
   renderPublishedTree,
   digestOfArchive,
+  packageSlug,
   archiveNameFor,
   writePackageArtifacts,
   createZip,

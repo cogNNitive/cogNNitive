@@ -109,12 +109,6 @@ slug:: first
 summary:: The first note.
 `
 
-/*
- * The fixture bluepriNNt is named `shelf`, already its own package slug. A mixed-case name is
- * installed under its lowercase slug while its samples still name the original, which only a
- * case-insensitive filesystem resolves: the same test then passes on Windows and fails on Linux.
- * That rename is a known follow-up of publish, not something these tests should depend on.
- */
 let scratch
 let domain
 
@@ -412,4 +406,130 @@ test('a domaiNN with no models yet publishes a package without samples', async (
   const result = await run({ out: join(scratch, 'out') })
   assert.equal(result.ok, true, result.detail)
   assert.deepEqual(result.checks.samples, [])
+})
+
+/* ── case-sensitive mixed-case bluepriNNts ──────────────────────── */
+
+const { execFileSync } = require('node:child_process')
+const { pathToFileURL } = require('node:url')
+
+/**
+ * Enables NTFS per-directory case sensitivity on Windows so mixed-case path bugs reproduce on
+ * developer machines, not only on Linux CI. On POSIX filesystems that are already case-sensitive
+ * (Linux), the probe confirms it without touching fsutil.
+ */
+function ensureCaseSensitiveDir(dir) {
+  if (process.platform === 'win32') {
+    execFileSync('fsutil.exe', ['file', 'setCaseSensitiveInfo', dir, 'enable'], {
+      stdio: 'pipe',
+    })
+  }
+  const probe = join(dir, 'CaseProbe')
+  writeFileSync(probe, 'ok')
+  const isCaseSensitive = !existsSync(join(dir, 'caseprobe'))
+  rmSync(probe, { force: true })
+  assert.equal(isCaseSensitive, true, `${dir} must be case-sensitive for this test`)
+}
+
+test('mixed-case bluepriNNt publishes, installs, resolves samples, and forks on a case-sensitive fs', async () => {
+  const csRoot = mkdtempSync(join(tmpdir(), 'nn-publish-cs-'))
+  try {
+    ensureCaseSensitiveDir(csRoot)
+
+    const bpName = 'ShelfNN'
+    const slug = 'shelfnn'
+    const csDomain = join(csRoot, 'ShelfNN_NN')
+    const owned = join(csDomain, 'specs', 'bluepriNNts', bpName)
+    mkdirSync(join(owned, 'procedures'), { recursive: true })
+    mkdirSync(join(csDomain, 'kNNowledge'), { recursive: true })
+    writeFileSync(join(owned, 'spec_NN.md'), SPEC)
+    writeFileSync(join(csDomain, 'domaiNN_NN.md'), '---\nlevel: 3\ntitle: "ShelfNN"\n---\n')
+    writeFileSync(join(owned, 'procedures', 'usage_procedures_NN.md'), '# Usage\n')
+    writeFileSync(
+      join(owned, 'blueprint.json'),
+      JSON.stringify({
+        name: bpName,
+        version: 'V_0-1-0',
+        format_version: 'V_0-5-0',
+        license: 'MIT',
+        public: { tagline: 'Mixed-case shelf', install: 'Install the archive.' },
+      }),
+    )
+    const mixedSample = SAMPLE.replace('name: "shelf"', `name: "${bpName}"`).replace(
+      'url: "specs/bluepriNNts/shelf/spec_NN.md"',
+      `url: "specs/bluepriNNts/${bpName}/spec_NN.md"`,
+    )
+    writeFileSync(join(csDomain, 'kNNowledge', 'demo_ShelfNN_NN.md'), mixedSample)
+
+    const out = join(csRoot, 'out')
+    const published = await publishBlueprint({
+      name: bpName,
+      domain: csDomain,
+      out,
+      mcpBundle: MCP_BUNDLE,
+      tmpRoot: csRoot,
+      quiet: true,
+    })
+    assert.equal(published.ok, true, published.detail)
+    assert.equal(published.name, bpName)
+    assert.equal(published.slug, slug)
+    assert.equal(published.archive, join(out, `${slug}_V_0-1-0.zip`))
+
+    // Archive carries declared name in blueprint.json, lowercase slug in zip filename / versions.json / README install line.
+    const entries = readZip(readFileSync(published.archive))
+    const byPath = new Map(entries.map((e) => [e.path, e.data]))
+    const manifest = JSON.parse(byPath.get('blueprint.json').toString('utf-8'))
+    assert.equal(manifest.name, bpName)
+    const readme = byPath.get('README.md').toString('utf-8')
+    assert.match(readme, /^# ShelfNN V_0-1-0/)
+    assert.ok(
+      readme.includes(`install --blueprint-file ${slug}_V_0-1-0.zip`),
+      `README should reference lowercase archive name:\n${readme}`,
+    )
+    const versions = JSON.parse(readFileSync(join(out, 'versions.json'), 'utf-8'))
+    assert.equal(versions.versions[0].file, `${slug}_V_0-1-0.zip`)
+
+    // Install into a separate case-sensitive consumer domaiNN: folder and lock preserve declared case.
+    const consumer = join(csRoot, 'consumer_NN')
+    const consumerBlueprints = join(consumer, 'specs', 'bluepriNNts')
+    mkdirSync(consumerBlueprints, { recursive: true })
+    writeFileSync(join(consumer, 'domaiNN_NN.md'), '---\nlevel: 3\ntitle: "consumer"\n---\n')
+
+    const installed = await installBlueprintFromFile({
+      file: published.archive,
+      blueprintsDir: consumerBlueprints,
+    })
+    assert.equal(installed.ok, true, installed.detail)
+    assert.equal(installed.name, bpName)
+    assert.equal(installed.path, join(consumerBlueprints, bpName))
+    assert.equal(existsSync(join(consumerBlueprints, bpName, 'spec_NN.md')), true)
+    assert.equal(existsSync(join(consumerBlueprints, slug)), false)
+    assert.equal(readProvenance(consumerBlueprints, bpName).entry.source, 'file')
+    assert.equal(readProvenance(consumerBlueprints, slug).entry, null)
+
+    // The installed sample resolves against the case-preserved folder via nn-mcp validate_knowledge.
+    const mcp = await import(pathToFileURL(MCP_BUNDLE).href)
+    const sampleContent = readFileSync(
+      join(consumerBlueprints, bpName, 'samples', 'demo_ShelfNN_NN.md'),
+      'utf-8',
+    )
+    const checked = await mcp.dispatchTool('validate_knowledge', {
+      domain: consumer,
+      content: sampleContent,
+    })
+    const body = JSON.parse(checked.content[0].text)
+    assert.equal(body.valid, true, checked.content[0].text)
+
+    // Fork preserves case for both the installed source and the owned target.
+    const forked = forkBlueprint({ from: bpName, as: 'MyShelfNN', domain: consumer })
+    assert.equal(forked.ok, true, forked.detail)
+    assert.equal(existsSync(join(consumerBlueprints, 'MyShelfNN', 'spec_NN.md')), true)
+    const forkedManifest = JSON.parse(
+      readFileSync(join(consumerBlueprints, 'MyShelfNN', 'blueprint.json'), 'utf-8'),
+    )
+    assert.equal(forkedManifest.name, 'MyShelfNN')
+    assert.equal(readProvenance(consumerBlueprints, 'MyShelfNN').entry, null)
+  } finally {
+    rmSync(csRoot, { recursive: true, force: true })
+  }
 })
