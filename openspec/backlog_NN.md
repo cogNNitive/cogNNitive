@@ -268,11 +268,11 @@ batch:: dev-process-friction-b2
 value:: H
 effort:: S
 risk:: M
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D3
-evidence:: .agents/skills/nn-dev-development/SKILL.md says "Merging the PR is the maintainer's call. Ask, per PR." and requires behind:0 (SKILL.md:365-366) while the ruleset sets strict_required_status_checks_policy false and pr-ready checks disjoint-from-main instead.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b3): .agents/skills/nn-dev-development/SKILL.md grants a standing authorization for the light lane — mark ready, arm gh pr merge --auto --merge, wait with gh pr checks --watch — and keeps heavy lane, UI-screenshot approval, chained PRs and a PR whose local typecheck could not run manual; the behind:0 readiness rule is gone (the ruleset sets strict_required_status_checks_policy false and pr-ready checks disjoint-from-main instead). Original evidence: SKILL.md said "Merging the PR is the maintainer's call. Ask, per PR." and required behind:0 (SKILL.md:365-366) while the ruleset sets strict_required_status_checks_policy false and pr-ready checks disjoint-from-main instead.
 done_when:: The skill grants a standing authorization: a finished light PR opens Ready and arms gh pr merge --auto --merge; heavy lane, UI-screenshot approval, chained PRs and PRs whose local typecheck could not run stay manual; the behind:0 readiness rule is deleted. Lands after d01.
 batch:: dev-process-friction-b3
 
@@ -292,11 +292,11 @@ batch:: dev-process-friction-b4
 value:: H
 effort:: M
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D5
-evidence:: SKILL.md is 622 lines; pre-edit pr-overlap is a no-op because it diffs origin/main...HEAD and ignores uncommitted work (scripts/pr-overlap.mjs:65-70); pr-overlap already calls gh when --prs is omitted (pr-overlap.mjs:77-85); SKILL.md:411-413 says regen admits one failure class while ci.yml:432-434 admits two; the nn-mcp lock section (SKILL.md:231-246) is product documentation.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b3): SKILL.md opens with an eight-step light-lane path (31 lines) that keeps one-writer-per-worktree and merge safety as preconditions; incidents, measurements and recovery playbooks moved to the sibling TROUBLESHOOTING.md; the changeset lock moved to iNNfo/packages/nn-mcp/README.md; status runs before editing and pr-overlap once after committing, both without --prs (the scripts call gh themselves), so the temp/prs.json + cmd /c ritual is gone; the one-failure-class claim now names both admitted classes. Original evidence: SKILL.md was 622 lines; pre-edit pr-overlap is a no-op because it diffs origin/main...HEAD and ignores uncommitted work (scripts/pr-overlap.mjs:65-70); pr-overlap already calls gh when --prs is omitted (pr-overlap.mjs:77-85); SKILL.md:411-413 said regen admits one failure class while ci.yml:432-434 admits two; the nn-mcp lock section (SKILL.md:231-246) is product documentation.
 done_when:: The skill leads with a ~80-100 line light-lane path that keeps the one-writer-per-worktree and merge-safety preconditions; incident history and recovery playbooks move to a sibling TROUBLESHOOTING.md; the lock section moves to nn-mcp docs; nn-session status runs before editing and pr-overlap once after committing without --prs; the temp/prs.json + cmd /c ritual and the stale one-class claim are gone. Line count is a target, not a gate.
 batch:: dev-process-friction-b3
 
@@ -390,7 +390,7 @@ order:: 58
 lane:: light
 items:: dev-process-friction-d03-light-lane-auto-merge, dev-process-friction-d05-skill-light-lane
 risk:: M
-state:: planned
+state:: done
 
 ## NN Batch: dev-process-friction-b4
 order:: 59
