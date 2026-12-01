@@ -398,7 +398,7 @@ async function runTests() {
     )
     assert.match(DEFAULTS, /^output_formats:: \[1920x1080, 1080x1920, 1080x1080\]$/m)
     assert.match(DEFAULTS, /^review_gates:: \[script, preview\]$/m)
-    assert.match(DEFAULTS, /^parent_spec:\n  name: "coNNtent_V_0-\d+-\d+"$/m)
+    assert.match(DEFAULTS, /^parent_spec:\n  name: "coNNtent"$/m)
 
     // V_0-26-0: every `output_formats` entry renders natively; there is no master and no
     // derived format, so `master` and `fill` are retired with `master_resolution`.

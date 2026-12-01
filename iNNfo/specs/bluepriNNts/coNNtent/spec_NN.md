@@ -6,7 +6,7 @@ parent_spec:
   name: "iNNfo_V_0-7-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"
 blueprint_name: "coNNtent"
-blueprint_version: "V_0-35-1"
+blueprint_version: "V_0-35-2"
 title: "coNNtent App"
 catalog: catalog/model-catalog_coNNtent_NN.md
 procedures:
@@ -1072,19 +1072,23 @@ model id either: `image_model` (the model of every generated image Layer, includ
 still of an `avatar` Layer) and `avatar_model` (the lip-sync clip of an `avatar` Layer) are the
 domain's plug point, declared in the domain copy as a merged-catalog `api_id`; a prompted
 Layer or an avatar job with no model resolved is refused before any spend. `daily_budget` is
-settable only here. Changing the package instance MUST bump `blueprint_version`. A domain
-copy MAY define Presets after its `Video Defaults` section.
+settable only here. The package instance is the `blueprint` level and applies on its own, so a
+fresh domain needs no copy; a domain override is a recorded change (the console's
+`Domain > Config` edit, or a changeset on an existing document), never a copied model, because
+a model written outside a changeset carries no creation record. Changing the package instance
+MUST bump `blueprint_version`. A domain copy MAY define Presets after its
+`Video Defaults` section.
 
 ### Methodologies
 
-- Adopt the domain copy by copying the package document unchanged, then tune the copy.
+- Let the package baseline apply; create a domain override through a recorded change, then tune it. Never copy the package document into a domaiNN.
 - Never hardcode a default in engine code; it lives here.
 - Never add a `budget` or `language` default to the package instance.
 - Never pin a vendor model id in the package instance; declare `image_model` and `avatar_model` in the domain copy.
 
 ### Prompts
 
-- "Copy the package `defaults/video-defaults_coNNtent_NN.md` to the domain root and tune it."
+- "Keep the package `defaults/video-defaults_coNNtent_NN.md` as the baseline; record a domain override in `Domain > Config` when a value must differ."
 - "Declare `language:: es` and `budget:: 1.5` in the domaiNN copy."
 - "Plug `avatar_model:: <api_id>` and `image_model:: <api_id>` from the merged catalog into the domaiNN copy."
 

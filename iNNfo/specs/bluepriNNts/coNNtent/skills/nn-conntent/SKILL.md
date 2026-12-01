@@ -63,8 +63,8 @@ Two `nn-mcp` tools, **in this order**, and the second one refuses to run without
    `specs/bluepriNNts/` of that domaiNN. It writes inside a domaiNN and returns
    `NO_DOMAIN_ROOT` anywhere else, so it can only come after step 1.
 
-Then complete the setup covered in section 1b: copy `video-defaults_coNNtent_NN.md` to the
-domain root.
+Section 1b covers the Video Defaults baseline: the package document applies as it is, so no
+copy is written.
 
 ## 0c. Who the agent is talking to
 
@@ -135,22 +135,19 @@ The video engine operates headlessly through programmatic modules:
 
 ## 1b. Domain Setup (adopt the blueprint)
 
-When a domain adopts the `coNNtent` bluepriNNt, its root carries a Video Defaults document
-(the `domain` cascade level). If the root holds neither `video-defaults_coNNtent_NN.md` nor
-the legacy `video-defaults_NN.md`, copy the package's
-`defaults/video-defaults_coNNtent_NN.md` there unchanged:
+The `coNNtent` bluepriNNt ships the Video Defaults baseline at
+`defaults/video-defaults_coNNtent_NN.md`; it is the `blueprint` cascade level and applies on
+its own. **A fresh domain needs no copy**: read the package document as the baseline and leave
+the domain without one — the `domain` level is simply skipped. **Never copy a model document
+into a domaiNN**: a file written outside a changeset is `MODEL_WITHOUT_RECORD`, and its
+elements carry no lineage.
 
-```bash
-cp <bluepriNNt package>/defaults/video-defaults_coNNtent_NN.md \
-   <domain root>/video-defaults_coNNtent_NN.md
-```
-
-The engine reads the conforming name first and still accepts a legacy
-`video-defaults_NN.md`, so an existing domain needs no rename.
-
-Domain tuning is an EDIT of that copy (voice, models, `background_audio_volume`, `transition`, `fit`,
-`frame`, `components`, `sounds`). No script creates it; when it is absent the `domain` level is
-simply skipped and the package defaults apply.
+A domain MAY still hold its own `video-defaults_coNNtent_NN.md` (the `domain` level) or a
+legacy `video-defaults_NN.md`; the engine reads the conforming name first and the legacy one
+second, so an existing domain needs no rename. Domain tuning (voice, models,
+`background_audio_volume`, `transition`, `fit`, `frame`, `components`, `sounds`) is a recorded
+change to that document — the console's `Domain > Config` edit, or a changeset when the
+document already exists — never a copy or a hand edit outside a changeset.
 
 ## 2. Scope of This Skill in the Authoring Workflow
 

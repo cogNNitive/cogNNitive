@@ -1,10 +1,10 @@
 ---
 level: 3
 parent_spec:
-  name: "coNNtent_V_0-35-1"
+  name: "coNNtent"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md"
 knowledge_version: "V_0-1-0"
-blueprint_version: "V_0-35-1"
+blueprint_version: "V_0-35-2"
 title: "Video Defaults"
 ---
 
@@ -25,9 +25,10 @@ thumbnail_formats:: [2560x1440, 1080x1920]
 components:: [title=title, lower-third=lower-third, caption=caption, quote=quote, watermark=watermark, b-roll=b-roll]
 
 The blueprint-level `Video Defaults`: every cascade parameter's baseline value, shipped in
-the bluepriNNt package. A domain adopts it by copying this document to its root as
-`video-defaults_coNNtent_NN.md` and tuning the copy. The engine also accepts a legacy
-`video-defaults_NN.md` copy. It declares no `budget` and no `language`: an
+the bluepriNNt package. It applies on its own, so a fresh domain needs no copy. A domain MAY
+hold its own `video-defaults_coNNtent_NN.md` (or a legacy `video-defaults_NN.md`) and tunes it
+through a recorded change, never by copying this model outside a changeset. It declares no
+`budget` and no `language`: an
 unset budget always asks at the budget gate, and an unset language is a validation error.
 
 It pins no vendor model either: `image_model` (the model of every generated image Layer,
