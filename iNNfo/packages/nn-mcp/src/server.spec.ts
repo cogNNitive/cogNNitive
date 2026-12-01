@@ -6,6 +6,7 @@ import { readFile, readdir, rm, mkdir, writeFile } from 'node:fs/promises'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { CHANGE_OPS } from '@cognnitive/nn-core'
 
 const rootDir = join(import.meta.dirname!, '..', 'temp-test-server')
 const specsDir = join(rootDir, 'specs')
@@ -208,6 +209,23 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     ]
     for (const r of retired) {
       expect(names).not.toContain(r)
+    }
+  })
+
+  it('propose_changeset names every operation the engine accepts, so none stays invisible', async () => {
+    const { tools } = await client.listTools()
+    const propose = tools.find((t) => t.name === 'propose_changeset')
+    expect(propose).toBeDefined()
+    const description = propose?.description ?? ''
+    for (const op of CHANGE_OPS) {
+      if (op === 'review_gate') {
+        // The console reviewer writes verdicts; propose_changeset refuses them.
+        expect(description).not.toContain('review_gate')
+        continue
+      }
+      expect(description, `propose_changeset description omits "${op}"`).toMatch(
+        new RegExp(`\\b${op}\\b`),
+      )
     }
   })
 

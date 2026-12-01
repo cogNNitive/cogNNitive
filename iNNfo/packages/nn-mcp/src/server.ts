@@ -73,6 +73,7 @@ import { procedurePending } from './tools/procedure-pending.js'
 import { procedureRecord, procedureStart } from './tools/procedure-record.js'
 import { importConsole } from './tools/import-console.js'
 import {
+  CHANGE_OPS,
   envelope,
   envelopeList,
   envelopeVersion,
@@ -108,6 +109,14 @@ export const server = new Server(
 )
 
 /* ── Tool registry ───────────────────────────────────────────── */
+
+/**
+ * Every operation an agent may propose, read from the engine's own op set
+ * (`CHANGE_OPS`) so a new operation cannot stay invisible in the tool description.
+ * `review_gate` is the one exception: propose_changeset refuses it, because a verdict
+ * is written by the console reviewer, never derived by an agent.
+ */
+const PROPOSABLE_CHANGE_OPS = CHANGE_OPS.filter((op) => op !== 'review_gate')
 
 type ToolHandler = (args: Record<string, unknown>) => Promise<CallToolResult>
 
@@ -355,7 +364,9 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       annotations: { readOnlyHint: false, destructiveHint: false },
       description:
         'Write a sealed changeset with status proposed under changes/ from a structured list of operations, then regenerate the domain console so the user can review it (pass open: true to also open it in a browser tab). It never applies the changeset. ' +
-        'You derive the operations (update_field, set_fields, add_element, remove_element, rename_element, rename_concept, update_matrix_cell, update_concept_text, update_element_text, remove_matrix, add_matrix, comment, add_model, move_model, move_source, remove_model, freeze_slugs, bump_version, produce_artifact); the tool does not interpret conversations. ' +
+        'You derive the operations (' +
+        PROPOSABLE_CHANGE_OPS.join(', ') +
+        '); each one is specified by the changes bluepriNNt, which is the source of truth for its arguments and preconditions. The tool does not interpret conversations. ' +
         'Validation runs before any write: an unknown model, an add_model on an existing model, or an operation missing required keys returns errors and writes nothing. ' +
         'An add_model of a bluepriNNt that declares a distributed concept must name it with concept (the model is then the instance of that concept alone); without it the change is refused with MIXED_INSTANCE_MODEL or DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL rather than writing a model that mixes distributed concepts. ' +
         'The result carries changeset, console and next_steps: you MUST relay next_steps.notice to the user. When the user replies OK, call apply_change with next_steps.approve.changeset.',
