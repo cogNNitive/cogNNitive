@@ -16,9 +16,8 @@ const { validateSampleCoverage: mirroredCoverage } = require('./sample-coverage.
  * Two things are pinned here:
  * - the repository build path (`checkSampleCoverage`) parses a package into exactly the shapes
  *   the engine judges, so delegating to nn-core changes no verdict;
- * - the shipped mirror (`sample-coverage.mirror.js`, inlined into the generated
- *   `build-package.cjs`) reaches the same verdict as the engine, problem for problem and in the
- *   same order.
+ * - the zero-dependency mirror (`sample-coverage.mirror.js`) reaches the same verdict as the
+ *   engine, problem for problem and in the same order.
  *
  * Changing the rule in `iNNfo/packages/nn-core/src/validator/sampleCoverage.ts` breaks this test
  * until the mirror follows. That is the point.

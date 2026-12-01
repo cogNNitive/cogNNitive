@@ -26,7 +26,7 @@ next:: @resolve-consolidation-conflicts
 input:: @domaiNN-directory
 output:: @consolidated-specification
 output_status:: verified
-tool:: @innfo-mcp
+tool:: @nn-mcp
 executor:: agent
 scope:: internal
 Read the `parent_spec` chain of every model, the domaiNN's own `specs/bluepriNNts/<name>/spec_NN.md` declarations, and the fields the models actually use. The result is one Level 2 specification inside `<domain>/specs/bluepriNNts/<name>/spec_NN.md` (with no `.blueprint-lock.json` entry) that declares every concept and field the package will ship — nothing is inferred from element values, because the engine refuses a property no bluepriNNt declares.
