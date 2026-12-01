@@ -104,7 +104,7 @@ Run the builder from the embedded skill:
 node <skill-dir>/scripts/build-package.cjs <package-dir> [--strip-origin]
 ```
 
-It hashes every authored file into `contents`, renders `README.md` from `public`, keeps `origin` inside the manifest, and writes `<name>_<version>.zip` beside the package. The same command with `--check` reports staleness instead of writing.
+It hashes every authored file into `contents`, renders `README.md` from `public` and lists it in `contents` with the hash of the rendered bytes, keeps `origin` inside the manifest, and writes `<name>_<version>.zip` beside the package. The same command with `--check` reports staleness instead of writing.
 
 ### NN Work: Verify the Package
 slug:: verify-the-package
@@ -133,8 +133,8 @@ Emit the published tree:
 node <skill-dir>/scripts/build-package.cjs <package-dir> --publish <base-dir>
 ```
 
-It writes `<name>_<version>.zip` and `versions.json` into `<base-dir>` and prints the digest it recorded. `versions.json` is the only machine file: `{ "version", "file", "digest" }` per version, oldest first: the installer takes the last entry, so the newest version must be last, where `digest` is `sha256:` over the archive's own bytes.
+It writes `<name>_<version>.zip` and `versions.json` into `<base-dir>` and prints the digest it recorded. The archive never carries `origin`, with or without `--strip-origin`; the package's own `blueprint.json` keeps it. A `versions.json` already in `<base-dir>` keeps every version it lists: this version's entry is added, or replaced when it was published before, and a file the builder cannot read stops the publish instead of being overwritten. `versions.json` is the only machine file: `{ "version", "file", "digest" }` per version, oldest first: the installer takes the last entry, so the newest version must be last, where `digest` is `sha256:` over the archive's own bytes.
 
 Nothing else is generated. The package's structure is already defined by this blueprint, so there is no per-publisher instruction document, no `/use` page and no required `llms.txt`; an agent that knows the base URL reads `versions.json` and lets the installer resolve the rest. A human landing page is optional and, when present, is a render of the manifest.
 
-`digest` is what makes the package curable: a publisher on a static host has no git commit to pin, so the content is the pin. The builder refuses to publish a version it cannot digest. The same command with `--check` reports a stale tree.
+`digest` is what makes the package curable: a publisher on a static host has no git commit to pin, so the content is the pin. The builder refuses to publish a version it cannot digest. The same command with `--check` reports a stale tree and writes nothing, neither into `<base-dir>` nor into the package.

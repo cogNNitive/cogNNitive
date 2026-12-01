@@ -142,22 +142,95 @@ async function archiveExcludes(dir, out) {
   return excludes
 }
 
+/**
+ * The bytes a published archive carries: the public manifest (never origin, whatever the flags),
+ * its README, and exactly the files contents[] lists, so the archive and its manifest cannot
+ * disagree about what shipped. The package tree on disk is not touched.
+ */
+async function publishedArchiveBytes(dir, manifest, readme) {
+  const entries = [
+    {
+      path: 'blueprint.json',
+      data: Buffer.from(JSON.stringify(toPublicManifest(manifest), null, 2) + '\n', 'utf-8'),
+    },
+    { path: README_PATH, data: Buffer.from(readme, 'utf-8') },
+  ]
+  for (const { path } of manifest.contents) {
+    // The README listed in contents[] is the render above, not whatever sits on disk.
+    if (path === README_PATH) continue
+    entries.push({ path, data: await readFile(join(dir, path)) })
+  }
+  entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  return createZip(entries)
+}
+
+/**
+ * The versions already published under base. No versions.json means none yet; one that cannot be
+ * read, or that lists another package's archives, is an error: replacing it would drop history.
+ */
+async function publishedVersions(base, name) {
+  const path = join(base, PUBLISHED_VERSIONS_FILE)
+  let text
+  try {
+    text = await readFile(path, 'utf-8')
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return []
+    throw err
+  }
+  let parsed
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new Error(path + ' is not valid JSON; refusing to replace the versions it may list')
+  }
+  if (!parsed || !Array.isArray(parsed.versions)) {
+    throw new Error(path + ' has no versions[]; refusing to replace the versions it may list')
+  }
+  return parsed.versions.map((entry, index) => {
+    const expected = archiveNameFor(name, String(entry && entry.version))
+    if (!entry || entry.file !== expected) {
+      throw new Error(
+        path + ': versions[' + index + '] names ' + JSON.stringify(entry && entry.file) +
+          ', not ' + expected + '; one base publishes one package',
+      )
+    }
+    return { version: entry.version, digest: entry.digest }
+  })
+}
+
+/** The listed versions with this one added, or its earlier entry replaced. */
+function withVersion(listed, version, digest) {
+  return [...listed.filter((entry) => entry.version !== version), { version, digest }]
+}
+
+const README_PATH = 'README.md'
+
 async function compute(dir, opts, archive) {
   const manifestPath = join(dir, 'blueprint.json')
   const raw = JSON.parse(await readFile(manifestPath, 'utf-8'))
   const manifest = manifestFor(raw, opts)
-  const contents = await hashPackage(dir, {
+  const authored = await hashPackage(dir, {
     exclude: [
       ...(opts.exclude ?? []),
       'blueprint.json',
-      'README.md',
+      README_PATH,
       ...(await archiveExcludes(dir, archive)),
     ],
   })
-  const next = { ...manifest, contents }
+  // README.md is listed so an installer installs it: it copies a README only when contents[]
+  // vouches for its bytes. The render reads the listed paths, never their hashes, so the README is
+  // rendered first and its own digest filled in after, with no fixed point to chase.
+  const paths = [...authored, { path: README_PATH, sha256: '' }].sort((a, b) =>
+    a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+  )
+  const readme = renderReadme(toPublicManifest({ ...manifest, contents: paths }))
+  const readmeDigest = sha256(Buffer.from(readme, 'utf-8'))
+  const contents = paths.map((entry) =>
+    entry.path === README_PATH ? { path: README_PATH, sha256: readmeDigest } : entry,
+  )
   return {
-    manifest: next,
-    readme: renderReadme(toPublicManifest(next)),
+    manifest: { ...manifest, contents },
+    readme,
     problems: await sampleProblems(dir),
   }
 }
@@ -182,46 +255,62 @@ async function main(argv) {
       process.exit(1)
     }
     const base = resolvePath(opts.publish)
-    const publishedArchive = join(
-      base,
-      archiveNameFor(computed.manifest.name, computed.manifest.version),
-    )
-    await mkdir(base, { recursive: true })
-    await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
-    await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
-    await zipPackage(dir, publishedArchive, { exclude: [baseName(publishedArchive)] })
-    const digest = await digestOfArchive(publishedArchive)
-    const tree = renderPublishedTree({
-      name: computed.manifest.name,
-      versions: [{ version: computed.manifest.version, digest }],
-    })
+    const { name, version } = computed.manifest
+    const archiveName = archiveNameFor(name, version)
+    // Built in memory: --check compares these bytes and writes nothing, and a write never leaves
+    // an archive on disk whose digest versions.json does not carry.
+    const bytes = await publishedArchiveBytes(dir, computed.manifest, computed.readme)
+    const digest = sha256(bytes)
 
     if (opts.check) {
-      let stale = 0
+      const problems = []
+      const onDiskArchive = await readFile(join(base, archiveName)).catch(() => null)
+      if (onDiskArchive === null) problems.push(archiveName + ' is missing')
+      else if (!onDiskArchive.equals(bytes)) problems.push(archiveName + ' is stale')
+      let listed = []
+      try {
+        listed = await publishedVersions(base, name)
+      } catch (err) {
+        problems.push(err.message)
+      }
+      const tree = renderPublishedTree({ name, versions: withVersion(listed, version, digest) })
       for (const [path, body] of Object.entries(tree.files)) {
         const onDisk = await readFile(join(base, path), 'utf-8').catch(() => null)
-        if (onDisk === null) {
-          console.error(path + ' is missing')
-          stale += 1
-        } else if (onDisk !== body) {
-          console.error(path + ' is stale')
-          stale += 1
-        }
+        if (onDisk === null) problems.push(path + ' is missing')
+        else if (onDisk !== body) problems.push(path + ' is stale')
       }
-      if (stale > 0) process.exit(1)
+      if (problems.length > 0) {
+        console.error(problems.join('\n'))
+        process.exit(1)
+      }
       console.log('published tree is fresh')
       return
     }
 
+    // Everything that can refuse runs before the first write: an unreadable versions.json stops
+    // the publish rather than being replaced by a list that forgot every earlier version.
+    const listed = await publishedVersions(base, name)
+    const tree = renderPublishedTree({ name, versions: withVersion(listed, version, digest) })
+    const newest = JSON.parse(tree.files[PUBLISHED_VERSIONS_FILE]).versions.at(-1).version
+    if (newest !== version) {
+      console.error(
+        'note: ' + version + ' is older than ' + newest + ', which stays the version an install resolves',
+      )
+    }
+
+    await mkdir(base, { recursive: true })
+    await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
+    await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
+    await writeFile(join(base, archiveName), bytes)
     for (const [path, body] of Object.entries(tree.files)) {
       await writeFile(join(base, path), body, 'utf-8')
     }
     console.log(
       JSON.stringify({
-        package: computed.manifest.name,
-        version: computed.manifest.version,
+        package: name,
+        version,
         base,
-        archive: baseName(publishedArchive),
+        archive: archiveName,
         digest: 'sha256:' + digest,
       }),
     )
