@@ -167,3 +167,56 @@ test('publish-web does not proceed on a red main just because regen ran', () => 
   )
   assert.equal(runs('publish-web', context()), true)
 })
+
+// ── Release guard (dev-process-friction D1). A tag is irreversible, so `auto-tag` must prove
+//    every gate it depends on instead of inferring it from an absent output.
+
+test('injected failure: regen failing before it writes its outputs cuts no tag', () => {
+  // A regen that dies before `regen-writeback.js` appends to GITHUB_OUTPUT leaves `pending`
+  // empty. `pending != 'true'` read that as "nothing pending" and tagged a tree whose
+  // write-back never happened.
+  assert.equal(runs('auto-tag', context({ regen: 'failure', pending: '' })), false)
+})
+
+test('a cancelled or skipped regen cuts no tag on a push', () => {
+  assert.equal(runs('auto-tag', context({ regen: 'cancelled', pending: '' })), false)
+  assert.equal(runs('auto-tag', context({ regen: 'skipped', pending: '' })), false)
+})
+
+test('a green regen that still has a write-back open cuts no tag', () => {
+  assert.equal(runs('auto-tag', context({ pending: 'true' })), false)
+})
+
+test('a cancelled run cuts no tag', () => {
+  const ctx = context()
+  ctx.functions = { cancelled: () => true }
+  assert.equal(runs('auto-tag', ctx), false)
+})
+
+test('workflow_dispatch still requires the four gates', () => {
+  const dispatch = { eventName: 'workflow_dispatch', regen: 'skipped', pending: '' }
+  assert.equal(runs('auto-tag', context(dispatch)), true, 'a green manual run plans')
+  for (const gate of ['verify', 'site', 'quality', 'specIntegrity']) {
+    assert.equal(
+      runs('auto-tag', context({ ...dispatch, [gate]: 'failure' })),
+      false,
+      `a manual run with a red ${gate} must not tag`,
+    )
+  }
+})
+
+test('auto-tag and publish-web act on the tested commit, never on a re-fetched main', () => {
+  for (const name of ['auto-tag', 'publish-web']) {
+    const block = jobs.get(name)
+    assert.doesNotMatch(
+      block,
+      /git checkout --detach FETCH_HEAD/,
+      `${name} must not check out whatever origin/main is at run time`,
+    )
+    assert.match(
+      block,
+      /node scripts\/release\/tested-sha-guard\.js/,
+      `${name} must run the tested-SHA guard before it acts`,
+    )
+  }
+})

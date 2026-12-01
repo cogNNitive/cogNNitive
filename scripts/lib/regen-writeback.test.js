@@ -398,8 +398,8 @@ test('the workflow wires the lane: pending gates auto-tag, and nothing pushes to
   // The tag must wait for the write-back: `auto-tag` reads exactly the value `regenOutputs` sets.
   assert.match(
     workflow,
-    /needs\.regen\.outputs\.pending != 'true'/,
-    'auto-tag must be skipped while the write-back is pending',
+    /needs\.regen\.outputs\.pending == 'false'/,
+    'auto-tag must be skipped unless regen proved nothing is pending',
   )
   // The reason the whole change exists: no automated direct push to main is left in the pipeline.
   assert.doesNotMatch(workflow, /HEAD:main/, 'nothing in CI may push to main')
@@ -418,11 +418,11 @@ test('a held major is actually liftable: workflow_dispatch reaches auto-tag, and
 
   assert.match(guard, /workflow_dispatch/, 'auto-tag must admit a manual run')
   // `regen` is skipped on a manual run, and a skipped `needs` skips its dependants unless the
-  // guard opts back in. Without `always()` the lift is still unreachable.
+  // guard opts back in. Without `!cancelled()` the lift is still unreachable.
   assert.match(
     guard,
-    /always\(\)/,
-    'a skipped regen would skip auto-tag; the guard must opt back in with always()',
+    /!cancelled\(\)/,
+    'a skipped regen would skip auto-tag; the guard must opt back in with !cancelled()',
   )
 
   // The planner has to receive the input, not just the trigger.
