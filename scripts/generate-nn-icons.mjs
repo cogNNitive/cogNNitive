@@ -19,8 +19,11 @@
  * lucide-static. Excluding them would declare real Lucide names invalid.
  *
  * The runtime half (sprite mounting, getSvg, Icon) is hand-written in
- * scripts/lib/nn-icons.template.js; this script only substitutes the map and the
- * header. Edit the template, never the generated file.
+ * scripts/lib/nn-icons.template.txt; this script only substitutes the map and the
+ * header. The template is `.txt` on purpose: it is a fragment, not a module, and a
+ * `.js` file there cannot satisfy ESLint or the script typecheck on its own
+ * (`ICONS` is injected, and the browser globals only exist at runtime). Edit the
+ * template, never the generated file.
  *
  * Usage:
  *   node scripts/generate-nn-icons.mjs           # writes both outputs
@@ -35,7 +38,7 @@ import { fileURLToPath } from 'node:url'
 const require = createRequire(import.meta.url)
 const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(here, '..')
-const TEMPLATE = path.join(REPO_ROOT, 'scripts', 'lib', 'nn-icons.template.js')
+const TEMPLATE = path.join(REPO_ROOT, 'scripts', 'lib', 'nn-icons.template.txt')
 
 const HEADER_MARKER = '/*! __NN_ICONS_HEADER__ */'
 const MAP_MARKER = '/* @nn-icons-map */'
@@ -97,7 +100,7 @@ export function renderIcons(catalog, version) {
     ' * GENERATED FILE - DO NOT EDIT BY HAND.',
     ` * Source: lucide-static ${version}, every icons/*.svg (aliases included).`,
     ' * Regenerate: node scripts/generate-nn-icons.mjs',
-    ' * Runtime half: scripts/lib/nn-icons.template.js',
+    ' * Runtime half: scripts/lib/nn-icons.template.txt',
     ' *',
     ' * Icon data: Lucide (ISC) - https://lucide.dev - see THIRD_PARTY.md.',
     ' */',

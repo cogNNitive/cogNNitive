@@ -1,5 +1,4 @@
 /*! __NN_ICONS_HEADER__ */
-// @ts-nocheck -- template: the ICONS map is substituted and window.nnIcons is assigned at render time
 ;(function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory()

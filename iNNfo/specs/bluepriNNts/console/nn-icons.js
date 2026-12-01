@@ -5,11 +5,10 @@
  * GENERATED FILE - DO NOT EDIT BY HAND.
  * Source: lucide-static 1.85.0, every icons/*.svg (aliases included).
  * Regenerate: node scripts/generate-nn-icons.mjs
- * Runtime half: scripts/lib/nn-icons.template.js
+ * Runtime half: scripts/lib/nn-icons.template.txt
  *
  * Icon data: Lucide (ISC) - https://lucide.dev - see THIRD_PARTY.md.
  */
-// @ts-nocheck -- template: the ICONS map is substituted and window.nnIcons is assigned at render time
 ;(function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory()
