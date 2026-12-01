@@ -14,8 +14,8 @@ slug:: reconcile-artifact-feedback
 short_name:: Reconcile artifact feedback
 category:: transformation
 summary:: Governs dual-emission of deliverables (published vs. reviewer_review), embeds language-aware reviewer instructions and filename conventions, extracts reviewer attribution and annotations forensically from DOCX/Markdown, triages discrepancies in 4 layers, resolves human intent, and updates upstream iNNfo domain models.
-inputs_required:: [[Reviewed Deliverable Document]]
-outputs_expected:: [[Published Final Deliverable]]
+inputs_required:: @reviewed-deliverable-document
+outputs_expected:: @published-final-deliverable
 tags:: [procedure, dual-emission, review, feedback, reconciliation, docx, lineage]
 
 Covers one reviewed deliverable from its dual-emission pair to a published final document and the upstream models the review corrected. It does not cover generating the domain content a deliverable reports, and it does not cover a review that arrives without its `_review.docx` name. It starts when a reviewed deliverable lands in `artifacts/`.
