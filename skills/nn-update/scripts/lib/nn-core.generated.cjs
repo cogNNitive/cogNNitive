@@ -8550,6 +8550,178 @@ var CONCEPT_DEFINITION = "Concept Definition";
 var FIELD_DEFINITION = "Field Definition";
 var MATRIX_DEFINITION = "Matrix Definition";
 
+// iNNfo/packages/nn-core/src/schema/icons.ts
+var CONSOLE_ICONS = [
+  "activity",
+  "arrow-down",
+  "arrow-left",
+  "arrow-right",
+  "arrow-up",
+  "arrow-up-down",
+  "bar-chart-2",
+  "box",
+  "boxes",
+  "calendar",
+  "check",
+  "chevron-down",
+  "chevron-left",
+  "chevron-right",
+  "chevron-up",
+  "clipboard",
+  "clipboard-check",
+  "clock",
+  "copy",
+  "cpu",
+  "database",
+  "decision",
+  "dollar-sign",
+  "download",
+  "edit",
+  "event",
+  "external-link",
+  "eye",
+  "eye-off",
+  "file",
+  "file-text",
+  "filter",
+  "folder",
+  "folder-tree",
+  "gauge",
+  "git-branch",
+  "hash",
+  "info",
+  "layers",
+  "layout-dashboard",
+  "link",
+  "list-ordered",
+  "maximize-2",
+  "minimize-2",
+  "minus",
+  "more-vertical",
+  "package",
+  "pencil",
+  "pie-chart",
+  "play",
+  "plus",
+  "receipt",
+  "refresh",
+  "refresh-cw",
+  "search",
+  "settings",
+  "shield",
+  "skip",
+  "skip-forward",
+  "sparkles",
+  "split",
+  "table",
+  "tag",
+  "task",
+  "terminal",
+  "trash-2",
+  "trending-down",
+  "trending-up",
+  "upload",
+  "users",
+  "workflow",
+  "wrench",
+  "x",
+  "zoom-in",
+  "zoom-out"
+];
+var LEGACY_ICONS = [
+  "alert-triangle",
+  "award",
+  "banknote",
+  "bar-chart-3",
+  "book-open",
+  "bot",
+  "building-2",
+  "calculator",
+  "check-square",
+  "circle-alert",
+  "circle-help",
+  "clapperboard",
+  "coins",
+  "compass",
+  "contact",
+  "door-open",
+  "ellipsis",
+  "feather",
+  "file-check",
+  "file-cog",
+  "file-input",
+  "file-output",
+  "file-symlink",
+  "film",
+  "flag",
+  "flask-conical",
+  "folder-kanban",
+  "frame",
+  "gavel",
+  "gem",
+  "gift",
+  "git-commit",
+  "git-commit-horizontal",
+  "github",
+  "globe",
+  "goal",
+  "heart",
+  "image",
+  "inbox",
+  "key-round",
+  "landmark",
+  "layout",
+  "layout-list",
+  "lightbulb",
+  "line-chart",
+  "list-checks",
+  "log-in",
+  "map",
+  "megaphone",
+  "message-circle",
+  "message-square",
+  "messages-square",
+  "mic",
+  "microscope",
+  "monitor-play",
+  "mountain",
+  "newspaper",
+  "palette",
+  "paperclip",
+  "play-circle",
+  "plug",
+  "presentation",
+  "radio-tower",
+  "rocket",
+  "route",
+  "ruler",
+  "scale",
+  "scroll-text",
+  "settings-2",
+  "share-2",
+  "shield-alert",
+  "shopping-bag",
+  "sliders",
+  "sliders-horizontal",
+  "store",
+  "swords",
+  "target",
+  "telescope",
+  "user",
+  "user-check",
+  "user-cog",
+  "user-round",
+  "users-round",
+  "zap"
+];
+var VALID_ICONS = /* @__PURE__ */ new Set([...CONSOLE_ICONS, ...LEGACY_ICONS]);
+function normalizeIcon(name) {
+  return name.trim().toLowerCase();
+}
+function isKnownIcon(name) {
+  return VALID_ICONS.has(normalizeIcon(name));
+}
+
 // iNNfo/packages/nn-core/src/schema/field-values.ts
 function valueKey(v) {
   if (v === null || v === void 0) return "";
@@ -9125,7 +9297,20 @@ function addConcept(model, args) {
     };
   }
   const fields = { type: args.type ?? "text" };
-  if (args.icon !== void 0) fields["icon"] = args.icon;
+  if (args.icon !== void 0) {
+    if (typeof args.icon === "string" && !isKnownIcon(args.icon)) {
+      return {
+        success: false,
+        errors: [
+          {
+            path: "Concept Definition",
+            message: `INVALID_ICON: icon "${args.icon}" is not a known icon; the console renders: ${CONSOLE_ICONS.join(", ")}; already-published names are also accepted: ${LEGACY_ICONS.join(", ")}`
+          }
+        ]
+      };
+    }
+    fields["icon"] = args.icon;
+  }
   if (args.color !== void 0) fields["color"] = args.color;
   if (args.weight !== void 0) fields["weight"] = args.weight;
   defs.push({ type: CONCEPT_DEFINITION, name: conceptName, description: "", fields, markers: {} });
