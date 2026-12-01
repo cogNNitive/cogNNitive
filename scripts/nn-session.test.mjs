@@ -477,6 +477,37 @@ test('status prints a one-block health report and exits 0', () => {
 })
 
 /**
+ * A session worktree that was never hydrated reads as "the repo is broken" the moment a
+ * test asks for a dependency (`Cannot find package 'jsdom'`). The report has to say which
+ * checkouts are actually installed so that failure is one glance away from its cause.
+ */
+test('status says whether each worktree has its dependencies installed', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  const repo = makeRepo(base)
+  const bare = join(dirname(repo), 'cogNNitive-deps-bare')
+  const full = join(dirname(repo), 'cogNNitive-deps-full')
+  try {
+    assert.equal(run(['start', '--id', 'deps-bare', '--root', repo]).code, 0)
+    assert.equal(run(['start', '--id', 'deps-full', '--root', repo]).code, 0)
+    // What a finished npm install leaves behind; `hydrate` copies the same marker.
+    mkdirSync(join(full, 'node_modules'), { recursive: true })
+    writeFileSync(join(full, 'node_modules', '.package-lock.json'), '{}')
+
+    const s = run(['status', '--root', repo])
+    assert.equal(s.code, 0)
+    const lineFor = (branch) => s.out.split(/\r?\n/).find((l) => l.includes(`[${branch}]`))
+    const bareLine = lineFor('session/deps-bare')
+    const fullLine = lineFor('session/deps-full')
+    assert.ok(bareLine, s.out)
+    assert.ok(fullLine, s.out)
+    assert.match(bareLine, /deps missing/, 'a worktree with no install says so')
+    assert.match(fullLine, /deps installed/, 'a worktree with an install says so')
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+/**
  * A session worktree ships its own copy of this script, so running it from inside
  * one used to label that worktree "primary". The primary is the repo's main
  * worktree, which git lists first — not wherever the script happens to live.

@@ -645,6 +645,11 @@ function status(argv) {
     const pr = prByBranch.get(wt.branch)
     const facts = [
       count === 0 ? 'clean' : `${count} dirty`,
+      // A checkout that was never installed is not a broken branch: the first test run
+      // there fails on `Cannot find package ...`, which cost a session a diagnostic
+      // detour. The signal is the hidden lockfile npm writes only when an install
+      // finished, so a half-built `node_modules` reads as missing too.
+      isCompleteInstall(join(wt.path, 'node_modules')) ? 'deps installed' : 'deps missing',
       ...(newest > 0 ? [`last write ${ageLabel(now - newest)}`] : []),
       ...(pr !== undefined ? [`PR #${pr}`] : []),
     ]
