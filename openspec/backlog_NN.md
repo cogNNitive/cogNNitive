@@ -244,11 +244,11 @@ ref:: openspec/changes/step-request
 value:: H
 effort:: M
 risk:: H
-status:: open
+status:: shipped
 lane:: heavy
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D1
-evidence:: Verified 2026-12-01 at a1a930bf: auto-tag's if (.github/workflows/ci.yml:521-528) uses always() and never reads needs.regen.result, so a regen that fails before writing outputs leaves pending empty and the tag proceeds; workflow_dispatch short-circuits all four gates despite the comment at ci.yml:514-515; auto-tag (ci.yml:549-552) and publish-web (ci.yml:359-363) fetch current origin/main instead of github.sha while main runs overlap (ci.yml:44-48).
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b1): auto-tag now runs on !cancelled() with the four gates on push and workflow_dispatch and, on push, needs.regen.result == 'success' and pending == 'false'; auto-tag and publish-web run scripts/release/tested-sha-guard.js and act on github.sha or skip when origin/main moved; injected-failure tests in scripts/lib/regen-lane-wiring.test.js; delta spec openspec/changes/release-guard-tested-sha. Original evidence: Verified 2026-12-01 at a1a930bf: auto-tag's if (.github/workflows/ci.yml:521-528) uses always() and never reads needs.regen.result, so a regen that fails before writing outputs leaves pending empty and the tag proceeds; workflow_dispatch short-circuits all four gates despite the comment at ci.yml:514-515; auto-tag (ci.yml:549-552) and publish-web (ci.yml:359-363) fetch current origin/main instead of github.sha while main runs overlap (ci.yml:44-48).
 done_when:: auto-tag requires !cancelled(), needs.regen.result == 'success' and pending == 'false' on push, and the four gates on workflow_dispatch too; auto-tag and publish-web act on github.sha or skip when origin/main moved past it; an injected-failure test (regen failing before outputs) proves no tag is cut.
 batch:: dev-process-friction-b1
 
@@ -376,7 +376,7 @@ order:: 56
 lane:: heavy
 items:: dev-process-friction-d01-release-guard
 risk:: H
-state:: planned
+state:: done
 
 ## NN Batch: dev-process-friction-b2
 order:: 57
