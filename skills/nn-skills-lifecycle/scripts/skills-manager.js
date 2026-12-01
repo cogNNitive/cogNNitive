@@ -8425,7 +8425,7 @@ ${end.comment}` : end.comment;
     }
     var PACKAGE_VERSION_RE = /^V_\d+-\d+-\d+$/;
     var SHA256_RE = /^[0-9a-f]{64}$/;
-    var NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+    var NAME_RE = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
     var isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
     var nonEmpty = (v) => typeof v === "string" && v.trim() !== "";
     function isPackagePath(p) {
@@ -8438,7 +8438,8 @@ ${end.comment}` : end.comment;
       if (!isObject(input)) return { ok: false, errors: ["manifest must be an object"] };
       const name = input["name"];
       if (!nonEmpty(name)) errors.push("name is required");
-      else if (!NAME_RE.test(name)) errors.push(`name "${name}" must be a lowercase slug`);
+      else if (!NAME_RE.test(name))
+        errors.push(`name "${name}" must contain only letters, digits, and hyphens`);
       for (const key of ["version", "format_version"]) {
         const value = input[key];
         if (!nonEmpty(value)) errors.push(`${key} is required`);
@@ -8897,7 +8898,7 @@ ${copy.tagline}
         [
           copy.install,
           "```",
-          `${INSTALL_COMMAND} install --blueprint-file ${pub.name}_${pub.version}.zip`,
+          `${INSTALL_COMMAND} install --blueprint-file ${archiveNameFor(pub.name, pub.version)}`,
           "```"
         ].join("\n")
       ) : "";
@@ -8922,8 +8923,11 @@ ${contents}
     }
     var PUBLISHED_VERSIONS_FILE = "versions.json";
     var VERSION_PATTERN = /^V_(\d+)-(\d+)-(\d+)$/;
+    function packageSlug(name) {
+      return String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
     function archiveNameFor(name, version) {
-      return `${name}_${version}.zip`;
+      return `${packageSlug(name)}_${version}.zip`;
     }
     function renderPublishedTree(tree) {
       const name = String(tree?.name ?? "").trim();
@@ -9191,6 +9195,7 @@ ${contents}
       renderReadme,
       renderPublishedTree,
       digestOfArchive,
+      packageSlug,
       archiveNameFor,
       writePackageArtifacts,
       createZip,
@@ -9221,6 +9226,7 @@ var require_blueprint_publish = __commonJS({
       archiveNameFor,
       createZip,
       listFiles,
+      packageSlug,
       renderPublishedTree,
       sha256,
       writePackageArtifacts
@@ -9233,9 +9239,6 @@ var require_blueprint_publish = __commonJS({
     var VERSIONS = "versions.json";
     var THROWAWAY_NAME = "publish-check";
     var AUTHOR = "nn-publish";
-    function packageSlug(name) {
-      return String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    }
     function defaultOutDir(domain) {
       return join(dirname(resolve(domain)), "_packages");
     }
@@ -9368,19 +9371,28 @@ var require_blueprint_publish = __commonJS({
       if (!existsSync(join(owned, "spec_NN.md"))) {
         return fail("NOT_FOUND", `${owned} holds no spec_NN.md`);
       }
-      const lock = readProvenance(blueprintsDir, name);
-      if (!lock.ok) return fail("LOCK_UNREADABLE", lock.reason);
-      if (lock.entry) {
-        return fail(
-          "NOT_OWNED",
-          `${name} is installed in ${domain} (it has a .blueprint-lock.json entry), not owned by it. Publish it from the domaiNN that owns it, or fork it first.`
-        );
-      }
       let manifest;
       try {
         manifest = JSON.parse(readFileSync(join(owned, MANIFEST), "utf-8"));
       } catch (err) {
         return fail("NO_MANIFEST", `${join(owned, MANIFEST)}: ${err.message}`);
+      }
+      const declaredName = typeof manifest.name === "string" && manifest.name.trim() !== "" ? manifest.name.trim() : name;
+      if (declaredName.toLowerCase() !== name.toLowerCase()) {
+        return fail(
+          "NAME_MISMATCH",
+          `blueprint.json declares ${JSON.stringify(declaredName)} but the folder is ${JSON.stringify(name)}`
+        );
+      }
+      const lock = readProvenance(blueprintsDir, declaredName);
+      if (!lock.ok) return fail("LOCK_UNREADABLE", lock.reason);
+      const fallbackLock = !lock.entry && name !== declaredName ? readProvenance(blueprintsDir, name) : lock;
+      if (!fallbackLock.ok) return fail("LOCK_UNREADABLE", fallbackLock.reason);
+      if (lock.entry || fallbackLock.entry) {
+        return fail(
+          "NOT_OWNED",
+          `${declaredName} is installed in ${domain} (it has a .blueprint-lock.json entry), not owned by it. Publish it from the domaiNN that owns it, or fork it first.`
+        );
       }
       const specText = readFileSync(join(owned, "spec_NN.md"), "utf-8");
       const specVersion = scalar(frontmatterOf(specText), "blueprint_version");
@@ -9398,11 +9410,11 @@ var require_blueprint_publish = __commonJS({
       }
       let samples;
       try {
-        samples = await samplesOf(call, domain, name);
+        samples = await samplesOf(call, domain, declaredName);
       } catch (err) {
         return fail("NOT_A_DOMAIN", `${domain}: ${err.message}`);
       }
-      const slug = packageSlug(name);
+      const slug = packageSlug(declaredName);
       const stage = mkdtempSync(join(tmpdir(), "nn-publish-stage-"));
       let archiveBytes;
       try {
@@ -9413,8 +9425,11 @@ var require_blueprint_publish = __commonJS({
         if (samples.length > 0) mkdirSync(join(stage, "samples"), { recursive: true });
         for (const sample of samples) cpSync(sample, join(stage, "samples", basename(sample)));
         const { origin: _origin, contents: _contents, ...rest } = manifest;
-        writeFileSync(join(stage, MANIFEST), `${JSON.stringify({ ...rest, name: slug }, null, 2)}
-`);
+        writeFileSync(
+          join(stage, MANIFEST),
+          `${JSON.stringify({ ...rest, name: declaredName }, null, 2)}
+`
+        );
         await writePackageArtifacts(stage);
         const files = await listFiles(stage);
         archiveBytes = createZip(files.map((path2) => ({ path: path2, data: readFileSync(join(stage, path2)) })));
@@ -9469,16 +9484,16 @@ var require_blueprint_publish = __commonJS({
         return fail("INSTANCE_FAILED", err.message, throwaway);
       }
       if (instances.length > 0) {
-        const blueprintUrl = `${BLUEPRINTS_DIR.split(sep).join("/")}/${slug}/spec_NN.md`;
+        const blueprintUrl = `${BLUEPRINTS_DIR.split(sep).join("/")}/${declaredName}/spec_NN.md`;
         const proposed = await call("propose_changeset", {
           domain: throwaway,
-          title: `publish ${slug}: one instance per distributed concept`,
+          title: `publish ${declaredName}: one instance per distributed concept`,
           author: AUTHOR,
           operations: instances.map((i) => ({
             op: "add_model",
             target: i.target,
             concept: i.concept,
-            blueprint_name: slug,
+            blueprint_name: declaredName,
             blueprint_url: blueprintUrl,
             name: i.target.split("/").pop()
           }))
@@ -9518,7 +9533,8 @@ var require_blueprint_publish = __commonJS({
       rmSync(base, { recursive: true, force: true });
       return {
         ok: true,
-        name: slug,
+        name: declaredName,
+        slug,
         version,
         archive: existing,
         digest,
