@@ -18929,7 +18929,29 @@ function addElement(model, args, schema) {
     }
   }
   const existingElements = model.elements.get(conceptName) ?? [];
-  if (existingElements.some((e) => e.name.toLowerCase() === elementName.toLowerCase())) {
+  const requestedSlug = typeof args.slug === "string" && args.slug.trim() ? args.slug.trim() : void 0;
+  let mergeTarget;
+  if (requestedSlug) {
+    for (const [heldConcept, elements] of model.elements.entries()) {
+      const found = elements.find((el) => el.slug?.toLowerCase() === requestedSlug.toLowerCase());
+      if (!found)
+        continue;
+      if (heldConcept.toLowerCase() !== conceptName.toLowerCase() || args.merge !== true) {
+        return {
+          success: false,
+          errors: [
+            {
+              path: "slug",
+              message: `Slug "${requestedSlug}" already exists in this model \u2014 element slugs must be unique model-wide`
+            }
+          ]
+        };
+      }
+      mergeTarget = found;
+      break;
+    }
+  }
+  if (!mergeTarget && existingElements.some((e) => e.name.toLowerCase() === elementName.toLowerCase())) {
     return {
       success: false,
       errors: [
@@ -18939,24 +18961,6 @@ function addElement(model, args, schema) {
         }
       ]
     };
-  }
-  const requestedSlug = typeof args.slug === "string" && args.slug.trim() ? args.slug.trim() : void 0;
-  if (requestedSlug) {
-    for (const [, elements] of model.elements.entries()) {
-      for (const el of elements) {
-        if (el.slug?.toLowerCase() === requestedSlug.toLowerCase()) {
-          return {
-            success: false,
-            errors: [
-              {
-                path: "slug",
-                message: `Slug "${requestedSlug}" already exists in this model \u2014 element slugs must be unique model-wide`
-              }
-            ]
-          };
-        }
-      }
-    }
   }
   if (args.fields !== void 0 && args.fields !== null) {
     return {
@@ -18993,13 +18997,32 @@ function addElement(model, args, schema) {
     "recovered_after",
     "timestamp",
     "scope",
-    "change"
+    "change",
+    // The batch slug resolver's instruction to fill an existing element addressed
+    // by the change's explicit slug, never a field of that element.
+    "merge"
   ]);
   const fields = {};
   for (const [k, v] of Object.entries(args)) {
     if (!reservedArgsKeys.has(k) && v !== void 0) {
       fields[k] = v;
     }
+  }
+  if (mergeTarget) {
+    for (const entry of addElementFieldsEntries2({ op: "add_element", to: initialTo })) {
+      const written = writeFieldValue(mergeTarget, conceptName, entry.field, entry.to, schema);
+      if (!written.success)
+        return written;
+    }
+    for (const [name, value] of Object.entries(fields)) {
+      const written = writeFieldValue(mergeTarget, conceptName, name, value, schema);
+      if (!written.success)
+        return written;
+    }
+    mergeTarget.name = elementName;
+    if (typeof args.description === "string")
+      mergeTarget.description = args.description;
+    return { success: true };
   }
   let elementSlug;
   if (requestedSlug) {
@@ -21727,16 +21750,14 @@ function elementSlugProblems(change) {
   ];
 }
 function getClaimedSlugsForModel(modelSlug, loadedModels) {
-  const claimed = /* @__PURE__ */ new Set();
+  const claimed = /* @__PURE__ */ new Map();
   const model = loadedModels.get(modelSlug) || Array.from(loadedModels.values()).find((m) => m.frontmatter.knowledge_slug?.toLowerCase() === modelSlug.toLowerCase());
   if (model?.elements) {
-    for (const [, elements] of model.elements.entries()) {
+    for (const [concept, elements] of model.elements.entries()) {
       for (const el of elements) {
-        if (el.slug) {
-          claimed.add(el.slug.toLowerCase());
-        } else if (el.name) {
-          claimed.add(slugify2(el.name).toLowerCase());
-        }
+        const slug = el.slug?.toLowerCase() ?? (el.name ? slugify2(el.name).toLowerCase() : "");
+        if (slug)
+          claimed.set(slug, concept.toLowerCase());
       }
     }
   }
@@ -21761,6 +21782,7 @@ function resolveBatchSlugs(changes, loadedModels) {
   const updatedChanges = changes.map((c) => ({ ...c }));
   const assignedSlugs = /* @__PURE__ */ new Map();
   const conflictedChanges = /* @__PURE__ */ new Map();
+  const mergedSlugs = /* @__PURE__ */ new Map();
   const claimedByModel = /* @__PURE__ */ new Map();
   const getModelSet = (modelSlug) => {
     let set = claimedByModel.get(modelSlug.toLowerCase());
@@ -21787,15 +21809,20 @@ function resolveBatchSlugs(changes, loadedModels) {
       continue;
     }
     const candidate = rawCandidate.trim().toLowerCase();
+    const changeConcept = change.concept?.trim().toLowerCase();
+    const collidesWithSameConcept = changeConcept !== void 0 && modelClaimed.get(candidate) === changeConcept;
+    const mergesIntoElement = explicitSlug !== void 0 && collidesWithSameConcept;
     let resolved = candidate;
-    if (modelClaimed.has(resolved)) {
+    if (modelClaimed.has(resolved) && !collidesWithSameConcept) {
       let counter = 1;
       while (modelClaimed.has(`${candidate}-${counter}`)) {
         counter++;
       }
       resolved = `${candidate}-${counter}`;
     }
-    modelClaimed.add(resolved);
+    if (mergesIntoElement)
+      mergedSlugs.set(change.id, resolved);
+    modelClaimed.set(resolved, changeConcept ?? modelClaimed.get(resolved) ?? "");
     change.resolved_slug = resolved;
     assignedSlugs.set(candidate, resolved);
     if (resolved !== candidate) {
@@ -21835,7 +21862,8 @@ function resolveBatchSlugs(changes, loadedModels) {
   return {
     changes: updatedChanges,
     assignedSlugs,
-    conflictedChanges
+    conflictedChanges,
+    mergedSlugs
   };
 }
 var INVALID_ELEMENT_SLUG;
@@ -22679,17 +22707,6 @@ function scaffoldBodyFromSchema(schema, root) {
     if (root && isRootConcept(c.name)) {
       lines.push(`## NN ${c.name}: ${root.name?.trim() || root.slug}`);
       lines.push(`slug:: ${root.slug}`);
-      if (root.scope) {
-        lines.push("");
-        continue;
-      }
-      for (const f of c.fields ?? []) {
-        if (f.type === "reference" || f.type === "number" || f.type === "boolean" || f.type === "address") {
-          continue;
-        }
-        const hint = f.type === "select" && f.options && f.options.length > 0 ? f.options[0] : `<${f.type}>`;
-        lines.push(`${f.name}:: ${hint}`);
-      }
       lines.push("");
       continue;
     }
@@ -22709,13 +22726,6 @@ function scaffoldBodyFromSchema(schema, root) {
     const ex = exampleFor(c.name);
     lines.push(`## NN ${c.name}: ${ex}`);
     lines.push(`slug:: ${slugify2(ex)}`);
-    for (const f of c.fields ?? []) {
-      if (f.type === "reference" || f.type === "number" || f.type === "boolean" || f.type === "address") {
-        continue;
-      }
-      const hint = f.type === "select" && f.options && f.options.length > 0 ? f.options[0] : `<${f.type}>`;
-      lines.push(`${f.name}:: ${hint}`);
-    }
     lines.push("");
   }
   for (const m of schema.matrices) {
@@ -32107,6 +32117,9 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       }
       const mutationArgs = mutationArgsForChange(change, entry.model, renameSchema);
       if (change.op === "add_element" && change.to !== void 0) mutationArgs.to = change.to;
+      if (change.op === "add_element" && slugResolution.mergedSlugs.has(change.id)) {
+        mutationArgs.merge = true;
+      }
       const writeOperation = writeOperationOf2(change.op);
       if (writeOperation !== null) {
         const policySchema = renameSchema ?? await schemaFor(entry);
@@ -32149,9 +32162,11 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
         if (conceptName) {
           const list = entry.model.elements.get(conceptName);
           if (list && list.length > 0) {
-            const addedEl = list[list.length - 1];
-            if (addedEl.slug) {
-              change.resolved_slug = addedEl.slug;
+            if (!change.resolved_slug) {
+              const addedEl = list[list.length - 1];
+              if (addedEl.slug) {
+                change.resolved_slug = addedEl.slug;
+              }
             }
           }
         }
@@ -32414,6 +32429,16 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       cleanSubset.filter((c) => !isNonMutating(c.op)).map((c) => recordedIdOf(c.id))
     ).size;
     const overallStatus = cleanAppliedCount === totalActionable ? "applied" : "partially_applied";
+    const conflictedChangeIds = [...new Set(conflictedSubset.map((c) => recordedIdOf(c.id)))];
+    const conflictErrors = conflictedChangeIds.map((id) => {
+      const diag = conflictDiagnostics.get(id) ?? [...conflictDiagnostics.entries()].find(([key]) => recordedIdOf(key) === id)?.[1];
+      const change = csDoc.changes.find((c) => recordedIdOf(c.id) === id && c.status === "conflict");
+      return {
+        path: change?.target ?? id,
+        code: diag?.code,
+        message: diag?.message ?? change?.resolution ?? "CONFLICT: the change was dropped"
+      };
+    });
     const batchId = displayStem2((0, import_node_path21.basename)(resolvedChangesetPath));
     csDoc.frontmatter.status = overallStatus;
     csDoc.frontmatter.models = modelsTransitionMap;
@@ -32475,7 +32500,11 @@ async function executeChangesetApply(rootDir, changesetPathInput) {
       status: overallStatus,
       models: modelsTransitionMap,
       appliedCount: cleanAppliedCount,
-      conflictedCount: new Set(conflictedSubset.map((c) => recordedIdOf(c.id))).size,
+      conflictedCount: conflictedChangeIds.length,
+      // A partial apply must not read as a clean success: every dropped change is
+      // named here, with the conflict code that dropped it. `appliedCount` alone
+      // is not a report of loss.
+      ...conflictErrors.length > 0 ? { errors: conflictErrors } : {},
       model: loadedModels.size === 1 ? loadedModels.values().next().value?.model : void 0,
       newPath: loadedModels.size === 1 ? loadedModels.values().next().value?.filePath : void 0,
       ...createdModelIds.length > 0 ? { createdModels: createdModelIds } : {},
