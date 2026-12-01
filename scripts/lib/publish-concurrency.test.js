@@ -143,6 +143,33 @@ function testNoPublisherUsesTheOldPerWorkflowGroup() {
   console.log('PASS: the old per-workflow groups are gone')
 }
 
+function testRegenWaitsOnlyForVerify() {
+  // `regen` reads `needs.verify.outputs.failure_class` and nothing from `quality` or
+  // `spec-integrity`; both are independent gates that run in parallel with `verify`. Making
+  // `regen` wait for them added their tail to every run for no verdict it consumes.
+  const source = fs.readFileSync(CI, 'utf8')
+  const regen = source.slice(source.indexOf('\n  regen:'))
+  const needsLine = regen.split('\n').find((l) => /^\s+needs:/.test(l))
+  assert.equal(needsLine.trim(), 'needs: [verify]', 'regen waits for verify, the one it reads')
+  console.log('PASS: regen waits only for verify')
+}
+
+function testReleaseMatrixSerialisesThroughTheGroupNotMaxParallel() {
+  // Two tags in one wave are two pushes to cogNNitive-web, so they must not overlap. The
+  // shared `publish-cognnitive-web` group already serialises every publisher. A
+  // `max-parallel: 1` on the matrix serialises a second time and hides which mechanism is
+  // load-bearing: with the group present, removing it changes nothing but wall time.
+  // Measured 2026-12-01: two tags in one wave spent 1.9 min then 2.0 min back to back inside
+  // an 8.8 min run, and the second leg waited on the first through `max-parallel: 1`.
+  const ci = require('node:fs').readFileSync(CI, 'utf8')
+  assert.doesNotMatch(
+    ci,
+    /max-parallel:\s*1/,
+    'the release matrix must serialise through publish-cognnitive-web, not through max-parallel',
+  )
+  console.log('PASS: the release matrix relies on the shared group for exclusivity')
+}
+
 function testNothingInterruptsARunningPublish() {
   const found = [...publisherJobs(CI), ...publisherJobs(RELEASE)]
   for (const job of found) {
@@ -169,6 +196,8 @@ function runAll() {
     testBothPublishersAreFound()
     testPublishersShareOneGroup()
     testNoPublisherUsesTheOldPerWorkflowGroup()
+    testReleaseMatrixSerialisesThroughTheGroupNotMaxParallel()
+    testRegenWaitsOnlyForVerify()
     testNothingInterruptsARunningPublish()
     testGroupIsCaseInsensitiveStable()
     console.log('\nAll publish-concurrency tests passed!')

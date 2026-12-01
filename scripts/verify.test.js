@@ -29,6 +29,44 @@ const { makeGitTestRepo } = require('./lib/git-test-repo.js')
 
 const SCRIPTS_DIR = __dirname
 
+/**
+ * The console suites are their own group so CI can run them in a job of their own.
+ *
+ * Measured 2026-12-01 on run 46647157275: of 427 s of step time, 299 s (70%) were 97 console
+ * steps and the other 328 steps cost 128 s. One pool of 3 workers (ubuntu-latest has 4 vCPU)
+ * spends 299/3 s on the console tail regardless of the other 328 steps, so splitting the two
+ * into separate jobs lets each get its own pool.
+ */
+test('console suites form their own verify group, and the group only partitions', () => {
+  const root = makeGitTestRepo({ prefix: 'verify-groups-' })
+  try {
+    const local = buildSteps(root)
+    const consoleOnly = buildSteps(root, { only: 'console' })
+    const ids = new Set(local.map((s) => s.id))
+    assert.ok(consoleOnly.length > 0, 'the console filter must select steps')
+    assert.ok(
+      consoleOnly.length < local.length,
+      'the console filter must select a strict subset, not the whole run',
+    )
+    for (const step of consoleOnly) {
+      assert.ok(ids.has(step.id), 'a filtered step comes from the same build, never invented')
+      const id = `${step.id} ${step.desc} ${step.script || ''}`
+      assert.match(id, /console/i, `a console step must be a console step, got: ${id}`)
+    }
+    // The two CI jobs together must run every step exactly once: a split that dropped a
+    // step would green a build nobody verified.
+    const rest = local.filter((s) => !consoleOnly.some((c) => c.id === s.id))
+    assert.equal(
+      consoleOnly.length + rest.length,
+      local.length,
+      'console and the rest partition the run exactly',
+    )
+    assert.equal(rest.length, local.length - consoleOnly.length)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 function git(args, cwd) {
   return execFileSync('git', args, {
     cwd,

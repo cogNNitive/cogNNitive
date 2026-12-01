@@ -256,11 +256,11 @@ batch:: dev-process-friction-b1
 value:: H
 effort:: S
 risk:: M
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D2
-evidence:: scripts/regen-writeback.js:250-268 opens or refreshes chore/regen but never arms auto-merge; allow_auto_merge is true on the repo; 19 chore/regen PRs merged 2026-11-29..12-01 (open->merge median 10 min, max 376).
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b2): scripts/regen-writeback.js calls planWriteBackAutoMerge after the author refusal and, only with a pending write-back and planError === null, runs gh pr merge <n> --auto --merge --match-head-commit <sha>; required checks and the pending-before-tag barrier are untouched and there is no ruleset bypass (asserted in scripts/lib/regen-writeback.test.js). Original evidence: scripts/regen-writeback.js:250-268 opens or refreshes chore/regen but never arms auto-merge; allow_auto_merge is true on the repo; 19 chore/regen PRs merged 2026-11-29..12-01 (open->merge median 10 min, max 376).
 done_when:: The write-back arms gh pr merge --auto --merge on chore/regen only after the idempotence check (ci.yml:499) passes and when planError is null; required checks and the pending-before-tag barrier are unchanged; no ruleset bypass. Lands after d01.
 batch:: dev-process-friction-b2
 
@@ -268,11 +268,11 @@ batch:: dev-process-friction-b2
 value:: H
 effort:: S
 risk:: M
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D3
-evidence:: .agents/skills/nn-dev-development/SKILL.md says "Merging the PR is the maintainer's call. Ask, per PR." and requires behind:0 (SKILL.md:365-366) while the ruleset sets strict_required_status_checks_policy false and pr-ready checks disjoint-from-main instead.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b3): .agents/skills/nn-dev-development/SKILL.md grants a standing authorization for the light lane — mark ready, arm gh pr merge --auto --merge, wait with gh pr checks --watch — and keeps heavy lane, UI-screenshot approval, chained PRs and a PR whose local typecheck could not run manual; the behind:0 readiness rule is gone (the ruleset sets strict_required_status_checks_policy false and pr-ready checks disjoint-from-main instead). Original evidence: SKILL.md said "Merging the PR is the maintainer's call. Ask, per PR." and required behind:0 (SKILL.md:365-366) while the ruleset sets strict_required_status_checks_policy false and pr-ready checks disjoint-from-main instead.
 done_when:: The skill grants a standing authorization: a finished light PR opens Ready and arms gh pr merge --auto --merge; heavy lane, UI-screenshot approval, chained PRs and PRs whose local typecheck could not run stay manual; the behind:0 readiness rule is deleted. Lands after d01.
 batch:: dev-process-friction-b3
 
@@ -292,11 +292,11 @@ batch:: dev-process-friction-b4
 value:: H
 effort:: M
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D5
-evidence:: SKILL.md is 622 lines; pre-edit pr-overlap is a no-op because it diffs origin/main...HEAD and ignores uncommitted work (scripts/pr-overlap.mjs:65-70); pr-overlap already calls gh when --prs is omitted (pr-overlap.mjs:77-85); SKILL.md:411-413 says regen admits one failure class while ci.yml:432-434 admits two; the nn-mcp lock section (SKILL.md:231-246) is product documentation.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b3): SKILL.md opens with an eight-step light-lane path (31 lines) that keeps one-writer-per-worktree and merge safety as preconditions; incidents, measurements and recovery playbooks moved to the sibling TROUBLESHOOTING.md; the changeset lock moved to iNNfo/packages/nn-mcp/README.md; status runs before editing and pr-overlap once after committing, both without --prs (the scripts call gh themselves), so the temp/prs.json + cmd /c ritual is gone; the one-failure-class claim now names both admitted classes. Original evidence: SKILL.md was 622 lines; pre-edit pr-overlap is a no-op because it diffs origin/main...HEAD and ignores uncommitted work (scripts/pr-overlap.mjs:65-70); pr-overlap already calls gh when --prs is omitted (pr-overlap.mjs:77-85); SKILL.md:411-413 said regen admits one failure class while ci.yml:432-434 admits two; the nn-mcp lock section (SKILL.md:231-246) is product documentation.
 done_when:: The skill leads with a ~80-100 line light-lane path that keeps the one-writer-per-worktree and merge-safety preconditions; incident history and recovery playbooks move to a sibling TROUBLESHOOTING.md; the lock section moves to nn-mcp docs; nn-session status runs before editing and pr-overlap once after committing without --prs; the temp/prs.json + cmd /c ritual and the stale one-class claim are gone. Line count is a target, not a gate.
 batch:: dev-process-friction-b3
 
@@ -304,11 +304,11 @@ batch:: dev-process-friction-b3
 value:: M
 effort:: S
 risk:: M
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D6
-evidence:: verify-inventory.test.js asserts blueprint.json name, version and format_version equal the folder and spec_NN.md blueprint_version and spec_version; the version is authored twice and #1151 failed CI on that.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b5): scripts/generate-blueprint-manifests.mjs writes each blueprint.json from its folder and spec_NN.md frontmatter and is registered as freshness guard `blueprint-manifests` (regen lane-owned, shared artifact), so `regen.js --check` materializes it in PR CI before verify-inventory runs; it reproduces all 25 committed manifests byte for byte; scripts/generate-blueprint-manifests.test.mjs covers a version bump touching only spec_NN.md. Original evidence: verify-inventory.test.js asserts blueprint.json name, version and format_version equal the folder and spec_NN.md blueprint_version and spec_version; the version is authored twice and #1151 failed CI on that.
 done_when:: A regen generator writes each blueprint.json from its folder and spec_NN.md frontmatter; authors edit only the spec; PR CI materializes it before verify-inventory runs; a test covers a version bump that touches only spec_NN.md.
 batch:: dev-process-friction-b5
 
@@ -316,11 +316,11 @@ batch:: dev-process-friction-b5
 value:: M
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D7
-evidence:: scripts/lib/stale-must-commit.js:53 tells agents "npm run regen && commit the regenerated files", which runs every generator and dirties lane-owned artifacts; the must-commit set lives in scripts/lib/artifact-lanes.js.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b5): `node scripts/regen.js --must-commit` snapshots every declared generator output, runs the normal pass, then restores all non-must-commit bytes and prints only the stale MUST_COMMIT paths; a failing pass restores everything and exits non-zero; `--check --must-commit` is refused. Verified on this checkout: exit 0, `regen: no stale must-commit artifacts`, hand-edited files untouched. Tests in scripts/lib/stale-must-commit.test.js; the stale-must-commit message points at the command. Original evidence: scripts/lib/stale-must-commit.js:53 tells agents "npm run regen && commit the regenerated files", which runs every generator and dirties lane-owned artifacts; the must-commit set lives in scripts/lib/artifact-lanes.js.
 done_when:: node scripts/regen.js --must-commit regenerates only stale must-commit paths and prints them; the stale-must-commit message points to it; tested.
 batch:: dev-process-friction-b5
 
@@ -328,11 +328,11 @@ batch:: dev-process-friction-b5
 value:: M
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D8
-evidence:: Thread audit 2026-12-01: at least five sessions were dispatched for work already on main and produced tracker-only PRs (e.g. 75 min for 13 lines).
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b6): nn-dev-orchestrator's coordination contract checks each brief against origin/main (git log, git grep/show) before dispatch, and nn-dev-development's light-lane path checks the brief before the first write; a session that finds its work already landed reports the commit that landed it and closes without a tracker-only PR. Original evidence: Thread audit 2026-12-01: at least five sessions were dispatched for work already on main and produced tracker-only PRs (e.g. 75 min for 13 lines).
 done_when:: nn-dev-orchestrator and nn-dev-development say: before dispatch, fetch and check the requested outcome against current main code and recent merges; a session that finds its work already landed reports and closes without a tracker-only PR.
 batch:: dev-process-friction-b6
 
@@ -340,11 +340,11 @@ batch:: dev-process-friction-b6
 value:: L
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 ref:: openspec/analysis/2026-12-01-dev-process-friction/consolidated-plan-and-verdict.md D9
-evidence:: ci.yml:110 passes --fast for refs/heads/session/ pushes but push only triggers on main and dev (ci.yml:8); dev no longer exists on origin; the ui-smoke filter (ci.yml:629) omits scripts/console-views.mjs; regen-writeback.js:109 still says GH_TOKEN comes from GITHUB_TOKEN.
+evidence:: Shipped 2026-12-01 (batch dev-process-friction-b6): the refs/heads/session/ --fast expression and the dev push trigger are gone (verify.js runs the full gate on every trigger; dev is absent from origin), the merge_group trigger and its comment stay, scripts/console-views.mjs is in the ui-smoke diff filter, and regen-writeback.js names secrets.REGEN_PR_TOKEN; scripts/lib/regen-lane-wiring.test.js pins all four. Original evidence: ci.yml:110 passes --fast for refs/heads/session/ pushes but push only triggers on main and dev (ci.yml:8); dev no longer exists on origin; the ui-smoke filter (ci.yml:629) omits scripts/console-views.mjs; regen-writeback.js:109 still says GH_TOKEN comes from GITHUB_TOKEN.
 done_when:: The --fast expression and the dev push trigger are removed, scripts/console-views.mjs is in the ui-smoke filter, the token comment is corrected; merge_group stays.
 batch:: dev-process-friction-b6
 
@@ -383,14 +383,14 @@ order:: 57
 lane:: light
 items:: dev-process-friction-d02-regen-auto-merge
 risk:: M
-state:: planned
+state:: done
 
 ## NN Batch: dev-process-friction-b3
 order:: 58
 lane:: light
 items:: dev-process-friction-d03-light-lane-auto-merge, dev-process-friction-d05-skill-light-lane
 risk:: M
-state:: planned
+state:: done
 
 ## NN Batch: dev-process-friction-b4
 order:: 59
@@ -404,11 +404,11 @@ order:: 60
 lane:: light
 items:: dev-process-friction-d06-blueprint-json-generated, dev-process-friction-d07-regen-must-commit
 risk:: M
-state:: planned
+state:: done
 
 ## NN Batch: dev-process-friction-b6
 order:: 61
 lane:: light
 items:: dev-process-friction-d08-brief-check, dev-process-friction-d09-ci-dead-code
 risk:: L
-state:: planned
+state:: done

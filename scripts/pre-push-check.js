@@ -258,6 +258,29 @@ function printUnverified(list, blocking = false) {
   )
 }
 
+/**
+ * `tsc -p tsconfig.scripts.json`, the gate `verify` runs and `npm run typecheck` does not.
+ *
+ * Returns `'pass'`, `'fail'`, or `'skipped'` when the checkout has no install or no
+ * TypeScript. A skipped verdict is not a failure: saying so would block a push for a
+ * toolchain the checkout never had, but it is printed so the reader knows no gate ran.
+ * @param {string} [root]
+ * @returns {'pass'|'fail'|'skipped'}
+ */
+function scriptsTypecheckVerdict(root = repoRoot) {
+  if (process.env.NN_PRE_PUSH_SKIP_HEAVY) return 'skipped'
+  const tsc = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc')
+  if (!fs.existsSync(tsc) || !fs.existsSync(path.join(root, 'tsconfig.scripts.json'))) {
+    return 'skipped'
+  }
+  const res = spawnSync(process.execPath, [tsc, '--noEmit', '-p', 'tsconfig.scripts.json'], {
+    cwd: root,
+    stdio: 'inherit',
+    env: { ...process.env, NODE_OPTIONS: process.env.NODE_OPTIONS || '--max-old-space-size=4096' },
+  })
+  return res.status === 0 ? 'pass' : 'fail'
+}
+
 /** Typecheck + docs-derived-facts prerequisites. Returns the failures and the unverifiable ones. */
 function runHeavyPrerequisites() {
   if (process.env.NN_PRE_PUSH_SKIP_HEAVY) return { failures: [], unverified: [] }
@@ -320,9 +343,31 @@ async function main() {
   if (branchPushes.length === 0) return 0
 
   if (isSessionBranchPush(refLines)) {
+    // The fast-path skips the heavy pipeline (workspace typecheck, docs build, freshness
+    // guards, eslint) because CI gates the PR and repeating it would force PR branches to
+    // commit generated artifacts. The `scripts/` typecheck is the exception: it builds
+    // nothing, writes nothing, and no other local gate runs it — `npm run typecheck` covers
+    // the workspaces only. On 2026-12-01 two pushes reddened `verify` with TS2339 in
+    // `scripts/` that the fast-path had walked straight past.
+    const verdict = scriptsTypecheckVerdict()
     console.log(
-      'pre-push: PR branch push — fast-path (skipping typecheck, docs build and freshness guards; CI gates the PR).',
+      verdict === 'skipped'
+        ? 'pre-push: PR branch push — fast-path (skipping typecheck, docs build and freshness guards; CI gates the PR).'
+        : 'pre-push: PR branch push — fast-path (docs build and freshness guards skipped; CI gates the PR).',
     )
+    if (verdict === 'skipped') {
+      console.log(
+        'pre-push: scripts/ typecheck not run (no install or no tsconfig.scripts.json here).',
+      )
+      return 0
+    }
+    if (verdict === 'fail') {
+      console.error(
+        'pre-push: scripts/ typecheck failed.\n    fix: the errors above, or bypass with: git push --no-verify',
+      )
+      return 1
+    }
+    console.log('pre-push: scripts/ typecheck passed (the gate npm run typecheck omits).')
     return 0
   }
 

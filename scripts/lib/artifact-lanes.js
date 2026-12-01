@@ -215,6 +215,11 @@ const GENERATORS = [
     outputs: ['iNNfo/specs/bluepriNNts/catalog.json', 'docs/innfo/blueprints/catalog.json'],
   },
   {
+    id: 'blueprint-manifests',
+    script: 'scripts/generate-blueprint-manifests.mjs',
+    outputs: ['iNNfo/specs/bluepriNNts/*/blueprint.json'],
+  },
+  {
     id: 'core-mirror',
     script: 'scripts/build-core-mirrors.mjs',
     outputs: [

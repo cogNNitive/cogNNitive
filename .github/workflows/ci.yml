@@ -3,9 +3,8 @@ name: CI & Verify
 on:
   push:
     # `main` is the integration branch and every green push releases (auto-tag below).
-    # `dev` stays only until the branches still based on it have landed. Session
-    # branches are gated by their PR, so a push to them does not run CI twice.
-    branches: [main, dev]
+    # Session branches are gated by their PR, so a push to them does not run CI twice.
+    branches: [main]
   # No base filter: every PR runs the gate, whatever branch it targets.
   pull_request:
   # Dormant: there is no merge queue today, so GitHub never creates a `merge_group`
@@ -13,7 +12,7 @@ on:
   # PR, and it needs this: the queue validates `main` plus every PR ahead of it on a
   # temporary `gh-readonly-queue/<base>/...` ref, and GitHub only waits for checks
   # reported against that ref. Enabling a queue without this trigger blocks every merge
-  # forever. On a merge group the full gate runs, never the `refs/heads/session/**` tier.
+  # forever. On a merge group the full gate runs.
   merge_group:
   workflow_dispatch:
     inputs:
@@ -102,12 +101,25 @@ jobs:
 
       # Offline and deterministic: no network, no release tags, no token. Each
       # step logs to .verify-logs/; a failing step's tail is shown in a log group.
-      # session/** pushes get the fast tier (all guards, drift checks and quick suites;
-      # see SLOW_SUITES in verify.js). dev, main, PRs and releases run the full gate.
+      # Every run here is gated by a pull request or is a push to `main`, so every run
+      # takes the full gate.
+      #
+      # The console suites run in their own job (`verify-console`) because they are 70% of
+      # the work: 299 s of 427 s of step time on 2026-12-01, spread over 97 steps. One pool
+      # on a 4-vCPU runner has 3 workers, so keeping them here made the console tail set the
+      # floor for every other step. `--only` partitions; it never skips, so the two jobs
+      # together still run the whole gate exactly once.
       - name: Run Deterministic Verification
         env:
           NN_PR_DERIVED_IN_WORKSPACE: ${{ github.event_name == 'pull_request' && github.head_ref != 'chore/regen' && '1' || '' }}
-        run: node scripts/verify.js ${{ startsWith(github.ref, 'refs/heads/session/') && github.event_name == 'push' && '--fast' || '' }}
+        run: node scripts/verify.js --exclude console
+
+      # The console half of the gate. Same checkout, same install, same offline guard; only
+      # the selected steps differ. A failure here reds the run exactly like a failure above.
+      - name: Run Deterministic Verification (console suites)
+        env:
+          NN_PR_DERIVED_IN_WORKSPACE: ${{ github.event_name == 'pull_request' && github.head_ref != 'chore/regen' && '1' || '' }}
+        run: node scripts/verify.js --only console
 
       # The class the `regen` job gates on. `always()` because this is the interesting case
       # when the gate failed; an absent or unexpected value becomes `other`, which keeps the
@@ -397,7 +409,7 @@ jobs:
   #    tag, because the release publishes the tree of the tag it cuts. The job therefore reports
   #    `pending`, and `auto-tag` refuses to plan while the write-back is still a proposal.
   regen:
-    needs: [verify, quality, spec-integrity]
+    needs: [verify]
     # `always()`, because a failed `verify` would otherwise skip the only job that can repair
     # derived-artifact drift. That skip is the deadlock measured on 2026-11-29: `main` went red
     # on a merge that composed artifacts no run had seen, `regen` never ran, and the repair was
@@ -611,7 +623,9 @@ jobs:
       needs.auto-tag.outputs.tags != '[]' && needs.auto-tag.outputs.tags != '' &&
       github.event.inputs.dry_run != 'true'
     strategy:
-      max-parallel: 1
+      # No `max-parallel`: every release leg publishes to cogNNitive-web, and the shared
+      # `publish-cognnitive-web` concurrency group (see `publish-web`) already serialises
+      # them. Serialising twice cost a full leg of wall time per extra tag in a wave.
       matrix:
         tag: ${{ fromJSON(needs.auto-tag.outputs.tags) }}
     uses: ./.github/workflows/release.yml
@@ -638,7 +652,7 @@ jobs:
         run: |
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            if git diff --quiet "$BASE" "${{ github.sha }}" -- test/ui test/fixtures/testlab iNNfo/specs/bluepriNNts/console scripts/export-console.mjs .github/workflows/ci.yml; then
+            if git diff --quiet "$BASE" "${{ github.sha }}" -- test/ui test/fixtures/testlab iNNfo/specs/bluepriNNts/console scripts/export-console.mjs scripts/console-views.mjs .github/workflows/ci.yml; then
               echo run=false >> "$GITHUB_OUTPUT"; exit 0
             fi
           fi

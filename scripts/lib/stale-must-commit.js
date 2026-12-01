@@ -41,19 +41,190 @@ const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { artifactLanes, MUST_COMMIT } = require('./artifact-lanes.js')
+const { artifactLanes, MUST_COMMIT, generatorsFor } = require('./artifact-lanes.js')
 const { toPosix } = require('./shared-artifacts.js')
 
 /** The failure text: what is stale, and the one command that fixes it. */
 function formatStaleFailure(paths) {
   return [
     `regen: ${paths.length} must-commit artifact(s) would change when regenerated, so the`,
-    'committed copy is stale; run regen and commit it:',
-    ...paths.map((p) => `  - ${p}: committed copy is stale; run regen and commit it`),
-    'fix: npm run regen && commit the regenerated files',
+    'committed copy is stale; regenerate only these paths and commit them:',
+    ...paths.map((p) => `  - ${p}: committed copy is stale; run --must-commit`),
+    'fix: node scripts/regen.js --must-commit, then commit the listed paths',
     '     (a must-commit artifact is not repaired on `main` after the merge, unlike a',
     '     lane-owned one — see scripts/lib/artifact-lanes.js)',
   ].join('\n')
+}
+
+/**
+ * Lists paths written by a selected set of declared generators, plus explicit copy targets.
+ * Includes tracked-but-missing outputs so a generator cannot silently recreate a deletion.
+ * @param {{ root: string, generatorIds: string[], extraPaths?: string[] }} options
+ * @returns {{ ok: boolean, paths: string[], message: string }}
+ */
+function listRegenerationOutputs({ root, generatorIds, extraPaths = [] }) {
+  const tracked = git(root, ['ls-files', '-z'])
+  if (!tracked.ok) {
+    return {
+      ok: false,
+      paths: [],
+      message: `regen: could not list tracked outputs (${tracked.error}).`,
+    }
+  }
+  const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z'])
+  if (!untracked.ok) {
+    return {
+      ok: false,
+      paths: [],
+      message: `regen: could not list untracked outputs (${untracked.error}).`,
+    }
+  }
+  const selected = new Set(generatorIds)
+  const copies = new Set(extraPaths.map(toPosix))
+  const paths = [
+    ...new Set([...tracked.stdout.split('\0'), ...untracked.stdout.split('\0')].filter(Boolean)),
+  ]
+    .map(toPosix)
+    .filter(
+      (p) => copies.has(p) || generatorsFor(p).some((generator) => selected.has(generator.id)),
+    )
+  for (const copy of copies) paths.push(copy)
+  return { ok: true, paths: [...new Set(paths)].sort(), message: '' }
+}
+
+function snapshotPath(root, relativePath) {
+  const absolutePath = path.resolve(root, relativePath.split('/').join(path.sep))
+  const prefix = `${path.resolve(root)}${path.sep}`
+  if (!absolutePath.startsWith(prefix)) throw new Error(`unsafe generated path: ${relativePath}`)
+  try {
+    const stat = fs.lstatSync(absolutePath)
+    if (stat.isSymbolicLink()) return { kind: 'symlink', target: fs.readlinkSync(absolutePath) }
+    if (!stat.isFile()) throw new Error(`generated output is not a file: ${relativePath}`)
+    return { kind: 'file', bytes: fs.readFileSync(absolutePath), mode: stat.mode & 0o777 }
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
+function restorePath(root, relativePath, snapshot) {
+  const absolutePath = path.resolve(root, relativePath.split('/').join(path.sep))
+  const prefix = `${path.resolve(root)}${path.sep}`
+  if (!absolutePath.startsWith(prefix)) throw new Error(`unsafe generated path: ${relativePath}`)
+  if (!snapshot) {
+    fs.rmSync(absolutePath, { force: true })
+    return
+  }
+  fs.mkdirSync(path.dirname(absolutePath), { recursive: true })
+  fs.rmSync(absolutePath, { force: true })
+  if (snapshot.kind === 'symlink') fs.symlinkSync(snapshot.target, absolutePath)
+  else {
+    fs.writeFileSync(absolutePath, snapshot.bytes)
+    fs.chmodSync(absolutePath, snapshot.mode)
+  }
+}
+
+/**
+ * Runs the full regeneration pass transactionally, retaining only stale MUST_COMMIT outputs.
+ * All other generator writes are restored to their pre-command bytes, including pre-existing
+ * user edits. A failed pass restores every generated output before returning failure.
+ *
+ * @param {{ root: string, runPass: () => { status: number, output?: string }, outputPaths?: string[], getOutputPaths?: () => string[], lanes?: (path: string) => string[] }} options
+ * @returns {{ ok: boolean, paths: string[], message: string }}
+ */
+function regenerateMustCommit({
+  root,
+  runPass,
+  outputPaths = [],
+  getOutputPaths,
+  lanes = artifactLanes,
+}) {
+  const listOutputs = getOutputPaths || (() => outputPaths)
+  let beforePaths
+  let before
+  try {
+    beforePaths = listOutputs()
+    before = new Map(beforePaths.map((p) => [toPosix(p), snapshotPath(root, toPosix(p))]))
+  } catch (error) {
+    return {
+      ok: false,
+      paths: [],
+      message: `regen: could not snapshot generator outputs (${error.message}).`,
+    }
+  }
+
+  let pass
+  try {
+    pass = runPass()
+  } catch (error) {
+    pass = { status: 1, output: error.message || String(error) }
+  }
+  let keep = new Set()
+  let stale
+  if (pass && pass.status !== 0) {
+    stale = {
+      ok: false,
+      paths: [],
+      message: `regen: regeneration pass failed.\n${pass.output || ''}`,
+    }
+  } else {
+    stale = findStaleMustCommitPaths({ root, lanes })
+    if (!stale.ok && stale.paths.length > 0) keep = new Set(stale.paths)
+  }
+
+  try {
+    let afterPaths
+    try {
+      afterPaths = listOutputs()
+    } catch (error) {
+      afterPaths = []
+      stale = {
+        ok: false,
+        paths: [],
+        message: `regen: could not enumerate generated outputs after the pass (${error.message}).`,
+      }
+      keep = new Set()
+    }
+    const allPaths = new Set([...before.keys(), ...afterPaths.map(toPosix)])
+    for (const relativePath of allPaths) {
+      if (keep.has(relativePath)) continue
+      const original = before.has(relativePath) ? before.get(relativePath) : null
+      const current = snapshotPath(root, relativePath)
+      if (sameSnapshot(current, original)) continue
+      restorePath(root, relativePath, original)
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      paths: [],
+      message: `regen: could not restore non-must-commit outputs (${error.message}).`,
+    }
+  }
+
+  if (pass && pass.status !== 0) {
+    return { ok: false, paths: [], message: stale.message }
+  }
+  if (!stale.ok && stale.paths.length === 0) return { ok: false, paths: [], message: stale.message }
+  const paths = stale.paths
+  return {
+    ok: true,
+    paths,
+    message:
+      paths.length === 0
+        ? 'regen: no stale must-commit artifacts; all non-must-commit outputs were restored.'
+        : [
+            `regen: regenerated ${paths.length} stale must-commit artifact(s):`,
+            ...paths.map((p) => `  - ${p}`),
+            'Only the listed must-commit paths were retained; stage those paths explicitly.',
+          ].join('\n'),
+  }
+}
+
+function sameSnapshot(left, right) {
+  if (left === null || right === null) return left === right
+  if (left.kind !== right.kind) return false
+  if (left.kind === 'symlink') return left.target === right.target
+  return left.mode === right.mode && left.bytes.equals(right.bytes)
 }
 
 /**
@@ -199,4 +370,6 @@ function findStaleMustCommitPaths({ root, runPass = null, lanes = artifactLanes 
 module.exports = {
   findStaleMustCommitPaths,
   formatStaleFailure,
+  listRegenerationOutputs,
+  regenerateMustCommit,
 }

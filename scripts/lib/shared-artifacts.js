@@ -42,6 +42,10 @@ const SHARED_ARTIFACTS = [
     test: (p) => /(^|\/)catalog\.json$/.test(p),
   },
   {
+    label: 'generated blueprint manifest',
+    test: (p) => /^iNNfo\/specs\/bluepriNNts\/[^/]+\/blueprint\.json$/.test(p),
+  },
+  {
     label: 'console export',
     test: (p) =>
       p === 'test/fixtures/testlab/domaiNN_console.html' || /(^|\/)artifact_shell\.html$/.test(p),

@@ -208,6 +208,29 @@ test('CLI fast-paths a session push whatever the commit message', () => {
   assert.match(res.stdout, /fast-path/)
 })
 
+test('the fast-path still typechecks scripts/, the gate npm run typecheck omits', () => {
+  // `npm run typecheck` covers the workspaces only; CI's `verify` also runs
+  // `tsc -p tsconfig.scripts.json`. On 2026-12-01 two pushes reddened `verify` with
+  // TS2339 in scripts/ that neither the workspaces typecheck nor the fast-path saw.
+  //
+  // The fast-path notice itself contains the word "typecheck", so a text match proves
+  // nothing. A checkout with no install reaches the `skipped` branch, which only the
+  // patched fast-path can print.
+  const res = spawnSync(process.execPath, [SCRIPT, 'origin', 'file:///x'], {
+    cwd: REPO,
+    input: `${line('refs/heads/session/x', SHA2, SHA0)}\n`,
+    encoding: 'utf8',
+    env: { ...process.env, NN_PRE_PUSH_ROOT: path.join(REPO, 'no-such-checkout') },
+  })
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /fast-path/)
+  assert.match(
+    `${res.stdout}${res.stderr}`,
+    /scripts\/ typecheck not run/,
+    'the fast-path must report the scripts/ typecheck verdict instead of skipping silently',
+  )
+})
+
 test('CLI runs the full pipeline for a dev push', () => {
   const res = spawnSync(process.execPath, [SCRIPT, 'origin', 'file:///x'], {
     cwd: REPO,
