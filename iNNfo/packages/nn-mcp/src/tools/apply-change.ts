@@ -47,6 +47,7 @@ import {
   axisSlug,
   splitEvidence,
   slugifyHeading,
+  slugify,
   matchesElement,
   isChangesetPath,
   isSidecarName,
@@ -2119,6 +2120,50 @@ export async function executeChangesetApply(
           })
           if (rejected) return rejected
         }
+        // A model no plan placed is a compact document: the scaffold emits one example
+        // element per concept. A concept stored as its own model may not appear there
+        // (check_domain refuses it as DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL), so the
+        // change is refused instead, before anything is written.
+        if (!plan) {
+          const found = fileLocalDiagnostics(
+            {
+              path: `kNNowledge/${cleanId}_NN.md`,
+              frontmatter: {},
+              elements: composed.schema.concepts
+                .filter((c) => c.type !== 'text')
+                .map((c) => ({ concept: c.name, slug: slugify(`Example ${c.name}`) })),
+            },
+            new Map(
+              composed.schema.concepts.flatMap((c) => (c.storage ? [[c.name, c.storage]] : [])),
+            ),
+          ).find(
+            (d) =>
+              d.severity === 'error' &&
+              (d.code === 'MIXED_INSTANCE_MODEL' ||
+                d.code === 'DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL'),
+          )
+          if (found) {
+            const distributed = composed.schema.concepts
+              .filter((c) => c.storage?.mode === 'distributed')
+              .map((c) => `${c.name} (${c.storage?.placement ?? 'no placement'})`)
+            // The code and wording are the ones check_domain reports for that file, so the
+            // refusal reads the same before and after the model would have existed.
+            return recordRejection(
+              [
+                {
+                  path: change.target,
+                  message:
+                    `${found.message}; name the concept to instantiate with "concept" so the model ` +
+                    `is an instance of it (distributed: ${distributed.join(', ')})`,
+                  code: found.code,
+                },
+              ],
+              undefined,
+              undefined,
+              false,
+            )
+          }
+        }
         const content = scaffoldKnowledgeDocument({
           id: cleanId,
           blueprintName,
@@ -3573,7 +3618,7 @@ export async function applyChange(
           path: 'op',
           code: 'ADD_MODEL_REQUIRES_CHANGESET',
           message:
-            'ADD_MODEL_REQUIRES_CHANGESET: add_model is only valid inside a changeset; use propose_changeset or init_knowledge',
+            'ADD_MODEL_REQUIRES_CHANGESET: add_model is only valid inside a changeset; propose it with propose_changeset and apply that changeset with apply_change',
         },
       ],
     }

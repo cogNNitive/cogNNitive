@@ -490,6 +490,38 @@ describe('sample coverage wiring', () => {
     ])
   })
 
+  test('names the concept and field of a conditional field no sample fills', () => {
+    // A package that opted into `validation.conditional_fields` and ships a sample which
+    // fills only one of the group: the build must say which field is missing, by name.
+    const conditionalSpec = [
+      '---',
+      'validation:',
+      '  conditional_fields:',
+      '    avatar: [asset, prompt]',
+      '---',
+      '',
+      '## NN Concept Definition: Layer',
+      '',
+      '## NN Field Definition: asset',
+      'concept:: Layer',
+      'type:: string',
+      '',
+      '## NN Field Definition: prompt',
+      'concept:: Layer',
+      'type:: string',
+      '',
+    ].join('\n')
+
+    const result = checkSampleCoverage(conditionalSpec, [
+      { path: 'samples/layer_NN.md', text: '## NN Layer: One\nasset:: a.png\n' },
+    ])
+
+    assert.equal(result.ok, false)
+    assert.deepEqual(result.problems.map(describeCoverageProblem), [
+      "samples: conditional field 'prompt' of concept 'Layer' is never exercised",
+    ])
+  })
+
   test('keeps no second copy of the rule on the repository path', () => {
     const source = readFileSync(join(__dirname, 'blueprint-package.js'), 'utf-8')
     // It asks the engine...

@@ -15,7 +15,6 @@ Model Context Protocol (MCP) server wrapping `@cognnitive/nn-core` for the `cogN
 - **`validate_knowledge`**: Validates a Level-3 knowledge document against its blueprint schema, returning diagnostics.
 - **`validate_knowledge_url`**: Validates a knowledge document fetched directly from a URL without local disk writes.
 - **`validate_blueprint`**: Validates a Level-2 blueprint against its Level-1 spec.
-- **`init_knowledge`**: Creates a new Level-3 knowledge file with canonical frontmatter and section structure. Create-only: a wrapper over a one-change `add_model` changeset that is written to `changes/` and applied; an existing id fails with `MODEL_EXISTS` and the file is never rewritten.
 - **`propose_changeset`**: Writes a sealed changeset with `status: proposed` under `changes/` from a list of operations (`update_field`, `add_element`, `remove_element`, `rename_element`, `rename_concept`, `update_matrix_cell`, `comment`, `add_model`), then regenerates and opens the domain console. Validates before writing and never applies.
 - **`apply_change`**: Applies a changeset (or a deterministic direct operation such as `bump_version`). After an applied or partially applied changeset it regenerates the domain console and opens it (`open: false` skips the browser).
 - **`regenerate_console`**: Regenerates the domain console (or one model-scoped console) as a stable file under `artifacts/<stem>_console/` and opens it. Idempotent; also the retry path after a failed regeneration.
@@ -45,7 +44,7 @@ Model Context Protocol (MCP) server wrapping `@cognnitive/nn-core` for the `cogN
 
 ## Review-and-approve flow
 
-`propose_changeset`, `apply_change`, `regenerate_console` and `init_knowledge` return `next_steps`, and the calling agent MUST relay `next_steps.notice` to the user:
+`propose_changeset`, `apply_change` and `regenerate_console` return `next_steps`, and the calling agent MUST relay `next_steps.notice` to the user:
 
 1. `propose_changeset` writes the sealed proposed changeset under `changes/`.
 2. The domain console is regenerated and opened in a browser tab (the notice carries the file path when it could not be opened).

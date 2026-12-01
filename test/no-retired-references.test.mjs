@@ -110,7 +110,6 @@ const PREVIEW_FILES = [
   'iNNfo/packages/nn-mcp/src/tools/console-regeneration.ts',
   'iNNfo/packages/nn-mcp/src/tools/propose-changeset.ts',
   'iNNfo/packages/nn-mcp/src/tools/init-domain.ts',
-  'iNNfo/packages/nn-mcp/src/tools/init-knowledge.ts',
   'iNNfo/packages/nn-mcp/README.md',
   'scripts/export-console.mjs',
   'skills/nn-innfo/SKILL.md',

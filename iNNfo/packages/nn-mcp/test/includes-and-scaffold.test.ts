@@ -3,7 +3,9 @@ import { mkdtemp, rm, mkdir, writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { initKnowledge, validateBlueprint } from '../src/tools/mutate.js'
+import { validateKnowledge, validateBlueprint } from '../src/tools/mutate.js'
+import { applyChange } from '../src/tools/apply-change.js'
+import { computeProposalSha, serializeChangeset } from '@cognnitive/nn-core'
 import { readFileSync } from 'node:fs'
 
 const L1 = readFileSync(
@@ -20,7 +22,7 @@ describe('MCP — includes composition + init_model scaffolding', () => {
     root = await mkdtemp(join(tmpdir(), 'innfo-mcp-inc-'))
     specsDir = join(root, 'specs')
     await mkdir(specsDir, { recursive: true })
-    // init_knowledge is an add_model wrapper: the domain must have kNNowledge/.
+    // The add_model apply path writes the model under kNNowledge/.
     await mkdir(join(root, 'kNNowledge'), { recursive: true })
     await writeFile(join(specsDir, 'iNNfo_V_0-1-0_NN.md'), L1)
     // Hermetic temp cache: file:// template saves must never leak into the
@@ -105,7 +107,7 @@ describe('MCP — includes composition + init_model scaffolding', () => {
     )
   })
 
-  it('init_model scaffolds a body (sections, markers, no index) and validates its output', async () => {
+  it('add_model scaffolds a body (sections, markers, no index) and validates its output', async () => {
     const tplUrl = await writeTemplate(
       'demo_tpl',
       [
@@ -127,31 +129,44 @@ describe('MCP — includes composition + init_model scaffolding', () => {
       ].join('\n'),
     )
 
-    const res = await initKnowledge(
-      root,
-      'my_model_V_1-0-0_demo_tpl',
-      { blueprint_url: tplUrl, blueprint_name: 'demo_tpl', title: 'My Model' },
-      {
-        open: false,
-        regenerate: {
-          writer: async () => ({
-            path: join(root, 'domaiNN_console.html'),
-            status: 'written',
-            opened: false,
-          }),
-          syncManifest: async () => ({}),
-        },
+    // The add_model changeset is the only way to create a model now: one change, sealed,
+    // then applied through the normal apply path (what init_knowledge used to wrap).
+    // The scaffolded model must be recorded as created through a real changeset, so the
+    // proposal is written and applied inside the domain.
+    const changesDir = join(root, 'changes')
+    await mkdir(changesDir, { recursive: true })
+    const change: ChangeItem = {
+      id: 'c-01',
+      op: 'add_model',
+      target: 'my_model_demo_tpl',
+      blueprint_url: tplUrl,
+      blueprint_name: 'demo_tpl',
+      name: 'My Model',
+      evidence: 'decision',
+    }
+    const doc = {
+      frontmatter: {
+        spec_version: 'V_0-4-0',
+        level: 3 as const,
+        parent_spec: { name: 'changes' as const, url: 'https://example.test/changes/spec_NN.md' },
+        blueprint_version: 'V_0-3-0',
+        status: 'proposed' as const,
+        proposal_sha: computeProposalSha([change]),
       },
-    )
+      changes: [change],
+    }
+    await writeFile(join(changesDir, 'scaffold_changes_NN.md'), serializeChangeset(doc), 'utf-8')
+    const applied = await applyChange(root, 'changes/scaffold_changes_NN.md')
 
-    expect(res.success).toBe(true)
-    const content = await readFile(res.filePath!, 'utf-8')
+    expect(applied.success).toBe(true)
+    expect(applied.status).toBe('applied')
+    expect(applied.createdModels).toEqual(['my_model_demo_tpl'])
+    const content = await readFile(applied.newPath!, 'utf-8')
     // Version-aware scaffold (validator-robustness): frontmatter versions are
     // inferred from the resolved parent template (stamped V_0-1-0 above).
     expect(content).toContain('spec_version: "V_0-1-0"')
     expect(content).toContain('knowledge_slug: "my-model-demo-tpl"')
-    expect(res.id).toBe('my_model_demo_tpl')
-    expect(content).toMatch(/(knowledge_version|knowledge_version): "V_0-1-0"/)
+    expect(content).toMatch(/knowledge_version: "V_0-1-0"/)
     expect(content).not.toContain('# NN index')
     expect(content).toContain('# NN Overview')
     expect(content).toContain('# NN Item')
@@ -160,6 +175,7 @@ describe('MCP — includes composition + init_model scaffolding', () => {
     expect(content).toContain('status:: todo')
     expect(content).not.toContain('# NN matrices: item-markers matrix')
     // the freshly scaffolded model passes validation (hygiene + schema)
-    expect(res.validation.valid).toBe(true)
+    const validated = await validateKnowledge(root, 'my_model_demo_tpl')
+    expect(validated.valid).toBe(true)
   })
 })

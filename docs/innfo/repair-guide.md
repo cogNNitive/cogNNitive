@@ -30,21 +30,31 @@ Call the `apply_change` MCP tool with the `generate_index` operation. This will 
 `File uses the _NN naming convention but has no valid iNNfo frontmatter (missing spec_version) — skipped`
 
 ### Solution:
-When a kNNowledge document lacks frontmatter or has a corrupt YAML block, it cannot be loaded by the parser. Use the `init_knowledge` MCP tool to initialize a fresh, spec-compliant frontmatter block from the resolved blueprint. Note that `init_knowledge` is create-only: it fails with `MODEL_EXISTS` if the id already exists, so remove or rename the broken file first, then create it fresh.
+When a kNNowledge document lacks frontmatter or has a corrupt YAML block, it cannot be loaded by the parser. A model is created through a recorded `add_model` change, so rebuild the file the same way: propose an `add_model` change with `propose_changeset` and apply it with `apply_change`. The apply path writes the canonical YAML frontmatter and starter body the resolved bluepriNNt declares. An existing id fails and the file is left untouched, so remove or rename the broken file first, then create it fresh.
 
 **MCP Call Example:**
 ```json
 {
-  "name": "init_knowledge",
+  "name": "propose_changeset",
   "arguments": {
-    "id": "arenzano_residential",
-    "blueprint_name": "residential",
-    "blueprint_url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/residential/spec_NN.md",
-    "title": "Arenzano Residential",
-    "knowledge_version": "V_0-5-1"
+    "title": "Recreate arenzano_residential",
+    "operations": [
+      {
+        "id": "c-01",
+        "op": "add_model",
+        "target": "arenzano_residential",
+        "blueprint_name": "residential",
+        "blueprint_url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/residential/spec_NN.md",
+        "name": "Arenzano Residential",
+        "knowledge_version": "V_0-5-1",
+        "evidence": "decision"
+      }
+    ]
   }
 }
 ```
+
+Then apply the changeset `propose_changeset` returned (`apply_change` with `changeset`).
 
 ---
 

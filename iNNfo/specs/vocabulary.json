@@ -383,9 +383,8 @@
     {
       "id": "tool_names",
       "old": "13 legacy tool names",
-      "new": "13 canonical blueprint/knowledge tool names",
-      "kind": "mcp_tools",
-      "notes": "list_knowledge, read_knowledge, init_knowledge, validate_knowledge, validate_knowledge_url, get_blueprint, validate_blueprint, list_blueprints, hydrate_blueprint, list_blueprint_procedures, list_blueprint_skills, sync_domain_manifest, check_domain"
+      "new": "12 canonical blueprint/knowledge tool names",
+      "kind": "mcp_tools"
     },
     {
       "id": "editor",

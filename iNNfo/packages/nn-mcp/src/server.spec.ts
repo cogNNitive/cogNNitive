@@ -2,7 +2,7 @@
 import { join, resolve } from 'node:path'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { readFile, rm, mkdir, writeFile } from 'node:fs/promises'
+import { readFile, readdir, rm, mkdir, writeFile } from 'node:fs/promises'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
@@ -135,11 +135,11 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     expect(info?.version).toBe(pkgVersion)
   })
 
-  it('lists exactly the 29 canonical tools and no retired names', async () => {
+  it('lists exactly the 28 canonical tools and no retired names', async () => {
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name).sort()
     expect(names).toEqual(toolDefinitions.map((t) => t.name).sort())
-    expect(tools).toHaveLength(29)
+    expect(tools).toHaveLength(28)
 
     const canonicalNames = [
       'list_knowledge',
@@ -153,7 +153,6 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       'init_domain',
       'validate_knowledge_url',
       'validate_blueprint',
-      'init_knowledge',
       'list_blueprints',
       'hydrate_blueprint',
       'sync_domain_manifest',
@@ -174,7 +173,7 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     ].sort()
     expect(names).toEqual(canonicalNames)
 
-    // Verify all 29 tools declare MCP tool annotations with readOnlyHint
+    // Verify all 28 tools declare MCP tool annotations with readOnlyHint
     for (const tool of tools) {
       expect(tool.annotations).toBeDefined()
       expect(typeof tool.annotations?.readOnlyHint).toBe('boolean')
@@ -182,6 +181,12 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
 
     // Verify retired names are not present
     const retired = [
+      // Removed 2026-12-01: it scaffolded one placeholder element per concept, which
+      // wrote junk into user content and, on a blueprint declaring two or more
+      // distributed concepts, produced a model check_domain rejects with
+      // MIXED_INSTANCE_MODEL. Models are created through a propose_changeset
+      // add_model changeset and applied by apply_change.
+      'init_knowledge',
       'record_feedback_verdict',
       'evaluate_feedback_items',
       'list_models',
@@ -718,51 +723,97 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     )
   })
 
-  describe('init_knowledge', () => {
-    it('returns an isError result when required arguments are missing', async () => {
-      const result = await client.callTool({ name: 'init_knowledge', arguments: { id: 'test' } })
-      expect(result.isError).toBe(true)
-      expect(textOf(result as CallToolResult)).toContain('Missing required arguments')
-    })
+  it('does not register init_knowledge and answers it as an unknown tool', async () => {
+    // The tool was removed, not renamed: a client that still calls it must get the
+    // unknown-tool answer, never a silent fallback that writes a scaffolded model.
+    const { tools } = await client.listTools()
+    expect(tools.map((t) => t.name)).not.toContain('init_knowledge')
+    expect(toolDefinitions.map((t) => t.name)).not.toContain('init_knowledge')
 
-    it('initializes a knowledge document file successfully with innfo-init-knowledge@1 envelope', async () => {
+    const call = await client.callTool({
+      name: 'init_knowledge',
+      arguments: { id: 'test_doc', blueprint_name: 'business', blueprint_url: 'u' },
+    })
+    expect(call.isError).toBe(true)
+    expect(textOf(call as CallToolResult)).toBe('Unknown tool: init_knowledge')
+  })
+
+  describe('create a model through a propose_changeset add_model changeset', () => {
+    it('applies an add_model proposal and writes the model file', async () => {
+      // The path that replaces init_knowledge: a one-change proposal applied by
+      // apply_change. It must stay the working way to create a model.
       await stubBlueprintChain()
       await mkdir(join(rootDir, 'kNNowledge'), { recursive: true })
-      const result = await client.callTool({
-        name: 'init_knowledge',
+      const proposed = await client.callTool({
+        name: 'propose_changeset',
         arguments: {
-          id: 'test_doc',
-          blueprint_name: 'business_V_0-2-0',
-          blueprint_url: 'https://example.com/business_V_0-2-0_NN.md',
           domain: rootDir,
-          open: false,
+          title: 'Create the probe model',
+          operations: [
+            {
+              id: 'c-01',
+              op: 'add_model',
+              target: 'test_doc',
+              blueprint_name: 'business_V_0-2-0',
+              blueprint_url: 'https://example.com/business_V_0-2-0_NN.md',
+              name: 'Test Doc',
+              knowledge_version: 'V_0-2-0',
+              evidence: 'decision',
+            },
+          ],
         },
       })
-      expect(result.isError).toBeFalsy()
-      const parsed = JSON.parse(textOf(result as CallToolResult))
-      expect(parsed.version).toBe('innfo-init-knowledge@1')
-      expect(parsed.success).toBe(true)
-      expect(parsed.filePath).toContain('test_doc_business_NN.md')
-      expect(parsed.changeset).toMatch(/^changes\/.+_changes_NN\.md$/)
-      expect(parsed.next_steps.notice).toContain('The changeset was applied')
+      const proposal = JSON.parse(textOf(proposed as CallToolResult))
+      expect(proposal.version).toBe('innfo-propose-changeset@1')
+      expect(proposal.success).toBe(true)
+      expect(proposal.changeset).toMatch(/^changes\/.+_changes_NN\.md$/)
+
+      const applied = await client.callTool({
+        name: 'apply_change',
+        arguments: { domain: rootDir, changeset: proposal.changeset },
+      })
+      const result = JSON.parse(textOf(applied as CallToolResult))
+      expect(result.success).toBe(true)
+      expect(result.status).toBe('applied')
+      expect(result.createdModels).toEqual(['test_doc_business'])
+      expect(result.newPath).toContain('test_doc_business_NN.md')
     })
 
-    it('fails without filePath or content when the blueprint cannot be resolved', async () => {
+    it('records the add_model proposal as a change, so the created model carries lineage', async () => {
+      // The scaffolded model is created through a sealed changeset, not outside one: the
+      // domain check must never report MODEL_WITHOUT_RECORD for a model created this way.
+      await stubBlueprintChain()
       await mkdir(join(rootDir, 'kNNowledge'), { recursive: true })
-      const result = await client.callTool({
-        name: 'init_knowledge',
+      const proposed = await client.callTool({
+        name: 'propose_changeset',
         arguments: {
-          id: 'test_doc',
-          blueprint_name: 'ghost_V_0-1-0',
-          blueprint_url: 'https://example.com/ghost_V_0-1-0_NN.md',
           domain: rootDir,
-          open: false,
+          title: 'Create the recorded model',
+          operations: [
+            {
+              id: 'c-01',
+              op: 'add_model',
+              target: 'recorded',
+              blueprint_name: 'business_V_0-2-0',
+              blueprint_url: 'https://example.com/business_V_0-2-0_NN.md',
+              evidence: 'decision',
+            },
+          ],
         },
       })
-      const parsed = JSON.parse(textOf(result as CallToolResult))
-      expect(parsed.success).toBe(false)
-      expect(parsed).not.toHaveProperty('filePath')
-      expect(parsed).not.toHaveProperty('content')
+      const proposal = JSON.parse(textOf(proposed as CallToolResult))
+      const applied = await client.callTool({
+        name: 'apply_change',
+        arguments: { domain: rootDir, changeset: proposal.changeset },
+      })
+      expect(JSON.parse(textOf(applied as CallToolResult)).status).toBe('applied')
+      // The add_model change that created it is on disk, applied and naming the model.
+      for (const entry of await readdir(join(rootDir, 'changes'))) {
+        if (!entry.endsWith('_changes_NN.md')) continue
+        expect(await readFile(join(rootDir, 'changes', entry), 'utf-8')).toContain(
+          'recorded_business',
+        )
+      }
     })
   })
 

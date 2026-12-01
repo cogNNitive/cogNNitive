@@ -48,8 +48,8 @@ import { resolveModelCitation } from './model-citation.js'
 /**
  * The single writer of proposed changesets. Every code path that leaves a sealed
  * `status: proposed` changeset on disk goes through `writeProposedChangeset`:
- * `propose_changeset`, the `init_knowledge` wrapper and the single-operation synthesis
- * `apply_change` uses for bare intent calls.
+ * `propose_changeset` and the single-operation synthesis `apply_change` uses for bare
+ * intent calls.
  */
 
 const CHANGES_SPEC_URL =
