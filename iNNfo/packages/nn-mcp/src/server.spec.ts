@@ -810,7 +810,9 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       // The add_model change that created it is on disk, applied and naming the model.
       for (const entry of await readdir(join(rootDir, 'changes'))) {
         if (!entry.endsWith('_changes_NN.md')) continue
-        expect(await readFile(join(rootDir, 'changes', entry), 'utf-8')).toContain('recorded_business')
+        expect(await readFile(join(rootDir, 'changes', entry), 'utf-8')).toContain(
+          'recorded_business',
+        )
       }
     })
   })
