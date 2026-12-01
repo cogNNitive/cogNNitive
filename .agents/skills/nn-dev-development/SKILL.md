@@ -1,6 +1,6 @@
 ---
 name: nn-dev-development
-version: "3.3.0"
+version: "3.4.0"
 description: Internal developer skill for cogNNitive maintainers. The whole development and release process for a single maintainer driving several AI agents - session worktrees cut from main, collision checks against open PRs and live dirty worktrees, the light/heavy lane, PRs to main, and release by merging (CI tags and publishes). Trigger: any development session, session start, branch decision, worktree, parallel sessions, release, version bump, UI feedback loop.
 ---
 
@@ -42,7 +42,8 @@ its first edit, checked by nothing. It got 2 adoptions in 30 PRs and was deleted
 
 ```powershell
 node scripts/nn-session.mjs start --id <short-kebab-id>   # worktree ../cogNNitive-<id>, branch session/<id> from origin/main
-gh pr list --state open --json number,headRefName,files > temp/prs.json
+New-Item -ItemType Directory -Force temp | Out-Null       # a fresh worktree has no temp/: the redirect below fails with ENOENT
+cmd /c "gh pr list --state open --json number,headRefName,files > temp\prs.json"   # not PowerShell `>`: it writes UTF-16 (§1a)
 node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirtiness, last write, its PR, links
 ```
 
@@ -255,6 +256,19 @@ Gentle-AI's ODD runs the agent; this repository narrows it:
   is the same conflict as four PRs editing one source file, with none of the value.
 - **No independent verifier, no review receipts.** RDD is off globally
   (`gentle-ai review mode status`). Verification is the focused test plus CI.
+- **No `tsc` means the typecheck did not run, not that it passed.** The push gate tolerates it
+  (§3, below), but for a change that touches types, JSDoc contracts or exported shapes, stop and
+  fix the toolchain instead of letting CI be the compiler. `npx --no-install tsc` printing "this
+  is not the tsc command you are looking for", or `'tsc' is not recognized`, means there is no
+  install; say so in the PR rather than implying a clean typecheck. Measured 2026-11-30 on #1104: five TypeScript errors
+  (JSDoc contracts that no longer matched the code) reached CI because the banner was read as
+  "skip the typecheck". Repair with `nn-session start --full-install`, or install `typescript`
+  plus `@types/node` in a scratch directory **outside the repo** and point it at the files;
+  never a junction to the primary's `node_modules`.
+- **A test that is green only locally measures nothing.** Assert the property you care about, not
+  the whole `argv` or array: #1103's first test pinned the exact argv, passed locally, and failed
+  in CI where the environment added one element (measured 2026-11-30). If a test depends on an
+  environment variable, set it explicitly inside the test.
 - **Inner loop:** `node --test <file>` for what you touched, or `npm run verify:fast`.
   The full `node scripts/verify.js` is CI's job, and it now refuses to start in the primary
   checkout at all (§1). The PR's format gate checks a file when
@@ -273,8 +287,13 @@ Gentle-AI's ODD runs the agent; this repository narrows it:
   derived version and proposes them as a pull request on `chore/regen`, which `auto-tag` waits
   for. So do not commit a catalog, manifest render or
   derived version into a PR: it collides with every other live branch by construction.
-  **Exception: three artifacts are gated by tests, not by the regen gate, and a PR that moves
-  them must commit them.** `scripts/lib/console-bundle.test.js` fails on a stale
+  **Exception: the `MUST_COMMIT` entries of `scripts/lib/artifact-lanes.js` are not the lane's,
+  and a PR that moves one must commit it.** That file is the list (15+ globs, each with its
+  reason): do not memorise it, and do not trust the three examples below as complete. Since #1103
+  the PR lane runs `regen.js --check --stale-must-commit`, so a stale copy now reds the PR itself,
+  naming the path and saying `committed copy is stale; run regen and commit it`; before that it
+  merged and put `main` red five times in one day (2026-11-29). Three of them are gated by their own
+  tests: `scripts/lib/console-bundle.test.js` fails on a stale
   `nn-console.bundle.js` (`npm run build:console`), `test/console-export.test.mjs` fails on a
   stale `test/fixtures/testlab/domaiNN_console.html`
   (`node scripts/export-console.mjs test/fixtures/testlab --domain --no-open`), and
@@ -389,6 +408,17 @@ identity.
    `gh pr reopen <child>`, then `gh pr edit <child> --base main`.
 4. A red `main` is fixed forward. A failure that also reproduces on the previous `main`
    is pre-existing: file an issue, do not fix it as a rider.
+   **Read the run's `verify:failure-class` before deciding who repairs it.** The `regen` lane is
+   admitted for exactly one class, `derived-artifact-drift` (#1111; `ci.yml`), so that drift is
+   repaired by the `chore/regen` PR. Any other class (`other`) leaves the lane skipped and `main`
+   red until a one-file PR regenerates the artifact **with its generator**, never by hand.
+   Measured 2026-11-30 on #1141: #1117 changed `scripts/lib/blueprint-channels.js` and did not
+   rebuild its vendored mirror `skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs`;
+   `build-preflight-primitives --check` failed with class `other`, and the repair was manual.
+   Before you push a change under `scripts/lib/`, grep its filename under
+   `skills/*/scripts/lib/*.generated.cjs` and run the matching `scripts/build-*.mjs`.
+   (That mirror is also missing from the `preflight-primitives` outputs in
+   `artifact-lanes.js`: an unclassified output is how a stale one goes unnoticed.)
 
 ## 5. Release = merge to `main`
 
@@ -502,7 +532,15 @@ bound to the path. If unsure, keep the worktree. A missing `.git` does not make
 ignored files in a leftover directory disposable.
 `stop --id <id>` removes one; it refuses unmerged or dirty worktrees. Never remove a
 worktree with a bare `git worktree remove`: its `node_modules` junctions stop git
-halfway and leave a half-deleted folder; `stop` unlinks them first. Remote branch deletion is the maintainer's, and with
+halfway and leave a half-deleted folder; `stop` unlinks them first. **Never loop over
+`git worktree list` removing entries, and never do it from a session whose task is not cleanup.**
+Measured 2026-11-30: a thread run from the primary checkout removed worktrees in bulk (65 → 49
+registered) until the maintainer interrupted it; 13 were deregistered while Windows could not
+delete their `node_modules`, leaving orphan directories with no `.git` link (8 more orphans
+predated it). Deregistration drops the admin dir and the link, not the content, so nothing was
+lost, and the right response was to **stop, change nothing, and report**: no restore (it
+re-registers clean worktrees into an inventory that is meant to shrink), no further deletion. The
+orchestrator owns removal, with an explicit inventory and boundary, after the batches. Remote branch deletion is the maintainer's, and with
 `deleteBranchOnMerge: true` GitHub already deletes every head branch on merge — do not hand
 out a list of `git push --delete` commands for branches that landed.
 
@@ -569,6 +607,9 @@ Sweeping a genuinely finished set stays a one-liner. The rule is only that git s
   (byte-exact; PowerShell `>` writes UTF-16 and corrupts a JSON or a patch).
   To drop a commit and keep the tree: `git reset --soft HEAD~1`.
 - PowerShell `>` writes UTF-16. For a byte-exact patch: `cmd /c "git diff -- <path> > out.patch"`.
+- PowerShell reports `git push` as failed (exit 1, red text) because git writes its `remote:`
+  lines to stderr. Read the last lines (`<old>..<new>  <branch> -> <branch>`) or run
+  `git ls-remote origin <branch>` before concluding the push failed or retrying it.
 - In PowerShell, quote any `@{...}` ref: `git stash show "stash@{0}"`, `git stash drop "stash@{2}"`.
   Bare `stash@{0}` is parsed as a hashtable literal and reaches git mangled
   (`Too many revisions specified: 'stash@' 'MAA=' ...`). Drop stashes from the highest index
