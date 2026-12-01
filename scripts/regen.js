@@ -20,6 +20,9 @@
  * is judged too, so the verdict is the same here as on CI's clean checkout. That is the
  * single gate the twelve per-artifact freshness steps in `scripts/verify.js` were replaced by.
  *
+ * `--must-commit`: runs that pass transactionally and retains only stale MUST_COMMIT outputs,
+ * restoring all other generated outputs to their pre-command bytes before printing the paths.
+ *
  * Two entries the byte comparison cannot make alone, by construction rather than by omission:
  *  - `iNNfo/specs/bluepriNNts/catalog.json` stamps `release_tag` from the `blueprints-v*` git
  *    tags, so the pass leaves it alone in every mode and the gate never judges it (its own
@@ -40,7 +43,11 @@ const fs = require('fs')
 const path = require('path')
 const { FRESHNESS_GUARDS } = require('./lib/freshness-guards.js')
 const { checkRegen, parseRegenMode, passOutputGlobs } = require('./lib/regen-gate.js')
-const { findStaleMustCommitPaths } = require('./lib/stale-must-commit.js')
+const {
+  findStaleMustCommitPaths,
+  listRegenerationOutputs,
+  regenerateMustCommit,
+} = require('./lib/stale-must-commit.js')
 const {
   withoutStamps,
   FIXTURE_DOMAIN,
@@ -64,6 +71,11 @@ if (guardRun.status !== 0) process.exit(1)
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 const mode = parseRegenMode(process.argv.slice(2))
 const isCheck = mode === 'check'
+const isMustCommit = process.argv.includes('--must-commit')
+if (isCheck && isMustCommit) {
+  console.error('regen: --check and --must-commit cannot be combined.')
+  process.exit(1)
+}
 
 /**
  * Guard ids no regeneration pass may run.
@@ -229,6 +241,25 @@ function runPass() {
 if (run(npm, ['--workspace=@cognnitive/nn-core', 'run', 'build']) !== 0) fail('nn-core build')
 if (run(npm, ['--workspace=@cognnitive/nn-mcp', 'run', 'build:dist']) !== 0)
   fail('nn-mcp build:dist')
+
+if (isMustCommit) {
+  const result = regenerateMustCommit({
+    root: repoRoot,
+    runPass,
+    getOutputPaths: () => {
+      const outputs = listRegenerationOutputs({
+        root: repoRoot,
+        generatorIds: PASS_GENERATOR_IDS,
+        extraPaths: PASS_COPY_PATHS,
+      })
+      if (!outputs.ok) throw new Error(outputs.message)
+      return outputs.paths
+    },
+  })
+  console.log(result.message)
+  if (!result.ok) process.exit(1)
+  process.exit(0)
+}
 
 /**
  * The PR lane's second half: a must-commit artifact is never repaired on `main`, so a

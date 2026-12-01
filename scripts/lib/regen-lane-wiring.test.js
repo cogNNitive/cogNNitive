@@ -220,3 +220,36 @@ test('auto-tag and publish-web act on the tested commit, never on a re-fetched m
     )
   }
 })
+
+test('the workflow carries no dead tier or branch trigger', () => {
+  const source = fs.readFileSync(CI_FILE, 'utf8')
+
+  // `--fast` was selected for `refs/heads/session/` pushes, but `push` only triggers on
+  // `main` and `dev`, and `dev` no longer exists on origin: the tier was unreachable.
+  assert.doesNotMatch(
+    source,
+    /refs\/heads\/session\//,
+    'the --fast expression cannot be reached by any trigger the workflow declares',
+  )
+  assert.doesNotMatch(source, /branches:\s*\[[^\]]*\bdev\b/, 'dev is gone from origin')
+  assert.match(source, /branches:\s*\[main\]/, 'push is triggered by main alone')
+
+  // The smoke opens the console the PR exports, so a views change has to re-run it.
+  assert.match(
+    source,
+    /scripts\/export-console\.mjs scripts\/console-views\.mjs/,
+    'a change to the console views must run the smoke',
+  )
+
+  // The write-back is authored with the maintainer token, not the workflow token.
+  const writeBack = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'scripts', 'regen-writeback.js'),
+    'utf8',
+  )
+  assert.doesNotMatch(
+    writeBack,
+    /GH_TOKEN` comes from the workflow \(`secrets\.GITHUB_TOKEN`\)/,
+    'the token comment must name the credential the workflow actually passes',
+  )
+  assert.match(writeBack, /secrets\.REGEN_PR_TOKEN/)
+})

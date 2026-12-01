@@ -64,6 +64,7 @@ The maintainer talks to this thread and to no other. Every other session reports
 - The orchestrator answers everything technical or operational: which surface a change owns, how to test it, whether it collides, who waits for whom, when to rebase, what to drop.
 - Everything that changes product behaviour, a contract others consume, a release shape, a guard or a doctrine goes to the maintainer as two to four options with a recommendation, never as a sentence buried in a report.
 - When the report of a session contradicts its brief, the brief loses. Its verification against the current code is evidence; the brief is a guess written earlier. Measured 2026-11-30: a brief asked for four tests `79ba7a944` had already written and named two paths that do not exist. The session stopped, proved both, and was right.
+- **Check the brief against `main` before dispatching, not after.** In the same batch as the census, fetch and confirm the outcome the brief asks for is still missing: `git log origin/main --oneline -20`, then `git grep` or `bash -c 'git show origin/main:<path>'` for the exact symbol, message or file the brief changes. A brief written from a stale tracker row dispatches work `main` already carries. Measured 2026-12-01: at least five sessions were dispatched for work already merged, and produced tracker-only PRs — one spent 75 minutes to add 13 lines. A session that finds its own brief already landed reports the commit that landed it and closes; it never opens a tracker-only PR to record the discovery.
 
 ## 1. Census
 

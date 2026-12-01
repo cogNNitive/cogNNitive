@@ -10,27 +10,46 @@ One maintainer, several AI agents, no external users yet. The process exists to 
 agents from overwriting each other and to keep `main` releasable. Anything that does
 not serve those two goals is friction: do not add it back.
 
-## What actually collided (measured 2026-11-19/20, keep this before changing the rules)
+## The light-lane path
 
-Thirty PRs landed in 34 hours, +22.5k/-9.9k authored lines, up to **five open at once**.
-89 files were touched by two or more of them, and the eight most shared were *all*
-generated or metadata: `catalog.json` in 17 PRs, the mcp bundle and the console export in
-15, `package.json` 14/14/13. Only a handful of hand-written files were shared —
-`canonical-registry.ts` (6), `procedure-runner.test.ts`, `nn-runtime.js`,
-`render-procedure-stepper.js` (5 each).
+Eight steps, in order. Everything else in this file is detail for the step that needs it;
+`TROUBLESHOOTING.md` holds the incidents and recovery playbooks.
 
-The conclusion is not "agents were careless". **Nobody collided on a decision; they
-collided on build output.** A per-PR version bump drags three `package.json` files and the
-lock into every branch, and the pre-commit hook stages the regenerated artifacts into every
-diff, so any two live branches overlap by construction. The rules below follow from that:
+1. **Work in the thread's worktree, never the primary checkout.** One writer per worktree.
+   Before the first write, compare Git's absolute worktree path and branch with the
+   harness thread's workspace (§1). Hydrate a fresh one with
+   `node scripts/nn-session.mjs hydrate` (§1).
+2. **Check the brief against `main` before writing a line.** `git log origin/main --oneline -20`
+   and `git grep` the symbol or message the brief changes. Work assigned from a stale tracker
+   row may already be merged; if it is, report the commit that landed it and close — never open
+   a tracker-only PR to record the discovery.
+3. **Classify the lane (§2).** Heavy — public contract, stored-data migration, security, a
+   major bump — adds one delta spec. Everything else is light and adds nothing.
+4. **Ask who else is on these files** (§1a): `node scripts/nn-session.mjs status`, then
+   `node scripts/pr-overlap.mjs`. A `BLOCKING` line means wait or join that branch.
+5. **Write, test-first where a runnable test exists.** Observe the test fail, then pass.
+6. **Verify locally, once each:** the focused test, then the suite. On Windows, CI's
+   `Typecheck Scripts` step is `node node_modules/typescript/bin/tsc --noEmit -p
+   tsconfig.scripts.json`; `npm run typecheck` alone does not cover `scripts/`.
+7. **Commit in reviewable units** with a conventional subject and no AI attribution. The
+   pre-commit hook regenerates the staged artifacts.
+8. **Run `pr-overlap` once, after the commit**, then push and open the PR to `main` without
+   asking. Before the commit it diffs `origin/main...HEAD` and uncommitted work reads as
+   empty.
+9. **Merge it.** A finished light PR has a standing authorization: mark it ready and arm
+   `gh pr merge <n> --auto --merge`, then `gh pr checks <n> --watch`. Heavy lane, UI
+   screenshots awaiting approval, chained PRs, and a PR whose local typecheck could not run
+   stay the maintainer's call (§4).
 
-- a collision is only a coordination problem when the file is hand-written (§1a);
-- everything else is regenerated after the rebase, never negotiated (§3);
-- what was *invisible* is now printed by `status` and `pr-overlap` (§1, §1a).
+A build-output collision is not a conversation: regenerate after the rebase (§3). Nothing
+that does not stop an agent overwriting another's work, or keep `main` releasable, belongs
+in this process.
 
-`openspec/claims/` was the previous answer: a file an agent had to remember to write before
-its first edit, checked by nothing. It got 2 adoptions in 30 PRs and was deleted on
-2026-11-21 with `claim-audit`, `claim-check` and the CI job that watched them.
+## Why the rules exist (history)
+
+The evidence behind each rule — the 34-hour / 30-PR measurement, the two-worktree collision,
+the write-back that could never land — lives in `TROUBLESHOOTING.md`. Read it before
+changing a rule; do not add friction back without new evidence.
 
 ## Greeting (once per conversation)
 
@@ -42,16 +61,14 @@ its first edit, checked by nothing. It got 2 adoptions in 30 PRs and was deleted
 
 ```powershell
 node scripts/nn-session.mjs start --id <short-kebab-id>   # worktree ../cogNNitive-<id>, branch session/<id> from origin/main
-New-Item -ItemType Directory -Force temp | Out-Null       # a fresh worktree has no temp/: the redirect below fails with ENOENT
-cmd /c "gh pr list --state open --json number,headRefName,files > temp\prs.json"   # not PowerShell `>`: it writes UTF-16 (§1a)
-node scripts/nn-session.mjs status --prs temp/prs.json    # every worktree: dirtiness, last write, its PR, links
+node scripts/nn-session.mjs status                        # every worktree: dirtiness, last write, its PR
 ```
 
 - **`status` is the map of who else is working.** Per worktree it prints the HEAD, the
-  branch, how many files are dirty, how long ago somebody last wrote in it, and — with
-  `--prs` — the open PR of that branch. Three clean worktrees and one with `4 dirty ·
-  last write just now` is a live neighbour; that line is the answer to "is anyone else
-  here". Without `--prs` it stays offline.
+  branch, how many files are dirty, how long ago somebody last wrote in it, and the open PR
+  of that branch. It calls `gh` itself, so no export file is needed. Three clean worktrees
+  and one with `4 dirty · last write just now` is a live neighbour; that line is the answer
+  to "is anyone else here".
 - **The worktree is the thread's, not the script's.** Under T3 Code open the thread with
   **New worktree** (or launch it with `workspaceStrategy`), so the thread's own working
   directory *is* the worktree; `nn-session start` is for a harness with no worktree entry
@@ -166,9 +183,8 @@ merged an hour ago, and all three cost you the same conflict. Ask in this order,
 the second command cannot see what the first one can:
 
 ```powershell
-cmd /c "gh pr list --state open --json number,headRefName,files > temp\prs.json"
-node scripts/nn-session.mjs status --prs temp/prs.json   # every worktree: dirty, last write, its PR
-node scripts/pr-overlap.mjs --prs temp/prs.json          # this branch vs every other open PR
+node scripts/nn-session.mjs status        # every worktree: dirty, last write, its PR
+node scripts/pr-overlap.mjs               # this branch vs every other open PR
 ```
 
 - **`status` first: it is the only one of the two that sees a neighbour with no PR.** A
@@ -183,10 +199,10 @@ node scripts/pr-overlap.mjs --prs temp/prs.json          # this branch vs every 
   worktrees held the same `SKILL.md` — one dirty with no PR, one merged four minutes
   earlier — and both produced a false clean. The second reached an open PR before the
   collision surfaced.
-- **The PowerShell redirect is a real trap, not a style note.** `>` writes UTF-16,
-  `pr-overlap` rejects it with `Unexpected token`, and it exits 2 correctly. Use the
-  `cmd /c` form above; when the script reports exit 2, fix the command, never the
-  conclusion.
+- **Run it once, after the commit.** Both scripts call `gh` themselves; neither needs a
+  `temp/prs.json` export. Before the commit `pr-overlap` diffs `origin/main...HEAD`, so
+  uncommitted work reads as empty and the answer means nothing. Ask it once the work is
+  committed, then push.
 - **Exit codes.** `0` (`MECHANICAL`): the shared paths are generated or metadata
   (`catalog.json`, `*.bundle.js`, the console export, `package.json`, the lock) — land in
   either order and `npm run regen` after the rebase; do not open a conversation about it.
@@ -235,22 +251,6 @@ moves to `openspec/changes/archive/`; `openspec/specs/` no longer exists.
 session to finish, is several changes. Split it before writing specs, and land each
 part on `main` on its own.
 
-### A lock in the product is a contract, not a file
-
-A filesystem lock in `nn-mcp` (`changes/.lock`, `changes/.lock.procedure-<run>`) is the
-whole single-writer guarantee of a read-decide-write window, and both halves were got
-wrong by copy-paste in the procedure runner:
-
-- the payload carries an owner token and release compares it before unlinking. Unlinking
-  by path lets a holder that was robbed while still running delete its successor's lock,
-  and a third caller then walks in on a run nobody is serializing;
-- every caller-supplied timeout is bounded below the window the lock calls stale. With an
-  unbounded `timeout_ms` (and `0`, which means "no timeout"), a legitimate slow step is
-  indistinguishable from a crash, so it gets robbed mid-write.
-
-Age is not liveness. Probe the holder, and treat a payload that cannot name its holder as
-broken rather than as a permanent `RUN_BUSY`.
-
 ## 3. Solo-maintainer profile for the agent workflow
 
 Gentle-AI's ODD runs the agent; this repository narrows it:
@@ -298,7 +298,8 @@ Gentle-AI's ODD runs the agent; this repository narrows it:
   and a PR that moves one must commit it.** That file is the list (15+ globs, each with its
   reason): do not memorise it, and do not trust the three examples below as complete. Since #1103
   the PR lane runs `regen.js --check --stale-must-commit`, so a stale copy now reds the PR itself,
-  naming the path and saying `committed copy is stale; run regen and commit it`; before that it
+  naming the path and saying `committed copy is stale; run --must-commit`; fix it with
+  `node scripts/regen.js --must-commit` and commit only the listed paths; before that it
   merged and put `main` red five times in one day (2026-11-29). Three of them are gated by their own
   tests: `scripts/lib/console-bundle.test.js` fails on a stale
   `nn-console.bundle.js` (`npm run build:console`), `test/console-export.test.mjs` fails on a
@@ -369,15 +370,10 @@ gate on every PR to provide it. The cheap fix is arithmetic, not machinery.
 - **The backlog is a single-writer surface** (§3): the PR that lands a batch edits its row, last.
 - **A conflicted generated artifact:** rebase, then `npm run regen` (§3), never a hand-resolved
   bundle.
-- **A head behind `main` is not ready either.** `git rev-list --count origin/<branch>..origin/main`
-  is `0`. `pr-ready` does not assert this; `pr-board` prints it as `behind:N`.
 - **Green must also mean *yours*.** `git diff origin/main --stat` lists only files the PR declares.
   A branch that also rewrote a test to match its own rewritten behaviour is green against a
-  contract `main` does not have — the test passes and measures nothing. Read the
-  comparison from the remote (`git show origin/main:<path>`), never from the checkout: a session
-  worktree carries the branch's own rewrite and reads as if it were `main`. Measured 2026-11-28:
-  three rounds of diagnosis on one renderer, wrong every time the evidence came from the working
-  tree instead of `origin/main`.
+  contract `main` does not have. Read the comparison from the remote
+  (`git show origin/main:<path>`), never from the checkout (`TROUBLESHOOTING.md`).
 
 **The ruleset is five checks and a pull request.** Measured 2026-11-25, because this section
 described the opposite until then: repo ruleset 27391067 ("main: protected (pr + required
@@ -391,41 +387,32 @@ in its own worktree and pushing, one PR at a time: each landing moves the base u
 `ci.yml` still carries the `merge_group` trigger, so re-enabling a queue stays a ruleset change
 and not a PR.
 
-**A write-back PR authored by the Actions App is closed, not repaired.** Before #992 the lane
-opened `chore/regen` with `GITHUB_TOKEN`, so GitHub authored it as `app/github-actions` and held
-its `pull_request` run for approval: all five required checks were absent, `gh pr merge` answered
-`5 of 5 required status checks are expected`, and dispatching did not help — a `workflow_dispatch`
-run's check runs are not counted as the PR's checks (measured on #878, where the dispatch
-completed `success` and the PR stayed `BLOCKED`). The lane now opens it with `REGEN_PR_TOKEN`
-(§5), so a fresh write-back gets a real `pull_request` run and merges like any other PR. A pull
-request left over from the old contract is **closed once**: do not push an empty commit to force
-checks on it, and do not merge it — the next regeneration opens a new one under the maintainer
-identity.
+**A write-back PR authored by the Actions App is closed, not repaired.** See
+`TROUBLESHOOTING.md`: the lane now opens it with `REGEN_PR_TOKEN` (§5), so a fresh write-back
+gets a real `pull_request` run and merges like any other PR. A pull request left over from the
+old contract is **closed once**, never pushed an empty commit or merged.
 
 1. Push the session branch and open a PR to `main` without asking. That is the normal
-   end of a unit. Run `node scripts/pr-overlap.mjs --prs temp/prs.json` first: a `BLOCKING`
+   end of a unit. After the commit, run `node scripts/pr-overlap.mjs` once: a `BLOCKING`
    line means this PR should wait or join the other branch.
-2. **Merging the PR is the maintainer's call.** Ask, per PR.
-3. **A chained PR must be retargeted before its parent merges.** The repo has
-   `deleteBranchOnMerge: true`, so merging a PR deletes its head branch. If another open PR
-   had that branch as its **base**, GitHub does not retarget the child: it **closes** it, and
-   a closed PR cannot be reopened or have its base changed while its base ref is missing.
-   Before merging the parent run `gh pr edit <child> --base main`. If it closed anyway:
-   recreate the base ref at its merged tip (`git push origin <tip-sha>:refs/heads/<base>`),
-   `gh pr reopen <child>`, then `gh pr edit <child> --base main`.
+2. **A finished light-lane PR merges itself** (see the light-lane path, step 9): mark it
+   ready, arm `gh pr merge <n> --auto --merge`, and wait with
+   `gh pr checks <n> --watch`. Heavy lane, UI screenshots awaiting approval, chained PRs,
+   and a PR whose local typecheck could not run stay the maintainer's call. If the ruleset
+   refuses a merge, read the refusal and report it; never reach for `--admin`.
+3. **A chained PR must be retargeted before its parent merges.** Recovery, if one closed
+   anyway, is in `TROUBLESHOOTING.md`.
 4. A red `main` is fixed forward. A failure that also reproduces on the previous `main`
    is pre-existing: file an issue, do not fix it as a rider.
    **Read the run's `verify:failure-class` before deciding who repairs it.** The `regen` lane is
-   admitted for exactly one class, `derived-artifact-drift` (#1111; `ci.yml`), so that drift is
-   repaired by the `chore/regen` PR. Any other class (`other`) leaves the lane skipped and `main`
-   red until a one-file PR regenerates the artifact **with its generator**, never by hand.
-   Measured 2026-11-30 on #1141: #1117 changed `scripts/lib/blueprint-channels.js` and did not
-   rebuild its vendored mirror `skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs`;
-   `build-preflight-primitives --check` failed with class `other`, and the repair was manual.
+   admitted for two classes, `derived-artifact-drift` and `must-commit-artifact-stale` (`ci.yml`),
+   so drift of either kind is repaired by the `chore/regen` PR. Any other class (`other`) leaves
+   the lane skipped and `main` red until a one-file PR regenerates the artifact **with its
+   generator**, never by hand. A stale must-commit artifact on your own branch is reported before
+   the merge: fix it with `node scripts/regen.js --must-commit` and commit only the paths it lists.
    Before you push a change under `scripts/lib/`, grep its filename under
-   `skills/*/scripts/lib/*.generated.cjs` and run the matching `scripts/build-*.mjs`.
-   (That mirror is also missing from the `preflight-primitives` outputs in
-   `artifact-lanes.js`: an unclassified output is how a stale one goes unnoticed.)
+   `skills/*/scripts/lib/*.generated.cjs` and run the matching `scripts/build-*.mjs`
+   (`TROUBLESHOOTING.md` has the measurement).
 
 ## 5. Release = merge to `main`
 
@@ -582,7 +569,7 @@ even propose it to the maintainer. Report the verdict per worktree, never a bare
 | Signal | How | Reads as active |
 |---|---|---|
 | No commits yet | `git reflog show --format=%gs refs/heads/session/<id>` | no `commit` entry |
-| Uncommitted work | `nn-session status --prs temp/prs.json` → the worktree's own `N dirty` | anything |
+| Uncommitted work | `nn-session status` → the worktree's own `N dirty` | anything |
 | Recent writes | the same line → `last write <age>` | within ~15 minutes |
 | A running command | `Get-CimInstance Win32_Process -Filter "Name='node.exe'"`, matching `verify.js`, `--test`, a test filename or `npm` | present |
 

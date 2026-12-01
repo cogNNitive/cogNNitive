@@ -33,6 +33,7 @@ const {
   isStalePushRejection,
   leaseArgument,
   planPullRequest,
+  planWriteBackAutoMerge,
   pullRequestBody,
   regenOutputs,
   releaseTable,
@@ -337,6 +338,32 @@ test('planPullRequest opens one pull request, then reuses it', () => {
 test('the pending output is the exact string the workflow compares against', () => {
   assert.deepEqual(regenOutputs({ hasPending: true }), { pending: 'true', branch: 'chore/regen' })
   assert.deepEqual(regenOutputs({ hasPending: false }), { pending: 'false', branch: 'chore/regen' })
+})
+
+test('the write-back arms auto-merge only with a pending pull request and a valid plan', () => {
+  assert.equal(planWriteBackAutoMerge({ hasPending: true, planError: null }).arm, true)
+  // An invalid release plan means nobody can say what the merge would release.
+  assert.equal(
+    planWriteBackAutoMerge({ hasPending: true, planError: 'no reachable tag' }).arm,
+    false,
+  )
+  assert.match(
+    planWriteBackAutoMerge({ hasPending: true, planError: 'no reachable tag' }).reason,
+    /no reachable tag/,
+  )
+  // Nothing to write back means no pull request to arm.
+  assert.equal(planWriteBackAutoMerge({ hasPending: false, planError: null }).arm, false)
+})
+
+test('the workflow arms the merge with --auto --merge, never a bypass, after the author refusal', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '..', 'regen-writeback.js'), 'utf8')
+  assert.match(source, /'pr',\s*'merge',\s*String\(number\),\s*'--auto',\s*'--merge'/)
+  assert.match(source, /--match-head-commit/)
+  assert.doesNotMatch(source, /--admin|--admin=/, 'a ruleset bypass is never part of the lane')
+  // The arming call must come after the author refusal, or an unlandable pull request is armed.
+  const refusal = source.indexOf('writeBackAuthorRefusal(number === null')
+  const arming = source.indexOf('armAutoMerge(number, result.sha)')
+  assert.ok(refusal > 0 && arming > refusal, 'arming is decided only for a landable pull request')
 })
 
 test('hasPendingChange sees a new untracked artifact', () => {
