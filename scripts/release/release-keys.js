@@ -7,6 +7,20 @@
 
 const RELEASE_KEYS = Object.freeze(['skills', 'blueprints', 'nn-mcp', 'nn-console'])
 
+/**
+ * Files whose bytes the release owns after it publishes: `stampCatalog` writes the tag being
+ * released into them, so the copy committed in the monorepo is cosmetic and always one tag
+ * behind. Two readers share this one list.
+ *
+ * `blueprints` excludes them from its change set — a commit that only restamps them is
+ * bookkeeping, and would cut the release that restamps them again. `publish-web` carries the
+ * target's copy across instead of overwriting it with the monorepo's, the same rule
+ * `RELEASE_OWNED_GLOBS` already applies to the docs site. A publish runs after the release
+ * legs in the same push, so copying the cosmetic copy over the stamped one made every release
+ * advertise the previous tag (#1233).
+ */
+const RELEASE_STAMPED_PATHS = Object.freeze(['iNNfo/specs/bluepriNNts/catalog.json'])
+
 const RELEASE_TABLE = Object.freeze({
   skills: Object.freeze({
     repoPaths: Object.freeze(['skills']),
@@ -36,7 +50,7 @@ const RELEASE_TABLE = Object.freeze({
      * restamp, tag, and the new tag makes the next restamp different, so it tags again.
      * `run-release.js` stamps that file at publish time anyway, so nothing is lost.
      */
-    ignoredRepoPaths: Object.freeze(['iNNfo/specs/bluepriNNts/catalog.json']),
+    ignoredRepoPaths: RELEASE_STAMPED_PATHS,
     sitePaths: Object.freeze([]),
   }),
   'nn-mcp': Object.freeze({
@@ -110,4 +124,5 @@ module.exports = {
   DISTRIBUTION_PATHS,
   RELEASE_OWNED_GLOBS,
   RELEASE_OWNED_SITE_PATHS,
+  RELEASE_STAMPED_PATHS,
 }

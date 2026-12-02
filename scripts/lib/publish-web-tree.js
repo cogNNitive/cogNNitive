@@ -119,11 +119,12 @@ function replaceSiteTree(srcDir, dstDir, options = {}) {
 /**
  * Copies a distribution path from the repository root into the working clone.
  *
- * `preserve` names repo-relative files the destination may hold and the source does not.
- * They are snapshotted before the destination is replaced and written back after the copy,
- * and they are excluded from the parity check — a path that is release-owned state (the
- * blueprint `versions.json` accumulators) must survive a republish instead of being wiped
- * by the next copying job.
+ * `preserve` names repo-relative files the destination may hold and whose bytes must survive
+ * the copy. They are snapshotted before the destination is replaced and written back after the
+ * copy, and they are excluded from the parity check — a path that is release-owned state (the
+ * blueprint `versions.json` accumulators, the release-stamped catalog) must survive a republish
+ * instead of being wiped or overwritten by the next copying job. The source may carry the same
+ * path; its bytes lose either way.
  *
  * @param {string} repoRoot
  * @param {string} relPath
@@ -141,6 +142,10 @@ function replaceSiteTree(srcDir, dstDir, options = {}) {
  * Sizes rather than hashes: the point is to catch a mirror that stopped carrying files, and
  * hashing every byte of `iNNfo/specs` on every release buys nothing over a size check for
  * that class of failure.
+ *
+ * `options.ignore` excludes a repo-relative path from the comparison on both sides: a
+ * preserved file is restored from the target, so its bytes are deliberately not the source's,
+ * and the source may still carry it (the release-stamped catalog does).
  * @param {string} from source directory
  * @param {string} to destination directory
  * @param {string} label repo-relative path, for the message
@@ -161,12 +166,12 @@ function assertMirrored(from, to, label, options = {}) {
 
   const ignored = new Set(options.ignore || [])
   const listOf = (dir) =>
-    collectFiles(dir).filter((rel) => !rel.split('/').includes('node_modules'))
+    collectFiles(dir)
+      .filter((rel) => !rel.split('/').includes('node_modules'))
+      .filter((rel) => !ignored.has(rel))
 
   const source = listOf(from).sort()
-  const dest = listOf(to)
-    .filter((rel) => !ignored.has(rel))
-    .sort()
+  const dest = listOf(to).sort()
 
   const missing = source.filter((rel) => !dest.includes(rel))
   const extra = dest.filter((rel) => !source.includes(rel))

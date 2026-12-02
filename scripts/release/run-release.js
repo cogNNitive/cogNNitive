@@ -14,7 +14,7 @@ const { RELEASE_TABLE } = require('./release-keys.js');
 const { checkVersionAgreement } = require('./version-agreement.js');
 const { buildGitAuthEnv, runGit } = require('../lib/publish-web-git.js');
 const { copyDistributionPath } = require('../lib/publish-web-tree.js');
-const { BLUEPRINTS_REL, VERSIONS_FILE, readVersionLists, recordBlueprintVersions, stampCatalog } = require('./blueprint-versions.js');
+const { BLUEPRINTS_REL, VERSIONS_FILE, readVersionLists, recordBlueprintVersions, refreshStampedCatalog, stampCatalog } = require('./blueprint-versions.js');
 const { validateManifestText } = require('../manifest/validate-manifest.js');
 
 class ReleaseError extends Error {
@@ -105,8 +105,18 @@ async function runRelease(config, options = {}) {
 
     // A tag that already holds this content resumes the leg: the mirror keeps its own main
     // (which may be ahead of the tag) and only the steps after the tag run again.
-    if (decision.needCommit) git(['commit', '-m', `release(${key}): publish ${tag}`]);
-    else if (tagExists) git(['read-tree', '--reset', '-u', 'HEAD']);
+    if (decision.needCommit) {
+      git(['commit', '-m', `release(${key}): publish ${tag}`]);
+    } else if (tagExists) {
+      git(['read-tree', '--reset', '-u', 'HEAD']);
+      // A resume is not a no-op for the files the release stamps. The publish that follows every
+      // leg copies the monorepo's cosmetic catalog over the stamped one, so a re-dispatch of an
+      // already-published tag used to keep the stale published value forever; it is the supported
+      // repair, so it has to rewrite the stamp (#1233).
+      if (key === 'blueprints') {
+        refreshStampedCatalog({ mirrorDir: work, tag, logger, dryRun, git, push: () => pushWithRetry(work, ['origin', 'main'], authEnv, secrets) });
+      }
+    }
     let contentSha = git(['rev-parse', tagExists ? `${tag}^{commit}` : 'HEAD']);
 
     // 3. Assemble before anything is pushed: a manifest that cannot be built fails the leg while
