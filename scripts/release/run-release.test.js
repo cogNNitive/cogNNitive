@@ -469,3 +469,86 @@ test('a leg re-run resumes when its mirror tag already holds that content, after
     'and nothing but the manifest',
   )
 })
+
+test('a resumed blueprints leg re-stamps the catalog a publish overwrote (#1233)', async (t) => {
+  // Run 46887018106 published blueprints-v0.123.0, then `publish-web` copied the monorepo's
+  // cosmetic catalog (always the previous tag) over the stamp: the published catalog advertised
+  // blueprints-v0.122.1, and re-dispatching the leg resumed as SKIP_CONTENT and wrote nothing.
+  // The resume is the supported repair, so it has to rewrite the stamp.
+  const fx = cloneFixture()
+  t.after(() => fs.rmSync(fx.tmp, { recursive: true, force: true }))
+  tagBlueprintRelease(fx, 'blueprints-v0.50.0')
+  await runRelease({
+    tag: 'blueprints-v0.50.0',
+    repoRoot: fx.monorepo,
+    remoteUrl: fx.webBare,
+    validator: async () => true,
+    logger: quiet,
+  })
+
+  const catalogRel = 'iNNfo/specs/bluepriNNts/catalog.json'
+  const clobbered = webCheckout(fx, 'web-clobbered')
+  const tagSha = clobbered.git(['rev-parse', 'blueprints-v0.50.0^{commit}'])
+  const written = JSON.parse(fs.readFileSync(path.join(clobbered.dir, catalogRel), 'utf8'))
+  written.blueprints.procedures.release_tag = 'blueprints-v0.40.0'
+  fs.writeFileSync(path.join(clobbered.dir, catalogRel), JSON.stringify(written, null, 2) + '\n')
+  clobbered.git(['add', '-A'])
+  clobbered.git(['commit', '-qm', 'chore: publish from cogNNitive (stale catalog)'])
+  clobbered.git(['push', '-q', 'origin', 'main'])
+  const clobberedSha = clobbered.git(['rev-parse', 'HEAD'])
+
+  const result = await runRelease({
+    tag: 'blueprints-v0.50.0',
+    repoRoot: fx.monorepo,
+    remoteUrl: fx.webBare,
+    validator: async () => true,
+    logger: quiet,
+  })
+
+  assert.equal(result.action, 'SKIP_CONTENT', 'the tag content is unchanged, so no content commit')
+  assert.equal(result.contentSha, tagSha, 'the tag commit is what the manifest still names')
+
+  const check = webCheckout(fx, 'web-restamped')
+  const restamped = JSON.parse(fs.readFileSync(path.join(check.dir, catalogRel), 'utf8'))
+  assert.equal(
+    restamped.blueprints.procedures.release_tag,
+    'blueprints-v0.50.0',
+    'the resume rewrites the published stamp to the tag it publishes',
+  )
+  assert.equal(
+    check.git(['rev-parse', 'blueprints-v0.50.0^{commit}']),
+    tagSha,
+    'the tag never moves',
+  )
+  assert.notEqual(check.git(['rev-parse', 'HEAD']), clobberedSha, 'the resume writes a commit')
+  assert.deepEqual(
+    check.git(['diff', '--name-only', 'HEAD~1', 'HEAD']).split('\n').filter(Boolean),
+    [catalogRel],
+    'and it writes nothing but the stamp',
+  )
+})
+
+test('a resume whose stamp is already correct commits nothing (#1233)', async (t) => {
+  const fx = cloneFixture()
+  t.after(() => fs.rmSync(fx.tmp, { recursive: true, force: true }))
+  tagBlueprintRelease(fx, 'blueprints-v0.50.0')
+  await runRelease({
+    tag: 'blueprints-v0.50.0',
+    repoRoot: fx.monorepo,
+    remoteUrl: fx.webBare,
+    validator: async () => true,
+    logger: quiet,
+  })
+
+  const before = webCheckout(fx, 'web-before').git(['rev-parse', 'HEAD'])
+  await runRelease({
+    tag: 'blueprints-v0.50.0',
+    repoRoot: fx.monorepo,
+    remoteUrl: fx.webBare,
+    validator: async () => true,
+    logger: quiet,
+  })
+
+  const after = webCheckout(fx, 'web-after')
+  assert.equal(after.git(['rev-parse', 'HEAD']), before, 'a correct stamp is not rewritten')
+})

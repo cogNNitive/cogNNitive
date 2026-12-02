@@ -18,7 +18,7 @@ const {
   copyDistributionPath,
   assertNoReleaseOwnedInArtifact,
 } = require('./publish-web-tree.js')
-const { DISTRIBUTION_PATHS } = require('../release/release-keys.js')
+const { DISTRIBUTION_PATHS, RELEASE_STAMPED_PATHS } = require('../release/release-keys.js')
 const { versionFilePaths } = require('../release/blueprint-versions.js')
 
 /**
@@ -133,7 +133,12 @@ async function runPublish(config, options = {}) {
       // The blueprint `versions.json` accumulators live inside `iNNfo/specs`, which this copy
       // replaces wholesale. Without carrying them across, every push to main would erase the
       // provenance the release pipeline writes, and every channel would answer `no-versions`.
-      const preserved = versionFilePaths(work)
+      //
+      // The catalog the release stamps is the same class of target-owned state: `stampCatalog`
+      // writes the tag being published into it, so the monorepo copy is cosmetic and one tag
+      // behind. A publish runs after the release legs in the same push, and copying that
+      // cosmetic copy over the stamp made every release advertise the previous tag (#1233).
+      const preserved = [...versionFilePaths(work), ...RELEASE_STAMPED_PATHS]
       let copiedCount = 0
       for (const rel of distributionPaths) {
         if (copyDistributionPath(repoRoot, rel, work, { preserve: preserved })) copiedCount++

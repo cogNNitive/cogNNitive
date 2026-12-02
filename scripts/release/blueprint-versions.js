@@ -31,6 +31,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { parseVersion } = require('../lib/blueprint-provenance.js')
+const { RELEASE_STAMPED_PATHS } = require('./release-keys.js')
 
 const VERSIONS_FILE = 'versions.json'
 const BLUEPRINTS_REL = path.join('iNNfo', 'specs', 'bluepriNNts')
@@ -226,7 +227,16 @@ function writeVersionLists(input) {
 }
 
 /**
- * Stamps the release tag into the two `catalog.json` copies the publish carries.
+ * The catalog copies a release stamps: the distributed one, and the docs-site mirror of it.
+ * The first is declared in `release-keys.js` because the publish must preserve it too.
+ */
+const CATALOG_PATHS = Object.freeze([
+  ...RELEASE_STAMPED_PATHS,
+  'docs/innfo/blueprints/catalog.json',
+])
+
+/**
+ * Stamps the release tag into the `catalog.json` copies the publish carries.
  *
  * Lives here rather than in the orchestrator because `run-release.js` is capped at 200
  * physical lines by the line-count guard, and this is blueprint bookkeeping, not flow.
@@ -234,12 +244,10 @@ function writeVersionLists(input) {
  * @param {string} workDir the mirror checkout
  * @param {string} tag
  * @param {{ warn: (message: string) => void }} logger
+ * @param {readonly string[]} [paths] defaults to both catalog copies
  */
-function stampCatalog(workDir, tag, logger) {
-  for (const rel of [
-    'iNNfo/specs/bluepriNNts/catalog.json',
-    'docs/innfo/blueprints/catalog.json',
-  ]) {
+function stampCatalog(workDir, tag, logger, paths = CATALOG_PATHS) {
+  for (const rel of paths) {
     const catPath = path.join(workDir, ...rel.split('/'))
     if (!fs.existsSync(catPath)) continue
     try {
@@ -251,6 +259,42 @@ function stampCatalog(workDir, tag, logger) {
       logger.warn(`Could not stamp release_tag on ${catPath}: ${err.message}`)
     }
   }
+}
+
+/**
+ * Re-writes the distributed catalog stamp on the mirror's main when a resumed leg finds it
+ * behind the tag being published.
+ *
+ * The publish that runs after every leg used to copy the monorepo's cosmetic catalog over the
+ * stamped one, and a re-dispatch resumed with `SKIP_CONTENT` — `read-tree` then dropped the
+ * stamp again, so an already-published tag could never be repaired (#1233). Re-dispatching the
+ * leg is the supported repair, so the resume writes the stamp even though the mirror tag
+ * content is unchanged. Nothing is committed when main already carries it.
+ *
+ * @param {object} input
+ * @param {string} input.mirrorDir the mirror checkout, already reset to main's HEAD
+ * @param {string} input.tag
+ * @param {{ log: (message: string) => void, warn: (message: string) => void }} input.logger
+ * @param {(args: string[]) => string} input.git
+ * @param {() => void} input.push
+ * @param {boolean} [input.dryRun]
+ * @returns {{ changed: boolean }}
+ */
+function refreshStampedCatalog(input) {
+  const { mirrorDir, tag, logger, git, push, dryRun } = input
+  const present = RELEASE_STAMPED_PATHS.filter((rel) =>
+    fs.existsSync(path.join(mirrorDir, ...rel.split('/'))),
+  )
+  if (!present.length) return { changed: false }
+
+  stampCatalog(mirrorDir, tag, logger, present)
+  git(['add', '--', ...present])
+  if (!git(['diff', '--cached', '--name-only'])) return { changed: false }
+
+  git(['commit', '-m', `release(blueprints): refresh catalog stamp for ${tag}`])
+  if (!dryRun) push()
+  logger.log(`run-release: re-stamped ${present.join(', ')} with ${tag}`)
+  return { changed: true }
 }
 
 /**
@@ -292,11 +336,13 @@ function recordBlueprintVersions(input) {
 
 module.exports = {
   BLUEPRINTS_REL,
+  CATALOG_PATHS,
   VERSIONS_FILE,
   blueprintsDirOf,
   readVersionFile,
   readVersionLists,
   recordBlueprintVersions,
+  refreshStampedCatalog,
   stampCatalog,
   upsertVersion,
   versionFilePaths,

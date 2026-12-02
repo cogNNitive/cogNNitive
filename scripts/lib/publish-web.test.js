@@ -508,6 +508,101 @@ async function testReleaseOwnedFilesAreNotCountedAsSiteRemovals() {
   console.log('PASS: release-owned files are excluded from siteDiff removals and logs')
 }
 
+async function testStampedCatalogIsNotOverwrittenByAPublish() {
+  // Every blueprints leg stamps `release_tag` into `iNNfo/specs/bluepriNNts/catalog.json` at
+  // publish time, so the monorepo copy is cosmetic and one tag behind. `publish-web` runs after
+  // the legs in the same push; copying that cosmetic copy over the stamp made every release
+  // advertise the previous tag, and catalog-resolved installs got the old console (#1233).
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
+  const targetCatalog =
+    JSON.stringify(
+      { blueprints: { console: { name: 'console', release_tag: 'blueprints-v0.123.0' } } },
+      null,
+      2,
+    ) + '\n'
+  initInitialCommit(bareDir, {
+    'docs/index.html': '<h1>Site</h1>',
+    'docs/.nojekyll': '',
+    'iNNfo/specs/bluepriNNts/catalog.json': targetCatalog,
+    'iNNfo/specs/bluepriNNts/console/spec_NN.md': '# console as stamped by 0.123.0\n',
+  })
+
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8')
+  fs.mkdirSync(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console'), { recursive: true })
+  // The monorepo copy still carries the previous tag…
+  fs.writeFileSync(
+    path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'catalog.json'),
+    JSON.stringify(
+      { blueprints: { console: { name: 'console', release_tag: 'blueprints-v0.122.1' } } },
+      null,
+      2,
+    ) + '\n',
+    'utf8',
+  )
+  // …and another file in the same tree really is new, so the publish is not a no-op.
+  fs.writeFileSync(
+    path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'spec_NN.md'),
+    '# console as stamped by 0.123.0, with a docs fix\n',
+    'utf8',
+  )
+
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const silentLogger = { log: () => {} }
+
+  try {
+    const result = await runPublish(
+      {
+        repoRoot,
+        docsRoot: path.join(repoRoot, 'docs'),
+        targetRepo: 'test/repo',
+        token: 'fake_secret_token',
+        distributionPaths: ['iNNfo/specs'],
+      },
+      { tmpRoot, remoteUrl: bareDir, logger: silentLogger },
+    )
+    assert.strictEqual(result.published, true, 'the publish runs; it is not a no-op')
+
+    const verifyClone = mkTmpDir('verify-clone-')
+    try {
+      execFileSync('git', ['clone', bareDir, verifyClone], { stdio: 'ignore' })
+      const publishedCatalog = fs.readFileSync(
+        path.join(verifyClone, 'iNNfo', 'specs', 'bluepriNNts', 'catalog.json'),
+        'utf8',
+      )
+      assert.strictEqual(
+        JSON.parse(publishedCatalog).blueprints.console.release_tag,
+        'blueprints-v0.123.0',
+        'the release-stamped catalog must survive the publish untouched',
+      )
+      assert.ok(
+        !publishedCatalog.includes('blueprints-v0.122.1'),
+        'the monorepo copy must not be copied over the stamp',
+      )
+      assert.strictEqual(
+        fs
+          .readFileSync(
+            path.join(verifyClone, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'spec_NN.md'),
+            'utf8',
+          )
+          .replace(/\r\n/g, '\n'),
+        '# console as stamped by 0.123.0, with a docs fix\n',
+        'and the rest of the distribution tree is still published',
+      )
+    } finally {
+      fs.rmSync(verifyClone, { recursive: true, force: true })
+    }
+  } finally {
+    fs.rmSync(bareDir, { recursive: true, force: true })
+    fs.rmSync(repoRoot, { recursive: true, force: true })
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
+  }
+
+  console.log("PASS: a publish leaves the target's release-stamped catalog untouched")
+}
+
 async function runAll() {
   try {
     await testFullPublishAndPreserveNojekyll()
@@ -518,6 +613,7 @@ async function runAll() {
     await testUpstreamRacePublishesNothingStale()
     await testBlueprintVersionsSurviveARepublish()
     await testReleaseOwnedFilesAreNotCountedAsSiteRemovals()
+    await testStampedCatalogIsNotOverwrittenByAPublish()
     console.log('\nAll publish-web integration tests passed! ✨')
   } catch (err) {
     console.error(`\npublish-web tests FAILED: ${err.message}`)
