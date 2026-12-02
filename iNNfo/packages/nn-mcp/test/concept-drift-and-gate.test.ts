@@ -5,6 +5,54 @@ import { validateKnowledge } from '../src/tools/validate.js'
 
 const rootDir = join(import.meta.dirname!, '..', 'temp-test-drift-and-gate')
 
+// A tiny Level-2 bluepriNNt installed flat in the test workspace, so every model
+// below resolves its parent by bare name (Tier 1) with no network and no
+// machine-wide install. Its iNNfo ancestor comes from the canonical registry.
+// The models repeat the bare name as `url`: the format gate rejects a parent_spec
+// without one, and a bare name stays on the local tier.
+const FIXTURE_BLUEPRINT = 'drift_fixture'
+const FIXTURE_SPEC = `---
+spec_version: "V_0-1-0"
+level: 2
+parent_spec:
+  name: "iNNfo_V_0-6-0"
+blueprint_version: "V_0-1-0"
+title: "Drift Fixture"
+---
+
+# NN index
+
+* [[Stakeholders]]
+* [[Offerings]]
+
+# NN Concept Definition
+
+## NN Concept Definition: Stakeholders
+icon:: users
+type:: list
+
+## NN Concept Definition: Offerings
+icon:: package
+type:: list
+
+# NN Field Definition
+
+## NN Field Definition: relationship_model
+concept:: Stakeholders
+type:: string
+
+## NN Field Definition: importance
+concept:: Stakeholders
+type:: string
+
+# NN Matrix Definition
+
+## NN Matrix Definition: stakeholders-offerings matrix
+source:: Stakeholders
+target:: Offerings
+values:: [X]
+`
+
 describe('Phase 2 Hard-Gate & Concept Drift Diagnostics (innfo-validation-resilience)', () => {
   let oldCache: string | undefined
   beforeEach(async () => {
@@ -13,7 +61,12 @@ describe('Phase 2 Hard-Gate & Concept Drift Diagnostics (innfo-validation-resili
     process.env.INNFO_CACHE_DIR = join(rootDir, '.cache')
     await rm(rootDir, { recursive: true, force: true })
     await mkdir(join(rootDir, 'models'), { recursive: true })
-    await mkdir(join(rootDir, 'specs'), { recursive: true })
+    await mkdir(join(rootDir, 'specs', 'bluepriNNts', FIXTURE_BLUEPRINT), { recursive: true })
+    await writeFile(
+      join(rootDir, 'specs', 'bluepriNNts', FIXTURE_BLUEPRINT, 'spec_NN.md'),
+      FIXTURE_SPEC,
+      'utf-8',
+    )
   })
 
   afterEach(async () => {
@@ -80,8 +133,8 @@ dangling_ref:: [[DoesNotExist]]
 spec_version: "V_0-2-0"
 level: 3
 parent_spec:
-  name: "business"
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/business_V_0-2-0_NN.md"
+  name: "${FIXTURE_BLUEPRINT}"
+  url: "${FIXTURE_BLUEPRINT}"
 knowledge_version: "V_0-1-0"
 title: "Typo Model"
 ---
@@ -117,8 +170,8 @@ importance:: high
 spec_version: "V_0-2-0"
 level: 3
 parent_spec:
-  name: "business"
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/business_V_0-2-0_NN.md"
+  name: "${FIXTURE_BLUEPRINT}"
+  url: "${FIXTURE_BLUEPRINT}"
 knowledge_version: "V_0-1-0"
 title: "Cross Template Model"
 ---
@@ -155,8 +208,8 @@ output_status:: pending
 spec_version: "V_0-2-0"
 level: 3
 parent_spec:
-  name: "business"
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/business_V_0-2-0_NN.md"
+  name: "${FIXTURE_BLUEPRINT}"
+  url: "${FIXTURE_BLUEPRINT}"
 knowledge_version: "V_0-1-0"
 title: "Novel Concept Model"
 ---
@@ -190,8 +243,8 @@ title: "Novel Concept Model"
 spec_version: "V_0-2-0"
 level: 3
 parent_spec:
-  name: "business"
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/business_V_0-2-0_NN.md"
+  name: "${FIXTURE_BLUEPRINT}"
+  url: "${FIXTURE_BLUEPRINT}"
 knowledge_version: "V_0-1-0"
 title: "Structural Sections Model"
 ---
@@ -240,8 +293,8 @@ author:: Antigravity
 spec_version: "V_0-2-0"
 level: 3
 parent_spec:
-  name: "business"
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/business_V_0-2-0_NN.md"
+  name: "${FIXTURE_BLUEPRINT}"
+  url: "${FIXTURE_BLUEPRINT}"
 knowledge_version: "V_0-1-0"
 title: "Leftover Watch Roots Model"
 ---
@@ -276,8 +329,8 @@ sources:: [sources/import/watch.md]
 spec_version: "V_0-2-0"
 level: 3
 parent_spec:
-  name: "business"
-  url: "business"
+  name: "${FIXTURE_BLUEPRINT}"
+  url: "${FIXTURE_BLUEPRINT}"
 knowledge_version: "V_0-1-0"
 title: "BOM Model"
 ---
