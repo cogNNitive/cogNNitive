@@ -1427,9 +1427,7 @@
       b.setAttribute('aria-label', 'New element')
       b.setAttribute('type', 'button')
       b.addEventListener('click', openNew)
-      var exportBtn = host.querySelector('#nn-feedback-open')
-      if (exportBtn && exportBtn.parentNode) exportBtn.parentNode.insertBefore(b, exportBtn)
-      else host.appendChild(b)
+      host.appendChild(b)
       return b
     }
 

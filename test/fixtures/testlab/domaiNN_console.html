@@ -10,7 +10,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
          appends the hashes to script-src when it inlines the bundle and views. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/gh/cogNNitive/ 'sha256-tEMCl3g0tcdzPGq4rstq7mg/kqvMeTHaDngYRTpXMFM=' 'sha256-qsjLjnpwNES4Y0CM36eMiDfJELR1nScCKX3nlAuFDJI='; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob: https://raw.githubusercontent.com/cogNNitive/ https://cdn.jsdelivr.net/gh/cogNNitive/ https:; media-src 'self' file: blob:; font-src 'self' data:; frame-src 'self' blob: data: about:; connect-src 'self'; object-src 'none'; base-uri 'none'"
+      content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/gh/cogNNitive/ 'sha256-2Rfu3ywUGcNUU1szcBp3ASmTW4UuXje2LhpBQHDj54E=' 'sha256-qsjLjnpwNES4Y0CM36eMiDfJELR1nScCKX3nlAuFDJI='; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob: https://raw.githubusercontent.com/cogNNitive/ https://cdn.jsdelivr.net/gh/cogNNitive/ https:; media-src 'self' file: blob:; font-src 'self' data:; frame-src 'self' blob: data: about:; connect-src 'self'; object-src 'none'; base-uri 'none'"
     />
     <title>iNNfo Console</title>
     <!--
@@ -9147,15 +9147,34 @@ select {
 .nn-review-dock .nn-feedback-open:hover {
   background: #1d4ed8 !important;
 }
-/* Unsent changes are the one state a reader must not mistake for saved state: while
-   the shared draft store is non-empty the Changes button turns red, and it returns to
+/* Unsent work is the one state a reader must not mistake for sent state: while
+   the shared draft store is non-empty the Send button turns red, and it returns to
    normal at zero. The pulse is decoration only — reduced motion keeps the red and
    drops the animation, and `.nn-paused *` already parks it in a hidden tab. */
-#nn-feedback-open[data-nn-unsent='true'] {
+#nn-navbar-actions .nn-btn-send {
+  background: var(--nn-accent, #2563eb);
+  border-color: var(--nn-accent, #2563eb);
+  color: var(--nn-bg, #ffffff);
+}
+/* The icon follows the label: the base `.nn-navbar-action-btn` paints it muted, which
+   would leave a grey glyph on the primary fill and on the red unsent state. */
+#nn-navbar-actions .nn-btn-send .nn-btn-icon,
+#nn-navbar-actions .nn-btn-send:hover .nn-btn-icon {
+  color: currentColor;
+}
+#nn-navbar-actions .nn-btn-send:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+#nn-navbar-actions [data-nn='export-menu'][data-nn-unsent='true'] {
   background: #b91c1c !important;
   border-color: #b91c1c !important;
   color: #ffffff !important;
   font-weight: 700 !important;
+}
+#nn-navbar-actions [data-nn='export-menu'][data-nn-unsent='true'] .nn-btn-icon,
+#nn-navbar-actions [data-nn='export-menu'][data-nn-unsent='true']:hover .nn-btn-icon {
+  color: #ffffff !important;
 }
 @keyframes nn-unsent-attention {
   0%,
@@ -9167,7 +9186,7 @@ select {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #nn-feedback-open[data-nn-unsent='true'] {
+  #nn-navbar-actions [data-nn='export-menu'][data-nn-unsent='true'] {
     animation: nn-unsent-attention 1.8s ease-in-out infinite;
   }
 }
@@ -10808,6 +10827,18 @@ pre.nn-file-preview-code {
 .proc-response-hint {
   font-size: var(--nn-text-micro);
   color: var(--muted);
+}
+/* One line per pending item: what the Send beside it will carry. */
+.proc-response-list {
+  flex: 1 1 100%;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--nn-text-micro);
+  color: var(--muted);
+  line-height: 1.5;
+}
+.proc-response-list li {
+  margin: 0;
 }
 .proc-response-name {
   display: flex;
@@ -12538,7 +12569,7 @@ button.proc-run.active {
 {"concepts":[{"name":"Procedure Execution","type":"list","icon":"play-circle","color":"purple","weight":100,"storage":{"mode":"distributed","placement":"executions/{slug}/"},"fields":[{"name":"procedure","type":"address","scope":"concept","description":"Address of the Procedure or root Work this run executes (model@element or document@container).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"def_rev","type":"string","scope":"concept","description":"knowledge_version of the procedure model when the run started; the run follows that revision to the end.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"params","type":"string","scope":"concept","description":"Opaque parameters the run was started with (a JSON object of slot values).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"seq","type":"number","scope":"concept","description":"The run's write counter. Every runner changeset increments it with a from guard, so any concurrent write to the same run conflicts the whole changeset.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"state","type":"select","options":["open","paused","completed","failed","cancelled"],"scope":"concept","description":"The stored lifecycle of the run. The status the tools return is the fold's derived RunStatus, which reports paused when this is paused.","transitions":{"":["open"],"open":["paused","completed","failed","cancelled"],"paused":["open","completed","failed","cancelled"],"completed":[],"failed":[],"cancelled":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-3"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"Step Run","type":"list","icon":"list-checks","color":"blue","weight":90,"description":"One row per step of the procedure. Its slug is the step slug. Mutable: the runner writes it as the step advances.","fields":[{"name":"status","type":"select","options":["pending","active","waiting","done","failed"],"scope":"concept","description":"The stored lifecycle of a step row (pending, active, waiting, done, failed). Each row only takes the edges of its own lifecycle. A step row goes back to pending only when a loop's back-edge reopens it.","transitions":{"":["pending"],"pending":["active","failed","done"],"active":["waiting","done","failed","pending"],"waiting":["active","done","failed","pending"],"failed":["active"],"done":["active","pending"]},"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"attempt","type":"number","scope":"concept","description":"The attempt number of the current claim, 1 for the first try.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"outcome","type":"string","scope":"concept","description":"The answer the step recorded; for a decision step, the token its next conditions test.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"next","type":"string","scope":"concept","description":"The slug of the step this one moved to.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"inputs","type":"string","scope":"concept","description":"The input artifact revisions frozen at claim time: a JSON object mapping artifact slug to its rev.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"waiting_on","type":"string","scope":"concept","description":"What a waiting step waits on.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"failure","type":"string","scope":"concept","description":"Why the step failed.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"claimed_at","type":"string","scope":"concept","description":"When the current attempt was claimed (ISO 8601).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"timeout_ms","type":"number","scope":"concept","description":"The budget of the current attempt. At most 300000.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"holder","type":"string","scope":"concept","description":"Who holds the claim, as pid@host. For an engine step it is the process that runs the command, not the server that reports it. A step whose holder is gone is a crash, derived from it; a claim that names neither a holder nor a claim time is broken, never a permanent holder.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"evidence","type":"string","scope":"concept","description":"The applied change ids a human step observed, such as the verdicts it waited on.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"Run Artifact","type":"list","icon":"package","color":"orange","weight":80,"description":"One row per artifact of the procedure. Its slug is the artifact slug. Mutable: verification and staleness move it.","fields":[{"name":"status","type":"select","options":["expected","produced","validated","rejected"],"scope":"concept","description":"The stored lifecycle of an artifact row (expected, produced, validated, rejected). Each row only takes the edges of its own lifecycle.","transitions":{"":["expected"],"expected":["produced","validated","rejected"],"produced":["validated","rejected"],"validated":["produced"],"rejected":["produced"]},"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"How the artifact is carried: a file, a model element, or a changeset of several elements.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"Input","type":"list","icon":"log-in","color":"grey","weight":70,"description":"A computed or entered input the run recorded, with its revision. One row per input name.","fields":[{"name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"Step Request","type":"list","icon":"inbox","color":"yellow","weight":60,"description":"One row per human request that an action be recorded on a step. Intent, never state: only the runner consumes it, and it never moves a Step Run row by itself.","fields":[{"name":"action","type":"select","options":["start","wait","complete","fail"],"scope":"concept","description":"The action the person asked the runner to record on the step.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"step","type":"string","scope":"concept","description":"The slug of the step the request names.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"base_seq","type":"number","scope":"concept","description":"The run's header seq when the request was made. A consumer refuses the request when the run has advanced past it.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"reason","type":"string","scope":"concept","description":"Why the request was rejected or found stale, as the runner reported it.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"request_status","type":"select","options":["pending","done","stale","rejected"],"scope":"concept","description":"The life of a request: pending while nobody consumed it, then done, stale or rejected. A resolved request never returns to pending.","transitions":{"":["pending"],"pending":["done","stale","rejected"],"done":[],"stale":[],"rejected":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"requested_outcome","type":"string","scope":"concept","description":"The outcome the person asked for when the request names a branching step.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"requested_value","type":"string","scope":"concept","description":"The value the person attached to the request, such as who a step waits on or why it failed.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"requested_outputs","type":"string","scope":"concept","description":"The deliverables a person wrote for the step's file outputs, as one line of JSON: artifact slug -> { \"name\"?: string, \"text\": string }. Valid only with action complete; each text is UTF-8 and at most 256 KiB.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"name":"Procedure","type":"list","icon":"workflow","color":"teal","weight":110,"fields":[{"name":"category","type":"select","options":["ingestion","transformation","audit","reporting","custom"],"scope":"concept","description":"Functional classification of the procedure workflow.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"summary","type":"string","scope":"concept","description":"Mandatory concise summary of the workflow intent and transformation steps.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"short_name","type":"string","scope":"concept","description":"Mandatory compact label: two to five words, at most 60 characters, no trailing period. It is the name a list, a run header and a step that calls this procedure show. Nothing derives it: a Procedure without one is an authoring defect, and `title`, the slug and the file name never stand in for it.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"inputs_required","type":"string","scope":"concept","description":"References to required Source or Model concepts consumed as inputs.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"outputs_expected","type":"string","scope":"concept","description":"References to expected Artifact concepts produced by the procedure.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Work","type":"list","icon":"list-ordered","color":"blue","weight":100,"fields":[{"name":"step_type","type":"select","options":["task","decision","event"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"next","type":"reference","target_concepts":["Work"],"scope":"concept","description":"Step or steps that may follow. A decision step lists several targets as an inline list (next:: [@approve, @decline], addresses like every reference field); the run records the one it took.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"condition","type":"string","scope":"concept","description":"Guard to enter the step. Evaluable forms are outcome == \u003ctoken> and [[artifact]] validated; anything else is prose the actor asserts.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"decision","type":"string","scope":"concept","description":"Question a decision step asks; its answer is the outcome the run records.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"command","type":"string","scope":"concept","description":"Shell command an engine step runs; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"call","type":"string","scope":"concept","description":"The procedure this step runs as a sub-procedure: the file name of a procedure document in the same procedures folder, or {slot} naming a procedure slot that a scope fills. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"produces","type":"string","scope":"concept","description":"Path or address the step produces; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"executor","type":"select","options":["human","agent","engine"],"scope":"concept","description":"How the step runs: performed by a person (human), by an agent (agent, the default for a step that declares none) or by the runner executing command (engine). Who answers for the step is the work-roles matrix.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"input","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"output","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"output_status","type":"string","scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tool","type":"reference","target_concepts":["Tools"],"scope":"concept","description":"The Tools element the step uses. It never sets how the step runs: that is executor.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Artifact","type":"list","icon":"package","color":"orange","weight":80,"fields":[{"name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"What the artifact is: a file on disk (default), an element in a domain model, or an applied changeset.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"at","type":"string","scope":"concept","description":"Declared path or address for the artifact; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"verify","type":"string","scope":"concept","description":"How the artifact is checked: file:\u003cglob>, element:\u003caddress>, command:\u003ccmd> or human. Defaults from kind and at.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"required","type":"boolean","scope":"concept","description":"Whether a run must produce the artifact when its producer is on the walked path (default true).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Tools","type":"list","icon":"wrench","color":"orange","weight":70,"fields":[{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Roles","type":"list","icon":"users","color":"green","weight":60,"fields":[{"name":"scope","type":"select","options":["internal","external"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Concept 1","type":"list","icon":"box","color":"blue","weight":100,"description":"Baseline domain concept holding the 1A/1B/1C element triangle. Concept 1 carries every field type and anchors the Concept 1-Concept 2 matrix.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"manual","type":"markdown_file","scope":"concept","description":"External markdown file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"photo","type":"image","scope":"concept","description":"Image attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"demo_video","type":"video","scope":"concept","description":"Downloaded video asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"voice_note","type":"audio","scope":"concept","description":"Downloaded and transcribed audio asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"sibling","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"Reference to an element of Concept 2.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"status","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"Lifecycle status of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Concept 2","type":"list","icon":"boxes","color":"green","weight":90,"description":"Owner concept holding the 2A/2B elements that reference Concept 1. Concept 2 closes the matrix crossings and proves bidirectional reference resolution.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"owner","type":"reference","target_concepts":["Concept 1"],"scope":"concept","description":"Reference back to an element of Concept 1.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Edge Cases","type":"list","icon":"flask-conical","color":"amber","weight":80,"description":"Quarantined stress probes with literal names describing the case under test: traceability probes, the very-long-description probe, the file probe, the artifact-as-source probe, the broken reference probe, and the sourceless probe.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"photo","type":"image","scope":"concept","description":"Image attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Modification Cases","type":"list","icon":"git-pull-request","color":"violet","weight":70,"description":"One field per Level-1 field type, so the review pass can exercise every kind of modification (a field of each type) with a self-describing name.","fields":[{"name":"string_field","type":"string","scope":"concept","description":"A string field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"number_field","type":"number","scope":"concept","description":"A number field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"boolean_field","type":"boolean","scope":"concept","description":"A boolean field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"select_field","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"A select field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"reference_field","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"A reference field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"image_field","type":"image","scope":"concept","description":"An image field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"file_field","type":"file","scope":"concept","description":"A file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"video_field","type":"video","scope":"concept","description":"A video field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"audio_field","type":"audio","scope":"concept","description":"An audio field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"url_field","type":"url","scope":"concept","description":"A URL field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"markdown_inline_field","type":"markdown_inline","scope":"concept","description":"A markdown_inline field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"markdown_file_field","type":"markdown_file","scope":"concept","description":"A markdown_file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"knowledge_field","type":"knowledge","target_blueprint":"TestLab","scope":"concept","description":"A knowledge field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"address_field","type":"address","scope":"concept","description":"An address field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"citation_field","type":"citation","scope":"concept","description":"A citation field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Shelf","type":"list","icon":"library","color":"teal","weight":60,"description":"Distributed container concept: every Shelf is its own instance model under shelves/\u003cslug>/. It holds Books.","storage":{"mode":"distributed","placement":"shelves/{slug}/"},"fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the shelf.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Book","type":"list","icon":"book","color":"indigo","weight":50,"description":"Distributed concept nested in a Shelf: every Book is its own instance model under shelves/\u003cshelf>/books/\u003cslug>/. It holds Chapters.","storage":{"mode":"distributed","container":"Shelf","placement":"{container}/books/{slug}/"},"fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the book.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Chapter","type":"list","icon":"bookmark","color":"slate","weight":40,"description":"Compact concept stored as an element inside its Book instance model. It holds Passages.","fields":[{"name":"title","type":"string","scope":"concept","description":"Display title of the chapter.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Passage","type":"list","icon":"text","color":"gray","weight":30,"description":"Compact concept nested under a Chapter inside its Book instance model.","fields":[{"name":"text","type":"markdown_inline","scope":"concept","description":"Body text of the passage.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"fields":[{"concept":"Procedure Execution","name":"procedure","type":"address","scope":"concept","description":"Address of the Procedure or root Work this run executes (model@element or document@container).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Procedure Execution","name":"def_rev","type":"string","scope":"concept","description":"knowledge_version of the procedure model when the run started; the run follows that revision to the end.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Procedure Execution","name":"params","type":"string","scope":"concept","description":"Opaque parameters the run was started with (a JSON object of slot values).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Procedure Execution","name":"seq","type":"number","scope":"concept","description":"The run's write counter. Every runner changeset increments it with a from guard, so any concurrent write to the same run conflicts the whole changeset.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Procedure Execution","name":"state","type":"select","options":["open","paused","completed","failed","cancelled"],"scope":"concept","description":"The stored lifecycle of the run. The status the tools return is the fold's derived RunStatus, which reports paused when this is paused.","transitions":{"":["open"],"open":["paused","completed","failed","cancelled"],"paused":["open","completed","failed","cancelled"],"completed":[],"failed":[],"cancelled":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"status","type":"select","options":["pending","active","waiting","done","failed"],"scope":"concept","description":"The stored lifecycle of a step row (pending, active, waiting, done, failed). Each row only takes the edges of its own lifecycle. A step row goes back to pending only when a loop's back-edge reopens it.","transitions":{"":["pending"],"pending":["active","failed","done"],"active":["waiting","done","failed","pending"],"waiting":["active","done","failed","pending"],"failed":["active"],"done":["active","pending"]},"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"attempt","type":"number","scope":"concept","description":"The attempt number of the current claim, 1 for the first try.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"outcome","type":"string","scope":"concept","description":"The answer the step recorded; for a decision step, the token its next conditions test.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"next","type":"string","scope":"concept","description":"The slug of the step this one moved to.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"inputs","type":"string","scope":"concept","description":"The input artifact revisions frozen at claim time: a JSON object mapping artifact slug to its rev.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"waiting_on","type":"string","scope":"concept","description":"What a waiting step waits on.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"failure","type":"string","scope":"concept","description":"Why the step failed.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"claimed_at","type":"string","scope":"concept","description":"When the current attempt was claimed (ISO 8601).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"timeout_ms","type":"number","scope":"concept","description":"The budget of the current attempt. At most 300000.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"holder","type":"string","scope":"concept","description":"Who holds the claim, as pid@host. For an engine step it is the process that runs the command, not the server that reports it. A step whose holder is gone is a crash, derived from it; a claim that names neither a holder nor a claim time is broken, never a permanent holder.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Run","name":"evidence","type":"string","scope":"concept","description":"The applied change ids a human step observed, such as the verdicts it waited on.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Run Artifact","name":"status","type":"select","options":["expected","produced","validated","rejected"],"scope":"concept","description":"The stored lifecycle of an artifact row (expected, produced, validated, rejected). Each row only takes the edges of its own lifecycle.","transitions":{"":["expected"],"expected":["produced","validated","rejected"],"produced":["validated","rejected"],"validated":["produced"],"rejected":["produced"]},"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Run Artifact","name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"How the artifact is carried: a file, a model element, or a changeset of several elements.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Run Artifact","name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Run Artifact","name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Input","name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Input","name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Request","name":"action","type":"select","options":["start","wait","complete","fail"],"scope":"concept","description":"The action the person asked the runner to record on the step.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Request","name":"step","type":"string","scope":"concept","description":"The slug of the step the request names.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Request","name":"base_seq","type":"number","scope":"concept","description":"The run's header seq when the request was made. A consumer refuses the request when the run has advanced past it.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Request","name":"reason","type":"string","scope":"concept","description":"Why the request was rejected or found stale, as the runner reported it.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Request","name":"request_status","type":"select","options":["pending","done","stale","rejected"],"scope":"concept","description":"The life of a request: pending while nobody consumed it, then done, stale or rejected. A resolved request never returns to pending.","transitions":{"":["pending"],"pending":["done","stale","rejected"],"done":[],"stale":[],"rejected":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Request","name":"requested_outcome","type":"string","scope":"concept","description":"The outcome the person asked for when the request names a branching step.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Request","name":"requested_value","type":"string","scope":"concept","description":"The value the person attached to the request, such as who a step waits on or why it failed.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Step Request","name":"requested_outputs","type":"string","scope":"concept","description":"The deliverables a person wrote for the step's file outputs, as one line of JSON: artifact slug -> { \"name\"?: string, \"text\": string }. Valid only with action complete; each text is UTF-8 and at most 256 KiB.","declaredBy":{"family":"executions-app","version":"V_0-7-3"}},{"concept":"Procedure","name":"category","type":"select","options":["ingestion","transformation","audit","reporting","custom"],"scope":"concept","description":"Functional classification of the procedure workflow.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"summary","type":"string","scope":"concept","description":"Mandatory concise summary of the workflow intent and transformation steps.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"short_name","type":"string","scope":"concept","description":"Mandatory compact label: two to five words, at most 60 characters, no trailing period. It is the name a list, a run header and a step that calls this procedure show. Nothing derives it: a Procedure without one is an authoring defect, and `title`, the slug and the file name never stand in for it.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"inputs_required","type":"string","scope":"concept","description":"References to required Source or Model concepts consumed as inputs.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"outputs_expected","type":"string","scope":"concept","description":"References to expected Artifact concepts produced by the procedure.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"step_type","type":"select","options":["task","decision","event"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"next","type":"reference","target_concepts":["Work"],"scope":"concept","description":"Step or steps that may follow. A decision step lists several targets as an inline list (next:: [@approve, @decline], addresses like every reference field); the run records the one it took.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"condition","type":"string","scope":"concept","description":"Guard to enter the step. Evaluable forms are outcome == \u003ctoken> and [[artifact]] validated; anything else is prose the actor asserts.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"decision","type":"string","scope":"concept","description":"Question a decision step asks; its answer is the outcome the run records.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"command","type":"string","scope":"concept","description":"Shell command an engine step runs; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"call","type":"string","scope":"concept","description":"The procedure this step runs as a sub-procedure: the file name of a procedure document in the same procedures folder, or {slot} naming a procedure slot that a scope fills. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"produces","type":"string","scope":"concept","description":"Path or address the step produces; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"executor","type":"select","options":["human","agent","engine"],"scope":"concept","description":"How the step runs: performed by a person (human), by an agent (agent, the default for a step that declares none) or by the runner executing command (engine). Who answers for the step is the work-roles matrix.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"input","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"output","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"output_status","type":"string","scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"tool","type":"reference","target_concepts":["Tools"],"scope":"concept","description":"The Tools element the step uses. It never sets how the step runs: that is executor.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"What the artifact is: a file on disk (default), an element in a domain model, or an applied changeset.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"at","type":"string","scope":"concept","description":"Declared path or address for the artifact; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"verify","type":"string","scope":"concept","description":"How the artifact is checked: file:\u003cglob>, element:\u003caddress>, command:\u003ccmd> or human. Defaults from kind and at.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"required","type":"boolean","scope":"concept","description":"Whether a run must produce the artifact when its producer is on the walked path (default true).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Tools","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Tools","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Roles","name":"scope","type":"select","options":["internal","external"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Roles","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Roles","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Concept 1","name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"manual","type":"markdown_file","scope":"concept","description":"External markdown file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"photo","type":"image","scope":"concept","description":"Image attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"demo_video","type":"video","scope":"concept","description":"Downloaded video asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"voice_note","type":"audio","scope":"concept","description":"Downloaded and transcribed audio asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"sibling","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"Reference to an element of Concept 2.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"status","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"Lifecycle status of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 2","name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 2","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 2","name":"owner","type":"reference","target_concepts":["Concept 1"],"scope":"concept","description":"Reference back to an element of Concept 1.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 2","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"summary","type":"string","scope":"concept","description":"One-line summary of the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"photo","type":"image","scope":"concept","description":"Image attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"string_field","type":"string","scope":"concept","description":"A string field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"number_field","type":"number","scope":"concept","description":"A number field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"boolean_field","type":"boolean","scope":"concept","description":"A boolean field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"select_field","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"A select field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"reference_field","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"A reference field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"image_field","type":"image","scope":"concept","description":"An image field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"file_field","type":"file","scope":"concept","description":"A file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"video_field","type":"video","scope":"concept","description":"A video field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"audio_field","type":"audio","scope":"concept","description":"An audio field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"url_field","type":"url","scope":"concept","description":"A URL field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"markdown_inline_field","type":"markdown_inline","scope":"concept","description":"A markdown_inline field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"markdown_file_field","type":"markdown_file","scope":"concept","description":"A markdown_file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"knowledge_field","type":"knowledge","target_blueprint":"TestLab","scope":"concept","description":"A knowledge field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"address_field","type":"address","scope":"concept","description":"An address field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"citation_field","type":"citation","scope":"concept","description":"A citation field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Shelf","name":"summary","type":"string","scope":"concept","description":"One-line summary of the shelf.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Shelf","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Book","name":"summary","type":"string","scope":"concept","description":"One-line summary of the book.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Book","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Chapter","name":"title","type":"string","scope":"concept","description":"Display title of the chapter.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Chapter","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Passage","name":"text","type":"markdown_inline","scope":"concept","description":"Body text of the passage.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Passage","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"markers":[],"matrices":[{"name":"work-roles matrix","source":"Work","target":"Roles","params":"","values":["Responsible","Accountable","Consulted","Informed"],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"work-tools matrix","source":"Work","target":"Tools","params":"","values":["Uses"],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"work-artifacts matrix","source":"Work","target":"Artifact","params":"","values":["Creates","Modifies","Validates","Reviews"],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Concept 1-Concept 2 Matrix","source":"Concept 1","target":"Concept 2","params":"","values":["relevant","archived"],"widgetType":"set","description":"Scores how relevant each Concept 1 element is to each Concept 2 element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"procedures":[{"id":"usage","name":"Getting started","path":"procedures/usage_procedures_NN.md","def":{"scope":"bluepriNNt:procedures","doc":"procedures/usage_procedures_NN.md","slots":[]},"status":"selected","slots":[]},{"id":"usage","name":"Getting started","path":"procedures/usage_procedures_NN.md","def":{"scope":"bluepriNNt:procedures","doc":"procedures/usage_procedures_NN.md","slots":[]},"status":"shadowed","shadowed_by":"procedures_V_0-6-1","slots":[]}]}
 </script>
     <script type="application/x-nn-deflate-base64" id="nn-model">
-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
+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
 </script>
     <script type="application/json" id="nn-procedure-core"></script>
     <script type="application/json" id="nn-drafts">
@@ -16489,6 +16520,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-edit-multiselect{display:flex;flex-direction:column;gap:6px}',
     '.nn-edit-modal-actions,.nn-export-actions{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--nn-border);background:var(--nn-surface-2);border-radius:0 0 var(--nn-radius-lg) var(--nn-radius-lg)}',
     '.nn-edit-btn,.nn-export-btn{padding:7px 16px;border-radius:var(--nn-radius-sm);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;cursor:pointer}',
+    '.nn-edit-btn:disabled,.nn-export-btn:disabled{opacity:.55;cursor:not-allowed}',
     '.nn-edit-btn-save,.nn-export-primary{background:var(--nn-accent);color:var(--nn-bg);border:1px solid var(--nn-accent)}',
     '.nn-edit-btn-cancel,.nn-export-secondary{background:var(--nn-surface);color:var(--nn-text);border:1px solid var(--nn-border)}',
     '.nn-modal-tabs{display:flex;border-bottom:1px solid var(--nn-border);background:var(--nn-surface-2);padding:0 12px;gap:4px}',
@@ -16759,20 +16791,27 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-preview .nn-card{border:none;box-shadow:none;margin:0}',
     '.nn-mini-info{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;background:transparent;color:var(--nn-muted);cursor:pointer;border-radius:50%}',
     '.nn-mini-info:hover,.nn-mini-info[aria-expanded=true]{color:var(--nn-text);background:var(--nn-surface-2)}',
-    '.nn-navbar-actions-group{display:inline-flex;align-items:center;gap:.5rem}',
+    '.nn-navbar-actions-group{position:relative;display:inline-flex;align-items:center;gap:.5rem}',
     '.nn-navbar-actions-inner{display:inline-flex;align-items:center;gap:.5rem}',
     '.nn-navbar-action-btn{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);font-weight:600;padding:5px 12px;border-radius:var(--nn-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s ease,border-color .15s ease;line-height:1.2}',
     '.nn-navbar-action-btn:hover{background:var(--nn-surface-2);border-color:var(--nn-focus)}',
     '.nn-navbar-action-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
+    '.nn-navbar-action-btn:disabled{opacity:.55;cursor:not-allowed}',
+    '.nn-navbar-action-btn:disabled:hover{background:var(--nn-surface);border-color:var(--nn-border)}',
     '.nn-navbar-action-btn .nn-btn-icon{display:inline-flex;align-items:center;color:var(--nn-muted)}',
     '.nn-navbar-action-btn:hover .nn-btn-icon{color:var(--nn-text)}',
     '.nn-navbar-action-btn .nn-badge-count{margin-left:4px;font-size:var(--nn-text-micro,12px);background:var(--nn-accent);color:var(--nn-bg);padding:1px 6px;border-radius:999px;font-weight:700}',
-    // Narrow width: the two header actions collapse behind one menu trigger.
-    '.nn-navbar-actions-toggle{display:none}',
-    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;min-width:12rem;padding:4px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
+    '.nn-btn-caret{font-size:var(--nn-text-micro,12px);line-height:1;margin-left:2px;opacity:.85}',
+    // One control: the action button IS the menu trigger, so no second button sits
+    // beside it. The menu is wide enough for each item's icon, label and explanation.
+    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:2px;min-width:22rem;max-width:min(26rem,calc(100vw - 2rem));padding:6px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
     '.nn-navbar-actions-menu[data-open=true]{display:flex}',
-    '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%}',
-    '@media (max-width:720px){.nn-navbar-actions-inner{display:none}.nn-navbar-actions-toggle{display:inline-flex}.nn-navbar-actions-group{position:relative}}',
+    '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%;text-align:left}',
+    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px}',
+    '.nn-actions-menu-head{display:flex;align-items:center;gap:8px}',
+    '.nn-actions-menu-item .nn-btn-icon{color:var(--nn-muted)}',
+    '.nn-actions-menu-label{font-weight:700}',
+    '.nn-actions-menu-help{font-size:var(--nn-text-micro,12px);font-weight:400;color:var(--nn-muted);line-height:1.35;white-space:normal;padding-left:22px}',
     // ChipEditor: a generic multi-value (select/chips) field for views.
     '.nn-chip-editor{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-height:2rem}',
     '.nn-chip{display:inline-flex;align-items:center;gap:.3rem;padding:2px 4px 2px 8px;border:1px solid var(--nn-border);border-radius:999px;background:var(--nn-surface-2);font-size:var(--nn-text-micro,12px);line-height:1.4}',
@@ -16983,6 +17022,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       ' fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
     review:
       ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path>',
+    // The hand-back menu's own icons, so a shell without nnIcons still renders them.
+    upload:
+      ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line>',
+    sparkles:
+      ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path>',
     'cite-agent':
       ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><line x1="12" y1="7" x2="12" y2="9"></line><line x1="8" y1="14" x2="8" y2="15"></line><line x1="16" y1="14" x2="16" y2="15"></line>',
     'cite-human':
@@ -17209,13 +17253,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     discard: 'Discard',
     revert: 'Revert',
     goToElement: 'Go to element',
-    unsentHelp: 'Only in your browser. Export it and give it to the agent.',
+    unsentHelp: 'Only in your browser. Send it and give the file to the agent.',
     appliedHelp: 'Recorded in the domain.',
     toastTitle: 'Change recorded',
     toastBody:
-      'It lives only in this console until you export it and give it to the agent to apply.',
+      'It lives only in this console until you send it and give the file to the agent to apply.',
     exportFlow:
-      'Export the file and give it to the agent. The agent applies what it can and reports every skipped change and its reason. To retry, export a new file with only the skipped changes.',
+      'Send the file and give it to the agent. The agent applies what it can and reports every skipped change and its reason. To retry, send a new file with only the skipped changes.',
     agentPromptSkipped:
       'Apply the attached changeset and report every change you skipped and the reason it was skipped.',
     banner:
@@ -20541,15 +20585,34 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return toast
   }
 
-  // TopBarActions: Global navbar actions for in-place self-saving (Quine pattern)
-  // and agent hand-off clipboard action (Copy Prompt for AI Agent).
+  // TopBarActions: ONE control. It always opens a menu, and the menu holds every way to
+  // hand work back, each with its icon and a line saying what it produces:
+  //
+  //   1. Send          — writes the one console file `import_console` reads (model
+  //                      changes and run requests together).
+  //   2. Copy prompt   — fallback for an environment where the file cannot be attached.
+  //   3. Review        — the read-only list of what will be sent, with per-item discard.
+  //
+  // The button itself carries the state signal and nothing else: its label is the
+  // pending summary ("Send 2 changes + 1 action", "Nothing to send") and the console
+  // marks it red while anything is unsent. Hovering reveals nothing; the menu is the
+  // only detail surface.
+  //
+  // data: { sendLabel, draftsCount, menuItems: [{ key, label, help, disabled, icon }] }
+  // opts: { doc, onSelect(key) }
   function TopBarActions(data, opts) {
     opts = opts || {}
     var doc = resolveDoc(opts)
     if (!doc) throw new TypeError('nnUI.TopBarActions: doc is required')
-    var onSave = opts.onSave
-    var onCopyPrompt = opts.onCopyPrompt
-    var draftsCount = (data && data.draftsCount) || 0
+    var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null
+    var d = data || {}
+    var draftsCount = typeof d.draftsCount === 'number' ? d.draftsCount : 0
+    var sendLabel =
+      d.sendLabel ||
+      (draftsCount
+        ? 'Send ' + draftsCount + (draftsCount === 1 ? ' change' : ' changes')
+        : 'Nothing to send')
+    var menuItems = Array.isArray(d.menuItems) ? d.menuItems : []
 
     var htmlTag =
       (typeof html !== 'undefined' && html) ||
@@ -20560,13 +20623,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       (typeof window !== 'undefined' && window.render) ||
       (typeof globalThis !== 'undefined' && globalThis.render)
 
-    var saveSvg =
-      (typeof icon === 'function' ? icon('download', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>'
-
-    var promptSvg =
-      (typeof icon === 'function' ? icon('sparkles', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>'
+    var sendSvg =
+      (typeof icon === 'function' ? icon('upload', 14) : '') ||
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>'
 
     if (htmlTag && renderFn) {
       var container = doc.createElement('div')
@@ -20577,36 +20636,21 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         <div class="nn-navbar-actions-inner">
           <button
             type="button"
-            class="nn-navbar-action-btn nn-btn-save"
-            data-nn="save-snapshot"
-            data-has-drafts=${draftsCount > 0 ? 'true' : 'false'}
-            title="Save self-contained snapshot directly to file (Quine Pattern)"
-            onClick=${function (e) {
-              if (e && e.preventDefault) e.preventDefault()
-              if (typeof onSave === 'function') onSave()
-            }}
+            class="nn-navbar-action-btn nn-btn-send"
+            data-nn="export-menu"
+            data-pending=${String(draftsCount)}
+            aria-haspopup="menu"
+            aria-expanded="false"
+            title="Everything you can hand back, in one place"
           >
-            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: saveSvg }}></span>
-            <span>Save Snapshot</span>
-            ${draftsCount > 0 ? htmlTag`<span class="nn-badge-count">${draftsCount}</span>` : ''}
-          </button>
-          <button
-            type="button"
-            class="nn-navbar-action-btn nn-btn-copy-prompt"
-            data-nn="copy-agent-prompt"
-            title="Copy the agent prompt: instructions plus the embedded changeset document"
-            onClick=${function (e) {
-              if (e && e.preventDefault) e.preventDefault()
-              if (typeof onCopyPrompt === 'function') onCopyPrompt()
-            }}
-          >
-            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: promptSvg }}></span>
-            <span>Copy AI Prompt</span>
+            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: sendSvg }}></span>
+            <span data-nn="send-label">${sendLabel}</span>
+            <span class="nn-btn-caret" aria-hidden="true">\u25be</span>
           </button>
         </div>
       `
       renderFn(vnode, container)
-      appendCollapsedActions(doc, container, draftsCount, saveSvg, promptSvg, onSave, onCopyPrompt)
+      appendActionsMenu(doc, container, menuItems, onSelect)
       return container
     }
 
@@ -20615,103 +20659,112 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var inline = makeEl(doc, 'div', 'nn-navbar-actions-inner')
     wrap.appendChild(inline)
 
-    var btnSave = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-save')
-    btnSave.setAttribute('type', 'button')
-    btnSave.setAttribute('data-nn', 'save-snapshot')
-    btnSave.setAttribute('data-has-drafts', draftsCount > 0 ? 'true' : 'false')
-    btnSave.setAttribute('title', 'Save self-contained snapshot directly to file (Quine Pattern)')
-    btnSave.innerHTML = '<span class="nn-btn-icon">' + saveSvg + '</span><span>Save Snapshot</span>'
-    if (draftsCount > 0) {
-      var badge = makeEl(doc, 'span', 'nn-badge-count', String(draftsCount))
-      btnSave.appendChild(badge)
-    }
-    btnSave.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      if (typeof onSave === 'function') onSave()
-    })
-    inline.appendChild(btnSave)
+    var trigger = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-send')
+    trigger.setAttribute('type', 'button')
+    trigger.setAttribute('data-nn', 'export-menu')
+    trigger.setAttribute('data-pending', String(draftsCount))
+    trigger.setAttribute('aria-haspopup', 'menu')
+    trigger.setAttribute('aria-expanded', 'false')
+    trigger.setAttribute('title', 'Everything you can hand back, in one place')
+    trigger.innerHTML = '<span class="nn-btn-icon">' + sendSvg + '</span>'
+    var sendLabelEl = makeEl(doc, 'span', null, sendLabel)
+    sendLabelEl.setAttribute('data-nn', 'send-label')
+    trigger.appendChild(sendLabelEl)
+    var caret = makeEl(doc, 'span', 'nn-btn-caret', '\u25be')
+    caret.setAttribute('aria-hidden', 'true')
+    trigger.appendChild(caret)
+    inline.appendChild(trigger)
 
-    var btnCopy = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-copy-prompt')
-    btnCopy.setAttribute('type', 'button')
-    btnCopy.setAttribute('data-nn', 'copy-agent-prompt')
-    btnCopy.setAttribute(
-      'title',
-      'Copy the agent prompt: instructions plus the embedded changeset document',
-    )
-    btnCopy.innerHTML =
-      '<span class="nn-btn-icon">' + promptSvg + '</span><span>Copy AI Prompt</span>'
-    btnCopy.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      if (typeof onCopyPrompt === 'function') onCopyPrompt()
-    })
-    inline.appendChild(btnCopy)
-
-    appendCollapsedActions(doc, wrap, draftsCount, saveSvg, promptSvg, onSave, onCopyPrompt)
+    appendActionsMenu(doc, wrap, menuItems, onSelect)
     return wrap
   }
 
   /**
-   * The narrow-width half of TopBarActions: one trigger plus a menu holding the
-   * same actions. The CSS hides `.nn-navbar-actions-inner` below 720px and shows
-   * the trigger, so the header never wraps or clips the two labels.
+   * The one control's menu. Every way to hand work back lives here, in order — Send,
+   * Copy prompt (the fallback) and Review (the read-only list) — and each item carries
+   * the line that says what it produces, so the choice never depends on knowing an
+   * internal artifact name.
+   *
+   * The trigger opens and closes it; Escape and a click outside close it too. The button
+   * carries the state signal and nothing else appears on hover: the menu is the detail.
    */
-  function appendCollapsedActions(
-    doc,
-    group,
-    draftsCount,
-    saveSvg,
-    promptSvg,
-    onSave,
-    onCopyPrompt,
-  ) {
-    var moreSvg =
-      (typeof icon === 'function' ? icon('more-horizontal', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>'
-
-    var toggle = makeEl(doc, 'button', 'nn-navbar-action-btn nn-navbar-actions-toggle')
-    toggle.setAttribute('type', 'button')
-    toggle.setAttribute('data-nn', 'navbar-actions-toggle')
-    toggle.setAttribute('aria-haspopup', 'menu')
-    toggle.setAttribute('aria-expanded', 'false')
-    toggle.innerHTML =
-      '<span class="nn-btn-icon">' +
-      moreSvg +
-      '</span><span>Actions</span>' +
-      (draftsCount > 0 ? '<span class="nn-badge-count">' + draftsCount + '</span>' : '')
-
+  function appendActionsMenu(doc, group, menuItems, onSelect) {
+    var trigger = group.querySelector('[data-nn="export-menu"]')
     var menu = makeEl(doc, 'div', 'nn-navbar-actions-menu')
     menu.setAttribute('role', 'menu')
     menu.setAttribute('data-nn', 'navbar-actions-menu')
     menu.setAttribute('data-open', 'false')
 
-    function menuItem(key, label, svg, handler) {
-      var item = makeEl(doc, 'button', 'nn-navbar-action-btn')
-      item.setAttribute('type', 'button')
-      item.setAttribute('role', 'menuitem')
-      item.setAttribute('data-nn-menu', key)
-      item.innerHTML = '<span class="nn-btn-icon">' + svg + '</span><span>' + label + '</span>'
-      item.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        menu.setAttribute('data-open', 'false')
-        toggle.setAttribute('aria-expanded', 'false')
-        if (typeof handler === 'function') handler()
-      })
-      return item
+    function setOpen(open) {
+      menu.setAttribute('data-open', open ? 'true' : 'false')
+      if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false')
     }
 
-    menu.appendChild(menuItem('save-snapshot', 'Save Snapshot', saveSvg, onSave))
-    menu.appendChild(menuItem('copy-agent-prompt', 'Copy AI Prompt', promptSvg, onCopyPrompt))
-
-    toggle.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      var open = toggle.getAttribute('aria-expanded') === 'true'
-      toggle.setAttribute('aria-expanded', open ? 'false' : 'true')
-      menu.setAttribute('data-open', open ? 'false' : 'true')
+    menuItems.forEach(function (entry) {
+      var item = makeEl(doc, 'button', 'nn-navbar-action-btn nn-actions-menu-item')
+      item.setAttribute('type', 'button')
+      item.setAttribute('role', 'menuitem')
+      item.setAttribute('data-nn-menu', entry.key)
+      if (entry.disabled) item.disabled = true
+      var head = makeEl(doc, 'span', 'nn-actions-menu-head')
+      var glyph = makeEl(doc, 'span', 'nn-btn-icon')
+      glyph.setAttribute('data-nn-menu-icon', '')
+      glyph.setAttribute('aria-hidden', 'true')
+      if (entry.icon) glyph.innerHTML = entry.icon
+      head.appendChild(glyph)
+      var label = makeEl(doc, 'span', 'nn-actions-menu-label', entry.label)
+      label.setAttribute('data-nn-menu-label', '')
+      head.appendChild(label)
+      item.appendChild(head)
+      if (entry.help) {
+        var help = makeEl(doc, 'span', 'nn-actions-menu-help', entry.help)
+        help.setAttribute('data-nn-menu-help', '')
+        item.appendChild(help)
+      }
+      item.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        setOpen(false)
+        if (typeof onSelect === 'function') onSelect(entry.key)
+      })
+      menu.appendChild(item)
     })
 
-    group.appendChild(toggle)
     group.appendChild(menu)
+
+    if (trigger) {
+      trigger.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        e.stopPropagation()
+        setOpen(menu.getAttribute('data-open') !== 'true')
+      })
+      trigger.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Escape') setOpen(false)
+      })
+    }
+
+    // One outside-click listener per document, replaced on every mount: the actions
+    // group is re-mounted on each draft change, so a listener per mount would pile up.
+    if (typeof WeakMap === 'function') {
+      var previous = actionsDismissOff.get(doc)
+      if (previous) previous()
+      var off = function (event) {
+        if (
+          event &&
+          event.target &&
+          typeof group.contains === 'function' &&
+          group.contains(event.target)
+        )
+          return
+        setOpen(false)
+      }
+      doc.addEventListener('click', off)
+      actionsDismissOff.set(doc, function () {
+        doc.removeEventListener('click', off)
+      })
+    }
   }
+
+  var actionsDismissOff = typeof WeakMap === 'function' ? new WeakMap() : null
 
   /**
    * ChipEditor: a generic multi-value field (a `select` declared `multiple`, or
@@ -23484,9 +23537,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       b.setAttribute('aria-label', 'New element')
       b.setAttribute('type', 'button')
       b.addEventListener('click', openNew)
-      var exportBtn = host.querySelector('#nn-feedback-open')
-      if (exportBtn && exportBtn.parentNode) exportBtn.parentNode.insertBefore(b, exportBtn)
-      else host.appendChild(b)
+      host.appendChild(b)
       return b
     }
 
@@ -27851,29 +27902,32 @@ if (typeof window !== 'undefined') {
     return chip
   }
 
-  // A draft lives only in this console until it is exported: the count in the button
-  // label was a quiet number, and the toast is transient by design. While the store
-  // is non-empty the Changes button is the durable signal (red + pulse, the pulse is
+  // A draft lives only in this console until it is sent: the count in the button label
+  // was a quiet number, and the toast is transient by design. While the store is
+  // non-empty the Send button is the durable signal (red + pulse, the pulse is
   // decoration) and `beforeunload` asks before the tab takes those drafts with it.
   // Both read the store count, never a per-model flag, so every view that proposes
   // through `ctx.store` gets the same treatment.
   var UNSENT_GUARD_KEY = '__nnUnsentUnloadGuard'
 
   function applyUnsentSignal(doc, count) {
-    var btn = doc && doc.getElementById ? doc.getElementById('nn-feedback-open') : null
+    var btn =
+      doc && doc.querySelector
+        ? doc.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
+        : null
     if (!btn) return
     if (count > 0) {
       btn.setAttribute('data-nn-unsent', 'true')
       btn.setAttribute(
         'title',
         count === 1
-          ? '1 unsent change lives only in this console until you export it. Changes · opens the export.'
+          ? '1 change or action lives only in this console until you send it. Open to send, copy or review it.'
           : count +
-              ' unsent changes live only in this console until you export them. Changes · opens the export.',
+              ' changes and actions live only in this console until you send them. Open to send, copy or review them.',
       )
     } else {
       btn.removeAttribute('data-nn-unsent')
-      btn.removeAttribute('title')
+      btn.setAttribute('title', 'Everything you can hand back, in one place')
     }
   }
 
@@ -27903,8 +27957,6 @@ if (typeof window !== 'undefined') {
   function renderBanner(doc, meta, needs, draftCount, onReviewerChange, state) {
     var banner = doc.getElementById('nn-feedback-banner') || doc.getElementById('nn-banner')
     if (!banner) return
-    var existingOpen =
-      doc.getElementById('nn-feedback-open') || doc.getElementById('nn-export-open')
     banner.innerHTML = ''
     var title = el('span', 'nn-banner-title', null)
     if (title) {
@@ -27934,28 +27986,8 @@ if (typeof window !== 'undefined') {
     // separate modal — the input itself signals editability).
     banner.appendChild(buildReviewerChip(doc))
 
-    if (existingOpen) {
-      existingOpen.textContent = 'Changes · ' + (draftCount || 0)
-      if (!existingOpen.parentNode || existingOpen.parentNode === banner)
-        banner.appendChild(existingOpen)
-    } else if (banner.id === 'nn-feedback-banner') {
-      var openBtn = el(
-        'button',
-        'nn-feedback-open nn-navbar-action-btn',
-        'Changes · ' + (draftCount || 0),
-      )
-      if (openBtn) {
-        openBtn.id = 'nn-feedback-open'
-        openBtn.setAttribute('type', 'button')
-        if (state) {
-          openBtn.setAttribute('data-nn-bound', '1')
-          openBtn.addEventListener('click', function () {
-            openExportModal(doc, state)
-          })
-        }
-        banner.appendChild(openBtn)
-      }
-    }
+    // No export control of its own: `Send` in the navbar actions is the one action, and
+    // the pending list behind it is the review dialog's read-only list.
     applyUnsentSignal(doc, draftCount)
   }
 
@@ -35358,7 +35390,7 @@ if (typeof window !== 'undefined') {
     modal.setAttribute('aria-label', 'Changes')
     modal.innerHTML =
       '<header class="nn-export-head">' +
-      '<h2>Changes</h2>' +
+      '<h2>Review what you send</h2>' +
       '<span class="nn-export-count" data-nn="draft-badge"></span>' +
       '<button class="nn-export-close" data-nn="close" type="button" aria-label="Close">\u00d7</button>' +
       '</header>' +
@@ -35370,7 +35402,7 @@ if (typeof window !== 'undefined') {
       '<label class="nn-edit-field-label" for="nn-export-identifier">Author / Reviewer identifier</label>' +
       '<input id="nn-export-identifier" class="nn-edit-input" data-nn="identifier" type="text" placeholder="e.g. round-2" />' +
       '</div>' +
-      '<p>Copying or downloading keeps your pending changes here until they are applied or discarded.</p>' +
+      '<p>Everything listed here leaves in ONE file: this console, with your pending changes and run requests inside it. Send writes that file; attach it to your reply. Nothing is applied until the agent imports it.</p>' +
       '<div class="nn-change-sheets" data-nn="preview"></div>' +
       '<div data-nn="errors" style="display: none;"></div>' +
       '<details class="nn-modal-details">' +
@@ -35387,11 +35419,8 @@ if (typeof window !== 'undefined') {
       '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard all</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
-      '<button class="nn-export-btn nn-export-secondary" data-nn="copy-changeset-prompt" type="button" title="Copy the changeset document only: the same bytes Download changes writes, with no wrapper instructions">Copy changeset doc</button>' +
-      '<button class="nn-export-btn nn-export-primary" data-nn="download-changeset" type="button">Download changes</button>' +
-      '<button class="nn-navbar-action-btn nn-btn-save" data-nn="save-snapshot" type="button" title="Save a self-contained snapshot of this console">' +
-      '<span class="nn-btn-icon" data-nn="save-snapshot-icon"></span><span>Save Snapshot</span>' +
-      '<span class="nn-badge-count" data-nn="save-snapshot-count"></span>' +
+      '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Write this console, with everything pending, as the one file the agent imports">' +
+      '<span data-nn="send-label">Nothing to send</span>' +
       '</button>' +
       '</footer>'
 
@@ -35562,6 +35591,92 @@ if (typeof window !== 'undefined') {
     return models.map(function (m) {
       return String((m && m.id) || '')
     })
+  }
+
+  // ---- What is pending, and what one Send carries ----
+  //
+  // A `run_start` / `run_handoff` is an ACTION (the agent must start or answer a run);
+  // everything else is a CHANGE to the model. That split exists only to label the one
+  // button — it is never a decision the person has to make, because the file carries both.
+
+  function isPendingAction(draft) {
+    return Boolean(draft && (draft.kind === 'run_start' || draft.kind === 'run_handoff'))
+  }
+
+  /** One line per pending item: the preview of what Send will carry. */
+  function pendingItemLabel(draft, elements, fallbackModel) {
+    var d = isObject(draft) ? draft : {}
+    if (d.kind === 'run_start') return 'start run ' + oneLine(d.procedure || 'a procedure')
+    if (d.kind === 'run_handoff') return 'answer run ' + oneLine(d.run || 'a run')
+    var identity = draftIdentity(d, fallbackModel, elements)
+    var address = identity.model + (identity.element ? '@' + identity.element : '')
+    if (d.kind === 'new') {
+      return 'add ' + oneLine(d.concept || 'element') + ' ' + oneLine(d.element || '')
+    }
+    if (d.kind === 'delete') return 'delete ' + address
+    if (d.kind === 'verdict') return 'record a verdict on ' + address
+    if (d.matrix) return 'change a matrix cell in ' + oneLine(d.matrix)
+    var field = identity.field && identity.field !== '__name' ? identity.field : ''
+    return 'change ' + address + (field ? '&' + field : '')
+  }
+
+  /** "Send 2 changes + 1 action" — the label of the one export action. */
+  function pendingSendLabel(changes, actions) {
+    if (!changes && !actions) return 'Nothing to send'
+    var parts = []
+    if (changes) parts.push(changes + (changes === 1 ? ' change' : ' changes'))
+    if (actions) parts.push(actions + (actions === 1 ? ' action' : ' actions'))
+    return 'Send ' + parts.join(' + ')
+  }
+
+  /**
+   * The whole pending set, summarised once: the counts, the label of the Send button, and
+   * one line per item for the preview. Every surface (header, review dialog, run banner)
+   * reads this, so the label and the file can never disagree about what is being sent.
+   */
+  function pendingSummaryOf(state) {
+    var drafts =
+      state && state.store && typeof state.store.drafts === 'function' ? state.store.drafts() : []
+    var elements = state && Array.isArray(state.elements) ? state.elements : []
+    var fallbackModel =
+      (state && (state.modelId || (state.meta && (state.meta.modelId || state.meta.model)))) || ''
+    var items = drafts.map(function (draft) {
+      return {
+        kind: isPendingAction(draft) ? 'action' : 'change',
+        label: pendingItemLabel(draft, elements, fallbackModel),
+      }
+    })
+    var actions = items.filter(function (item) {
+      return item.kind === 'action'
+    }).length
+    var changes = items.length - actions
+    return {
+      changes: changes,
+      actions: actions,
+      total: items.length,
+      items: items,
+      label: pendingSendLabel(changes, actions),
+    }
+  }
+
+  /**
+   * Why this pending set cannot be sent as-is, or '' when it can. Sending a file the agent
+   * would reject is the failure this guards: the reason is shown instead of the file.
+   */
+  function pendingBlockingProblem(state) {
+    var drafts =
+      state && state.store && typeof state.store.drafts === 'function' ? state.store.drafts() : []
+    if (!drafts.length) return ''
+    return (
+      verdictDraftProblem(drafts) ||
+      absentElementProblem(
+        drafts,
+        state && state.modelId,
+        state && state.elements,
+        coveredModelIdsOf(state && state.meta),
+      ) ||
+      ''
+    )
   }
 
   // The one plan a draft becomes: its blocks, the canonical target they share, and the
@@ -35924,10 +36039,11 @@ if (typeof window !== 'undefined') {
   }
 
   /**
-   * The "Download changes" export of a SAVED console, computed from its slots without a page:
+   * The change document of a SAVED console, computed from its slots without a page:
    * `input.meta` is the decoded nn-model payload meta, `input.drafts` the nn-drafts list,
    * `input.reviewer` who signs it and `input.exportedAt` the save time (a stable filename).
-   * It is composeExport over the state boot would have built, so the bytes match a download.
+   * It is composeExport over the state boot would have built, so the bytes match the one
+   * the review dialog shows.
    */
   function composeSavedExport(input) {
     var i = isObject(input) ? input : {}
@@ -36052,6 +36168,7 @@ if (typeof window !== 'undefined') {
 
   function copyChangesetPrompt(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal')
+    state = state || (doc && doc.__nnConsoleState) || activeState || {}
     var status = modal && modal.querySelector('[data-nn="copy-status"]')
     var textarea = modal && modal.querySelector('[data-nn="changeset-preview"]')
     function announce(msg) {
@@ -36363,7 +36480,7 @@ if (typeof window !== 'undefined') {
         }, 1000)
       }
     }
-    showToast(doc, 'Snapshot downloaded: ' + filename, 'success')
+    showToast(doc, 'Sent: ' + filename + ' — attach it to your reply', 'success')
     return {
       ok: true,
       method: 'download',
@@ -36449,6 +36566,34 @@ if (typeof window !== 'undefined') {
         return { ok: false, error: (err && err.message) || String(err) }
       },
     )
+  }
+
+  /**
+   * The ONE export action: everything pending leaves in a single file — the console
+   * itself, with its pending model changes AND run requests inside it. `import_console`
+   * already reads that one file for both, so no pending work ever needs a second path.
+   * A pending set the agent would reject is never written: the review dialog opens with
+   * the reason instead.
+   */
+  function sendPending(doc, state) {
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var current = state || (active && active.__nnConsoleState) || activeState || {}
+    // Nothing pending is nothing to send: the button is disabled, and the API refuses
+    // the same call so a programmatic click can never write an empty-console file.
+    if (pendingSummaryOf(current).total === 0) return { ok: false, reason: 'nothing-to-send' }
+    var problem = pendingBlockingProblem(current)
+    if (problem) {
+      var modal =
+        active && active.getElementById ? active.getElementById('nn-feedback-modal') : null
+      if (modal) {
+        openExportModal(active, current)
+        renderErrors(active, [problem])
+      } else if (active) {
+        showToast(active, problem, 'error')
+      }
+      return { ok: false, errors: [problem] }
+    }
+    return saveSnapshot(active, current)
   }
 
   // The `_concept*` decoration boot puts on each element (rail colour and slot) is
@@ -36559,7 +36704,11 @@ if (typeof window !== 'undefined') {
             return writable.write(htmlContent).then(function () {
               return writable.close().then(function () {
                 return rememberHandle(store, key, handle).then(function () {
-                  showToast(active, 'Saved in place: ' + (handle.name || suggestedName), 'success')
+                  showToast(
+                    active,
+                    'Sent: ' + (handle.name || suggestedName) + ' — attach it to your reply',
+                    'success',
+                  )
                   return {
                     ok: true,
                     method: 'file-system-access',
@@ -36660,44 +36809,113 @@ if (typeof window !== 'undefined') {
     return writeThroughPicker(active, drafts, htmlContent, suggestedName, win, store, key)
   }
 
+  /**
+   * The one header control's menu, in the order a person needs it: send the file, copy
+   * the prompt when a file cannot be attached, then read what will be sent. Each entry
+   * carries its icon and the line that says what it produces, so the choice never rests
+   * on an internal artifact name.
+   */
+  function menuIconSvg(name) {
+    var svg = UI && typeof UI.icon === 'function' ? UI.icon(name, 14) : ''
+    if (svg) return svg
+    var icons =
+      typeof nnIcons !== 'undefined' && nnIcons && typeof nnIcons.getSvg === 'function'
+        ? nnIcons
+        : null
+    if (icons) return icons.getSvg(name, { size: 14 }) || ''
+    return ''
+  }
+
+  function exportMenuItemsOf(summary, hasBlockingProblem) {
+    var pending = summary.total > 0
+    var items = [
+      {
+        key: 'send',
+        label: 'Send',
+        icon: menuIconSvg('upload'),
+        help: !pending
+          ? 'Nothing is pending: add a change or request a run first.'
+          : hasBlockingProblem
+            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+            : 'Write this console, with ' +
+              pendingSendLabel(summary.changes, summary.actions).replace(/^Send /, '') +
+              ', as the one file the agent imports.',
+        disabled: !pending || Boolean(hasBlockingProblem),
+      },
+      {
+        key: 'copy-agent-prompt',
+        label: 'Copy prompt',
+        icon: menuIconSvg('sparkles'),
+        help: 'Fallback for when you cannot attach a file: instructions plus the change document, for your agent.',
+        disabled: false,
+      },
+      {
+        key: 'review',
+        label: 'Review what you send · ' + summary.total,
+        icon: menuIconSvg('review'),
+        help: 'Read-only list of what will be sent, with per-item discard and the generated change document.',
+        disabled: false,
+      },
+    ]
+    return items
+  }
+
   function mountNavbarActions(doc, state) {
     var active = doc || (typeof document !== 'undefined' ? document : null)
     if (!active) return null
+    // A console that does not declare the export need gets no export surface at all:
+    // the header action IS the export.
+    var config = parseConfig(slotText(active, 'nn-config'))
+    if (!hasNeed(config, 'feedback-export')) return null
     var target = active.getElementById('nn-navbar-actions')
     if (!target) {
-      var navbar = active.querySelector ? active.querySelector('.nn-navbar') : null
-      if (navbar) {
+      // The artifact shell always carries a navbar; a shell without one still gets the
+      // actions, in the banner the export surface already owns.
+      var host =
+        (active.querySelector && active.querySelector('.nn-navbar')) ||
+        active.getElementById('nn-feedback-banner') ||
+        active.body
+      if (host) {
         target = active.createElement('div')
         target.id = 'nn-navbar-actions'
         target.className = 'nn-navbar-actions'
-        navbar.appendChild(target)
+        host.appendChild(target)
       }
     }
     if (!target || !UI || typeof UI.TopBarActions !== 'function') return null
-    var changesButton = active.getElementById('nn-feedback-open')
-    if (changesButton && changesButton.parentNode === target) target.removeChild(changesButton)
     var newElementButton = active.querySelector('[data-nn="new-element"]')
     if (newElementButton && newElementButton.parentNode === target)
       target.removeChild(newElementButton)
     target.innerHTML = ''
-    var draftsCount = state && state.store ? state.store.drafts().length : 0
+    var summary = pendingSummaryOf(state)
+    var blocking = pendingBlockingProblem(state)
     var actionsEl = UI.TopBarActions(
-      { draftsCount: draftsCount },
+      {
+        draftsCount: summary.total,
+        sendLabel: summary.label,
+        menuItems: exportMenuItemsOf(summary, blocking),
+      },
       {
         doc: active,
-        onSave: function () {
-          saveSnapshot(active, state)
-        },
-        onCopyPrompt: function () {
-          copyAgentPrompt(active, state)
+        onSelect: function (key) {
+          if (key === 'send') sendPending(active, state)
+          else if (key === 'copy-agent-prompt') copyAgentPrompt(active, state)
+          else if (key === 'review') openExportModal(active, state)
         },
       },
     )
     if (actionsEl) {
       target.appendChild(actionsEl)
     }
+    // The one Changes entry keeps its id: it is the menu's read-only review link, not a
+    // second export control beside the action.
+    var reviewItem = target.querySelector('[data-nn-menu="review"]')
+    if (reviewItem) {
+      reviewItem.id = 'nn-feedback-open'
+      reviewItem.setAttribute('data-nn-bound', '1')
+    }
     if (newElementButton) target.appendChild(newElementButton)
-    if (changesButton) target.appendChild(changesButton)
+    applyUnsentSignal(active, summary.total)
     return target
   }
 
@@ -36741,12 +36959,9 @@ if (typeof window !== 'undefined') {
     var instructions = modal.querySelector('[data-nn="instructions"]')
     if (instructions) {
       instructions.textContent =
-        'Review ' + drafts.length + ' unsent change(s), then download or copy the change document.'
-    }
-    var saveCount = modal.querySelector('[data-nn="save-snapshot-count"]')
-    if (saveCount) {
-      saveCount.textContent = drafts.length ? String(drafts.length) : ''
-      saveCount.style.display = drafts.length ? '' : 'none'
+        'Review ' +
+        drafts.length +
+        ' pending item(s), then Send: the file carries them all and the agent imports it once.'
     }
 
     var preview = modal.querySelector('[data-nn="preview"]')
@@ -36762,21 +36977,26 @@ if (typeof window !== 'undefined') {
         preview,
       )
 
-    var composed = composeExport(state, identifier)
-    var downloadCsBtn = modal.querySelector('[data-nn="download-changeset"]')
-    var copyCsBtn = modal.querySelector('[data-nn="copy-changeset-prompt"]')
+    // The change document is composed for the read-only details and for the fallback
+    // copy; it requires an identifier, so a console without one simply shows no document
+    // instead of an error about the other action.
+    var hasIdentifier = Boolean(identifier) && identifier !== DEFAULT_REVIEWER_NAME
+    var composed = hasIdentifier ? composeExport(state, identifier) : { ok: false, errors: [] }
     var textarea = modal.querySelector('[data-nn="changeset-preview"]')
+    if (composed.ok && textarea) textarea.value = composed.changesetText
+    else if (textarea) textarea.value = ''
 
-    if (composed.ok) {
-      renderErrors(doc, [])
-      if (textarea) textarea.value = composed.changesetText
-      if (downloadCsBtn) downloadCsBtn.disabled = false
-      if (copyCsBtn) copyCsBtn.disabled = false
-    } else {
-      renderErrors(doc, composed.errors)
-      if (textarea) textarea.value = ''
-      if (downloadCsBtn) downloadCsBtn.disabled = true
-      if (copyCsBtn) copyCsBtn.disabled = true
+    // Send is gated on the pending set and on a problem the agent would reject — never on
+    // the identifier, which only the change document needs.
+    var blocking = pendingBlockingProblem(state)
+    renderErrors(doc, blocking ? [blocking] : [])
+    var summary = pendingSummaryOf(state)
+    var sendBtn = modal.querySelector('[data-nn="send"]')
+    if (sendBtn) {
+      var sendLabel = modal.querySelector('[data-nn="send-label"]')
+      if (sendLabel) sendLabel.textContent = summary.label
+      else sendBtn.textContent = summary.label
+      sendBtn.disabled = summary.total === 0 || Boolean(blocking)
     }
     return composed
   }
@@ -36803,7 +37023,7 @@ if (typeof window !== 'undefined') {
   function openExportModal(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal') || doc.getElementById('nn-export-modal')
     if (!modal) {
-      downloadChangesetExport(doc, state)
+      sendPending(doc, state)
       return
     }
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
@@ -36868,30 +37088,21 @@ if (typeof window !== 'undefined') {
       })
     }
 
-    var downloadCsBtn = modal.querySelector('[data-nn="download-changeset"]')
-    if (downloadCsBtn && !downloadCsBtn.getAttribute('data-nn-bound')) {
-      downloadCsBtn.setAttribute('data-nn-bound', '1')
-      downloadCsBtn.addEventListener('click', function () {
+    var sendBtn = modal.querySelector('[data-nn="send"]')
+    if (sendBtn && !sendBtn.getAttribute('data-nn-bound')) {
+      sendBtn.setAttribute('data-nn-bound', '1')
+      sendBtn.addEventListener('click', function () {
         var identifier =
           identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
-        if (!identifier || identifier === DEFAULT_REVIEWER_NAME) return
-        setReviewerName(identifier)
-        var res = downloadChangesetExport(doc, state)
-        if (res && res.ok) {
-          if (typeof modal.close === 'function') modal.close()
-          else modal.removeAttribute('open')
-        }
-      })
-    }
-
-    var copyCsBtn = modal.querySelector('[data-nn="copy-changeset-prompt"]')
-    if (copyCsBtn && !copyCsBtn.getAttribute('data-nn-bound')) {
-      copyCsBtn.setAttribute('data-nn-bound', '1')
-      copyCsBtn.addEventListener('click', function () {
-        var identifier =
-          identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
+        // The identifier is optional for the file itself; it only names the author of the
+        // change document, so a blank field never blocks the send.
         if (identifier && identifier !== DEFAULT_REVIEWER_NAME) setReviewerName(identifier)
-        copyChangesetPrompt(doc, state)
+        Promise.resolve(sendPending(doc, state)).then(function (res) {
+          if (res && res.ok) {
+            if (typeof modal.close === 'function') modal.close()
+            else modal.removeAttribute('open')
+          }
+        })
       })
     }
 
@@ -36923,26 +37134,8 @@ if (typeof window !== 'undefined') {
       })
     }
 
-    // Save Snapshot: the same self-contained snapshot the navbar button writes.
-    // Close first, so the saved document never bakes in the open dialog.
-    var saveSnapshotBtn = modal.querySelector('[data-nn="save-snapshot"]')
-    var saveIcon = modal.querySelector('[data-nn="save-snapshot-icon"]')
-    if (saveIcon && !saveIcon.firstChild) {
-      var iconMarkup =
-        UI && typeof UI.icon === 'function'
-          ? UI.icon('download', 14)
-          : typeof nnIcons !== 'undefined' && typeof nnIcons.getSvg === 'function'
-            ? nnIcons.getSvg('download', { size: 14 })
-            : ''
-      if (iconMarkup) saveIcon.innerHTML = iconMarkup
-    }
-    if (saveSnapshotBtn && !saveSnapshotBtn.getAttribute('data-nn-bound')) {
-      saveSnapshotBtn.setAttribute('data-nn-bound', '1')
-      saveSnapshotBtn.addEventListener('click', function () {
-        closeModal()
-        saveSnapshot(doc, state)
-      })
-    }
+    // The dialog's Send closes first, so the saved document never bakes in an open
+    // dialog; the header's Send writes without opening anything.
   }
 
   // Listeners a boot adds to the document/window, removed when the same
@@ -37359,8 +37552,6 @@ if (typeof window !== 'undefined') {
       if (bannerCount) bannerCount.textContent = ' unsent: ' + n
       var dockCount = active.querySelector('#nn-review-dock .nn-dock-drafts')
       if (dockCount) dockCount.textContent = 'Unsent: ' + n
-      var changesButton = active.getElementById('nn-feedback-open')
-      if (changesButton) changesButton.textContent = 'Changes · ' + n
       var dialog = active.getElementById('nn-feedback-modal')
       if (dialog && dialog.hasAttribute('open')) updateExportPreview(active, state)
       updateTabBadges(active, state)
@@ -38128,6 +38319,25 @@ if (typeof window !== 'undefined') {
     copyChangesetPrompt: copyChangesetPrompt,
     copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
+    sendPending: sendPending,
+    // What the one Send action would carry right now: counts, label, and one line per
+    // item. A host shell (and the run banner) reads it instead of re-deriving the split.
+    pendingSummary: function () {
+      var doc = typeof document !== 'undefined' ? document : null
+      return pendingSummaryOf((doc && doc.__nnConsoleState) || activeState || {})
+    },
+    // The same summary for a caller that already holds the drafts (a scoped view has no
+    // console state of its own): the label and the preview lines stay identical.
+    summarizePending: function (drafts) {
+      var list = Array.isArray(drafts) ? drafts : []
+      return pendingSummaryOf({
+        store: {
+          drafts: function () {
+            return list
+          },
+        },
+      })
+    },
     copyAgentPrompt: copyAgentPrompt,
     composeAgentPrompt: composeAgentPrompt,
     mountNavbarActions: mountNavbarActions,
@@ -38491,7 +38701,6 @@ if (typeof window !== 'undefined') {
     // console without it is read-only: the view renders, and offers no write.
     var store =
       viewCtx && viewCtx.store && typeof viewCtx.store.propose === 'function' ? viewCtx.store : null
-    var changeset = viewCtx && viewCtx.changeset ? viewCtx.changeset : null
 
     var runtime = host.nnConsole || GLOBAL.nnConsole
     if (!runtime) {
@@ -38833,17 +39042,34 @@ if (typeof window !== 'undefined') {
       hostEl.appendChild(markdown)
     }
 
-    // ---- "Save your response": the one way back (S1) ----
+    // ---- "Send": the one way back (S1) ----
     function reviewerName() {
       var name =
         runtime && typeof runtime.getReviewerName === 'function' ? runtime.getReviewerName() : ''
       return name && name !== 'reviewer' ? name : ''
     }
 
+    // The header's label and this bar's label are the same string, from the same
+    // summary: one pending set, one action, wherever it is pressed. A scoped view holds
+    // its drafts itself, so the summary is built from those, not from the console state.
+    function pendingSummary() {
+      var drafts = allDrafts()
+      if (runtime && typeof runtime.summarizePending === 'function')
+        return runtime.summarizePending(drafts)
+      return null
+    }
+
+    function sendLabelOf(summary, count) {
+      if (summary && summary.label) return summary.label
+      if (!count) return 'Nothing to send'
+      return 'Send ' + count + (count === 1 ? ' answer' : ' answers')
+    }
+
     function renderResponseBar() {
       responseHost.innerHTML = ''
       if (!store) return
-      var count = allDrafts().length
+      var summary = pendingSummary()
+      var count = summary ? summary.total : allDrafts().length
       if (!count && !savedNote) return
       var bar = make('section', 'proc-response')
       bar.setAttribute('data-proc-response', '')
@@ -38864,10 +39090,23 @@ if (typeof window !== 'undefined') {
         make(
           'span',
           'proc-response-hint',
-          'Save your response, then attach the saved file to your reply.',
+          'Send it: one file carries this answer and everything else pending. Attach that file to your reply.',
         ),
       )
       bar.appendChild(text)
+
+      // One line per pending item — including the model changes — so pressing Send
+      // never carries something the person has not seen.
+      if (summary && summary.items && summary.items.length) {
+        var list = make('ul', 'proc-response-list')
+        list.setAttribute('data-proc-pending-list', '')
+        summary.items.forEach(function (item) {
+          var li = make('li', null, item.label)
+          li.setAttribute('data-nn-pending-kind', item.kind)
+          list.appendChild(li)
+        })
+        bar.appendChild(list)
+      }
 
       var nameRow = make('div', 'proc-response-name')
       var current = reviewerName()
@@ -38887,9 +39126,9 @@ if (typeof window !== 'undefined') {
 
       var actions = make('div', 'proc-response-actions')
       var err = make('div', 'proc-response-error')
-      var save = button(
+      var send = button(
         'proc-response-save',
-        'Save your response',
+        sendLabelOf(summary, count),
         function () {
           var name = String(nameField.value || '').trim()
           if (!name) {
@@ -38903,41 +39142,29 @@ if (typeof window !== 'undefined') {
             err.textContent = 'This console cannot save itself in this browser.'
             return
           }
-          save.disabled = true
+          send.disabled = true
           Promise.resolve(runtime.saveSnapshot(document))
             .then(function (res) {
-              save.disabled = false
+              send.disabled = false
               if (res && res.ok) {
                 savedNote =
-                  'Saved' +
+                  'Sent' +
                   (res.filename ? ' as ' + res.filename : '') +
                   '. Attach this file to your reply.'
                 renderResponseBar()
               } else if (!(res && res.aborted)) {
                 err.textContent =
-                  'The response could not be saved' + (res && res.error ? ': ' + res.error : '.')
+                  'The file could not be written' + (res && res.error ? ': ' + res.error : '.')
               }
             })
             .catch(function (e) {
-              save.disabled = false
-              err.textContent = 'The response could not be saved: ' + String((e && e.message) || e)
+              send.disabled = false
+              err.textContent = 'The file could not be written: ' + String((e && e.message) || e)
             })
         },
-        { 'data-proc-save-response': '' },
+        { 'data-proc-send': '' },
       )
-      actions.appendChild(save)
-      if (changeset && typeof changeset.openExport === 'function') {
-        actions.appendChild(
-          button(
-            'proc-response-secondary',
-            'Download changes',
-            function () {
-              changeset.openExport()
-            },
-            { 'data-proc-download-changes': '' },
-          ),
-        )
-      }
+      actions.appendChild(send)
       bar.appendChild(actions)
       bar.appendChild(err)
       if (savedNote) {
@@ -40333,22 +40560,22 @@ if (typeof window !== 'undefined') {
     function renderPreviewHandoff(card) {
       var handoff = make('div', 'proc-actions proc-preview-handoff')
       handoff.setAttribute('data-proc-preview-handoff', '')
-      handoff.appendChild(make('strong', null, 'Next action: save your previous response'))
+      handoff.appendChild(make('strong', null, 'Next action: send your previous answer'))
       handoff.appendChild(
         make(
           'p',
           null,
-          'Preview only: the Runner has not confirmed the previous response. Save it and send the saved file to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
+          'Preview only: the Runner has not confirmed the previous answer. Send the console file and give it to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
         ),
       )
-      if (responseHost.querySelector('[data-proc-save-response]')) {
+      if (responseHost.querySelector('[data-proc-send]')) {
         handoff.appendChild(
           button(
             'proc-action',
-            'Save your response',
+            'Send',
             function () {
-              var save = responseHost.querySelector('[data-proc-save-response]')
-              if (save) save.click()
+              var send = responseHost.querySelector('[data-proc-send]')
+              if (send) send.click()
             },
             { 'data-proc-preview-save': '' },
           ),
@@ -40675,7 +40902,7 @@ if (typeof window !== 'undefined') {
           make(
             'li',
             null,
-            'Use "Save your response" at the top of this view to save your response and your choice in the console file.',
+            'Use "Send" at the top of this view to put your answer and your choice in the console file.',
           ),
         )
         steps.appendChild(
@@ -40715,7 +40942,7 @@ if (typeof window !== 'undefined') {
           make(
             'li',
             null,
-            'Use "Save your response" at the top of this view to save your response and your choice in the console file.',
+            'Use "Send" at the top of this view to put your answer and your choice in the console file.',
           ),
         )
         agentSteps.appendChild(
@@ -40864,15 +41091,13 @@ if (typeof window !== 'undefined') {
           ),
         )
         box.appendChild(chosen)
-        box.appendChild(
-          make('div', 'proc-hint', 'Save your response to send your choice with the rest of it.'),
-        )
+        box.appendChild(make('div', 'proc-hint', 'Send to carry your choice with the rest of it.'))
       } else {
         box.appendChild(
           make(
             'div',
             'proc-hint',
-            'This run is complete. Choose what happens with its result. Nothing is added to the domaiNN until you save your response and the owner of the domaiNN imports it.',
+            'This run is complete. Choose what happens with its result. Nothing is added to the domaiNN until you send and the owner of the domaiNN imports the file.',
           ),
         )
         var actions = make('div', 'proc-actions')
@@ -41283,7 +41508,7 @@ if (typeof window !== 'undefined') {
       var waiting = state.currentStep ? pendingRequestFor(activeRun, state.currentStep) : null
       if (waiting) {
         var msg = waiting.isDraft
-          ? 'Your answer on this step is not sent yet. Save your response to send it.'
+          ? 'Your answer on this step is not sent yet. Press Send to send it.'
           : 'Waiting for the agent: a "' +
             waiting.action +
             '" request on this step is pending. It acts on procedure_record.'

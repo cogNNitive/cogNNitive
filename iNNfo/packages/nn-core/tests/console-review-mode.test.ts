@@ -183,7 +183,7 @@ describe('console-review (no mode, always-on decoration)', () => {
     expect(env.document.getElementById('nn-review-dock')).toBeNull()
     const entries = env.document.querySelectorAll('#nn-feedback-open')
     expect(entries.length).toBe(1)
-    expect(entries[0].textContent).toMatch(/Changes\D*0/)
+    expect(entries[0].textContent).toMatch(/Review what you send\D*0/)
   })
 
   it('re-render re-decorates idempotently', () => {

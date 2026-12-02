@@ -292,7 +292,7 @@ describe('procedure runner UX (standalone console)', () => {
     const card = container.querySelector('.exec-step-card')
     assert.equal(card.getAttribute('data-step'), 'normalize')
     assert.ok(card.querySelector('[data-proc-system="agent"]'), 'labelled as a system step')
-    assert.match(card.textContent, /Next action: save your previous response/)
+    assert.match(card.textContent, /Next action: send your previous answer/)
 
     click(container.querySelector('.dag-node[data-step="review"]'))
     const decided = container.querySelector('[data-proc-decided]')
@@ -541,7 +541,7 @@ describe('procedure runner UX (standalone console)', () => {
     click(container.querySelector('[data-proc-outcome="approve"]'))
     const card = container.querySelector('.exec-step-card')
     assert.equal(card.getAttribute('data-step'), 'normalize')
-    assert.match(card.textContent, /Next action: save your previous response/)
+    assert.match(card.textContent, /Next action: send your previous answer/)
     assert.match(card.textContent, /Preview only: the Runner has not confirmed/)
     assert.equal(card.querySelector('[data-proc-system-note]'), null)
     assert.equal(card.querySelector('[data-proc-action]'), null, 'nothing to complete yet')
@@ -723,7 +723,7 @@ describe('procedure runner UX (standalone console)', () => {
       assert.ok(isOpen(modal), 'the guidance is open')
       assert.equal(modal.getAttribute('aria-modal'), 'true')
       assert.ok(modal.getAttribute('aria-labelledby'), 'it is labelled by its title')
-      assert.match(modal.textContent, /Save your response/)
+      assert.match(modal.textContent, /Use "Send" at the top of this view/)
       assert.match(modal.textContent, /administrator/i)
       assert.match(modal.textContent, /send or share the saved HTML file/i)
       assert.equal(modal.querySelector('[data-proc-handoff-copy]'), null, 'no prompt to copy here')
@@ -920,7 +920,7 @@ describe('procedure runner UX (standalone console)', () => {
     assert.match(container.querySelector('.proc-artifact-view').textContent, /hello world/)
   })
 
-  it('makes saving the response the one primary action, after asking the name once', async () => {
+  it('makes Send the one primary action, after asking the name once', async () => {
     const saved = []
     const rt = {
       ...runtime,
@@ -943,11 +943,13 @@ describe('procedure runner UX (standalone console)', () => {
     click(container.querySelector('[data-proc-outcome="approve"]'))
     const bar = container.querySelector('[data-proc-response]')
     assert.match(bar.textContent, /1 answer not sent yet/)
-    click(bar.querySelector('[data-proc-save-response]'))
-    assert.equal(saved.length, 0, 'no save without a name')
+    const send = bar.querySelector('[data-proc-send]')
+    assert.match(send.textContent, /^Send /, 'the button says what it sends')
+    click(send)
+    assert.equal(saved.length, 0, 'no file without a name')
     assert.match(bar.textContent, /Type your name/)
     bar.querySelector('[data-proc-reviewer]').value = 'Ana'
-    click(bar.querySelector('[data-proc-save-response]'))
+    click(bar.querySelector('[data-proc-send]'))
     await new Promise((r) => setTimeout(r, 0))
     assert.equal(saved.length, 1)
     assert.equal(rt.name, 'Ana', 'the name is remembered')

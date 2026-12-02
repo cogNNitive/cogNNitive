@@ -349,7 +349,6 @@
     // console without it is read-only: the view renders, and offers no write.
     var store =
       viewCtx && viewCtx.store && typeof viewCtx.store.propose === 'function' ? viewCtx.store : null
-    var changeset = viewCtx && viewCtx.changeset ? viewCtx.changeset : null
 
     var runtime = host.nnConsole || GLOBAL.nnConsole
     if (!runtime) {
@@ -691,17 +690,34 @@
       hostEl.appendChild(markdown)
     }
 
-    // ---- "Save your response": the one way back (S1) ----
+    // ---- "Send": the one way back (S1) ----
     function reviewerName() {
       var name =
         runtime && typeof runtime.getReviewerName === 'function' ? runtime.getReviewerName() : ''
       return name && name !== 'reviewer' ? name : ''
     }
 
+    // The header's label and this bar's label are the same string, from the same
+    // summary: one pending set, one action, wherever it is pressed. A scoped view holds
+    // its drafts itself, so the summary is built from those, not from the console state.
+    function pendingSummary() {
+      var drafts = allDrafts()
+      if (runtime && typeof runtime.summarizePending === 'function')
+        return runtime.summarizePending(drafts)
+      return null
+    }
+
+    function sendLabelOf(summary, count) {
+      if (summary && summary.label) return summary.label
+      if (!count) return 'Nothing to send'
+      return 'Send ' + count + (count === 1 ? ' answer' : ' answers')
+    }
+
     function renderResponseBar() {
       responseHost.innerHTML = ''
       if (!store) return
-      var count = allDrafts().length
+      var summary = pendingSummary()
+      var count = summary ? summary.total : allDrafts().length
       if (!count && !savedNote) return
       var bar = make('section', 'proc-response')
       bar.setAttribute('data-proc-response', '')
@@ -722,10 +738,23 @@
         make(
           'span',
           'proc-response-hint',
-          'Save your response, then attach the saved file to your reply.',
+          'Send it: one file carries this answer and everything else pending. Attach that file to your reply.',
         ),
       )
       bar.appendChild(text)
+
+      // One line per pending item — including the model changes — so pressing Send
+      // never carries something the person has not seen.
+      if (summary && summary.items && summary.items.length) {
+        var list = make('ul', 'proc-response-list')
+        list.setAttribute('data-proc-pending-list', '')
+        summary.items.forEach(function (item) {
+          var li = make('li', null, item.label)
+          li.setAttribute('data-nn-pending-kind', item.kind)
+          list.appendChild(li)
+        })
+        bar.appendChild(list)
+      }
 
       var nameRow = make('div', 'proc-response-name')
       var current = reviewerName()
@@ -745,9 +774,9 @@
 
       var actions = make('div', 'proc-response-actions')
       var err = make('div', 'proc-response-error')
-      var save = button(
+      var send = button(
         'proc-response-save',
-        'Save your response',
+        sendLabelOf(summary, count),
         function () {
           var name = String(nameField.value || '').trim()
           if (!name) {
@@ -761,41 +790,29 @@
             err.textContent = 'This console cannot save itself in this browser.'
             return
           }
-          save.disabled = true
+          send.disabled = true
           Promise.resolve(runtime.saveSnapshot(document))
             .then(function (res) {
-              save.disabled = false
+              send.disabled = false
               if (res && res.ok) {
                 savedNote =
-                  'Saved' +
+                  'Sent' +
                   (res.filename ? ' as ' + res.filename : '') +
                   '. Attach this file to your reply.'
                 renderResponseBar()
               } else if (!(res && res.aborted)) {
                 err.textContent =
-                  'The response could not be saved' + (res && res.error ? ': ' + res.error : '.')
+                  'The file could not be written' + (res && res.error ? ': ' + res.error : '.')
               }
             })
             .catch(function (e) {
-              save.disabled = false
-              err.textContent = 'The response could not be saved: ' + String((e && e.message) || e)
+              send.disabled = false
+              err.textContent = 'The file could not be written: ' + String((e && e.message) || e)
             })
         },
-        { 'data-proc-save-response': '' },
+        { 'data-proc-send': '' },
       )
-      actions.appendChild(save)
-      if (changeset && typeof changeset.openExport === 'function') {
-        actions.appendChild(
-          button(
-            'proc-response-secondary',
-            'Download changes',
-            function () {
-              changeset.openExport()
-            },
-            { 'data-proc-download-changes': '' },
-          ),
-        )
-      }
+      actions.appendChild(send)
       bar.appendChild(actions)
       bar.appendChild(err)
       if (savedNote) {
@@ -2191,22 +2208,22 @@
     function renderPreviewHandoff(card) {
       var handoff = make('div', 'proc-actions proc-preview-handoff')
       handoff.setAttribute('data-proc-preview-handoff', '')
-      handoff.appendChild(make('strong', null, 'Next action: save your previous response'))
+      handoff.appendChild(make('strong', null, 'Next action: send your previous answer'))
       handoff.appendChild(
         make(
           'p',
           null,
-          'Preview only: the Runner has not confirmed the previous response. Save it and send the saved file to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
+          'Preview only: the Runner has not confirmed the previous answer. Send the console file and give it to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
         ),
       )
-      if (responseHost.querySelector('[data-proc-save-response]')) {
+      if (responseHost.querySelector('[data-proc-send]')) {
         handoff.appendChild(
           button(
             'proc-action',
-            'Save your response',
+            'Send',
             function () {
-              var save = responseHost.querySelector('[data-proc-save-response]')
-              if (save) save.click()
+              var send = responseHost.querySelector('[data-proc-send]')
+              if (send) send.click()
             },
             { 'data-proc-preview-save': '' },
           ),
@@ -2533,7 +2550,7 @@
           make(
             'li',
             null,
-            'Use "Save your response" at the top of this view to save your response and your choice in the console file.',
+            'Use "Send" at the top of this view to put your answer and your choice in the console file.',
           ),
         )
         steps.appendChild(
@@ -2573,7 +2590,7 @@
           make(
             'li',
             null,
-            'Use "Save your response" at the top of this view to save your response and your choice in the console file.',
+            'Use "Send" at the top of this view to put your answer and your choice in the console file.',
           ),
         )
         agentSteps.appendChild(
@@ -2722,15 +2739,13 @@
           ),
         )
         box.appendChild(chosen)
-        box.appendChild(
-          make('div', 'proc-hint', 'Save your response to send your choice with the rest of it.'),
-        )
+        box.appendChild(make('div', 'proc-hint', 'Send to carry your choice with the rest of it.'))
       } else {
         box.appendChild(
           make(
             'div',
             'proc-hint',
-            'This run is complete. Choose what happens with its result. Nothing is added to the domaiNN until you save your response and the owner of the domaiNN imports it.',
+            'This run is complete. Choose what happens with its result. Nothing is added to the domaiNN until you send and the owner of the domaiNN imports the file.',
           ),
         )
         var actions = make('div', 'proc-actions')
@@ -3141,7 +3156,7 @@
       var waiting = state.currentStep ? pendingRequestFor(activeRun, state.currentStep) : null
       if (waiting) {
         var msg = waiting.isDraft
-          ? 'Your answer on this step is not sent yet. Save your response to send it.'
+          ? 'Your answer on this step is not sent yet. Press Send to send it.'
           : 'Waiting for the agent: a "' +
             waiting.action +
             '" request on this step is pending. It acts on procedure_record.'

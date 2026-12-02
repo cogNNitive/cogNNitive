@@ -133,11 +133,11 @@ describe('console-review-progress (change state + rail progress, no reviewed mar
     expect(env.document.querySelector('[data-nn-component="toast"]')).toBeNull()
   })
 
-  it('the change toast body describes the export-and-agent flow, not cogNNitive', () => {
+  it('the change toast body describes the send-and-agent flow, not cogNNitive', () => {
     const ctl = boot()
     ctl.propose({ elementId: 'equip-trap' }, { kind: 'comment', comment: 'x' })
     const body = env.document.querySelector('.nn-change-toast-text')!
-    expect(body.textContent).toContain('export it')
+    expect(body.textContent).toContain('send it')
     expect(body.textContent).not.toContain('from cogNNitive')
   })
 

@@ -416,10 +416,15 @@ describe('export-console size budget and --view (S2c2)', () => {
         elementId: modelOf(scoped).elements[0].id,
         comment: 'keep me',
       })
+      assert.match(
+        doc.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+        /Send 1 change/,
+        'the one control names the pending set',
+      )
       doc.getElementById('nn-feedback-open').click()
       assert.match(
         doc.querySelector('#nn-feedback-modal [data-nn="instructions"]').textContent,
-        /Review 1 unsent/,
+        /Review 1 pending item/,
       )
       assert.match(doc.querySelector('.nn-banner-drafts').textContent, /unsent: 1/)
       assert.equal(scoped.window.__ctx.changeset.compose('tester').ok, true)

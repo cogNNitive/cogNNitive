@@ -24,11 +24,17 @@ The console is where the review half of every change happens. When your agent pr
 
 The console is **static**: it cannot talk back to your agent on its own, so approvals always travel through the conversation. That is what makes it safe to archive.
 
-Open **Changes · N** in the top-right corner to review pending drafts and the applied history together. The counter follows your edits, and while any draft is unsent the button turns red and the browser warns before you close or reload the tab. You can discard a draft, return to its element, or propose a reversal of an applied field update.
+The console has ONE button for everything you hand back, at the top right. Its label states what is pending — *Send 2 changes + 1 action*, or *Nothing to send* — and while anything is unsent it turns red and the browser warns before you close or reload the tab. Opening it is the only thing it does: it never sends anything by itself, and hovering it reveals nothing extra.
 
-Enter your reviewer identifier to **Copy changeset doc** or **Download changes**, then give the change document to your agent. Both emit the same `_changes_NN.md` document, with no wrapper instructions. For a longer hand-off, the navbar action **Copy AI Prompt** composes the agent prompt instead: instructions plus that same changeset document embedded. Copying and downloading keep the pending drafts; they do not apply them. **Discard all** asks for confirmation. **Save Snapshot** saves a self-contained copy of the console, including its drafts.
+The menu holds the three ways back, in the order you need them, each with the line that says what it produces:
 
-A draft that names an element the console's payload does not hold makes both actions refuse, with the reason shown in the modal: the file would be rejected on apply, so it is never produced. **Copy AI Prompt** still lists that draft under **Blocking Problems**, next to the changeset it embeds, so you can correct it before copying.
+- **Send** writes the console file with everything inside it: your model changes and your run requests travel in the same file, which your agent imports once with `import_console`.
+- **Copy prompt** is the fallback for an environment where you cannot attach a file: it copies the agent prompt, instructions plus the embedded change document, so your agent can apply the same work from the chat.
+- **Review what you send** opens the read-only list of what will be sent, with the applied history beside it, the generated `_changes_NN.md` document, and per-item discard or revert.
+
+Nothing in that menu applies anything: your reviewer identifier names you as the author of the change document, and the work lands only when the agent imports the file.
+
+A draft that names an element the console's payload does not hold makes **Send** refuse, opening the review list with the reason: the file would be rejected on apply, so it is never produced. **Copy prompt** still lists that draft under **Blocking Problems**, next to the changeset it embeds, so you can correct it before copying.
 
 ## Works offline
 

@@ -9,73 +9,156 @@ import {
   nnConsole,
   consoleDir,
 } from './helpers/console-boot.mjs'
+import { draftsOf } from './helpers/console-slots.mjs'
 
-function openChanges(document) {
-  document.getElementById('nn-feedback-open').click()
+// The console shows ONE hand-back control. It always opens a menu, and `#nn-feedback-open`
+// is that menu's read-only review entry — never a second export button beside it.
+function openMenu(document) {
+  const trigger = document.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
+  assert.ok(trigger, 'the one control exists')
+  const menu = document.querySelector('#nn-navbar-actions [data-nn="navbar-actions-menu"]')
+  if (menu.getAttribute('data-open') !== 'true') trigger.click()
+  assert.equal(menu.getAttribute('data-open'), 'true', 'one click opens the menu')
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true', 'the control reports it is open')
+  return { trigger, menu }
+}
+
+function openReview(document) {
+  openMenu(document)
+  const review = document.getElementById('nn-feedback-open')
+  assert.ok(review, 'the review entry exists')
+  review.click()
   const modal = document.getElementById('nn-feedback-modal')
-  assert.ok(modal.hasAttribute('open'), 'Changes opens a dialog')
+  assert.ok(modal.hasAttribute('open'), 'the review list opens a dialog')
   return modal
 }
 
-describe('one Changes entry for review and export', () => {
-  it('opens with no drafts, retains the current view and offers history', () => {
-    const { document, dom } = bootConsole()
+function menuButton(document) {
+  return document.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
+}
+
+function menuItem(document, key) {
+  return document.querySelector(`#nn-navbar-actions [data-nn-menu="${key}"]`)
+}
+
+function withNavbar() {
+  return {
+    before(doc) {
+      const navbar = doc.createElement('nav')
+      navbar.className = 'nn-navbar'
+      doc.body.prepend(navbar)
+    },
+  }
+}
+
+describe('one Send action for review and export', () => {
+  it('offers one control whose menu holds the three ways back, in order', () => {
+    const { document, dom } = bootConsole(withNavbar())
     const hash = dom.window.location.hash
     assert.equal(document.querySelectorAll('#nn-feedback-open').length, 1)
-    assert.equal(document.querySelector('#nn-review-dock'), null)
-    const modal = openChanges(document)
+
+    const trigger = menuButton(document)
+    assert.ok(trigger, 'the hand-back control is mounted in the navbar actions')
+    assert.match(trigger.textContent, /Nothing to send/)
+    assert.equal(trigger.getAttribute('data-nn-unsent'), null, 'nothing pending, no red state')
+    assert.equal(trigger.getAttribute('aria-haspopup'), 'menu')
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'the menu starts closed')
+
+    // The three ways back live in the menu, each with the line that explains it.
+    const { menu } = openMenu(document)
+    assert.deepEqual(
+      [...menu.querySelectorAll('[data-nn-menu]')].map((node) => node.getAttribute('data-nn-menu')),
+      ['send', 'copy-agent-prompt', 'review'],
+      'send, then the prompt fallback, then the read-only review',
+    )
+    const sendItem = menuItem(document, 'send')
+    assert.equal(sendItem.disabled, true, 'nothing pending: Send says so and is disabled')
+    assert.match(sendItem.textContent, /Nothing is pending/)
+    assert.match(menuItem(document, 'copy-agent-prompt').textContent, /Copy prompt/)
+    assert.match(menuItem(document, 'copy-agent-prompt').textContent, /cannot attach a file/)
+    assert.match(menuItem(document, 'review').textContent, /Review what you send · 0/)
+    assert.match(menuItem(document, 'review').textContent, /Read-only list/)
+    assert.equal(
+      document.querySelector('#nn-navbar-actions .nn-navbar-actions-inner > [data-nn-menu]'),
+      null,
+      'no menu entry is a header peer of the control',
+    )
+
+    const modal = openReview(document)
     assert.match(modal.textContent, /No unsent changes/)
     assert.match(modal.textContent, /No applied changes yet/)
-    assert.ok(modal.querySelector('[data-nn="download-changeset"]').disabled)
+    assert.equal(modal.querySelector('[data-nn="send"]').disabled, true)
+    for (const retired of ['download-changeset', 'copy-changeset-prompt', 'save-snapshot']) {
+      assert.equal(
+        modal.querySelectorAll(`[data-nn="${retired}"]`).length,
+        0,
+        `the retired ${retired} control is gone`,
+      )
+    }
     modal.querySelector('[data-nn="close"]').click()
     assert.equal(dom.window.location.hash, hash)
     dom.window.close()
   })
 
-  it('keeps a single working button in the navbar after edits and refreshes', () => {
-    const { document, res, dom } = bootConsole({
-      before(doc) {
-        const navbar = doc.createElement('nav')
-        navbar.className = 'nn-navbar'
-        doc.body.prepend(navbar)
-      },
-    })
-    assert.ok(
-      document.querySelector('#nn-navbar-actions #nn-feedback-open'),
-      'entry starts in navbar',
-    )
+  it('derives the label from what is pending and shows nothing on hover', () => {
+    const { document, res, dom } = bootConsole(withNavbar())
     res.controller.enable()
     addCommentDraft(document)
-    res.state.refreshUi()
-    assert.equal(document.querySelectorAll('#nn-feedback-open').length, 1)
-    assert.match(
-      document.querySelector('#nn-navbar-actions #nn-feedback-open').textContent,
-      /Changes · 1/,
+
+    const trigger = menuButton(document)
+    assert.match(trigger.textContent, /Send 1 change/)
+    assert.equal(
+      trigger.getAttribute('data-nn-unsent'),
+      'true',
+      'unsent work turns the control red',
     )
-    const modal = openChanges(document)
-    assert.equal(modal.querySelectorAll('[data-nn="discard"]').length, 1)
+    assert.match(
+      document.getElementById('nn-feedback-open').textContent,
+      /Review what you send · 1/,
+    )
+
+    // Hovering reveals nothing: the menu is the only detail surface.
+    trigger.dispatchEvent(new dom.window.Event('mouseenter'))
+    assert.equal(
+      document.querySelector('#nn-navbar-actions [data-nn="send-preview"]'),
+      null,
+      'no hover panel hangs off the control',
+    )
+    assert.equal(
+      document.querySelectorAll('#nn-navbar-actions [role="tooltip"]').length,
+      0,
+      'nothing is announced as a tooltip',
+    )
+
+    // Every menu entry carries its icon beside the label.
+    openMenu(document)
+    for (const key of ['send', 'copy-agent-prompt', 'review']) {
+      assert.ok(
+        menuItem(document, key).querySelector('[data-nn-menu-icon] svg'),
+        `${key} has an icon`,
+      )
+    }
+
+    const modal = openReview(document)
+    assert.equal(modal.querySelector('[data-nn="send"]').textContent.trim(), 'Send 1 change')
     modal.querySelector('[data-nn="discard"]').click()
     assert.equal(res.state.store.drafts().length, 0)
-    assert.match(document.getElementById('nn-feedback-open').textContent, /Changes · 0/)
-    assert.ok(modal.querySelector('[data-nn="download-changeset"]').disabled)
+    assert.match(menuButton(document).textContent, /Nothing to send/)
     dom.window.close()
   })
 
-  it('validates the author, copies without clearing and confirms bulk discard', () => {
+  it('keeps the author field, the change document and the discard-all confirmation', () => {
     const { document, res, dom } = bootConsole()
     res.controller.enable()
     addCommentDraft(document)
-    const modal = openChanges(document)
-    const copy = modal.querySelector('[data-nn="copy-changeset-prompt"]')
-    assert.ok(copy.disabled)
+    const modal = openReview(document)
     const author = modal.querySelector('[data-nn="identifier"]')
+    const textarea = modal.querySelector('[data-nn="changeset-preview"]')
+    assert.equal(textarea.value, '', 'no document without an author')
     author.value = 'Tester'
     author.dispatchEvent(new dom.window.Event('input'))
-    assert.equal(copy.disabled, false)
-    document.execCommand = () => true
-    copy.click()
-    assert.equal(res.state.store.drafts().length, 1)
-    assert.match(modal.querySelector('[data-nn="copy-status"]').textContent, /Copied/)
+    assert.match(textarea.value, /## NN Change:/)
+
     dom.window.confirm = () => false
     modal.querySelector('[data-nn="discard-all"]').click()
     assert.equal(res.state.store.drafts().length, 1)
@@ -108,8 +191,8 @@ describe('one Changes entry for review and export', () => {
           ],
         },
       ]
-      const { document, res, dom } = bootConsole({ model })
-      const modal = openChanges(document)
+      const { document, res, dom } = bootConsole({ ...withNavbar(), model })
+      const modal = openReview(document)
       const revert = modal.querySelector('[data-nn="revert"]')
       assert.ok(revert, 'history exposes Revert')
       revert.click()
@@ -124,13 +207,87 @@ describe('one Changes entry for review and export', () => {
         model.elements[0][field === 'description' ? field : 'name'],
         field === 'description' ? 'Car.' : 'Ecto-1',
       )
-      assert.match(document.getElementById('nn-feedback-open').textContent, /Changes · 1/)
+      assert.match(
+        document.getElementById('nn-feedback-open').textContent,
+        /Review what you send · 1/,
+      )
+      assert.match(menuButton(document).textContent, /Send 1 change/)
       dom.window.close()
     })
   }
 })
 
-describe('unsent changes are a durable signal, not a toast', () => {
+describe('one click sends one file that carries both kinds of pending work', () => {
+  it('writes a console whose nn-drafts slot holds the change and the run request', async () => {
+    const { document, res, dom } = bootConsole(withNavbar())
+    nnConsole.setReviewerName('Egon Spengler')
+    res.controller.enable()
+    addCommentDraft(document)
+    res.state.store.addDraft({
+      kind: 'run_start',
+      procedure: 'Idea Pipeline',
+      params: { idea: 'aaa' },
+    })
+    res.state.refreshUi()
+
+    // The label names both kinds, so the open menu cannot be mistaken for one of them.
+    const trigger = menuButton(document)
+    assert.match(trigger.textContent, /Send 1 change \+ 1 action/)
+
+    // The header holds exactly ONE control besides `+ New element`.
+    const inline = document.querySelector('#nn-navbar-actions .nn-navbar-actions-inner')
+    assert.deepEqual(
+      [...inline.children].map((node) => node.getAttribute('data-nn')),
+      ['export-menu'],
+      'one control, no second trigger',
+    )
+
+    // Capture the file the menu's Send writes: the download fallback hands the blob to
+    // URL.createObjectURL, which is the file the agent would receive.
+    let captured = null
+    const realCreate = URL.createObjectURL
+    const realRevoke = URL.revokeObjectURL
+    URL.createObjectURL = (blob) => {
+      captured = blob
+      return 'blob:capture'
+    }
+    URL.revokeObjectURL = () => {}
+
+    dom.window.HTMLAnchorElement.prototype.click = function () {
+      this.__clicked = true
+    }
+
+    openMenu(document)
+    menuItem(document, 'send').click()
+    // The write encodes the model slot first: wait for the file, not for a fixed tick.
+    for (let i = 0; i < 100 && !captured; i++)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    URL.createObjectURL = realCreate
+    URL.revokeObjectURL = realRevoke
+
+    assert.ok(captured, 'the menu action wrote one file')
+    assert.equal(
+      document
+        .querySelector('#nn-navbar-actions [data-nn="navbar-actions-menu"]')
+        .getAttribute('data-open'),
+      'false',
+      'choosing an item closes the menu',
+    )
+    const html = await captured.text()
+    const saved = draftsOf(html)
+    assert.equal(saved.drafts.length, 2, 'both pending items are in the one file')
+    const run = saved.drafts.find((draft) => draft.kind === 'run_start')
+    assert.equal(run.procedure, 'Idea Pipeline')
+    assert.deepEqual(run.params, { idea: 'aaa' })
+    const change = saved.drafts.find((draft) => draft.kind !== 'run_start')
+    assert.equal(change.field, 'tags')
+    assert.equal(saved.uiState.reviewer, 'Egon Spengler')
+    assert.match(document.querySelector('[data-nn="toast"]').textContent, /^Sent: /)
+    dom.window.close()
+  })
+})
+
+describe('unsent work is a durable signal, not a toast', () => {
   // `beforeunload` is the only signal a browser gives before it discards the tab.
   function fireUnload(dom) {
     const ev = new dom.window.Event('beforeunload', { cancelable: true })
@@ -138,9 +295,9 @@ describe('unsent changes are a durable signal, not a toast', () => {
     return ev.defaultPrevented
   }
 
-  it('marks the Changes button while the store is non-empty and clears it at zero', () => {
-    const { document, res, dom } = bootConsole()
-    const button = () => document.getElementById('nn-feedback-open')
+  it('marks the Send button while the store is non-empty and clears it at zero', () => {
+    const { document, res, dom } = bootConsole(withNavbar())
+    const button = () => menuButton(document)
     assert.equal(
       button().hasAttribute('data-nn-unsent'),
       false,
@@ -152,22 +309,22 @@ describe('unsent changes are a durable signal, not a toast', () => {
 
     assert.equal(res.state.store.drafts().length, 1)
     assert.equal(button().getAttribute('data-nn-unsent'), 'true')
-    assert.match(button().textContent, /Changes · 1/)
-    assert.match(button().getAttribute('title'), /1 unsent change lives only in this console/)
+    assert.match(button().textContent, /Send 1 change/)
+    assert.match(button().getAttribute('title'), /1 change or action lives only in this console/)
 
     res.state.store.clearDrafts(res.state.store.drafts().map((d) => d.id))
     res.state.refreshUi()
     assert.equal(
       button().hasAttribute('data-nn-unsent'),
       false,
-      'zero unsent changes clears the state',
+      'zero pending items clears the state',
     )
-    assert.equal(button().hasAttribute('title'), false)
+    assert.match(button().getAttribute('title'), /Everything you can hand back/)
     dom.window.close()
   })
 
-  it('guards beforeunload only while drafts are unsent, and releases at zero', () => {
-    const { document, res, dom } = bootConsole()
+  it('guards beforeunload only while work is unsent, and releases at zero', () => {
+    const { document, res, dom } = bootConsole(withNavbar())
     assert.equal(fireUnload(dom), false, 'nothing to lose: no warning')
 
     res.controller.enable()
@@ -182,7 +339,22 @@ describe('unsent changes are a durable signal, not a toast', () => {
 
   it('keeps the red state but no pulse under prefers-reduced-motion', () => {
     const css = readFileSync(join(consoleDir, 'nn-ui.css'), 'utf8')
-    assert.match(css, /#nn-feedback-open\[data-nn-unsent='true'\]\s*\{[^}]*background:\s*#b91c1c/)
+    assert.match(
+      css,
+      /#nn-navbar-actions \[data-nn='export-menu'\]\[data-nn-unsent='true'\]\s*\{[^}]*background:\s*#b91c1c/,
+    )
+    // The icon is painted by the label's colour: muted grey would leave a dark glyph
+    // on the primary fill and on the red unsent state.
+    assert.match(
+      css,
+      /#nn-navbar-actions \.nn-btn-send \.nn-btn-icon,[^{]*\{[^}]*color:\s*currentColor/,
+      'the primary fill paints its icon in the label colour',
+    )
+    assert.match(
+      css,
+      /#nn-navbar-actions \[data-nn='export-menu'\]\[data-nn-unsent='true'\] \.nn-btn-icon[^{]*\{[^}]*color:\s*#ffffff\s*!important/,
+      'the red state paints its icon white',
+    )
     // The pulse is inside a no-preference block, so a reduced-motion client keeps
     // the red and never receives the animation at all.
     const animationAt = css.indexOf('animation: nn-unsent-attention')
@@ -196,51 +368,34 @@ describe('unsent changes are a durable signal, not a toast', () => {
   })
 })
 
-describe('the two copy actions emit different artifacts and say so', () => {
-  it('keeps the changeset document and the agent prompt distinct', () => {
-    const { document, res, dom } = bootConsole({
-      before(doc) {
-        const navbar = doc.createElement('nav')
-        navbar.className = 'nn-navbar'
-        doc.body.prepend(navbar)
-      },
-    })
+describe('the clipboard fallback stays the fallback', () => {
+  it('copies the agent prompt from the menu, never from the header', () => {
+    const { document, res, dom } = bootConsole(withNavbar())
     // After boot: the helper installs the jsdom store that `getReviewerName` reads.
     nnConsole.setReviewerName('Egon Spengler')
     res.controller.enable()
     addCommentDraft(document)
 
-    // The navbar action composes the agent prompt: instructions plus the embedded
-    // changeset document.
+    const menuCopy = menuItem(document, 'copy-agent-prompt')
+    assert.ok(menuCopy, 'Copy prompt is a menu entry')
+    assert.match(menuCopy.textContent, /Copy prompt/)
+    assert.match(menuCopy.textContent, /cannot attach a file/)
+
+    // It composes one artifact: instructions plus the embedded changeset document.
     const prompt = nnConsole.composeAgentPrompt(res.state)
     assert.match(prompt, /# AI Agent Instructions: Apply Domain Console Changeset/)
     assert.match(prompt, /## NN Change:/)
 
-    // The modal action copies the changeset document alone, byte-identical to the
-    // download, with no instruction wrapper.
-    const openButton = document.getElementById('nn-feedback-open')
-    openButton.click()
-    const modal = document.getElementById('nn-feedback-modal')
-    const author = modal.querySelector('[data-nn="identifier"]')
-    author.value = 'Egon Spengler'
-    author.dispatchEvent(new dom.window.Event('input'))
     document.execCommand = () => true
-    modal.querySelector('[data-nn="copy-changeset-prompt"]').click()
-    const copied = modal.querySelector('[data-nn="changeset-preview"]').value
-    assert.match(copied, /## NN Change:/)
-    assert.doesNotMatch(copied, /# AI Agent Instructions/)
-    // The prompt embeds that same changeset body; only its frontmatter `title:` differs
-    // (the prompt labels it a review), which is why they are two artifacts, not one.
-    const body = (text) => text.slice(text.indexOf('# NN index')).trim()
-    assert.ok(prompt.includes(body(copied)), 'the prompt embeds the changeset the download writes')
-
-    // Each label names its artifact, so the two are not read as duplicates.
-    const navbarCopy = document.querySelector('#nn-navbar-actions [data-nn="copy-agent-prompt"]')
-    assert.match(navbarCopy.textContent, /Copy AI Prompt/)
-    assert.match(navbarCopy.getAttribute('title'), /embedded changeset document/)
-    const modalCopy = modal.querySelector('[data-nn="copy-changeset-prompt"]')
-    assert.match(modalCopy.textContent, /Copy changeset doc/)
-    assert.match(modalCopy.getAttribute('title'), /same bytes Download changes writes/)
+    openMenu(document)
+    menuCopy.click()
+    // The menu closes after an item is chosen.
+    assert.equal(
+      document
+        .querySelector('#nn-navbar-actions [data-nn="navbar-actions-menu"]')
+        .getAttribute('data-open'),
+      'false',
+    )
     dom.window.close()
   })
 })

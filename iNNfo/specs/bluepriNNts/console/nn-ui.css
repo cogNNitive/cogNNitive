@@ -9115,15 +9115,34 @@ select {
 .nn-review-dock .nn-feedback-open:hover {
   background: #1d4ed8 !important;
 }
-/* Unsent changes are the one state a reader must not mistake for saved state: while
-   the shared draft store is non-empty the Changes button turns red, and it returns to
+/* Unsent work is the one state a reader must not mistake for sent state: while
+   the shared draft store is non-empty the Send button turns red, and it returns to
    normal at zero. The pulse is decoration only — reduced motion keeps the red and
    drops the animation, and `.nn-paused *` already parks it in a hidden tab. */
-#nn-feedback-open[data-nn-unsent='true'] {
+#nn-navbar-actions .nn-btn-send {
+  background: var(--nn-accent, #2563eb);
+  border-color: var(--nn-accent, #2563eb);
+  color: var(--nn-bg, #ffffff);
+}
+/* The icon follows the label: the base `.nn-navbar-action-btn` paints it muted, which
+   would leave a grey glyph on the primary fill and on the red unsent state. */
+#nn-navbar-actions .nn-btn-send .nn-btn-icon,
+#nn-navbar-actions .nn-btn-send:hover .nn-btn-icon {
+  color: currentColor;
+}
+#nn-navbar-actions .nn-btn-send:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+#nn-navbar-actions [data-nn='export-menu'][data-nn-unsent='true'] {
   background: #b91c1c !important;
   border-color: #b91c1c !important;
   color: #ffffff !important;
   font-weight: 700 !important;
+}
+#nn-navbar-actions [data-nn='export-menu'][data-nn-unsent='true'] .nn-btn-icon,
+#nn-navbar-actions [data-nn='export-menu'][data-nn-unsent='true']:hover .nn-btn-icon {
+  color: #ffffff !important;
 }
 @keyframes nn-unsent-attention {
   0%,
@@ -9135,7 +9154,7 @@ select {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #nn-feedback-open[data-nn-unsent='true'] {
+  #nn-navbar-actions [data-nn='export-menu'][data-nn-unsent='true'] {
     animation: nn-unsent-attention 1.8s ease-in-out infinite;
   }
 }
@@ -10776,6 +10795,18 @@ pre.nn-file-preview-code {
 .proc-response-hint {
   font-size: var(--nn-text-micro);
   color: var(--muted);
+}
+/* One line per pending item: what the Send beside it will carry. */
+.proc-response-list {
+  flex: 1 1 100%;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--nn-text-micro);
+  color: var(--muted);
+  line-height: 1.5;
+}
+.proc-response-list li {
+  margin: 0;
 }
 .proc-response-name {
   display: flex;

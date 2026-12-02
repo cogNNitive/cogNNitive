@@ -17,25 +17,47 @@ describe('console shell actions', () => {
   })
 
   describe('TopBarActions', () => {
-    it('keeps both actions inline and behind one narrow-width trigger', () => {
-      const calls = []
+    const ICON =
+      '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M0 0h24v24H0z"/></svg>'
+    const MENU = [
+      {
+        key: 'send',
+        label: 'Send',
+        icon: ICON,
+        help: 'Write this console as the one file the agent imports.',
+        disabled: false,
+      },
+      {
+        key: 'copy-agent-prompt',
+        label: 'Copy prompt',
+        icon: ICON,
+        help: 'Fallback when the file cannot be attached.',
+      },
+      { key: 'review', label: 'Review what you send · 2', icon: ICON, help: 'Read-only list.' },
+    ]
+
+    it('is ONE control: the header carries no second button', () => {
       const group = UI.TopBarActions(
-        { draftsCount: 2 },
-        { doc, onSave: () => calls.push('save'), onCopyPrompt: () => calls.push('copy') },
+        { draftsCount: 2, sendLabel: 'Send 2 changes', menuItems: MENU },
+        { doc, onSelect: () => {} },
       )
       const inline = group.querySelector('.nn-navbar-actions-inner')
       assert.ok(inline, 'the inline row exists')
-      assert.equal(
-        inline.querySelectorAll('.nn-navbar-action-btn').length,
-        2,
-        'both actions stay in the row',
+      assert.equal(inline.querySelectorAll('.nn-navbar-action-btn').length, 1, 'one control only')
+      assert.equal(group.querySelector('.nn-navbar-actions-toggle'), null, 'no second trigger')
+      assert.equal(group.querySelectorAll('[data-nn="export-menu"]').length, 1)
+
+      const trigger = group.querySelector('[data-nn="export-menu"]')
+      assert.match(trigger.textContent, /Send 2 changes/, 'the label states what is pending')
+      assert.equal(trigger.getAttribute('aria-haspopup'), 'menu')
+      assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'it starts closed')
+    })
+
+    it('keeps the three ways back in the menu, each with its own explanation', () => {
+      const group = UI.TopBarActions(
+        { draftsCount: 2, menuItems: MENU },
+        { doc, onSelect: () => {} },
       )
-
-      const toggle = group.querySelector('.nn-navbar-actions-toggle')
-      assert.ok(toggle, 'a collapse trigger exists')
-      assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'it starts closed')
-      assert.match(toggle.textContent, /Actions/)
-
       const menu = group.querySelector('.nn-navbar-actions-menu')
       assert.ok(menu, 'the menu exists')
       assert.equal(menu.getAttribute('role'), 'menu')
@@ -44,30 +66,53 @@ describe('console shell actions', () => {
         Array.from(menu.querySelectorAll('[role="menuitem"]')).map((b) =>
           b.getAttribute('data-nn-menu'),
         ),
-        ['save-snapshot', 'copy-agent-prompt'],
-        'the menu carries every action',
+        ['send', 'copy-agent-prompt', 'review'],
+        'send, then the prompt fallback, then the read-only review',
       )
+      for (const item of menu.querySelectorAll('[data-nn-menu]')) {
+        assert.ok(item.querySelector('[data-nn-menu-label]'), 'every item names itself')
+        assert.ok(item.querySelector('[data-nn-menu-help]'), 'every item says what it produces')
+        assert.ok(item.querySelector('[data-nn-menu-icon] svg'), 'every item carries its icon')
+      }
     })
 
-    it('opens and closes the menu from the trigger', () => {
-      const group = UI.TopBarActions({ draftsCount: 0 }, { doc })
-      const toggle = group.querySelector('.nn-navbar-actions-toggle')
+    it('opens and closes the menu from the one control', () => {
+      const group = UI.TopBarActions({ draftsCount: 0, menuItems: MENU }, { doc })
+      const trigger = group.querySelector('[data-nn="export-menu"]')
       const menu = group.querySelector('.nn-navbar-actions-menu')
-      toggle.click()
-      assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+      trigger.click()
+      assert.equal(trigger.getAttribute('aria-expanded'), 'true')
       assert.equal(menu.getAttribute('data-open'), 'true')
-      toggle.click()
-      assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+      trigger.click()
+      assert.equal(trigger.getAttribute('aria-expanded'), 'false')
       assert.equal(menu.getAttribute('data-open'), 'false')
     })
 
-    it('runs an action from the menu and closes it', () => {
+    it('closes on Escape and on a click outside', () => {
+      const group = UI.TopBarActions({ draftsCount: 0, menuItems: MENU }, { doc })
+      doc.body.appendChild(group)
+      const trigger = group.querySelector('[data-nn="export-menu"]')
+      const menu = group.querySelector('.nn-navbar-actions-menu')
+      trigger.click()
+      trigger.dispatchEvent(
+        new doc.defaultView.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+      assert.equal(menu.getAttribute('data-open'), 'false', 'Escape closes it')
+      trigger.click()
+      assert.equal(menu.getAttribute('data-open'), 'true')
+      doc.body.dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }))
+      assert.equal(menu.getAttribute('data-open'), 'false', 'a click outside closes it')
+    })
+
+    it('reports the chosen key and closes the menu', () => {
       const calls = []
-      const group = UI.TopBarActions({ draftsCount: 0 }, { doc, onSave: () => calls.push('save') })
-      const toggle = group.querySelector('.nn-navbar-actions-toggle')
-      toggle.click()
-      group.querySelector('[data-nn-menu="save-snapshot"]').click()
-      assert.deepEqual(calls, ['save'], 'the menu item calls the same handler')
+      const group = UI.TopBarActions(
+        { draftsCount: 1, menuItems: MENU },
+        { doc, onSelect: (key) => calls.push(key) },
+      )
+      group.querySelector('[data-nn="export-menu"]').click()
+      group.querySelector('[data-nn-menu="review"]').click()
+      assert.deepEqual(calls, ['review'], 'the menu item reports its key')
       assert.equal(
         group.querySelector('.nn-navbar-actions-menu').getAttribute('data-open'),
         'false',
@@ -75,12 +120,44 @@ describe('console shell actions', () => {
       )
     })
 
-    it('badges the trigger while drafts are unsent', () => {
-      const group = UI.TopBarActions({ draftsCount: 3 }, { doc })
-      assert.equal(
-        group.querySelector('.nn-navbar-actions-toggle .nn-badge-count').textContent,
-        '3',
+    it('does not run a disabled item', () => {
+      const calls = []
+      const group = UI.TopBarActions(
+        {
+          draftsCount: 0,
+          menuItems: [{ key: 'send', label: 'Send', help: 'Nothing is pending.', disabled: true }],
+        },
+        { doc, onSelect: (key) => calls.push(key) },
       )
+      group.querySelector('[data-nn-menu="send"]').click()
+      assert.deepEqual(calls, [], 'a disabled item is inert')
+    })
+
+    it('reveals nothing on hover: the menu is the only detail surface', () => {
+      const group = UI.TopBarActions(
+        { draftsCount: 2, sendLabel: 'Send 1 change + 1 action', menuItems: MENU },
+        { doc },
+      )
+      const trigger = group.querySelector('[data-nn="export-menu"]')
+      assert.equal(group.querySelector('[data-nn="send-preview"]'), null, 'no hover panel exists')
+      trigger.dispatchEvent(new doc.defaultView.Event('mouseenter'))
+      assert.equal(
+        group.querySelector('[role="tooltip"]'),
+        null,
+        'nothing is announced as a tooltip',
+      )
+      assert.equal(
+        group.querySelector('.nn-navbar-actions-menu').getAttribute('data-open'),
+        'false',
+        'hovering does not open the menu either',
+      )
+    })
+
+    it('still opens with nothing pending, so the review list stays reachable', () => {
+      const group = UI.TopBarActions({ draftsCount: 0, menuItems: MENU }, { doc })
+      const trigger = group.querySelector('[data-nn="export-menu"]')
+      assert.equal(trigger.disabled, false, 'the control is not disabled by an empty pending set')
+      assert.match(trigger.textContent, /Nothing to send/)
     })
   })
 

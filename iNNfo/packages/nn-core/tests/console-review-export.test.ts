@@ -142,19 +142,21 @@ describe('console-review-export (preview + clipboard)', () => {
     expect(preview!.textContent).toContain('Unsent')
   })
 
-  it('the footer hands off the same actions as the navbar', () => {
+  it('the footer offers the same one action as the navbar', () => {
     seedDraft()
     boot()
     openModal()
     const modal = env.document.getElementById('nn-feedback-modal')!
-    const save = modal.querySelector('[data-nn="save-snapshot"]')!
+    const send = modal.querySelector('[data-nn="send"]') as HTMLButtonElement
     const discard = modal.querySelector('[data-nn="discard-all"]') as HTMLButtonElement
-    expect(save.textContent).toContain('Save Snapshot')
-    // Save Snapshot reuses the navbar button anatomy, badge included.
-    expect(save.className).toContain('nn-navbar-action-btn')
-    expect(save.querySelector('.nn-badge-count')!.textContent).toBe('1')
+    expect(send.textContent).toContain('Send 1 change')
+    expect(send.disabled).toBe(false)
     expect(discard).not.toBeNull()
     expect(discard.textContent).toBe('Discard all')
+    // The retired export controls are gone: one action, one file.
+    for (const retired of ['download-changeset', 'copy-changeset-prompt', 'save-snapshot']) {
+      expect(modal.querySelector(`[data-nn="${retired}"]`)).toBeNull()
+    }
   })
 
   it('a row discard removes only that draft', () => {
@@ -181,23 +183,27 @@ describe('console-review-export (preview + clipboard)', () => {
     expect(preview.textContent).toContain('No unsent changes')
   })
 
-  it('an empty identifier disables download and copy', () => {
+  it('the identifier gates only the change document, never Send', () => {
     seedDraft()
     boot()
     openModal()
-    const download = env.document.querySelector(
-      '#nn-feedback-modal [data-nn="download-changeset"]',
-    ) as HTMLButtonElement
-    const copy = env.document.querySelector(
-      '#nn-feedback-modal [data-nn="copy-changeset-prompt"]',
-    ) as HTMLButtonElement
-    expect(download.disabled).toBe(true)
-    expect(copy.disabled).toBe(true)
+    const modal = env.document.getElementById('nn-feedback-modal')!
+    const send = modal.querySelector('[data-nn="send"]') as HTMLButtonElement
+    // The file carries the drafts themselves; the author name is only for the
+    // change document an agent may be shown, so a blank field never blocks Send.
+    expect(send.disabled).toBe(false)
+    const textarea = modal.querySelector('[data-nn="changeset-preview"]') as HTMLTextAreaElement
+    expect(textarea.value).toBe('')
+
+    const idInput = modal.querySelector('[data-nn="identifier"]') as HTMLInputElement
+    idInput.value = 'Egon Spengler'
+    idInput.dispatchEvent(new env.window.Event('input', { bubbles: true }))
+    expect(textarea.value).toContain('## NN Change: fb-001')
   })
 
-  it('clipboard writeText receives the changeset prompt', () => {
+  it('copying the change document writes exactly the changeset bytes', () => {
     seedDraft()
-    boot()
+    const { mods } = boot()
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
 
@@ -208,10 +214,7 @@ describe('console-review-export (preview + clipboard)', () => {
     idInput.value = 'Egon Spengler'
     idInput.dispatchEvent(new env.window.Event('input', { bubbles: true }))
 
-    const copy = env.document.querySelector(
-      '#nn-feedback-modal [data-nn="copy-changeset-prompt"]',
-    ) as HTMLButtonElement
-    copy.dispatchEvent(new env.window.Event('click', { bubbles: true }))
+    mods.Console.copyChangesetPrompt(env.document)
 
     expect(writeText).toHaveBeenCalledTimes(1)
     const text = writeText.mock.calls[0][0]
@@ -223,7 +226,7 @@ describe('console-review-export (preview + clipboard)', () => {
 
   it('clipboard unavailable falls back to execCommand and announces without throwing', () => {
     seedDraft()
-    boot()
+    const { mods } = boot()
     vi.stubGlobal('navigator', { clipboard: undefined })
     const execCommand = vi.fn().mockReturnValue(true)
     ;(env.document as any).execCommand = execCommand
@@ -235,10 +238,7 @@ describe('console-review-export (preview + clipboard)', () => {
     idInput.value = 'Egon Spengler'
     idInput.dispatchEvent(new env.window.Event('input', { bubbles: true }))
 
-    const copy = env.document.querySelector(
-      '#nn-feedback-modal [data-nn="copy-changeset-prompt"]',
-    ) as HTMLButtonElement
-    expect(() => copy.dispatchEvent(new env.window.Event('click', { bubbles: true }))).not.toThrow()
+    expect(() => mods.Console.copyChangesetPrompt(env.document)).not.toThrow()
     expect(execCommand).toHaveBeenCalled()
     expect(
       env.document.querySelector('#nn-feedback-modal [data-nn="copy-status"]')!.textContent,
