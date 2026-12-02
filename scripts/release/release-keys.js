@@ -11,6 +11,14 @@ const RELEASE_TABLE = Object.freeze({
   skills: Object.freeze({
     repoPaths: Object.freeze(['skills']),
     changePaths: Object.freeze(['skills']),
+    /**
+     * The built skill artifacts (`skills-manager.js`, the `*.generated.cjs` modules) ship code
+     * whose sources live in `scripts/lib/` and `nn-core`, which belong to no key. When a commit
+     * carries one of them, that rebuild is the only trace the change leaves under `skills/`, so
+     * it counts (#1222: skills-v5.4.4 kept the old engine). Version mirrors still never count,
+     * and neither does the regen write-back commit, whatever it rewrites (plan-auto-tags.js).
+     */
+    countsBuiltArtifacts: true,
     sitePaths: Object.freeze([]),
   }),
   blueprints: Object.freeze({
