@@ -91,6 +91,16 @@ test('every default channel carries name and distribution_url and nothing else',
   }
 })
 
+test('the defaults carry a second first-party channel for extracted blueprints', () => {
+  // Extracted units are published flat at the repository root, so `<base>/<name>` is
+  // the address the unit's own blueprint.json records.
+  assert.strictEqual(DEFAULT_CHANNELS[1].name, 'blueprints')
+  assert.strictEqual(
+    unitDistributionUrl(DEFAULT_CHANNELS[1], 'video-script'),
+    'https://raw.githubusercontent.com/cogNNitive/cogNNitive_blueprints/main/video-script',
+  )
+})
+
 // --- resolution, in order ------------------------------------------------
 
 test('a unit carried only by the second channel resolves from it', async () => {
@@ -115,6 +125,31 @@ test('a unit carried only by the second channel resolves from it', async () => {
     tag: 'blueprints-v0.2.0',
     commit: COMMIT,
   })
+})
+
+test('a unit absent from official (404) resolves from the blueprints channel', async () => {
+  const [official, blueprints] = DEFAULT_CHANNELS
+  const map = {
+    [`${official.distribution_url}/extracted/versions.json`]: new Error(
+      'Failed to fetch, status: 404',
+    ),
+    [`${blueprints.distribution_url}/extracted/versions.json`]: versionsBody([
+      { version: 'V_0-2-0', tag: 'blueprints-v0.2.0', commit: COMMIT },
+    ]),
+    // This base ends at the ref, so the commit tree is the ref segment replaced.
+    [`${blueprints.distribution_url.replace(/\/main$/, `/${COMMIT}`)}/extracted/blueprint.json`]:
+      manifestBody('extracted', 'V_0-2-0'),
+  }
+
+  const result = await resolveBlueprintInChannels(
+    { name: 'extracted', channels: DEFAULT_CHANNELS },
+    { fetchString: serveMap(map) },
+  )
+
+  assert.strictEqual(result.ok, true)
+  assert.strictEqual(result.channel.name, 'blueprints')
+  assert.strictEqual(result.distribution_url, `${blueprints.distribution_url}/extracted`)
+  assert.strictEqual(result.entry.commit, COMMIT)
 })
 
 test('the first channel that carries the unit wins, in list order', async () => {
@@ -461,6 +496,18 @@ test('a malformed channel list is refused, never replaced by the defaults', asyn
         ],
       }),
     /duplicate channel name/,
+  )
+})
+
+test('a channel base needs owner, repo and ref; the unit name is the fourth segment', () => {
+  const base = 'https://raw.githubusercontent.com/owner/repo/main'
+  assert.doesNotThrow(() => parseChannels({ channels: [{ name: 'x', distribution_url: base }] }))
+  assert.throws(
+    () =>
+      parseChannels({
+        channels: [{ name: 'x', distribution_url: 'https://raw.githubusercontent.com/owner/repo' }],
+      }),
+    /unusable/,
   )
 })
 

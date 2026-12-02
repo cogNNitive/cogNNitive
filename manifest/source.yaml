@@ -41,6 +41,11 @@ skills:
     ref_key: skills
     requires: [nn-preflight]
     description: Audit, update, and maintain cogNNitive skills.
+  - name: nn-blueprint-package
+    repo: cogNNitive/cogNNitive-web
+    path: skills/nn-blueprint-package
+    ref_key: skills
+    description: Package and publish an owned bluepriNNt from a domaiNN (archive plus versions.json), and fork an installed one. Triggers: package a domain as a blueprint, publish blueprint, blueprint package, nn-blueprint-package.
 
 blueprints:
   - name: domaiNN

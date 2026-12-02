@@ -46,22 +46,27 @@ function defaultChannelsFile(home = os.homedir()) {
 /**
  * Channels every installation knows about, resolved in this order.
  *
- * D5 asks for two: one official, one curated third-party. Only the official one exists —
- * and its address is not a free choice: every shipped `blueprint.json` declares its
- * `distribution_url` under `cogNNitive-web`, which is where `publish-web` and the
- * `release (blueprints-*)` leg actually copy `iNNfo/specs`. A default pointing anywhere
- * else would install a unit whose recorded provenance names a different repository than
- * the one it was fetched from, and `cogNNitive_blueprints` (the older proof-of-concept
- * repository) is stale, holds one unit and carries no provenance files.
+ * `official` is where the core bluepriNNts are published: every shipped
+ * `blueprint.json` that lives in the repository declares its `distribution_url`
+ * under `cogNNitive-web`, which is where `publish-web` and the
+ * `release (blueprints-*)` leg actually copy `iNNfo/specs`. A default pointing
+ * anywhere else would install a unit whose recorded provenance names a different
+ * repository than the one it was fetched from.
  *
- * The curated second channel does not exist yet. Inventing a URL that 404s would be the
- * silent failure this plan exists to remove, so the list carries what is published.
+ * `blueprints` is where a bluepriNNt extracted from core is published on its own:
+ * a flat layout at the repository root, so `<base>/<name>` is the unit address.
+ * It comes second on purpose — a unit core still publishes resolves from
+ * `official`, and only a 404 there falls through to this repository.
  */
 const DEFAULT_CHANNELS = [
   {
     name: 'official',
     distribution_url:
       'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts',
+  },
+  {
+    name: 'blueprints',
+    distribution_url: 'https://raw.githubusercontent.com/cogNNitive/cogNNitive_blueprints/main',
   },
 ]
 
@@ -82,7 +87,7 @@ const FORBIDDEN_CHANNEL_KEYS = ['version', 'versions', 'latest', 'tag', 'release
 const CHANNEL_OPTIONAL_KEYS = ['third_party']
 
 const CHANNEL_URL_HELP =
-  'a channel distribution_url must be <origin>/<owner>/<repo>/<ref>/<path>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts'
+  'a channel distribution_url must be a base address <origin>/<owner>/<repo>/<ref>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts or https://raw.githubusercontent.com/owner/repo/main; a unit is resolved at <base>/<name>'
 
 /**
  * Validates one channel entry. Throws instead of skipping: a channel that cannot be
@@ -139,7 +144,10 @@ function parseChannelEntry(entry, index, source = CHANNELS_FILE) {
   }
 
   // The shape matters: commit verification replaces the ref segment, so an address
-  // without one cannot name an immutable tree.
+  // without one cannot name an immutable tree. Three segments are the minimum because a
+  // channel is a BASE: `<origin>/<owner>/<repo>/<ref>`, and the unit name is the fourth
+  // segment appended when the unit is resolved. A unit address itself still needs all
+  // four, which is the separate check distributionUrlParts enforces per unit.
   const segments = (() => {
     try {
       return new URL(url).pathname.split('/').filter(Boolean)
@@ -147,7 +155,7 @@ function parseChannelEntry(entry, index, source = CHANNELS_FILE) {
       return []
     }
   })()
-  if (segments.length < 4) {
+  if (segments.length < 3) {
     throw new Error(
       `${source}: ${where} ("${name}") distribution_url is unusable — ${CHANNEL_URL_HELP}`,
     )
