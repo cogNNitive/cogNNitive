@@ -395,6 +395,59 @@ describe('console-views lib', () => {
     })
   })
 
+  describe('bluepriNNt packages installed in the domaiNN', () => {
+    const install = (base, name) => put(join(domain, 'specs', 'bluepriNNts', base, 'assets', name))
+
+    it('contributes the views of an installed package no model references yet', async () => {
+      await install('conntent', 'console-view-pipeline.js')
+      const views = await discover(['sources_V_0-1-0'])
+      assert.deepEqual(
+        views.map((v) => v.id),
+        ['pipeline'],
+      )
+      assert.equal(views[0].origin, 'bluepriNNt')
+      assert.equal(views[0].source, 'bluepriNNt:conntent/assets/console-view-pipeline.js')
+    })
+
+    it('reads the package once when a model already covers that base', async () => {
+      await install('conntent', 'console-view-pipeline.js')
+      const views = await discover(['conntent_V_0-35-4', 'sources_V_0-1-0'])
+      assert.equal(views.filter((v) => v.id === 'pipeline').length, 1)
+    })
+
+    it("keeps the model's own version folder ahead of the installed package", async () => {
+      await install('conntent', 'console-view-pipeline.js')
+      await put(
+        join(
+          domain,
+          'specs',
+          'bluepriNNts',
+          'conntent',
+          'V_0-35-4',
+          'assets',
+          'console-view-versioned.js',
+        ),
+      )
+      assert.deepEqual(
+        (await discover(['conntent_V_0-35-4'])).map((v) => v.id),
+        ['versioned'],
+      )
+    })
+
+    it('warns when an installed assets folder holds no views', async () => {
+      await install('conntent', 'timeline.js')
+      const warnings = []
+      await discoverViews({
+        domainRoot: domain,
+        specNames: [],
+        packagesDir: pkgs,
+        onWarning: (w) => warnings.push(w),
+      })
+      assert.equal(warnings.length, 1)
+      assert.match(warnings[0], /console-view-timeline\.js/)
+    })
+  })
+
   describe('secondary view ids a file registers', () => {
     // One file may register several views. The runtime registrar binds the file slug and
     // accepts a declared id only when it is that slug or starts with `slug-` (nn-runtime.js

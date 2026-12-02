@@ -242,6 +242,9 @@ function warnNonViewFiles(dir, entries, onWarning) {
  * looks, when a bluepriNNt `assets/` folder holds `.js` files without the
  * `console-view-` prefix, when a folder that exists yields no views and a later tier
  * is used instead, and when a domaiNN view file keeps the bluepriNNt prefix.
+ * A bluepriNNt package installed under the domaiNN's own `specs/bluepriNNts` also contributes
+ * its views when no model references it yet, so a blueprint that was just installed shows its
+ * view (and that view's own empty state) before the domaiNN holds anything for it.
  * @param {{ domainRoot: string, specNames?: string[], packagesDir: string, onWarning?: (message: string) => void }} options
  */
 export async function discoverViews({
@@ -255,8 +258,12 @@ export async function discoverViews({
   const sortedNames = [...new Set(specNames)].sort(compareCodeUnits)
   /** @type {Map<string, { specName: string, dir: string, files: {name: string, slug: string}[] }[]>} */
   const hitsByBase = new Map()
+  // Bases a model already resolved, views or not: the installed-package pass below must not
+  // inspect the same folder twice, or an assets folder that holds no views warns twice.
+  const attemptedBases = new Set()
   for (const specName of sortedNames) {
     const { base } = parseSpecName(specName)
+    attemptedBases.add(base)
     const skipped = []
     for (const dir of viewRootCandidates({ domainRoot, specName, packagesDir })) {
       const entries = await listEntries(dir)
@@ -288,6 +295,25 @@ export async function discoverViews({
         )
       }
     }
+  }
+
+  // A blueprint package installed in the domaiNN ships its views with it, whether or not a
+  // model of it exists yet: a domaiNN that installed coNNtent and created no series yet still
+  // has a Pipeline view, and that view owns its own empty state ("No series yet."). A base a
+  // model already resolved is skipped, so the model's folder stays the one that wins and no
+  // base is read twice.
+  const installedRoot = join(domainRoot, 'specs', 'bluepriNNts')
+  for (const entry of (await listEntries(installedRoot)) ?? []) {
+    if (!entry.isDirectory() || !SPEC_BASE_RE.test(entry.name)) continue
+    if (attemptedBases.has(entry.name)) continue
+    const dir = join(installedRoot, entry.name, ...BLUEPRINT_VIEWS_SUBPATH)
+    const entries = await listEntries(dir)
+    const files = entries ? viewFiles(dir, entries, true) : null
+    if (files === null || files.length === 0) {
+      if (entries) warnNonViewFiles(dir, entries, onWarning)
+      continue
+    }
+    hitsByBase.set(entry.name, [{ specName: entry.name, dir, files }])
   }
 
   const found = []
