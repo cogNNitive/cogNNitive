@@ -75,7 +75,7 @@ Tools returning a list wrap it under a named key:
 ```json
 {
   "version": "innfo-list-knowledge@1",
-  "knowledge": [ { "id": "Ghostbusters_business" } ]
+  "knowledge": [ { "id": "Ghostbusters_procedures" } ]
 }
 ```
 
@@ -96,18 +96,18 @@ parent_spec:
   name: "iNNfo_V_0-3-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-3-0_NN.md"
 includes:
-  - name: "business"
-    url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/V_0-2-0/spec_NN.md"
+  - name: "sales"
+    url: "https://example.org/bluepriNNts/sales/spec_NN.md"
     alias:
       concepts:
-        "Task": "BusinessTask"
+        "Task": "SalesTask"
       fields:
-        "Item.status": "Item.business_status"
-  - name: "projects"
-    url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/projects/V_0-2-0/spec_NN.md"
+        "Item.status": "Item.sales_status"
+  - name: "delivery"
+    url: "https://example.org/bluepriNNts/delivery/spec_NN.md"
     alias:
       concepts:
-        "Task": "ProjectTask"
+        "Task": "DeliveryTask"
 procedures:
   - id: "domain-audit"
     name: "Domain Audit"

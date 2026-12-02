@@ -33,7 +33,7 @@
       "canonical": true,
       "level": 2,
       "aliases": ["app", "template"],
-      "sense": "Level-2 domain schema specification file (formerly Template / App; e.g. specs/bluepriNNts/business/spec_NN.md)",
+      "sense": "Level-2 domain schema specification file (formerly Template / App; e.g. specs/bluepriNNts/procedures/spec_NN.md)",
       "excludes": ["vue-sfc-template", "generic-english"],
       "stable_identifiers": [
         "specs/bluepriNNts/",
