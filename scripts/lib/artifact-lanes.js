@@ -131,10 +131,6 @@ const MUST_COMMIT_ARTIFACTS = [
     reason: 'rendered from iNNfo/specs/vocabulary.json (generate-vocabulary-doc)',
   },
   {
-    glob: 'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/references/parameters.md',
-    reason: 'rendered from the coNNtent spec (generate-video-parameters-doc)',
-  },
-  {
     glob: 'docs/use/manifest-next.md',
     reason:
       'rendered skill manifest for the preview channel (scripts/manifest/generate-manifest.js)',
@@ -219,15 +215,7 @@ const GENERATORS = [
     script: 'scripts/build-core-mirrors.mjs',
     outputs: [
       'skills/nn-sources/scripts/lib/nn-core.generated.cjs',
-      'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/nn-core.generated.cjs',
       'skills/nn-update/scripts/lib/nn-core.generated.cjs',
-    ],
-  },
-  {
-    id: 'field-registry',
-    script: 'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/build-field-registry.mjs',
-    outputs: [
-      'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/field-registry.generated.json',
     ],
   },
   {
@@ -305,11 +293,6 @@ const GENERATORS = [
     id: 'vocabulary-doc',
     script: 'scripts/generate-vocabulary-doc.mjs',
     outputs: ['docs/documentation/content/vocabulary.md'],
-  },
-  {
-    id: 'video-parameters-doc',
-    script: 'scripts/generate-video-parameters-doc.mjs',
-    outputs: ['iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/references/parameters.md'],
   },
   {
     id: 'docs-master',

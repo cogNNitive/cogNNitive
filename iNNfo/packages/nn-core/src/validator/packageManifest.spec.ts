@@ -38,7 +38,7 @@ describe('validatePackageManifest', () => {
   })
 
   it('accepts mixed-case blueprint names while rejecting path traversal or spaces', () => {
-    for (const name of ['coNNtent', 'domaiNN', 'ShelfNN', 'Design-Presets']) {
+    for (const name of ['TestLab', 'domaiNN', 'ShelfNN', 'Design-Presets']) {
       const ok = validatePackageManifest({ ...legacy, name })
       expect(ok.ok, name).toBe(true)
     }

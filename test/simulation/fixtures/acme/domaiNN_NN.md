@@ -18,7 +18,7 @@ Synthetic workspace used by the simulation to exercise source ingestion, citatio
 
 ## NN Models: Acme Operational Analysis
 path:: kNNowledge/Acme_analysis_NN.md
-template:: analysis
+template:: acme-ops
 status:: active
 author:: Simulation Harness
 Analysis model whose assumptions and risks are cited back to imported primary sources.

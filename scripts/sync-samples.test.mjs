@@ -26,8 +26,8 @@ async function runTests() {
   // Test 2: Mapping definitions are complete and non-empty
   {
     assert.ok(
-      SAMPLE_MAPPINGS.length >= 10,
-      'Expected at least 10 canonical template sample mappings',
+      SAMPLE_MAPPINGS.length >= 1,
+      'Expected at least 1 canonical core template sample mapping',
     )
     for (const m of SAMPLE_MAPPINGS) {
       assert.ok(m.source.endsWith('_NN.md'), `Source ${m.source} should end with _NN.md`)

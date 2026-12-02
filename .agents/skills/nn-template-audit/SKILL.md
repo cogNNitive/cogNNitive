@@ -38,7 +38,7 @@ When activated, present the following interactive options:
 🔍 iNNfo — App & Sample Compliance Auditor
 
 - [a] (Recomendado) Auditar cumplimiento formal completo de todas las plantillas y samples (7 criterios)
-- [b] Auditar/Refactorizar una familia específica de plantillas (ej. Business / Business Model)
+- [b] Auditar/Refactorizar una familia específica de plantillas (ej. Procedures)
 - [c] Generar/Alinear sample canónico de Ghostbusters Inc. para una plantilla
 - [d] Verificar descripciones de conceptos para el sidebar derecho de la UI
 - [x] Cancelar
@@ -68,7 +68,7 @@ Every Level 2 app and Level 3 sample in `iNNfo/specs/bluepriNNts/` MUST pass all
 ### Criterion 4: Unified Sample Universe — "Ghostbusters Inc."
 - All canonical Level 3 samples under `templates/<category>/samples/` MUST belong to a single, coherent business universe: **Ghostbusters Inc.** (Cazafantasmas).
 - **Core Entities:** Peter Venkman, Egon Spengler, Ray Stantz, Winston Zeddemore, Janine Melnitz, Ecto-1, Proton Packs, Containment Unit, Ghost Trap, Slimer, Gozer.
-- Samples across different templates (`business`, `organization`, `procedures`, `projects`, `analysis`, `innovation`) MUST cross-reference each other consistently.
+- Samples across different templates MUST cross-reference each other consistently.
 
 ### Criterion 5: Prose vs. Property Scoping
 - **Level 2 Field Definitions:** Use the explicit `description::` property (e.g., `description:: Primary contact for the stakeholder.`).
@@ -92,25 +92,21 @@ Every Level 2 app and Level 3 sample in `iNNfo/specs/bluepriNNts/` MUST pass all
 
 ## 2. Architecture of Composite vs. Standalone Apps
 
-- **Master Composite Apps (`business`):**
+Domain blueprints are owned by their own domaiNN, not by this repository; the repository ships only the core blueprints. The rules below apply wherever a blueprint is authored.
+
+- **Composite Apps:**
   - Act as top-level umbrella specs.
   - Contain NO concept or field definitions of their own.
   - Explicitly declare `includes:` pointing to standalone peer apps:
     ```yaml
     includes:
-      - name: "business-model"
-        url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business-model/spec_NN.md"
-      - name: "analysis"
-        url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/analysis/spec_NN.md"
-      - name: "organization"
-        url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/organization/spec_NN.md"
-      - name: "projects"
-        url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/projects/spec_NN.md"
+      - name: "sales"
+        url: "https://example.org/bluepriNNts/sales/spec_NN.md"
+      - name: "delivery"
+        url: "https://example.org/bluepriNNts/delivery/spec_NN.md"
     ```
-- **Standalone Domain Apps (`business-model`, `analysis`, `organization`, `projects`, `procedures`, `innovation`):**
+- **Standalone Apps (for example the core `procedures`):**
   - Define their own domain concepts, fields, markers, and matrices.
-  - `Organization` defines: `Organization`, `Roles`, `Functions`, `Position`, `Person`, `Skills`. (Note: `Contributions` and `Compensations` belong to `business-model`, NOT `organization`).
-  - `Business Model` (`business-model`) defines core business concepts including `Contributions` and `Compensations` under `Team`/`Finance`.
   - MUST NOT include other peer apps unless designed as a composite.
 
 ---

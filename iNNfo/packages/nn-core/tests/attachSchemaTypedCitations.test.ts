@@ -201,29 +201,40 @@ describe('attachSchemaTypedCitations (wired through recursiveParse)', () => {
 })
 
 /**
- * `visual-catalog` is the blueprint this change ships. Its `Entry.source` and
- * `Evidence.source` fields are declared `type:: citation`, so a Level-3 catalog
- * adopting it must have those values typed onto the graph exactly as any other
- * citation field. The schema is read from the REAL shipped blueprint package,
- * so this fails (RED) until `visual-catalog/spec_NN.md` exists.
+ * Address-typed fields (`type:: address`) must NOT be typed onto the graph as
+ * citations — only `type:: citation` fields are citation-typed.
  */
-const repoBlueprintsDir = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  '..',
-  'specs',
-  'bluepriNNts',
-)
-const visualCatalogSpecPath = join(repoBlueprintsDir, 'visual-catalog', 'spec_NN.md')
+const addressBlueprintSpec = [
+  '---',
+  'spec_version: "V_0-6-0"',
+  'level: 2',
+  'blueprint_version: "V_0-1-0"',
+  'title: "Catalog"',
+  '---',
+  '',
+  '# NN Concept Definition',
+  '',
+  '## NN Concept Definition: Entry',
+  'type:: list',
+  '',
+  '## NN Concept Definition: Evidence',
+  'type:: list',
+  '',
+  '# NN Field Definition',
+  '',
+  '## NN Field Definition: source',
+  'concept:: Entry',
+  'type:: address',
+  '',
+  '## NN Field Definition: source',
+  'concept:: Evidence',
+  'type:: address',
+  '',
+].join('\n')
 
-describe('visual-catalog blueprint fields (real package)', () => {
+describe('address-typed source fields are not typed as citations', () => {
   it('declares Entry.source and Evidence.source as addresses, not citations', async () => {
-    expect(existsSync(visualCatalogSpecPath)).toBe(true)
-
-    const schema = extractBlueprintSchema(
-      parseKnowledge(readFileSync(visualCatalogSpecPath, 'utf8')),
-    )
+    const schema = extractBlueprintSchema(parseKnowledge(addressBlueprintSpec))
     expect(
       schema.concepts.find((c) => c.name === 'Entry')?.fields?.find((f) => f.name === 'source')
         ?.type,

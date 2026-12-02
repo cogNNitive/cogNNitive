@@ -2,10 +2,10 @@
  * test/export-console-hierarchical-ids.test.mjs
  *
  * #606 defect 2: the domain console addresses a model by the domain index id, never by
- * its filename stem. A distributed coNNtent episode under `series/<s>/episodes/<e>/` is
- * `<s>/<e>` in its element ids and `el.modelId`, so a verdict drafted on one of its
- * scenes exports `target:: <s>/<e>@<scene>` (what `apply_change` resolves, and what
- * `produce` reads its verdicts under). A compact model keeps its stem id.
+ * its filename stem. A distributed TestLab book under `shelves/<s>/books/<b>/` is
+ * `<s>/<b>` in its element ids and `el.modelId`, so a verdict drafted on one of its
+ * chapters exports `target:: <s>/<b>@<chapter>` (what `apply_change` resolves).
+ * A compact model keeps its stem id.
  */
 
 import test from 'node:test'
@@ -19,11 +19,11 @@ import { writeConsole } from '../scripts/export-console.mjs'
 import { decodedModelTextOf } from './helpers/console-slots.mjs'
 import { nnConsole, bootConsole } from './helpers/console-boot.mjs'
 
-const BLUEPRINT = path.resolve('iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md')
+const BLUEPRINT = path.resolve('test/fixtures/testlab/specs/TestLab_V_0-1-0_spec_NN.md')
 
 const PARENT = `parent_spec:
-  name: "coNNtent_V_0-18-0"
-  url: "https://example.invalid/coNNtent/spec_NN.md"`
+  name: "TestLab_V_0-1-0"
+  url: "https://example.invalid/TestLab/spec_NN.md"`
 
 function domain() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-console-ids-'))
@@ -32,20 +32,20 @@ function domain() {
     '---\nname: "Probe"\nworkspace_id: "probe"\n---\n\n# NN DomaiNN\n',
   )
   // The workspace package tier, so the storage declarations resolve offline.
-  const pkg = path.join(root, 'specs', 'bluepriNNts', 'coNNtent')
-  fs.mkdirSync(path.join(pkg, 'V_0-18-0'), { recursive: true })
+  const pkg = path.join(root, 'specs', 'bluepriNNts', 'TestLab')
+  fs.mkdirSync(path.join(pkg, 'V_0-1-0'), { recursive: true })
   fs.copyFileSync(BLUEPRINT, path.join(pkg, 'spec_NN.md'))
-  fs.copyFileSync(BLUEPRINT, path.join(pkg, 'V_0-18-0', 'spec_NN.md'))
-  const series = path.join(root, 'series', 'ingenieria-oculta')
-  const episode = path.join(series, 'episodes', 'e01-alcantarillas')
-  fs.mkdirSync(episode, { recursive: true })
+  fs.copyFileSync(BLUEPRINT, path.join(pkg, 'V_0-1-0', 'spec_NN.md'))
+  const shelf = path.join(root, 'shelves', 'fiction')
+  const book = path.join(shelf, 'books', 'dune')
+  fs.mkdirSync(book, { recursive: true })
   fs.writeFileSync(
-    path.join(series, 'ingenieria-oculta_coNNtent_NN.md'),
-    `---\nlevel: 3\nscope: true\n${PARENT}\ntitle: "Ingenieria oculta"\n---\n\n# NN Series\n\n## NN Series: Ingenieria oculta\nslug:: ingenieria-oculta\n`,
+    path.join(shelf, 'fiction_TestLab_NN.md'),
+    `---\nlevel: 3\nscope: true\n${PARENT}\ntitle: "Fiction"\n---\n\n# NN Shelf\n\n## NN Shelf: Fiction\nslug:: fiction\n`,
   )
   fs.writeFileSync(
-    path.join(episode, 'e01-alcantarillas_coNNtent_NN.md'),
-    `---\nlevel: 3\n${PARENT}\nknowledge_version: "V_0-1-0"\ntitle: "E01"\n---\n\n# NN Video\n\n## NN Video: E01\nslug:: e01-alcantarillas\nstatus:: draft\n\n# NN Scene\n\n## NN Scene: Gancho\nslug:: 00-gancho\nkind:: Libre\n\nUna frase.\n`,
+    path.join(book, 'dune_TestLab_NN.md'),
+    `---\nlevel: 3\n${PARENT}\nknowledge_version: "V_0-1-0"\ntitle: "Dune"\n---\n\n# NN Book\n\n## NN Book: Dune\nslug:: dune\nstatus:: draft\n\n# NN Chapter\n\n## NN Chapter: Opening\nslug:: opening\n\nFirst line.\n`,
   )
   return root
 }
@@ -57,54 +57,52 @@ async function exportedModel(root) {
   return JSON.parse(decodedModelTextOf(dom.window.document))
 }
 
-test('a distributed episode is addressed by its hierarchical id, not its filename stem', async () => {
+test('a distributed book is addressed by its hierarchical id, not its filename stem', async () => {
   const root = domain()
   try {
     const model = await exportedModel(root)
-    const scene = model.elements.find((el) => el.slug === '00-gancho')
-    assert.ok(scene, 'the scene is exported')
-    assert.equal(scene.modelId, 'ingenieria-oculta/e01-alcantarillas')
-    assert.equal(scene.id, 'ingenieria-oculta/e01-alcantarillas@' + scene.id.split('@').pop())
-    const series = model.elements.find((el) => el.concept === 'Series')
-    assert.equal(series.modelId, 'ingenieria-oculta', 'a distributed series is its slug id')
+    const chapter = model.elements.find((el) => el.slug === 'opening')
+    assert.ok(chapter, 'the chapter is exported')
+    assert.equal(chapter.modelId, 'fiction/dune')
+    assert.equal(chapter.id, 'fiction/dune@' + chapter.id.split('@').pop())
+    const shelf = model.elements.find((el) => el.concept === 'Shelf')
+    assert.equal(shelf.modelId, 'fiction', 'a distributed shelf is its slug id')
     for (const el of model.elements) {
       assert.doesNotMatch(
         String(el.modelId),
-        /_coNNtent$/,
+        /_TestLab$/,
         `${el.id} must not carry a filename stem`,
       )
     }
 
     // #947: modelSummaries carries storage classification from domainIndex
-    const episodeSummary = model.meta.models.find(
-      (m) => m.id === 'ingenieria-oculta/e01-alcantarillas',
-    )
-    assert.ok(episodeSummary, 'episode summary present in meta.models')
-    assert.deepEqual(episodeSummary.storage, {
+    const bookSummary = model.meta.models.find((m) => m.id === 'fiction/dune')
+    assert.ok(bookSummary, 'book summary present in meta.models')
+    assert.deepEqual(bookSummary.storage, {
       kind: 'instance',
-      concept: 'Video',
-      container: 'ingenieria-oculta',
-      slug: 'e01-alcantarillas',
+      concept: 'Book',
+      container: 'fiction',
+      slug: 'dune',
     })
-    const seriesSummary = model.meta.models.find((m) => m.id === 'ingenieria-oculta')
-    assert.ok(seriesSummary, 'series summary present in meta.models')
-    assert.deepEqual(seriesSummary.storage, {
+    const shelfSummary = model.meta.models.find((m) => m.id === 'fiction')
+    assert.ok(shelfSummary, 'shelf summary present in meta.models')
+    assert.deepEqual(shelfSummary.storage, {
       kind: 'instance',
-      concept: 'Series',
+      concept: 'Shelf',
       container: null,
-      slug: 'ingenieria-oculta',
+      slug: 'fiction',
     })
 
-    // A verdict drafted on that scene exports a target `produce` and apply_change accept.
+    // A verdict drafted on that chapter exports a target apply_change accepts.
     const booted = bootConsole({
       model,
-      schema: { concepts: [{ name: 'Scene' }, { name: 'Video' }, { name: 'Series' }] },
+      schema: { concepts: [{ name: 'Chapter' }, { name: 'Book' }, { name: 'Shelf' }] },
     })
     booted.res.state.store.addDraft({
       kind: 'verdict',
-      knowledge_id: scene.modelId,
-      element_slug: scene.slug,
-      gate: 'script',
+      knowledge_id: chapter.modelId,
+      element_slug: chapter.slug,
+      gate: 'editorial',
       verdict: 'approved',
       reviewed_hash: 'a'.repeat(64),
     })
@@ -118,7 +116,7 @@ test('a distributed episode is addressed by its hierarchical id, not its filenam
       'Ana',
     )
     assert.equal(res.ok, true, res.errors && res.errors.join('; '))
-    assert.match(res.text, /^target:: ingenieria-oculta\/e01-alcantarillas@00-gancho$/m)
+    assert.match(res.text, /^target:: fiction\/dune@opening$/m)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -141,30 +139,6 @@ test('a compact model keeps its stem id', async () => {
     const noteSummary = model.meta.models.find((m) => m.id === 'notes')
     assert.ok(noteSummary, 'compact model summary present in meta.models')
     assert.deepEqual(noteSummary.storage, { kind: 'compact' })
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test('the coNNtent view addresses scenes with the same ids the payload carries', async () => {
-  const root = domain()
-  try {
-    const model = await exportedModel(root)
-    const payloadIds = new Set(model.elements.map((el) => el.id))
-    const { collect } =
-      await import('../iNNfo/specs/bluepriNNts/coNNtent/assets/console-view-conntent.data.mjs')
-    const data = await collect({ rootDir: root })
-    const episodes = (data.tree?.series || []).flatMap((s) => s.episodes || [])
-    assert.equal(episodes.length, 1, 'the view lists the episode')
-    const [episode] = episodes
-    assert.equal(episode.knowledgeId, 'ingenieria-oculta/e01-alcantarillas')
-    for (const scene of episode.scenes || []) {
-      assert.ok(
-        payloadIds.has(scene.elementId),
-        `view scene ${scene.elementId} must be a payload element id`,
-      )
-    }
-    assert.ok((episode.scenes || []).length > 0, 'the view lists scenes')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

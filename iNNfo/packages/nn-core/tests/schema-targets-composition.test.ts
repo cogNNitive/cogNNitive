@@ -252,25 +252,4 @@ includes:
     expect(conceptA?.fields?.filter((f) => f.name === 'tags')).toHaveLength(1)
     expect(conceptB?.fields?.filter((f) => f.name === 'tags')).toHaveLength(1)
   })
-
-  it('golden test: resolves business blueprint and snapshots each concept fields', () => {
-    const businessPath = join(specsRoot, 'business', 'spec_NN.md')
-    const businessContent = readFileSync(businessPath, 'utf-8')
-    const diskResolver = (ref: IncludedBlueprintRef) => {
-      const filePath = join(specsRoot, ref.name, 'spec_NN.md')
-      if (existsSync(filePath)) {
-        return readFileSync(filePath, 'utf-8')
-      }
-      return null
-    }
-
-    const { schema, errors } = resolveBlueprintSchema(businessContent, diskResolver)
-    expect(errors).toEqual([])
-    expect(schema.concepts.length).toBeGreaterThan(0)
-
-    const conceptFieldMap = Object.fromEntries(
-      schema.concepts.map((c) => [c.name, (c.fields ?? []).map((f) => f.name).sort()]),
-    )
-    expect(conceptFieldMap).toMatchSnapshot()
-  })
 })

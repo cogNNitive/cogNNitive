@@ -60,15 +60,6 @@ const FRESHNESS_GUARDS = [
     args: ['--check'],
     regen: 'node scripts/build-core-mirrors.mjs',
   },
-  // Reads nn-core's parser through the coNNtent core mirror above, so it runs after it.
-  {
-    id: 'field-registry',
-    desc: 'Check Field Registry Fresh',
-    script: 'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/build-field-registry.mjs',
-    args: ['--check'],
-    regen:
-      'node iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/build-field-registry.mjs',
-  },
   {
     id: 'canonical-registry',
     desc: 'Check Canonical Registry Mirror Fresh',

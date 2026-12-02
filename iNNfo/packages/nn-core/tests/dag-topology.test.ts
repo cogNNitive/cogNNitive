@@ -62,8 +62,8 @@ knowledge_version: V_0-1-0
 title: Root Workspace
 ---
 # NN Models
-## NN Models: Primary Business
-path:: kNNowledge/business_NN.md
+## NN Models: Primary Catalog
+path:: kNNowledge/catalog_NN.md
 
 # NN Sources
 ## NN Sources: Sources Catalog
@@ -146,26 +146,26 @@ artifact_model:: artifacts/kNNowledge/exec_summary_NN.md
 level: 3
 blueprint_version: V_0-1-0
 parent_spec:
-  name: business
-  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md
+  name: TestLab
+  url: https://example.com/specs/TestLab_V_0-1-0_spec_NN.md
 knowledge_version: V_0-1-0
 title: Executive Summary Model
 ---
 # NN Section
 Content.
 `,
-      'kNNowledge/business_NN.md': `---
+      'kNNowledge/catalog_NN.md': `---
 level: 3
 blueprint_version: V_0-1-0
 parent_spec:
-  name: business
-  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md
+  name: TestLab
+  url: https://example.com/specs/TestLab_V_0-1-0_spec_NN.md
 knowledge_version: V_0-1-0
-title: Business Model
+title: Catalog Model
 ---
-# NN Value Proposition
-## NN Value Proposition: Core Service
-description:: Elimination services.
+# NN Concept 1
+## NN Concept 1: Core Entry
+description:: Primary catalog entry.
 `,
     }
 
@@ -185,11 +185,11 @@ description:: Elimination services.
     expect(topo.primaryRootId).toBe(wsNode!.id)
 
     // Submodels have in-degree >= 1
-    const bizNode = Object.values(result.nodes).find(
-      (n) => n.kind === 'root' && n.source?.path === 'kNNowledge/business_NN.md',
+    const catalogNode = Object.values(result.nodes).find(
+      (n) => n.kind === 'root' && n.source?.path === 'kNNowledge/catalog_NN.md',
     )
-    expect(bizNode).toBeDefined()
-    expect(topo.inDegree[bizNode!.id]).toBeGreaterThanOrEqual(1)
+    expect(catalogNode).toBeDefined()
+    expect(topo.inDegree[catalogNode!.id]).toBeGreaterThanOrEqual(1)
 
     const sourcesNode = Object.values(result.nodes).find(
       (n) => n.kind === 'root' && n.source?.path === 'sources_NN.md',
@@ -222,8 +222,8 @@ path:: kNNowledge/a_NN.md
 level: 3
 blueprint_version: V_0-1-0
 parent_spec:
-  name: business
-  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md
+  name: TestLab
+  url: https://example.com/specs/TestLab_V_0-1-0_spec_NN.md
 knowledge_version: V_0-1-0
 title: Model A
 ---
@@ -263,8 +263,8 @@ path:: depth1.md
 level: 3
 blueprint_version: V_0-1-0
 parent_spec:
-  name: business
-  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md
+  name: TestLab
+  url: https://example.com/specs/TestLab_V_0-1-0_spec_NN.md
 knowledge_version: V_0-1-0
 title: Depth ${i}
 ---

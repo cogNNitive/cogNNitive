@@ -68,28 +68,30 @@ blueprints_dir:: specs/bluepriNNts/
   )
 
   const blueprintsDir = path.join(domainDir, 'specs', 'bluepriNNts')
-  const blueprintDest = path.join(blueprintsDir, 'coNNtent')
-  const blueprintSrc = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'coNNtent')
+  const blueprintDest = path.join(blueprintsDir, 'procedures')
+  const blueprintSrc = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'procedures')
 
-  // 2. Initial installation of coNNtent blueprint
+  // 2. Initial installation of procedures core blueprint
   fs.mkdirSync(blueprintsDir, { recursive: true })
   fs.cpSync(blueprintSrc, blueprintDest, { recursive: true })
+  const shippedManifest = JSON.parse(
+    fs.readFileSync(path.join(blueprintDest, 'blueprint.json'), 'utf8'),
+  )
 
   // 3. Compute baseline file hashes and digests map
   const baselineHashes = collectFileHashes(blueprintDest)
   const fileCount = Object.keys(baselineHashes).length
-  assert.ok(fileCount > 10, `Expected coNNtent to contain many files, found ${fileCount}`)
+  assert.ok(fileCount >= 4, `Expected procedures to contain multiple files, found ${fileCount}`)
   console.log(`Initial install: ${fileCount} files installed and hashed.`)
 
   // 4. Record provenance lock
   const lock = {
     blueprints: {
-      coNNtent: {
-        version: 'V_0-32-6',
+      procedures: {
+        version: shippedManifest.version,
         tag: 'blueprints-v0.104.0',
         commit: '175748b29546082fe6612b0b8e80c08218c1d42f',
-        distribution_url:
-          'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent',
+        distribution_url: shippedManifest.distribution_url,
         digests: baselineHashes,
       },
     },
@@ -101,10 +103,10 @@ blueprints_dir:: specs/bluepriNNts/
     fetchString: async (url) => {
       if (url.endsWith('versions.json')) {
         return JSON.stringify({
-          name: 'coNNtent',
+          name: 'procedures',
           versions: [
             {
-              version: 'V_0-32-6',
+              version: shippedManifest.version,
               tag: 'blueprints-v0.104.0',
               commit: '175748b29546082fe6612b0b8e80c08218c1d42f',
             },
@@ -112,20 +114,14 @@ blueprints_dir:: specs/bluepriNNts/
         })
       }
       if (url.endsWith('blueprint.json')) {
-        return JSON.stringify({
-          name: 'coNNtent',
-          version: 'V_0-32-6',
-          format_version: 'V_0-5-0',
-          distribution_url:
-            'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent',
-        })
+        return JSON.stringify(shippedManifest)
       }
       throw new Error(`Unexpected fetch URL: ${url}`)
     },
   }
 
   const initialVerdict = await blueprintVerdict(
-    { blueprintsDir, installedDir: blueprintDest, name: 'coNNtent' },
+    { blueprintsDir, installedDir: blueprintDest, name: 'procedures' },
     mockDeps,
   )
   assert.strictEqual(initialVerdict.status, 'current', 'Initial verdict must be current')
@@ -163,7 +159,7 @@ blueprints_dir:: specs/bluepriNNts/
 
   // 9. Re-verify provenance lock and diff verdict
   const finalVerdict = await blueprintVerdict(
-    { blueprintsDir, installedDir: blueprintDest, name: 'coNNtent' },
+    { blueprintsDir, installedDir: blueprintDest, name: 'procedures' },
     mockDeps,
   )
   assert.strictEqual(finalVerdict.status, 'current', 'Post-reinstall verdict must be current')

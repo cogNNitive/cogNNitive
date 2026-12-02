@@ -164,7 +164,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           id: {
             type: 'string',
             description:
-              'Knowledge id (filename stem, `<name>_<blueprint>`, e.g. Ghostbusters_business)',
+              'Knowledge id (filename stem, `<name>_<blueprint>`, e.g. Ghostbusters_procedures)',
           },
           domain: {
             type: 'string',

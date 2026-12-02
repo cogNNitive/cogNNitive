@@ -80,15 +80,6 @@ test('no canonical blueprint pins an L1 below V_0-6-0', () => {
   assert.deepEqual(below, [], 'every canonical blueprint pins iNNfo V_0-6-0 or later')
 })
 
-test('visual-catalog source fields are not citation', () => {
-  const content = read(BLUEPRINT('visual-catalog'))
-  const sourceBlocks = content.split('## NN Field Definition:')
-  for (const block of sourceBlocks) {
-    if (!/^\s*source\b/m.test(block)) continue
-    assert.doesNotMatch(block, /type:: citation/, 'a `source` field must not be a citation')
-  }
-})
-
 test('the workspace spec declares no Executions concept', () => {
   const workspaceSpecs = fs
     .readdirSync(SPECS)
@@ -101,52 +92,11 @@ test('the workspace spec declares no Executions concept', () => {
   assert.doesNotMatch(content, /\[\[Executions\]\]/)
 })
 
-test('the three superseded samples are replaced by versions without sources::', () => {
-  const dir = (bp) => path.join(SPECS, 'bluepriNNts', bp, 'samples')
-  const superseded = [
-    path.join(dir('business-model'), 'Ghostbusters_V_0-4-1_business-model_NN.md'),
-    path.join(dir('metrics'), 'Ghostbusters_V_0-5-0_metrics_NN.md'),
-    path.join(dir('organization'), 'Ghostbusters_V_0-4-0_organization_NN.md'),
-  ]
-  for (const p of superseded) {
-    assert.equal(fs.existsSync(p), false, `superseded sample still present: ${p}`)
-  }
-
-  const replacements = [
-    [dir('business-model'), 'Ghostbusters_V_0-4-3_business-model_NN.md'],
-    [dir('metrics'), 'Ghostbusters_V_0-5-3_metrics_NN.md'],
-    [dir('organization'), 'Ghostbusters_V_0-4-2_organization_NN.md'],
-  ]
-  for (const [d, name] of replacements) {
-    const p = path.join(d, name)
-    assert.equal(fs.existsSync(p), true, `missing replacement sample: ${name}`)
-    const content = read(p)
-    assert.doesNotMatch(content, /^\s*sources::/m, `${name} still writes sources::`)
-    assert.doesNotMatch(content, /type:: citation/, `${name} still declares a citation field`)
-  }
-})
-
-test('the sample sources of truth carry no sources::', () => {
+test('the shipped procedures sample source of truth carries no sources::', () => {
   const ssot = path.join(ROOT, 'test', '_samples_nn', 'kNNowledge')
-  for (const name of [
-    'Ghostbusters_business-model_NN.md',
-    'Ghostbusters_metrics_NN.md',
-    'Ghostbusters_organization_NN.md',
-  ]) {
-    assert.doesNotMatch(
-      read(path.join(ssot, name)),
-      /^\s*sources::/m,
-      `${name} still writes sources::`,
-    )
-  }
-})
-test('the simulacro fixture uses a workspace spec without Executions', () => {
-  const fixture = path.join(
-    ROOT,
-    'iNNfo/packages/nn-core/tests/fixtures/simulacro-refactorizacion/bluepriNNts/workspace_spec_NN.md',
+  assert.doesNotMatch(
+    read(path.join(ssot, 'Ghostbusters_procedures_NN.md')),
+    /^\s*sources::/m,
+    'Ghostbusters_procedures_NN.md still writes sources::',
   )
-  assert.equal(fs.existsSync(fixture), true)
-  const content = read(fixture)
-  assert.doesNotMatch(content, /NN Concept Definition: Executions/)
-  assert.doesNotMatch(content, /\[\[Executions\]\]/)
 })

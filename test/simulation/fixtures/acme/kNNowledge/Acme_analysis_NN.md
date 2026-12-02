@@ -1,9 +1,9 @@
 ---
 level: 3
 parent_spec:
-  name: "analysis_V_0-2-1"
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/analysis/spec_NN.md"
-knowledge_version: "V_0-2-1"
+  name: "acme-ops_V_0-1-0"
+  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/test/simulation/fixtures/acme-ops_spec_NN.md"
+knowledge_version: "V_0-1-0"
 title: "Acme Operational Analysis"
 ---
 

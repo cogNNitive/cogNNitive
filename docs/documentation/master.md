@@ -2301,7 +2301,7 @@ this page is the human-readable rendering of it.
 | Level 1 | **iNNfo** | *(none)* | Level-1 concrete specification meta-template defining root primitives (Concept Definition, Field Definition, Matrix Definition) |
 | Ecosystem / Role | **tag** | *(none)* | A value of the `tags` Field, an ordinary multi-valued select Field; there is no reserved `tags` property and no Marker primitive |
 | Level 1 | **meta-bluepriNNt** | `meta-template` | Level-1 specification describing the structure of bluepriNNts |
-| Level 2 | **bluepriNNt** | `app`, `template` | Level-2 domain schema specification file (formerly Template / App; e.g. specs/bluepriNNts/business/spec_NN.md) |
+| Level 2 | **bluepriNNt** | `app`, `template` | Level-2 domain schema specification file (formerly Template / App; e.g. specs/bluepriNNts/procedures/spec_NN.md) |
 | Level 3 | **kNNowledge** | `model` | Level-3 domain data model (formerly Model). Uncountable noun. The version lives in the `knowledge_version` frontmatter, never in the filename (`_V_` names are retired). |
 | Level 3 | **domaiNN** | `workspace` | Container of kNNowledge, bluepriNNts, sources, procedures and related assets (formerly Workspace). A domaiNN is itself a kNNowledge document. |
 | Ecosystem / Role | **compact storage** | *(none)* | Storage form in which every instance of a concept is an element of one kNNowledge document. A concept with no `storage` declaration is compact. A kNNowledge-level concept, not a new level: the document that holds the elements is an ordinary kNNowledge document. |
@@ -2349,7 +2349,7 @@ this page is the human-readable rendering of it.
 
 ### **bluepriNNt**
 
-- **Sense**: Level-2 domain schema specification file (formerly Template / App; e.g. specs/bluepriNNts/business/spec_NN.md)
+- **Sense**: Level-2 domain schema specification file (formerly Template / App; e.g. specs/bluepriNNts/procedures/spec_NN.md)
 - **Deprecated Aliases**: `app`, `template`
 - **Excluded Senses** (not renamed): `vue-sfc-template`, `generic-english`
 
@@ -3690,38 +3690,21 @@ A **bluepriNNt** is a Level-2 (L2) domain schema: a specification file that decl
 
 The catalog below is distributed with the ecosystem and is the authoritative list at [`iNNfo/specs/bluepriNNts/catalog.json`](../../iNNfo/specs/bluepriNNts/catalog.json). Each entry's **adopted** column is the `blueprint_version` currently published; the **tier** column is the distribution tier (`core` or `free`).
 
-## Distributed bluepriNNts
+## Core bluepriNNts
+
+The cogNNitive repository ships only the structural core bluepriNNts below. Domain bluepriNNts (vertical schemas) are authored and owned by their own domaiNNs and published independently as packages (`skills-manager.js publish`).
 
 | bluepriNNt | Adopted version | Tier |
 |---|---|---|
-| `analysis` | `V_0-4-0` | free |
-| `artifacts` | `V_0-5-0` | core |
-| `blank` | `V_0-4-0` | core |
-| `business` | `V_0-5-0` | free |
-| `business-model` | `V_0-4-0` | free |
-| `changes` | `V_0-5-2` | core |
-| `design-presets` | `V_0-4-0` | free |
-| `documentation` | `V_0-4-0` | free |
-| `domaiNN` | `V_0-4-0` | core |
-| `innovation` | `V_0-4-0` | free |
-| `metrics` | `V_0-5-0` | free |
-| `organization` | `V_0-4-0` | free |
-| `procedures` | `V_0-5-0` | core |
-| `projects` | `V_0-4-0` | free |
-| `repository` | `V_0-3-0` | free |
-| `sidecar` | `V_0-1-1` | core |
-| `sources` | `V_0-3-0` | core |
-| `coNNtent` | `V_0-2-2` | free |
-| `visual-catalog` | `V_0-3-0` | free |
-
-## Frozen bluepriNNts
-
-Two bluepriNNts are **frozen**: they are pinned to a fixed version and no longer receive new releases, because they define structural identities the rest of the ecosystem depends on.
-
-| bluepriNNt | Adopted version | Notes |
-|---|---|---|
-| `cogNNitive` | `V_0-5-0` | The root blueprint every other blueprint and kNNowledge document ultimately traces to. |
-| `workspace` | `V_0-10-0` | Frozen legacy blueprint for the domaiNN container. The container concept is now named `domaiNN`; the frozen `workspace` identifier is retained for legacy resolution only. |
+| `artifacts` | `V_0-5-3` | core |
+| `blank` | `V_0-4-2` | core |
+| `changes` | `V_0-17-0` | core |
+| `domaiNN` | `V_0-4-2` | core |
+| `executions` | `V_0-7-3` | core |
+| `procedures` | `V_0-9-0` | core |
+| `sidecar` | `V_0-2-2` | core |
+| `sources` | `V_0-4-1` | core |
+| `workspace` | `V_0-12-1` | free |
 
 ## Composing distributed bluepriNNts
 

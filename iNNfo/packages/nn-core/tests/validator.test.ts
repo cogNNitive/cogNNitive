@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parseKnowledge } from '../src/parser/index'
 import { validateKnowledge } from '../src/validator/knowledge'
-import { readSpec, decomposedResolver } from './fixtures/decomposed'
+
+const specsRoot = join(import.meta.dirname!, '..', '..', '..', 'specs')
+const readSpec = (relPath: string): string => readFileSync(join(specsRoot, relPath), 'utf-8')
 
 describe('parent spec resolution failure diagnostics', () => {
   const modelContent = [
@@ -69,24 +73,21 @@ describe('parent spec resolution failure diagnostics', () => {
     expect(parentError).toBeUndefined()
   })
 
-  it('validates the official Ghostbusters sample successfully against the updated Business template', () => {
+  it('validates the official Ghostbusters procedures sample against the shipped procedures template', () => {
     const modelContent = readSpec(
-      'bluepriNNts/business/samples/Ghostbusters_V_0-2-1_business_NN.md',
+      'bluepriNNts/procedures/samples/Ghostbusters_V_0-9-0_procedures_NN.md',
     )
-    const templateContent = readSpec('bluepriNNts/business/spec_NN.md')
-
-    // Canonical `business` composes its schema from the five decomposed templates (shared fixture).
-    const resolveInclude = decomposedResolver()
+    const templateContent = readSpec('bluepriNNts/procedures/spec_NN.md')
 
     const model = parseKnowledge(modelContent)
     const mockTemplate = {
-      name: 'business_V_0-2-1',
+      name: 'procedures_V_0-9-0',
       level: 2 as const,
       frontmatter: model.frontmatter,
       rawContent: templateContent,
     }
 
-    const result = validateKnowledge(model, mockTemplate, null, resolveInclude)
+    const result = validateKnowledge(model, mockTemplate, null)
     const undefinedConceptErrors = result.errors.filter((e) =>
       e.message.includes('is not defined in template'),
     )

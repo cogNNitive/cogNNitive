@@ -47,16 +47,68 @@ function scaffoldFor(name: string) {
   return { raw, composed, doc }
 }
 
+const TESTLAB_SPEC_PATH = join(
+  import.meta.dirname!,
+  '..',
+  '..',
+  '..',
+  '..',
+  '..',
+  'test',
+  'fixtures',
+  'testlab',
+  'specs',
+  'TestLab_V_0-1-0_spec_NN.md',
+)
+
 describe('scaffold: typed fields never emit an invalid placeholder', () => {
-  it('a number field is not scaffolded as a literal <number> placeholder', () => {
-    const { doc } = scaffoldFor('business')
+  it('a number or boolean field is not scaffolded as a literal <number> or <boolean> placeholder', () => {
+    const raw = readFileSync(TESTLAB_SPEC_PATH, 'utf-8')
+    const composed = resolveBlueprintSchema(raw, resolveInclude)
+    const doc = scaffoldKnowledgeDocument({
+      id: 'Starter',
+      blueprintName: 'TestLab',
+      blueprintUrl: 'https://example.com/TestLab/spec_NN.md',
+      schema: composed.schema,
+      blueprintFrontmatter: parseKnowledge(raw).frontmatter as unknown as Record<string, unknown>,
+    })
     expect(doc).not.toContain('<number>')
     expect(doc).not.toContain('<boolean>')
   })
 
-  it('the business bluepriNNt (with its includes) scaffolds a document with zero validation errors', () => {
-    const { doc } = scaffoldFor('business')
-    expect(validateScaffold('business', doc)).toEqual([])
+  it('a composed bluepriNNt (with includes) scaffolds a document with zero validation errors', () => {
+    const shell = [
+      '---',
+      'spec_version: "V_0-6-0"',
+      'level: 2',
+      'parent_spec:',
+      '  name: "iNNfo_V_0-6-0"',
+      '  url: "https://example.com/iNNfo_V_0-6-0_NN.md"',
+      'blueprint_version: "V_0-1-0"',
+      'title: "Composed Shell"',
+      'includes:',
+      '  - name: "procedures"',
+      '    url: "https://example.com/procedures/spec_NN.md"',
+      '  - name: "blank"',
+      '    url: "https://example.com/blank/spec_NN.md"',
+      '---',
+      '',
+    ].join('\n')
+    const composed = resolveBlueprintSchema(shell, resolveInclude)
+    const doc = scaffoldKnowledgeDocument({
+      id: 'Starter',
+      blueprintName: 'composed-shell',
+      blueprintUrl: 'https://example.com/composed-shell/spec_NN.md',
+      schema: composed.schema,
+      blueprintFrontmatter: parseKnowledge(shell).frontmatter as unknown as Record<string, unknown>,
+    })
+    const errors = validateKnowledge(
+      parseKnowledge(doc),
+      parseKnowledge(shell) as never,
+      null,
+      resolveInclude,
+    ).errors
+    expect(errors).toEqual([])
   })
 })
 
@@ -66,7 +118,7 @@ describe('scaffold: every shipped bluepriNNt yields a self-valid starter documen
     .map((d) => d.name)
 
   it('discovers the shipped bluepriNNts', () => {
-    expect(names).toContain('business')
+    expect(names).toContain('procedures')
   })
 
   for (const name of names) {

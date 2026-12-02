@@ -128,7 +128,7 @@ const VERSION_PATTERN = /^V_(\d+)-(\d+)-(\d+)$/
 
 /**
  * Lowercase slug for archive filenames and package ids. Install folders and `blueprint.json`
- * preserve the bluepriNNt's declared casing (`coNNtent`, `domaiNN`, ...); only the archive name
+ * preserve the bluepriNNt's declared casing (`TestLab`, `domaiNN`, ...); only the archive name
  * and package id are slugified.
  */
 function packageSlug(name) {

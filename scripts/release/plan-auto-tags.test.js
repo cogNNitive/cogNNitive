@@ -120,10 +120,8 @@ test('generatedUnder finds every generated file inside a content key', () => {
     'the console version mirror',
   )
   assert.ok(
-    bp.includes(
-      'iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/nn-core.generated.cjs',
-    ),
-    'a core mirror nested inside the blueprints tree',
+    bp.includes('iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs'),
+    'a generated module nested inside the blueprints tree',
   )
 
   const skills = generatedUnder('skills', repoRoot)

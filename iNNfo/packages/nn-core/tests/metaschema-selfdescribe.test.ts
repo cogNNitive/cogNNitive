@@ -69,14 +69,15 @@ describe('Metaschema (Self-Description)', () => {
   it('every shipped template validates green against the metaschema', () => {
     const iNNfoV5 = readSpec('iNNfo_V_0-5-0_NN.md')
     const templates = [
+      'bluepriNNts/artifacts/spec_NN.md',
       'bluepriNNts/blank/spec_NN.md',
-      'bluepriNNts/business/spec_NN.md',
-      'bluepriNNts/coNNtent/spec_NN.md',
-      'bluepriNNts/innovation/spec_NN.md',
-      'bluepriNNts/organization/spec_NN.md',
+      'bluepriNNts/changes/spec_NN.md',
+      'bluepriNNts/domaiNN/spec_NN.md',
+      'bluepriNNts/executions/spec_NN.md',
       'bluepriNNts/procedures/spec_NN.md',
-      'bluepriNNts/projects/spec_NN.md',
-      'bluepriNNts/repository/spec_NN.md',
+      'bluepriNNts/sidecar/spec_NN.md',
+      'bluepriNNts/sources/spec_NN.md',
+      'bluepriNNts/workspace/spec_NN.md',
     ]
     for (const rel of templates) {
       const fullPath = join(specsRoot, rel)
@@ -168,7 +169,7 @@ describe('iNNfo_V_0-2-0 — metaschema still self-consistent', () => {
   })
 
   it('every shipped V_0-1-0 template still validates green against it', () => {
-    for (const rel of ['bluepriNNts/blank/spec_NN.md', 'bluepriNNts/business/spec_NN.md']) {
+    for (const rel of ['bluepriNNts/blank/spec_NN.md']) {
       const errors = validateBlueprintAgainstMetaschema(readSpec(rel), iNNfoV2).filter(
         (d) => d.severity === 'error',
       )
@@ -239,7 +240,7 @@ describe('iNNfo_V_0-2-1 — metaschema still self-consistent (task G)', () => {
   })
 
   it('every shipped V_0-1-0 template still validates green against it', () => {
-    for (const rel of ['bluepriNNts/blank/spec_NN.md', 'bluepriNNts/business/spec_NN.md']) {
+    for (const rel of ['bluepriNNts/blank/spec_NN.md']) {
       const errors = validateBlueprintAgainstMetaschema(readSpec(rel), iNNfoV21).filter(
         (d) => d.severity === 'error',
       )

@@ -21,7 +21,6 @@ export default async function run() {
     validateWorkspaceSources,
     validateDocument,
     extractHeadings,
-    SOURCE_FIELD_NAMES,
     resolveBlueprintSchema,
   } = await loadCore()
   const s = createScenario(
@@ -123,25 +122,6 @@ export default async function run() {
       { declared: declaredArtifacts, missing: missingArtifacts },
       (v) => v.missing.length === 0,
       'the workspace must not advertise an artifact it does not ship',
-    )
-
-    // Field NAME vs field TYPE: the citation vocabulary is keyed on the name.
-    const docSpec = await readFile(join(TEMPLATES, 'documentation', 'spec_NN.md'), 'utf-8')
-    const declaredType = docSpec.match(
-      /## NN Field Definition: source\n(?:.*\n)*?type:: (\S+)/,
-    )?.[1]
-    s.expect(
-      'A field named `source` that is declared as a content path is not treated as a citation',
-      {
-        template: 'documentation',
-        declaredType,
-        citationFieldNames: [...SOURCE_FIELD_NAMES],
-        diagnosticsOnDocumentationSample: sourceDiags
-          .filter((d) => d.path.includes('documentation'))
-          .map((d) => d.code),
-      },
-      (v) => v.diagnosticsOnDocumentationSample.length === 0,
-      'the Citation vocabulary should key on the declared field TYPE, not on the field NAME',
     )
   } catch (err) {
     s.crash('scenario execution', err)

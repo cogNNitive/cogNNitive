@@ -122,14 +122,14 @@ describe('renderReadme', () => {
   test('preserves declared mixed-case name in title while using the lowercase slug for the zip filename', () => {
     const readme = renderReadme(
       manifest({
-        name: 'coNNtent',
+        name: 'TestLab',
         version: 'V_0-35-1',
-        public: { tagline: 'Video stories', install: 'Install the archive.' },
+        public: { tagline: 'Test stories', install: 'Install the archive.' },
       }),
     )
-    assert.match(readme, /^# coNNtent V_0-35-1/)
+    assert.match(readme, /^# TestLab V_0-35-1/)
     assert.ok(
-      readme.includes('install --blueprint-file conntent_V_0-35-1.zip'),
+      readme.includes('install --blueprint-file testlab_V_0-35-1.zip'),
       `expected lowercase slug zip filename:\n${readme}`,
     )
   })

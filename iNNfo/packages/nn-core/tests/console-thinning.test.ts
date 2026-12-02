@@ -11,7 +11,6 @@ const repoRoot = join(here, '..', '..', '..', '..')
 const assets = {
   shell: join(templatesDir, 'console', 'artifact_shell.html'),
 }
-const timelineView = join(templatesDir, 'metrics', 'assets', 'console-view-timeline.js')
 
 // Markers that would indicate a duplicated inline copy of the shared runtime.
 // Static <script src="...nn-runtime.js"> tags are REQUIRED (not markers).
@@ -77,54 +76,5 @@ describe('single shell + kit citation styling', () => {
       expect(kit).toContain(`--nn-origin-${origin}`)
     }
     expect(kit).toContain('[data-origin=agent]')
-  })
-})
-
-// The metrics timeline is a registered VIEW now, not a shell: a classic script
-// with no bundle tag and no inline dashboard engine.
-describe('timeline view asset', () => {
-  it('is a classic registered view with no bundle tag or inline engine', () => {
-    const code = readAsset(timelineView)
-    expect(code).toContain('registerView(')
-    expect(code).toContain('renderTimelineGrid')
-    expect(code).not.toContain('nn-console.bundle.js')
-    expect(code).not.toMatch(/^\s*(import|export)\b/m)
-    for (const marker of [
-      'const MODEL_DATA',
-      'const FORMULAS',
-      'const DEPS',
-      'const SERIES',
-      'new uPlot',
-    ]) {
-      expect(code).not.toContain(marker)
-    }
-  })
-})
-
-describe('frozen vendored console bundles (not migrated, not guarded)', () => {
-  // These export/sample bundles are permanent history: they keep their own
-  // inlined CSS and must never be swept into the token migration nor scanned
-  // by the console-shell guard (which skips /samples/ and /export/).
-  const frozen = [
-    join(
-      repoRoot,
-      'iNNfo',
-      'packages',
-      'nn-core',
-      'tests',
-      'fixtures',
-      'simulacro-refactorizacion',
-      'bluepriNNts',
-      'metrics',
-      'samples',
-      'Ghostbusters_V_0-1-0_console.html',
-    ),
-  ]
-
-  it('keeps their legacy inline :root colors (proves they were not migrated)', () => {
-    for (const f of frozen) {
-      const html = readAsset(f)
-      expect(html, `${f} must keep its frozen inline :root colors`).toMatch(/--(bg|surface):\s*#/)
-    }
   })
 })

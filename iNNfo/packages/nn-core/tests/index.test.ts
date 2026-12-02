@@ -17,7 +17,6 @@ import {
   normalizeMatrixDecl,
 } from '../src/index'
 import type { ElementNode } from '../src/types'
-import { decomposedResolver } from './fixtures/decomposed'
 
 const specsRoot = join(import.meta.dirname!, '..', '..', '..', 'specs')
 
@@ -183,47 +182,38 @@ describe('iNNfo model with _NN markers (level 3)', () => {
 describe('validator', () => {
   const validModelContent = [
     '---',
-    'spec_version: "V_0-2-0"',
+    'spec_version: "V_0-6-0"',
     'level: 3',
-    'blueprint_version: "V_0-1-1"',
-    'knowledge_version: "V_0-1-2"',
-    'title: "Inline Model"',
-    'mode: "FILE"',
+    'blueprint_version: "V_0-9-0"',
+    'knowledge_version: "V_0-1-0"',
+    'title: "Test Procedures Model"',
     'parent_spec:',
-    '  name: "business_V_0-1-1"',
-    '  url: "https://example.com/business"',
+    '  name: "procedures_V_0-9-0"',
+    '  url: "https://example.com/procedures"',
     '---',
     '',
-    '# NN index',
-    '',
-    '* [[Stakeholders]]',
-    '',
-    '# NN Stakeholders',
-    '## NN Stakeholders: Alice',
+    '# NN Work',
+    '## NN Work: Step One',
+    'step_type:: task',
     '',
   ].join('\n')
 
-  const bizTemplateContent = readSpec('bluepriNNts/business/spec_NN.md')
-  const bizTemplateFm = parseFrontmatter(bizTemplateContent)!
+  const procTemplateContent = readSpec('bluepriNNts/procedures/spec_NN.md')
+  const procTemplateFm = parseFrontmatter(procTemplateContent)!
 
-  // Canonical `business` is a composition shell — its schema is resolved from
-  // the five decomposed templates it `includes` (shared fixture).
-  const resolveBizInclude = decomposedResolver()
-
-  it('validates a model against the migrated business template', () => {
+  it('validates a model against the migrated procedures template', () => {
     const model = parseKnowledge(validModelContent)
 
     const result = validateKnowledge(
       model,
       {
-        name: 'business_V_0-3-0',
+        name: 'procedures_V_0-9-0',
         level: 2,
-        parentName: 'iNNfo_V_0-3-0',
-        frontmatter: bizTemplateFm,
-        rawContent: bizTemplateContent,
+        parentName: 'iNNfo_V_0-9-0',
+        frontmatter: procTemplateFm,
+        rawContent: procTemplateContent,
       },
       null,
-      resolveBizInclude,
     )
 
     expect(result.valid).toBe(true)
@@ -240,11 +230,11 @@ describe('validator', () => {
     const result = validateKnowledge(
       model,
       {
-        name: 'business_V_0-3-0',
+        name: 'procedures_V_0-9-0',
         level: 2,
-        parentName: 'iNNfo_V_0-3-0',
-        frontmatter: bizTemplateFm,
-        rawContent: bizTemplateContent,
+        parentName: 'iNNfo_V_0-9-0',
+        frontmatter: procTemplateFm,
+        rawContent: procTemplateContent,
       },
       null,
     )
