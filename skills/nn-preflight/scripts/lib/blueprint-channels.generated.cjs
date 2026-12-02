@@ -1031,11 +1031,15 @@ var DEFAULT_CHANNELS = [
   {
     name: "official",
     distribution_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts"
+  },
+  {
+    name: "blueprints",
+    distribution_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive_blueprints/main"
   }
 ];
 var FORBIDDEN_CHANNEL_KEYS = ["version", "versions", "latest", "tag", "release_tag", "adopted"];
 var CHANNEL_OPTIONAL_KEYS = ["third_party"];
-var CHANNEL_URL_HELP = "a channel distribution_url must be <origin>/<owner>/<repo>/<ref>/<path>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts";
+var CHANNEL_URL_HELP = "a channel distribution_url must be a base address <origin>/<owner>/<repo>/<ref>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts or https://raw.githubusercontent.com/owner/repo/main; a unit is resolved at <base>/<name>";
 function parseChannelEntry(entry, index, source = CHANNELS_FILE) {
   const where = `channels[${index}]`;
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
@@ -1078,7 +1082,7 @@ function parseChannelEntry(entry, index, source = CHANNELS_FILE) {
       return [];
     }
   })();
-  if (segments.length < 4) {
+  if (segments.length < 3) {
     throw new Error(
       `${source}: ${where} ("${name}") distribution_url is unusable \u2014 ${CHANNEL_URL_HELP}`
     );
