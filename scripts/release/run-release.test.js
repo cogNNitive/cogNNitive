@@ -329,3 +329,143 @@ test('runRelease blueprint release stamps release_tag on catalog.json', async (t
   ])
   assert.equal(JSON.parse(atCommit).version, 'V_0-6-1')
 })
+
+const quiet = { log: () => {}, error: () => {}, warn: () => {} }
+
+/** Commits one blueprint unit with a catalog and tags `tag` in the fixture's monorepo. */
+function tagBlueprintRelease(fx, tag, { skills = [] } = {}) {
+  const catDir = path.join(fx.monorepo, 'iNNfo', 'specs', 'bluepriNNts')
+  const unitDir = path.join(catDir, 'procedures')
+  fs.mkdirSync(unitDir, { recursive: true })
+  fs.writeFileSync(
+    path.join(catDir, 'catalog.json'),
+    JSON.stringify({ blueprints: { procedures: { name: 'procedures' } } }, null, 2) + '\n',
+  )
+  fs.writeFileSync(path.join(unitDir, 'spec_NN.md'), '---\nlevel: 2\n---\n# procedures\n')
+  fs.writeFileSync(
+    path.join(unitDir, 'blueprint.json'),
+    JSON.stringify({ name: 'procedures', version: 'V_0-6-1' }, null, 2) + '\n',
+  )
+  const skillLines = skills.length
+    ? `skills:\n${skills
+        .map(
+          (n) =>
+            `  - name: ${n}\n    repo: cogNNitive/cogNNitive-web\n    path: skills/${n}\n    ref_key: skills\n    description: ${n}`,
+        )
+        .join('\n')}\n`
+    : 'skills: []\n'
+  fs.writeFileSync(
+    path.join(fx.monorepo, 'manifest', 'source.yaml'),
+    `version: "1.0.0"\nentrypoint: nn-router\n${skillLines}blueprints:\n  - name: procedures\n    repo: cogNNitive/cogNNitive-web\n    path: iNNfo/specs/bluepriNNts/procedures/spec_NN.md\n    ref_key: blueprints\nworkflows: []`,
+  )
+  const monoGit = (args) => execFileSync('git', args, { cwd: fx.monorepo, encoding: 'utf8' }).trim()
+  monoGit(['add', '.'])
+  monoGit(['commit', '-m', `feat(blueprints): ${tag}`])
+  monoGit(['tag', '-a', tag, '-m', tag])
+}
+
+/** A fresh clone of the fixture's web repository and a git runner inside it. */
+function webCheckout(fx, name) {
+  const dir = path.join(fx.tmp, name)
+  execFileSync('git', ['clone', '-q', fx.webBare, dir], { stdio: 'ignore' })
+  const git = (args) =>
+    execFileSync('git', args, {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'T',
+        GIT_AUTHOR_EMAIL: 't@e',
+        GIT_COMMITTER_NAME: 'T',
+        GIT_COMMITTER_EMAIL: 't@e',
+      },
+    }).trim()
+  return { dir, git }
+}
+
+test('a manifest that cannot be assembled fails the leg before anything is pushed (#1228)', async (t) => {
+  // Run 46860886125 pushed the mirror commit and tag blueprints-v0.122.1, then failed here.
+  const fx = cloneFixture()
+  t.after(() => fs.rmSync(fx.tmp, { recursive: true, force: true }))
+  const before = webCheckout(fx, 'web-before').git(['rev-parse', 'HEAD'])
+  // `nn-new` has no pin in the published manifest, so only a skills release can retain it.
+  tagBlueprintRelease(fx, 'blueprints-v0.50.0', { skills: ['nn-new'] })
+
+  await assert.rejects(
+    runRelease({
+      tag: 'blueprints-v0.50.0',
+      repoRoot: fx.monorepo,
+      remoteUrl: fx.webBare,
+      validator: async () => true,
+      logger: quiet,
+    }),
+    /has no previous pin/,
+  )
+
+  const after = webCheckout(fx, 'web-after')
+  assert.equal(after.git(['rev-parse', 'HEAD']), before, 'web main must not move')
+  assert.equal(after.git(['tag', '-l']), '', 'no mirror tag may be pushed')
+})
+
+test('a leg re-run resumes when its mirror tag already holds that content, after web main moved (#1228)', async (t) => {
+  // Run 46871474350: the tag existed, the manifest did not name it yet, and the re-run refused
+  // with "divergent content" because the staged copy dropped the versions.json accumulators the
+  // tag's own tree carries.
+  const fx = cloneFixture()
+  t.after(() => fs.rmSync(fx.tmp, { recursive: true, force: true }))
+  tagBlueprintRelease(fx, 'blueprints-v0.50.0')
+  await runRelease({
+    tag: 'blueprints-v0.50.0',
+    repoRoot: fx.monorepo,
+    remoteUrl: fx.webBare,
+    validator: async () => true,
+    logger: quiet,
+  })
+
+  // Leave the web repo as the failed leg did: tag pushed, manifest still the old one, and main
+  // moved on by a later publish.
+  const web = webCheckout(fx, 'web-partial')
+  const tagSha = web.git(['rev-parse', 'blueprints-v0.50.0^{commit}'])
+  const versionsPath = 'iNNfo/specs/bluepriNNts/procedures/versions.json'
+  const versionsBefore = web.git(['show', `HEAD:${versionsPath}`])
+  fs.writeFileSync(path.join(web.dir, 'docs', 'use', 'manifest.md'), INITIAL_MANIFEST)
+  fs.writeFileSync(path.join(web.dir, 'later-publish.txt'), 'site moved on\n')
+  web.git(['add', '-A'])
+  web.git(['commit', '-qm', 'chore: a later publish'])
+  web.git(['push', '-q', 'origin', 'main'])
+
+  const result = await runRelease({
+    tag: 'blueprints-v0.50.0',
+    repoRoot: fx.monorepo,
+    remoteUrl: fx.webBare,
+    validator: async () => true,
+    logger: quiet,
+  })
+
+  assert.equal(result.action, 'SKIP_CONTENT')
+  assert.equal(result.contentSha, tagSha)
+  const check = webCheckout(fx, 'web-resumed')
+  assert.equal(
+    check.git(['rev-parse', 'blueprints-v0.50.0^{commit}']),
+    tagSha,
+    'the tag never moves',
+  )
+  assert.match(
+    fs.readFileSync(path.join(check.dir, 'docs', 'use', 'manifest.md'), 'utf8'),
+    /blueprints-v0\.50\.0/,
+  )
+  assert.equal(
+    check.git(['show', `HEAD:${versionsPath}`]),
+    versionsBefore,
+    'the accumulator is untouched',
+  )
+  // The first run already wrote the snapshot and docs/update/, so only the manifest it never
+  // published differs now; nothing outside the manifest paths may ride along.
+  const touched = check.git(['diff', '--name-only', 'HEAD~1', 'HEAD']).split('\n')
+  assert.ok(touched.includes('docs/use/manifest.md'), 'the resumed leg publishes the manifest')
+  assert.deepEqual(
+    touched.filter((f) => !/^docs\/(use|update)\/manifests?(\.md|\/)/.test(f)),
+    [],
+    'and nothing but the manifest',
+  )
+})

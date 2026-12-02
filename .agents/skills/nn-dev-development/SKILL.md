@@ -513,6 +513,10 @@ tag shapes are a contract. Nobody tags by hand.
 - **A failed release run:** fix forward on `main`, or re-run one tag with
   `gh workflow run release.yml --ref main -f tag=<tag> -f publish=true` (one at a time;
   concurrent dispatches cancel each other). Never delete or move a published tag.
+  A leg assembles its manifest before it pushes anything, so a leg that fails there leaves
+  nothing published. A leg that fails later (the manifest validator needs the pushed commit)
+  resumes on re-run: when the mirror tag already holds that leg's content, the re-run skips the
+  content and the tag and publishes only the manifest.
 - `vars.RELEASE_ENABLED` must be `true`, or every release is a dry run.
 
 ## 6. UI console feedback from screenshots
