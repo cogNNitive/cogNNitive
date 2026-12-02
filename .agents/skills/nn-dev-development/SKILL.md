@@ -423,7 +423,9 @@ version. When it produced a diff it does **not** push to `main`: it rebuilds the
 `pending` is true, because a tag has to point at the tree that carries the versions. Merging that
 pull request is what releases: its merge is a push to `main`, `regen` then finds nothing left to
 write (`pending=false`), and `auto-tag` tags each key that changed and runs `release.yml` once per
-tag, `blueprints` first:
+tag, `blueprints` first. A leg can only retain an inventory entry the published manifest already
+pins, so when `manifest/source.yaml` adds a skill (and no blueprint) `skills` goes first instead,
+and is planned even if the inventory is the only file that moved (#1228):
 
 | Key | Ships when a commit touched | Version |
 |---|---|---|

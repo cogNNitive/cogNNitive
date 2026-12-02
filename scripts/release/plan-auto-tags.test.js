@@ -654,3 +654,61 @@ test('RELEASE_ALLOW_MAJOR=1 releases that same plan, which is what makes the hol
   assert.match(written, /^tags=\["skills-v6\.0\.0"\]$/m, 'the approved major must be planned')
   assert.match(written, /^pending_major=false$/m)
 })
+
+/** A source.yaml inventory with the given skill and blueprint names, in the shipped shape. */
+function sourceYaml({ skills, blueprints }) {
+  const lines = ['skills:']
+  for (const name of skills)
+    lines.push(`  - name: ${name}`, `    path: skills/${name}`, '    ref_key: skills')
+  lines.push('blueprints:')
+  for (const name of blueprints) lines.push(`  - name: ${name}`, '    ref_key: blueprints')
+  return `${lines.join('\n')}\n`
+}
+
+/** A tagged repository whose published inventory is one skill and one blueprint. */
+function inventoryRepo(prefix) {
+  const scratch = scratchRepo(prefix)
+  scratch.commitFiles('chore: baseline', {
+    'manifest/source.yaml': sourceYaml({ skills: ['nn-demo'], blueprints: ['domaiNN'] }),
+    'skills/nn-demo/SKILL.md': '# demo\n',
+    'iNNfo/specs/bluepriNNts/domaiNN/spec.md': '# domaiNN\n',
+  })
+  for (const tag of ['skills-v5.4.4', 'blueprints-v0.122.1', 'nn-mcp-v0.80.0', 'nn-console-v0.9.0'])
+    scratch.git('tag', tag)
+  return scratch
+}
+
+test('a new skill in the inventory ships skills before blueprints, so its pin exists (#1228)', () => {
+  // Run 46860886125: the blueprints leg ran first and assemble-manifest refused the new skill,
+  // which had no pin to retain. Only a skills release can give it one.
+  const { repo, commitFiles } = inventoryRepo('plan-tags-new-skill-')
+  commitFiles('feat(skills): add nn-new', {
+    'manifest/source.yaml': sourceYaml({ skills: ['nn-demo', 'nn-new'], blueprints: ['domaiNN'] }),
+    'skills/nn-new/SKILL.md': '# new\n',
+  })
+
+  assert.deepStrictEqual(planTags(repo), ['skills-v5.5.0', 'blueprints-v0.123.0'])
+})
+
+test('a skill declared only in the inventory still plans the skills release that pins it (#1228)', () => {
+  const { repo, commitFiles } = inventoryRepo('plan-tags-new-skill-only-')
+  commitFiles('feat(manifest): publish nn-demo2', {
+    'manifest/source.yaml': sourceYaml({
+      skills: ['nn-demo', 'nn-demo2'],
+      blueprints: ['domaiNN'],
+    }),
+  })
+
+  assert.deepStrictEqual(planTags(repo), ['skills-v5.5.0', 'blueprints-v0.123.0'])
+})
+
+test('a new blueprint in the inventory still ships blueprints first', () => {
+  const { repo, commitFiles } = inventoryRepo('plan-tags-new-blueprint-')
+  commitFiles('feat(blueprints): add sources', {
+    'manifest/source.yaml': sourceYaml({ skills: ['nn-demo'], blueprints: ['domaiNN', 'sources'] }),
+    'iNNfo/specs/bluepriNNts/sources/spec.md': '# sources\n',
+    'skills/nn-demo/SKILL.md': '# demo, now with sources\n',
+  })
+
+  assert.deepStrictEqual(planTags(repo), ['blueprints-v0.123.0', 'skills-v5.5.0'])
+})
