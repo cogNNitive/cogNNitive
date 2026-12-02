@@ -894,35 +894,47 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
       assert.equal(searchBox2.value, 'concept:ParanormalThreat', 'Search filter query rehydrated')
       assert.equal(nnConsole.getReviewerName(), 'Egon Spengler', 'Reviewer identity rehydrated')
 
-      // Verify top-bar action badge reflects rehydrated drafts:
-      const badgeCount = freshDoc.querySelector('.nn-navbar-action-btn .nn-badge-count')
-      assert.ok(badgeCount, 'Badge count rendered on action button')
-      assert.equal(badgeCount.textContent, '2')
+      // Verify the top-bar action reflects rehydrated drafts:
+      const trigger = freshDoc.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
+      assert.ok(trigger, 'the hand-back control is rendered')
+      assert.match(trigger.textContent, /Send 2 changes/)
+      assert.equal(trigger.getAttribute('data-nn-unsent'), 'true')
     })
   })
 
   describe('4. TopBarActions UI Kit & Header Integration', () => {
-    it('mounts Save Snapshot and Copy AI Prompt buttons into #nn-navbar-actions', () => {
+    it('mounts one control with its menu into #nn-navbar-actions', () => {
       bootDoc(document)
 
       const actionsContainer = document.getElementById('nn-navbar-actions')
       assert.ok(actionsContainer, '#nn-navbar-actions exists')
 
-      const saveBtn = actionsContainer.querySelector('[data-nn="save-snapshot"]')
-      assert.ok(saveBtn, 'Save Snapshot button is rendered in navbar')
-      assert.match(saveBtn.textContent, /Save Snapshot/)
+      const trigger = actionsContainer.querySelector('[data-nn="export-menu"]')
+      assert.ok(trigger, 'the control is rendered in the navbar')
+      assert.match(trigger.textContent, /Nothing to send/)
+      assert.equal(trigger.querySelectorAll('.nn-navbar-action-btn').length, 0, 'it is one button')
 
-      const copyBtn = actionsContainer.querySelector('[data-nn="copy-agent-prompt"]')
-      assert.ok(copyBtn, 'Copy AI Prompt button is rendered in navbar')
-      assert.match(copyBtn.textContent, /Copy AI Prompt/)
+      const menu = actionsContainer.querySelector('[data-nn="navbar-actions-menu"]')
+      assert.ok(menu, 'the menu is rendered in the navbar')
+      assert.equal(
+        actionsContainer.querySelectorAll('.nn-navbar-actions-toggle').length,
+        0,
+        'there is no second More trigger',
+      )
+      const copy = menu.querySelector('[data-nn-menu="copy-agent-prompt"]')
+      assert.ok(copy, 'the prompt fallback is a menu entry')
+      assert.match(copy.textContent, /Copy prompt/)
     })
 
-    it('TopBarActions updates draft count dynamically on user edits', () => {
+    it('TopBarActions updates the label dynamically on user edits', () => {
       const bootRes = bootDoc(document)
       const state = bootRes.state
 
-      const saveBtn = document.querySelector('[data-nn="save-snapshot"]')
-      assert.equal(saveBtn.querySelector('.nn-badge-count'), null, 'No badge when 0 drafts')
+      assert.match(
+        document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+        /Nothing to send/,
+        'no pending work, nothing to send',
+      )
 
       // Add draft
       state.store.addDraft({
@@ -937,10 +949,11 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
       // Trigger surface refresh
       state.refreshUi()
 
-      const saveBtnUpdated = document.querySelector('[data-nn="save-snapshot"]')
-      const badge = saveBtnUpdated.querySelector('.nn-badge-count')
-      assert.ok(badge, 'Badge appears after draft is added')
-      assert.equal(badge.textContent, '1')
+      assert.match(
+        document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+        /Send 1 change/,
+        'the label names the pending set after the edit',
+      )
     })
   })
 })

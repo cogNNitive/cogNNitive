@@ -174,6 +174,7 @@
     '.nn-edit-multiselect{display:flex;flex-direction:column;gap:6px}',
     '.nn-edit-modal-actions,.nn-export-actions{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--nn-border);background:var(--nn-surface-2);border-radius:0 0 var(--nn-radius-lg) var(--nn-radius-lg)}',
     '.nn-edit-btn,.nn-export-btn{padding:7px 16px;border-radius:var(--nn-radius-sm);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;cursor:pointer}',
+    '.nn-edit-btn:disabled,.nn-export-btn:disabled{opacity:.55;cursor:not-allowed}',
     '.nn-edit-btn-save,.nn-export-primary{background:var(--nn-accent);color:var(--nn-bg);border:1px solid var(--nn-accent)}',
     '.nn-edit-btn-cancel,.nn-export-secondary{background:var(--nn-surface);color:var(--nn-text);border:1px solid var(--nn-border)}',
     '.nn-modal-tabs{display:flex;border-bottom:1px solid var(--nn-border);background:var(--nn-surface-2);padding:0 12px;gap:4px}',
@@ -444,20 +445,27 @@
     '.nn-preview .nn-card{border:none;box-shadow:none;margin:0}',
     '.nn-mini-info{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;background:transparent;color:var(--nn-muted);cursor:pointer;border-radius:50%}',
     '.nn-mini-info:hover,.nn-mini-info[aria-expanded=true]{color:var(--nn-text);background:var(--nn-surface-2)}',
-    '.nn-navbar-actions-group{display:inline-flex;align-items:center;gap:.5rem}',
+    '.nn-navbar-actions-group{position:relative;display:inline-flex;align-items:center;gap:.5rem}',
     '.nn-navbar-actions-inner{display:inline-flex;align-items:center;gap:.5rem}',
     '.nn-navbar-action-btn{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);font-weight:600;padding:5px 12px;border-radius:var(--nn-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s ease,border-color .15s ease;line-height:1.2}',
     '.nn-navbar-action-btn:hover{background:var(--nn-surface-2);border-color:var(--nn-focus)}',
     '.nn-navbar-action-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
+    '.nn-navbar-action-btn:disabled{opacity:.55;cursor:not-allowed}',
+    '.nn-navbar-action-btn:disabled:hover{background:var(--nn-surface);border-color:var(--nn-border)}',
     '.nn-navbar-action-btn .nn-btn-icon{display:inline-flex;align-items:center;color:var(--nn-muted)}',
     '.nn-navbar-action-btn:hover .nn-btn-icon{color:var(--nn-text)}',
     '.nn-navbar-action-btn .nn-badge-count{margin-left:4px;font-size:var(--nn-text-micro,12px);background:var(--nn-accent);color:var(--nn-bg);padding:1px 6px;border-radius:999px;font-weight:700}',
-    // Narrow width: the two header actions collapse behind one menu trigger.
-    '.nn-navbar-actions-toggle{display:none}',
-    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;min-width:12rem;padding:4px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
+    '.nn-btn-caret{font-size:var(--nn-text-micro,12px);line-height:1;margin-left:2px;opacity:.85}',
+    // One control: the action button IS the menu trigger, so no second button sits
+    // beside it. The menu is wide enough for each item's icon, label and explanation.
+    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:2px;min-width:22rem;max-width:min(26rem,calc(100vw - 2rem));padding:6px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
     '.nn-navbar-actions-menu[data-open=true]{display:flex}',
-    '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%}',
-    '@media (max-width:720px){.nn-navbar-actions-inner{display:none}.nn-navbar-actions-toggle{display:inline-flex}.nn-navbar-actions-group{position:relative}}',
+    '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%;text-align:left}',
+    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px}',
+    '.nn-actions-menu-head{display:flex;align-items:center;gap:8px}',
+    '.nn-actions-menu-item .nn-btn-icon{color:var(--nn-muted)}',
+    '.nn-actions-menu-label{font-weight:700}',
+    '.nn-actions-menu-help{font-size:var(--nn-text-micro,12px);font-weight:400;color:var(--nn-muted);line-height:1.35;white-space:normal;padding-left:22px}',
     // ChipEditor: a generic multi-value (select/chips) field for views.
     '.nn-chip-editor{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-height:2rem}',
     '.nn-chip{display:inline-flex;align-items:center;gap:.3rem;padding:2px 4px 2px 8px;border:1px solid var(--nn-border);border-radius:999px;background:var(--nn-surface-2);font-size:var(--nn-text-micro,12px);line-height:1.4}',
@@ -668,6 +676,11 @@
       ' fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
     review:
       ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path>',
+    // The hand-back menu's own icons, so a shell without nnIcons still renders them.
+    upload:
+      ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line>',
+    sparkles:
+      ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path>',
     'cite-agent':
       ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><line x1="12" y1="7" x2="12" y2="9"></line><line x1="8" y1="14" x2="8" y2="15"></line><line x1="16" y1="14" x2="16" y2="15"></line>',
     'cite-human':
@@ -894,13 +907,13 @@
     discard: 'Discard',
     revert: 'Revert',
     goToElement: 'Go to element',
-    unsentHelp: 'Only in your browser. Export it and give it to the agent.',
+    unsentHelp: 'Only in your browser. Send it and give the file to the agent.',
     appliedHelp: 'Recorded in the domain.',
     toastTitle: 'Change recorded',
     toastBody:
-      'It lives only in this console until you export it and give it to the agent to apply.',
+      'It lives only in this console until you send it and give the file to the agent to apply.',
     exportFlow:
-      'Export the file and give it to the agent. The agent applies what it can and reports every skipped change and its reason. To retry, export a new file with only the skipped changes.',
+      'Send the file and give it to the agent. The agent applies what it can and reports every skipped change and its reason. To retry, send a new file with only the skipped changes.',
     agentPromptSkipped:
       'Apply the attached changeset and report every change you skipped and the reason it was skipped.',
     banner:
@@ -4226,15 +4239,34 @@
     return toast
   }
 
-  // TopBarActions: Global navbar actions for in-place self-saving (Quine pattern)
-  // and agent hand-off clipboard action (Copy Prompt for AI Agent).
+  // TopBarActions: ONE control. It always opens a menu, and the menu holds every way to
+  // hand work back, each with its icon and a line saying what it produces:
+  //
+  //   1. Send          — writes the one console file `import_console` reads (model
+  //                      changes and run requests together).
+  //   2. Copy prompt   — fallback for an environment where the file cannot be attached.
+  //   3. Review        — the read-only list of what will be sent, with per-item discard.
+  //
+  // The button itself carries the state signal and nothing else: its label is the
+  // pending summary ("Send 2 changes + 1 action", "Nothing to send") and the console
+  // marks it red while anything is unsent. Hovering reveals nothing; the menu is the
+  // only detail surface.
+  //
+  // data: { sendLabel, draftsCount, menuItems: [{ key, label, help, disabled, icon }] }
+  // opts: { doc, onSelect(key) }
   function TopBarActions(data, opts) {
     opts = opts || {}
     var doc = resolveDoc(opts)
     if (!doc) throw new TypeError('nnUI.TopBarActions: doc is required')
-    var onSave = opts.onSave
-    var onCopyPrompt = opts.onCopyPrompt
-    var draftsCount = (data && data.draftsCount) || 0
+    var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null
+    var d = data || {}
+    var draftsCount = typeof d.draftsCount === 'number' ? d.draftsCount : 0
+    var sendLabel =
+      d.sendLabel ||
+      (draftsCount
+        ? 'Send ' + draftsCount + (draftsCount === 1 ? ' change' : ' changes')
+        : 'Nothing to send')
+    var menuItems = Array.isArray(d.menuItems) ? d.menuItems : []
 
     var htmlTag =
       (typeof html !== 'undefined' && html) ||
@@ -4245,13 +4277,9 @@
       (typeof window !== 'undefined' && window.render) ||
       (typeof globalThis !== 'undefined' && globalThis.render)
 
-    var saveSvg =
-      (typeof icon === 'function' ? icon('download', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>'
-
-    var promptSvg =
-      (typeof icon === 'function' ? icon('sparkles', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>'
+    var sendSvg =
+      (typeof icon === 'function' ? icon('upload', 14) : '') ||
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>'
 
     if (htmlTag && renderFn) {
       var container = doc.createElement('div')
@@ -4262,36 +4290,21 @@
         <div class="nn-navbar-actions-inner">
           <button
             type="button"
-            class="nn-navbar-action-btn nn-btn-save"
-            data-nn="save-snapshot"
-            data-has-drafts=${draftsCount > 0 ? 'true' : 'false'}
-            title="Save self-contained snapshot directly to file (Quine Pattern)"
-            onClick=${function (e) {
-              if (e && e.preventDefault) e.preventDefault()
-              if (typeof onSave === 'function') onSave()
-            }}
+            class="nn-navbar-action-btn nn-btn-send"
+            data-nn="export-menu"
+            data-pending=${String(draftsCount)}
+            aria-haspopup="menu"
+            aria-expanded="false"
+            title="Everything you can hand back, in one place"
           >
-            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: saveSvg }}></span>
-            <span>Save Snapshot</span>
-            ${draftsCount > 0 ? htmlTag`<span class="nn-badge-count">${draftsCount}</span>` : ''}
-          </button>
-          <button
-            type="button"
-            class="nn-navbar-action-btn nn-btn-copy-prompt"
-            data-nn="copy-agent-prompt"
-            title="Copy the agent prompt: instructions plus the embedded changeset document"
-            onClick=${function (e) {
-              if (e && e.preventDefault) e.preventDefault()
-              if (typeof onCopyPrompt === 'function') onCopyPrompt()
-            }}
-          >
-            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: promptSvg }}></span>
-            <span>Copy AI Prompt</span>
+            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: sendSvg }}></span>
+            <span data-nn="send-label">${sendLabel}</span>
+            <span class="nn-btn-caret" aria-hidden="true">\u25be</span>
           </button>
         </div>
       `
       renderFn(vnode, container)
-      appendCollapsedActions(doc, container, draftsCount, saveSvg, promptSvg, onSave, onCopyPrompt)
+      appendActionsMenu(doc, container, menuItems, onSelect)
       return container
     }
 
@@ -4300,103 +4313,112 @@
     var inline = makeEl(doc, 'div', 'nn-navbar-actions-inner')
     wrap.appendChild(inline)
 
-    var btnSave = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-save')
-    btnSave.setAttribute('type', 'button')
-    btnSave.setAttribute('data-nn', 'save-snapshot')
-    btnSave.setAttribute('data-has-drafts', draftsCount > 0 ? 'true' : 'false')
-    btnSave.setAttribute('title', 'Save self-contained snapshot directly to file (Quine Pattern)')
-    btnSave.innerHTML = '<span class="nn-btn-icon">' + saveSvg + '</span><span>Save Snapshot</span>'
-    if (draftsCount > 0) {
-      var badge = makeEl(doc, 'span', 'nn-badge-count', String(draftsCount))
-      btnSave.appendChild(badge)
-    }
-    btnSave.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      if (typeof onSave === 'function') onSave()
-    })
-    inline.appendChild(btnSave)
+    var trigger = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-send')
+    trigger.setAttribute('type', 'button')
+    trigger.setAttribute('data-nn', 'export-menu')
+    trigger.setAttribute('data-pending', String(draftsCount))
+    trigger.setAttribute('aria-haspopup', 'menu')
+    trigger.setAttribute('aria-expanded', 'false')
+    trigger.setAttribute('title', 'Everything you can hand back, in one place')
+    trigger.innerHTML = '<span class="nn-btn-icon">' + sendSvg + '</span>'
+    var sendLabelEl = makeEl(doc, 'span', null, sendLabel)
+    sendLabelEl.setAttribute('data-nn', 'send-label')
+    trigger.appendChild(sendLabelEl)
+    var caret = makeEl(doc, 'span', 'nn-btn-caret', '\u25be')
+    caret.setAttribute('aria-hidden', 'true')
+    trigger.appendChild(caret)
+    inline.appendChild(trigger)
 
-    var btnCopy = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-copy-prompt')
-    btnCopy.setAttribute('type', 'button')
-    btnCopy.setAttribute('data-nn', 'copy-agent-prompt')
-    btnCopy.setAttribute(
-      'title',
-      'Copy the agent prompt: instructions plus the embedded changeset document',
-    )
-    btnCopy.innerHTML =
-      '<span class="nn-btn-icon">' + promptSvg + '</span><span>Copy AI Prompt</span>'
-    btnCopy.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      if (typeof onCopyPrompt === 'function') onCopyPrompt()
-    })
-    inline.appendChild(btnCopy)
-
-    appendCollapsedActions(doc, wrap, draftsCount, saveSvg, promptSvg, onSave, onCopyPrompt)
+    appendActionsMenu(doc, wrap, menuItems, onSelect)
     return wrap
   }
 
   /**
-   * The narrow-width half of TopBarActions: one trigger plus a menu holding the
-   * same actions. The CSS hides `.nn-navbar-actions-inner` below 720px and shows
-   * the trigger, so the header never wraps or clips the two labels.
+   * The one control's menu. Every way to hand work back lives here, in order — Send,
+   * Copy prompt (the fallback) and Review (the read-only list) — and each item carries
+   * the line that says what it produces, so the choice never depends on knowing an
+   * internal artifact name.
+   *
+   * The trigger opens and closes it; Escape and a click outside close it too. The button
+   * carries the state signal and nothing else appears on hover: the menu is the detail.
    */
-  function appendCollapsedActions(
-    doc,
-    group,
-    draftsCount,
-    saveSvg,
-    promptSvg,
-    onSave,
-    onCopyPrompt,
-  ) {
-    var moreSvg =
-      (typeof icon === 'function' ? icon('more-horizontal', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>'
-
-    var toggle = makeEl(doc, 'button', 'nn-navbar-action-btn nn-navbar-actions-toggle')
-    toggle.setAttribute('type', 'button')
-    toggle.setAttribute('data-nn', 'navbar-actions-toggle')
-    toggle.setAttribute('aria-haspopup', 'menu')
-    toggle.setAttribute('aria-expanded', 'false')
-    toggle.innerHTML =
-      '<span class="nn-btn-icon">' +
-      moreSvg +
-      '</span><span>Actions</span>' +
-      (draftsCount > 0 ? '<span class="nn-badge-count">' + draftsCount + '</span>' : '')
-
+  function appendActionsMenu(doc, group, menuItems, onSelect) {
+    var trigger = group.querySelector('[data-nn="export-menu"]')
     var menu = makeEl(doc, 'div', 'nn-navbar-actions-menu')
     menu.setAttribute('role', 'menu')
     menu.setAttribute('data-nn', 'navbar-actions-menu')
     menu.setAttribute('data-open', 'false')
 
-    function menuItem(key, label, svg, handler) {
-      var item = makeEl(doc, 'button', 'nn-navbar-action-btn')
-      item.setAttribute('type', 'button')
-      item.setAttribute('role', 'menuitem')
-      item.setAttribute('data-nn-menu', key)
-      item.innerHTML = '<span class="nn-btn-icon">' + svg + '</span><span>' + label + '</span>'
-      item.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        menu.setAttribute('data-open', 'false')
-        toggle.setAttribute('aria-expanded', 'false')
-        if (typeof handler === 'function') handler()
-      })
-      return item
+    function setOpen(open) {
+      menu.setAttribute('data-open', open ? 'true' : 'false')
+      if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false')
     }
 
-    menu.appendChild(menuItem('save-snapshot', 'Save Snapshot', saveSvg, onSave))
-    menu.appendChild(menuItem('copy-agent-prompt', 'Copy AI Prompt', promptSvg, onCopyPrompt))
-
-    toggle.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      var open = toggle.getAttribute('aria-expanded') === 'true'
-      toggle.setAttribute('aria-expanded', open ? 'false' : 'true')
-      menu.setAttribute('data-open', open ? 'false' : 'true')
+    menuItems.forEach(function (entry) {
+      var item = makeEl(doc, 'button', 'nn-navbar-action-btn nn-actions-menu-item')
+      item.setAttribute('type', 'button')
+      item.setAttribute('role', 'menuitem')
+      item.setAttribute('data-nn-menu', entry.key)
+      if (entry.disabled) item.disabled = true
+      var head = makeEl(doc, 'span', 'nn-actions-menu-head')
+      var glyph = makeEl(doc, 'span', 'nn-btn-icon')
+      glyph.setAttribute('data-nn-menu-icon', '')
+      glyph.setAttribute('aria-hidden', 'true')
+      if (entry.icon) glyph.innerHTML = entry.icon
+      head.appendChild(glyph)
+      var label = makeEl(doc, 'span', 'nn-actions-menu-label', entry.label)
+      label.setAttribute('data-nn-menu-label', '')
+      head.appendChild(label)
+      item.appendChild(head)
+      if (entry.help) {
+        var help = makeEl(doc, 'span', 'nn-actions-menu-help', entry.help)
+        help.setAttribute('data-nn-menu-help', '')
+        item.appendChild(help)
+      }
+      item.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        setOpen(false)
+        if (typeof onSelect === 'function') onSelect(entry.key)
+      })
+      menu.appendChild(item)
     })
 
-    group.appendChild(toggle)
     group.appendChild(menu)
+
+    if (trigger) {
+      trigger.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        e.stopPropagation()
+        setOpen(menu.getAttribute('data-open') !== 'true')
+      })
+      trigger.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Escape') setOpen(false)
+      })
+    }
+
+    // One outside-click listener per document, replaced on every mount: the actions
+    // group is re-mounted on each draft change, so a listener per mount would pile up.
+    if (typeof WeakMap === 'function') {
+      var previous = actionsDismissOff.get(doc)
+      if (previous) previous()
+      var off = function (event) {
+        if (
+          event &&
+          event.target &&
+          typeof group.contains === 'function' &&
+          group.contains(event.target)
+        )
+          return
+        setOpen(false)
+      }
+      doc.addEventListener('click', off)
+      actionsDismissOff.set(doc, function () {
+        doc.removeEventListener('click', off)
+      })
+    }
   }
+
+  var actionsDismissOff = typeof WeakMap === 'function' ? new WeakMap() : null
 
   /**
    * ChipEditor: a generic multi-value field (a `select` declared `multiple`, or

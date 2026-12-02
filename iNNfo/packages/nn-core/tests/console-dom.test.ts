@@ -1,5 +1,5 @@
-import { encodeModelSlot, decodedModelText, MODEL_SLOT_RE } from './helpers/console-review-env'
 // @vitest-environment jsdom
+import { encodeModelSlot, decodedModelText, MODEL_SLOT_RE } from './helpers/console-review-env'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,8 +11,8 @@ import { createRequire } from 'node:module'
  *
  * That suite drove a real Chromium, so nothing ran it: Playwright was never
  * wired into CI. Most of what it checked was pure logic reached through
- * `page.evaluate` — `slugify`, slot parsing, tree helpers and the changeset
- * export — and all of that already has gated coverage in
+ * `page.evaluate` â€” `slugify`, slot parsing, tree helpers and the changeset
+ * export â€” and all of that already has gated coverage in
  * `console-export-naming.test.ts`, `console-runtime.test.ts` and
  * nn-trannsform's `test-scanner.js`. Duplicating it here would add no signal.
  *
@@ -20,7 +20,7 @@ import { createRequire } from 'node:module'
  * against the shell's slots actually paints a banner, rail and cards, that
  * the search box filters the rendered cards (not just `filterElements`), and
  * that the export button refuses to emit a file until an identifier is typed.
- * The runtime is UMD and guards its own auto-boot, so jsdom is enough —
+ * The runtime is UMD and guards its own auto-boot, so jsdom is enough â€”
  * no browser needed.
  */
 
@@ -87,7 +87,7 @@ function typeInto(selector: string, value: string): void {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-describe('nn-console — rendered DOM', () => {
+describe('nn-console â€” rendered DOM', () => {
   beforeEach(() => {
     renderShell()
   })
@@ -137,7 +137,7 @@ describe('nn-console — rendered DOM', () => {
   })
 })
 
-describe('nn-console — reference rendering', () => {
+describe('nn-console â€” reference rendering', () => {
   const referenceModel = {
     meta: {
       title: 'Videos',
@@ -193,7 +193,7 @@ describe('nn-console — reference rendering', () => {
   })
 })
 
-describe('nn-console — export gate', () => {
+describe('nn-console â€” export gate', () => {
   let downloads: string[]
   let clickSpy: ReturnType<typeof vi.spyOn>
 
@@ -203,7 +203,7 @@ describe('nn-console — export gate', () => {
     // The runtime downloads by creating an <a download=...> and clicking it.
     // Capturing the click is the only seam; `downloads` staying empty is what
     // "the gate held" looks like, so every test also asserts the positive case
-    // below — otherwise a runtime that stopped using an anchor would make this
+    // below â€” otherwise a runtime that stopped using an anchor would make this
     // spy silently stop intercepting and the gate tests would pass vacuously.
     clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
       this: HTMLAnchorElement,
@@ -219,28 +219,36 @@ describe('nn-console — export gate', () => {
     localStorage.clear()
   })
 
-  it('refuses to emit a file until an identifier is entered', () => {
+  it('refuses to emit a file while nothing is pending', () => {
     bootConsole()
 
+    const trigger = document.querySelector(
+      '#nn-navbar-actions [data-nn="export-menu"]',
+    ) as HTMLButtonElement
+    expect(trigger.textContent).toContain('Nothing to send')
+    trigger.dispatchEvent(new Event('click', { bubbles: true }))
+    // The menu opens even when nothing is pending — Review stays reachable — but its
+    // Send says why it cannot be used and is disabled.
+    const sendItem = document.querySelector(
+      '#nn-navbar-actions [data-nn-menu="send"]',
+    ) as HTMLButtonElement
+    expect(sendItem.disabled).toBe(true)
+    expect(sendItem.textContent).toContain('Nothing is pending')
+    sendItem.dispatchEvent(new Event('click', { bubbles: true }))
+    expect(downloads).toEqual([])
+
+    // The review list opens all the same; its own Send is disabled for the same reason.
     const openBtn = (document.getElementById('nn-feedback-open') ||
       document.getElementById('nn-export-open'))!
     openBtn.dispatchEvent(new Event('click', { bubbles: true }))
-    const download = (document.querySelector('#nn-feedback-modal [data-nn="download-changeset"]') ||
-      document.querySelector('#nn-export-modal [data-nn="download-changeset"]'))!
-
-    download.dispatchEvent(new Event('click', { bubbles: true }))
-    expect(downloads).toEqual([])
-
-    // Whitespace is not an identifier either.
-    typeInto(
-      '#nn-feedback-modal [data-nn="identifier"], #nn-export-modal [data-nn="identifier"]',
-      '   ',
-    )
-    download.dispatchEvent(new Event('click', { bubbles: true }))
+    const modalSend = (document.querySelector('#nn-feedback-modal [data-nn="send"]') ||
+      document.querySelector('#nn-export-modal [data-nn="send"]')) as HTMLButtonElement
+    expect(modalSend.disabled).toBe(true)
+    modalSend.dispatchEvent(new Event('click', { bubbles: true }))
     expect(downloads).toEqual([])
   })
 
-  it('emits a changeset named by the changeset contract once an identifier is entered', () => {
+  it('emits ONE console file carrying the pending drafts, in a single click', async () => {
     localStorage.setItem(
       'nn-console:v4:acme',
       JSON.stringify({
@@ -256,28 +264,38 @@ describe('nn-console — export gate', () => {
             base_hash: '0123456789abcdef',
             kind: 'comment',
           },
+          { id: 'fb-002', kind: 'run_start', procedure: 'Idea Pipeline', params: { idea: 'aaa' } },
         ],
         reviewed: {},
       }),
     )
-    bootConsole()
+    const api = bootConsole()
 
-    const openBtn = (document.getElementById('nn-feedback-open') ||
-      document.getElementById('nn-export-open'))!
-    openBtn.dispatchEvent(new Event('click', { bubbles: true }))
-    typeInto(
-      '#nn-feedback-modal [data-nn="identifier"], #nn-export-modal [data-nn="identifier"]',
-      'Reviewer, primera revisión',
-    )
-    const download = (document.querySelector('#nn-feedback-modal [data-nn="download-changeset"]') ||
-      document.querySelector('#nn-export-modal [data-nn="download-changeset"]'))!
-    download.dispatchEvent(new Event('click', { bubbles: true }))
+    const trigger = document.querySelector(
+      '#nn-navbar-actions [data-nn="export-menu"]',
+    ) as HTMLButtonElement
+    expect(trigger.textContent).toContain('Send 1 change + 1 action')
+    trigger.dispatchEvent(new Event('click', { bubbles: true }))
+    // The control opens the menu; Send is the first item and is what writes the file.
+    const sendItem = document.querySelector(
+      '#nn-navbar-actions [data-nn-menu="send"]',
+    ) as HTMLButtonElement
+    expect(sendItem.disabled).toBe(false)
+    sendItem.dispatchEvent(new Event('click', { bubbles: true }))
+    // The save encodes the model slot before it writes: wait for the file, not for a
+    // fixed tick, so a slow environment cannot make this assertion vacuous.
+    for (let i = 0; i < 100 && downloads.length === 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
 
     expect(downloads).toHaveLength(1)
-    expect(downloads[0]).toMatch(/^acme_reviewer-primera-revision_[0-9TZ-]+_changes_NN\.md$/)
+    expect(downloads[0]).toMatch(/^Acme_console\.html$/)
+    // The file is the console itself: both pending kinds live in its nn-drafts slot.
+    const drafts = JSON.parse(document.getElementById('nn-drafts')!.textContent || '{}').drafts
+    expect(drafts.map((d: any) => d.id)).toEqual(['fb-001', 'fb-002'])
   })
 
-  it('reports the unsent change count in the modal instructions', () => {
+  it('reports the pending count in the modal instructions', () => {
     localStorage.setItem(
       'nn-console:v4:acme',
       JSON.stringify({
@@ -313,7 +331,8 @@ describe('nn-console — export gate', () => {
     const modal = (document.getElementById('nn-feedback-modal') ||
       document.getElementById('nn-export-modal'))!
     expect(modal.querySelector('[data-nn="instructions"]')!.textContent).toContain(
-      '2 unsent change(s)',
+      'Review 2 pending item(s)',
     )
+    expect(modal.querySelector('[data-nn="send"]')!.textContent).toContain('Send 2 changes')
   })
 })

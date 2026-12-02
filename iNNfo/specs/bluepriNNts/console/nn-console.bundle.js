@@ -3938,6 +3938,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-edit-multiselect{display:flex;flex-direction:column;gap:6px}',
     '.nn-edit-modal-actions,.nn-export-actions{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--nn-border);background:var(--nn-surface-2);border-radius:0 0 var(--nn-radius-lg) var(--nn-radius-lg)}',
     '.nn-edit-btn,.nn-export-btn{padding:7px 16px;border-radius:var(--nn-radius-sm);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;cursor:pointer}',
+    '.nn-edit-btn:disabled,.nn-export-btn:disabled{opacity:.55;cursor:not-allowed}',
     '.nn-edit-btn-save,.nn-export-primary{background:var(--nn-accent);color:var(--nn-bg);border:1px solid var(--nn-accent)}',
     '.nn-edit-btn-cancel,.nn-export-secondary{background:var(--nn-surface);color:var(--nn-text);border:1px solid var(--nn-border)}',
     '.nn-modal-tabs{display:flex;border-bottom:1px solid var(--nn-border);background:var(--nn-surface-2);padding:0 12px;gap:4px}',
@@ -4208,20 +4209,27 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-preview .nn-card{border:none;box-shadow:none;margin:0}',
     '.nn-mini-info{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;background:transparent;color:var(--nn-muted);cursor:pointer;border-radius:50%}',
     '.nn-mini-info:hover,.nn-mini-info[aria-expanded=true]{color:var(--nn-text);background:var(--nn-surface-2)}',
-    '.nn-navbar-actions-group{display:inline-flex;align-items:center;gap:.5rem}',
+    '.nn-navbar-actions-group{position:relative;display:inline-flex;align-items:center;gap:.5rem}',
     '.nn-navbar-actions-inner{display:inline-flex;align-items:center;gap:.5rem}',
     '.nn-navbar-action-btn{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);font-weight:600;padding:5px 12px;border-radius:var(--nn-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s ease,border-color .15s ease;line-height:1.2}',
     '.nn-navbar-action-btn:hover{background:var(--nn-surface-2);border-color:var(--nn-focus)}',
     '.nn-navbar-action-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
+    '.nn-navbar-action-btn:disabled{opacity:.55;cursor:not-allowed}',
+    '.nn-navbar-action-btn:disabled:hover{background:var(--nn-surface);border-color:var(--nn-border)}',
     '.nn-navbar-action-btn .nn-btn-icon{display:inline-flex;align-items:center;color:var(--nn-muted)}',
     '.nn-navbar-action-btn:hover .nn-btn-icon{color:var(--nn-text)}',
     '.nn-navbar-action-btn .nn-badge-count{margin-left:4px;font-size:var(--nn-text-micro,12px);background:var(--nn-accent);color:var(--nn-bg);padding:1px 6px;border-radius:999px;font-weight:700}',
-    // Narrow width: the two header actions collapse behind one menu trigger.
-    '.nn-navbar-actions-toggle{display:none}',
-    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;min-width:12rem;padding:4px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
+    '.nn-btn-caret{font-size:var(--nn-text-micro,12px);line-height:1;margin-left:2px;opacity:.85}',
+    // One control: the action button IS the menu trigger, so no second button sits
+    // beside it. The menu is wide enough for each item's icon, label and explanation.
+    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:2px;min-width:22rem;max-width:min(26rem,calc(100vw - 2rem));padding:6px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
     '.nn-navbar-actions-menu[data-open=true]{display:flex}',
-    '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%}',
-    '@media (max-width:720px){.nn-navbar-actions-inner{display:none}.nn-navbar-actions-toggle{display:inline-flex}.nn-navbar-actions-group{position:relative}}',
+    '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%;text-align:left}',
+    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px}',
+    '.nn-actions-menu-head{display:flex;align-items:center;gap:8px}',
+    '.nn-actions-menu-item .nn-btn-icon{color:var(--nn-muted)}',
+    '.nn-actions-menu-label{font-weight:700}',
+    '.nn-actions-menu-help{font-size:var(--nn-text-micro,12px);font-weight:400;color:var(--nn-muted);line-height:1.35;white-space:normal;padding-left:22px}',
     // ChipEditor: a generic multi-value (select/chips) field for views.
     '.nn-chip-editor{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-height:2rem}',
     '.nn-chip{display:inline-flex;align-items:center;gap:.3rem;padding:2px 4px 2px 8px;border:1px solid var(--nn-border);border-radius:999px;background:var(--nn-surface-2);font-size:var(--nn-text-micro,12px);line-height:1.4}',
@@ -4432,6 +4440,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       ' fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
     review:
       ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path>',
+    // The hand-back menu's own icons, so a shell without nnIcons still renders them.
+    upload:
+      ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line>',
+    sparkles:
+      ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path>',
     'cite-agent':
       ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><line x1="12" y1="7" x2="12" y2="9"></line><line x1="8" y1="14" x2="8" y2="15"></line><line x1="16" y1="14" x2="16" y2="15"></line>',
     'cite-human':
@@ -4658,13 +4671,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     discard: 'Discard',
     revert: 'Revert',
     goToElement: 'Go to element',
-    unsentHelp: 'Only in your browser. Export it and give it to the agent.',
+    unsentHelp: 'Only in your browser. Send it and give the file to the agent.',
     appliedHelp: 'Recorded in the domain.',
     toastTitle: 'Change recorded',
     toastBody:
-      'It lives only in this console until you export it and give it to the agent to apply.',
+      'It lives only in this console until you send it and give the file to the agent to apply.',
     exportFlow:
-      'Export the file and give it to the agent. The agent applies what it can and reports every skipped change and its reason. To retry, export a new file with only the skipped changes.',
+      'Send the file and give it to the agent. The agent applies what it can and reports every skipped change and its reason. To retry, send a new file with only the skipped changes.',
     agentPromptSkipped:
       'Apply the attached changeset and report every change you skipped and the reason it was skipped.',
     banner:
@@ -7990,15 +8003,34 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return toast
   }
 
-  // TopBarActions: Global navbar actions for in-place self-saving (Quine pattern)
-  // and agent hand-off clipboard action (Copy Prompt for AI Agent).
+  // TopBarActions: ONE control. It always opens a menu, and the menu holds every way to
+  // hand work back, each with its icon and a line saying what it produces:
+  //
+  //   1. Send          — writes the one console file `import_console` reads (model
+  //                      changes and run requests together).
+  //   2. Copy prompt   — fallback for an environment where the file cannot be attached.
+  //   3. Review        — the read-only list of what will be sent, with per-item discard.
+  //
+  // The button itself carries the state signal and nothing else: its label is the
+  // pending summary ("Send 2 changes + 1 action", "Nothing to send") and the console
+  // marks it red while anything is unsent. Hovering reveals nothing; the menu is the
+  // only detail surface.
+  //
+  // data: { sendLabel, draftsCount, menuItems: [{ key, label, help, disabled, icon }] }
+  // opts: { doc, onSelect(key) }
   function TopBarActions(data, opts) {
     opts = opts || {}
     var doc = resolveDoc(opts)
     if (!doc) throw new TypeError('nnUI.TopBarActions: doc is required')
-    var onSave = opts.onSave
-    var onCopyPrompt = opts.onCopyPrompt
-    var draftsCount = (data && data.draftsCount) || 0
+    var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null
+    var d = data || {}
+    var draftsCount = typeof d.draftsCount === 'number' ? d.draftsCount : 0
+    var sendLabel =
+      d.sendLabel ||
+      (draftsCount
+        ? 'Send ' + draftsCount + (draftsCount === 1 ? ' change' : ' changes')
+        : 'Nothing to send')
+    var menuItems = Array.isArray(d.menuItems) ? d.menuItems : []
 
     var htmlTag =
       (typeof html !== 'undefined' && html) ||
@@ -8009,13 +8041,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       (typeof window !== 'undefined' && window.render) ||
       (typeof globalThis !== 'undefined' && globalThis.render)
 
-    var saveSvg =
-      (typeof icon === 'function' ? icon('download', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>'
-
-    var promptSvg =
-      (typeof icon === 'function' ? icon('sparkles', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>'
+    var sendSvg =
+      (typeof icon === 'function' ? icon('upload', 14) : '') ||
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>'
 
     if (htmlTag && renderFn) {
       var container = doc.createElement('div')
@@ -8026,36 +8054,21 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         <div class="nn-navbar-actions-inner">
           <button
             type="button"
-            class="nn-navbar-action-btn nn-btn-save"
-            data-nn="save-snapshot"
-            data-has-drafts=${draftsCount > 0 ? 'true' : 'false'}
-            title="Save self-contained snapshot directly to file (Quine Pattern)"
-            onClick=${function (e) {
-              if (e && e.preventDefault) e.preventDefault()
-              if (typeof onSave === 'function') onSave()
-            }}
+            class="nn-navbar-action-btn nn-btn-send"
+            data-nn="export-menu"
+            data-pending=${String(draftsCount)}
+            aria-haspopup="menu"
+            aria-expanded="false"
+            title="Everything you can hand back, in one place"
           >
-            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: saveSvg }}></span>
-            <span>Save Snapshot</span>
-            ${draftsCount > 0 ? htmlTag`<span class="nn-badge-count">${draftsCount}</span>` : ''}
-          </button>
-          <button
-            type="button"
-            class="nn-navbar-action-btn nn-btn-copy-prompt"
-            data-nn="copy-agent-prompt"
-            title="Copy the agent prompt: instructions plus the embedded changeset document"
-            onClick=${function (e) {
-              if (e && e.preventDefault) e.preventDefault()
-              if (typeof onCopyPrompt === 'function') onCopyPrompt()
-            }}
-          >
-            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: promptSvg }}></span>
-            <span>Copy AI Prompt</span>
+            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: sendSvg }}></span>
+            <span data-nn="send-label">${sendLabel}</span>
+            <span class="nn-btn-caret" aria-hidden="true">\u25be</span>
           </button>
         </div>
       `
       renderFn(vnode, container)
-      appendCollapsedActions(doc, container, draftsCount, saveSvg, promptSvg, onSave, onCopyPrompt)
+      appendActionsMenu(doc, container, menuItems, onSelect)
       return container
     }
 
@@ -8064,103 +8077,112 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var inline = makeEl(doc, 'div', 'nn-navbar-actions-inner')
     wrap.appendChild(inline)
 
-    var btnSave = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-save')
-    btnSave.setAttribute('type', 'button')
-    btnSave.setAttribute('data-nn', 'save-snapshot')
-    btnSave.setAttribute('data-has-drafts', draftsCount > 0 ? 'true' : 'false')
-    btnSave.setAttribute('title', 'Save self-contained snapshot directly to file (Quine Pattern)')
-    btnSave.innerHTML = '<span class="nn-btn-icon">' + saveSvg + '</span><span>Save Snapshot</span>'
-    if (draftsCount > 0) {
-      var badge = makeEl(doc, 'span', 'nn-badge-count', String(draftsCount))
-      btnSave.appendChild(badge)
-    }
-    btnSave.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      if (typeof onSave === 'function') onSave()
-    })
-    inline.appendChild(btnSave)
+    var trigger = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-send')
+    trigger.setAttribute('type', 'button')
+    trigger.setAttribute('data-nn', 'export-menu')
+    trigger.setAttribute('data-pending', String(draftsCount))
+    trigger.setAttribute('aria-haspopup', 'menu')
+    trigger.setAttribute('aria-expanded', 'false')
+    trigger.setAttribute('title', 'Everything you can hand back, in one place')
+    trigger.innerHTML = '<span class="nn-btn-icon">' + sendSvg + '</span>'
+    var sendLabelEl = makeEl(doc, 'span', null, sendLabel)
+    sendLabelEl.setAttribute('data-nn', 'send-label')
+    trigger.appendChild(sendLabelEl)
+    var caret = makeEl(doc, 'span', 'nn-btn-caret', '\u25be')
+    caret.setAttribute('aria-hidden', 'true')
+    trigger.appendChild(caret)
+    inline.appendChild(trigger)
 
-    var btnCopy = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-copy-prompt')
-    btnCopy.setAttribute('type', 'button')
-    btnCopy.setAttribute('data-nn', 'copy-agent-prompt')
-    btnCopy.setAttribute(
-      'title',
-      'Copy the agent prompt: instructions plus the embedded changeset document',
-    )
-    btnCopy.innerHTML =
-      '<span class="nn-btn-icon">' + promptSvg + '</span><span>Copy AI Prompt</span>'
-    btnCopy.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      if (typeof onCopyPrompt === 'function') onCopyPrompt()
-    })
-    inline.appendChild(btnCopy)
-
-    appendCollapsedActions(doc, wrap, draftsCount, saveSvg, promptSvg, onSave, onCopyPrompt)
+    appendActionsMenu(doc, wrap, menuItems, onSelect)
     return wrap
   }
 
   /**
-   * The narrow-width half of TopBarActions: one trigger plus a menu holding the
-   * same actions. The CSS hides `.nn-navbar-actions-inner` below 720px and shows
-   * the trigger, so the header never wraps or clips the two labels.
+   * The one control's menu. Every way to hand work back lives here, in order — Send,
+   * Copy prompt (the fallback) and Review (the read-only list) — and each item carries
+   * the line that says what it produces, so the choice never depends on knowing an
+   * internal artifact name.
+   *
+   * The trigger opens and closes it; Escape and a click outside close it too. The button
+   * carries the state signal and nothing else appears on hover: the menu is the detail.
    */
-  function appendCollapsedActions(
-    doc,
-    group,
-    draftsCount,
-    saveSvg,
-    promptSvg,
-    onSave,
-    onCopyPrompt,
-  ) {
-    var moreSvg =
-      (typeof icon === 'function' ? icon('more-horizontal', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>'
-
-    var toggle = makeEl(doc, 'button', 'nn-navbar-action-btn nn-navbar-actions-toggle')
-    toggle.setAttribute('type', 'button')
-    toggle.setAttribute('data-nn', 'navbar-actions-toggle')
-    toggle.setAttribute('aria-haspopup', 'menu')
-    toggle.setAttribute('aria-expanded', 'false')
-    toggle.innerHTML =
-      '<span class="nn-btn-icon">' +
-      moreSvg +
-      '</span><span>Actions</span>' +
-      (draftsCount > 0 ? '<span class="nn-badge-count">' + draftsCount + '</span>' : '')
-
+  function appendActionsMenu(doc, group, menuItems, onSelect) {
+    var trigger = group.querySelector('[data-nn="export-menu"]')
     var menu = makeEl(doc, 'div', 'nn-navbar-actions-menu')
     menu.setAttribute('role', 'menu')
     menu.setAttribute('data-nn', 'navbar-actions-menu')
     menu.setAttribute('data-open', 'false')
 
-    function menuItem(key, label, svg, handler) {
-      var item = makeEl(doc, 'button', 'nn-navbar-action-btn')
-      item.setAttribute('type', 'button')
-      item.setAttribute('role', 'menuitem')
-      item.setAttribute('data-nn-menu', key)
-      item.innerHTML = '<span class="nn-btn-icon">' + svg + '</span><span>' + label + '</span>'
-      item.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        menu.setAttribute('data-open', 'false')
-        toggle.setAttribute('aria-expanded', 'false')
-        if (typeof handler === 'function') handler()
-      })
-      return item
+    function setOpen(open) {
+      menu.setAttribute('data-open', open ? 'true' : 'false')
+      if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false')
     }
 
-    menu.appendChild(menuItem('save-snapshot', 'Save Snapshot', saveSvg, onSave))
-    menu.appendChild(menuItem('copy-agent-prompt', 'Copy AI Prompt', promptSvg, onCopyPrompt))
-
-    toggle.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault()
-      var open = toggle.getAttribute('aria-expanded') === 'true'
-      toggle.setAttribute('aria-expanded', open ? 'false' : 'true')
-      menu.setAttribute('data-open', open ? 'false' : 'true')
+    menuItems.forEach(function (entry) {
+      var item = makeEl(doc, 'button', 'nn-navbar-action-btn nn-actions-menu-item')
+      item.setAttribute('type', 'button')
+      item.setAttribute('role', 'menuitem')
+      item.setAttribute('data-nn-menu', entry.key)
+      if (entry.disabled) item.disabled = true
+      var head = makeEl(doc, 'span', 'nn-actions-menu-head')
+      var glyph = makeEl(doc, 'span', 'nn-btn-icon')
+      glyph.setAttribute('data-nn-menu-icon', '')
+      glyph.setAttribute('aria-hidden', 'true')
+      if (entry.icon) glyph.innerHTML = entry.icon
+      head.appendChild(glyph)
+      var label = makeEl(doc, 'span', 'nn-actions-menu-label', entry.label)
+      label.setAttribute('data-nn-menu-label', '')
+      head.appendChild(label)
+      item.appendChild(head)
+      if (entry.help) {
+        var help = makeEl(doc, 'span', 'nn-actions-menu-help', entry.help)
+        help.setAttribute('data-nn-menu-help', '')
+        item.appendChild(help)
+      }
+      item.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        setOpen(false)
+        if (typeof onSelect === 'function') onSelect(entry.key)
+      })
+      menu.appendChild(item)
     })
 
-    group.appendChild(toggle)
     group.appendChild(menu)
+
+    if (trigger) {
+      trigger.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        e.stopPropagation()
+        setOpen(menu.getAttribute('data-open') !== 'true')
+      })
+      trigger.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Escape') setOpen(false)
+      })
+    }
+
+    // One outside-click listener per document, replaced on every mount: the actions
+    // group is re-mounted on each draft change, so a listener per mount would pile up.
+    if (typeof WeakMap === 'function') {
+      var previous = actionsDismissOff.get(doc)
+      if (previous) previous()
+      var off = function (event) {
+        if (
+          event &&
+          event.target &&
+          typeof group.contains === 'function' &&
+          group.contains(event.target)
+        )
+          return
+        setOpen(false)
+      }
+      doc.addEventListener('click', off)
+      actionsDismissOff.set(doc, function () {
+        doc.removeEventListener('click', off)
+      })
+    }
   }
+
+  var actionsDismissOff = typeof WeakMap === 'function' ? new WeakMap() : null
 
   /**
    * ChipEditor: a generic multi-value field (a `select` declared `multiple`, or
@@ -10933,9 +10955,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       b.setAttribute('aria-label', 'New element')
       b.setAttribute('type', 'button')
       b.addEventListener('click', openNew)
-      var exportBtn = host.querySelector('#nn-feedback-open')
-      if (exportBtn && exportBtn.parentNode) exportBtn.parentNode.insertBefore(b, exportBtn)
-      else host.appendChild(b)
+      host.appendChild(b)
       return b
     }
 
@@ -15300,29 +15320,32 @@ if (typeof window !== 'undefined') {
     return chip
   }
 
-  // A draft lives only in this console until it is exported: the count in the button
-  // label was a quiet number, and the toast is transient by design. While the store
-  // is non-empty the Changes button is the durable signal (red + pulse, the pulse is
+  // A draft lives only in this console until it is sent: the count in the button label
+  // was a quiet number, and the toast is transient by design. While the store is
+  // non-empty the Send button is the durable signal (red + pulse, the pulse is
   // decoration) and `beforeunload` asks before the tab takes those drafts with it.
   // Both read the store count, never a per-model flag, so every view that proposes
   // through `ctx.store` gets the same treatment.
   var UNSENT_GUARD_KEY = '__nnUnsentUnloadGuard'
 
   function applyUnsentSignal(doc, count) {
-    var btn = doc && doc.getElementById ? doc.getElementById('nn-feedback-open') : null
+    var btn =
+      doc && doc.querySelector
+        ? doc.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
+        : null
     if (!btn) return
     if (count > 0) {
       btn.setAttribute('data-nn-unsent', 'true')
       btn.setAttribute(
         'title',
         count === 1
-          ? '1 unsent change lives only in this console until you export it. Changes · opens the export.'
+          ? '1 change or action lives only in this console until you send it. Open to send, copy or review it.'
           : count +
-              ' unsent changes live only in this console until you export them. Changes · opens the export.',
+              ' changes and actions live only in this console until you send them. Open to send, copy or review them.',
       )
     } else {
       btn.removeAttribute('data-nn-unsent')
-      btn.removeAttribute('title')
+      btn.setAttribute('title', 'Everything you can hand back, in one place')
     }
   }
 
@@ -15352,8 +15375,6 @@ if (typeof window !== 'undefined') {
   function renderBanner(doc, meta, needs, draftCount, onReviewerChange, state) {
     var banner = doc.getElementById('nn-feedback-banner') || doc.getElementById('nn-banner')
     if (!banner) return
-    var existingOpen =
-      doc.getElementById('nn-feedback-open') || doc.getElementById('nn-export-open')
     banner.innerHTML = ''
     var title = el('span', 'nn-banner-title', null)
     if (title) {
@@ -15383,28 +15404,8 @@ if (typeof window !== 'undefined') {
     // separate modal — the input itself signals editability).
     banner.appendChild(buildReviewerChip(doc))
 
-    if (existingOpen) {
-      existingOpen.textContent = 'Changes · ' + (draftCount || 0)
-      if (!existingOpen.parentNode || existingOpen.parentNode === banner)
-        banner.appendChild(existingOpen)
-    } else if (banner.id === 'nn-feedback-banner') {
-      var openBtn = el(
-        'button',
-        'nn-feedback-open nn-navbar-action-btn',
-        'Changes · ' + (draftCount || 0),
-      )
-      if (openBtn) {
-        openBtn.id = 'nn-feedback-open'
-        openBtn.setAttribute('type', 'button')
-        if (state) {
-          openBtn.setAttribute('data-nn-bound', '1')
-          openBtn.addEventListener('click', function () {
-            openExportModal(doc, state)
-          })
-        }
-        banner.appendChild(openBtn)
-      }
-    }
+    // No export control of its own: `Send` in the navbar actions is the one action, and
+    // the pending list behind it is the review dialog's read-only list.
     applyUnsentSignal(doc, draftCount)
   }
 
@@ -22807,7 +22808,7 @@ if (typeof window !== 'undefined') {
     modal.setAttribute('aria-label', 'Changes')
     modal.innerHTML =
       '<header class="nn-export-head">' +
-      '<h2>Changes</h2>' +
+      '<h2>Review what you send</h2>' +
       '<span class="nn-export-count" data-nn="draft-badge"></span>' +
       '<button class="nn-export-close" data-nn="close" type="button" aria-label="Close">\u00d7</button>' +
       '</header>' +
@@ -22819,7 +22820,7 @@ if (typeof window !== 'undefined') {
       '<label class="nn-edit-field-label" for="nn-export-identifier">Author / Reviewer identifier</label>' +
       '<input id="nn-export-identifier" class="nn-edit-input" data-nn="identifier" type="text" placeholder="e.g. round-2" />' +
       '</div>' +
-      '<p>Copying or downloading keeps your pending changes here until they are applied or discarded.</p>' +
+      '<p>Everything listed here leaves in ONE file: this console, with your pending changes and run requests inside it. Send writes that file; attach it to your reply. Nothing is applied until the agent imports it.</p>' +
       '<div class="nn-change-sheets" data-nn="preview"></div>' +
       '<div data-nn="errors" style="display: none;"></div>' +
       '<details class="nn-modal-details">' +
@@ -22836,11 +22837,8 @@ if (typeof window !== 'undefined') {
       '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard all</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
-      '<button class="nn-export-btn nn-export-secondary" data-nn="copy-changeset-prompt" type="button" title="Copy the changeset document only: the same bytes Download changes writes, with no wrapper instructions">Copy changeset doc</button>' +
-      '<button class="nn-export-btn nn-export-primary" data-nn="download-changeset" type="button">Download changes</button>' +
-      '<button class="nn-navbar-action-btn nn-btn-save" data-nn="save-snapshot" type="button" title="Save a self-contained snapshot of this console">' +
-      '<span class="nn-btn-icon" data-nn="save-snapshot-icon"></span><span>Save Snapshot</span>' +
-      '<span class="nn-badge-count" data-nn="save-snapshot-count"></span>' +
+      '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Write this console, with everything pending, as the one file the agent imports">' +
+      '<span data-nn="send-label">Nothing to send</span>' +
       '</button>' +
       '</footer>'
 
@@ -23011,6 +23009,92 @@ if (typeof window !== 'undefined') {
     return models.map(function (m) {
       return String((m && m.id) || '')
     })
+  }
+
+  // ---- What is pending, and what one Send carries ----
+  //
+  // A `run_start` / `run_handoff` is an ACTION (the agent must start or answer a run);
+  // everything else is a CHANGE to the model. That split exists only to label the one
+  // button — it is never a decision the person has to make, because the file carries both.
+
+  function isPendingAction(draft) {
+    return Boolean(draft && (draft.kind === 'run_start' || draft.kind === 'run_handoff'))
+  }
+
+  /** One line per pending item: the preview of what Send will carry. */
+  function pendingItemLabel(draft, elements, fallbackModel) {
+    var d = isObject(draft) ? draft : {}
+    if (d.kind === 'run_start') return 'start run ' + oneLine(d.procedure || 'a procedure')
+    if (d.kind === 'run_handoff') return 'answer run ' + oneLine(d.run || 'a run')
+    var identity = draftIdentity(d, fallbackModel, elements)
+    var address = identity.model + (identity.element ? '@' + identity.element : '')
+    if (d.kind === 'new') {
+      return 'add ' + oneLine(d.concept || 'element') + ' ' + oneLine(d.element || '')
+    }
+    if (d.kind === 'delete') return 'delete ' + address
+    if (d.kind === 'verdict') return 'record a verdict on ' + address
+    if (d.matrix) return 'change a matrix cell in ' + oneLine(d.matrix)
+    var field = identity.field && identity.field !== '__name' ? identity.field : ''
+    return 'change ' + address + (field ? '&' + field : '')
+  }
+
+  /** "Send 2 changes + 1 action" — the label of the one export action. */
+  function pendingSendLabel(changes, actions) {
+    if (!changes && !actions) return 'Nothing to send'
+    var parts = []
+    if (changes) parts.push(changes + (changes === 1 ? ' change' : ' changes'))
+    if (actions) parts.push(actions + (actions === 1 ? ' action' : ' actions'))
+    return 'Send ' + parts.join(' + ')
+  }
+
+  /**
+   * The whole pending set, summarised once: the counts, the label of the Send button, and
+   * one line per item for the preview. Every surface (header, review dialog, run banner)
+   * reads this, so the label and the file can never disagree about what is being sent.
+   */
+  function pendingSummaryOf(state) {
+    var drafts =
+      state && state.store && typeof state.store.drafts === 'function' ? state.store.drafts() : []
+    var elements = state && Array.isArray(state.elements) ? state.elements : []
+    var fallbackModel =
+      (state && (state.modelId || (state.meta && (state.meta.modelId || state.meta.model)))) || ''
+    var items = drafts.map(function (draft) {
+      return {
+        kind: isPendingAction(draft) ? 'action' : 'change',
+        label: pendingItemLabel(draft, elements, fallbackModel),
+      }
+    })
+    var actions = items.filter(function (item) {
+      return item.kind === 'action'
+    }).length
+    var changes = items.length - actions
+    return {
+      changes: changes,
+      actions: actions,
+      total: items.length,
+      items: items,
+      label: pendingSendLabel(changes, actions),
+    }
+  }
+
+  /**
+   * Why this pending set cannot be sent as-is, or '' when it can. Sending a file the agent
+   * would reject is the failure this guards: the reason is shown instead of the file.
+   */
+  function pendingBlockingProblem(state) {
+    var drafts =
+      state && state.store && typeof state.store.drafts === 'function' ? state.store.drafts() : []
+    if (!drafts.length) return ''
+    return (
+      verdictDraftProblem(drafts) ||
+      absentElementProblem(
+        drafts,
+        state && state.modelId,
+        state && state.elements,
+        coveredModelIdsOf(state && state.meta),
+      ) ||
+      ''
+    )
   }
 
   // The one plan a draft becomes: its blocks, the canonical target they share, and the
@@ -23373,10 +23457,11 @@ if (typeof window !== 'undefined') {
   }
 
   /**
-   * The "Download changes" export of a SAVED console, computed from its slots without a page:
+   * The change document of a SAVED console, computed from its slots without a page:
    * `input.meta` is the decoded nn-model payload meta, `input.drafts` the nn-drafts list,
    * `input.reviewer` who signs it and `input.exportedAt` the save time (a stable filename).
-   * It is composeExport over the state boot would have built, so the bytes match a download.
+   * It is composeExport over the state boot would have built, so the bytes match the one
+   * the review dialog shows.
    */
   function composeSavedExport(input) {
     var i = isObject(input) ? input : {}
@@ -23501,6 +23586,7 @@ if (typeof window !== 'undefined') {
 
   function copyChangesetPrompt(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal')
+    state = state || (doc && doc.__nnConsoleState) || activeState || {}
     var status = modal && modal.querySelector('[data-nn="copy-status"]')
     var textarea = modal && modal.querySelector('[data-nn="changeset-preview"]')
     function announce(msg) {
@@ -23812,7 +23898,7 @@ if (typeof window !== 'undefined') {
         }, 1000)
       }
     }
-    showToast(doc, 'Snapshot downloaded: ' + filename, 'success')
+    showToast(doc, 'Sent: ' + filename + ' — attach it to your reply', 'success')
     return {
       ok: true,
       method: 'download',
@@ -23898,6 +23984,34 @@ if (typeof window !== 'undefined') {
         return { ok: false, error: (err && err.message) || String(err) }
       },
     )
+  }
+
+  /**
+   * The ONE export action: everything pending leaves in a single file — the console
+   * itself, with its pending model changes AND run requests inside it. `import_console`
+   * already reads that one file for both, so no pending work ever needs a second path.
+   * A pending set the agent would reject is never written: the review dialog opens with
+   * the reason instead.
+   */
+  function sendPending(doc, state) {
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var current = state || (active && active.__nnConsoleState) || activeState || {}
+    // Nothing pending is nothing to send: the button is disabled, and the API refuses
+    // the same call so a programmatic click can never write an empty-console file.
+    if (pendingSummaryOf(current).total === 0) return { ok: false, reason: 'nothing-to-send' }
+    var problem = pendingBlockingProblem(current)
+    if (problem) {
+      var modal =
+        active && active.getElementById ? active.getElementById('nn-feedback-modal') : null
+      if (modal) {
+        openExportModal(active, current)
+        renderErrors(active, [problem])
+      } else if (active) {
+        showToast(active, problem, 'error')
+      }
+      return { ok: false, errors: [problem] }
+    }
+    return saveSnapshot(active, current)
   }
 
   // The `_concept*` decoration boot puts on each element (rail colour and slot) is
@@ -24008,7 +24122,11 @@ if (typeof window !== 'undefined') {
             return writable.write(htmlContent).then(function () {
               return writable.close().then(function () {
                 return rememberHandle(store, key, handle).then(function () {
-                  showToast(active, 'Saved in place: ' + (handle.name || suggestedName), 'success')
+                  showToast(
+                    active,
+                    'Sent: ' + (handle.name || suggestedName) + ' — attach it to your reply',
+                    'success',
+                  )
                   return {
                     ok: true,
                     method: 'file-system-access',
@@ -24109,44 +24227,113 @@ if (typeof window !== 'undefined') {
     return writeThroughPicker(active, drafts, htmlContent, suggestedName, win, store, key)
   }
 
+  /**
+   * The one header control's menu, in the order a person needs it: send the file, copy
+   * the prompt when a file cannot be attached, then read what will be sent. Each entry
+   * carries its icon and the line that says what it produces, so the choice never rests
+   * on an internal artifact name.
+   */
+  function menuIconSvg(name) {
+    var svg = UI && typeof UI.icon === 'function' ? UI.icon(name, 14) : ''
+    if (svg) return svg
+    var icons =
+      typeof nnIcons !== 'undefined' && nnIcons && typeof nnIcons.getSvg === 'function'
+        ? nnIcons
+        : null
+    if (icons) return icons.getSvg(name, { size: 14 }) || ''
+    return ''
+  }
+
+  function exportMenuItemsOf(summary, hasBlockingProblem) {
+    var pending = summary.total > 0
+    var items = [
+      {
+        key: 'send',
+        label: 'Send',
+        icon: menuIconSvg('upload'),
+        help: !pending
+          ? 'Nothing is pending: add a change or request a run first.'
+          : hasBlockingProblem
+            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+            : 'Write this console, with ' +
+              pendingSendLabel(summary.changes, summary.actions).replace(/^Send /, '') +
+              ', as the one file the agent imports.',
+        disabled: !pending || Boolean(hasBlockingProblem),
+      },
+      {
+        key: 'copy-agent-prompt',
+        label: 'Copy prompt',
+        icon: menuIconSvg('sparkles'),
+        help: 'Fallback for when you cannot attach a file: instructions plus the change document, for your agent.',
+        disabled: false,
+      },
+      {
+        key: 'review',
+        label: 'Review what you send · ' + summary.total,
+        icon: menuIconSvg('review'),
+        help: 'Read-only list of what will be sent, with per-item discard and the generated change document.',
+        disabled: false,
+      },
+    ]
+    return items
+  }
+
   function mountNavbarActions(doc, state) {
     var active = doc || (typeof document !== 'undefined' ? document : null)
     if (!active) return null
+    // A console that does not declare the export need gets no export surface at all:
+    // the header action IS the export.
+    var config = parseConfig(slotText(active, 'nn-config'))
+    if (!hasNeed(config, 'feedback-export')) return null
     var target = active.getElementById('nn-navbar-actions')
     if (!target) {
-      var navbar = active.querySelector ? active.querySelector('.nn-navbar') : null
-      if (navbar) {
+      // The artifact shell always carries a navbar; a shell without one still gets the
+      // actions, in the banner the export surface already owns.
+      var host =
+        (active.querySelector && active.querySelector('.nn-navbar')) ||
+        active.getElementById('nn-feedback-banner') ||
+        active.body
+      if (host) {
         target = active.createElement('div')
         target.id = 'nn-navbar-actions'
         target.className = 'nn-navbar-actions'
-        navbar.appendChild(target)
+        host.appendChild(target)
       }
     }
     if (!target || !UI || typeof UI.TopBarActions !== 'function') return null
-    var changesButton = active.getElementById('nn-feedback-open')
-    if (changesButton && changesButton.parentNode === target) target.removeChild(changesButton)
     var newElementButton = active.querySelector('[data-nn="new-element"]')
     if (newElementButton && newElementButton.parentNode === target)
       target.removeChild(newElementButton)
     target.innerHTML = ''
-    var draftsCount = state && state.store ? state.store.drafts().length : 0
+    var summary = pendingSummaryOf(state)
+    var blocking = pendingBlockingProblem(state)
     var actionsEl = UI.TopBarActions(
-      { draftsCount: draftsCount },
+      {
+        draftsCount: summary.total,
+        sendLabel: summary.label,
+        menuItems: exportMenuItemsOf(summary, blocking),
+      },
       {
         doc: active,
-        onSave: function () {
-          saveSnapshot(active, state)
-        },
-        onCopyPrompt: function () {
-          copyAgentPrompt(active, state)
+        onSelect: function (key) {
+          if (key === 'send') sendPending(active, state)
+          else if (key === 'copy-agent-prompt') copyAgentPrompt(active, state)
+          else if (key === 'review') openExportModal(active, state)
         },
       },
     )
     if (actionsEl) {
       target.appendChild(actionsEl)
     }
+    // The one Changes entry keeps its id: it is the menu's read-only review link, not a
+    // second export control beside the action.
+    var reviewItem = target.querySelector('[data-nn-menu="review"]')
+    if (reviewItem) {
+      reviewItem.id = 'nn-feedback-open'
+      reviewItem.setAttribute('data-nn-bound', '1')
+    }
     if (newElementButton) target.appendChild(newElementButton)
-    if (changesButton) target.appendChild(changesButton)
+    applyUnsentSignal(active, summary.total)
     return target
   }
 
@@ -24190,12 +24377,9 @@ if (typeof window !== 'undefined') {
     var instructions = modal.querySelector('[data-nn="instructions"]')
     if (instructions) {
       instructions.textContent =
-        'Review ' + drafts.length + ' unsent change(s), then download or copy the change document.'
-    }
-    var saveCount = modal.querySelector('[data-nn="save-snapshot-count"]')
-    if (saveCount) {
-      saveCount.textContent = drafts.length ? String(drafts.length) : ''
-      saveCount.style.display = drafts.length ? '' : 'none'
+        'Review ' +
+        drafts.length +
+        ' pending item(s), then Send: the file carries them all and the agent imports it once.'
     }
 
     var preview = modal.querySelector('[data-nn="preview"]')
@@ -24211,21 +24395,26 @@ if (typeof window !== 'undefined') {
         preview,
       )
 
-    var composed = composeExport(state, identifier)
-    var downloadCsBtn = modal.querySelector('[data-nn="download-changeset"]')
-    var copyCsBtn = modal.querySelector('[data-nn="copy-changeset-prompt"]')
+    // The change document is composed for the read-only details and for the fallback
+    // copy; it requires an identifier, so a console without one simply shows no document
+    // instead of an error about the other action.
+    var hasIdentifier = Boolean(identifier) && identifier !== DEFAULT_REVIEWER_NAME
+    var composed = hasIdentifier ? composeExport(state, identifier) : { ok: false, errors: [] }
     var textarea = modal.querySelector('[data-nn="changeset-preview"]')
+    if (composed.ok && textarea) textarea.value = composed.changesetText
+    else if (textarea) textarea.value = ''
 
-    if (composed.ok) {
-      renderErrors(doc, [])
-      if (textarea) textarea.value = composed.changesetText
-      if (downloadCsBtn) downloadCsBtn.disabled = false
-      if (copyCsBtn) copyCsBtn.disabled = false
-    } else {
-      renderErrors(doc, composed.errors)
-      if (textarea) textarea.value = ''
-      if (downloadCsBtn) downloadCsBtn.disabled = true
-      if (copyCsBtn) copyCsBtn.disabled = true
+    // Send is gated on the pending set and on a problem the agent would reject — never on
+    // the identifier, which only the change document needs.
+    var blocking = pendingBlockingProblem(state)
+    renderErrors(doc, blocking ? [blocking] : [])
+    var summary = pendingSummaryOf(state)
+    var sendBtn = modal.querySelector('[data-nn="send"]')
+    if (sendBtn) {
+      var sendLabel = modal.querySelector('[data-nn="send-label"]')
+      if (sendLabel) sendLabel.textContent = summary.label
+      else sendBtn.textContent = summary.label
+      sendBtn.disabled = summary.total === 0 || Boolean(blocking)
     }
     return composed
   }
@@ -24252,7 +24441,7 @@ if (typeof window !== 'undefined') {
   function openExportModal(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal') || doc.getElementById('nn-export-modal')
     if (!modal) {
-      downloadChangesetExport(doc, state)
+      sendPending(doc, state)
       return
     }
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
@@ -24317,30 +24506,21 @@ if (typeof window !== 'undefined') {
       })
     }
 
-    var downloadCsBtn = modal.querySelector('[data-nn="download-changeset"]')
-    if (downloadCsBtn && !downloadCsBtn.getAttribute('data-nn-bound')) {
-      downloadCsBtn.setAttribute('data-nn-bound', '1')
-      downloadCsBtn.addEventListener('click', function () {
+    var sendBtn = modal.querySelector('[data-nn="send"]')
+    if (sendBtn && !sendBtn.getAttribute('data-nn-bound')) {
+      sendBtn.setAttribute('data-nn-bound', '1')
+      sendBtn.addEventListener('click', function () {
         var identifier =
           identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
-        if (!identifier || identifier === DEFAULT_REVIEWER_NAME) return
-        setReviewerName(identifier)
-        var res = downloadChangesetExport(doc, state)
-        if (res && res.ok) {
-          if (typeof modal.close === 'function') modal.close()
-          else modal.removeAttribute('open')
-        }
-      })
-    }
-
-    var copyCsBtn = modal.querySelector('[data-nn="copy-changeset-prompt"]')
-    if (copyCsBtn && !copyCsBtn.getAttribute('data-nn-bound')) {
-      copyCsBtn.setAttribute('data-nn-bound', '1')
-      copyCsBtn.addEventListener('click', function () {
-        var identifier =
-          identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
+        // The identifier is optional for the file itself; it only names the author of the
+        // change document, so a blank field never blocks the send.
         if (identifier && identifier !== DEFAULT_REVIEWER_NAME) setReviewerName(identifier)
-        copyChangesetPrompt(doc, state)
+        Promise.resolve(sendPending(doc, state)).then(function (res) {
+          if (res && res.ok) {
+            if (typeof modal.close === 'function') modal.close()
+            else modal.removeAttribute('open')
+          }
+        })
       })
     }
 
@@ -24372,26 +24552,8 @@ if (typeof window !== 'undefined') {
       })
     }
 
-    // Save Snapshot: the same self-contained snapshot the navbar button writes.
-    // Close first, so the saved document never bakes in the open dialog.
-    var saveSnapshotBtn = modal.querySelector('[data-nn="save-snapshot"]')
-    var saveIcon = modal.querySelector('[data-nn="save-snapshot-icon"]')
-    if (saveIcon && !saveIcon.firstChild) {
-      var iconMarkup =
-        UI && typeof UI.icon === 'function'
-          ? UI.icon('download', 14)
-          : typeof nnIcons !== 'undefined' && typeof nnIcons.getSvg === 'function'
-            ? nnIcons.getSvg('download', { size: 14 })
-            : ''
-      if (iconMarkup) saveIcon.innerHTML = iconMarkup
-    }
-    if (saveSnapshotBtn && !saveSnapshotBtn.getAttribute('data-nn-bound')) {
-      saveSnapshotBtn.setAttribute('data-nn-bound', '1')
-      saveSnapshotBtn.addEventListener('click', function () {
-        closeModal()
-        saveSnapshot(doc, state)
-      })
-    }
+    // The dialog's Send closes first, so the saved document never bakes in an open
+    // dialog; the header's Send writes without opening anything.
   }
 
   // Listeners a boot adds to the document/window, removed when the same
@@ -24808,8 +24970,6 @@ if (typeof window !== 'undefined') {
       if (bannerCount) bannerCount.textContent = ' unsent: ' + n
       var dockCount = active.querySelector('#nn-review-dock .nn-dock-drafts')
       if (dockCount) dockCount.textContent = 'Unsent: ' + n
-      var changesButton = active.getElementById('nn-feedback-open')
-      if (changesButton) changesButton.textContent = 'Changes · ' + n
       var dialog = active.getElementById('nn-feedback-modal')
       if (dialog && dialog.hasAttribute('open')) updateExportPreview(active, state)
       updateTabBadges(active, state)
@@ -25577,6 +25737,25 @@ if (typeof window !== 'undefined') {
     copyChangesetPrompt: copyChangesetPrompt,
     copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
+    sendPending: sendPending,
+    // What the one Send action would carry right now: counts, label, and one line per
+    // item. A host shell (and the run banner) reads it instead of re-deriving the split.
+    pendingSummary: function () {
+      var doc = typeof document !== 'undefined' ? document : null
+      return pendingSummaryOf((doc && doc.__nnConsoleState) || activeState || {})
+    },
+    // The same summary for a caller that already holds the drafts (a scoped view has no
+    // console state of its own): the label and the preview lines stay identical.
+    summarizePending: function (drafts) {
+      var list = Array.isArray(drafts) ? drafts : []
+      return pendingSummaryOf({
+        store: {
+          drafts: function () {
+            return list
+          },
+        },
+      })
+    },
     copyAgentPrompt: copyAgentPrompt,
     composeAgentPrompt: composeAgentPrompt,
     mountNavbarActions: mountNavbarActions,
@@ -25940,7 +26119,6 @@ if (typeof window !== 'undefined') {
     // console without it is read-only: the view renders, and offers no write.
     var store =
       viewCtx && viewCtx.store && typeof viewCtx.store.propose === 'function' ? viewCtx.store : null
-    var changeset = viewCtx && viewCtx.changeset ? viewCtx.changeset : null
 
     var runtime = host.nnConsole || GLOBAL.nnConsole
     if (!runtime) {
@@ -26282,17 +26460,27 @@ if (typeof window !== 'undefined') {
       hostEl.appendChild(markdown)
     }
 
-    // ---- "Save your response": the one way back (S1) ----
+    // ---- Pending answer notice: sending lives solely in the header ----
     function reviewerName() {
       var name =
         runtime && typeof runtime.getReviewerName === 'function' ? runtime.getReviewerName() : ''
       return name && name !== 'reviewer' ? name : ''
     }
 
+    // A scoped view holds its drafts itself, so the pending preview list is built from
+    // those via the runtime's shared summary helper.
+    function pendingSummary() {
+      var drafts = allDrafts()
+      if (runtime && typeof runtime.summarizePending === 'function')
+        return runtime.summarizePending(drafts)
+      return null
+    }
+
     function renderResponseBar() {
       responseHost.innerHTML = ''
       if (!store) return
-      var count = allDrafts().length
+      var summary = pendingSummary()
+      var count = summary ? summary.total : allDrafts().length
       if (!count && !savedNote) return
       var bar = make('section', 'proc-response')
       bar.setAttribute('data-proc-response', '')
@@ -26313,10 +26501,23 @@ if (typeof window !== 'undefined') {
         make(
           'span',
           'proc-response-hint',
-          'Save your response, then attach the saved file to your reply.',
+          'Use Send in the header: one file carries this answer and everything else pending. Attach that file to your reply.',
         ),
       )
       bar.appendChild(text)
+
+      // One line per pending item — including the model changes — so pressing Send in the
+      // header never carries something the person has not seen.
+      if (summary && summary.items && summary.items.length) {
+        var list = make('ul', 'proc-response-list')
+        list.setAttribute('data-proc-pending-list', '')
+        summary.items.forEach(function (item) {
+          var li = make('li', null, item.label)
+          li.setAttribute('data-nn-pending-kind', item.kind)
+          list.appendChild(li)
+        })
+        bar.appendChild(list)
+      }
 
       var nameRow = make('div', 'proc-response-name')
       var current = reviewerName()
@@ -26326,69 +26527,16 @@ if (typeof window !== 'undefined') {
       nameField.setAttribute('aria-label', 'Your name')
       nameField.setAttribute('placeholder', 'Your name')
       nameField.value = current
-      nameField.addEventListener('change', function () {
+      var syncReviewer = function () {
         if (runtime && typeof runtime.setReviewerName === 'function')
           runtime.setReviewerName(nameField.value)
-      })
+      }
+      nameField.addEventListener('change', syncReviewer)
+      nameField.addEventListener('input', syncReviewer)
       nameRow.appendChild(make('label', 'proc-response-name-label', 'Answering as'))
       nameRow.appendChild(nameField)
       bar.appendChild(nameRow)
 
-      var actions = make('div', 'proc-response-actions')
-      var err = make('div', 'proc-response-error')
-      var save = button(
-        'proc-response-save',
-        'Save your response',
-        function () {
-          var name = String(nameField.value || '').trim()
-          if (!name) {
-            err.textContent = 'Type your name first: the domain owner sees who answered.'
-            nameField.focus()
-            return
-          }
-          if (runtime && typeof runtime.setReviewerName === 'function')
-            runtime.setReviewerName(name)
-          if (!runtime || typeof runtime.saveSnapshot !== 'function') {
-            err.textContent = 'This console cannot save itself in this browser.'
-            return
-          }
-          save.disabled = true
-          Promise.resolve(runtime.saveSnapshot(document))
-            .then(function (res) {
-              save.disabled = false
-              if (res && res.ok) {
-                savedNote =
-                  'Saved' +
-                  (res.filename ? ' as ' + res.filename : '') +
-                  '. Attach this file to your reply.'
-                renderResponseBar()
-              } else if (!(res && res.aborted)) {
-                err.textContent =
-                  'The response could not be saved' + (res && res.error ? ': ' + res.error : '.')
-              }
-            })
-            .catch(function (e) {
-              save.disabled = false
-              err.textContent = 'The response could not be saved: ' + String((e && e.message) || e)
-            })
-        },
-        { 'data-proc-save-response': '' },
-      )
-      actions.appendChild(save)
-      if (changeset && typeof changeset.openExport === 'function') {
-        actions.appendChild(
-          button(
-            'proc-response-secondary',
-            'Download changes',
-            function () {
-              changeset.openExport()
-            },
-            { 'data-proc-download-changes': '' },
-          ),
-        )
-      }
-      bar.appendChild(actions)
-      bar.appendChild(err)
       if (savedNote) {
         var note = make('div', 'proc-response-saved', savedNote)
         note.setAttribute('data-proc-saved-note', '')
@@ -27776,33 +27924,20 @@ if (typeof window !== 'undefined') {
 
     /**
      * What a step reached only through the person's unsent answers shows instead of actions:
-     * nothing here can be completed until the Runner has recorded the answer before it. The
-     * button is the response bar's own save control; this view writes nothing itself.
+     * nothing here can be completed until the Runner has recorded the answer before it.
+     * Sending lives solely in the header control; this view carries no second send button.
      */
     function renderPreviewHandoff(card) {
       var handoff = make('div', 'proc-actions proc-preview-handoff')
       handoff.setAttribute('data-proc-preview-handoff', '')
-      handoff.appendChild(make('strong', null, 'Next action: save your previous response'))
+      handoff.appendChild(make('strong', null, 'Next action: send your previous answer'))
       handoff.appendChild(
         make(
           'p',
           null,
-          'Preview only: the Runner has not confirmed the previous response. Save it and send the saved file to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
+          'Preview only: the Runner has not confirmed the previous answer. Use Send in the header to write the console file and give it to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
         ),
       )
-      if (responseHost.querySelector('[data-proc-save-response]')) {
-        handoff.appendChild(
-          button(
-            'proc-action',
-            'Save your response',
-            function () {
-              var save = responseHost.querySelector('[data-proc-save-response]')
-              if (save) save.click()
-            },
-            { 'data-proc-preview-save': '' },
-          ),
-        )
-      }
       card.appendChild(handoff)
     }
 
@@ -28124,7 +28259,7 @@ if (typeof window !== 'undefined') {
           make(
             'li',
             null,
-            'Use "Save your response" at the top of this view to save your response and your choice in the console file.',
+            'Use "Send" in the header to put your answer and your choice in the console file.',
           ),
         )
         steps.appendChild(
@@ -28164,7 +28299,7 @@ if (typeof window !== 'undefined') {
           make(
             'li',
             null,
-            'Use "Save your response" at the top of this view to save your response and your choice in the console file.',
+            'Use "Send" in the header to put your answer and your choice in the console file.',
           ),
         )
         agentSteps.appendChild(
@@ -28313,15 +28448,13 @@ if (typeof window !== 'undefined') {
           ),
         )
         box.appendChild(chosen)
-        box.appendChild(
-          make('div', 'proc-hint', 'Save your response to send your choice with the rest of it.'),
-        )
+        box.appendChild(make('div', 'proc-hint', 'Send to carry your choice with the rest of it.'))
       } else {
         box.appendChild(
           make(
             'div',
             'proc-hint',
-            'This run is complete. Choose what happens with its result. Nothing is added to the domaiNN until you save your response and the owner of the domaiNN imports it.',
+            'This run is complete. Choose what happens with its result. Nothing is added to the domaiNN until you send and the owner of the domaiNN imports the file.',
           ),
         )
         var actions = make('div', 'proc-actions')
@@ -28732,7 +28865,7 @@ if (typeof window !== 'undefined') {
       var waiting = state.currentStep ? pendingRequestFor(activeRun, state.currentStep) : null
       if (waiting) {
         var msg = waiting.isDraft
-          ? 'Your answer on this step is not sent yet. Save your response to send it.'
+          ? 'Your answer on this step is not sent yet. Press Send to send it.'
           : 'Waiting for the agent: a "' +
             waiting.action +
             '" request on this step is pending. It acts on procedure_record.'

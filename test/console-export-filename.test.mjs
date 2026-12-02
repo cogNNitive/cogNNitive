@@ -71,28 +71,24 @@ describe('S1c: export filename uses the model slug', () => {
 })
 
 describe('S1c: boot maps meta.knowledge_slug to state.modelSlug', () => {
-  it('names the downloaded feedback file after meta.knowledge_slug', () => {
+  it('names the composed change document after meta.knowledge_slug', () => {
     const saved = MODEL.meta
     MODEL.meta = { ...saved, knowledge_slug: 'ghost-busters-slug' }
     try {
       const { dom, document, res } = bootConsole()
       res.controller.enable()
       addCommentDraft(document)
-      const downloads = []
-      dom.window.HTMLAnchorElement.prototype.click = function () {
-        if (this.download) downloads.push(this.download)
-      }
-      dom.window.URL.createObjectURL = () => 'blob:test'
-      dom.window.URL.revokeObjectURL = () => {}
-      globalThis.URL.createObjectURL = () => 'blob:test'
-      globalThis.URL.revokeObjectURL = () => {}
-      document.getElementById('nn-feedback-open').click()
-      const identifier = document.querySelector('#nn-feedback-modal [data-nn="identifier"]')
-      identifier.value = 'jane'
-      identifier.dispatchEvent(new dom.window.Event('input'))
-      document.querySelector('#nn-feedback-modal [data-nn="download-changeset"]').click()
-      assert.equal(downloads.length, 1, 'one file downloaded')
-      assert.match(downloads[0], /^ghost-busters-slug_jane_[0-9TZ-]+_changes_NN\.md$/)
+      // The change document is composed for the review dialog's details; one composer,
+      // so its filename is what an agent-facing document is named.
+      const composed = nnConsole.composeExport(res.state, 'jane')
+      assert.equal(composed.ok, true, 'one pending change composes')
+      assert.match(composed.changesetFilename, /^ghost-busters-slug_jane_[0-9TZ-]+_changes_NN\.md$/)
+      assert.match(
+        document.querySelector('#nn-feedback-modal [data-nn="identifier"]').value,
+        /^$/,
+        'the console still offers the author field',
+      )
+      dom.window.close()
     } finally {
       MODEL.meta = saved
     }

@@ -1140,29 +1140,32 @@
     return chip
   }
 
-  // A draft lives only in this console until it is exported: the count in the button
-  // label was a quiet number, and the toast is transient by design. While the store
-  // is non-empty the Changes button is the durable signal (red + pulse, the pulse is
+  // A draft lives only in this console until it is sent: the count in the button label
+  // was a quiet number, and the toast is transient by design. While the store is
+  // non-empty the Send button is the durable signal (red + pulse, the pulse is
   // decoration) and `beforeunload` asks before the tab takes those drafts with it.
   // Both read the store count, never a per-model flag, so every view that proposes
   // through `ctx.store` gets the same treatment.
   var UNSENT_GUARD_KEY = '__nnUnsentUnloadGuard'
 
   function applyUnsentSignal(doc, count) {
-    var btn = doc && doc.getElementById ? doc.getElementById('nn-feedback-open') : null
+    var btn =
+      doc && doc.querySelector
+        ? doc.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
+        : null
     if (!btn) return
     if (count > 0) {
       btn.setAttribute('data-nn-unsent', 'true')
       btn.setAttribute(
         'title',
         count === 1
-          ? '1 unsent change lives only in this console until you export it. Changes · opens the export.'
+          ? '1 change or action lives only in this console until you send it. Open to send, copy or review it.'
           : count +
-              ' unsent changes live only in this console until you export them. Changes · opens the export.',
+              ' changes and actions live only in this console until you send them. Open to send, copy or review them.',
       )
     } else {
       btn.removeAttribute('data-nn-unsent')
-      btn.removeAttribute('title')
+      btn.setAttribute('title', 'Everything you can hand back, in one place')
     }
   }
 
@@ -1192,8 +1195,6 @@
   function renderBanner(doc, meta, needs, draftCount, onReviewerChange, state) {
     var banner = doc.getElementById('nn-feedback-banner') || doc.getElementById('nn-banner')
     if (!banner) return
-    var existingOpen =
-      doc.getElementById('nn-feedback-open') || doc.getElementById('nn-export-open')
     banner.innerHTML = ''
     var title = el('span', 'nn-banner-title', null)
     if (title) {
@@ -1223,28 +1224,8 @@
     // separate modal — the input itself signals editability).
     banner.appendChild(buildReviewerChip(doc))
 
-    if (existingOpen) {
-      existingOpen.textContent = 'Changes · ' + (draftCount || 0)
-      if (!existingOpen.parentNode || existingOpen.parentNode === banner)
-        banner.appendChild(existingOpen)
-    } else if (banner.id === 'nn-feedback-banner') {
-      var openBtn = el(
-        'button',
-        'nn-feedback-open nn-navbar-action-btn',
-        'Changes · ' + (draftCount || 0),
-      )
-      if (openBtn) {
-        openBtn.id = 'nn-feedback-open'
-        openBtn.setAttribute('type', 'button')
-        if (state) {
-          openBtn.setAttribute('data-nn-bound', '1')
-          openBtn.addEventListener('click', function () {
-            openExportModal(doc, state)
-          })
-        }
-        banner.appendChild(openBtn)
-      }
-    }
+    // No export control of its own: `Send` in the navbar actions is the one action, and
+    // the pending list behind it is the review dialog's read-only list.
     applyUnsentSignal(doc, draftCount)
   }
 
@@ -8647,7 +8628,7 @@
     modal.setAttribute('aria-label', 'Changes')
     modal.innerHTML =
       '<header class="nn-export-head">' +
-      '<h2>Changes</h2>' +
+      '<h2>Review what you send</h2>' +
       '<span class="nn-export-count" data-nn="draft-badge"></span>' +
       '<button class="nn-export-close" data-nn="close" type="button" aria-label="Close">\u00d7</button>' +
       '</header>' +
@@ -8659,7 +8640,7 @@
       '<label class="nn-edit-field-label" for="nn-export-identifier">Author / Reviewer identifier</label>' +
       '<input id="nn-export-identifier" class="nn-edit-input" data-nn="identifier" type="text" placeholder="e.g. round-2" />' +
       '</div>' +
-      '<p>Copying or downloading keeps your pending changes here until they are applied or discarded.</p>' +
+      '<p>Everything listed here leaves in ONE file: this console, with your pending changes and run requests inside it. Send writes that file; attach it to your reply. Nothing is applied until the agent imports it.</p>' +
       '<div class="nn-change-sheets" data-nn="preview"></div>' +
       '<div data-nn="errors" style="display: none;"></div>' +
       '<details class="nn-modal-details">' +
@@ -8676,11 +8657,8 @@
       '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard all</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
-      '<button class="nn-export-btn nn-export-secondary" data-nn="copy-changeset-prompt" type="button" title="Copy the changeset document only: the same bytes Download changes writes, with no wrapper instructions">Copy changeset doc</button>' +
-      '<button class="nn-export-btn nn-export-primary" data-nn="download-changeset" type="button">Download changes</button>' +
-      '<button class="nn-navbar-action-btn nn-btn-save" data-nn="save-snapshot" type="button" title="Save a self-contained snapshot of this console">' +
-      '<span class="nn-btn-icon" data-nn="save-snapshot-icon"></span><span>Save Snapshot</span>' +
-      '<span class="nn-badge-count" data-nn="save-snapshot-count"></span>' +
+      '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Write this console, with everything pending, as the one file the agent imports">' +
+      '<span data-nn="send-label">Nothing to send</span>' +
       '</button>' +
       '</footer>'
 
@@ -8851,6 +8829,92 @@
     return models.map(function (m) {
       return String((m && m.id) || '')
     })
+  }
+
+  // ---- What is pending, and what one Send carries ----
+  //
+  // A `run_start` / `run_handoff` is an ACTION (the agent must start or answer a run);
+  // everything else is a CHANGE to the model. That split exists only to label the one
+  // button — it is never a decision the person has to make, because the file carries both.
+
+  function isPendingAction(draft) {
+    return Boolean(draft && (draft.kind === 'run_start' || draft.kind === 'run_handoff'))
+  }
+
+  /** One line per pending item: the preview of what Send will carry. */
+  function pendingItemLabel(draft, elements, fallbackModel) {
+    var d = isObject(draft) ? draft : {}
+    if (d.kind === 'run_start') return 'start run ' + oneLine(d.procedure || 'a procedure')
+    if (d.kind === 'run_handoff') return 'answer run ' + oneLine(d.run || 'a run')
+    var identity = draftIdentity(d, fallbackModel, elements)
+    var address = identity.model + (identity.element ? '@' + identity.element : '')
+    if (d.kind === 'new') {
+      return 'add ' + oneLine(d.concept || 'element') + ' ' + oneLine(d.element || '')
+    }
+    if (d.kind === 'delete') return 'delete ' + address
+    if (d.kind === 'verdict') return 'record a verdict on ' + address
+    if (d.matrix) return 'change a matrix cell in ' + oneLine(d.matrix)
+    var field = identity.field && identity.field !== '__name' ? identity.field : ''
+    return 'change ' + address + (field ? '&' + field : '')
+  }
+
+  /** "Send 2 changes + 1 action" — the label of the one export action. */
+  function pendingSendLabel(changes, actions) {
+    if (!changes && !actions) return 'Nothing to send'
+    var parts = []
+    if (changes) parts.push(changes + (changes === 1 ? ' change' : ' changes'))
+    if (actions) parts.push(actions + (actions === 1 ? ' action' : ' actions'))
+    return 'Send ' + parts.join(' + ')
+  }
+
+  /**
+   * The whole pending set, summarised once: the counts, the label of the Send button, and
+   * one line per item for the preview. Every surface (header, review dialog, run banner)
+   * reads this, so the label and the file can never disagree about what is being sent.
+   */
+  function pendingSummaryOf(state) {
+    var drafts =
+      state && state.store && typeof state.store.drafts === 'function' ? state.store.drafts() : []
+    var elements = state && Array.isArray(state.elements) ? state.elements : []
+    var fallbackModel =
+      (state && (state.modelId || (state.meta && (state.meta.modelId || state.meta.model)))) || ''
+    var items = drafts.map(function (draft) {
+      return {
+        kind: isPendingAction(draft) ? 'action' : 'change',
+        label: pendingItemLabel(draft, elements, fallbackModel),
+      }
+    })
+    var actions = items.filter(function (item) {
+      return item.kind === 'action'
+    }).length
+    var changes = items.length - actions
+    return {
+      changes: changes,
+      actions: actions,
+      total: items.length,
+      items: items,
+      label: pendingSendLabel(changes, actions),
+    }
+  }
+
+  /**
+   * Why this pending set cannot be sent as-is, or '' when it can. Sending a file the agent
+   * would reject is the failure this guards: the reason is shown instead of the file.
+   */
+  function pendingBlockingProblem(state) {
+    var drafts =
+      state && state.store && typeof state.store.drafts === 'function' ? state.store.drafts() : []
+    if (!drafts.length) return ''
+    return (
+      verdictDraftProblem(drafts) ||
+      absentElementProblem(
+        drafts,
+        state && state.modelId,
+        state && state.elements,
+        coveredModelIdsOf(state && state.meta),
+      ) ||
+      ''
+    )
   }
 
   // The one plan a draft becomes: its blocks, the canonical target they share, and the
@@ -9213,10 +9277,11 @@
   }
 
   /**
-   * The "Download changes" export of a SAVED console, computed from its slots without a page:
+   * The change document of a SAVED console, computed from its slots without a page:
    * `input.meta` is the decoded nn-model payload meta, `input.drafts` the nn-drafts list,
    * `input.reviewer` who signs it and `input.exportedAt` the save time (a stable filename).
-   * It is composeExport over the state boot would have built, so the bytes match a download.
+   * It is composeExport over the state boot would have built, so the bytes match the one
+   * the review dialog shows.
    */
   function composeSavedExport(input) {
     var i = isObject(input) ? input : {}
@@ -9341,6 +9406,7 @@
 
   function copyChangesetPrompt(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal')
+    state = state || (doc && doc.__nnConsoleState) || activeState || {}
     var status = modal && modal.querySelector('[data-nn="copy-status"]')
     var textarea = modal && modal.querySelector('[data-nn="changeset-preview"]')
     function announce(msg) {
@@ -9652,7 +9718,7 @@
         }, 1000)
       }
     }
-    showToast(doc, 'Snapshot downloaded: ' + filename, 'success')
+    showToast(doc, 'Sent: ' + filename + ' — attach it to your reply', 'success')
     return {
       ok: true,
       method: 'download',
@@ -9738,6 +9804,34 @@
         return { ok: false, error: (err && err.message) || String(err) }
       },
     )
+  }
+
+  /**
+   * The ONE export action: everything pending leaves in a single file — the console
+   * itself, with its pending model changes AND run requests inside it. `import_console`
+   * already reads that one file for both, so no pending work ever needs a second path.
+   * A pending set the agent would reject is never written: the review dialog opens with
+   * the reason instead.
+   */
+  function sendPending(doc, state) {
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var current = state || (active && active.__nnConsoleState) || activeState || {}
+    // Nothing pending is nothing to send: the button is disabled, and the API refuses
+    // the same call so a programmatic click can never write an empty-console file.
+    if (pendingSummaryOf(current).total === 0) return { ok: false, reason: 'nothing-to-send' }
+    var problem = pendingBlockingProblem(current)
+    if (problem) {
+      var modal =
+        active && active.getElementById ? active.getElementById('nn-feedback-modal') : null
+      if (modal) {
+        openExportModal(active, current)
+        renderErrors(active, [problem])
+      } else if (active) {
+        showToast(active, problem, 'error')
+      }
+      return { ok: false, errors: [problem] }
+    }
+    return saveSnapshot(active, current)
   }
 
   // The `_concept*` decoration boot puts on each element (rail colour and slot) is
@@ -9848,7 +9942,11 @@
             return writable.write(htmlContent).then(function () {
               return writable.close().then(function () {
                 return rememberHandle(store, key, handle).then(function () {
-                  showToast(active, 'Saved in place: ' + (handle.name || suggestedName), 'success')
+                  showToast(
+                    active,
+                    'Sent: ' + (handle.name || suggestedName) + ' — attach it to your reply',
+                    'success',
+                  )
                   return {
                     ok: true,
                     method: 'file-system-access',
@@ -9949,44 +10047,113 @@
     return writeThroughPicker(active, drafts, htmlContent, suggestedName, win, store, key)
   }
 
+  /**
+   * The one header control's menu, in the order a person needs it: send the file, copy
+   * the prompt when a file cannot be attached, then read what will be sent. Each entry
+   * carries its icon and the line that says what it produces, so the choice never rests
+   * on an internal artifact name.
+   */
+  function menuIconSvg(name) {
+    var svg = UI && typeof UI.icon === 'function' ? UI.icon(name, 14) : ''
+    if (svg) return svg
+    var icons =
+      typeof nnIcons !== 'undefined' && nnIcons && typeof nnIcons.getSvg === 'function'
+        ? nnIcons
+        : null
+    if (icons) return icons.getSvg(name, { size: 14 }) || ''
+    return ''
+  }
+
+  function exportMenuItemsOf(summary, hasBlockingProblem) {
+    var pending = summary.total > 0
+    var items = [
+      {
+        key: 'send',
+        label: 'Send',
+        icon: menuIconSvg('upload'),
+        help: !pending
+          ? 'Nothing is pending: add a change or request a run first.'
+          : hasBlockingProblem
+            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+            : 'Write this console, with ' +
+              pendingSendLabel(summary.changes, summary.actions).replace(/^Send /, '') +
+              ', as the one file the agent imports.',
+        disabled: !pending || Boolean(hasBlockingProblem),
+      },
+      {
+        key: 'copy-agent-prompt',
+        label: 'Copy prompt',
+        icon: menuIconSvg('sparkles'),
+        help: 'Fallback for when you cannot attach a file: instructions plus the change document, for your agent.',
+        disabled: false,
+      },
+      {
+        key: 'review',
+        label: 'Review what you send · ' + summary.total,
+        icon: menuIconSvg('review'),
+        help: 'Read-only list of what will be sent, with per-item discard and the generated change document.',
+        disabled: false,
+      },
+    ]
+    return items
+  }
+
   function mountNavbarActions(doc, state) {
     var active = doc || (typeof document !== 'undefined' ? document : null)
     if (!active) return null
+    // A console that does not declare the export need gets no export surface at all:
+    // the header action IS the export.
+    var config = parseConfig(slotText(active, 'nn-config'))
+    if (!hasNeed(config, 'feedback-export')) return null
     var target = active.getElementById('nn-navbar-actions')
     if (!target) {
-      var navbar = active.querySelector ? active.querySelector('.nn-navbar') : null
-      if (navbar) {
+      // The artifact shell always carries a navbar; a shell without one still gets the
+      // actions, in the banner the export surface already owns.
+      var host =
+        (active.querySelector && active.querySelector('.nn-navbar')) ||
+        active.getElementById('nn-feedback-banner') ||
+        active.body
+      if (host) {
         target = active.createElement('div')
         target.id = 'nn-navbar-actions'
         target.className = 'nn-navbar-actions'
-        navbar.appendChild(target)
+        host.appendChild(target)
       }
     }
     if (!target || !UI || typeof UI.TopBarActions !== 'function') return null
-    var changesButton = active.getElementById('nn-feedback-open')
-    if (changesButton && changesButton.parentNode === target) target.removeChild(changesButton)
     var newElementButton = active.querySelector('[data-nn="new-element"]')
     if (newElementButton && newElementButton.parentNode === target)
       target.removeChild(newElementButton)
     target.innerHTML = ''
-    var draftsCount = state && state.store ? state.store.drafts().length : 0
+    var summary = pendingSummaryOf(state)
+    var blocking = pendingBlockingProblem(state)
     var actionsEl = UI.TopBarActions(
-      { draftsCount: draftsCount },
+      {
+        draftsCount: summary.total,
+        sendLabel: summary.label,
+        menuItems: exportMenuItemsOf(summary, blocking),
+      },
       {
         doc: active,
-        onSave: function () {
-          saveSnapshot(active, state)
-        },
-        onCopyPrompt: function () {
-          copyAgentPrompt(active, state)
+        onSelect: function (key) {
+          if (key === 'send') sendPending(active, state)
+          else if (key === 'copy-agent-prompt') copyAgentPrompt(active, state)
+          else if (key === 'review') openExportModal(active, state)
         },
       },
     )
     if (actionsEl) {
       target.appendChild(actionsEl)
     }
+    // The one Changes entry keeps its id: it is the menu's read-only review link, not a
+    // second export control beside the action.
+    var reviewItem = target.querySelector('[data-nn-menu="review"]')
+    if (reviewItem) {
+      reviewItem.id = 'nn-feedback-open'
+      reviewItem.setAttribute('data-nn-bound', '1')
+    }
     if (newElementButton) target.appendChild(newElementButton)
-    if (changesButton) target.appendChild(changesButton)
+    applyUnsentSignal(active, summary.total)
     return target
   }
 
@@ -10030,12 +10197,9 @@
     var instructions = modal.querySelector('[data-nn="instructions"]')
     if (instructions) {
       instructions.textContent =
-        'Review ' + drafts.length + ' unsent change(s), then download or copy the change document.'
-    }
-    var saveCount = modal.querySelector('[data-nn="save-snapshot-count"]')
-    if (saveCount) {
-      saveCount.textContent = drafts.length ? String(drafts.length) : ''
-      saveCount.style.display = drafts.length ? '' : 'none'
+        'Review ' +
+        drafts.length +
+        ' pending item(s), then Send: the file carries them all and the agent imports it once.'
     }
 
     var preview = modal.querySelector('[data-nn="preview"]')
@@ -10051,21 +10215,26 @@
         preview,
       )
 
-    var composed = composeExport(state, identifier)
-    var downloadCsBtn = modal.querySelector('[data-nn="download-changeset"]')
-    var copyCsBtn = modal.querySelector('[data-nn="copy-changeset-prompt"]')
+    // The change document is composed for the read-only details and for the fallback
+    // copy; it requires an identifier, so a console without one simply shows no document
+    // instead of an error about the other action.
+    var hasIdentifier = Boolean(identifier) && identifier !== DEFAULT_REVIEWER_NAME
+    var composed = hasIdentifier ? composeExport(state, identifier) : { ok: false, errors: [] }
     var textarea = modal.querySelector('[data-nn="changeset-preview"]')
+    if (composed.ok && textarea) textarea.value = composed.changesetText
+    else if (textarea) textarea.value = ''
 
-    if (composed.ok) {
-      renderErrors(doc, [])
-      if (textarea) textarea.value = composed.changesetText
-      if (downloadCsBtn) downloadCsBtn.disabled = false
-      if (copyCsBtn) copyCsBtn.disabled = false
-    } else {
-      renderErrors(doc, composed.errors)
-      if (textarea) textarea.value = ''
-      if (downloadCsBtn) downloadCsBtn.disabled = true
-      if (copyCsBtn) copyCsBtn.disabled = true
+    // Send is gated on the pending set and on a problem the agent would reject — never on
+    // the identifier, which only the change document needs.
+    var blocking = pendingBlockingProblem(state)
+    renderErrors(doc, blocking ? [blocking] : [])
+    var summary = pendingSummaryOf(state)
+    var sendBtn = modal.querySelector('[data-nn="send"]')
+    if (sendBtn) {
+      var sendLabel = modal.querySelector('[data-nn="send-label"]')
+      if (sendLabel) sendLabel.textContent = summary.label
+      else sendBtn.textContent = summary.label
+      sendBtn.disabled = summary.total === 0 || Boolean(blocking)
     }
     return composed
   }
@@ -10092,7 +10261,7 @@
   function openExportModal(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal') || doc.getElementById('nn-export-modal')
     if (!modal) {
-      downloadChangesetExport(doc, state)
+      sendPending(doc, state)
       return
     }
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
@@ -10157,30 +10326,21 @@
       })
     }
 
-    var downloadCsBtn = modal.querySelector('[data-nn="download-changeset"]')
-    if (downloadCsBtn && !downloadCsBtn.getAttribute('data-nn-bound')) {
-      downloadCsBtn.setAttribute('data-nn-bound', '1')
-      downloadCsBtn.addEventListener('click', function () {
+    var sendBtn = modal.querySelector('[data-nn="send"]')
+    if (sendBtn && !sendBtn.getAttribute('data-nn-bound')) {
+      sendBtn.setAttribute('data-nn-bound', '1')
+      sendBtn.addEventListener('click', function () {
         var identifier =
           identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
-        if (!identifier || identifier === DEFAULT_REVIEWER_NAME) return
-        setReviewerName(identifier)
-        var res = downloadChangesetExport(doc, state)
-        if (res && res.ok) {
-          if (typeof modal.close === 'function') modal.close()
-          else modal.removeAttribute('open')
-        }
-      })
-    }
-
-    var copyCsBtn = modal.querySelector('[data-nn="copy-changeset-prompt"]')
-    if (copyCsBtn && !copyCsBtn.getAttribute('data-nn-bound')) {
-      copyCsBtn.setAttribute('data-nn-bound', '1')
-      copyCsBtn.addEventListener('click', function () {
-        var identifier =
-          identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
+        // The identifier is optional for the file itself; it only names the author of the
+        // change document, so a blank field never blocks the send.
         if (identifier && identifier !== DEFAULT_REVIEWER_NAME) setReviewerName(identifier)
-        copyChangesetPrompt(doc, state)
+        Promise.resolve(sendPending(doc, state)).then(function (res) {
+          if (res && res.ok) {
+            if (typeof modal.close === 'function') modal.close()
+            else modal.removeAttribute('open')
+          }
+        })
       })
     }
 
@@ -10212,26 +10372,8 @@
       })
     }
 
-    // Save Snapshot: the same self-contained snapshot the navbar button writes.
-    // Close first, so the saved document never bakes in the open dialog.
-    var saveSnapshotBtn = modal.querySelector('[data-nn="save-snapshot"]')
-    var saveIcon = modal.querySelector('[data-nn="save-snapshot-icon"]')
-    if (saveIcon && !saveIcon.firstChild) {
-      var iconMarkup =
-        UI && typeof UI.icon === 'function'
-          ? UI.icon('download', 14)
-          : typeof nnIcons !== 'undefined' && typeof nnIcons.getSvg === 'function'
-            ? nnIcons.getSvg('download', { size: 14 })
-            : ''
-      if (iconMarkup) saveIcon.innerHTML = iconMarkup
-    }
-    if (saveSnapshotBtn && !saveSnapshotBtn.getAttribute('data-nn-bound')) {
-      saveSnapshotBtn.setAttribute('data-nn-bound', '1')
-      saveSnapshotBtn.addEventListener('click', function () {
-        closeModal()
-        saveSnapshot(doc, state)
-      })
-    }
+    // The dialog's Send closes first, so the saved document never bakes in an open
+    // dialog; the header's Send writes without opening anything.
   }
 
   // Listeners a boot adds to the document/window, removed when the same
@@ -10648,8 +10790,6 @@
       if (bannerCount) bannerCount.textContent = ' unsent: ' + n
       var dockCount = active.querySelector('#nn-review-dock .nn-dock-drafts')
       if (dockCount) dockCount.textContent = 'Unsent: ' + n
-      var changesButton = active.getElementById('nn-feedback-open')
-      if (changesButton) changesButton.textContent = 'Changes · ' + n
       var dialog = active.getElementById('nn-feedback-modal')
       if (dialog && dialog.hasAttribute('open')) updateExportPreview(active, state)
       updateTabBadges(active, state)
@@ -11417,6 +11557,25 @@
     copyChangesetPrompt: copyChangesetPrompt,
     copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
+    sendPending: sendPending,
+    // What the one Send action would carry right now: counts, label, and one line per
+    // item. A host shell (and the run banner) reads it instead of re-deriving the split.
+    pendingSummary: function () {
+      var doc = typeof document !== 'undefined' ? document : null
+      return pendingSummaryOf((doc && doc.__nnConsoleState) || activeState || {})
+    },
+    // The same summary for a caller that already holds the drafts (a scoped view has no
+    // console state of its own): the label and the preview lines stay identical.
+    summarizePending: function (drafts) {
+      var list = Array.isArray(drafts) ? drafts : []
+      return pendingSummaryOf({
+        store: {
+          drafts: function () {
+            return list
+          },
+        },
+      })
+    },
     copyAgentPrompt: copyAgentPrompt,
     composeAgentPrompt: composeAgentPrompt,
     mountNavbarActions: mountNavbarActions,

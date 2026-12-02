@@ -161,7 +161,10 @@ describe('S2b live draft count from a view', () => {
     res.controller.enable()
     ctxs.alpha.store.propose({ elementId: 'ecto-1', kind: 'comment', comment: 'x' })
     assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*1/)
-    assert.match(document.querySelector('#nn-feedback-open').textContent, /Changes ·\s*1/)
+    assert.match(
+      document.querySelector('#nn-feedback-open').textContent,
+      /Review what you send ·\s*1/,
+    )
     assert.match(document.querySelector('.nn-review-count').textContent, /^1 pending change/)
   })
 })
@@ -584,11 +587,17 @@ describe('S2b review follow-up: remove refreshes decorations and counts', () => 
     ctxs.alpha.store.propose({ elementId: 'ecto-1', kind: 'comment', comment: 'y' })
     ctxs.alpha.store.remove(ctxs.alpha.store.drafts()[0].id)
     assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*1/)
-    assert.match(document.querySelector('#nn-feedback-open').textContent, /Changes ·\s*1/)
+    assert.match(
+      document.querySelector('#nn-feedback-open').textContent,
+      /Review what you send ·\s*1/,
+    )
     assert.match(document.querySelector('.nn-review-count').textContent, /^1 pending change/)
     ctxs.alpha.store.remove(ctxs.alpha.store.drafts()[0].id)
     assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*0/)
-    assert.match(document.querySelector('#nn-feedback-open').textContent, /Changes ·\s*0/)
+    assert.match(
+      document.querySelector('#nn-feedback-open').textContent,
+      /Review what you send ·\s*0/,
+    )
   })
 })
 

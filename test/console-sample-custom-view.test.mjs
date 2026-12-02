@@ -115,29 +115,15 @@ describe('sample custom view (test/_samples_nn/consoles/views/missing-descriptio
     assert.equal(rows.length, missing.length, 'exactly the elements without a description')
   })
 
-  // Drives the console's own export UI and captures the changeset it would download.
-  const exportChangeset = (dom) => {
+  // Reads the change document the review dialog composes — the same bytes an agent
+  // would receive, without a second export control.
+  const changeDocumentOf = (dom) => {
     const doc = dom.window.document
-    const downloads = []
-    dom.window.Blob = class {
-      constructor(parts) {
-        this.text = parts.join('')
-      }
-    }
-    dom.window.URL.createObjectURL = (blob) => {
-      downloads.push({ text: blob.text })
-      return 'blob:test'
-    }
-    dom.window.URL.revokeObjectURL = () => {}
-    dom.window.HTMLAnchorElement.prototype.click = function () {
-      if (this.download) downloads[downloads.length - 1].filename = this.download
-    }
     doc.getElementById('nn-feedback-open').click()
     const identifier = doc.querySelector('#nn-feedback-modal [data-nn="identifier"]')
     identifier.value = 'tester'
     identifier.dispatchEvent(new dom.window.Event('input'))
-    doc.querySelector('#nn-feedback-modal [data-nn="download-changeset"]').click()
-    return downloads
+    return doc.querySelector('#nn-feedback-modal [data-nn="changeset-preview"]').value
   }
 
   it('proposes a description in the scoped console and exports it in the single changeset', async () => {
@@ -149,11 +135,12 @@ describe('sample custom view (test/_samples_nn/consoles/views/missing-descriptio
     row.querySelector('input').value = 'A proposed description.'
     row.querySelector('button').click()
 
-    assert.match(doc.querySelector('#nn-feedback-open').textContent, /Changes ·\s*1/)
-    const downloads = exportChangeset(dom)
-    assert.equal(downloads.length, 1, 'a single changeset')
-    const [{ text, filename }] = downloads
-    assert.match(filename, new RegExp(`-${VIEW_ID}_tester_.+_changes_NN\.md$`))
+    assert.match(doc.querySelector('#nn-feedback-open').textContent, /Review what you send ·\s*1/)
+    assert.match(
+      doc.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+      /Send 1 change/,
+    )
+    const text = changeDocumentOf(dom)
     assert.match(text, new RegExp(`title: "[^"]+ - Missing descriptions"`))
     // The target is the model address (the console id is `<model id>@<element slug>`), not the console id.
     const modelAddress = id.slice(0, id.lastIndexOf('@'))
