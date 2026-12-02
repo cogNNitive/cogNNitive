@@ -95,6 +95,8 @@ test('an old pin lands on the installed version and the unversioned family in tw
   );
   assert.ok(changes.every((c) => c.blueprint_url === SPEC_URL));
   assert.ok(changes.every((c) => c.evidence === 'decision'));
+  // The pair is not a cancellation; the returning hop says so where a reviewer reads it.
+  assert.match(changes[1].notes, /versioned hop writes blueprint_version/);
 });
 
 test('an already family-named document only needs the pin moved; a current one needs nothing', () => {
@@ -138,6 +140,7 @@ test('--dry-run prints the sealed changeset and writes nothing', async () => {
   try {
     const out = await repin({ episodePath: ws.script, dryRun: true });
     assert.equal(out.status, 'written');
+    assert.match(out.message, /Two atomic repins by design/, 'the dry-run output explains the pair');
     assert.match(out.text, /^status: proposed$/m);
     assert.match(out.text, /^proposal_sha: [0-9a-f]{64}$/m);
     assert.match(out.text, /op:: repin_blueprint/);

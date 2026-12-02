@@ -4,7 +4,7 @@ parent_spec:
   name: "coNNtent"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/coNNtent/spec_NN.md"
 knowledge_version: "V_0-1-0"
-blueprint_version: "V_0-35-3"
+blueprint_version: "V_0-35-4"
 title: "Video Defaults"
 ---
 
