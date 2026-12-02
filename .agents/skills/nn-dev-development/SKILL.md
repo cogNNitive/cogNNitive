@@ -423,7 +423,9 @@ version. When it produced a diff it does **not** push to `main`: it rebuilds the
 `pending` is true, because a tag has to point at the tree that carries the versions. Merging that
 pull request is what releases: its merge is a push to `main`, `regen` then finds nothing left to
 write (`pending=false`), and `auto-tag` tags each key that changed and runs `release.yml` once per
-tag, `blueprints` first:
+tag, `blueprints` first. A leg can only retain an inventory entry the published manifest already
+pins, so when `manifest/source.yaml` adds a skill (and no blueprint) `skills` goes first instead,
+and is planned even if the inventory is the only file that moved (#1228):
 
 | Key | Ships when a commit touched | Version |
 |---|---|---|
@@ -462,7 +464,9 @@ excludes the version mirrors, so a write-back cannot plan the release that produ
 files `scripts/lib/shared-artifacts.js` calls generated do not count either, except under a key
 with `countsBuiltArtifacts` (today only `skills`): there a feature commit that carries a rebuilt
 `skills-manager.js` or `*.generated.cjs` is the change, because their sources live in
-`scripts/lib/` and `nn-core`, which belong to no key (#1222). Matching the write-back by subject
+`scripts/lib/` and `nn-core`, which belong to no key (#1222). Both are must-commit
+(`scripts/lib/artifact-lanes.js`), so the PR gate makes the feature commit carry the rebuild: a
+rebuild that only the write-back carried would ship in no skills release (#1227). Matching the write-back by subject
 is load-bearing: the lane rewrites `skills-manager.js` whenever nn-core's version moves.
 
 **A subject the bump cannot be read from fails the plan.** `scripts/release/conventional-commit.js`
@@ -511,6 +515,10 @@ tag shapes are a contract. Nobody tags by hand.
 - **A failed release run:** fix forward on `main`, or re-run one tag with
   `gh workflow run release.yml --ref main -f tag=<tag> -f publish=true` (one at a time;
   concurrent dispatches cancel each other). Never delete or move a published tag.
+  A leg assembles its manifest before it pushes anything, so a leg that fails there leaves
+  nothing published. A leg that fails later (the manifest validator needs the pushed commit)
+  resumes on re-run: when the mirror tag already holds that leg's content, the re-run skips the
+  content and the tag and publishes only the manifest.
 - `vars.RELEASE_ENABLED` must be `true`, or every release is a dry run.
 
 ## 6. UI console feedback from screenshots

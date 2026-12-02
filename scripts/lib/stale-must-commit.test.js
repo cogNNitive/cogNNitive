@@ -97,6 +97,34 @@ test('a must-commit path the branch committed stays green when regeneration repr
   }
 })
 
+test('a skill mirror of nn-core is must-commit, so a branch that leaves it stale is told (#1227)', () => {
+  // The mirrors ship inside the skills distribution. Left to the write-back lane, the rebuild
+  // lands in a commit the release planner ignores by design, and no skills release carries it.
+  const mirrors = [
+    'skills/nn-sources/scripts/lib/nn-core.generated.cjs',
+    'skills/nn-update/scripts/lib/nn-core.generated.cjs',
+    'skills/nn-preflight/scripts/lib/naming-contract.generated.cjs',
+  ]
+  const root = makeGitTestRepo({
+    prefix: 'stale-must-commit-',
+    files: Object.fromEntries([['core.ts', 'v1\n'], ...mirrors.map((m) => [m, 'mirror of v1\n'])]),
+  })
+  try {
+    const res = findStaleMustCommitPaths({
+      root,
+      runPass: () => {
+        writeFiles(root, Object.fromEntries(mirrors.map((m) => [m, 'mirror of v2\n'])))
+        return { status: 0, output: '' }
+      },
+    })
+
+    assert.equal(res.ok, false, 'a stale skill mirror is drift the branch owns')
+    assert.deepEqual(res.paths, [...mirrors].sort(), 'every stale mirror is named')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test("a lane-owned artifact is not this gate's business", () => {
   const root = makeGitTestRepo({
     prefix: 'stale-must-commit-',

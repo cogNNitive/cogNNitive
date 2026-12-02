@@ -8,8 +8,8 @@
  *   - `canonical-registry.ts` is must-commit and NOT lane-owned. Declaring it lane-owned
  *     would accept the bug: the lane would keep rewriting a file branches are supposed to
  *     carry, and `main` would keep going red on merges nobody could review.
- *   - a path may belong to both lanes (the three test-gated artifacts are regenerated on
- *     `main` AND required in the branch's diff).
+ *   - a path may belong to both lanes (the test-gated artifacts and the built skill modules
+ *     are regenerated on `main` AND required in the branch's diff).
  */
 
 const test = require('node:test')
@@ -37,7 +37,7 @@ test('canonical-registry.ts is must-commit and never lane-owned', () => {
   assert.match(described.mustCommitReason, /spec/i, 'the reason must say what makes it drift')
 })
 
-test('the three test-gated artifacts belong to both lanes', () => {
+test('the test-gated artifacts belong to both lanes', () => {
   for (const path of [
     'iNNfo/specs/bluepriNNts/console/nn-console.bundle.js',
     'test/fixtures/testlab/domaiNN_console.html',
@@ -46,6 +46,19 @@ test('the three test-gated artifacts belong to both lanes', () => {
     const lanes = artifactLanes(path)
     assert.ok(lanes.includes(LANE_OWNED), `${path} is regenerated on main`)
     assert.ok(lanes.includes(MUST_COMMIT), `${path} is also required in the branch diff`)
+  }
+})
+
+test('every built skill module belongs to both lanes, so the feature PR carries it (#1227)', () => {
+  for (const path of [
+    'skills/nn-sources/scripts/lib/nn-core.generated.cjs',
+    'skills/nn-update/scripts/lib/nn-core.generated.cjs',
+    'skills/nn-preflight/scripts/lib/fs-noise.generated.cjs',
+  ]) {
+    const lanes = artifactLanes(path)
+    assert.ok(lanes.includes(LANE_OWNED), `${path} is still regenerated on main`)
+    assert.ok(lanes.includes(MUST_COMMIT), `${path} must ride in the branch that changes it`)
+    assert.match(describeLane(path).mustCommitReason, /skills release/, 'the reason says why')
   }
 })
 

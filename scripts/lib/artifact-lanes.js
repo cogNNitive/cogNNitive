@@ -37,7 +37,8 @@
  *
  * A path may be both. The three test-gated artifacts are: the lane regenerates them on
  * `main`, and a PR that moves them must also commit them because a test — not the regen
- * gate — reads the committed bytes.
+ * gate — reads the committed bytes. The built skill modules are both too: a release counts
+ * only the feature commit that carries their rebuild, never the lane's write-back (#1227).
  */
 
 const { sharedArtifactLabel, toPosix } = require('./shared-artifacts.js')
@@ -98,6 +99,11 @@ const MUST_COMMIT_ARTIFACTS = [
   {
     glob: 'skills/nn-skills-lifecycle/scripts/skills-manager.js',
     reason: 'test-gated: scripts/build-skills-manager-bundle.test.mjs fails on a stale copy',
+  },
+  {
+    glob: 'skills/*/scripts/lib/*.generated.cjs',
+    reason:
+      'built skill modules (build-core-mirrors, build-preflight-primitives) ship in the skills distribution: only the commit that carries the rebuild plans a skills release, and the write-back commit never counts (plan-auto-tags.js), so a PR that moves their source must commit them (#1227)',
   },
   {
     glob: 'iNNfo/specs/bluepriNNts/console/nn-console.bundle.js',

@@ -23,8 +23,10 @@
  *   either, unless the key ships built artifacts (`countsBuiltArtifacts`, today only `skills`):
  *   there a commit that carries a rebuilt bundle is the change, because its sources live outside
  *   every key (#1222).
- * - `blueprints` always ships first: assemble-manifest takes each blueprint's pin from
- *   the previous manifest, so a new blueprint needs its own release before the others.
+ * - `blueprints` ships first: assemble-manifest takes each entry's pin from the previous
+ *   manifest, so a new blueprint needs its own release before the others. A new skill needs the
+ *   opposite, so when the inventory adds a skill (and no blueprint) `skills` ships first, and
+ *   is planned even when the skill landed in `manifest/source.yaml` alone (#1228).
  *
  * CLI: `node scripts/release/plan-auto-tags.js` prints the plan as JSON and, under
  * GitHub Actions, writes it to $GITHUB_OUTPUT as `tags`.
@@ -40,8 +42,25 @@ const {
 const { sharedArtifactLabel } = require('../lib/shared-artifacts.js')
 const { WRITE_BACK_SUBJECT } = require('../lib/regen-writeback.js')
 const { parseSemver, compareSemver } = require('../lib/semver.js')
+const { parseFocusedYaml } = require('../lib/yaml-parser.js')
 
 const ORDER = ['blueprints', 'skills', 'nn-mcp', 'nn-console']
+const SKILLS_FIRST = ['skills', 'blueprints', 'nn-mcp', 'nn-console']
+const INVENTORY = 'manifest/source.yaml'
+
+/**
+ * The leg order for this plan. A release can only retain an entry the previous manifest already
+ * pins, so whichever key introduced a new inventory entry has to publish first. A wave that adds
+ * both a skill and a blueprint has no order that works and keeps the default.
+ *
+ * @param {{ skills?: string[], blueprints?: string[] }} unpinned
+ * @returns {string[]}
+ */
+function legOrder(unpinned) {
+  const newSkill = (unpinned.skills ?? []).length > 0
+  const newBlueprint = (unpinned.blueprints ?? []).length > 0
+  return newSkill && !newBlueprint ? SKILLS_FIRST : ORDER
+}
 
 /**
  * The pathspecs whose commits count as a change of `key`: its distribution paths, minus the
@@ -202,12 +221,14 @@ function latestVersion(tags, key) {
  * @param {string[]} input.tags existing release tags
  * @param {Record<string, Array<{ sha: string, message: string }>>} input.commitsSinceTag
  *   commits touching each key since its latest tag
+ * @param {{ skills?: string[], blueprints?: string[] }} [input.unpinned] inventory entries the
+ *   key's latest release did not carry yet; they decide which leg goes first
  * @returns {Array<{ key: string, version: string, tag: string, previousVersion: string|null }>}
  * @throws {NonConventionalCommitError} when a commit in range has an unreadable subject
  */
-function planAutoTags({ tags, commitsSinceTag }) {
+function planAutoTags({ tags, commitsSinceTag, unpinned = {} }) {
   const plan = []
-  for (const key of ORDER) {
+  for (const key of legOrder(unpinned)) {
     const latest = latestVersion(tags, key)
     const commits = commitsSinceTag[key] ?? []
     if (commits.length === 0) continue
@@ -244,31 +265,77 @@ function readRepoState(cwd) {
     .filter(Boolean)
   /** @type {Record<string, Array<{ sha: string, message: string }>>} */
   const commitsSinceTag = {}
-  for (const key of RELEASE_KEYS) {
-    const latest = latestVersion(tags, key)
-    const range = latest ? [`${key}-v${latest}..HEAD`] : ['HEAD']
-    const out = git(
-      [
-        'log',
-        '--no-merges',
-        '--format=%H%x00%B%x1e',
-        ...range,
-        '--',
-        ...pathspecsFor(key, untriggeringUnder(key, cwd)),
-      ],
-      cwd,
-    )
-    commitsSinceTag[key] = out
-      .split('\x1e')
-      .map((record) => record.trim())
-      .filter(Boolean)
-      .map((record) => {
-        const [sha, message] = record.split('\x00')
-        return { sha, message: (message ?? '').trim() }
-      })
-      .filter((c) => !isWriteBack(c.message))
+  const unpinned = {
+    skills: unpinnedSince(cwd, tags, 'skills'),
+    blueprints: unpinnedSince(cwd, tags, 'blueprints'),
   }
-  return { tags, commitsSinceTag }
+  for (const key of RELEASE_KEYS) {
+    const pathspecs = pathspecsFor(key, untriggeringUnder(key, cwd))
+    // A skill declared in the inventory is published by the skills leg alone, even when no file
+    // under `skills/` moved with it: the inventory commit is that release's change.
+    if (key === 'skills' && unpinned.skills.length > 0) pathspecs.push(INVENTORY)
+    commitsSinceTag[key] = commitsTouching(cwd, tags, key, pathspecs)
+  }
+  return { tags, commitsSinceTag, unpinned }
+}
+
+/**
+ * The commits since `key`'s latest tag that touch `pathspecs`, minus the regen write-back.
+ *
+ * @param {string} cwd
+ * @param {string[]} tags
+ * @param {string} key
+ * @param {string[]} pathspecs
+ * @returns {Array<{ sha: string, message: string }>}
+ */
+function commitsTouching(cwd, tags, key, pathspecs) {
+  const latest = latestVersion(tags, key)
+  const range = latest ? [`${key}-v${latest}..HEAD`] : ['HEAD']
+  const out = git(
+    ['log', '--no-merges', '--format=%H%x00%B%x1e', ...range, '--', ...pathspecs],
+    cwd,
+  )
+  return out
+    .split('\x1e')
+    .map((record) => record.trim())
+    .filter(Boolean)
+    .map((record) => {
+      const [sha, message] = record.split('\x00')
+      return { sha, message: (message ?? '').trim() }
+    })
+    .filter((c) => !isWriteBack(c.message))
+}
+
+/**
+ * The `section` entries the inventory declares at HEAD that it did not declare at the key's
+ * latest tag. A release pins every entry of its own section that the inventory lists at its tag,
+ * so these are exactly the entries no published manifest can retain yet. A key with no tag, or an
+ * inventory that did not exist at that tag, reports none: there is nothing to compare with, and
+ * the default order stays.
+ *
+ * @param {string} cwd
+ * @param {string[]} tags
+ * @param {'skills'|'blueprints'} section
+ * @returns {string[]}
+ */
+function unpinnedSince(cwd, tags, section) {
+  const latest = latestVersion(tags, section)
+  if (!latest) return []
+  const namesAt = (ref) => {
+    let text
+    try {
+      text = git(['show', `${ref}:${INVENTORY}`], cwd)
+    } catch {
+      return null
+    }
+    const doc = parseFocusedYaml(text) || {}
+    const entries = Array.isArray(doc[section]) ? doc[section] : []
+    return entries.map((e) => e && e.name).filter(Boolean)
+  }
+  const before = namesAt(`${section}-v${latest}`)
+  const now = namesAt('HEAD')
+  if (!before || !now) return []
+  return now.filter((name) => !before.includes(name))
 }
 
 if (require.main === module) {

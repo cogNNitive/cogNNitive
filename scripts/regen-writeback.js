@@ -53,8 +53,9 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 function releasePreview() {
   try {
     const { planAutoTags, readRepoState, latestVersion } = require('./release/plan-auto-tags.js')
-    const { tags, commitsSinceTag } = readRepoState(repoRoot)
-    const plan = planAutoTags({ tags, commitsSinceTag })
+    const state = readRepoState(repoRoot)
+    const { tags } = state
+    const plan = planAutoTags(state)
     /** @type {Record<string, string|null>} */
     const latestByKey = {}
     for (const entry of plan) latestByKey[entry.key] = latestVersion(tags, entry.key)

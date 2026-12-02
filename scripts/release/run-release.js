@@ -9,14 +9,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { parseReleaseTag } = require('./parse-release-tag.js');
 const { decidePublish } = require('./publish-decision.js');
-const { assembleManifest } = require('./assemble-manifest.js');
+const { buildReleaseManifest } = require('./release-manifest.js');
 const { RELEASE_TABLE } = require('./release-keys.js');
 const { checkVersionAgreement } = require('./version-agreement.js');
-const { readEntryVersion } = require('../manifest/lib/entry-version.js');
-const { parseFocusedYaml } = require('../lib/yaml-parser.js');
 const { buildGitAuthEnv, runGit } = require('../lib/publish-web-git.js');
 const { copyDistributionPath } = require('../lib/publish-web-tree.js');
-const { readVersionLists, recordBlueprintVersions, stampCatalog } = require('./blueprint-versions.js');
+const { BLUEPRINTS_REL, VERSIONS_FILE, readVersionLists, recordBlueprintVersions, stampCatalog } = require('./blueprint-versions.js');
 const { validateManifestText } = require('../manifest/validate-manifest.js');
 
 class ReleaseError extends Error {
@@ -24,20 +22,6 @@ class ReleaseError extends Error {
     super(message);
     this.name = 'ReleaseError';
   }
-}
-
-function parseSourceYaml(repoRoot) {
-  const p = path.join(repoRoot, 'manifest', 'source.yaml');
-  if (!fs.existsSync(p)) return { skills: [], blueprints: [], consoleAssets: [], workflows: [] };
-  const doc = parseFocusedYaml(fs.readFileSync(p, 'utf8')) || {};
-  return {
-    version: doc.version || '1.0.0',
-    entrypoint: doc.entrypoint || 'nn-router',
-    skills: Array.isArray(doc.skills) ? doc.skills : [],
-    blueprints: Array.isArray(doc.blueprints) ? doc.blueprints : [],
-    consoleAssets: Array.isArray(doc.console_assets) ? doc.console_assets : [],
-    workflows: Array.isArray(doc.workflows) ? doc.workflows : [],
-  };
 }
 
 function pushWithRetry(workDir, args, authEnv, secrets, maxAttempts = 5) {
@@ -105,30 +89,39 @@ async function runRelease(config, options = {}) {
 
     if (key === 'blueprints') stampCatalog(work, tag, logger);
 
-    // 2. Diff and decide commit C
+    // 2. Diff against the tag and decide commit C. The versions.json accumulators are written by
+    // the release into the tag's own tree and never exist in the monorepo, so they are not content:
+    // comparing them made every re-run of a tagged blueprints leg look divergent (#1228).
     git(['add', '-A']);
     const tagExists = git(['tag', '-l']).split(/\r?\n/).filter(Boolean).includes(tag);
     let tagTreeMatches = true;
     if (tagExists) {
       try {
-        const diff = git(['diff', '--cached', '--name-only', tag, '--', ...keyConfig.repoPaths]);
+        const diff = git(['diff', '--cached', '--name-only', tag, '--', ...keyConfig.repoPaths, `:(exclude)${BLUEPRINTS_REL.split(path.sep).join('/')}/*/${VERSIONS_FILE}`]);
         tagTreeMatches = !diff.trim();
       } catch { tagTreeMatches = false; }
     }
     const decision = decidePublish({ tagExists, tagTreeMatches, headTreeMatches: !git(['diff', '--cached', '--name-only']) });
 
-    let contentSha;
-    if (decision.needCommit) {
-      git(['commit', '-m', `release(${key}): publish ${tag}`]);
-      if (!dryRun) pushWithRetry(work, ['origin', 'main'], authEnv, secrets);
+    // A tag that already holds this content resumes the leg: the mirror keeps its own main
+    // (which may be ahead of the tag) and only the steps after the tag run again.
+    if (decision.needCommit) git(['commit', '-m', `release(${key}): publish ${tag}`]);
+    else if (tagExists) git(['read-tree', '--reset', '-u', 'HEAD']);
+    let contentSha = git(['rev-parse', tagExists ? `${tag}^{commit}` : 'HEAD']);
+
+    // 3. Assemble before anything is pushed: a manifest that cannot be built fails the leg while
+    // it has published nothing. The validator below needs the published commit, so it runs after.
+    const manifestInput = { repoRoot, work, tag, version, git };
+    buildReleaseManifest({ ...manifestInput, contentSha });
+
+    if (decision.needCommit && !dryRun) {
+      pushWithRetry(work, ['origin', 'main'], authEnv, secrets);
       contentSha = git(['rev-parse', 'HEAD']);
-    } else {
-      contentSha = tagExists ? git(['rev-parse', `${tag}^{commit}`]) : git(['rev-parse', 'HEAD']);
     }
 
     // A versions.json entry must name a commit whose tree carries that version, and the tag
     // has to point at the tree that includes the file: the record is a second commit.
-    if (key === 'blueprints' && !dryRun) {
+    if (key === 'blueprints' && !dryRun && !tagExists) {
       contentSha = recordBlueprintVersions({ mirrorDir: work, tag, contentSha, existing: blueprintVersions, logger, git, push: () => pushWithRetry(work, ['origin', 'main'], authEnv, secrets) });
     }
 
@@ -137,37 +130,10 @@ async function runRelease(config, options = {}) {
       pushWithRetry(work, ['origin', tag], authEnv, secrets);
     }
 
-    // 3. Assemble Manifest
-    const prevManifestPath = path.join(work, 'docs', 'use', 'manifest.md');
-    const prevManifestText = fs.existsSync(prevManifestPath) ? fs.readFileSync(prevManifestPath, 'utf8') : '';
-    const readVersion = (entry) => {
-      const pList = entry.section === 'skills'
-        ? (entry.path ? [entry.path, 'SKILL.md'] : ['skills', entry.name || '', 'SKILL.md'])
-        : entry.section === 'blueprints'
-          ? (entry.path ? [entry.path] : ['iNNfo', 'specs', entry.name || ''])
-          : entry.section === 'mcp'
-            ? ['iNNfo', 'packages', 'nn-mcp', 'package.json']
-            : ['iNNfo', 'specs', 'bluepriNNts', 'console', 'package.json'];
-      const target = path.join(repoRoot, ...pList.filter(Boolean));
-      return (fs.existsSync(target) ? readEntryVersion({ section: entry.section, content: fs.readFileSync(target, 'utf8') }) : null) || version;
-    };
-
-    const manifestBodyPath = path.join(repoRoot, 'manifest', 'body.md');
-    const customBody = fs.existsSync(manifestBodyPath) ? fs.readFileSync(manifestBodyPath, 'utf8') : undefined;
-
-    const { manifestText, snapshotPath } = assembleManifest({
-      releaseTag: tag,
-      contentSha,
-      source: parseSourceYaml(repoRoot),
-      prevManifestText,
-      readVersion,
-      resolveGitRef: (ref) => { try { return git(['rev-parse', `${ref}^{commit}`]); } catch { return null; } },
-      body: customBody,
-    });
-
+    // 4. Assemble with the published commit, validate, and publish manifest commit M
+    const { manifestText, snapshotPath, prevManifestText, prevManifestPath } = buildReleaseManifest({ ...manifestInput, contentSha });
     if (!(await validator(manifestText, 'stable'))) throw new ReleaseError(`Staged manifest validation failed for ${tag}`);
 
-    // 4. Publish Manifest Commit M
     let manifestSha = contentSha;
     if (prevManifestText.trim() !== manifestText.trim()) {
       for (const p of [prevManifestPath, path.join(work, 'docs', 'update', 'manifest.md'), path.join(work, snapshotPath)]) {
