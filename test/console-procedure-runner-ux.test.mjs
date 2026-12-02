@@ -545,13 +545,12 @@ describe('procedure runner UX (standalone console)', () => {
     assert.match(card.textContent, /Preview only: the Runner has not confirmed/)
     assert.equal(card.querySelector('[data-proc-system-note]'), null)
     assert.equal(card.querySelector('[data-proc-action]'), null, 'nothing to complete yet')
-    // The button is the one in the response bar: with no name yet, it asks for it.
-    click(card.querySelector('[data-proc-preview-save]'))
-    assert.match(
-      container.querySelector('[data-proc-response]').textContent,
-      /Type your name first/,
+    assert.equal(
+      card.querySelector('[data-proc-preview-save]'),
+      null,
+      'sending lives solely in the header — no second button inside the preview card',
     )
-    assert.equal(spy.drafts.length, 1, 'saving writes no request of its own')
+    assert.equal(spy.drafts.length, 1, 'preview renders without adding a second request')
   })
 
   it('shows no preview-only handoff on the step the export itself is at', () => {
@@ -723,7 +722,7 @@ describe('procedure runner UX (standalone console)', () => {
       assert.ok(isOpen(modal), 'the guidance is open')
       assert.equal(modal.getAttribute('aria-modal'), 'true')
       assert.ok(modal.getAttribute('aria-labelledby'), 'it is labelled by its title')
-      assert.match(modal.textContent, /Use "Send" at the top of this view/)
+      assert.match(modal.textContent, /Use "Send" in the header/)
       assert.match(modal.textContent, /administrator/i)
       assert.match(modal.textContent, /send or share the saved HTML file/i)
       assert.equal(modal.querySelector('[data-proc-handoff-copy]'), null, 'no prompt to copy here')
@@ -920,8 +919,7 @@ describe('procedure runner UX (standalone console)', () => {
     assert.match(container.querySelector('.proc-artifact-view').textContent, /hello world/)
   })
 
-  it('makes Send the one primary action, after asking the name once', async () => {
-    const saved = []
+  it('shows the pending summary and name field in the run banner, leaving Send solely in the header', () => {
     const rt = {
       ...runtime,
       name: '',
@@ -931,10 +929,6 @@ describe('procedure runner UX (standalone console)', () => {
       setReviewerName(n) {
         this.name = n
       },
-      saveSnapshot(d) {
-        saved.push(d)
-        return Promise.resolve({ ok: true, filename: 'intake_console.html' })
-      },
     }
     dom.window.nnConsole = rt
     const spy = storeSpy()
@@ -943,20 +937,16 @@ describe('procedure runner UX (standalone console)', () => {
     click(container.querySelector('[data-proc-outcome="approve"]'))
     const bar = container.querySelector('[data-proc-response]')
     assert.match(bar.textContent, /1 answer not sent yet/)
-    const send = bar.querySelector('[data-proc-send]')
-    assert.match(send.textContent, /^Send /, 'the button says what it sends')
-    click(send)
-    assert.equal(saved.length, 0, 'no file without a name')
-    assert.match(bar.textContent, /Type your name/)
-    bar.querySelector('[data-proc-reviewer]').value = 'Ana'
-    click(bar.querySelector('[data-proc-send]'))
-    await new Promise((r) => setTimeout(r, 0))
-    assert.equal(saved.length, 1)
-    assert.equal(rt.name, 'Ana', 'the name is remembered')
-    assert.match(
-      container.querySelector('[data-proc-saved-note]').textContent,
-      /Attach this file to your reply/,
+    assert.match(bar.textContent, /Use Send in the header/)
+    assert.equal(
+      bar.querySelector('[data-proc-send]'),
+      null,
+      'no duplicate Send button in the run banner',
     )
+    const reviewer = bar.querySelector('[data-proc-reviewer]')
+    reviewer.value = 'Ana'
+    reviewer.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }))
+    assert.equal(rt.name, 'Ana', 'the name is remembered for the header Send')
   })
 
   describe('private run outputs: the person writes the deliverable of their step', () => {

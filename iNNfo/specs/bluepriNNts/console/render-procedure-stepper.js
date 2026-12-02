@@ -690,27 +690,20 @@
       hostEl.appendChild(markdown)
     }
 
-    // ---- "Send": the one way back (S1) ----
+    // ---- Pending answer notice: sending lives solely in the header ----
     function reviewerName() {
       var name =
         runtime && typeof runtime.getReviewerName === 'function' ? runtime.getReviewerName() : ''
       return name && name !== 'reviewer' ? name : ''
     }
 
-    // The header's label and this bar's label are the same string, from the same
-    // summary: one pending set, one action, wherever it is pressed. A scoped view holds
-    // its drafts itself, so the summary is built from those, not from the console state.
+    // A scoped view holds its drafts itself, so the pending preview list is built from
+    // those via the runtime's shared summary helper.
     function pendingSummary() {
       var drafts = allDrafts()
       if (runtime && typeof runtime.summarizePending === 'function')
         return runtime.summarizePending(drafts)
       return null
-    }
-
-    function sendLabelOf(summary, count) {
-      if (summary && summary.label) return summary.label
-      if (!count) return 'Nothing to send'
-      return 'Send ' + count + (count === 1 ? ' answer' : ' answers')
     }
 
     function renderResponseBar() {
@@ -738,13 +731,13 @@
         make(
           'span',
           'proc-response-hint',
-          'Send it: one file carries this answer and everything else pending. Attach that file to your reply.',
+          'Use Send in the header: one file carries this answer and everything else pending. Attach that file to your reply.',
         ),
       )
       bar.appendChild(text)
 
-      // One line per pending item — including the model changes — so pressing Send
-      // never carries something the person has not seen.
+      // One line per pending item — including the model changes — so pressing Send in the
+      // header never carries something the person has not seen.
       if (summary && summary.items && summary.items.length) {
         var list = make('ul', 'proc-response-list')
         list.setAttribute('data-proc-pending-list', '')
@@ -764,57 +757,16 @@
       nameField.setAttribute('aria-label', 'Your name')
       nameField.setAttribute('placeholder', 'Your name')
       nameField.value = current
-      nameField.addEventListener('change', function () {
+      var syncReviewer = function () {
         if (runtime && typeof runtime.setReviewerName === 'function')
           runtime.setReviewerName(nameField.value)
-      })
+      }
+      nameField.addEventListener('change', syncReviewer)
+      nameField.addEventListener('input', syncReviewer)
       nameRow.appendChild(make('label', 'proc-response-name-label', 'Answering as'))
       nameRow.appendChild(nameField)
       bar.appendChild(nameRow)
 
-      var actions = make('div', 'proc-response-actions')
-      var err = make('div', 'proc-response-error')
-      var send = button(
-        'proc-response-save',
-        sendLabelOf(summary, count),
-        function () {
-          var name = String(nameField.value || '').trim()
-          if (!name) {
-            err.textContent = 'Type your name first: the domain owner sees who answered.'
-            nameField.focus()
-            return
-          }
-          if (runtime && typeof runtime.setReviewerName === 'function')
-            runtime.setReviewerName(name)
-          if (!runtime || typeof runtime.saveSnapshot !== 'function') {
-            err.textContent = 'This console cannot save itself in this browser.'
-            return
-          }
-          send.disabled = true
-          Promise.resolve(runtime.saveSnapshot(document))
-            .then(function (res) {
-              send.disabled = false
-              if (res && res.ok) {
-                savedNote =
-                  'Sent' +
-                  (res.filename ? ' as ' + res.filename : '') +
-                  '. Attach this file to your reply.'
-                renderResponseBar()
-              } else if (!(res && res.aborted)) {
-                err.textContent =
-                  'The file could not be written' + (res && res.error ? ': ' + res.error : '.')
-              }
-            })
-            .catch(function (e) {
-              send.disabled = false
-              err.textContent = 'The file could not be written: ' + String((e && e.message) || e)
-            })
-        },
-        { 'data-proc-send': '' },
-      )
-      actions.appendChild(send)
-      bar.appendChild(actions)
-      bar.appendChild(err)
       if (savedNote) {
         var note = make('div', 'proc-response-saved', savedNote)
         note.setAttribute('data-proc-saved-note', '')
@@ -2202,8 +2154,8 @@
 
     /**
      * What a step reached only through the person's unsent answers shows instead of actions:
-     * nothing here can be completed until the Runner has recorded the answer before it. The
-     * button is the response bar's own save control; this view writes nothing itself.
+     * nothing here can be completed until the Runner has recorded the answer before it.
+     * Sending lives solely in the header control; this view carries no second send button.
      */
     function renderPreviewHandoff(card) {
       var handoff = make('div', 'proc-actions proc-preview-handoff')
@@ -2213,22 +2165,9 @@
         make(
           'p',
           null,
-          'Preview only: the Runner has not confirmed the previous answer. Send the console file and give it to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
+          'Preview only: the Runner has not confirmed the previous answer. Use Send in the header to write the console file and give it to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
         ),
       )
-      if (responseHost.querySelector('[data-proc-send]')) {
-        handoff.appendChild(
-          button(
-            'proc-action',
-            'Send',
-            function () {
-              var send = responseHost.querySelector('[data-proc-send]')
-              if (send) send.click()
-            },
-            { 'data-proc-preview-save': '' },
-          ),
-        )
-      }
       card.appendChild(handoff)
     }
 
@@ -2550,7 +2489,7 @@
           make(
             'li',
             null,
-            'Use "Send" at the top of this view to put your answer and your choice in the console file.',
+            'Use "Send" in the header to put your answer and your choice in the console file.',
           ),
         )
         steps.appendChild(
@@ -2590,7 +2529,7 @@
           make(
             'li',
             null,
-            'Use "Send" at the top of this view to put your answer and your choice in the console file.',
+            'Use "Send" in the header to put your answer and your choice in the console file.',
           ),
         )
         agentSteps.appendChild(

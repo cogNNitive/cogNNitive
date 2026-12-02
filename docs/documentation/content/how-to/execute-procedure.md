@@ -48,7 +48,7 @@ Every run records `produce_artifact` changes for the artifacts it writes, so the
 
 ## Request a run from the domain console
 
-An exported console never runs a procedure and never writes to your domaiNN: it records what you decide, and the owner of the domaiNN applies it. Open **Procedures**, choose a procedure included in the export, then choose **Start a run**, fill in the fields, and select **Request the run**. The request is not running yet: press **Send** in the run banner, or open the header menu and choose **Send** — same action, same file — then send the saved HTML to the owner, who applies it with `import_console`.
+An exported console never runs a procedure and never writes to your domaiNN: it records what you decide, and the owner of the domaiNN applies it. Open **Procedures**, choose a procedure included in the export, then choose **Start a run**, fill in the fields, and select **Request the run**. The request is not running yet: open the **Send** menu in the header and choose **Send**, then send the saved HTML to the owner, who applies it with `import_console`.
 
 The run stays private until you decide: every answer is an exported draft that only changes the run's own private record when the owner imports it, and importing the same saved file again, or a later save that still carries your earlier answers, changes nothing a second time. When a run is complete its summary shows **Hand off this run** with two choices, **Send to the administrator** and **Register with the agent**. The choice is one more answer: press **Send**, and when the owner imports it the choice is recorded with the run. It adds nothing to the models of the domaiNN, and a run can only be handed off once.
 
