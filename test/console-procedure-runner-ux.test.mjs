@@ -939,7 +939,12 @@ describe('procedure runner UX (standalone console)', () => {
     assert.match(bar.textContent, /1 answer not sent yet/)
     assert.match(bar.textContent, /Use Send in the header/)
     assert.equal(
-      bar.querySelector('[data-proc-send]'),
+      bar.querySelectorAll('[data-proc-pending-list] li').length,
+      1,
+      'the pending list names the unsent item',
+    )
+    assert.equal(
+      bar.querySelector('[data-proc-send], [data-proc-save-response]'),
       null,
       'no duplicate Send button in the run banner',
     )

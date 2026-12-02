@@ -10829,12 +10829,6 @@ pre.nn-file-preview-code {
   width: 160px;
   max-width: 100%;
 }
-.proc-response-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-button.proc-response-save,
 button.proc-branch-choice,
 button.proc-start-submit {
   appearance: none;
@@ -10848,12 +10842,10 @@ button.proc-start-submit {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-button.proc-response-save:hover:not(:disabled),
 button.proc-branch-choice:hover:not(:disabled),
 button.proc-start-submit:hover:not(:disabled) {
   background: var(--primary-hover);
 }
-button.proc-response-save:disabled,
 button.proc-start-submit:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -10888,14 +10880,6 @@ button.proc-start-run.active {
 button.proc-undo {
   padding: 2px 10px;
   font-size: var(--nn-text-micro);
-}
-.proc-response-error:empty {
-  display: none;
-}
-.proc-response-error {
-  color: var(--danger);
-  font-size: var(--nn-text-micro);
-  flex-basis: 100%;
 }
 .proc-response-saved {
   color: var(--success);
