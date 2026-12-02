@@ -464,7 +464,9 @@ excludes the version mirrors, so a write-back cannot plan the release that produ
 files `scripts/lib/shared-artifacts.js` calls generated do not count either, except under a key
 with `countsBuiltArtifacts` (today only `skills`): there a feature commit that carries a rebuilt
 `skills-manager.js` or `*.generated.cjs` is the change, because their sources live in
-`scripts/lib/` and `nn-core`, which belong to no key (#1222). Matching the write-back by subject
+`scripts/lib/` and `nn-core`, which belong to no key (#1222). Both are must-commit
+(`scripts/lib/artifact-lanes.js`), so the PR gate makes the feature commit carry the rebuild: a
+rebuild that only the write-back carried would ship in no skills release (#1227). Matching the write-back by subject
 is load-bearing: the lane rewrites `skills-manager.js` whenever nn-core's version moves.
 
 **A subject the bump cannot be read from fails the plan.** `scripts/release/conventional-commit.js`
