@@ -1902,6 +1902,9 @@ agent-bootstrap:
     writeSpec('organization', 'organization', 'V_0-3-0')
     writeSpec('video', 'video', 'V_0-2-0')
     writeSpec('_video-script.bak-2026-10-26', 'video-script', 'V_0-2-0')
+    // A tracked unit still on disk. Its record alone would not count: a folder removed by
+    // hand is not an installed unit (see the removed-by-hand case below).
+    writeSpec('gone', 'gone', 'V_0-1-0')
     writeSpec('tracked-copy', 'tracked-copy', 'V_0-1-0')
     fs.writeFileSync(path.join(blueprintsDir, 'video.md'), '# flat copy\n')
     fs.writeFileSync(
@@ -1955,7 +1958,14 @@ agent-bootstrap:
       const st = await spawnAsync([managerScript, 'status', ...flags], {
         env: { ...baseEnv, COGNNITIVE_CATALOG: catalogPath },
       })
-      assert.strictEqual(st.status, 0, `status must succeed. stderr: ${st.stderr}`)
+      // #1219: the report still prints in full, but an installed unit no
+      // authoritative source accounts for is a non-zero result. Before the fix
+      // this combination exited 0 and the wrapper reported a healthy profile.
+      assert.notStrictEqual(
+        st.status,
+        0,
+        `status must exit non-zero when a unit is retired. stderr: ${st.stderr}`,
+      )
       const row = (name) =>
         st.stdout.split('\n').find((l) => l.split('|')[1] && l.split('|')[1].trim() === name)
       // P1 supersedes the catalog as a version source (C3/S5): with no recorded
@@ -2022,6 +2032,230 @@ agent-bootstrap:
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
     console.log('ok status separates retired bluepriNNts from an unreadable catalog (#793)')
+  }
+
+  // #1219: a unit installed by a version that records provenance names its own
+  // distribution_url, and that address can stop publishing (the extracted blueprints
+  // of 77515ce28 answer 404 for versions.json). The unit is then absent from every
+  // authoritative source, but the recorded verdict made `status` report no-versions
+  // and exit 0 — the exact silence the wrapper could not tell from a healthy profile.
+  // Provenance is still the answer while its source answers; the catalog is consulted
+  // only to separate a permanent orphan from a publisher that is simply late, and the
+  // same 404 reads `retired` when unlisted and no-versions when catalogued.
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'actioNN-test-extracted-'))
+    const home = path.join(tmpDir, 'home')
+    const blueprintsDir = path.join(tmpDir, 'bluepriNNts')
+    const stateFile = path.join(tmpDir, 'bootstrap-state.json')
+    const COMMIT = '7777777777777777777777777777777777777777'
+    const writeSpec = (dir, name) => {
+      fs.mkdirSync(path.join(blueprintsDir, dir), { recursive: true })
+      fs.writeFileSync(
+        path.join(blueprintsDir, dir, 'spec_NN.md'),
+        `---\nblueprint_name: "${name}"\nblueprint_version: "V_0-2-0"\n---\n`,
+      )
+    }
+    fs.mkdirSync(home, { recursive: true })
+    // A 404 for every address: exactly what the published directory answers once
+    // the unit has been extracted from the core repository.
+    const gone = await new Promise((resolve) => {
+      const server = http.createServer((req, res) => {
+        res.writeHead(404)
+        res.end('not found')
+      })
+      server.listen(0, '127.0.0.1', () =>
+        resolve({
+          base: `http://127.0.0.1:${server.address().port}`,
+          close: () => new Promise((r) => server.close(r)),
+        }),
+      )
+    })
+    const distributionUrl = (name) =>
+      `${gone.base}/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/${name}`
+    const lock = (name) => ({
+      version: 'V_0-2-0',
+      tag: 'blueprints-v0.2.0',
+      commit: COMMIT,
+      distribution_url: distributionUrl(name),
+      digests: {},
+    })
+
+    writeSpec('retired-tracked', 'retired-tracked')
+    writeSpec('retired-untracked', 'retired-untracked')
+    writeSpec('late-publisher', 'late-publisher')
+    fs.writeFileSync(
+      path.join(blueprintsDir, '.blueprint-lock.json'),
+      JSON.stringify({
+        format_version: 1,
+        blueprints: {
+          'retired-tracked': lock('retired-tracked'),
+          'retired-untracked': lock('retired-untracked'),
+          'late-publisher': lock('late-publisher'),
+        },
+      }),
+    )
+    fs.writeFileSync(
+      stateFile,
+      JSON.stringify({
+        manifest: '',
+        skills: {},
+        // One unit the state records and one the manager does not know: both loops
+        // must reach the same verdict for the same reason.
+        blueprints: {
+          'retired-tracked': lock('retired-tracked'),
+          'late-publisher': lock('late-publisher'),
+        },
+        mcp: {},
+        console: {},
+        projections: {},
+      }),
+    )
+    const catalogPath = path.join(tmpDir, 'catalog.json')
+    // The catalog lists only the late publisher: the two extracted units are absent
+    // from every authoritative source the profile can reach.
+    fs.writeFileSync(
+      catalogPath,
+      JSON.stringify({
+        blueprints: {
+          'late-publisher': { name: 'late-publisher', adopted: 'V_0-2-0', release_tag: null },
+        },
+      }),
+    )
+    const manifest = await serveManifestOnce(
+      '---\nagent-bootstrap:\n  version: "2.0"\n  skills: []\n---\n# Manifest\n',
+    )
+    const flags = [
+      '--templates-dir',
+      blueprintsDir,
+      '--skills-dir',
+      path.join(tmpDir, 'skills'),
+      '--state',
+      stateFile,
+    ]
+    const env = {
+      ...process.env,
+      USERPROFILE: home,
+      HOME: home,
+      SM_MANIFEST_URL: manifest.url,
+      COGNNITIVE_CATALOG: catalogPath,
+    }
+    try {
+      const st = await spawnAsync([managerScript, 'status', ...flags], { env })
+      const row = (name) =>
+        st.stdout.split('\n').find((l) => l.split('|')[1] && l.split('|')[1].trim() === name)
+      assert.match(
+        row('retired-tracked') || '',
+        /retired/,
+        `a tracked unit whose source 404s and which the catalog omits is retired:\n${st.stdout}`,
+      )
+      assert.match(
+        row('retired-untracked') || '',
+        /retired/,
+        `an untracked unit whose source 404s and which the catalog omits is retired:\n${st.stdout}`,
+      )
+      assert.notStrictEqual(
+        st.status,
+        0,
+        `status must exit non-zero when installed units cannot be verified. stderr: ${st.stderr}`,
+      )
+      assert.ok(
+        !/retired-tracked.*no-versions|no-versions.*retired-tracked/.test(st.stdout),
+        `an unlisted unit must never be reported as no-versions:\n${st.stdout}`,
+      )
+      assert.match(
+        row('late-publisher') || '',
+        /no-versions/,
+        'a catalogued unit whose publisher is late keeps its verdict, not retired',
+      )
+      assert.ok(
+        fs.existsSync(path.join(blueprintsDir, 'retired-tracked')),
+        'status deletes nothing',
+      )
+    } finally {
+      await gone.close()
+      await manifest.close()
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+    console.log(
+      'ok status retires an installed unit no source publishes, and exits non-zero (#1219)',
+    )
+  }
+
+  // #1219: the retired message tells the user to remove the folder by hand. Once they
+  // have, the state and lock records are all that remain of the unit, and status must
+  // not turn them back into a `retired` row (and a non-zero exit nothing can clear).
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'actioNN-test-removed-'))
+    const home = path.join(tmpDir, 'home')
+    const blueprintsDir = path.join(tmpDir, 'bluepriNNts')
+    const stateFile = path.join(tmpDir, 'bootstrap-state.json')
+    const record = {
+      version: 'V_0-2-0',
+      tag: 'blueprints-v0.2.0',
+      commit: '8888888888888888888888888888888888888888',
+      distribution_url:
+        'http://127.0.0.1:9/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/removed-by-hand',
+      digests: {},
+    }
+    fs.mkdirSync(home, { recursive: true })
+    fs.mkdirSync(blueprintsDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(blueprintsDir, '.blueprint-lock.json'),
+      JSON.stringify({ format_version: 1, blueprints: { 'removed-by-hand': record } }),
+    )
+    fs.writeFileSync(
+      stateFile,
+      JSON.stringify({
+        manifest: '',
+        skills: {},
+        blueprints: { 'removed-by-hand': record },
+        mcp: {},
+        console: {},
+        projections: {},
+      }),
+    )
+    const catalogPath = path.join(tmpDir, 'catalog.json')
+    fs.writeFileSync(catalogPath, JSON.stringify({ blueprints: {} }))
+    const manifest = await serveManifestOnce(
+      '---\nagent-bootstrap:\n  version: "2.0"\n  skills: []\n---\n# Manifest\n',
+    )
+    try {
+      const st = await spawnAsync(
+        [
+          managerScript,
+          'status',
+          '--templates-dir',
+          blueprintsDir,
+          '--skills-dir',
+          path.join(tmpDir, 'skills'),
+          '--state',
+          stateFile,
+        ],
+        {
+          env: {
+            ...process.env,
+            USERPROFILE: home,
+            HOME: home,
+            SM_MANIFEST_URL: manifest.url,
+            COGNNITIVE_CATALOG: catalogPath,
+          },
+        },
+      )
+      assert.ok(
+        !st.stdout.includes('removed-by-hand'),
+        `a record whose folder is gone must not be listed:
+${st.stdout}`,
+      )
+      assert.strictEqual(st.status, 0, `status must exit 0. stderr: ${st.stderr}`)
+      assert.ok(
+        fs.readFileSync(stateFile, 'utf-8').includes('removed-by-hand'),
+        'status is read-only: it skips the stale record, it does not prune it',
+      )
+    } finally {
+      await manifest.close()
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+    console.log('ok status skips a record whose folder was removed by hand (#1219)')
   }
 
   // 20. Channels (plan P2). `install --blueprint <name>` resolves a unit no catalog

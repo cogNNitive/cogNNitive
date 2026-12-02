@@ -10272,11 +10272,15 @@ var require_blueprint_channels = __commonJS({
       {
         name: "official",
         distribution_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts"
+      },
+      {
+        name: "blueprints",
+        distribution_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive_blueprints/main"
       }
     ];
     var FORBIDDEN_CHANNEL_KEYS = ["version", "versions", "latest", "tag", "release_tag", "adopted"];
     var CHANNEL_OPTIONAL_KEYS = ["third_party"];
-    var CHANNEL_URL_HELP = "a channel distribution_url must be <origin>/<owner>/<repo>/<ref>/<path>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts";
+    var CHANNEL_URL_HELP = "a channel distribution_url must be a base address <origin>/<owner>/<repo>/<ref>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts or https://raw.githubusercontent.com/owner/repo/main; a unit is resolved at <base>/<name>";
     function parseChannelEntry(entry, index, source = CHANNELS_FILE) {
       const where = `channels[${index}]`;
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
@@ -10319,7 +10323,7 @@ var require_blueprint_channels = __commonJS({
           return [];
         }
       })();
-      if (segments.length < 4) {
+      if (segments.length < 3) {
         throw new Error(
           `${source}: ${where} ("${name}") distribution_url is unusable \u2014 ${CHANNEL_URL_HELP}`
         );
@@ -11463,12 +11467,10 @@ var require_skills_commands = __commonJS({
       }
       for (const [name, entry] of Object.entries(state.blueprints || {})) {
         if (manifestNames.has(name)) continue;
+        if (!blueprintPresent(args.blueprintsDir, name)) continue;
         const verdict = verdicts.get(name);
         const catalogEntry = findCatalogEntry(catalog, name);
-        let status;
-        if (verdict && verdict.recorded) status = verdict.status;
-        else if (!catalogEntry) status = unmatchedCatalogStatus(catalog);
-        else status = "unknown";
+        const status = installedBlueprintStatus(verdict, catalogEntry, catalog);
         rows.push({
           type: "catalog",
           name,
@@ -11484,11 +11486,7 @@ var require_skills_commands = __commonJS({
         const catalogEntry = item.kind === "dir" ? findCatalogEntry(catalog, name) : null;
         const provenance = item.kind === "dir" ? readProvenance(args.blueprintsDir, name) : { entry: null };
         const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source);
-        let status;
-        if (offChannelLabel) status = offChannelLabel;
-        else if (verdict && verdict.recorded) status = verdict.status;
-        else if (!catalogEntry) status = unmatchedCatalogStatus(catalog);
-        else status = "unknown";
+        const status = offChannelLabel || installedBlueprintStatus(verdict, catalogEntry, catalog);
         rows.push({
           type: "catalog",
           name: untrackedDisplayName(item),
@@ -11510,6 +11508,7 @@ var require_skills_commands = __commonJS({
           `
 ${retired.length} installed bluepriNNt(s) are not in the catalog (retired). No update will ever touch them; nothing deletes them either. Remove them by hand from ${args.blueprintsDir} if no domaiNN uses them: ${retired.map((r) => r.name).join(", ")}`
         );
+        process.exitCode = 1;
       }
       if (!catalog) {
         console.log(
@@ -11762,6 +11761,17 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
     }
     function unmatchedCatalogStatus(catalog) {
       return catalog ? "retired" : "catalog-unavailable";
+    }
+    function blueprintPresent(blueprintsDir, name) {
+      const fileName = name.endsWith(".md") ? name : `${name}.md`;
+      return fs.existsSync(path2.join(blueprintsDir, name)) || fs.existsSync(path2.join(blueprintsDir, fileName));
+    }
+    function installedBlueprintStatus(verdict, catalogEntry, catalog) {
+      if (verdict && verdict.recorded) {
+        if (verdict.status !== "no-versions" || catalogEntry) return verdict.status;
+        return unmatchedCatalogStatus(catalog);
+      }
+      return catalogEntry ? "unknown" : unmatchedCatalogStatus(catalog);
     }
     function untrackedInstalledBlueprints(blueprintsDir, state, manifestNames) {
       const trackedPaths = Object.values(state.blueprints || {}).map((entry) => entry && entry.path ? path2.basename(String(entry.path)) : null).filter(Boolean);

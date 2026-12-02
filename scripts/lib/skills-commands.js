@@ -1124,12 +1124,14 @@ async function cmdStatus(args) {
   }
   for (const [name, entry] of Object.entries(state.blueprints || {})) {
     if (manifestNames.has(name)) continue
+    // A record whose folder is gone is not an installed unit: the user removed it by
+    // hand, as the retired message below tells them to. Status stays read-only, so it
+    // skips the record instead of pruning it; `retired` would otherwise outlive the
+    // removal that is supposed to clear it, and the exit code with it.
+    if (!blueprintPresent(args.blueprintsDir, name)) continue
     const verdict = verdicts.get(name)
     const catalogEntry = findCatalogEntry(catalog, name)
-    let status
-    if (verdict && verdict.recorded) status = verdict.status
-    else if (!catalogEntry) status = unmatchedCatalogStatus(catalog)
-    else status = 'unknown'
+    const status = installedBlueprintStatus(verdict, catalogEntry, catalog)
     rows.push({
       type: 'catalog',
       name,
@@ -1156,11 +1158,7 @@ async function cmdStatus(args) {
     // install says so instead of borrowing a catalog verdict (S12, S17). Copied without
     // provenance never carries a source, so it keeps its own status.
     const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source)
-    let status
-    if (offChannelLabel) status = offChannelLabel
-    else if (verdict && verdict.recorded) status = verdict.status
-    else if (!catalogEntry) status = unmatchedCatalogStatus(catalog)
-    else status = 'unknown'
+    const status = offChannelLabel || installedBlueprintStatus(verdict, catalogEntry, catalog)
     rows.push({
       type: 'catalog',
       name: untrackedDisplayName(item),
@@ -1188,6 +1186,13 @@ async function cmdStatus(args) {
     console.log(
       `\n${retired.length} installed bluepriNNt(s) are not in the catalog (retired). No update will ever touch them; nothing deletes them either. Remove them by hand from ${args.blueprintsDir} if no domaiNN uses them: ${retired.map((r) => r.name).join(', ')}`,
     )
+    // Installed units that no authoritative source can verify are not a healthy
+    // profile: the caller must be able to tell, from the exit code alone, that a
+    // status run found work it cannot repair. `retired` is that state: the unit is
+    // on disk, its address publishes nothing, and the catalog does not list it.
+    // `catalog-unavailable` is excluded on purpose — that is a failed read, not a
+    // unit that no source accounts for.
+    process.exitCode = 1
   }
   if (!catalog) {
     console.log(
@@ -1541,6 +1546,46 @@ function blueprintInstallCommand(name) {
  */
 function unmatchedCatalogStatus(catalog) {
   return catalog ? 'retired' : 'catalog-unavailable'
+}
+
+/**
+ * Whether a bluepriNNt is on disk: a package folder or a flat `<name>.md` file.
+ *
+ * @param {string} blueprintsDir
+ * @param {string} name
+ * @returns {boolean}
+ */
+function blueprintPresent(blueprintsDir, name) {
+  const fileName = name.endsWith('.md') ? name : `${name}.md`
+  return (
+    fs.existsSync(path.join(blueprintsDir, name)) ||
+    fs.existsSync(path.join(blueprintsDir, fileName))
+  )
+}
+
+/**
+ * The status of an installed bluepriNNt the manifest does not list.
+ *
+ * A recorded provenance is the answer while it can still see its own source: it
+ * names the version and where it came from, so the catalog is not consulted for a
+ * version (C3/S5). `no-versions` is the one outcome that is not an answer — the
+ * address the unit records publishes nothing — so a unit whose source is gone AND
+ * which the catalog does not list is `retired`: the release extracted it, and no
+ * `update` will ever touch it again. The catalog never supplies a version; it only
+ * separates that permanent orphan from a publisher that is simply late, which is
+ * why a live catalog entry keeps the verdict instead of turning it into `retired`.
+ *
+ * @param {{ status: string, recorded: boolean }|undefined} verdict
+ * @param {object|null} catalogEntry
+ * @param {object|null} catalog
+ * @returns {string}
+ */
+function installedBlueprintStatus(verdict, catalogEntry, catalog) {
+  if (verdict && verdict.recorded) {
+    if (verdict.status !== 'no-versions' || catalogEntry) return verdict.status
+    return unmatchedCatalogStatus(catalog)
+  }
+  return catalogEntry ? 'unknown' : unmatchedCatalogStatus(catalog)
 }
 
 /**
