@@ -36,7 +36,7 @@ export default async function run() {
       {
         path: 'kNNowledge/Acme_analysis_NN.md',
         name: 'Acme Operational Analysis',
-        template: 'analysis',
+        template: 'acme-ops',
       },
     ])
     s.expect(
@@ -51,12 +51,12 @@ export default async function run() {
       {
         path: 'kNNowledge/Acme_analysis_NN.md',
         name: 'Acme Operational Analysis',
-        template: 'analysis',
+        template: 'acme-ops',
       },
       {
         path: 'kNNowledge/Acme_metrics_NN.md',
         name: 'Acme Operational Metrics',
-        template: 'metrics',
+        template: 'acme-ops',
       },
     ])
     s.expect(
@@ -78,7 +78,7 @@ export default async function run() {
       {
         path: 'kNNowledge/Acme_metrics_NN.md',
         name: 'Acme Operational Metrics',
-        template: 'metrics',
+        template: 'acme-ops',
       },
     ])
     s.expect(
@@ -92,15 +92,12 @@ export default async function run() {
     const parsed = await recursiveParse(createNodeDirectoryHandle(WS))
 
     // The host supplies template schemas; here they come off disk.
-    const analysisSchema = extractBlueprintSchemaFromContent(
-      await readFile(
-        join(WS, '..', '..', '..', '..', 'iNNfo', 'specs', 'bluepriNNts', 'analysis', 'spec_NN.md'),
-        'utf-8',
-      ),
+    const acmeOpsSchema = extractBlueprintSchemaFromContent(
+      await readFile(join(WS, '..', 'acme-ops_spec_NN.md'), 'utf-8'),
     )
     const index = buildWorkspaceIndex(parsed, (node) =>
-      String(node?.frontmatter?.parent_spec?.name ?? '').startsWith('analysis')
-        ? analysisSchema
+      String(node?.frontmatter?.parent_spec?.name ?? '').startsWith('acme-ops')
+        ? acmeOpsSchema
         : null,
     )
 
