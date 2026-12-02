@@ -17,7 +17,10 @@ const RELEASE_KEYS = Object.freeze(['skills', 'blueprints', 'nn-mcp', 'nn-consol
  * target's copy across instead of overwriting it with the monorepo's, the same rule
  * `RELEASE_OWNED_GLOBS` already applies to the docs site. A publish runs after the release
  * legs in the same push, so copying the cosmetic copy over the stamped one made every release
- * advertise the previous tag (#1233).
+ * advertise the previous tag (#1233). Carrying the target's copy froze whatever stamp was
+ * already wrong, and a published tag can never repair itself (`release.yml` runs the code of
+ * the tag it checks out), so the publish also restamps an entry older than the newest
+ * `blueprints-v*` tag in the checkout, from the tag list and never from the monorepo copy.
  */
 const RELEASE_STAMPED_PATHS = Object.freeze(['iNNfo/specs/bluepriNNts/catalog.json'])
 

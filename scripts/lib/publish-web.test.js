@@ -603,6 +603,220 @@ async function testStampedCatalogIsNotOverwrittenByAPublish() {
   console.log("PASS: a publish leaves the target's release-stamped catalog untouched")
 }
 
+const CATALOG_REL = 'iNNfo/specs/bluepriNNts/catalog.json'
+const SPEC_REL = 'iNNfo/specs/bluepriNNts/console/spec_NN.md'
+
+/** A minimal release-stamped blueprint catalog, in the shape `stampCatalog` writes. */
+function catalogStamped(stamp) {
+  return (
+    JSON.stringify(
+      {
+        generator: 'scripts/blueprint-catalog.mjs',
+        blueprints: { console: { name: 'console', release_tag: stamp } },
+      },
+      null,
+      2,
+    ) + '\n'
+  )
+}
+
+/**
+ * Makes the source tree a git checkout carrying `tags`. `publish-web` reads the newest
+ * `blueprints-v*` from the tags of the tree it publishes from, so a test without them is a
+ * checkout with no releases — not the case it means to exercise.
+ */
+function tagSourceRepo(dir, tags) {
+  execFileSync('git', ['init', '--initial-branch=main', dir], { stdio: 'ignore' })
+  execFileSync('git', ['config', 'user.name', 'Test Setup'], { cwd: dir, stdio: 'ignore' })
+  execFileSync('git', ['config', 'user.email', 'test@setup.com'], { cwd: dir, stdio: 'ignore' })
+  execFileSync('git', ['add', '-A'], { cwd: dir, stdio: 'ignore' })
+  execFileSync('git', ['commit', '-m', 'chore: source tree', '--allow-empty'], {
+    cwd: dir,
+    stdio: 'ignore',
+  })
+  for (const tag of tags) execFileSync('git', ['tag', tag], { cwd: dir, stdio: 'ignore' })
+}
+
+/**
+ * A publish whose only real change is `SPEC_REL`, from a source tree carrying `tags`, into a
+ * target whose `CATALOG_REL` is stamped `targetStamp`. Returns the target's blob id for the
+ * catalog before and after, which is a byte-exact answer no CRLF checkout can soften.
+ */
+async function publishWithStamp({ targetStamp, tags, sourceStamp = 'blueprints-v0.122.0' }) {
+  const bareDir = mkTmpDir('bare-repo-')
+  initBareRepo(bareDir)
+  initInitialCommit(bareDir, {
+    'docs/index.html': '<h1>Site</h1>',
+    'docs/.nojekyll': '',
+    [CATALOG_REL]: catalogStamped(targetStamp),
+    [SPEC_REL]: '# console before the docs fix\n',
+  })
+  const catalogBefore = execFileSync('git', ['-C', bareDir, 'rev-parse', `main:${CATALOG_REL}`], {
+    encoding: 'utf8',
+  }).trim()
+
+  const repoRoot = mkTmpDir('source-repo-')
+  fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(repoRoot, 'docs', 'index.html'), '<h1>Site</h1>', 'utf8')
+  fs.mkdirSync(path.dirname(path.join(repoRoot, ...SPEC_REL.split('/'))), { recursive: true })
+  // The cosmetic monorepo copy stays a different tag on purpose: the healed value has to come
+  // from the tag list, never from this file (#1233 is the bug where it did).
+  fs.writeFileSync(path.join(repoRoot, ...CATALOG_REL.split('/')), catalogStamped(sourceStamp))
+  fs.writeFileSync(
+    path.join(repoRoot, ...SPEC_REL.split('/')),
+    '# console after the docs fix\n',
+    'utf8',
+  )
+  tagSourceRepo(repoRoot, tags)
+
+  const tmpRoot = mkTmpDir('tmp-root-')
+  const silentLogger = { log: () => {} }
+
+  const result = await runPublish(
+    {
+      repoRoot,
+      docsRoot: path.join(repoRoot, 'docs'),
+      targetRepo: 'test/repo',
+      token: 'fake_secret_token',
+      distributionPaths: ['iNNfo/specs'],
+    },
+    { tmpRoot, remoteUrl: bareDir, logger: silentLogger },
+  )
+
+  const catalogAfter = execFileSync('git', ['-C', bareDir, 'rev-parse', `main:${CATALOG_REL}`], {
+    encoding: 'utf8',
+  }).trim()
+  const clone = mkTmpDir('verify-clone-')
+  execFileSync('git', ['clone', bareDir, clone], { stdio: 'ignore' })
+  const catalogText = fs.readFileSync(path.join(clone, ...CATALOG_REL.split('/')), 'utf8')
+
+  return {
+    result,
+    catalogBefore,
+    catalogAfter,
+    catalogText,
+    spec: fs.readFileSync(path.join(clone, ...SPEC_REL.split('/')), 'utf8'),
+    commits: Number(
+      execFileSync('git', ['-C', bareDir, 'rev-list', '--count', 'main'], {
+        encoding: 'utf8',
+      }).trim(),
+    ),
+    cleanup: () => {
+      fs.rmSync(clone, { recursive: true, force: true })
+      fs.rmSync(bareDir, { recursive: true, force: true })
+      fs.rmSync(repoRoot, { recursive: true, force: true })
+      fs.rmSync(tmpRoot, { recursive: true, force: true })
+    },
+  }
+}
+
+async function testStaleStampIsHealedToTheNewestTag() {
+  // #1234 stopped `publish-web` from clobbering the target's stamped catalog with the cosmetic
+  // monorepo copy — which froze the value that was already wrong: cogNNitive-web advertised
+  // `blueprints-v0.122.1` while the newest tag was `blueprints-v0.123.0`. An already-published
+  // tag runs the code it was cut with (`release.yml` checks out `ref: inputs.tag`), so the publish
+  // after every push to main is the only writer that can still repair it.
+  const run = await publishWithStamp({
+    targetStamp: 'blueprints-v0.122.1',
+    tags: [
+      'skills-v1.0.0',
+      'blueprints-v0.122.0',
+      // Cut AFTER v0.122.0, a permanently accepted orphan with v0.122.0's content: ordering by
+      // creation date would pick this one and never reach v0.123.0.
+      'blueprints-v0.122.1',
+      'blueprints-v0.123.0',
+    ],
+  })
+  try {
+    assert.strictEqual(run.result.published, true, 'the publish runs; it is not a no-op')
+    assert.strictEqual(run.commits, 2, 'exactly one publish commit')
+    assert.strictEqual(
+      run.spec.replace(/\r\n/g, '\n'),
+      '# console after the docs fix\n',
+      'the other file in the distribution tree still lands',
+    )
+    assert.notStrictEqual(
+      run.catalogAfter,
+      run.catalogBefore,
+      'the stale stamp must be rewritten in the publish commit',
+    )
+    assert.strictEqual(
+      JSON.parse(run.catalogText).blueprints.console.release_tag,
+      'blueprints-v0.123.0',
+      'the healed stamp is the newest blueprints tag',
+    )
+    assert.ok(
+      !run.catalogText.includes('blueprints-v0.122.0'),
+      'the monorepo cosmetic copy must not be the source of the healed stamp',
+    )
+  } finally {
+    run.cleanup()
+  }
+
+  console.log('PASS: a stale release stamp is healed to the newest blueprints tag in the publish')
+}
+
+async function testCurrentStampIsLeftByteIdentical() {
+  const run = await publishWithStamp({
+    targetStamp: 'blueprints-v0.123.0',
+    tags: ['blueprints-v0.122.1', 'blueprints-v0.123.0'],
+  })
+  try {
+    assert.strictEqual(run.result.published, true, 'the real change still publishes')
+    assert.strictEqual(run.spec.replace(/\r\n/g, '\n'), '# console after the docs fix\n')
+    assert.strictEqual(
+      run.catalogAfter,
+      run.catalogBefore,
+      'a stamp that is already current stays byte-identical: nothing to commit for it',
+    )
+  } finally {
+    run.cleanup()
+  }
+
+  console.log('PASS: a current release stamp is left byte-identical while the publish still lands')
+}
+
+async function testNewerStampIsNeverDowngraded() {
+  const run = await publishWithStamp({
+    targetStamp: 'blueprints-v0.124.0',
+    tags: ['blueprints-v0.122.1', 'blueprints-v0.123.0'],
+  })
+  try {
+    assert.strictEqual(run.result.published, true, 'the real change still publishes')
+    assert.strictEqual(
+      run.catalogAfter,
+      run.catalogBefore,
+      'a stamp newer than every local tag is never downgraded',
+    )
+    assert.ok(run.catalogText.includes('blueprints-v0.124.0'), 'the newer stamp survives verbatim')
+  } finally {
+    run.cleanup()
+  }
+
+  console.log('PASS: a stamp newer than the local tags is never downgraded')
+}
+
+async function testNoBlueprintsTagsLeavesTheStampAlone() {
+  const run = await publishWithStamp({
+    targetStamp: 'blueprints-v0.122.1',
+    // Another key's tag only: there is nothing to compare a blueprints stamp against.
+    tags: ['skills-v1.0.0'],
+  })
+  try {
+    assert.strictEqual(run.result.published, true, 'the real change still publishes')
+    assert.strictEqual(run.commits, 2, 'exactly one publish commit')
+    assert.strictEqual(
+      run.catalogAfter,
+      run.catalogBefore,
+      'with no blueprints tags the stamp is untouched, and the publish does not crash',
+    )
+  } finally {
+    run.cleanup()
+  }
+
+  console.log('PASS: no local blueprints tags leaves the stamp alone without crashing')
+}
+
 async function runAll() {
   try {
     await testFullPublishAndPreserveNojekyll()
@@ -614,6 +828,10 @@ async function runAll() {
     await testBlueprintVersionsSurviveARepublish()
     await testReleaseOwnedFilesAreNotCountedAsSiteRemovals()
     await testStampedCatalogIsNotOverwrittenByAPublish()
+    await testStaleStampIsHealedToTheNewestTag()
+    await testCurrentStampIsLeftByteIdentical()
+    await testNewerStampIsNeverDowngraded()
+    await testNoBlueprintsTagsLeavesTheStampAlone()
     console.log('\nAll publish-web integration tests passed! ✨')
   } catch (err) {
     console.error(`\npublish-web tests FAILED: ${err.message}`)
