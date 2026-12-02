@@ -16,6 +16,7 @@ const {
   generatedUnder,
 } = require('./plan-auto-tags.js')
 const { NonConventionalCommitError } = require('./conventional-commit.js')
+const { WRITE_BACK_SUBJECT } = require('../lib/regen-writeback.js')
 
 const repoRoot = resolve(__dirname, '..', '..')
 
@@ -136,34 +137,95 @@ test('generatedUnder finds every generated file inside a content key', () => {
   )
 })
 
-test('a commit that only rewrites generated files plans nothing for any content key', () => {
-  // The lane this guards: regen and sync:versions rewrite the mirrors on `main`, and if a
-  // rewrite counted as a change, the release it belongs to would be cut again on every pass.
-  const repo = mkdtempSync(join(tmpdir(), 'plan-tags-generated-'))
+/** A throwaway repository with one identity configured, for tests that read real history. */
+function scratchRepo(prefix) {
+  const repo = mkdtempSync(join(tmpdir(), prefix))
   const git = (...args) =>
     execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   git('init', '-q')
   git('config', 'user.email', 'plan-tags@example.com')
   git('config', 'user.name', 'plan-tags')
+  /** Writes each `{ path: content }` entry, then commits everything under `message`. */
+  const commitFiles = (message, files) => {
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(join(repo, file, '..'), { recursive: true })
+      writeFileSync(join(repo, file), content)
+    }
+    git('add', '-A')
+    git('commit', '-qm', message)
+  }
+  return { repo, git, commitFiles }
+}
 
-  const skillDir = join(repo, 'skills', 'nn-demo', 'scripts', 'lib')
-  mkdirSync(skillDir, { recursive: true })
-  writeFileSync(join(skillDir, 'nn-core.generated.cjs'), 'module.exports = 1\n')
-  writeFileSync(join(repo, 'skills', 'nn-demo', 'package.json'), '{"name":"nn-demo"}\n')
-  git('add', '-A')
-  git('commit', '-qm', 'chore(skills): sync the generated mirrors')
+const SKILLS_MANAGER = 'skills/nn-skills-lifecycle/scripts/skills-manager.js'
+const PREFLIGHT_MODULE = 'skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs'
 
-  const state = readRepoState(repo)
-  assert.deepStrictEqual(state.commitsSinceTag.skills, [])
+/** A repository where every key already has a tag, so a plan names only the keys that moved. */
+function taggedRepo(prefix) {
+  const scratch = scratchRepo(prefix)
+  scratch.commitFiles('chore: baseline', {
+    [SKILLS_MANAGER]: 'engineVersion = "0.76.4"\n',
+    [PREFLIGHT_MODULE]: 'module.exports = 1\n',
+    'skills/nn-demo/SKILL.md': '# demo\n',
+    'skills/nn-demo/package.json': '{"version":"1.0.0"}\n',
+    'iNNfo/specs/bluepriNNts/catalog.json': '{}\n',
+    'iNNfo/packages/nn-core/package.json': '{"version":"0.76.4"}\n',
+  })
+  for (const tag of ['skills-v5.4.4', 'blueprints-v0.122.1', 'nn-mcp-v0.80.0', 'nn-console-v0.9.0'])
+    scratch.git('tag', tag)
+  return scratch
+}
 
-  writeFileSync(join(repo, 'skills', 'nn-demo', 'SKILL.md'), '# demo\n')
-  git('add', '-A')
-  git('commit', '-qm', 'feat(skills): a real skill change')
+const planTags = (repo) => planAutoTags(readRepoState(repo)).map((p) => p.tag)
 
-  assert.deepStrictEqual(
-    readRepoState(repo).commitsSinceTag.skills.map((c) => c.message),
-    ['feat(skills): a real skill change'],
-  )
+test('the regen write-back plans nothing for any content key, even where it rewrites a built skill', () => {
+  // The lane this guards: regen and sync:versions rewrite the mirrors and the bundles on `main`,
+  // and if that commit counted as a change, the release it belongs to would be cut again on every
+  // pass. It is not hypothetical for skills: 10 of the last 20 write-backs on `main` rewrote
+  // skills-manager.js, because the bundle inlines nn-core's engineVersion.
+  const { repo, commitFiles } = taggedRepo('plan-tags-writeback-')
+  commitFiles(WRITE_BACK_SUBJECT, {
+    [SKILLS_MANAGER]: 'engineVersion = "0.76.5"\n',
+    'skills/nn-sources/scripts/lib/nn-core.generated.cjs': 'module.exports = 2\n',
+    'skills/nn-demo/package.json': '{"version":"1.0.1"}\n',
+    'iNNfo/specs/bluepriNNts/catalog.json': '{"release_tag":"blueprints-v0.122.1"}\n',
+    'iNNfo/packages/nn-core/package.json': '{"version":"0.76.5"}\n',
+  })
+
+  assert.deepStrictEqual(readRepoState(repo).commitsSinceTag.skills, [])
+  assert.deepStrictEqual(planTags(repo), [])
+})
+
+test('a commit that only moves version mirrors and the catalog plans nothing, whoever wrote it', () => {
+  const { repo, commitFiles } = taggedRepo('plan-tags-mirrors-')
+  commitFiles('chore(skills): sync the version mirrors', {
+    'skills/nn-demo/package.json': '{"version":"1.0.1"}\n',
+    'iNNfo/specs/bluepriNNts/catalog.json': '{"release_tag":"blueprints-v0.122.1"}\n',
+  })
+
+  assert.deepStrictEqual(planTags(repo), [])
+})
+
+test('an engine change that rebuilds the skills-manager bundle plans a skills release on its own (#1222)', () => {
+  // The engine source lives in scripts/lib/, which belongs to no key. The bundle is the only
+  // trace the change leaves under skills/, and it is what ships: skills-v5.4.4 kept the old
+  // engine because this commit used to plan nothing.
+  const { repo, commitFiles } = taggedRepo('plan-tags-bundle-')
+  commitFiles('fix(skills-manager): read the channel from the manifest', {
+    'scripts/lib/skills-commands.js': 'module.exports = 2\n',
+    [SKILLS_MANAGER]: 'engineVersion = "0.76.4"; channel = 2\n',
+  })
+
+  assert.deepStrictEqual(planTags(repo), ['skills-v5.4.5'])
+})
+
+test('a rebuilt generated skill module plans a skills release too (#1222)', () => {
+  const { repo, commitFiles } = taggedRepo('plan-tags-module-')
+  commitFiles('feat(preflight): resolve blueprint channels', {
+    [PREFLIGHT_MODULE]: 'module.exports = 2\n',
+  })
+
+  assert.deepStrictEqual(planTags(repo), ['skills-v5.5.0'])
 })
 
 test('a content key with no tag yet starts at 0.1.0', () => {

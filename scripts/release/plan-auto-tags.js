@@ -18,8 +18,11 @@
  * - `changePaths` is not `repoPaths`: `repoPaths` is what gets copied into the release repo,
  *   `changePaths` is what counts as a change. For `nn-mcp` the only repo path is the generated
  *   bundle, so deriving from it would mean the key never ships.
- * - Generated files and version mirrors inside a key are never a trigger: they belong to the
- *   write-back lane, and counting them makes the release cut itself again.
+ * - The regen write-back commit is never a trigger, and neither are version mirrors: counting
+ *   them makes the release cut itself again. Other generated files inside a key do not count
+ *   either, unless the key ships built artifacts (`countsBuiltArtifacts`, today only `skills`):
+ *   there a commit that carries a rebuilt bundle is the change, because its sources live outside
+ *   every key (#1222).
  * - `blueprints` always ships first: assemble-manifest takes each blueprint's pin from
  *   the previous manifest, so a new blueprint needs its own release before the others.
  *
@@ -35,6 +38,7 @@ const {
   NonConventionalCommitError,
 } = require('./conventional-commit.js')
 const { sharedArtifactLabel } = require('../lib/shared-artifacts.js')
+const { WRITE_BACK_SUBJECT } = require('../lib/regen-writeback.js')
 const { parseSemver, compareSemver } = require('../lib/semver.js')
 
 const ORDER = ['blueprints', 'skills', 'nn-mcp', 'nn-console']
@@ -73,6 +77,41 @@ function generatedUnder(key, cwd) {
   return [
     ...new Set([...explicit, ...tracked.filter((f) => sharedArtifactLabel(f) !== null)]),
   ].sort()
+}
+
+/**
+ * The generated files whose commits never count as a change of `key`. For most keys that is
+ * every generated file under it. A key with `countsBuiltArtifacts` keeps only the version mirrors
+ * and its explicit `ignoredRepoPaths` out: its built artifacts are code compiled from sources no
+ * key owns, so the commit that carries a rebuild is the only place the change shows up.
+ *
+ * That is safe from the loop only because the write-back commit is filtered out by identity in
+ * `readRepoState`: the lane rewrites `skills-manager.js` whenever nn-core's version moves.
+ *
+ * @param {string} key
+ * @param {string} cwd
+ * @returns {string[]}
+ */
+function untriggeringUnder(key, cwd) {
+  const generated = generatedUnder(key, cwd)
+  if (!RELEASE_TABLE[key].countsBuiltArtifacts) return generated
+  const explicit = RELEASE_TABLE[key].ignoredRepoPaths ?? []
+  return generated.filter(
+    (p) => explicit.includes(p) || sharedArtifactLabel(p) === 'version metadata',
+  )
+}
+
+/**
+ * True for the regen lane's write-back commit (`scripts/lib/regen-writeback.js`). It carries
+ * nothing hand-written — it is the output of the generators on its parent plus the versions this
+ * plan derived — so counting it would plan the release that produced it. Matched on the subject
+ * the lane writes, which a squash merge keeps as the prefix of its own subject.
+ *
+ * @param {string} message full commit message
+ * @returns {boolean}
+ */
+function isWriteBack(message) {
+  return message.startsWith(WRITE_BACK_SUBJECT)
 }
 
 /**
@@ -215,7 +254,7 @@ function readRepoState(cwd) {
         '--format=%H%x00%B%x1e',
         ...range,
         '--',
-        ...pathspecsFor(key, generatedUnder(key, cwd)),
+        ...pathspecsFor(key, untriggeringUnder(key, cwd)),
       ],
       cwd,
     )
@@ -227,6 +266,7 @@ function readRepoState(cwd) {
         const [sha, message] = record.split('\x00')
         return { sha, message: (message ?? '').trim() }
       })
+      .filter((c) => !isWriteBack(c.message))
   }
   return { tags, commitsSinceTag }
 }

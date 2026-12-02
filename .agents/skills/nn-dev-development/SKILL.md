@@ -456,9 +456,14 @@ it is the output of the generators the gate already ran on its parent, and the `
 distribution repo, `changePaths` is what counts as a change. For `nn-mcp` the only repo path is
 the generated bundle, so deriving from it would mean the key never ships.
 
-Generated files and version mirrors are never a trigger: `plan-auto-tags` excludes every tracked
-file its `changePaths` contains that `scripts/lib/shared-artifacts.js` calls generated, so a
-regeneration or version write-back commit cannot plan the release that produced it.
+The write-back commit and version mirrors are never a trigger: `plan-auto-tags` drops every
+commit whose subject is the lane's `WRITE_BACK_SUBJECT` (`scripts/lib/regen-writeback.js`) and
+excludes the version mirrors, so a write-back cannot plan the release that produced it. Other
+files `scripts/lib/shared-artifacts.js` calls generated do not count either, except under a key
+with `countsBuiltArtifacts` (today only `skills`): there a feature commit that carries a rebuilt
+`skills-manager.js` or `*.generated.cjs` is the change, because their sources live in
+`scripts/lib/` and `nn-core`, which belong to no key (#1222). Matching the write-back by subject
+is load-bearing: the lane rewrites `skills-manager.js` whenever nn-core's version moves.
 
 **A subject the bump cannot be read from fails the plan.** `scripts/release/conventional-commit.js`
 refuses any commit that touched a key whose subject is not `type(scope)?!?: description` over
