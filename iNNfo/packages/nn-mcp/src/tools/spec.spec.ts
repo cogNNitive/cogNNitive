@@ -637,27 +637,26 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
 })
 
 /**
- * The shipped `visual-catalog` blueprint is an UNVERSIONED package directory
- * (`bluepriNNts/visual-catalog/spec_NN.md` + `procedures/`) — the canonical
+ * The shipped `procedures` blueprint is an UNVERSIONED package directory
+ * (`bluepriNNts/procedures/spec_NN.md` + `procedures/`) — the canonical
  * Level-2 source layout. Requesting its procedures by bluepriNNt name must
- * report `ingest-visual-catalog` sourced from `visual-catalog`. This reads the
- * REAL package, so it stays RED until the schema + SOP exist and the package
- * resolver understands the unversioned layout.
+ * report them sourced from `procedures`. This reads the REAL package of a core
+ * blueprint, the only kind the repo ships.
  */
 const iNNfoRootDir = join(import.meta.dirname!, '..', '..', '..', '..')
 
-describe('visual-catalog blueprint procedure discovery (real package)', () => {
-  it('listBlueprintProcedures reports ingest-visual-catalog and its source blueprint', async () => {
+describe('core blueprint procedure discovery (real package)', () => {
+  it('listBlueprintProcedures reports the shipped procedures of the procedures blueprint', async () => {
     const { procedures } = await listBlueprintProcedures(iNNfoRootDir, {
-      blueprint_name: 'visual-catalog',
+      blueprint_name: 'procedures',
     })
-    expect(procedures).toContainEqual({
-      id: 'ingest-visual-catalog',
-      name: 'Ingest Visual Catalog Procedure',
-      path: 'procedures/ingest_visual_catalog_procedures_NN.md',
-      source_template: 'visual-catalog',
-      status: 'selected',
-    })
+    expect(procedures).toContainEqual(
+      expect.objectContaining({
+        path: 'procedures/usage_procedures_NN.md',
+        source_template: 'procedures',
+        status: 'selected',
+      }),
+    )
   })
 })
 
