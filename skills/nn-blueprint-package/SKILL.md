@@ -3,7 +3,7 @@ name: nn-blueprint-package
 description: |
   iNNfo-native engine skill for packaging and publishing an owned bluepriNNt from a domaiNN. Consolidates the structure the domaiNN already declares, interviews the author for the public copy, rebuilds or verifies the samples, gates private data, proves the package in a throwaway domaiNN, and writes one self-contained archive plus versions.json via skills-manager.js publish. Triggers: package a domain as a blueprint, independent blueprint, extract a blueprint, blueprint package, distributable blueprint, publish blueprint, nn-blueprint-package, publicar un blueprint, empaquetar el dominio.
 version: "V_0-2-0"
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 license: MIT
 metadata:
   engine: "Blueprint Package Publisher"
@@ -12,7 +12,7 @@ bundled_blueprints: []
 
 # nn Blueprint Package
 
-Turns an owned bluepriNNt inside a domaiNN into one portable archive (`spec_NN.md`, `blueprint.json`, `README.md`, `procedures/`, `samples/`, `skills/`) plus `versions.json`, verified in a throwaway domaiNN before anything is written to the output folder.
+Turns an owned bluepriNNt inside a domaiNN into one portable archive (`spec_NN.md`, `blueprint.json`, `README.md`, `procedures/`, `samples/`, `skills/`, `assets/`) plus `versions.json`, verified in a throwaway domaiNN before anything is written to the output folder.
 
 ## 0. Activation Gate
 
@@ -36,7 +36,7 @@ An authored bluepriNNt is **owned** by its origin domaiNN: it lives at `<domain>
 node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js publish <name> --domain <dir> [--out <dir>]
 ```
 
-- Reads `<domain>/specs/bluepriNNts/<name>/` (`spec_NN.md`, `blueprint.json`, `procedures/`, `skills/`, assets) and gathers the domaiNN's compact kNNowledge models whose bluepriNNt is `<name>` into `samples/`.
+- Reads `<domain>/specs/bluepriNNts/<name>/` (`spec_NN.md`, `blueprint.json`, `procedures/`, `skills/`, `assets/`) and gathers the domaiNN's compact kNNowledge models whose bluepriNNt is `<name>` into `samples/`. A bluepriNNt's console views live flat in `assets/` as `console-view-<slug>.js` with their `.css`/`.data.mjs` siblings, and they ship with the package like any other file.
 - Computes `contents[]` SHA-256 digests and renders `README.md` from `blueprint.json`'s `public` block (`origin` is always stripped from published bytes).
 - Packs a deterministic store-only ZIP (`<slug>_<version>.zip`, where `<slug>` is the lowercase package slug) while keeping `<name>` case-preserved inside `blueprint.json` and the install folder.
 - Proves the archive before publishing: creates a throwaway domaiNN (`init_domain`) outside any git repository, installs the archive through `install --blueprint-file`, validates every packaged sample (`validate_knowledge`), creates one probe instance per distributed concept declared by the spec, and runs `check_domain`.
