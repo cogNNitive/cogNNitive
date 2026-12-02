@@ -11936,14 +11936,14 @@ function isDirectSpecEntryName(filePath, base) {
   const entry = (filePath.split(/[\\/]/).pop() ?? filePath).toLowerCase();
   return entry === "spec_nn.md" || entry === `${base.toLowerCase()}_nn.md` || entry.startsWith(`${base.toLowerCase()}_v_`);
 }
-async function packageDirOf(rootDir, base) {
+async function packageDirOf(blueprintsDir, base) {
   const { readdir: readdir2 } = await import("node:fs/promises");
   const { join: join13 } = await import("node:path");
-  const direct = join13(rootDir, "specs", "bluepriNNts", base);
+  const direct = join13(blueprintsDir, base);
   try {
-    const entries = await readdir2(join13(rootDir, "specs", "bluepriNNts"), { withFileTypes: true });
+    const entries = await readdir2(blueprintsDir, { withFileTypes: true });
     const match = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === base);
-    return match ? join13(rootDir, "specs", "bluepriNNts", match.name) : direct;
+    return match ? join13(blueprintsDir, match.name) : direct;
   } catch {
     return direct;
   }
@@ -11958,7 +11958,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   const base = parsed.base;
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version;
   if (options?.workspace !== false) {
-    const wsPackageBaseDir = await packageDirOf(rootDir, base);
+    const wsPackageBaseDir = await packageDirOf(join13(rootDir, "specs", "bluepriNNts"), base);
     const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base);
     if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
       const content = await readFile3(unversionedSpecFile, "utf-8").catch(() => "");
@@ -12032,7 +12032,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
       }
     }
   }
-  const globalBaseDir = join13(globalDir, base);
+  const globalBaseDir = await packageDirOf(globalDir, base);
   try {
     const entries = await readdir2(globalBaseDir, { withFileTypes: true });
     const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
@@ -12106,7 +12106,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
     const skillEntries = await readdir2(skillsDir, { withFileTypes: true });
     const skillDirs = skillEntries.filter((e) => e.isDirectory()).map((e) => e.name);
     for (const skillName of skillDirs) {
-      const skillPkgBase = join13(skillsDir, skillName, "bluepriNNts", base);
+      const skillPkgBase = await packageDirOf(join13(skillsDir, skillName, "bluepriNNts"), base);
       try {
         const entries = await readdir2(skillPkgBase, { withFileTypes: true });
         const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
