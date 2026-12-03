@@ -288,6 +288,102 @@ After its terminal `state`, the run is closed with the `close_model` change; a c
 
 A closed run is a record, so it can be cited as evidence (`<run id>@<step-slug>`), like a source; an open run cannot (CITATION_NOT_CLOSED). The run context a step's changesets carry (`run:: <run-id>@<step-slug>`) is what makes "what did this step produce" a run-scoped read of the change log.
 
+## Procedure Execution
+
+### Summary
+The header of one run of a procedure: what runs, the definition revision it follows, its parameters, its write counter and its state.
+
+### Description
+A Procedure Execution is the root element of a run's instance model, stored under `executions/{slug}/`. It carries `procedure`, `def_rev`, `params`, `seq` and `state`. Only the runner writes it: `procedure_start` creates it, every runner changeset moves `seq` by one, and `close_model` closes it after a terminal `state`.
+
+### Methodologies
+**State Machine Execution**
+A run is a state machine over its steps; the header holds the state, the change log holds the history.
+
+**Optimistic Concurrency**
+The `seq` guard makes every concurrent write to the same run conflict instead of interleave.
+
+### Prompts
+`Start a run of this procedure with these parameters.`
+`Show the state of this run and what it is waiting on.`
+`Accept the grown definition for this open run.`
+
+## Step Run
+
+### Summary
+One row per step of the procedure: its status, attempt, outcome, chosen next step and frozen inputs.
+
+### Description
+A Step Run is the mutable state of one step in one run; its slug is the step slug. The runner claims it, completes it or fails it, and a loop back-edge puts it back to `pending` while keeping its `attempt`. A person never writes it: a person records a Step Request instead.
+
+### Methodologies
+**Fenced Claims**
+A claim and its completion guard `status` and `attempt`, so a late completion from an older attempt conflicts.
+
+**Bounded Loops**
+`max_attempts` bounds every loop; a back-edge past it is refused with `LOOP_LIMIT`.
+
+### Prompts
+`Which step of this run is active, and who holds it?`
+`Complete this step with this outcome.`
+`Why was this step refused?`
+
+## Run Artifact
+
+### Summary
+One row per artifact of the procedure: its kind, value, revision and verification status.
+
+### Description
+A Run Artifact records what a run produced or consumed; its slug is the artifact slug. A `file` artifact is a hash-verified reference, an `element` artifact's `rev` is the element's origin change id, and a `changeset` artifact follows its changeset from `produced` to `validated` or `rejected`. A changed source makes its dependents stale.
+
+### Methodologies
+**Content Addressing**
+An artifact's `rev` is a hash or a change id, so staleness is detected rather than prevented.
+
+**Provenance Tracking**
+The completing step is recorded on the row, so a required-output gate counts only outputs that step recorded itself.
+
+### Prompts
+`List the artifacts this run produced and their status.`
+`Which artifacts went stale after this source changed?`
+`Where is the output this step wrote?`
+
+## Input
+
+### Summary
+A computed or entered input the run recorded, with its value and revision.
+
+### Description
+An Input is one row per input name. It freezes what a step read when it ran, so a later change to that input is detectable against the recorded revision instead of silently altering the run.
+
+### Methodologies
+**Input Freezing**
+A step's inputs are recorded at the moment it runs, which makes a run reproducible and its staleness explicit.
+
+### Prompts
+`Which inputs did this run record?`
+`Has any recorded input changed since the run read it?`
+
+## Step Request
+
+### Summary
+One row per human request that an action be recorded on a step: intent, never state.
+
+### Description
+A Step Request names the `action` a person asks for, the `base_seq` they asked at and what the action needs (`requested_outcome`, `requested_value`, `requested_outputs`). It moves nothing by itself: `procedure_record` consumes it, records the action and marks it `done` in one changeset, or marks it `stale` or `rejected`. A request is never deleted, so the queue is both the intent and its record.
+
+### Methodologies
+**Command Queue**
+A person writes intent; only the runner turns intent into state.
+
+**Stale-Request Detection**
+A request whose `base_seq` no longer matches the run's `seq` is marked `stale` rather than applied to a run that moved.
+
+### Prompts
+`List the pending requests on this run.`
+`Record the request this person made in the console.`
+`Why was this request rejected?`
+
 ## Template
 
 ### Level 3 Execution Template
