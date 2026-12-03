@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   mkdtempSync,
   mkdirSync,
+  readFileSync,
   writeFileSync,
   rmSync,
   existsSync,
@@ -103,6 +104,26 @@ function landCommit(repo, worktree, file) {
 function makeRepo(base) {
   cpSync(TEMPLATE, base, { recursive: true })
   return join(base, 'repo')
+}
+
+function addOrigin(repo, base) {
+  const origin = join(base, 'origin.git')
+  git(['init', '--bare', '-b', 'main', origin], base)
+  git(['remote', 'add', 'origin', origin], repo)
+  git(['push', 'origin', 'main'], repo)
+  return origin
+}
+
+function pushOriginCommit(origin, base, file, content) {
+  const clone = join(base, `origin-${file.replaceAll(/[^a-z0-9]/gi, '-')}`)
+  git(['clone', origin, clone], base)
+  git(['config', 'user.email', 't@test'], clone)
+  git(['config', 'user.name', 't'], clone)
+  writeFileSync(join(clone, file), content)
+  git(['add', '-A'], clone)
+  git(['commit', '-m', `add ${file}`], clone)
+  git(['push', 'origin', 'main'], clone)
+  return git(['rev-parse', 'HEAD'], clone)
 }
 
 test('start creates and reuses a session worktree; stop removes it', () => {
@@ -589,6 +610,173 @@ test('start cuts the session branch from origin/main, not a stale local main', (
   }
 })
 
+test('sync-primary fast-forwards a clean primary main from a session worktree', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sync-primary-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const origin = addOrigin(repo, base)
+  const target = join(dirname(repo), 'cogNNitive-sync-primary')
+  try {
+    const start = run(['start', '--id', 'sync-primary', '--root', repo, '--no-install'])
+    assert.equal(start.code, 0, start.out)
+
+    const remoteTip = pushOriginCommit(origin, base, 'remote.txt', 'remote')
+    const sync = runIn(target, ['sync-primary'])
+    assert.equal(sync.code, 0, sync.out)
+    assert.match(sync.out, /fast-forwarded primary main/i)
+    assert.equal(git(['branch', '--show-current'], repo), 'main')
+    assert.equal(git(['rev-parse', 'HEAD'], repo), remoteTip)
+    assert.equal(git(['status', '--porcelain'], repo), '')
+    assert.equal(readFileSync(join(repo, 'remote.txt'), 'utf8'), 'remote')
+
+    const current = runIn(target, ['sync-primary'])
+    assert.equal(current.code, 0, current.out)
+    assert.match(current.out, /already up to date/i)
+    assert.equal(git(['rev-parse', 'HEAD'], repo), remoteTip)
+  } finally {
+    run(['stop', '--id', 'sync-primary', '--root', repo, '--force'])
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('sync-primary refuses a dirty primary without changing it', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sync-dirty-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const origin = addOrigin(repo, base)
+  const target = join(dirname(repo), 'cogNNitive-sync-dirty')
+  try {
+    assert.equal(run(['start', '--id', 'sync-dirty', '--root', repo, '--no-install']).code, 0)
+    pushOriginCommit(origin, base, 'remote.txt', 'remote')
+    writeFileSync(join(repo, 'f.txt'), 'local edit')
+    const before = git(['rev-parse', 'HEAD'], repo)
+
+    const sync = runIn(target, ['sync-primary'])
+    assert.notEqual(sync.code, 0, sync.out)
+    assert.match(sync.out, /requires a clean primary checkout/i)
+    assert.equal(git(['rev-parse', 'HEAD'], repo), before)
+    assert.equal(readFileSync(join(repo, 'f.txt'), 'utf8'), 'local edit')
+  } finally {
+    run(['stop', '--id', 'sync-dirty', '--root', repo, '--force'])
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('sync-primary refuses a divergent local main without changing it', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sync-diverged-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const origin = addOrigin(repo, base)
+  const target = join(dirname(repo), 'cogNNitive-sync-diverged')
+  try {
+    writeFileSync(join(repo, 'local.txt'), 'local')
+    git(['add', '-A'], repo)
+    git(['commit', '-m', 'local-only'], repo)
+    const before = git(['rev-parse', 'HEAD'], repo)
+    pushOriginCommit(origin, base, 'remote.txt', 'remote')
+    assert.equal(run(['start', '--id', 'sync-diverged', '--root', repo, '--no-install']).code, 0)
+
+    const sync = runIn(target, ['sync-primary'])
+    assert.notEqual(sync.code, 0, sync.out)
+    assert.match(sync.out, /local main and origin\/main have diverged/i)
+    assert.equal(git(['rev-parse', 'HEAD'], repo), before)
+    assert.equal(existsSync(join(repo, 'remote.txt')), false)
+  } finally {
+    run(['stop', '--id', 'sync-diverged', '--root', repo, '--force'])
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('sync-primary refuses to update a non-main primary branch', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sync-branch-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const target = join(dirname(repo), 'cogNNitive-sync-branch')
+  try {
+    git(['switch', '-c', 'session/not-main'], repo)
+    const before = git(['rev-parse', 'HEAD'], repo)
+    assert.equal(run(['start', '--id', 'sync-branch', '--root', repo, '--no-install']).code, 0)
+
+    const sync = runIn(target, ['sync-primary'])
+    assert.notEqual(sync.code, 0, sync.out)
+    assert.match(sync.out, /requires the primary checkout to be on branch main/i)
+    assert.equal(git(['rev-parse', 'HEAD'], repo), before)
+  } finally {
+    run(['stop', '--id', 'sync-branch', '--root', repo, '--force'])
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('sync-primary fast-forwards when run from a clean primary checkout', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sync-from-primary-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const origin = addOrigin(repo, base)
+  try {
+    const remoteTip = pushOriginCommit(origin, base, 'remote.txt', 'remote')
+    const sync = runIn(repo, ['sync-primary'])
+    assert.equal(sync.code, 0, sync.out)
+    assert.match(sync.out, /fast-forwarded primary main/i)
+    assert.equal(git(['rev-parse', 'HEAD'], repo), remoteTip)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('sync-primary refuses --root pointing at a session worktree', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sync-target-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const origin = addOrigin(repo, base)
+  const target = join(dirname(repo), 'cogNNitive-sync-target')
+  try {
+    assert.equal(run(['start', '--id', 'sync-target', '--root', repo, '--no-install']).code, 0)
+    pushOriginCommit(origin, base, 'remote.txt', 'remote')
+    const beforePrimary = git(['rev-parse', 'HEAD'], repo)
+    const beforeTarget = git(['rev-parse', 'HEAD'], target)
+
+    const sync = run(['sync-primary', '--root', target])
+    assert.notEqual(sync.code, 0, sync.out)
+    assert.match(sync.out, /must target the primary checkout/i)
+    assert.equal(git(['rev-parse', 'HEAD'], repo), beforePrimary)
+    assert.equal(git(['rev-parse', 'HEAD'], target), beforeTarget)
+  } finally {
+    run(['stop', '--id', 'sync-target', '--root', repo, '--force'])
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('sync-primary refuses when local main is ahead of origin/main', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sync-ahead-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  addOrigin(repo, base)
+  try {
+    writeFileSync(join(repo, 'ahead.txt'), 'ahead')
+    git(['add', '-A'], repo)
+    git(['commit', '-m', 'local-ahead'], repo)
+    const before = git(['rev-parse', 'HEAD'], repo)
+
+    const sync = runIn(repo, ['sync-primary'])
+    assert.notEqual(sync.code, 0, sync.out)
+    assert.match(sync.out, /local main is ahead of origin\/main/i)
+    assert.equal(git(['rev-parse', 'HEAD'], repo), before)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('sync-primary refuses while a Git operation is in progress in the primary checkout', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sync-in-progress-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const origin = addOrigin(repo, base)
+  try {
+    pushOriginCommit(origin, base, 'remote.txt', 'remote')
+    const before = git(['rev-parse', 'HEAD'], repo)
+    writeFileSync(join(repo, '.git', 'MERGE_HEAD'), `${before}\n`)
+
+    const sync = runIn(repo, ['sync-primary'])
+    assert.notEqual(sync.code, 0, sync.out)
+    assert.match(sync.out, /Git operation is in progress/i)
+    assert.equal(git(['rev-parse', 'HEAD'], repo), before)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
 test('start leaves an existing worktree alone (no reinstall)', () => {
   const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
   const repo = makeRepo(base)
@@ -674,6 +862,7 @@ test('--help prints usage and mutates nothing', () => {
       ['-h', '--root', repo],
       ['help', '--root', repo],
       ['start', '--help', '--root', repo],
+      ['sync-primary', '--help', '--root', repo],
       ['sweep', '--help', '--root', repo],
     ]
     for (const args of invocations) {
@@ -681,7 +870,7 @@ test('--help prints usage and mutates nothing', () => {
       assert.equal(r.code, 0, `${args.join(' ')} must exit 0: ${r.out}`)
       assert.match(
         r.out,
-        /usage: nn-session\.mjs start\|list\|status\|relink\|hydrate\|stop\|sweep/,
+        /usage: nn-session\.mjs start\|list\|status\|relink\|hydrate\|sync-primary\|stop\|sweep/,
       )
     }
     assert.equal(
