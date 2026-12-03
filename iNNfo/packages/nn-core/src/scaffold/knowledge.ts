@@ -1,5 +1,6 @@
 import { slugify } from '../parser/slug.js'
-import type { ElementNode, ParsedKnowledge } from '../types/index.js'
+import type { ElementNode, ParsedKnowledge, TaxonomyEdge } from '../types/index.js'
+import { canonicalConceptRank, childOnlyConcepts } from '../layout/canonical-order.js'
 
 /** The slice of a resolved bluepriNNt schema the starter body is built from. */
 export interface ScaffoldSchema {
@@ -13,6 +14,8 @@ export interface ScaffoldSchema {
     fields?: Array<{ name: string; type: string; options?: string[] }>
   }>
   matrices: Array<{ name: string; source?: string; target?: string }>
+  /** The `# NN index` edges: the canonical section order and the child-only concepts. */
+  taxonomy?: TaxonomyEdge[]
 }
 
 /**
@@ -64,15 +67,44 @@ function isDistributedConcept(concept: { storage?: { mode: string } }): boolean 
  * placeholder element — the rows an instance adds later are its own, never
  * seeded `Example <Concept>` facts (design A8, extended to compact rows).
  */
-export function scaffoldBodyFromSchema(schema: ScaffoldSchema, root?: ScaffoldRoot): string {
+export function scaffoldBodyFromSchema(
+  schema: ScaffoldSchema,
+  root?: ScaffoldRoot,
+  /** Explicit compact concept: the document instantiates it and seeds nothing else. */
+  concept?: string,
+): string {
   const lines: string[] = []
   const isRootConcept = (name: string): boolean =>
     root !== undefined && name.toLowerCase() === root.concept.toLowerCase()
+  const compactConcept = concept?.trim().toLowerCase()
+  const isCompactConcept = (name: string): boolean =>
+    root === undefined && compactConcept !== undefined && name.toLowerCase() === compactConcept
   const listConcepts = schema.concepts.filter((c) => c.type !== 'text')
   const exampleFor = (concept?: string): string => (concept ? `Example ${concept}` : 'Example')
 
-  for (const c of schema.concepts) {
+  // UP-07: the sections are written in the blueprint's canonical order (root concepts of
+  // the `# NN index` first), so `Series` precedes the `Preset`, `Scene` and `Layer` a
+  // later `add_element` slots in. A child-only concept (`Layer`) gets no top-level
+  // section: its rows nest under a parent, and a loose example row would be an orphan.
+  const rank = canonicalConceptRank(schema)
+  const childOnly = childOnlyConcepts(schema)
+  const ordered = schema.concepts
+    .map((c, i) => ({ c, i }))
+    .sort(
+      (a, b) =>
+        (rank.get(a.c.name.toLowerCase()) ?? Infinity) -
+          (rank.get(b.c.name.toLowerCase()) ?? Infinity) || a.i - b.i,
+    )
+    .map(({ c }) => c)
+
+  for (const c of ordered) {
     if (root && isDistributedConcept(c) && !isRootConcept(c.name)) continue
+    if (childOnly.has(c.name.toLowerCase()) && !isRootConcept(c.name) && !isCompactConcept(c.name))
+      continue
+    // A compact model named a concept instantiates ONLY it. Every other concept — and
+    // every distributed one in particular, which would make `check_domain` refuse the
+    // file with MIXED_INSTANCE_MODEL — stays out of the starter body.
+    if (root === undefined && compactConcept !== undefined && !isCompactConcept(c.name)) continue
     lines.push(`# NN ${c.name}`)
     if (root && isRootConcept(c.name)) {
       lines.push(`## NN ${c.name}: ${root.name?.trim() || root.slug}`)
@@ -83,6 +115,13 @@ export function scaffoldBodyFromSchema(schema: ScaffoldSchema, root?: ScaffoldRo
       // placeholder. A literal `<select>` read as a value is a fact the engine then acts
       // on (a Preset named "<select>"), so the scaffold says nothing and the caller fills
       // what it knows through `add_element`/`set_fields`.
+      lines.push('')
+      continue
+    }
+    // A compact document named its concept: it is born empty, and its own `add_element`
+    // (or `set_fields` on a seeded element) writes the facts. An `Example <Concept>` row
+    // would be a fact nobody recorded, exactly like an instance model's root.
+    if (isCompactConcept(c.name)) {
       lines.push('')
       continue
     }
@@ -115,6 +154,13 @@ export function scaffoldBodyFromSchema(schema: ScaffoldSchema, root?: ScaffoldRo
     lines.push('')
   }
   for (const m of schema.matrices) {
+    // A compact document that named its concept holds that concept's rows only: a
+    // matrix example row would reference a concept the document does not carry.
+    if (root === undefined && compactConcept !== undefined) {
+      const axis = (name: string | undefined): boolean =>
+        name === undefined || name.toLowerCase() === compactConcept
+      if (!axis(m.source) || !axis(m.target)) continue
+    }
     const row = exampleFor(m.source)
     const col = exampleFor(m.target)
     lines.push(
@@ -173,6 +219,14 @@ export interface ScaffoldKnowledgeInput {
    * and its strict replay pass it, so the skeleton is reproduced identically.
    */
   root?: ScaffoldRoot
+  /**
+   * Explicit `concept` of a COMPACT `add_model` (the `Video Defaults` document, a
+   * `model-catalog_NN.md`). The document instantiates that one concept: it is born
+   * empty (no invented `Example <Concept>` rows), and no other concept — least of all
+   * a distributed one, which belongs in its own instance model — is seeded. Ignored
+   * when `root` is set, which already names the concept of an instance model.
+   */
+  concept?: string
 }
 
 /**
@@ -208,7 +262,7 @@ export function inferBlueprintVersion(
  * an instance model through this same call (design A9).
  */
 export function scaffoldKnowledgeDocument(input: ScaffoldKnowledgeInput): string {
-  const body = input.schema ? scaffoldBodyFromSchema(input.schema, input.root) : ''
+  const body = input.schema ? scaffoldBodyFromSchema(input.schema, input.root, input.concept) : ''
   const knowledgeVersion = inferKnowledgeVersion(input.knowledgeVersion, input.blueprintFrontmatter)
   // An instance model is titled and slugged by its own slug: the full hierarchical
   // id is an address, never a document title or a `knowledge_slug`.

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import {
@@ -44,6 +44,7 @@ import {
 import { findDanglingReferrers, findDanglingReferrersForRemoval } from './move-referrers.js'
 import { buildNodeDomainIndex } from './domain-index.js'
 import { resolveModelCitation } from './model-citation.js'
+import { addElementPlacement } from './change-args.js'
 
 /**
  * The single writer of proposed changesets. Every code path that leaves a sealed
@@ -267,7 +268,8 @@ function requiredKeyProblems(change: ChangeItem, label: string): string[] {
       need('to', ' (a JSON object of field -> value)')
       break
     case 'add_element':
-      need('concept')
+      // The concept may come from the target (`model@<parent>/<Concept>`, UP-06).
+      if (!addElementPlacement(change).concept) need('concept')
       need('name')
       break
     case 'update_element_text':
@@ -873,6 +875,22 @@ export function normalizeOperations(raw: unknown): {
   return { operations, errors }
 }
 
+/** Codes of a dry apply that no later state of the domaiNN can fix. */
+const PROPOSE_TIME_BLOCKERS = new Set([
+  'TRANSITION_NOT_ALLOWED',
+  'MUTATION_FAILED',
+  'VALIDATION_FAILED',
+])
+
+async function proposalBlockers(rootDir: string, changesetPath: string): Promise<ProposalError[]> {
+  const { executeChangesetApply } = await import('./apply-change.js')
+  const checked = await executeChangesetApply(rootDir, changesetPath, { dryRun: true })
+  if (checked.success) return []
+  return (checked.errors ?? [])
+    .filter((e) => e.code !== undefined && PROPOSE_TIME_BLOCKERS.has(e.code))
+    .map((e) => ({ path: e.path, code: e.code!, message: e.message }))
+}
+
 export interface ProposeChangesetArgs {
   operations: unknown
   title?: string
@@ -912,6 +930,16 @@ export async function proposeChangeset(
     title: args.title,
     author: args.author,
   })
+  // UP-08: the sealed proposal is dry-applied before it is announced. A change that can
+  // never apply as written — an undeclared state transition, a mutation the engine
+  // refuses, a model that fails validation afterwards — is refused NOW, and the file is
+  // removed, so no orphan `proposed` changeset is left in changes/. A precondition that a
+  // later apply may still satisfy (a `from` an earlier proposal will write) is not judged.
+  const blocking = await proposalBlockers(rootDir, written.path)
+  if (blocking.length > 0) {
+    await rm(join(rootDir, written.path), { force: true })
+    return { success: false, errors: blocking }
+  }
   const outcome = await regenerateConsole(rootDir, {
     ...regenerate,
     open: args.open ?? regenerate.open ?? false,

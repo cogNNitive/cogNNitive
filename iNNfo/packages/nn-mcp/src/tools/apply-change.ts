@@ -653,10 +653,21 @@ async function latestAppliedAt(changesDir: string): Promise<string | undefined> 
  * mid-phase failure leaves earlier models updated and later ones untouched, and
  * the changeset is not annotated, so it is not recorded as applied.
  */
+export interface ChangesetApplyOptions {
+  /**
+   * Validate the whole changeset exactly as an apply would — partition, preconditions in
+   * running order, transitions, mutations and post-mutation validation — and stop before
+   * the first write: no model, no changeset record, no rejection is persisted (UP-08).
+   */
+  dryRun?: boolean
+}
+
 export async function executeChangesetApply(
   rootDir: string,
   changesetPathInput: string,
+  options: ChangesetApplyOptions = {},
 ): Promise<ApplyChangeResult> {
+  const dryRun = options.dryRun === true
   const resolvedChangesetPath = isAbsolute(changesetPathInput)
     ? changesetPathInput
     : join(rootDir, changesetPathInput)
@@ -751,7 +762,7 @@ export async function executeChangesetApply(
         )
         .join('; ')
       try {
-        if (!persist) throw new Error('not persisted')
+        if (!persist || dryRun) throw new Error('not persisted')
         const fresh = parseChangeset(rawChangeset)
         fresh.frontmatter.status = 'rejected'
         fresh.frontmatter.resolution = reason
@@ -767,7 +778,7 @@ export async function executeChangesetApply(
           await writeFile(resolvedChangesetPath, text, 'utf-8')
         }
       } catch (err) {
-        if (persist)
+        if (persist && !dryRun)
           console.warn(
             `[apply-change] Could not persist the rejection of ${relChangesetPath}: ${err}`,
           )
@@ -2136,6 +2147,18 @@ export async function executeChangesetApply(
         // element per concept. A concept stored as its own model may not appear there
         // (check_domain refuses it as DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL), so the
         // change is refused instead, before anything is written.
+        // A compact concept named explicitly (`Video Defaults`) is the only concept the
+        // scaffold seeds (UP-04), so only it is checked.
+        const namedConcept =
+          typeof change.concept === 'string' && change.concept.trim()
+            ? composed.schema.concepts.find(
+                (c) => c.name.toLowerCase() === String(change.concept).trim().toLowerCase(),
+              )
+            : undefined
+        const compactConcept =
+          !plan && namedConcept && namedConcept.storage?.mode !== 'distributed'
+            ? namedConcept.name
+            : undefined
         if (!plan) {
           const found = fileLocalDiagnostics(
             {
@@ -2143,6 +2166,7 @@ export async function executeChangesetApply(
               frontmatter: {},
               elements: composed.schema.concepts
                 .filter((c) => c.type !== 'text')
+                .filter((c) => compactConcept === undefined || c.name === compactConcept)
                 .map((c) => ({ concept: c.name, slug: slugify(`Example ${c.name}`) })),
             },
             new Map(
@@ -2188,6 +2212,7 @@ export async function executeChangesetApply(
             unknown
           >,
           ...(plan?.root ? { root: plan.root } : {}),
+          ...(compactConcept ? { concept: compactConcept } : {}),
         })
         const filePath = plan ? plan.path : join(rootDir, 'kNNowledge', `${cleanId}_NN.md`)
         if (!isInsideRoot(rootDir, filePath)) {
@@ -2529,7 +2554,7 @@ export async function executeChangesetApply(
           ],
         }
       }
-      await writeFile(resolvedChangesetPath, serializedCs, 'utf-8')
+      if (!dryRun) await writeFile(resolvedChangesetPath, serializedCs, 'utf-8')
 
       return {
         success: false,
@@ -2876,6 +2901,16 @@ export async function executeChangesetApply(
       ) {
         renameSchema = await schemaFor(entry)
         if (!renameSchema && change.op === 'add_element') {
+          // A file that names no bluepriNNt at all (a plain overlay such as
+          // `model-catalog_NN.md`) is not an unresolved one: say what is missing (UP-10).
+          const spec = entry.model.frontmatter.parent_spec as { name?: unknown } | undefined
+          if (!spec || typeof spec !== 'object' || !spec.name) {
+            return rejectPhase1(
+              'MODEL_WITHOUT_BLUEPRINT',
+              change.target,
+              `change "${change.id}": "${entry.modelSlug}" declares no bluepriNNt (its frontmatter has no parent_spec), so an element cannot be added through a changeset; give it frontmatter with parent_spec (name and url of its bluepriNNt), or edit the plain file directly`,
+            )
+          }
           return rejectPhase1(
             'BLUEPRINT_UNRESOLVED',
             change.target,
@@ -3072,8 +3107,32 @@ export async function executeChangesetApply(
       }
     }
 
+    // A dry run ends here: everything an apply checks has passed, nothing is written.
+    if (dryRun) {
+      return {
+        success: true,
+        changesetPath: relChangesetPath,
+        changeset: relChangesetPath,
+        status: 'dry_run',
+        models: {},
+        appliedCount: cleanSubset.filter((c) => !isNonMutating(c.op)).length,
+        conflictedCount: new Set(conflictedSubset.map((c) => recordedIdOf(c.id))).size,
+        ...(conflictedSubset.length > 0
+          ? {
+              errors: conflictedSubset.map((c) => ({
+                path: c.target,
+                message: conflictDiagnostics.get(c.id)?.message ?? 'Precondition failed',
+                code: conflictDiagnostics.get(c.id)?.code,
+              })),
+            }
+          : {}),
+      }
+    }
+
     // Phase 2: Atomic Persistence (touched models ONLY). No snapshot is written.
     const modelsTransitionMap: Record<string, ModelVersionTransition> = {}
+    /** Folders a `remove_model` could not prune because other files remain (UP-19). */
+    const removalLeftovers: Array<{ path: string; message: string }> = []
 
     // A created model must still be absent: re-check inside the lock, before any write.
     for (const [, entry] of loadedModels) {
@@ -3263,8 +3322,17 @@ export async function executeChangesetApply(
         persistedFiles.add(entry.filePath)
         const knowledgeRoot = join(rootDir, 'kNNowledge')
         let dir = dirname(entry.filePath)
+        const ownFolder = dir
         while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot(rootDir, dir)) {
           const left = await readdir(dir).catch(() => null)
+          if (left && left.length > 0 && dir === ownFolder) {
+            // Never deleted here (a render, an asset may be the user's), but never silent.
+            const rel = relative(rootDir, dir).replace(/\\/g, '/')
+            removalLeftovers.push({
+              path: entry.modelSlug,
+              message: `remove_model left ${left.length} file(s) in ${rel}/: ${left.slice(0, 10).join(', ')}${left.length > 10 ? ', ...' : ''}; the folder is kept, delete them if they are not needed`,
+            })
+          }
           if (!left || left.length > 0) break
           if (
             !(await rmdir(dir).then(
@@ -3390,6 +3458,7 @@ export async function executeChangesetApply(
       newPath: loadedModels.size === 1 ? loadedModels.values().next().value?.filePath : undefined,
       ...(createdModelIds.length > 0 ? { createdModels: createdModelIds } : {}),
       ...(removedModelIds.length > 0 ? { removedModels: removedModelIds } : {}),
+      ...(removalLeftovers.length > 0 ? { warnings: removalLeftovers } : {}),
     }
   } finally {
     await lockHandle.release()
@@ -3419,7 +3488,9 @@ async function synthesizeAndExecuteChangeset(
     target = `${id}@${el}&${field}`
   } else if (op === 'add_element') {
     const concept = (opArgs.conceptName as string) || ''
-    target = `${id}@${concept}`
+    // A nested child travels in the target: `model@<parent>/<Concept>` (UP-06).
+    const parent = typeof opArgs.parent === 'string' ? opArgs.parent.trim() : ''
+    target = parent ? `${id}@${parent}/${concept}` : `${id}@${concept}`
   } else if (op === 'update_matrix_cell') {
     const m = (opArgs.matrixName as string) || (opArgs.matrixSlug as string) || ''
     const r = (opArgs.row as string) || ''
@@ -3557,13 +3628,14 @@ export async function applyChange(
   idOrChangesetPath: string,
   op?: string,
   args?: Record<string, unknown>,
+  options: ChangesetApplyOptions = {},
 ): Promise<ApplyChangeResult> {
   if (
     !op ||
     idOrChangesetPath.endsWith('_changes_NN.md') ||
     idOrChangesetPath.startsWith('changes/')
   ) {
-    return executeChangesetApply(rootDir, idOrChangesetPath)
+    return executeChangesetApply(rootDir, idOrChangesetPath, options)
   }
 
   const id = idOrChangesetPath

@@ -651,6 +651,27 @@ describe('procedure_record', SLOW, () => {
     expect(await runText('r1')).toMatch(/^closed: true$/m)
   })
 
+  it('completes a failed step directly: complete claims the next attempt (UP-19)', async () => {
+    ok(await startReview())
+    ok(await procedureRecord(root, { run: 'r1', action: 'start' }))
+    ok(await procedureRecord(root, { run: 'r1', action: 'fail', value: 'no data' }))
+    const done = ok(await procedureRecord(root, { run: 'r1', action: 'complete' }))
+    expect(done.state.steps.draft).toMatchObject({ status: 'done', attempt: 2 })
+  })
+
+  it('normalizes a run id to lowercase at procedure_start (UP-19)', async () => {
+    const started = ok(
+      await procedureStart(root, {
+        procedure: 'review',
+        params: { doc: 'spec' },
+        run: 'Run-Upper',
+        actor: 'ana',
+      }),
+    )
+    expect(JSON.stringify(started)).toContain('run-upper')
+    expect(ok(await procedureState(root, { run: 'run-upper' })).state.status).toBeDefined()
+  })
+
   it('procedure_state lists every attempt of a step from the change log, oldest first', async () => {
     ok(await startReview())
     expect(ok(await procedureState(root, { run: 'r1' })).state.attempts).toEqual({})

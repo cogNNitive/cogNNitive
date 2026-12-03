@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { homedir } from 'node:os'
 import {
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_STEP_TIMEOUT_MS,
@@ -203,7 +204,10 @@ export async function procedureStart(
     )
 
   const procId = procedureIdOf(ref)
-  const run = text(args['run']) ?? `${procId}-${formatUtcStamp(new Date()).toLowerCase()}`
+  // A run id is a lowercase slug: `Run-Upper` is normalized rather than refused (UP-19).
+  const run =
+    text(args['run'])?.trim().toLowerCase() ??
+    `${procId}-${formatUtcStamp(new Date()).toLowerCase()}`
   if (!RUN_ID.test(run)) return fail('INVALID_ARGUMENT', `run "${run}" must be a lowercase slug.`)
   let taken = existsSync(join(root, 'executions', run))
   try {
@@ -353,6 +357,33 @@ interface EngineResult {
   reason?: string
 }
 
+const quoteIfSpaced = (path: string): string => (/\s/.test(path) ? `"${path}"` : path)
+
+/**
+ * The command line an engine step spawns (UP-10). A shell on Windows neither expands `~`
+ * nor runs a bare `.mjs`/`.js` path, so a word that starts with `~/` (or `~\`) is expanded
+ * to the home directory, and a command whose program is a script path, or `node`, runs
+ * with the Node binary that runs this server. Any other command is left as written.
+ */
+export function engineCommandLine(
+  command: string,
+  env: { home: string; node: string } = { home: homedir(), node: process.execPath },
+): string {
+  const expanded = command.replace(
+    /(^|\s)~(?=[/\\])(\S*)/g,
+    (_m, lead: string, rest: string) => `${lead}${quoteIfSpaced(`${env.home}${rest}`)}`,
+  )
+  const words = expanded.trimStart().match(/^("[^"]*"|\S+)(\s+([\s\S]*))?$/)
+  if (!words) return expanded
+  const program = words[1]!.replace(/^"|"$/g, '')
+  const rest = words[3] ?? ''
+  if (program === 'node' || program === 'node.exe') {
+    return rest ? `"${env.node}" ${rest}` : `"${env.node}"`
+  }
+  if (/\.(mjs|cjs|js)$/i.test(program)) return `"${env.node}" ${expanded.trimStart()}`
+  return expanded
+}
+
 function startEngineCommand(opts: {
   root: string
   command: string
@@ -363,7 +394,12 @@ function startEngineCommand(opts: {
   // without splicing it into shell text.
   const env = { ...process.env }
   for (const [name, value] of Object.entries(opts.params)) env[`NN_SLOT_${name}`] = String(value)
-  const child = spawn(opts.command, { cwd: opts.root, shell: true, env, stdio: 'ignore' })
+  const child = spawn(engineCommandLine(opts.command), {
+    cwd: opts.root,
+    shell: true,
+    env,
+    stdio: 'ignore',
+  })
   const done = new Promise<EngineResult>((resolve) => {
     let settled = false
     const finish = (result: EngineResult): void => {
@@ -1767,21 +1803,33 @@ export async function procedureRecord(
   if (claim) {
     const [claimRow, ...claimRest] = claim.changes as [Change, ...Change[]]
     claimResets = claimRest
-    planned.changes = [
-      ...recorded,
-      ...planned.changes.map((c) =>
-        c.op === 'set_fields' && c.target === claimRow.target
-          ? {
-              ...c,
-              from: claimRow.from,
-              to: JSON.stringify({
-                ...(JSON.parse(claimRow.to as string) as object),
-                ...(JSON.parse(c.to as string) as object),
-              }),
-            }
-          : c,
-      ),
-    ]
+    // A FAILED row cannot jump to `done` (the Step Run lifecycle declares only
+    // `failed -> active`), so merging would write an undeclared edge. Its claim stays its own
+    // change, ahead of the completion: the changeset's `from` and transition checks read the
+    // running state, so the completion starts from the `active` the claim writes (UP-19).
+    const claimedFrom =
+      typeof claimRow.from === 'string'
+        ? (JSON.parse(claimRow.from) as Record<string, unknown>)
+        : {}
+    if (claimedFrom['status'] === 'failed') {
+      claimResets = [claimRow, ...claimRest]
+      planned.changes = [...recorded, ...planned.changes]
+    } else
+      planned.changes = [
+        ...recorded,
+        ...planned.changes.map((c) =>
+          c.op === 'set_fields' && c.target === claimRow.target
+            ? {
+                ...c,
+                from: claimRow.from,
+                to: JSON.stringify({
+                  ...(JSON.parse(claimRow.to as string) as object),
+                  ...(JSON.parse(c.to as string) as object),
+                }),
+              }
+            : c,
+        ),
+      ]
   } else planned.changes = [...recorded, ...planned.changes]
 
   const kind = planned.kind ?? 'agent'

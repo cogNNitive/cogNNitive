@@ -760,6 +760,34 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     expect(index.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
   })
 
+  it('a compact add_model naming its compact concept seeds only that concept (UP-04)', async () => {
+    // The `Video Defaults` case: the bluepriNNt has distributed concepts, but the model
+    // names a compact one. It used to be refused as MIXED_INSTANCE_MODEL because the
+    // scaffold seeded every concept, the distributed ones included.
+    const res = await applyInstance([
+      {
+        id: 'c-01',
+        op: 'add_model',
+        target: 'chapters',
+        concept: 'Chapter',
+        blueprint_name: BOOK_BLUEPRINT_NAME,
+        blueprint_url: BOOK_BLUEPRINT_REL,
+        name: 'Chapters',
+      },
+      { id: 'c-02', op: 'add_element', target: 'chapters', concept: 'Chapter', name: 'Opening' },
+    ])
+
+    expect(res.success, JSON.stringify(res.errors)).toBe(true)
+    const files = await readdir(iKnowledgeDir)
+    expect(files).toHaveLength(1)
+    const text = await readFile(join(iKnowledgeDir, files[0]!), 'utf-8')
+    expect(text).toMatch(/^## NN Chapter: Opening$/m)
+    expect(text).not.toMatch(/^# NN (Shelf|Book)$/m)
+    expect(text).not.toContain('Example')
+    const { index } = await buildNodeDomainIndex(iRoot)
+    expect(index.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+  })
+
   it('a registry of one distributed concept is refused too: it belongs in an instance', async () => {
     // One distributed concept and no other: the scaffold would emit `Example Shelf`
     // into kNNowledge/, which check_domain rejects as
@@ -1593,6 +1621,23 @@ describe('remove_model of an instance (recorded model removal)', () => {
     // A removed model has no next version.
     expect(res.models!['fiction/intro']).toBeUndefined()
     expect(Object.keys(res.models!)).toEqual([])
+  })
+
+  it('keeps a folder that still holds other files and names them in a warning (UP-19)', async () => {
+    const paths = await writeThreeVideos()
+    const folder = join(iShelfDir, 'assets', 'intro')
+    await writeFile(join(folder, 'render.mp4'), 'bytes', 'utf-8')
+
+    const res = await applyInstance([REMOVE_INTRO])
+
+    expect(res.success, JSON.stringify(res.errors)).toBe(true)
+    expect(existsSync(paths.introA!)).toBe(false)
+    // A file that is not the model is never deleted by remove_model...
+    expect(existsSync(join(folder, 'render.mp4'))).toBe(true)
+    // ...but the leftover is reported, so the folder is not silently left behind.
+    const warning = (res.warnings ?? []).find((w) => w.message.includes('render.mp4'))
+    expect(warning, JSON.stringify(res.warnings)).toBeDefined()
+    expect(warning!.path).toBe('fiction/intro')
   })
 
   it('records the removal in the changeset: applied, sealed, with its evidence', async () => {
