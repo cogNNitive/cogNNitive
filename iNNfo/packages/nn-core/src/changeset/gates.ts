@@ -85,10 +85,14 @@ export function gateDeclarationProblems(change: ChangeItem, rawDeclarations: unk
 }
 
 export const GATE_NOT_HUMAN = 'GATE_NOT_HUMAN'
+export const GATE_ORIGIN_NOT_ALLOWED = 'GATE_ORIGIN_NOT_ALLOWED'
 export const GATE_REVIEWER_REQUIRED = 'GATE_REVIEWER_REQUIRED'
 
 /** The default pseudonym a console may prefill; it names nobody, so it is not a reviewer (Q9). */
 const DEFAULT_REVIEWER = 'reviewer'
+
+/** The origin every domain accepts, and the only one when the domain declares none. */
+export const CONSOLE_ORIGIN = 'console'
 
 export interface GatesetProvenance {
   author_kind?: unknown
@@ -98,17 +102,47 @@ export interface GatesetProvenance {
 }
 
 /**
+ * Which changeset origins a domain accepts a verdict from. The caller resolves it (in
+ * nn-mcp, the `review_origins` key of the Universal Parameter Cascade); nn-core never
+ * reads a bluepriNNt or a cascade itself.
+ */
+export interface ReviewGatePolicy {
+  allowedOrigins?: unknown
+}
+
+/**
+ * The origins a policy accepts. Fail safe: a missing, empty or malformed list (any
+ * entry that is not a non-empty string) accepts the console only.
+ */
+export function allowedReviewOrigins(policy: ReviewGatePolicy | undefined): string[] {
+  const raw = policy?.allowedOrigins
+  if (!Array.isArray(raw) || raw.length === 0) return [CONSOLE_ORIGIN]
+  const origins: string[] = []
+  for (const entry of raw) {
+    if (typeof entry !== 'string' || entry.trim() === '') return [CONSOLE_ORIGIN]
+    origins.push(entry.trim())
+  }
+  return origins
+}
+
+/**
  * Problems with the provenance of a changeset that carries `review_gate` changes
- * (changeset-review-gate "Applying a verdict requires a human console changeset").
- * The decision applies to the changeset as a whole: a mixed agent changeset is
- * refused even when it also carries ordinary content changes.
+ * (changeset-review-gate "Applying a verdict requires a human changeset from an
+ * accepted origin"). The decision applies to the changeset as a whole: a mixed agent
+ * changeset is refused even when it also carries ordinary content changes. The
+ * reviewed content itself is pinned by `reviewed_hash` (`reviewGateProblems`).
  *
- * `GATE_NOT_HUMAN`: `author_kind` is not `human`, or `origin` is not `console`.
- * `GATE_REVIEWER_REQUIRED`: `reviewer` is empty, missing, or the default pseudonym.
+ * `GATE_NOT_HUMAN`: `author_kind` is not `human`, whatever the origin.
+ * `GATE_ORIGIN_NOT_ALLOWED`: `origin` is not one of the policy's accepted origins
+ *   (the console only, without a policy).
+ * `GATE_REVIEWER_REQUIRED`: `reviewer` is empty, missing, or the default pseudonym. A
+ *   verdict from any origin other than the console names the human as
+ *   `<origin>:<name>`, and that name is held to the same rule.
  */
 export function reviewGateProvenanceProblems(
   changes: readonly ChangeItem[],
   frontmatter: GatesetProvenance,
+  policy?: ReviewGatePolicy,
 ): string[] {
   if (!changes.some((c) => c.op === 'review_gate')) return []
 
@@ -116,10 +150,18 @@ export function reviewGateProvenanceProblems(
   const authorKind =
     typeof frontmatter.author_kind === 'string' ? frontmatter.author_kind.trim() : ''
   const origin = typeof frontmatter.origin === 'string' ? frontmatter.origin.trim() : ''
-  if (authorKind !== 'human' || origin !== 'console') {
+  if (authorKind !== 'human') {
     problems.push(
-      `${GATE_NOT_HUMAN}: a changeset with a review_gate must be authored by a human in the console ` +
-        `(author_kind: human, origin: console); got author_kind: "${authorKind}" and origin: "${origin}"`,
+      `${GATE_NOT_HUMAN}: a changeset with a review_gate must be authored by a human ` +
+        `(author_kind: human); got author_kind: "${authorKind}"`,
+    )
+  }
+
+  const allowed = allowedReviewOrigins(policy)
+  if (!allowed.includes(origin)) {
+    problems.push(
+      `${GATE_ORIGIN_NOT_ALLOWED}: the domain accepts a review_gate verdict only from ` +
+        `${allowed.map((o) => `"${o}"`).join(', ')}; got origin: "${origin}"`,
     )
   }
 
@@ -128,6 +170,17 @@ export function reviewGateProvenanceProblems(
     problems.push(
       `${GATE_REVIEWER_REQUIRED}: a changeset with a review_gate must name a reviewer (a person, not the default "${DEFAULT_REVIEWER}")`,
     )
+  } else if (origin !== CONSOLE_ORIGIN && allowed.includes(origin)) {
+    // The prefix is stripped BEFORE the pseudonym check: comparing the whole string
+    // would let `chat:reviewer` through.
+    const prefix = `${origin}:`
+    const named = reviewer.startsWith(prefix) ? reviewer.slice(prefix.length).trim() : null
+    if (named === null || named === '' || named.toLowerCase() === DEFAULT_REVIEWER) {
+      problems.push(
+        `${GATE_REVIEWER_REQUIRED}: a review_gate verdict from origin "${origin}" must name the ` +
+          `human as "${prefix}<name>" (a person, not the default "${DEFAULT_REVIEWER}"); got reviewer: "${reviewer}"`,
+      )
+    }
   }
 
   return problems

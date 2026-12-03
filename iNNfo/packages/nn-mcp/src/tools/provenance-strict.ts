@@ -43,6 +43,7 @@ import {
   type ProvenanceReport,
   type SnapshotParses,
 } from '@cognnitive/nn-core'
+import { isDelegatedVerdictOrigin } from './apply-change.js'
 import { listKnowledge } from './list-read.js'
 import { resolveBlueprintWithCache } from './spec.js'
 import { mutationArgsForChange, parseTargetAddress } from './change-args.js'
@@ -306,6 +307,7 @@ async function verifyConsoleProvenance(
     if (!isChangesetPath(file.path)) continue
     const doc = parsedChangesetOf(parses, file.path, file.content)
     if (!doc || !claimsConsoleOrigin(doc)) continue
+    if (await isDelegatedVerdictOrigin(rootDir, doc)) continue
     const verdict = verifyConsoleChangesetProvenance(doc, file.path, { secret })
     if (verdict.status === 'verified') {
       sawVerified = true

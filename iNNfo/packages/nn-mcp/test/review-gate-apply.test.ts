@@ -10,7 +10,7 @@ import {
   deriveConsoleNonce,
   parseChangeset,
 } from '@cognnitive/nn-core'
-import { applyChange } from '../src/tools/apply-change.js'
+import { applyChange, resolveReviewOrigins } from '../src/tools/apply-change.js'
 import { checkWorkspace } from '../src/tools/check-workspace.js'
 import { resolvedFacts } from './helpers/resolved-facts'
 
@@ -198,8 +198,11 @@ describe('a verdict is applied only from a human console changeset', () => {
     )
   })
 
-  it('a human changeset from another origin is refused with GATE_NOT_HUMAN', async () => {
-    await expectRefused(await writeChangeset(verdictDoc({ origin: 'mcp' })), 'GATE_NOT_HUMAN')
+  it('a human changeset from another origin is refused with GATE_ORIGIN_NOT_ALLOWED', async () => {
+    await expectRefused(
+      await writeChangeset(verdictDoc({ origin: 'mcp' })),
+      'GATE_ORIGIN_NOT_ALLOWED',
+    )
   })
 
   it('an empty reviewer is refused with GATE_REVIEWER_REQUIRED', async () => {
@@ -228,6 +231,81 @@ evidence:: decision
       await writeChangeset(verdictDoc({ author_kind: 'agent', extraChange: extra }), 'mixed'),
       'GATE_NOT_HUMAN',
     )
+  })
+})
+
+describe('a domain opts into delegated verdict origins through review_origins', () => {
+  /** A domaiNN root whose root scope document declares the given cascade lines. */
+  async function writeDomain(fields: string): Promise<void> {
+    await writeFile(join(root, 'domaiNN_NN.md'), '---\ntitle: "Domain"\n---\n\n# Domain\n', 'utf-8')
+    await writeFile(
+      join(root, 'settings_NN.md'),
+      `---\nlevel: 3\nscope: true\ntitle: "Settings"\n---\n\n# NN Settings\n\n## NN Settings: Domain\n${fields}`,
+      'utf-8',
+    )
+  }
+
+  it('resolveReviewOrigins reads the key at the target model', async () => {
+    await writeDomain('review_origins:: [console, chat]\n')
+    const doc = parseChangeset(verdictDoc())
+    expect(await resolveReviewOrigins(root, doc.changes)).toEqual(['console', 'chat'])
+  })
+
+  it('a chat verdict applies in a domain that accepts chat', async () => {
+    await writeDomain('review_origins:: [console, chat]\n')
+    const ref = await writeChangeset(verdictDoc({ origin: 'chat', reviewer: 'chat:Ana' }))
+    const res = await applyChange(root, ref)
+    expect(res.errors ?? []).toEqual([])
+    expect(res.success).toBe(true)
+    expect(res.status).toBe('applied')
+    expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toBe(MODEL)
+
+    // A delegated origin carries no console seal, so check_domain must not flag it either.
+    const report = await checkWorkspace(root, { offline: true })
+    expect(
+      report.provenance.diagnostics.filter((d) => d.code.startsWith('CONSOLE_PROVENANCE_')),
+    ).toEqual([])
+  })
+
+  it('an unsealed console verdict is still refused in a domain that accepts chat', async () => {
+    await writeDomain('review_origins:: [console, chat]\n')
+    await expectRefused(
+      await writeChangeset(verdictDoc({ seal: false }), 'forged_unsealed'),
+      CONSOLE_PROVENANCE_UNSEALED,
+    )
+  })
+
+  it('a chat verdict naming chat:reviewer is refused even where chat is accepted', async () => {
+    await writeDomain('review_origins:: [console, chat]\n')
+    await expectRefused(
+      await writeChangeset(verdictDoc({ origin: 'chat', reviewer: 'chat:reviewer' })),
+      'GATE_REVIEWER_REQUIRED',
+    )
+  })
+
+  it('an agent verdict is refused even from an accepted origin', async () => {
+    await writeDomain('review_origins:: [console, chat]\n')
+    await expectRefused(
+      await writeChangeset(
+        verdictDoc({ author_kind: 'agent', origin: 'chat', reviewer: 'chat:Ana' }),
+      ),
+      'GATE_NOT_HUMAN',
+    )
+  })
+
+  it('a chat verdict is refused in a domain that leaves the key unset', async () => {
+    await writeDomain('')
+    await expectRefused(
+      await writeChangeset(verdictDoc({ origin: 'chat', reviewer: 'chat:Ana' })),
+      'GATE_ORIGIN_NOT_ALLOWED',
+    )
+  })
+
+  it('a console verdict still applies in an unconfigured domain', async () => {
+    await writeDomain('')
+    const res = await applyChange(root, await writeChangeset(verdictDoc()))
+    expect(res.success).toBe(true)
+    expect(res.status).toBe('applied')
   })
 })
 
