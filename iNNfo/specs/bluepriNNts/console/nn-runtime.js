@@ -8960,6 +8960,20 @@
         id: id,
         model: model,
         blocks: [verdictLines.join('\n')],
+        // The proposal item the seal covers: the same fields the engine reads from the
+        // document, empty where the draft left them out.
+        items: [
+          {
+            id: id,
+            op: 'review_gate',
+            target: verdictTarget,
+            gate: gate,
+            verdict: verdict,
+            reviewed_hash: reviewedHash,
+            plan_hash: planHash,
+            notes: d.notes ? oneLine(d.notes) : '',
+          },
+        ],
         target: verdictTarget,
         problem: '',
       }
@@ -9021,6 +9035,40 @@
       target: target,
       problem: problem,
       elementProblem: elementProblem,
+      // The proposal item the seal covers, built from the SAME locals as the lines above
+      // and below, so the sealed fields and the printed document cannot drift apart.
+      items: [
+        {
+          id: id,
+          op: op,
+          target: target,
+          evidence: oneLine(ev),
+          base_hash:
+            (op === 'update_field' ||
+              op === 'update_element_text' ||
+              op === 'remove_element' ||
+              op === 'rename_element') &&
+            d.base_hash
+              ? oneLine(d.base_hash)
+              : '',
+          from:
+            d.original !== undefined && op !== 'add_element' ? oneLine(formatChangesetValue(d.original)) : '',
+          to:
+            d.proposed !== undefined &&
+            (op === 'update_field' ||
+              op === 'update_element_text' ||
+              op === 'update_matrix_cell')
+              ? oneLine(formatChangesetValue(d.proposed))
+              : '',
+          name:
+            op === 'rename_element' || op === 'add_element'
+              ? oneLine(formatChangesetValue(op === 'rename_element' ? d.proposed : d.element))
+              : '',
+          concept: op === 'add_element' ? oneLine(d.concept) : '',
+          notes: d.comment ? oneLine(formatChangesetValue(d.comment)) : '',
+          author: oneLine(author || 'reviewer'),
+        },
+      ],
     }
 
     var lines = []
@@ -9452,7 +9500,8 @@
     var items = []
     drafts.forEach(function (d, i) {
       if (d && (d.kind === 'run_start' || d.kind === 'run_handoff')) return
-      items = items.concat(draftToChanges(d, i, modelName, author, elements))
+      var plan = draftPlan(d, i, modelName, author, elements)
+      if (plan && Array.isArray(plan.items)) items = items.concat(plan.items)
     })
     return items
   }
