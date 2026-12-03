@@ -9,8 +9,8 @@
  *
  * Discovery rules:
  *   - Walks the bluepriNNts tree for level-2 documents only (skips samples/).
- *   - Canonical name comes from the containing directory (`<name>/spec_NN.md`),
- *     or from the bare filename for the root workspace spec (`workspace_spec_NN.md`).
+ *   - Canonical name comes from the containing directory (`<name>/spec_NN.md`).
+ *     A file directly under the root is not a blueprint: every bluepriNNt owns a directory.
  *   - Version is the authoritative frontmatter `blueprint_version` (`V_x-y-z` or
  *     dotted `x.y.z`), NOT the filename — filenames are canonical/unversioned.
  *   - `adopted` is the highest `blueprint_version` discovered for each name. On
@@ -209,17 +209,13 @@ function normalizeBlueprintVersion(raw) {
 }
 
 /**
- * Canonical template name for a level-2 spec path:
- *   `<name>/spec_NN.md`      -> `<name>`  (subdirectory templates)
- *   `workspace_spec_NN.md`   -> `workspace` (root workspace spec)
+ * Canonical template name for a level-2 spec path: `<name>/spec_NN.md` -> `<name>`.
+ * The retired root `workspace_spec_NN.md` alias is gone, so a root file is not a
+ * blueprint and never reaches this function.
  */
 function nameFromPath(relPosix) {
   const parts = relPosix.split('/')
-  if (parts.length > 1) return parts[parts.length - 2]
-  return parts[0]
-    .replace(/\.(md|markdown)$/i, '')
-    .replace(/_(NN|FORMAT|F)$/i, '')
-    .replace(/_spec$/i, '')
+  return parts.length > 1 ? parts[parts.length - 2] : null
 }
 
 function walk(rootDir, rel, files) {
@@ -259,6 +255,10 @@ function generate(rootDir, releaseTagFor) {
 
     const relPosix = rel.replace(/\\/g, '/')
     const name = nameFromPath(relPosix)
+    if (!name) {
+      warnings.push(`skipped (not in a blueprint directory): ${relPosix}`)
+      continue
+    }
     const version = normalizeBlueprintVersion(fm.blueprint_version)
     if (!version) {
       warnings.push(`skipped (no parseable blueprint_version): ${relPosix}`)

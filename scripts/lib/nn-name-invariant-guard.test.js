@@ -65,12 +65,12 @@ function main() {
   }
   console.log('✔ a _V_ token in a new name fails')
 
-  // 4. Frozen carve-out: published `_V_` specs and the legacy root workspace_spec_NN.md.
+  // 4. Frozen carve-out: published `_V_` specs and the retired workspace fixtures.
   {
     const files = {
       'iNNfo/specs/bluepriNNts/business/samples/Ghostbusters_V_0-2-3_business_NN.md':
         doc('business'),
-      'iNNfo/specs/bluepriNNts/workspace_spec_NN.md': '---\nlevel: 2\n---\n',
+      'iNNfo/specs/bluepriNNts/TestLab/defaults/book-defaults_NN.md': doc('TestLab'),
     }
     const r = run(files)
     assert.strictEqual(r.ok, true, r.errors.join('; '))
@@ -93,15 +93,15 @@ function main() {
   }
   console.log('✔ sample and use-case trees are guarded, not carved out')
 
-  // 5. Package procedures (including workspace) are not carved out and must follow the suffix rule.
+  // 5. Package procedures are not carved out and must follow the suffix rule.
   {
-    assert.strictEqual(isCarvedOut('iNNfo/specs/bluepriNNts/workspace/procedures/a_NN.md'), false)
+    assert.strictEqual(isCarvedOut('iNNfo/specs/bluepriNNts/domaiNN/procedures/a_NN.md'), false)
     assert.strictEqual(
       isCarvedOut('iNNfo/specs/bluepriNNts/video/procedures/generate_video_script_NN.md'),
       false,
     )
     const r = run({
-      'iNNfo/specs/bluepriNNts/workspace/procedures/reconcile_artifact_feedback_NN.md':
+      'iNNfo/specs/bluepriNNts/procedures/procedures/reconcile_artifact_feedback_NN.md':
         doc('procedures'),
     })
     assert.strictEqual(r.ok, false)

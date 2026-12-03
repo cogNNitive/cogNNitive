@@ -6,7 +6,7 @@
  * Zero-dependency template versioning guard for canonical iNNfo templates.
  *
  * Blueprints now ship under canonical unversioned paths
- * (`iNNfo/specs/bluepriNNts/<name>/spec_NN.md`, `workspace_spec_NN.md`). The
+ * (`iNNfo/specs/bluepriNNts/<name>/spec_NN.md`). The
  * authoritative version is the frontmatter `blueprint_version`, never the
  * filename. This guard enforces that any *content* change to a canonical
  * template is accompanied by a strictly increasing `blueprint_version`
@@ -56,6 +56,11 @@ const {
   parseFocusedYaml,
   parseFrontmatter,
 } = require('../skills/nn-preflight/scripts/lib/yaml-lite')
+// The generated .cjs ships no type declaration, so the one function this guard reads is
+// typed here, as scripts/check-procedures-runnable.mjs does for the same module.
+const { parseName } = /** @type {{ parseName: (name: string) => { stem: string } | null }} */ (
+  require('../skills/nn-preflight/scripts/lib/naming-contract.generated.cjs')
+)
 
 const DEFAULT_ROOT = path.join(__dirname, '..', 'iNNfo', 'specs', 'bluepriNNts')
 
@@ -93,9 +98,8 @@ function compareSemver(a, b) {
 
 /**
  * Extract the frontmatter template version from raw file content, or null.
- * Prefers `blueprint_version`; the composition roots (`base`, `cogNNitive`,
- * `workspace_spec_NN.md`) declare `template_version` instead, so fall back to
- * it rather than treating those canonical templates as version-less.
+ * Prefers `blueprint_version`; the older composition roots declare `template_version`
+ * instead, so fall back to it rather than treating those templates as version-less.
  */
 function templateVersionOf(content) {
   try {
@@ -266,7 +270,10 @@ function isCanonicalMigrationRename(status, oldPath, target) {
   const oldIsVersioned =
     /_V_[0-9]+(?:[-_.][0-9]+){2}/i.test(path.basename(old)) ||
     /\/V_[0-9]+(?:[-_.][0-9]+){2}\//i.test(old)
-  const newIsCanonical = /^(spec_NN|workspace_spec_NN)\.md$/i.test(path.basename(target))
+  // Canonical means the naming contract parses it as a bare `spec_NN`, never an ad-hoc
+  // pattern: a second definition of NN names here is what the name-regex guard forbids.
+  const parsed = parseName(target.split('\\').join('/').split('/').pop())
+  const newIsCanonical = parsed?.stem === 'spec'
   return oldIsVersioned && newIsCanonical
 }
 

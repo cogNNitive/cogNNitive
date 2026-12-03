@@ -57,7 +57,7 @@ level: 3
 blueprint_version: V_0-1-0
 parent_spec:
   name: workspace
-  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md
+  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
 knowledge_version: V_0-1-0
 title: Root Workspace
 ---
@@ -210,7 +210,7 @@ level: 3
 blueprint_version: V_0-1-0
 parent_spec:
   name: workspace
-  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md
+  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
 knowledge_version: V_0-1-0
 title: Root
 ---
@@ -248,7 +248,7 @@ level: 3
 blueprint_version: V_0-1-0
 parent_spec:
   name: workspace
-  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md
+  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
 knowledge_version: V_0-1-0
 title: Depth 0
 ---

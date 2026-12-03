@@ -7,8 +7,11 @@ import type { DirectoryHandleLike, FileHandleLike } from '../src/fs-types'
 const specsRoot = join(import.meta.dirname!, '..', '..', '..', 'specs')
 const readSpec = (p: string): string => readFileSync(join(specsRoot, p), 'utf-8')
 
-const WORKSPACE_SPEC = readSpec('bluepriNNts/workspace_spec_NN.md')
-const INNFO_V2 = readSpec('iNNfo_V_0-2-0_NN.md')
+// The container blueprint must stay a canonical level-2 document: it validates against the
+// metaschema every shipped level-2 names as its `parent_spec` (iNNfo V_0-6-0), not against
+// the older V_0-2-0 grammar that predates `knowledge` concepts and reference fields.
+const CONTAINER_SPEC = readSpec('bluepriNNts/domaiNN/spec_NN.md')
+const INNFO_V6 = readSpec('iNNfo_V_0-6-0_NN.md')
 
 /** Minimal in-memory FS handle, mirroring workspace-taxonomy-submodels.test.ts. */
 function createFakeDirectoryHandle(files: Record<string, string>): DirectoryHandleLike {
@@ -53,9 +56,9 @@ function createFakeDirectoryHandle(files: Record<string, string>): DirectoryHand
   return handle
 }
 
-describe('Change C — workspace_V_0-3-0_spec_NN.md normalization', () => {
-  it('validates green against the iNNfo_V_0-2-0 metaschema (canonical L2 form)', () => {
-    const diags = validateBlueprintAgainstMetaschema(WORKSPACE_SPEC, INNFO_V2)
+describe('Change C — container blueprint normalization', () => {
+  it('validates green against the iNNfo_V_0-6-0 metaschema (canonical L2 form)', () => {
+    const diags = validateBlueprintAgainstMetaschema(CONTAINER_SPEC, INNFO_V6)
     const errors = diags.filter((d) => d.severity === 'error')
     expect(errors, JSON.stringify(errors)).toEqual([])
   })
@@ -69,8 +72,8 @@ spec_version: V_1-0-0
 level: 3
 blueprint_version: V_0-1-0
 parent_spec:
-  name: workspace_spec
-  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md
+  name: domaiNN
+  url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
 knowledge_version: V_0-1-0
 title: Demo Workspace
 ---
@@ -134,8 +137,8 @@ spec_version: V_1-0-0
 level: 3
 blueprint_version: V_0-1-0
 parent_spec:
-  name: workspace_spec
-  url: https://example.com/workspace_spec_NN.md
+  name: domaiNN
+  url: https://example.com/domaiNN/spec_NN.md
 knowledge_version: V_0-1-0
 title: No-Author Workspace
 ---

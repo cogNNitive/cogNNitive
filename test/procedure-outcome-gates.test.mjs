@@ -5,9 +5,12 @@ import { openSession } from './helpers/nn-mcp-session.mjs'
 
 const reconcile = 'reconcile_artifact_feedback_procedures_NN.md'
 const upgrade = 'upgrade_and_migrate_legacy_workspace_procedures_NN.md'
+// The suite copies them out of the`procedures` blueprint's own `tests/` folder: the fixtures it
+// needs without shipping them as runnable procedures.
+const FIXTURES = `bluepriNNts/procedures/procedures/tests`
 const procedures = {
-  [reconcile]: `bluepriNNts/workspace/procedures/${reconcile}`,
-  [upgrade]: `bluepriNNts/workspace/procedures/${upgrade}`,
+  [reconcile]: `${FIXTURES}/${reconcile}`,
+  [upgrade]: `${FIXTURES}/${upgrade}`,
 }
 
 /** A session with the two procedures, and the runner calls the scenarios share. */

@@ -102,6 +102,14 @@ const HUB_NEEDLES = [
 ]
 const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
+// --- retired workspace blueprint ---------------------------------------------
+// The `workspace` Level-2 bluepriNNt was retired in favour of `domaiNN`: the
+// repository ships only the core bluepriNNts, and a domaiNN's root document is
+// `domaiNN_NN.md`. Its directory, its spec and any pointer at its distribution URL
+// may not come back. Published historical specs (`*_V_x-y-z_NN.md`) and the
+// permanent record under openspec/ keep their bytes.
+const WORKSPACE_BLUEPRINT_RETIRED = /bluepriNNts\/workspace(_spec_NN\.md|[\/"'])/
+
 // --- preview-URL review path (S6) -------------------------------------------
 // Changes are reviewed in the static domain console (a file), never in a hosted
 // app or a live-preview URL.
@@ -250,6 +258,22 @@ const GUARDS = [
     allow: prefixAllow(DISTRIBUTION_ALLOWLIST),
     lines: true,
     plant: 'see iNNfo/packages/innfo-mcp/package.json',
+  },
+  {
+    // The `workspace` bluepriNNt is retired in favour of `domaiNN`; nothing may point at
+    // its directory or at its distribution URL again.
+    name: 'retired workspace blueprint',
+    patterns: [WORKSPACE_BLUEPRINT_RETIRED],
+    files: 'tracked',
+    allow: prefixAllow([
+      'openspec/', // SDD specs, changes, archive and backlog are the permanent record
+      '.agents/skills/nn-dev-issue-tracking/references/imported-issues.md', // historical issue titles quoted verbatim
+      'odd/tasks/procedure-runner-ux.md', // maintainer tracker: cites the path as it existed
+      SELF, // this guard names the path it forbids
+    ]),
+    lines: true,
+    plant:
+      'url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md',
   },
 ]
 
@@ -470,6 +494,30 @@ describe('the retired editor and hosted app', () => {
         assert.ok(existsSync(join(repoRoot, 'docs', path)), `${path} missing`)
       }
     }
+  })
+})
+
+describe('the retired workspace blueprint is gone', () => {
+  it('ships no workspace spec, alias or manifest', () => {
+    for (const rel of [
+      'iNNfo/specs/bluepriNNts/workspace',
+      'iNNfo/specs/bluepriNNts/workspace_spec_NN.md',
+      'iNNfo/specs/workspace_V_0-2-2_NN.md',
+    ]) {
+      assert.equal(
+        existsSync(join(repoRoot, rel)),
+        false,
+        `${rel} must be deleted: domaiNN is the container bluepriNNt`,
+      )
+    }
+  })
+
+  it('the guard flags a pointer at the retired distribution URL', () => {
+    const guard = GUARDS.find((g) => g.name === 'retired workspace blueprint')
+    assert.ok(guard, 'the workspace-blueprint guard row must exist')
+    assert.deepEqual(scan(guard, 'x.md', guard.plant), ['x.md:1'])
+    assert.equal(guard.allow('openspec/changes/archive/x/spec.md'), true)
+    assert.equal(guard.allow('docs/documentation/content/reference/blueprints.md'), false)
   })
 })
 

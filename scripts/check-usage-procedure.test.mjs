@@ -116,6 +116,16 @@ function main() {
     assert.deepStrictEqual(found, ['document_sop_procedures_NN.md', 'usage_procedures_NN.md'])
   })
 
+  test('a tests/ folder holds fixtures, so it needs no usage procedure', () => {
+    const root = fixtureRoot()
+    writeBlueprint(root, 'procedures', {
+      'procedures/usage_procedures_NN.md': USAGE_FM,
+      'procedures/tests/fixture_procedures_NN.md': USAGE_FM,
+    })
+    const found = procedureFiles(path.join(root, 'procedures')).map((p) => path.basename(p))
+    assert.deepStrictEqual(found, ['usage_procedures_NN.md'])
+  })
+
   const failed = results.filter((r) => !r.ok)
   if (failed.length > 0) {
     console.error(`\n${failed.length} test(s) failed.`)

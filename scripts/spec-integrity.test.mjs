@@ -80,16 +80,13 @@ test('no canonical blueprint pins an L1 below V_0-6-0', () => {
   assert.deepEqual(below, [], 'every canonical blueprint pins iNNfo V_0-6-0 or later')
 })
 
-test('the workspace spec declares no Executions concept', () => {
+test('no published workspace spec survives the retirement', () => {
+  // `workspace` was retired in favour of `domaiNN`; a surviving versioned spec would
+  // resurrect a bluepriNNt the catalog no longer lists and nothing resolves.
   const workspaceSpecs = fs
     .readdirSync(SPECS)
     .filter((name) => /^workspace_V_\d+-\d+-\d+_NN\.md$/.test(name))
-    .sort()
-  assert.ok(workspaceSpecs.length > 0, 'a published workspace spec exists')
-  const newest = workspaceSpecs[workspaceSpecs.length - 1]
-  const content = read(path.join(SPECS, newest))
-  assert.doesNotMatch(content, /NN Concept Definition: Executions/)
-  assert.doesNotMatch(content, /\[\[Executions\]\]/)
+  assert.deepEqual(workspaceSpecs, [], 'no iNNfo/specs/workspace_V_x-y-z_NN.md may ship')
 })
 
 test('the shipped procedures sample source of truth carries no sources::', () => {
