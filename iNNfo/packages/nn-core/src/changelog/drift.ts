@@ -16,6 +16,11 @@ import { canonicalValue, splitUnitKey } from './fold.js'
 import type { ParsedKnowledge, ElementNode } from '../types/index.js'
 import { slugifyHeading } from '../sourceRef.js'
 import { splitEvidence } from '../changeset/evidence.js'
+import {
+  CONSOLE_PROVENANCE_INVALID_SECRET,
+  CONSOLE_PROVENANCE_TAMPERED,
+  CONSOLE_PROVENANCE_UNSEALED,
+} from '../console/provenance.js'
 
 export interface ProvenanceModel {
   /** Canonical model id (no version token), as `resolved_target` carries it. */
@@ -40,6 +45,9 @@ export interface ProvenanceDiagnostic {
     | 'MODEL_WITHOUT_FILE'
     | 'EVIDENCE_UNKNOWN'
     | 'EVIDENCE_SOURCE_CHANGED'
+    | typeof CONSOLE_PROVENANCE_UNSEALED
+    | typeof CONSOLE_PROVENANCE_INVALID_SECRET
+    | typeof CONSOLE_PROVENANCE_TAMPERED
   severity: 'warning' | 'error'
   message: string
   /** Unit address the diagnostic is filed against, when it has one. */
@@ -54,6 +62,8 @@ export interface ProvenanceDiagnostic {
 export interface ProvenanceReport {
   ok: boolean
   mode: 'fold' | 'strict'
+  /** Present when any changeset in `changes/` claims console/human provenance. */
+  consoleProvenance?: 'verified' | 'unverified'
   diagnostics: ProvenanceDiagnostic[]
 }
 

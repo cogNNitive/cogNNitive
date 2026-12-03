@@ -506,6 +506,110 @@ function sessionBase(root) {
     : 'main'
 }
 
+/**
+ * Safely advances the primary checkout's local `main` to `origin/main`.
+ * This is the only permitted primary-tree update: it requires the actual primary,
+ * `main`, a clean checkout, no in-progress Git operation, and a strict fast-forward.
+ * @param {string[]} argv
+ */
+function syncPrimary(argv) {
+  const root = repoRoot(argv)
+  const primary = primaryCheckout(root)
+  const refuse = (reason) => {
+    console.error(`BLOCKED: sync-primary ${reason}; no local main update made.`)
+    process.exitCode = 1
+  }
+
+  if (!primary || !samePath(root, primary)) {
+    refuse('must target the primary checkout')
+    return
+  }
+
+  const branch = tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'], root)
+  if (!branch.ok || branch.out !== 'main') {
+    refuse('requires the primary checkout to be on branch main')
+    return
+  }
+
+  const status = tryGit(['status', '--porcelain', '--untracked-files=all'], root)
+  if (!status.ok || status.out) {
+    refuse('requires a clean primary checkout')
+    return
+  }
+
+  const operationMarkers = [
+    'MERGE_HEAD',
+    'CHERRY_PICK_HEAD',
+    'REVERT_HEAD',
+    'rebase-merge',
+    'rebase-apply',
+    'sequencer',
+  ]
+  for (const marker of operationMarkers) {
+    const markerPath = tryGit(['rev-parse', '--git-path', marker], root)
+    if (!markerPath.ok || existsSync(resolve(root, markerPath.out))) {
+      refuse('cannot run while a Git operation is in progress')
+      return
+    }
+  }
+
+  if (!tryGit(['fetch', 'origin'], root).ok) {
+    refuse('could not fetch origin')
+    return
+  }
+
+  const remote = tryGit(
+    ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main^{commit}'],
+    root,
+  )
+  if (!remote.ok) {
+    refuse('could not resolve origin/main after fetching')
+    return
+  }
+
+  const current = tryGit(['rev-parse', '--verify', 'HEAD'], root)
+  if (!current.ok) {
+    refuse('could not resolve the current main commit')
+    return
+  }
+  if (current.out === remote.out) {
+    console.log(`Primary main is already up to date at ${remote.out.slice(0, 7)}.`)
+    return
+  }
+
+  if (!tryGit(['merge-base', '--is-ancestor', current.out, remote.out], root).ok) {
+    const remoteIsAncestor = tryGit(
+      ['merge-base', '--is-ancestor', remote.out, current.out],
+      root,
+    ).ok
+    refuse(
+      remoteIsAncestor
+        ? 'local main is ahead of origin/main'
+        : 'local main and origin/main have diverged',
+    )
+    return
+  }
+
+  if (!tryGit(['merge', '--ff-only', remote.out], root).ok) {
+    refuse('Git refused the fast-forward')
+    return
+  }
+
+  const updated = tryGit(['rev-parse', '--verify', 'HEAD'], root)
+  const cleanAfter = tryGit(['status', '--porcelain', '--untracked-files=all'], root)
+  if (!updated.ok || updated.out !== remote.out || !cleanAfter.ok || cleanAfter.out) {
+    console.error(
+      `WARNING: primary main was advanced, but post-sync verification was not clean; inspect ${root} before further use.`,
+    )
+    process.exitCode = 1
+    return
+  }
+
+  console.log(
+    `Fast-forwarded primary main from ${current.out.slice(0, 7)} to ${remote.out.slice(0, 7)}.`,
+  )
+}
+
 /** Refs a session branch counts as landed in (`main` may be stale locally). */
 const INTEGRATION_REFS = ['main', 'origin/main']
 
@@ -632,7 +736,13 @@ function status(argv) {
   console.log(
     `- primary: ${branch} @ ${head} · ${dirtyCount === 0 ? 'clean' : `${dirtyCount} dirty`}`,
   )
-  console.log(`- origin/main...main: ${main[0]} behind · ${main[1]} ahead`)
+  const ahead = Number(main[1])
+  const behind = Number(main[0])
+  const syncHint =
+    branch === 'main' && dirtyCount === 0 && ahead === 0 && behind > 0
+      ? ' · sync: node scripts/nn-session.mjs sync-primary'
+      : ''
+  console.log(`- origin/main...main: ${main[0]} behind · ${main[1]} ahead${syncHint}`)
 
   const prsFile = option(argv, '--prs')
   const prByBranch = readPrNumbers(prsFile)
@@ -1004,7 +1114,7 @@ function sweep(argv) {
 }
 
 const USAGE =
-  'usage: nn-session.mjs start|list|status|relink|hydrate|stop|sweep [--id <id>] [--branch <branch>] [--no-install] [--full-install] [--build] [--force] [--root <path>] [--prs <file>] [--assert-linked]'
+  'usage: nn-session.mjs start|list|status|relink|hydrate|sync-primary|stop|sweep [--id <id>] [--branch <branch>] [--no-install] [--full-install] [--build] [--force] [--root <path>] [--prs <file>] [--assert-linked]'
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]
@@ -1022,6 +1132,7 @@ else if (cmd === 'list') list(argv)
 else if (cmd === 'status') status(argv)
 else if (cmd === 'relink') relink(argv)
 else if (cmd === 'hydrate') hydrate(argv)
+else if (cmd === 'sync-primary') syncPrimary(argv)
 else if (cmd === 'stop') stop(argv)
 else if (cmd === 'sweep') sweep(argv)
 else {

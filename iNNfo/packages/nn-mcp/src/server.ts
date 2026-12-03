@@ -47,6 +47,8 @@ import {
   applyChange,
   validateBlueprint,
 } from './tools/mutate.js'
+import { validateProcedure } from './tools/validate-procedure.js'
+import { withdrawChangeset, supersedeChangeset } from './tools/changeset-lifecycle.js'
 import { checkDomain } from './tools/check-workspace.js'
 import { queryUnits } from './tools/query-units.js'
 import { cognitivizeTool } from './tools/cognitivize.js'
@@ -389,6 +391,11 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             type: 'string',
             description:
               'Author recorded on the changeset (default: the NN_AUTHOR environment variable, else git user.name, else the OS user).',
+          },
+          atomic: {
+            type: 'boolean',
+            description:
+              'All-or-nothing apply (default true). Set false to allow partial apply of non-conflicting operations.',
           },
           domain: {
             type: 'string',
@@ -1009,6 +1016,99 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
     },
     handler: handleImportConsole,
   },
+  {
+    definition: {
+      name: 'validate_procedure',
+      annotations: { readOnlyHint: true },
+      description:
+        'Read-only: validate a Level-3 procedures document against both its procedures blueprint and the procedure engine graph (single Procedure header, nested Work steps, explicit slugs, transitions, cycles, start/terminal steps, and declared slots). Provide path, id, or content.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: {
+            type: 'string',
+            description: 'Domain-relative or absolute path inside domain root',
+          },
+          id: { type: 'string', description: 'Procedure knowledge id (reads from disk)' },
+          content: { type: 'string', description: 'Raw procedure markdown content (inline)' },
+          blueprint_url: {
+            type: 'string',
+            description: 'Optional explicit procedures blueprint URL',
+          },
+          domain: { type: 'string', description: 'Optional domain root directory override' },
+        },
+      },
+    },
+    handler: handleValidateProcedure,
+  },
+  {
+    definition: {
+      name: 'withdraw_changeset',
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      description:
+        'Transition a proposed or conflict changeset to status withdrawn without mutating any model. Refuses applied, partially_applied, rejected, withdrawn, or superseded changesets (CHANGESET_NOT_RETRACTABLE).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          changeset: { type: 'string', description: 'Changeset path relative to domain root' },
+          reason: {
+            type: 'string',
+            description: 'Optional reason recorded in frontmatter.resolution',
+          },
+          domain: { type: 'string', description: 'Optional domain root directory override' },
+          open: { type: 'boolean', description: 'Open regenerated domain console (default false)' },
+        },
+        required: ['changeset'],
+      },
+    },
+    handler: handleWithdrawChangeset,
+  },
+  {
+    definition: {
+      name: 'supersede_changeset',
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      description:
+        'Transition a proposed or conflict changeset to status superseded pointing at a replacement changeset (`by` path, or a newly proposed replacement from `operations`) without mutating models. Refuses applied, partially_applied, rejected, withdrawn, or superseded changesets.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          changeset: {
+            type: 'string',
+            description: 'Existing changeset path relative to domain root',
+          },
+          by: {
+            type: 'string',
+            description: 'Existing replacement changeset path relative to domain root',
+          },
+          operations: {
+            type: 'array',
+            description: 'Optional replacement operations to propose cleanly before superseding',
+            items: { type: 'object' },
+          },
+          title: {
+            type: 'string',
+            description: 'Title for new replacement proposal when passing operations',
+          },
+          author: {
+            type: 'string',
+            description: 'Author for new replacement proposal when passing operations',
+          },
+          atomic: {
+            type: 'boolean',
+            description: 'All-or-nothing apply for replacement proposal (default true)',
+          },
+          reason: {
+            type: 'string',
+            description: 'Optional reason recorded in frontmatter.resolution',
+          },
+          domain: { type: 'string', description: 'Optional domain root directory override' },
+          open: { type: 'boolean', description: 'Open regenerated domain console (default false)' },
+        },
+        required: ['changeset'],
+      },
+    },
+    handler: handleSupersedeChangeset,
+  },
 ]
 
 /** Tool definitions advertised by ListTools — derived from the registry. */
@@ -1279,6 +1379,7 @@ async function handleProposeChangeset(args: Record<string, unknown>): Promise<Ca
     operations: args.operations,
     title: typeof args.title === 'string' ? args.title : undefined,
     author: typeof args.author === 'string' ? args.author : undefined,
+    atomic: typeof args.atomic === 'boolean' ? args.atomic : undefined,
     open,
   })
   const text = JSON.stringify(envelope('innfo-propose-changeset', result), null, 2)
@@ -1573,6 +1674,47 @@ function handleProcedurePending(args: Record<string, unknown>): Promise<CallTool
 
 function handleImportConsole(args: Record<string, unknown>): Promise<CallToolResult> {
   return runnerResult('innfo-import-console', (root, a) => importConsole(root, a), args, true)
+}
+
+async function handleValidateProcedure(args: Record<string, unknown>): Promise<CallToolResult> {
+  const root = (args.domain as string) || ROOT_DIR
+  const result = await validateProcedure(root, {
+    id: typeof args.id === 'string' ? args.id : undefined,
+    path: typeof args.path === 'string' ? args.path : undefined,
+    content: typeof args.content === 'string' ? args.content : undefined,
+    blueprint_url: typeof args.blueprint_url === 'string' ? args.blueprint_url : undefined,
+  })
+  const text = JSON.stringify(envelope('innfo-validate-procedure', { ...result }), null, 2)
+  return result.ok ? textResult(text) : errorResult(text)
+}
+
+async function handleWithdrawChangeset(args: Record<string, unknown>): Promise<CallToolResult> {
+  const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('withdraw_changeset', root)
+  const result = await withdrawChangeset(root, {
+    changeset: typeof args.changeset === 'string' ? args.changeset : '',
+    reason: typeof args.reason === 'string' ? args.reason : undefined,
+    open: typeof args.open === 'boolean' ? args.open : undefined,
+  })
+  const text = JSON.stringify(envelope('innfo-withdraw-changeset', { ...result }), null, 2)
+  return result.success ? textResult(text) : errorResult(text)
+}
+
+async function handleSupersedeChangeset(args: Record<string, unknown>): Promise<CallToolResult> {
+  const root = (args.domain as string) || ROOT_DIR
+  assertDomainRootForWrite('supersede_changeset', root)
+  const result = await supersedeChangeset(root, {
+    changeset: typeof args.changeset === 'string' ? args.changeset : '',
+    by: typeof args.by === 'string' ? args.by : undefined,
+    operations: args.operations,
+    title: typeof args.title === 'string' ? args.title : undefined,
+    author: typeof args.author === 'string' ? args.author : undefined,
+    atomic: typeof args.atomic === 'boolean' ? args.atomic : undefined,
+    reason: typeof args.reason === 'string' ? args.reason : undefined,
+    open: typeof args.open === 'boolean' ? args.open : undefined,
+  })
+  const text = JSON.stringify(envelope('innfo-supersede-changeset', { ...result }), null, 2)
+  return result.success ? textResult(text) : errorResult(text)
 }
 
 /* ── Response helpers ────────────────────────────────────────── */

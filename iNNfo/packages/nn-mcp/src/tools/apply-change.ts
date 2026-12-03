@@ -75,6 +75,9 @@ import {
   placementForDeclarations,
   isModelClosed,
   instanceBasisOf,
+  CONSOLE_SECRET_FILE,
+  claimsConsoleOrigin,
+  verifyConsoleChangesetProvenance,
 } from '@cognnitive/nn-core'
 import type {
   ScopeNode,
@@ -154,6 +157,23 @@ export async function resolveReviewOrigins(
 }
 
 /**
+ * Whether a changeset is a verdict from a delegated origin the domain accepts at every
+ * review_gate target: an origin other than the console that `review_origins` lists.
+ * Only the console can seal a changeset, so such a verdict is exempt from the console
+ * seal check; the domain's allowlist is what admits it. A console origin (any casing)
+ * is never delegated, and without a verdict or a policy nothing is exempt.
+ */
+export async function isDelegatedVerdictOrigin(
+  rootDir: string,
+  doc: ChangesetDocument,
+): Promise<boolean> {
+  const origin = typeof doc.frontmatter?.origin === 'string' ? doc.frontmatter.origin.trim() : ''
+  if (origin === '' || origin.toLowerCase() === 'console') return false
+  const allowed = await resolveReviewOrigins(rootDir, doc.changes)
+  return allowed?.includes(origin) ?? false
+}
+
+/**
  * Ops that record a fact without mutating a model. `review_gate` is such an op
  * (changeset-review-gate "A verdict-only changeset does not touch the model"): the
  * verdict is published by its changeset, never written into the model file.
@@ -209,6 +229,10 @@ export interface ApplyChangeResult {
   createdModels?: string[]
   /** Ids of the models a `remove_model` change removed in this apply (fresh commits only). */
   removedModels?: string[]
+  /** Number of `review_gate` verdicts recorded by this apply (fresh commits only). */
+  recordedVerdicts?: number
+  /** SHA-256 digests computed for applied `produce_artifact` files (fresh commits only). */
+  producedArtifacts?: Array<{ path: string; sha256: string }>
 }
 
 interface VersionParts {
@@ -844,6 +868,24 @@ export async function executeChangesetApply(
       }
     }
 
+    if (csDoc.frontmatter.status === 'withdrawn' || csDoc.frontmatter.status === 'superseded') {
+      const code =
+        csDoc.frontmatter.status === 'withdrawn' ? 'CHANGESET_WITHDRAWN' : 'CHANGESET_SUPERSEDED'
+      const detail =
+        csDoc.frontmatter.resolution ??
+        (csDoc.frontmatter.superseded_by
+          ? `Superseded by ${csDoc.frontmatter.superseded_by}`
+          : `The changeset is ${csDoc.frontmatter.status}`)
+      return {
+        success: false,
+        changesetPath: relChangesetPath,
+        status: 'rejected',
+        models: {},
+        appliedCount: 0,
+        errors: [{ path: relChangesetPath, message: `${code}: ${detail}`, code }],
+      }
+    }
+
     // A rejected changeset with unchanged content is final: its recorded reason is returned.
     // An edited one (seal mismatch or removed) re-enters apply and is re-sealed below,
     // like a `conflict` re-proposal.
@@ -891,6 +933,28 @@ export async function executeChangesetApply(
           code: message.split(':')[0],
         })),
       )
+    }
+
+    // U2-1: Any changeset claiming human/console origin MUST carry a valid HMAC seal under
+    // `.cognnitive/console-secret` before it can be sealed, replayed, or applied. A verdict
+    // from a delegated origin the domain accepts cannot carry that seal and passed the
+    // allowlist above instead.
+    if (claimsConsoleOrigin(csDoc) && !(await isDelegatedVerdictOrigin(rootDir, csDoc))) {
+      const consoleSecret = await readFile(join(rootDir, CONSOLE_SECRET_FILE), 'utf-8').catch(
+        () => undefined,
+      )
+      const consoleVerdict = verifyConsoleChangesetProvenance(csDoc, relChangesetPath, {
+        secret: consoleSecret,
+      })
+      if (consoleVerdict.status !== 'not_applicable' && consoleVerdict.status !== 'verified') {
+        return recordRejection([
+          {
+            path: relChangesetPath,
+            message: consoleVerdict.message,
+            code: consoleVerdict.code,
+          },
+        ])
+      }
     }
 
     // 3. Verify proposal_sha (tamper detection). A draft that arrives WITHOUT a
@@ -2551,11 +2615,10 @@ export async function executeChangesetApply(
       }
     }
 
-    // D8: an atomic changeset is all or nothing. One conflicted change — a `from`
-    // mismatch, a missing target, a stale base, a reference conflict — conflicts every
-    // change of the file and nothing is written. The all-conflicted exit guard below
-    // then reports `conflict` and persists zero model writes.
-    if (csDoc.frontmatter.atomic === true) {
+    // D8 / 1B: changesets are atomic by default unless `atomic: false` opts into partial apply.
+    // One conflicted change — a `from` mismatch, a missing target, a stale base, a reference
+    // conflict — conflicts every change of the file and nothing is written.
+    if (csDoc.frontmatter.atomic !== false) {
       // `applyAtomicity` returns the input partition untouched when nothing conflicts, so
       // it must be handed a snapshot: the arrays below are the same objects it returns.
       const atomicPartition = applyAtomicity(
@@ -2564,7 +2627,7 @@ export async function executeChangesetApply(
           conflictedSubset: [...conflictedSubset],
           conflictDiagnostics: new Map(conflictDiagnostics),
         },
-        true,
+        csDoc.frontmatter.atomic,
       )
       cleanSubset.length = 0
       cleanSubset.push(...atomicPartition.cleanSubset)
@@ -3445,6 +3508,7 @@ export async function executeChangesetApply(
     csDoc.frontmatter.applied_at = appliedAt
     csDoc.frontmatter.batch = batchId
     const evidenceMap: Record<string, string> = {}
+    const producedArtifacts: Array<{ path: string; sha256: string }> = []
     // Execution facts: the canonical unit address and the evidence anchors, written
     // only for changes this run applied. Apply always overwrites them, so a proposal
     // that pre-carried them cannot influence the log.
@@ -3454,11 +3518,21 @@ export async function executeChangesetApply(
       if (change.status !== 'applied') {
         delete change.resolved_target
         delete change.evidence_sha256
+        delete change.artifact_sha256
         continue
       }
       const { modelSlug } = parseTargetAddress(change.target)
       if (change.op === 'produce_artifact') {
-        change.resolved_target = resolvedTarget.artifact(change.target)
+        const artifactRel = resolvedTarget.artifact(change.target)
+        change.resolved_target = artifactRel
+        try {
+          const bytes = await readFile(join(rootDir, artifactRel))
+          const sha256 = createHash('sha256').update(bytes).digest('hex')
+          change.artifact_sha256 = sha256
+          producedArtifacts.push({ path: artifactRel, sha256 })
+        } catch {
+          delete change.artifact_sha256
+        }
       }
       const entry = loadedModels.get(modelSlug.toLowerCase())
       if (entry) {
@@ -3494,6 +3568,10 @@ export async function executeChangesetApply(
       throw err
     }
 
+    const recordedVerdicts = new Set(
+      cleanSubset.filter((c) => c.op === 'review_gate').map((c) => recordedIdOf(c.id)),
+    ).size
+
     return {
       success: true,
       changesetPath: relChangesetPath,
@@ -3502,6 +3580,8 @@ export async function executeChangesetApply(
       models: modelsTransitionMap,
       appliedCount: cleanAppliedCount,
       conflictedCount: conflictedChangeIds.length,
+      ...(recordedVerdicts > 0 ? { recordedVerdicts } : {}),
+      ...(producedArtifacts.length > 0 ? { producedArtifacts } : {}),
       // A partial apply must not read as a clean success: every dropped change is
       // named here, with the conflict code that dropped it. `appliedCount` alone
       // is not a report of loss.

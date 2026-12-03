@@ -51,6 +51,7 @@ export interface ChangeLike {
   author?: string
   evidence?: string
   evidence_sha256?: readonly string[]
+  artifact_sha256?: string
   resolved_target?: string
   extracted_slugs?: readonly string[]
   from?: string
@@ -231,6 +232,9 @@ function loggedChanges(cs: ChangesetLike): LoggedChange[] {
       evidence: change.evidence,
       evidenceItems: splitEvidence(change.evidence),
       evidenceSha256: facts.evidenceSha256,
+      ...(typeof change.artifact_sha256 === 'string'
+        ? { artifactSha256: change.artifact_sha256 }
+        : {}),
       extractedSlugs: change.extracted_slugs,
       from: change.from,
       to: change.to,

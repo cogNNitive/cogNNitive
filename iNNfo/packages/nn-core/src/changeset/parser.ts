@@ -101,7 +101,9 @@ function validateFrontmatter(fm: Record<string, unknown>): ChangesetFrontmatter 
     invalidFrontmatter('missing blueprint_version')
   }
   if (!isChangeStatus(fm.status)) {
-    invalidFrontmatter('status must be one of proposed|applied|partially_applied|rejected|conflict')
+    invalidFrontmatter(
+      'status must be one of proposed|applied|partially_applied|rejected|conflict|withdrawn|superseded',
+    )
   }
   // `atomic` is optional; when present it must be a boolean. A string that reads truthy
   // would change atomicity without changing the seal the same way.
@@ -266,6 +268,9 @@ export function parseChangeset(rawContent: string): ChangesetDocument {
         if (shas.length > 0) currentChange.evidence_sha256 = shas
         break
       }
+      case 'artifact_sha256':
+        currentChange.artifact_sha256 = stripQuotes(rawVal)
+        break
       case 'extracted_slugs': {
         // Execution fact written by `extract_instance` apply: the slug set the
         // fold re-keys (design A11). Positional, `[intro, 00-opening]`.

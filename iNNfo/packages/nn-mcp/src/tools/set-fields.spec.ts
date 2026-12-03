@@ -199,16 +199,24 @@ describe('set_fields through propose_changeset and apply_change', () => {
   })
 
   it('a failed precondition on one field leaves the sibling field unwritten in a partial apply', async () => {
-    const proposed = await propose([
-      { op: 'update_field', target: 'm@alerta&owner', to: 'Ana', evidence: 'decision' },
+    const proposed = await proposeChangeset(
+      root,
       {
-        op: 'set_fields',
-        target: 'm@alerta',
-        from: { language: 'es' },
-        to: { language: 'fr', topics: 'ai' },
-        evidence: 'decision',
+        operations: [
+          { op: 'update_field', target: 'm@alerta&owner', to: 'Ana', evidence: 'decision' },
+          {
+            op: 'set_fields',
+            target: 'm@alerta',
+            from: { language: 'es' },
+            to: { language: 'fr', topics: 'ai' },
+            evidence: 'decision',
+          },
+        ],
+        atomic: false,
+        open: false,
       },
-    ])
+      { writer },
+    )
     const applied = await applyChange(root, proposed.changeset!)
     expect(applied.status).toBe('partially_applied')
     expect(applied.appliedCount).toBe(1)

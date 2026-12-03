@@ -14012,7 +14012,15 @@ var CHANGE_OPS = [
   "close_model"
 ];
 function isChangeStatus(val) {
-  return typeof val === "string" && ["proposed", "applied", "partially_applied", "rejected", "conflict"].includes(val);
+  return typeof val === "string" && [
+    "proposed",
+    "applied",
+    "partially_applied",
+    "rejected",
+    "conflict",
+    "withdrawn",
+    "superseded"
+  ].includes(val);
 }
 function isChangeOp(val) {
   return typeof val === "string" && CHANGE_OPS.includes(val);
@@ -14374,7 +14382,9 @@ function validateFrontmatter(fm) {
     invalidFrontmatter("missing blueprint_version");
   }
   if (!isChangeStatus(fm.status)) {
-    invalidFrontmatter("status must be one of proposed|applied|partially_applied|rejected|conflict");
+    invalidFrontmatter(
+      "status must be one of proposed|applied|partially_applied|rejected|conflict|withdrawn|superseded"
+    );
   }
   if (fm.atomic !== void 0 && typeof fm.atomic !== "boolean") {
     invalidFrontmatter("atomic must be true or false when present");
@@ -14515,6 +14525,9 @@ function parseChangeset(rawContent) {
         if (shas.length > 0) currentChange.evidence_sha256 = shas;
         break;
       }
+      case "artifact_sha256":
+        currentChange.artifact_sha256 = stripQuotes(rawVal);
+        break;
       case "extracted_slugs": {
         const slugs = splitSourceFieldValue(rawVal);
         if (slugs.length > 0) currentChange.extracted_slugs = slugs;
@@ -15212,6 +15225,7 @@ function loggedChanges(cs) {
       evidence: change.evidence,
       evidenceItems: splitEvidence(change.evidence),
       evidenceSha256: facts.evidenceSha256,
+      ...typeof change.artifact_sha256 === "string" ? { artifactSha256: change.artifact_sha256 } : {},
       extractedSlugs: change.extracted_slugs,
       from: change.from,
       to: change.to,
@@ -15653,6 +15667,7 @@ var EXECUTION_FACT_KEYS = [
   "resolved_slug",
   "resolved_target",
   "evidence_sha256",
+  "artifact_sha256",
   "extracted_slugs"
 ];
 
@@ -17090,6 +17105,12 @@ async function loadChangesetRecords(rootDir) {
       })
     });
   }
+  records.sort((a, b) => {
+    const atA = a.appliedAt ?? "";
+    const atB = b.appliedAt ?? "";
+    if (atA !== atB) return atA < atB ? -1 : 1;
+    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+  });
   return records;
 }
 function historyItem(change, resolveEvidence) {
@@ -17136,7 +17157,11 @@ function attachChangesetHistory(elements, changesets, resolveEvidence, prebuiltL
   for (const el of elements) {
     if (!el.history || el.history.length <= CONSOLE_HISTORY_LIMIT) continue;
     el.historyTotal = el.history.length;
-    el.history = el.history.sort((a, b) => String(a.timestamp ?? "").localeCompare(String(b.timestamp ?? ""))).slice(-CONSOLE_HISTORY_LIMIT);
+    el.history = el.history.sort((a, b) => {
+      const ta = String(a.timestamp ?? "");
+      const tb = String(b.timestamp ?? "");
+      return ta < tb ? -1 : ta > tb ? 1 : 0;
+    }).slice(-CONSOLE_HISTORY_LIMIT);
   }
 }
 

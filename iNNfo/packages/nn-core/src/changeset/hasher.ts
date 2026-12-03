@@ -9,6 +9,7 @@ export const EXECUTION_FACT_KEYS = [
   'resolved_slug',
   'resolved_target',
   'evidence_sha256',
+  'artifact_sha256',
   'extracted_slugs',
 ] as const
 
@@ -22,6 +23,7 @@ export type ExecutionFactKey = (typeof EXECUTION_FACT_KEYS)[number]
 export const FRONTMATTER_EXECUTION_KEYS = [
   'status',
   'resolution',
+  'superseded_by',
   'applied_at',
   'batch',
   'models',
@@ -98,8 +100,8 @@ function canonicalizeChangeItem(change: ChangeItem): Record<string, unknown> {
  * `reviewer`) when present, so a verdict seal covers them
  * (changeset-review-gate "The seal covers verdict keys and provenance").
  *
- * `atomic` is part of the proposal too: a changeset sealed as non-atomic cannot be
- * turned into an all-or-nothing one after the fact without breaking the seal.
+ * `atomic` is part of the proposal too: a changeset sealed as atomic cannot be
+ * turned into partial apply (`atomic: false`) after the fact without breaking the seal.
  */
 export function computeProposalSha(changes: ChangeItem[], frontmatter?: ProposalSealInput): string {
   const canonicalItems = changes.map(canonicalizeChangeItem)
@@ -119,6 +121,8 @@ export function computeProposalSha(changes: ChangeItem[], frontmatter?: Proposal
   }
   if (frontmatter?.atomic === true) {
     hash.update('\n:::atomic:::\ntrue')
+  } else if (frontmatter?.atomic === false) {
+    hash.update('\n:::atomic:::\nfalse')
   }
   if (frontmatter?.run !== undefined && frontmatter.run !== '') {
     hash.update('\n:::run:::\n').update(frontmatter.run)
