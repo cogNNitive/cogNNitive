@@ -68,12 +68,7 @@ function sealedMd(secret = SECRET, overrides: Partial<Record<string, string>> = 
     reviewer: 'lucas',
     changes: base.changes as unknown as Array<Record<string, unknown>>,
   })
-  return changesetMd([
-    ...CONSOLE_MARKERS,
-    `console_nonce: "${nonce}"`,
-    `console_secret: "${secret}"`,
-    `console_seal: "${seal}"`,
-  ])
+  return changesetMd([...CONSOLE_MARKERS, `console_nonce: "${nonce}"`, `console_seal: "${seal}"`])
 }
 
 describe('console provenance seal (HMAC, not a public hash)', () => {
@@ -113,15 +108,16 @@ describe('console provenance seal (HMAC, not a public hash)', () => {
     // The whole point of UP-19: a hash anyone can recompute proves nothing. The forger
     // seals a perfectly self-consistent file with a secret it invented.
     const forged = parseChangeset(sealedMd(OTHER_SECRET))
-    // Without the domain's copy it is self-consistent...
-    expect(verifyConsoleChangesetProvenance(forged).status).toBe('verified')
-    // ...but `check_domain` holds the domain's secret, and then it is not.
+    // The file carries no key, so without the domaiNN's copy nothing is vouched for...
+    const blind = verifyConsoleChangesetProvenance(forged)
+    expect(blind.status).toBe('unverified')
+    if (blind.status === 'unverified') expect(blind.code).toBe(CONSOLE_PROVENANCE_INVALID_SECRET)
+    // ...and under the domaiNN's secret the forger's seal does not match.
     const verdict = verifyConsoleChangesetProvenance(forged, 'changes/x_changes_NN.md', {
       secret: SECRET,
     })
-    expect(verdict.status).toBe('unverified')
-    if (verdict.status === 'unverified')
-      expect(verdict.code).toBe(CONSOLE_PROVENANCE_INVALID_SECRET)
+    expect(verdict.status).toBe('invalid')
+    if (verdict.status === 'invalid') expect(verdict.code).toBe(CONSOLE_PROVENANCE_TAMPERED)
   })
 
   it('verifies a console-sealed changeset both before and after apply_change annotations', () => {
@@ -188,7 +184,7 @@ describe('console provenance seal (HMAC, not a public hash)', () => {
     expect(verifyConsoleChangesetProvenance(parseChangeset(agentMd)).status).toBe('not_applicable')
   })
 
-  it('seals and verifies the saved console snapshot with the secret of its own nn-model', () => {
+  it("seals and verifies the saved console snapshot against the domaiNN's secret", () => {
     const nonce = deriveConsoleNonce({ domainId: 'demo-12345678' })
     const drafts = [{ id: 'd1', kind: 'verdict', gate: 'script', target: 's/e@one' }]
     const meta = { domainId: 'demo-12345678', consoleNonce: nonce, consoleSecret: SECRET }
@@ -206,26 +202,32 @@ describe('console provenance seal (HMAC, not a public hash)', () => {
       consoleSeal: seal,
     }
 
-    expect(verifyConsoleSnapshotProvenance({ meta, uiState, drafts }).status).toBe('verified')
-    expect(verifyConsoleSnapshotProvenance({ meta, uiState, drafts }).status).not.toBe('invalid')
+    const domain = { secret: SECRET }
+    expect(verifyConsoleSnapshotProvenance({ meta, uiState, drafts, ...domain }).status).toBe(
+      'verified',
+    )
+    // Without the domaiNN's secret the snapshot vouches for nothing.
+    expect(verifyConsoleSnapshotProvenance({ meta, uiState, drafts }).status).toBe('unverified')
 
     // A draft edited after the save breaks the seal.
     const bad = verifyConsoleSnapshotProvenance({
       meta,
       uiState,
       drafts: [{ ...drafts[0], verdict: 'approved' }],
+      ...domain,
     })
     expect(bad.status).toBe('invalid')
     if (bad.status === 'invalid') expect(bad.code).toBe(CONSOLE_PROVENANCE_TAMPERED)
 
-    // A seal moved onto a console that carries another secret is not accepted.
+    // A console carrying another secret (another domaiNN's, or one an agent minted) is
+    // a decision, never a vouched one.
     const moved = verifyConsoleSnapshotProvenance({
       meta: { ...meta, consoleSecret: OTHER_SECRET },
       uiState,
       drafts,
+      ...domain,
     })
-    expect(moved.status).toBe('invalid')
-    if (moved.status === 'invalid') expect(moved.code).toBe(CONSOLE_PROVENANCE_INVALID_SECRET)
+    expect(moved.status).toBe('unverified')
 
     // A snapshot without a seal stays importable (older consoles), just unverified.
     expect(
@@ -233,6 +235,7 @@ describe('console provenance seal (HMAC, not a public hash)', () => {
         meta,
         uiState: { reviewer: 'lucas' },
         drafts,
+        ...domain,
       }).status,
     ).toBe('unverified')
   })

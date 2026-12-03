@@ -52,7 +52,7 @@ function withNavbar() {
 }
 
 describe('one Send action for review and export', () => {
-  it('offers one control whose menu holds the three ways back, in order', () => {
+  it('offers one control whose menu holds the four ways back, in order', () => {
     const { document, dom } = bootConsole(withNavbar())
     const hash = dom.window.location.hash
     assert.equal(document.querySelectorAll('#nn-feedback-open').length, 1)
@@ -64,13 +64,17 @@ describe('one Send action for review and export', () => {
     assert.equal(trigger.getAttribute('aria-haspopup'), 'menu')
     assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'the menu starts closed')
 
-    // The three ways back live in the menu, each with the line that explains it.
+    // The four ways back live in the menu, each with the line that explains it.
     const { menu } = openMenu(document)
     assert.deepEqual(
       [...menu.querySelectorAll('[data-nn-menu]')].map((node) => node.getAttribute('data-nn-menu')),
-      ['send', 'copy-agent-prompt', 'review'],
-      'send, then the prompt fallback, then the read-only review',
+      ['save-to-changes', 'send', 'copy-agent-prompt', 'review'],
+      'the direct save, send, then the prompt fallback, then the read-only review',
     )
+    // jsdom has no File System Access: the direct save says why and stays disabled.
+    const direct = menuItem(document, 'save-to-changes')
+    assert.equal(direct.disabled, true)
+    assert.match(direct.textContent, /use Send instead/)
     const sendItem = menuItem(document, 'send')
     assert.equal(sendItem.disabled, true, 'nothing pending: Send says so and is disabled')
     assert.match(sendItem.textContent, /Nothing is pending/)

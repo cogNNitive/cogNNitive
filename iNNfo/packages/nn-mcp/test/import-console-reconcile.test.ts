@@ -75,7 +75,9 @@ async function ok(name: string, args: Json = {}): Promise<Json> {
 async function snapshot(dir: string, base = ''): Promise<Record<string, string>> {
   const out: Record<string, string> = {}
   for (const e of await readdir(dir, { withFileTypes: true })) {
-    if (e.name === '.cache' || e.name === '.global' || e.name === '.skills') continue
+    // `.cognnitive/` is never-tracked workspace state (the console secret the first export
+    // mints lives there), not domaiNN content.
+    if (['.cache', '.global', '.skills', '.cognnitive'].includes(e.name)) continue
     const rel = base ? `${base}/${e.name}` : e.name
     if (e.isDirectory()) Object.assign(out, await snapshot(join(dir, e.name), rel))
     else out[rel] = await readFile(join(dir, e.name), 'utf-8')

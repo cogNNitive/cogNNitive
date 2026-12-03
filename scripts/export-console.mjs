@@ -40,6 +40,7 @@ import { readdir, readFile, writeFile, mkdir, rename, rm, stat, open } from 'nod
 import {
   createReadStream,
   existsSync,
+  mkdirSync,
   readFileSync,
   realpathSync,
   statSync,
@@ -733,21 +734,37 @@ export function domainIdSourcePath(root) {
   return (rel === '' ? '.' : rel).toLowerCase()
 }
 
+/** Where a domaiNN keeps its console secret: workspace-local state, never tracked. */
+export const CONSOLE_SECRET_FILE = '.cognnitive/console-secret'
+
+const CONSOLE_SECRET_RE = /^[0-9a-f]{64}$/
+
 /**
- * A fresh console secret: 32 CSPRNG bytes as lowercase hex. It is the HMAC key the console
- * seals human verdicts and saved drafts with (nn-core `console/provenance.ts`), so every
- * export carries its own bearer credential and no two exports share one.
+ * The domaiNN's console secret: 32 CSPRNG bytes as lowercase hex, minted on the first export
+ * and kept in `CONSOLE_SECRET_FILE`. It is the HMAC key the console seals human verdicts and
+ * saved drafts with (nn-core `console/provenance.ts`), and `import_console` verifies against
+ * this file, never against a secret a changeset or console carries. One secret per domaiNN
+ * keeps a re-export byte-identical; deleting the file revokes every console exported before.
  */
-export function mintConsoleSecret() {
-  return randomBytes(32).toString('hex')
+export function consoleSecretOf(root) {
+  const file = join(root, CONSOLE_SECRET_FILE)
+  try {
+    const stored = readFileSync(file, 'utf8').trim().toLowerCase()
+    if (CONSOLE_SECRET_RE.test(stored)) return stored
+  } catch {
+    /* no secret yet: mint one below */
+  }
+  const secret = randomBytes(32).toString('hex')
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, `${secret}\n`, { encoding: 'utf8', mode: 0o600 })
+  return secret
 }
 
 /**
  * The nonce a console payload carries: `sha256("nn-console-nonce:v1:<domainId>|<sorted model
  * hashes>")` cut to 32 hex chars. It must be identical to nn-core's `deriveConsoleNonce`
  * and to `nn-runtime.js`'s `deriveConsoleNonce`, and it deliberately hashes neither the
- * absolute root nor the secret, so copying a console folder keeps its identity while every
- * export still gets a new secret.
+ * absolute root nor the secret, so copying a console folder keeps its identity.
  */
 export function consoleRuntimeNonceOf(meta) {
   const domain = String((meta && meta.domainId) || '').trim()
@@ -3105,7 +3122,7 @@ export async function writeConsole(opts = {}) {
         // The nonce names this console (address-independent, so it survives a move); the
         // secret is the HMAC key a console seals its human verdicts and drafts with.
         consoleNonce: consoleRuntimeNonceOf({ domainId, models: modelSummaries }),
-        consoleSecret: mintConsoleSecret(),
+        consoleSecret: consoleSecretOf(root),
         generated: undefined,
         changesBlueprintVersion,
         models: modelSummaries,

@@ -8,26 +8,32 @@
  *
  * The guarantee here is a MAC, not a hash. A public hash is recomputable by whoever holds
  * the file, so it detects an accidental edit and authenticates nothing. Every console
- * payload therefore carries, in its trusted `nn-model` meta, a per-run secret
- * (`consoleSecret`, minted by `export-console.mjs` from CSPRNG bytes); that secret is the
- * HMAC-SHA-256 key of a seal over the human decision:
+ * payload therefore carries, in its `nn-model` meta, the domaiNN's console secret
+ * (`consoleSecret`: 32 CSPRNG bytes `export-console.mjs` mints once and keeps in
+ * `CONSOLE_SECRET_FILE`); that secret is the HMAC-SHA-256 key of a seal over the human
+ * decision:
  *
  * - a changeset seal binds nonce, `author_kind`, `origin`, reviewer and the immutable
  *   proposal fields of every change, so a verdict cannot be edited or transplanted;
  * - a snapshot seal binds nonce, domain, reviewer and the `nn-drafts` payload, so the
  *   saved console's pending set cannot be edited outside the console.
  *
+ * Verification always uses the domaiNN's own copy of the secret, read by the caller from
+ * `CONSOLE_SECRET_FILE`. A changeset never carries the secret, so a file cannot vouch for
+ * itself, and a key committed with `changes/` would let anyone re-seal.
+ *
  * Scope, stated honestly:
- * - A file sealed with a secret that `import_console` did not mint is reported
- *   `unverified` with `INVALID_SECRET`: it is a decision, but no engine can vouch that a
- *   console made it. A hand-written `origin: console` file without a seal is `unverified`
- *   too. `import_console` never refuses them — it flags them and records the status.
- * - `check_domain` refuses to consume an `unverified` human verdict for a gate (it leaves
- *   the gate pending until the engine or a sealed console verdict satisfies it).
- * - A secret is a bearer credential: an agent that can read the console HTML and the
- *   sealed payload can re-seal with the same key. What the seal proves is that the
- *   decision came from a console export whose secret this domain minted, and that nothing
- *   in the proposal changed after sealing. It is not a signature of a human identity.
+ * - A hand-written `origin: console` file has no seal: `unverified` (UNSEALED). A seal that
+ *   does not match under the domaiNN's secret is `invalid` (TAMPERED): edited after export,
+ *   forged, or sealed by another domaiNN's console. `import_console` refuses an invalid
+ *   seal and reports an unverified one.
+ * - The secret is a bearer credential, not a signature of a human identity. It lives in the
+ *   console HTML (the page must seal in the browser) and in `CONSOLE_SECRET_FILE`, both
+ *   readable by an agent with file access. The seal stops a changeset written by hand or by
+ *   a tool that recomputes a public hash; it cannot stop an agent that deliberately reads
+ *   the key. Deleting `CONSOLE_SECRET_FILE` revokes every console exported before.
+ * - Consuming the verdict is `check_domain`'s and `apply_change`'s decision; neither reads
+ *   this module yet (they are outside this module's scope).
  */
 
 import { computeSha256, computeSha256Bytes } from '../validator/crypto.js'
@@ -38,10 +44,10 @@ export const CONSOLE_PROVENANCE_UNSEALED = 'CONSOLE_PROVENANCE_UNSEALED'
 export const CONSOLE_PROVENANCE_INVALID_SECRET = 'CONSOLE_PROVENANCE_INVALID_SECRET'
 export const CONSOLE_PROVENANCE_TAMPERED = 'CONSOLE_PROVENANCE_TAMPERED'
 
-/** Where `import_console` looks for the secret this domain minted per console payload. */
-export const CONSOLE_SECRET_STORE_DIR = '.cache/console-secrets'
+/** Where a domaiNN keeps its console secret (workspace-local state, never tracked). */
+export const CONSOLE_SECRET_FILE = '.cognnitive/console-secret'
 /** The frontmatter marker that tells `parseChangeset` how to reach `computeProvenanceSeal`. */
-export const CONSOLE_SEAL_ANCHOR = `nn-console-provenance:${CONSOLE_PROVENANCE_VERSION}`
+export const CONSOLE_SEAL_ANCHOR = `nn-console-seal:${CONSOLE_PROVENANCE_VERSION}`
 
 const SECRET_PATTERN = /^[0-9a-f]{32,128}$/
 
@@ -205,7 +211,7 @@ export function canonicalizeConsoleItem(item: Record<string, unknown>): string[]
 /** The MAC input of a changeset seal. Matches `nn-runtime.js`'s `consoleChangesetPayload`. */
 export function consoleChangesetPayload(input: Omit<ConsoleChangesetSealInput, 'secret'>): string {
   return JSON.stringify([
-    `nn-console-provenance:${CONSOLE_PROVENANCE_VERSION}`,
+    CONSOLE_SEAL_ANCHOR,
     String(input.nonce ?? '').trim(),
     String(input.authorKind ?? '').trim(),
     String(input.origin ?? '').trim(),
@@ -235,11 +241,6 @@ export function computeConsoleSnapshotSeal(input: ConsoleSnapshotSealInput): str
   return computeHmacSha256(input.secret, consoleSnapshotPayload(input))
 }
 
-/** Whether a secret matches the store directory of this module (`sha256(secret)`). */
-export function consoleSecretFileName(secret: string): string {
-  return `${computeSha256(String(secret).trim().toLowerCase())}.key`
-}
-
 // ---- Verdicts --------------------------------------------------------------------------
 
 /**
@@ -262,9 +263,9 @@ function reviewerOf(doc: ChangesetDocument): string {
 }
 
 /**
- * Verifies the seal of a parsed changeset. `opts.secret`, when known, is the domain's copy
- * of the payload secret; when omitted the seal's own secret is used, which proves only
- * that the proposal was not edited after sealing.
+ * Verifies the seal of a parsed changeset against `opts.secret`, the domaiNN's console
+ * secret (the caller reads it from `CONSOLE_SECRET_FILE`). Without it nothing can be
+ * verified: the file's own fields never stand in for the key.
  */
 export function verifyConsoleChangesetProvenance(
   doc: ChangesetDocument,
@@ -276,57 +277,45 @@ export function verifyConsoleChangesetProvenance(
   const label = filePath ? `"${filePath}"` : 'changeset'
   const nonce = typeof fm.console_nonce === 'string' ? fm.console_nonce.trim() : ''
   const seal = typeof fm.console_seal === 'string' ? fm.console_seal.trim().toLowerCase() : ''
-  const declaredSecret =
-    typeof fm.console_secret === 'string' ? fm.console_secret.trim().toLowerCase() : ''
 
-  if (!nonce || !seal || !declaredSecret) {
+  if (!nonce || !seal) {
     return {
       status: 'unverified',
       code: CONSOLE_PROVENANCE_UNSEALED,
       nonce,
       seal,
-      message: `${CONSOLE_PROVENANCE_UNSEALED}: ${label} claims a human console decision (author_kind/origin) but carries no console_nonce/console_secret/console_seal; it was written outside the console's export.`,
+      message: `${CONSOLE_PROVENANCE_UNSEALED}: ${label} claims a human console decision (author_kind/origin) but carries no console_nonce/console_seal; it was written outside the console's export.`,
     }
   }
-  if (!isConsoleSecret(declaredSecret)) {
-    return {
-      status: 'invalid',
-      code: CONSOLE_PROVENANCE_TAMPERED,
-      nonce,
-      expected: '(32-128 lowercase hex secret)',
-      actual: declaredSecret,
-      message: `${CONSOLE_PROVENANCE_TAMPERED}: ${label} carries a malformed console_secret.`,
-    }
-  }
-
-  const origin = typeof fm.origin === 'string' ? fm.origin.trim() : ''
-  const authorKind = typeof fm.author_kind === 'string' ? fm.author_kind.trim() : ''
-  const payload = {
-    nonce,
-    authorKind,
-    origin,
-    reviewer: reviewerOf(doc),
-    changes: doc.changes as unknown as Array<Record<string, unknown>>,
-  }
-  const expected = consoleChangesetPayload(payload)
-  const actual = computeHmacSha256(declaredSecret, expected)
-  if (!sameDigest(seal, actual)) {
-    return {
-      status: 'invalid',
-      code: CONSOLE_PROVENANCE_TAMPERED,
-      nonce,
-      expected: actual,
-      actual: seal,
-      message: `${CONSOLE_PROVENANCE_TAMPERED}: ${label} carries a console_seal that does not match its secret and proposal content (edited or forged after export).`,
-    }
-  }
-  if (opts.secret && !sameDigest(opts.secret.trim().toLowerCase(), declaredSecret)) {
+  const secret = isConsoleSecret(opts.secret) ? opts.secret.trim().toLowerCase() : ''
+  if (!secret) {
     return {
       status: 'unverified',
       code: CONSOLE_PROVENANCE_INVALID_SECRET,
       nonce,
       seal,
-      message: `${CONSOLE_PROVENANCE_INVALID_SECRET}: ${label} is sealed, but not with a console secret this domaiNN minted; no engine can vouch that a console of this domain produced it.`,
+      message: `${CONSOLE_PROVENANCE_INVALID_SECRET}: ${label} is sealed, but this domaiNN holds no console secret (${CONSOLE_SECRET_FILE}) to verify it against.`,
+    }
+  }
+
+  const origin = typeof fm.origin === 'string' ? fm.origin.trim() : ''
+  const authorKind = typeof fm.author_kind === 'string' ? fm.author_kind.trim() : ''
+  const expected = computeConsoleChangesetSeal({
+    secret,
+    nonce,
+    authorKind,
+    origin,
+    reviewer: reviewerOf(doc),
+    changes: doc.changes as unknown as Array<Record<string, unknown>>,
+  })
+  if (!sameDigest(seal, expected)) {
+    return {
+      status: 'invalid',
+      code: CONSOLE_PROVENANCE_TAMPERED,
+      nonce,
+      expected,
+      actual: seal,
+      message: `${CONSOLE_PROVENANCE_TAMPERED}: ${label} carries a console_seal that does not match this domaiNN's console secret: edited after export, forged, or sealed by another domaiNN's console.`,
     }
   }
   return { status: 'verified', nonce, seal }
@@ -386,12 +375,19 @@ export function verifyConsoleSnapshotProvenance(input: {
   meta: Record<string, unknown>
   uiState: Record<string, unknown>
   drafts: ReadonlyArray<unknown>
+  /** The domaiNN's console secret; a console carrying another one proves nothing here. */
+  secret?: string
 }): ConsoleSnapshotVerdict {
   const rawSeal = input.uiState['consoleSeal']
   const seal = typeof rawSeal === 'string' ? rawSeal.trim().toLowerCase() : ''
   if (!seal) return { status: 'unverified' }
 
   const metaSecret = consoleSecretOfMeta(input.meta)
+  const domainSecret = isConsoleSecret(input.secret) ? input.secret.trim().toLowerCase() : ''
+  // Sealed, but by a console this domaiNN's secret did not produce: a decision, not a vouched one.
+  if (!domainSecret || !metaSecret || !sameDigest(domainSecret, metaSecret)) {
+    if (metaSecret) return { status: 'unverified' }
+  }
   const declaredSecret =
     typeof input.uiState['consoleSecret'] === 'string'
       ? input.uiState['consoleSecret'].trim().toLowerCase()

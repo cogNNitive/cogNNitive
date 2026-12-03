@@ -9234,14 +9234,14 @@
     }
   }
 
-  // ---- Console provenance seal (UP-19) -------------------------------------------------
+  // ---- Console seal (UP-19) -------------------------------------------------------
   //
   // A `origin: console` / `author_kind: human` changeset is only a human verdict if a
-  // console sealed it. The page carries, in its nn-model meta, a per-run `consoleSecret`
-  // minted by export-console.mjs; the seal is an HMAC-SHA-256 (RFC 2104) under that secret
+  // console sealed it. The page carries, in its nn-model meta, the domaiNN's `consoleSecret`
+  // (export-console.mjs keeps one per domaiNN in `.cognnitive/console-secret`); the seal is an HMAC-SHA-256 (RFC 2104) under that secret
   // over the immutable proposal fields, implemented here in portable JS (no WebCrypto, so
   // the same bytes come out in a page, a worker and a node test).
-  var CONSOLE_SEAL_ANCHOR = 'nn-console-provenance:v1'
+  var CONSOLE_SEAL_ANCHOR = 'nn-console-seal:v1'
   var CONSOLE_ITEM_KEYS = [
     'id',
     'op',
@@ -9397,7 +9397,7 @@
 
   function consoleSnapshotPayload(input) {
     return JSON.stringify([
-      CONSOLE_SEAL_ANCHOR.replace('provenance', 'snapshot'),
+      CONSOLE_SEAL_ANCHOR.replace('seal', 'snapshot'),
       String(input.nonce == null ? '' : input.nonce).trim(),
       String(input.domainId == null ? '' : input.domainId).trim(),
       String(input.reviewer == null ? '' : input.reviewer).trim(),
@@ -9483,8 +9483,9 @@
         }),
       )
       var fmBlock = [
+        // Never the secret itself: a changeset is committed and shared, and the engine
+        // verifies against the domaiNN's own copy, not one the file carries.
         'console_nonce: ' + JSON.stringify(identity.nonce),
-        'console_secret: ' + JSON.stringify(identity.secret),
         'console_seal: ' + JSON.stringify(seal),
       ].join('\n')
       text = text.replace(/\n---\n/, '\n' + fmBlock + '\n---\n')
@@ -10140,6 +10141,191 @@
     return saveSnapshot(active, current)
   }
 
+  /**
+   * The pending model changes, one group per model they touch, in first-seen order. Run
+   * actions are not changes (only `import_console` reads them), so they stay out. One
+   * changeset per group means a verdict on one episode never travels in the file another
+   * episode's gate is approved from (UP-12).
+   */
+  function changeGroupsOf(state) {
+    var drafts =
+      state && state.store && typeof state.store.drafts === 'function' ? state.store.drafts() : []
+    var order = []
+    var byModel = {}
+    drafts.forEach(function (d) {
+      if (!d || isPendingAction(d)) return
+      // A verdict names its subject in `target` (model or model@element); every other draft
+      // resolves through its element address.
+      var target = d.kind === 'verdict' && nonEmptyString(d.target) ? oneLine(d.target) : ''
+      var model = target
+        ? target.split('@')[0]
+        : draftIdentity(d, state && state.modelId, state && state.elements).model
+      if (!byModel[model]) {
+        byModel[model] = []
+        order.push(model)
+      }
+      byModel[model].push(d)
+    })
+    return order.map(function (model) {
+      return { model: model, drafts: byModel[model] }
+    })
+  }
+
+  /** Whether this page can write into a domaiNN folder, and why not when it cannot. */
+  function directSaveSupport(state, win) {
+    var w = win || (typeof window !== 'undefined' ? window : null)
+    if (!(state && state.meta && nonEmptyString(state.meta.workspaceId))) {
+      return {
+        available: false,
+        reason: 'This console carries no workspace id (a scoped view): use Send instead.',
+      }
+    }
+    if (!w || typeof w.showDirectoryPicker !== 'function' || !w.nnFsa) {
+      return {
+        available: false,
+        reason: 'Needs a browser with File System Access (Chrome or Edge): use Send instead.',
+      }
+    }
+    return { available: true, reason: '' }
+  }
+
+  function compactStampOf(date) {
+    return date.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
+  }
+
+  /**
+   * Writes the pending model changes straight into the connected domaiNN's `changes/`
+   * folder through nn-fsa, one sealed changeset per model, and drops the drafts it wrote.
+   * The folder is asked for once (the handle is remembered per workspace) and must be the
+   * domaiNN this console was exported from. Every group is composed before anything is
+   * written, so a refused group writes nothing at all; run actions stay for Send.
+   * opts: { win, store, reviewer, now } — injectable for tests.
+   */
+  function saveChangesToDomain(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || null
+    var current = state || (active && active.__nnConsoleState) || activeState || {}
+    var win =
+      o.win || (active && active.defaultView) || (typeof window !== 'undefined' ? window : null)
+    function fail(reason, message) {
+      if (message) showToast(active, message, 'error')
+      return Promise.resolve({ ok: false, reason: reason, message: message || '' })
+    }
+
+    var support = directSaveSupport(current, win)
+    if (!support.available) {
+      var unavailable =
+        !current.meta || !nonEmptyString(current.meta.workspaceId) ? 'no-workspace' : 'fsa-unavailable'
+      return fail(unavailable, support.reason)
+    }
+    var groups = changeGroupsOf(current)
+    if (!groups.length) return fail('nothing-to-save', 'No model change is pending.')
+    var problem = pendingBlockingProblem(current)
+    if (problem) return fail('blocked', problem)
+
+    var reviewer = nonEmptyString(o.reviewer) ? String(o.reviewer).trim() : getReviewerName()
+    var composed = groups.map(function (g) {
+      var scoped = Object.assign({}, current, {
+        store: {
+          drafts: function () {
+            return g.drafts.slice()
+          },
+        },
+      })
+      return composeChangesetExport(scoped, reviewer)
+    })
+    for (var i = 0; i < composed.length; i++) {
+      if (!composed[i].ok) return fail('refused', (composed[i].errors || []).join(' '))
+    }
+
+    var store = o.store || null
+    if (!store && typeof win.nnFsa.createIndexedDbStore === 'function') {
+      try {
+        store = win.nnFsa.createIndexedDbStore(null)
+      } catch {
+        store = null
+      }
+    }
+    var writer = win.nnFsa.createWriter({ win: win, store: store })
+    var workspaceId = String(current.meta.workspaceId)
+    var base = (typeof o.now === 'function' ? o.now() : new Date()).getTime()
+
+    return Promise.resolve(writer.restore(workspaceId))
+      .then(function (handle) {
+        return handle ? { ok: true } : writer.connect(workspaceId)
+      })
+      .then(function (connected) {
+        if (!connected || !connected.ok) {
+          var reason = (connected && connected.reason) || 'aborted'
+          if (reason === 'aborted') return { ok: false, reason: reason }
+          return fail(
+            reason,
+            reason === 'workspace-mismatch'
+              ? 'That folder is another domaiNN (' +
+                  (connected.found || 'no workspace_id') +
+                  '): pick the folder of ' +
+                  workspaceId +
+                  '.'
+              : 'Could not connect the domaiNN folder (' + reason + ').',
+          )
+        }
+        var written = []
+        // Sequential: a failure stops the run, and only what was written is dropped.
+        return groups
+          .reduce(function (chain, g, index) {
+            return chain.then(function (stop) {
+              if (stop) return stop
+              return writer
+                .writeChangeset({
+                  workspaceId: workspaceId,
+                  reviewer: reviewer,
+                  // One second apart: the file name carries the stamp, and wx never overwrites.
+                  stamp: compactStampOf(new Date(base + index * 1000)),
+                  text: composed[index].text,
+                })
+                .then(function (res) {
+                  if (!res || !res.ok) return res || { ok: false, reason: 'write-failed' }
+                  written.push({ model: g.model, filename: res.filename, drafts: g.drafts })
+                  return null
+                })
+            })
+          }, Promise.resolve(null))
+          .then(function (stop) {
+            var ids = []
+            written.forEach(function (w) {
+              w.drafts.forEach(function (d) {
+                if (d && d.id) ids.push(d.id)
+              })
+            })
+            if (ids.length && current.store && typeof current.store.clearDrafts === 'function') {
+              current.store.clearDrafts(ids)
+            }
+            if (ids.length && typeof current.refreshUi === 'function') current.refreshUi()
+            var files = written.map(function (w) {
+              return 'changes/' + w.filename
+            })
+            if (stop) {
+              var msg =
+                'Saved ' +
+                written.length +
+                ' of ' +
+                groups.length +
+                ' changesets; the next one failed (' +
+                (stop.reason || 'write-failed') +
+                ').'
+              showToast(active, msg, 'error')
+              return { ok: false, reason: stop.reason || 'write-failed', files: files }
+            }
+            showToast(
+              active,
+              'Saved ' + files.join(', ') + ' — ask your agent to apply it.',
+              'success',
+            )
+            return { ok: true, files: files }
+          })
+      })
+  }
+
   // The `_concept*` decoration boot puts on each element (rail colour and slot) is
   // runtime-only: it is recomputed on every boot and never belongs in the saved model.
   function withoutRuntimeKeys(element) {
@@ -10370,9 +10556,24 @@
     return ''
   }
 
-  function exportMenuItemsOf(summary, hasBlockingProblem) {
+  function exportMenuItemsOf(summary, hasBlockingProblem, direct) {
     var pending = summary.total > 0
+    var changes = summary.changes > 0
+    var canWrite = Boolean(direct && direct.available)
     var items = [
+      {
+        key: 'save-to-changes',
+        label: 'Save to changes/',
+        icon: menuIconSvg('folder-check'),
+        help: !canWrite
+          ? (direct && direct.reason) || 'Direct save is not available here: use Send instead.'
+          : !changes
+            ? 'No model change is pending.'
+            : hasBlockingProblem
+              ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+              : 'Write the changes straight into the domaiNN folder, one file per model: nothing to attach or paste.',
+        disabled: !canWrite || !changes || Boolean(hasBlockingProblem),
+      },
       {
         key: 'send',
         label: 'Send',
@@ -10437,12 +10638,13 @@
       {
         draftsCount: summary.total,
         sendLabel: summary.label,
-        menuItems: exportMenuItemsOf(summary, blocking),
+        menuItems: exportMenuItemsOf(summary, blocking, directSaveSupport(state, active.defaultView)),
       },
       {
         doc: active,
         onSelect: function (key) {
-          if (key === 'send') sendPending(active, state)
+          if (key === 'save-to-changes') saveChangesToDomain(active, state)
+          else if (key === 'send') sendPending(active, state)
           else if (key === 'copy-agent-prompt') copyAgentPrompt(active, state)
           else if (key === 'review') openExportModal(active, state)
         },
@@ -11868,6 +12070,9 @@
     copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
     sendPending: sendPending,
+    changeGroupsOf: changeGroupsOf,
+    saveChangesToDomain: saveChangesToDomain,
+    exportMenuItemsOf: exportMenuItemsOf,
     // What the one Send action would carry right now: counts, label, and one line per
     // item. A host shell (and the run banner) reads it instead of re-deriving the split.
     pendingSummary: function () {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -319,6 +319,35 @@ describe('import_console', SLOW, () => {
     const res = ok(await importConsole(root, { path: file, apply: true }))
     expect(res.requests).toEqual([])
     expect((await procedurePending(root, { run: 'r1' })) as Result).toMatchObject({ pending: 1 })
+  })
+
+  it("vouches for a console only under this domaiNN's own secret (UP-19)", async () => {
+    // A human verdict is what the seal covers: the changeset says origin: console.
+    const verdict = {
+      id: 'fb-001',
+      kind: 'verdict',
+      gate: 'script',
+      target: 'r1',
+      verdict: 'approved',
+      reviewed_hash: 'a'.repeat(64),
+    }
+    const file = await savedConsole([verdict])
+    const secretFile = join(root, '.cognnitive', 'console-secret')
+    // The first export minted the domaiNN's secret; the changeset never carries it.
+    const secret = (await readFile(secretFile, 'utf-8')).trim()
+    expect(secret).toMatch(/^[0-9a-f]{64}$/)
+    const res = ok(await importConsole(root, { path: file }))
+    expect(res.provenance).toBe('verified')
+    const text = await readFile(join(root, res.changeset as string), 'utf-8')
+    expect(text).toMatch(/^origin: console$/m)
+    expect(text).toMatch(/^console_seal: "[0-9a-f]{64}"$/m)
+    expect(text).not.toContain(secret)
+
+    // Rotating the secret revokes every console exported before: still a decision, not vouched.
+    await writeFile(secretFile, 'f'.repeat(64) + '\n', 'utf-8')
+    await rm(join(root, res.changeset as string))
+    const after = ok(await importConsole(root, { path: file }))
+    expect(after.provenance).toBe('unverified')
   })
 
   it('refuses a console of another domaiNN, writing nothing', async () => {

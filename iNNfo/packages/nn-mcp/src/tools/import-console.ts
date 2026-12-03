@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
 import {
   CONSOLE_PROVENANCE_TAMPERED,
-  CONSOLE_SECRET_STORE_DIR,
-  consoleIdentityOfMeta,
-  consoleSecretFileName,
+  CONSOLE_SECRET_FILE,
+  consoleSecretOfMeta,
+  isConsoleSecret,
   parseChangeset,
   procedureIdOf,
   resolveConsoleBundlePath,
@@ -172,29 +172,17 @@ interface SavedExport {
 }
 
 /**
- * Remembers a console secret this domain imported, so `check_domain` can tell a verdict the
- * console sealed from one a file sealed with a secret of its own. The file name is
- * `sha256(secret)`, so the directory reveals no key; it lives under the workspace cache,
- * which is disposable state, never model content.
+ * The domaiNN's console secret (`CONSOLE_SECRET_FILE`, minted by the first console export),
+ * or '' when the domaiNN has none. Nothing is created here: an import never introduces the
+ * trust anchor it verifies against.
  */
-async function rememberConsoleSecret(root: string, secret: string): Promise<void> {
-  const dir = join(root, CONSOLE_SECRET_STORE_DIR)
-  await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, consoleSecretFileName(secret)), 'nn-console-secret\n', 'utf-8')
-}
-
-/** The console secrets this domain has imported (`sha256(secret)` file names). */
-export function knownConsoleSecrets(root: string): Set<string> {
-  const out = new Set<string>()
-  const dir = join(root, CONSOLE_SECRET_STORE_DIR)
-  if (!existsSync(dir)) return out
-  for (const name of readdirSync(dir)) if (name.endsWith('.key')) out.add(name)
-  return out
-}
-
-/** True when `secret` is one this domain minted through `import_console`. */
-export async function isKnownConsoleSecret(root: string, secret: string): Promise<boolean> {
-  return existsSync(join(root, CONSOLE_SECRET_STORE_DIR, consoleSecretFileName(secret)))
+function readDomainConsoleSecret(root: string): string {
+  try {
+    const secret = readFileSync(join(root, CONSOLE_SECRET_FILE), 'utf-8').trim().toLowerCase()
+    return isConsoleSecret(secret) ? secret : ''
+  } catch {
+    return ''
+  }
 }
 
 async function loadExportModule(opts: ImportConsoleOptions): Promise<ExportConsoleModule | null> {
@@ -328,14 +316,15 @@ export async function importConsole(
       'The saved console names no reviewer; pass author with the name of the person who sent it.',
     )
   const drafts = (Array.isArray(slot['drafts']) ? slot['drafts'] : []).filter(isObject)
-  let snapshotProvenance = verifyConsoleSnapshotProvenance({ meta, uiState, drafts })
-  // A seal that verifies under a secret this domain never imported is still a decision, but
-  // no engine can vouch it came from a console of this domain: flag it, never refuse it.
-  const consoleIdentity = consoleIdentityOfMeta(meta)
-  // A seal only proves a console of THIS domain made the decision when the domain already
-  // holds that secret; an export never introduces a new trust anchor about itself.
-  if (consoleIdentity.secret && !isKnownConsoleSecret(root, consoleIdentity.secret))
-    snapshotProvenance = { status: 'unverified' }
+  // The trust anchor is the domaiNN's own secret, never the one the imported file carries:
+  // a console sealed with another secret is a decision no engine can vouch for (unverified).
+  const domainSecret = readDomainConsoleSecret(root)
+  const snapshotProvenance = verifyConsoleSnapshotProvenance({
+    meta,
+    uiState,
+    drafts,
+    ...(domainSecret ? { secret: domainSecret } : {}),
+  })
   if (snapshotProvenance.status === 'invalid')
     return fail(snapshotProvenance.code, snapshotProvenance.message)
   const runStarts: RunStartDraft[] = []
@@ -448,18 +437,23 @@ export async function importConsole(
   let provenance: 'verified' | 'unverified' =
     snapshotProvenance.status === 'verified' ? 'verified' : 'unverified'
   if (changeset && changesetText) {
+    // The changeset's own seal is the verdict that matters (it carries the human decision).
+    // The engine composed it here under the console's secret, so it is checked only when that
+    // secret is this domaiNN's: another secret is a decision no one vouches for, not tampering.
+    const consoleSecret = consoleSecretOfMeta(meta)
+    if (domainSecret && consoleSecret === domainSecret) {
+      const sealed = verifyConsoleChangesetProvenance(parseChangeset(changesetText), changeset, {
+        secret: domainSecret,
+      })
+      if (sealed.status === 'invalid')
+        return fail(CONSOLE_PROVENANCE_TAMPERED, sealed.message, { changeset })
+      provenance = sealed.status === 'verified' ? 'verified' : 'unverified'
+    } else {
+      provenance = 'unverified'
+    }
     await mkdir(join(root, 'changes'), { recursive: true })
     const target = join(root, changeset)
     if (!existsSync(target)) await writeFile(target, changesetText, 'utf-8')
-    // The changeset's own seal is the verdict that matters (it carries the human decision
-    // and is what `check_domain` reads), checked against this domain's secret.
-    const doc = parseChangeset(changesetText)
-    const sealed = verifyConsoleChangesetProvenance(doc, changeset, {
-      secret: consoleIdentity.secret || undefined,
-    })
-    if (sealed.status === 'verified') provenance = 'verified'
-    else if (sealed.status === 'invalid')
-      return fail(CONSOLE_PROVENANCE_TAMPERED, sealed.message, { changeset })
   }
 
   const base = {

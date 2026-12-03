@@ -1,0 +1,179 @@
+/**
+ * test/console-save-to-changes.test.mjs
+ *
+ * UP-12: approving a review gate must not need a copy-paste. "Save to changes/" writes the
+ * pending model changes straight into the connected domaiNN's `changes/` folder, one
+ * changeset per model, so a verdict on one episode never travels in another episode's file.
+ * The picker, the handle store and the file system are fakes; nn-fsa's writer is real.
+ */
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+
+import { nnConsole, consoleDir } from './helpers/console-boot.mjs'
+
+const require = createRequire(import.meta.url)
+const nnFsa = require(join(consoleDir, 'nn-fsa.js'))
+
+const HASH = 'a'.repeat(64)
+const SECRET = '5f3c1a9e'.repeat(8)
+const DOMAIN = '---\nname: "Demo"\nworkspace_id: "ws-1"\n---\n\n# NN DomaiNN\n'
+
+function fakeDirectory(domainText = DOMAIN) {
+  const changes = new Map()
+  const changesDir = {
+    async getFileHandle(name, options = {}) {
+      if (changes.has(name)) return changes.get(name)
+      if (!options.create)
+        throw Object.assign(new Error('not found'), { name: 'NotFoundError', code: 8 })
+      const file = {
+        text: '',
+        async createWritable() {
+          return {
+            write: async (value) => {
+              file.text = value
+            },
+            close: async () => {},
+          }
+        },
+      }
+      changes.set(name, file)
+      return file
+    },
+  }
+  return {
+    changes,
+    async getFileHandle(name) {
+      if (name === 'domaiNN_NN.md')
+        return { getFile: async () => ({ text: async () => domainText }) }
+      throw Object.assign(new Error('not found'), { name: 'NotFoundError', code: 8 })
+    },
+    async getDirectoryHandle() {
+      return changesDir
+    },
+    queryPermission: async () => 'granted',
+  }
+}
+
+function memoryStore() {
+  const map = new Map()
+  return { get: async (k) => map.get(k) || null, set: async (k, v) => void map.set(k, v) }
+}
+
+// The real store gives every draft an id when it is saved; these fakes do the same.
+const verdictOn = (target) => ({
+  ...nnConsole.verdictDraft({ gate: 'script', target, verdict: 'approved', reviewed_hash: HASH }),
+  id: 'd-' + target.replace(/[^a-z0-9]+/g, '-'),
+})
+
+function stateWith(drafts, meta = {}) {
+  let current = drafts.slice()
+  return {
+    modelTitle: 'Series',
+    modelId: 's/e1',
+    meta: {
+      changesBlueprintVersion: 'V_0-8-1',
+      consoleSecret: SECRET,
+      workspaceId: 'ws-1',
+      ...meta,
+    },
+    store: {
+      drafts: () => current.slice(),
+      clearDrafts: (ids) => {
+        current = current.filter((d) => ids.indexOf(d.id) === -1)
+      },
+    },
+  }
+}
+
+const RUN = { id: 'run-1', kind: 'run_start', procedure: 'produce' }
+
+test('pending changes are grouped per model, and run actions stay out', () => {
+  const state = stateWith([
+    verdictOn('s/e1@one'),
+    RUN,
+    verdictOn('s/e2@two'),
+    verdictOn('s/e1@three'),
+  ])
+  const groups = nnConsole.changeGroupsOf(state)
+  assert.deepEqual(
+    groups.map((g) => [g.model, g.drafts.length]),
+    [
+      ['s/e1', 2],
+      ['s/e2', 1],
+    ],
+  )
+})
+
+test('Save to changes/ writes one sealed changeset per model into changes/ and drops what it saved', async () => {
+  const dir = fakeDirectory()
+  const win = { nnFsa, showDirectoryPicker: async () => dir }
+  const state = stateWith([verdictOn('s/e1@one'), RUN, verdictOn('s/e2@two')])
+
+  const result = await nnConsole.saveChangesToDomain(null, state, {
+    win,
+    store: memoryStore(),
+    reviewer: 'Ana',
+    now: () => new Date('2026-12-03T10:00:00Z'),
+  })
+
+  assert.equal(result.ok, true, JSON.stringify(result))
+  const names = [...dir.changes.keys()].sort()
+  assert.equal(names.length, 2, 'one file per model')
+  for (const name of names) assert.match(name, /^ws-1_ana_\d{8}T\d{6}Z_changes_NN\.md$/)
+  const texts = names.map((n) => dir.changes.get(n).text)
+  const e1 = texts.find((t) => t.includes('s/e1@one'))
+  const e2 = texts.find((t) => t.includes('s/e2@two'))
+  assert.ok(e1 && e2, 'each model has its own file')
+  assert.doesNotMatch(e1, /s\/e2@two/, "episode 2's verdict never travels in episode 1's file")
+  assert.doesNotMatch(e2, /s\/e1@one/)
+  for (const text of texts) assert.match(text, /^console_seal: "?[0-9a-f]{64}"?$/m, 'sealed')
+  assert.deepEqual(
+    state.store.drafts().map((d) => d.kind),
+    ['run_start'],
+    'the saved changes are dropped; the run action still waits for Send',
+  )
+})
+
+test('a folder of another domaiNN writes nothing and keeps every draft', async () => {
+  const dir = fakeDirectory(DOMAIN.replace('ws-1', 'ws-other'))
+  const win = { nnFsa, showDirectoryPicker: async () => dir }
+  const state = stateWith([verdictOn('s/e1@one')])
+  const result = await nnConsole.saveChangesToDomain(null, state, {
+    win,
+    store: memoryStore(),
+    reviewer: 'Ana',
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'workspace-mismatch')
+  assert.equal(dir.changes.size, 0)
+  assert.equal(state.store.drafts().length, 1)
+})
+
+test('a browser without File System Access refuses and keeps every draft', async () => {
+  const state = stateWith([verdictOn('s/e1@one')])
+  const result = await nnConsole.saveChangesToDomain(null, state, {
+    win: { nnFsa },
+    store: memoryStore(),
+    reviewer: 'Ana',
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'fsa-unavailable')
+  assert.equal(state.store.drafts().length, 1)
+})
+
+test('the export menu offers Save to changes/ only when it can write', () => {
+  const summary = { total: 1, changes: 1, actions: 0, label: 'Send 1 change' }
+  const can = nnConsole.exportMenuItemsOf(summary, '', { available: true })
+  const cannot = nnConsole.exportMenuItemsOf(summary, '', {
+    available: false,
+    reason: 'Needs Chrome',
+  })
+  const item = (items) => items.find((i) => i.key === 'save-to-changes')
+  assert.ok(item(can), 'the menu carries the direct save')
+  assert.equal(item(can).disabled, false)
+  assert.equal(item(cannot).disabled, true)
+  assert.match(item(cannot).help, /Needs Chrome/)
+})

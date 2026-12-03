@@ -19,7 +19,7 @@ import { nnConsole } from './helpers/console-boot.mjs'
 
 const HASH = 'a'.repeat(64)
 const SLICE = 'b'.repeat(64)
-/** The shape export-console.mjs mints: 32 CSPRNG bytes as lowercase hex. */
+/** The shape export-console.mjs keeps per domaiNN: 32 CSPRNG bytes as lowercase hex. */
 const SECRET = '5f3c1a9e'.repeat(8)
 
 function stateWith(drafts, meta = {}) {
@@ -72,11 +72,16 @@ test('the runtime SHA-256 is node:crypto SHA-256', () => {
   assert.equal(nnConsole.sha256Hex(bytes), createHash('sha256').update(bytes).digest('hex'))
 })
 
-test('a console verdict carries console_nonce, console_secret and console_seal', () => {
-  const text = nnConsole.composeChangesetExport(stateWith([verdict()], { domainId: 'demo-1' }), 'Ana')
+test('a console verdict carries console_nonce and console_seal, never the secret', () => {
+  const text = nnConsole.composeChangesetExport(
+    stateWith([verdict()], { domainId: 'demo-1' }),
+    'Ana',
+  )
   assert.equal(text.ok, true, text.errors && text.errors.join('; '))
   const fm = frontmatterOf(text.text)
-  assert.equal(field(fm, 'console_secret'), SECRET)
+  // A changeset is committed and shared: carrying the key would let anyone re-seal.
+  assert.equal(field(fm, 'console_secret'), null)
+  assert.doesNotMatch(text.text, new RegExp(SECRET))
   assert.match(field(fm, 'console_nonce') || '', /^[0-9a-f]{32}$/)
   assert.match(field(fm, 'console_seal') || '', /^[0-9a-f]{64}$/)
 })
@@ -89,9 +94,18 @@ test('the console seal matches the engine payload byte for byte', () => {
 
   // The engine's canonical payload, rebuilt here from the same markers the export writes.
   // The engine's canonical payload, rebuilt here from the same markers the export writes.
-  const items = [{ id: 'c-01', op: 'review_gate', target: 's/e@one', gate: 'script', verdict: 'approved', reviewed_hash: HASH }]
+  const items = [
+    {
+      id: 'c-01',
+      op: 'review_gate',
+      target: 's/e@one',
+      gate: 'script',
+      verdict: 'approved',
+      reviewed_hash: HASH,
+    },
+  ]
   const payload = JSON.stringify([
-    'nn-console-provenance:v1',
+    'nn-console-seal:v1',
     nonce,
     'human',
     'console',
@@ -114,7 +128,10 @@ test('the console seal matches the engine payload byte for byte', () => {
       '',
     ]),
   ])
-  assert.equal(field(fm, 'console_seal'), createHmac('sha256', SECRET).update(payload, 'utf8').digest('hex'))
+  assert.equal(
+    field(fm, 'console_seal'),
+    createHmac('sha256', SECRET).update(payload, 'utf8').digest('hex'),
+  )
 })
 
 test('a console export without a secret in its payload writes no seal', () => {
@@ -143,7 +160,6 @@ test('a reply sealed with a different secret differs from the console seal', () 
     ).text,
   )
   assert.notEqual(field(honest, 'console_seal'), field(forged, 'console_seal'))
-  assert.equal(field(forged, 'console_secret'), 'ab'.repeat(32))
 })
 
 test('a hand-written file claiming origin: console carries no seal (the UP-19 forgery)', () => {
