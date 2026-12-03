@@ -24,7 +24,11 @@ const MODEL = [
 
 describe('executions bluepriNNt guidance', () => {
   it('documents every one of its Concepts, so a clean domain emits no guidance warning', () => {
-    const result = validateKnowledge(parseKnowledge(MODEL), parseKnowledge(EXECUTIONS) as never, null)
+    const result = validateKnowledge(
+      parseKnowledge(MODEL),
+      parseKnowledge(EXECUTIONS) as never,
+      null,
+    )
     const warning = result.warnings.find((w) => w.code === 'PARENT_CONCEPT_GUIDANCE_INCOMPLETE')
     expect(warning?.message).toBeUndefined()
   })

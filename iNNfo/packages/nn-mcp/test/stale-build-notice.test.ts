@@ -67,7 +67,11 @@ describe('a dispatched call', () => {
   it('refuses with RESTART_REQUIRED, naming both versions, when the bundle moved on', async () => {
     const domain = await mkdtemp(join(tmpdir(), 'nn-mcp-stale-'))
     try {
-      const result = await dispatchTool('list_knowledge', { domain }, staleBuildNotice('0.72.1', '0.72.2'))
+      const result = await dispatchTool(
+        'list_knowledge',
+        { domain },
+        staleBuildNotice('0.72.1', '0.72.2'),
+      )
       expect(result.isError).toBe(true)
       expect(result.content).toHaveLength(1)
       const body = JSON.parse((result.content[0] as { text: string }).text)

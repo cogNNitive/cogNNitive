@@ -1656,7 +1656,11 @@ const RESTART_REQUIRED = 'RESTART_REQUIRED'
 
 function restartRequiredResult(notice: string): CallToolResult {
   return errorResult(
-    JSON.stringify({ ok: false, code: RESTART_REQUIRED, message: `${RESTART_REQUIRED}: ${notice}` }),
+    JSON.stringify({
+      ok: false,
+      code: RESTART_REQUIRED,
+      message: `${RESTART_REQUIRED}: ${notice}`,
+    }),
   )
 }
 
