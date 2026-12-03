@@ -12368,7 +12368,10 @@ function parseFieldMap(raw, key, op = "set_fields") {
     return { ok: false, reason: `${op} "${key}" must be a JSON object of field -> value` };
   }
   const keys = jsonObjectKeys(text2);
-  if (keys.length === 0) return { ok: false, reason: `${op} "${key}" must set at least one field` };
+  if (keys.length === 0) {
+    if (op === "add_element") return { ok: true, values: /* @__PURE__ */ new Map() };
+    return { ok: false, reason: `${op} "${key}" must set at least one field` };
+  }
   const seen = /* @__PURE__ */ new Set();
   const values = /* @__PURE__ */ new Map();
   for (const field of keys) {

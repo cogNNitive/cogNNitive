@@ -11284,7 +11284,10 @@ function parseFieldMap(raw, key, op = "set_fields") {
     return { ok: false, reason: `${op} "${key}" must be a JSON object of field -> value` };
   }
   const keys = jsonObjectKeys(text);
-  if (keys.length === 0) return { ok: false, reason: `${op} "${key}" must set at least one field` };
+  if (keys.length === 0) {
+    if (op === "add_element") return { ok: true, values: /* @__PURE__ */ new Map() };
+    return { ok: false, reason: `${op} "${key}" must set at least one field` };
+  }
   const seen = /* @__PURE__ */ new Set();
   const values = /* @__PURE__ */ new Map();
   for (const field of keys) {
@@ -11315,6 +11318,39 @@ function addElementFieldsEntries(change) {
   if (change.op !== "add_element" || change.to === void 0) return [];
   const to = parseFieldMap(change.to, "to", "add_element");
   return to.ok ? [...to.values].map(([field, value]) => ({ field, to: value })) : [];
+}
+
+// iNNfo/packages/nn-core/src/layout/canonical-order.ts
+function canonicalConceptRank(schema) {
+  const taxonomy = schema.taxonomy ?? [];
+  const rank = /* @__PURE__ */ new Map();
+  const push = (name) => {
+    const key = name.trim().toLowerCase();
+    if (key !== "" && !rank.has(key)) rank.set(key, rank.size);
+  };
+  for (const edge of taxonomy) if (!edge.parent) push(edge.child);
+  for (const edge of taxonomy) {
+    push(edge.parent);
+    push(edge.child);
+  }
+  for (const c of schema.concepts) push(c.name);
+  return rank;
+}
+function insertCanonically(order, added, rank) {
+  const rankOf = (name) => rank.get(name.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+  for (const name of added) {
+    const r = rankOf(name);
+    const ranked = (entry) => rank.has(entry.toLowerCase());
+    let at = order.findIndex((entry) => ranked(entry) && rankOf(entry) > r);
+    if (at === -1) {
+      let last = -1;
+      order.forEach((entry, i) => {
+        if (ranked(entry)) last = i;
+      });
+      at = last === -1 ? order.length : last + 1;
+    }
+    order.splice(at, 0, name);
+  }
 }
 
 // iNNfo/packages/nn-core/src/mutate.ts
@@ -11598,13 +11634,25 @@ function runMutation(model, op, args, schema) {
     if (op !== "freeze_slugs" && modelHasUnfrozenElements(model)) {
       freeze_slugs(model);
     }
-    return handler(model, args, schema);
+    return finalizeLayout(handler(model, args, schema), model, schema);
   } catch (err) {
     return {
       success: false,
       errors: [{ path: "", message: err instanceof Error ? err.message : String(err) }]
     };
   }
+}
+function finalizeLayout(result, model, schema) {
+  if (!result.success || !schema || model.sectionOrder === void 0) return result;
+  const planned = new Set(model.sectionOrder.map((entry) => entry.toLowerCase()));
+  const added = [];
+  for (const [conceptName, elements] of model.elements.entries()) {
+    if (planned.has(conceptName.toLowerCase())) continue;
+    if (!elements.some((node) => !node.parentSlug && !node.parentElement)) continue;
+    added.push(conceptName);
+  }
+  if (added.length > 0) insertCanonically(model.sectionOrder, added, canonicalConceptRank(schema));
+  return result;
 }
 function addConcept(model, args) {
   const req = requireArgs(args, ["conceptName"]);
@@ -11917,6 +11965,10 @@ function addElement(model, args, schema) {
     "description",
     "fields",
     "to",
+    // UP-06: the parent a child element nests under. An instruction to the mutation,
+    // never a field of the element.
+    "parent",
+    "parentSlug",
     // Not a field: a change derives from `evidence`. Accepted here only so the
     // generic copy below does not smuggle it into the element's fields.
     "sources",
@@ -11950,6 +12002,39 @@ function addElement(model, args, schema) {
     if (typeof args.description === "string") mergeTarget.description = args.description;
     return { success: true };
   }
+  const parentIdent = typeof args.parent === "string" && args.parent.trim() ? args.parent.trim() : typeof args.parentSlug === "string" && args.parentSlug.trim() ? args.parentSlug.trim() : void 0;
+  let parentNode;
+  if (parentIdent) {
+    const found = findParentElement(model, parentIdent);
+    if (!found) {
+      return {
+        success: false,
+        errors: [
+          {
+            path: "parent",
+            message: `Parent element "${parentIdent}" does not exist in this model; add it before nesting "${elementName}" under it`
+          }
+        ]
+      };
+    }
+    parentNode = found.node;
+    if (schema) {
+      const parentConcept = schema.concepts.find(
+        (c) => c.name.toLowerCase() === found.concept.toLowerCase()
+      );
+      if (parentConcept) {
+        const nestingProblem = nestingNotDeclared(
+          schema,
+          parentConcept.name,
+          elementName,
+          conceptName
+        );
+        if (nestingProblem) {
+          return { success: false, errors: [{ path: "parent", message: nestingProblem }] };
+        }
+      }
+    }
+  }
   let elementSlug;
   if (requestedSlug) {
     elementSlug = requestedSlug;
@@ -11976,19 +12061,66 @@ function addElement(model, args, schema) {
     markers: {},
     slug: elementSlug,
     slugExplicit: true,
-    trailingBlankLine: true
+    trailingBlankLine: true,
+    ...parentNode?.slug ? {
+      // A nested heading is depth 3 (`### NN Layer:`); the parent's own depth decides
+      // where the serializer draws it, this is the level it parses back as.
+      headingDepth: 3,
+      parentSlug: parentNode.slug,
+      parentElement: { concept: parentNode.type, name: parentNode.name, slug: parentNode.slug }
+    } : {}
   };
   for (const entry of addElementFieldsEntries({ op: "add_element", to: initialTo })) {
     const written = writeFieldValue(newElement, conceptName, entry.field, entry.to, schema);
     if (!written.success) return written;
   }
-  if (existingElements.length > 0) {
-    const prevLast = existingElements[existingElements.length - 1];
-    prevLast.trailingBlankLine = true;
-  }
-  existingElements.push(newElement);
-  model.elements.set(conceptName, existingElements);
+  const targetList = parentNode ? model.elements.get(conceptName) ?? [] : existingElements;
+  const insertAt = parentNode ? parentSubtreeEnd(targetList, parentNode, model) : targetList.length;
+  if (insertAt > 0) targetList[insertAt - 1].trailingBlankLine = true;
+  targetList.splice(insertAt, 0, newElement);
+  model.elements.set(conceptName, targetList);
   return { success: true };
+}
+function findParentElement(model, ident) {
+  for (const [conceptName, list] of model.elements.entries()) {
+    for (const node of list) if (matchesElement(node, ident)) return { concept: conceptName, node };
+  }
+  return void 0;
+}
+function nestingNotDeclared(schema, parentConcept, childName, childConcept) {
+  if (schema.taxonomy.length === 0) return void 0;
+  const declared = schema.taxonomy.some(
+    (edge) => edge.parent.toLowerCase() === parentConcept.toLowerCase() && edge.child.toLowerCase() === childConcept.toLowerCase()
+  );
+  if (declared) return void 0;
+  const allowed = schema.taxonomy.filter((edge) => edge.parent.toLowerCase() === parentConcept.toLowerCase()).map((edge) => edge.child);
+  return allowed.length > 0 ? `Element "${childName}" of concept "${childConcept}" cannot be nested under a ${parentConcept}: the blueprint nests only ${allowed.join(", ")} there` : `Element "${childName}" of concept "${childConcept}" cannot be nested under a ${parentConcept}: the blueprint declares no child under it`;
+}
+function parentSubtreeEnd(list, parent, model) {
+  const inSubtree = /* @__PURE__ */ new Set([parent]);
+  const bySlug = /* @__PURE__ */ new Map();
+  for (const [, nodes] of model.elements.entries()) {
+    for (const node of nodes) if (node.slug) bySlug.set(node.slug.toLowerCase(), node);
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [, nodes] of model.elements.entries()) {
+      for (const node of nodes) {
+        if (inSubtree.has(node)) continue;
+        const parentSlug = node.parentSlug?.toLowerCase();
+        const byParentSlug = parentSlug ? bySlug.get(parentSlug) : void 0;
+        const byParentElement = node.parentElement?.slug ? bySlug.get(node.parentElement.slug.toLowerCase()) : void 0;
+        if (byParentSlug && inSubtree.has(byParentSlug) || byParentElement && inSubtree.has(byParentElement)) {
+          inSubtree.add(node);
+          grew = true;
+        }
+      }
+    }
+  }
+  let end = list.indexOf(parent) + 1;
+  for (let i = end; i < list.length; i++) if (inSubtree.has(list[i])) end = i + 1;
+  return end;
 }
 function matchesElement(e, target) {
   const tLower = target.toLowerCase();
