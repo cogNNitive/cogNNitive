@@ -108,6 +108,12 @@ node scripts/nn-session.mjs status                        # every worktree: dirt
      location-relative. The decision is `scripts/lib/primary-checkout-policy.mjs`; open a
      worktree instead of fighting it. `COGNNITIVE_PRIMARY_READONLY=off` in the server
      environment is the escape for a deliberate recovery session.
+  - **`nn-session sync-primary` keeps the primary checkout's local `main` in sync with `origin/main`.**
+    New sessions already cut from `origin/main`, so a stale local `main` does not freeze worktrees —
+    but leaving it hundreds of commits behind skews primary-side audits and `status`. `sync-primary`
+    is the only sanctioned primary-tree update: it verifies the target is the primary checkout,
+    clean on `main` with no Git operation in progress, fetches `origin`, refuses any ahead or
+    diverged history, and advances `main` strictly via `git merge --ff-only`.
   - **`nn-session status` asks git which checkout is primary** (`git worktree list` lists
     the main worktree first), so it reports the truth from any worktree. Do not derive it
     from where `scripts/nn-session.mjs` itself lives: every session worktree has its own
@@ -345,9 +351,11 @@ gate on every PR to provide it. The cheap fix is arithmetic, not machinery.
 - **One thread, one area, 3-5 items, one PR.** Twenty-eight landings became five, and the pairs
   that can collide fall from 378 to 10, with no waiting added anywhere.
 - **A hot area is serial by construction** (§1a).
-- **Never merge, rebase or amend in the primary checkout.** The git hooks refuse it, under every
-  harness (`scripts/guard-primary-checkout.mjs`). A branch that fell behind rebases inside its
-  own worktree.
+- **Never merge, rebase or amend in the primary checkout.** The git hooks refuse merge commits
+  and rebases, under every harness (`scripts/guard-primary-checkout.mjs`). A branch that fell
+  behind rebases inside its own worktree. **Exception:** `node scripts/nn-session.mjs sync-primary`
+  is the only permitted primary-tree update — it refuses dirty, non-`main`, in-progress, ahead, or
+  diverged states and advances `main` strictly via `git merge --ff-only` to `origin/main`.
 - **Merge with `gh pr merge --merge ...`** only after CI is green on the exact
   remote head SHA. Recheck that the candidate's release versions are still
   untagged. If the candidate changes, recheck the new head. Use
