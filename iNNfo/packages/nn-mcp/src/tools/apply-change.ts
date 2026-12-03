@@ -2901,6 +2901,16 @@ export async function executeChangesetApply(
       ) {
         renameSchema = await schemaFor(entry)
         if (!renameSchema && change.op === 'add_element') {
+          // A file that names no bluepriNNt at all (a plain overlay such as
+          // `model-catalog_NN.md`) is not an unresolved one: say what is missing (UP-10).
+          const spec = entry.model.frontmatter.parent_spec as { name?: unknown } | undefined
+          if (!spec || typeof spec !== 'object' || !spec.name) {
+            return rejectPhase1(
+              'MODEL_WITHOUT_BLUEPRINT',
+              change.target,
+              `change "${change.id}": "${entry.modelSlug}" declares no bluepriNNt (its frontmatter has no parent_spec), so an element cannot be added through a changeset; give it frontmatter with parent_spec (name and url of its bluepriNNt), or edit the plain file directly`,
+            )
+          }
           return rejectPhase1(
             'BLUEPRINT_UNRESOLVED',
             change.target,
@@ -3121,6 +3131,8 @@ export async function executeChangesetApply(
 
     // Phase 2: Atomic Persistence (touched models ONLY). No snapshot is written.
     const modelsTransitionMap: Record<string, ModelVersionTransition> = {}
+    /** Folders a `remove_model` could not prune because other files remain (UP-19). */
+    const removalLeftovers: Array<{ path: string; message: string }> = []
 
     // A created model must still be absent: re-check inside the lock, before any write.
     for (const [, entry] of loadedModels) {
@@ -3310,8 +3322,17 @@ export async function executeChangesetApply(
         persistedFiles.add(entry.filePath)
         const knowledgeRoot = join(rootDir, 'kNNowledge')
         let dir = dirname(entry.filePath)
+        const ownFolder = dir
         while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot(rootDir, dir)) {
           const left = await readdir(dir).catch(() => null)
+          if (left && left.length > 0 && dir === ownFolder) {
+            // Never deleted here (a render, an asset may be the user's), but never silent.
+            const rel = relative(rootDir, dir).replace(/\\/g, '/')
+            removalLeftovers.push({
+              path: entry.modelSlug,
+              message: `remove_model left ${left.length} file(s) in ${rel}/: ${left.slice(0, 10).join(', ')}${left.length > 10 ? ', ...' : ''}; the folder is kept, delete them if they are not needed`,
+            })
+          }
           if (!left || left.length > 0) break
           if (
             !(await rmdir(dir).then(
@@ -3437,6 +3458,7 @@ export async function executeChangesetApply(
       newPath: loadedModels.size === 1 ? loadedModels.values().next().value?.filePath : undefined,
       ...(createdModelIds.length > 0 ? { createdModels: createdModelIds } : {}),
       ...(removedModelIds.length > 0 ? { removedModels: removedModelIds } : {}),
+      ...(removalLeftovers.length > 0 ? { warnings: removalLeftovers } : {}),
     }
   } finally {
     await lockHandle.release()
@@ -3466,7 +3488,9 @@ async function synthesizeAndExecuteChangeset(
     target = `${id}@${el}&${field}`
   } else if (op === 'add_element') {
     const concept = (opArgs.conceptName as string) || ''
-    target = `${id}@${concept}`
+    // A nested child travels in the target: `model@<parent>/<Concept>` (UP-06).
+    const parent = typeof opArgs.parent === 'string' ? opArgs.parent.trim() : ''
+    target = parent ? `${id}@${parent}/${concept}` : `${id}@${concept}`
   } else if (op === 'update_matrix_cell') {
     const m = (opArgs.matrixName as string) || (opArgs.matrixSlug as string) || ''
     const r = (opArgs.row as string) || ''

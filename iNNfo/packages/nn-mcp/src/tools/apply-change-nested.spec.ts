@@ -116,6 +116,18 @@ describe('UP-06: add_element nests a child under the parent its target names', (
     expect(layer).toBeLessThan(outro)
   })
 
+  it('nests through a bare apply_change add_element with args.parent', async () => {
+    const applied = await applyChange(root, 'presets', 'add_element', {
+      conceptName: 'Layer',
+      elementName: 'Logo',
+      parent: 'outro',
+    })
+    expect(applied.errors, JSON.stringify(applied.errors)).toBeUndefined()
+    const text = await readFile(join(knowledgeDir, 'presets_NN.md'), 'utf-8')
+    expect(text.indexOf('### NN Layer: Logo')).toBeGreaterThan(text.indexOf('## NN Preset: Outro'))
+    expect(text).not.toMatch(/^# NN Layer$/m)
+  })
+
   it('adds a container element with an empty field map (to: {}), UP-04', async () => {
     // A Preset holds only nested Layers: it has no field of its own to seed.
     const proposed = await propose([
@@ -133,6 +145,25 @@ describe('UP-06: add_element nests a child under the parent its target names', (
     expect(applied.errors, JSON.stringify(applied.errors)).toBeUndefined()
     const text = await readFile(join(knowledgeDir, 'presets_NN.md'), 'utf-8')
     expect(text).toMatch(/^## NN Preset: Intro$/m)
+  })
+
+  it('refuses add_element on a file with no frontmatter with a clear code (UP-10)', async () => {
+    // A plain overlay (`model-catalog_NN.md`) names no bluepriNNt: the refusal says so and
+    // how to fix it, instead of reporting a bluepriNNt that "could not be resolved".
+    await writeFile(
+      join(knowledgeDir, 'overlay_NN.md'),
+      '# NN Preset\n\n## NN Preset: Base\nslug:: base\n',
+      'utf-8',
+    )
+    const proposed = await propose([
+      { op: 'add_element', target: 'overlay@Preset', name: 'Extra', evidence: 'decision' },
+    ])
+    const outcome = proposed.changeset
+      ? await applyChange(root, proposed.changeset)
+      : { errors: proposed.errors }
+    const codes = (outcome.errors ?? []).map((e) => e.code)
+    expect(codes, JSON.stringify(outcome.errors)).toContain('MODEL_WITHOUT_BLUEPRINT')
+    expect(JSON.stringify(outcome.errors)).toMatch(/parent_spec/)
   })
 
   it('refuses a parent that does not exist, at proposal time', async () => {

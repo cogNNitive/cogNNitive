@@ -1623,6 +1623,23 @@ describe('remove_model of an instance (recorded model removal)', () => {
     expect(Object.keys(res.models!)).toEqual([])
   })
 
+  it('keeps a folder that still holds other files and names them in a warning (UP-19)', async () => {
+    const paths = await writeThreeVideos()
+    const folder = join(iShelfDir, 'assets', 'intro')
+    await writeFile(join(folder, 'render.mp4'), 'bytes', 'utf-8')
+
+    const res = await applyInstance([REMOVE_INTRO])
+
+    expect(res.success, JSON.stringify(res.errors)).toBe(true)
+    expect(existsSync(paths.introA!)).toBe(false)
+    // A file that is not the model is never deleted by remove_model...
+    expect(existsSync(join(folder, 'render.mp4'))).toBe(true)
+    // ...but the leftover is reported, so the folder is not silently left behind.
+    const warning = (res.warnings ?? []).find((w) => w.message.includes('render.mp4'))
+    expect(warning, JSON.stringify(res.warnings)).toBeDefined()
+    expect(warning!.path).toBe('fiction/intro')
+  })
+
   it('records the removal in the changeset: applied, sealed, with its evidence', async () => {
     await writeThreeVideos()
     const cs = await writeInstanceCs([REMOVE_INTRO])
