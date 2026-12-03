@@ -77,11 +77,10 @@ describe('Metaschema (Self-Description)', () => {
       'bluepriNNts/procedures/spec_NN.md',
       'bluepriNNts/sidecar/spec_NN.md',
       'bluepriNNts/sources/spec_NN.md',
-      'bluepriNNts/workspace/spec_NN.md',
     ]
     for (const rel of templates) {
       const fullPath = join(specsRoot, rel)
-      if (!existsSync(fullPath)) continue
+      expect(existsSync(fullPath), `${rel} must ship`).toBe(true)
       const diags = validateBlueprintAgainstMetaschema(readSpec(rel), iNNfoV5)
       const errors = diags.filter((d) => d.severity === 'error')
       expect(errors, `${rel}: ${JSON.stringify(errors)}`).toEqual([])

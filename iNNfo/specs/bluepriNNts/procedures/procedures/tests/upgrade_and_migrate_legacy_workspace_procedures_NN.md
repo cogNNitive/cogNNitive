@@ -1,4 +1,5 @@
 ---
+<!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
   name: "procedures_V_0-9-0"
@@ -39,7 +40,7 @@ condition:: outcome == legacy-layout
 input:: @workspace-directory
 output:: @legacy-detection-report
 output_status:: verified
-tool:: @innfo-mcp
+tool:: @nn-mcp
 executor:: agent
 scope:: internal
 Read the layout only, and write nothing. A domain counts as legacy when any of these signals is present:
@@ -64,7 +65,7 @@ executor:: agent
 scope:: internal
 Create a new domain and import the old one as a Source:
 1. Run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>`. The old tree is copied byte-identically under the new domain's `sources/`, and the old directory is never modified.
-2. Derive the new domain's content from that Source with agent changesets that cite it. Validate the new domain with `innfo-mcp`.
+2. Derive the new domain's content from that Source with agent changesets that cite it. Validate the new domain with `nn-mcp`.
 
 ### NN Work: Back Up Before Upgrade
 slug:: back-up-before-upgrade
@@ -98,7 +99,7 @@ step_type:: decision
 next:: [@confirm-validated-workspace, @restore-from-backup]
 condition:: Impact analysis done
 input:: @impact-report
-tool:: @innfo-mcp
+tool:: @nn-mcp
 executor:: agent
 decision:: Did the rehydrated domaiNN pass validation with 0 errors and 0 warnings? Answer valid, or invalid when the failure cannot be corrected in this step.
 scope:: internal
@@ -111,7 +112,7 @@ condition:: outcome == valid
 input:: @verified-backup
 output:: @validated-canonical-workspace
 output_status:: verified
-tool:: @innfo-mcp
+tool:: @nn-mcp
 executor:: agent
 scope:: internal
 Record the validated domaiNN with its path and revision. Finish the run with outcome `completed`.
@@ -133,8 +134,8 @@ slug:: ai-agent
 scope:: external
 LLM coding agent or automation runner that runs the upgrade, reads the Source and proposes changesets.
 
-## NN Tools: innfo-mcp
-slug:: innfo-mcp
+## NN Tools: nn-mcp
+slug:: nn-mcp
 scope:: internal
 Deterministic validation and AST engine wrapping `@cognnitive/innfo-core` to verify model conformance and detect legacy layouts.
 

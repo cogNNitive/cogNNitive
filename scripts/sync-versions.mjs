@@ -47,8 +47,9 @@ function readBlueprintVersion(filePath) {
 }
 
 /**
- * Walks `blueprintsDir` for `<slug>/spec_NN.md` files plus the root
- * `workspace_spec_NN.md`, returning a map of slug -> blueprint_version.
+ * Walks `blueprintsDir` for `<slug>/spec_NN.md` files, returning a map of slug ->
+ * blueprint_version. Every bluepriNNt lives in its own directory; the retired root
+ * `workspace_spec_NN.md` alias is not a version source.
  * @param {string} blueprintsDir
  * @param {(filePath: string) => string | undefined} read
  * @returns {Record<string, string>}
@@ -57,12 +58,6 @@ function collectVersions(blueprintsDir, read) {
   /** @type {Record<string, string>} */
   const versions = {}
   if (!fs.existsSync(blueprintsDir)) return versions
-
-  const workspaceSpecPath = path.join(blueprintsDir, 'workspace_spec_NN.md')
-  if (fs.existsSync(workspaceSpecPath)) {
-    const v = read(workspaceSpecPath)
-    if (v) versions.workspace = v
-  }
 
   const entries = fs.readdirSync(blueprintsDir, { withFileTypes: true })
   for (const entry of entries) {

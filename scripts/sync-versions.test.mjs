@@ -36,12 +36,6 @@ function fixtureTree() {
     'utf8',
   )
 
-  fs.writeFileSync(
-    path.join(blueprintsDir, 'workspace_spec_NN.md'),
-    '---\nspec_version: V_9-0-0\nblueprint_version: V_0-4-0\n---\n# Workspace\n',
-    'utf8',
-  )
-
   const skillsDir = path.join(root, 'skills')
   fs.mkdirSync(skillsDir, { recursive: true })
 
@@ -118,7 +112,7 @@ async function runTests() {
     const tVersions = collectBlueprintVersions(blueprintsDir)
     assert.strictEqual(tVersions.alpha, 'V_0-1-0')
     assert.strictEqual(tVersions.beta, 'V_0-3-2')
-    assert.strictEqual(tVersions.workspace, 'V_0-4-0')
+    assert.strictEqual(tVersions.workspace, undefined, 'the retired root spec is no version source')
 
     const sVersions = collectSkillVersions(skillsDir)
     assert.strictEqual(sVersions['nn-alpha'], 'V_3-4-0')

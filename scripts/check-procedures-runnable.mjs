@@ -54,6 +54,19 @@ export async function loadCore(distFile = CORE_DIST) {
 }
 
 /**
+ * True when a procedure document sits in a `tests/` folder: fixtures a suite copies into a
+ * disposable domaiNN. They are not shipped procedures, so they are not gated as one.
+ *
+ * @param {string} blueprintsRoot
+ * @param {string} file
+ * @returns {boolean}
+ */
+export function isFixtureFolder(blueprintsRoot, file) {
+  const rel = path.relative(blueprintsRoot, path.dirname(file)).split(path.sep).join('/')
+  return rel.split('/').includes('tests')
+}
+
+/**
  * @param {{ blueprintsRoot?: string, core?: { parseKnowledge: Function, procedureGraph: Function, procedureDocumentDiagnostics: Function } }} [options]
  *   `core` is the nn-core pair from `loadCore()`; loaded from dist when omitted.
  * @returns {Promise<{ ok: boolean, checked: number, failures: Array<{target:string, step:string|null, code:string, detail:string}> }>}
@@ -62,8 +75,8 @@ export async function checkProceduresRunnable({ blueprintsRoot = BLUEPRINTS_ROOT
   const { parseKnowledge, procedureGraph, procedureDocumentDiagnostics } =
     core ?? (await loadCore())
   const failures = []
-  const files = discoverProcedureFiles(blueprintsRoot).filter((f) =>
-    isProcedureDocument(path.basename(f)),
+  const files = discoverProcedureFiles(blueprintsRoot).filter(
+    (f) => isProcedureDocument(path.basename(f)) && !isFixtureFolder(blueprintsRoot, f),
   )
   for (const file of files) {
     const target = path.relative(blueprintsRoot, file).split(path.sep).join('/')

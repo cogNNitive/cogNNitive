@@ -170,6 +170,9 @@ test('only *_procedures_NN.md documents directly under procedures/ are checked',
   writeDoc(root, 'demo/procedures/do_it_procedures_NN.md', RUNNABLE)
   writeDoc(root, 'demo/procedures/notes_NN.md', '## NN Work: Loose\n')
   writeDoc(root, 'demo/samples/Sample_V_0-1-0_procedures_NN.md', '## NN Work: Loose\n')
+  // A suite fixture: shipped inside procedures/ so the runner can copy it, but broken on
+  // purpose. It is never a shipped procedure.
+  writeDoc(root, 'demo/procedures/tests/broken_procedures_NN.md', '## NN Work: Loose\n')
   const res = await checkProceduresRunnable({ blueprintsRoot: root, core })
   assert.equal(res.checked, 1)
   assert.equal(res.ok, true)
@@ -185,7 +188,7 @@ test('every shipped procedure is runnable', async () => {
 test('iNNtake audio ingestion runs engine steps and a guarded human review', () => {
   const file = path.join(
     REPO_ROOT,
-    'iNNfo/specs/bluepriNNts/workspace/procedures/import_and_transcribe_audio_procedures_NN.md',
+    'iNNfo/specs/bluepriNNts/procedures/procedures/import_and_transcribe_audio_procedures_NN.md',
   )
   const graph = core.procedureGraph(core.parseKnowledge(fs.readFileSync(file, 'utf8')))
   assert.deepEqual(graph.diagnostics, [])

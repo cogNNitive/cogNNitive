@@ -3713,7 +3713,6 @@ The cogNNitive repository ships only the structural core bluepriNNts below. Doma
 | `procedures` | `V_0-9-0` | core |
 | `sidecar` | `V_0-2-2` | core |
 | `sources` | `V_0-4-1` | core |
-| `workspace` | `V_0-12-1` | free |
 
 ## Composing distributed bluepriNNts
 

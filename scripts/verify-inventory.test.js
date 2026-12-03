@@ -254,7 +254,7 @@ blueprints:
       'no vendored build-package.cjs copy may live in nn-blueprint-package',
     )
     console.log(
-      '✔ source.yaml declares exactly the 10 Core bluepriNNts and nn-blueprint-package lives under skills/',
+      '✔ source.yaml declares exactly the 8 Core bluepriNNts and nn-blueprint-package lives under skills/',
     )
   }
 
@@ -291,15 +291,20 @@ blueprints:
       assert.ok(name in catalog.blueprints, `catalog.json must contain Core blueprint ${name}`)
     }
     assert.ok(!('frozen' in catalog), 'the retired frozen partition is gone')
-    const workspaceSpec = fs.readFileSync(
-      path.join(__dirname, '..', 'iNNfo', 'specs', 'bluepriNNts', 'workspace', 'spec_NN.md'),
+    const domainSpec = fs.readFileSync(
+      path.join(__dirname, '..', 'iNNfo', 'specs', 'bluepriNNts', 'domaiNN', 'spec_NN.md'),
       'utf8',
     )
-    const workspaceVersion = /^blueprint_version:\s*"?([^"\s]+)"?/m.exec(workspaceSpec)?.[1]
+    const domainVersion = /^blueprint_version:\s*"?([^"\s]+)"?/m.exec(domainSpec)?.[1]
     assert.strictEqual(
-      catalog.blueprints.workspace?.adopted,
-      workspaceVersion,
-      'workspace is an ordinary entry adopting its spec version',
+      catalog.blueprints.domaiNN?.adopted,
+      domainVersion,
+      'domaiNN is an ordinary entry adopting its spec version',
+    )
+    assert.strictEqual(
+      'workspace' in catalog.blueprints,
+      false,
+      'the retired workspace entry is gone',
     )
     console.log('✔ catalog.json carries tier/access/when_to_use/release_tag/embedded_skills')
   }
@@ -497,8 +502,8 @@ blueprints:
     }
     assert.strictEqual(
       pinned.length,
-      9,
-      `expected 9 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
+      8,
+      `expected 8 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
     )
     console.log('✔ Every published blueprint ships a blueprint.json that agrees with its spec')
   }

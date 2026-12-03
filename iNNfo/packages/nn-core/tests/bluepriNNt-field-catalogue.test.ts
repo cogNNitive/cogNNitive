@@ -9,30 +9,17 @@ import { resolveBlueprintSchema } from '../src/schema/compose.js'
 const REPO_ROOT = join(import.meta.dirname, '../../../../')
 const BLUEPRINTS_DIR = join(REPO_ROOT, 'iNNfo/specs/bluepriNNts')
 
-// The shipped core L2 blueprints that must declare the shared tags field directly:
-const EXPECTED_TAGS_L2S = [
-  'artifacts',
-  'blank',
-  'changes',
-  'domaiNN',
-  'procedures',
-  'sources',
-  'workspace',
-]
+// The shipped core L2 blueprints that must declare the shared tags field directly.
+// `workspace` is retired: `domaiNN` is the container bluepriNNt.
+const EXPECTED_TAGS_L2S = ['artifacts', 'blank', 'changes', 'domaiNN', 'procedures', 'sources']
 
 describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
   it('no live L2 declares Marker Definition or item-markers matrix', async () => {
     const entries = await readdir(BLUEPRINTS_DIR, { withFileTypes: true })
     for (const entry of entries) {
       if (entry.name === 'base' || entry.name === 'console' || entry.name.startsWith('.')) continue
-      let specPath = ''
-      if (entry.isDirectory()) {
-        specPath = join(BLUEPRINTS_DIR, entry.name, 'spec_NN.md')
-      } else if (entry.name === 'workspace_spec_NN.md') {
-        specPath = join(BLUEPRINTS_DIR, entry.name)
-      } else {
-        continue
-      }
+      if (!entry.isDirectory()) continue
+      const specPath = join(BLUEPRINTS_DIR, entry.name, 'spec_NN.md')
 
       const content = await readFile(specPath, 'utf-8').catch(() => null)
       if (!content) continue
@@ -52,12 +39,8 @@ describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
 
   it('declares the identical open tags Field in exactly the required L2s', async () => {
     for (const name of EXPECTED_TAGS_L2S) {
-      const specPath =
-        name === 'workspace'
-          ? join(BLUEPRINTS_DIR, 'workspace_spec_NN.md')
-          : join(BLUEPRINTS_DIR, name, 'spec_NN.md')
-
-      if (!existsSync(specPath)) continue
+      const specPath = join(BLUEPRINTS_DIR, name, 'spec_NN.md')
+      expect(existsSync(specPath), `${name} must ship ${specPath}`).toBe(true)
 
       const content = await readFile(specPath, 'utf-8')
       const parsed = parseKnowledge(content)
@@ -112,12 +95,9 @@ describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
     expect(workConcept?.fields?.some((f) => f.name.toLowerCase() === 'tags')).toBe(true)
   })
 
-  it('no Tags concept in domaiNN or workspace', async () => {
-    for (const name of ['domaiNN', 'workspace']) {
-      const specPath =
-        name === 'workspace'
-          ? join(BLUEPRINTS_DIR, 'workspace_spec_NN.md')
-          : join(BLUEPRINTS_DIR, name, 'spec_NN.md')
+  it('no Tags concept in the container bluepriNNt', async () => {
+    for (const name of ['domaiNN']) {
+      const specPath = join(BLUEPRINTS_DIR, name, 'spec_NN.md')
       const content = await readFile(specPath, 'utf-8')
       const parsed = parseKnowledge(content)
       const schema = extractBlueprintSchema(parsed)
@@ -137,11 +117,5 @@ describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
     expect(complexity?.field.type).toBe('number')
     expect(complexity?.field.widget).toBe('scale')
     expect(complexity?.field.widgetConfig).toEqual({ min: 0, max: 100, step: 5 })
-  })
-
-  it('frozen workspace_V_0-2-2_NN.md stays byte-identical', async () => {
-    const historicalPath = join(REPO_ROOT, 'iNNfo/specs/workspace_V_0-2-2_NN.md')
-    const content = await readFile(historicalPath, 'utf-8')
-    expect(content).toContain('spec_version: "V_0-2-2"')
   })
 })

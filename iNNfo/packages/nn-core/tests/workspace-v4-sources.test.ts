@@ -3,80 +3,54 @@ import fs from 'fs'
 import path from 'path'
 import { parseKnowledge, validateKnowledge } from '../src/index.js'
 
-describe('Workspace Template V_0-4-0 & Polymorphic Sources', () => {
-  const specPath = path.resolve(__dirname, '../../../specs/bluepriNNts/workspace_spec_NN.md')
+describe('Polymorphic sources against the sources blueprint', () => {
+  const specPath = path.resolve(__dirname, '../../../specs/bluepriNNts/sources/spec_NN.md')
 
-  it('parses the workspace_spec_NN.md template correctly', () => {
-    const specContent = fs.readFileSync(specPath, 'utf8')
-    const parsed = parseKnowledge(specContent)
-    expect(parsed.frontmatter?.template_version).toMatch(/^V_0-\d+-\d+$/)
-    expect(parsed.elements.has('Concept Definition')).toBe(true)
-    expect(parsed.elements.has('Field Definition')).toBe(true)
-  })
-
-  it('validates a Level 3 workspace model with polymorphic sources without syntax errors', () => {
-    const sampleWorkspace = `---
+  it('validates a Level 3 polymorphic sources catalog against the sources blueprint', () => {
+    const sampleCatalog = `---
 level: 3
 parent_spec:
-  name: "workspace_spec"
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md"
+  name: "sources"
+  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sources/spec_NN.md"
 knowledge_version: "V_0-1-0"
-title: "Test Polymorphic Workspace"
+title: "Test Polymorphic Sources"
 ---
 
 # NN index
 
-* [[Workspace]]
-* [[Models]]
-* [[Sources]]
-* [[Procedures]]
-* [[Artifacts]]
-* [[Tag]]
+* [[Source]]
 
-# NN Workspace
-models_dir:: kNNowledge/
-sources_dir:: sources/import/
+# NN Source
 
-Test workspace demonstrating polymorphic sources.
-
-# NN Models
-
-## NN Models: Operations Model
-path:: kNNowledge/Operations_V_0-1-0_business_NN.md
-template:: business_V_0-1-0
-status:: active
-author:: Lead Architect
-derived_from:: [[Entrevista Operaciones]]
-
-# NN Sources
-
-## NN Sources: Entrevista Operaciones
+## NN Source: Entrevista Operaciones
 type:: local_file
 origin_uri:: sources/import/docs/interview.txt
-format:: txt
-subpath:: docs/interview.md
-refresh_policy:: immutable
+raw_path:: sources/import/docs/interview.txt
+format:: md
+summary:: A recorded operations interview.
 status:: ready
 tags:: [operaciones, interno]
+source_model:: sources/import/docs/interview.txt_sidecar_NN.md
 
-## NN Sources: Regulacion Oficial
+## NN Source: Regulacion Oficial
 type:: url_snapshot
 origin_uri:: https://cnv.gob.ar/normativas/resolucion-2026-890.html
+raw_path:: sources/import/web/regulation-2026.html
 format:: html
-subpath:: web/regulation-2026.md
-refresh_policy:: manual
+summary:: The regulation as captured on its publication date.
 status:: ready
 tags:: [compliance, externo]
+source_model:: sources/import/web/regulation-2026.html_sidecar_NN.md
 `
 
-    const parsed = parseKnowledge(sampleWorkspace)
-    expect(parsed.frontmatter?.title).toBe('Test Polymorphic Workspace')
-    expect(parsed.elements.get('Sources')?.length).toBe(2)
+    const parsed = parseKnowledge(sampleCatalog)
+    expect(parsed.frontmatter?.title).toBe('Test Polymorphic Sources')
+    expect(parsed.elements.get('Source')?.length).toBe(2)
 
-    const sources = parsed.elements.get('Sources')!
+    const sources = parsed.elements.get('Source')!
     const s1 = sources.find((s) => s.name === 'Entrevista Operaciones')
     expect(s1?.fields.type).toBe('local_file')
-    expect(s1?.fields.subpath).toBe('docs/interview.md')
+    expect(s1?.fields.source_model).toBe('sources/import/docs/interview.txt_sidecar_NN.md')
 
     const s2 = sources.find((s) => s.name === 'Regulacion Oficial')
     expect(s2?.fields.type).toBe('url_snapshot')
@@ -84,13 +58,13 @@ tags:: [compliance, externo]
 
     const specContent = fs.readFileSync(specPath, 'utf8')
     const templateDoc = {
-      name: 'workspace_spec',
+      name: 'sources',
       level: 2 as const,
-      parentName: 'iNNfo_V_0-2-1',
+      parentName: 'iNNfo_V_0-6-0',
       frontmatter: {
-        spec_version: 'V_0-2-1',
+        spec_version: 'V_0-5-0',
         spec_url:
-          'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/workspace_spec_NN.md',
+          'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sources/spec_NN.md',
         level: 2 as const,
         relationship_types: {},
       },

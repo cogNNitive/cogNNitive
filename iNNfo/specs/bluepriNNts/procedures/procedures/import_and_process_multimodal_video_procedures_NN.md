@@ -120,7 +120,7 @@ condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
-tool:: @innfo-mcp
+tool:: @nn-mcp
 executor:: agent
 scope:: internal
 Validate the updated model so that every reference resolves.
@@ -165,8 +165,8 @@ slug:: file-editor
 scope:: internal
 Tool for writing staged summaries and updating domain models.
 
-## NN Tools: innfo-mcp
-slug:: innfo-mcp
+## NN Tools: nn-mcp
+slug:: nn-mcp
 scope:: internal
 Deterministic validation tool for iNNfo models.
 
@@ -224,7 +224,7 @@ Domain model file enriched with video source citations.
 slug:: verified-target-domain-model
 type:: report
 format:: status
-Validation confirmation from innfo-mcp.
+Validation confirmation from nn-mcp.
 
 # NN Roles
 
@@ -254,7 +254,7 @@ Human maintainer reviewing synthesized video summaries and approving model updat
 
 # NN matrices: work-tools matrix
 
-| Work \ Tools | AI Agent | Command Line Interface | Media Processing Tool | Multimodal Extraction Engine | nn-trannsform Scanner | File Editor | innfo-mcp |
+| Work \ Tools | AI Agent | Command Line Interface | Media Processing Tool | Multimodal Extraction Engine | nn-trannsform Scanner | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Import and Process Multimodal Video | Uses | - | - | - | - | - | - |
 | Discover Raw Video Files | - | Uses | - | - | - | - | - |

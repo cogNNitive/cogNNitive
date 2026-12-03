@@ -71,11 +71,7 @@ function fixtureTree() {
     spec('https://x/blank/spec_NN.md', 2, 'V_0-4-0'),
   )
   fs.writeFileSync(path.join(t, 'blank', 'skills', 'nn-blank', 'SKILL.md'), '# skill')
-  // root workspace spec — canonical bare filename, discovered as `workspace`
-  fs.writeFileSync(
-    path.join(t, 'workspace_spec_NN.md'),
-    spec('https://x/workspace_spec_NN.md', 2, 'V_0-3-0'),
-  )
+  // a surviving root file is not catalogued: discovery reads directories only.
   // a level-2 file that still carries the retired `template_version` field only is not
   // catalogued: `blueprint_version` is the single accepted version source.
   fs.writeFileSync(
@@ -121,10 +117,9 @@ async function runTests() {
         'flat canonical subdir template discovered by frontmatter version',
       )
 
-      assert.strictEqual(
-        catalog.blueprints.workspace.adopted,
-        'V_0-3-0',
-        'root workspace_spec_NN.md catalogued as a normal blueprint',
+      assert.ok(
+        !('workspace' in catalog.blueprints),
+        'the retired workspace bluepriNNt is never catalogued',
       )
       assert.ok(!('frozen' in catalog), 'the retired frozen partition is never emitted')
 
@@ -151,16 +146,16 @@ async function runTests() {
       const catalog = JSON.parse(fs.readFileSync(out, 'utf-8'))
       assert.ok(!('frozen' in catalog), 'catalog carries no frozen partition')
       assert.strictEqual(
-        catalog.blueprints.workspace.adopted,
-        'V_0-3-0',
-        'workspace is an ordinary catalog entry',
+        catalog.blueprints.blank.adopted,
+        'V_0-4-0',
+        'a core blueprint is an ordinary catalog entry',
       )
       assert.strictEqual(
-        catalog.blueprints.workspace.tier,
-        'free',
-        'workspace carries the ordinary entry shape',
+        catalog.blueprints.blank.tier,
+        'core',
+        'a core blueprint carries the ordinary entry shape',
       )
-      console.log('✔ no frozen partition: workspace is an ordinary catalog entry')
+      console.log('✔ no frozen partition: a core blueprint is an ordinary catalog entry')
     }
 
     // Test 1b: enriched catalog metadata — tier/access/when_to_use/release_tag/embedded_skills

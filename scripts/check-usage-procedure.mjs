@@ -54,7 +54,10 @@ function blueprintDirs(blueprintsRoot) {
   return out
 }
 
-/** Every `*_NN.md` under `<bp>/procedures/`, recursively. */
+/**
+ * Every `*_NN.md` under `<bp>/procedures/`, recursively, except a `tests/` folder: that
+ * one holds fixtures a suite copies into a disposable domaiNN, not shipped procedures.
+ */
 export function procedureFiles(bpDir) {
   const out = []
   const walk = (dir) => {
@@ -65,6 +68,7 @@ export function procedureFiles(bpDir) {
       return
     }
     for (const e of entries) {
+      if (e.isDirectory() && e.name === 'tests') continue
       const full = path.join(dir, e.name)
       if (e.isDirectory()) walk(full)
       else if (e.isFile() && isNNName(e.name)) out.push(full)

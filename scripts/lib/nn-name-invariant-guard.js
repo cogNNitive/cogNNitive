@@ -11,7 +11,8 @@
  *
  * Carve-out (frozen content is reported, never failed, never renamed):
  *   - published specs `iNNfo/specs/**` whose name carries `_V_`
- *   - the legacy root `iNNfo/specs/bluepriNNts/workspace_spec_NN.md` (FROZEN_PREFIXES)
+ *   - the retired `procedures` fixtures under `.../procedures/tests/`, whose names
+ *     were written for the retired `workspace` bluepriNNt
  *
  * Out of scope: test directories (deliberately legacy inputs), `openspec/`,
  * `temp/`, `node_modules/`.
@@ -25,11 +26,13 @@ const { parseFocusedYaml, parseFrontmatter } = require('./yaml-parser.js')
 /**
  * Fixed carve-out prefixes (posix, repo-relative).
  *
- * `bluepriNNts/workspace_spec_NN.md` is frozen legacy content: it predates
- * `blueprint_version`, and renaming it would change what an install resolves. The
- * exemption is a property of the content, so it lives here and nowhere else.
+ * The retired `workspace` bluepriNNt carried these two procedure documents; they now
+ * live under the `procedures` blueprint's `tests/` folder as fixtures a suite copies into
+ * a disposable domaiNN. Their stems still end in `_workspace`, and renaming a fixture
+ * would break the suite that copies it by name. The exemption is a property of these
+ * paths, so it lives here and nowhere else.
  */
-const FROZEN_PREFIXES = ['iNNfo/specs/bluepriNNts/workspace_spec_NN.md']
+const FROZEN_PREFIXES = ['iNNfo/specs/bluepriNNts/procedures/procedures/tests/']
 
 /** @param {string} relPath posix path */
 function isCarvedOut(relPath) {
