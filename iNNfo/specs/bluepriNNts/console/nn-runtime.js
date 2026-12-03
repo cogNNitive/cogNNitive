@@ -9186,6 +9186,207 @@
     }
   }
 
+  // ---- Console provenance seal (UP-19) -------------------------------------------------
+  //
+  // A `origin: console` / `author_kind: human` changeset is only a human verdict if a
+  // console sealed it. The page carries, in its nn-model meta, a per-run `consoleSecret`
+  // minted by export-console.mjs; the seal is an HMAC-SHA-256 (RFC 2104) under that secret
+  // over the immutable proposal fields, implemented here in portable JS (no WebCrypto, so
+  // the same bytes come out in a page, a worker and a node test).
+  var CONSOLE_SEAL_ANCHOR = 'nn-console-provenance:v1'
+  var CONSOLE_ITEM_KEYS = [
+    'id',
+    'op',
+    'target',
+    'gate',
+    'verdict',
+    'reviewed_hash',
+    'plan_hash',
+    'notes',
+    'evidence',
+    'from',
+    'to',
+    'name',
+    'concept',
+    'base_hash',
+    'author',
+  ]
+  var SHA256_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+    0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+    0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+    0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+    0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+    0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+    0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+    0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+    0xc67178f2,
+  ]
+
+  function utf8Bytes(text) {
+    var out = []
+    var s = String(text == null ? '' : text)
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i)
+      if (c < 0x80) out.push(c)
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63))
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+        var d = s.charCodeAt(++i)
+        if (d >= 0xdc00 && d <= 0xdfff) {
+          var cp = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00)
+          out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63))
+        } else {
+          out.push(0xef, 0xbf, 0xbd)
+          i--
+        }
+      } else if (c >= 0xd800 && c <= 0xdfff) out.push(0xef, 0xbf, 0xbd)
+      else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63))
+    }
+    return out
+  }
+
+  function bytesToHex(bytes) {
+    var hex = ''
+    for (var i = 0; i < bytes.length; i++) hex += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16)
+    return hex
+  }
+
+  function rotr32(n, x) {
+    return (x >>> n) | (x << (32 - n))
+  }
+
+  /** SHA-256 of a raw byte array, as a 64-char hex string. */
+  function sha256Hex(bytes) {
+    var len = bytes.length
+    var padded = new Uint8Array((((len + 8) >> 6) << 6) + 64)
+    padded.set(bytes)
+    padded[len] = 0x80
+    var view = new DataView(padded.buffer)
+    view.setUint32(padded.length - 4, len * 8, false)
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+    var W = new Int32Array(64)
+    for (var i = 0; i < padded.length; i += 64) {
+      for (var t = 0; t < 16; t++) W[t] = view.getInt32(i + t * 4, false)
+      for (t = 16; t < 64; t++) {
+        var s0 = rotr32(7, W[t - 15]) ^ rotr32(18, W[t - 15]) ^ (W[t - 15] >>> 3)
+        var s1 = rotr32(17, W[t - 2]) ^ rotr32(19, W[t - 2]) ^ (W[t - 2] >>> 10)
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) | 0
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7]
+      for (t = 0; t < 64; t++) {
+        var S1 = rotr32(6, e) ^ rotr32(11, e) ^ rotr32(25, e)
+        var ch = (e & f) ^ (~e & g)
+        var t1 = (h + S1 + ch + SHA256_K[t] + W[t]) | 0
+        var S0 = rotr32(2, a) ^ rotr32(13, a) ^ rotr32(22, a)
+        var maj = (a & b) ^ (a & c) ^ (b & c)
+        var t2 = (S0 + maj) | 0
+        h = g
+        g = f
+        f = e
+        e = (d + t1) | 0
+        d = c
+        c = b
+        b = a
+        a = (t1 + t2) | 0
+      }
+      H = [
+        (H[0] + a) | 0,
+        (H[1] + b) | 0,
+        (H[2] + c) | 0,
+        (H[3] + d) | 0,
+        (H[4] + e) | 0,
+        (H[5] + f) | 0,
+        (H[6] + g) | 0,
+        (H[7] + h) | 0,
+      ]
+    }
+    return H.map(function (x) {
+      return (x >>> 0).toString(16).padStart(8, '0')
+    }).join('')
+  }
+
+  /** HMAC-SHA-256 (RFC 2104) of `message` under `key`, both UTF-8, as hex. */
+  function hmacSha256Hex(key, message) {
+    var keyBytes = utf8Bytes(key)
+    var block = new Uint8Array(64)
+    if (keyBytes.length > 64) {
+      var digestBytes = []
+      var longKeyHex = sha256Hex(new Uint8Array(keyBytes))
+      for (var k = 0; k < 64; k += 2) digestBytes.push(parseInt(longKeyHex.slice(k, k + 2), 16))
+      keyBytes = digestBytes
+    }
+    block.set(keyBytes)
+    var msg = utf8Bytes(message)
+    var inner = new Uint8Array(64 + msg.length)
+    for (var i = 0; i < 64; i++) inner[i] = block[i] ^ 0x36
+    inner.set(msg, 64)
+    var innerHex = sha256Hex(inner)
+    var outer = new Uint8Array(96)
+    for (i = 0; i < 64; i++) outer[i] = block[i] ^ 0x5c
+    for (i = 0; i < 32; i++) outer[64 + i] = parseInt(innerHex.slice(i * 2, i * 2 + 2), 16)
+    return sha256Hex(outer)
+  }
+
+  function canonicalConsoleItem(item) {
+    var d = isObject(item) ? item : {}
+    return CONSOLE_ITEM_KEYS.map(function (key) {
+      var val = d[key]
+      return val === undefined || val === null ? '' : String(val)
+    })
+  }
+
+  function consoleChangesetPayload(input) {
+    return JSON.stringify([
+      CONSOLE_SEAL_ANCHOR,
+      String(input.nonce == null ? '' : input.nonce).trim(),
+      String(input.authorKind == null ? '' : input.authorKind).trim(),
+      String(input.origin == null ? '' : input.origin).trim(),
+      String(input.reviewer == null ? '' : input.reviewer).trim(),
+      (Array.isArray(input.changes) ? input.changes : []).map(canonicalConsoleItem),
+    ])
+  }
+
+  function consoleSnapshotPayload(input) {
+    return JSON.stringify([
+      CONSOLE_SEAL_ANCHOR.replace('provenance', 'snapshot'),
+      String(input.nonce == null ? '' : input.nonce).trim(),
+      String(input.domainId == null ? '' : input.domainId).trim(),
+      String(input.reviewer == null ? '' : input.reviewer).trim(),
+      input.drafts,
+    ])
+  }
+
+  /** The `{ nonce, secret }` a payload's nn-model meta carries ('' when absent). */
+  function consoleIdentityOf(meta) {
+    var m = isObject(meta) ? meta : {}
+    var secret = typeof m.consoleSecret === 'string' ? m.consoleSecret.trim().toLowerCase() : ''
+    var nonce = typeof m.consoleNonce === 'string' ? m.consoleNonce.trim() : ''
+    if (!nonce && secret) {
+      nonce = deriveConsoleNonce(m.domainId, modelHashesOfMeta(m))
+    }
+    return { nonce: nonce, secret: secret }
+  }
+
+  function modelHashesOfMeta(meta) {
+    var models = Array.isArray(meta && meta.models) ? meta.models : []
+    return models
+      .map(function (m) {
+        return m && typeof m.sha256 === 'string' ? m.sha256.trim() : ''
+      })
+      .filter(Boolean)
+      .sort()
+  }
+
+  /** Deterministic console nonce: which console (domain + model hashes), never who. */
+  function deriveConsoleNonce(domainId, modelHashes) {
+    var domain = String(domainId == null ? '' : domainId).trim()
+    var seed = domain
+      ? domain + '|' + (Array.isArray(modelHashes) ? modelHashes.join(',') : '')
+      : 'console'
+    return sha256Hex(utf8Bytes('nn-console-nonce:v1:' + seed)).slice(0, 32)
+  }
+
   function serializeChangesetMarkdown(meta, drafts, fallbackModel, elements) {
     // The stamped version is the changes bluepriNNt version the payload was built
     // against (core's canonical registry); composeExport refuses to export without it.
@@ -9218,7 +9419,42 @@
     })
     lines.push(blocks.join('\n\n'))
     lines.push('')
-    return lines.join('\n')
+    var text = lines.join('\n')
+    // A human console decision carries the seal of THIS console (UP-19): without it, a
+    // file claiming `origin: console` reads as written outside the console.
+    var identity = consoleIdentityOf(meta)
+    if (hasVerdict && identity.secret) {
+      var seal = hmacSha256Hex(
+        identity.secret,
+        consoleChangesetPayload({
+          nonce: identity.nonce,
+          authorKind: 'human',
+          origin: 'console',
+          reviewer: author,
+          changes: collectChangeItems(drafts, modelName, author, elements),
+        }),
+      )
+      var fmBlock = [
+        'console_nonce: ' + JSON.stringify(identity.nonce),
+        'console_secret: ' + JSON.stringify(identity.secret),
+        'console_seal: ' + JSON.stringify(seal),
+      ].join('\n')
+      text = text.replace(/\n---\n/, '\n' + fmBlock + '\n---\n')
+    }
+    return text
+  }
+
+  /**
+   * The proposal items a changeset is made of, in the shape the seal covers: the same
+   * `draftToChanges` output the document prints, minus run requests (which are not changes).
+   */
+  function collectChangeItems(drafts, modelName, author, elements) {
+    var items = []
+    drafts.forEach(function (d, i) {
+      if (d && (d.kind === 'run_start' || d.kind === 'run_handoff')) return
+      items = items.concat(draftToChanges(d, i, modelName, author, elements))
+    })
+    return items
   }
 
   /**
@@ -9323,6 +9559,11 @@
     if (state && (state.sourceSha256 || (state.meta && state.meta.sha256))) {
       exportMeta.source_sha256 = state.sourceSha256 || state.meta.sha256
     }
+    // The console's own identity travels with the export: the nonce names which console,
+    // the secret (from the payload meta) is what seals a human verdict.
+    var consoleIdentity = consoleIdentityOf(state && state.meta)
+    if (consoleIdentity.nonce) exportMeta.consoleNonce = consoleIdentity.nonce
+    if (consoleIdentity.secret) exportMeta.consoleSecret = consoleIdentity.secret
 
     if (!reviewer || reviewer === DEFAULT_REVIEWER_NAME) {
       return { ok: false, errors: ['Reviewer identifier is required.'] }
@@ -9781,6 +10022,22 @@
       reviewer: getReviewerName(),
       selectedElementId: (state && state.focusedElementId) || null,
       savedAt: new Date().toISOString(),
+    }
+    // Seal the pending set with this console's secret, so `import_console` can tell a saved
+    // console's drafts from a slot edited outside it (UP-19).
+    var snapshotIdentity = consoleIdentityOf(currentModel.meta)
+    if (snapshotIdentity.secret) {
+      uiState.consoleNonce = snapshotIdentity.nonce
+      uiState.consoleSecret = snapshotIdentity.secret
+      uiState.consoleSeal = hmacSha256Hex(
+        snapshotIdentity.secret,
+        consoleSnapshotPayload({
+          nonce: snapshotIdentity.nonce,
+          domainId: (currentModel.meta && currentModel.meta.domainId) || '',
+          reviewer: uiState.reviewer || '',
+          drafts: drafts,
+        }),
+      )
     }
 
     var modelJson = JSON.stringify(currentModel)
@@ -11494,6 +11751,10 @@
     slugify: slugify,
     slugifyReviewer: slugifyReviewer,
     changesetStampOf: changesetStampOf,
+    hmacSha256Hex: hmacSha256Hex,
+    sha256Hex: sha256Hex,
+    consoleIdentityOf: consoleIdentityOf,
+    consoleChangesetPayload: consoleChangesetPayload,
     consoleScopeMeta: consoleScopeMeta,
     draftStoreId: draftStoreId,
     getReviewerName: getReviewerName,

@@ -1,9 +1,19 @@
 /**
- * Pure TypeScript, portable SHA-256 implementation.
+ * Pure TypeScript, portable SHA-256 implementations.
  * Zero external dependencies; browser and Node.js safe.
  */
+
+/** SHA-256 of `content` encoded as UTF-8, lowercase hex. */
 export function computeSha256(content: string): string {
-  const utf8 = new TextEncoder().encode(content)
+  return sha256Hex(new TextEncoder().encode(content))
+}
+
+/** SHA-256 of raw `bytes` (no text encoding involved), lowercase hex. */
+export function computeSha256Bytes(bytes: Uint8Array): string {
+  return sha256Hex(bytes)
+}
+
+function sha256Hex(utf8: Uint8Array): string {
   function rotr(n: number, x: number): number {
     return (x >>> n) | (x << (32 - n))
   }

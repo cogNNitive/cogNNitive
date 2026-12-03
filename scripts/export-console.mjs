@@ -47,7 +47,7 @@ import {
 } from 'node:fs'
 import { join, relative, basename, resolve, dirname, isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { StringDecoder } from 'node:string_decoder'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { homedir } from 'node:os'
@@ -731,6 +731,35 @@ export function domainIdSourcePath(root) {
   if (!projectRoot) return abs.split('\\').join('/').toLowerCase()
   const rel = relative(projectRoot, abs).split('\\').join('/')
   return (rel === '' ? '.' : rel).toLowerCase()
+}
+
+/**
+ * A fresh console secret: 32 CSPRNG bytes as lowercase hex. It is the HMAC key the console
+ * seals human verdicts and saved drafts with (nn-core `console/provenance.ts`), so every
+ * export carries its own bearer credential and no two exports share one.
+ */
+export function mintConsoleSecret() {
+  return randomBytes(32).toString('hex')
+}
+
+/**
+ * The nonce a console payload carries: `sha256("nn-console-nonce:v1:<domainId>|<sorted model
+ * hashes>")` cut to 32 hex chars. It must be identical to nn-core's `deriveConsoleNonce`
+ * and to `nn-runtime.js`'s `deriveConsoleNonce`, and it deliberately hashes neither the
+ * absolute root nor the secret, so copying a console folder keeps its identity while every
+ * export still gets a new secret.
+ */
+export function consoleRuntimeNonceOf(meta) {
+  const domain = String((meta && meta.domainId) || '').trim()
+  const hashes = (Array.isArray(meta && meta.models) ? meta.models : [])
+    .map((m) => (m && typeof m.sha256 === 'string' ? m.sha256.trim() : ''))
+    .filter(Boolean)
+    .sort()
+  const seed = domain ? `${domain}|${hashes.join(',')}` : 'console'
+  return createHash('sha256')
+    .update(`nn-console-nonce:v1:${seed}`, 'utf8')
+    .digest('hex')
+    .slice(0, 32)
 }
 
 /**
@@ -3073,6 +3102,10 @@ export async function writeConsole(opts = {}) {
         modelId: basename(root),
         domainId,
         ...(workspaceId ? { workspaceId } : {}),
+        // The nonce names this console (address-independent, so it survives a move); the
+        // secret is the HMAC key a console seals its human verdicts and drafts with.
+        consoleNonce: consoleRuntimeNonceOf({ domainId, models: modelSummaries }),
+        consoleSecret: mintConsoleSecret(),
         generated: undefined,
         changesBlueprintVersion,
         models: modelSummaries,
