@@ -43,7 +43,14 @@ export function isBumpLevel(val: unknown): val is BumpLevel {
 
 export type ChangeOp = (typeof CHANGE_OPS)[number]
 
-export type ChangeStatus = 'proposed' | 'applied' | 'partially_applied' | 'rejected' | 'conflict'
+export type ChangeStatus =
+  | 'proposed'
+  | 'applied'
+  | 'partially_applied'
+  | 'rejected'
+  | 'conflict'
+  | 'withdrawn'
+  | 'superseded'
 
 export interface ChangeItem {
   id: string
@@ -106,6 +113,8 @@ export interface ChangeItem {
   resolved_target?: string
   /** Execution fact: one sha256 per evidence entry, in evidence order. Outside the seal. */
   evidence_sha256?: string[]
+  /** Execution fact (`produce_artifact` only): lowercase hex sha256 of the produced artifact file. Outside the seal. */
+  artifact_sha256?: string
   /**
    * Execution fact (`extract_instance` only): the element slugs that moved into
    * the new instance model — the instance root first, then every descendant the
@@ -156,18 +165,20 @@ export interface ChangesetFrontmatter {
    */
   evidence_sha256?: Record<string, string>
   /**
-   * Why the changeset was `rejected` (a property of the proposal: failed validation or an
-   * unresolved citation). Execution annotation, excluded from `proposal_sha`.
+   * Why the changeset was `rejected`, `withdrawn`, or `superseded`.
+   * Execution annotation, excluded from `proposal_sha`.
    */
   resolution?: string
+  /** Workspace-relative path of the replacement changeset when `status === 'superseded'`. */
+  superseded_by?: string
   /** Map of affected model slugs to base and result versions */
   models?: Record<string, ModelVersionTransition>
   title?: string
   author?: string
   /**
-   * Atomicity of the proposal: when `true`, any conflicted change conflicts every change
-   * of the changeset and nothing is written (design D8). Sealed into `proposal_sha`: it is
-   * part of what was proposed. Absent or `false` keeps the partial-apply behavior.
+   * Atomicity of the proposal: defaults to `true` (any conflicted change conflicts every
+   * change of the changeset and nothing is written, design D8). Set `atomic: false`
+   * explicitly to allow partial apply. Sealed into `proposal_sha`.
    */
   atomic?: boolean
   /**
@@ -196,7 +207,15 @@ export interface ChangesetDocument {
 export function isChangeStatus(val: unknown): val is ChangeStatus {
   return (
     typeof val === 'string' &&
-    ['proposed', 'applied', 'partially_applied', 'rejected', 'conflict'].includes(val)
+    [
+      'proposed',
+      'applied',
+      'partially_applied',
+      'rejected',
+      'conflict',
+      'withdrawn',
+      'superseded',
+    ].includes(val)
   )
 }
 

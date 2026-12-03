@@ -26,6 +26,7 @@ export {
   extractMetaschema,
   validateBlueprintAgainstMetaschema,
   checkElementsAgainstSchema,
+  validateFieldValue,
   checkWidgetConfig,
   resolveBlueprintSchema,
   canonicalizeDefinition,

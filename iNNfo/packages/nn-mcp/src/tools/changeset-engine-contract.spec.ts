@@ -112,7 +112,7 @@ function change(id: string, item: Omit<ChangeItem, 'id' | 'evidence'>): ChangeIt
 
 let seq = 0
 
-async function applyChanges(items: ChangeItem[]) {
+async function applyChanges(items: ChangeItem[], atomic?: boolean) {
   seq += 1
   const name = `contract_${seq}_changes_NN.md`
   const doc = {
@@ -122,7 +122,8 @@ async function applyChanges(items: ChangeItem[]) {
       parent_spec: { name: 'changes' as const, url: 'https://example.test/changes/spec_NN.md' },
       blueprint_version: 'V_0-3-0',
       status: 'proposed' as const,
-      proposal_sha: computeProposalSha(items),
+      proposal_sha: computeProposalSha(items, atomic !== undefined ? { atomic } : undefined),
+      ...(atomic !== undefined ? { atomic } : {}),
     },
     changes: items,
   }
@@ -224,16 +225,19 @@ describe('a model created by add_model is immediately usable (changeset engine c
   })
 
   it('reports every dropped operation in errors instead of a bare partially_applied', async () => {
-    const res = await applyChanges([
-      ADD_SHELF('ciencia-60', 'Ciencia en 60'),
-      // A precondition that cannot hold: this change is dropped, which must be reported.
-      change('c-02', {
-        op: 'update_field',
-        target: 'ciencia-60@ciencia-60&title',
-        from: 'not the current value',
-        to: 'Lost',
-      }),
-    ])
+    const res = await applyChanges(
+      [
+        ADD_SHELF('ciencia-60', 'Ciencia en 60'),
+        // A precondition that cannot hold: this change is dropped, which must be reported.
+        change('c-02', {
+          op: 'update_field',
+          target: 'ciencia-60@ciencia-60&title',
+          from: 'not the current value',
+          to: 'Lost',
+        }),
+      ],
+      false,
+    )
 
     expect(res.status).toBe('partially_applied')
     expect(res.appliedCount).toBe(1)

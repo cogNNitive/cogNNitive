@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -418,5 +419,74 @@ slug:: plantilla
 
     expect(elAcme.history?.map((h) => h.id)).toEqual(['c-acme-01'])
     expect(elGlobex.history?.map((h) => h.id)).toEqual(['c-globex-01'])
+  })
+
+  it('loadChangesetRecords orders applied changesets and verdicts by applied_at rather than filename (U2-2)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nn-history-order-'))
+    const csDir = join(dir, 'changes')
+    mkdirSync(csDir, { recursive: true })
+    // Filename a_... sorts before z_..., but z_... was applied earlier than a_...
+    writeFileSync(
+      join(csDir, 'dom_reviewer_20261202T190000Z_changes_NN.md'),
+      `---
+spec_version: "V_0-5-0"
+level: 3
+parent_spec:
+  name: changes
+  url: "https://example.invalid/changes/spec_NN.md"
+blueprint_version: "V_0-17-0"
+status: applied
+applied_at: "2026-12-02T20:00:00.000Z"
+author_kind: human
+origin: console
+reviewer: "Lucas"
+---
+
+# NN Change
+
+## NN Change: c-01
+op:: review_gate
+target:: ep-01
+gate:: script
+verdict:: approved
+reviewed_hash:: ${'a'.repeat(64)}
+`,
+    )
+    writeFileSync(
+      join(csDir, 'dom_reviewer_20261202T193000Z_changes_NN.md'),
+      `---
+spec_version: "V_0-5-0"
+level: 3
+parent_spec:
+  name: changes
+  url: "https://example.invalid/changes/spec_NN.md"
+blueprint_version: "V_0-17-0"
+status: applied
+applied_at: "2026-12-02T19:40:00.000Z"
+author_kind: human
+origin: console
+reviewer: "Lucas"
+---
+
+# NN Change
+
+## NN Change: c-01
+op:: review_gate
+target:: ep-01
+gate:: script
+verdict:: needs-change
+reviewed_hash:: ${'b'.repeat(64)}
+`,
+    )
+    const records = await loadChangesetRecords(dir)
+    rmSync(dir, { recursive: true, force: true })
+    expect(records.map((r) => r.changes[0].verdict ?? r.path)).toEqual([
+      'changes/dom_reviewer_20261202T193000Z_changes_NN.md',
+      'changes/dom_reviewer_20261202T190000Z_changes_NN.md',
+    ])
+    expect(records.map((r) => r.appliedAt)).toEqual([
+      '2026-12-02T19:40:00.000Z',
+      '2026-12-02T20:00:00.000Z',
+    ])
   })
 })

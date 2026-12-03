@@ -10990,8 +10990,11 @@ var require_skills_commands = __commonJS({
         spawnSync("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], {
           cwd: skillDir,
           encoding: "utf-8",
+          stdio: ["ignore", "pipe", "pipe"],
+          windowsHide: true,
           shell: true,
-          timeout: 6e4
+          timeout: 6e4,
+          env: { ...process.env, CI: "1" }
         });
       } catch (_) {
       }
@@ -11086,19 +11089,38 @@ var require_skills_commands = __commonJS({
     }
     function recordCliDeliveredSkills(dependsOn, skillDir, skillName, state) {
       const cliEntries = dependsOn && dependsOn.cli || [];
+      const timeoutMs = Number(process.env.SM_CLI_SKILLS_TIMEOUT_MS) || 15e3;
       for (const item of cliEntries) {
         if (!item || !item.name || !item.agent_skills) continue;
         const binPosix = path2.join(skillDir, "node_modules", ".bin", item.name);
         const binWin = `${binPosix}.cmd`;
-        const exe = process.platform === "win32" && fs.existsSync(binWin) ? binWin : binPosix;
-        if (fs.existsSync(binPosix) || fs.existsSync(binWin)) {
+        const runOpts = {
+          cwd: skillDir,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          windowsHide: true,
+          shell: false,
+          timeout: timeoutMs,
+          killSignal: "SIGTERM",
+          env: {
+            ...process.env,
+            CI: "1",
+            NONINTERACTIVE: "1",
+            npm_config_yes: "true"
+          }
+        };
+        if (process.platform === "win32" && fs.existsSync(binWin)) {
           try {
-            spawnSync(exe, ["skills", "update"], {
-              cwd: skillDir,
-              encoding: "utf-8",
-              shell: true,
-              timeout: 6e4
-            });
+            spawnSync(
+              process.env.ComSpec || "cmd.exe",
+              ["/d", "/c", binWin, "skills", "update"],
+              runOpts
+            );
+          } catch (_) {
+          }
+        } else if (fs.existsSync(binPosix)) {
+          try {
+            spawnSync(binPosix, ["skills", "update"], runOpts);
           } catch (_) {
           }
         }
@@ -12139,12 +12161,70 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         `installed blueprint ${entryName} (${template.version}) @ ${template.ref}` + (projected.length ? ` and projected ${projected.length} skill(s): ${projected.join(", ")}` : "")
       );
     }
+    function reconcileStateWithDisk(state, dirs) {
+      const { skillsDir, blueprintsDir, mcpDir, consoleDir } = dirs;
+      let changed = false;
+      if (skillsDir && state.skills) {
+        for (const name of Object.keys(state.skills)) {
+          if (!fs.existsSync(path2.join(skillsDir, name))) {
+            delete state.skills[name];
+            changed = true;
+          }
+        }
+      }
+      if (blueprintsDir && state.blueprints) {
+        for (const [name, entry] of Object.entries(state.blueprints)) {
+          if (!blueprintPresent(blueprintsDir, name)) {
+            delete state.blueprints[name];
+            changed = true;
+            continue;
+          }
+          const prov = readProvenance(blueprintsDir, name);
+          if (prov && prov.entry && prov.entry.version && entry.version !== prov.entry.version) {
+            entry.version = prov.entry.version;
+            changed = true;
+          }
+        }
+      }
+      if (mcpDir && state.mcp) {
+        for (const name of Object.keys(state.mcp)) {
+          if (!fs.existsSync(path2.join(mcpDir, `${name}.bundle.js`))) {
+            delete state.mcp[name];
+            changed = true;
+          }
+        }
+      }
+      if (consoleDir && state.console) {
+        for (const fileName of Object.keys(state.console)) {
+          if (!fs.existsSync(path2.join(consoleDir, fileName))) {
+            delete state.console[fileName];
+            changed = true;
+          }
+        }
+      }
+      if (skillsDir && state.cli) {
+        for (const [cliName, entry] of Object.entries(state.cli)) {
+          const owner = entry && entry.source_skill;
+          if (!owner || !(state.skills && state.skills[owner]) || !fs.existsSync(path2.join(skillsDir, owner))) {
+            delete state.cli[cliName];
+            changed = true;
+          }
+        }
+      }
+      return changed;
+    }
     async function cmdUpdate(args) {
       const manifestRaw = await fetchManifestString();
       const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
       const state = loadState(args.stateFile);
       const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
       const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
+      const reconciled = reconcileStateWithDisk(state, {
+        skillsDir: args.skillsDir,
+        blueprintsDir: args.blueprintsDir,
+        mcpDir,
+        consoleDir
+      });
       const forceReplace = args.force === true;
       const manifestNames = new Set(blueprints.map((t) => t.name));
       const untrackedUpdate = untrackedInstalledBlueprints(args.blueprintsDir, state, manifestNames);
@@ -12402,6 +12482,12 @@ Overwrite with the catalog copy?
         // A positional filter names blueprint or skill entries; skills embedded in an updated blueprint have
         // their own directory names, so they must be added or they are never projected to the agents.
         skillNames: args.positional.length > 0 ? [...args.positional, ...embeddedSkillNames] : void 0
+      });
+      reconcileStateWithDisk(state, {
+        skillsDir: args.skillsDir,
+        blueprintsDir: args.blueprintsDir,
+        mcpDir,
+        consoleDir
       });
       saveState(args.stateFile, state);
       if (failures > 0) {
@@ -12831,6 +12917,7 @@ Projected skills to agent directories:`);
       installEmbeddedSkills,
       ensureSkillNodeModules,
       recordCliDeliveredSkills,
+      reconcileStateWithDisk,
       readDependsOn,
       validateDependsOn,
       installMcpAtCommit,

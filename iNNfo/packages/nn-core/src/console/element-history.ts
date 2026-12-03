@@ -218,6 +218,14 @@ export async function loadChangesetRecords(rootDir: string): Promise<ChangesetRe
       }),
     })
   }
+  // Canonical order for applied records: `appliedAt` (when `apply_change` ran) before filename,
+  // so verdicts/changes exported out of apply order never flip chronologically (U2-2).
+  records.sort((a, b) => {
+    const atA = a.appliedAt ?? ''
+    const atB = b.appliedAt ?? ''
+    if (atA !== atB) return atA < atB ? -1 : 1
+    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0
+  })
   return records
 }
 
@@ -306,7 +314,11 @@ export function attachChangesetHistory(
     if (!el.history || el.history.length <= CONSOLE_HISTORY_LIMIT) continue
     el.historyTotal = el.history.length
     el.history = el.history
-      .sort((a, b) => String(a.timestamp ?? '').localeCompare(String(b.timestamp ?? '')))
+      .sort((a, b) => {
+        const ta = String(a.timestamp ?? '')
+        const tb = String(b.timestamp ?? '')
+        return ta < tb ? -1 : ta > tb ? 1 : 0
+      })
       .slice(-CONSOLE_HISTORY_LIMIT)
   }
 }

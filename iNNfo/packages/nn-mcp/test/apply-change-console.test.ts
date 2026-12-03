@@ -55,7 +55,7 @@ title: "Strategy"
 statement:: Accelerate green energy
 `
 
-async function writeChangeset(changes: ChangeItem[]): Promise<string> {
+async function writeChangeset(changes: ChangeItem[], atomic?: boolean): Promise<string> {
   const name = 'console_changes_NN.md'
   // A change's evidence is mandatory; default it for the fixture changes.
   const withEvidence = changes.map((c) =>
@@ -68,7 +68,8 @@ async function writeChangeset(changes: ChangeItem[]): Promise<string> {
       parent_spec: { name: 'changes' as const, url: 'https://example.test/changes/spec_NN.md' },
       blueprint_version: '0.1.0',
       status: 'proposed' as const,
-      proposal_sha: computeProposalSha(withEvidence),
+      proposal_sha: computeProposalSha(withEvidence, atomic !== undefined ? { atomic } : undefined),
+      ...(atomic !== undefined ? { atomic } : {}),
     },
     changes: withEvidence,
   }
@@ -142,7 +143,7 @@ describe('apply_change regenerates the console after commit', () => {
   })
 
   it('regenerates for partially_applied and names the conflicted change ids', async () => {
-    const changeset = await writeChangeset([CLEAN, STALE])
+    const changeset = await writeChangeset([CLEAN, STALE], false)
     const payload = await applyWithConsole(root, () => applyChange(root, changeset), {
       writer: NOOP_WRITER,
       open: false,

@@ -47,17 +47,19 @@ function fullPartition(conflicted: string[]): PartitionResult {
 }
 
 describe('applyAtomicity (design D8)', () => {
-  it('leaves a non-atomic partition untouched', () => {
-    const input = fullPartition(['c-a'])
-    const out = applyAtomicity(input, undefined)
-    expect(out).toBe(input)
-    expect(out.cleanSubset.map((c) => c.id)).toEqual(['c-clean', 'c-b'])
-    expect(out.conflictedSubset.map((c) => c.id)).toEqual(['c-a'])
-  })
-
   it('leaves an explicitly non-atomic partition untouched', () => {
     const input = fullPartition(['c-a'])
     expect(applyAtomicity(input, false)).toBe(input)
+  })
+
+  it('defaults to atomic when the marker is omitted', () => {
+    const out = applyAtomicity(fullPartition(['c-a']), undefined)
+    expect(out.cleanSubset).toEqual([])
+    expect(out.conflictedSubset.map((c) => c.id).sort()).toEqual(['c-a', 'c-b', 'c-clean'])
+    for (const c of out.conflictedSubset) {
+      expect(c.status).toBe('conflict')
+      expect(c.resolution).toContain('ATOMIC_CHANGESET_CONFLICT')
+    }
   })
 
   it('leaves a conflict-free atomic partition untouched', () => {
@@ -99,8 +101,10 @@ describe('sealed atomicity', () => {
     expect(atomic).not.toBe(partial)
   })
 
-  it('an explicit false seals like an absent marker, so a draft is not re-sealed by noise', () => {
-    expect(computeProposalSha(changes, { atomic: false })).toBe(computeProposalSha(changes, {}))
+  it('changing atomic: false breaks the seal from absent or atomic: true', () => {
+    const explicitFalse = computeProposalSha(changes, { atomic: false })
+    expect(explicitFalse).not.toBe(computeProposalSha(changes, {}))
+    expect(explicitFalse).not.toBe(computeProposalSha(changes, { atomic: true }))
   })
 
   it('atomic coexists with the provenance markers', () => {

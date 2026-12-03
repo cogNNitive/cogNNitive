@@ -67,11 +67,12 @@ function lastWriteToField(
 }
 
 /**
- * An atomic changeset (frontmatter `atomic: true`, design D8) is all or nothing: one
- * conflicted change conflicts every change of the changeset and nothing is written.
+ * Changesets are atomic by default (all-or-nothing, design D8) unless frontmatter
+ * explicitly opts out (`atomic: false`): one conflicted change conflicts every change
+ * of the changeset and nothing is written.
  * Returns every change as conflicted, each carrying the diagnostic of the first
- * conflict so the caller can report one reason per change. A non-atomic partition is
- * returned unchanged.
+ * conflict so the caller can report one reason per change. Only an explicitly
+ * non-atomic partition (`atomic === false`) is returned unchanged.
  *
  * Pure: this decides the partition, it does not touch the disk.
  */
@@ -79,9 +80,12 @@ export function applyAtomicity(
   partition: PartitionResult,
   atomic: boolean | undefined,
 ): PartitionResult {
-  if (atomic !== true) return partition
+  if (atomic === false) return partition
   const { conflictedSubset, conflictDiagnostics } = partition
   if (conflictedSubset.length === 0) return partition
+  // When every change already conflicted on its own, atomicity rolls nothing back;
+  // preserving the per-change diagnostics keeps the exact root-cause error codes visible.
+  if (partition.cleanSubset.length === 0) return partition
 
   const first = conflictDiagnostics.get(conflictedSubset[0]!.id)
   const conflictsAll = {

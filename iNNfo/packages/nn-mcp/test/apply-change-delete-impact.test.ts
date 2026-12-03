@@ -100,7 +100,11 @@ title: "Hidden"
 statement:: Depends on [[strategy@vision]]
 `
 
-async function writeChangeset(name: string, changes: ChangeItem[]): Promise<string> {
+async function writeChangeset(
+  name: string,
+  changes: ChangeItem[],
+  atomic?: boolean,
+): Promise<string> {
   // A change's evidence is mandatory; default it for the fixture changes.
   const withEvidence = changes.map((c) =>
     c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
@@ -112,7 +116,8 @@ async function writeChangeset(name: string, changes: ChangeItem[]): Promise<stri
       parent_spec: { name: 'changes' as const, url: 'https://example.test/changes/spec_NN.md' },
       blueprint_version: '0.1.0',
       status: 'proposed' as const,
-      proposal_sha: computeProposalSha(withEvidence),
+      proposal_sha: computeProposalSha(withEvidence, atomic !== undefined ? { atomic } : undefined),
+      ...(atomic !== undefined ? { atomic } : {}),
       title: 'Delete impact',
       author: 'agent-writer',
       workspace_id: 'ws-1',
@@ -218,10 +223,11 @@ describe('delete impact covers every discovered candidate', () => {
   it('applies the rest of the batch and leaves only the removal in conflict', async () => {
     injected.unreadable.add('hidden_NN.md')
 
-    const rel = await writeChangeset('safe_delete_partial_changes_NN.md', [
-      REMOVE_VISION,
-      UPDATE_STATEMENT,
-    ])
+    const rel = await writeChangeset(
+      'safe_delete_partial_changes_NN.md',
+      [REMOVE_VISION, UPDATE_STATEMENT],
+      false,
+    )
     const res = await applyChange(root, rel)
 
     expect(res.success).toBe(true)

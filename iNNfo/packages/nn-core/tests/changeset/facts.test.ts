@@ -46,6 +46,7 @@ describe('EXECUTION_FACT_KEYS', () => {
       'resolved_slug',
       'resolved_target',
       'evidence_sha256',
+      'artifact_sha256',
       'extracted_slugs',
     ])
   })

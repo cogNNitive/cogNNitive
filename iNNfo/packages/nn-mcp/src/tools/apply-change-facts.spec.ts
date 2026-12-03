@@ -93,8 +93,12 @@ function parseResolved(text: string): ReturnType<typeof parseChangeset> {
 }
 
 const writer: ConsoleWriter = async () => ({ path: consolePath, status: 'written', opened: false })
-const propose = (operations: unknown[]) =>
-  proposeChangeset(root, { operations, open: false }, { writer })
+const propose = (operations: unknown[], atomic?: boolean) =>
+  proposeChangeset(
+    root,
+    { operations, open: false, ...(atomic === undefined ? {} : { atomic }) },
+    { writer },
+  )
 
 const UPDATE = {
   op: 'update_field',
@@ -143,10 +147,13 @@ afterEach(async () => {
 
 describe('execution facts at apply', () => {
   it('stamps resolved_target on applied changes only', async () => {
-    const proposed = await propose([
-      { ...UPDATE, evidence: 'sources/import/a.md' },
-      { ...UPDATE, to: 'other', evidence: 'sources/import/a.md' },
-    ])
+    const proposed = await propose(
+      [
+        { ...UPDATE, evidence: 'sources/import/a.md' },
+        { ...UPDATE, to: 'other', evidence: 'sources/import/a.md' },
+      ],
+      false,
+    )
     expect(proposed.success).toBe(true)
     const applied = await applyChange(root, proposed.changeset!)
     expect(applied.success).toBe(true)
@@ -221,10 +228,13 @@ describe('execution facts at apply', () => {
       'utf-8',
     )
 
-    const second = await propose([
-      { ...UPDATE, to: 'second', evidence: 'sources/import/a.md' },
-      { ...UPDATE, to: 'third', evidence: 'sources/import/a.md' },
-    ])
+    const second = await propose(
+      [
+        { ...UPDATE, to: 'second', evidence: 'sources/import/a.md' },
+        { ...UPDATE, to: 'third', evidence: 'sources/import/a.md' },
+      ],
+      false,
+    )
     await applyChange(root, second.changeset!)
     const doc = parseResolved(await readFile(join(root, second.changeset!), 'utf-8'))
     const times = doc.changes.map((c) => c.applied_at)
@@ -470,10 +480,23 @@ describe('batch-wide execution facts are written once (change-provenance)', () =
   })
 
   it('keeps on the change only the facts that differ', async () => {
-    const proposed = await propose([
-      { ...UPDATE, from: 'not the current value', to: 'x', evidence: 'decision' },
-      { op: 'update_field', target: 'strategy@Vision&statement', to: 'y', evidence: 'decision' },
-    ])
+    const proposed = await proposeChangeset(
+      root,
+      {
+        operations: [
+          { ...UPDATE, from: 'not the current value', to: 'x', evidence: 'decision' },
+          {
+            op: 'update_field',
+            target: 'strategy@Vision&statement',
+            to: 'y',
+            evidence: 'decision',
+          },
+        ],
+        atomic: false,
+        open: false,
+      },
+      { writer },
+    )
     const applied = await applyChange(root, proposed.changeset!)
     expect(applied.status).toBe('partially_applied')
     const raw = parseChangeset(await readFile(join(root, proposed.changeset!), 'utf-8'))
