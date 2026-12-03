@@ -653,10 +653,21 @@ async function latestAppliedAt(changesDir: string): Promise<string | undefined> 
  * mid-phase failure leaves earlier models updated and later ones untouched, and
  * the changeset is not annotated, so it is not recorded as applied.
  */
+export interface ChangesetApplyOptions {
+  /**
+   * Validate the whole changeset exactly as an apply would — partition, preconditions in
+   * running order, transitions, mutations and post-mutation validation — and stop before
+   * the first write: no model, no changeset record, no rejection is persisted (UP-08).
+   */
+  dryRun?: boolean
+}
+
 export async function executeChangesetApply(
   rootDir: string,
   changesetPathInput: string,
+  options: ChangesetApplyOptions = {},
 ): Promise<ApplyChangeResult> {
+  const dryRun = options.dryRun === true
   const resolvedChangesetPath = isAbsolute(changesetPathInput)
     ? changesetPathInput
     : join(rootDir, changesetPathInput)
@@ -751,7 +762,7 @@ export async function executeChangesetApply(
         )
         .join('; ')
       try {
-        if (!persist) throw new Error('not persisted')
+        if (!persist || dryRun) throw new Error('not persisted')
         const fresh = parseChangeset(rawChangeset)
         fresh.frontmatter.status = 'rejected'
         fresh.frontmatter.resolution = reason
@@ -767,7 +778,7 @@ export async function executeChangesetApply(
           await writeFile(resolvedChangesetPath, text, 'utf-8')
         }
       } catch (err) {
-        if (persist)
+        if (persist && !dryRun)
           console.warn(
             `[apply-change] Could not persist the rejection of ${relChangesetPath}: ${err}`,
           )
@@ -2136,6 +2147,18 @@ export async function executeChangesetApply(
         // element per concept. A concept stored as its own model may not appear there
         // (check_domain refuses it as DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL), so the
         // change is refused instead, before anything is written.
+        // A compact concept named explicitly (`Video Defaults`) is the only concept the
+        // scaffold seeds (UP-04), so only it is checked.
+        const namedConcept =
+          typeof change.concept === 'string' && change.concept.trim()
+            ? composed.schema.concepts.find(
+                (c) => c.name.toLowerCase() === String(change.concept).trim().toLowerCase(),
+              )
+            : undefined
+        const compactConcept =
+          !plan && namedConcept && namedConcept.storage?.mode !== 'distributed'
+            ? namedConcept.name
+            : undefined
         if (!plan) {
           const found = fileLocalDiagnostics(
             {
@@ -2143,6 +2166,7 @@ export async function executeChangesetApply(
               frontmatter: {},
               elements: composed.schema.concepts
                 .filter((c) => c.type !== 'text')
+                .filter((c) => compactConcept === undefined || c.name === compactConcept)
                 .map((c) => ({ concept: c.name, slug: slugify(`Example ${c.name}`) })),
             },
             new Map(
@@ -2188,6 +2212,7 @@ export async function executeChangesetApply(
             unknown
           >,
           ...(plan?.root ? { root: plan.root } : {}),
+          ...(compactConcept ? { concept: compactConcept } : {}),
         })
         const filePath = plan ? plan.path : join(rootDir, 'kNNowledge', `${cleanId}_NN.md`)
         if (!isInsideRoot(rootDir, filePath)) {
@@ -2529,7 +2554,7 @@ export async function executeChangesetApply(
           ],
         }
       }
-      await writeFile(resolvedChangesetPath, serializedCs, 'utf-8')
+      if (!dryRun) await writeFile(resolvedChangesetPath, serializedCs, 'utf-8')
 
       return {
         success: false,
@@ -3072,6 +3097,28 @@ export async function executeChangesetApply(
       }
     }
 
+    // A dry run ends here: everything an apply checks has passed, nothing is written.
+    if (dryRun) {
+      return {
+        success: true,
+        changesetPath: relChangesetPath,
+        changeset: relChangesetPath,
+        status: 'dry_run',
+        models: {},
+        appliedCount: cleanSubset.filter((c) => !isNonMutating(c.op)).length,
+        conflictedCount: new Set(conflictedSubset.map((c) => recordedIdOf(c.id))).size,
+        ...(conflictedSubset.length > 0
+          ? {
+              errors: conflictedSubset.map((c) => ({
+                path: c.target,
+                message: conflictDiagnostics.get(c.id)?.message ?? 'Precondition failed',
+                code: conflictDiagnostics.get(c.id)?.code,
+              })),
+            }
+          : {}),
+      }
+    }
+
     // Phase 2: Atomic Persistence (touched models ONLY). No snapshot is written.
     const modelsTransitionMap: Record<string, ModelVersionTransition> = {}
 
@@ -3557,13 +3604,14 @@ export async function applyChange(
   idOrChangesetPath: string,
   op?: string,
   args?: Record<string, unknown>,
+  options: ChangesetApplyOptions = {},
 ): Promise<ApplyChangeResult> {
   if (
     !op ||
     idOrChangesetPath.endsWith('_changes_NN.md') ||
     idOrChangesetPath.startsWith('changes/')
   ) {
-    return executeChangesetApply(rootDir, idOrChangesetPath)
+    return executeChangesetApply(rootDir, idOrChangesetPath, options)
   }
 
   const id = idOrChangesetPath

@@ -293,6 +293,11 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             type: 'string',
             description: 'Optional domain root override (defaults to the server root).',
           },
+          dry_run: {
+            type: 'boolean',
+            description:
+              'With changeset: validate it exactly as an apply would (preconditions in running order, transitions, mutations, post-apply validation) and write nothing. The result has status "dry_run" on success.',
+          },
           op: {
             type: 'string',
             description: 'Operation to perform (for bare mutation calls)',
@@ -1238,6 +1243,10 @@ async function handleApplyChange(args: Record<string, unknown>): Promise<CallToo
   const root = (args.domain as string) || ROOT_DIR
   assertDomainRootForWrite('apply_change', root)
 
+  if (changesetPath && args.dry_run === true) {
+    const checked = await applyChange(root, changesetPath, undefined, undefined, { dryRun: true })
+    return textResult(JSON.stringify(envelope('innfo-apply-change', { ...checked }), null, 2))
+  }
   const open = args.open === undefined ? false : Boolean(args.open)
   const run = () =>
     changesetPath ? applyChange(root, changesetPath) : applyChange(root, id!, op!, opArgs)

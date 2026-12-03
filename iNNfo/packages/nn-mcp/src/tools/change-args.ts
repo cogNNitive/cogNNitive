@@ -16,6 +16,26 @@ import type {
 } from '@cognnitive/nn-core'
 
 /**
+ * The placement an `add_element` change names (UP-06). Its target is `model@<Concept>`
+ * for a top-level element, or `model@<parent>/<Concept>` for a child nested under the
+ * parent element (slug or name). An explicit `concept` key wins over the target's.
+ */
+export function addElementPlacement(change: Pick<ChangeItem, 'target' | 'concept'>): {
+  concept: string
+  parent?: string
+} {
+  const target = change.target ?? ''
+  const at = target.indexOf('@')
+  const remainder = at === -1 ? '' : target.slice(at + 1).trim()
+  const usable = remainder && !remainder.includes('&') ? remainder : ''
+  const slash = usable.lastIndexOf('/')
+  const parent = slash > 0 ? usable.slice(0, slash).trim() : ''
+  const fromTarget = slash > 0 ? usable.slice(slash + 1).trim() : usable
+  const concept = (change.concept ?? '').trim() || fromTarget
+  return parent ? { concept, parent } : { concept }
+}
+
+/**
  * Splits a change target into its model id and remaining address parts. The unified
  * address grammar decides whether the target is valid: a violation is reported in
  * `error` (a file path, a wikilink, a non-canonical segment) while the split itself
@@ -112,12 +132,13 @@ export function mutationArgsForChange(
   }
 
   if (change.op === 'add_element') {
-    const conceptName = change.concept || (remainder && !remainder.includes('&') ? remainder : '')
+    const { concept: conceptName, parent } = addElementPlacement(change)
     const elementName = change.name || change.slug || ''
     const args: Record<string, unknown> = {
       conceptName,
       elementName,
       slug: change.resolved_slug || change.slug,
+      ...(parent ? { parent } : {}),
     }
     // Use the declared spelling of the concept (matching is case-insensitive).
     const declaredConcept = schema?.concepts.find(

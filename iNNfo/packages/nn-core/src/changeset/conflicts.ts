@@ -425,12 +425,24 @@ export async function partitionChangeset(
       // 5. from precondition check for update_field
       if (change.op === 'update_field' && change.from !== undefined) {
         const fieldName = ampIdx !== -1 ? remainder.slice(ampIdx + 1).trim() : ''
+        // UP-08: `from` is checked against the RUNNING state: an earlier change of this
+        // same changeset that wrote the field is where this one starts, exactly like the
+        // declared-transitions check below.
+        const priorTo = lastWriteToField(
+          changes,
+          changes.indexOf(change),
+          targetModelSlug,
+          elementIdent,
+          fieldName,
+        )
         const currentVal =
-          foundElement.fields?.[fieldName] !== undefined
-            ? String(foundElement.fields[fieldName])
-            : fieldName === 'description'
-              ? foundElement.description
-              : undefined
+          priorTo !== undefined
+            ? priorTo
+            : foundElement.fields?.[fieldName] !== undefined
+              ? String(foundElement.fields[fieldName])
+              : fieldName === 'description'
+                ? foundElement.description
+                : undefined
 
         if (currentVal !== change.from) {
           const hint =
