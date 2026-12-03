@@ -213,6 +213,19 @@ test('filterSteps matches id, desc, script, cmd, and args case-insensitively', (
   assert.equal(filterSteps(steps, '').length, 2)
 })
 
+test('console filtering does not depend on the worktree directory name', () => {
+  const normal = makeGitTestRepo({ prefix: 'verify-neutral-' })
+  const named = makeGitTestRepo({ prefix: 'verify-console-' })
+  try {
+    for (const options of [{ only: 'console' }, { exclude: 'console' }]) {
+      assert.deepEqual(buildSteps(named, options).map((step) => step.id), buildSteps(normal, options).map((step) => step.id))
+    }
+  } finally {
+    fs.rmSync(normal, { recursive: true, force: true })
+    fs.rmSync(named, { recursive: true, force: true })
+  }
+})
+
 test('runVerification with a zero-match --only returns false without running steps', async () => {
   const ok = await runVerification({ only: 'zzz-no-such-step-xyz' })
   assert.equal(ok, false)

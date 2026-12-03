@@ -448,8 +448,8 @@ function inline(check) {
  * @param {string} [only]
  * @returns {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>}
  */
-function filterSteps(steps, only, exclude = undefined) {
-  return excludeSteps(matchesNeedle(steps, only), exclude)
+function filterSteps(steps, only, exclude = undefined, roots = []) {
+  return excludeSteps(matchesNeedle(steps, only, roots), exclude, roots)
 }
 
 /**
@@ -459,12 +459,23 @@ function filterSteps(steps, only, exclude = undefined) {
  * @param {string} [only]
  * @returns {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>}
  */
-function matchesNeedle(steps, only) {
+function matchesNeedle(steps, only, roots = []) {
   if (only === undefined || only === null || only === '') return steps
   const needle = String(only).toLowerCase()
+  const searchable = (value) => {
+    if (typeof value !== 'string' || !path.isAbsolute(value)) return value
+    for (const root of roots) {
+      const relative = path.relative(root, value)
+      if (relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))) {
+        return relative || '.'
+      }
+    }
+    return value
+  }
   return steps.filter((step) => {
     const haystack = [step.id, step.desc, step.script, step.cmd, ...(step.args || [])]
       .filter(Boolean)
+      .map(searchable)
       .join(' ')
       .toLowerCase()
     return haystack.includes(needle)
@@ -478,9 +489,9 @@ function matchesNeedle(steps, only) {
  * @param {string} [exclude]
  * @returns {Array<{ id: string, desc: string, script?: string, cmd?: string, args?: string[] }>}
  */
-function excludeSteps(steps, exclude) {
+function excludeSteps(steps, exclude, roots = []) {
   if (exclude === undefined || exclude === null || exclude === '') return steps
-  const dropped = new Set(matchesNeedle(steps, exclude).map((step) => step))
+  const dropped = new Set(matchesNeedle(steps, exclude, roots).map((step) => step))
   return steps.filter((step) => !dropped.has(step))
 }
 
@@ -828,7 +839,7 @@ function buildSteps(repoRoot, options = {}) {
     ro('nn-name-invariant', 'NN Name Invariant Guard', 'scripts/lib/nn-name-invariant-guard.js'),
   )
 
-  return filterSteps(steps, options.only, options.exclude)
+  return filterSteps(steps, options.only, options.exclude, [repoRoot, path.resolve(__dirname, '..')])
 }
 
 /**
