@@ -502,10 +502,17 @@ Every content change a user should review goes through a changeset, never a dire
 
 1. `nn-mcp_propose_changeset({ operations })` writes a sealed changeset with `status: proposed` under `changes/`. You derive the operations (`update_field`, `add_element`, `remove_element`, `rename_element`, `rename_concept`, `update_matrix_cell`, `comment`, `add_model`); the tool does not interpret conversations. It validates before writing and never applies.
 2. The tool regenerates the domain console (`artifacts/<stem>_console/<stem>_console.html`, a stable file overwritten in place) and opens it in a browser tab. `nn-mcp_regenerate_console` does the same on demand and is the retry path when a regeneration failed.
-3. The user reviews the proposal in the console, can add drafts there (edit a field, comment, or **New element**), and exports a changeset file from it.
+3. The user reviews the proposal in the console, can add drafts there (edit a field, comment, or **New element**), and hands them back: **Save to changes/** writes them straight into the domaiNN's `changes/` folder (one changeset per model; Chrome or Edge), and **Send** writes the console file for `import_console`.
 4. The user replies **OK** and you call `nn-mcp_apply_change({ changeset })`. After an applied or partially applied changeset the console is regenerated again so it shows the result.
 
 The result of `propose_changeset`, `apply_change` and `regenerate_console` carries `next_steps`. You MUST relay `next_steps.notice` to the user verbatim: it lists the numbered steps above, the console path when the browser could not be opened, and the OK shortcut ("simply reply OK to apply them"). The console is static HTML and cannot call the MCP, so approval always comes back through you.
+
+#### Console hand-back rules (HARD)
+
+1. **Always link the console.** Whenever you ask the user to review or approve anything in the console, include the clickable link to the console file as an absolute `file:///` URL (for example `file:///D:/work/my-domain/domaiNN_console.html`), plus the view hash when you know it (`#<view-id>`). Never say "open the console" without the link.
+2. **Never cite a control you have not verified.** Name a button or menu entry only when this console version has it. The hand-back menu holds **Save to changes/**, **Send**, **Copy prompt** and **Review what you send**; anything else, check the console first or describe the outcome instead of the control.
+3. **An attached console is imported, never parsed.** When the user attaches or names an exported `domaiNN_console.html` (or any saved console), call `nn-mcp_import_console({ path })` (no `path` for the domaiNN's own console). Never regex-parse its HTML: the model slot is compressed, and only `import_console` checks the domaiNN, composes the changeset and reports its `provenance`.
+4. **Never write a human decision yourself.** A changeset with `origin: console` / `author_kind: human` comes only from the console. `import_console` reports `provenance: unverified` for one the domaiNN's console secret (`.cognnitive/console-secret`) did not seal; relay that to the user, never work around a gate by writing the verdict.
 
 #### Authoring a changeset by hand (bulk or agent-generated)
 
@@ -533,7 +540,7 @@ Every change is audited through an immutable changeset:
 
 - `nn-mcp_init_domain({ dir, name })` creates an empty, conformant domaiNN in a new directory (canonical folders, `changes/`, `.gitattributes` with `* -text`, a manifest listing no models). It refuses a non-empty directory and is not a changeset.
 - Add models afterwards with an `add_model` change (alone or together with `add_element` changes in the same changeset) via `propose_changeset`.
-- Migration recipe: `init_domain` for a NEW domain, import the old domain as a source (`node skills/nn-update/scripts/migrate-domain.js --import-as-source`), derive `add_model` / `add_element` changes whose `evidence` cites it, `propose_changeset`, review in the console, reply OK, `apply_change`.
+- Migration recipe: `init_domain` for a NEW domain, import the old domain as a source (`node ~/.agents/skills/nn-update/scripts/migrate-domain.js --import-as-source`), derive `add_model` / `add_element` changes whose `evidence` cites it, `propose_changeset`, review in the console, reply OK, `apply_change`.
 
 #### Version bump
 
@@ -599,12 +606,12 @@ Once the user confirms, run the mutation via `nn-mcp_apply_change` and re-valida
 
 #### Applying a Source-Convergence Proposal
 
-When a source family declares a convergence strategy (`## NN Source Family:` in the domaiNN manifest), a new snapshot produces a **read-only convergence proposal** via `node skills/nn-sources/scripts/index.js --converge <family>`. Apply it through this same reviewed loop — never hand-edit the source (sources are immutable citation targets):
+When a source family declares a convergence strategy (`## NN Source Family:` in the domaiNN manifest), a new snapshot produces a **read-only convergence proposal** via `node ~/.agents/skills/nn-sources/scripts/index.js --converge <family>`. Apply it through this same reviewed loop — never hand-edit the source (sources are immutable citation targets):
 
 1. Present the proposal as a Change Preview with Diff: the added keys, the changed values (`key.field: from -> to`), and the flagged removed keys.
 2. Run `--converge <family> --plan` to get ONE `propose_changeset` payload (it requires the family to declare `concept::` and `model::`). Submit the plan's `operations` as a single `nn-mcp_propose_changeset`, relay `next_steps.notice`, and on the user's OK call `nn-mcp_apply_change`, then re-validate with `nn-mcp_validate_knowledge`. `upsert` plans never overwrite a changed value — those arrive under `review` for an explicit user decision.
 3. The plan ends in **one** `bump_version` change (`to` names the level) for the affected model; inside the single changeset it replaces the default patch bump, so the model is bumped once.
-4. Mark the family applied so re-running `--converge` is a no-op: `node skills/nn-sources/scripts/index.js --converge-mark <family> --version <model-version>`.
+4. Mark the family applied so re-running `--converge` is a no-op: `node ~/.agents/skills/nn-sources/scripts/index.js --converge-mark <family> --version <model-version>`.
 
 Removed keys are flag-only: never delete or archive a model element from a convergence proposal without an explicit user decision.
 
@@ -847,7 +854,7 @@ When authoring or auditing models that rely on a synchronized origin (e.g. an Or
 1. **Detect declarations**: Check whether `sources/sources_NN.md` declares Synchronization elements (`alias`, `origin_uri`, `kind`, `state`).
 2. **Pre-authoring refresh check**: Before writing a model that points into a mirror, offer to refresh it:
    > *"This workspace synchronizes an external origin. Would you like to refresh it before authoring?"*
-3. **Execution**: Invoke `node skills/nn-sources/scripts/index.js --sync [alias]`. It lands the origin and prints a ready `propose_changeset` payload (one `comment` change, per-file before/after sha256); apply it through `propose_changeset` + `apply_change`. Nothing is applied by the CLI.
+3. **Execution**: Invoke `node ~/.agents/skills/nn-sources/scripts/index.js --sync [alias]`. It lands the origin and prints a ready `propose_changeset` payload (one `comment` change, per-file before/after sha256); apply it through `propose_changeset` + `apply_change`. Nothing is applied by the CLI.
 4. **Point at a mirrored element with a `reference` field** whose value is the path form `sources/sync/<alias>/<path>_NN.md@<slug>` (for example `sources/sync/org/organization_NN.md@gerente`). `check_domain` resolves it and reports `REF_ELEMENT_NOT_FOUND` / `REF_MODEL_NOT_FOUND` when the origin renamed or dropped the target. Never edit files under `sources/sync/`; the next refresh replaces them.
 
 ---

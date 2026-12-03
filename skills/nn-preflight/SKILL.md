@@ -29,11 +29,11 @@ For `nn-preflight` itself, use:
 ```
 
 ### 2. Deterministic Integrity Runner
-Execute the deterministic preflight check:
+Execute the deterministic preflight check from the installed skill directory:
 ```bash
-node scripts/preflight-check.js
+node ~/.agents/skills/nn-preflight/scripts/preflight-check.js --workspace-dir <domaiNN root>
 ```
-*(Fallback path: `node ~/.agents/skills/nn-preflight/scripts/preflight-check.js` or `node skills/nn-preflight/scripts/preflight-check.js`).*
+**Script paths resolve from the skill, never from the current directory.** A domaiNN folder has no `scripts/`, so a relative `scripts/preflight-check.js` run from a domain CWD fails with `MODULE_NOT_FOUND`. Always spell the skill path: `~/.agents/skills/<skill>/scripts/<file>` (PowerShell: `$HOME/.agents/skills/<skill>/scripts/<file>`). Only inside a cogNNitive repository checkout is `node skills/nn-preflight/scripts/preflight-check.js` valid.
 
 ### 3. Exit Code Handling & Consent Gate
 Handle the runner process exit code deterministically:
@@ -72,7 +72,7 @@ Environment readiness gate for cogNNitive workflows. Runs deterministic checks a
 
 ## Tier 1 Checks (always run)
 
-1. **Preflight & Integrity Runner**: run `node scripts/preflight-check.js` (or `node ~/.agents/skills/nn-preflight/scripts/preflight-check.js`). When `--workspace-dir <dir>` is passed, audits workspace spec freshness and executes the Universal Source Integrity Audit across `sources/import/` and `sources/conversations/`, checking every raw file against its co-located `<file>_sidecar_NN.md`. Verifies Node.js >= 18, manifest reachability, installed skills vs pinned commits, MCP bundle availability, skill dependencies (`node_modules`), and templates. If exit code is `1`, report outdated/missing components or unnormalized/dangling sources and prompt for confirmation per the Canonical Activation Gate protocol.
+1. **Preflight & Integrity Runner**: run `node ~/.agents/skills/nn-preflight/scripts/preflight-check.js` (the skill path, never a bare `scripts/` path from the domaiNN; see §2). When `--workspace-dir <dir>` is passed, audits workspace spec freshness and executes the Universal Source Integrity Audit across `sources/import/` and `sources/conversations/`, checking every raw file against its co-located `<file>_sidecar_NN.md`. Verifies Node.js >= 18, manifest reachability, installed skills vs pinned commits, MCP bundle availability, skill dependencies (`node_modules`), and templates. If exit code is `1`, report outdated/missing components or unnormalized/dangling sources and prompt for confirmation per the Canonical Activation Gate protocol.
 2. **Node.js**: require >= 18.
 3. **nn-mcp availability**: call `nn-mcp_list_knowledge`; if the MCP tool is unavailable, fall back to checking that the bundle exists at `~/.agents/mcp/nn-mcp.bundle.js` or `.cogNNitive/mcp-bundle.js`.
 4. **Skill Dependencies Integrity**: verify installed skills containing `package.json` have `node_modules` present and resolvable.

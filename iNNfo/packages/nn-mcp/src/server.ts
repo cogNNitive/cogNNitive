@@ -1062,10 +1062,12 @@ export async function dispatchTool(
   try {
     const handler = handlersByName.get(name)
     if (!handler) return errorResult(`Unknown tool: ${name}`)
-    const result = await handler(args)
-    // Taken only once a call has produced a result: a hint nobody shows is a hint lost.
-    const notice = staleNotice === NO_NOTICE_INJECTED ? takeStaleBuildNotice() : staleNotice
-    return withStaleNotice(result, notice)
+    // A process serving an older build than the installed bundle refuses before the
+    // handler runs: its answer (an empty procedures list, a missing feature) would read
+    // as a product bug, and a write from old code is worse.
+    const notice = staleNotice === NO_NOTICE_INJECTED ? currentStaleBuildNotice() : staleNotice
+    if (notice) return restartRequiredResult(notice)
+    return await handler(args)
   } catch (err) {
     if (err instanceof NoDomainRootError) {
       return errorResult(JSON.stringify(err.payload, null, 2))
@@ -1601,9 +1603,10 @@ function verdictRefusedResult(detail: string): CallToolResult {
 /**
  * A package update replaces the bundle on disk while the process that is
  * serving it keeps the bytes it booted from. Every symptom of that mismatch
- * reads as a product bug ("the fix is not there", "the tool is missing"), so
- * the first successful call compares the version baked into this process with
- * the version baked into the file it was loaded from, and says so once.
+ * reads as a product bug ("the fix is not there", an empty `procedures: []`),
+ * so every call compares the version baked into this process with the version
+ * baked into the file it was loaded from and, when they differ, refuses with
+ * RESTART_REQUIRED instead of answering from the old build.
  *
  * The file is the only usable source: the flat install
  * (`~/.agents/mcp/`) has no sibling `package.json` that tracks the bundle —
@@ -1617,9 +1620,6 @@ const RUNNING_VERSION: string | null =
 
 /** The `Version:` line of the bundle's legal-comment banner. */
 const BANNER_VERSION = /^\s*\*\s*Version:\s*(\S+)\s*$/m
-
-/** Whether the stale-build check has already run in this process. */
-let staleNoticePending = true
 
 /** The version named by a bundle's banner, or `null` for a file that carries none. */
 export function bannerVersionOf(source: string): string | null {
@@ -1652,21 +1652,25 @@ function readRunningFileHead(): string | null {
   }
 }
 
-/** Resolves the notice once per process; later calls return `null`. */
-function takeStaleBuildNotice(): string | null {
-  if (!staleNoticePending) return null
-  staleNoticePending = false
+/**
+ * Re-read on every call: the install that makes this process stale happens after it
+ * started, and a 2 KB head read is cheap next to any tool.
+ */
+function currentStaleBuildNotice(): string | null {
   const head = readRunningFileHead()
   return head === null ? null : staleBuildNotice(RUNNING_VERSION, bannerVersionOf(head))
 }
 
-/**
- * Appends the notice as a second text block: the first block is the machine
- * envelope consumers parse, so the hint never lands inside the JSON.
- */
-export function withStaleNotice(result: CallToolResult, notice: string | null): CallToolResult {
-  if (!notice) return result
-  return { ...result, content: [...result.content, { type: 'text', text: notice }] }
+const RESTART_REQUIRED = 'RESTART_REQUIRED'
+
+function restartRequiredResult(notice: string): CallToolResult {
+  return errorResult(
+    JSON.stringify({
+      ok: false,
+      code: RESTART_REQUIRED,
+      message: `${RESTART_REQUIRED}: ${notice}`,
+    }),
+  )
 }
 
 /* ── Handlers ────────────────────────────────────────────────── */

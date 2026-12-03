@@ -54,8 +54,12 @@ const REGEN_COMMAND = `node scripts/export-console.mjs ${FIXTURE_DOMAIN} --domai
  * copy API carries them (Windows) — on Linux `fs.cp` leaves the copy stamped "now". Without
  * it masked, the artifact only ever reproduces on the machine that wrote it. Content drift
  * still fails the comparison through `size`, `sha256` and the `snippet` of every entry.
+ *
+ * `meta.consoleSecret` is per-checkout state too: each domaiNN mints its own in the
+ * never-tracked `.cognnitive/console-secret` on its first export, so two checkouts of the
+ * same commit carry different keys by design.
  */
-const STAMP_RE = /("(?:generated|citationsResolvedAt|mtime)":")[^"]*"/g
+const STAMP_RE = /("(?:generated|citationsResolvedAt|mtime|consoleSecret)":")[^"]*"/g
 
 /** The compressed nn-model slot of a console page: open tag, body, close tag. */
 const MODEL_SLOT_RE = /(<script type="[^"]*" id="nn-model">)([\s\S]*?)(<\/script>)/

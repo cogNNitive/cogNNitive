@@ -64,7 +64,7 @@ Run the Lineage Audit (via `nn-preflight` `--workspace-dir`) and present the per
 
 Add `--plan` for the unit the update will actually apply:
 ```bash
-node skills/nn-preflight/scripts/lineage-audit.js --workspace-dir <dir> --catalog-file <catalog.json> --plan
+node ~/.agents/skills/nn-preflight/scripts/lineage-audit.js --workspace-dir <dir> --catalog-file <catalog.json> --plan
 ```
 
 **The unit is the bluepriNNt group, never the model.** Every model pinning a bluepriNNt moves in the same unit; `count` is how many models the consent covers; a group that already holds two pins reports `SKEW:` first and moves whole to the adopted version. Repinning part of a group IS the skew `check_domain` reports as `BLUEPRINT_VERSION_SKEW`.
@@ -77,7 +77,7 @@ Present the update options. Consent is mandatory before any mutation, and it mus
 ### Phase B2 — Backup
 Create a timestamped backup outside the workspace:
 ```bash
-node skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>
+node ~/.agents/skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>
 ```
 
 ### Phase B3 — Impact Analysis
@@ -90,7 +90,7 @@ Hydrate adopted bluepriNNts, update frontmatter (`parent_spec`, `blueprint_name`
 
 Repin **every member of the unit or none**:
 ```bash
-node skills/nn-update/scripts/apply-update-plan.js --workspace-dir <dir> --catalog-file <catalog.json> [--consent] [--dry-run]
+node ~/.agents/skills/nn-update/scripts/apply-update-plan.js --workspace-dir <dir> --catalog-file <catalog.json> [--consent] [--dry-run]
 ```
 The script takes the plan, refuses to write without `--consent`, re-checks `planHash` before the first write (`PLAN_STALE`), backs the workspace up, and restores every member if one fails re-validation (`UNIT_REVALIDATION_FAILED`, naming the failing model). If any member fails, restore the whole unit from the backup and report the failing model's id — never leave a partly repinned group.
 
@@ -100,8 +100,8 @@ The script takes the plan, refuses to write without `--consent`, re-checks `plan
 
 When the console reports `UNFROZEN_MODEL`, freeze the element slugs of the domain's Level 3 models:
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs          # dry run
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs --apply  # write
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs          # dry run
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs --apply  # write
 ```
 The dry run lists the models and slugs it would freeze. `--apply` writes them in place. Present the dry run and get consent before `--apply`.
 
@@ -111,7 +111,7 @@ The dry run lists the models and slugs it would freeze. `--apply` writes them in
 
 When a domain is on the retired layout or cannot be updated, do not migrate it in place. Create a new domain and import the old one as a Source:
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>
 ```
 This scaffolds a new domaiNN and copies the old tree byte-identically under the new domain's `sources/` (every file except `.git` and `node_modules`). The new domain directory must not be inside the old one. The old directory is never modified. The agent then derives the new domain's content from that Source (proposing changesets that cite it); the detailed recipe lives in the `init_domain` flow of the MCP.
 

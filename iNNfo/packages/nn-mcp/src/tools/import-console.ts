@@ -1,13 +1,20 @@
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
 import {
+  CONSOLE_PROVENANCE_TAMPERED,
+  CONSOLE_SECRET_FILE,
+  consoleSecretOfMeta,
+  isConsoleSecret,
+  parseChangeset,
   procedureIdOf,
   resolveConsoleBundlePath,
   resolveConsoleModulePath,
+  verifyConsoleChangesetProvenance,
+  verifyConsoleSnapshotProvenance,
 } from '@cognnitive/nn-core'
 import type { StepRequestRow } from '@cognnitive/nn-core'
 import { applyChange } from './apply-change.js'
@@ -106,6 +113,8 @@ export interface ImportConsoleResult {
   duplicates: number
   /** Domain-relative changeset path, or null when no draft is a model change. */
   changeset: string | null
+  /** Console provenance status of the imported snapshot (`verified` or `unverified`). */
+  provenance: 'verified' | 'unverified'
   applied: boolean
   apply_status?: string
   applied_count?: number
@@ -160,6 +169,20 @@ interface SavedExport {
   changesetText?: string
   changesetFilename?: string
   errors?: string[]
+}
+
+/**
+ * The domaiNN's console secret (`CONSOLE_SECRET_FILE`, minted by the first console export),
+ * or '' when the domaiNN has none. Nothing is created here: an import never introduces the
+ * trust anchor it verifies against.
+ */
+function readDomainConsoleSecret(root: string): string {
+  try {
+    const secret = readFileSync(join(root, CONSOLE_SECRET_FILE), 'utf-8').trim().toLowerCase()
+    return isConsoleSecret(secret) ? secret : ''
+  } catch {
+    return ''
+  }
 }
 
 async function loadExportModule(opts: ImportConsoleOptions): Promise<ExportConsoleModule | null> {
@@ -293,6 +316,17 @@ export async function importConsole(
       'The saved console names no reviewer; pass author with the name of the person who sent it.',
     )
   const drafts = (Array.isArray(slot['drafts']) ? slot['drafts'] : []).filter(isObject)
+  // The trust anchor is the domaiNN's own secret, never the one the imported file carries:
+  // a console sealed with another secret is a decision no engine can vouch for (unverified).
+  const domainSecret = readDomainConsoleSecret(root)
+  const snapshotProvenance = verifyConsoleSnapshotProvenance({
+    meta,
+    uiState,
+    drafts,
+    ...(domainSecret ? { secret: domainSecret } : {}),
+  })
+  if (snapshotProvenance.status === 'invalid')
+    return fail(snapshotProvenance.code, snapshotProvenance.message)
   const runStarts: RunStartDraft[] = []
   const derivedRuns = new Set<string>()
   const handoffAsks: Array<{ run: string; choice: HandoffChoice }> = []
@@ -400,7 +434,23 @@ export async function importConsole(
       })
   }
 
+  let provenance: 'verified' | 'unverified' =
+    snapshotProvenance.status === 'verified' ? 'verified' : 'unverified'
   if (changeset && changesetText) {
+    // The changeset's own seal is the verdict that matters (it carries the human decision).
+    // The engine composed it here under the console's secret, so it is checked only when that
+    // secret is this domaiNN's: another secret is a decision no one vouches for, not tampering.
+    const consoleSecret = consoleSecretOfMeta(meta)
+    if (domainSecret && consoleSecret === domainSecret) {
+      const sealed = verifyConsoleChangesetProvenance(parseChangeset(changesetText), changeset, {
+        secret: domainSecret,
+      })
+      if (sealed.status === 'invalid')
+        return fail(CONSOLE_PROVENANCE_TAMPERED, sealed.message, { changeset })
+      provenance = sealed.status === 'verified' ? 'verified' : 'unverified'
+    } else {
+      provenance = 'unverified'
+    }
     await mkdir(join(root, 'changes'), { recursive: true })
     const target = join(root, changeset)
     if (!existsSync(target)) await writeFile(target, changesetText, 'utf-8')
@@ -414,6 +464,7 @@ export async function importConsole(
     drafts: drafts.length,
     duplicates: reconciled.duplicates.length,
     changeset,
+    provenance,
     would_start: wouldStart,
   }
   const handoffNotes = (list: HandoffReport[]): string[] =>
