@@ -13,6 +13,7 @@ import { updateReferenceString, updateWikiLinks } from './references.js'
 import { validateFieldValue } from './schema/field-values.js'
 import { addElementFieldsEntries, addElementFieldsProblems } from './changeset/types.js'
 import { pruneMatrixAxes } from './matrix.js'
+import { canonicalConceptRank, insertCanonically } from './layout/canonical-order.js'
 
 // The reference-rewriting helpers live in `sourceRef.ts` (pure string helpers, so
 // the browser-safe changelog can relink without importing the mutation engine).
@@ -483,13 +484,37 @@ function runMutation(
     if (op !== 'freeze_slugs' && modelHasUnfrozenElements(model)) {
       freeze_slugs(model)
     }
-    return handler(model, args, schema)
+    return finalizeLayout(handler(model, args, schema), model, schema)
   } catch (err) {
     return {
       success: false,
       errors: [{ path: '', message: err instanceof Error ? err.message : String(err) }],
     }
   }
+}
+
+/**
+ * UP-07: a section a mutation creates is slotted into the document at the blueprint's
+ * canonical place (`Series` above `Preset`/`Scene`/`Layer`), not appended after whatever
+ * the document already held. Sections the document already lays out never move, so a
+ * source order is preserved byte-for-byte. A concept whose rows all nest under a parent
+ * (`### NN Layer:` inside a Preset) gets no section of its own.
+ */
+function finalizeLayout(
+  result: MutationResult,
+  model: ParsedKnowledge,
+  schema?: BlueprintSchema,
+): MutationResult {
+  if (!result.success || !schema || model.sectionOrder === undefined) return result
+  const planned = new Set(model.sectionOrder.map((entry) => entry.toLowerCase()))
+  const added: string[] = []
+  for (const [conceptName, elements] of model.elements.entries()) {
+    if (planned.has(conceptName.toLowerCase())) continue
+    if (!elements.some((node) => !node.parentSlug && !node.parentElement)) continue
+    added.push(conceptName)
+  }
+  if (added.length > 0) insertCanonically(model.sectionOrder, added, canonicalConceptRank(schema))
+  return result
 }
 
 /** A template declares concepts as `# NN Concept Definition` body elements. */
@@ -871,6 +896,10 @@ function addElement(
     'description',
     'fields',
     'to',
+    // UP-06: the parent a child element nests under. An instruction to the mutation,
+    // never a field of the element.
+    'parent',
+    'parentSlug',
     // Not a field: a change derives from `evidence`. Accepted here only so the
     // generic copy below does not smuggle it into the element's fields.
     'sources',
@@ -909,6 +938,49 @@ function addElement(
     return { success: true }
   }
 
+  // UP-06: a child element is written NESTED under its parent (`### NN Layer:` inside
+  // the Preset or Scene), the hierarchical heading form the spec describes. The parent
+  // must exist, and the blueprint must declare the nesting as a taxonomy edge, so a
+  // typo or a wrong parent is refused here instead of producing an orphan.
+  const parentIdent =
+    typeof args.parent === 'string' && args.parent.trim()
+      ? args.parent.trim()
+      : typeof args.parentSlug === 'string' && args.parentSlug.trim()
+        ? args.parentSlug.trim()
+        : undefined
+  let parentNode: ElementNode | undefined
+  if (parentIdent) {
+    const found = findParentElement(model, parentIdent)
+    if (!found) {
+      return {
+        success: false,
+        errors: [
+          {
+            path: 'parent',
+            message: `Parent element "${parentIdent}" does not exist in this model; add it before nesting "${elementName}" under it`,
+          },
+        ],
+      }
+    }
+    parentNode = found.node
+    if (schema) {
+      const parentConcept = schema.concepts.find(
+        (c) => c.name.toLowerCase() === found.concept.toLowerCase(),
+      )
+      if (parentConcept) {
+        const nestingProblem = nestingNotDeclared(
+          schema,
+          parentConcept.name,
+          elementName,
+          conceptName,
+        )
+        if (nestingProblem) {
+          return { success: false, errors: [{ path: 'parent', message: nestingProblem }] }
+        }
+      }
+    }
+  }
+
   let elementSlug: string
   if (requestedSlug) {
     elementSlug = requestedSlug
@@ -937,6 +1009,15 @@ function addElement(
     slug: elementSlug,
     slugExplicit: true,
     trailingBlankLine: true,
+    ...(parentNode?.slug
+      ? {
+          // A nested heading is depth 3 (`### NN Layer:`); the parent's own depth decides
+          // where the serializer draws it, this is the level it parses back as.
+          headingDepth: 3,
+          parentSlug: parentNode.slug,
+          parentElement: { concept: parentNode.type, name: parentNode.name, slug: parentNode.slug },
+        }
+      : {}),
   }
   // The initial fields are written before the element joins the model, so a value
   // that fails validation leaves the model untouched.
@@ -945,13 +1026,92 @@ function addElement(
     if (!written.success) return written
   }
 
-  if (existingElements.length > 0) {
-    const prevLast = existingElements[existingElements.length - 1]
-    prevLast.trailingBlankLine = true
-  }
-  existingElements.push(newElement)
-  model.elements.set(conceptName, existingElements)
+  // A model built from a scaffold lists no sections: `sectionOrder` stays absent so a
+  // programmatic order (the blueprint's canonical one, UP-07) can lay the file out.
+  const targetList = parentNode ? (model.elements.get(conceptName) ?? []) : existingElements
+  const insertAt = parentNode ? parentSubtreeEnd(targetList, parentNode, model) : targetList.length
+  if (insertAt > 0) targetList[insertAt - 1]!.trailingBlankLine = true
+  targetList.splice(insertAt, 0, newElement)
+  model.elements.set(conceptName, targetList)
   return { success: true }
+}
+
+/** Finds the element a `parent` argument names: by slug, then by name, then display name. */
+function findParentElement(
+  model: ParsedKnowledge,
+  ident: string,
+): { concept: string; node: ElementNode } | undefined {
+  for (const [conceptName, list] of model.elements.entries()) {
+    for (const node of list) if (matchesElement(node, ident)) return { concept: conceptName, node }
+  }
+  return undefined
+}
+
+/**
+ * Whether `schema` declares `child` nested directly under `parent`. A blueprint that
+ * declares no taxonomy at all constrains nothing (offline scaffolding), so it is
+ * accepted; one that declares an index refuses an edge it does not hold.
+ */
+function nestingNotDeclared(
+  schema: BlueprintSchema,
+  parentConcept: string,
+  childName: string,
+  childConcept: string,
+): string | undefined {
+  if (schema.taxonomy.length === 0) return undefined
+  const declared = schema.taxonomy.some(
+    (edge) =>
+      edge.parent.toLowerCase() === parentConcept.toLowerCase() &&
+      edge.child.toLowerCase() === childConcept.toLowerCase(),
+  )
+  if (declared) return undefined
+  const allowed = schema.taxonomy
+    .filter((edge) => edge.parent.toLowerCase() === parentConcept.toLowerCase())
+    .map((edge) => edge.child)
+  return allowed.length > 0
+    ? `Element "${childName}" of concept "${childConcept}" cannot be nested under a ${parentConcept}: the blueprint nests only ${allowed.join(', ')} there`
+    : `Element "${childName}" of concept "${childConcept}" cannot be nested under a ${parentConcept}: the blueprint declares no child under it`
+}
+
+/**
+ * Where a new child goes in its concept's list: right after its parent's subtree (the
+ * parent, then every descendant found through `parentSlug`/`parentElement`, in document
+ * order), so the sibling rows of a preserved source order are not split apart.
+ */
+function parentSubtreeEnd(
+  list: readonly ElementNode[],
+  parent: ElementNode,
+  model: ParsedKnowledge,
+): number {
+  const inSubtree = new Set<ElementNode>([parent])
+  const bySlug = new Map<string, ElementNode>()
+  for (const [, nodes] of model.elements.entries()) {
+    for (const node of nodes) if (node.slug) bySlug.set(node.slug.toLowerCase(), node)
+  }
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const [, nodes] of model.elements.entries()) {
+      for (const node of nodes) {
+        if (inSubtree.has(node)) continue
+        const parentSlug = node.parentSlug?.toLowerCase()
+        const byParentSlug = parentSlug ? bySlug.get(parentSlug) : undefined
+        const byParentElement = node.parentElement?.slug
+          ? bySlug.get(node.parentElement.slug.toLowerCase())
+          : undefined
+        if (
+          (byParentSlug && inSubtree.has(byParentSlug)) ||
+          (byParentElement && inSubtree.has(byParentElement))
+        ) {
+          inSubtree.add(node)
+          grew = true
+        }
+      }
+    }
+  }
+  let end = list.indexOf(parent) + 1
+  for (let i = end; i < list.length; i++) if (inSubtree.has(list[i]!)) end = i + 1
+  return end
 }
 
 export function matchesElement(e: ElementNode, target: string): boolean {

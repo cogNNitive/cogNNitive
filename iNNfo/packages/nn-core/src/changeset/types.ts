@@ -545,7 +545,12 @@ function parseFieldMap(
     return { ok: false, reason: `${op} "${key}" must be a JSON object of field -> value` }
   }
   const keys = jsonObjectKeys(text)
-  if (keys.length === 0) return { ok: false, reason: `${op} "${key}" must set at least one field` }
+  if (keys.length === 0) {
+    // An add_element of a container concept (a Preset that only holds nested Layers) has
+    // no field of its own: `to: {}` is the same as no initial fields (UP-04).
+    if (op === 'add_element') return { ok: true, values: new Map() }
+    return { ok: false, reason: `${op} "${key}" must set at least one field` }
+  }
   const seen = new Set<string>()
   const values = new Map<string, string>()
   for (const field of keys) {

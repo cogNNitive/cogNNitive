@@ -62,6 +62,61 @@ export function validateTaxonomyHierarchy(
   for (const edge of effectiveTaxonomy) {
     if (edge.parent) parentOfConcept.set(edge.child.toLowerCase(), edge.parent)
   }
+
+  // UP-06: a child-only concept loose at the TOP LEVEL of a model that holds several
+  // elements it could belong to is an orphan: a `Layer` beside the Preset it belongs to is never
+  // inherited by it, and the compile reports it far from its cause. A model holding only
+  // a subtree (no parent element present) is a partial document, not an orphan; a concept
+  // that is also a root of the index carries top-level rows of its own.
+  const rootConcepts = new Set(
+    effectiveTaxonomy.filter((edge) => !edge.parent).map((edge) => edge.child.toLowerCase()),
+  )
+  for (const [conceptName, elements] of model.elements.entries()) {
+    const conceptLower = conceptName.toLowerCase()
+    if (!parentOfConcept.has(conceptLower) || rootConcepts.has(conceptLower)) continue
+    const parentNames = effectiveTaxonomy
+      .filter((edge) => edge.parent && edge.child.toLowerCase() === conceptLower)
+      .map((edge) => edge.parent)
+    const heldParents = parentNames.filter((p) => (model.elements.get(p)?.length ?? 0) > 0)
+    // One candidate parent element (a run's single Procedure Execution beside its flat
+    // Step Runs) is an unambiguous, established layout. Two or more (a Layer beside two
+    // Presets, or a Preset and a Scene) leave the child with no knowable parent.
+    const candidates = heldParents.reduce((n, p) => n + (model.elements.get(p)?.length ?? 0), 0)
+    if (candidates < 2) continue
+    // A top-level child may also attach through a field that names its parent
+    // (`parent_component:: [[CloudApp]]`): that is a declared link, not an orphan.
+    const parentIds = new Set<string>()
+    for (const p of heldParents) {
+      for (const node of model.elements.get(p) ?? []) {
+        parentIds.add(node.name.toLowerCase())
+        if (node.slug) parentIds.add(node.slug.toLowerCase())
+      }
+    }
+    const linksParent = (value: unknown): boolean => {
+      if (Array.isArray(value)) return value.some(linksParent)
+      if (typeof value !== 'string') return false
+      const bare = value
+        .trim()
+        .replace(/^\[\[(.*)\]\]$/, '$1')
+        .trim()
+        .toLowerCase()
+      return parentIds.has(bare)
+    }
+    for (const el of elements) {
+      if (el.parentSlug || el.parentElement) continue
+      // An explicit parent link, even a wrong one, is the cross-check below's to judge (a
+      // warning), never an orphan.
+      if (Object.keys(el.fields).some((k) => IMPLICIT_REF_FIELDS.has(k.toLowerCase()))) continue
+      if (Object.values(el.fields).some(linksParent)) continue
+      diagnostics.push({
+        code: 'ORPHAN_CHILD_CONCEPT',
+        severity: 'error',
+        path: `elements.${el.type}.${el.name}`,
+        message: `Element "${el.name}" of concept "${el.type}" is declared at top level, but ${el.type} is a child concept of ${parentNames.join(' or ')} per the blueprint taxonomy and this model holds ${candidates} elements it could belong to; nest it with add_element parent (written ### NN ${el.type}: inside its parent) or it is never inherited.`,
+      })
+    }
+  }
+
   if (parentOfConcept.size === 0) return diagnostics
 
   function isConceptAncestor(ancestorLower: string, conceptLower: string): boolean {
