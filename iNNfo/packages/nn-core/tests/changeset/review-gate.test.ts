@@ -7,6 +7,7 @@ import {
   parseGateDeclarations,
   gateDeclarationProblems,
   reviewGateProvenanceProblems,
+  allowedReviewOrigins,
 } from '../../src/changeset/gates.js'
 import { serializeChangeset } from '../../src/changeset/serializer.js'
 import { computeProposalSha } from '../../src/changeset/hasher.js'
@@ -228,14 +229,14 @@ describe('applying a verdict requires a human console changeset', () => {
     expect(problems.some((p) => p.startsWith('GATE_NOT_HUMAN'))).toBe(true)
   })
 
-  it('a human changeset that did not come from a console is GATE_NOT_HUMAN', () => {
+  it('a human changeset that did not come from a console is GATE_ORIGIN_NOT_ALLOWED', () => {
     const problems = reviewGateProvenanceProblems([verdict()], fm({ origin: 'mcp' }))
-    expect(problems.some((p) => p.startsWith('GATE_NOT_HUMAN'))).toBe(true)
+    expect(codes(problems)).toEqual(['GATE_ORIGIN_NOT_ALLOWED'])
   })
 
-  it('a missing origin is GATE_NOT_HUMAN', () => {
+  it('a missing origin is GATE_ORIGIN_NOT_ALLOWED', () => {
     const problems = reviewGateProvenanceProblems([verdict()], fm({ origin: undefined }))
-    expect(problems.some((p) => p.startsWith('GATE_NOT_HUMAN'))).toBe(true)
+    expect(codes(problems)).toEqual(['GATE_ORIGIN_NOT_ALLOWED'])
   })
 
   it('an empty reviewer is GATE_REVIEWER_REQUIRED', () => {
@@ -259,4 +260,105 @@ describe('applying a verdict requires a human console changeset', () => {
     )
     expect(problems.some((p) => p.startsWith('GATE_NOT_HUMAN'))).toBe(true)
   })
+})
+
+/** The code prefix of each problem, in order. */
+const codes = (problems: string[]): string[] => problems.map((p) => p.split(':')[0])
+
+describe('a domain decides which origins it accepts a verdict from', () => {
+  const fm = (overrides: Record<string, unknown> = {}) => ({
+    author_kind: 'human',
+    origin: 'console',
+    reviewer: 'Ana',
+    ...overrides,
+  })
+  const verdict = (): ChangeItem => ({
+    id: 'c-01',
+    op: 'review_gate',
+    target: 'acme@scene-1',
+    gate: 'script',
+    verdict: 'approved',
+    reviewed_hash: 'a'.repeat(64),
+  })
+  const chat = (reviewer: string) => fm({ origin: 'chat', reviewer })
+  const withChat = { allowedOrigins: ['console', 'chat'] }
+
+  it('the console is accepted with no policy', () => {
+    expect(reviewGateProvenanceProblems([verdict()], fm())).toEqual([])
+  })
+
+  it('the console stays accepted under a policy that lists it', () => {
+    expect(reviewGateProvenanceProblems([verdict()], fm(), withChat)).toEqual([])
+  })
+
+  it('chat is accepted when the policy lists it and the human is named chat:<name>', () => {
+    expect(reviewGateProvenanceProblems([verdict()], chat('chat:Ana'), withChat)).toEqual([])
+  })
+
+  it('chat is refused without a policy', () => {
+    expect(codes(reviewGateProvenanceProblems([verdict()], chat('chat:Ana')))).toEqual([
+      'GATE_ORIGIN_NOT_ALLOWED',
+    ])
+  })
+
+  it('chat is refused under a console-only policy', () => {
+    const problems = reviewGateProvenanceProblems([verdict()], chat('chat:Ana'), {
+      allowedOrigins: ['console'],
+    })
+    expect(codes(problems)).toEqual(['GATE_ORIGIN_NOT_ALLOWED'])
+  })
+
+  it.each([
+    ['an empty list', []],
+    ['undefined', undefined],
+    ['a non-string entry', ['chat', 42]],
+    ['an empty-string entry', ['chat', '  ']],
+    ['a non-list value', 'chat'],
+  ])('%s falls back to the console only', (_label, allowedOrigins) => {
+    const policy = { allowedOrigins }
+    expect(codes(reviewGateProvenanceProblems([verdict()], chat('chat:Ana'), policy))).toEqual([
+      'GATE_ORIGIN_NOT_ALLOWED',
+    ])
+    expect(reviewGateProvenanceProblems([verdict()], fm(), policy)).toEqual([])
+  })
+
+  it('allowedReviewOrigins is fail safe', () => {
+    expect(allowedReviewOrigins(undefined)).toEqual(['console'])
+    expect(allowedReviewOrigins({ allowedOrigins: [] })).toEqual(['console'])
+    expect(allowedReviewOrigins({ allowedOrigins: ['chat', null] })).toEqual(['console'])
+    expect(allowedReviewOrigins({ allowedOrigins: [' chat '] })).toEqual(['chat'])
+  })
+
+  it('a chat verdict whose reviewer carries no chat: prefix is refused', () => {
+    expect(codes(reviewGateProvenanceProblems([verdict()], chat('Ana'), withChat))).toEqual([
+      'GATE_REVIEWER_REQUIRED',
+    ])
+  })
+
+  it.each(['chat:', 'chat:   ', 'chat:reviewer', 'chat:Reviewer', 'chat: reviewer '])(
+    'a chat verdict naming "%s" is refused (the prefix is stripped before the pseudonym check)',
+    (reviewer) => {
+      expect(codes(reviewGateProvenanceProblems([verdict()], chat(reviewer), withChat))).toEqual([
+        'GATE_REVIEWER_REQUIRED',
+      ])
+    },
+  )
+
+  it.each(['agent', 'engine'])(
+    'a %s-authored verdict is GATE_NOT_HUMAN under every origin, allowed ones included',
+    (authorKind) => {
+      for (const [origin, reviewer] of [
+        ['console', 'Ana'],
+        ['chat', 'chat:Ana'],
+        ['mcp', 'mcp:Ana'],
+      ]) {
+        const problems = reviewGateProvenanceProblems(
+          [verdict()],
+          fm({ author_kind: authorKind, origin, reviewer }),
+          withChat,
+        )
+        expect(codes(problems)).toContain('GATE_NOT_HUMAN')
+      }
+    },
+  )
 })
