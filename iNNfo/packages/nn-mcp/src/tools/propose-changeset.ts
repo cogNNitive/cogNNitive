@@ -445,7 +445,10 @@ async function validateProposalFieldValues(
 
   const loadModelAndSchema = async (
     modelId: string,
-  ): Promise<{ schema: BlueprintSchema | null; model: ReturnType<typeof parseKnowledge> | null }> => {
+  ): Promise<{
+    schema: BlueprintSchema | null
+    model: ReturnType<typeof parseKnowledge> | null
+  }> => {
     const key = modelId.toLowerCase()
     if (schemaByModel.has(key)) {
       return { schema: schemaByModel.get(key) ?? null, model: modelByKey.get(key) ?? null }
@@ -460,7 +463,10 @@ async function validateProposalFieldValues(
         try {
           const resolved = await resolveBlueprintForKnowledge(rootDir, model)
           if (resolved.template) {
-            schema = resolveBlueprintSchema(resolved.template.rawContent, resolved.resolveInclude).schema
+            schema = resolveBlueprintSchema(
+              resolved.template.rawContent,
+              resolved.resolveInclude,
+            ).schema
           }
         } catch {
           schema = null
@@ -470,11 +476,7 @@ async function validateProposalFieldValues(
       const specRef = addedSpecByModel.get(key)
       if (specRef?.url) {
         try {
-          const resolved = await resolveBlueprintWithCache(
-            rootDir,
-            specRef.url,
-            specRef.name ?? '',
-          )
+          const resolved = await resolveBlueprintWithCache(rootDir, specRef.url, specRef.name ?? '')
           if (resolved?.template) {
             schema = resolveBlueprintSchema(
               resolved.template.rawContent,
@@ -491,10 +493,7 @@ async function validateProposalFieldValues(
     return { schema, model }
   }
 
-  const coerceForSchema = (
-    raw: unknown,
-    def: ConceptField,
-  ): unknown => {
+  const coerceForSchema = (raw: unknown, def: ConceptField): unknown => {
     if (typeof raw !== 'string') return raw
     const trimmed = raw.trim()
     if (def.multiple && trimmed.startsWith('[') && trimmed.endsWith(']')) {
@@ -568,7 +567,11 @@ async function validateProposalFieldValues(
           `${label}.to.${entry.field}`,
         ).filter((d) => d.severity === 'error')
         for (const d of diags) {
-          errors.push({ path: d.path, code: 'VALIDATION_FAILED', message: `${label}: ${d.message}` })
+          errors.push({
+            path: d.path,
+            code: 'VALIDATION_FAILED',
+            message: `${label}: ${d.message}`,
+          })
         }
       }
       continue
@@ -580,16 +583,17 @@ async function validateProposalFieldValues(
       const rest = change.target.split('@')[1] ?? ''
       const amp = rest.lastIndexOf('&')
       if (amp === -1) continue
-      const conceptPart = rest.slice(0, amp).replace(/^concept:/i, '').trim()
+      const conceptPart = rest
+        .slice(0, amp)
+        .replace(/^concept:/i, '')
+        .trim()
       const field = rest.slice(amp + 1).trim()
       if (!conceptPart || !field || change.to === undefined || change.to === '') continue
       const def = findDeclaredField(schema, conceptPart, field) as ConceptField | undefined
       if (!def) continue
-      const diags = validateFieldValue(
-        def,
-        coerceForSchema(change.to, def),
-        `${label}.to`,
-      ).filter((d) => d.severity === 'error')
+      const diags = validateFieldValue(def, coerceForSchema(change.to, def), `${label}.to`).filter(
+        (d) => d.severity === 'error',
+      )
       for (const d of diags) {
         errors.push({ path: d.path, code: 'VALIDATION_FAILED', message: `${label}: ${d.message}` })
       }
@@ -610,11 +614,9 @@ async function validateProposalFieldValues(
       if (!concept) continue
       const def = findDeclaredField(schema, concept, field) as ConceptField | undefined
       if (!def) continue
-      const diags = validateFieldValue(
-        def,
-        coerceForSchema(change.to, def),
-        `${label}.to`,
-      ).filter((d) => d.severity === 'error')
+      const diags = validateFieldValue(def, coerceForSchema(change.to, def), `${label}.to`).filter(
+        (d) => d.severity === 'error',
+      )
       for (const d of diags) {
         errors.push({ path: d.path, code: 'VALIDATION_FAILED', message: `${label}: ${d.message}` })
       }
@@ -639,7 +641,11 @@ async function validateProposalFieldValues(
           `${label}.to.${entry.field}`,
         ).filter((d) => d.severity === 'error')
         for (const d of diags) {
-          errors.push({ path: d.path, code: 'VALIDATION_FAILED', message: `${label}: ${d.message}` })
+          errors.push({
+            path: d.path,
+            code: 'VALIDATION_FAILED',
+            message: `${label}: ${d.message}`,
+          })
         }
       }
     }

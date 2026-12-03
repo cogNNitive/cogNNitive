@@ -94,7 +94,11 @@ function parseResolved(text: string): ReturnType<typeof parseChangeset> {
 
 const writer: ConsoleWriter = async () => ({ path: consolePath, status: 'written', opened: false })
 const propose = (operations: unknown[], atomic?: boolean) =>
-  proposeChangeset(root, { operations, open: false, ...(atomic === undefined ? {} : { atomic }) }, { writer })
+  proposeChangeset(
+    root,
+    { operations, open: false, ...(atomic === undefined ? {} : { atomic }) },
+    { writer },
+  )
 
 const UPDATE = {
   op: 'update_field',
@@ -481,7 +485,12 @@ describe('batch-wide execution facts are written once (change-provenance)', () =
       {
         operations: [
           { ...UPDATE, from: 'not the current value', to: 'x', evidence: 'decision' },
-          { op: 'update_field', target: 'strategy@Vision&statement', to: 'y', evidence: 'decision' },
+          {
+            op: 'update_field',
+            target: 'strategy@Vision&statement',
+            to: 'y',
+            evidence: 'decision',
+          },
         ],
         atomic: false,
         open: false,

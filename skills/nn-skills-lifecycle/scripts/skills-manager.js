@@ -11111,7 +11111,11 @@ var require_skills_commands = __commonJS({
         };
         if (process.platform === "win32" && fs.existsSync(binWin)) {
           try {
-            spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/c", binWin, "skills", "update"], runOpts);
+            spawnSync(
+              process.env.ComSpec || "cmd.exe",
+              ["/d", "/c", binWin, "skills", "update"],
+              runOpts
+            );
           } catch (_) {
           }
         } else if (fs.existsSync(binPosix)) {

@@ -75,7 +75,10 @@ test('U2-8: recordCliDeliveredSkills runs non-interactively and enforces timeout
     const cliPkg = path.join(skillDir, 'node_modules', 'hyperframes')
     fs.mkdirSync(binDir, { recursive: true })
     fs.mkdirSync(cliPkg, { recursive: true })
-    fs.writeFileSync(path.join(cliPkg, 'package.json'), JSON.stringify({ name: 'hyperframes', version: '0.8.192' }))
+    fs.writeFileSync(
+      path.join(cliPkg, 'package.json'),
+      JSON.stringify({ name: 'hyperframes', version: '0.8.192' }),
+    )
 
     // Simulate a CLI binary that reads stdin (immediately EOF because stdio[0]='ignore') or sleeps past timeout
     const jsHelper = path.join(binDir, 'hyperframes-sleep.js')
@@ -87,15 +90,24 @@ test('U2-8: recordCliDeliveredSkills runs non-interactively and enforces timeout
     if (process.platform === 'win32') {
       fs.writeFileSync(path.join(binDir, 'hyperframes.cmd'), `@node "${jsHelper}" %*\r\n`, 'utf8')
     } else {
-      fs.writeFileSync(path.join(binDir, 'hyperframes'), `#!/bin/sh\nexec node "${jsHelper}" "$@"\n`, {
-        mode: 0o755,
-      })
+      fs.writeFileSync(
+        path.join(binDir, 'hyperframes'),
+        `#!/bin/sh\nexec node "${jsHelper}" "$@"\n`,
+        {
+          mode: 0o755,
+        },
+      )
     }
 
     process.env.SM_CLI_SKILLS_TIMEOUT_MS = '150'
     const state = { skills: {}, cli: {} }
     const start = Date.now()
-    recordCliDeliveredSkills({ cli: [{ name: 'hyperframes', agent_skills: true }] }, skillDir, 'nn-video', state)
+    recordCliDeliveredSkills(
+      { cli: [{ name: 'hyperframes', agent_skills: true }] },
+      skillDir,
+      'nn-video',
+      state,
+    )
     const elapsed = Date.now() - start
 
     assert.ok(elapsed < 3000, `expected bounded timeout (<3000ms), got ${elapsed}ms`)

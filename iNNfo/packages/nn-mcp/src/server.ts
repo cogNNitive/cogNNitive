@@ -1025,10 +1025,16 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: { type: 'string', description: 'Domain-relative or absolute path inside domain root' },
+          path: {
+            type: 'string',
+            description: 'Domain-relative or absolute path inside domain root',
+          },
           id: { type: 'string', description: 'Procedure knowledge id (reads from disk)' },
           content: { type: 'string', description: 'Raw procedure markdown content (inline)' },
-          blueprint_url: { type: 'string', description: 'Optional explicit procedures blueprint URL' },
+          blueprint_url: {
+            type: 'string',
+            description: 'Optional explicit procedures blueprint URL',
+          },
           domain: { type: 'string', description: 'Optional domain root directory override' },
         },
       },
@@ -1045,7 +1051,10 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           changeset: { type: 'string', description: 'Changeset path relative to domain root' },
-          reason: { type: 'string', description: 'Optional reason recorded in frontmatter.resolution' },
+          reason: {
+            type: 'string',
+            description: 'Optional reason recorded in frontmatter.resolution',
+          },
           domain: { type: 'string', description: 'Optional domain root directory override' },
           open: { type: 'boolean', description: 'Open regenerated domain console (default false)' },
         },
@@ -1063,17 +1072,35 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       inputSchema: {
         type: 'object',
         properties: {
-          changeset: { type: 'string', description: 'Existing changeset path relative to domain root' },
-          by: { type: 'string', description: 'Existing replacement changeset path relative to domain root' },
+          changeset: {
+            type: 'string',
+            description: 'Existing changeset path relative to domain root',
+          },
+          by: {
+            type: 'string',
+            description: 'Existing replacement changeset path relative to domain root',
+          },
           operations: {
             type: 'array',
             description: 'Optional replacement operations to propose cleanly before superseding',
             items: { type: 'object' },
           },
-          title: { type: 'string', description: 'Title for new replacement proposal when passing operations' },
-          author: { type: 'string', description: 'Author for new replacement proposal when passing operations' },
-          atomic: { type: 'boolean', description: 'All-or-nothing apply for replacement proposal (default true)' },
-          reason: { type: 'string', description: 'Optional reason recorded in frontmatter.resolution' },
+          title: {
+            type: 'string',
+            description: 'Title for new replacement proposal when passing operations',
+          },
+          author: {
+            type: 'string',
+            description: 'Author for new replacement proposal when passing operations',
+          },
+          atomic: {
+            type: 'boolean',
+            description: 'All-or-nothing apply for replacement proposal (default true)',
+          },
+          reason: {
+            type: 'string',
+            description: 'Optional reason recorded in frontmatter.resolution',
+          },
           domain: { type: 'string', description: 'Optional domain root directory override' },
           open: { type: 'boolean', description: 'Open regenerated domain console (default false)' },
         },

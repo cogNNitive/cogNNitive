@@ -135,7 +135,11 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
     await writeFile(join(knowledgeDir, 'videos_NN.md'), MODEL, 'utf-8')
     const procBp = CANONICAL_BLUEPRINTS.procedures!
     await mkdir(join(specsDir, 'bluepriNNts', 'procedures'), { recursive: true })
-    await writeFile(join(specsDir, 'bluepriNNts', 'procedures', 'spec_NN.md'), procBp.specContent, 'utf-8')
+    await writeFile(
+      join(specsDir, 'bluepriNNts', 'procedures', 'spec_NN.md'),
+      procBp.specContent,
+      'utf-8',
+    )
   })
 
   afterEach(async () => {
@@ -150,7 +154,13 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
       root,
       {
         operations: [
-          { op: 'update_field', target: 'videos@ep1&title', from: 'stale-from', to: 'Renamed', evidence: 'decision' },
+          {
+            op: 'update_field',
+            target: 'videos@ep1&title',
+            from: 'stale-from',
+            to: 'Renamed',
+            evidence: 'decision',
+          },
           { op: 'update_field', target: 'videos@ep1&duration', to: '999', evidence: 'decision' },
           { op: 'update_field', target: 'videos@ep1&published', to: 'maybe', evidence: 'decision' },
         ],
@@ -169,7 +179,13 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
         root,
         {
           operations: [
-            { op: 'update_field', target: 'videos@ep1&title', from: 'First Episode', to: 'Second', evidence: 'decision' },
+            {
+              op: 'update_field',
+              target: 'videos@ep1&title',
+              from: 'First Episode',
+              to: 'Second',
+              evidence: 'decision',
+            },
             { op: 'update_field', target: 'videos@ep1&status', to: 'idea', evidence: 'decision' },
           ],
           atomic,
@@ -187,14 +203,20 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
     const p1 = await proposeChangeset(
       root,
       {
-        operations: [{ op: 'update_field', target: 'videos@ep1&title', to: 'Draft 1', evidence: 'decision' }],
+        operations: [
+          { op: 'update_field', target: 'videos@ep1&title', to: 'Draft 1', evidence: 'decision' },
+        ],
         open: false,
       },
       { writer },
     )
     expect(p1.success).toBe(true)
 
-    const w = await withdrawChangeset(root, { changeset: p1.changeset!, reason: 'Stale draft' }, { writer })
+    const w = await withdrawChangeset(
+      root,
+      { changeset: p1.changeset!, reason: 'Stale draft' },
+      { writer },
+    )
     expect(w.success).toBe(true)
     expect(w.status).toBe('withdrawn')
 
@@ -205,7 +227,9 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
     const p2 = await proposeChangeset(
       root,
       {
-        operations: [{ op: 'update_field', target: 'videos@ep1&title', to: 'Draft 2', evidence: 'decision' }],
+        operations: [
+          { op: 'update_field', target: 'videos@ep1&title', to: 'Draft 2', evidence: 'decision' },
+        ],
         open: false,
       },
       { writer },
@@ -216,7 +240,14 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
       root,
       {
         changeset: p2.changeset!,
-        operations: [{ op: 'update_field', target: 'videos@ep1&title', to: 'Final Title', evidence: 'decision' }],
+        operations: [
+          {
+            op: 'update_field',
+            target: 'videos@ep1&title',
+            to: 'Final Title',
+            evidence: 'decision',
+          },
+        ],
         reason: 'Replaced with final title',
       },
       { writer },
@@ -245,7 +276,9 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
     const p = await proposeChangeset(
       root,
       {
-        operations: [{ op: 'produce_artifact', target: 'artifacts/render.txt', evidence: 'decision' }],
+        operations: [
+          { op: 'produce_artifact', target: 'artifacts/render.txt', evidence: 'decision' },
+        ],
         open: false,
       },
       { writer },
@@ -253,7 +286,9 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
     expect(p.success).toBe(true)
     const applied = await applyChange(root, p.changeset!)
     expect(applied.success).toBe(true)
-    expect(applied.producedArtifacts).toEqual([{ path: 'artifacts/render.txt', sha256: expectedSha }])
+    expect(applied.producedArtifacts).toEqual([
+      { path: 'artifacts/render.txt', sha256: expectedSha },
+    ])
 
     const csDoc = parseChangeset(await readFile(join(root, p.changeset!), 'utf-8'))
     expect(csDoc.changes[0]!.artifact_sha256).toBe(expectedSha)

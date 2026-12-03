@@ -106,7 +106,10 @@ title:: The First
         parent_spec: { name: 'changes', url: 'https://example.test/changes/spec_NN.md' },
         blueprint_version: '0.1.0',
         status: 'proposed',
-        proposal_sha: computeProposalSha(withEvidence, atomic !== undefined ? { atomic } : undefined),
+        proposal_sha: computeProposalSha(
+          withEvidence,
+          atomic !== undefined ? { atomic } : undefined,
+        ),
         title: 'Transitions test',
         author: 'agent-writer',
         workspace_id: 'ws-1',

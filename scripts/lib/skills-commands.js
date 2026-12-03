@@ -575,7 +575,11 @@ function recordCliDeliveredSkills(dependsOn, skillDir, skillName, state) {
     }
     if (process.platform === 'win32' && fs.existsSync(binWin)) {
       try {
-        spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', binWin, 'skills', 'update'], runOpts)
+        spawnSync(
+          process.env.ComSpec || 'cmd.exe',
+          ['/d', '/c', binWin, 'skills', 'update'],
+          runOpts,
+        )
       } catch (_) {
         // best-effort: timeout or failure must never wedge updater
       }

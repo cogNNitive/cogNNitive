@@ -466,7 +466,10 @@ function matchesNeedle(steps, only, roots = []) {
     if (typeof value !== 'string' || !path.isAbsolute(value)) return value
     for (const root of roots) {
       const relative = path.relative(root, value)
-      if (relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))) {
+      if (
+        relative === '' ||
+        (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
+      ) {
         return relative || '.'
       }
     }
@@ -839,7 +842,10 @@ function buildSteps(repoRoot, options = {}) {
     ro('nn-name-invariant', 'NN Name Invariant Guard', 'scripts/lib/nn-name-invariant-guard.js'),
   )
 
-  return filterSteps(steps, options.only, options.exclude, [repoRoot, path.resolve(__dirname, '..')])
+  return filterSteps(steps, options.only, options.exclude, [
+    repoRoot,
+    path.resolve(__dirname, '..'),
+  ])
 }
 
 /**

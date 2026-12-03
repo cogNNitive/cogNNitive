@@ -10,7 +10,11 @@ import {
   type ChangesetDocument,
 } from '@cognnitive/nn-core'
 import { isInsideRoot } from './path-guard.js'
-import { proposeChangeset, type ProposeChangesetArgs, type ProposalError } from './propose-changeset.js'
+import {
+  proposeChangeset,
+  type ProposeChangesetArgs,
+  type ProposalError,
+} from './propose-changeset.js'
 import { regenerateConsole, type RegenerateOptions } from './console-regeneration.js'
 
 const RETRACTABLE_STATUSES = new Set(['proposed', 'conflict'])
@@ -166,7 +170,9 @@ export async function supersedeChangeset(
     }
   }
 
-  let replacementRel = input.by ? relative(rootDir, resolveChangesetPath(rootDir, input.by) ?? '').replace(/\\/g, '/') : ''
+  let replacementRel = input.by
+    ? relative(rootDir, resolveChangesetPath(rootDir, input.by) ?? '').replace(/\\/g, '/')
+    : ''
   if (!input.by && input.operations === undefined) {
     return {
       success: false,
@@ -174,7 +180,8 @@ export async function supersedeChangeset(
         {
           path: 'by',
           code: 'INVALID_ARGUMENT',
-          message: 'supersede_changeset requires either "by" (replacement changeset path) or "operations" (new proposal)',
+          message:
+            'supersede_changeset requires either "by" (replacement changeset path) or "operations" (new proposal)',
         },
       ],
     }
@@ -191,7 +198,8 @@ export async function supersedeChangeset(
           {
             path: input.by,
             code: 'INVALID_CHANGESET_PATH',
-            message: 'Replacement changeset path must resolve to an *_NN.md file inside the domain root',
+            message:
+              'Replacement changeset path must resolve to an *_NN.md file inside the domain root',
           },
         ],
       }

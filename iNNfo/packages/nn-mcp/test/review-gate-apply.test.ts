@@ -88,7 +88,10 @@ function verdictDoc({
   gate = 'script',
   target = 'strategy@Vision',
   extraChange = '',
-  seal = author_kind === 'human' && origin === 'console' && reviewer.trim() !== '' && reviewer.toLowerCase() !== 'reviewer',
+  seal = author_kind === 'human' &&
+    origin === 'console' &&
+    reviewer.trim() !== '' &&
+    reviewer.toLowerCase() !== 'reviewer',
 }: DocOptions = {}): string {
   const marker = (key: string, value: string) =>
     value === '' ? `${key}: ""\n` : `${key}: ${value}\n`
@@ -301,7 +304,9 @@ describe('console provenance seal verification (U2-1)', () => {
     const report = await checkWorkspace(root, { offline: true })
     expect(report.provenance.ok).toBe(false)
     expect(report.provenance.consoleProvenance).toBe('unverified')
-    expect(report.provenance.diagnostics.some((d) => d.code === CONSOLE_PROVENANCE_UNSEALED)).toBe(true)
+    expect(report.provenance.diagnostics.some((d) => d.code === CONSOLE_PROVENANCE_UNSEALED)).toBe(
+      true,
+    )
   })
 
   it('refuses a tampered console verdict with CONSOLE_PROVENANCE_TAMPERED and reports it in check_domain', async () => {
@@ -312,7 +317,9 @@ describe('console provenance seal verification (U2-1)', () => {
     const report = await checkWorkspace(root, { offline: true })
     expect(report.provenance.ok).toBe(false)
     expect(report.provenance.consoleProvenance).toBe('unverified')
-    expect(report.provenance.diagnostics.some((d) => d.code === CONSOLE_PROVENANCE_TAMPERED)).toBe(true)
+    expect(report.provenance.diagnostics.some((d) => d.code === CONSOLE_PROVENANCE_TAMPERED)).toBe(
+      true,
+    )
   })
 
   it('refuses a sealed verdict when .cognnitive/console-secret is missing', async () => {

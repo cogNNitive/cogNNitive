@@ -218,7 +218,10 @@ test('console filtering does not depend on the worktree directory name', () => {
   const named = makeGitTestRepo({ prefix: 'verify-console-' })
   try {
     for (const options of [{ only: 'console' }, { exclude: 'console' }]) {
-      assert.deepEqual(buildSteps(named, options).map((step) => step.id), buildSteps(normal, options).map((step) => step.id))
+      assert.deepEqual(
+        buildSteps(named, options).map((step) => step.id),
+        buildSteps(normal, options).map((step) => step.id),
+      )
     }
   } finally {
     fs.rmSync(normal, { recursive: true, force: true })
