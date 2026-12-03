@@ -7372,6 +7372,13 @@ __export(index_exports, {
   CHANGE_CONCEPT: () => CHANGE_CONCEPT,
   CONSOLE_BUNDLE: () => CONSOLE_BUNDLE,
   CONSOLE_HISTORY_LIMIT: () => CONSOLE_HISTORY_LIMIT,
+  CONSOLE_PROVENANCE_INVALID_SECRET: () => CONSOLE_PROVENANCE_INVALID_SECRET,
+  CONSOLE_PROVENANCE_ITEM_KEYS: () => CONSOLE_PROVENANCE_ITEM_KEYS,
+  CONSOLE_PROVENANCE_TAMPERED: () => CONSOLE_PROVENANCE_TAMPERED,
+  CONSOLE_PROVENANCE_UNSEALED: () => CONSOLE_PROVENANCE_UNSEALED,
+  CONSOLE_PROVENANCE_VERSION: () => CONSOLE_PROVENANCE_VERSION,
+  CONSOLE_SEAL_ANCHOR: () => CONSOLE_SEAL_ANCHOR,
+  CONSOLE_SECRET_FILE: () => CONSOLE_SECRET_FILE,
   DEV_ROOT_MARKER: () => DEV_ROOT_MARKER,
   DOMAIN_CONSOLE_FILENAME: () => DOMAIN_CONSOLE_FILENAME,
   EXCERPT_CHAR_CAP: () => EXCERPT_CHAR_CAP,
@@ -7389,16 +7396,26 @@ __export(index_exports, {
   buildOrigins: () => buildOrigins,
   calculateFilesStats: () => calculateFilesStats,
   canonicalJsonStringify: () => canonicalJsonStringify,
+  canonicalizeConsoleItem: () => canonicalizeConsoleItem,
   capExcerpt: () => capExcerpt,
   citationFieldsFor: () => citationFieldsFor,
+  claimsConsoleOrigin: () => claimsConsoleOrigin,
   classifyFileCategory: () => classifyFileCategory,
   classifyFromFrontmatter: () => classifyFromFrontmatter,
   classifyOrigin: () => classifyOrigin,
+  computeConsoleChangesetSeal: () => computeConsoleChangesetSeal,
+  computeConsoleSnapshotSeal: () => computeConsoleSnapshotSeal,
   computeElementHash: () => computeElementHash,
   computeFileSha256: () => computeFileSha256,
+  computeHmacSha256: () => computeHmacSha256,
   computeSha256: () => computeSha256,
+  consoleChangesetPayload: () => consoleChangesetPayload,
+  consoleIdentityOfMeta: () => consoleIdentityOfMeta,
   consoleOutputPath: () => consoleOutputPath,
+  consoleSecretOfMeta: () => consoleSecretOfMeta,
+  consoleSnapshotPayload: () => consoleSnapshotPayload,
   createFsSourceResolver: () => createFsSourceResolver,
+  deriveConsoleNonce: () => deriveConsoleNonce,
   deriveFieldOrigin: () => deriveFieldOrigin,
   deriveValueHistory: () => deriveValueHistory,
   devCheckoutRoot: () => devCheckoutRoot,
@@ -7411,6 +7428,7 @@ __export(index_exports, {
   groupCitationsByField: () => groupCitationsByField,
   hashParsedElement: () => hashParsedElement,
   isConsoleModel: () => isConsoleModel,
+  isConsoleSecret: () => isConsoleSecret,
   isExcludedPath: () => isExcludedPath,
   isMirrorFile: () => isMirrorFile,
   isNNName: () => isNNName,
@@ -7440,6 +7458,7 @@ __export(index_exports, {
   resolveCitation: () => resolveCitation,
   resolveConsoleBundlePath: () => resolveConsoleBundlePath,
   resolveConsoleModulePath: () => resolveConsoleModulePath,
+  resolveConsoleNonceFromMeta: () => resolveConsoleNonceFromMeta,
   resolveConsoleSchema: () => resolveConsoleSchema,
   resolveEvidenceCitation: () => resolveEvidenceCitation,
   resolveProcedures: () => resolveProcedures,
@@ -7451,6 +7470,8 @@ __export(index_exports, {
   sidecarSubjectPath: () => sidecarSubjectPath,
   unitAddress: () => unitAddress,
   unitHome: () => unitHome,
+  verifyConsoleChangesetProvenance: () => verifyConsoleChangesetProvenance,
+  verifyConsoleSnapshotProvenance: () => verifyConsoleSnapshotProvenance,
   writeOnce: () => writeOnce
 });
 module.exports = __toCommonJS(index_exports);
@@ -12566,7 +12587,12 @@ function parseMirrorAddress(raw) {
 
 // iNNfo/packages/nn-core/src/validator/crypto.ts
 function computeSha256(content) {
-  const utf8 = new TextEncoder().encode(content);
+  return sha256Hex(new TextEncoder().encode(content));
+}
+function computeSha256Bytes(bytes) {
+  return sha256Hex(bytes);
+}
+function sha256Hex(utf8) {
   function rotr(n, x) {
     return x >>> n | x << 32 - n;
   }
@@ -14178,7 +14204,10 @@ function parseFieldMap(raw, key, op = "set_fields") {
     return { ok: false, reason: `${op} "${key}" must be a JSON object of field -> value` };
   }
   const keys = jsonObjectKeys(text2);
-  if (keys.length === 0) return { ok: false, reason: `${op} "${key}" must set at least one field` };
+  if (keys.length === 0) {
+    if (op === "add_element") return { ok: true, values: /* @__PURE__ */ new Map() };
+    return { ok: false, reason: `${op} "${key}" must set at least one field` };
+  }
   const seen = /* @__PURE__ */ new Set();
   const values = /* @__PURE__ */ new Map();
   for (const field of keys) {
@@ -15254,7 +15283,7 @@ var WriteOnceError = class extends Error {
     this.path = offending;
   }
 };
-function sha256Hex(bytes) {
+function sha256Hex2(bytes) {
   return (0, import_node_crypto.createHash)("sha256").update(bytes).digest("hex");
 }
 var toPosix = (p) => p.replace(/\\/g, "/");
@@ -15286,7 +15315,7 @@ async function guardInputs(root, inputs) {
     const recorded = await readSidecarSha256(root, input);
     if (recorded === null) continue;
     const raw = await readOrNull(resolveInside(root, input));
-    const actual = raw === null ? "(missing)" : sha256Hex(raw);
+    const actual = raw === null ? "(missing)" : sha256Hex2(raw);
     if (recorded !== actual) {
       throw new WriteOnceError(
         "HASH_MISMATCH",
@@ -15340,8 +15369,8 @@ async function writeOnce(root, t, bytes, o = {}) {
   const latest = latestOfFamily(await listFamily(root, t));
   if (latest) {
     const recorded = await readSidecarSha256(root, latest.path);
-    const stored = recorded ? recorded : sha256Hex(await readOrNull(resolveInside(root, latest.path)) ?? Buffer.alloc(0));
-    if (stored === sha256Hex(buffer)) return { status: "deduplicated", path: latest.path };
+    const stored = recorded ? recorded : sha256Hex2(await readOrNull(resolveInside(root, latest.path)) ?? Buffer.alloc(0));
+    if (stored === sha256Hex2(buffer)) return { status: "deduplicated", path: latest.path };
   }
   await import_node_fs.promises.mkdir(resolveInside(root, dirRel), { recursive: true });
   let stamp = nextStamp(now(), stampOf(latest));
@@ -17957,6 +17986,234 @@ function buildConsolePayload(options) {
   };
 }
 
+// iNNfo/packages/nn-core/src/console/provenance.ts
+var CONSOLE_PROVENANCE_VERSION = "v1";
+var CONSOLE_PROVENANCE_UNSEALED = "CONSOLE_PROVENANCE_UNSEALED";
+var CONSOLE_PROVENANCE_INVALID_SECRET = "CONSOLE_PROVENANCE_INVALID_SECRET";
+var CONSOLE_PROVENANCE_TAMPERED = "CONSOLE_PROVENANCE_TAMPERED";
+var CONSOLE_SECRET_FILE = ".cognnitive/console-secret";
+var CONSOLE_SEAL_ANCHOR = `nn-console-seal:${CONSOLE_PROVENANCE_VERSION}`;
+var SECRET_PATTERN = /^[0-9a-f]{32,128}$/;
+var CONSOLE_PROVENANCE_ITEM_KEYS = [
+  "id",
+  "op",
+  "target",
+  "gate",
+  "verdict",
+  "reviewed_hash",
+  "plan_hash",
+  "notes",
+  "evidence",
+  "from",
+  "to",
+  "name",
+  "concept",
+  "base_hash",
+  "author"
+];
+var BLOCK_BYTES = 64;
+function sha256Bytes(bytes) {
+  const hex = computeSha256Bytes(bytes);
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+function computeHmacSha256(key, message) {
+  const encoder = new TextEncoder();
+  const keyBytes = encoder.encode(key);
+  const block = new Uint8Array(BLOCK_BYTES);
+  block.set(keyBytes.length > BLOCK_BYTES ? sha256Bytes(keyBytes) : keyBytes);
+  const msg = encoder.encode(message);
+  const xored = (pad2) => {
+    const out = new Uint8Array(BLOCK_BYTES + msg.length);
+    for (let i = 0; i < BLOCK_BYTES; i++) out[i] = block[i] ^ pad2;
+    out.set(msg, BLOCK_BYTES);
+    return out;
+  };
+  const innerHash = sha256Bytes(xored(54));
+  const outerInput = new Uint8Array(BLOCK_BYTES + 32);
+  for (let i = 0; i < BLOCK_BYTES; i++) outerInput[i] = block[i] ^ 92;
+  outerInput.set(innerHash, BLOCK_BYTES);
+  return Array.from(sha256Bytes(outerInput), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function sameDigest(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function isConsoleSecret(value) {
+  return typeof value === "string" && SECRET_PATTERN.test(value.trim().toLowerCase());
+}
+function deriveConsoleNonce(input) {
+  const domainId = String(input.domainId ?? "").trim();
+  const hashes = Array.isArray(input.modelHashes) ? [...input.modelHashes].map((h) => String(h).trim()).filter(Boolean).sort() : [];
+  const seed = domainId ? `${domainId}|${hashes.join(",")}` : String(input.fallbackSeed ?? "console").trim();
+  return computeSha256(`nn-console-nonce:${CONSOLE_PROVENANCE_VERSION}:${seed}`).slice(0, 32);
+}
+function canonicalizeConsoleItem(item) {
+  return CONSOLE_PROVENANCE_ITEM_KEYS.map((key) => {
+    const val = item[key];
+    return val === void 0 || val === null ? "" : String(val);
+  });
+}
+function consoleChangesetPayload(input) {
+  return JSON.stringify([
+    CONSOLE_SEAL_ANCHOR,
+    String(input.nonce ?? "").trim(),
+    String(input.authorKind ?? "").trim(),
+    String(input.origin ?? "").trim(),
+    String(input.reviewer ?? "").trim(),
+    input.changes.map((c) => canonicalizeConsoleItem(c))
+  ]);
+}
+function consoleSnapshotPayload(input) {
+  return JSON.stringify([
+    `nn-console-snapshot:${CONSOLE_PROVENANCE_VERSION}`,
+    String(input.nonce ?? "").trim(),
+    String(input.domainId ?? "").trim(),
+    String(input.reviewer ?? "").trim(),
+    input.drafts
+  ]);
+}
+function computeConsoleChangesetSeal(input) {
+  return computeHmacSha256(input.secret, consoleChangesetPayload(input));
+}
+function computeConsoleSnapshotSeal(input) {
+  return computeHmacSha256(input.secret, consoleSnapshotPayload(input));
+}
+function claimsConsoleOrigin(doc) {
+  const fm = doc.frontmatter ?? {};
+  const origin = typeof fm.origin === "string" ? fm.origin.trim().toLowerCase() : "";
+  const authorKind = typeof fm.author_kind === "string" ? fm.author_kind.trim().toLowerCase() : "";
+  return origin === "console" || authorKind === "human";
+}
+function reviewerOf(doc) {
+  const fm = doc.frontmatter ?? {};
+  const reviewer = typeof fm.reviewer === "string" ? fm.reviewer.trim() : "";
+  if (reviewer) return reviewer;
+  return typeof fm.author === "string" ? fm.author.trim() : "";
+}
+function verifyConsoleChangesetProvenance(doc, filePath, opts = {}) {
+  if (!claimsConsoleOrigin(doc)) return { status: "not_applicable" };
+  const fm = doc.frontmatter ?? {};
+  const label = filePath ? `"${filePath}"` : "changeset";
+  const nonce = typeof fm.console_nonce === "string" ? fm.console_nonce.trim() : "";
+  const seal = typeof fm.console_seal === "string" ? fm.console_seal.trim().toLowerCase() : "";
+  if (!nonce || !seal) {
+    return {
+      status: "unverified",
+      code: CONSOLE_PROVENANCE_UNSEALED,
+      nonce,
+      seal,
+      message: `${CONSOLE_PROVENANCE_UNSEALED}: ${label} claims a human console decision (author_kind/origin) but carries no console_nonce/console_seal; it was written outside the console's export.`
+    };
+  }
+  const secret = isConsoleSecret(opts.secret) ? opts.secret.trim().toLowerCase() : "";
+  if (!secret) {
+    return {
+      status: "unverified",
+      code: CONSOLE_PROVENANCE_INVALID_SECRET,
+      nonce,
+      seal,
+      message: `${CONSOLE_PROVENANCE_INVALID_SECRET}: ${label} is sealed, but this domaiNN holds no console secret (${CONSOLE_SECRET_FILE}) to verify it against.`
+    };
+  }
+  const origin = typeof fm.origin === "string" ? fm.origin.trim() : "";
+  const authorKind = typeof fm.author_kind === "string" ? fm.author_kind.trim() : "";
+  const expected = computeConsoleChangesetSeal({
+    secret,
+    nonce,
+    authorKind,
+    origin,
+    reviewer: reviewerOf(doc),
+    changes: doc.changes
+  });
+  if (!sameDigest(seal, expected)) {
+    return {
+      status: "invalid",
+      code: CONSOLE_PROVENANCE_TAMPERED,
+      nonce,
+      expected,
+      actual: seal,
+      message: `${CONSOLE_PROVENANCE_TAMPERED}: ${label} carries a console_seal that does not match this domaiNN's console secret: edited after export, forged, or sealed by another domaiNN's console.`
+    };
+  }
+  return { status: "verified", nonce, seal };
+}
+function resolveConsoleNonceFromMeta(meta) {
+  const explicit = typeof meta["consoleNonce"] === "string" ? meta["consoleNonce"].trim() : "";
+  if (explicit) return explicit;
+  const domainId = typeof meta["domainId"] === "string" ? meta["domainId"].trim() : "";
+  const models = Array.isArray(meta["models"]) ? meta["models"] : [];
+  const modelHashes = models.map(
+    (m) => m && typeof m === "object" && typeof m["sha256"] === "string" ? String(m["sha256"]).trim() : ""
+  ).filter(Boolean);
+  const fallbackSeed = typeof meta["workspaceId"] === "string" && meta["workspaceId"].trim() ? meta["workspaceId"].trim() : typeof meta["source_knowledge"] === "string" && meta["source_knowledge"].trim() ? meta["source_knowledge"].trim() : typeof meta["title"] === "string" && meta["title"].trim() ? meta["title"].trim() : "console";
+  return deriveConsoleNonce({ domainId, modelHashes, fallbackSeed });
+}
+function consoleSecretOfMeta(meta) {
+  return isConsoleSecret(meta["consoleSecret"]) ? meta["consoleSecret"].trim().toLowerCase() : "";
+}
+function consoleIdentityOfMeta(meta) {
+  const explicitNonce = typeof meta["consoleNonce"] === "string" ? meta["consoleNonce"].trim() : "";
+  return {
+    nonce: explicitNonce || (consoleSecretOfMeta(meta) ? resolveConsoleNonceFromMeta(meta) : ""),
+    secret: consoleSecretOfMeta(meta)
+  };
+}
+function verifyConsoleSnapshotProvenance(input) {
+  const rawSeal = input.uiState["consoleSeal"];
+  const seal = typeof rawSeal === "string" ? rawSeal.trim().toLowerCase() : "";
+  if (!seal) return { status: "unverified" };
+  const metaSecret = consoleSecretOfMeta(input.meta);
+  const domainSecret = isConsoleSecret(input.secret) ? input.secret.trim().toLowerCase() : "";
+  if (!domainSecret || !metaSecret || !sameDigest(domainSecret, metaSecret)) {
+    if (metaSecret) return { status: "unverified" };
+  }
+  const declaredSecret = typeof input.uiState["consoleSecret"] === "string" ? input.uiState["consoleSecret"].trim().toLowerCase() : "";
+  if (!metaSecret) {
+    return {
+      status: "invalid",
+      code: CONSOLE_PROVENANCE_INVALID_SECRET,
+      message: `${CONSOLE_PROVENANCE_INVALID_SECRET}: the saved console's nn-drafts is sealed but its nn-model slot carries no console_secret.`
+    };
+  }
+  if (declaredSecret && !sameDigest(metaSecret, declaredSecret)) {
+    return {
+      status: "invalid",
+      code: CONSOLE_PROVENANCE_INVALID_SECRET,
+      message: `${CONSOLE_PROVENANCE_INVALID_SECRET}: the saved console's nn-drafts names a secret its own nn-model slot does not carry.`
+    };
+  }
+  const uiNonce = typeof input.uiState["consoleNonce"] === "string" ? input.uiState["consoleNonce"].trim() : "";
+  if (uiNonce && uiNonce !== resolveConsoleNonceFromMeta(input.meta)) {
+    return {
+      status: "invalid",
+      code: CONSOLE_PROVENANCE_TAMPERED,
+      message: `${CONSOLE_PROVENANCE_TAMPERED}: the saved console's uiState.consoleNonce does not match this console payload.`
+    };
+  }
+  const nonce = uiNonce || resolveConsoleNonceFromMeta(input.meta);
+  const domainId = typeof input.meta["domainId"] === "string" ? input.meta["domainId"].trim() : "";
+  const reviewer = typeof input.uiState["reviewer"] === "string" ? input.uiState["reviewer"].trim() : "";
+  const expected = computeConsoleSnapshotSeal({
+    secret: metaSecret,
+    nonce,
+    domainId,
+    reviewer,
+    drafts: input.drafts
+  });
+  if (!sameDigest(seal, expected)) {
+    return {
+      status: "invalid",
+      code: CONSOLE_PROVENANCE_TAMPERED,
+      message: `${CONSOLE_PROVENANCE_TAMPERED}: the saved console's console_seal does not match its nn-drafts payload (edited outside the console).`
+    };
+  }
+  return { status: "verified", nonce, seal };
+}
+
 // iNNfo/packages/nn-core/src/console/schema-resolution.ts
 var import_node_path11 = require("node:path");
 var import_node_fs8 = require("node:fs");
@@ -18448,6 +18705,13 @@ function auditModelRecords(log, models) {
   CHANGE_CONCEPT,
   CONSOLE_BUNDLE,
   CONSOLE_HISTORY_LIMIT,
+  CONSOLE_PROVENANCE_INVALID_SECRET,
+  CONSOLE_PROVENANCE_ITEM_KEYS,
+  CONSOLE_PROVENANCE_TAMPERED,
+  CONSOLE_PROVENANCE_UNSEALED,
+  CONSOLE_PROVENANCE_VERSION,
+  CONSOLE_SEAL_ANCHOR,
+  CONSOLE_SECRET_FILE,
   DEV_ROOT_MARKER,
   DOMAIN_CONSOLE_FILENAME,
   EXCERPT_CHAR_CAP,
@@ -18465,16 +18729,26 @@ function auditModelRecords(log, models) {
   buildOrigins,
   calculateFilesStats,
   canonicalJsonStringify,
+  canonicalizeConsoleItem,
   capExcerpt,
   citationFieldsFor,
+  claimsConsoleOrigin,
   classifyFileCategory,
   classifyFromFrontmatter,
   classifyOrigin,
+  computeConsoleChangesetSeal,
+  computeConsoleSnapshotSeal,
   computeElementHash,
   computeFileSha256,
+  computeHmacSha256,
   computeSha256,
+  consoleChangesetPayload,
+  consoleIdentityOfMeta,
   consoleOutputPath,
+  consoleSecretOfMeta,
+  consoleSnapshotPayload,
   createFsSourceResolver,
+  deriveConsoleNonce,
   deriveFieldOrigin,
   deriveValueHistory,
   devCheckoutRoot,
@@ -18487,6 +18761,7 @@ function auditModelRecords(log, models) {
   groupCitationsByField,
   hashParsedElement,
   isConsoleModel,
+  isConsoleSecret,
   isExcludedPath,
   isMirrorFile,
   isNNName,
@@ -18516,6 +18791,7 @@ function auditModelRecords(log, models) {
   resolveCitation,
   resolveConsoleBundlePath,
   resolveConsoleModulePath,
+  resolveConsoleNonceFromMeta,
   resolveConsoleSchema,
   resolveEvidenceCitation,
   resolveProcedures,
@@ -18527,5 +18803,7 @@ function auditModelRecords(log, models) {
   sidecarSubjectPath,
   unitAddress,
   unitHome,
+  verifyConsoleChangesetProvenance,
+  verifyConsoleSnapshotProvenance,
   writeOnce
 });
