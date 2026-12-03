@@ -27,11 +27,18 @@ import {
   isSidecarName,
   resolveCitation,
   setFieldsProblems,
+  setFieldsEntries,
   addElementFieldsProblems,
+  addElementFieldsEntries,
   elementSlugProblems,
+  resolveBlueprintSchema,
+  findDeclaredField,
+  validateFieldValue,
+  type BlueprintSchema,
 } from '@cognnitive/nn-core'
-import type { ChangeItem, ChangesetDocument, SpecDocument } from '@cognnitive/nn-core'
-import { findKnowledgeFile, ModelIdError } from './spec.js'
+import type { ChangeItem, ChangesetDocument, ConceptField, SpecDocument } from '@cognnitive/nn-core'
+import { findKnowledgeFile, ModelIdError, resolveBlueprintWithCache } from './spec.js'
+import { resolveBlueprintForKnowledge } from './knowledge-io.js'
 import { canonicalizeTarget, modelIdAliases, modelIdOfTarget } from './model-id.js'
 import { artifactTargetProblem } from './produce-artifact.js'
 import {
@@ -133,6 +140,7 @@ export function buildProposedChangeset(
 ): ChangesetDocument {
   const numbered = numberChanges(changes, meta.author)
   const provenance = meta.authorKind ? { author_kind: meta.authorKind } : undefined
+  const atomic = meta.atomic !== false
   return {
     frontmatter: {
       spec_version: CHANGESET_SPEC_VERSION,
@@ -143,13 +151,13 @@ export function buildProposedChangeset(
       proposal_sha: computeProposalSha(numbered, {
         ...(provenance ?? {}),
         ...(meta.run !== undefined ? { run: meta.run } : {}),
-        ...(meta.atomic === true ? { atomic: true } : {}),
+        atomic,
       }),
       ...(meta.title ? { title: meta.title } : {}),
       author: meta.author,
       ...provenance,
       ...(meta.run !== undefined ? { run: meta.run } : {}),
-      ...(meta.atomic === true ? { atomic: true } : {}),
+      atomic,
       workspace_id: meta.workspaceId,
     },
     changes: numbered,
@@ -406,6 +414,238 @@ async function checkModelTarget(
     if (err instanceof ModelIdError) return err
     throw err
   }
+}
+
+/**
+ * Validates field values proposed by `update_field`, `set_fields`, `add_element`, and
+ * `update_concept_field` directly against each target model's resolved blueprint field
+ * definitions (`validateFieldValue`), so invalid values fail at `propose_changeset` even
+ * when earlier changes in the same batch conflict or create the model (U2-3).
+ */
+async function validateProposalFieldValues(
+  rootDir: string,
+  operations: ChangeItem[],
+  aliases: Map<string, string>,
+): Promise<ProposalError[]> {
+  const errors: ProposalError[] = []
+  const canonicalModelOf = (target: string): string =>
+    modelIdOfTarget(canonicalizeTarget(target, aliases))
+
+  const schemaByModel = new Map<string, BlueprintSchema | null>()
+  const modelByKey = new Map<string, ReturnType<typeof parseKnowledge> | null>()
+  const addedSpecByModel = new Map<string, { name?: string; url?: string }>()
+  for (const op of operations) {
+    if (op.op === 'add_model' && op.target) {
+      addedSpecByModel.set(canonicalModelOf(op.target).toLowerCase(), {
+        name: op.blueprint_name,
+        url: op.blueprint_url,
+      })
+    }
+  }
+
+  const loadModelAndSchema = async (
+    modelId: string,
+  ): Promise<{ schema: BlueprintSchema | null; model: ReturnType<typeof parseKnowledge> | null }> => {
+    const key = modelId.toLowerCase()
+    if (schemaByModel.has(key)) {
+      return { schema: schemaByModel.get(key) ?? null, model: modelByKey.get(key) ?? null }
+    }
+    let model: ReturnType<typeof parseKnowledge> | null = null
+    let schema: BlueprintSchema | null = null
+    const filePath = await findKnowledgeFile(rootDir, modelId).catch(() => null)
+    if (filePath) {
+      const raw = await readFile(filePath, 'utf-8').catch(() => null)
+      if (raw !== null) {
+        model = parseKnowledge(raw)
+        try {
+          const resolved = await resolveBlueprintForKnowledge(rootDir, model)
+          if (resolved.template) {
+            schema = resolveBlueprintSchema(resolved.template.rawContent, resolved.resolveInclude).schema
+          }
+        } catch {
+          schema = null
+        }
+      }
+    } else {
+      const specRef = addedSpecByModel.get(key)
+      if (specRef?.url) {
+        try {
+          const resolved = await resolveBlueprintWithCache(
+            rootDir,
+            specRef.url,
+            specRef.name ?? '',
+          )
+          if (resolved?.template) {
+            schema = resolveBlueprintSchema(
+              resolved.template.rawContent,
+              resolved.resolveInclude,
+            ).schema
+          }
+        } catch {
+          schema = null
+        }
+      }
+    }
+    schemaByModel.set(key, schema)
+    modelByKey.set(key, model)
+    return { schema, model }
+  }
+
+  const coerceForSchema = (
+    raw: unknown,
+    def: ConceptField,
+  ): unknown => {
+    if (typeof raw !== 'string') return raw
+    const trimmed = raw.trim()
+    if (def.multiple && trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      const inner = trimmed.slice(1, -1).trim()
+      if (inner === '') return []
+      return inner.split(',').map((s) => s.trim().replace(/^["']|["']$/g, ''))
+    }
+    if (def.type === 'number' && trimmed !== '') {
+      const n = Number(trimmed)
+      if (Number.isFinite(n)) return n
+    }
+    if (def.type === 'boolean') {
+      const lower = trimmed.toLowerCase()
+      if (lower === 'true') return true
+      if (lower === 'false') return false
+    }
+    return raw
+  }
+
+  const conceptOfElement = (
+    model: ReturnType<typeof parseKnowledge> | null,
+    ident: string,
+  ): string | undefined => {
+    if (!model) return undefined
+    const needle = ident.trim().toLowerCase()
+    const needleSlug = slugify(ident).toLowerCase()
+    for (const [concept, list] of model.elements.entries()) {
+      for (const el of list) {
+        if (
+          el.slug?.toLowerCase() === needle ||
+          el.name.toLowerCase() === needle ||
+          slugify(el.name).toLowerCase() === needleSlug
+        ) {
+          return concept
+        }
+      }
+    }
+    return undefined
+  }
+
+  const addedConcepts = new Map<string, string>()
+
+  for (const [index, change] of operations.entries()) {
+    const label = `operations[${index}]`
+    if (
+      change.op !== 'update_field' &&
+      change.op !== 'set_fields' &&
+      change.op !== 'add_element' &&
+      change.op !== 'update_concept_field'
+    ) {
+      continue
+    }
+    const modelId = canonicalModelOf(change.target)
+    const { schema, model } = await loadModelAndSchema(modelId)
+
+    if (change.op === 'add_element') {
+      const placement = addElementPlacement(change)
+      const concept = placement.concept
+      if (concept) {
+        const elKey = `${modelId.toLowerCase()}@${(change.slug || slugify(change.name ?? '')).toLowerCase()}`
+        addedConcepts.set(elKey, concept)
+      }
+      if (!schema || !concept || change.to === undefined) continue
+      for (const entry of addElementFieldsEntries(change)) {
+        if (entry.to === '') continue
+        const def = findDeclaredField(schema, concept, entry.field) as ConceptField | undefined
+        if (!def) continue
+        const diags = validateFieldValue(
+          def,
+          coerceForSchema(entry.to, def),
+          `${label}.to.${entry.field}`,
+        ).filter((d) => d.severity === 'error')
+        for (const d of diags) {
+          errors.push({ path: d.path, code: 'VALIDATION_FAILED', message: `${label}: ${d.message}` })
+        }
+      }
+      continue
+    }
+
+    if (!schema) continue
+
+    if (change.op === 'update_concept_field') {
+      const rest = change.target.split('@')[1] ?? ''
+      const amp = rest.lastIndexOf('&')
+      if (amp === -1) continue
+      const conceptPart = rest.slice(0, amp).replace(/^concept:/i, '').trim()
+      const field = rest.slice(amp + 1).trim()
+      if (!conceptPart || !field || change.to === undefined || change.to === '') continue
+      const def = findDeclaredField(schema, conceptPart, field) as ConceptField | undefined
+      if (!def) continue
+      const diags = validateFieldValue(
+        def,
+        coerceForSchema(change.to, def),
+        `${label}.to`,
+      ).filter((d) => d.severity === 'error')
+      for (const d of diags) {
+        errors.push({ path: d.path, code: 'VALIDATION_FAILED', message: `${label}: ${d.message}` })
+      }
+      continue
+    }
+
+    if (change.op === 'update_field') {
+      const rest = change.target.split('@')[1] ?? ''
+      const amp = rest.lastIndexOf('&')
+      if (amp === -1) continue
+      const elIdent = rest.slice(0, amp).trim()
+      const field = rest.slice(amp + 1).trim()
+      if (!elIdent || !field || change.to === undefined || change.to === '') continue
+      const concept =
+        addedConcepts.get(`${modelId.toLowerCase()}@${slugify(elIdent).toLowerCase()}`) ??
+        addedConcepts.get(`${modelId.toLowerCase()}@${elIdent.toLowerCase()}`) ??
+        conceptOfElement(model, elIdent)
+      if (!concept) continue
+      const def = findDeclaredField(schema, concept, field) as ConceptField | undefined
+      if (!def) continue
+      const diags = validateFieldValue(
+        def,
+        coerceForSchema(change.to, def),
+        `${label}.to`,
+      ).filter((d) => d.severity === 'error')
+      for (const d of diags) {
+        errors.push({ path: d.path, code: 'VALIDATION_FAILED', message: `${label}: ${d.message}` })
+      }
+      continue
+    }
+
+    if (change.op === 'set_fields') {
+      const elIdent = (change.target.split('@')[1] ?? '').trim()
+      if (!elIdent) continue
+      const concept =
+        addedConcepts.get(`${modelId.toLowerCase()}@${slugify(elIdent).toLowerCase()}`) ??
+        addedConcepts.get(`${modelId.toLowerCase()}@${elIdent.toLowerCase()}`) ??
+        conceptOfElement(model, elIdent)
+      if (!concept) continue
+      for (const entry of setFieldsEntries(change)) {
+        if (entry.to === '') continue
+        const def = findDeclaredField(schema, concept, entry.field) as ConceptField | undefined
+        if (!def) continue
+        const diags = validateFieldValue(
+          def,
+          coerceForSchema(entry.to, def),
+          `${label}.to.${entry.field}`,
+        ).filter((d) => d.severity === 'error')
+        for (const d of diags) {
+          errors.push({ path: d.path, code: 'VALIDATION_FAILED', message: `${label}: ${d.message}` })
+        }
+      }
+    }
+  }
+
+  return errors
 }
 
 /**
@@ -717,6 +957,9 @@ export async function validateProposal(
   }
   if (errors.length > 0) return errors
 
+  errors.push(...(await validateProposalFieldValues(rootDir, operations, aliases)))
+  if (errors.length > 0) return errors
+
   // The document that would be written must round-trip and validate as a Level-3 changeset.
   const document = buildProposedChangeset(operations, {
     title: 'Proposal',
@@ -882,19 +1125,33 @@ const PROPOSE_TIME_BLOCKERS = new Set([
   'VALIDATION_FAILED',
 ])
 
+const BLOCKER_MESSAGE_RE = /\b(TRANSITION_NOT_ALLOWED|MUTATION_FAILED|VALIDATION_FAILED)\b/
+
 async function proposalBlockers(rootDir: string, changesetPath: string): Promise<ProposalError[]> {
   const { executeChangesetApply } = await import('./apply-change.js')
   const checked = await executeChangesetApply(rootDir, changesetPath, { dryRun: true })
-  if (checked.success) return []
-  return (checked.errors ?? [])
-    .filter((e) => e.code !== undefined && PROPOSE_TIME_BLOCKERS.has(e.code))
-    .map((e) => ({ path: e.path, code: e.code!, message: e.message }))
+  const out: ProposalError[] = []
+  for (const e of checked.errors ?? []) {
+    if (e.code !== undefined && PROPOSE_TIME_BLOCKERS.has(e.code)) {
+      out.push({ path: e.path, code: e.code, message: e.message })
+      continue
+    }
+    if (e.code === 'ATOMIC_CHANGESET_CONFLICT') {
+      const nested = BLOCKER_MESSAGE_RE.exec(e.message)?.[1]
+      if (nested && PROPOSE_TIME_BLOCKERS.has(nested)) {
+        out.push({ path: e.path, code: nested, message: e.message })
+      }
+    }
+  }
+  return out
 }
 
 export interface ProposeChangesetArgs {
   operations: unknown
   title?: string
   author?: string
+  /** All-or-nothing apply (default true). Set false to allow partial apply. */
+  atomic?: boolean
   /** Open the regenerated console in a browser tab (default true). */
   open?: boolean
 }
@@ -929,6 +1186,7 @@ export async function proposeChangeset(
     changes: operations,
     title: args.title,
     author: args.author,
+    atomic: args.atomic,
   })
   // UP-08: the sealed proposal is dry-applied before it is announced. A change that can
   // never apply as written — an undeclared state transition, a mutation the engine

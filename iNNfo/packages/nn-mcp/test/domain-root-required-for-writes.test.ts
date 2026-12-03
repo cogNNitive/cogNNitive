@@ -140,6 +140,8 @@ describe('a mutating tool needs a domaiNN root', () => {
       'procedure_start',
       'procedure_record',
       'import_console',
+      'supersede_changeset',
+      'withdraw_changeset',
     ].sort()
     // `init_domain` creates the domaiNN, so no root can be required of it.
     expect(writers.filter((name) => name !== 'init_domain')).toEqual(gated)

@@ -19,6 +19,7 @@ export { resolveBlueprintSchema, canonicalizeDefinition, applyAliasToSchema } fr
 export type { IncludeResolver, ResolvedBlueprintSchema } from './compose.js'
 
 export { findDeclaredField } from './declaredField.js'
+export { validateFieldValue } from './field-values.js'
 export {
   parseTransitions,
   transitionsProblems,

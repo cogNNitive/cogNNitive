@@ -12176,7 +12176,15 @@ var CHANGE_OPS = [
   "close_model"
 ];
 function isChangeStatus(val) {
-  return typeof val === "string" && ["proposed", "applied", "partially_applied", "rejected", "conflict"].includes(val);
+  return typeof val === "string" && [
+    "proposed",
+    "applied",
+    "partially_applied",
+    "rejected",
+    "conflict",
+    "withdrawn",
+    "superseded"
+  ].includes(val);
 }
 function isChangeOp(val) {
   return typeof val === "string" && CHANGE_OPS.includes(val);
@@ -12538,7 +12546,9 @@ function validateFrontmatter(fm) {
     invalidFrontmatter("missing blueprint_version");
   }
   if (!isChangeStatus(fm.status)) {
-    invalidFrontmatter("status must be one of proposed|applied|partially_applied|rejected|conflict");
+    invalidFrontmatter(
+      "status must be one of proposed|applied|partially_applied|rejected|conflict|withdrawn|superseded"
+    );
   }
   if (fm.atomic !== void 0 && typeof fm.atomic !== "boolean") {
     invalidFrontmatter("atomic must be true or false when present");
@@ -12679,6 +12689,9 @@ function parseChangeset(rawContent) {
         if (shas.length > 0) currentChange.evidence_sha256 = shas;
         break;
       }
+      case "artifact_sha256":
+        currentChange.artifact_sha256 = stripQuotes(rawVal);
+        break;
       case "extracted_slugs": {
         const slugs = splitSourceFieldValue(rawVal);
         if (slugs.length > 0) currentChange.extracted_slugs = slugs;
@@ -13390,6 +13403,7 @@ function loggedChanges(cs) {
       evidence: change.evidence,
       evidenceItems: splitEvidence(change.evidence),
       evidenceSha256: facts.evidenceSha256,
+      ...typeof change.artifact_sha256 === "string" ? { artifactSha256: change.artifact_sha256 } : {},
       extractedSlugs: change.extracted_slugs,
       from: change.from,
       to: change.to,

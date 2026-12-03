@@ -420,8 +420,11 @@ function ensureSkillNodeModules(skillDir) {
     spawnSync('npm', ['install', '--omit=dev', '--no-audit', '--no-fund'], {
       cwd: skillDir,
       encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
       shell: true,
       timeout: 60000,
+      env: { ...process.env, CI: '1' },
     })
   } catch (_) {
     // best-effort
@@ -549,21 +552,38 @@ function validateDependsOn(dependsOn, pkg) {
  */
 function recordCliDeliveredSkills(dependsOn, skillDir, skillName, state) {
   const cliEntries = (dependsOn && dependsOn.cli) || []
+  const timeoutMs = Number(process.env.SM_CLI_SKILLS_TIMEOUT_MS) || 15000
   for (const item of cliEntries) {
     if (!item || !item.name || !item.agent_skills) continue
     const binPosix = path.join(skillDir, 'node_modules', '.bin', item.name)
     const binWin = `${binPosix}.cmd`
-    const exe = process.platform === 'win32' && fs.existsSync(binWin) ? binWin : binPosix
-    if (fs.existsSync(binPosix) || fs.existsSync(binWin)) {
+    /** @type {import('child_process').SpawnSyncOptionsWithStringEncoding} */
+    const runOpts = {
+      cwd: skillDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      shell: false,
+      timeout: timeoutMs,
+      killSignal: 'SIGTERM',
+      env: {
+        ...process.env,
+        CI: '1',
+        NONINTERACTIVE: '1',
+        npm_config_yes: 'true',
+      },
+    }
+    if (process.platform === 'win32' && fs.existsSync(binWin)) {
       try {
-        spawnSync(exe, ['skills', 'update'], {
-          cwd: skillDir,
-          encoding: 'utf-8',
-          shell: true,
-          timeout: 60000,
-        })
+        spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', binWin, 'skills', 'update'], runOpts)
       } catch (_) {
-        // best-effort
+        // best-effort: timeout or failure must never wedge updater
+      }
+    } else if (fs.existsSync(binPosix)) {
+      try {
+        spawnSync(binPosix, ['skills', 'update'], runOpts)
+      } catch (_) {
+        // best-effort: timeout or failure must never wedge updater
       }
     }
     let version
@@ -2160,12 +2180,86 @@ async function cmdInstallBlueprint(args) {
  * @param {{ skillsDir: string, blueprintsDir: string, consoleDir?: string, mcpDir?: string, stateFile: string, positional: string[], yes: boolean, force?: boolean, agent?: string, scope?: string, catalogPath?: string, repo?: string, blueprint?: string | null }} args
  * @returns {Promise<void>}
  */
+/**
+ * Reconciles `state` against actual files on disk before/after `update`:
+ * drops stale state entries whose directories/files were removed from disk, and
+ * syncs recorded blueprint versions with on-disk provenance when changed out-of-band (U2-8).
+ */
+function reconcileStateWithDisk(state, dirs) {
+  const { skillsDir, blueprintsDir, mcpDir, consoleDir } = dirs
+  let changed = false
+
+  if (skillsDir && state.skills) {
+    for (const name of Object.keys(state.skills)) {
+      if (!fs.existsSync(path.join(skillsDir, name))) {
+        delete state.skills[name]
+        changed = true
+      }
+    }
+  }
+
+  if (blueprintsDir && state.blueprints) {
+    for (const [name, entry] of Object.entries(state.blueprints)) {
+      if (!blueprintPresent(blueprintsDir, name)) {
+        delete state.blueprints[name]
+        changed = true
+        continue
+      }
+      const prov = readProvenance(blueprintsDir, name)
+      if (prov && prov.entry && prov.entry.version && entry.version !== prov.entry.version) {
+        entry.version = prov.entry.version
+        changed = true
+      }
+    }
+  }
+
+  if (mcpDir && state.mcp) {
+    for (const name of Object.keys(state.mcp)) {
+      if (!fs.existsSync(path.join(mcpDir, `${name}.bundle.js`))) {
+        delete state.mcp[name]
+        changed = true
+      }
+    }
+  }
+
+  if (consoleDir && state.console) {
+    for (const fileName of Object.keys(state.console)) {
+      if (!fs.existsSync(path.join(consoleDir, fileName))) {
+        delete state.console[fileName]
+        changed = true
+      }
+    }
+  }
+
+  if (skillsDir && state.cli) {
+    for (const [cliName, entry] of Object.entries(state.cli)) {
+      const owner = entry && entry.source_skill
+      if (
+        !owner ||
+        !(state.skills && state.skills[owner]) ||
+        !fs.existsSync(path.join(skillsDir, owner))
+      ) {
+        delete state.cli[cliName]
+        changed = true
+      }
+    }
+  }
+
+  return changed
+}
+
 async function cmdUpdate(args) {
   const manifestRaw = await fetchManifestString()
   const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw)
   const state = loadState(args.stateFile)
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
+  const reconciled = reconcileStateWithDisk(state, {
+    skillsDir: args.skillsDir,
+    blueprintsDir: args.blueprintsDir,
+    mcpDir,
+    consoleDir,
+  })
   // `--force` is the operator saying a file-level difference from the lock is an upgrade
   // to apply, not a hand edit to protect. It never replaces anything silently: the drift
   // is printed before the tree is written.
@@ -2486,6 +2580,12 @@ async function cmdUpdate(args) {
       args.positional.length > 0 ? [...args.positional, ...embeddedSkillNames] : undefined,
   })
 
+  reconcileStateWithDisk(state, {
+    skillsDir: args.skillsDir,
+    blueprintsDir: args.blueprintsDir,
+    mcpDir,
+    consoleDir,
+  })
   saveState(args.stateFile, state)
 
   if (failures > 0) {
@@ -3021,6 +3121,7 @@ module.exports = {
   installEmbeddedSkills,
   ensureSkillNodeModules,
   recordCliDeliveredSkills,
+  reconcileStateWithDisk,
   readDependsOn,
   validateDependsOn,
   installMcpAtCommit,

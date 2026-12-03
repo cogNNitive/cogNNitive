@@ -48,6 +48,9 @@ function annotationLines(item: ChangeItem): string[] {
   if (item.evidence_sha256 !== undefined && item.evidence_sha256.length > 0) {
     lines.push(`evidence_sha256:: ${formatShaList(item.evidence_sha256)}`)
   }
+  if (item.artifact_sha256 !== undefined) {
+    lines.push(`artifact_sha256:: ${item.artifact_sha256}`)
+  }
   if (item.extracted_slugs !== undefined && item.extracted_slugs.length > 0) {
     lines.push(`extracted_slugs:: ${formatShaList(item.extracted_slugs)}`)
   }
@@ -165,6 +168,10 @@ function rewriteFrontmatter(yamlText: string, fm: ChangesetFrontmatter, eol: str
   upsert(
     'resolution',
     fm.resolution !== undefined ? [`resolution: ${JSON.stringify(fm.resolution)}`] : null,
+  )
+  upsert(
+    'superseded_by',
+    fm.superseded_by !== undefined ? [`superseded_by: ${JSON.stringify(fm.superseded_by)}`] : null,
   )
   upsert('applied_at', fm.applied_at !== undefined ? [`applied_at: ${fm.applied_at}`] : null)
   upsert('batch', fm.batch !== undefined ? [`batch: ${fm.batch}`] : null)

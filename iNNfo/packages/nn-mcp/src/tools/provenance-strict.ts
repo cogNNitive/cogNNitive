@@ -15,10 +15,14 @@
  * `EVIDENCE_SOURCE_CHANGED`) come from the same fold pass in both modes.
  */
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
   buildChangeLog,
   canonicalUnitModelId,
   checkProvenance,
+  claimsConsoleOrigin,
+  CONSOLE_SECRET_FILE,
+  isChangesetPath,
   parseKnowledge,
   parsedChangesetOf,
   replayMutations,
@@ -28,6 +32,7 @@ import {
   serializeKnowledge,
   slugifyHeading,
   subtreeOf,
+  verifyConsoleChangesetProvenance,
   type ChangeItem,
   type FileSnapshot,
   type LoggedChange,
@@ -284,6 +289,47 @@ function loggedAsChange(change: LoggedChange): ChangeItem {
   return { ...change, resolved_slug: change.resolvedSlug } as unknown as ChangeItem
 }
 
+async function verifyConsoleProvenance(
+  rootDir: string,
+  files: ReadonlyArray<FileSnapshot>,
+  parses?: SnapshotParses,
+): Promise<{
+  diagnostics: ProvenanceDiagnostic[]
+  consoleProvenance?: 'verified' | 'unverified'
+}> {
+  const secret = await readFile(join(rootDir, CONSOLE_SECRET_FILE), 'utf-8').catch(() => '')
+  const diagnostics: ProvenanceDiagnostic[] = []
+  let sawVerified = false
+  let sawUnverified = false
+
+  for (const file of files) {
+    if (!isChangesetPath(file.path)) continue
+    const doc = parsedChangesetOf(parses, file.path, file.content)
+    if (!doc || !claimsConsoleOrigin(doc)) continue
+    const verdict = verifyConsoleChangesetProvenance(doc, file.path, { secret })
+    if (verdict.status === 'verified') {
+      sawVerified = true
+    } else if (verdict.status === 'unverified' || verdict.status === 'invalid') {
+      sawUnverified = true
+      diagnostics.push({
+        code: verdict.code,
+        severity: 'error',
+        message: verdict.message,
+        unit: file.path,
+      })
+    }
+  }
+
+  return {
+    diagnostics,
+    ...(sawUnverified
+      ? { consoleProvenance: 'unverified' as const }
+      : sawVerified
+        ? { consoleProvenance: 'verified' as const }
+        : {}),
+  }
+}
+
 /**
  * The provenance report for a workspace. Fold mode by default; with
  * `strict: true` the unit drift is replaced by the replay comparison (errors),
@@ -295,18 +341,29 @@ export async function checkDomainProvenance(
 ): Promise<ProvenanceReport> {
   const { files, log, parses } = options.lineage ?? readDomainLineage(rootDir)
   const models = await collectProvenanceModels(rootDir, log, { index: options.index })
+  const consoleCheck = await verifyConsoleProvenance(rootDir, files, parses)
 
   if (options.strict !== true) {
-    return checkProvenance(log, models, options.sha256 ? { sha256: options.sha256 } : {})
+    const fold = checkProvenance(log, models, options.sha256 ? { sha256: options.sha256 } : {})
+    const diagnostics = [...fold.diagnostics, ...consoleCheck.diagnostics]
+    return {
+      ok: !diagnostics.some((d) => d.severity === 'error'),
+      mode: 'fold',
+      ...(consoleCheck.consoleProvenance
+        ? { consoleProvenance: consoleCheck.consoleProvenance }
+        : {}),
+      diagnostics,
+    }
   }
 
   const fold = checkProvenance(log, models, {
     strict: true,
     ...(options.sha256 ? { sha256: options.sha256 } : {}),
   })
-  const diagnostics: ProvenanceDiagnostic[] = fold.diagnostics.filter((d) =>
-    EVIDENCE_CODES.has(d.code),
-  )
+  const diagnostics: ProvenanceDiagnostic[] = [
+    ...fold.diagnostics.filter((d) => EVIDENCE_CODES.has(d.code)),
+    ...consoleCheck.diagnostics,
+  ]
   const createdIds = creationModelsByChangeset(files, parses)
 
   for (const entry of models) {
@@ -346,5 +403,12 @@ export async function checkDomainProvenance(
     })
   }
 
-  return { ok: !diagnostics.some((d) => d.severity === 'error'), mode: 'strict', diagnostics }
+  return {
+    ok: !diagnostics.some((d) => d.severity === 'error'),
+    mode: 'strict',
+    ...(consoleCheck.consoleProvenance
+      ? { consoleProvenance: consoleCheck.consoleProvenance }
+      : {}),
+    diagnostics,
+  }
 }

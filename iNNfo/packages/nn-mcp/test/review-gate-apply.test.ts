@@ -1,8 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { join } from 'node:path'
 import { mkdir, writeFile, readFile, rm } from 'node:fs/promises'
-import { parseChangeset } from '@cognnitive/nn-core'
+import {
+  computeConsoleChangesetSeal,
+  CONSOLE_PROVENANCE_INVALID_SECRET,
+  CONSOLE_PROVENANCE_TAMPERED,
+  CONSOLE_PROVENANCE_UNSEALED,
+  CONSOLE_SECRET_FILE,
+  deriveConsoleNonce,
+  parseChangeset,
+} from '@cognnitive/nn-core'
 import { applyChange } from '../src/tools/apply-change.js'
+import { checkWorkspace } from '../src/tools/check-workspace.js'
 import { resolvedFacts } from './helpers/resolved-facts'
 
 /**
@@ -59,12 +68,16 @@ statement:: Accelerate green energy
 `
 
 const HASH = 'a'.repeat(64)
+const TEST_CONSOLE_SECRET = '0123456789abcdef'.repeat(4)
 
 interface DocOptions {
   author_kind?: string
   origin?: string
   reviewer?: string
+  gate?: string
+  target?: string
   extraChange?: string
+  seal?: boolean
 }
 
 /** A changeset file with one verdict change (plus an optional second change). */
@@ -72,10 +85,42 @@ function verdictDoc({
   author_kind = 'human',
   origin = 'console',
   reviewer = 'Ana',
+  gate = 'script',
+  target = 'strategy@Vision',
   extraChange = '',
+  seal = author_kind === 'human' && origin === 'console' && reviewer.trim() !== '' && reviewer.toLowerCase() !== 'reviewer',
 }: DocOptions = {}): string {
   const marker = (key: string, value: string) =>
     value === '' ? `${key}: ""\n` : `${key}: ${value}\n`
+  const nonce = deriveConsoleNonce({ fallbackSeed: 'test-review-gate' })
+  const baseBody = `
+
+# NN index
+
+* [[Change]]
+
+# NN Change
+
+## NN Change: c-01
+op:: review_gate
+target:: ${target}
+gate:: ${gate}
+verdict:: approved
+reviewed_hash:: ${HASH}
+${extraChange}`.replace(/\n{3,}/g, '\n\n')
+  const parsedChanges = parseChangeset(
+    `---\nspec_version: "V_0-4-0"\nlevel: 3\nparent_spec:\n  name: changes\n  url: "https://example.invalid/changes/spec_NN.md"\nblueprint_version: "0.1.0"\nstatus: proposed\nauthor_kind: ${author_kind}\norigin: ${origin}\n${marker('reviewer', reviewer)}---\n${baseBody}`,
+  ).changes
+  const sealLines = seal
+    ? `console_nonce: "${nonce}"\nconsole_seal: "${computeConsoleChangesetSeal({
+        secret: TEST_CONSOLE_SECRET,
+        nonce,
+        authorKind: author_kind,
+        origin,
+        reviewer,
+        changes: parsedChanges as unknown as Array<Record<string, unknown>>,
+      })}"\n`
+    : ''
   return `---
 spec_version: "V_0-4-0"
 level: 3
@@ -87,22 +132,8 @@ status: proposed
 title: "Verdicts"
 author_kind: ${author_kind}
 origin: ${origin}
-${marker('reviewer', reviewer)}workspace_id: "ws-1"
----
-
-# NN index
-
-* [[Change]]
-
-# NN Change
-
-## NN Change: c-01
-op:: review_gate
-target:: strategy@Vision
-gate:: script
-verdict:: approved
-reviewed_hash:: ${HASH}
-${extraChange}`.replace(/\n{3,}/g, '\n\n')
+${marker('reviewer', reviewer)}${sealLines}workspace_id: "ws-1"
+---${baseBody}`
 }
 
 async function writeChangeset(text: string, name = 'verdict'): Promise<string> {
@@ -128,6 +159,8 @@ beforeEach(async () => {
   )
   await writeFile(join(specsDir, 'strategy_V_0-2-0_NN.md'), BLUEPRINT, 'utf-8')
   await writeFile(join(knowledgeDir, 'strategy_NN.md'), MODEL, 'utf-8')
+  await mkdir(join(root, '.cognnitive'), { recursive: true })
+  await writeFile(join(root, CONSOLE_SECRET_FILE), `${TEST_CONSOLE_SECRET}\n`, 'utf-8')
 })
 
 afterEach(async () => {
@@ -197,12 +230,12 @@ evidence:: decision
 
 describe('a gate must be declared by the target bluepriNNt', () => {
   it('an undeclared gate is refused with GATE_UNDECLARED', async () => {
-    const doc = verdictDoc().replace('gate:: script', 'gate:: publish')
+    const doc = verdictDoc({ gate: 'publish' })
     await expectRefused(await writeChangeset(doc, 'undeclared'), 'GATE_UNDECLARED')
   })
 
   it('an element gate aimed at the model target is GATE_TARGET_INVALID', async () => {
-    const doc = verdictDoc().replace('target:: strategy@Vision', 'target:: strategy')
+    const doc = verdictDoc({ target: 'strategy' })
     await expectRefused(await writeChangeset(doc, 'bad-unit'), 'GATE_TARGET_INVALID')
   })
 
@@ -235,11 +268,12 @@ describe('a gate must be declared by the target bluepriNNt', () => {
 })
 
 describe('a human console verdict applies without touching the model', () => {
-  it('the change is annotated applied, the model and its version are unchanged', async () => {
+  it('the change is annotated applied, returns recordedVerdicts, and leaves the model unchanged', async () => {
     const ref = await writeChangeset(verdictDoc())
     const res = await applyChange(root, ref)
     expect(res.success).toBe(true)
     expect(res.status).toBe('applied')
+    expect(res.recordedVerdicts).toBe(1)
     expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toBe(MODEL)
 
     const doc = parseChangeset(await readFile(join(root, ref), 'utf-8'))
@@ -256,5 +290,34 @@ describe('a human console verdict applies without touching the model', () => {
     expect(replay.success).toBe(true)
     expect(await readFile(join(root, ref), 'utf-8')).toBe(before)
     expect(await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')).toBe(MODEL)
+  })
+})
+
+describe('console provenance seal verification (U2-1)', () => {
+  it('refuses a hand-forged unsealed console verdict with CONSOLE_PROVENANCE_UNSEALED', async () => {
+    const ref = await writeChangeset(verdictDoc({ seal: false }), 'forged_unsealed')
+    await expectRefused(ref, CONSOLE_PROVENANCE_UNSEALED)
+
+    const report = await checkWorkspace(root, { offline: true })
+    expect(report.provenance.ok).toBe(false)
+    expect(report.provenance.consoleProvenance).toBe('unverified')
+    expect(report.provenance.diagnostics.some((d) => d.code === CONSOLE_PROVENANCE_UNSEALED)).toBe(true)
+  })
+
+  it('refuses a tampered console verdict with CONSOLE_PROVENANCE_TAMPERED and reports it in check_domain', async () => {
+    const tampered = verdictDoc().replace('verdict:: approved', 'verdict:: needs-change')
+    const ref = await writeChangeset(tampered, 'forged_tampered')
+    await expectRefused(ref, CONSOLE_PROVENANCE_TAMPERED)
+
+    const report = await checkWorkspace(root, { offline: true })
+    expect(report.provenance.ok).toBe(false)
+    expect(report.provenance.consoleProvenance).toBe('unverified')
+    expect(report.provenance.diagnostics.some((d) => d.code === CONSOLE_PROVENANCE_TAMPERED)).toBe(true)
+  })
+
+  it('refuses a sealed verdict when .cognnitive/console-secret is missing', async () => {
+    await rm(join(root, CONSOLE_SECRET_FILE), { force: true })
+    const ref = await writeChangeset(verdictDoc(), 'missing_secret')
+    await expectRefused(ref, CONSOLE_PROVENANCE_INVALID_SECRET)
   })
 })

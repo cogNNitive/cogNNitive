@@ -100,6 +100,7 @@ target_year_source:: sources/report.pdf_sidecar_NN.md@## Timeline
 
   function makeChangeset(doc: {
     status?: 'proposed' | 'applied' | 'partially_applied'
+    atomic?: boolean
     models?: Record<string, { base_version: string; result_version: string }>
     changes: ChangeItem[]
   }): ChangesetDocument {
@@ -107,7 +108,10 @@ target_year_source:: sources/report.pdf_sidecar_NN.md@## Timeline
     const changes = doc.changes.map((c) =>
       c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
     )
-    const sha = computeProposalSha(changes)
+    const sha = computeProposalSha(
+      changes,
+      doc.atomic !== undefined ? { atomic: doc.atomic } : undefined,
+    )
     return {
       frontmatter: {
         spec_version: 'V_0-4-0',
@@ -116,6 +120,7 @@ target_year_source:: sources/report.pdf_sidecar_NN.md@## Timeline
         blueprint_version: '0.1.0',
         status: doc.status ?? 'proposed',
         proposal_sha: sha,
+        ...(doc.atomic !== undefined ? { atomic: doc.atomic } : {}),
         title: 'Test Changeset',
         author: 'agent-writer',
         workspace_id: 'ws-1',
@@ -594,7 +599,37 @@ target_year_source:: sources/report.pdf_sidecar_NN.md@## Timeline
     expect(live).toContain('## NN Work: Mission')
   })
 
-  it('Non-atomic changeset keeps applying its clean subset (regression)', async () => {
+  it('Changeset omitting atomic defaults to atomic rollback on conflict (1B)', async () => {
+    const csFile = join(changesDir, 'default_atomic_batch_changes_NN.md')
+    const csDoc = makeChangeset({
+      changes: [
+        {
+          id: 'c-clean',
+          op: 'update_field',
+          target: 'strategy@Vision&statement',
+          from: 'Accelerate green energy',
+          to: 'Accelerate clean energy',
+        },
+        {
+          id: 'c-conflict',
+          op: 'update_field',
+          target: 'strategy@Vision&target_year',
+          from: '2099',
+          to: '2040',
+        },
+      ],
+    })
+    await writeFile(csFile, serializeChangeset(csDoc), 'utf-8')
+    const res = await applyChange(csRoot, 'changes/default_atomic_batch_changes_NN.md')
+    expect(res.success).toBe(false)
+    expect(res.status).toBe('conflict')
+    expect(res.appliedCount).toBe(0)
+    expect(res.errors?.some((e) => e.code === 'ATOMIC_CHANGESET_CONFLICT')).toBe(true)
+    const live = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
+    expect(live).toContain('Accelerate green energy')
+  })
+
+  it('Explicitly non-atomic changeset keeps applying its clean subset (regression)', async () => {
     const csFile = join(changesDir, 'non_atomic_batch_changes_NN.md')
     const changes: ChangeItem[] = [
       {
@@ -621,7 +656,8 @@ target_year_source:: sources/report.pdf_sidecar_NN.md@## Timeline
         parent_spec: { name: 'changes', url: 'https://example.test/changes/spec_NN.md' },
         blueprint_version: '0.1.0',
         status: 'proposed',
-        proposal_sha: computeProposalSha(changes),
+        proposal_sha: computeProposalSha(changes, { atomic: false }),
+        atomic: false,
         title: 'Non-Atomic Batch',
         author: 'agent-writer',
         workspace_id: 'ws-1',
@@ -638,9 +674,10 @@ target_year_source:: sources/report.pdf_sidecar_NN.md@## Timeline
   })
 
   describe('Slice S2b: Partitioning, Slugs, and Delete Impact', () => {
-    it('mixed batch applies clean subset and annotates partially_applied', async () => {
+    it('mixed batch applies clean subset and annotates partially_applied when atomic: false', async () => {
       const csFile = join(changesDir, 'mixed_batch_changes_NN.md')
       const csDoc = makeChangeset({
+        atomic: false,
         changes: [
           {
             id: 'c-clean',
@@ -735,6 +772,7 @@ statement:: Execute plan
 
       const csFile = join(changesDir, 'multi_model_mixed_changes_NN.md')
       const csDoc = makeChangeset({
+        atomic: false,
         changes: [
           {
             id: 'c-strat',

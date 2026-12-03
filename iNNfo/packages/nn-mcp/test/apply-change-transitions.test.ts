@@ -98,6 +98,7 @@ title:: The First
     const withEvidence = changes.map((c) =>
       c.evidence === undefined ? { ...c, evidence: 'decision' } : c,
     )
+    const atomic = typeof extra.atomic === 'boolean' ? extra.atomic : undefined
     return {
       frontmatter: {
         spec_version: 'V_0-4-0',
@@ -105,7 +106,7 @@ title:: The First
         parent_spec: { name: 'changes', url: 'https://example.test/changes/spec_NN.md' },
         blueprint_version: '0.1.0',
         status: 'proposed',
-        proposal_sha: computeProposalSha(withEvidence),
+        proposal_sha: computeProposalSha(withEvidence, atomic !== undefined ? { atomic } : undefined),
         title: 'Transitions test',
         author: 'agent-writer',
         workspace_id: 'ws-1',
@@ -234,23 +235,26 @@ title:: The First
     // against the value the previous change of the same file left, so the chain is
     // judged edge by edge instead of all against the live `draft`.
     const res = await apply(
-      makeChangeset([
-        {
-          id: 'c-1',
-          op: 'update_field',
-          target: 'videos@episode-one&status',
-          from: 'draft',
-          to: 'approved',
-          evidence: 'decision',
-        },
-        {
-          id: 'c-2',
-          op: 'update_field',
-          target: 'videos@episode-one&status',
-          to: 'idea',
-          evidence: 'decision',
-        },
-      ]),
+      makeChangeset(
+        [
+          {
+            id: 'c-1',
+            op: 'update_field',
+            target: 'videos@episode-one&status',
+            from: 'draft',
+            to: 'approved',
+            evidence: 'decision',
+          },
+          {
+            id: 'c-2',
+            op: 'update_field',
+            target: 'videos@episode-one&status',
+            to: 'idea',
+            evidence: 'decision',
+          },
+        ],
+        { atomic: false },
+      ),
       'ws_agent_chain_changes_NN.md',
     )
     // The first edge is declared and applied; the second (approved -> idea) is not.
