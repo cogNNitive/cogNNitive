@@ -126,7 +126,7 @@ condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
-tool:: @innfo-mcp
+tool:: @nn-mcp
 executor:: agent
 scope:: internal
 Run `validate_knowledge` on the target model. A broken reference or a schema violation blocks the run.
@@ -190,8 +190,8 @@ slug:: file-editor
 scope:: internal
 Tool for writing staged transcripts and editing Level 3 model files.
 
-## NN Tools: innfo-mcp
-slug:: innfo-mcp
+## NN Tools: nn-mcp
+slug:: nn-mcp
 scope:: internal
 Deterministic MCP server validating iNNfo models against Level 2 templates.
 
@@ -285,7 +285,7 @@ Human owner reviewing transcripts, confirming entity mappings, and approving mod
 
 # NN matrices: work-tools matrix
 
-| Work \ Tools | AI Agent | Command Line Interface | ASR Transcription Engine | Console | nn-sources Scanner | File Editor | innfo-mcp |
+| Work \ Tools | AI Agent | Command Line Interface | ASR Transcription Engine | Console | nn-sources Scanner | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Import and Transcribe Audio Sources | Uses | - | - | - | - | - | - |
 | Discover Raw Audio Files | - | Uses | - | - | - | - | - |

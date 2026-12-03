@@ -227,13 +227,12 @@ const GUARDS = [
     // Blueprint procedures name it in `tool:: [[innfo-mcp]]` and
     // `## NN Tools: innfo-mcp`; those references are write-once, so the rename
     // ships through a blueprint version bump, never an in-place edit. The frozen
-    // `workspace` procedures (C9) are the only remaining allowlist entry.
+    // simulacro fixtures and the deferred sample workspace are the remaining entries.
     name: 'retired MCP name in blueprint procedures',
     patterns: [/tool::\s*\[\[innfo-mcp\b/, /##\s*NN Tools:\s*innfo-mcp\b/],
     files: 'tracked',
     allow: prefixAllow([
       'openspec/', // frozen change/spec history
-      'iNNfo/specs/bluepriNNts/workspace/', // frozen_blueprints (C9)
       'iNNfo/packages/nn-core/tests/fixtures/', // frozen simulacro fixtures
       'test/_samples_nn/', // deferred sample workspace
       SELF,
@@ -282,11 +281,24 @@ function trackedFiles() {
   return out.toString('utf8').split(String.fromCharCode(0)).filter(Boolean)
 }
 
+/**
+ * The bytes a checkout of this commit holds, whatever the local EOL settings are.
+ *
+ * Reading the working tree made this guard pass on Windows and fail on CI: an `autocrlf`
+ * checkout writes CRLF, so a pattern anchored at `^` no longer matched a line that CI sees
+ * as `\n`-terminated, and the same commit reported two different answers. The index blob is
+ * the file as every runner receives it.
+ */
 function readText(rel, maxBytes) {
   const abs = join(repoRoot, rel)
   if (!existsSync(abs)) return null
   if (maxBytes && statSync(abs).size > maxBytes) return null
-  const buf = readFileSync(abs)
+  let buf
+  try {
+    buf = execFileSync('git', ['show', `:${rel}`], { cwd: repoRoot, maxBuffer: 1 << 28 })
+  } catch {
+    buf = readFileSync(abs) // an untracked path has no index blob; read what is on disk
+  }
   return buf.includes(0) ? null : buf.toString('utf8')
 }
 
@@ -383,7 +395,7 @@ describe('the renamed package and generated paths stay retired', () => {
     assert.deepEqual(retiredPathHits(trackedFiles()), [])
   })
 
-  it('the MCP-name guard flags procedures/visual-catalog and exempts the frozen workspace', () => {
+  it('the MCP-name guard flags live procedures and exempts the deferred samples', () => {
     const guard = GUARDS.find((g) => g.name === 'retired MCP name in blueprint procedures')
     assert.ok(guard, 'the MCP-name guard row must exist')
     assert.deepEqual(
@@ -402,8 +414,15 @@ describe('the renamed package and generated paths stay retired', () => {
       ),
       ['iNNfo/specs/bluepriNNts/procedures/procedures/x_NN.md:1'],
     )
-    assert.equal(guard.allow('iNNfo/specs/bluepriNNts/workspace/procedures/x_NN.md'), true)
+    assert.equal(guard.allow('test/_samples_nn/procedures/x_NN.md'), true)
     assert.equal(guard.allow('iNNfo/specs/bluepriNNts/procedures/procedures/x_NN.md'), false)
+    assert.equal(
+      guard.allow(
+        'iNNfo/specs/bluepriNNts/procedures/procedures/import_and_transcribe_audio_procedures_NN.md',
+      ),
+      false,
+      'a live procedure is judged, never exempted',
+    )
   })
 })
 

@@ -107,7 +107,7 @@ condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
-tool:: @innfo-mcp
+tool:: @nn-mcp
 executor:: agent
 scope:: internal
 Validate the updated model. A broken reference or a schema error blocks the run.
@@ -147,8 +147,8 @@ slug:: file-editor
 scope:: internal
 Tool for writing staged files and modifying domain models.
 
-## NN Tools: innfo-mcp
-slug:: innfo-mcp
+## NN Tools: nn-mcp
+slug:: nn-mcp
 scope:: internal
 Deterministic validation tool for iNNfo models.
 
@@ -229,7 +229,7 @@ Human maintainer reviewing extracted descriptions and approving domain model cha
 
 # NN matrices: work-tools matrix
 
-| Work \ Tools | AI Agent | Command Line Interface | Vision Analysis Engine | nn-sources Ingestion Engine | File Editor | innfo-mcp |
+| Work \ Tools | AI Agent | Command Line Interface | Vision Analysis Engine | nn-sources Ingestion Engine | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | Import and Analyze Visual Sources | Uses | - | - | - | - | - |
 | Discover Raw Visual Files | - | Uses | - | - | - | - |

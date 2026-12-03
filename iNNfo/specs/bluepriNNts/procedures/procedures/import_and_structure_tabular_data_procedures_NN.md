@@ -108,7 +108,7 @@ condition:: Domain model populated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
-tool:: @innfo-mcp
+tool:: @nn-mcp
 executor:: agent
 scope:: internal
 Validate the populated model so that every reference resolves and the schema holds.
@@ -148,8 +148,8 @@ slug:: file-editor
 scope:: internal
 Tool for writing models and updating semantic definitions.
 
-## NN Tools: innfo-mcp
-slug:: innfo-mcp
+## NN Tools: nn-mcp
+slug:: nn-mcp
 scope:: internal
 Deterministic validation engine for iNNfo models.
 
@@ -201,7 +201,7 @@ Domain model file populated with elements derived from tabular records.
 slug:: verified-target-domain-model
 type:: report
 format:: status
-Validation report from innfo-mcp confirming model integrity.
+Validation report from nn-mcp confirming model integrity.
 
 # NN Roles
 
@@ -230,7 +230,7 @@ Human maintainer confirming column mappings and approving model changes.
 
 # NN matrices: work-tools matrix
 
-| Work \ Tools | AI Agent | Command Line Interface | Tabular Data Parser | nn-trannsform Scanner | File Editor | innfo-mcp |
+| Work \ Tools | AI Agent | Command Line Interface | Tabular Data Parser | nn-trannsform Scanner | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | Import and Structure Tabular Data | Uses | - | - | - | - | - |
 | Discover Raw Tabular Files | - | Uses | - | - | - | - |

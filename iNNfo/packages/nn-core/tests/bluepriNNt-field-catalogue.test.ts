@@ -11,14 +11,7 @@ const BLUEPRINTS_DIR = join(REPO_ROOT, 'iNNfo/specs/bluepriNNts')
 
 // The shipped core L2 blueprints that must declare the shared tags field directly.
 // `workspace` is retired: `domaiNN` is the container bluepriNNt.
-const EXPECTED_TAGS_L2S = [
-  'artifacts',
-  'blank',
-  'changes',
-  'domaiNN',
-  'procedures',
-  'sources',
-]
+const EXPECTED_TAGS_L2S = ['artifacts', 'blank', 'changes', 'domaiNN', 'procedures', 'sources']
 
 describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
   it('no live L2 declares Marker Definition or item-markers matrix', async () => {
