@@ -407,6 +407,9 @@
     // `state.active` is flipped by the console, never by the app: false after a revoke.
     var state = options.state || { active: true }
     var onChange = options.onChange || function () {}
+    // Tells the other panels of the page that the domaiNN folder changed (connected or
+    // re-authorized here). It is never called from notify: that would loop.
+    var announce = options.announce || function () {}
     var listeners = []
 
     function notify() {
@@ -463,7 +466,10 @@
     async function connect() {
       if (!state.active) return { ok: false, reason: 'revoked' }
       var result = await writer.connect(workspaceId)
-      if (result && result.ok) notify()
+      if (result && result.ok) {
+        notify()
+        announce()
+      }
       return result
     }
 
@@ -551,6 +557,7 @@
         permission = await handle.requestPermission({ mode: mode })
       }
       notify()
+      if (id === undefined) announce()
       return permission
     }
 
@@ -673,7 +680,15 @@
       onChange: function () {
         refreshPanel()
       },
+      announce: function () {
+        if (fsa && typeof fsa.announceDomainFolderChange === 'function') {
+          fsa.announceDomainFolderChange(win)
+        }
+      },
     })
+    // Repaints this panel when the console's own folder panel (or another app's) changed the
+    // domaiNN folder; stops once this panel left the page (a reload mounts a new one).
+    var offFolder = null
     var services = createServices({ access: access })
     var storage = storageOf(win)
     var store = storage
@@ -856,6 +871,14 @@
       }
       panel = renderPanel()
       ctx.container.appendChild(panel)
+      if (offFolder) offFolder()
+      offFolder =
+        fsa && typeof fsa.onDomainFolderChange === 'function'
+          ? fsa.onDomainFolderChange(win, function () {
+              if (panel && !doc.contains(panel)) return offFolder()
+              refreshPanel()
+            })
+          : null
       var inner = el(doc, 'div', 'nn-app-body')
       ctx.container.appendChild(inner)
       store.set(workspaceId, manifest.id, consentRecord(manifest))

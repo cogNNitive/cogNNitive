@@ -13560,11 +13560,92 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       return { ok: true, filename: filename }
     }
 
+    // Reads one file at the root of the connected domaiNN folder. Asks for the browser's
+    // permission (it may prompt, so call it from a click) and never throws: every failure is
+    // a reason the caller can show, and nothing it holds is touched.
+    async function readRootFile(workspaceId, name) {
+      var handle = await restore(workspaceId)
+      if (!handle) return { ok: false, reason: 'no-folder' }
+      var permission
+      try {
+        permission = await ensurePermission(handle)
+      } catch (err) {
+        return { ok: false, reason: 'permission-denied', error: err }
+      }
+      if (permission !== 'granted') return { ok: false, reason: 'permission-denied' }
+      try {
+        return { ok: true, text: await readTextFile(handle, name) }
+      } catch (err) {
+        if (err && (err.name === 'NotFoundError' || err.code === 8)) {
+          return { ok: false, reason: 'not-found', error: err }
+        }
+        return { ok: false, reason: 'unreadable', error: err }
+      }
+    }
+
     return {
       available: available,
       connect: connect,
       restore: restore,
       writeChangeset: writeChangeset,
+      readRootFile: readRootFile,
+    }
+  }
+
+  /**
+   * The state of the connected domaiNN folder, for a panel: { connected, name, permission }.
+   * Never prompts and never throws; permission is the browser's granted / prompt / denied
+   * for read and write.
+   */
+  async function describeDomainFolder(writer, workspaceId) {
+    var handle = null
+    try {
+      handle = workspaceId ? await writer.restore(workspaceId) : null
+    } catch {
+      handle = null
+    }
+    if (!handle) return { connected: false, name: '', permission: null }
+    var permission = 'granted'
+    if (typeof handle.queryPermission === 'function') {
+      try {
+        permission = await handle.queryPermission({ mode: 'readwrite' })
+      } catch {
+        permission = 'denied'
+      }
+    }
+    return { connected: true, name: String(handle.name || ''), permission: permission }
+  }
+
+  /**
+   * Forgets the domaiNN folder only: its handle leaves the store. Picked folders of apps
+   * live under other keys and stay. Saving to changes/ then behaves as without a folder.
+   */
+  async function forgetDomainFolder(store, workspaceId) {
+    if (!store || typeof store.remove !== 'function') return { ok: false, reason: 'no-store' }
+    try {
+      await store.remove(String(workspaceId))
+    } catch (err) {
+      return { ok: false, reason: 'store-failed', error: err }
+    }
+    return { ok: true }
+  }
+
+  var DOMAIN_FOLDER_EVENT = 'nn-domain-folder-change'
+
+  // The console panel and every app panel show the same domaiNN folder status. Whoever
+  // changes it (connect, re-authorize, forget) announces it on the page; each panel listens.
+  function announceDomainFolderChange(win) {
+    if (!win || typeof win.dispatchEvent !== 'function') return
+    var Ctor = win.CustomEvent || (typeof CustomEvent === 'function' ? CustomEvent : null)
+    if (!Ctor) return
+    win.dispatchEvent(new Ctor(DOMAIN_FOLDER_EVENT))
+  }
+
+  function onDomainFolderChange(win, listener) {
+    if (!win || typeof win.addEventListener !== 'function') return function () {}
+    win.addEventListener(DOMAIN_FOLDER_EVENT, listener)
+    return function () {
+      win.removeEventListener(DOMAIN_FOLDER_EVENT, listener)
     }
   }
 
@@ -13641,6 +13722,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     ensurePermission: ensurePermission,
     snapshotKey: snapshotKey,
     saveToRememberedFile: saveToRememberedFile,
+    describeDomainFolder: describeDomainFolder,
+    forgetDomainFolder: forgetDomainFolder,
+    announceDomainFolderChange: announceDomainFolderChange,
+    onDomainFolderChange: onDomainFolderChange,
   }
 
   if (typeof module === 'object' && module.exports) module.exports = api
@@ -14057,6 +14142,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // `state.active` is flipped by the console, never by the app: false after a revoke.
     var state = options.state || { active: true }
     var onChange = options.onChange || function () {}
+    // Tells the other panels of the page that the domaiNN folder changed (connected or
+    // re-authorized here). It is never called from notify: that would loop.
+    var announce = options.announce || function () {}
     var listeners = []
 
     function notify() {
@@ -14113,7 +14201,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     async function connect() {
       if (!state.active) return { ok: false, reason: 'revoked' }
       var result = await writer.connect(workspaceId)
-      if (result && result.ok) notify()
+      if (result && result.ok) {
+        notify()
+        announce()
+      }
       return result
     }
 
@@ -14201,6 +14292,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         permission = await handle.requestPermission({ mode: mode })
       }
       notify()
+      if (id === undefined) announce()
       return permission
     }
 
@@ -14323,7 +14415,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       onChange: function () {
         refreshPanel()
       },
+      announce: function () {
+        if (fsa && typeof fsa.announceDomainFolderChange === 'function') {
+          fsa.announceDomainFolderChange(win)
+        }
+      },
     })
+    // Repaints this panel when the console's own folder panel (or another app's) changed the
+    // domaiNN folder; stops once this panel left the page (a reload mounts a new one).
+    var offFolder = null
     var services = createServices({ access: access })
     var storage = storageOf(win)
     var store = storage
@@ -14506,6 +14606,14 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
       panel = renderPanel()
       ctx.container.appendChild(panel)
+      if (offFolder) offFolder()
+      offFolder =
+        fsa && typeof fsa.onDomainFolderChange === 'function'
+          ? fsa.onDomainFolderChange(win, function () {
+              if (panel && !doc.contains(panel)) return offFolder()
+              refreshPanel()
+            })
+          : null
       var inner = el(doc, 'div', 'nn-app-body')
       ctx.container.appendChild(inner)
       store.set(workspaceId, manifest.id, consentRecord(manifest))
@@ -25126,6 +25234,44 @@ if (typeof window !== 'undefined') {
     }
   }
 
+  // The UI state a snapshot (and a reload) carries: what the person is looking at right now.
+  // `savedUiState` is the fallback for a tab the live page cannot report.
+  function liveUiState(active, state, savedUiState) {
+    var saved = isObject(savedUiState) ? savedUiState : {}
+    var searchEl = active.getElementById('nn-search')
+    return {
+      activeTab:
+        state && state.tabs && typeof state.tabs.current === 'function'
+          ? state.tabs.current()
+          : saved.activeTab || 'explorer',
+      searchQuery: searchEl ? searchEl.value : (state && state.activeSearchQuery) || '',
+      reviewer: getReviewerName(),
+      selectedElementId: (state && state.focusedElementId) || null,
+      savedAt: new Date().toISOString(),
+    }
+  }
+
+  // Writes a plain-JSON data slot, creating it right after the model slot when the page (an
+  // older shell, or a console never saved) had none.
+  function writeJsonSlot(active, id, text) {
+    var slot = active.getElementById(id)
+    if (!slot) {
+      var anchor = active.getElementById('nn-model')
+      if (!anchor || !anchor.parentNode) return false
+      slot = active.createElement('script')
+      slot.setAttribute('type', 'application/json')
+      slot.id = id
+      anchor.parentNode.insertBefore(slot, anchor.nextSibling)
+    }
+    slot.textContent = '\n' + text + '\n'
+    return true
+  }
+
+  // The nn-drafts slot: plain JSON an agent reads directly.
+  function writeDraftsSlot(active, json) {
+    return writeJsonSlot(active, 'nn-drafts', json)
+  }
+
   function saveSnapshot(doc, state, options) {
     var opts = options || {}
     var active = doc || (typeof document !== 'undefined' ? document : null)
@@ -25168,18 +25314,7 @@ if (typeof window !== 'undefined') {
     if (state && Array.isArray(state.matrices)) currentModel.matrices = state.matrices
     if (state && Array.isArray(state.changes)) currentModel.changes = state.changes
 
-    var searchEl = active.getElementById('nn-search')
-    var currentQuery = searchEl ? searchEl.value : (state && state.activeSearchQuery) || ''
-    var uiState = {
-      activeTab:
-        state && state.tabs && typeof state.tabs.current === 'function'
-          ? state.tabs.current()
-          : savedUiState.activeTab || 'explorer',
-      searchQuery: currentQuery,
-      reviewer: getReviewerName(),
-      selectedElementId: (state && state.focusedElementId) || null,
-      savedAt: new Date().toISOString(),
-    }
+    var uiState = liveUiState(active, state, savedUiState)
     // Seal the pending set with this console's secret, so `import_console` can tell a saved
     // console's drafts from a slot edited outside it (UP-19).
     var snapshotIdentity = consoleIdentityOf(currentModel.meta)
@@ -25204,14 +25339,7 @@ if (typeof window !== 'undefined') {
       function (encoded) {
         modelSlot.textContent = '\n' + encoded + '\n'
         if (decodedModels) decodedModels.set(active, modelJson)
-        var draftsSlot = active.getElementById('nn-drafts')
-        if (!draftsSlot) {
-          draftsSlot = active.createElement('script')
-          draftsSlot.setAttribute('type', 'application/json')
-          draftsSlot.id = 'nn-drafts'
-          modelSlot.parentNode.insertBefore(draftsSlot, modelSlot.nextSibling)
-        }
-        draftsSlot.textContent = '\n' + draftsJson + '\n'
+        writeDraftsSlot(active, draftsJson)
         return writeSnapshot(active, state, opts, drafts)
       },
       function (err) {
@@ -25436,16 +25564,7 @@ if (typeof window !== 'undefined') {
         if (!connected || !connected.ok) {
           var reason = (connected && connected.reason) || 'aborted'
           if (reason === 'aborted') return { ok: false, reason: reason }
-          return fail(
-            reason,
-            reason === 'workspace-mismatch'
-              ? 'That folder is another domaiNN (' +
-                  (connected.found || 'no workspace_id') +
-                  '): pick the folder of ' +
-                  workspaceId +
-                  '.'
-              : 'Could not connect the domaiNN folder (' + reason + ').',
-          )
+          return fail(reason, connectFailureMessage(reason, connected && connected.found, workspaceId))
         }
         var written = []
         // Sequential: a failure stops the run, and only what was written is dropped.
@@ -25780,6 +25899,365 @@ if (typeof window !== 'undefined') {
     return items
   }
 
+  // ---- The connected domaiNN folder: panel and "Reload from disk" ---------------------
+
+  // The console file a domaiNN's `regenerate_console` writes at the folder root.
+  var CONSOLE_FILE = 'domaiNN_console.html'
+
+  // Data slots a boot reads and a reload replaces together: swapping only the model would
+  // pair new elements with the old schema, config and view facts.
+  var RELOAD_SLOTS = ['nn-config', 'nn-schema', 'nn-model', 'nn-view-data']
+
+  // The writer and handle store of the page's File System Access layer, or null.
+  var folderStores = typeof WeakMap === 'function' ? new WeakMap() : null
+
+  function domainFolderOf(win, store) {
+    var fsa = win && win.nnFsa
+    if (!fsa || typeof fsa.createWriter !== 'function') return null
+    var backing = store || (folderStores && folderStores.get(win)) || null
+    if (!backing && typeof fsa.createIndexedDbStore === 'function') {
+      // One store (one IndexedDB connection) per page: the panel is mounted on every refresh.
+      try {
+        backing = fsa.createIndexedDbStore(null)
+        if (folderStores) folderStores.set(win, backing)
+      } catch {
+        backing = null
+      }
+    }
+    return { fsa: fsa, store: backing, writer: fsa.createWriter({ win: win, store: backing }) }
+  }
+
+  // What to tell the person when connecting the domaiNN folder did not work.
+  function connectFailureMessage(reason, found, workspaceId) {
+    if (reason === 'workspace-mismatch') {
+      return (
+        'That folder is another domaiNN (' +
+        (found || 'no workspace_id') +
+        '): pick the folder of ' +
+        workspaceId +
+        '.'
+      )
+    }
+    return 'Could not connect the domaiNN folder (' + reason + ').'
+  }
+
+  var RELOAD_FAILURES = {
+    'no-folder': 'No domaiNN folder is connected: connect it first.',
+    'permission-denied':
+      'The browser did not give access to the domaiNN folder. Use Re-authorize and confirm the prompt; your drafts are untouched.',
+    'not-found':
+      CONSOLE_FILE +
+      ' is not in the connected folder. Ask your agent to regenerate the console; your drafts are untouched.',
+    unreadable: CONSOLE_FILE + ' could not be read; your drafts are untouched.',
+  }
+
+  // The text of every executable script, in document order. Data slots (a non-JavaScript
+  // type) and styles are not code, and a runtime-injected style must never count.
+  function executableScriptsOf(root) {
+    var out = []
+    Array.prototype.forEach.call(root.querySelectorAll('script'), function (script) {
+      var type = String(script.getAttribute('type') || '')
+        .trim()
+        .toLowerCase()
+      if (type !== '' && !/javascript|module/.test(type)) return
+      out.push(script.textContent || '')
+    })
+    return out
+  }
+
+  // Whether the file on disk carries different console code (bundle, views, app code) than
+  // the page that is open: a reload swaps data only, so such a file must be reopened.
+  function consoleCodeChanged(active, parsed) {
+    var shell = exportedShells && exportedShells.get(active)
+    var open = executableScriptsOf(shell || active.documentElement)
+    var disk = executableScriptsOf(parsed)
+    if (open.length !== disk.length) return true
+    return open.some(function (text, index) {
+      return text !== disk[index]
+    })
+  }
+
+  // A note the panel keeps after a reload that found newer code, so the hint outlives the toast.
+  var reloadNotes = typeof WeakMap === 'function' ? new WeakMap() : null
+
+  /**
+   * Replaces what this page shows with the console file on disk, without reopening it.
+   *
+   * Reads domaiNN_console.html from the connected folder, validates it completely, and
+   * only then swaps every data slot the boot reads and boots again. Drafts survive
+   * (localStorage, plus the nn-drafts slot written from the live store first); the active
+   * tab, the search text and the selected element are kept as far as they still exist.
+   * Newer console code (bundle, views, apps) is NOT loaded: that needs a reopen, and the
+   * result says so (`codeChanged`). Every failure shows a toast and changes nothing.
+   *
+   * opts: { win, store } — injectable for tests.
+   */
+  function reloadFromDisk(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var current = state || (active && active.__nnConsoleState) || activeState || {}
+    var win = o.win || (active && active.defaultView) || null
+    function fail(reason, message) {
+      if (message) showToast(active, message, 'error')
+      return { ok: false, reason: reason, message: message || '' }
+    }
+    if (!active) return Promise.resolve({ ok: false, reason: 'no-document', message: '' })
+    if (!(current.meta && nonEmptyString(current.meta.workspaceId))) {
+      return Promise.resolve(
+        fail('no-workspace', 'This console carries no workspace id: it cannot be reloaded from a folder.'),
+      )
+    }
+    var folder = win && typeof win.showDirectoryPicker === 'function' ? domainFolderOf(win, o.store) : null
+    if (!folder) {
+      return Promise.resolve(
+        fail('fsa-unavailable', 'Reload from disk needs a browser with File System Access (Chrome or Edge).'),
+      )
+    }
+    var workspaceId = String(current.meta.workspaceId)
+
+    return folder.writer
+      .readRootFile(workspaceId, CONSOLE_FILE)
+      .then(function (read) {
+        if (!read.ok) {
+          return fail(read.reason, RELOAD_FAILURES[read.reason] || RELOAD_FAILURES.unreadable)
+        }
+        var Parser = win.DOMParser || (typeof DOMParser !== 'undefined' ? DOMParser : null)
+        var parsed = Parser ? new Parser().parseFromString(read.text, 'text/html') : null
+        if (!parsed || !parsed.getElementById('nn-model') || !parsed.getElementById('nn-config')) {
+          return fail('unreadable', CONSOLE_FILE + ' is not a console file; your drafts are untouched.')
+        }
+        return decodeModelText(slotText(parsed, 'nn-model')).then(function (modelText) {
+          var elementCount
+          try {
+            // Everything the boot parses is parsed here first: a bad file must fail now,
+            // before the live page is touched.
+            parseConfig(slotText(parsed, 'nn-config'))
+            parseViewData(slotText(parsed, 'nn-view-data'))
+            var slots = parseSlots(slotText(parsed, 'nn-schema'), modelText)
+            var meta = isObject(slots.model.meta) ? slots.model.meta : {}
+            if (nonEmptyString(meta.workspaceId) && String(meta.workspaceId) !== workspaceId) {
+              return fail(
+                'workspace-mismatch',
+                CONSOLE_FILE + ' belongs to another domaiNN (' + meta.workspaceId + '); nothing changed.',
+              )
+            }
+            elementCount = Array.isArray(slots.model.elements) ? slots.model.elements.length : 0
+          } catch (err) {
+            return fail(
+              'unreadable',
+              CONSOLE_FILE + ' could not be read (' + ((err && err.message) || err) + '); your drafts are untouched.',
+            )
+          }
+
+          var codeChanged = consoleCodeChanged(active, parsed)
+          var savedDrafts = parseDraftsSlot(slotText(active, 'nn-drafts'))
+          var uiState = liveUiState(active, current, isObject(savedDrafts.uiState) ? savedDrafts.uiState : {})
+          // The live drafts go into the slot the next boot seeds its store from, so a
+          // browser without storage keeps them too and a cleared draft is never revived.
+          writeDraftsSlot(
+            active,
+            JSON.stringify({ drafts: current.store ? current.store.drafts() : [], uiState: uiState }).replace(
+              /</g,
+              '\\u003c',
+            ),
+          )
+          RELOAD_SLOTS.forEach(function (id) {
+            var text = slotText(parsed, id)
+            var slot = active.getElementById(id)
+            // The model keeps its own slot type; a data slot the open page lacks is created.
+            if (slot) slot.textContent = text === '' ? '' : '\n' + text + '\n'
+            else if (text !== '') writeJsonSlot(active, id, text)
+          })
+
+          var booted
+          try {
+            booted = boot(active, { modelText: modelText })
+          } catch (err) {
+            booted = { ok: false, error: err }
+          }
+          if (!booted || booted.ok === false) {
+            var why = booted && booted.error && booted.error.message ? ' (' + booted.error.message + ')' : ''
+            return fail(
+              'boot-failed',
+              'The reloaded console could not start' + why + '. Your drafts are kept: reopen the file.',
+            )
+          }
+          if (reloadNotes) {
+            if (codeChanged) {
+              reloadNotes.set(
+                active,
+                'The file on disk carries newer console code. Reopen it to use that code.',
+              )
+            } else {
+              reloadNotes.delete(active)
+            }
+          }
+          showToast(
+            active,
+            'Reloaded from disk: ' +
+              elementCount +
+              ' elements.' +
+              (codeChanged ? ' The file has newer console code: reopen it to use that.' : ''),
+          )
+          return { ok: true, elements: elementCount, codeChanged: codeChanged }
+        })
+      })
+      .catch(function (err) {
+        return fail('unreadable', 'Reload failed (' + ((err && err.message) || err) + '); your drafts are untouched.')
+      })
+  }
+
+  function folderButton(active, label, role, onClick) {
+    var button = active.createElement('button')
+    button.type = 'button'
+    button.className = 'btn btn-sm'
+    button.setAttribute('data-role', role)
+    button.textContent = label
+    button.addEventListener('click', onClick)
+    return button
+  }
+
+  // Remove the previous panel's listener when the actions are mounted again.
+  var folderPanelOff = typeof WeakMap === 'function' ? new WeakMap() : null
+
+  /**
+   * The domaiNN folder panel: status, Connect, Re-authorize, Disconnect and Reload from
+   * disk. It never prompts by itself; every button is a click. It repaints on the page's
+   * domain-folder event, which an app panel announces too, so both always agree.
+   *
+   * opts: { win, store } — injectable for tests. Returns null when the console has no
+   * workspace id (a scoped view), where there is no folder to show.
+   */
+  function buildFolderPanel(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var current = state || (active && active.__nnConsoleState) || {}
+    var win = o.win || (active && active.defaultView) || null
+    if (!active || !(current.meta && nonEmptyString(current.meta.workspaceId))) return null
+    var workspaceId = String(current.meta.workspaceId)
+    var folder = win ? domainFolderOf(win, o.store) : null
+    var canPick = !!(win && typeof win.showDirectoryPicker === 'function' && folder)
+
+    var panel = active.createElement('div')
+    panel.className = 'nn-folder-access'
+    panel.setAttribute('data-nn', 'folder-access')
+    var title = active.createElement('div')
+    title.className = 'nn-folder-access-title'
+    title.textContent = 'domaiNN folder'
+    var status = active.createElement('div')
+    status.className = 'nn-folder-access-status'
+    var actions = active.createElement('div')
+    actions.className = 'nn-folder-access-actions'
+    var note = active.createElement('p')
+    note.className = 'nn-folder-access-note'
+    var msg = active.createElement('p')
+    msg.className = 'nn-folder-access-msg'
+    msg.setAttribute('role', 'status')
+    ;[title, status, actions, note, msg].forEach(function (node) {
+      panel.appendChild(node)
+    })
+
+    function say(text) {
+      msg.textContent = text || ''
+    }
+    function changed() {
+      if (folder && folder.fsa.announceDomainFolderChange) folder.fsa.announceDomainFolderChange(win)
+      else repaint()
+    }
+    // Runs a click action; an unexpected failure shows in the panel and never throws.
+    function act(work) {
+      return Promise.resolve()
+        .then(work)
+        .catch(function (err) {
+          say(String((err && err.message) || err))
+        })
+    }
+
+    function repaint() {
+      var describe = folder
+        ? folder.fsa.describeDomainFolder(folder.writer, workspaceId)
+        : Promise.resolve({ connected: false, name: '', permission: null })
+      return describe.then(function (info) {
+        status.textContent = info.connected ? 'Connected: ' + info.name : 'Not connected'
+        status.setAttribute('data-connected', info.connected ? 'true' : 'false')
+        actions.innerHTML = ''
+        if (!canPick) {
+          say('This browser cannot access folders (File System Access: Chrome or Edge).')
+          return
+        }
+        if (!info.connected) {
+          actions.appendChild(
+            folderButton(active, 'Connect domaiNN folder', 'connect', function () {
+              return act(function () {
+                return folder.writer.connect(workspaceId).then(function (res) {
+                  if (res && res.ok) {
+                    say('')
+                    return changed()
+                  }
+                  if (res && res.reason === 'aborted') return
+                  say(connectFailureMessage(res && res.reason, res && res.found, workspaceId))
+                })
+              })
+            }),
+          )
+        } else {
+          if (info.permission !== 'granted') {
+            note.textContent = 'The browser asks you to confirm access again.'
+            actions.appendChild(
+              folderButton(active, 'Re-authorize', 'reauthorize', function () {
+                return act(function () {
+                  return folder.writer.restore(workspaceId).then(function (handle) {
+                    if (!handle) return changed()
+                    return folder.fsa.ensurePermission(handle).then(function (permission) {
+                      say(permission === 'granted' ? '' : 'Access was not granted.')
+                      return changed()
+                    })
+                  })
+                })
+              }),
+            )
+          }
+          var reload = folderButton(active, 'Reload from disk', 'reload', function () {
+            return act(function () {
+              return reloadFromDisk(active, active.__nnConsoleState || current, { win: win, store: folder.store })
+            })
+          })
+          reload.title = 'Re-read ' + CONSOLE_FILE + ' from the folder. Drafts are kept.'
+          actions.appendChild(reload)
+          actions.appendChild(
+            folderButton(active, 'Disconnect', 'disconnect', function () {
+              return act(function () {
+                return folder.fsa.forgetDomainFolder(folder.store, workspaceId).then(function (res) {
+                  say(
+                    res && res.ok
+                      ? 'Disconnected. Save to changes/ will ask for the folder again.'
+                      : 'Could not disconnect the folder.',
+                  )
+                  return changed()
+                })
+              })
+            }),
+          )
+        }
+        if (info.connected && info.permission === 'granted') note.textContent = ''
+        var stored = reloadNotes && reloadNotes.get(active)
+        if (stored) note.textContent = stored
+      })
+    }
+
+    repaint()
+    if (folder && typeof folder.fsa.onDomainFolderChange === 'function') {
+      var off = folder.fsa.onDomainFolderChange(win, function () {
+        if (!active.contains(panel)) return off()
+        repaint()
+      })
+      var previous = folderPanelOff && folderPanelOff.get(active)
+      if (previous) previous()
+      if (folderPanelOff) folderPanelOff.set(active, off)
+    }
+    return panel
+  }
+
   function mountNavbarActions(doc, state) {
     var active = doc || (typeof document !== 'undefined' ? document : null)
     if (!active) return null
@@ -25826,6 +26304,10 @@ if (typeof window !== 'undefined') {
       },
     )
     if (actionsEl) {
+      // The domaiNN folder lives where Save and Send live: a block under the menu items.
+      var menu = actionsEl.querySelector('.nn-navbar-actions-menu')
+      var folderPanel = menu ? buildFolderPanel(active, state) : null
+      if (folderPanel) menu.appendChild(folderPanel)
       target.appendChild(actionsEl)
     }
     // The one Changes entry keeps its id: it is the menu's read-only review link, not a
@@ -27247,6 +27729,8 @@ if (typeof window !== 'undefined') {
     sendPending: sendPending,
     changeGroupsOf: changeGroupsOf,
     saveChangesToDomain: saveChangesToDomain,
+    reloadFromDisk: reloadFromDisk,
+    buildFolderPanel: buildFolderPanel,
     savedChangesTexts: savedChangesTexts,
     exportMenuItemsOf: exportMenuItemsOf,
     // What the one Send action would carry right now: counts, label, and one line per

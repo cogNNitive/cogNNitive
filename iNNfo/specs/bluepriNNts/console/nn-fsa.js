@@ -173,11 +173,92 @@
       return { ok: true, filename: filename }
     }
 
+    // Reads one file at the root of the connected domaiNN folder. Asks for the browser's
+    // permission (it may prompt, so call it from a click) and never throws: every failure is
+    // a reason the caller can show, and nothing it holds is touched.
+    async function readRootFile(workspaceId, name) {
+      var handle = await restore(workspaceId)
+      if (!handle) return { ok: false, reason: 'no-folder' }
+      var permission
+      try {
+        permission = await ensurePermission(handle)
+      } catch (err) {
+        return { ok: false, reason: 'permission-denied', error: err }
+      }
+      if (permission !== 'granted') return { ok: false, reason: 'permission-denied' }
+      try {
+        return { ok: true, text: await readTextFile(handle, name) }
+      } catch (err) {
+        if (err && (err.name === 'NotFoundError' || err.code === 8)) {
+          return { ok: false, reason: 'not-found', error: err }
+        }
+        return { ok: false, reason: 'unreadable', error: err }
+      }
+    }
+
     return {
       available: available,
       connect: connect,
       restore: restore,
       writeChangeset: writeChangeset,
+      readRootFile: readRootFile,
+    }
+  }
+
+  /**
+   * The state of the connected domaiNN folder, for a panel: { connected, name, permission }.
+   * Never prompts and never throws; permission is the browser's granted / prompt / denied
+   * for read and write.
+   */
+  async function describeDomainFolder(writer, workspaceId) {
+    var handle = null
+    try {
+      handle = workspaceId ? await writer.restore(workspaceId) : null
+    } catch {
+      handle = null
+    }
+    if (!handle) return { connected: false, name: '', permission: null }
+    var permission = 'granted'
+    if (typeof handle.queryPermission === 'function') {
+      try {
+        permission = await handle.queryPermission({ mode: 'readwrite' })
+      } catch {
+        permission = 'denied'
+      }
+    }
+    return { connected: true, name: String(handle.name || ''), permission: permission }
+  }
+
+  /**
+   * Forgets the domaiNN folder only: its handle leaves the store. Picked folders of apps
+   * live under other keys and stay. Saving to changes/ then behaves as without a folder.
+   */
+  async function forgetDomainFolder(store, workspaceId) {
+    if (!store || typeof store.remove !== 'function') return { ok: false, reason: 'no-store' }
+    try {
+      await store.remove(String(workspaceId))
+    } catch (err) {
+      return { ok: false, reason: 'store-failed', error: err }
+    }
+    return { ok: true }
+  }
+
+  var DOMAIN_FOLDER_EVENT = 'nn-domain-folder-change'
+
+  // The console panel and every app panel show the same domaiNN folder status. Whoever
+  // changes it (connect, re-authorize, forget) announces it on the page; each panel listens.
+  function announceDomainFolderChange(win) {
+    if (!win || typeof win.dispatchEvent !== 'function') return
+    var Ctor = win.CustomEvent || (typeof CustomEvent === 'function' ? CustomEvent : null)
+    if (!Ctor) return
+    win.dispatchEvent(new Ctor(DOMAIN_FOLDER_EVENT))
+  }
+
+  function onDomainFolderChange(win, listener) {
+    if (!win || typeof win.addEventListener !== 'function') return function () {}
+    win.addEventListener(DOMAIN_FOLDER_EVENT, listener)
+    return function () {
+      win.removeEventListener(DOMAIN_FOLDER_EVENT, listener)
     }
   }
 
@@ -254,6 +335,10 @@
     ensurePermission: ensurePermission,
     snapshotKey: snapshotKey,
     saveToRememberedFile: saveToRememberedFile,
+    describeDomainFolder: describeDomainFolder,
+    forgetDomainFolder: forgetDomainFolder,
+    announceDomainFolderChange: announceDomainFolderChange,
+    onDomainFolderChange: onDomainFolderChange,
   }
 
   if (typeof module === 'object' && module.exports) module.exports = api

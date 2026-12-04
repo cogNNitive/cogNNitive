@@ -109,6 +109,11 @@ usable until you approve it again, and a revoked app's `ctx.app` calls fail with
 Revoking does not disconnect the domaiNN folder (the one "Save changes" uses) and does not touch
 `apps/<app-id>/config.json`, so the folder inside the domaiNN comes back by itself.
 
+The domaiNN folder status is shared with the console's own **domaiNN folder** block in the Send menu
+(see [Use the domain console](../how-to/domain-console.md)): connecting, re-authorizing or
+disconnecting it in either place updates the other at once. **Disconnect** there forgets only the
+domaiNN folder; the folders you picked for an app stay authorized.
+
 ## Configuration
 
 Settings are saved in the domaiNN as `apps/<app-id>/config.json` (path relative to the domaiNN

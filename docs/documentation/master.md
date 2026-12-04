@@ -678,6 +678,18 @@ Nothing in that menu applies anything: your reviewer identifier names you as the
 
 A draft that names an element the console's payload does not hold makes **Send** refuse, opening the review list with the reason: the file would be rejected on apply, so it is never produced. **Copy prompt** still lists that draft under **Blocking Problems**, next to the changeset it embeds, so you can correct it before copying.
 
+## Connect your domaiNN folder and reload from disk
+
+At the bottom of that same menu, a **domaiNN folder** block shows whether the console is connected to the folder of this domaiNN (Chrome or Edge only):
+
+- `Connected: <folder name>` or `Not connected`. **Connect domaiNN folder** opens the browser's folder picker and accepts only the folder of this domaiNN. **Re-authorize** appears when the browser wants you to confirm access again; the browser only asks on a click.
+- **Disconnect** forgets the domaiNN folder in this browser. Nothing on disk changes, and folders you authorized for an [app](content/reference/apps.md) stay. Saving to `changes/` then asks for the folder again, as before you connected it.
+- **Reload from disk** re-reads `domaiNN_console.html` from the connected folder and restarts the console on it, without reopening the file. Use it after your agent applied your changes and regenerated the console. It replaces the whole model, schema, view data and configuration the page boots from.
+
+What a reload keeps: your **drafts** (nothing is sent or dropped), your reviewer name, the search text, the tab you were on and the selected element, as far as they still exist in the new model. It never loads new **code**: if the file on disk carries a newer console engine, newer views or newer app code, the console says so after reloading ("reopen it to use that"), and you then reopen the file in the browser. If the file is missing, belongs to another domaiNN, is unreadable, or the browser refuses permission, an error says why and nothing changes: the page and your drafts stay exactly as they were.
+
+The reload is always manual: the console never swaps itself when a file changes.
+
 ## Works offline
 
 Because the page is self-contained, you can open it directly from disk — no web server required — and it keeps working with no toolchain installed. That is also what makes it a durable deliverable you can hand to someone else.
@@ -3971,6 +3983,11 @@ you added for it, and shows the consent notice again at once, without a reload. 
 usable until you approve it again, and a revoked app's `ctx.app` calls fail with the code `revoked`.
 Revoking does not disconnect the domaiNN folder (the one "Save changes" uses) and does not touch
 `apps/<app-id>/config.json`, so the folder inside the domaiNN comes back by itself.
+
+The domaiNN folder status is shared with the console's own **domaiNN folder** block in the Send menu
+(see [Use the domain console](content/how-to/domain-console.md)): connecting, re-authorizing or
+disconnecting it in either place updates the other at once. **Disconnect** there forgets only the
+domaiNN folder; the folders you picked for an app stay authorized.
 
 ## Configuration
 
