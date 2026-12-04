@@ -24373,6 +24373,77 @@ if (typeof window !== 'undefined') {
     return date.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
   }
 
+  // The two texts offered after a direct save: a phrase for the user's AI agent, and a note
+  // for whoever administers the domaiNN when the user cannot reach an agent.
+  function savedChangesTexts(files, workspaceId) {
+    var where = files.join(', ')
+    var domain = nonEmptyString(workspaceId) ? ' (domaiNN ' + workspaceId + ')' : ''
+    return {
+      agent: 'Apply the changeset' + (files.length > 1 ? 's ' : ' ') + where,
+      admin: 'I have saved changes in ' + where + domain + '. They are pending to be applied.',
+    }
+  }
+
+  // Stays on screen (unlike a toast) until dismissed: the user needs time to copy a text.
+  function showSavedChangesNotice(doc, files, texts) {
+    if (!doc || !doc.body || typeof doc.createElement !== 'function') return null
+    var old = doc.querySelector('[data-nn="saved-changes"]')
+    if (old && old.parentNode) old.parentNode.removeChild(old)
+    var box = doc.createElement('div')
+    box.setAttribute('data-nn', 'saved-changes')
+    box.setAttribute('role', 'status')
+    box.style.cssText =
+      'position:fixed;right:16px;bottom:64px;z-index:10000;width:380px;max-width:calc(100vw - 32px);' +
+      'padding:14px 16px;border-radius:6px;background:#171717;color:#ffffff;font-size:13px;' +
+      'box-shadow:0 10px 30px rgba(0,0,0,.25);font-family:var(--nn-font, sans-serif);line-height:1.4;'
+    function line(text, weight) {
+      var p = doc.createElement('div')
+      p.style.cssText = 'margin:0 0 8px;' + (weight ? 'font-weight:' + weight + ';' : '')
+      p.textContent = text
+      return p
+    }
+    function copyRow(label, key, text) {
+      var row = doc.createElement('div')
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:0 0 6px;'
+      var btn = doc.createElement('button')
+      btn.type = 'button'
+      btn.setAttribute('data-nn', key)
+      btn.textContent = label
+      btn.title = text
+      btn.style.cssText =
+        'flex:none;padding:4px 10px;border-radius:4px;border:1px solid #ffffff55;' +
+        'background:transparent;color:#ffffff;font:inherit;cursor:pointer;'
+      btn.addEventListener('click', function () {
+        copyTextToClipboard(doc, text).then(function (ok) {
+          showToast(doc, ok ? 'Copied!' : 'Copy failed. Select the text and copy manually.', ok ? 'success' : 'error')
+        })
+      })
+      var preview = doc.createElement('span')
+      preview.style.cssText = 'opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+      preview.textContent = text
+      row.appendChild(btn)
+      row.appendChild(preview)
+      return row
+    }
+    box.appendChild(line('Changes saved in ' + files.join(', '), '600'))
+    box.appendChild(line('Paste this to your AI agent, or send the second text to your administrator.'))
+    box.appendChild(copyRow('Copy for agent', 'copy-agent-phrase', texts.agent))
+    box.appendChild(copyRow('Copy for admin', 'copy-admin-text', texts.admin))
+    var close = doc.createElement('button')
+    close.type = 'button'
+    close.setAttribute('data-nn', 'close')
+    close.setAttribute('aria-label', 'Dismiss')
+    close.textContent = '×'
+    close.style.cssText =
+      'position:absolute;top:6px;right:8px;background:none;border:0;color:#ffffff;font-size:18px;cursor:pointer;'
+    close.addEventListener('click', function () {
+      if (box.parentNode) box.parentNode.removeChild(box)
+    })
+    box.appendChild(close)
+    doc.body.appendChild(box)
+    return box
+  }
+
   /**
    * Writes the pending model changes straight into the connected domaiNN's `changes/`
    * folder through nn-fsa, one sealed changeset per model, and drops the drafts it wrote.
@@ -24496,12 +24567,9 @@ if (typeof window !== 'undefined') {
               showToast(active, msg, 'error')
               return { ok: false, reason: stop.reason || 'write-failed', files: files }
             }
-            showToast(
-              active,
-              'Saved ' + files.join(', ') + ' — ask your agent to apply it.',
-              'success',
-            )
-            return { ok: true, files: files }
+            var texts = savedChangesTexts(files, workspaceId)
+            showSavedChangesNotice(active, files, texts)
+            return { ok: true, files: files, texts: texts }
           })
       })
   }
@@ -26252,6 +26320,7 @@ if (typeof window !== 'undefined') {
     sendPending: sendPending,
     changeGroupsOf: changeGroupsOf,
     saveChangesToDomain: saveChangesToDomain,
+    savedChangesTexts: savedChangesTexts,
     exportMenuItemsOf: exportMenuItemsOf,
     // What the one Send action would carry right now: counts, label, and one line per
     // item. A host shell (and the run banner) reads it instead of re-deriving the split.
