@@ -79,6 +79,122 @@ describe('validatePackageManifest', () => {
     if (result.ok) return
     expect(result.errors.some((e) => e.includes('listed twice'))).toBe(true)
   })
+
+  it('accepts a package that declares the blueprints it needs', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      dependencies: [
+        { name: 'blueprint-x', version: '^V_0-3-0' },
+        { name: 'ShelfNN', version: '~V_1-2-10' },
+        { name: 'exact-version', version: 'V_0-1-0' },
+      ],
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.manifest.dependencies).toEqual([
+      { name: 'blueprint-x', version: '^V_0-3-0' },
+      { name: 'ShelfNN', version: '~V_1-2-10' },
+      { name: 'exact-version', version: 'V_0-1-0' },
+    ])
+  })
+
+  it('leaves a manifest without dependencies exactly as it was', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      distribution_url: 'https://example.com/iNNfo/specs/bluepriNNts/music-bands',
+    })
+    expect(result).toEqual({
+      ok: true,
+      manifest: expect.not.objectContaining({ dependencies: expect.anything() }),
+    })
+  })
+
+  it('rejects a package that depends on itself, naming the entry', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      name: 'business',
+      dependencies: [
+        { name: 'sales', version: '^V_0-1-0' },
+        { name: 'business', version: '^V_0-1-0' },
+      ],
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors).toContain(
+      'dependencies[1] "business" cannot depend on the package itself',
+    )
+  })
+
+  it('rejects the same dependency name twice, naming the second entry', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      dependencies: [
+        { name: 'sales', version: '^V_0-1-0' },
+        { name: 'sales', version: '~V_0-2-0' },
+      ],
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors).toContain('dependencies[1] "sales" is declared twice')
+  })
+
+  it('rejects an empty dependency name and an empty version range, naming each entry', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      dependencies: [
+        { name: '', version: '^V_0-1-0' },
+        { name: 'sales', version: '  ' },
+      ],
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors).toContain('dependencies[0] must carry a name')
+    expect(result.errors).toContain('dependencies[1] "sales".version is required')
+  })
+
+  it('rejects a dependency name that the manifest name rule refuses', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      dependencies: [{ name: 'has space', version: '^V_0-1-0' }],
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors).toContain(
+      'dependencies[0] "has space" must contain only letters, digits, and hyphens',
+    )
+  })
+
+  it('rejects a version range that is not V_x-y-z, ^V_x-y-z or ~V_x-y-z, naming the entry', () => {
+    const result = validatePackageManifest({
+      ...legacy,
+      dependencies: [
+        { name: 'sales', version: '>=V_0-1-0' },
+        { name: 'billing', version: '1.2.3' },
+        { name: 'reports', version: '^V_0-3' },
+      ],
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors).toContain(
+      'dependencies[0] "sales".version ">=V_0-1-0" must be V_x-y-z, ^V_x-y-z or ~V_x-y-z',
+    )
+    expect(result.errors).toContain(
+      'dependencies[1] "billing".version "1.2.3" must be V_x-y-z, ^V_x-y-z or ~V_x-y-z',
+    )
+    expect(result.errors).toContain(
+      'dependencies[2] "reports".version "^V_0-3" must be V_x-y-z, ^V_x-y-z or ~V_x-y-z',
+    )
+  })
+
+  it('rejects dependencies that is not an array of objects', () => {
+    const notArray = validatePackageManifest({ ...legacy, dependencies: 'sales' })
+    expect(notArray.ok).toBe(false)
+    if (!notArray.ok) expect(notArray.errors).toContain('dependencies must be an array')
+
+    const notObject = validatePackageManifest({ ...legacy, dependencies: ['sales'] })
+    expect(notObject.ok).toBe(false)
+    if (!notObject.ok) expect(notObject.errors).toContain('dependencies[0] must be an object')
+  })
 })
 
 describe('toPublicManifest', () => {
