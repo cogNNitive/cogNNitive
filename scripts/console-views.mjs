@@ -11,6 +11,9 @@
  * BluepriNNt views are FLAT under `assets/` (prefix `console-view-`) because the MCP
  * installer's fetchSubdir('assets') copies files only, never nested directories, so a
  * deeply nested `assets/consoles/views/` does not survive an install.
+ * An app (experimental) is a view too: `<pkg>/apps/<app-id>/app.json` + `view.js` in a
+ * bluepriNNt package. Its view.js is inlined like any view, behind the consent wrapper
+ * `nnApps.registrar`; `discoverViews` returns apps and views in one list.
  * Everything here is trusted domain-owner code and runs with full page access;
  * the header comment written by `viewsHeader` lets a reviewer see what is included.
  */
@@ -27,6 +30,7 @@ export const RESERVED_VIEW_IDS = ['explorer', 'structure', 'matrices', 'review']
 
 const DOMAIN_VIEWS_SUBPATH = ['consoles', 'views']
 const BLUEPRINT_VIEWS_SUBPATH = ['assets']
+const BLUEPRINT_APPS_SUBPATH = ['apps']
 const BLUEPRINT_VIEW_PREFIX = 'console-view-'
 const HASH_DISPLAY_LENGTH = 12
 
@@ -59,7 +63,12 @@ export function parseSpecName(name) {
 }
 
 /** View directories for one parent_spec, in priority order; the first that holds views wins. */
-export function viewRootCandidates({ domainRoot, specName, packagesDir }) {
+export function viewRootCandidates({
+  domainRoot,
+  specName,
+  packagesDir,
+  subpath = BLUEPRINT_VIEWS_SUBPATH,
+}) {
   const { base, version } = parseSpecName(specName)
   // The base becomes a path segment: a name like `../../x` must never reach `join`.
   if (!SPEC_BASE_RE.test(base)) {
@@ -69,9 +78,9 @@ export function viewRootCandidates({ domainRoot, specName, packagesDir }) {
   }
   const tier1 = join(domainRoot, 'specs', 'bluepriNNts', base)
   return [
-    ...(version ? [join(tier1, version, ...BLUEPRINT_VIEWS_SUBPATH)] : []),
-    join(tier1, ...BLUEPRINT_VIEWS_SUBPATH),
-    join(packagesDir, base, ...BLUEPRINT_VIEWS_SUBPATH),
+    ...(version ? [join(tier1, version, ...subpath)] : []),
+    join(tier1, ...subpath),
+    join(packagesDir, base, ...subpath),
   ]
 }
 
@@ -242,6 +251,165 @@ function warnNonViewFiles(dir, entries, onWarning) {
   )
 }
 
+// ---- Apps (experimental) ---------------------------------------------------------------
+
+/** Weakest to strongest; mirrors PERMISSION_LEVELS in console/nn-apps.js (a test keeps them in step). */
+export const APP_PERMISSION_LEVELS = ['read', 'modify', 'delete', 'execute']
+const APP_RUNTIMES = ['browser']
+const APP_CONFIG_TYPES = ['string', 'folder']
+const APP_KEYS = ['id', 'name', 'description', 'runtime', 'permissions', 'config']
+const CONFIG_KEY_RE = /^[A-Za-z][A-Za-z0-9_]*$/
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const isText = (v) => typeof v === 'string' && v.trim() !== ''
+
+/**
+ * Everything wrong with an app.json, one message per problem (empty when valid). The folder
+ * VALUE rule (relative, no `..`) is enforced by the browser resolver, not here: a manifest
+ * default is only data, and the resolver is the one place that decides what a path means.
+ */
+export function appManifestProblems(app) {
+  if (!isPlainObject(app)) return ['app.json must be a JSON object']
+  const problems = []
+  for (const key of Object.keys(app)) {
+    if (!APP_KEYS.includes(key)) problems.push(`unknown key "${key}"`)
+  }
+  if (typeof app.id !== 'string' || !VIEW_ID_RE.test(app.id)) {
+    problems.push('id must be a slug of lowercase alphanumerics and hyphens')
+  } else if (RESERVED_VIEW_IDS.includes(app.id)) {
+    problems.push(`id "${app.id}" is reserved`)
+  }
+  if (!isText(app.name)) problems.push('name must be a non-empty string')
+  if (!isText(app.description)) problems.push('description must be a non-empty string')
+  if (app.runtime === 'process') {
+    problems.push('runtime "process" is not supported yet: only "browser" apps can run')
+  } else if (!APP_RUNTIMES.includes(app.runtime)) {
+    problems.push(`runtime must be "browser" (got ${JSON.stringify(app.runtime)})`)
+  }
+
+  const config = app.config === undefined ? {} : app.config
+  if (!isPlainObject(config)) {
+    problems.push('config must be an object of key -> { type, default }')
+  } else {
+    for (const [key, def] of Object.entries(config)) {
+      const at = `config.${key}`
+      if (!CONFIG_KEY_RE.test(key)) problems.push(`${at}: the key must be an identifier`)
+      if (!isPlainObject(def)) {
+        problems.push(`${at} must be an object { type, default }`)
+        continue
+      }
+      if (!APP_CONFIG_TYPES.includes(def.type)) {
+        problems.push(`${at}.type must be one of ${APP_CONFIG_TYPES.join(', ')}`)
+      }
+      if (typeof def.default !== 'string') problems.push(`${at}.default must be a string`)
+    }
+  }
+
+  if (!Array.isArray(app.permissions)) {
+    problems.push('permissions must be an array (use [] for none)')
+  } else {
+    app.permissions.forEach((p, i) => {
+      const at = `permissions[${i}]`
+      if (!isPlainObject(p)) return problems.push(`${at} must be an object { kind, folder }`)
+      if (!APP_PERMISSION_LEVELS.includes(p.kind)) {
+        problems.push(
+          `${at}.kind ${JSON.stringify(p.kind)} is unknown (known: ${APP_PERMISSION_LEVELS.join(', ')})`,
+        )
+      }
+      if (p.folder === undefined) {
+        // Only `execute` may stand without a folder; it is the highest-impact level either way.
+        if (p.kind !== 'execute') problems.push(`${at}.folder must name a folder config key`)
+      } else if (!isPlainObject(config[p.folder])) {
+        problems.push(`${at}.folder ${JSON.stringify(p.folder)} is not a key of config`)
+      } else if (config[p.folder].type !== 'folder') {
+        problems.push(`${at}.folder "${p.folder}" is not a folder config key`)
+      }
+    })
+  }
+  return problems
+}
+
+async function readApp(dir, folderName, sourceBase) {
+  const source = `${sourceBase}/${folderName}`
+  const at = (file) => `${source}/${file}`
+  let raw
+  try {
+    raw = JSON.parse(await readFile(join(dir, folderName, 'app.json'), 'utf8'))
+  } catch (err) {
+    throw new Error(`${at('app.json')}: ${err.code === 'ENOENT' ? 'file not found' : err.message}`)
+  }
+  const problems = appManifestProblems(raw)
+  if (problems.length === 0 && raw.id !== folderName) {
+    problems.push(`folder "${folderName}" must match the app id "${raw.id}"`)
+  }
+  if (problems.length > 0) throw new Error(`${at('app.json')}: ${problems.join('; ')}`)
+  let code
+  try {
+    code = await readFile(join(dir, folderName, 'view.js'), 'utf8')
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err
+    throw new Error(`${at('view.js')}: file not found; an app ships its UI as view.js`)
+  }
+  assertClassicScript(code, at('view.js'))
+  const sha256 = createHash('sha256').update(code, 'utf8').digest('hex')
+  return {
+    id: raw.id,
+    origin: 'app',
+    source: at('view.js'),
+    code,
+    sha256,
+    app: { ...raw, codeHash: sha256 },
+  }
+}
+
+/** The first existing `apps/` folder among a package's candidate locations, or null. */
+async function firstAppsDir(candidates) {
+  for (const dir of candidates) if (await dirExists(dir)) return dir
+  return null
+}
+
+/**
+ * Every app of the blueprint packages a domaiNN uses (referenced by a model, or installed
+ * under its own `specs/bluepriNNts`), as view entries carrying their validated manifest.
+ */
+async function discoverApps({ domainRoot, specNames, packagesDir }) {
+  const dirByBase = new Map()
+  const seen = new Set()
+  for (const specName of [...new Set(specNames)].sort(compareCodeUnits)) {
+    const { base } = parseSpecName(specName)
+    if (seen.has(base)) continue
+    seen.add(base)
+    const dir = await firstAppsDir(
+      viewRootCandidates({ domainRoot, specName, packagesDir, subpath: BLUEPRINT_APPS_SUBPATH }),
+    )
+    if (dir) dirByBase.set(base, dir)
+  }
+  const installedRoot = join(domainRoot, 'specs', 'bluepriNNts')
+  for (const entry of (await listEntries(installedRoot)) ?? []) {
+    if (!entry.isDirectory() || !SPEC_BASE_RE.test(entry.name) || seen.has(entry.name)) continue
+    const pkgDir = join(installedRoot, entry.name)
+    const versions = ((await listEntries(pkgDir)) ?? [])
+      .filter((child) => child.isDirectory() && VERSION_DIR_RE.test(child.name))
+      .map((child) => child.name)
+      .sort(compareVersionDirsDesc)
+    const dir = await firstAppsDir(
+      [...versions.map((v) => join(pkgDir, v)), pkgDir].map((d) =>
+        join(d, ...BLUEPRINT_APPS_SUBPATH),
+      ),
+    )
+    if (dir) dirByBase.set(entry.name, dir)
+  }
+  const apps = []
+  for (const base of [...dirByBase.keys()].sort(compareCodeUnits)) {
+    const dir = dirByBase.get(base)
+    const folders = (await listEntries(dir)).filter((e) => e.isDirectory())
+    for (const folder of folders.map((e) => e.name).sort(compareCodeUnits)) {
+      apps.push(await readApp(dir, folder, `bluepriNNt:${base}/apps`))
+    }
+  }
+  return apps
+}
+
 /**
  * Finds every view for a domaiNN. `specNames` are the parent_spec names of the
  * exported models; each base resolves to one views folder, and models on several
@@ -373,6 +541,7 @@ export async function discoverViews({
     )
   }
   found.push(...(await readViews(domainDir, domainFiles, 'domaiNN', 'domaiNN:consoles/views')))
+  found.push(...(await discoverApps({ domainRoot, specNames: sortedNames, packagesDir })))
 
   const bySlug = new Map()
   for (const v of found) {
@@ -385,10 +554,12 @@ export async function discoverViews({
 
 /** The exact text that runs, shared by the syntax check and the emitted script. */
 function wrapperText(view) {
+  const registrar = `nnConsole.viewRegistrar(${JSON.stringify(view.id)}, ${JSON.stringify(view.source)})`
   return (
     ";(function (registerView) { 'use strict';\n" +
     view.code +
-    `\n})(nnConsole.viewRegistrar(${JSON.stringify(view.id)}, ${JSON.stringify(view.source)}));`
+    // An app view registers through nnApps, which puts consent and `ctx.app` around it.
+    `\n})(${view.app ? `nnApps.registrar(${JSON.stringify(view.app)}, ${registrar})` : registrar});`
   )
 }
 
