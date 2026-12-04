@@ -789,9 +789,7 @@ function buildSteps(repoRoot, options = {}) {
   )
   // 7c-bis-2. Samples coverage: a published sample that is in sync and on-version can still
   // miss a concept, a `select` option or a declared conditional field.
-  steps.push(
-    ro('samples-coverage', 'Check Samples Coverage', 'scripts/check-samples-coverage.mjs'),
-  )
+  steps.push(ro('samples-coverage', 'Check Samples Coverage', 'scripts/check-samples-coverage.mjs'))
   // 7c-ter. Procedures version coherence: every procedure tracks the current `procedures` blueprint_version.
   steps.push(
     ro(
