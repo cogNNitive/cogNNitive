@@ -107,6 +107,52 @@ test('an unknown blueprint directory without a spec is skipped, not invented', (
   assert.deepStrictEqual(res.failures, [])
 })
 
+test('an element nested under its header at ### still counts as an element', () => {
+  // `Work` is `### NN Work:` under its `## NN Procedure:` header in every real procedures
+  // document, because the parser derives its `parentElement` from that depth. A coverage rule
+  // pinned to `##` called that concept absent and refused a document the engine parses fine.
+  const root = fixtureRoot()
+  const spec = [
+    '---',
+    'blueprint_version: "V_0-1-0"',
+    '---',
+    '',
+    '# NN Field Definition',
+    '',
+    '## NN Concept Definition: Procedure',
+    '',
+    'type:: list',
+    '',
+    '## NN Concept Definition: Work',
+    '',
+    'type:: list',
+    '',
+    '## NN Field Definition: step_type',
+    '',
+    'concept:: Work',
+    'type:: select',
+    'options:: [task, event]',
+    '',
+  ].join('\n')
+  writeBlueprint(root, 'nested', spec)
+  writeSample(
+    root,
+    'nested',
+    'Demo_V_0-1-0_nested_NN.md',
+    [
+      '## NN Procedure: One',
+      '### NN Work: First',
+      'step_type:: task',
+      '',
+      '### NN Work: Second',
+      'step_type:: event',
+      '',
+    ].join('\n'),
+  )
+  const res = checkPublishedSampleCoverage({ blueprintsRoot: root })
+  assert.deepStrictEqual(res.failures, [])
+})
+
 const failed = results.filter((r) => !r.ok)
 if (failed.length > 0) {
   console.error(`\n${failed.length} test(s) failed.`)
