@@ -113,33 +113,36 @@ are kept only because their evidence is still useful for a later audit; they are
 value:: H
 effort:: S
 risk:: H
-status:: in-progress
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 evidence:: Verified 2026-12-04 at 659904f1d. iNNfo/packages/nn-core/src/references.ts:9-20 returns the bare display name for any value whose slugify matches, and slugify drops the leading @, so an address @warhammer-40k is treated as a bare name and destroyed. iNNfo/packages/nn-core/src/mutate.ts:2258-2264 delegates reference fields there and :2282-2288 assigns the bare name to relationships[].target. The post-apply validator then rejects the changeset with ADDRESS_MALFORMED and appliedCount 0, so renaming a referenced element is impossible. iNNfo/packages/nn-core/tests/rename-propagation.test.ts:103-125 asserts the current behaviour, encoding the bug.
 done_when:: A type:: reference or knowledge field holding an address survives rename_element unchanged; qualified and bare forms keep their display-name rewrite; relationships[].target addresses survive; the changeset applies with appliedCount > 0; the test suite pins the address contract and the archive case is red when the fix is reverted.
+note:: Shipped in PR #1251 (merge 19f1e8a1f): references.ts parses addresses explicitly and a reference field holding @old-slug or model@slug survives rename_element unchanged, because the slug is immutable across renames.
 ref:: cogNNitive-web#31
 
 ## NN Item: skew-counts-terminal-models
 value:: H
 effort:: S
 risk:: H
-status:: in-progress
+status:: shipped
 lane:: light
-verdict:: current
+verdict:: obsolete
 evidence:: Verified 2026-12-04 at 659904f1d. iNNfo/packages/nn-core/src/domain/skew.ts:60-126 groups models by parent_spec name and never reads status, so delivered and archived models still count toward BLUEPRINT_VERSION_SKEW. A domain that keeps delivered work under an older pin can never satisfy the one-version-per-blueprint invariant, which makes the diagnostic permanently red and teaches everyone to ignore it. The same file derives the version from parent_spec.name while produce refuses by blueprint_version.
 done_when:: A domain with one live model on the installed version and one delivered model on an older version reports no skew; two live models on different versions still report and name only the live ones; a blueprint whose models are all archived reports nothing; the status filter is removed by a test that turns red.
+note:: Shipped in PR #1257 (merge 5e260fe41), corrected in PR #1262 (merge bccec7e81). domain/skew.ts excludes terminal models by reading the bluepriNNt own transitions:: declaration; #1262 fixed the fixture and comment that wrongly claimed delivered was terminal.
 ref:: cogNNitive-web#38
 
 ## NN Item: catalog-provider-merge-erases-credentials
 value:: H
 effort:: S
 risk:: M
-status:: open
+status:: retired
 lane:: light
-verdict:: current
+verdict:: obsolete
 evidence:: Verified 2026-12-04. iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/catalog.mjs:329 in the coNNtent domaiNN merges providers shallowly, providers: { ...reference.providers, ...(overlay?.providers || {}) }, so an overlay Provider that omits env_key deletes the reference one and no credential resolves. The engine is coNNtent code, but the merge contract may also be shared by nn-core catalog handling; this item tracks only the nn-core half, if one exists.
 done_when:: Either the merge is proven coNNtent-only (then this item moves to the coNNtent handoff and is retired here), or the shared merge normalises Providers field by field and names the offending provider slug and file.
+note:: Retired by batch b3 in PR #1271. The shallow provider merge is coNNtent-only: mergeCatalogs, providerCredentialKeys and assertCredentialResolvable exist nowhere in cogNNitive and nn-core models no Providers. Carried into _bluepriNNts/coNNtent_NN/handoff/handoff_2026-12-04_coNNtent-issues.md.
 ref:: cogNNitive-web#35
 
 ## NN Item: lineage-audit-ignores-blueprint-version
