@@ -49,6 +49,7 @@ const {
   recordProvenance,
   readProvenance,
   readBlueprintManifest,
+  readLock,
   digestTree,
   localDrift,
   localModificationRefusal,
@@ -59,6 +60,11 @@ const {
 
 const { loadChannels, resolveBlueprintInChannels } = require('./blueprint-channels.js')
 const { satisfiesRange } = require('./node-engine-check.js')
+const {
+  declaredDependencies,
+  planDependencyInstall,
+  findDependencyCycle,
+} = require('./blueprint-dependencies.js')
 
 const { engineFacts } = require('./engine-facts.js')
 
@@ -1934,7 +1940,85 @@ async function cmdInstallBlueprintUrl(args) {
   )
   console.log('  warning: ' + URL_INSTALL_NOTICE)
   console.log('  status: installed from URL, unofficial, no update source')
+  await installDeclaredDependencies({ ...args, name: result.name })
   return result
+}
+
+/**
+ * Installs the units a freshly installed package declares it needs (delta
+ * `blueprint-package-resolution`).
+ *
+ * The declaring unit is already on disk, so its dependencies are read from its own `blueprint.json`
+ * rather than from anything the caller passed. The lock is the only truth about what is installed:
+ * a unit whose lock entry satisfies the range is left untouched, a unit the lock does not record is
+ * installed, and a unit recorded outside the range fails the install naming it instead of being
+ * replaced silently.
+ *
+ * A cycle is detected on the declaration graph before the first dependency is installed, so a
+ * mutual pair is refused with nothing written. Depth is bounded by the cycle check, so this cannot
+ * recurse without end.
+ *
+ * @param {{ name: string, blueprintsDir?: string, skillsDir?: string, stateFile?: string, yes?: boolean, thirdParty?: boolean, force?: boolean, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, agent?: string, scope?: string }} args
+ * @returns {Promise<string[]>} the names installed, in the order they were installed
+ */
+async function installDeclaredDependencies(args) {
+  const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
+  const lock = readLock(blueprintsDir)
+  if (!lock.ok) throw new Error(lock.reason || 'blueprint lock is unreadable')
+
+  /** The declarations of a unit, read from its own manifest; unknown names declare nothing. */
+  const depsOf = (name) => {
+    const dir = path.join(blueprintsDir, name)
+    const manifest = readBlueprintManifest(dir)
+    return manifest.ok ? declaredDependencies(manifest.value) : []
+  }
+
+  const cycle = findDependencyCycle(args.name, depsOf)
+  if (cycle) {
+    throw new Error(`dependency cycle: ${cycle.join(' -> ')}`)
+  }
+
+  const manifest = readBlueprintManifest(path.join(blueprintsDir, args.name))
+  if (!manifest.ok) return []
+
+  // Re-read the lock after the cycle check: nothing wrote, but the plan must be built from the
+  // same snapshot the caller will act on.
+  const plan = planDependencyInstall({ manifest: manifest.value, lock })
+  /** @type {string[]} */
+  const installed = []
+
+  for (const step of plan.steps) {
+    if (step.status === 'present') continue
+    if (step.status === 'unsatisfied') {
+      if (args.force !== true) {
+        throw new Error(
+          `dependency '${step.name}' is installed at ${step.installedVersion}, which does not ` +
+            `satisfy ${step.version}; pass --force to replace it`,
+        )
+      }
+      console.log(`  replacing ${step.name} at ${step.installedVersion}: --force`)
+    }
+    await cmdInstallBlueprint(
+      /** @type {any} */ ({
+        ...args,
+        blueprint: step.name,
+        // A dependency install asks its own consent: the menu the user answered was for the package
+        // they named, not for everything it pulls in. `--force` is the same kind of consent, so it
+        // is not inherited either: replacing an installed dependency is its own decision.
+        yes: args.yes === true,
+        force: false,
+      }),
+    )
+    installed.push(step.name)
+    // A dependency may declare its own dependencies; resolve them the same way. The cycle check
+    // above already proved the graph terminates.
+    installed.push(...(await installDeclaredDependencies({ ...args, name: step.name })))
+  }
+
+  if (installed.length > 0) {
+    console.log(`  dependencies installed: ${installed.join(', ')}`)
+  }
+  return installed
 }
 
 /**
@@ -2149,6 +2233,7 @@ async function cmdInstallBlueprint(args) {
       console.log('  warning: third-party channel: ' + URL_INSTALL_NOTICE)
     }
     console.log('  status: installed from channel, digest verified')
+    await installDeclaredDependencies({ ...args, name: installed.name })
     return
   }
 
@@ -2177,6 +2262,7 @@ async function cmdInstallBlueprint(args) {
         ? ` and projected ${projected.length} skill(s): ${projected.join(', ')}`
         : ''),
   )
+  await installDeclaredDependencies({ ...args, name: entryName })
 }
 
 /**
