@@ -56,7 +56,7 @@ const BOOK_BLUEPRINT = [
   'concept:: Book',
   'type:: select',
   'options:: [draft, delivered, archived]',
-  'transitions:: {"": ["draft"], "draft": ["delivered", "archived"], "delivered": [], "archived": []}',
+  'transitions:: {"": ["draft"], "draft": ["delivered", "archived"], "delivered": ["draft", "archived"], "archived": []}',
   '',
 ].join('\n')
 
@@ -197,16 +197,16 @@ describe('check_domain layout (distributed-storage S4a)', () => {
     expect(report.layout.diagnostics).toEqual([])
   })
 
-  it('is ok when the only model on an older pin is delivered (web#38)', async () => {
-    // One live model on the installed version and one delivered model that keeps the
-    // bluepriNNt it shipped under: the delivered one is history, not a version to reconcile.
+  it('is ok when the only model on an older pin is archived (web#38)', async () => {
+    // One live model on the installed version and one ARCHIVED model keeping the bluepriNNt
+    // it shipped under: an archived model is history, not a version to reconcile.
     await write('shelves/x/x_TestLab_NN.md', shelfModel('x'))
     await write('shelves/x/assets/live/live_TestLab_NN.md', bookModel({ title: 'Live' }))
     await write(
       'shelves/x/assets/shipped/shipped_TestLab_NN.md',
       bookModelPinning('V_0-2-0', 'Shipped').replace(
         `## NN Book: shipped\n`,
-        `## NN Book: shipped\nstatus:: delivered\n`,
+        `## NN Book: shipped\nstatus:: archived\n`,
       ),
     )
 
@@ -214,7 +214,6 @@ describe('check_domain layout (distributed-storage S4a)', () => {
     expect(report.layout.ok).toBe(true)
     expect(report.layout.diagnostics.filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')).toEqual([])
   })
-
   it('stays silent when every model of a bluepriNNt is archived', async () => {
     await write('shelves/x/x_TestLab_NN.md', shelfModel('x'))
     await write(
@@ -234,7 +233,28 @@ describe('check_domain layout (distributed-storage S4a)', () => {
     expect(report.layout.diagnostics.filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')).toEqual([])
   })
 
-  it('still reports skew between two LIVE models, naming only them', async () => {
+  it('reports skew between two LIVE models even with an archive present', async () => {
+    await write('shelves/x/x_TestLab_NN.md', shelfModel('x'))
+    await write('shelves/x/assets/live/live_TestLab_NN.md', bookModel({ title: 'Live' }))
+    await write(
+      'shelves/x/assets/shipped/shipped_TestLab_NN.md',
+      bookModelPinning('V_0-2-0', 'Shipped').replace(
+        `## NN Book: shipped\n`,
+        `## NN Book: shipped\nstatus:: archived\n`,
+      ),
+    )
+    await write('shelves/x/assets/other/other_TestLab_NN.md', bookModelPinning('V_0-3-0', 'Other'))
+
+    const report = await checkWorkspace(rootDir, { offline: true })
+    const skew = report.layout.diagnostics.filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')
+    expect(skew).toHaveLength(1)
+    expect(skew[0].paths).not.toContain('shelves/x/assets/shipped/shipped_TestLab_NN.md')
+  })
+
+
+  it('keeps a delivered model in the skew: delivered is not terminal (web#38)', async () => {
+    // The fixture blueprint declares delivered -> draft, archived, exactly as coNNtent does.
+    // A delivered episode can be reopened, so its pin is a version to reconcile.
     await write('shelves/x/x_TestLab_NN.md', shelfModel('x'))
     await write('shelves/x/assets/live/live_TestLab_NN.md', bookModel({ title: 'Live' }))
     await write(
@@ -244,18 +264,11 @@ describe('check_domain layout (distributed-storage S4a)', () => {
         `## NN Book: shipped\nstatus:: delivered\n`,
       ),
     )
-    await write('shelves/x/assets/other/other_TestLab_NN.md', bookModelPinning('V_0-3-0', 'Other'))
 
     const report = await checkWorkspace(rootDir, { offline: true })
     const skew = report.layout.diagnostics.filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')
     expect(skew).toHaveLength(1)
-    // The delivered model is excluded from the finding; the live pins are what disagree.
-    expect(skew[0].paths).toEqual([
-      'shelves/x/assets/live/live_TestLab_NN.md',
-      'shelves/x/assets/other/other_TestLab_NN.md',
-      'shelves/x/x_TestLab_NN.md',
-    ])
-    expect(skew[0].paths).not.toContain('shelves/x/assets/shipped/shipped_TestLab_NN.md')
+    expect(skew[0].paths).toContain('shelves/x/assets/shipped/shipped_TestLab_NN.md')
   })
 
   it('reports PLACEMENT_MISMATCH with the expected folder and the fix', async () => {

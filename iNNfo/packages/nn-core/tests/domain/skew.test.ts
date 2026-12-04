@@ -121,8 +121,10 @@ describe('versionSkew (version-uniformity-check; design A14, A-16)', () => {
 })
 
 /**
- * The coNNtent video lifecycle as its bluepriNNt declares it after the change this fix
- * pairs with: `delivered` and `archived` are terminal (`[]`); every other state moves.
+ * The coNNtent video lifecycle exactly as the bluepriNNt declares it (verified against
+ * spec_NN.md V_0-37-0 on 2026-12-04). Only `archived` has an empty target list, so only
+ * `archived` is terminal: a `delivered` episode can move back to draft or approved and be
+ * re-rendered, so it stays in the skew aggregation.
  */
 const VIDEO_LIFECYCLE = {
   '': ['idea'],
@@ -130,10 +132,11 @@ const VIDEO_LIFECYCLE = {
   draft: ['approved', 'archived'],
   approved: ['draft', 'failed_qa', 'delivered', 'archived'],
   failed_qa: ['draft', 'approved', 'archived'],
+  delivered: ['draft', 'approved', 'archived'],
   produced: ['draft', 'approved', 'failed_qa', 'delivered', 'archived'],
-  delivered: [],
   archived: [],
 }
+
 
 /** A model carrying the declared lifecycle value a discovery pass would supply. */
 const withStatus = (n: number, name: string, status: string): SkewModel => ({
@@ -148,16 +151,27 @@ const delivered = (n: number, name: string, status = 'delivered'): SkewModel =>
 const live = (n: number, name: string, status = 'draft'): SkewModel => withStatus(n, name, status)
 
 describe('versionSkew excludes terminal models (web#38)', () => {
-  it('reports no skew for one live model and one delivered model on an older pin', () => {
-    const models = [live(0, 'coNNtent_V_0-32-8'), delivered(1, 'coNNtent_V_0-32-0')]
-    expect(versionSkew(models)).toEqual([])
+  const archived = (n: number, name: string): SkewModel => withStatus(n, name, 'archived')
+
+  it('excludes an archived model on an older pin', () => {
+    expect(versionSkew([live(0, 'coNNtent_V_0-32-8'), archived(1, 'coNNtent_V_0-24-0')])).toEqual([])
   })
 
-  it('still reports skew between two LIVE models, naming only the live ones', () => {
+  it('keeps a DELIVERED model in the aggregation: delivered is not terminal', () => {
+    // coNNtent declares delivered -> draft, approved, archived, so a delivered episode can
+    // be reopened and re-rendered. Silencing its pin would hide the pins most likely to matter.
+    const findings = versionSkew([
+      live(0, 'coNNtent_V_0-32-8'),
+      delivered(1, 'coNNtent_V_0-24-0'),
+    ])
+    expect(findings).toHaveLength(1)
+    expect(findings[0].paths).toEqual(['kNNowledge/m00_NN.md', 'kNNowledge/m01_NN.md'])
+  })
+
+  it('reports skew between two LIVE models, naming only the live ones', () => {
     const models = [live(0, 'coNNtent_V_0-32-8'), live(1, 'coNNtent_V_0-24-0')]
     const findings = versionSkew(models)
     expect(findings).toHaveLength(1)
-    // The archive must not appear in the finding: it is not a version to reconcile.
     expect(findings[0].paths).toEqual(['kNNowledge/m00_NN.md', 'kNNowledge/m01_NN.md'])
     expect(findings[0].meta?.archiveOnly).toEqual([])
     expect(findings[0].message).toContain('across 2 models')
@@ -167,48 +181,39 @@ describe('versionSkew excludes terminal models (web#38)', () => {
     const models = [
       live(0, 'coNNtent_V_0-32-8'),
       live(1, 'coNNtent_V_0-24-0'),
-      delivered(2, 'coNNtent_V_0-24-0'),
-      delivered(3, 'coNNtent_V_0-32-0'),
+      archived(2, 'coNNtent_V_0-24-0'),
+      archived(3, 'coNNtent_V_0-32-0'),
     ]
     const [d] = versionSkew(models)
     expect(d.paths).toEqual(['kNNowledge/m00_NN.md', 'kNNowledge/m01_NN.md'])
-    // V_0-24-0 also has a live model, so only V_0-32-0 is held exclusively by archives.
     expect(d.meta?.archiveOnly).toEqual(['V_0-32-0'])
     expect(d.meta?.archived).toEqual([
-      { path: 'kNNowledge/m02_NN.md', version: 'V_0-24-0', status: 'delivered' },
-      { path: 'kNNowledge/m03_NN.md', version: 'V_0-32-0', status: 'delivered' },
+      { path: 'kNNowledge/m02_NN.md', version: 'V_0-24-0', status: 'archived' },
+      { path: 'kNNowledge/m03_NN.md', version: 'V_0-32-0', status: 'archived' },
     ])
     expect(d.message).not.toContain('kNNowledge/m02_NN.md')
   })
 
   it('reports no skew when every model of a bluepriNNt is archived', () => {
-    const models = [
-      delivered(0, 'coNNtent_V_0-24-0', 'archived'),
-      delivered(1, 'coNNtent_V_0-32-0', 'archived'),
-    ]
-    expect(versionSkew(models)).toEqual([])
+    expect(
+      versionSkew([archived(0, 'coNNtent_V_0-24-0'), archived(1, 'coNNtent_V_0-32-0')]),
+    ).toEqual([])
   })
 
-  it('reports no skew when every model is delivered, whatever the pins', () => {
-    const models = [
-      delivered(0, 'coNNtent_V_0-24-0'),
-      delivered(1, 'coNNtent_V_0-32-0'),
-      delivered(2, 'coNNtent_V_0-32-8'),
-    ]
-    expect(versionSkew(models)).toEqual([])
+  it('still reports skew when every model is delivered, whatever the pins', () => {
+    expect(
+      versionSkew([
+        delivered(0, 'coNNtent_V_0-24-0'),
+        delivered(1, 'coNNtent_V_0-32-8'),
+      ]),
+    ).toHaveLength(1)
   })
 
-  it('keeps a non-terminal status in the aggregation', () => {
-    for (const status of ['idea', 'draft', 'approved', 'produced', 'failed_qa']) {
+  it('keeps every non-terminal status in the aggregation', () => {
+    for (const status of ['idea', 'draft', 'approved', 'produced', 'failed_qa', 'delivered']) {
       const models = [live(0, 'coNNtent_V_0-32-8', status), live(1, 'coNNtent_V_0-24-0', status)]
       expect(versionSkew(models), `${status} is a working state`).toHaveLength(1)
     }
-  })
-
-  it('excludes a delivered model, which the blueprint now declares terminal', () => {
-    expect(
-      versionSkew([live(0, 'coNNtent_V_0-32-8'), delivered(1, 'coNNtent_V_0-24-0', 'delivered')]),
-    ).toEqual([])
   })
 
   it('treats a model with no declared lifecycle as working, never as an archive', () => {
@@ -216,8 +221,7 @@ describe('versionSkew excludes terminal models (web#38)', () => {
   })
 
   it('leaves a bare-name (unpinned) archive out of the finding', () => {
-    const models = [live(0, 'coNNtent_V_0-32-8'), delivered(1, 'coNNtent')]
-    expect(versionSkew(models)).toEqual([])
+    expect(versionSkew([live(0, 'coNNtent_V_0-32-8'), archived(1, 'coNNtent')])).toEqual([])
   })
 })
 
