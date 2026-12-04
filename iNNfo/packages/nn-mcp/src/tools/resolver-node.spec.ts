@@ -490,17 +490,22 @@ describe('NodeSpecResolver', () => {
 
     it('hydrateBlueprintPackageAtomically writes nested apps/ files under the version dir', async () => {
       const { hydrateBlueprintPackageAtomically } = await import('./resolver-node')
-      const pkgPath = await hydrateBlueprintPackageAtomically(rootDir, 'apps-demo', 'V_0-1-0', {
-        spec: '---\nblueprint_version: "V_0-1-0"\n---\n# Demo\n',
-        apps: {
-          'file-lister/app.json': '{"id":"file-lister"}\n',
-          'file-lister/view.js': 'registerView({})\n',
+      const pkgPath = await hydrateBlueprintPackageAtomically(
+        rootDir,
+        'sample-blueprint',
+        'V_0-1-0',
+        {
+          spec: '---\nblueprint_version: "V_0-1-0"\n---\n# Demo\n',
+          apps: {
+            'sample-app/app.json': '{"id":"sample-app"}\n',
+            'sample-app/view.js': 'registerView({})\n',
+          },
         },
-      })
-      expect(await readFile(join(pkgPath, 'apps', 'file-lister', 'app.json'), 'utf-8')).toContain(
-        'file-lister',
       )
-      expect(await readFile(join(pkgPath, 'apps', 'file-lister', 'view.js'), 'utf-8')).toContain(
+      expect(await readFile(join(pkgPath, 'apps', 'sample-app', 'app.json'), 'utf-8')).toContain(
+        'sample-app',
+      )
+      expect(await readFile(join(pkgPath, 'apps', 'sample-app', 'view.js'), 'utf-8')).toContain(
         'registerView',
       )
     })
@@ -860,13 +865,13 @@ describe('fetchBlueprintPackageFromRemote', () => {
     mockFetch(
       {
         '/demo/spec_NN.md': '# Demo spec',
-        '/demo/apps/file-lister/app.json': '{"id":"file-lister"}',
-        '/demo/apps/file-lister/view.js': 'registerView({})',
+        '/demo/apps/sample-app/app.json': '{"id":"sample-app"}',
+        '/demo/apps/sample-app/view.js': 'registerView({})',
         '/demo/assets/console-view-x.js': 'x',
       },
       {
-        'demo/apps/file-lister?': [file('app.json'), file('view.js')],
-        'demo/apps?': [dir('file-lister')],
+        'demo/apps/sample-app?': [file('app.json'), file('view.js')],
+        'demo/apps?': [dir('sample-app')],
         'demo/assets?': [file('console-view-x.js'), dir('nested')],
       },
     )
@@ -876,8 +881,8 @@ describe('fetchBlueprintPackageFromRemote', () => {
     })
 
     expect(pkg.apps).toEqual({
-      'file-lister/app.json': '{"id":"file-lister"}',
-      'file-lister/view.js': 'registerView({})',
+      'sample-app/app.json': '{"id":"sample-app"}',
+      'sample-app/view.js': 'registerView({})',
     })
     expect(pkg.assets).toEqual({ 'console-view-x.js': 'x' })
   })

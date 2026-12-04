@@ -14,10 +14,10 @@ An app id that clashes with another view id MUST fail the export.
 
 #### Scenario: An installed app becomes a tab
 
-- GIVEN a domaiNN with the `apps-demo` package installed under `specs/bluepriNNts/apps-demo/V_0-1-0/`
+- GIVEN a domaiNN with the `my-blueprint` package with `apps/my-app/` installed under `specs/bluepriNNts/my-blueprint/V_0-1-0/`
 - WHEN the console is exported
-- THEN the page lists `file-lister` in the views header with origin `app`
-- AND the page registers a `file-lister` tab
+- THEN the page lists `my-app` in the views header with origin `app`
+- AND the page registers a `my-app` tab
 
 ### Requirement: app.json is validated at export
 
@@ -73,7 +73,7 @@ An app's configuration MUST be stored as `apps/<app-id>/config.json` relative to
 
 #### Scenario: Defaults without a config file
 
-- GIVEN a domaiNN with no `apps/file-lister/config.json`
+- GIVEN a domaiNN with no `apps/my-app/config.json`
 - WHEN the app reads its configuration
 - THEN it receives the defaults declared in `app.json`
 
@@ -83,6 +83,6 @@ The remote package fetch MUST include the `apps/` tree of a blueprint with its n
 
 #### Scenario: A nested app survives an install
 
-- GIVEN a published blueprint with `apps/file-lister/app.json` and `apps/file-lister/view.js`
+- GIVEN a published blueprint with `apps/my-app/app.json` and `apps/my-app/view.js`
 - WHEN the package is fetched and hydrated
-- THEN both files exist under `apps/file-lister/` of the installed version folder
+- THEN both files exist under `apps/my-app/` of the installed version folder

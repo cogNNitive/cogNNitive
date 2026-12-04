@@ -16,8 +16,8 @@ import { consoleDir } from './helpers/console-boot.mjs'
 const nnApps = createRequire(import.meta.url)(join(consoleDir, 'nn-apps.js'))
 
 const valid = (over = {}) => ({
-  id: 'file-lister',
-  name: 'File lister',
+  id: 'sample-app',
+  name: 'Sample app',
   description: 'Lists the files of a folder.',
   runtime: 'browser',
   permissions: [{ kind: 'read', folder: 'folder' }],
@@ -119,7 +119,7 @@ describe('app discovery', () => {
     packagesDir = join(root, 'packages')
     await write('domain/domaiNN_NN.md', '---\nworkspace_id: ws\n---\n')
     // Installed copy under the domain, as hydrate_blueprint writes it.
-    const pkg = 'domain/specs/bluepriNNts/apps-demo/V_0-1-0/apps/file-lister'
+    const pkg = 'domain/specs/bluepriNNts/sample-blueprint/V_0-1-0/apps/sample-app'
     await write(`${pkg}/app.json`, JSON.stringify(valid()))
     await write(`${pkg}/view.js`, VIEW)
     // A package in the packages dir for a model that references it.
@@ -132,25 +132,25 @@ describe('app discovery', () => {
 
   it('finds an app of an installed blueprint package with no model yet', async () => {
     const views = await discoverViews({ domainRoot: join(root, 'domain'), packagesDir })
-    const app = views.find((v) => v.id === 'file-lister')
-    assert.ok(app, 'file-lister is discovered')
+    const app = views.find((v) => v.id === 'sample-app')
+    assert.ok(app, 'sample-app is discovered')
     assert.equal(app.origin, 'app')
-    assert.equal(app.source, 'bluepriNNt:apps-demo/apps/file-lister/view.js')
-    assert.equal(app.app.id, 'file-lister')
+    assert.equal(app.source, 'bluepriNNt:sample-blueprint/apps/sample-app/view.js')
+    assert.equal(app.app.id, 'sample-app')
     assert.match(app.app.codeHash, /^[0-9a-f]{64}$/)
     assert.notEqual(app.app.codeHash, app.sha256, 'the page hash also covers app.json')
   })
 
   it('changes the page hash, not the code hash, when only app.json changes', async () => {
-    const dir = 'hash/specs/bluepriNNts/apps-demo/V_0-1-0/apps/file-lister'
+    const dir = 'hash/specs/bluepriNNts/sample-blueprint/V_0-1-0/apps/sample-app'
     await write(`${dir}/view.js`, VIEW)
     await write(`${dir}/app.json`, JSON.stringify(valid()))
     const before = (await discoverViews({ domainRoot: join(root, 'hash'), packagesDir })).find(
-      (v) => v.id === 'file-lister',
+      (v) => v.id === 'sample-app',
     )
     await write(`${dir}/app.json`, JSON.stringify(valid({ permissions: [] })))
     const after = (await discoverViews({ domainRoot: join(root, 'hash'), packagesDir })).find(
-      (v) => v.id === 'file-lister',
+      (v) => v.id === 'sample-app',
     )
     assert.notEqual(before.sha256, after.sha256)
     assert.equal(before.app.codeHash, after.app.codeHash)
@@ -181,14 +181,14 @@ describe('app discovery', () => {
 
   it('inlines an app view with the app registrar and lists it in the header', async () => {
     const views = await discoverViews({ domainRoot: join(root, 'domain'), packagesDir })
-    const app = views.find((v) => v.id === 'file-lister')
+    const app = views.find((v) => v.id === 'sample-app')
     const script = wrapView(app)
     assert.match(script, /nnApps\.registrar\(/)
-    assert.match(script, /nnConsole\.viewRegistrar\("file-lister"/)
+    assert.match(script, /nnConsole\.viewRegistrar\("sample-app"/)
     assert.match(script, /"codeHash":"[0-9a-f]{64}"/)
     assert.match(
       viewsHeader([app]),
-      /^file-lister app bluepriNNt:apps-demo\/apps\/file-lister\/view\.js sha256:[0-9a-f]{12}$/m,
+      /^sample-app app bluepriNNt:sample-blueprint\/apps\/sample-app\/view\.js sha256:[0-9a-f]{12}$/m,
     )
   })
 
@@ -218,7 +218,7 @@ describe('app discovery', () => {
 
   it('rejects an app with no view.js', async () => {
     await write(
-      'noview/specs/bluepriNNts/apps-y/V_0-1-0/apps/file-lister/app.json',
+      'noview/specs/bluepriNNts/apps-y/V_0-1-0/apps/sample-app/app.json',
       JSON.stringify(valid()),
     )
     await assert.rejects(
@@ -229,23 +229,23 @@ describe('app discovery', () => {
 
   it('rejects a view.js that is an ES module', async () => {
     await write(
-      'esm/specs/bluepriNNts/apps-z/V_0-1-0/apps/file-lister/app.json',
+      'esm/specs/bluepriNNts/apps-z/V_0-1-0/apps/sample-app/app.json',
       JSON.stringify(valid()),
     )
-    await write('esm/specs/bluepriNNts/apps-z/V_0-1-0/apps/file-lister/view.js', 'export default 1')
+    await write('esm/specs/bluepriNNts/apps-z/V_0-1-0/apps/sample-app/view.js', 'export default 1')
     await assert.rejects(discoverViews({ domainRoot: join(root, 'esm'), packagesDir }), /export/)
   })
 
   it('rejects an app id that clashes with a view id', async () => {
-    await write('clash/consoles/views/file-lister.js', VIEW)
+    await write('clash/consoles/views/sample-app.js', VIEW)
     await write(
-      'clash/specs/bluepriNNts/apps-demo/V_0-1-0/apps/file-lister/app.json',
+      'clash/specs/bluepriNNts/sample-blueprint/V_0-1-0/apps/sample-app/app.json',
       JSON.stringify(valid()),
     )
-    await write('clash/specs/bluepriNNts/apps-demo/V_0-1-0/apps/file-lister/view.js', VIEW)
+    await write('clash/specs/bluepriNNts/sample-blueprint/V_0-1-0/apps/sample-app/view.js', VIEW)
     await assert.rejects(
       discoverViews({ domainRoot: join(root, 'clash'), packagesDir }),
-      /duplicate view id "file-lister"/,
+      /duplicate view id "sample-app"/,
     )
   })
 

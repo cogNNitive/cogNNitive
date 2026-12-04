@@ -223,7 +223,7 @@ export interface TemplatePackagePayload {
   procedures?: Record<string, string>
   samples?: Record<string, string>
   assets?: Record<string, string>
-  /** Experimental apps; keys are relative to `apps/` (e.g. `file-lister/app.json`). */
+  /** Experimental apps; keys are relative to `apps/` (e.g. `sample-app/app.json`). */
   apps?: Record<string, string>
   /** Embedded skills; keys are relative to `skills/` (e.g. `nn-testlab/SKILL.md`). */
   skills?: Record<string, string>

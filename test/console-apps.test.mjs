@@ -9,8 +9,8 @@ import { fakeDir } from './helpers/fake-fs.mjs'
 const nnApps = createRequire(import.meta.url)(join(consoleDir, 'nn-apps.js'))
 
 const manifest = (over = {}) => ({
-  id: 'file-lister',
-  name: 'File lister',
+  id: 'sample-app',
+  name: 'Sample app',
   description: 'Lists files.',
   runtime: 'browser',
   codeHash: 'a'.repeat(64),
@@ -171,9 +171,9 @@ describe('nnApps.createConsentStore', () => {
     const s = storage()
     const store = nnApps.createConsentStore(s)
     const record = nnApps.consentRecord(manifest())
-    store.set('ws-1', 'file-lister', record)
-    assert.deepEqual(store.get('ws-1', 'file-lister'), record)
-    assert.equal(store.get('ws-2', 'file-lister'), null)
+    store.set('ws-1', 'sample-app', record)
+    assert.deepEqual(store.get('ws-1', 'sample-app'), record)
+    assert.equal(store.get('ws-2', 'sample-app'), null)
     assert.equal(store.get('ws-1', 'other'), null)
     assert.ok([...s.data.keys()].every((k) => k.includes('ws-1')))
   })
@@ -206,20 +206,20 @@ describe('app config in the domain folder', () => {
 
   it('merges the stored values over the defaults, ignoring unknown keys', async () => {
     const root = fakeDir({
-      apps: { 'file-lister': { 'config.json': JSON.stringify({ folder: 'docs', stray: 'x' }) } },
+      apps: { 'sample-app': { 'config.json': JSON.stringify({ folder: 'docs', stray: 'x' }) } },
     })
     assert.deepEqual(await nnApps.readConfig(root, m), { folder: 'docs' })
   })
 
   it('falls back to defaults on unreadable JSON', async () => {
-    const root = fakeDir({ apps: { 'file-lister': { 'config.json': '{nope' } } })
+    const root = fakeDir({ apps: { 'sample-app': { 'config.json': '{nope' } } })
     assert.deepEqual(await nnApps.readConfig(root, m), { folder: 'sources' })
   })
 
   it('writes apps/<id>/config.json relative to the domain root', async () => {
     const root = fakeDir({})
     await nnApps.writeConfig(root, m, { folder: 'sources/import' })
-    const written = JSON.parse(root._entries.apps['file-lister']['config.json'])
+    const written = JSON.parse(root._entries.apps['sample-app']['config.json'])
     assert.deepEqual(written, { folder: 'sources/import' })
   })
 
@@ -235,7 +235,7 @@ describe('app config in the domain folder', () => {
   it('does not write keys the manifest never declared', async () => {
     const root = fakeDir({})
     await nnApps.writeConfig(root, m, { folder: 'docs', extra: 'x' })
-    assert.deepEqual(JSON.parse(root._entries.apps['file-lister']['config.json']), {
+    assert.deepEqual(JSON.parse(root._entries.apps['sample-app']['config.json']), {
       folder: 'docs',
     })
   })
@@ -264,7 +264,7 @@ describe('nnApps.createServices (what an app gets as ctx.app)', () => {
   it('uses the saved config over the default', async () => {
     const root = fakeDir({
       docs: {},
-      apps: { 'file-lister': { 'config.json': JSON.stringify({ folder: 'docs' }) } },
+      apps: { 'sample-app': { 'config.json': JSON.stringify({ folder: 'docs' }) } },
     })
     assert.equal((await make(root).folder('folder')).name, 'docs')
   })
@@ -465,14 +465,14 @@ describe('nnApps.folderEntries', () => {
     const [entry] = nnApps.folderEntries(
       manifest(),
       { folder: 'sources/import' },
-      'apps-demo-domain',
+      'sample-domain',
       [],
     )
     assert.deepEqual(
       { id: entry.id, kind: entry.kind, level: entry.level, config: entry.config },
       { id: 'folder', kind: 'domain', level: 'read', config: 'folder' },
     )
-    assert.equal(entry.label, 'apps-demo-domain / sources / import')
+    assert.equal(entry.label, 'sample-domain / sources / import')
   })
 
   it('says where the folder will resolve while none is connected', () => {
@@ -525,7 +525,7 @@ const memoryStore = () => {
 
 describe('nnApps.createGrantStore (resolver B memory)', () => {
   it('adds, lists, reads and removes a picked folder', async () => {
-    const grants = nnApps.createGrantStore(memoryStore(), 'ws-1', 'file-lister')
+    const grants = nnApps.createGrantStore(memoryStore(), 'ws-1', 'sample-app')
     const photos = fakeDir({}, { name: 'My Photos' })
     const entry = await grants.add(photos, 'read')
     assert.deepEqual(entry, { id: 'picked:my-photos', name: 'My Photos', mode: 'read' })
@@ -537,7 +537,7 @@ describe('nnApps.createGrantStore (resolver B memory)', () => {
   })
 
   it('numbers two different folders with the same name, and reuses the grant for the same folder', async () => {
-    const grants = nnApps.createGrantStore(memoryStore(), 'ws-1', 'file-lister')
+    const grants = nnApps.createGrantStore(memoryStore(), 'ws-1', 'sample-app')
     const first = fakeDir({}, { name: 'docs' })
     const second = fakeDir({}, { name: 'docs' })
     assert.equal((await grants.add(first, 'read')).id, 'picked:docs')
@@ -549,7 +549,7 @@ describe('nnApps.createGrantStore (resolver B memory)', () => {
 
   it('keys grants by workspace and app, and clear forgets only this app', async () => {
     const store = memoryStore()
-    const mine = nnApps.createGrantStore(store, 'ws-1', 'file-lister')
+    const mine = nnApps.createGrantStore(store, 'ws-1', 'sample-app')
     const other = nnApps.createGrantStore(store, 'ws-1', 'other-app')
     await mine.add(fakeDir({}, { name: 'a' }), 'read')
     await other.add(fakeDir({}, { name: 'b' }), 'read')
@@ -571,8 +571,8 @@ describe('nnApps.createGrantStore (resolver B memory)', () => {
 
 describe('resolver B through ctx.app.folder', () => {
   const setup = async (over = {}, pickedOpts = {}) => {
-    const root = fakeDir({ docs: {} }, { name: 'apps-demo-domain' })
-    const grants = nnApps.createGrantStore(memoryStore(), 'ws-1', 'file-lister')
+    const root = fakeDir({ docs: {} }, { name: 'sample-domain' })
+    const grants = nnApps.createGrantStore(memoryStore(), 'ws-1', 'sample-app')
     const picked = fakeDir({ 'a.txt': 'hello' }, { name: 'photos', ...pickedOpts })
     const entry = await grants.add(picked, over.mode || 'read')
     const services = nnApps.createServices({
@@ -660,7 +660,7 @@ describe('resolver B through ctx.app.folder', () => {
 
 describe('access panel and revoke access', () => {
   const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
-  const KEY = 'nn-app-consent:ws-1:file-lister'
+  const KEY = 'nn-app-consent:ws-1:sample-app'
 
   // A window with a stand-in nnFsa: `state.handle` is what the console has connected and
   // `state.pick` what showDirectoryPicker will return.
@@ -719,20 +719,20 @@ describe('access panel and revoke access', () => {
 
   it('shows the connected domaiNN folder and the folder it resolves to', async () => {
     const root = fakeDir(
-      { apps: { 'file-lister': { 'config.json': '{"folder":"sources/import"}' } } },
-      { name: 'apps-demo-domain' },
+      { apps: { 'sample-app': { 'config.json': '{"folder":"sources/import"}' } } },
+      { name: 'sample-domain' },
     )
     const { approve, panel, container } = setup({ handle: root })
     await approve()
     assert.match(panel().textContent, /Authorized access/)
     assert.match(
       panel().querySelector('.nn-app-access-domain').textContent,
-      /Connected: apps-demo-domain/,
+      /Connected: sample-domain/,
     )
     assert.equal(panel().querySelector('[data-role="connect"]'), null)
     assert.match(
       panel().querySelector('.nn-app-access-folders').textContent,
-      /apps-demo-domain \/ sources \/ import \(config "folder"\)/,
+      /sample-domain \/ sources \/ import \(config "folder"\)/,
     )
     assert.equal(
       panel().querySelector('.nn-app-access-folders .nn-app-access-level').textContent,
@@ -743,7 +743,7 @@ describe('access panel and revoke access', () => {
   })
 
   it('says Not connected, offers Connect and Add folder without any failed scan, and updates on connect', async () => {
-    const state = { handle: null, next: fakeDir({}, { name: 'apps-demo-domain' }) }
+    const state = { handle: null, next: fakeDir({}, { name: 'sample-domain' }) }
     const { approve, click, panel } = setup(state)
     await approve()
     assert.match(panel().querySelector('.nn-app-access-domain').textContent, /Not connected/)
@@ -755,19 +755,19 @@ describe('access panel and revoke access', () => {
     await click('connect', panel())
     assert.match(
       panel().querySelector('.nn-app-access-domain').textContent,
-      /Connected: apps-demo-domain/,
+      /Connected: sample-domain/,
     )
     assert.equal(panel().querySelector('[data-role="connect"]'), null)
-    assert.match(panel().textContent, /apps-demo-domain \/ sources/)
+    assert.match(panel().textContent, /sample-domain \/ sources/)
   })
 
   it('updates when the config folder is saved', async () => {
-    const root = fakeDir({}, { name: 'apps-demo-domain' })
+    const root = fakeDir({}, { name: 'sample-domain' })
     const { mounted, approve, panel } = setup({ handle: root })
     await approve()
     await mounted[0].app.saveConfig({ folder: 'docs' })
     await tick()
-    assert.match(panel().textContent, /apps-demo-domain \/ docs/)
+    assert.match(panel().textContent, /sample-domain \/ docs/)
   })
 
   it('adds a picked folder (read mode for a read declaration), lists it, and the app can use it', async () => {
@@ -831,7 +831,7 @@ describe('access panel and revoke access', () => {
     await click('add-folder', panel())
     state.pick._state.permission = 'prompt'
     state.pick._state.requestResult = 'granted'
-    const entry = state.store.map.get('app-grant:ws-1:file-lister:index')[0]
+    const entry = state.store.map.get('app-grant:ws-1:sample-app:index')[0]
     assert.equal(entry.id, 'picked:photos')
     // The panel only redraws on a change; a connect/save/add does that.
     state.pick = fakeDir({}, { name: 'other' })
@@ -846,7 +846,7 @@ describe('access panel and revoke access', () => {
   })
 
   it('revoke clears the stored consent, shows the notice, and the app cannot use anything', async () => {
-    const root = fakeDir({}, { name: 'apps-demo-domain' })
+    const root = fakeDir({}, { name: 'sample-domain' })
     const state = { handle: root, pick: fakeDir({}, { name: 'photos' }) }
     const { win, container, mounted, approve, click, panel } = setup(state)
     await approve()
@@ -869,14 +869,14 @@ describe('access panel and revoke access', () => {
 
   it('revoke forgets every folder grant but keeps the domaiNN handle and config.json, and re-approval starts clean', async () => {
     const root = fakeDir(
-      { apps: { 'file-lister': { 'config.json': '{"folder":"docs"}' } }, docs: { 'a.txt': 'x' } },
-      { name: 'apps-demo-domain' },
+      { apps: { 'sample-app': { 'config.json': '{"folder":"docs"}' } }, docs: { 'a.txt': 'x' } },
+      { name: 'sample-domain' },
     )
     const state = { handle: root, pick: fakeDir({}, { name: 'photos' }) }
     const { container, mounted, approve, click, panel } = setup(state)
     await approve()
     await click('add-folder', panel())
-    assert.ok(state.store.map.get('app-grant:ws-1:file-lister:index'))
+    assert.ok(state.store.map.get('app-grant:ws-1:sample-app:index'))
     state.store.map.set('some-workspace-id', root) // the "Save changes" handle lives in the same store
     ;[...container.querySelectorAll('button')]
       .find((b) => b.textContent === 'Revoke access')
@@ -884,7 +884,7 @@ describe('access panel and revoke access', () => {
     await tick()
     assert.equal(state.handle, root, 'the handle the console restores is unchanged')
     assert.equal(state.store.map.get('some-workspace-id'), root)
-    assert.equal(root._entries.apps['file-lister']['config.json'], '{"folder":"docs"}')
+    assert.equal(root._entries.apps['sample-app']['config.json'], '{"folder":"docs"}')
     assert.deepEqual(
       [...state.store.map.keys()].filter((k) => k.startsWith('app-grant:')),
       [],

@@ -1,7 +1,7 @@
 {
-  "id": "file-lister",
-  "name": "File lister",
-  "description": "Lists the files found in one folder of this domaiNN.",
+  "id": "sample-app",
+  "name": "Sample app",
+  "description": "A tiny fixture app for the console apps tests.",
   "runtime": "browser",
   "permissions": [{ "kind": "read", "folder": "folder" }],
   "config": {

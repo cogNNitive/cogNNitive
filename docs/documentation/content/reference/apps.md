@@ -6,11 +6,12 @@
 
 An **app** is an independent unit that lives in `apps/<app-id>/` of a bluepriNNt package. Today it
 is a console view with two extras: a consent notice before it first renders, and a small API for
-configuration and folders. The `apps-demo` bluepriNNt ships one, `file-lister`.
+configuration and folders. No bluepriNNt ships one yet: a blueprint author adds `apps/<app-id>/`
+to their own package (see [A minimal app](#a-minimal-app)).
 
 ```
 apps/
-  file-lister/
+  my-app/
     app.json    # what the app is, what it may do, what it can be configured with
     view.js     # its UI: a console view (classic script calling registerView)
 ```
@@ -23,8 +24,8 @@ the exported console lists it in its header comment.
 
 ```json
 {
-  "id": "file-lister",
-  "name": "File lister",
+  "id": "my-app",
+  "name": "My app",
   "description": "Lists the files found in one folder of this domaiNN.",
   "runtime": "browser",
   "permissions": [{ "kind": "read", "folder": "folder" }],
@@ -83,7 +84,7 @@ Once an app is enabled, its view starts with an **Authorized access** panel, dra
   folder** button when it is not connected (and **Re-authorize** when the browser wants the
   permission confirmed again);
 - **Authorized folders**: every folder the app can reach, with its level and name. A folder inside
-  the domaiNN folder shows as `apps-demo-domain / sources / import (config "folder")`, or, while no
+  the domaiNN folder shows as `my-domain / sources / import (config "folder")`, or, while no
   domaiNN folder is connected, `will resolve to sources/import inside it`. A folder you added shows
   its name and has a **Remove** button;
 - **Add folder…**, for apps that declare a folder permission.
@@ -147,12 +148,42 @@ Errors carry a `code`: `no-folder` (no domaiNN folder connected), `permission-de
 The manifest does not change for resolver B: an app that declares a folder permission can be given
 more folders by the user, at the level it declared.
 
-## Try it
+## A minimal app
 
-Create a domaiNN from the `apps-demo` bluepriNNt, open its console in Chromium, open the
-**File lister** tab and approve the notice. In **Authorized access**, press **Connect domaiNN folder**
-(to use `sources/import` inside the domaiNN) or **Add folder…** (any folder on disk), pick it in the
-file lister's list, and press **Scan**.
+`apps/my-app/app.json` is the manifest shown above. `apps/my-app/view.js` is a classic script that
+calls `registerView`; the console wraps its `mount` with the consent notice and the **Authorized
+access** panel, and adds `ctx.app`:
+
+```js
+registerView({
+  title: 'My app',
+  icon: 'folder',
+  order: 900,
+  kind: 'readonly',
+  mount(ctx) {
+    const list = ctx.doc.createElement('ul')
+    ctx.container.appendChild(list)
+    async function show() {
+      list.textContent = ''
+      for (const entry of await ctx.app.folders()) {
+        if (entry.status !== 'ready') continue
+        const dir = await ctx.app.folder(entry.id) // a directory handle, never a path
+        for await (const [name] of dir.entries()) {
+          const item = ctx.doc.createElement('li')
+          item.textContent = entry.label + ' / ' + name
+          list.appendChild(item)
+        }
+      }
+    }
+    ctx.app.onFoldersChanged(show)
+    show()
+    return {}
+  },
+})
+```
+
+To try it, put the two files in a bluepriNNt package, install it in a domaiNN, export the console and
+open it in Chromium: the tab shows the consent notice first, then the access panel above the view.
 
 ## Related
 
