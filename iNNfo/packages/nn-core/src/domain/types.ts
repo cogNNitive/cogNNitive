@@ -10,6 +10,12 @@ export interface DomainModelInput {
   path: string
   frontmatter: Record<string, unknown>
   elements: ReadonlyArray<{ concept: string; slug: string }>
+  /**
+   * The `status::` value of each concept's own elements, keyed by concept, lowercased.
+   * The version aggregation reads the model's root concept entry to tell a terminal model
+   * (a delivered episode, an archived record) from a working one.
+   */
+  statuses?: Readonly<Record<string, string>>
   matrices?: ReadonlyArray<{
     name: string
     cells: ReadonlyArray<{ row: string; col: string; value: string }>
