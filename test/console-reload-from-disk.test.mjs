@@ -329,13 +329,13 @@ describe('the domaiNN folder panel', () => {
   it('Disconnect forgets only the domaiNN handle', async () => {
     const s = setup({ page: diskPage({ model: modelOf(['Ecto-1']) }) })
     const pickedFolder = fakeDir({}, { name: 'photos' })
-    s.store.map.set('picked:ws-1:file-lister:photos', pickedFolder)
+    s.store.map.set('picked:ws-1:sample-app:photos', pickedFolder)
     const panel = await panelOf(s)
     panel.querySelector('[data-role="disconnect"]').click()
     await tick()
     await tick()
     assert.equal(s.store.map.has('ws-1'), false, 'the domaiNN handle is gone')
-    assert.equal(s.store.map.get('picked:ws-1:file-lister:photos'), pickedFolder, 'app grants stay')
+    assert.equal(s.store.map.get('picked:ws-1:sample-app:photos'), pickedFolder, 'app grants stay')
     assert.equal(status(panel), 'Not connected')
     assert.deepEqual(roles(panel), ['connect'])
   })
@@ -379,8 +379,8 @@ describe('the domaiNN folder panel', () => {
 
 describe('the console panel and an app panel show one domaiNN folder', () => {
   const manifest = {
-    id: 'file-lister',
-    name: 'File lister',
+    id: 'sample-app',
+    name: 'Sample app',
     codeHash: 'a'.repeat(64),
     permissions: [{ kind: 'read', folder: 'sources' }],
   }
@@ -392,7 +392,7 @@ describe('the console panel and an app panel show one domaiNN folder', () => {
     const store = memoryStore()
     const root = fakeDir(
       { 'domaiNN_NN.md': '---\nworkspace_id: "ws-1"\n---\n' },
-      { name: 'apps-demo-domain' },
+      { name: 'sample-domain' },
     )
     win.nnFsa = { ...nnFsa, createIndexedDbStore: () => store }
     win.showDirectoryPicker = async () => root
@@ -429,8 +429,8 @@ describe('the console panel and an app panel show one domaiNN folder', () => {
     p.consolePanel.querySelector('[data-role="connect"]').click()
     await tick()
     await tick()
-    assert.match(consoleStatus(p), /Connected: apps-demo-domain/)
-    assert.match(appStatus(p), /Connected: apps-demo-domain/)
+    assert.match(consoleStatus(p), /Connected: sample-domain/)
+    assert.match(appStatus(p), /Connected: sample-domain/)
   })
 
   it('Disconnect in the console panel updates the app panel and keeps its picked folders', async () => {
@@ -438,7 +438,7 @@ describe('the console panel and an app panel show one domaiNN folder', () => {
     p.consolePanel.querySelector('[data-role="connect"]').click()
     await tick()
     await tick()
-    const grants = nnApps.createGrantStore(p.store, 'ws-1', 'file-lister')
+    const grants = nnApps.createGrantStore(p.store, 'ws-1', 'sample-app')
     await grants.add(fakeDir({}, { name: 'photos' }), 'read')
     p.consolePanel.querySelector('[data-role="disconnect"]').click()
     await tick()
@@ -452,7 +452,7 @@ describe('the console panel and an app panel show one domaiNN folder', () => {
     p.container.querySelector('[data-role="connect"]').click()
     await tick()
     await tick()
-    assert.match(appStatus(p), /Connected: apps-demo-domain/)
-    assert.match(consoleStatus(p), /Connected: apps-demo-domain/)
+    assert.match(appStatus(p), /Connected: sample-domain/)
+    assert.match(consoleStatus(p), /Connected: sample-domain/)
   })
 })
