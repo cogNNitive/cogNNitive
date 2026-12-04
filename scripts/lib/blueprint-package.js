@@ -270,7 +270,11 @@ async function writePackageArtifacts(dir, opts = {}) {
 const MARKER = /^([a-z][a-z0-9_-]*)::\s*(.*)$/
 const CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/
 const FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/
-const ELEMENT_HEADING = /^## NN ([^:]+):\s*(.+?)\s*$/
+// An element heading is `## NN <Concept>: <Title>` for a section concept, and
+// `### NN <Concept>: <Title>` for one nested under its header. `Work` lives at `###` in every
+// real document, because the parser derives its `parentElement` from that depth. Pinning this to
+// `##` made a concept the engine parses correctly look absent to the coverage rule.
+const ELEMENT_HEADING = /^#{2,3} NN ([^:]+):\s*(.+?)\s*$/
 
 const listOf = (raw) =>
   raw

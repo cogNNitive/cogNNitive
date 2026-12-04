@@ -9037,7 +9037,7 @@ ${contents}
     var MARKER = /^([a-z][a-z0-9_-]*)::\s*(.*)$/;
     var CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/;
     var FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/;
-    var ELEMENT_HEADING = /^## NN ([^:]+):\s*(.+?)\s*$/;
+    var ELEMENT_HEADING = /^#{2,3} NN ([^:]+):\s*(.+?)\s*$/;
     var listOf = (raw) => raw.replace(/^\[|\]$/g, "").split(",").map((value) => value.trim()).filter(Boolean);
     function parseConditionalFields(specText) {
       const out = {};
