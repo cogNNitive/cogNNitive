@@ -56,7 +56,10 @@ describe('nested elements under a later concept section', () => {
 
   it('a child whose parent is missing stays in its own section', () => {
     const orphan = DOC.replace(/## NN Preset: Split[\s\S]*$/, '').trimEnd() + '\n'
-    const withOrphan = orphan.replace('# NN Layer\n', '# NN Layer\n\n### NN Layer: Lost\nslug:: lost\n')
+    const withOrphan = orphan.replace(
+      '# NN Layer\n',
+      '# NN Layer\n\n### NN Layer: Lost\nslug:: lost\n',
+    )
     const out = serializeKnowledge(parseKnowledge(withOrphan))
     expect(out).toContain('### NN Layer: Lost')
   })

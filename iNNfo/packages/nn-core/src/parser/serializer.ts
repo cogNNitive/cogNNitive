@@ -292,12 +292,12 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
   const isChildOf = (ch: ElementNode, node: ElementNode): boolean =>
     Boolean(
       (ch.parentSlug && node.slug && ch.parentSlug.toLowerCase() === node.slug.toLowerCase()) ||
-        (ch.parentElement &&
-          ch.parentElement.concept.toLowerCase() === node.type.toLowerCase() &&
-          (ch.parentElement.name.toLowerCase() === node.name.toLowerCase() ||
-            (ch.parentElement.slug &&
-              node.slug &&
-              ch.parentElement.slug.toLowerCase() === node.slug.toLowerCase()))),
+      (ch.parentElement &&
+        ch.parentElement.concept.toLowerCase() === node.type.toLowerCase() &&
+        (ch.parentElement.name.toLowerCase() === node.name.toLowerCase() ||
+          (ch.parentElement.slug &&
+            node.slug &&
+            ch.parentElement.slug.toLowerCase() === node.slug.toLowerCase()))),
     )
   // A nested element is written under its parent, never by its own concept
   // section: a section emitted before the parent's (an empty `# NN Layer`
@@ -364,7 +364,8 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
       pending.length > 0 &&
       !hasUnEmitted &&
       (model.sectionOrder ?? []).some((entry) => entry.toLowerCase() === key)
-    if (!hasUnEmitted && (!rawBody || !rawBody.trim()) && !hasConceptFields && !authoredNestedOnly) return
+    if (!hasUnEmitted && (!rawBody || !rawBody.trim()) && !hasConceptFields && !authoredNestedOnly)
+      return
 
     lines.push(`# NN ${conceptName}`)
     const hasProperties = Boolean(hasConceptFields)
