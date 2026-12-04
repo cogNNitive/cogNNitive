@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Version uniformity (design A14, A-16): one bluepriNNt version per bluepriNNt across the
  * domaiNN's WORKING models. Pure and browser-safe; the nn-preflight mirror exports it as well.
  *
@@ -30,8 +30,11 @@ export interface SkewModel {
    *
    * The declaration is the vocabulary: it is authored by the bluepriNNt, not by nn-core,
    * so a bluepriNNt adds or renames a terminal state without touching this file. coNNtent
-   * declares `idea, draft, approved, produced, failed_qa, delivered, archived` with
-   * `delivered` and `archived` terminal; changes declares its changeset states the same way.
+   * is the case that matters here: it declares `delivered` with outgoing edges
+   * (`delivered -> draft, approved, archived`), so a delivered episode is NOT terminal and
+   * stays in the aggregation. Only `archived` (`[]`) is excluded: a delivered episode can be
+   * reopened and re-rendered, so silencing its pin would hide the pins most likely to matter.
+   * changes declares its changeset states the same way.
    */
   lifecycle?: {
     value: string | undefined
