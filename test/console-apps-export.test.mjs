@@ -66,7 +66,7 @@ describe('a domaiNN with the apps-demo blueprint installed', () => {
     tab.click()
     const panel = doc.getElementById('nn-tab-file-lister')
     assert.match(panel.textContent, /not part of the Cognitive core/)
-    assert.match(panel.textContent, /\[read\]/)
+    assert.equal(panel.querySelector('.nn-app-consent-level').textContent, 'read')
     assert.equal(panel.querySelector('[data-role="scan"]'), null, 'the view is not mounted yet')
 
     panel.querySelector('.nn-app-consent button').click()

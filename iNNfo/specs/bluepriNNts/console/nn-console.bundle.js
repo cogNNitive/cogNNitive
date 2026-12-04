@@ -13958,30 +13958,31 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   }
 
   function renderConsent(doc, host, manifest, onApprove) {
-    var box = el(doc, 'div', 'nn-app-consent alert alert-warning flex-col items-start gap-2')
-    box.appendChild(el(doc, 'h3', 'font-semibold', 'Enable the app "' + manifest.name + '"?'))
+    var box = el(doc, 'div', 'nn-app-consent')
+    box.setAttribute('role', 'alertdialog')
+    box.appendChild(el(doc, 'h3', 'nn-app-consent-title', 'Enable the app "' + manifest.name + '"?'))
     box.appendChild(
       el(
         doc,
         'p',
-        'text-sm',
+        '',
         'This app is not part of the Cognitive core. It is code that ships with this domaiNN, it runs with full access to this page, and you are responsible for enabling it.',
       ),
     )
-    box.appendChild(el(doc, 'p', 'text-sm', 'It declares these permissions:'))
-    var list = el(doc, 'ul', 'text-sm list-disc pl-5')
+    box.appendChild(el(doc, 'p', '', 'It declares these permissions:'))
+    var list = el(doc, 'ul', 'nn-app-consent-list')
     permissionLines(manifest, defaults(manifest)).forEach(function (line) {
       var item = el(doc, 'li')
-      item.appendChild(el(doc, 'strong', '', '[' + line.level + '] '))
-      item.appendChild(doc.createTextNode(line.text))
+      item.appendChild(el(doc, 'strong', 'nn-app-consent-level', line.level))
+      item.appendChild(doc.createTextNode(' ' + line.text))
       list.appendChild(item)
     })
     box.appendChild(list)
     var level = highestLevel(manifest.permissions)
-    box.appendChild(
-      el(doc, 'p', 'text-sm', 'Highest permission level: ' + (level || 'none') + '.'),
-    )
-    var button = el(doc, 'button', 'btn btn-primary btn-sm', 'I understand, enable this app')
+    var highest = el(doc, 'p', 'nn-app-consent-highest', 'Highest permission level: ')
+    highest.appendChild(el(doc, 'strong', 'nn-app-consent-badge', level || 'none'))
+    box.appendChild(highest)
+    var button = el(doc, 'button', 'btn btn-primary btn-sm nn-app-consent-action', 'I understand, enable this app')
     button.setAttribute('type', 'button')
     button.addEventListener('click', onApprove)
     box.appendChild(button)

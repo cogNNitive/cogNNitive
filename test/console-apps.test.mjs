@@ -387,7 +387,8 @@ describe('nnApps.registrar (consent before the view mounts)', () => {
     const text = container.textContent
     assert.match(text, /not part of the Cognitive core/)
     assert.match(text, /you are responsible/)
-    assert.match(text, /\[read\]/)
+    assert.equal(container.querySelector('.nn-app-consent-level').textContent, 'read')
+    assert.equal(container.querySelector('.nn-app-consent-badge').textContent, 'read')
     assert.match(text, /Highest permission level: read/)
     assert.doesNotMatch(text, /APP-BODY/)
   })

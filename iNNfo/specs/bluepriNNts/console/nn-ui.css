@@ -12139,3 +12139,52 @@ button.proc-run.active {
 .nn-map-leaf-name {
   font-weight: 600;
 }
+
+/* App consent notice: a red-tinted callout from the rejected-status tokens. */
+.nn-app-consent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: 720px;
+  margin: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--nn-status-rejected);
+  border-left-width: 4px;
+  border-radius: var(--nn-radius-sm);
+  background: var(--nn-status-rejected-bg);
+  color: var(--nn-text);
+  font-size: var(--nn-text-small);
+  line-height: 1.5;
+  text-align: left;
+}
+.nn-app-consent p,
+.nn-app-consent h3,
+.nn-app-consent ul {
+  margin: 0;
+}
+.nn-app-consent-title {
+  font-size: var(--nn-text-title-sm);
+  font-weight: 700;
+  color: var(--nn-status-rejected);
+}
+.nn-app-consent-list {
+  padding-left: 20px;
+  list-style: disc;
+}
+.nn-app-consent-level,
+.nn-app-consent-badge {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--nn-status-rejected);
+  color: #ffffff;
+  font-size: var(--nn-text-micro);
+  font-weight: 700;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+.nn-app-consent-action {
+  margin-top: 4px;
+}
