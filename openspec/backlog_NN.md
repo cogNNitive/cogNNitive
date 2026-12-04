@@ -1,4 +1,4 @@
-﻿---
+---
 level: 3
 parent_spec:
   name: "backlog"
@@ -131,11 +131,11 @@ ref:: cogNNitive-web#38
 value:: H
 effort:: S
 risk:: M
-status:: open
+status:: retired
 lane:: light
-verdict:: current
-evidence:: Verified 2026-12-04. iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/catalog.mjs:329 in the coNNtent domaiNN merges providers shallowly, providers: { ...reference.providers, ...(overlay?.providers || {}) }, so an overlay Provider that omits env_key deletes the reference one and no credential resolves. The engine is coNNtent code, but the merge contract may also be shared by nn-core catalog handling; this item tracks only the nn-core half, if one exists.
-done_when:: Either the merge is proven coNNtent-only (then this item moves to the coNNtent handoff and is retired here), or the shared merge normalises Providers field by field and names the offending provider slug and file.
+verdict:: obsolete
+evidence:: Closed 2026-12-04 by the decision b3 asked for: the merge is coNNtent-only. Neither mergeCatalogs nor providerCredentialKeys nor assertCredentialResolvable exists anywhere in cogNNitive, across iNNfo/packages, skills/ and scripts/; nn-core does not model Providers at all, and the only provider-like concept it carries is the folder name in writeOnce/fs.ts:218. The shallow merge with { ...reference.providers, ...(overlay?.providers || {}) } lives at iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/catalog.mjs:329 in the coNNtent domaiNN, which is where the fix belongs. Carried into _bluepriNNts/coNNtent_NN/handoff/handoff_2026-12-04_coNNtent-issues.md as the highest-value item on that list: the mechanism is one Provider block away from erasing a credential.
+done_when:: Satisfied by the coNNtent-only branch.
 ref:: cogNNitive-web#35
 
 ## NN Item: lineage-audit-ignores-blueprint-version
@@ -326,8 +326,8 @@ order:: 64
 lane:: light
 items:: catalog-provider-merge-erases-credentials
 risk:: M
-state:: planned
-note:: Decision batch, not a fix batch: determine whether the shallow provider merge is nn-core code that ships here or coNNtent code that already moved. If it moved, retire the item and drop the note into the coNNtent handoff. If it ships here, fix the merge.
+state:: done
+note:: Closed 2026-12-04. The merge is coNNtent-only: no mergeCatalogs, providerCredentialKeys or assertCredentialResolvable exists anywhere in cogNNitive, and nn-core has no Provider concept. The item is retired; the defect is carried into the coNNtent handoff as its highest-value entry.
 
 ## NN Batch: b4e-okf-export
 order:: 55
