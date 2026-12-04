@@ -10749,6 +10749,101 @@ var require_node_engine_check = __commonJS({
   }
 });
 
+// scripts/lib/blueprint-dependencies.js
+var require_blueprint_dependencies = __commonJS({
+  "scripts/lib/blueprint-dependencies.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var RANGE_RE = /^([\^~]?)(V_(\d+)-(\d+)-(\d+))$/;
+    function parseVersion(value) {
+      const match = RANGE_RE.exec(String(value));
+      if (!match) return null;
+      return {
+        version: match[2],
+        major: Number(match[3]),
+        minor: Number(match[4]),
+        patch: Number(match[5])
+      };
+    }
+    function parseRange(value) {
+      const match = RANGE_RE.exec(String(value));
+      if (!match) return null;
+      return {
+        operator: (
+          /** @type {'' | '^' | '~'} */
+          match[1]
+        ),
+        floor: {
+          version: match[2],
+          major: Number(match[3]),
+          minor: Number(match[4]),
+          patch: Number(match[5])
+        }
+      };
+    }
+    function satisfiesRange(installedVersion, range) {
+      const installed = parseVersion(installedVersion);
+      const parsed = parseRange(range);
+      if (!installed || !parsed) return false;
+      const { operator, floor } = parsed;
+      if (installed.major !== floor.major) return false;
+      if (operator === "") {
+        return installed.minor === floor.minor && installed.patch === floor.patch;
+      }
+      if (operator === "^") {
+        if (installed.minor > floor.minor) return true;
+        if (installed.minor < floor.minor) return false;
+        return installed.patch >= floor.patch;
+      }
+      return installed.minor === floor.minor && installed.patch >= floor.patch;
+    }
+    function declaredDependencies(manifest) {
+      const raw = manifest && manifest.dependencies;
+      if (!Array.isArray(raw)) return [];
+      return raw.filter((entry) => entry && typeof entry === "object").map((entry) => ({ name: String(entry.name || ""), version: String(entry.version || "") })).filter((entry) => entry.name !== "");
+    }
+    function planDependencyInstall({ manifest, lock }) {
+      const declared = declaredDependencies(manifest);
+      const recorded = lock && lock.blueprints || {};
+      const steps = declared.map((dependency) => {
+        const entry = recorded[dependency.name];
+        const installedVersion = entry && typeof entry === "object" && typeof entry.version === "string" ? entry.version : null;
+        if (!installedVersion) {
+          return { ...dependency, status: "missing", installedVersion: null };
+        }
+        const ok = satisfiesRange(installedVersion, dependency.version);
+        return { ...dependency, status: ok ? "present" : "unsatisfied", installedVersion };
+      });
+      return { steps };
+    }
+    function findDependencyCycle(rootName, depsOf) {
+      const seen = /* @__PURE__ */ new Set();
+      const path2 = [];
+      const walk = (name) => {
+        const at = path2.indexOf(name);
+        if (at !== -1) return [...path2.slice(at), name];
+        if (seen.has(name)) return null;
+        path2.push(name);
+        for (const dependency of depsOf(name)) {
+          const cycle = walk(dependency.name);
+          if (cycle) return cycle;
+        }
+        path2.pop();
+        seen.add(name);
+        return null;
+      };
+      return walk(rootName);
+    }
+    module2.exports = {
+      parseVersion,
+      parseRange,
+      satisfiesRange,
+      declaredDependencies,
+      planDependencyInstall,
+      findDependencyCycle
+    };
+  }
+});
+
 // scripts/lib/engine-facts.js
 var require_engine_facts = __commonJS({
   "scripts/lib/engine-facts.js"(exports2, module2) {
@@ -10822,6 +10917,7 @@ var require_skills_commands = __commonJS({
       recordProvenance,
       readProvenance,
       readBlueprintManifest,
+      readLock,
       digestTree,
       localDrift,
       localModificationRefusal,
@@ -10831,6 +10927,11 @@ var require_skills_commands = __commonJS({
     } = require_blueprint_provenance();
     var { loadChannels, resolveBlueprintInChannels } = require_blueprint_channels();
     var { satisfiesRange } = require_node_engine_check();
+    var {
+      declaredDependencies,
+      planDependencyInstall,
+      findDependencyCycle
+    } = require_blueprint_dependencies();
     var { engineFacts } = require_engine_facts();
     function getEngineVersion() {
       return engineFacts().engineVersion;
@@ -12043,7 +12144,55 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       );
       console.log("  warning: " + URL_INSTALL_NOTICE);
       console.log("  status: installed from URL, unofficial, no update source");
+      await installDeclaredDependencies({ ...args, name: result.name });
       return result;
+    }
+    async function installDeclaredDependencies(args) {
+      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
+      const lock = readLock(blueprintsDir);
+      if (!lock.ok) throw new Error(lock.reason || "blueprint lock is unreadable");
+      const depsOf = (name) => {
+        const dir = path2.join(blueprintsDir, name);
+        const manifest2 = readBlueprintManifest(dir);
+        return manifest2.ok ? declaredDependencies(manifest2.value) : [];
+      };
+      const cycle = findDependencyCycle(args.name, depsOf);
+      if (cycle) {
+        throw new Error(`dependency cycle: ${cycle.join(" -> ")}`);
+      }
+      const manifest = readBlueprintManifest(path2.join(blueprintsDir, args.name));
+      if (!manifest.ok) return [];
+      const plan = planDependencyInstall({ manifest: manifest.value, lock });
+      const installed = [];
+      for (const step of plan.steps) {
+        if (step.status === "present") continue;
+        if (step.status === "unsatisfied") {
+          if (args.force !== true) {
+            throw new Error(
+              `dependency '${step.name}' is installed at ${step.installedVersion}, which does not satisfy ${step.version}; pass --force to replace it`
+            );
+          }
+          console.log(`  replacing ${step.name} at ${step.installedVersion}: --force`);
+        }
+        await cmdInstallBlueprint(
+          /** @type {any} */
+          {
+            ...args,
+            blueprint: step.name,
+            // A dependency install asks its own consent: the menu the user answered was for the package
+            // they named, not for everything it pulls in. `--force` is the same kind of consent, so it
+            // is not inherited either: replacing an installed dependency is its own decision.
+            yes: args.yes === true,
+            force: false
+          }
+        );
+        installed.push(step.name);
+        installed.push(...await installDeclaredDependencies({ ...args, name: step.name }));
+      }
+      if (installed.length > 0) {
+        console.log(`  dependencies installed: ${installed.join(", ")}`);
+      }
+      return installed;
     }
     async function cmdInstallBlueprint(args) {
       const name = args.blueprint;
@@ -12190,6 +12339,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           console.log("  warning: third-party channel: " + URL_INSTALL_NOTICE);
         }
         console.log("  status: installed from channel, digest verified");
+        await installDeclaredDependencies({ ...args, name: installed.name });
         return;
       }
       const state = loadState(args.stateFile);
@@ -12213,6 +12363,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       console.log(
         `installed blueprint ${entryName} (${template.version}) @ ${template.ref}` + (projected.length ? ` and projected ${projected.length} skill(s): ${projected.join(", ")}` : "")
       );
+      await installDeclaredDependencies({ ...args, name: entryName });
     }
     function reconcileStateWithDisk(state, dirs) {
       const { skillsDir, blueprintsDir, mcpDir, consoleDir } = dirs;
