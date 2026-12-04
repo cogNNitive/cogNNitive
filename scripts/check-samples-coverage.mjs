@@ -83,11 +83,12 @@ export function checkPublishedSampleCoverage({ blueprintsRoot = DEFAULT_BLUEPRIN
     }
 
     const specText = fs.readFileSync(specPath, 'utf-8')
-    // A clean package answers `{ ok: true }` with no `problems` key at all, so the array is
-    // defaulted here rather than destructured with a type the engine never promises.
+    // The engine's return is a discriminated union resolved at runtime through `require`, so a
+    // clean answer carries no `problems` key at all. Read it as a plain record here instead of
+    // asking the type checker to see through a module it cannot load statically.
+    /** @type {{ ok: boolean, problems?: Array<import('@cognnitive/nn-core').CoverageProblem> }} */
     const coverage = checkSampleCoverage(specText, samples)
-    const problems = coverage.problems ?? []
-    for (const problem of problems) {
+    for (const problem of coverage.problems ?? []) {
       failures.push({ blueprint, detail: describeCoverageProblem(problem) })
     }
   }
