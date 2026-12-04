@@ -59,10 +59,10 @@ const memoryStore = () => {
 // A console booted on the "old" model with a connected folder whose disk holds `page`.
 function setup({ page, handleOpts = {}, files, connected = true } = {}) {
   const store = memoryStore()
-  const folder = fakeDir(
-    files || (page === undefined ? {} : { 'domaiNN_console.html': page }),
-    { name: 'my-domain', ...handleOpts },
-  )
+  const folder = fakeDir(files || (page === undefined ? {} : { 'domaiNN_console.html': page }), {
+    name: 'my-domain',
+    ...handleOpts,
+  })
   if (connected) store.map.set('ws-1', folder)
   const picks = { next: folder, calls: 0 }
   const booted = bootConsole({
@@ -290,7 +290,10 @@ describe('the domaiNN folder panel', () => {
     panel.querySelector('[data-role="connect"]').click()
     await tick()
     assert.equal(status(panel), 'Not connected')
-    assert.match(panel.querySelector('.nn-folder-access-msg').textContent, /another domaiNN \(ws-other\)/)
+    assert.match(
+      panel.querySelector('.nn-folder-access-msg').textContent,
+      /another domaiNN \(ws-other\)/,
+    )
   })
 
   it('shows Connected, Reload and Disconnect when access is granted', async () => {
@@ -387,10 +390,16 @@ describe('the console panel and an app panel show one domaiNN folder', () => {
     const win = dom.window
     const doc = win.document
     const store = memoryStore()
-    const root = fakeDir({ 'domaiNN_NN.md': '---\nworkspace_id: "ws-1"\n---\n' }, { name: 'apps-demo-domain' })
+    const root = fakeDir(
+      { 'domaiNN_NN.md': '---\nworkspace_id: "ws-1"\n---\n' },
+      { name: 'apps-demo-domain' },
+    )
     win.nnFsa = { ...nnFsa, createIndexedDbStore: () => store }
     win.showDirectoryPicker = async () => root
-    const def = nnApps.registrar(manifest, (d) => d)({
+    const def = nnApps.registrar(
+      manifest,
+      (d) => d,
+    )({
       title: 'App',
       icon: 'folder',
       order: 1,
