@@ -126,16 +126,7 @@ describe('versionSkew (version-uniformity-check; design A14, A-16)', () => {
  * `archived` is terminal: a `delivered` episode can move back to draft or approved and be
  * re-rendered, so it stays in the skew aggregation.
  */
-const VIDEO_LIFECYCLE = {
-  '': ['idea'],
-  idea: ['draft', 'archived'],
-  draft: ['approved', 'archived'],
-  approved: ['draft', 'failed_qa', 'delivered', 'archived'],
-  failed_qa: ['draft', 'approved', 'archived'],
-  delivered: ['draft', 'approved', 'archived'],
-  produced: ['draft', 'approved', 'failed_qa', 'delivered', 'archived'],
-  archived: [],
-}
+import { VIDEO_LIFECYCLE } from './lifecycle.fixtures'
 
 /** A model carrying the declared lifecycle value a discovery pass would supply. */
 const withStatus = (n: number, name: string, status: string): SkewModel => ({
