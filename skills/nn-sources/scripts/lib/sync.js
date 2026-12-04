@@ -22,7 +22,7 @@ const {
 const { createNormalizer } = require('./normalizer')
 const webImport = require('../webImport')
 
-const CATALOG = SOURCES_CATALOG_FILE || 'sources/sources_NN.md'
+const CATALOG = SOURCES_CATALOG_FILE
 const AUTHOR = 'nn-sources'
 const IMPORT_DIR = 'sources/import'
 const isUrl = (origin) => /^https?:\/\//i.test(origin)

@@ -219,8 +219,10 @@ export function validateFormatContent(
   }
 
   // 4b. `blueprint_version` agrees with `parent_spec.name` (design D-ver).
-  // Two fields name one pin. The resolvers read `parent_spec.name`, so a disagreeing
-  // `blueprint_version` is inert at run time but misleads every later reader — and it is
+  // iNNfo V_0-10-0 requires a BARE `parent_spec.name` (`<blueprint-name>`); the version
+  // suffix is tolerated legacy syntax. The resolvers read `parent_spec.name` and fall back
+  // by blueprint family, so a suffix is an advisory pin, not the pin. A disagreeing
+  // `blueprint_version` is inert at run time but misleads every later reader - and it is
   // how a domain ends up carrying another blueprint's version in a model (measured: 84
   // `procedures` models pinned V_0-9-0 in the name and V_0-32-6 in this field). Absent is
   // not disagreement: most level-3 models carry no `blueprint_version` at all, and this
@@ -245,6 +247,19 @@ export function validateFormatContent(
         : `blueprint_version "${declared}" does not match the pin in parent_spec.name "${parentName}"; ` +
           `keep "${nameVersion}" (the value the resolvers read) or clear blueprint_version`,
     })
+    // The canonical bare shape is reported rather than passing in silence:
+    // that silence is how the broken procedures template went unnoticed.
+    if (parentName.trim().length > 0 && !nameVersion) {
+      checks.push({
+        id: 'fm-parent-spec-bare-name',
+        label: 'parent_spec.name is the bare blueprint name',
+        description:
+          'iNNfo V_0-10-0 requires parent_spec.name to be the bare blueprint name, with no version suffix',
+        category: 'frontmatter',
+        severity: 'info',
+        passed: true,
+      })
+    }
   }
 
   // 5. title
