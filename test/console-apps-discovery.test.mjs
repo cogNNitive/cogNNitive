@@ -138,7 +138,22 @@ describe('app discovery', () => {
     assert.equal(app.source, 'bluepriNNt:apps-demo/apps/file-lister/view.js')
     assert.equal(app.app.id, 'file-lister')
     assert.match(app.app.codeHash, /^[0-9a-f]{64}$/)
-    assert.equal(app.app.codeHash, app.sha256)
+    assert.notEqual(app.app.codeHash, app.sha256, 'the page hash also covers app.json')
+  })
+
+  it('changes the page hash, not the code hash, when only app.json changes', async () => {
+    const dir = 'hash/specs/bluepriNNts/apps-demo/V_0-1-0/apps/file-lister'
+    await write(`${dir}/view.js`, VIEW)
+    await write(`${dir}/app.json`, JSON.stringify(valid()))
+    const before = (await discoverViews({ domainRoot: join(root, 'hash'), packagesDir })).find(
+      (v) => v.id === 'file-lister',
+    )
+    await write(`${dir}/app.json`, JSON.stringify(valid({ permissions: [] })))
+    const after = (await discoverViews({ domainRoot: join(root, 'hash'), packagesDir })).find(
+      (v) => v.id === 'file-lister',
+    )
+    assert.notEqual(before.sha256, after.sha256)
+    assert.equal(before.app.codeHash, after.app.codeHash)
   })
 
   it('finds an app of a package a model references', async () => {

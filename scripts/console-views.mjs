@@ -333,8 +333,10 @@ async function readApp(dir, folderName, sourceBase) {
   const source = `${sourceBase}/${folderName}`
   const at = (file) => `${source}/${file}`
   let raw
+  let manifestText
   try {
-    raw = JSON.parse(await readFile(join(dir, folderName, 'app.json'), 'utf8'))
+    manifestText = await readFile(join(dir, folderName, 'app.json'), 'utf8')
+    raw = JSON.parse(manifestText)
   } catch (err) {
     throw new Error(`${at('app.json')}: ${err.code === 'ENOENT' ? 'file not found' : err.message}`)
   }
@@ -351,14 +353,22 @@ async function readApp(dir, folderName, sourceBase) {
     throw new Error(`${at('view.js')}: file not found; an app ships its UI as view.js`)
   }
   assertClassicScript(code, at('view.js'))
-  const sha256 = createHash('sha256').update(code, 'utf8').digest('hex')
+  // `codeHash` is the app code alone (consent only notes a code change); `sha256`, which the
+  // views header and the freshness check read, also covers app.json, so a changed permission
+  // set re-exports the console.
+  const codeHash = createHash('sha256').update(code, 'utf8').digest('hex')
+  const sha256 = createHash('sha256')
+    .update(code, 'utf8')
+    .update(' ')
+    .update(manifestText, 'utf8')
+    .digest('hex')
   return {
     id: raw.id,
     origin: 'app',
     source: at('view.js'),
     code,
     sha256,
-    app: { ...raw, codeHash: sha256 },
+    app: { ...raw, codeHash },
   }
 }
 
