@@ -15,6 +15,7 @@ import {
   roleOf,
   isModelCandidate,
   isRegenerableView,
+  isConsoleModel,
 } from '../../src/naming/contract.js'
 
 describe('naming contract constants', () => {
@@ -303,6 +304,59 @@ describe('deep archive exclusion & changeset role', () => {
     const frontmatter = { level: 3, parent_spec: { name: 'business_V_0-2-0' } }
     expect(isModelCandidate({ path: 'Sources/import/foo_NN.md', frontmatter })).toBe(false)
     expect(isModelCandidate({ path: 'SOURCES\\import\\foo_NN.md', frontmatter })).toBe(false)
+  })
+})
+
+/**
+ * A domain keeps its procedures under `specs/bluepriNNts/<bp>/procedures/`, and the console's
+ * Procedures view draws their graph and folds their runs. `isExcludedPath` rejects `specs` as a
+ * root so the engine never walks a published package, which used to take every procedure
+ * document with it: the export carried runs whose `procedure` address resolved to nothing, so
+ * each run's `state` folded to null and the view showed "not in this export" for all of them.
+ * The console's model notion therefore exempts a document from the ignored-root rule when it is
+ * a procedure, and only then: an archive or a staging folder still hides it.
+ */
+describe('isConsoleModel surfaces procedure documents under specs/', () => {
+  const procedureFm = { level: 3, parent_spec: { name: 'procedures_V_0-9-0' } }
+  const knowledgeFm = { level: 3, parent_spec: { name: 'business_V_0-2-0' } }
+
+  it('accepts a procedure kept under specs/bluepriNNts/', () => {
+    expect(
+      isConsoleModel({
+        path: 'specs/bluepriNNts/coNNtent/procedures/define_a_frame_procedures_NN.md',
+        frontmatter: procedureFm,
+      }),
+    ).toBe(true)
+  })
+
+  it('accepts the same procedure wherever the domain keeps it', () => {
+    expect(
+      isConsoleModel({ path: 'procedures/review_procedures_NN.md', frontmatter: procedureFm }),
+    ).toBe(true)
+  })
+
+  it('still refuses a non-procedure document under specs/', () => {
+    expect(
+      isConsoleModel({
+        path: 'specs/bluepriNNts/coNNtent/knowledge/a_NN.md',
+        frontmatter: knowledgeFm,
+      }),
+    ).toBe(false)
+  })
+
+  it('still refuses archived and staged procedures', () => {
+    for (const path of [
+      'archive/procedures/review_procedures_NN.md',
+      'specs/bluepriNNts/x/procedures/archive/review_procedures_NN.md',
+      'staging/review_procedures_NN.md',
+    ]) {
+      expect(isConsoleModel({ path, frontmatter: procedureFm })).toBe(false)
+    }
+  })
+
+  it('keeps excluding a knowledge model under specs/ for the engine', () => {
+    // The exemption is the console's, not the engine's: isExcludedPath is unchanged.
+    expect(isExcludedPath('specs/bluepriNNts/coNNtent/procedures/x_procedures_NN.md')).toBe(true)
   })
 })
 
