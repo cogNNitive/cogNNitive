@@ -156,6 +156,20 @@ describe('app discovery', () => {
     assert.equal(before.app.codeHash, after.app.codeHash)
   })
 
+  it('prefers the copy installed in the domaiNN over the shared packages folder, even for an unversioned parent_spec', async () => {
+    await write('pref/specs/bluepriNNts/other-demo/V_0-1-0/apps/lister-two/view.js', VIEW)
+    await write(
+      'pref/specs/bluepriNNts/other-demo/V_0-1-0/apps/lister-two/app.json',
+      JSON.stringify(valid({ id: 'lister-two', name: 'Installed copy' })),
+    )
+    const views = await discoverViews({
+      domainRoot: join(root, 'pref'),
+      specNames: ['other-demo'],
+      packagesDir,
+    })
+    assert.equal(views.find((v) => v.id === 'lister-two').app.name, 'Installed copy')
+  })
+
   it('finds an app of a package a model references', async () => {
     const views = await discoverViews({
       domainRoot: join(root, 'domain'),

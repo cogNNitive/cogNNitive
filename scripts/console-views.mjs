@@ -383,31 +383,44 @@ async function firstAppsDir(candidates) {
  * under its own `specs/bluepriNNts`), as view entries carrying their validated manifest.
  */
 async function discoverApps({ domainRoot, specNames, packagesDir }) {
-  const dirByBase = new Map()
-  const seen = new Set()
+  // base -> the exact version folder a model asked for, when its parent_spec names one.
+  const exactByBase = new Map()
   for (const specName of [...new Set(specNames)].sort(compareCodeUnits)) {
-    const { base } = parseSpecName(specName)
-    if (seen.has(base)) continue
-    seen.add(base)
-    const dir = await firstAppsDir(
-      viewRootCandidates({ domainRoot, specName, packagesDir, subpath: BLUEPRINT_APPS_SUBPATH }),
-    )
-    if (dir) dirByBase.set(base, dir)
+    const { base, version } = parseSpecName(specName)
+    // Also validates the base name before it becomes a path.
+    const candidates = viewRootCandidates({
+      domainRoot,
+      specName,
+      packagesDir,
+      subpath: BLUEPRINT_APPS_SUBPATH,
+    })
+    if (!exactByBase.has(base) || (version && !exactByBase.get(base))) {
+      exactByBase.set(base, version ? candidates[0] : null)
+    }
   }
   const installedRoot = join(domainRoot, 'specs', 'bluepriNNts')
-  for (const entry of (await listEntries(installedRoot)) ?? []) {
-    if (!entry.isDirectory() || !SPEC_BASE_RE.test(entry.name) || seen.has(entry.name)) continue
-    const pkgDir = join(installedRoot, entry.name)
+  const installed = ((await listEntries(installedRoot)) ?? []).filter(
+    (entry) => entry.isDirectory() && SPEC_BASE_RE.test(entry.name),
+  )
+  for (const entry of installed) if (!exactByBase.has(entry.name)) exactByBase.set(entry.name, null)
+
+  // The copy installed in the domaiNN wins over the shared packages folder, whether or not a
+  // model's parent_spec names a version.
+  const dirByBase = new Map()
+  for (const [base, exact] of exactByBase) {
+    const pkgDir = join(installedRoot, base)
     const versions = ((await listEntries(pkgDir)) ?? [])
       .filter((child) => child.isDirectory() && VERSION_DIR_RE.test(child.name))
       .map((child) => child.name)
       .sort(compareVersionDirsDesc)
-    const dir = await firstAppsDir(
-      [...versions.map((v) => join(pkgDir, v)), pkgDir].map((d) =>
+    const dir = await firstAppsDir([
+      ...(exact ? [exact] : []),
+      ...[...versions.map((v) => join(pkgDir, v)), pkgDir].map((d) =>
         join(d, ...BLUEPRINT_APPS_SUBPATH),
       ),
-    )
-    if (dir) dirByBase.set(entry.name, dir)
+      join(packagesDir, base, ...BLUEPRINT_APPS_SUBPATH),
+    ])
+    if (dir) dirByBase.set(base, dir)
   }
   const apps = []
   for (const base of [...dirByBase.keys()].sort(compareCodeUnits)) {
