@@ -1,6 +1,23 @@
 {
   "generator": "scripts/blueprint-catalog.mjs",
   "blueprints": {
+    "apps-demo": {
+      "name": "apps-demo",
+      "adopted": "V_0-1-0",
+      "tier": "free",
+      "access": "public",
+      "when_to_use": null,
+      "release_tag": null,
+      "embedded_skills": [],
+      "versions": [
+        {
+          "blueprint_version": "V_0-1-0",
+          "spec_version": "V_0-5-0",
+          "title": "Apps Demo (experimental)",
+          "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/apps-demo/spec_NN.md"
+        }
+      ]
+    },
     "artifacts": {
       "name": "artifacts",
       "adopted": "V_0-5-3",

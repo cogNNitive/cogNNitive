@@ -500,10 +500,12 @@ blueprints:
       )
       pinned.push(name)
     }
+    // 8 Core blueprints plus `apps-demo`, the experimental apps demo (catalog tier `free`,
+    // deliberately absent from manifest/source.yaml).
     assert.strictEqual(
       pinned.length,
-      8,
-      `expected 8 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
+      9,
+      `expected 9 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
     )
     console.log('✔ Every published blueprint ships a blueprint.json that agrees with its spec')
   }

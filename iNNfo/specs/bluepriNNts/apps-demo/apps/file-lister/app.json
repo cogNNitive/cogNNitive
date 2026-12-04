@@ -1,0 +1,10 @@
+{
+  "id": "file-lister",
+  "name": "File lister",
+  "description": "Lists the files found in one folder of this domaiNN.",
+  "runtime": "browser",
+  "permissions": [{ "kind": "read", "folder": "folder" }],
+  "config": {
+    "folder": { "type": "folder", "default": "sources" }
+  }
+}
