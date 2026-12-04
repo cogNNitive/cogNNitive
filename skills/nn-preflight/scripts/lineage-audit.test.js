@@ -387,6 +387,41 @@ async function runTests() {
     }
   }
 
+
+  // The reported defect (cogNNitive-web#34): every model in a domain shares one
+  // parent_spec.url pointing at `main`, so classifying on the URL alone says `current`
+  // for a domain that is several versions behind. blueprint_version is the pin the
+  // engine enforces, so the audit must read it.
+  await (async () => {
+    const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'lineage-pin-'))
+    try {
+      fs.mkdirSync(path.join(ws, 'models'), { recursive: true })
+      const url = 'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md'
+      const write = (file, pin) =>
+        fs.writeFileSync(
+          path.join(ws, 'models', file),
+          '---\nlevel: 3\nparent_spec:\n  name: "business"\n  url: "' +
+            url +
+            '"\nblueprint_version: "' +
+            pin +
+            '"\nknowledge_version: "V_0-1-0"\n---\n# NN x\n',
+          'utf-8',
+        )
+      write('Behind_business_NN.md', 'V_0-1-0')
+      write('Current_business_NN.md', 'V_0-2-0')
+
+      const result = scanWorkspaceUpgrades(ws, CATALOG)
+      const behind = result.items.find((i) => i.name === 'models/Behind_business_NN.md')
+      const current = result.items.find((i) => i.name === 'models/Current_business_NN.md')
+      assert.ok(behind, JSON.stringify(result.items, null, 2))
+      assert.strictEqual(behind.status, 'upgrade-available', 'a model pinned behind the catalog is not current')
+      assert.strictEqual(current.status, 'current')
+      console.log('ok the audit reads blueprint_version, not the shared parent_spec.url')
+    } finally {
+      fs.rmSync(ws, { recursive: true, force: true })
+    }
+  })()
+
   console.log('All lineage-audit tests passed successfully!\n')
 }
 
