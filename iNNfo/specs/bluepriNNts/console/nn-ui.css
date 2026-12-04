@@ -12278,3 +12278,47 @@ button.proc-run.active {
 .nn-app-body [hidden] {
   display: none !important;
 }
+
+/* The domaiNN folder block at the bottom of the Send menu: status, then one row of actions. */
+.nn-folder-access {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--nn-border);
+  background: var(--nn-surface-2);
+  border-radius: 0 0 var(--nn-radius-sm) var(--nn-radius-sm);
+  color: var(--nn-text);
+  font-size: var(--nn-text-small);
+  line-height: 1.4;
+  text-align: left;
+}
+.nn-folder-access-title {
+  font-size: var(--nn-text-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--nn-muted);
+}
+.nn-folder-access-status {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.nn-folder-access-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nn-folder-access-note,
+.nn-folder-access-msg {
+  margin: 0;
+  color: var(--nn-muted);
+  font-size: var(--nn-text-micro);
+  overflow-wrap: anywhere;
+}
+.nn-folder-access-note:empty,
+.nn-folder-access-msg:empty {
+  display: none;
+}
