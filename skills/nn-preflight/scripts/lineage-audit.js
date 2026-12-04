@@ -37,8 +37,7 @@ const {
   parseUnversionedBlueprintName,
   isVersionToken,
   classifyAgainstCatalog,
-} =
-  /** @type {any} */ (require('./lib/version-status.generated.cjs'))
+} = /** @type {any} */ (require('./lib/version-status.generated.cjs'))
 // Model identity is the naming contract's (bundled from nn-core, same drift guard).
 const { isNNName, isSidecarName } = /** @type {any} */ (
   require('./lib/naming-contract.generated.cjs')
@@ -154,7 +153,9 @@ function adoptedFor(parentUrl, catalog) {
   if (!name || !catalog || !catalog.blueprints) return null
   const key = Object.keys(catalog.blueprints).find((k) => k.toLowerCase() === name.toLowerCase())
   const entry = key ? catalog.blueprints[key] : null
-  return entry && typeof entry.adopted === 'string' && parseSemVer(entry.adopted) ? entry.adopted : null
+  return entry && typeof entry.adopted === 'string' && parseSemVer(entry.adopted)
+    ? entry.adopted
+    : null
 }
 
 function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
@@ -185,7 +186,7 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
         ? provenanceFor(model)
         : model.blueprintVersion
           ? { installed: model.blueprintVersion, published: adoptedFor(model.parentUrl, catalog) }
-          : undefined
+          : undefined,
     )
 
     if (cls.status === 'current') summary.current++

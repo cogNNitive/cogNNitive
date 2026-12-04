@@ -387,7 +387,6 @@ async function runTests() {
     }
   }
 
-
   // The reported defect (cogNNitive-web#34): every model in a domain shares one
   // parent_spec.url pointing at `main`, so classifying on the URL alone says `current`
   // for a domain that is several versions behind. blueprint_version is the pin the
@@ -396,7 +395,8 @@ async function runTests() {
     const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'lineage-pin-'))
     try {
       fs.mkdirSync(path.join(ws, 'models'), { recursive: true })
-      const url = 'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md'
+      const url =
+        'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/business/spec_NN.md'
       const write = (file, pin) =>
         fs.writeFileSync(
           path.join(ws, 'models', file),
@@ -414,7 +414,11 @@ async function runTests() {
       const behind = result.items.find((i) => i.name === 'models/Behind_business_NN.md')
       const current = result.items.find((i) => i.name === 'models/Current_business_NN.md')
       assert.ok(behind, JSON.stringify(result.items, null, 2))
-      assert.strictEqual(behind.status, 'upgrade-available', 'a model pinned behind the catalog is not current')
+      assert.strictEqual(
+        behind.status,
+        'upgrade-available',
+        'a model pinned behind the catalog is not current',
+      )
       assert.strictEqual(current.status, 'current')
       console.log('ok the audit reads blueprint_version, not the shared parent_spec.url')
     } finally {
