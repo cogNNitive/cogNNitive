@@ -41,6 +41,7 @@
   - [CLI and scripts](content/reference/cli.md)
   - [Glossary](content/reference/glossary.md)
   - [Query languages](content/reference/query-languages.md)
+  - [Apps (experimental)](content/reference/apps.md)
 
 - **⚡ Agent Skills**
   - [nn](content/skills/nn.md)

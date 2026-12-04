@@ -44,3 +44,4 @@
 - [nn-skills-lifecycle](content/skills/nn-skills-lifecycle.md)
 - [Interaction flows](content/skills/interaction-flows.md)
 - [Query languages](content/reference/query-languages.md)
+- [Apps (experimental)](content/reference/apps.md)

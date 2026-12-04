@@ -5,7 +5,7 @@ Generated from the DocSite model (`documentation_NN.md`) by
 `node scripts/generate-docs-master.mjs`, which `npm run regen` runs: do not edit it by hand,
 and do not copy it back into the pages below it.
 
-40 pages.
+41 pages.
 
 ## Contents
 
@@ -55,6 +55,7 @@ and do not copy it back into the pages below it.
 - [CLI and scripts](content/reference/cli.md)
 - [Glossary](content/reference/glossary.md)
 - [Query languages](content/reference/query-languages.md)
+- [Apps (experimental)](content/reference/apps.md)
 
 **⚡ Agent Skills**
 
@@ -3857,6 +3858,122 @@ The divergence is real, not theoretical: a non-`select` field `categoria` holdin
 
 > [!NOTE]
 > One v1 limit: `@` and `?` are mutually exclusive in the address grammar, so a query cannot yet be scoped to a concept.
+
+---
+
+# Apps (experimental)
+
+> [!WARNING]
+> Apps are an **experimental proof of concept**. The file layout, `app.json` and the console
+> API described here can change without notice, and only the `browser` runtime exists.
+
+An **app** is an independent unit that lives in `apps/<app-id>/` of a bluepriNNt package. Today it
+is a console view with two extras: a consent notice before it first renders, and a small API for
+configuration and folders. The `apps-demo` bluepriNNt ships one, `file-lister`.
+
+```
+apps/
+  file-lister/
+    app.json    # what the app is, what it may do, what it can be configured with
+    view.js     # its UI: a console view (classic script calling registerView)
+```
+
+A view is a presentation surface; an app can do broader things. Only the view part is built.
+`view.js` is trusted code with full access to the page, exactly like any other console view, and
+the exported console lists it in its header comment.
+
+## app.json
+
+```json
+{
+  "id": "file-lister",
+  "name": "File lister",
+  "description": "Lists the files found in one folder of this domaiNN.",
+  "runtime": "browser",
+  "permissions": [{ "kind": "read", "folder": "folder" }],
+  "config": { "folder": { "type": "folder", "default": "sources" } }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Slug; must equal the folder name and becomes the view id. |
+| `name`, `description` | Shown in the tab and in the consent notice. |
+| `runtime` | `"browser"` is the only value that runs. `"process"` is reserved and rejected with `runtime "process" is not supported yet`. |
+| `permissions` | What the app declares it can do: `{ "kind": <level>, "folder": <config key> }`. |
+| `config` | Per-app settings, `key -> { "type": "string" \| "folder", "default": "<text>" }`. |
+
+The export fails, naming the file, when `app.json` is invalid: unknown keys, an unknown
+permission kind, a `folder` that is not a `folder` config key, or an unsupported runtime.
+
+## Permission levels
+
+Responsibility is described by **capability**, never by who published the app. Levels, weakest
+to strongest:
+
+| Level | Plain meaning |
+|---|---|
+| `read` | Read the files of a folder. |
+| `modify` | Create and change files in a folder. |
+| `delete` | Delete files in a folder. |
+| `execute` | Run scripts or commands. Always the highest-impact level, even when scoped to a folder. |
+
+An app declaring only `read` for a folder receives a read-only directory handle (list and read,
+no write, no delete). That limits what the app can reach through the API; it is **not** a
+sandbox, because `view.js` still runs with full page access.
+
+## Consent
+
+Before the view of an app first renders in a console, the console shows a notice: the app is not
+part of the Cognitive core, you are responsible for enabling it, and a plain list of its
+permissions with the highest level. Nothing of the app runs until you approve.
+
+The approval is kept in the browser's local storage, per domaiNN and app, together with the
+permission set it covered.
+
+- **Permission set changed** (anything added, removed or widened): the notice is shown again.
+- **Only the code changed**: no new approval; the app shows a one-line info message once, with
+  the new code hash.
+- **Storage unavailable**: the notice is shown every time.
+
+## Configuration
+
+Settings are saved in the domaiNN as `apps/<app-id>/config.json` (path relative to the domaiNN
+root), through the connected domaiNN folder. Without that file the `default` values of `app.json`
+apply. Writing needs the folder connected with write access, the same one "Save changes" uses.
+
+## Runtimes
+
+| Runtime | Status |
+|---|---|
+| `browser` | Implemented: File System Access in a Chromium browser, no server. |
+| `process` | Reserved. Rejected by validation; no code exists for it. |
+
+## Folder contract
+
+An app never handles paths. It asks for a folder **by config key** and gets a directory handle:
+
+```js
+const dir = await ctx.app.folder('folder')
+```
+
+Errors carry a `code`: `no-folder` (no domaiNN folder connected), `permission-denied`,
+`folder-not-found`, `invalid-path`, `not-declared` (the key has no permission in `app.json`).
+
+| Resolver | Status | What the configured value means |
+|---|---|---|
+| **A** | Implemented | A path **relative to the connected domaiNN folder**, for example `sources/import`. Absolute and drive paths, `..`, and anything leaving the domain root are rejected by the resolver, not by the app. A missing folder is never created. |
+| **B** | Planned | For consoles without a domaiNN: the user picks any folder with `showDirectoryPicker` and the handle is remembered. It will slot in behind the same `ctx.app.folder(key)` call. |
+
+## Try it
+
+Create a domaiNN from the `apps-demo` bluepriNNt, open its console in Chromium, open the
+**File lister** tab, approve the notice, connect the domaiNN folder if asked, and press **Scan**.
+
+## Related
+
+- [Use the domain console](content/how-to/domain-console.md)
+- [bluepriNNts catalog](content/reference/blueprints.md)
 
 ---
 
