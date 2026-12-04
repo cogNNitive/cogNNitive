@@ -36,6 +36,28 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 /** Stable, locale-independent ordering, so a rewrite never reorders what was already written. */
 const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 
+/**
+ * Folders that are never part of a package, at any depth: installed dependencies (an installer
+ * resolves a skill's own `package.json` after install), version control and tool caches. A
+ * skill's `node_modules` alone took one archive from 4.5 MB past the installer's size limit.
+ */
+const NOT_SHIPPED_DIRS = new Set([
+  'node_modules',
+  '.git',
+  '.cache',
+  '.turbo',
+  '.parcel-cache',
+  '__pycache__',
+  '.pytest_cache',
+])
+
+/** True when a package-relative path (either separator) lies inside a folder never shipped. */
+function isNotShipped(relPath) {
+  return String(relPath)
+    .split(/[\\/]/)
+    .some((segment) => NOT_SHIPPED_DIRS.has(segment))
+}
+
 /** Every regular file under `dir`, as forward-slash package-relative paths, sorted. */
 async function listFiles(dir) {
   const out = []
@@ -43,8 +65,9 @@ async function listFiles(dir) {
     const entries = await readdir(current, { withFileTypes: true })
     for (const entry of entries) {
       const abs = join(current, entry.name)
-      if (entry.isDirectory()) await walk(abs)
-      else if (entry.isFile()) out.push(relative(dir, abs).split(sep).join('/'))
+      if (entry.isDirectory()) {
+        if (!NOT_SHIPPED_DIRS.has(entry.name)) await walk(abs)
+      } else if (entry.isFile()) out.push(relative(dir, abs).split(sep).join('/'))
     }
   }
   await walk(dir)
@@ -509,6 +532,7 @@ module.exports = {
   checkSampleCoverage,
   describeCoverageProblem,
   listFiles,
+  isNotShipped,
   hashPackage,
   toPublicManifest,
   renderReadme,

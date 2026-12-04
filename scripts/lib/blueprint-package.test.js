@@ -63,6 +63,21 @@ describe('hashPackage', () => {
     assert.equal(contents[1].sha256, sha256(Buffer.from('level: 2\n')))
   })
 
+  test('never lists dependency, VCS or cache folders', async () => {
+    writeTree(scratch, {
+      'spec_NN.md': 'x\n',
+      'skills/s/package.json': '{}\n',
+      'skills/s/node_modules/dep/index.js': 'x\n',
+      '.git/HEAD': 'ref\n',
+      'skills/s/.cache/a': 'x\n',
+    })
+    const contents = await hashPackage(scratch)
+    assert.deepEqual(
+      contents.map((c) => c.path),
+      ['skills/s/package.json', 'spec_NN.md'],
+    )
+  })
+
   test('omits excluded files', async () => {
     writeTree(scratch, { 'spec_NN.md': 'x\n', 'music-bands_V_0-1-0.zip': 'zip' })
     const contents = await hashPackage(scratch, { exclude: ['music-bands_V_0-1-0.zip'] })

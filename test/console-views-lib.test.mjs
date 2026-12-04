@@ -434,6 +434,39 @@ describe('console-views lib', () => {
       )
     })
 
+    // hydrate_blueprint writes a package into its write-once version folder
+    // (`<base>/V_x-y-z/`), never the flat one, so a just-hydrated package must show its views.
+    const hydrate = (base, version, name) =>
+      put(join(domain, 'specs', 'bluepriNNts', base, version, 'assets', name))
+
+    it('contributes the views of a hydrated version folder no model references yet', async () => {
+      await hydrate('procedures', 'V_0-9-0', 'console-view-procedure.js')
+      const views = await discover(['sources_V_0-1-0'])
+      assert.deepEqual(
+        views.map((v) => v.id),
+        ['procedure'],
+      )
+      assert.equal(views[0].source, 'bluepriNNt:procedures/assets/console-view-procedure.js')
+    })
+
+    it('takes the highest hydrated version when several are installed', async () => {
+      await hydrate('procedures', 'V_0-9-0', 'console-view-old.js')
+      await hydrate('procedures', 'V_0-10-0', 'console-view-new.js')
+      assert.deepEqual(
+        (await discover([])).map((v) => v.id),
+        ['new'],
+      )
+    })
+
+    it('falls back to the flat assets folder when no version folder ships views', async () => {
+      await hydrate('procedures', 'V_0-9-0', 'readme.txt')
+      await install('procedures', 'console-view-flat.js')
+      assert.deepEqual(
+        (await discover([])).map((v) => v.id),
+        ['flat'],
+      )
+    })
+
     it('warns when an installed assets folder holds no views', async () => {
       await install('conntent', 'timeline.js')
       const warnings = []

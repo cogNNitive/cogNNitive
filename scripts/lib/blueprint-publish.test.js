@@ -192,6 +192,30 @@ test('publish writes the verified archive and versions.json to --out and deletes
   assert.equal(existsSync(result.throwaway), false, 'the throwaway domaiNN is deleted on success')
 })
 
+test('publish leaves node_modules, .git and cache folders out of the archive', async () => {
+  const owned = join(domain, 'specs', 'bluepriNNts', 'shelf')
+  const skill = join(owned, 'skills', 'nn-shelf')
+  const put = (rel, body = 'x\n') => {
+    mkdirSync(dirname(join(skill, rel)), { recursive: true })
+    writeFileSync(join(skill, rel), body)
+  }
+  put('SKILL.md', '---\nname: nn-shelf\n---\n')
+  put('package.json', '{"name":"nn-shelf","dependencies":{"left-pad":"1.3.0"}}\n')
+  put('node_modules/left-pad/index.js')
+  put('.git/HEAD')
+  put('.cache/entry')
+  put('scripts/__pycache__/x.pyc')
+  const result = await run({ out: join(scratch, 'out') })
+  assert.equal(result.ok, true, result.detail)
+  const paths = readZip(readFileSync(result.archive)).map((e) => e.path)
+  assert.ok(paths.includes('skills/nn-shelf/package.json'), paths.join(', '))
+  assert.ok(paths.includes('skills/nn-shelf/SKILL.md'))
+  assert.deepEqual(
+    paths.filter((p) => /(^|\/)(node_modules|\.git|\.cache|__pycache__)\//.test(p)),
+    [],
+  )
+})
+
 test('publish defaults --out to <parent of the domaiNN>/_packages/', async () => {
   const result = await run()
   assert.equal(result.ok, true, result.detail)

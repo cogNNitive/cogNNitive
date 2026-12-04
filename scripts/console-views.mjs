@@ -36,6 +36,16 @@ export const SPEC_BASE_RE = /^[A-Za-z0-9_-]+$/
 // One rule for every spec-name caller: the `_V_x-y-z` suffix is matched in any case, and
 // surrounding whitespace is never part of a name.
 const SPEC_VERSION_RE = /^(.+?)_(V_\d+-\d+-\d+)$/i
+// A version folder hydrate_blueprint writes inside a package: `V_0-9-0`.
+const VERSION_DIR_RE = /^V_(\d+)-(\d+)-(\d+)$/i
+
+/** Version folder names, highest first (numeric, so V_0-10-0 outranks V_0-9-0). */
+function compareVersionDirsDesc(a, b) {
+  const pa = VERSION_DIR_RE.exec(a).slice(1).map(Number)
+  const pb = VERSION_DIR_RE.exec(b).slice(1).map(Number)
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pb[i] - pa[i]
+  return compareCodeUnits(a, b)
+}
 
 /**
  * `metrics_V_0-4-1` -> `{ base: 'metrics', version: 'V_0-4-1' }`. The base keeps its case
@@ -306,14 +316,26 @@ export async function discoverViews({
   for (const entry of (await listEntries(installedRoot)) ?? []) {
     if (!entry.isDirectory() || !SPEC_BASE_RE.test(entry.name)) continue
     if (attemptedBases.has(entry.name)) continue
-    const dir = join(installedRoot, entry.name, ...BLUEPRINT_VIEWS_SUBPATH)
-    const entries = await listEntries(dir)
-    const files = entries ? viewFiles(dir, entries, true) : null
-    if (files === null || files.length === 0) {
-      if (entries) warnNonViewFiles(dir, entries, onWarning)
-      continue
+    // hydrate_blueprint writes each version into its own write-once `V_x-y-z/` folder, so
+    // the highest version folder is read first and the flat folder is the fallback, the
+    // same order a model's own candidates follow.
+    const pkgDir = join(installedRoot, entry.name)
+    const versionDirs = ((await listEntries(pkgDir)) ?? [])
+      .filter((child) => child.isDirectory() && VERSION_DIR_RE.test(child.name))
+      .map((child) => child.name)
+      .sort(compareVersionDirsDesc)
+    for (const dir of [...versionDirs.map((v) => join(pkgDir, v)), pkgDir].map((d) =>
+      join(d, ...BLUEPRINT_VIEWS_SUBPATH),
+    )) {
+      const entries = await listEntries(dir)
+      const files = entries ? viewFiles(dir, entries, true) : null
+      if (files === null || files.length === 0) {
+        if (entries) warnNonViewFiles(dir, entries, onWarning)
+        continue
+      }
+      hitsByBase.set(entry.name, [{ specName: entry.name, dir, files }])
+      break
     }
-    hitsByBase.set(entry.name, [{ specName: entry.name, dir, files }])
   }
 
   const found = []

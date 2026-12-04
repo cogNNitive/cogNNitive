@@ -260,6 +260,20 @@ describe('export-console size budget and --view (S2c2)', () => {
       }
     })
 
+    it('rewrites the domain console once a hydrated package adds a view no model references', async () => {
+      const first = await runCli([root, '--domain'])
+      assert.equal(first.code, 0, first.stderr)
+      // hydrate_blueprint layout: a write-once version folder, never the flat package folder.
+      const assets = join(root, 'specs', 'bluepriNNts', 'procedures', 'V_0-9-0', 'assets')
+      await mkdir(assets, { recursive: true })
+      await writeFile(join(assets, 'console-view-procedure.js'), editableView('Procedure'), 'utf-8')
+      const second = await runCli([root, '--domain'])
+      assert.equal(second.code, 0, second.stderr)
+      assert.doesNotMatch(second.stdout, /domaiNN_console\.html unchanged/)
+      assert.match(second.stdout, /1 views\)/)
+      assert.match(await readFile(domainFile(), 'utf-8'), /bluepriNNt:procedures\/assets\//)
+    })
+
     it('reports a deduplicated write as unchanged, not as written', async () => {
       await addView('alpha', editableView('Alpha'))
       // Freeze the generated stamp so two runs produce identical bytes.
