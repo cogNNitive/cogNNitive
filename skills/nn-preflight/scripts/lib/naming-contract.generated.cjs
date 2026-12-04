@@ -175,7 +175,12 @@ function isProcedureDocument(nameOrPath) {
 function isExcludedPath(path) {
   const segs = segmentsOf(path);
   if (segs.length > 0 && IGNORED_DIRECTORIES.has(segs[0])) return true;
-  return segs.some((s) => s === "archive" || s === "staging" || s.startsWith(".") && s !== "..");
+  return hasHiddenSegment(path);
+}
+function hasHiddenSegment(path) {
+  return segmentsOf(path).some(
+    (s) => s === "archive" || s === "staging" || s.startsWith(".") && s !== ".."
+  );
 }
 function isRegenerableView(path) {
   const normalized = String(path ?? "").replace(/\\/g, "/").toLowerCase();
@@ -247,9 +252,9 @@ function isModelCandidate(f) {
   return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === "knowledge";
 }
 function isConsoleModel(f) {
-  if (isExcludedPath(f.path)) return false;
   const parentSpecName = parentSpecNameOf(f.frontmatter);
   const role = roleOf({ path: f.path, parentSpecName });
+  if (isExcludedPath(f.path) && !(role === "procedure" && !hasHiddenSegment(f.path))) return false;
   if ((role === "knowledge" || role === "procedure") && isUnderRootSources(f.path)) return false;
   if (role === "knowledge" || role === "procedure") return true;
   return natureOfBlueprint(coreBlueprintKey(parentSpecName))?.structure === "catalog";
