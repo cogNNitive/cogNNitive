@@ -13715,6 +13715,32 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     })
   }
 
+  /**
+   * What the app can reach right now, one line per declared permission. A browser exposes a
+   * directory handle's name, never its disk path, so a folder is shown as the connected
+   * domaiNN folder's name plus the configured relative path; `folderName` is null while no
+   * folder is connected.
+   */
+  function accessLines(manifest, values, folderName) {
+    return (manifest.permissions || []).map(function (p) {
+      var text = LEVEL_TEXT[p.kind] || p.kind
+      if (p.folder) {
+        text += (p.kind === 'execute' ? ' in' : '') + ' folder "' + p.folder + '": '
+        var value = values && values[p.folder]
+        var segments
+        try {
+          segments = folderSegments(value)
+        } catch (err) {
+          return { level: p.kind, text: text + 'invalid path ' + JSON.stringify(value) }
+        }
+        text += folderName
+          ? [folderName].concat(segments).join(' / ')
+          : 'domaiNN folder not connected yet; will resolve to ' + segments.join('/') + ' inside it'
+      }
+      return { level: p.kind, text: text }
+    })
+  }
+
   /** The permission set as one order-independent string; consent is keyed on it. */
   function canonicalPermissions(permissions) {
     return (permissions || [])
@@ -13766,6 +13792,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           storage.setItem(consentKey(workspaceId, appId), JSON.stringify(record))
         } catch (err) {
           /* storage blocked: the next visit asks again */
+        }
+      },
+      remove: function (workspaceId, appId) {
+        try {
+          storage.removeItem(consentKey(workspaceId, appId))
+        } catch (err) {
+          /* storage blocked: nothing was stored */
         }
       },
     }
@@ -13900,8 +13933,12 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var workspaceId = options.workspaceId
     var writer = options.writer
     var ensurePermission = options.ensurePermission
+    // `state.active` is flipped by the console, never by the app: false after a revoke.
+    var state = options.state || { active: true }
+    var onChange = options.onChange || function () {}
 
     async function connected() {
+      if (!state.active) throw fail('revoked', 'Access to this app was revoked.')
       var handle = workspaceId ? await writer.restore(workspaceId) : null
       if (!handle) throw fail('no-folder', 'No domaiNN folder is connected.')
       return handle
@@ -13918,8 +13955,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
     return {
       id: manifest.id,
-      connect: function () {
-        return writer.connect(workspaceId)
+      connect: async function () {
+        if (!state.active) return { ok: false, reason: 'revoked' }
+        var result = await writer.connect(workspaceId)
+        if (result && result.ok) onChange()
+        return result
       },
       // Quiet: never prompts, falls back to the defaults.
       config: async function () {
@@ -13935,7 +13975,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       },
       saveConfig: async function (values) {
         var handle = await granted()
-        return writeConfig(handle, manifest, values)
+        var written = await writeConfig(handle, manifest, values)
+        onChange()
+        return written
       },
       folder: async function (key) {
         var declared = (manifest.permissions || []).filter(function (p) {
@@ -14014,18 +14056,77 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
             return { ok: false, reason: 'fsa-unavailable' }
           },
         }
+    var state = { active: true }
+    var panel = null
     var services = createServices({
       manifest: manifest,
       workspaceId: workspaceId,
       writer: writer,
       ensurePermission: fsa ? fsa.ensurePermission : async function () { return 'denied' },
+      state: state,
+      onChange: function () {
+        refreshPanel()
+      },
     })
     var storage = storageOf(win)
-    var store = storage ? createConsentStore(storage) : { get: function () { return null }, set: function () {} }
+    var store = storage
+      ? createConsentStore(storage)
+      : { get: function () { return null }, set: function () {}, remove: function () {} }
     var decision = consentDecision(store.get(workspaceId, manifest.id), manifest)
     var api = {}
 
+    /** Re-reads the connected folder and the saved config, then redraws the access list. */
+    async function refreshPanel() {
+      var target = panel
+      if (!target) return
+      var folder = null
+      try {
+        folder = workspaceId ? await writer.restore(workspaceId) : null
+      } catch (err) {
+        folder = null
+      }
+      var values = await services.config()
+      if (panel !== target) return
+      var list = target.querySelector('.nn-app-access-list')
+      list.innerHTML = ''
+      accessLines(manifest, values, folder && folder.name ? folder.name : null).forEach(function (line) {
+        var item = el(doc, 'li')
+        item.appendChild(el(doc, 'strong', 'nn-app-access-level', line.level))
+        item.appendChild(doc.createTextNode(' ' + line.text))
+        list.appendChild(item)
+      })
+    }
+
+    function renderPanel() {
+      var box = el(doc, 'section', 'nn-app-access')
+      box.appendChild(el(doc, 'h4', 'nn-app-access-title', 'Authorized access'))
+      box.appendChild(el(doc, 'ul', 'nn-app-access-list'))
+      box.appendChild(
+        el(
+          doc,
+          'p',
+          'nn-app-access-note',
+          'The browser does not reveal the full disk path of a folder, only its name; locations are shown inside the domaiNN folder.',
+        ),
+      )
+      var revokeButton = el(doc, 'button', 'btn btn-outline btn-sm', 'Revoke access')
+      revokeButton.setAttribute('type', 'button')
+      revokeButton.addEventListener('click', revoke)
+      box.appendChild(revokeButton)
+      return box
+    }
+
+    // Forgets the approval (not the domaiNN folder, not config.json) and asks again.
+    function revoke() {
+      state.active = false
+      panel = null
+      store.remove(workspaceId, manifest.id)
+      decision = { ask: true, codeChanged: false }
+      show()
+    }
+
     function start() {
+      state.active = true
       ctx.container.innerHTML = ''
       if (decision.codeChanged) {
         ctx.container.appendChild(
@@ -14037,21 +14138,28 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           ),
         )
       }
+      panel = renderPanel()
+      ctx.container.appendChild(panel)
       var inner = el(doc, 'div', 'nn-app-body')
       ctx.container.appendChild(inner)
       store.set(workspaceId, manifest.id, consentRecord(manifest))
+      refreshPanel()
       var started = mount(Object.assign({}, ctx, { container: inner, app: services })) || {}
       Object.keys(started).forEach(function (key) {
         api[key] = started[key]
       })
     }
 
-    if (decision.ask) {
-      ctx.container.innerHTML = ''
-      renderConsent(doc, ctx.container, manifest, start)
-    } else {
-      start()
+    function show() {
+      if (decision.ask) {
+        ctx.container.innerHTML = ''
+        renderConsent(doc, ctx.container, manifest, start)
+      } else {
+        start()
+      }
     }
+
+    show()
     return api
   }
 
@@ -14074,6 +14182,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     PERMISSION_LEVELS: PERMISSION_LEVELS,
     highestLevel: highestLevel,
     permissionLines: permissionLines,
+    accessLines: accessLines,
     canonicalPermissions: canonicalPermissions,
     consentRecord: consentRecord,
     consentDecision: consentDecision,

@@ -459,3 +459,150 @@ describe('nnApps.registrar (consent before the view mounts)', () => {
     assert.ok(open)
   })
 })
+
+describe('nnApps.accessLines', () => {
+  it('shows the connected folder name plus the configured relative path', () => {
+    const [line] = nnApps.accessLines(manifest(), { folder: 'sources/import' }, 'apps-demo-domain')
+    assert.equal(line.level, 'read')
+    assert.equal(
+      line.text,
+      'Read the files in folder "folder": apps-demo-domain / sources / import',
+    )
+  })
+
+  it('says where the folder will resolve while none is connected', () => {
+    const [line] = nnApps.accessLines(manifest(), { folder: 'sources' }, null)
+    assert.match(
+      line.text,
+      /folder "folder": domaiNN folder not connected yet; will resolve to sources inside it/,
+    )
+  })
+
+  it('flags a folder value the resolver would reject', () => {
+    const [line] = nnApps.accessLines(manifest(), { folder: '../x' }, 'd')
+    assert.match(line.text, /invalid path "\.\.\/x"/)
+  })
+})
+
+describe('access panel and revoke access', () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+  const KEY = 'nn-app-consent:ws-1:file-lister'
+
+  // A window with a stand-in nnFsa: `state.handle` is what the console has connected.
+  const setup = (state) => {
+    const dom = new JSDOM('<div></div>', { url: 'http://localhost' })
+    const win = dom.window
+    const doc = win.document
+    win.nnFsa = {
+      createIndexedDbStore: () => null,
+      createWriter: () => ({
+        restore: async () => state.handle,
+        connect: async () => {
+          state.handle = state.next
+          return { ok: true, handle: state.handle }
+        },
+      }),
+      ensurePermission: async (h) => h.queryPermission(),
+    }
+    const mounted = []
+    const def = nnApps.registrar(
+      manifest(),
+      (d) => d,
+    )({
+      title: 'App',
+      icon: 'folder',
+      order: 1,
+      kind: 'readonly',
+      mount(ctx) {
+        mounted.push(ctx)
+        ctx.container.appendChild(doc.createTextNode('APP-BODY'))
+        return {}
+      },
+    })
+    const container = doc.createElement('div')
+    doc.body.appendChild(container)
+    def.mount({ doc, container, payload: { meta: { workspaceId: 'ws-1' } } })
+    const approve = async () => {
+      container.querySelector('.nn-app-consent button').click()
+      await tick()
+    }
+    return { win, container, mounted, approve }
+  }
+
+  it('lists the folder under the connected domaiNN folder name', async () => {
+    const root = fakeDir(
+      { apps: { 'file-lister': { 'config.json': '{"folder":"sources/import"}' } } },
+      { name: 'apps-demo-domain' },
+    )
+    const { container, approve } = setup({ handle: root })
+    await approve()
+    const panel = container.querySelector('.nn-app-access')
+    assert.match(panel.textContent, /Authorized access/)
+    assert.equal(panel.querySelector('.nn-app-access-level').textContent, 'read')
+    assert.match(panel.textContent, /folder "folder": apps-demo-domain \/ sources \/ import/)
+    assert.match(panel.textContent, /does not reveal the full disk path/)
+    assert.ok(container.querySelector('.nn-app-body'), 'the panel sits above the app body')
+  })
+
+  it('says the folder is not connected yet, then updates when it gets connected', async () => {
+    const state = { handle: null, next: fakeDir({}, { name: 'apps-demo-domain' }) }
+    const { container, mounted, approve } = setup(state)
+    await approve()
+    assert.match(
+      container.querySelector('.nn-app-access').textContent,
+      /domaiNN folder not connected yet; will resolve to sources inside it/,
+    )
+    await mounted[0].app.connect()
+    await tick()
+    assert.match(
+      container.querySelector('.nn-app-access').textContent,
+      /apps-demo-domain \/ sources/,
+    )
+  })
+
+  it('updates when the config folder is saved', async () => {
+    const root = fakeDir({}, { name: 'apps-demo-domain' })
+    const { container, mounted, approve } = setup({ handle: root })
+    await approve()
+    await mounted[0].app.saveConfig({ folder: 'docs' })
+    await tick()
+    assert.match(container.querySelector('.nn-app-access').textContent, /apps-demo-domain \/ docs/)
+  })
+
+  it('revoke clears the stored consent and shows the notice again, without mounting the app', async () => {
+    const root = fakeDir({}, { name: 'apps-demo-domain' })
+    const { win, container, mounted, approve } = setup({ handle: root })
+    await approve()
+    assert.ok(win.localStorage.getItem(KEY))
+    const revoke = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Revoke access',
+    )
+    assert.doesNotMatch(revoke.className, /error|danger/, 'calm outline button, not red')
+    revoke.click()
+    assert.equal(win.localStorage.getItem(KEY), null)
+    assert.match(container.textContent, /not part of the Cognitive core/)
+    assert.doesNotMatch(container.textContent, /APP-BODY|Authorized access/)
+    assert.equal(mounted.length, 1)
+    await assert.rejects(mounted[0].app.folder('folder'), (e) => e.code === 'revoked')
+    assert.deepEqual(await mounted[0].app.connect(), { ok: false, reason: 'revoked' })
+  })
+
+  it('revoke leaves the connected folder handle and config.json untouched, and re-approval works', async () => {
+    const root = fakeDir(
+      { apps: { 'file-lister': { 'config.json': '{"folder":"docs"}' } }, docs: { 'a.txt': 'x' } },
+      { name: 'apps-demo-domain' },
+    )
+    const state = { handle: root }
+    const { container, mounted, approve } = setup(state)
+    await approve()
+    ;[...container.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Revoke access')
+      .click()
+    assert.equal(state.handle, root, 'the handle the console restores is unchanged')
+    assert.equal(root._entries.apps['file-lister']['config.json'], '{"folder":"docs"}')
+    await approve()
+    assert.equal(mounted.length, 2)
+    assert.match(container.textContent, /APP-BODY/)
+    assert.ok(await mounted[1].app.folder('folder'), 'usable again after re-approval')
+  })
+})

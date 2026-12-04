@@ -3936,6 +3936,24 @@ permission set it covered.
   the new code hash.
 - **Storage unavailable**: the notice is shown every time.
 
+## Authorized access and revoking
+
+Once an app is enabled, its view starts with an **Authorized access** panel, drawn by the console
+(not by the app's `view.js`). It lists every declared permission with its level and, for a folder
+permission, where the folder points: the name of the connected domaiNN folder plus the configured
+relative path, for example `apps-demo-domain / sources / import`. While no domaiNN folder is
+connected it says so and shows the relative path it will resolve to. The panel updates when the
+domaiNN folder is connected or the app saves its config.
+
+> [!NOTE]
+> A browser exposes a folder handle's **name**, never its absolute disk path, so the console cannot
+> show the full path. The panel says this too.
+
+**Revoke access** removes the stored approval for this domaiNN and app and shows the consent notice
+again at once, without a reload. The app view is not usable until you approve it again, and a
+revoked app's `ctx.app` calls fail with the code `revoked`. Revoking does not disconnect the
+domaiNN folder (the one "Save changes" uses) and does not touch `apps/<app-id>/config.json`.
+
 ## Configuration
 
 Settings are saved in the domaiNN as `apps/<app-id>/config.json` (path relative to the domaiNN
@@ -3958,7 +3976,7 @@ const dir = await ctx.app.folder('folder')
 ```
 
 Errors carry a `code`: `no-folder` (no domaiNN folder connected), `permission-denied`,
-`folder-not-found`, `invalid-path`, `not-declared` (the key has no permission in `app.json`).
+`folder-not-found`, `invalid-path`, `not-declared` (the key has no permission in `app.json`), `revoked` (the approval was withdrawn).
 
 | Resolver | Status | What the configured value means |
 |---|---|---|
