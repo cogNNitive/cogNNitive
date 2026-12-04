@@ -223,6 +223,8 @@ export interface TemplatePackagePayload {
   procedures?: Record<string, string>
   samples?: Record<string, string>
   assets?: Record<string, string>
+  /** Experimental apps; keys are relative to `apps/` (e.g. `file-lister/app.json`). */
+  apps?: Record<string, string>
   /** Embedded skills; keys are relative to `skills/` (e.g. `nn-testlab/SKILL.md`). */
   skills?: Record<string, string>
   /**
@@ -334,6 +336,7 @@ export async function hydrateBlueprintPackageAtomically(
   await writeStagedTree(stagingDir, 'procedures', pkg.procedures)
   await writeStagedTree(stagingDir, 'samples', pkg.samples)
   await writeStagedTree(stagingDir, 'assets', pkg.assets)
+  await writeStagedTree(stagingDir, 'apps', pkg.apps)
   await writeStagedTree(stagingDir, 'skills', pkg.skills)
 
   try {
@@ -424,7 +427,7 @@ export async function fetchBlueprintPackageFromRemote(
   try {
     const spec = await download(`${rawBase}/${specName}`, timeout, authHeaders)
 
-    // `recursive` is opt-in (only `skills/`): samples/assets keep their flat payload.
+    // `recursive` is opt-in (`skills/` and `apps/`): samples/assets keep their flat payload.
     // `strict` (used for `skills/` only) turns every failure into IncompleteSkillsTreeError instead
     // of a warn-and-skip: a top-level 404 still means "no skills/ dir" (absent), but any other
     // listing failure, a vanished nested dir, or an undownloadable file means the tree is partial.
@@ -487,6 +490,7 @@ export async function fetchBlueprintPackageFromRemote(
       procedures: await fetchSubdir('procedures'),
       samples: await fetchSubdir('samples'),
       assets: await fetchSubdir('assets'),
+      apps: await fetchSubdir('apps', { recursive: true }),
       skills: await fetchSubdir('skills', { recursive: true, strict: true }),
     }
   } catch (err) {
