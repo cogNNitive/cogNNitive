@@ -218,6 +218,35 @@ export function validateFormatContent(
     })
   }
 
+  // 4b. `blueprint_version` agrees with `parent_spec.name` (design D-ver).
+  // Two fields name one pin. The resolvers read `parent_spec.name`, so a disagreeing
+  // `blueprint_version` is inert at run time but misleads every later reader — and it is
+  // how a domain ends up carrying another blueprint's version in a model (measured: 84
+  // `procedures` models pinned V_0-9-0 in the name and V_0-32-6 in this field). Absent is
+  // not disagreement: most level-3 models carry no `blueprint_version` at all, and this
+  // check must not invent a requirement the spec does not make.
+  if (fm.level === 3) {
+    const parentName =
+      fm.parent_spec && typeof fm.parent_spec === 'object' ? String(fm.parent_spec.name ?? '') : ''
+    const nameVersion = /_(V_\d+-\d+-\d+)$/i.exec(parentName.trim())?.[1]?.toUpperCase()
+    const declared = typeof fm.blueprint_version === 'string' ? fm.blueprint_version.trim() : ''
+    const declaredVersion = VERSION_RE.test(declared) ? declared.toUpperCase() : undefined
+    const agree = !nameVersion || !declaredVersion || nameVersion === declaredVersion
+    checks.push({
+      id: 'fm-blueprint-version-matches-parent',
+      label: 'blueprint_version agrees with parent_spec.name',
+      description:
+        'When both carry a version, they must name the same bluepriNNt version; the resolvers read parent_spec.name',
+      category: 'frontmatter',
+      severity: 'warning',
+      passed: agree,
+      message: agree
+        ? undefined
+        : `blueprint_version "${declared}" does not match the pin in parent_spec.name "${parentName}"; ` +
+          `keep "${nameVersion}" (the value the resolvers read) or clear blueprint_version`,
+    })
+  }
+
   // 5. title
   const titleOk = typeof fm.title === 'string' && fm.title.length > 0
   checks.push({

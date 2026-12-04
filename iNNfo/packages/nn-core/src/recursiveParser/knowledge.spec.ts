@@ -6,11 +6,14 @@ const doc = (frontmatter: string) => `---\n${frontmatter}\n---\n\n# NN index\n\n
 const blueprintVersionIssue = (issues: { message: string }[]) =>
   issues.find((issue) => issue.message.includes('blueprint_version'))
 
-// C2 of the blueprints-distribution plan: `blueprint_version` is required at load,
-// not validated when present. 114 of 140 documents in a real domain declare none
-// and the engine loads them anyway, which is why the field enforced nothing.
-describe('normalizeSingleKnowledge — blueprint_version is required at load', () => {
-  it('refuses a level-3 document that declares none, naming the file and the field', () => {
+// `blueprint_version` used to be refused at load (C2 of the blueprints-distribution plan).
+// Measured on 4 126 level-3 models: 2 136 declare none and load fine through `check_domain`,
+// 130 declare one that contradicts `parent_spec.name`. The field carried no information the
+// name does not, so it is no longer required: a document that omits it loads, with a warning
+// that names the file. A document that declares it is still held to agreeing with the name
+// (`fm-blueprint-version-matches-parent` in the content validator).
+describe('normalizeSingleKnowledge — blueprint_version is optional, but reported', () => {
+  it('loads a level-3 document that declares none, warning instead of refusing', () => {
     const path = 'series/s1/episode_NN.md'
     const { nodes, issues } = normalizeSingleKnowledge(
       doc(
@@ -27,14 +30,16 @@ describe('normalizeSingleKnowledge — blueprint_version is required at load', (
       'episode',
     )
 
-    expect(Object.keys(nodes)).toHaveLength(0)
+    // The model is no longer dropped: the graph carries it.
+    expect(Object.keys(nodes).length).toBeGreaterThan(0)
     const issue = blueprintVersionIssue(issues)
     expect(issue).toBeDefined()
     expect(issue?.path).toBe(path)
+    expect(issue?.severity).toBe('warning')
     expect(issue?.message).toContain('blueprint_version')
   })
 
-  it('refuses a level-2 blueprint spec that declares none', () => {
+  it('loads a level-2 blueprint spec that declares none', () => {
     const path = 'iNNfo/specs/bluepriNNts/music-bands/spec_NN.md'
     const { nodes, issues } = normalizeSingleKnowledge(
       doc(['spec_version: "V_0-9-0"', 'level: 2', 'title: "Music Bands App"'].join('\n')),
@@ -42,8 +47,10 @@ describe('normalizeSingleKnowledge — blueprint_version is required at load', (
       'music-bands',
     )
 
-    expect(Object.keys(nodes)).toHaveLength(0)
-    expect(blueprintVersionIssue(issues)?.path).toBe(path)
+    expect(Object.keys(nodes).length).toBeGreaterThan(0)
+    const issue = blueprintVersionIssue(issues)
+    expect(issue?.path).toBe(path)
+    expect(issue?.severity).toBe('warning')
   })
 
   it('exempts level-1 documents, which declare spec_version and instantiate no blueprint', () => {

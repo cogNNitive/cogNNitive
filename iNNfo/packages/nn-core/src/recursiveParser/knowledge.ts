@@ -72,22 +72,26 @@ export function normalizeSingleKnowledge(
     return { nodes: ctx.nodes, issues: ctx.issues }
   }
 
-  // `blueprint_version` is REQUIRED at load (blueprints-distribution plan, C2).
-  // A level-2 blueprint declares its own version (D3); a level-3 document declares
-  // the version it was authored against. Validated-when-present made the field
-  // advisory: 114 of 140 documents in a measured domain declare none and loaded
-  // anyway. Levels 0 and 1 are exempt — they declare `spec_version` and are not
-  // instances of a blueprint.
+  // `blueprint_version` used to be REQUIRED at load (C2 of the blueprints-distribution
+  // plan). It no longer is, and the reason is measured: of 4 126 level-3 models, 2 136
+  // declare none and load fine through `check_domain`, while 130 declare one that
+  // contradicts `parent_spec.name` — sometimes with another blueprint's version entirely
+  // (84 `procedures` models carrying `V_0-32-6`). The version every resolver reads is the
+  // token in `parent_spec.name`; this field duplicated it and did not stay in sync. So a
+  // missing one is a warning that names the file, never a refusal that drops the model
+  // from the graph. A declared one is still held to agreeing with the name, by
+  // `fm-blueprint-version-matches-parent` in the content validator.
+  // Levels 0 and 1 are exempt — they declare `spec_version` and are not instances of a
+  // blueprint.
   const level = typeof fm.level === 'number' ? fm.level : Number(fm.level)
   const declaresBlueprintVersion =
     typeof fm.blueprint_version === 'string' && fm.blueprint_version.trim().length > 0
   if (Number.isFinite(level) && level >= 2 && !declaresBlueprintVersion) {
     ctx.issues.push({
       path: refPath,
-      severity: 'error',
-      message: `missing required frontmatter field "blueprint_version" (level ${level} document) — refused`,
+      severity: 'warning',
+      message: `level ${level} document declares no "blueprint_version"; its pin is read from parent_spec.name`,
     })
-    return { nodes: ctx.nodes, issues: ctx.issues }
   }
 
   // P5: Compatibility contract at load time (D7).
