@@ -8086,6 +8086,10 @@ function serializeKnowledge(model) {
   for (const [, list] of model.elements.entries()) {
     allElements.push(...list);
   }
+  const isChildOf = (ch, node) => Boolean(
+    ch.parentSlug && node.slug && ch.parentSlug.toLowerCase() === node.slug.toLowerCase() || ch.parentElement && ch.parentElement.concept.toLowerCase() === node.type.toLowerCase() && (ch.parentElement.name.toLowerCase() === node.name.toLowerCase() || ch.parentElement.slug && node.slug && ch.parentElement.slug.toLowerCase() === node.slug.toLowerCase())
+  );
+  const hasParentInModel = (ch) => allElements.some((p) => p !== ch && isChildOf(ch, p));
   const emitElement = (node, depth, isLast) => {
     emittedElements.add(node);
     const hDepth = node.headingDepth || depth;
@@ -8104,9 +8108,7 @@ function serializeKnowledge(model) {
         lines.push(descLine);
       }
     }
-    const children = allElements.filter(
-      (ch) => !emittedElements.has(ch) && (ch.parentSlug && node.slug && ch.parentSlug.toLowerCase() === node.slug.toLowerCase() || ch.parentElement && ch.parentElement.concept.toLowerCase() === node.type.toLowerCase() && (ch.parentElement.name.toLowerCase() === node.name.toLowerCase() || ch.parentElement.slug && node.slug && ch.parentElement.slug.toLowerCase() === node.slug.toLowerCase()))
-    );
+    const children = allElements.filter((ch) => !emittedElements.has(ch) && isChildOf(ch, node));
     if (children.length > 0) {
       if (lines.length > 0 && lines[lines.length - 1] !== "") {
         lines.push("");
@@ -8128,11 +8130,14 @@ function serializeKnowledge(model) {
     emittedConcepts.add(key);
     const elementNodes = model.elements.get(conceptName);
     const rawBody = model.rawSections?.[conceptName];
-    const unEmitted = elementNodes?.filter((n) => !emittedElements.has(n)) ?? [];
+    const pending = elementNodes?.filter((n) => !emittedElements.has(n)) ?? [];
+    const unEmitted = pending.filter((n) => !hasParentInModel(n));
     const hasUnEmitted = unEmitted.length > 0;
     const cFields = model.conceptFields?.[conceptName];
     const hasConceptFields = cFields && Object.keys(cFields).length > 0;
-    if (!hasUnEmitted && (!rawBody || !rawBody.trim()) && !hasConceptFields) return;
+    const authoredNestedOnly = pending.length > 0 && !hasUnEmitted && (model.sectionOrder ?? []).some((entry) => entry.toLowerCase() === key);
+    if (!hasUnEmitted && (!rawBody || !rawBody.trim()) && !hasConceptFields && !authoredNestedOnly)
+      return;
     lines.push(`# NN ${conceptName}`);
     const hasProperties = Boolean(hasConceptFields);
     if (headingBlankLine(conceptName, true) && !hasProperties) {
@@ -8155,7 +8160,7 @@ function serializeKnowledge(model) {
     } else if (rawBody) {
       lines.push(rawBody);
       lines.push("");
-    } else {
+    } else if (lines[lines.length - 1] !== "" || !authoredNestedOnly) {
       lines.push("");
     }
   };

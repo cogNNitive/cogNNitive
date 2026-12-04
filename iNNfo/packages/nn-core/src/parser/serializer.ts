@@ -289,6 +289,23 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
     allElements.push(...list)
   }
 
+  const isChildOf = (ch: ElementNode, node: ElementNode): boolean =>
+    Boolean(
+      (ch.parentSlug && node.slug && ch.parentSlug.toLowerCase() === node.slug.toLowerCase()) ||
+      (ch.parentElement &&
+        ch.parentElement.concept.toLowerCase() === node.type.toLowerCase() &&
+        (ch.parentElement.name.toLowerCase() === node.name.toLowerCase() ||
+          (ch.parentElement.slug &&
+            node.slug &&
+            ch.parentElement.slug.toLowerCase() === node.slug.toLowerCase()))),
+    )
+  // A nested element is written under its parent, never by its own concept
+  // section: a section emitted before the parent's (an empty `# NN Layer`
+  // above `# NN Preset`) would otherwise pull it out of the parent. An element
+  // whose parent is not in the model has no other place, so its section keeps it.
+  const hasParentInModel = (ch: ElementNode): boolean =>
+    allElements.some((p) => p !== ch && isChildOf(ch, p))
+
   const emitElement = (node: ElementNode, depth: number, isLast: boolean) => {
     emittedElements.add(node)
     const hDepth = node.headingDepth || depth
@@ -312,17 +329,7 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
     }
 
     // Emit nested child elements immediately after parent body
-    const children = allElements.filter(
-      (ch) =>
-        !emittedElements.has(ch) &&
-        ((ch.parentSlug && node.slug && ch.parentSlug.toLowerCase() === node.slug.toLowerCase()) ||
-          (ch.parentElement &&
-            ch.parentElement.concept.toLowerCase() === node.type.toLowerCase() &&
-            (ch.parentElement.name.toLowerCase() === node.name.toLowerCase() ||
-              (ch.parentElement.slug &&
-                node.slug &&
-                ch.parentElement.slug.toLowerCase() === node.slug.toLowerCase())))),
-    )
+    const children = allElements.filter((ch) => !emittedElements.has(ch) && isChildOf(ch, node))
 
     if (children.length > 0) {
       if (lines.length > 0 && lines[lines.length - 1] !== '') {
@@ -347,11 +354,18 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
     emittedConcepts.add(key)
     const elementNodes = model.elements.get(conceptName)
     const rawBody = model.rawSections?.[conceptName]
-    const unEmitted = elementNodes?.filter((n) => !emittedElements.has(n)) ?? []
+    const pending = elementNodes?.filter((n) => !emittedElements.has(n)) ?? []
+    const unEmitted = pending.filter((n) => !hasParentInModel(n))
     const hasUnEmitted = unEmitted.length > 0
     const cFields = model.conceptFields?.[conceptName]
     const hasConceptFields = cFields && Object.keys(cFields).length > 0
-    if (!hasUnEmitted && (!rawBody || !rawBody.trim()) && !hasConceptFields) return
+    // An authored section whose elements all live under a parent keeps its heading.
+    const authoredNestedOnly =
+      pending.length > 0 &&
+      !hasUnEmitted &&
+      (model.sectionOrder ?? []).some((entry) => entry.toLowerCase() === key)
+    if (!hasUnEmitted && (!rawBody || !rawBody.trim()) && !hasConceptFields && !authoredNestedOnly)
+      return
 
     lines.push(`# NN ${conceptName}`)
     const hasProperties = Boolean(hasConceptFields)
@@ -375,7 +389,7 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
     } else if (rawBody) {
       lines.push(rawBody)
       lines.push('')
-    } else {
+    } else if (lines[lines.length - 1] !== '' || !authoredNestedOnly) {
       lines.push('')
     }
   }
