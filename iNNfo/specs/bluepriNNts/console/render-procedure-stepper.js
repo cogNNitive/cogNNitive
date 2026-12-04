@@ -448,19 +448,22 @@
     var selectedStep = null
     var activeTab = 'flow'
     var runFilter = 'all'
-    var startFormOpen = false
+    // The modal that requests a new run, while it is open. It lives outside `body`, so a
+    // render() (a draft changed elsewhere) never wipes what the person is typing.
+    var startDialog = null
     var savedNote = null
     var actionError = ''
     // What the person wrote for a step's outputs, by run, step and artifact: render() rebuilds
     // the DOM, and an unsent deliverable must survive it.
     var outputDrafts = {}
 
+    // A procedure opens on its Definition. A run is only selected when the person (or the
+    // inbox) names one.
     function selectEntry(entry, run) {
       active = entry
-      var runs = Array.isArray(entry.runs) ? entry.runs : []
-      activeRun = run || (runs.length ? runs[0] : null)
+      activeRun = run || null
       selectedStep = null
-      startFormOpen = false
+      closeStartForm()
     }
 
     function stepsOf(entry) {
@@ -949,9 +952,7 @@
         className + ' proc-start-run',
         'Start a run',
         function () {
-          if (startBlockedReason()) return
-          startFormOpen = true
-          render()
+          openStartForm()
         },
         { 'data-proc-start-run': '' },
       )
@@ -1192,9 +1193,6 @@
     function renderStartForm(hostEl) {
       var form = make('form', 'proc-start-form')
       form.setAttribute('data-proc-start-form', '')
-      form.appendChild(
-        make('div', 'proc-start-title', 'Request a new run of ' + (active.title || active.file)),
-      )
       var slots = slotsOfActive()
       var blocked = slots.filter(function (s) {
         return s.kind !== 'value' && s.required && s.default === undefined
@@ -1349,21 +1347,75 @@
             'The console refused this request: ' + String(e && e.message ? e.message : e)
           return
         }
-        startFormOpen = false
+        closeStartForm()
         savedNote = null
         render()
       })
       form.appendChild(err)
       var actions = make('div', 'proc-start-actions')
       actions.appendChild(submit)
-      actions.appendChild(
-        button('proc-start-cancel', 'Cancel', function () {
-          startFormOpen = false
-          render()
-        }),
-      )
+      actions.appendChild(button('proc-start-cancel', 'Cancel', closeStartForm))
       form.appendChild(actions)
       hostEl.appendChild(form)
+    }
+
+    /** Close the start dialog, if one is open, and hand the focus back to "Start a run". */
+    function closeStartForm() {
+      if (!startDialog) return
+      var dialog = startDialog
+      startDialog = null
+      try {
+        if (typeof dialog.close === 'function' && dialog.hasAttribute('open')) dialog.close()
+      } catch (e) {
+        // jsdom-style environments: the attribute below is the whole state.
+      }
+      dialog.removeAttribute('open')
+      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+      var again = root.querySelector('[data-proc-start-run]')
+      if (again && typeof again.focus === 'function') again.focus()
+    }
+
+    /** Request a new run in a modal <dialog> that holds the typed start form. */
+    function openStartForm() {
+      if (startBlockedReason()) return
+      closeStartForm()
+      var dialog = make('dialog', 'nn-edit-modal proc-start-dialog')
+      dialog.setAttribute('data-proc-start-dialog', '')
+      dialog.setAttribute('role', 'dialog')
+      dialog.setAttribute('aria-modal', 'true')
+      var head = make('div', 'nn-edit-modal-head')
+      var title = make('h2', 'proc-start-title', 'Request a new run of ' + (active.title || active.file))
+      head.appendChild(title)
+      head.appendChild(
+        button('nn-edit-modal-close', '×', closeStartForm, { 'aria-label': 'Close dialog' }),
+      )
+      dialog.setAttribute('aria-label', title.textContent)
+      dialog.appendChild(head)
+      var bodyEl = make('div', 'nn-edit-modal-body proc-start-dialog-body')
+      renderStartForm(bodyEl)
+      dialog.appendChild(bodyEl)
+      dialog.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return
+        ev.preventDefault()
+        closeStartForm()
+      })
+      dialog.addEventListener('click', function (ev) {
+        if (ev.target === dialog) closeStartForm()
+      })
+      // A native close (the browser's own Escape) still clears the state.
+      dialog.addEventListener('close', function () {
+        if (startDialog === dialog) closeStartForm()
+      })
+      startDialog = dialog
+      root.appendChild(dialog)
+      try {
+        if (typeof dialog.showModal === 'function') dialog.showModal()
+        else dialog.setAttribute('open', 'open')
+      } catch (e) {
+        dialog.setAttribute('open', 'open')
+      }
+      var first = bodyEl.querySelector('input, select, textarea, button')
+      if (first && typeof first.focus === 'function') first.focus()
     }
 
     /**
@@ -3866,22 +3918,17 @@
       renderRunList(nav)
       startBlockedNote(nav)
       main.appendChild(nav)
-      if (startFormOpen && store) {
-        renderStartForm(main)
-      } else {
-        renderBdeRunBar(main)
-        renderBdeTabBar(main)
-        renderBdePanels(main)
-        renderRunPanel(main, true)
-      }
+      renderBdeRunBar(main)
+      renderBdeTabBar(main)
+      renderBdePanels(main)
+      renderRunPanel(main, true)
       ws.appendChild(main)
       ws.appendChild(rail)
     }
 
-    // The inbox is the front door: open on the first run that waits on this person.
-    var firstTurn = store ? inboxOf(entries, allDrafts())[0] : null
-    if (firstTurn) selectEntry(firstTurn.entry, firstTurn.run)
-    else selectEntry(active)
+    // The console opens on the Definition of the first procedure; the inbox above it lists the
+    // runs that wait on this person and opens one on click.
+    selectEntry(active)
     render()
 
     // Drafts change outside this view too (the Changes modal removes one): follow them.

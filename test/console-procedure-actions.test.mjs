@@ -132,6 +132,13 @@ describe('procedure view: an action records a Step Request', () => {
   })
 
   const mount = (p, ctx) => stepper.mount(container, p, ctx)
+  // A procedure opens on its Definition: a test about a run opts in by opening the first one.
+  const mountOnRun = (p, context) => {
+    const handle = mount(p, context)
+    const chip = container.querySelector('button.proc-run[data-run-id]')
+    if (chip) chip.dispatchEvent(new doc.defaultView.Event('click'))
+    return handle
+  }
   const actionIds = () =>
     [...container.querySelectorAll('[data-proc-action]')].map((b) =>
       b.getAttribute('data-proc-action'),
@@ -148,7 +155,7 @@ describe('procedure view: an action records a Step Request', () => {
   })
 
   it('offers the three actions a request can carry, and nothing that closes a run', () => {
-    mount(payload([(g) => runOf('r1', g, AT_REVIEW)]), draftSpy().ctx)
+    mountOnRun(payload([(g) => runOf('r1', g, AT_REVIEW)]), draftSpy().ctx)
     assert.deepEqual([...new Set(enabled())].sort(), ['complete', 'fail', 'wait'])
     assert.ok(!actionIds().includes('start'), 'start is not a request: the agent claims a step')
     assert.ok(
@@ -175,7 +182,7 @@ describe('procedure view: an action records a Step Request', () => {
 
   it('answers a decision with one button per branch, never an outcome-less complete', () => {
     const spy = draftSpy()
-    mount(payload([(g) => runOf('r1', g, AT_REVIEW)]), spy.ctx)
+    mountOnRun(payload([(g) => runOf('r1', g, AT_REVIEW)]), spy.ctx)
 
     const completes = [...container.querySelectorAll('[data-proc-action="complete"]')]
     assert.deepEqual(
@@ -204,7 +211,7 @@ describe('procedure view: an action records a Step Request', () => {
 
   it('creates ONE Step Request pinned to the seq, carrying the step and the action', () => {
     const spy = draftSpy()
-    mount(payload([(g) => runOf('r1', g, AT_REVIEW, { seq: 7 })]), spy.ctx)
+    mountOnRun(payload([(g) => runOf('r1', g, AT_REVIEW, { seq: 7 })]), spy.ctx)
     // A failed step names why: the field the action row renders carries it.
     container.querySelector('[data-proc-request-value]').value = 'no data'
     click(container.querySelector('[data-proc-action="fail"]'))
@@ -224,7 +231,7 @@ describe('procedure view: an action records a Step Request', () => {
   })
 
   it('a pending request disables the step and says it waits for the agent', () => {
-    mount(
+    mountOnRun(
       payload([
         (g) =>
           runOf('r1', g, AT_REVIEW, {
@@ -241,7 +248,7 @@ describe('procedure view: an action records a Step Request', () => {
 
   it('never applies anything: the request waits for procedure_record', () => {
     const spy = draftSpy()
-    mount(payload([(g) => runOf('r1', g, AT_REVIEW)]), spy.ctx)
+    mountOnRun(payload([(g) => runOf('r1', g, AT_REVIEW)]), spy.ctx)
     container.querySelector('[data-proc-request-value]').value = 'no data'
     click(container.querySelector('[data-proc-action="fail"]'))
     assert.equal(spy.added.length, 1, 'the request was proposed, never applied')
@@ -266,7 +273,7 @@ describe('procedure view: an action records a Step Request', () => {
 
   it('answers an unstarted manual decision with its outcomes: the start travels with the answer', () => {
     const spy = draftSpy()
-    mount(payload([(g) => runOf('r1', g, BEFORE_REVIEW)]), spy.ctx)
+    mountOnRun(payload([(g) => runOf('r1', g, BEFORE_REVIEW)]), spy.ctx)
     assert.deepEqual(enabled(), ['complete', 'complete'], 'one button per outcome, no bare start')
 
     click(container.querySelector('[data-proc-outcome="approve"]'))
@@ -280,7 +287,7 @@ describe('procedure view: an action records a Step Request', () => {
     // No outcome guards: nothing the person could answer yet, only the step to start.
     const LINEAR = REVIEW.replace(/condition:: outcome == \w+\n/g, '')
     const spy = draftSpy()
-    mount(payload([(g) => runOf('r1', g, BEFORE_REVIEW)], LINEAR), spy.ctx)
+    mountOnRun(payload([(g) => runOf('r1', g, BEFORE_REVIEW)], LINEAR), spy.ctx)
     assert.deepEqual(enabled(), ['start'], 'a pending human step offers start')
 
     click(container.querySelector('[data-proc-action="start"]'))
