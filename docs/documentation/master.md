@@ -3939,20 +3939,37 @@ permission set it covered.
 ## Authorized access and revoking
 
 Once an app is enabled, its view starts with an **Authorized access** panel, drawn by the console
-(not by the app's `view.js`). It lists every declared permission with its level and, for a folder
-permission, where the folder points: the name of the connected domaiNN folder plus the configured
-relative path, for example `apps-demo-domain / sources / import`. While no domaiNN folder is
-connected it says so and shows the relative path it will resolve to. The panel updates when the
-domaiNN folder is connected or the app saves its config.
+(not by the app's `view.js`). It always shows:
+
+- the declared permissions, each with its level;
+- the **domaiNN folder** status, `Connected: <name>` or `Not connected`, with a **Connect domaiNN
+  folder** button when it is not connected (and **Re-authorize** when the browser wants the
+  permission confirmed again);
+- **Authorized folders**: every folder the app can reach, with its level and name. A folder inside
+  the domaiNN folder shows as `apps-demo-domain / sources / import (config "folder")`, or, while no
+  domaiNN folder is connected, `will resolve to sources/import inside it`. A folder you added shows
+  its name and has a **Remove** button;
+- **Add folder…**, for apps that declare a folder permission.
 
 > [!NOTE]
 > A browser exposes a folder handle's **name**, never its absolute disk path, so the console cannot
 > show the full path. The panel says this too.
 
-**Revoke access** removes the stored approval for this domaiNN and app and shows the consent notice
-again at once, without a reload. The app view is not usable until you approve it again, and a
-revoked app's `ctx.app` calls fail with the code `revoked`. Revoking does not disconnect the
-domaiNN folder (the one "Save changes" uses) and does not touch `apps/<app-id>/config.json`.
+### Adding and removing a folder
+
+**Add folder…** opens the browser's folder picker, so you can authorize any folder on disk. The
+picker is opened read-only when the app's highest folder level is `read`, and with write access only
+when it is `modify` or `delete` (`execute` counts as write too). The handle is kept in the
+console's IndexedDB, per domaiNN, app and folder name. **Remove** forgets that one folder.
+
+Browsers ask again for permission on a later visit. A stored folder that needs confirming shows
+**Re-authorize**; it must be pressed by you (a click), because the browser only prompts then.
+
+**Revoke access** removes the stored approval for this domaiNN and app, forgets **every** folder
+you added for it, and shows the consent notice again at once, without a reload. The app view is not
+usable until you approve it again, and a revoked app's `ctx.app` calls fail with the code `revoked`.
+Revoking does not disconnect the domaiNN folder (the one "Save changes" uses) and does not touch
+`apps/<app-id>/config.json`, so the folder inside the domaiNN comes back by itself.
 
 ## Configuration
 
@@ -3969,24 +3986,36 @@ apply. Writing needs the folder connected with write access, the same one "Save 
 
 ## Folder contract
 
-An app never handles paths. It asks for a folder **by config key** and gets a directory handle:
+An app never handles paths. It lists what the user authorized and asks for one folder by id:
 
 ```js
-const dir = await ctx.app.folder('folder')
+const folders = await ctx.app.folders() // [{ id, kind, level, label, status }]
+const dir = await ctx.app.folder(folders[0].id)
+const stop = ctx.app.onFoldersChanged(() => { /* the user added, removed or connected something */ })
 ```
 
-Errors carry a `code`: `no-folder` (no domaiNN folder connected), `permission-denied`,
-`folder-not-found`, `invalid-path`, `not-declared` (the key has no permission in `app.json`), `revoked` (the approval was withdrawn).
+`kind` is `domain` (resolver A, id = the config key, for example `folder`) or `picked` (resolver B,
+id = `picked:<name>`). `status` is `not-connected`, `needs-authorization` or `ready`. The app can only
+reach what `folders()` lists: any other id fails with `not-authorized`.
 
-| Resolver | Status | What the configured value means |
+Errors carry a `code`: `no-folder` (no domaiNN folder connected), `permission-denied`,
+`folder-not-found`, `invalid-path`, `not-authorized` (the id is not an authorized folder of the app),
+`revoked` (the approval was withdrawn).
+
+| Resolver | Status | What the id means |
 |---|---|---|
-| **A** | Implemented | A path **relative to the connected domaiNN folder**, for example `sources/import`. Absolute and drive paths, `..`, and anything leaving the domain root are rejected by the resolver, not by the app. A missing folder is never created. |
-| **B** | Planned | For consoles without a domaiNN: the user picks any folder with `showDirectoryPicker` and the handle is remembered. It will slot in behind the same `ctx.app.folder(key)` call. |
+| **A** | Implemented | A config key whose value is a path **relative to the connected domaiNN folder**, for example `sources/import`. Absolute and drive paths, `..`, and anything leaving the domain root are rejected by the resolver, not by the app. A missing folder is never created. It is changed in the app's config, not removed in the panel. |
+| **B** | Implemented | A folder the user picked with **Add folder…** (`showDirectoryPicker`). The handle is remembered and resolves to that folder itself. It gets the app's highest folder level; a `read` declaration receives a read-only handle. |
+
+The manifest does not change for resolver B: an app that declares a folder permission can be given
+more folders by the user, at the level it declared.
 
 ## Try it
 
 Create a domaiNN from the `apps-demo` bluepriNNt, open its console in Chromium, open the
-**File lister** tab, approve the notice, connect the domaiNN folder if asked, and press **Scan**.
+**File lister** tab and approve the notice. In **Authorized access**, press **Connect domaiNN folder**
+(to use `sources/import` inside the domaiNN) or **Add folder…** (any folder on disk), pick it in the
+file lister's list, and press **Scan**.
 
 ## Related
 

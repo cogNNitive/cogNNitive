@@ -42,7 +42,8 @@ function mount({ root, permission = 'granted' }) {
   let connected = false
   def.mount({ doc, container: doc.getElementById('panel'), app: services })
   const $ = (role) => doc.querySelector(`[data-role="${role}"]`)
-  return { def, doc, $, wasConnected: () => connected }
+  const ready = () => until(() => $('folder-select').value !== '')
+  return { def, doc, $, ready, wasConnected: () => connected }
 }
 
 describe('file-lister demo app', () => {
@@ -55,7 +56,7 @@ describe('file-lister demo app', () => {
   })
 
   it('shows the configured folder, defaulting to the manifest value', async () => {
-    const { $ } = mount({ root: fakeDir({ sources: {} }) })
+    const { $, ready } = mount({ root: fakeDir({ sources: {} }) })
     await until(() => $('folder').value === 'sources')
   })
 
@@ -63,7 +64,8 @@ describe('file-lister demo app', () => {
     const root = fakeDir({
       sources: { 'a.md': 'hello', import: { 'b.csv': 'x,y\n1,2\n' } },
     })
-    const { $ } = mount({ root })
+    const { $, ready } = mount({ root })
+    await ready()
     $('scan').click()
     await until(() => $('results').querySelectorAll('tbody tr').length === 2)
     const rows = [...$('results').querySelectorAll('tbody tr')].map((tr) =>
@@ -77,29 +79,33 @@ describe('file-lister demo app', () => {
   })
 
   it('says so when the folder is empty', async () => {
-    const { $ } = mount({ root: fakeDir({ sources: {} }) })
+    const { $, ready } = mount({ root: fakeDir({ sources: {} }) })
+    await ready()
     $('scan').click()
     await until(() => /holds no files/.test($('status').textContent))
   })
 
-  it('shows the no-domain-folder state and offers to connect', async () => {
-    const { $, wasConnected } = mount({ root: null })
+  it('says exactly what to click when nothing is authorized', async () => {
+    const { $ } = mount({ root: null })
+    await until(() => /Nothing is authorized yet/.test($('status').textContent))
+    assert.match($('status').textContent, /"Add folder…"/)
+    assert.match($('status').textContent, /"Connect domaiNN folder"/)
     $('scan').click()
-    await until(() => /No domaiNN folder is connected/.test($('status').textContent))
-    assert.equal($('connect').hidden, false)
-    $('connect').click()
-    await until(() => wasConnected())
+    await until(() => /Nothing is authorized yet/.test($('status').textContent))
+    assert.equal($('folder-select').options.length, 0)
   })
 
   it('shows the permission-denied state', async () => {
-    const { $ } = mount({ root: fakeDir({ sources: {} }, { permission: 'denied' }) })
+    const { $, ready } = mount({ root: fakeDir({ sources: {} }, { permission: 'denied' }) })
+    await ready()
     $('scan').click()
     await until(() => /was not granted/.test($('status').textContent))
     assert.equal($('results').textContent, '')
   })
 
   it('shows the folder-not-found state', async () => {
-    const { $ } = mount({ root: fakeDir({}) })
+    const { $, ready } = mount({ root: fakeDir({}) })
+    await ready()
     $('scan').click()
     await until(() => /Folder not found: sources/.test($('status').textContent))
   })
@@ -108,27 +114,29 @@ describe('file-lister demo app', () => {
     const root = fakeDir({
       apps: { 'file-lister': { 'config.json': JSON.stringify({ folder: '../outside' }) } },
     })
-    const { $ } = mount({ root })
+    const { $, ready } = mount({ root })
+    await ready()
     $('scan').click()
     await until(() => /relative to the domaiNN folder/.test($('status').textContent))
   })
 
   it('saves the folder to apps/file-lister/config.json', async () => {
     const root = fakeDir({ docs: {} })
-    const { $ } = mount({ root })
+    const { $, ready } = mount({ root })
     $('folder').value = 'docs'
     $('save').click()
     await until(() => /Saved/.test($('status').textContent))
     assert.deepEqual(JSON.parse(root._entries.apps['file-lister']['config.json']), {
       folder: 'docs',
     })
+    await ready()
     $('scan').click()
     await until(() => /holds no files/.test($('status').textContent))
   })
 
   it('does not save an invalid folder', async () => {
     const root = fakeDir({})
-    const { $ } = mount({ root })
+    const { $, ready } = mount({ root })
     $('folder').value = '/etc'
     $('save').click()
     await until(() => /relative to the domaiNN folder/.test($('status').textContent))

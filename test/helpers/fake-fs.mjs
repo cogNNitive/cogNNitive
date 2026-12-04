@@ -88,6 +88,9 @@ export function fakeDir(tree = {}, opts = {}) {
       async *keys() {
         yield* Object.keys(entries)
       },
+      async isSameEntry(other) {
+        return other === dir
+      },
       async queryPermission() {
         return state.permission
       },

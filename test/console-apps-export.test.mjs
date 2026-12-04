@@ -72,11 +72,14 @@ describe('a domaiNN with the apps-demo blueprint installed', () => {
     panel.querySelector('.nn-app-consent button').click()
     assert.ok(panel.querySelector('[data-role="scan"]'), 'the view mounts after approval')
 
-    // No domain folder is connected in a bare page: the app says so instead of failing.
-    panel.querySelector('[data-role="scan"]').click()
-    for (let i = 0; i < 50 && !/No domaiNN folder/.test(panel.textContent); i++) {
+    // No domain folder is connected in a bare page: the panel offers both ways in at once,
+    // and the view says exactly what to click, with no failed scan first.
+    for (let i = 0; i < 50 && !/Nothing is authorized yet/.test(panel.textContent); i++) {
       await new Promise((r) => setTimeout(r, 20))
     }
-    assert.match(panel.textContent, /No domaiNN folder is connected/)
+    assert.match(panel.textContent, /Nothing is authorized yet/)
+    assert.match(panel.querySelector('.nn-app-access-domain').textContent, /Not connected/)
+    assert.ok(panel.querySelector('[data-role="connect"]'), 'Connect domaiNN folder is visible')
+    assert.ok(panel.querySelector('[data-role="add-folder"]'), 'Add folder is visible')
   })
 })

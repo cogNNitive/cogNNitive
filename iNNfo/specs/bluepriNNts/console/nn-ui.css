@@ -12208,6 +12208,7 @@ button.proc-run.active {
   text-align: left;
 }
 .nn-app-access h4,
+.nn-app-access h5,
 .nn-app-access ul,
 .nn-app-access p {
   margin: 0;
@@ -12216,10 +12217,43 @@ button.proc-run.active {
   font-size: var(--nn-text-small);
   font-weight: 700;
 }
-.nn-app-access-list {
+.nn-app-access-declared {
   padding-left: 20px;
   list-style: disc;
   overflow-wrap: anywhere;
+}
+.nn-app-access-domain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.nn-app-access-subtitle {
+  margin-top: 4px;
+  font-size: var(--nn-text-small);
+  font-weight: 700;
+}
+.nn-app-access-folders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  list-style: none;
+}
+.nn-app-access-folders li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.nn-app-access-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.nn-app-access-msg:empty {
+  display: none;
 }
 .nn-app-access-level {
   display: inline-block;

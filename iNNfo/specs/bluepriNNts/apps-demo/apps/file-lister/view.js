@@ -1,7 +1,8 @@
 /**
- * File lister: the demo app. It only ever touches files through `ctx.app.folder("folder")`,
- * which hands it a read-only directory handle for the configured folder (a path relative to
- * the domaiNN folder). It knows nothing about where that handle comes from.
+ * File lister: the demo app. It only ever touches files through `ctx.app`: `folders()` lists
+ * what the user authorized (folders inside the domaiNN folder, or folders picked from the
+ * disk) and `folder(id)` hands back a read-only directory handle for one of them. It knows
+ * nothing about where a handle comes from.
  */
 registerView({
   title: 'File lister',
@@ -13,13 +14,17 @@ registerView({
     var app = ctx.app
     var MAX_FILES = 500
 
+    var EMPTY =
+      'Nothing is authorized yet. Click "Add folder…" to choose any folder, or "Connect domaiNN folder" to use a folder inside this domaiNN.'
     var MESSAGES = {
       'no-folder':
-        'No domaiNN folder is connected. Connect the folder of this domaiNN, then scan again.',
+        'No domaiNN folder is connected. Click "Connect domaiNN folder" in Authorized access, then scan again.',
       'permission-denied':
-        'Access to the domaiNN folder was not granted. Press Scan and allow access when the browser asks.',
+        'Access was not granted. Press Scan and allow access when the browser asks, or use "Re-authorize" in Authorized access.',
       'invalid-path':
         'The folder must be a path relative to the domaiNN folder: no "..", no absolute or drive paths.',
+      'not-authorized': 'That folder is not in the list of authorized folders.',
+      revoked: 'Access to this app was revoked. Approve it again to continue.',
     }
 
     function el(tag, className, text) {
@@ -48,8 +53,21 @@ registerView({
     var root = el('div', 'p-4 flex flex-col gap-3')
     root.appendChild(el('h2', 'text-lg font-semibold', 'File lister (experimental app)'))
 
+    var pick = el('div', 'flex flex-wrap items-end gap-2')
+    var selectLabel = el('label', 'flex flex-col text-sm gap-1', 'Authorized folder to scan')
+    var select = el('select', 'select select-bordered select-sm')
+    select.setAttribute('data-role', 'folder-select')
+    selectLabel.appendChild(select)
+    var scan = el('button', 'btn btn-primary btn-sm', 'Scan')
+    scan.setAttribute('type', 'button')
+    scan.setAttribute('data-role', 'scan')
+    ;[selectLabel, scan].forEach(function (node) {
+      pick.appendChild(node)
+    })
+    root.appendChild(pick)
+
     var form = el('div', 'flex flex-wrap items-end gap-2')
-    var label = el('label', 'flex flex-col text-sm gap-1', 'Folder (relative to the domaiNN folder)')
+    var label = el('label', 'flex flex-col text-sm gap-1', 'Folder inside the domaiNN folder (config "folder")')
     var input = el('input', 'input input-bordered input-sm')
     input.setAttribute('type', 'text')
     input.setAttribute('data-role', 'folder')
@@ -57,14 +75,7 @@ registerView({
     var save = el('button', 'btn btn-sm', 'Save')
     save.setAttribute('type', 'button')
     save.setAttribute('data-role', 'save')
-    var scan = el('button', 'btn btn-primary btn-sm', 'Scan')
-    scan.setAttribute('type', 'button')
-    scan.setAttribute('data-role', 'scan')
-    var connect = el('button', 'btn btn-sm', 'Connect domaiNN folder')
-    connect.setAttribute('type', 'button')
-    connect.setAttribute('data-role', 'connect')
-    connect.hidden = true
-    ;[label, save, scan, connect].forEach(function (node) {
+    ;[label, save].forEach(function (node) {
       form.appendChild(node)
     })
     root.appendChild(form)
@@ -85,30 +96,48 @@ registerView({
 
     function fail(err) {
       setStatus(describe(err), true)
-      connect.hidden = !(err && err.code === 'no-folder')
       results.textContent = ''
+    }
+
+    function optionLabel(entry) {
+      return (
+        entry.label + ' (' + entry.level + (entry.status === 'needs-authorization' ? ', needs re-authorization' : '') + ')'
+      )
+    }
+
+    // Lists what can be scanned now: a domaiNN-relative folder needs the domaiNN folder.
+    function refreshFolders() {
+      return app.folders().then(function (entries) {
+        var usable = entries.filter(function (entry) {
+          return entry.status !== 'not-connected'
+        })
+        var keep = select.value
+        select.textContent = ''
+        usable.forEach(function (entry) {
+          var option = el('option', '', optionLabel(entry))
+          option.value = entry.id
+          select.appendChild(option)
+        })
+        if (usable.some(function (entry) { return entry.id === keep })) select.value = keep
+        if (usable.length === 0) {
+          setStatus(EMPTY, false)
+        } else if (status.textContent === EMPTY) {
+          setStatus('', false)
+        }
+      })
     }
 
     app.config().then(function (config) {
       input.value = config.folder
     })
 
+    refreshFolders()
+    app.onFoldersChanged(refreshFolders)
+
     save.addEventListener('click', function () {
       app.saveConfig({ folder: input.value }).then(function () {
-        connect.hidden = true
         setStatus('Saved to apps/' + app.id + '/config.json.', false)
       }, fail)
-    })
-
-    connect.addEventListener('click', function () {
-      app.connect().then(function (result) {
-        if (result && result.ok) {
-          connect.hidden = true
-          setStatus('Connected. Press Scan.', false)
-        } else {
-          setStatus('Could not connect the folder (' + ((result && result.reason) || 'unknown') + ').', true)
-        }
-      })
     })
 
     async function walk(dir, prefix, found) {
@@ -150,10 +179,10 @@ registerView({
       setStatus('Scanning...', false)
       results.textContent = ''
       try {
-        var dir = await app.folder('folder')
+        if (!select.value) return setStatus(EMPTY, false)
+        var dir = await app.folder(select.value)
         var found = []
         await walk(dir, '', found)
-        connect.hidden = true
         render(found)
         setStatus(
           found.length === 0

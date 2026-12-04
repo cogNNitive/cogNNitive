@@ -70,30 +70,58 @@
     })
   }
 
-  /**
-   * What the app can reach right now, one line per declared permission. A browser exposes a
-   * directory handle's name, never its disk path, so a folder is shown as the connected
-   * domaiNN folder's name plus the configured relative path; `folderName` is null while no
-   * folder is connected.
-   */
-  function accessLines(manifest, values, folderName) {
-    return (manifest.permissions || []).map(function (p) {
-      var text = LEVEL_TEXT[p.kind] || p.kind
-      if (p.folder) {
-        text += (p.kind === 'execute' ? ' in' : '') + ' folder "' + p.folder + '": '
-        var value = values && values[p.folder]
-        var segments
-        try {
-          segments = folderSegments(value)
-        } catch (err) {
-          return { level: p.kind, text: text + 'invalid path ' + JSON.stringify(value) }
-        }
-        text += folderName
-          ? [folderName].concat(segments).join(' / ')
-          : 'domaiNN folder not connected yet; will resolve to ' + segments.join('/') + ' inside it'
-      }
-      return { level: p.kind, text: text }
+  function folderPermissions(manifest) {
+    return (manifest.permissions || []).filter(function (p) {
+      return p && p.folder
     })
+  }
+
+  /** A folder name as a key part: lowercase alphanumerics and hyphens. */
+  function slugName(name) {
+    return (
+      String(name == null ? '' : name)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'folder'
+    )
+  }
+
+  /**
+   * The folders an app may reach, as the access panel lists them. Kind `domain` is resolver A:
+   * a config key whose value is a path inside the connected domaiNN folder. Kind `picked` is
+   * resolver B: a folder the user added, at the highest folder level the app declared.
+   * A browser exposes a handle's name, never its disk path, so a folder is shown as a name
+   * (`domainName` is null while no domaiNN folder is connected). `grants` is the stored list.
+   */
+  function folderEntries(manifest, values, domainName, grants) {
+    var entries = []
+    var byKey = {}
+    folderPermissions(manifest).forEach(function (p) {
+      if (byKey[p.folder]) {
+        if (levelRank(p.kind) > levelRank(byKey[p.folder].level)) byKey[p.folder].level = p.kind
+        return
+      }
+      var value = values && values[p.folder]
+      var label
+      try {
+        var segments = folderSegments(value)
+        label = domainName
+          ? [domainName].concat(segments).join(' / ')
+          : 'domaiNN folder not connected yet; will resolve to ' + segments.join('/') + ' inside it'
+      } catch (err) {
+        label = 'invalid path ' + JSON.stringify(value)
+      }
+      byKey[p.folder] = { id: p.folder, kind: 'domain', level: p.kind, label: label, config: p.folder }
+      entries.push(byKey[p.folder])
+    })
+    var level = highestLevel(folderPermissions(manifest))
+    var stored = grants || []
+    stored.forEach(function (grant) {
+      entries.push({ id: grant.id, kind: 'picked', level: level, label: grant.name })
+    })
+    return entries
   }
 
   /** The permission set as one order-independent string; consent is keyed on it. */
@@ -155,6 +183,83 @@
         } catch (err) {
           /* storage blocked: nothing was stored */
         }
+      },
+    }
+  }
+
+  /**
+   * Resolver B's memory: the folders a user picked for one app, in the console's IndexedDB
+   * store (the one behind "Save changes"; `store` has get/set/remove). Handles live under
+   * `app-grant:<workspace>:<app>:<id>` and an index of `{ id, name, mode }` under
+   * `...:index`, so an app's grants can be listed and forgotten without touching any other
+   * key. The id is `picked:<slug of the folder name>`, numbered when two folders share a name.
+   */
+  function createGrantStore(store, workspaceId, appId) {
+    var prefix = 'app-grant:' + String(workspaceId || 'no-workspace') + ':' + String(appId)
+    var indexKey = prefix + ':index'
+    var handleKey = function (id) {
+      return prefix + ':' + id
+    }
+
+    async function list() {
+      try {
+        return (await store.get(indexKey)) || []
+      } catch (err) {
+        return []
+      }
+    }
+
+    async function find(id) {
+      var entries = await list()
+      return (
+        entries.filter(function (entry) {
+          return entry.id === id
+        })[0] || null
+      )
+    }
+
+    return {
+      list: list,
+      find: find,
+      get: async function (id) {
+        return (await find(id)) ? (await store.get(handleKey(id))) || null : null
+      },
+      add: async function (handle, mode) {
+        var entries = await list()
+        var taken = {}
+        for (var i = 0; i < entries.length; i++) {
+          var known = await store.get(handleKey(entries[i].id))
+          if (known && typeof known.isSameEntry === 'function' && (await known.isSameEntry(handle))) {
+            entries[i].mode = mode
+            await store.set(handleKey(entries[i].id), handle)
+            await store.set(indexKey, entries)
+            return entries[i]
+          }
+          taken[entries[i].id] = true
+        }
+        var base = 'picked:' + slugName(handle.name)
+        var id = base
+        for (var n = 2; taken[id]; n++) id = base + '-' + n
+        var entry = { id: id, name: String(handle.name || id), mode: mode }
+        await store.set(handleKey(id), handle)
+        entries.push(entry)
+        await store.set(indexKey, entries)
+        return entry
+      },
+      remove: async function (id) {
+        var entries = await list()
+        await store.remove(handleKey(id))
+        await store.set(
+          indexKey,
+          entries.filter(function (entry) {
+            return entry.id !== id
+          }),
+        )
+      },
+      clear: async function () {
+        var entries = await list()
+        for (var i = 0; i < entries.length; i++) await store.remove(handleKey(entries[i].id))
+        await store.remove(indexKey)
       },
     }
   }
@@ -279,22 +384,58 @@
     return out
   }
 
+  async function permissionState(handle, mode) {
+    if (!handle || typeof handle.queryPermission !== 'function') return 'granted'
+    try {
+      return await handle.queryPermission({ mode: mode })
+    } catch (err) {
+      return 'denied'
+    }
+  }
+
   /**
-   * `ctx.app` for one app. `writer` is the nnFsa writer (restore/connect) and
-   * `ensurePermission` the nnFsa permission prompt; both are injected.
+   * Everything an app, and the access panel, can do with folders. `writer` is the nnFsa
+   * writer (restore/connect) and `ensurePermission` the nnFsa permission prompt; `grants` is
+   * the picked-folder store (null when the browser has no storage for it). All injected.
    */
-  function createServices(options) {
+  function createAccess(options) {
     var manifest = options.manifest
     var workspaceId = options.workspaceId
     var writer = options.writer
     var ensurePermission = options.ensurePermission
+    var grants = options.grants || null
     // `state.active` is flipped by the console, never by the app: false after a revoke.
     var state = options.state || { active: true }
     var onChange = options.onChange || function () {}
+    var listeners = []
+
+    function notify() {
+      listeners.slice().forEach(function (listener) {
+        try {
+          listener()
+        } catch (err) {
+          /* one broken subscriber must not stop the others */
+        }
+      })
+      onChange()
+    }
+
+    function active() {
+      if (!state.active) throw fail('revoked', 'Access to this app was revoked.')
+    }
+
+    // The connected domaiNN folder, or null. Never prompts, never throws.
+    async function domainHandle() {
+      try {
+        return workspaceId ? await writer.restore(workspaceId) : null
+      } catch (err) {
+        return null
+      }
+    }
 
     async function connected() {
-      if (!state.active) throw fail('revoked', 'Access to this app was revoked.')
-      var handle = workspaceId ? await writer.restore(workspaceId) : null
+      active()
+      var handle = await domainHandle()
       if (!handle) throw fail('no-folder', 'No domaiNN folder is connected.')
       return handle
     }
@@ -308,42 +449,150 @@
       return handle
     }
 
+    // Quiet: never prompts, falls back to the defaults.
+    async function config() {
+      try {
+        var handle = await connected()
+        if ((await permissionState(handle, 'readwrite')) !== 'granted') return defaults(manifest)
+        return await readConfig(handle, manifest)
+      } catch (err) {
+        return defaults(manifest)
+      }
+    }
+
+    async function connect() {
+      if (!state.active) return { ok: false, reason: 'revoked' }
+      var result = await writer.connect(workspaceId)
+      if (result && result.ok) notify()
+      return result
+    }
+
+    async function saveConfig(values) {
+      var handle = await granted()
+      var written = await writeConfig(handle, manifest, values)
+      notify()
+      return written
+    }
+
+    function pickedMode() {
+      return levelRank(highestLevel(folderPermissions(manifest))) >= levelRank('modify') ? 'readwrite' : 'read'
+    }
+
+    /** The authorized folders with their state: not-connected, needs-authorization or ready. */
+    async function folders() {
+      if (!state.active) return []
+      var handle = await domainHandle()
+      var stored = grants ? await grants.list() : []
+      var entries = folderEntries(manifest, await config(), handle && handle.name ? handle.name : null, stored)
+      for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i]
+        if (entry.kind === 'domain') {
+          entry.status = !handle
+            ? 'not-connected'
+            : (await permissionState(handle, 'readwrite')) === 'granted'
+              ? 'ready'
+              : 'needs-authorization'
+        } else {
+          var picked = await grants.get(entry.id)
+          var mode = stored.filter(function (g) { return g.id === entry.id })[0].mode
+          entry.status = picked && (await permissionState(picked, mode)) === 'granted' ? 'ready' : 'needs-authorization'
+        }
+      }
+      return entries
+    }
+
+    function isPicked(id) {
+      return typeof id === 'string' && id.indexOf('picked:') === 0
+    }
+
+    /** Resolves a folder id (a declared config key, or a picked id) to a directory handle. */
+    async function folder(id) {
+      active()
+      if (isPicked(id)) {
+        var entry = grants ? await grants.find(id) : null
+        if (!entry || folderPermissions(manifest).length === 0) throw notAuthorized(id)
+        var picked = await grants.get(id)
+        if (!picked) throw notAuthorized(id)
+        var permission = await permissionState(picked, entry.mode)
+        if (permission !== 'granted' && typeof picked.requestPermission === 'function') {
+          permission = await picked.requestPermission({ mode: entry.mode })
+        }
+        if (permission !== 'granted') {
+          throw fail('permission-denied', 'Access to the folder "' + entry.name + '" was not granted.')
+        }
+        return levelRank(highestLevel(folderPermissions(manifest))) >= levelRank('modify') ? picked : readOnlyDir(picked)
+      }
+      var declared = folderPermissions(manifest).filter(function (p) {
+        return p.folder === id
+      })
+      if (declared.length === 0) throw notAuthorized(id)
+      var handle = await granted()
+      var values = await readConfig(handle, manifest)
+      var dir = await resolveFolder(handle, values[id])
+      return levelRank(highestLevel(declared)) >= levelRank('modify') ? dir : readOnlyDir(dir)
+    }
+
+    // Asks the browser again for a stored folder (a picked id, or the domaiNN folder when
+    // `id` is omitted). Needs a user gesture.
+    async function reauthorize(id) {
+      active()
+      var handle
+      var mode = 'readwrite'
+      if (id === undefined) {
+        handle = await connected()
+      } else {
+        var entry = grants ? await grants.find(id) : null
+        if (!entry) throw notAuthorized(id)
+        handle = await grants.get(id)
+        mode = entry.mode
+      }
+      var permission = await permissionState(handle, mode)
+      if (permission !== 'granted' && typeof handle.requestPermission === 'function') {
+        permission = await handle.requestPermission({ mode: mode })
+      }
+      notify()
+      return permission
+    }
+
     return {
       id: manifest.id,
-      connect: async function () {
-        if (!state.active) return { ok: false, reason: 'revoked' }
-        var result = await writer.connect(workspaceId)
-        if (result && result.ok) onChange()
-        return result
-      },
-      // Quiet: never prompts, falls back to the defaults.
-      config: async function () {
-        try {
-          var handle = await connected()
-          if (typeof handle.queryPermission === 'function' && (await handle.queryPermission({ mode: 'readwrite' })) !== 'granted') {
-            return defaults(manifest)
-          }
-          return await readConfig(handle, manifest)
-        } catch (err) {
-          return defaults(manifest)
+      grants: grants,
+      pickedMode: pickedMode,
+      domainHandle: domainHandle,
+      connect: connect,
+      config: config,
+      saveConfig: saveConfig,
+      folders: folders,
+      folder: folder,
+      reauthorize: reauthorize,
+      notify: notify,
+      subscribe: function (listener) {
+        listeners.push(listener)
+        return function () {
+          listeners = listeners.filter(function (l) {
+            return l !== listener
+          })
         }
       },
-      saveConfig: async function (values) {
-        var handle = await granted()
-        var written = await writeConfig(handle, manifest, values)
-        onChange()
-        return written
-      },
-      folder: async function (key) {
-        var declared = (manifest.permissions || []).filter(function (p) {
-          return p.folder === key
-        })
-        if (declared.length === 0) throw fail('not-declared', 'This app did not declare the folder "' + key + '".')
-        var handle = await granted()
-        var values = await readConfig(handle, manifest)
-        var dir = await resolveFolder(handle, values[key])
-        return levelRank(highestLevel(declared)) >= levelRank('modify') ? dir : readOnlyDir(dir)
-      },
+      permissionState: permissionState,
+    }
+  }
+
+  function notAuthorized(id) {
+    return fail('not-authorized', 'The folder ' + JSON.stringify(String(id)) + ' is not one of the authorized folders of this app.')
+  }
+
+  /** `ctx.app` for one app: what the view may call. The panel-only parts stay in the access. */
+  function createServices(options) {
+    var access = options.access || createAccess(options)
+    return {
+      id: access.id,
+      connect: access.connect,
+      config: access.config,
+      saveConfig: access.saveConfig,
+      folders: access.folders,
+      folder: access.folder,
+      onFoldersChanged: access.subscribe,
     }
   }
 
@@ -401,8 +650,9 @@
     var meta = (ctx.payload && ctx.payload.meta) || {}
     var workspaceId = meta.workspaceId
     var fsa = win && win.nnFsa
+    var idbStore = fsa ? fsa.createIndexedDbStore(null) : null
     var writer = fsa
-      ? fsa.createWriter({ win: win, store: fsa.createIndexedDbStore(null) })
+      ? fsa.createWriter({ win: win, store: idbStore })
       : {
           restore: async function () {
             return null
@@ -413,16 +663,18 @@
         }
     var state = { active: true }
     var panel = null
-    var services = createServices({
+    var access = createAccess({
       manifest: manifest,
       workspaceId: workspaceId,
       writer: writer,
       ensurePermission: fsa ? fsa.ensurePermission : async function () { return 'denied' },
+      grants: idbStore ? createGrantStore(idbStore, workspaceId, manifest.id) : null,
       state: state,
       onChange: function () {
         refreshPanel()
       },
     })
+    var services = createServices({ access: access })
     var storage = storageOf(win)
     var store = storage
       ? createConsentStore(storage)
@@ -430,24 +682,123 @@
     var decision = consentDecision(store.get(workspaceId, manifest.id), manifest)
     var api = {}
 
-    /** Re-reads the connected folder and the saved config, then redraws the access list. */
+    function button(label, handler, role) {
+      var node = el(doc, 'button', 'btn btn-sm', label)
+      node.setAttribute('type', 'button')
+      node.setAttribute('data-role', role)
+      node.addEventListener('click', handler)
+      return node
+    }
+
+    function say(text) {
+      if (panel) panel.querySelector('.nn-app-access-msg').textContent = text
+    }
+
+    // Runs a panel action; an unexpected failure is shown in the panel, never thrown.
+    function act(work) {
+      return Promise.resolve()
+        .then(work)
+        .catch(function (err) {
+          say(String(err && err.message ? err.message : err))
+        })
+    }
+
+    function pickFolder() {
+      if (!win || typeof win.showDirectoryPicker !== 'function') {
+        return say('This browser cannot pick folders (the File System Access API is unavailable).')
+      }
+      if (!access.grants) return say('This browser cannot remember a folder (no IndexedDB).')
+      var mode = access.pickedMode()
+      return act(async function () {
+        var handle
+        try {
+          handle = await win.showDirectoryPicker({ mode: mode })
+        } catch (err) {
+          if (err && err.name === 'AbortError') return
+          throw err
+        }
+        await access.grants.add(handle, mode)
+        say('')
+        access.notify()
+      })
+    }
+
+    /** Re-reads the connected folder, the saved config and the grants, then redraws. */
     async function refreshPanel() {
       var target = panel
       if (!target) return
-      var folder = null
-      try {
-        folder = workspaceId ? await writer.restore(workspaceId) : null
-      } catch (err) {
-        folder = null
-      }
-      var values = await services.config()
+      var domain = await access.domainHandle()
+      var domainStatus = domain ? await access.permissionState(domain, 'readwrite') : null
+      var values = await access.config()
+      var entries = await access.folders()
       if (panel !== target) return
-      var list = target.querySelector('.nn-app-access-list')
-      list.innerHTML = ''
-      accessLines(manifest, values, folder && folder.name ? folder.name : null).forEach(function (line) {
+
+      var declared = target.querySelector('.nn-app-access-declared')
+      declared.innerHTML = ''
+      permissionLines(manifest, values).forEach(function (line) {
         var item = el(doc, 'li')
         item.appendChild(el(doc, 'strong', 'nn-app-access-level', line.level))
         item.appendChild(doc.createTextNode(' ' + line.text))
+        declared.appendChild(item)
+      })
+
+      var row = target.querySelector('.nn-app-access-domain')
+      row.innerHTML = ''
+      row.appendChild(el(doc, 'strong', '', 'domaiNN folder'))
+      row.appendChild(
+        el(doc, 'span', 'nn-app-access-state', domain ? 'Connected: ' + (domain.name || '') : 'Not connected'),
+      )
+      if (!domain) {
+        row.appendChild(
+          button('Connect domaiNN folder', function () {
+            act(async function () {
+              var result = await access.connect()
+              say(result && result.ok ? '' : 'Could not connect the folder (' + ((result && result.reason) || 'unknown') + ').')
+            })
+          }, 'connect'),
+        )
+      } else if (domainStatus !== 'granted') {
+        row.appendChild(
+          button('Re-authorize', function () {
+            act(function () {
+              return access.reauthorize()
+            })
+          }, 'reauthorize-domain'),
+        )
+      }
+
+      var list = target.querySelector('.nn-app-access-folders')
+      if (!list) return
+      list.innerHTML = ''
+      if (entries.length === 0) {
+        list.appendChild(el(doc, 'li', 'nn-app-access-empty', 'No folders authorized yet.'))
+      }
+      entries.forEach(function (entry) {
+        var item = el(doc, 'li')
+        item.setAttribute('data-folder-id', entry.id)
+        item.appendChild(el(doc, 'strong', 'nn-app-access-level', entry.level))
+        item.appendChild(
+          el(doc, 'span', 'nn-app-access-name', entry.label + (entry.config ? ' (config "' + entry.config + '")' : '')),
+        )
+        if (entry.kind === 'picked' && entry.status !== 'ready') {
+          item.appendChild(
+            button('Re-authorize', function () {
+              act(function () {
+                return access.reauthorize(entry.id)
+              })
+            }, 'reauthorize'),
+          )
+        }
+        if (entry.kind === 'picked') {
+          item.appendChild(
+            button('Remove', function () {
+              act(async function () {
+                await access.grants.remove(entry.id)
+                access.notify()
+              })
+            }, 'remove'),
+          )
+        }
         list.appendChild(item)
       })
     }
@@ -455,13 +806,21 @@
     function renderPanel() {
       var box = el(doc, 'section', 'nn-app-access')
       box.appendChild(el(doc, 'h4', 'nn-app-access-title', 'Authorized access'))
-      box.appendChild(el(doc, 'ul', 'nn-app-access-list'))
+      box.appendChild(el(doc, 'ul', 'nn-app-access-declared'))
+      box.appendChild(el(doc, 'div', 'nn-app-access-domain'))
+      if (folderPermissions(manifest).length > 0) {
+        box.appendChild(el(doc, 'h5', 'nn-app-access-subtitle', 'Authorized folders'))
+        box.appendChild(el(doc, 'ul', 'nn-app-access-folders'))
+        box.appendChild(button('Add folder…', pickFolder, 'add-folder'))
+      }
+      box.appendChild(el(doc, 'p', 'nn-app-access-msg'))
+      box.lastChild.setAttribute('aria-live', 'polite')
       box.appendChild(
         el(
           doc,
           'p',
           'nn-app-access-note',
-          'The browser does not reveal the full disk path of a folder, only its name; locations are shown inside the domaiNN folder.',
+          'The browser does not reveal the full disk path of a folder, only its name; locations are shown by folder name.',
         ),
       )
       var revokeButton = el(doc, 'button', 'btn btn-outline btn-sm', 'Revoke access')
@@ -471,11 +830,13 @@
       return box
     }
 
-    // Forgets the approval (not the domaiNN folder, not config.json) and asks again.
+    // Forgets the approval and every folder grant of this app (not the connected domaiNN
+    // folder, not config.json) and asks again.
     function revoke() {
       state.active = false
       panel = null
       store.remove(workspaceId, manifest.id)
+      if (access.grants) access.grants.clear().catch(function () {})
       decision = { ask: true, codeChanged: false }
       show()
     }
@@ -537,7 +898,10 @@
     PERMISSION_LEVELS: PERMISSION_LEVELS,
     highestLevel: highestLevel,
     permissionLines: permissionLines,
-    accessLines: accessLines,
+    folderEntries: folderEntries,
+    slugName: slugName,
+    createGrantStore: createGrantStore,
+    createAccess: createAccess,
     canonicalPermissions: canonicalPermissions,
     consentRecord: consentRecord,
     consentDecision: consentDecision,
