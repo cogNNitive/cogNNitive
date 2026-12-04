@@ -683,6 +683,28 @@ describe('procedure runner UX (standalone console)', () => {
     assert.deepEqual(shown(), ['r-a', 'r-c'])
   })
 
+  it('reads each run as a date and a status in words, counting every filter', () => {
+    stepper.mount(
+      container,
+      payload([
+        runOf('sop-20261204t0930', WAITING_REVIEW),
+        runOf('r-c', AT_TRANSCRIBE),
+        runOf('r-z', DONE_TRANSCRIBE, { state: 'completed', closed: true }),
+      ]),
+      storeSpy().ctx,
+    )
+    const chip = (id) => container.querySelector(`.proc-run[data-run-id="${id}"]`)
+    assert.match(chip('sop-20261204t0930').textContent, /· 2026-12-04 09:30/, 'a stamp reads')
+    assert.equal(chip('sop-20261204t0930').getAttribute('title'), 'sop-20261204t0930', 'id kept')
+    assert.match(chip('r-c').textContent, /^r-c/, 'an id without a stamp stays as it is')
+    assert.match(chip('r-z').textContent, /Completed/, 'the status is a word, not a token')
+    assert.match(chip('sop-20261204t0930').textContent, /Your turn/)
+    assert.doesNotMatch(chip('r-c').textContent, /Your turn/)
+    const count = (f) =>
+      container.querySelector(`[data-proc-filter="${f}"] .proc-run-filter-count`).textContent.trim()
+    assert.deepEqual(['all', 'mine', 'open', 'closed'].map(count), ['3', '1', '2', '1'])
+  })
+
   it('an engine step says the system runs it, with the agent instruction collapsed', () => {
     mountOnRun(container, payload([runOf('r-c', AT_TRANSCRIBE)]), storeSpy().ctx)
     const card = container.querySelector('.exec-step-card')

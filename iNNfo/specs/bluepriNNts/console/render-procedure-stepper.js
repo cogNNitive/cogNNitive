@@ -981,6 +981,25 @@
       })
     }
 
+    /** The status in words; a run whose state the export does not carry says so. */
+    function statusLabel(run) {
+      return run.state && run.state.status
+        ? labelOfToken(run.state.status)
+        : 'State not recorded in this export'
+    }
+
+    /** "20261204T0930" in a run id -> "2026-12-04 09:30"; empty when the id carries no stamp. */
+    function runStamp(run) {
+      var m = /(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})/i.exec(String(run.id || ''))
+      return m ? m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] : ''
+    }
+
+    /** What the person reads on the chip: the procedure and when it started, else the run id. */
+    function runLabel(run) {
+      var stamp = runStamp(run)
+      return stamp ? (active.title || active.file) + ' · ' + stamp : run.id
+    }
+
     var FILTERS = [
       ['all', 'All'],
       ['mine', 'Waiting for me'],
@@ -988,11 +1007,12 @@
       ['closed', 'Closed'],
     ]
 
-    function passesFilter(run) {
+    function passesFilter(run, which) {
+      var filter = which || runFilter
       var closed = run.closed || TERMINAL_RUN[runStatus(run)]
-      if (runFilter === 'closed') return !!closed
-      if (runFilter === 'open') return !closed
-      if (runFilter === 'mine') return waitsOnMe(run)
+      if (filter === 'closed') return !!closed
+      if (filter === 'open') return !closed
+      if (filter === 'mine') return waitsOnMe(run)
       return true
     }
 
@@ -1018,17 +1038,20 @@
       if (runs.length) {
         var filters = make('div', 'proc-run-filters')
         FILTERS.forEach(function (f) {
-          filters.appendChild(
-            button(
-              'proc-run-filter' + (runFilter === f[0] ? ' active' : ''),
-              f[1],
-              function () {
-                runFilter = f[0]
-                render()
-              },
-              { 'data-proc-filter': f[0] },
-            ),
+          var count = runs.filter(function (run) {
+            return passesFilter(run, f[0])
+          }).length
+          var filterBtn = button(
+            'proc-run-filter' + (runFilter === f[0] ? ' active' : ''),
+            f[1],
+            function () {
+              runFilter = f[0]
+              render()
+            },
+            { 'data-proc-filter': f[0] },
           )
+          filterBtn.appendChild(make('span', 'proc-run-filter-count', ' ' + count))
+          filters.appendChild(filterBtn)
         })
         head.appendChild(filters)
       }
@@ -1049,14 +1072,21 @@
       runs.forEach(function (run) {
         if (!passesFilter(run)) return
         shown++
-        var label = run.id + ' · ' + runStatus(run)
-        var b = button('proc-run' + (run === activeRun ? ' active' : ''), label, function () {
-          activeRun = run
-          selectedStep = null
-          render()
-        })
+        var b = button(
+          'proc-run' + (run === activeRun ? ' active' : ''),
+          runLabel(run),
+          function () {
+            activeRun = run
+            selectedStep = null
+            render()
+          },
+        )
         b.setAttribute('data-run-id', run.id)
         b.setAttribute('data-status', runStatus(run))
+        b.appendChild(make('span', 'badge ' + runStatus(run) + ' proc-run-status-chip', statusLabel(run)))
+        if (waitsOnMe(run))
+          b.appendChild(make('span', 'badge handoff proc-run-status-chip', 'Your turn'))
+        if (runLabel(run) !== run.id) b.setAttribute('title', run.id)
         if (draftRequestsOf(run).length) {
           b.classList.add('proc-run-unsent')
           b.setAttribute('title', 'You answered this run; the answer is not sent yet')

@@ -328,7 +328,7 @@ describe('procedure view (bluepriNNt)', () => {
     mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED)] }), context)
     const run = container.querySelector('.proc-run[data-run-id="r1"]')
     assert.ok(run, 'the run is listed')
-    assert.match(run.textContent, /r1 · open/)
+    assert.match(run.textContent, /^r1Open$/)
     // The current step is the run bar's job; the panel keeps the reference facts.
     const bar = container.querySelector('.proc-runbar').textContent
     assert.match(bar, /Current step: Publish/)
@@ -371,7 +371,7 @@ describe('procedure view (bluepriNNt)', () => {
     assert.ok(drift, 'drift rendered')
     assert.match(drift.textContent, /V_0-9-0/)
     assert.match(drift.textContent, /V_1-0-0/)
-    assert.match(container.querySelector('.proc-run[data-run-id="old"]').textContent, /drifted/)
+    assert.match(container.querySelector('.proc-run[data-run-id="old"]').textContent, /Drifted/)
   })
 
   it('shows the next action as the runner tool call an agent makes, never a CLI', (context) => {
