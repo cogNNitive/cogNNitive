@@ -11,6 +11,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { JSDOM } from 'jsdom'
 
 import { nnConsole, consoleDir } from './helpers/console-boot.mjs'
 
@@ -176,4 +177,59 @@ test('the export menu offers Save to changes/ only when it can write', () => {
   assert.equal(item(can).disabled, false)
   assert.equal(item(cannot).disabled, true)
   assert.match(item(cannot).help, /Needs Chrome/)
+})
+
+test('the saved notice carries one agent phrase and one administrator text', () => {
+  const texts = nnConsole.savedChangesTexts(['changes/a.md'], 'ws-1')
+  assert.equal(texts.agent, 'Apply the changeset changes/a.md')
+  assert.match(texts.admin, /^I have saved changes in changes\/a\.md \(domaiNN ws-1\)\./)
+  assert.match(texts.admin, /pending to be applied\.$/)
+
+  const many = nnConsole.savedChangesTexts(['changes/a.md', 'changes/b.md'], '')
+  assert.equal(many.agent, 'Apply the changesets changes/a.md, changes/b.md')
+  assert.match(many.admin, /changes\/a\.md, changes\/b\.md\./, 'every path, no workspace id')
+  assert.doesNotMatch(many.admin, /domaiNN /)
+})
+
+test('a successful save shows the location and two one-click copy buttons', async () => {
+  const dom = new JSDOM('<!doctype html><body></body>')
+  const doc = dom.window.document
+  const copied = []
+  Object.defineProperty(dom.window, 'navigator', {
+    value: { clipboard: { writeText: async (t) => void copied.push(t) } },
+  })
+  const win = { nnFsa, showDirectoryPicker: async () => fakeDirectory() }
+  const state = stateWith([verdictOn('s/e1@one')])
+  const result = await nnConsole.saveChangesToDomain(doc, state, {
+    win,
+    store: memoryStore(),
+    reviewer: 'Ana',
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.texts, nnConsole.savedChangesTexts(result.files, 'ws-1'))
+  const panel = doc.querySelector('[data-nn="saved-changes"]')
+  assert.ok(panel, 'the notice is on screen')
+  assert.ok(panel.textContent.includes(result.files[0]), 'it names where the changeset is')
+  panel.querySelector('[data-nn="copy-agent-phrase"]').click()
+  panel.querySelector('[data-nn="copy-admin-text"]').click()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(copied, [result.texts.agent, result.texts.admin])
+  panel.querySelector('[data-nn="close"]').click()
+  assert.equal(doc.querySelector('[data-nn="saved-changes"]'), null, 'it can be dismissed')
+})
+
+test('a failed save keeps the error toast and shows no saved notice', async () => {
+  const dom = new JSDOM('<!doctype html><body></body>')
+  const doc = dom.window.document
+  const win = { nnFsa, showDirectoryPicker: async () => fakeDirectory(DOMAIN.replace('ws-1', 'x')) }
+  const result = await nnConsole.saveChangesToDomain(doc, stateWith([verdictOn('s/e1@one')]), {
+    win,
+    store: memoryStore(),
+    reviewer: 'Ana',
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.texts, undefined)
+  assert.equal(doc.querySelector('[data-nn="saved-changes"]'), null)
+  assert.equal(doc.querySelector('[data-nn="toast"]').getAttribute('role'), 'alert')
 })
