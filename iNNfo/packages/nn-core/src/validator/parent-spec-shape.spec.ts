@@ -14,8 +14,7 @@ function run(name: string, declared?: string) {
   return validateFormatContent(`---\n${fm}\n---\n\n# NN index\n`, 'probe_NN.md')
 }
 
-const has = (report: ReturnType<typeof run>, id: string) =>
-  report.checks.some((c) => c.id === id)
+const has = (report: ReturnType<typeof run>, id: string) => report.checks.some((c) => c.id === id)
 
 describe('parent_spec.name shape (iNNfo V_0-10-0)', () => {
   it('reports the canonical bare name as an informational check', () => {
