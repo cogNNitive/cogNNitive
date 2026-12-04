@@ -8454,6 +8454,12 @@ function layoutDiagnostic(code, message, paths, extra = {}) {
 // iNNfo/packages/nn-core/src/domain/skew.ts
 var VERSION_TOKEN_RE2 = /_(V_\d+-\d+-\d+)$/i;
 var versionTokenOf = (name) => VERSION_TOKEN_RE2.exec(name.trim())?.[1] ?? null;
+function terminalStatusOf(m) {
+  const value = m.lifecycle?.value?.trim().toLowerCase();
+  if (!value) return null;
+  const targets = m.lifecycle?.transitions?.[value];
+  return Array.isArray(targets) && targets.length === 0 ? value : null;
+}
 var MESSAGE_PATHS = 3;
 var META_PATHS = 10;
 function pinOf(m) {
@@ -8473,17 +8479,22 @@ function versionSkew(models) {
   for (const m of models) {
     const pin = pinOf(m);
     if (!pin) continue;
-    const group = groups.get(pin.key) ?? { blueprint: pin.blueprint, members: [] };
-    group.members.push({
-      path: m.path,
-      version: pin.version,
-      incomparable: pin.incomparable,
-      concepts: m.concepts ?? []
-    });
+    const group = groups.get(pin.key) ?? { blueprint: pin.blueprint, working: [], archived: [] };
+    const status = terminalStatusOf(m);
+    if (status) group.archived.push({ path: m.path, version: pin.version, status });
+    else
+      group.working.push({
+        path: m.path,
+        version: pin.version,
+        incomparable: pin.incomparable,
+        concepts: m.concepts ?? []
+      });
     groups.set(pin.key, group);
   }
   const findings = [];
-  for (const [key, { blueprint, members }] of [...groups].sort(([a], [b]) => byText(a, b))) {
+  for (const [key, { blueprint, working: members, archived }] of [...groups].sort(
+    ([a], [b]) => byText(a, b)
+  )) {
     void key;
     const byVersion = /* @__PURE__ */ new Map();
     for (const { version, path: path6 } of members)
@@ -8497,6 +8508,7 @@ function versionSkew(models) {
       return `${v.version} (${v.count}: ${preview}${v.paths.length > MESSAGE_PATHS ? "..." : ""})`;
     }).join(", ");
     const named = concepts.length > 0 ? ` (concepts: ${concepts.join(", ")})` : "";
+    const archiveOnly = [...new Set(archived.map((a) => a.version))].filter((version) => !byVersion.has(version)).sort(byText);
     findings.push(
       layoutDiagnostic(
         "BLUEPRINT_VERSION_SKEW",
@@ -8507,7 +8519,10 @@ function versionSkew(models) {
             blueprint,
             concepts,
             versions: versions.map((v) => ({ ...v, paths: v.paths.slice(0, META_PATHS) })),
-            incomparable
+            incomparable,
+            // Pins held only by terminal models: historical, never reconciled.
+            archiveOnly,
+            archived: archived.map((a) => ({ ...a })).sort((a, b) => byText(a.path, b.path)).slice(0, META_PATHS)
           }
         }
       )

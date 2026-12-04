@@ -24,6 +24,13 @@ export interface ConceptStorage {
   placement?: string
   /** The raw `storage::` value when it is not an accepted mode (mode stays `compact`). */
   unknownMode?: string
+  /**
+   * The declared lifecycle (`transitions::`) of this concept's `status` field: current value
+   * -> the values it may move to, with `[]` meaning terminal. The version aggregation reads
+   * it to tell a terminal model (a delivered episode, an archived record) from a working
+   * one, so the vocabulary stays the bluepriNNt's own and never a list hard-coded in nn-core.
+   */
+  statusTransitions?: Record<string, string[]>
 }
 
 export type PlacementParse =

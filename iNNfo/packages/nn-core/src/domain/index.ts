@@ -32,7 +32,7 @@ import {
   placementFor as placementForRules,
   type PlacementRules,
 } from './placement.js'
-import { versionSkew, versionTokenOf } from './skew.js'
+import { versionSkew, versionTokenOf, type SkewModel } from './skew.js'
 import type {
   AddressResolution,
   CollectionMember,
@@ -76,6 +76,15 @@ interface Entry {
   classification: Classification
   rules: PlacementRules
   model: IndexedModel
+  /** The declared lifecycle of the bluepriNNt this model pins, for the version aggregation. */
+  lifecycle: NonNullable<SkewModel['lifecycle']>
+}
+
+/**
+ * The `status::` value of one concept in a model, from the statuses discovery already read.
+ */
+function statusOf(input: DomainModelInput, concept: string): string | undefined {
+  return input.statuses?.[concept.toLowerCase()]
 }
 
 export function buildDomainIndex(
@@ -138,14 +147,21 @@ export function buildDomainIndex(
           }
         : { kind: 'compact' }
     const blueprint = { name: blueprintNameOf(name ?? ''), version: versionTokenOf(name ?? '') }
+    const rootConcept = classification.kind === 'instance' ? classification.rootConcept : undefined
     entries.push({
       input,
       classification,
       rules: declared.rules,
       model: { id: id as ModelId, path: input.path, blueprint, storage },
+      // The bluepriNNt's own declared lifecycle (`transitions::` on the root concept's
+      // `status`), read from the same declarations that give the storage rules, plus the
+      // `status::` value this model's own root element carries.
+      lifecycle: {
+        value: rootConcept ? statusOf(input, rootConcept) : undefined,
+        transitions: rootConcept ? declared.map.get(rootConcept)?.statusTransitions : undefined,
+      },
     })
   }
-
   const byIdGroups = new Map<string, Entry[]>()
   for (const entry of entries)
     byIdGroups.set(entry.model.id, [...(byIdGroups.get(entry.model.id) ?? []), entry])
@@ -215,6 +231,7 @@ export function buildDomainIndex(
         path: e.input.path,
         frontmatter: e.input.frontmatter,
         concepts: e.model.storage.kind === 'instance' ? [e.model.storage.concept] : [],
+        lifecycle: e.lifecycle,
       })),
     ),
   )

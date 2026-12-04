@@ -182,6 +182,10 @@ export function extractBlueprintSchema(parsed: ParsedKnowledge): BlueprintSchema
   for (const concept of concepts) {
     const fields = fieldsByConcept.get(concept.name)
     if (fields && fields.length > 0) concept.fields = fields
+    // The status lifecycle of a concept, lifted onto its storage so a resolver that already
+    // returns storage declarations also returns the terminal vocabulary (`transitions::`).
+    const status = fields?.find((field) => field.name.toLowerCase() === 'status')
+    if (concept.storage) concept.storage.statusTransitions = status?.transitions
   }
 
   const matrices: MatrixDecl[] = (parsed.elements.get(MATRIX_DEFINITION) ?? []).map((el) => {

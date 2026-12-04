@@ -49,6 +49,15 @@ const BOOK_BLUEPRINT = [
   '## NN Concept Definition: Preset',
   'type:: list',
   '',
+  '',
+  '# NN Field Definition',
+  '',
+  '## NN Field Definition: status',
+  'concept:: Book',
+  'type:: select',
+  'options:: [draft, delivered, archived]',
+  'transitions:: {"": ["draft"], "draft": ["delivered", "archived"], "delivered": [], "archived": []}',
+  '',
 ].join('\n')
 
 const SHELF_BLUEPRINT_REL = BLUEPRINT_REL
@@ -103,6 +112,8 @@ function bookModel(options: {
   version?: string
   shelf?: string
   body?: string
+  /** `status::` of the Book element; pairs with the `transitions::` the blueprint declares. */
+  status?: string
 }): string {
   const slug = options.title
     .toLowerCase()
@@ -123,7 +134,7 @@ function bookModel(options: {
     options.shelf ? `## NN Shelf: ${options.shelf}\n` : '',
     '# NN Book',
     '',
-    options.body ?? `## NN Book: ${slug}\n`,
+    options.body ?? `## NN Book: ${slug}\n${options.status ? `status:: ${options.status}\n` : ''}`,
     '',
   ].join('\n')
 }
@@ -184,6 +195,67 @@ describe('check_domain layout (distributed-storage S4a)', () => {
     const report = await checkWorkspace(rootDir, { offline: true })
     expect(report.layout.ok).toBe(true)
     expect(report.layout.diagnostics).toEqual([])
+  })
+
+  it('is ok when the only model on an older pin is delivered (web#38)', async () => {
+    // One live model on the installed version and one delivered model that keeps the
+    // bluepriNNt it shipped under: the delivered one is history, not a version to reconcile.
+    await write('shelves/x/x_TestLab_NN.md', shelfModel('x'))
+    await write('shelves/x/assets/live/live_TestLab_NN.md', bookModel({ title: 'Live' }))
+    await write(
+      'shelves/x/assets/shipped/shipped_TestLab_NN.md',
+      bookModelPinning('V_0-2-0', 'Shipped').replace(
+        `## NN Book: shipped\n`,
+        `## NN Book: shipped\nstatus:: delivered\n`,
+      ),
+    )
+
+    const report = await checkWorkspace(rootDir, { offline: true })
+    expect(report.layout.ok).toBe(true)
+    expect(report.layout.diagnostics.filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')).toEqual([])
+  })
+
+  it('stays silent when every model of a bluepriNNt is archived', async () => {
+    await write('shelves/x/x_TestLab_NN.md', shelfModel('x'))
+    await write(
+      'shelves/x/assets/old/old_TestLab_NN.md',
+      bookModel({ title: 'Old', status: 'archived' }),
+    )
+    await write(
+      'shelves/x/assets/older/older_TestLab_NN.md',
+      bookModelPinning('V_0-2-0', 'Older').replace(
+        `## NN Book: older\n`,
+        `## NN Book: older\nstatus:: archived\n`,
+      ),
+    )
+
+    const report = await checkWorkspace(rootDir, { offline: true })
+    expect(report.layout.ok).toBe(true)
+    expect(report.layout.diagnostics.filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')).toEqual([])
+  })
+
+  it('still reports skew between two LIVE models, naming only them', async () => {
+    await write('shelves/x/x_TestLab_NN.md', shelfModel('x'))
+    await write('shelves/x/assets/live/live_TestLab_NN.md', bookModel({ title: 'Live' }))
+    await write(
+      'shelves/x/assets/shipped/shipped_TestLab_NN.md',
+      bookModelPinning('V_0-2-0', 'Shipped').replace(
+        `## NN Book: shipped\n`,
+        `## NN Book: shipped\nstatus:: delivered\n`,
+      ),
+    )
+    await write('shelves/x/assets/other/other_TestLab_NN.md', bookModelPinning('V_0-3-0', 'Other'))
+
+    const report = await checkWorkspace(rootDir, { offline: true })
+    const skew = report.layout.diagnostics.filter((d) => d.code === 'BLUEPRINT_VERSION_SKEW')
+    expect(skew).toHaveLength(1)
+    // The delivered model is excluded from the finding; the live pins are what disagree.
+    expect(skew[0].paths).toEqual([
+      'shelves/x/assets/live/live_TestLab_NN.md',
+      'shelves/x/assets/other/other_TestLab_NN.md',
+      'shelves/x/x_TestLab_NN.md',
+    ])
+    expect(skew[0].paths).not.toContain('shelves/x/assets/shipped/shipped_TestLab_NN.md')
   })
 
   it('reports PLACEMENT_MISMATCH with the expected folder and the fix', async () => {

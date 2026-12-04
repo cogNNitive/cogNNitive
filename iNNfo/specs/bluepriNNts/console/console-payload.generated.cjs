@@ -8840,6 +8840,8 @@ function extractBlueprintSchema(parsed) {
   for (const concept of concepts) {
     const fields = fieldsByConcept.get(concept.name);
     if (fields && fields.length > 0) concept.fields = fields;
+    const status = fields?.find((field) => field.name.toLowerCase() === "status");
+    if (concept.storage) concept.storage.statusTransitions = status?.transitions;
   }
   const matrices = (parsed.elements.get(MATRIX_DEFINITION) ?? []).map((el) => {
     const decl = {
@@ -12990,6 +12992,12 @@ function parseUnversionedBlueprintName(url) {
 // iNNfo/packages/nn-core/src/domain/skew.ts
 var VERSION_TOKEN_RE = /_(V_\d+-\d+-\d+)$/i;
 var versionTokenOf = (name) => VERSION_TOKEN_RE.exec(name.trim())?.[1] ?? null;
+function terminalStatusOf(m) {
+  const value = m.lifecycle?.value?.trim().toLowerCase();
+  if (!value) return null;
+  const targets = m.lifecycle?.transitions?.[value];
+  return Array.isArray(targets) && targets.length === 0 ? value : null;
+}
 var MESSAGE_PATHS = 3;
 var META_PATHS = 10;
 function pinOf(m) {
@@ -13009,17 +13017,22 @@ function versionSkew(models) {
   for (const m of models) {
     const pin = pinOf(m);
     if (!pin) continue;
-    const group = groups.get(pin.key) ?? { blueprint: pin.blueprint, members: [] };
-    group.members.push({
-      path: m.path,
-      version: pin.version,
-      incomparable: pin.incomparable,
-      concepts: m.concepts ?? []
-    });
+    const group = groups.get(pin.key) ?? { blueprint: pin.blueprint, working: [], archived: [] };
+    const status = terminalStatusOf(m);
+    if (status) group.archived.push({ path: m.path, version: pin.version, status });
+    else
+      group.working.push({
+        path: m.path,
+        version: pin.version,
+        incomparable: pin.incomparable,
+        concepts: m.concepts ?? []
+      });
     groups.set(pin.key, group);
   }
   const findings = [];
-  for (const [key, { blueprint, members }] of [...groups].sort(([a], [b]) => byText(a, b))) {
+  for (const [key, { blueprint, working: members, archived }] of [...groups].sort(
+    ([a], [b]) => byText(a, b)
+  )) {
     void key;
     const byVersion = /* @__PURE__ */ new Map();
     for (const { version, path: path3 } of members)
@@ -13033,6 +13046,7 @@ function versionSkew(models) {
       return `${v.version} (${v.count}: ${preview}${v.paths.length > MESSAGE_PATHS ? "..." : ""})`;
     }).join(", ");
     const named = concepts.length > 0 ? ` (concepts: ${concepts.join(", ")})` : "";
+    const archiveOnly = [...new Set(archived.map((a) => a.version))].filter((version) => !byVersion.has(version)).sort(byText);
     findings.push(
       layoutDiagnostic(
         "BLUEPRINT_VERSION_SKEW",
@@ -13043,7 +13057,10 @@ function versionSkew(models) {
             blueprint,
             concepts,
             versions: versions.map((v) => ({ ...v, paths: v.paths.slice(0, META_PATHS) })),
-            incomparable
+            incomparable,
+            // Pins held only by terminal models: historical, never reconciled.
+            archiveOnly,
+            archived: archived.map((a) => ({ ...a })).sort((a, b) => byText(a.path, b.path)).slice(0, META_PATHS)
           }
         }
       )
@@ -13053,6 +13070,9 @@ function versionSkew(models) {
 }
 
 // iNNfo/packages/nn-core/src/domain/index.ts
+function statusOf(input, concept) {
+  return input.statuses?.[concept.toLowerCase()];
+}
 function buildDomainIndex(inputs, declarations) {
   const diagnostics = [];
   const resolved = /* @__PURE__ */ new Map();
@@ -13102,11 +13122,19 @@ ${url ?? ""}`;
       slug: segments[segments.length - 1]
     } : { kind: "compact" };
     const blueprint = { name: blueprintNameOf(name ?? ""), version: versionTokenOf(name ?? "") };
+    const rootConcept = classification.kind === "instance" ? classification.rootConcept : void 0;
     entries.push({
       input,
       classification,
       rules: declared.rules,
-      model: { id, path: input.path, blueprint, storage }
+      model: { id, path: input.path, blueprint, storage },
+      // The bluepriNNt's own declared lifecycle (`transitions::` on the root concept's
+      // `status`), read from the same declarations that give the storage rules, plus the
+      // `status::` value this model's own root element carries.
+      lifecycle: {
+        value: rootConcept ? statusOf(input, rootConcept) : void 0,
+        transitions: rootConcept ? declared.map.get(rootConcept)?.statusTransitions : void 0
+      }
     });
   }
   const byIdGroups = /* @__PURE__ */ new Map();
@@ -13168,7 +13196,8 @@ ${url ?? ""}`;
       entries.map((e) => ({
         path: e.input.path,
         frontmatter: e.input.frontmatter,
-        concepts: e.model.storage.kind === "instance" ? [e.model.storage.concept] : []
+        concepts: e.model.storage.kind === "instance" ? [e.model.storage.concept] : [],
+        lifecycle: e.lifecycle
       }))
     )
   );
@@ -15481,6 +15510,26 @@ function matricesOf(content) {
     return [];
   }
 }
+function statusesOf(content) {
+  try {
+    const parsed = parseKnowledge(content);
+    const out = {};
+    for (const [concept, elements] of parsed.elements) {
+      const key = concept.toLowerCase();
+      if (out[key] !== void 0) continue;
+      for (const element of elements) {
+        const status = element.fields["status"];
+        if (typeof status === "string" && status.trim() !== "") {
+          out[key] = status.trim();
+          break;
+        }
+      }
+    }
+    return Object.keys(out).length > 0 ? out : void 0;
+  } catch {
+    return void 0;
+  }
+}
 async function collectModels(dir, rootDir, candidates) {
   const entries = await (0, import_promises.readdir)(dir, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
@@ -15521,6 +15570,10 @@ async function collectModels(dir, rootDir, candidates) {
         path: relPath,
         frontmatter,
         elements: elementsOf(content),
+        ...(() => {
+          const statuses = statusesOf(content);
+          return statuses ? { statuses } : {};
+        })(),
         matrices: matricesOf(content)
       }
     });

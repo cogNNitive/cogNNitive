@@ -105,6 +105,31 @@ function matricesOf(content: string): DomainModelInput['matrices'] {
   }
 }
 
+/**
+ * The `status::` value each concept's own elements declare, keyed by lowercased concept.
+ * The first element of a concept wins, which is its instance root for a distributed model.
+ */
+function statusesOf(content: string): DomainModelInput['statuses'] {
+  try {
+    const parsed = parseKnowledge(content)
+    const out: Record<string, string> = {}
+    for (const [concept, elements] of parsed.elements) {
+      const key = concept.toLowerCase()
+      if (out[key] !== undefined) continue
+      for (const element of elements) {
+        const status = element.fields['status']
+        if (typeof status === 'string' && status.trim() !== '') {
+          out[key] = status.trim()
+          break
+        }
+      }
+    }
+    return Object.keys(out).length > 0 ? out : undefined
+  } catch {
+    return undefined
+  }
+}
+
 async function collectModels(
   dir: string,
   rootDir: string,
@@ -156,6 +181,10 @@ async function collectModels(
         path: relPath,
         frontmatter,
         elements: elementsOf(content),
+        ...(() => {
+          const statuses = statusesOf(content)
+          return statuses ? { statuses } : {}
+        })(),
         matrices: matricesOf(content),
       },
     })
