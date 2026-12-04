@@ -9,7 +9,7 @@ import { slugify } from './parser/slug.js'
 import { parsePropertyValue } from './parser/sections.js'
 import { RESERVED_CONCEPT_NAMES, WIDGET_CONFIG_KEYS } from './validator/constants.js'
 import { levenshteinDistance, slugifyHeading } from './sourceRef.js'
-import { updateReferenceString, updateWikiLinks } from './references.js'
+import { addressElementSlug, updateReferenceString, updateWikiLinks } from './references.js'
 import { validateFieldValue } from './schema/field-values.js'
 import { addElementFieldsEntries, addElementFieldsProblems } from './changeset/types.js'
 import { pruneMatrixAxes } from './matrix.js'
@@ -2212,6 +2212,10 @@ function renameElement(
     }
 
   const oldDisplayName = element.name
+  // A reference may address this element by its slug (`@<slug>` or
+  // `<hierarchical-id>@<slug>`). The slug is permanent across renames (D1), so
+  // such a value is already correct and must not become the display name.
+  const oldSlug = element.slug ?? slugify(oldDisplayName)
   lowerOld = oldDisplayName.toLowerCase()
   const duplicateSibling = existingElements.find(
     (e) => e !== element && e.name.toLowerCase() === lowerNew,
@@ -2276,11 +2280,15 @@ function renameElement(
         el.description = updateWikiLinks(el.description, oldDisplayName, newName)
       }
 
-      // 3. Relationships array (if present)
+      // 3. Relationships array (if present). A target that addresses the element
+      // by slug is left as written, for the same reason as a reference field.
       if (Array.isArray((el as any).relationships)) {
         for (const rel of (el as any).relationships) {
-          if (rel && typeof rel.target === 'string' && rel.target.toLowerCase() === lowerOld) {
+          if (!rel || typeof rel.target !== 'string') continue
+          if (rel.target.toLowerCase() === lowerOld) {
             rel.target = newName
+          } else if (addressElementSlug(rel.target) === oldSlug) {
+            rel.target = updateReferenceString(rel.target, oldDisplayName, newName)
           }
         }
       }

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { parseKnowledge } from './parser/index.js'
 import { applyMutation } from './mutate.js'
+import { validateElementFieldReferences } from './validator/references.js'
 import type { BlueprintSchema } from './schema/index.js'
+import type { Concept } from './types/index.js'
 
 const TEMPLATE = `---
 spec_version: "V_0-2-0"
@@ -388,5 +390,70 @@ describe('update_field coerces by the declared field type (#558)', () => {
     )
     expect(result.success).toBe(false)
     expect(result.errors?.[0]?.message).toContain('Invalid numeric value')
+  })
+})
+
+describe('rename_element preserves reference addresses (web#31)', () => {
+  const ADDRESS_MODEL = `---
+spec_version: "V_0-2-0"
+spec_url: "https://example.test/iNNfo_V_0-2-0_NN.md"
+level: 3
+knowledge_version: "V_1-0-0"
+parent_spec:
+  name: "iNNfo_V_0-2-0"
+  url: "https://example.test/iNNfo_V_0-2-0_NN.md"
+title: "Address Model"
+---
+
+# NN Task
+
+## NN Task: Task One
+assignee:: @task-two
+
+## NN Task: Task Two
+note:: Second
+`
+
+  const ADDRESS_SCHEMA: BlueprintSchema = {
+    concepts: [
+      {
+        name: 'Task',
+        type: 'text',
+        fields: [{ name: 'assignee', type: 'reference' }],
+      },
+    ],
+    markers: [],
+    matrices: [],
+    taxonomy: [],
+  }
+
+  const addressTemplateConcepts: Concept[] = [
+    { name: 'Task', type: 'list', fields: [{ name: 'assignee', type: 'reference' }] },
+  ]
+
+  it('leaves `@<slug>` in a `type: reference` field as written, so the model still validates', () => {
+    const model = parseKnowledge(ADDRESS_MODEL)
+    const result = applyMutation(
+      model,
+      'rename_element',
+      { conceptName: 'Task', elementName: 'Task Two', newName: 'Renamed Task Two' },
+      ADDRESS_SCHEMA,
+    )
+
+    expect(result.success).toBe(true)
+    const taskOne = model.elements.get('Task')?.find((e) => e.name === 'Task One')
+    expect(taskOne?.fields['assignee']).toBe('@task-two')
+    // Post-apply validation is what rejected the changeset with appliedCount 0:
+    // the display name this used to write is the ADDRESS_MALFORMED this test pins.
+    expect(validateElementFieldReferences(model, addressTemplateConcepts)).toEqual([])
+
+    const regressed = parseKnowledge(ADDRESS_MODEL)
+    const regressedTaskOne = (regressed.elements.get('Task') as any)?.find(
+      (e: any) => e.name === 'Task One',
+    )
+    regressedTaskOne.fields['assignee'] = 'Renamed Task Two'
+    expect(
+      validateElementFieldReferences(regressed, addressTemplateConcepts).map((d) => d.code),
+    ).toEqual(['ADDRESS_MALFORMED'])
   })
 })
