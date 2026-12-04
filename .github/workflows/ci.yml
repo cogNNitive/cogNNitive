@@ -411,6 +411,15 @@ jobs:
   #    tag, because the release publishes the tree of the tag it cuts. The job therefore reports
   #    `pending`, and `auto-tag` refuses to plan while the write-back is still a proposal.
   regen:
+    # Back-to-back merges run this job twice at once. Both regenerate in their own checkout,
+    # but the newest merge introduces a dependency the other install predates, and the loser
+    # fails on a module it was never asked to load (#1171). Serialising the lane is the cheap
+    # fix: the later run sees the write-back the earlier one opened. It never cancels, because
+    # a cancelled regen leaves pending unset and auto-tag then has nothing to wait for.
+    concurrency:
+      group: ci-regen-${{ github.repository }}
+      cancel-in-progress: false
+
     needs: [verify, quality, spec-integrity]
     # `always()`, because a failed `verify` would otherwise skip the only job that can repair
     # derived-artifact drift. That skip is the deadlock measured on 2026-11-29: `main` went red
