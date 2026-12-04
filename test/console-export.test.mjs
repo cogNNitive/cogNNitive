@@ -2179,3 +2179,113 @@ slug:: enterprise
     assert.ok(res.message.includes(`    ${REGEN_COMMAND}`))
   })
 })
+
+/**
+ * A domain that keeps its procedures under `specs/bluepriNNts/<bp>/procedures/` -- the layout
+ * every generated domaiNN uses -- and runs them. The console Procedures view folds each run
+ * against its procedure graph, so the export must carry that document even though the engine
+ * never walks a `specs` root. Before the fix it carried the run and not the procedure, so the
+ * run state folded to null, the view reported `unknown`, and the panel apologised with
+ * "The definition of ... is not in this export" for every run.
+ */
+const PROCEDURE_DOC = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.com/procedures/spec_NN.md"
+knowledge_version: "V_0-1-0"
+title: "Add Music Group"
+---
+
+# NN Procedure
+
+## NN Procedure: Add Music Group
+slug:: add-music-group
+short_name:: Add a music group
+summary:: Adds one music group to the domain.
+
+### NN Work: Name the group
+slug:: name-the-group
+next:: @confirm-the-group
+step_type:: decision
+executor:: human
+decision:: the name of the group
+
+### NN Work: Confirm the group
+slug:: confirm-the-group
+step_type:: task
+executor:: human
+`
+
+const RUN_DOC = `---
+spec_version: "V_0-9-0"
+spec_url: "https://example.com/iNNfo_V_0-9-0_NN.md"
+knowledge_slug: "add-music-group-20261201t100000z"
+level: 3
+parent_spec:
+  name: "executions"
+  url: "https://example.com/executions/spec_NN.md"
+knowledge_version: "V_0-7-4"
+title: "add-music-group-20261201t100000z"
+---
+
+# NN Procedure Execution
+## NN Procedure Execution: add-music-group-20261201t100000z
+slug:: add-music-group-20261201t100000z
+procedure:: specs/bluepriNNts/bands/procedures/add_music_group_procedures_NN.md
+params:: "{}"
+seq:: 1
+state:: open
+def_rev:: V_0-1-0
+
+# NN Step Run
+
+## NN Step Run: Name the group
+slug:: name-the-group
+status:: pending
+attempt:: 0
+
+## NN Step Run: Confirm the group
+slug:: confirm-the-group
+status:: pending
+attempt:: 0
+`
+
+describe('a run whose procedure lives under specs/ keeps its graph and its folded state', () => {
+  let root
+
+  before(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-proc-under-specs-'))
+    await mkdir(join(root, '.git'), { recursive: true })
+    const procedures = join(root, 'specs', 'bluepriNNts', 'bands', 'procedures')
+    await mkdir(procedures, { recursive: true })
+    await writeFile(join(procedures, 'add_music_group_procedures_NN.md'), PROCEDURE_DOC, 'utf-8')
+    const runDir = join(root, 'executions', 'add-music-group-20261201t100000z')
+    await mkdir(runDir, { recursive: true })
+    await writeFile(
+      join(runDir, 'add-music-group-20261201t100000z_executions_NN.md'),
+      RUN_DOC,
+      'utf-8',
+    )
+  })
+
+  after(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('carries the procedure graph and folds the run against it', async () => {
+    const res = await runCli([root, '--domain'])
+    assert.equal(res.code, 0, res.stderr)
+    const model = modelOf(await readFile(join(root, 'domaiNN_console.html'), 'utf-8'))
+    const entry = (model.procedureGraphs || []).find((e) =>
+      e.file.includes('add_music_group_procedures_NN.md'),
+    )
+    assert.ok(entry, 'the export carries the procedure the run points at')
+    assert.ok(entry.graph, 'and its graph: the definition is not missing from the export')
+    assert.equal(Object.keys(entry.graph.steps || {}).length, 2)
+    assert.equal(entry.runs.length, 1)
+    const run = entry.runs[0]
+    assert.ok(run.state, 'the run is folded, so the view never reads a null state')
+    assert.equal(run.state.currentStep, 'name-the-group')
+  })
+})

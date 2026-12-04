@@ -198,7 +198,19 @@ export function isProcedureDocument(nameOrPath: string): boolean {
 export function isExcludedPath(path: string): boolean {
   const segs = segmentsOf(path)
   if (segs.length > 0 && IGNORED_DIRECTORIES.has(segs[0])) return true
-  return segs.some((s) => s === 'archive' || s === 'staging' || (s.startsWith('.') && s !== '..'))
+  return hasHiddenSegment(path)
+}
+
+/**
+ * The part of `isExcludedPath` that says "this file is stashed or in flight", leaving the
+ * ignored-root rule out: an `archive`, a `staging` or a dot-prefixed segment at any depth.
+ * `isConsoleModel` needs the two apart, because a procedure under `specs/` is a document a
+ * domain reads, while the same procedure under `archive/` is still hidden.
+ */
+function hasHiddenSegment(path: string): boolean {
+  return segmentsOf(path).some(
+    (s) => s === 'archive' || s === 'staging' || (s.startsWith('.') && s !== '..'),
+  )
 }
 
 /**
@@ -327,7 +339,7 @@ export function isModelCandidate(f: {
 /**
  * The console's model notion: a `knowledge` model, a `procedures` model (a Level-3
  * procedure document, which feeds the procedures blueprint's Procedure view), or any
- * document whose blueprint declares a `nature` — a declared collection surfaces ("if you
+ * document whose blueprint declares a `nature` â€” a declared collection surfaces ("if you
  * declare it, it shows", change A D5). `list_knowledge`, discovery and the lineage
  * projection keep using `isModelCandidate` (knowledge only).
  *
@@ -336,9 +348,16 @@ export function isModelCandidate(f: {
  * never a submodel reached from another document.
  */
 export function isConsoleModel(f: { path: string; frontmatter: Record<string, unknown> }): boolean {
-  if (isExcludedPath(f.path)) return false
   const parentSpecName = parentSpecNameOf(f.frontmatter)
   const role = roleOf({ path: f.path, parentSpecName })
+  // `isExcludedPath` rejects a `specs` root so the engine never walks a published package. A
+  // domain that keeps its own procedures under `specs/bluepriNNts/<bp>/procedures/` is not a
+  // package, though, and the console's Procedures view is where those documents are drawn and
+  // where their runs are folded: excluding them left every run pointing at a procedure the
+  // export did not carry, so its `state` folded to null and the view said "not in this export".
+  // A procedure is therefore exempt from the ignored-root rule, and only from that rule: an
+  // `archive`, a `staging` or a dot-prefixed segment still hides it below.
+  if (isExcludedPath(f.path) && !(role === 'procedure' && !hasHiddenSegment(f.path))) return false
   // Models of an import under the root `sources/` are evidence, as for `isModelCandidate`;
   // the declared collections below (the `sources` catalog itself) still surface.
   if ((role === 'knowledge' || role === 'procedure') && isUnderRootSources(f.path)) return false
