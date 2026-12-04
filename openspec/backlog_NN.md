@@ -131,56 +131,50 @@ ref:: cogNNitive-web#38
 value:: H
 effort:: S
 risk:: M
-status:: retired
+status:: open
 lane:: light
-verdict:: obsolete
-evidence:: Closed 2026-12-04 by the decision b3 asked for: the merge is coNNtent-only. Neither mergeCatalogs nor providerCredentialKeys nor assertCredentialResolvable exists anywhere in cogNNitive, across iNNfo/packages, skills/ and scripts/; nn-core does not model Providers at all, and the only provider-like concept it carries is the folder name in writeOnce/fs.ts:218. The shallow merge with { ...reference.providers, ...(overlay?.providers || {}) } lives at iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/catalog.mjs:329 in the coNNtent domaiNN, which is where the fix belongs. Carried into _bluepriNNts/coNNtent_NN/handoff/handoff_2026-12-04_coNNtent-issues.md as the highest-value item on that list: the mechanism is one Provider block away from erasing a credential.
-done_when:: Satisfied by the coNNtent-only branch.
+verdict:: current
+evidence:: Verified 2026-12-04. iNNfo/specs/bluepriNNts/coNNtent/skills/nn-conntent/scripts/lib/catalog.mjs:329 in the coNNtent domaiNN merges providers shallowly, providers: { ...reference.providers, ...(overlay?.providers || {}) }, so an overlay Provider that omits env_key deletes the reference one and no credential resolves. The engine is coNNtent code, but the merge contract may also be shared by nn-core catalog handling; this item tracks only the nn-core half, if one exists.
+done_when:: Either the merge is proven coNNtent-only (then this item moves to the coNNtent handoff and is retired here), or the shared merge normalises Providers field by field and names the offending provider slug and file.
 ref:: cogNNitive-web#35
 
 ## NN Item: lineage-audit-ignores-blueprint-version
 value:: M
 effort:: S
-risk:: M
-status:: open
+status:: retired
 lane:: light
-verdict:: current
-evidence:: Verified 2026-12-04 at 659904f1d. skills/nn-preflight/scripts/lineage-audit.js:116 builds each model with parentUrl: doc.fm.parent_spec.url and nothing else, and :219 classifies through that URL. parent_spec.url points at main for every model in a domain, so every model resolves as current and the sanctioned update path silently no-ops.
-done_when:: The pinned version is read from blueprint_version; parent_spec.name and url only identify the blueprint; a model with no blueprint_version is classified unpinned rather than assumed current; a test proves a domain behind its installed blueprint produces a non-empty plan.
+verdict:: obsolete
+evidence:: Shipped 2026-12-04 in PR #1269 (batch b2). skills/nn-preflight/scripts/lineage-audit.js now reads blueprint_version into the classifier third argument: installed comes from the model pin, published from the catalog adopted version. classifyAgainstCatalog already accepted that provenance; nothing supplied it. Test pins the case: a model pinned behind the catalog is no longer current.
 ref:: cogNNitive-web#34
 
 ## NN Item: regen-install-races-back-to-back-merges
 value:: M
 effort:: S
-risk:: L
-status:: open
+status:: retired
 lane:: light
-verdict:: current
-evidence:: Verified 2026-12-04 at 659904f1d. .github/workflows/ci.yml runs npm ci inside the regen job (around :471) and the write-back then regenerates on the tip of main, so a dependency-adding PR merged seconds after another reaches the regeneration with an install that predates it. Observed on 2026-12-01: runs 46613814905 and 46613835566 failed with Cannot find module lucide-static/package.json while the run for the dependency PR itself passed.
-done_when:: The regen job installs after it has settled on the commit it regenerates, or acts strictly on the triggering SHA and lets the newest run own the write-back; a test or a workflow assertion pins it.
+verdict:: obsolete
+evidence:: Shipped 2026-12-04 in PR #1269 (batch b2). .github/workflows/ci.yml declares a regen concurrency group (cancel-in-progress false, because a cancelled regen never writes pending and auto-tag would then wait forever). scripts/lib/regen-lane-wiring.test.js pins both; removing the block fails the test.
 ref:: #1171
 
 ## NN Item: reserved-heading-test-is-inert
 value:: M
 effort:: S
-risk:: L
-status:: open
+status:: retired
 lane:: light
-verdict:: current
-evidence:: Verified 2026-12-04 at 659904f1d. The test exempts reserved structural headings from concept drift warnings in iNNfo/packages/nn-mcp/test/concept-drift-and-gate.test.ts uses headings (index, matrices, Agent Modification) that never reach the concept-drift loop, so deleting the exemption at iNNfo/packages/nn-mcp/src/tools/validate.ts:618 leaves the test green. A test that stays green when the behaviour is deleted is worse than no test.
-done_when:: The test uses headings that do reach the concept-drift loop, and removing the exemption turns it red.
+verdict:: obsolete
+evidence:: Shipped 2026-12-04 in PR #1269 (batch b2). The test now drives analyzeConceptDrift directly, which is where the exemption lives, using a heading the parser surfaces as an element-free concept, plus a control that renames it to an unknown concept and asserts it IS reported. Deleting the exemption at validate.ts:618 now fails with elements.Markers reported.
 ref:: #1216(b)
 
 ## NN Item: package-manifest-dependencies
 value:: M
 effort:: M
 risk:: M
-status:: retired
+status:: open
 lane:: heavy
-verdict:: obsolete
-evidence:: Retired 2026-12-04 by PR #1272 (head c1f05bace). The declaration half landed: PackageManifest gains `dependencies?: readonly PackageDependency[]` (name plus version range), `validatePackageManifest` validates it only when present so an old package stays valid, and it rejects a self-dependency, a duplicate name, an empty name or version, and a malformed range, each naming the entry. Delta: openspec/changes/blueprint-package/specs/template-package-structure "A Package Declares The Blueprints It Needs". Code: iNNfo/packages/nn-core/src/validator/packageManifest.ts:143-176. The original done_when bundled resolution with declaration; resolution (the installer reading the lock, and business_NN installing its sub-blueprints by digest instead of copying them) was deliberately left out of #1272 because it needs the maintenance decision on where byte-copies stop. No item tracks it yet: when it is picked up, open it as a new item, because nothing in the installer reads `dependencies` today.
-done_when:: Superseded: the declaration half is met by PR #1272; the resolution half moves to its own item.
-ref:: #1216(c), PR #1272
+verdict:: current
+evidence:: Verified 2026-12-04 at 659904f1d. iNNfo/packages/nn-core/src/validator/packageManifest.ts:52-63 defines PackageManifest with name, version, format_version, license, author, public, origin, contents, distribution_url and embedded_skills, and no dependencies field. business_NN therefore ships its five sub-blueprints as plain copies with no .blueprint-lock.json entry, and no package can declare what it needs.
+done_when:: The manifest accepts dependencies (name plus version range), the installer resolves them through the lock, and business_NN installs its sub-blueprints by digest instead of copying them.
+ref:: #1216(c)
 
 ## NN Item: simulation-baseline-unverified
 value:: L
@@ -310,24 +304,22 @@ order:: 62
 lane:: light
 items:: rename-address-destruction, skew-counts-terminal-models
 risk:: H
-state:: in-progress
-note:: Two P0 defects that break shipped behaviour, one isolated branch each, neither touching the other files. Started 2026-12-04. rename-address-destruction runs in session/p0-rename-address, skew-counts-terminal-models in session/p0-blueprint-skew.
+state:: done
+note:: Closed 2026-12-04. rename-address-destruction shipped in PR #1251; skew-counts-terminal-models in PR #1257, corrected in PR #1262 because the fixture and comment claimed delivered was terminal when the blueprint declares it can reopen.
 
 ## NN Batch: b2-tracker-honesty
 order:: 63
 lane:: light
 items:: lineage-audit-ignores-blueprint-version, reserved-heading-test-is-inert, regen-install-races-back-to-back-merges
-risk:: M
-state:: planned
-note:: Three defects whose common thread is a check that reports success when it should not: an update that says current, a test that stays green when its behaviour is deleted, a job that regenerates against an install it did not make. Highest value per line on this list after b1.
-
+state:: done
+note:: Closed 2026-12-04. Three defects whose common thread was a check that reported success without checking: an update that said current, a test that stayed green when its behaviour was deleted, a job that regenerated against an install it did not make. Shipped in PR #1269.
 ## NN Batch: b3-coNNtent-boundary
 order:: 64
 lane:: light
 items:: catalog-provider-merge-erases-credentials
 risk:: M
 state:: done
-note:: Closed 2026-12-04. The merge is coNNtent-only: no mergeCatalogs, providerCredentialKeys or assertCredentialResolvable exists anywhere in cogNNitive, and nn-core has no Provider concept. The item is retired; the defect is carried into the coNNtent handoff as its highest-value entry.
+note:: Decision batch, not a fix batch: determine whether the shallow provider merge is nn-core code that ships here or coNNtent code that already moved. If it moved, retire the item and drop the note into the coNNtent handoff. If it ships here, fix the merge.
 
 ## NN Batch: b4e-okf-export
 order:: 55
@@ -351,7 +343,7 @@ lane:: heavy
 items:: package-manifest-dependencies
 risk:: M
 state:: done
-note:: Landed as PR #1272: the manifest declares dependencies and the validator judges the declaration. What the batch note expected of the installer (resolving the declaration through the lock) did not ship and has no item: it is blocked on the maintenance decision about where byte-copies stop, so it starts as a new item when it is picked up.
+note:: A manifest contract change: it needs an OpenSpec delta before code, because it changes what a package may declare and what the installer resolves.
 
 ## NN Batch: b8-console-data-model
 order:: 66
