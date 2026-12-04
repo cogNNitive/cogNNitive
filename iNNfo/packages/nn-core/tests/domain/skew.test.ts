@@ -137,7 +137,6 @@ const VIDEO_LIFECYCLE = {
   archived: [],
 }
 
-
 /** A model carrying the declared lifecycle value a discovery pass would supply. */
 const withStatus = (n: number, name: string, status: string): SkewModel => ({
   path: `kNNowledge/m${String(n).padStart(2, '0')}_NN.md`,
@@ -154,16 +153,15 @@ describe('versionSkew excludes terminal models (web#38)', () => {
   const archived = (n: number, name: string): SkewModel => withStatus(n, name, 'archived')
 
   it('excludes an archived model on an older pin', () => {
-    expect(versionSkew([live(0, 'coNNtent_V_0-32-8'), archived(1, 'coNNtent_V_0-24-0')])).toEqual([])
+    expect(versionSkew([live(0, 'coNNtent_V_0-32-8'), archived(1, 'coNNtent_V_0-24-0')])).toEqual(
+      [],
+    )
   })
 
   it('keeps a DELIVERED model in the aggregation: delivered is not terminal', () => {
     // coNNtent declares delivered -> draft, approved, archived, so a delivered episode can
     // be reopened and re-rendered. Silencing its pin would hide the pins most likely to matter.
-    const findings = versionSkew([
-      live(0, 'coNNtent_V_0-32-8'),
-      delivered(1, 'coNNtent_V_0-24-0'),
-    ])
+    const findings = versionSkew([live(0, 'coNNtent_V_0-32-8'), delivered(1, 'coNNtent_V_0-24-0')])
     expect(findings).toHaveLength(1)
     expect(findings[0].paths).toEqual(['kNNowledge/m00_NN.md', 'kNNowledge/m01_NN.md'])
   })
@@ -202,10 +200,7 @@ describe('versionSkew excludes terminal models (web#38)', () => {
 
   it('still reports skew when every model is delivered, whatever the pins', () => {
     expect(
-      versionSkew([
-        delivered(0, 'coNNtent_V_0-24-0'),
-        delivered(1, 'coNNtent_V_0-32-8'),
-      ]),
+      versionSkew([delivered(0, 'coNNtent_V_0-24-0'), delivered(1, 'coNNtent_V_0-32-8')]),
     ).toHaveLength(1)
   })
 

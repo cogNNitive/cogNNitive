@@ -251,7 +251,6 @@ describe('check_domain layout (distributed-storage S4a)', () => {
     expect(skew[0].paths).not.toContain('shelves/x/assets/shipped/shipped_TestLab_NN.md')
   })
 
-
   it('keeps a delivered model in the skew: delivered is not terminal (web#38)', async () => {
     // The fixture blueprint declares delivered -> draft, archived, exactly as coNNtent does.
     // A delivered episode can be reopened, so its pin is a version to reconcile.
