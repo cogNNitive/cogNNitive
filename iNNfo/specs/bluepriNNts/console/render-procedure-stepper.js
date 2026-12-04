@@ -925,7 +925,7 @@
       })
       if (activeRun) {
         box.appendChild(
-          button('proc-picker-definition', 'Open the definition', function () {
+          button('btn btn-sm proc-picker-definition', 'Open the definition', function () {
             activeRun = null
             selectedStep = null
             render()
@@ -1083,9 +1083,9 @@
         )
         b.setAttribute('data-run-id', run.id)
         b.setAttribute('data-status', runStatus(run))
-        b.appendChild(make('span', 'badge ' + runStatus(run) + ' proc-run-status-chip', statusLabel(run)))
+        b.appendChild(make('span', 'proc-run-status-chip ' + runStatus(run), statusLabel(run)))
         if (waitsOnMe(run))
-          b.appendChild(make('span', 'badge handoff proc-run-status-chip', 'Your turn'))
+          b.appendChild(make('span', 'proc-run-status-chip handoff', 'Your turn'))
         if (runLabel(run) !== run.id) b.setAttribute('title', run.id)
         if (draftRequestsOf(run).length) {
           b.classList.add('proc-run-unsent')
