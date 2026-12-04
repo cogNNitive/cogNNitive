@@ -410,10 +410,10 @@ describe('procedure view (bluepriNNt)', () => {
       ],
     })
     mount(p, context)
-    const tab = [...container.querySelectorAll('.proc-tab')].find((t) =>
-      /bluepriNNt:/.test(t.textContent),
-    )
-    tab.click()
+    const picker = container.querySelector('[data-proc-picker-select]')
+    const option = [...picker.options].find((o) => /bluepriNNt:/.test(o.textContent))
+    picker.value = option.value
+    picker.dispatchEvent(new doc.defaultView.Event('change'))
     assert.match(container.textContent, /not in this export/)
     assert.ok(container.querySelector('.proc-run[data-run-id="floor-1"]'))
   })
@@ -564,7 +564,8 @@ slug:: upload
     const link = container.querySelector('.exec-step-call .exec-step-call-link')
     assert.equal(link.textContent, 'Publish a Draft')
     link.click()
-    assert.equal(container.querySelector('.proc-tab.active').textContent, 'Publish a Draft')
+    const picker = container.querySelector('[data-proc-picker-select]')
+    assert.equal(picker.selectedOptions[0].textContent, 'Publish a Draft')
     assert.equal(
       container.querySelector('.proc-ficha-summary').textContent,
       'Publishes an approved draft.',

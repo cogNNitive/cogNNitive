@@ -192,7 +192,7 @@ describe('procedure view: an action records a Step Request', () => {
       completes.every((b) => b.closest('.exec-step-card')),
       'the answer lives in the step card',
     )
-    assert.equal(container.querySelector('select'), null, 'no branch drop-down')
+    assert.equal(container.querySelector('.exec-step-card select'), null, 'no branch drop-down')
 
     click(container.querySelector('[data-proc-outcome="approve"]'))
     assert.equal(spy.added.length, 1)

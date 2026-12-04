@@ -422,8 +422,6 @@
     var defectsEl = make('div', 'proc-structure-defects')
     strip.appendChild(defectsEl)
 
-    renderBlueprintList(root)
-
     if (entries.length === 0) {
       root.appendChild(make('div', 'empty-state', 'No procedures in this export.'))
       return {
@@ -866,6 +864,111 @@
       hostEl.appendChild(ficha)
     }
 
+    function procedureChoices() {
+      const here = []
+      const upstream = []
+      entries.forEach(function (entry) {
+        here.push({ entry: entry, label: entry.title || entry.file })
+      })
+      var listed = Array.isArray(schema.procedures)
+        ? schema.procedures.filter(function (p) {
+            return p && p.status !== 'shadowed'
+          })
+        : []
+      listed.forEach(function (p) {
+        var target = entryForProcedure(p)
+        var scope = p.def && p.def.scope ? String(p.def.scope) : 'an upstream package'
+        if (target) return
+        var name = p.id === 'usage' ? 'Getting started' : p.name || p.id
+        upstream.push({ label: name + ' - ' + scope })
+      })
+      return { here: here, upstream: upstream }
+    }
+
+    function renderProcedurePicker(hostEl) {
+      const choices = procedureChoices()
+      const box = make('div', 'proc-picker')
+      box.setAttribute('data-proc-picker', '')
+      // The select sits inside its label: the view never mints a global id.
+      const label = make('label', 'proc-picker-label', 'Procedure')
+      const select = make('select', 'proc-picker-select')
+      select.setAttribute('data-proc-picker-select', '')
+      label.appendChild(select)
+      box.appendChild(label)
+      const here = make('optgroup', 'proc-picker-group')
+      here.setAttribute('label', 'Usable here')
+      choices.here.forEach(function (c, i) {
+        const opt = make('option', null, c.label)
+        opt.value = String(i)
+        if (c.entry === active) opt.selected = true
+        here.appendChild(opt)
+      })
+      select.appendChild(here)
+      const up = make('optgroup', 'proc-picker-group')
+      up.setAttribute('label', 'Defined upstream - not exported')
+      choices.upstream.forEach(function (c) {
+        const opt = make('option', null, c.label)
+        opt.value = ''
+        opt.disabled = true
+        opt.setAttribute('data-proc-picker-upstream', '')
+        up.appendChild(opt)
+      })
+      if (choices.upstream.length) select.appendChild(up)
+      select.addEventListener('change', function () {
+        const c = choices.here[Number(select.value)]
+        if (!c) return
+        selectEntry(c.entry)
+        render()
+      })
+      if (activeRun) {
+        box.appendChild(
+          button('proc-picker-definition', 'Open the definition', function () {
+            activeRun = null
+            selectedStep = null
+            render()
+          }),
+        )
+      }
+      hostEl.appendChild(box)
+    }
+
+    function startBlockedReason() {
+      if (!store) return 'This console is read-only, so it cannot hold a run request.'
+      if (!active.graph) {
+        return (
+          'This export carries no definition document for ' +
+          (active.title || active.file) +
+          ', so there is nothing to request a run of.'
+        )
+      }
+      return ''
+    }
+    function startRunButton(className) {
+      const reason = startBlockedReason()
+      const b = button(
+        className + ' proc-start-run',
+        'Start a run',
+        function () {
+          if (startBlockedReason()) return
+          startFormOpen = true
+          render()
+        },
+        { 'data-proc-start-run': '' },
+      )
+      if (reason) {
+        b.disabled = true
+        b.setAttribute('aria-disabled', 'true')
+        b.setAttribute('data-proc-start-blocked', reason)
+        b.setAttribute('title', reason)
+      }
+      return b
+    }
+    function startBlockedNote(hostEl) {
+      const reason = startBlockedReason()
+      if (!reason) return
+      hostEl.appendChild(make('span', 'proc-start-blocked', reason))
+    }
+
     // ---- Runs of the active procedure: filters, list, "Start a run" ----
     function runStatus(run) {
       return run.state ? run.state.status : 'unknown'
@@ -986,19 +1089,6 @@
         selectedStep = null
       }
       bar.appendChild(list)
-      if (store && active.graph && !/^bluepriNNt:/.test(active.file)) {
-        head.appendChild(
-          button(
-            'proc-start-run' + (startFormOpen ? ' active' : ''),
-            'Start a run',
-            function () {
-              startFormOpen = !startFormOpen
-              render()
-            },
-            { 'data-proc-start-run': '' },
-          ),
-        )
-      }
       hostEl.appendChild(bar)
     }
 
@@ -3517,19 +3607,6 @@
               (store ? ' Use "Start a run" to request one.' : ''),
           ),
         )
-        if (store && active.graph && !/^bluepriNNt:/.test(active.file)) {
-          bar.appendChild(
-            button(
-              'btn btn-sm proc-start-run' + (startFormOpen ? ' active' : ''),
-              'Start a run',
-              function () {
-                startFormOpen = !startFormOpen
-                render()
-              },
-              { 'data-proc-start-run': '' },
-            ),
-          )
-        }
         hostEl.appendChild(bar)
         return
       }
@@ -3750,8 +3827,7 @@
 
     // ---- Render ----
     function render() {
-      // A rebuilt graph must hand the keyboard back to whoever was on it.
-      var focusedNow = document.activeElement
+      const focusedNow = document.activeElement
       if (focusedNow && focusedNow.hasAttribute && focusedNow.hasAttribute('data-proc-graph'))
         refocusGraph = true
       renderResponseBar()
@@ -3759,37 +3835,36 @@
       renderTabs()
       renderDiagnostics()
       body.innerHTML = ''
+      const top = make('div', 'proc-top')
+      renderProcedurePicker(top)
+      const actions = make('div', 'proc-run-action')
+      actions.appendChild(startRunButton('btn btn-sm'))
+      top.appendChild(actions)
+      body.appendChild(top)
       renderFicha(body)
       if (!active.graph) {
-        renderRunList(body)
-        body.appendChild(
-          make(
-            'div',
-            'empty-state',
-            'The definition of ' + active.file + ' is not in this export.',
-          ),
-        )
-        var ws0 = make('div', 'exec-workspace')
+        const ws0 = make('div', 'exec-workspace')
         body.appendChild(ws0)
+        ws0.appendChild(
+          make('div', 'empty-state', 'The definition of ' + active.file + ' is not in this export.'),
+        )
+        const nav0 = make('div', 'proc-nav nav')
+        renderBlueprintList(nav0)
+        renderRunList(nav0)
+        startBlockedNote(nav0)
+        ws0.appendChild(nav0)
         if (activeRun) renderRunPanel(ws0)
         return
       }
-      var ws = make('div', 'exec-workspace proc-bde-layout')
+      const ws = make('div', 'exec-workspace proc-bde-layout')
       body.appendChild(ws)
-
-      // Right column: the flow graph, so the person reads what to do first and looks right
-      // for where that step sits in the procedure.
-      var rail = make('aside', 'proc-rail rail')
+      const rail = make('aside', 'proc-rail rail')
       renderBdeRail(rail)
-
-      // Left column: the runs, the run state and the step timeline, whose rows open in place.
-      // The start form takes the column while it is open, so preparing a run never competes
-      // with the steps of a run the person is answering.
-      var main = make('div', 'proc-main main')
-      var nav = make('nav', 'proc-nav nav')
+      const main = make('div', 'proc-main main')
+      const nav = make('div', 'proc-nav nav')
       renderBlueprintList(nav)
-      renderTabs(nav)
       renderRunList(nav)
+      startBlockedNote(nav)
       main.appendChild(nav)
       if (startFormOpen && store) {
         renderStartForm(main)
