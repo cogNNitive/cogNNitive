@@ -8851,14 +8851,27 @@ var require_blueprint_package = __commonJS({
     var validateSampleCoverage = (...args) => require("@cognnitive/nn-core").validateSampleCoverage(...args);
     var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
     var byPath = (a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+    var NOT_SHIPPED_DIRS = /* @__PURE__ */ new Set([
+      "node_modules",
+      ".git",
+      ".cache",
+      ".turbo",
+      ".parcel-cache",
+      "__pycache__",
+      ".pytest_cache"
+    ]);
+    function isNotShipped(relPath) {
+      return String(relPath).split(/[\\/]/).some((segment) => NOT_SHIPPED_DIRS.has(segment));
+    }
     async function listFiles(dir) {
       const out = [];
       const walk = async (current) => {
         const entries = await readdir(current, { withFileTypes: true });
         for (const entry of entries) {
           const abs = join(current, entry.name);
-          if (entry.isDirectory()) await walk(abs);
-          else if (entry.isFile()) out.push(relative(dir, abs).split(sep).join("/"));
+          if (entry.isDirectory()) {
+            if (!NOT_SHIPPED_DIRS.has(entry.name)) await walk(abs);
+          } else if (entry.isFile()) out.push(relative(dir, abs).split(sep).join("/"));
         }
       };
       await walk(dir);
@@ -9190,6 +9203,7 @@ ${contents}
       checkSampleCoverage,
       describeCoverageProblem,
       listFiles,
+      isNotShipped,
       hashPackage,
       toPublicManifest,
       renderReadme,
@@ -9225,6 +9239,7 @@ var require_blueprint_publish = __commonJS({
     var {
       archiveNameFor,
       createZip,
+      isNotShipped,
       listFiles,
       packageSlug,
       renderPublishedTree,
@@ -9420,7 +9435,12 @@ var require_blueprint_publish = __commonJS({
       try {
         cpSync(owned, stage, {
           recursive: true,
-          filter: (src) => relative(owned, src).split(sep).join("/") !== README
+          // node_modules, .git and caches are never copied: the installer resolves a skill's
+          // dependencies from its package.json, and copying them first would only be thrown away.
+          filter: (src) => {
+            const rel = relative(owned, src).split(sep).join("/");
+            return rel !== README && !isNotShipped(rel);
+          }
         });
         if (samples.length > 0) mkdirSync(join(stage, "samples"), { recursive: true });
         for (const sample of samples) cpSync(sample, join(stage, "samples", basename(sample)));
