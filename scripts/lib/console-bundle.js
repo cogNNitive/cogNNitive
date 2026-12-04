@@ -24,6 +24,7 @@ const SOURCES = [
   ['review.js', 'nnReview'],
   ['studio.js', 'nnStudio'],
   ['nn-fsa.js', 'nnFsa'],
+  ['nn-apps.js', 'nnApps'],
   ['nn-procedure-fold.generated.js', 'nnProcedureFold'],
   ['nn-procedure-core.js', 'nnProcedureCore'],
   ['nn-runtime.js', 'nnConsole'],

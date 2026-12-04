@@ -54,6 +54,11 @@ The console runtime does NOT compile JSX at runtime or during development.
 * **FORBIDDEN**: any console surface that becomes an input to the model or to the schema — anything a validator would have to bless. The console reads the schema and records drafts against it; it never defines a field, an option, a constraint or a rule.
 * Why it matters: this rule lived only in the 2026-11-27 review, where the next agent does not read it — the backlog item that produced it (`a2ui-d7-authority-boundary`) says exactly that, and a rule an agent cannot find is a rule that gets re-litigated.
 
+### Rule H: An App Is A View Behind Consent, And Its Folder Comes From A Resolver
+* An app (`apps/<id>/app.json` + `view.js` in a blueprint package) is registered through `registerView` like any view. `nnApps.registrar` only wraps its `mount` with the consent notice and adds `ctx.app` (`config()`, `saveConfig()`, `connect()`, `folder(key)`).
+* **FORBIDDEN**: an app reading a folder path itself, or a second place that decides what a folder value means. `ctx.app.folder(key)` is the only way in; resolver A (`nnApps.folderSegments` / `resolveFolder`) rejects absolute, drive and `..` paths and never creates a folder.
+* A `read` declaration receives a read-only handle (list and read, no write); consent is keyed on the permission set, never on the code.
+
 ---
 
 ## 2. Canonical Bundle Sources (`scripts/lib/console-bundle.js`)

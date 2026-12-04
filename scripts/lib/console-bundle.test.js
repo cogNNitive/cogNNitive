@@ -61,6 +61,7 @@ function main() {
       'review.js',
       'studio.js',
       'nn-fsa.js',
+      'nn-apps.js',
       // Defines the fold the stepper projects with, so it must precede the runtime and stepper.
       'nn-procedure-fold.generated.js',
       'nn-procedure-core.js',
