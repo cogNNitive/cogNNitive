@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { join } from 'node:path'
 import { rm, mkdir, writeFile } from 'node:fs/promises'
-import { validateKnowledge } from '../src/tools/validate.js'
+import { validateKnowledge, analyzeConceptDrift } from '../src/tools/validate.js'
+import { parseKnowledge } from '@cognnitive/nn-core'
 
 const rootDir = join(import.meta.dirname!, '..', 'temp-test-drift-and-gate')
 
@@ -238,52 +239,35 @@ title: "Novel Concept Model"
       expect(result.valid).toBe(true)
     })
 
-    it('exempts reserved structural headings from concept drift warnings', async () => {
-      const validBusinessModelWithStructuralSections = `---
-spec_version: "V_0-2-0"
-level: 3
-parent_spec:
-  name: "${FIXTURE_BLUEPRINT}"
-  url: "${FIXTURE_BLUEPRINT}"
-knowledge_version: "V_0-1-0"
-title: "Structural Sections Model"
----
+    it('exempts a reserved structural heading that reaches the drift loop', () => {
+      // The previous version went through validateKnowledge, which runs the drift pass only when a
+      // template resolves. It never did here, so the exemption was never exercised and deleting it
+      // left the suite green. This drives analyzeConceptDrift, where the exemption lives.
+      const source = [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "drift_fixture"',
+        '  url: "drift_fixture"',
+        'knowledge_version: "V_0-1-0"',
+        'title: "T"',
+        '---',
+        '',
+        '# NN Stakeholders',
+        '## NN Stakeholders: A',
+        'relationship_model:: B2B',
+        '# NN Markers',
+        'Reserved section.',
+      ].join(String.fromCharCode(10))
+      const model = parseKnowledge(source)
+      const concepts = [{ name: 'Stakeholders' }, { name: 'Offerings' }]
 
-# NN index
-* [[Stakeholders]]
-* [[Offerings]]
+      // CONTROL: the same document with that heading renamed to an unknown concept must report,
+      // so the assertion below cannot pass on a document that never reaches the loop.
+      const unknown = parseKnowledge(source.replace('# NN Markers', '# NN Widgets'))
+      expect(analyzeConceptDrift(unknown, concepts, 'm.md').length).toBeGreaterThan(0)
 
-# NN Stakeholders
-## NN Stakeholders: Enterprise Customer
-relationship_model:: B2B
-
-# NN Offerings
-## NN Offerings: Core Platform
-
-# NN matrices: stakeholders-offerings matrix
-| Stakeholders \\ Offerings | Core Platform |
-| :--- | :---: |
-| Enterprise Customer | X |
-
-## NN Agent Modification: test-mod
-rationale:: Added core platform
-author:: Antigravity
-`
-      const modelPath = join(rootDir, 'models', 'Structural_V_0-1-0_NN.md')
-      await writeFile(modelPath, validBusinessModelWithStructuralSections, 'utf-8')
-
-      const result = await validateKnowledge(
-        rootDir,
-        'Structural_V_0-1-0_NN',
-        undefined,
-        undefined,
-        false,
-      )
-
-      // None of index, matrices, or Agent Modification should trigger CONCEPT_DRIFT_WARNING
-      const driftWarnings = result.warnings.filter((w) => w.code === 'CONCEPT_DRIFT_WARNING')
-      expect(driftWarnings).toHaveLength(0)
-      expect(result.valid).toBe(true)
+      expect(analyzeConceptDrift(model, concepts, 'm.md')).toHaveLength(0)
     })
   })
 
