@@ -12800,9 +12800,19 @@ function compareChanges(a, b) {
 }
 
 // iNNfo/packages/nn-core/src/references.ts
+function addressElementSlug(text2) {
+  if (!text2 || typeof text2 !== "string") return void 0;
+  const trimmed = text2.trim();
+  if (!trimmed.includes("@")) return void 0;
+  const parsed = parseAddress(trimmed);
+  if (isAddressError(parsed)) return void 0;
+  if (parsed.kind !== "unit" || parsed.unit.kind !== "element") return void 0;
+  return parsed.unit.slug;
+}
 function updateReferenceString(text2, oldName, newName) {
   if (!text2 || typeof text2 !== "string") return text2;
   const oldSlug = slugify(oldName);
+  if (addressElementSlug(text2) !== void 0) return text2;
   if (!text2.trim().startsWith("[[") && !text2.trim().endsWith("]]")) {
     if (slugify(text2.trim()) === oldSlug) {
       const leadingSpaces = text2.match(/^\s*/)?.[0] || "";
