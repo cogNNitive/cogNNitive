@@ -35,6 +35,7 @@ const { pathToFileURL } = require('node:url')
 const {
   archiveNameFor,
   createZip,
+  isNotShipped,
   listFiles,
   packageSlug,
   renderPublishedTree,
@@ -296,7 +297,12 @@ async function publishBlueprint(options) {
   try {
     cpSync(owned, stage, {
       recursive: true,
-      filter: (src) => relative(owned, src).split(sep).join('/') !== README,
+      // node_modules, .git and caches are never copied: the installer resolves a skill's
+      // dependencies from its package.json, and copying them first would only be thrown away.
+      filter: (src) => {
+        const rel = relative(owned, src).split(sep).join('/')
+        return rel !== README && !isNotShipped(rel)
+      },
     })
     if (samples.length > 0) mkdirSync(join(stage, 'samples'), { recursive: true })
     for (const sample of samples) cpSync(sample, join(stage, 'samples', basename(sample)))
