@@ -175,12 +175,12 @@ ref:: #1216(b)
 value:: M
 effort:: M
 risk:: M
-status:: open
+status:: retired
 lane:: heavy
-verdict:: current
-evidence:: Verified 2026-12-04 at 659904f1d. iNNfo/packages/nn-core/src/validator/packageManifest.ts:52-63 defines PackageManifest with name, version, format_version, license, author, public, origin, contents, distribution_url and embedded_skills, and no dependencies field. business_NN therefore ships its five sub-blueprints as plain copies with no .blueprint-lock.json entry, and no package can declare what it needs.
-done_when:: The manifest accepts dependencies (name plus version range), the installer resolves them through the lock, and business_NN installs its sub-blueprints by digest instead of copying them.
-ref:: #1216(c)
+verdict:: obsolete
+evidence:: Retired 2026-12-04 by PR #1272 (head c1f05bace). The declaration half landed: PackageManifest gains `dependencies?: readonly PackageDependency[]` (name plus version range), `validatePackageManifest` validates it only when present so an old package stays valid, and it rejects a self-dependency, a duplicate name, an empty name or version, and a malformed range, each naming the entry. Delta: openspec/changes/blueprint-package/specs/template-package-structure "A Package Declares The Blueprints It Needs". Code: iNNfo/packages/nn-core/src/validator/packageManifest.ts:143-176. The original done_when bundled resolution with declaration; resolution (the installer reading the lock, and business_NN installing its sub-blueprints by digest instead of copying them) was deliberately left out of #1272 because it needs the maintenance decision on where byte-copies stop. No item tracks it yet: when it is picked up, open it as a new item, because nothing in the installer reads `dependencies` today.
+done_when:: Superseded: the declaration half is met by PR #1272; the resolution half moves to its own item.
+ref:: #1216(c), PR #1272
 
 ## NN Item: simulation-baseline-unverified
 value:: L
@@ -350,8 +350,8 @@ order:: 65
 lane:: heavy
 items:: package-manifest-dependencies
 risk:: M
-state:: planned
-note:: A manifest contract change: it needs an OpenSpec delta before code, because it changes what a package may declare and what the installer resolves.
+state:: done
+note:: Landed as PR #1272: the manifest declares dependencies and the validator judges the declaration. What the batch note expected of the installer (resolving the declaration through the lock) did not ship and has no item: it is blocked on the maintenance decision about where byte-copies stop, so it starts as a new item when it is picked up.
 
 ## NN Batch: b8-console-data-model
 order:: 66
