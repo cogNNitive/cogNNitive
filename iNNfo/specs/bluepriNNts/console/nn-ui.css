@@ -12139,3 +12139,142 @@ button.proc-run.active {
 .nn-map-leaf-name {
   font-weight: 600;
 }
+
+/* App consent notice: a red-tinted callout from the rejected-status tokens. */
+.nn-app-consent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: 720px;
+  margin: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--nn-status-rejected);
+  border-left-width: 4px;
+  border-radius: var(--nn-radius-sm);
+  background: var(--nn-status-rejected-bg);
+  color: var(--nn-text);
+  font-size: var(--nn-text-small);
+  line-height: 1.5;
+  text-align: left;
+}
+.nn-app-consent p,
+.nn-app-consent h3,
+.nn-app-consent ul {
+  margin: 0;
+}
+.nn-app-consent-title {
+  font-size: var(--nn-text-title-sm);
+  font-weight: 700;
+  color: var(--nn-status-rejected);
+}
+.nn-app-consent-list {
+  padding-left: 20px;
+  list-style: disc;
+}
+.nn-app-consent-level,
+.nn-app-consent-badge {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--nn-status-rejected);
+  color: #ffffff;
+  font-size: var(--nn-text-micro);
+  font-weight: 700;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+.nn-app-consent-action {
+  margin-top: 4px;
+}
+
+/* Authorized access panel shown above an enabled app: neutral, the red stays for consent. */
+.nn-app-access {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: 720px;
+  margin: 16px 16px 0;
+  padding: 12px 20px;
+  border: 1px solid var(--nn-border);
+  border-radius: var(--nn-radius-sm);
+  background: var(--nn-surface-2);
+  color: var(--nn-text);
+  font-size: var(--nn-text-small);
+  line-height: 1.5;
+  text-align: left;
+}
+.nn-app-access h4,
+.nn-app-access h5,
+.nn-app-access ul,
+.nn-app-access p {
+  margin: 0;
+}
+.nn-app-access-title {
+  font-size: var(--nn-text-small);
+  font-weight: 700;
+}
+.nn-app-access-declared {
+  padding-left: 20px;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+.nn-app-access-domain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.nn-app-access-subtitle {
+  margin-top: 4px;
+  font-size: var(--nn-text-small);
+  font-weight: 700;
+}
+.nn-app-access-folders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  list-style: none;
+}
+.nn-app-access-folders li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.nn-app-access-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.nn-app-access-msg:empty {
+  display: none;
+}
+.nn-app-access-level {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--nn-text);
+  color: var(--nn-surface);
+  font-size: var(--nn-text-micro);
+  font-weight: 700;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+.nn-app-access-note {
+  color: var(--nn-muted);
+  font-size: var(--nn-text-micro);
+}
+.nn-app-access .btn {
+  border: 1px solid var(--nn-muted);
+  background: var(--nn-surface);
+  color: var(--nn-text);
+}
+.nn-app-body [hidden] {
+  display: none !important;
+}

@@ -510,6 +510,17 @@ tags:: [docs, reference, query, search]
 
 Two query languages answer different questions, and the boundary between them is a rule.
 
+## NN Page: Apps (experimental)
+slug:: apps
+title:: Apps (experimental)
+source:: content/reference/apps.md
+route:: content/reference/apps.md
+order:: 60
+parent:: [[Reference]]
+tags:: [docs, reference, console, apps, experimental]
+
+An app is a console view shipped in a bluepriNNt package, behind a consent notice and a folder contract.
+
 # NN NavbarItem
 
 ## NN NavbarItem: Website

@@ -236,6 +236,11 @@
           return store.put(value, key)
         })
       },
+      remove: function (key) {
+        return run('readwrite', function (store) {
+          return store.delete(key)
+        })
+      },
     }
   }
 

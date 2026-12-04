@@ -488,6 +488,28 @@ describe('NodeSpecResolver', () => {
       expect(await readFile(join(pkgPath, 'assets', 'master.html'), 'utf-8')).toContain('doctype')
     })
 
+    it('hydrateBlueprintPackageAtomically writes nested apps/ files under the version dir', async () => {
+      const { hydrateBlueprintPackageAtomically } = await import('./resolver-node')
+      const pkgPath = await hydrateBlueprintPackageAtomically(
+        rootDir,
+        'sample-blueprint',
+        'V_0-1-0',
+        {
+          spec: '---\nblueprint_version: "V_0-1-0"\n---\n# Demo\n',
+          apps: {
+            'sample-app/app.json': '{"id":"sample-app"}\n',
+            'sample-app/view.js': 'registerView({})\n',
+          },
+        },
+      )
+      expect(await readFile(join(pkgPath, 'apps', 'sample-app', 'app.json'), 'utf-8')).toContain(
+        'sample-app',
+      )
+      expect(await readFile(join(pkgPath, 'apps', 'sample-app', 'view.js'), 'utf-8')).toContain(
+        'registerView',
+      )
+    })
+
     it('hydrateBlueprintPackageAtomically writes nested skills/ files under the version dir', async () => {
       const { hydrateBlueprintPackageAtomically } = await import('./resolver-node')
       const pkgPath = await hydrateBlueprintPackageAtomically(rootDir, 'book', 'V_0-8-0', {
@@ -836,6 +858,41 @@ describe('fetchBlueprintPackageFromRemote', () => {
     expect(spy.mock.calls.map((c) => String(c[0])).some((u) => u.includes('samples/nested'))).toBe(
       false,
     )
+  })
+
+  it('fetches apps/ recursively (keys relative to apps/) while assets stay flat', async () => {
+    const dir = (name: string) => ({ name, type: 'dir', path: name })
+    mockFetch(
+      {
+        '/demo/spec_NN.md': '# Demo spec',
+        '/demo/apps/sample-app/app.json': '{"id":"sample-app"}',
+        '/demo/apps/sample-app/view.js': 'registerView({})',
+        '/demo/assets/console-view-x.js': 'x',
+      },
+      {
+        'demo/apps/sample-app?': [file('app.json'), file('view.js')],
+        'demo/apps?': [dir('sample-app')],
+        'demo/assets?': [file('console-view-x.js'), dir('nested')],
+      },
+    )
+
+    const pkg = await fetchBlueprintPackageFromRemote('demo', 'V_0-1-0', {
+      ref: 'blueprints-v0.18.0',
+    })
+
+    expect(pkg.apps).toEqual({
+      'sample-app/app.json': '{"id":"sample-app"}',
+      'sample-app/view.js': 'registerView({})',
+    })
+    expect(pkg.assets).toEqual({ 'console-view-x.js': 'x' })
+  })
+
+  it('leaves apps undefined for a package that ships none', async () => {
+    mockFetch({ '/plain/spec_NN.md': '# Plain spec' }, {})
+    const pkg = await fetchBlueprintPackageFromRemote('plain', 'V_0-1-0', {
+      ref: 'blueprints-v0.18.0',
+    })
+    expect(pkg.apps).toBeUndefined()
   })
 
   it('rejects (never returns a partial skills tree) when a nested skills/ listing fails', async () => {
