@@ -119,6 +119,7 @@ export type {
   PackageOrigin,
   PackagePublic,
   PackageContent,
+  PackageDependency,
   PackageManifestResult,
   ContentProblem,
   VerifyContentsResult,

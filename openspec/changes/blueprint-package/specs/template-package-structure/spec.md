@@ -23,6 +23,37 @@ A `--check` mode MUST re-render from the manifest and fail when the rendered byt
 - WHEN its root files are listed
 - THEN exactly one manifest describing name, version, license, public copy and contents is present
 
+### Requirement: A Package Declares The Blueprints It Needs
+
+A package MUST be able to declare the bluepriNNt packages it needs as `dependencies` in `blueprint.json`, an array whose entries each carry `name` and `version`, where `name` is the name of a bluepriNNt package and `version` is the version range of that package the declaring package accepts, and the installer MUST resolve each declared dependency through the existing lock rather than copy it into the package tree.
+
+A manifest that declares no `dependencies` MUST stay valid, so adding this field cannot reject a package that predates it.
+
+Each dependency `name` MUST be non-empty and MUST follow the same shape as the manifest `name`; each `version` MUST be non-empty and MUST be a plain `V_x-y-z` token or that token prefixed by `^` or `~`, and any other value MUST be rejected with a message naming the offending entry.
+
+A package MUST NOT declare itself as a dependency and MUST NOT declare the same dependency name twice, and a manifest that does so MUST be rejected with a message naming the offending entry.
+
+#### Scenario: A package declares a dependency it needs
+
+- GIVEN a manifest whose `dependencies` is `[{ "name": "blueprint-x", "version": "^V_0-3-0" }]`
+- WHEN the manifest is validated
+- THEN it MUST be accepted
+- AND the declared dependency MUST remain readable as a name and a version range
+
+#### Scenario: A manifest that declares no dependencies stays valid
+
+- GIVEN a manifest that predates this field and carries name, version and format_version only
+- WHEN it is validated
+- THEN it MUST be accepted exactly as before
+- AND no error about `dependencies` MUST be reported
+
+#### Scenario: A declared dependency is resolved through the lock, not copied
+
+- GIVEN a package that declares a dependency on another package
+- WHEN its manifest is validated
+- THEN the validator MUST judge the declaration only
+- AND resolving that dependency to installed bytes MUST be the installer's job, by name and version range, so a declared dependency is installed as its own unit and is never satisfied by a copy inside the declaring package
+
 ### Requirement: Extraction Origin Never Leaves The Package
 
 A package MUST keep the domain it was consolidated from out of every public output, while MAY recording that origin in its own manifest as `origin` with the `domain`, `blueprint_version`, `domain_commit` and `extracted_at` it was built from.

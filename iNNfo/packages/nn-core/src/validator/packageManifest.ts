@@ -19,6 +19,12 @@ import { sha256Hex } from '../writeOnce/fs.js'
 export const PACKAGE_VERSION_RE = /^V_\d+-\d+-\d+$/
 const SHA256_RE = /^[0-9a-f]{64}$/
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9-]*$/
+/**
+ * A dependency's version range: the plain version, or the same token behind `^` or `~`. Those are
+ * the two forms the ecosystem names, and nothing else is accepted, so a range the installer could
+ * not honour is refused at the declaration instead of at resolution time.
+ */
+const DEPENDENCY_VERSION_RE = /^[\^~]?V_\d+-\d+-\d+$/
 
 export interface PackageAuthor {
   name: string
@@ -49,6 +55,18 @@ export interface PackageContent {
   sha256: string
 }
 
+/**
+ * A bluepriNNt package this one needs: the dependency's name and the version range it accepts.
+ *
+ * This is the declaration only. The installer resolves it to installed bytes through the lock;
+ * nothing here knows where those bytes come from, and no dependency is ever shipped as a copy
+ * inside the declaring package.
+ */
+export interface PackageDependency {
+  name: string
+  version: string
+}
+
 export interface PackageManifest {
   name: string
   version: string
@@ -60,6 +78,7 @@ export interface PackageManifest {
   contents?: readonly PackageContent[]
   distribution_url?: string
   embedded_skills?: readonly string[]
+  dependencies?: readonly PackageDependency[]
 }
 
 /** The projection every public renderer receives. `origin` is structurally absent. */
@@ -84,8 +103,8 @@ function isPackagePath(p: string): boolean {
  * Validates a manifest read from `blueprint.json`.
  *
  * The four-field manifest every package already ships (`name`, `version`, `format_version`,
- * `distribution_url`) stays valid: the new fields are validated only when present, so adding
- * this check cannot reject a package that predates it.
+ * `distribution_url`) stays valid: the new fields, `dependencies` included, are validated only
+ * when present, so adding a check cannot reject a package that predates it.
  */
 export function validatePackageManifest(input: unknown): PackageManifestResult {
   const errors: string[] = []
@@ -122,6 +141,41 @@ export function validatePackageManifest(input: unknown): PackageManifestResult {
   if (url !== undefined) {
     const okUrl = typeof url === 'string' && /^https?:\/\//.test(url)
     if (!okUrl) errors.push('distribution_url must be an http(s) URL')
+  }
+
+  const dependencies = input['dependencies']
+  if (dependencies !== undefined) {
+    if (!Array.isArray(dependencies)) errors.push('dependencies must be an array')
+    else {
+      const seen = new Set<string>()
+      for (const [index, entry] of dependencies.entries()) {
+        if (!isObject(entry)) {
+          errors.push(`dependencies[${index}] must be an object`)
+          continue
+        }
+        const depName = entry['name']
+        const version = entry['version']
+        const label = nonEmpty(depName)
+          ? `dependencies[${index}] "${depName}"`
+          : `dependencies[${index}]`
+        if (!nonEmpty(depName)) {
+          errors.push(`${label} must carry a name`)
+        } else if (!NAME_RE.test(depName)) {
+          errors.push(`${label} must contain only letters, digits, and hyphens`)
+        } else if (typeof name === 'string' && depName === name) {
+          errors.push(`${label} cannot depend on the package itself`)
+        } else if (seen.has(depName)) {
+          errors.push(`${label} is declared twice`)
+        } else {
+          seen.add(depName)
+        }
+        if (!nonEmpty(version)) {
+          errors.push(`${label}.version is required`)
+        } else if (!DEPENDENCY_VERSION_RE.test(version)) {
+          errors.push(`${label}.version "${version}" must be V_x-y-z, ^V_x-y-z or ~V_x-y-z`)
+        }
+      }
+    }
   }
 
   const contents = input['contents']
