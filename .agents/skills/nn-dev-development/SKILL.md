@@ -101,6 +101,14 @@ node scripts/nn-session.mjs status                        # every worktree: dirt
      `git status` merely said `687 dirty`. It is tracked content, so the repair is
      `git checkout -- <path>` and nothing is really lost — but the checkout is unusable
      until you do it.
+   - **A file write is not a git operation, and no hook sees it.** On 2026-12-04 a session ran
+     `Set-Location <worktree>` and then edited by relative path; every invocation started in
+     the project root, so the writes landed in the PRIMARY. It surfaced only by diffing the
+     worktree afterwards, where the edit was missing and a file the session did not own had
+     changed. When a shell resets cwd between invocations `Set-Location` protects nothing: pass
+     the ABSOLUTE path to every write and to the read-back, then confirm with
+     `git -C <worktree> diff --stat` that the change is where you meant it. "Nothing to commit"
+     after an edit is the symptom, never the success.
    - **A session sitting in the primary cannot edit at all.** `.opencode/plugins/primary-readonly`
      applies `edit: deny` plus the destructive shell rules when the session's directory is
      the canonical checkout, using `ctx.location.project.canonical` — the one signal a
