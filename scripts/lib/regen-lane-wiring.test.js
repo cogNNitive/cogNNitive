@@ -286,3 +286,13 @@ test('the workflow carries no dead tier or branch trigger', () => {
   )
   assert.match(writeBack, /secrets\.REGEN_PR_TOKEN/)
 })
+test('the regen lane is serialised and never cancels (#1171)', () => {
+  // Back-to-back merges ran regen twice at once. The newest merge added a dependency the
+  // other install predated, and the loser failed on a module it never loaded. A shared
+  // group serialises the lane; cancel-in-progress must stay false, because a cancelled
+  // regen never writes pending and auto-tag then waits on a value that never arrives.
+  const job = jobs.get('regen')
+  assert.match(job, /^\s{4}concurrency:\s*$/m, 'the regen job must declare a concurrency block')
+  assert.match(job, /regen/, 'the group must be regen-specific')
+  assert.match(job, /^\s{6}cancel-in-progress:\s*false\s*$/m, 'regen must never cancel')
+})

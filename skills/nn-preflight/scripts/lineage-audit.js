@@ -29,8 +29,15 @@ const { parseFrontmatter, parseFocusedYaml } = require('./lib/yaml-lite')
 // Single classifier for the whole ecosystem: the primitives are bundled from
 // nn-core (AD-2) by scripts/build-preflight-primitives.mjs and drift-guarded
 // by scripts/verify.js step 11. No private copy may live here.
-const { parseSemVer, gapKind, compareVersions, parsePinnedUrl, classifyAgainstCatalog } =
-  /** @type {any} */ (require('./lib/version-status.generated.cjs'))
+const {
+  parseSemVer,
+  gapKind,
+  compareVersions,
+  parsePinnedUrl,
+  parseUnversionedBlueprintName,
+  isVersionToken,
+  classifyAgainstCatalog,
+} = /** @type {any} */ (require('./lib/version-status.generated.cjs'))
 // Model identity is the naming contract's (bundled from nn-core, same drift guard).
 const { isNNName, isSidecarName } = /** @type {any} */ (
   require('./lib/naming-contract.generated.cjs')
@@ -114,6 +121,14 @@ function discoverModels(workspaceDir) {
       file: doc.file,
       rel: doc.rel,
       parentUrl: (doc.fm.parent_spec && doc.fm.parent_spec.url) || doc.fm.spec_url || null,
+      // The pin the engine actually enforces. `parent_spec.url` points at the blueprint
+      // document and is identical for every model in a domain, so classifying on it alone
+      // reports every model as current. `blueprint_version` is what `produce` refuses on
+      // and what the skew diagnostic groups by, so it is the pin this audit must read.
+      blueprintVersion:
+        typeof doc.fm.blueprint_version === 'string' && doc.fm.blueprint_version.trim()
+          ? doc.fm.blueprint_version.trim()
+          : null,
     }))
 }
 
@@ -127,6 +142,22 @@ function discoverModels(workspaceDir) {
  * surfaced only for `upgrade-available` items, matching the pre-delegation
  * item shape.
  */
+/**
+ * The version the catalog adopts for the blueprint a model names, or null. The model URL
+ * only identifies the blueprint; the adopted version is the catalog entry.
+ */
+function adoptedFor(parentUrl, catalog) {
+  const pinned = parentUrl ? parsePinnedUrl(parentUrl) : null
+  const name =
+    (pinned && pinned.name) || (parentUrl ? parseUnversionedBlueprintName(parentUrl) : null)
+  if (!name || !catalog || !catalog.blueprints) return null
+  const key = Object.keys(catalog.blueprints).find((k) => k.toLowerCase() === name.toLowerCase())
+  const entry = key ? catalog.blueprints[key] : null
+  return entry && typeof entry.adopted === 'string' && parseSemVer(entry.adopted)
+    ? entry.adopted
+    : null
+}
+
 function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
   const models = discoverModels(workspaceDir)
   const items = []
@@ -147,7 +178,15 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
     const cls = classifyAgainstCatalog(
       model.parentUrl,
       catalog,
-      provenanceFor ? provenanceFor(model) : undefined,
+      // When no explicit provenance is supplied, the model's own blueprint_version is
+      // the pin. Without it every model classified as current because the URL is the
+      // same for the whole domain, which is how a domain sat several versions behind
+      // while this audit reported nothing to do.
+      provenanceFor
+        ? provenanceFor(model)
+        : model.blueprintVersion
+          ? { installed: model.blueprintVersion, published: adoptedFor(model.parentUrl, catalog) }
+          : undefined,
     )
 
     if (cls.status === 'current') summary.current++
