@@ -7397,8 +7397,6 @@ button.btn-primary:hover:not(:disabled) {
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: 999px;
-  background: var(--card-concept-color, var(--nn-muted, #666666));
   flex: 0 0 auto;
 }
 .nn-card-concept-badge {
@@ -8133,19 +8131,6 @@ button.btn-primary:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  background: color-mix(
-    in srgb,
-    var(--pill-concept-color, var(--concept-slot-fg, #52525b)) 10%,
-    #ffffff
-  ) !important;
-  border: 1.5px solid
-    color-mix(in srgb, var(--pill-concept-color, var(--concept-slot-fg, #52525b)) 42%, #e5e5e5) !important;
-  color: #0a0a0a !important;
-  text-decoration: none;
 }
 .nn-strip-rel .nn-strip-rel-icon {
   color: var(--pill-concept-color, var(--concept-slot-fg, #52525b));
@@ -8401,42 +8386,19 @@ button.cite-icon,
 }
 
 /* 3. Path del Knowledge Unit: QUITAR fondo gris y borde gris, caja sutil */
-.nn-qud,
-.nn-qud-wrap,
 .nn-qud-chip {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
   padding: 2px 0 !important;
 }
-.nn-qud-id {
-  color: var(--nn-muted) !important;
-  font-family: var(--nn-mono), ui-monospace, monospace !important;
-  font-size: var(--nn-text-small) !important;
-}
-.nn-qud-btn {
-  background: transparent !important;
-  border: none !important;
-  color: var(--nn-muted) !important;
-  padding: 2px 4px !important;
-}
-.nn-qud-btn:hover {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
-}
+
 .nn-meta-strip {
   background: transparent !important;
   border: none !important;
   padding: 0 0 6px 0 !important;
 }
 .nn-card-path {
-  color: var(--nn-muted) !important;
-  background: transparent !important;
-  border: none !important;
-  border-radius: 0 !important;
-  padding: 2px 0 !important;
-  font-family: var(--nn-mono), ui-monospace, monospace !important;
-  font-size: var(--nn-text-micro) !important;
   display: inline-flex !important;
   align-items: center !important;
   gap: 4px !important;
@@ -8444,8 +8406,7 @@ button.cite-icon,
 
 /* 4. Relación inferior: QUITAR fondo gris y borde gris del contenedor */
 [data-nn-component='element-card'] .nn-card-body > .nn-rel-list,
-[data-nn-component='element-card'] .nn-card-incoming,
-.nn-rel-list {
+[data-nn-component='element-card'] .nn-card-incoming {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -8533,7 +8494,6 @@ button.cite-icon,
 }
 
 /* Cards view: ElementMini badges at natural 1x scale without overflowing */
-.nn-mini,
 [data-nn-component='element-mini'] {
   display: flex !important;
   align-items: center !important;
@@ -8545,6 +8505,14 @@ button.cite-icon,
   min-width: 0 !important;
   overflow: hidden !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+}
+
+.nn-mini {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
 }
 
 [data-nn-component='element-mini'] .nn-card-badges,
@@ -8594,9 +8562,6 @@ button.cite-icon,
 .nn-element-pill,
 [data-nn-component='element-pill'],
 .nn-card-status-pill,
-.nn-status-badge,
-.nn-lineage-pill,
-.nn-file-pill,
 .nn-marker-chip,
 .nn-active-filter-pill,
 .nn-rail-count,
@@ -8619,8 +8584,7 @@ button.cite-icon,
 .nn-field-markdown,
 .nn-field-bool,
 .nn-field-select,
-.nn-field-url,
-.nn-obj-chip {
+.nn-field-url {
   border: none !important;
   border-width: 0 !important;
   outline: none !important;
@@ -8933,8 +8897,7 @@ select {
 .nn-element-pill,
 [data-nn-component='element-pill'],
 .nn-ku-badge[data-ku-kind='element'],
-[data-nn-component='ku-badge'][data-ku-kind='element'],
-.nn-strip-rel {
+[data-nn-component='ku-badge'][data-ku-kind='element'] {
   font-weight: 500 !important;
   border: none !important;
   border-width: 0 !important;
@@ -8945,8 +8908,7 @@ select {
 .nn-element-pill:hover,
 [data-nn-component='element-pill']:hover,
 .nn-ku-badge[data-ku-kind='element']:hover,
-[data-nn-component='ku-badge'][data-ku-kind='element']:hover,
-.nn-strip-rel:hover {
+[data-nn-component='ku-badge'][data-ku-kind='element']:hover {
   background: #e2e8f0 !important;
 }
 
@@ -9462,12 +9424,6 @@ select {
   min-width: 0;
 }
 .nn-card-path {
-  font-family: var(--nn-mono, monospace);
-  font-size: var(--nn-text-micro);
-  color: #94a3b8;
-  border-top: none !important;
-  padding: 0;
-  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -9806,14 +9762,6 @@ select {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 14px;
-}
-
-.nn-kpi-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 14px 16px;
-  box-shadow: var(--shadow-card);
 }
 
 .nn-kpi-card .kpi-label {
