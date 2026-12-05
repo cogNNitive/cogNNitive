@@ -23,7 +23,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { test } = require('node:test')
 
-const { findStaleMustCommitPaths, regenerateMustCommit } = require('./stale-must-commit.js')
+const {
+  findStaleMustCommitPaths,
+  formatWriteModeSummary,
+  regenerateMustCommit,
+} = require('./stale-must-commit.js')
 const { makeGitTestRepo, git } = require('./git-test-repo.js')
 
 const REGISTRY = 'iNNfo/packages/nn-core/src/schema/canonical-registry.ts'
@@ -306,4 +310,31 @@ test('a missing git work tree fails closed', () => {
   } finally {
     fs.rmSync(fsTmp, { recursive: true, force: true })
   }
+})
+
+test('formatWriteModeSummary surfaces stale must-commit paths instead of a bare fresh verdict', () => {
+  const stale = {
+    ok: false,
+    paths: [REGISTRY],
+    message: `regen: 1 must-commit artifact(s) would change\n  - ${REGISTRY}: committed copy is stale; run --must-commit`,
+  }
+  const out = formatWriteModeSummary({
+    passOutput: 'regen: all derived artifacts fresh (pass 1).',
+    stale,
+  })
+  assert.match(out, /all derived artifacts fresh \(pass 1\)/)
+  assert.match(out, /committed copy is stale; run --must-commit/)
+  assert.match(out, new RegExp(REGISTRY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+})
+
+test('formatWriteModeSummary keeps the short review prompt when no must-commit artifact is stale', () => {
+  const out = formatWriteModeSummary({
+    passOutput: 'regen: all derived artifacts fresh (pass 1).',
+    stale: {
+      ok: true,
+      paths: [],
+      message: 'regen: every committed must-commit artifact reproduces',
+    },
+  })
+  assert.equal(out, 'regen: all derived artifacts fresh (pass 1). Review with: git status --short')
 })

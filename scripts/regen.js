@@ -45,6 +45,7 @@ const { FRESHNESS_GUARDS } = require('./lib/freshness-guards.js')
 const { checkRegen, parseRegenMode, passOutputGlobs } = require('./lib/regen-gate.js')
 const {
   findStaleMustCommitPaths,
+  formatWriteModeSummary,
   listRegenerationOutputs,
   regenerateMustCommit,
 } = require('./lib/stale-must-commit.js')
@@ -317,4 +318,5 @@ if (pass.status !== 0) {
   console.error(pass.output)
   process.exit(1)
 }
-console.log(`${pass.output} Review with: git status --short`)
+const stale = findStaleMustCommitPaths({ root: repoRoot })
+console.log(formatWriteModeSummary({ passOutput: pass.output, stale }))
