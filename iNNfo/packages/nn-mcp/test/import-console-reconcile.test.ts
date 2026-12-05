@@ -39,6 +39,9 @@ beforeEach(() => {
   cpSync(FIXTURE, root, { recursive: true })
   mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
   cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  // The fixture predates the ancestor specs init_domain now writes; check_domain warns without them.
+  for (const f of ['defiNNition_V_0-1-0_NN.md', 'iNNfo_V_0-10-0_NN.md'])
+    cpSync(join(REPO, 'iNNfo', 'specs', f), join(root, 'specs', f))
   inbox = realpathSync(mkdtempSync(join(tmpdir(), 'nn-reconcile-inbox-')))
   scratch.push(inbox)
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
