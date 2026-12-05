@@ -121,7 +121,13 @@ describe('procedure artifacts are files with a way in', () => {
     stepper = require(stepperPath)
   })
 
-  const mount = () => stepper.mount(container, payload())
+  const mount = () => {
+    const view = stepper.mount(container, payload())
+    // A procedure opens on its Definition: these tests are about a run, so open the first one.
+    const chip = container.querySelector('button.proc-run[data-run-id]')
+    if (chip) chip.dispatchEvent(new doc.defaultView.Event('click'))
+    return view
+  }
   const click = (el) => el.dispatchEvent(new doc.defaultView.Event('click'))
 
   it('names the artifact, its state and its producer, not one comma-separated string', () => {

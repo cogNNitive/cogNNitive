@@ -158,8 +158,8 @@ describe('procedure view projects a run from its pending drafts', () => {
     }
   }
 
-  const mount = (requests = {}) =>
-    stepper.mount(container, payload(requests), {
+  const mount = (requests = {}) => {
+    const view = stepper.mount(container, payload(requests), {
       store: {
         drafts: () => store.drafts(),
         propose: (p) =>
@@ -169,6 +169,11 @@ describe('procedure view projects a run from its pending drafts', () => {
           ),
       },
     })
+    // A procedure opens on its Definition: these tests are about a run, so open the first one.
+    const chip = container.querySelector('button.proc-run[data-run-id]')
+    if (chip) chip.dispatchEvent(new doc.defaultView.Event('click'))
+    return view
+  }
 
   it('renders the recorded state and claims no pending request', () => {
     mount()
