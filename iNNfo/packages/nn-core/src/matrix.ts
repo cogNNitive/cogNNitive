@@ -1,5 +1,3 @@
-import type { MatrixDecl } from './types/index.js'
-
 export type MatrixWidgetType = 'boolean' | 'cycle' | 'scale' | 'set' | 'text'
 
 /**
@@ -43,58 +41,6 @@ export function deriveMatrixWidgetType(decl: {
   if (/min:\d+/.test(params) || /max:\d+/.test(params)) return 'scale'
   if (/[;,]/.test(params)) return 'set'
   return 'text'
-}
-
-/**
- * Normalizes a raw matrix declaration (template or model frontmatter) into the
- * shape consumed by the UI (`__matrix_defs` entries): carries `values`,
- * `description` and the resolved `widgetType`, and keeps a `params` string for
- * legacy consumers (cell value set joined by `;`).
- */
-export function normalizeMatrixDecl(decl: Record<string, unknown>): {
-  name: string
-  source: string
-  target: string
-  widgetType: MatrixWidgetType
-  params: string
-  values?: string[]
-  widgetConfig?: Record<string, unknown>
-  description?: string
-  label?: string
-  min_color?: string
-  max_color?: string
-} {
-  const raw = decl as unknown as MatrixDecl
-  const values =
-    Array.isArray(raw.values) && raw.values.length > 0 ? raw.values.map(String) : undefined
-  const params = typeof raw.params === 'string' ? raw.params : ''
-  const widgetType = deriveMatrixWidgetType({
-    widgetType: raw.widgetType,
-    widget: undefined,
-    values,
-    params: params || (values ? values.join(';') : ''),
-  })
-  const widgetConfig =
-    raw.widgetConfig && typeof raw.widgetConfig === 'object' && !Array.isArray(raw.widgetConfig)
-      ? (raw.widgetConfig as Record<string, unknown>)
-      : (decl as Record<string, unknown>).widget_config &&
-          typeof (decl as Record<string, unknown>).widget_config === 'object'
-        ? ((decl as Record<string, unknown>).widget_config as Record<string, unknown>)
-        : undefined
-
-  return {
-    name: String(raw.name ?? ''),
-    source: String(raw.source ?? ''),
-    target: String(raw.target ?? ''),
-    widgetType,
-    params: params || (values ? values.join(';') : ''),
-    ...(values ? { values } : {}),
-    ...(widgetConfig ? { widgetConfig } : {}),
-    ...(raw.description ? { description: raw.description } : {}),
-    ...(raw.label ? { label: raw.label } : {}),
-    ...(raw.min_color ? { min_color: raw.min_color } : {}),
-    ...(raw.max_color ? { max_color: raw.max_color } : {}),
-  }
 }
 
 /**

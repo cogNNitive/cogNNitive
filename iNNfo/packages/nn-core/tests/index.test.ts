@@ -14,7 +14,6 @@ import {
   validateReferences,
   serializeKnowledge,
   deriveMatrixWidgetType,
-  normalizeMatrixDecl,
 } from '../src/index'
 import type { ElementNode } from '../src/types'
 
@@ -1807,7 +1806,7 @@ describe('FOLDER mode rejection (FR-007)', () => {
 // coexist with the new immutable `specs/` tree. This inline fixture preserves
 // the exact per-matrix `description`/`widget`/`values` declarations the
 // business_V_0-2-1 patch introduced (see root CHANGELOG.md, "Business template
-// patch — business_V_0-2-1"), so `normalizeMatrixDecl`'s handling of rich
+// patch — business_V_0-2-1"), so the parser's handling of rich
 // matrix declarations keeps its regression coverage without depending on a
 // deleted file.
 describe('business template V_0-2-1 (patch)', () => {
@@ -1856,30 +1855,6 @@ describe('business template V_0-2-1 (patch)', () => {
     expect(functionsPositions).toBeDefined()
     expect(functionsPositions!.widgetType).toBe('boolean')
     expect(functionsPositions!.values).toEqual(['Assumes'])
-  })
-
-  it('normalizes declarations to __matrix_defs shape', () => {
-    const def = normalizeMatrixDecl(fm.matrices!.find((m) => m.name === 'Journey map')! as any)
-    expect(def.widgetType).toBe('set')
-    expect(def.values).toEqual([
-      'Max',
-      'Very High',
-      'High',
-      'Slightly High',
-      'Neutral',
-      'Slightly Low',
-      'Low',
-      'Very Low',
-      'Min',
-    ])
-    expect(def.description).toBeTruthy()
-    expect(def.params).toContain('Max')
-
-    const boolDef = normalizeMatrixDecl(
-      fm.matrices!.find((m) => m.name === 'Functions-Positions Matrix')! as any,
-    )
-    expect(boolDef.widgetType).toBe('boolean')
-    expect(boolDef.values).toEqual(['Assumes'])
   })
 })
 

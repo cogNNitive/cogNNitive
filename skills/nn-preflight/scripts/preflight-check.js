@@ -1588,8 +1588,7 @@ async function runCheck(options = {}) {
       for (const mcp of skill.mcp) {
         results.summary.mcpTotal++
         const bundlePath = path.join(mcpDir, `${mcp.name}.bundle.js`)
-        const localRepoBundle = path.join(process.cwd(), '.cogNNitive', 'mcp-bundle.js')
-        const bundleExists = fs.existsSync(bundlePath) || fs.existsSync(localRepoBundle)
+        const bundleExists = fs.existsSync(bundlePath)
         const recordedMcp = state.mcp[mcp.name]
         let mcpStatus = 'up-to-date'
 
