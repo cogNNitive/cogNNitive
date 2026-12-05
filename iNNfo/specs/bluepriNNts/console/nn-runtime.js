@@ -128,32 +128,113 @@
     }
   }
 
+  // The name kept for this page when web storage is unavailable (sandboxed document, private
+  // mode), so a person asked for their name once is not asked again before the page closes.
+  var memoryReviewerName = ''
+
   function getReviewerName() {
+    var store = null
     try {
-      var store = safeLocalStorage()
+      store = safeLocalStorage()
       if (store) {
         var stored = store.getItem(REVIEWER_STORAGE_KEY)
         if (stored && typeof stored === 'string' && stored.trim()) {
-          return stored.trim()
+          var trimmed = stored.trim()
+          return trimmed.toLowerCase() === DEFAULT_REVIEWER_NAME ? DEFAULT_REVIEWER_NAME : trimmed
         }
+        return DEFAULT_REVIEWER_NAME
       }
     } catch {
-      /* storage read failed (private mode / file:// / sandboxed) - fall through to default */
+      /* storage read failed (private mode / file:// / sandboxed) - use the in-memory name */
     }
-    return DEFAULT_REVIEWER_NAME
+    return memoryReviewerName || DEFAULT_REVIEWER_NAME
   }
 
   function setReviewerName(name) {
     var val = String(name || '').trim() || DEFAULT_REVIEWER_NAME
+    if (val.toLowerCase() === DEFAULT_REVIEWER_NAME) val = DEFAULT_REVIEWER_NAME
     try {
       var store = safeLocalStorage()
       if (store) {
         store.setItem(REVIEWER_STORAGE_KEY, val)
+        return val
       }
     } catch {
       /* storage write failed (private mode / file:// / sandboxed) - name stays in-memory */
     }
+    memoryReviewerName = val === DEFAULT_REVIEWER_NAME ? '' : val
     return val
+  }
+
+  /**
+   * Asks the person for their name before a Send, because a saved console that names nobody is
+   * refused by `import_console` (REVIEWER_REQUIRED). Resolves to the stored name, or to null when
+   * the person cancels (which cancels the Send). The placeholder and an empty name are never
+   * accepted: the prompt stays open and says why.
+   */
+  function askReviewerName(doc) {
+    var existing = doc.querySelector('[data-nn="reviewer-prompt"]')
+    if (existing) {
+      var existingInput = existing.querySelector('[data-nn="reviewer-name"]')
+      if (existingInput && typeof existingInput.focus === 'function') existingInput.focus()
+      return Promise.resolve(null)
+    }
+    return new Promise(function (resolve) {
+      var dialog = doc.createElement('dialog')
+      dialog.className = 'nn-export-modal'
+      dialog.setAttribute('data-nn', 'reviewer-prompt')
+      dialog.setAttribute('aria-label', 'Who is sending this?')
+      dialog.innerHTML =
+        '<header class="nn-export-head"><h2>Who is sending this?</h2></header>' +
+        '<div class="nn-export-body">' +
+        '<p>Your name goes into the file so the agent knows who answered. This browser keeps it, so you are asked only once.</p>' +
+        '<label class="nn-edit-field-label">Your name ' +
+        '<input class="nn-edit-input" data-nn="reviewer-name" type="text" autocomplete="name" />' +
+        '</label>' +
+        '<p class="nn-edit-error" data-nn="reviewer-error" role="alert" hidden></p>' +
+        '</div>' +
+        '<footer class="nn-export-actions">' +
+        '<span class="nn-export-spacer"></span>' +
+        '<button class="nn-export-btn" data-nn="reviewer-cancel" type="button">Cancel</button>' +
+        '<button class="nn-export-btn nn-export-primary" data-nn="reviewer-confirm" type="button">Send</button>' +
+        '</footer>'
+      var input = dialog.querySelector('[data-nn="reviewer-name"]')
+      var error = dialog.querySelector('[data-nn="reviewer-error"]')
+      var settled = false
+      function finish(result) {
+        if (settled) return
+        settled = true
+        if (typeof dialog.close === 'function' && dialog.open) dialog.close()
+        if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+        resolve(result)
+      }
+      function confirm() {
+        var name = input.value.trim()
+        if (!name || name.toLowerCase() === DEFAULT_REVIEWER_NAME) {
+          error.textContent = 'Type your own name: "' + DEFAULT_REVIEWER_NAME + '" names nobody.'
+          error.hidden = false
+          if (typeof input.focus === 'function') input.focus()
+          return
+        }
+        finish(setReviewerName(name))
+      }
+      dialog.querySelector('[data-nn="reviewer-confirm"]').addEventListener('click', confirm)
+      dialog.querySelector('[data-nn="reviewer-cancel"]').addEventListener('click', function () {
+        finish(null)
+      })
+      // Escape closes a modal dialog: that is a cancel, not a send.
+      dialog.addEventListener('cancel', function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault()
+        finish(null)
+      })
+      input.addEventListener('keydown', function (ev) {
+        if (ev && ev.key === 'Enter') confirm()
+      })
+      ;(doc.body || doc.documentElement).appendChild(dialog)
+      if (typeof dialog.showModal === 'function') dialog.showModal()
+      else dialog.setAttribute('open', 'true')
+      if (typeof input.focus === 'function') input.focus()
+    })
   }
 
   function pad2(n) {
@@ -10158,6 +10239,12 @@
       }
       return { ok: false, errors: [problem] }
     }
+    // The file must name who sent it, or import_console refuses it: ask once, keep the answer.
+    if (active && getReviewerName() === DEFAULT_REVIEWER_NAME) {
+      return askReviewerName(active).then(function (name) {
+        return name ? saveSnapshot(active, current) : { ok: false, reason: 'cancelled' }
+      })
+    }
     return saveSnapshot(active, current)
   }
 
@@ -11312,7 +11399,8 @@
           identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
         // The identifier is optional for the file itself; it only names the author of the
         // change document, so a blank field never blocks the send.
-        if (identifier && identifier !== DEFAULT_REVIEWER_NAME) setReviewerName(identifier)
+        if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
+          setReviewerName(identifier)
         Promise.resolve(sendPending(doc, state)).then(function (res) {
           if (res && res.ok) {
             if (typeof modal.close === 'function') modal.close()
