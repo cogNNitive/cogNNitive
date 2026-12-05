@@ -1189,7 +1189,13 @@ async function cmdStatus(args) {
     // install says so instead of borrowing a catalog verdict (S12, S17). Copied without
     // provenance never carries a source, so it keeps its own status.
     const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source)
-    const status = offChannelLabel || installedBlueprintStatus(verdict, catalogEntry, catalog)
+    const viaUrl = Boolean(provenance.entry && provenance.entry.source === 'url')
+    // A URL install is checked at its own address, so it carries a real verdict; the suffix is the
+    // only place `status` repeats that the package is not official (S16).
+    const status =
+      offChannelLabel ||
+      installedBlueprintStatus(verdict, catalogEntry, catalog) +
+        (viaUrl ? ' (installed from URL, unofficial)' : '')
     rows.push({
       type: 'catalog',
       name: untrackedDisplayName(item),
@@ -1695,7 +1701,6 @@ function untrackedInstalledBlueprints(blueprintsDir, state, manifestNames) {
  */
 function offChannelStatus(source) {
   if (source === 'file') return 'installed from file, no update source'
-  if (source === 'url') return 'installed from URL, unofficial, no update source'
   return null
 }
 
@@ -1949,7 +1954,11 @@ async function cmdInstallBlueprintUrl(args) {
       projectedLine,
   )
   console.log('  warning: ' + URL_INSTALL_NOTICE)
-  console.log('  status: installed from URL, unofficial, no update source')
+  console.log(
+    '  status: installed from URL, unofficial; update re-fetches ' +
+      url +
+      ' and compares its digest',
+  )
   await installDeclaredDependencies({ ...args, name: result.name })
   return result
 }
@@ -2774,6 +2783,33 @@ async function cmdUpdate(args) {
     // the in-repo path are read out of its distribution_url, and the tree is the
     // commit `versions.json` named and `blueprint.json` verified (C3, S5).
     const recorded = readProvenance(args.blueprintsDir, name)
+    // A URL install updates from the address it came from: the same fetch, digest check and
+    // placement as the first install, against the archive the URL publishes now (S5).
+    if (recorded.entry && recorded.entry.source === 'url') {
+      // The update's own state takes the projected skills: `cmdUpdate` saves it once at the end.
+      const result = await installBlueprintFromUrl({
+        url: recorded.entry.distribution_url,
+        blueprintsDir: args.blueprintsDir,
+        expectedName: name,
+        checkCompatible: (unit, dir) => assertBlueprintCompatibility(unit, dir),
+        afterPlace: (unit, dir) => ({
+          projected: installEmbeddedSkills(
+            dir,
+            args.skillsDir,
+            { name: unit, commit: null },
+            state,
+          ),
+        }),
+      })
+      if (result.ok !== true) {
+        failures++
+        console.error(`  FAIL catalog blueprint ${name}: ${result.code}: ${result.detail}`)
+        continue
+      }
+      embeddedSkillNames.push(...result.projected)
+      console.log(`  updated blueprint ${name} -> ${result.version} from ${result.url}`)
+      continue
+    }
     const parts = distributionUrlParts(recorded.entry && recorded.entry.distribution_url)
     if (!parts || !verdict.commit) {
       console.log(

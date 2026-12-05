@@ -695,8 +695,25 @@ async function resolvePublished(target, deps, options = {}) {
   }
 }
 
-/** Sources that have no update channel: a local archive and a third party's URL. */
-const OFF_CHANNEL_SOURCES = new Set(['file', 'url'])
+/**
+ * Sources that have no update channel: a local archive. A third party's URL is not one of them:
+ * the URL it was installed from is its update source (S5), compared by digest.
+ */
+const OFF_CHANNEL_SOURCES = new Set(['file'])
+
+/** A `versions.json` entry a URL install can follow: pinned by digest, naming its archive. */
+function isDigestEntry(entry) {
+  return (
+    Boolean(entry) &&
+    !entry.commit &&
+    /^sha256:[0-9a-f]{64}$/i.test(String(entry.digest || '')) &&
+    typeof entry.file === 'string' &&
+    entry.file.trim() !== ''
+  )
+}
+
+/** What a unit's recorded source lets `resolvePublished` accept: a URL install follows digests only. */
+const acceptFor = (entry) => (entry.source === 'url' ? { accept: isDigestEntry } : {})
 
 /**
  * The verdict for one installed unit.
@@ -753,7 +770,7 @@ async function blueprintVerdict(target, deps = {}) {
         const resolved = await resolvePublished(
           { distributionUrl: entry.distribution_url, name: target.name },
           resolvedDeps,
-          { knownDigest: entry.archive_digest || null },
+          { ...acceptFor(entry), knownDigest: entry.archive_digest || null },
         )
         if (resolved.ok && resolved.entry) {
           publishedVersion = resolved.entry.version
@@ -804,7 +821,7 @@ async function blueprintVerdict(target, deps = {}) {
   const resolved = await resolvePublished(
     { distributionUrl: entry.distribution_url, name: target.name },
     resolvedDeps,
-    { knownDigest: entry.archive_digest || null },
+    { ...acceptFor(entry), knownDigest: entry.archive_digest || null },
   )
   if (!resolved.ok) {
     const status =
@@ -831,6 +848,35 @@ async function blueprintVerdict(target, deps = {}) {
   const published = resolved.entry
   const comparison = installed ? compareVersions(installed, published.version) : null
   const executable = 'update --blueprint ' + target.name
+
+  // A URL install is compared by what it was verified against: the digest of the archive the
+  // lock recorded. The same digest is the same bytes, whatever version the URL calls them; a
+  // different one is a new archive, even under the version already installed.
+  if (entry.source === 'url' && entry.archive_digest && published.digest) {
+    const same = String(published.digest).toLowerCase() === String(entry.archive_digest)
+    if (same) {
+      return {
+        status: 'current',
+        recorded: true,
+        installed,
+        published: published.version,
+        commit: null,
+        tag: recordedTag,
+        detail: null,
+      }
+    }
+    if (comparison === null || comparison <= 0) {
+      return {
+        status: 'update-available',
+        recorded: true,
+        installed,
+        published: published.version,
+        commit: null,
+        tag: recordedTag,
+        detail: `installed ${installed}, ${entry.distribution_url} now publishes ${published.version} with digest ${published.digest} (installed archive ${entry.archive_digest}); run: ${executable}`,
+      }
+    }
+  }
 
   if (comparison === null) {
     return {
@@ -904,4 +950,5 @@ module.exports = {
   archiveUrlFor,
   resolvePublished,
   blueprintVerdict,
+  isDigestEntry,
 }

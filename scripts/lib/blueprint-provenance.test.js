@@ -575,3 +575,113 @@ test('blueprintVerdict reports current when user edits only unmanaged files outs
     t.cleanup()
   }
 })
+
+// --- a URL install is polled at its URL (S5, decision 4: the URL is the source) ---
+
+const URL_ARCHIVE = 'https://publisher.example/packages/demo'
+const OLD_DIGEST = 'sha256:' + '1'.repeat(64)
+const NEW_BYTES = Buffer.from('republished archive')
+const NEW_DIGEST =
+  'sha256:' + require('node:crypto').createHash('sha256').update(NEW_BYTES).digest('hex')
+
+/** A URL install whose lock holds the address and the digest it was verified against. */
+function recordUrlInstall(t, overrides = {}) {
+  recordProvenance(t.blueprintsDir, 'demo', {
+    version: 'V_0-1-0',
+    tag: null,
+    commit: null,
+    distribution_url: URL_ARCHIVE,
+    source: 'url',
+    archive_digest: OLD_DIGEST,
+    ...overrides,
+  })
+}
+
+async function urlVerdict(t, versions, { downloads = {} } = {}) {
+  return blueprintVerdict(
+    { blueprintsDir: t.blueprintsDir, installedDir: t.installedDir, name: 'demo' },
+    {
+      fetchString: serveMap({ [`${URL_ARCHIVE}/versions.json`]: versionsBody(versions) }),
+      downloadFile: async (url, dest) => {
+        if (!(url in downloads)) throw new Error(`Failed to fetch ${url}, status: 404`)
+        fs.writeFileSync(dest, downloads[url])
+      },
+    },
+  )
+}
+
+test('a URL install whose published digest is the recorded one is current', async () => {
+  const t = tmp()
+  try {
+    recordUrlInstall(t)
+    const verdict = await urlVerdict(t, [
+      { version: 'V_0-1-0', file: 'demo_V_0-1-0.zip', digest: OLD_DIGEST },
+    ])
+    assert.strictEqual(verdict.status, 'current', verdict.detail)
+    assert.strictEqual(verdict.recorded, true)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('a URL install is outdated when the URL publishes a newer version or other bytes', async () => {
+  const t = tmp()
+  try {
+    recordUrlInstall(t)
+    const newer = await urlVerdict(
+      t,
+      [{ version: 'V_0-2-0', file: 'demo_V_0-2-0.zip', digest: NEW_DIGEST }],
+      { downloads: { [`${URL_ARCHIVE}/demo_V_0-2-0.zip`]: NEW_BYTES } },
+    )
+    assert.strictEqual(newer.status, 'update-available', newer.detail)
+    assert.strictEqual(newer.published, 'V_0-2-0')
+
+    const republished = await urlVerdict(
+      t,
+      [{ version: 'V_0-1-0', file: 'demo_V_0-1-0.zip', digest: NEW_DIGEST }],
+      { downloads: { [`${URL_ARCHIVE}/demo_V_0-1-0.zip`]: NEW_BYTES } },
+    )
+    assert.strictEqual(republished.status, 'update-available', republished.detail)
+    assert.ok(republished.detail.includes('digest'), republished.detail)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('a URL install whose URL cannot be read is unreachable, never current', async () => {
+  const t = tmp()
+  try {
+    recordUrlInstall(t)
+    const verdict = await blueprintVerdict(
+      { blueprintsDir: t.blueprintsDir, installedDir: t.installedDir, name: 'demo' },
+      {
+        fetchString: async () => {
+          throw new Error('getaddrinfo ENOTFOUND publisher.example')
+        },
+      },
+    )
+    assert.strictEqual(verdict.status, 'unreachable')
+    assert.ok(verdict.detail.includes(`${URL_ARCHIVE}/versions.json`), verdict.detail)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('a file install still has no update source and is never fetched', async () => {
+  const t = tmp()
+  try {
+    recordUrlInstall(t, { source: 'file', distribution_url: null, archive_digest: null })
+    const verdict = await blueprintVerdict(
+      { blueprintsDir: t.blueprintsDir, installedDir: t.installedDir, name: 'demo' },
+      {
+        fetchString: async () => {
+          throw new Error('a file install must not be fetched')
+        },
+      },
+    )
+    assert.strictEqual(verdict.status, 'unknown')
+    assert.ok(verdict.detail.includes('a file'), verdict.detail)
+  } finally {
+    t.cleanup()
+  }
+})
