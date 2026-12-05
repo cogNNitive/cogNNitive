@@ -1,5 +1,7 @@
 # Delta for blueprint-repository-scope
 
+> Note (2026-12-05): the `workspace` bluepriNNt listed below was retired in favour of domaiNN (`6708ff0b0`), so the core inventory is today the eight listed core bluepriNNts without it.
+
 ## MODIFIED Requirements
 
 ### Requirement: Core-only blueprint inventory in the cogNNitive repository

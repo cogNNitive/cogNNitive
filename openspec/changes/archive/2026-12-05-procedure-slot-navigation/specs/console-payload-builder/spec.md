@@ -1,5 +1,7 @@
 # Delta for console-payload-builder
 
+> Superseded (2026-12-05, maintainer decision, #1299): the step-bound slot is superseded by the `call::` behaviour shipped in #1013 (`16a228279`), so no requirement below is in force.
+
 Scope: each procedure entry carries the resolved binding of its slots, and every binding
 target is addressable as an entry so a view can navigate to it.
 
