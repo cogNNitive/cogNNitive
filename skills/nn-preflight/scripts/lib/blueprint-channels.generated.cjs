@@ -834,7 +834,11 @@ var require_blueprint_provenance = __commonJS({
         rejected
       };
     }
-    var OFF_CHANNEL_SOURCES = /* @__PURE__ */ new Set(["file", "url"]);
+    var OFF_CHANNEL_SOURCES = /* @__PURE__ */ new Set(["file"]);
+    function isDigestEntry(entry) {
+      return Boolean(entry) && !entry.commit && /^sha256:[0-9a-f]{64}$/i.test(String(entry.digest || "")) && typeof entry.file === "string" && entry.file.trim() !== "";
+    }
+    var acceptFor = (entry) => entry.source === "url" ? { accept: isDigestEntry } : {};
     async function blueprintVerdict(target, deps = {}) {
       const resolvedDeps = {
         fetchString: deps.fetchString || fetchString2,
@@ -876,7 +880,7 @@ var require_blueprint_provenance = __commonJS({
             const resolved2 = await resolvePublished2(
               { distributionUrl: entry.distribution_url, name: target.name },
               resolvedDeps,
-              { knownDigest: entry.archive_digest || null }
+              { ...acceptFor(entry), knownDigest: entry.archive_digest || null }
             );
             if (resolved2.ok && resolved2.entry) {
               publishedVersion = resolved2.entry.version;
@@ -923,7 +927,7 @@ var require_blueprint_provenance = __commonJS({
       const resolved = await resolvePublished2(
         { distributionUrl: entry.distribution_url, name: target.name },
         resolvedDeps,
-        { knownDigest: entry.archive_digest || null }
+        { ...acceptFor(entry), knownDigest: entry.archive_digest || null }
       );
       if (!resolved.ok) {
         const status = /versions\.json is not published|lists no parsable version|expected \{ "versions"/.test(
@@ -944,6 +948,31 @@ var require_blueprint_provenance = __commonJS({
       const published = resolved.entry;
       const comparison = installed ? compareVersions(installed, published.version) : null;
       const executable = "update --blueprint " + target.name;
+      if (entry.source === "url" && entry.archive_digest && published.digest) {
+        const same = String(published.digest).toLowerCase() === String(entry.archive_digest);
+        if (same) {
+          return {
+            status: "current",
+            recorded: true,
+            installed,
+            published: published.version,
+            commit: null,
+            tag: recordedTag,
+            detail: null
+          };
+        }
+        if (comparison === null || comparison <= 0) {
+          return {
+            status: "update-available",
+            recorded: true,
+            installed,
+            published: published.version,
+            commit: null,
+            tag: recordedTag,
+            detail: `installed ${installed}, ${entry.distribution_url} now publishes ${published.version} with digest ${published.digest} (installed archive ${entry.archive_digest}); run: ${executable}`
+          };
+        }
+      }
       if (comparison === null) {
         return {
           status: "unverifiable",
@@ -1012,7 +1041,8 @@ var require_blueprint_provenance = __commonJS({
       verifyDigestEntry,
       archiveUrlFor,
       resolvePublished: resolvePublished2,
-      blueprintVerdict
+      blueprintVerdict,
+      isDigestEntry
     };
   }
 });
