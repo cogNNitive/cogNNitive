@@ -60,7 +60,9 @@ export default async function run() {
         infoNotes: parsed.issues.length - actionableIssues.length,
         issueKinds: summarizeIssues(actionableIssues),
       },
-      (v) => v.actionableIssueCount === 0 && v.models >= 11,
+      // Floor, not a target: 11 predates the non-core blueprint extraction (#1215), which
+      // removed the sample models of the extracted blueprints; 9 is what ships now.
+      (v) => v.actionableIssueCount === 0 && v.models >= 9,
       'all sample models load with no error or warning issues — this is the first thing a new user sees',
     )
 
