@@ -11818,12 +11818,22 @@ ${retired.length} installed bluepriNNt(s) are not in the catalog (retired). No u
         for (const skill of outdatedSkills) {
           const installed = state.skills[skill.name].commit;
           console.log(`  skill ${skill.name}: ${await fetchCompareSummary(skill, installed)}`);
+          console.log(`    repair: update ${skill.name}`);
         }
         for (const template of outdatedBlueprints) {
           const installed = state.blueprints[template.name];
           const summary = await fetchCompareSummary(template, installed && installed.commit);
           console.log(`  template ${template.name}: ${summary}`);
           console.log(`    repair: update --blueprint ${template.name}`);
+        }
+        for (const asset of outdatedConsoleAssets) {
+          const name = path2.basename(asset.file || asset.url);
+          console.log(`  console ${name}: pinned ${statusRef(asset.commit)}`);
+          console.log(`    repair: update ${name}`);
+        }
+        for (const server of outdatedMcp) {
+          console.log(`  mcp ${server.name}: pinned ${statusRef(server.commit)}`);
+          console.log(`    repair: update ${server.name}`);
         }
       }
       if (modifiedSkills.length > 0) {
