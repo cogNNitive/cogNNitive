@@ -12,14 +12,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // flake on the Linux CI runner. Rather than complicate the resolver to satisfy a
 // platform we do not target, they run on Windows and are skipped everywhere else.
 // Tracked in issue #122; revisit only if Linux becomes a target.
-const WINDOWS_ONLY_SUITES = [
-  'test/apply-change.test.ts',
-  'test/concept-drift-and-gate.test.ts',
-  // #816: same failure mode, measured on the Linux runner — the citation pass is driven
-  // by the model's schema, the schema tier goes through the shared cache, and when that
-  // resolution comes back empty the suite observes zero diagnostics instead of a wrong one.
-  'test/validate-workspace-sources.test.ts',
-]
+const WINDOWS_ONLY_SUITES = ['test/apply-change.test.ts', 'test/concept-drift-and-gate.test.ts']
 const skipNonWindows = process.platform === 'win32' ? [] : WINDOWS_ONLY_SUITES
 
 export default defineConfig({
