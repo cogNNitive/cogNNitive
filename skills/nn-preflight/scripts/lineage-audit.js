@@ -35,7 +35,6 @@ const {
   compareVersions,
   parsePinnedUrl,
   parseUnversionedBlueprintName,
-  isVersionToken,
   classifyAgainstCatalog,
 } = /** @type {any} */ (require('./lib/version-status.generated.cjs'))
 // Model identity is the naming contract's (bundled from nn-core, same drift guard).
@@ -133,16 +132,6 @@ function discoverModels(workspaceDir) {
 }
 
 /**
- * Classify every workspace model against the catalog.
- * `catalog` shape: { blueprints: { <name>: { name, adopted, versions: [{blueprint_version}] } } }
- *
- * Classification delegates to the shared `classifyAgainstCatalog` primitive
- * (bundled from nn-core) so the CLI, `nn-mcp` check_workspace, and the
- * editor all agree on one model's status. The `kind` field (bump gap) is
- * surfaced only for `upgrade-available` items, matching the pre-delegation
- * item shape.
- */
-/**
  * The version the catalog adopts for the blueprint a model names, or null. The model URL
  * only identifies the blueprint; the adopted version is the catalog entry.
  */
@@ -158,6 +147,16 @@ function adoptedFor(parentUrl, catalog) {
     : null
 }
 
+/**
+ * Classify every workspace model against the catalog.
+ * `catalog` shape: { blueprints: { <name>: { name, adopted, versions: [{blueprint_version}] } } }
+ *
+ * Classification delegates to the shared `classifyAgainstCatalog` primitive
+ * (bundled from nn-core) so the CLI, `nn-mcp` check_workspace, and the
+ * editor all agree on one model's status. The `kind` field (bump gap) is
+ * surfaced only for `upgrade-available` items, matching the pre-delegation
+ * item shape.
+ */
 function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
   const models = discoverModels(workspaceDir)
   const items = []

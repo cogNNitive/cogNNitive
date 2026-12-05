@@ -339,7 +339,7 @@ export function isModelCandidate(f: {
 /**
  * The console's model notion: a `knowledge` model, a `procedures` model (a Level-3
  * procedure document, which feeds the procedures blueprint's Procedure view), or any
- * document whose blueprint declares a `nature` â€” a declared collection surfaces ("if you
+ * document whose blueprint declares a `nature` — a declared collection surfaces ("if you
  * declare it, it shows", change A D5). `list_knowledge`, discovery and the lineage
  * projection keep using `isModelCandidate` (knowledge only).
  *
