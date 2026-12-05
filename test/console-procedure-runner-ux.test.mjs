@@ -237,10 +237,17 @@ describe('procedure runner UX (standalone console)', () => {
   })
 
   const click = (el) => el.dispatchEvent(new doc.defaultView.Event('click'))
+  // A procedure opens on its Definition: a test about a run opts in by opening the first one.
+  const mountOnRun = (c, data, ctx) => {
+    const handle = stepper.mount(c, data, ctx)
+    const chip = c.querySelector('button.proc-run[data-run-id]')
+    if (chip) click(chip)
+    return handle
+  }
   const text = () => container.textContent
 
   it('resolves {slot} placeholders from the run params: question, command and file', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.match(container.querySelector('.exec-step-question').textContent, /batch b1 good/)
     const open = container.querySelector(
       '[data-proc-artifact="raw-transcript"] .proc-artifact-open',
@@ -257,14 +264,14 @@ describe('procedure runner UX (standalone console)', () => {
 
   it('pins every request to the seq of the run the person saw', () => {
     const spy = storeSpy()
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW, { seq: 7 })]), spy.ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW, { seq: 7 })]), spy.ctx)
     click(container.querySelector('[data-proc-outcome="approve"]'))
     assert.equal(JSON.parse(spy.drafts[0].proposed).base_seq, 7)
   })
 
   it('answers with one button per branch, with an optional note as the reason', () => {
     const spy = storeSpy()
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
     const labels = [...container.querySelectorAll('.exec-step-card [data-proc-outcome]')].map(
       (b) => b.textContent,
     )
@@ -282,7 +289,7 @@ describe('procedure runner UX (standalone console)', () => {
 
   it('projects the run through the fold once answered, and undoes it until sent', () => {
     const spy = storeSpy()
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
     click(container.querySelector('[data-proc-outcome="approve"]'))
 
     const normalize = container.querySelector('.dag-node[data-step="normalize"]')
@@ -306,6 +313,46 @@ describe('procedure runner UX (standalone console)', () => {
       'the run is back where the export left it',
     )
     assert.ok(container.querySelector('[data-proc-outcome="approve"]'), 'and can be answered again')
+  })
+
+  it('opens on the Definition, with no run selected, even when a run waits on the person', () => {
+    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    assert.ok(container.querySelector('.proc-run-definition').classList.contains('active'))
+    assert.equal(container.querySelector('.proc-run[data-run-id].active'), null, 'no run is open')
+    assert.equal(container.querySelector('[data-proc-outcome]'), null, 'no step is answerable yet')
+    assert.ok(container.querySelector('[data-proc-inbox-item]'), 'the turn is still in the inbox')
+  })
+
+  it('opens the start form in a real modal dialog, and closes it again', () => {
+    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    assert.equal(container.querySelectorAll('[data-proc-start-run]').length, 1, 'one start button')
+    assert.equal(container.querySelector('dialog'), null, 'nothing is open before the click')
+    assert.equal(container.querySelector('[data-proc-start-form]'), null)
+
+    const starter = container.querySelector('[data-proc-start-run]')
+    click(starter)
+
+    const dialog = container.querySelector('dialog[data-proc-start-dialog]')
+    assert.ok(dialog, 'the dialog exists')
+    assert.ok(dialog instanceof doc.defaultView.HTMLDialogElement, 'it is a <dialog> element')
+    assert.equal(dialog.open, true, 'and it is open')
+    assert.equal(dialog.getAttribute('aria-modal'), 'true')
+    assert.match(dialog.getAttribute('aria-label'), /^Request a new run of /)
+    assert.match(dialog.querySelector('h2').textContent, /^Request a new run of /)
+    assert.ok(dialog.contains(container.querySelector('[data-proc-start-form]')), 'form inside')
+    assert.ok(dialog.contains(doc.activeElement), 'the focus moved into the dialog')
+
+    dialog.dispatchEvent(
+      new doc.defaultView.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    assert.equal(container.querySelector('dialog'), null, 'Escape closes and removes it')
+    assert.equal(container.querySelector('[data-proc-start-form]'), null)
+    assert.equal(doc.activeElement, container.querySelector('[data-proc-start-run]'), 'focus back')
+
+    click(container.querySelector('[data-proc-start-run]'))
+    assert.equal(container.querySelectorAll('dialog[data-proc-start-dialog]').length, 1)
+    click(container.querySelector('.proc-start-cancel'))
+    assert.equal(container.querySelector('dialog'), null, 'Cancel closes it too')
   })
 
   it('renders every typed start field and stages its value as typed JSON', () => {
@@ -485,7 +532,7 @@ describe('procedure runner UX (standalone console)', () => {
 
   it('answers a not yet started human decision in one response: start, then the outcome', () => {
     const spy = storeSpy()
-    stepper.mount(container, payload([runOf('r1', DONE_TRANSCRIBE)]), spy.ctx)
+    mountOnRun(container, payload([runOf('r1', DONE_TRANSCRIBE)]), spy.ctx)
     assert.equal(container.querySelector('[data-proc-action="start"]'), null)
     const approve = container.querySelector('[data-proc-outcome="approve"]')
     assert.ok(approve, 'the outcomes are offered without a separate start submission')
@@ -512,7 +559,7 @@ describe('procedure runner UX (standalone console)', () => {
     const data = payload([run])
     data.model.procedureGraphs[0].graph.steps.normalize.executor = 'human'
     const spy = storeSpy()
-    stepper.mount(container, data, spy.ctx)
+    mountOnRun(container, data, spy.ctx)
     const done = container.querySelector('[data-proc-action="complete"]')
     assert.equal(done?.textContent, 'Mark as done')
     click(done)
@@ -529,7 +576,7 @@ describe('procedure runner UX (standalone console)', () => {
       if (JSON.parse(p.proposed).action === 'complete') throw new Error('read-only export')
       return propose(p)
     }
-    stepper.mount(container, payload([runOf('r1', DONE_TRANSCRIBE)]), spy.ctx)
+    mountOnRun(container, payload([runOf('r1', DONE_TRANSCRIBE)]), spy.ctx)
     click(container.querySelector('[data-proc-outcome="approve"]'))
     assert.deepEqual(spy.drafts, [])
     assert.match(text(), /read-only export/)
@@ -537,7 +584,7 @@ describe('procedure runner UX (standalone console)', () => {
 
   it('shows a preview-only handoff on the step the unsent answer led to', () => {
     const spy = storeSpy()
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
     click(container.querySelector('[data-proc-outcome="approve"]'))
     const card = container.querySelector('.exec-step-card')
     assert.equal(card.getAttribute('data-step'), 'normalize')
@@ -554,7 +601,7 @@ describe('procedure runner UX (standalone console)', () => {
   })
 
   it('shows no preview-only handoff on the step the export itself is at', () => {
-    stepper.mount(container, payload([runOf('r1', AT_TRANSCRIBE)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', AT_TRANSCRIBE)]), storeSpy().ctx)
     assert.equal(container.querySelector('[data-proc-preview-save]'), null)
     assert.match(
       container.querySelector('[data-proc-system-note]').textContent,
@@ -586,7 +633,7 @@ describe('procedure runner UX (standalone console)', () => {
     assert.equal(spy.drafts.length, 0)
   })
 
-  it('opens on "Your turn": waiting human steps first, then active ones, never system steps', () => {
+  it('lists "Your turn" first: waiting human steps, then active ones, never system steps', () => {
     stepper.mount(
       container,
       payload([runOf('r-a', AT_REVIEW), runOf('r-b', WAITING_REVIEW), runOf('r-c', AT_TRANSCRIBE)]),
@@ -604,9 +651,13 @@ describe('procedure runner UX (standalone console)', () => {
       inbox.compareDocumentPosition(graphCol) & doc.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
       'the inbox comes before the graph',
     )
+    // The console opens on the Definition; the inbox is what opens a run.
+    assert.equal(container.querySelector('.proc-run[data-run-id].active'), null, 'no run is open')
+    assert.ok(container.querySelector('.proc-run-definition').classList.contains('active'))
+    click(items[0].querySelector('.proc-inbox-open'))
     assert.ok(
       container.querySelector('.proc-run[data-run-id="r-b"]').classList.contains('active'),
-      'the first run waiting on the person is open',
+      'the inbox opens the run waiting on the person',
     )
   })
 
@@ -632,8 +683,30 @@ describe('procedure runner UX (standalone console)', () => {
     assert.deepEqual(shown(), ['r-a', 'r-c'])
   })
 
+  it('reads each run as a date and a status in words, counting every filter', () => {
+    stepper.mount(
+      container,
+      payload([
+        runOf('sop-20261204t0930', WAITING_REVIEW),
+        runOf('r-c', AT_TRANSCRIBE),
+        runOf('r-z', DONE_TRANSCRIBE, { state: 'completed', closed: true }),
+      ]),
+      storeSpy().ctx,
+    )
+    const chip = (id) => container.querySelector(`.proc-run[data-run-id="${id}"]`)
+    assert.match(chip('sop-20261204t0930').textContent, /· 2026-12-04 09:30/, 'a stamp reads')
+    assert.equal(chip('sop-20261204t0930').getAttribute('title'), 'sop-20261204t0930', 'id kept')
+    assert.match(chip('r-c').textContent, /^r-c/, 'an id without a stamp stays as it is')
+    assert.match(chip('r-z').textContent, /Completed/, 'the status is a word, not a token')
+    assert.match(chip('sop-20261204t0930').textContent, /Your turn/)
+    assert.doesNotMatch(chip('r-c').textContent, /Your turn/)
+    const count = (f) =>
+      container.querySelector(`[data-proc-filter="${f}"] .proc-run-filter-count`).textContent.trim()
+    assert.deepEqual(['all', 'mine', 'open', 'closed'].map(count), ['3', '1', '2', '1'])
+  })
+
   it('an engine step says the system runs it, with the agent instruction collapsed', () => {
-    stepper.mount(container, payload([runOf('r-c', AT_TRANSCRIBE)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r-c', AT_TRANSCRIBE)]), storeSpy().ctx)
     const card = container.querySelector('.exec-step-card')
     assert.equal(card.getAttribute('data-step'), 'transcribe')
     assert.ok(card.querySelector('[data-proc-system="engine"]'))
@@ -646,7 +719,7 @@ describe('procedure runner UX (standalone console)', () => {
   })
 
   it('shows a closed run as its summary, with short hashes', () => {
-    stepper.mount(
+    mountOnRun(
       container,
       payload([
         runOf('r-z', DONE_TRANSCRIBE, {
@@ -669,7 +742,7 @@ describe('procedure runner UX (standalone console)', () => {
 
   it('offers the final handoff of a completed run: two choices, one draft, undone until sent', () => {
     const spy = storeSpy()
-    stepper.mount(
+    mountOnRun(
       container,
       payload([runOf('r-z', DONE_TRANSCRIBE, { state: 'completed', closed: true })]),
       spy.ctx,
@@ -714,7 +787,7 @@ describe('procedure runner UX (standalone console)', () => {
 
     it('choosing the administrator opens a modal with what to do next, and records one draft', () => {
       const spy = storeSpy()
-      stepper.mount(container, completed(), spy.ctx)
+      mountOnRun(container, completed(), spy.ctx)
       click(container.querySelector('[data-proc-handoff-choice="administrator"]'))
       assert.equal(spy.drafts.length, 1, 'the choice is still one draft')
       assert.equal(spy.drafts[0].choice, 'administrator')
@@ -738,7 +811,7 @@ describe('procedure runner UX (standalone console)', () => {
     })
 
     it('moves focus into the modal and back to the handoff card on close', () => {
-      stepper.mount(container, completed(), storeSpy().ctx)
+      mountOnRun(container, completed(), storeSpy().ctx)
       click(container.querySelector('[data-proc-handoff-choice="administrator"]'))
       const modal = modalOf('administrator')
       assert.ok(modal.contains(doc.activeElement), 'focus is inside the modal')
@@ -757,7 +830,7 @@ describe('procedure runner UX (standalone console)', () => {
           return Promise.resolve()
         },
       })
-      stepper.mount(container, completed(), spy.ctx)
+      mountOnRun(container, completed(), spy.ctx)
       click(container.querySelector('[data-proc-handoff-choice="agent"]'))
       assert.equal(spy.drafts.length, 1)
       assert.equal(spy.drafts[0].choice, 'agent')
@@ -791,7 +864,7 @@ describe('procedure runner UX (standalone console)', () => {
 
     it('falls back to select-and-copy when the clipboard is not available', () => {
       stubClipboard(undefined)
-      stepper.mount(container, completed(), storeSpy().ctx)
+      mountOnRun(container, completed(), storeSpy().ctx)
       click(container.querySelector('[data-proc-handoff-choice="agent"]'))
       const modal = modalOf('agent')
       click(modal.querySelector('[data-proc-handoff-copy]'))
@@ -803,7 +876,7 @@ describe('procedure runner UX (standalone console)', () => {
 
     it('a rejected clipboard write also falls back to select-and-copy', async () => {
       stubClipboard({ writeText: () => Promise.reject(new Error('denied')) })
-      stepper.mount(container, completed(), storeSpy().ctx)
+      mountOnRun(container, completed(), storeSpy().ctx)
       click(container.querySelector('[data-proc-handoff-choice="agent"]'))
       const modal = modalOf('agent')
       click(modal.querySelector('[data-proc-handoff-copy]'))
@@ -813,7 +886,7 @@ describe('procedure runner UX (standalone console)', () => {
 
     it('shows the instructions again for the choice already made, without a second draft', () => {
       const spy = storeSpy()
-      stepper.mount(container, completed(), spy.ctx)
+      mountOnRun(container, completed(), spy.ctx)
       click(container.querySelector('[data-proc-handoff-choice="agent"]'))
       click(modalOf('agent').querySelector('[data-proc-handoff-close]'))
       assert.equal(isOpen(modalOf('agent')), false)
@@ -849,8 +922,10 @@ describe('procedure runner UX (standalone console)', () => {
     // A run only the system walked asks nobody; the one a person decided in is their turn.
     assert.deepEqual(items(), ['r-done'])
     assert.match(container.querySelector('[data-proc-inbox-item]').textContent, /Hand off this run/)
+    assert.equal(container.querySelector('[data-proc-handoff]'), null, 'the Definition opens first')
+    click(container.querySelector('[data-proc-inbox-item] .proc-inbox-open'))
     const card = container.querySelector('[data-proc-handoff]')
-    assert.equal(card.getAttribute('data-proc-handoff'), 'r-done', 'the console opens on it')
+    assert.equal(card.getAttribute('data-proc-handoff'), 'r-done', 'the inbox opens it')
     click(card.querySelector('[data-proc-handoff-choice="agent"]'))
     assert.deepEqual(items(), [], 'a chosen handoff is no longer waiting on the person')
   })
@@ -896,7 +971,7 @@ describe('procedure runner UX (standalone console)', () => {
   })
 
   it('shows the embedded input the person reviews, and opens it without folder access', () => {
-    stepper.mount(
+    mountOnRun(
       container,
       payload([
         runOf('r1', WAITING_REVIEW, {
@@ -932,7 +1007,7 @@ describe('procedure runner UX (standalone console)', () => {
     }
     dom.window.nnConsole = rt
     const spy = storeSpy()
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
     assert.equal(container.querySelector('[data-proc-response]'), null, 'nothing to send yet')
     click(container.querySelector('[data-proc-outcome="approve"]'))
     const bar = container.querySelector('[data-proc-response]')
@@ -968,7 +1043,7 @@ describe('procedure runner UX (standalone console)', () => {
     const hint = () => container.querySelector('[data-proc-output-hint]')
 
     it('offers an editor for each declared output the step has not validated yet', () => {
-      stepper.mount(container, deliver(AT_WRITE), storeSpy().ctx)
+      mountOnRun(container, deliver(AT_WRITE), storeSpy().ctx)
       assert.ok(editorOf('sop'), 'the required deliverable')
       assert.ok(editorOf('notes'), 'the optional one')
       assert.match(container.querySelector('.exec-step-card').textContent, /Your deliverable/)
@@ -985,14 +1060,14 @@ describe('procedure runner UX (standalone console)', () => {
           step: 'write-sop',
         },
       ]
-      stepper.mount(container, deliver(validated), storeSpy().ctx)
+      mountOnRun(container, deliver(validated), storeSpy().ctx)
       assert.equal(editorOf('sop'), null, 'this step already validated it')
       assert.ok(editorOf('notes'))
     })
 
     it('keeps "Mark as done" disabled until the required deliverable is written, naming it', () => {
       const spy = storeSpy()
-      stepper.mount(container, deliver(AT_WRITE), spy.ctx)
+      mountOnRun(container, deliver(AT_WRITE), spy.ctx)
       assert.equal(doneButton().disabled, true)
       assert.match(hint().textContent, /Standard Operating Procedure/)
       assert.doesNotMatch(hint().textContent, /Notes/, 'an optional output never blocks')
@@ -1006,7 +1081,7 @@ describe('procedure runner UX (standalone console)', () => {
 
     it('carries the deliverables on the complete request, leaving out an empty optional one', () => {
       const spy = storeSpy()
-      stepper.mount(container, deliver(AT_WRITE), spy.ctx)
+      mountOnRun(container, deliver(AT_WRITE), spy.ctx)
       typeInto(editorOf('sop'), '# SOP\nStep one.')
       typeInto(container.querySelector('[data-proc-output-name="sop"]'), 'sop-v1.md')
       click(doneButton())
@@ -1035,7 +1110,7 @@ describe('procedure runner UX (standalone console)', () => {
 
     it('starts and completes a step not started yet, the deliverable on the completion only', () => {
       const spy = storeSpy()
-      stepper.mount(container, deliver(STARTED), spy.ctx)
+      mountOnRun(container, deliver(STARTED), spy.ctx)
       typeInto(editorOf('sop'), 'body')
       click(doneButton())
       const sent = spy.drafts.map((d) => JSON.parse(d.proposed))
@@ -1049,7 +1124,7 @@ describe('procedure runner UX (standalone console)', () => {
 
     it('refuses a deliverable over 256 KiB and proposes nothing', () => {
       const spy = storeSpy()
-      stepper.mount(container, deliver(AT_WRITE), spy.ctx)
+      mountOnRun(container, deliver(AT_WRITE), spy.ctx)
       // 128 Ki + 1 two-byte characters: under 256 Ki characters, over 256 KiB of UTF-8.
       typeInto(editorOf('sop'), 'é'.repeat(128 * 1024 + 1))
       click(doneButton())
@@ -1062,7 +1137,7 @@ describe('procedure runner UX (standalone console)', () => {
     })
 
     it('keeps what the person typed when the view renders again', () => {
-      stepper.mount(container, deliver(AT_WRITE), storeSpy().ctx)
+      mountOnRun(container, deliver(AT_WRITE), storeSpy().ctx)
       typeInto(editorOf('sop'), 'draft text')
       typeInto(container.querySelector('[data-proc-output-name="sop"]'), 'mine.md')
       // Inspect another step, then come back: the card is rebuilt from scratch.
@@ -1075,7 +1150,7 @@ describe('procedure runner UX (standalone console)', () => {
     })
 
     it('loads a text file into the deliverable and its name', async () => {
-      stepper.mount(container, deliver(AT_WRITE), storeSpy().ctx)
+      mountOnRun(container, deliver(AT_WRITE), storeSpy().ctx)
       const picker = container.querySelector('[data-proc-output-file="sop"]')
       const file = new dom.window.File(['# From disk'], 'sop-draft.md', { type: 'text/markdown' })
       Object.defineProperty(picker, 'files', { value: [file], configurable: true })
@@ -1101,7 +1176,7 @@ describe('procedure runner UX (standalone console)', () => {
         producers: ['review'],
       }
       const spy = storeSpy()
-      stepper.mount(container, data, spy.ctx)
+      mountOnRun(container, data, spy.ctx)
       const approve = () => container.querySelector('[data-proc-outcome="approve"]')
       assert.equal(approve().disabled, true)
       assert.equal(container.querySelector('[data-proc-outcome="reject"]').disabled, true)
@@ -1116,7 +1191,7 @@ describe('procedure runner UX (standalone console)', () => {
 
     it('a step that declares no output answers as before, with no deliverable field', () => {
       const spy = storeSpy()
-      stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
+      mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
       assert.equal(container.querySelector('[data-proc-output]'), null)
       assert.equal(container.querySelector('[data-proc-outcome="approve"]').disabled, false)
       click(container.querySelector('[data-proc-outcome="approve"]'))
@@ -1338,6 +1413,7 @@ describe('procedure flow graph through the shared chart API', () => {
     global.window = d.window
     const scratch = d.window.document.getElementById('c')
     stepper.mount(scratch, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
+    scratch.querySelector('button.proc-run[data-run-id]').dispatchEvent(new d.window.Event('click'))
     scratch
       .querySelector('[data-proc-outcome="approve"]')
       .dispatchEvent(new d.window.Event('click'))
@@ -1389,6 +1465,13 @@ describe('procedure flow graph through the shared chart API', () => {
   })
 
   const click = (el) => el.dispatchEvent(new doc.defaultView.Event('click'))
+  // A procedure opens on its Definition: a test about a run opts in by opening the first one.
+  const mountOnRun = (c, data, ctx) => {
+    const handle = stepper.mount(c, data, ctx)
+    const chip = c.querySelector('button.proc-run[data-run-id]')
+    if (chip) click(chip)
+    return handle
+  }
   const key = (el, k) =>
     el.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: k, bubbles: true }))
   // The graph is the DOM: a node is a button carrying the contract, its row is its layer.
@@ -1400,7 +1483,7 @@ describe('procedure flow graph through the shared chart API', () => {
   const cardStep = () => container.querySelector('.exec-step-card').getAttribute('data-step')
 
   it('says in English whether the run has branches, and never calls a branching run linear', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     const note = container.querySelector('.proc-flow-note').textContent
     assert.doesNotMatch(note, /[áéíóúñ]|Cadena|ramas/i, 'the note is English copy')
     assert.doesNotMatch(note, /no branches|straight chain/i, 'review branches, so it is not linear')
@@ -1408,7 +1491,7 @@ describe('procedure flow graph through the shared chart API', () => {
   })
 
   it('draws the flow as nodes: every step a node on its layer, with the branch inside the graph', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     // The bug this replaced: the view handed an ECharts option to a Chart.js-only API and
     // failed to mount, so nothing below existed at all. Mounting is the first assertion.
     assert.equal(container.querySelector('.nn-view-error'), null, 'the view mounts')
@@ -1433,7 +1516,7 @@ describe('procedure flow graph through the shared chart API', () => {
   })
 
   it('says each status in words on the node, never by colour alone', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.match(node('review').textContent, /Review/)
     assert.match(node('review').getAttribute('aria-label'), /waiting/i)
     assert.match(node('transcribe').getAttribute('aria-label'), /done/i)
@@ -1450,7 +1533,7 @@ describe('procedure flow graph through the shared chart API', () => {
   })
 
   it('leaves the card alone when the click lands between nodes', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     click(container.querySelector('.dag-layer'))
     click(graphEl())
     assert.equal(cardStep(), 'review')
@@ -1460,21 +1543,21 @@ describe('procedure flow graph through the shared chart API', () => {
     const draft = approveDraft()
 
     const following = liveStore()
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), following.ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), following.ctx)
     click(node('review'))
     assert.equal(cardStep(), 'review')
     following.add(draft)
     assert.equal(cardStep(), 'normalize', 'the card moved on with the run')
 
     const pinned = liveStore()
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), pinned.ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), pinned.ctx)
     click(node('transcribe'))
     pinned.add(draft)
     assert.equal(cardStep(), 'transcribe', 'a manual inspection stays put')
   })
 
   it('pulses the active step, and draws it still under prefers-reduced-motion', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.equal(graphEl().getAttribute('data-pulse'), 'on', 'the graph asks for the pulse')
     const pulsing = nodes().filter((n) => n.classList.contains('current'))
     assert.deepEqual(
@@ -1484,7 +1567,7 @@ describe('procedure flow graph through the shared chart API', () => {
     )
 
     reduced = true
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.equal(graphEl().getAttribute('data-pulse'), 'off', 'no animation under reduced motion')
     // The active step is still marked without motion, by class rather than by the animation.
     assert.match(node('review').className, /current/)
@@ -1502,7 +1585,7 @@ describe('procedure flow graph through the shared chart API', () => {
   })
 
   it('summarises the graph for assistive technology on a focusable group', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     const g = graphEl()
     assert.equal(g.getAttribute('tabindex'), '0')
     assert.equal(g.getAttribute('role'), 'group')
@@ -1515,7 +1598,7 @@ describe('procedure flow graph through the shared chart API', () => {
   })
 
   it('moves between connected steps with the arrow keys and selects with Enter or Space', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     const g = graphEl()
     g.dispatchEvent(new doc.defaultView.Event('focus'))
     assert.equal(focusSlug(), 'review', 'starts on the active step')
@@ -1540,7 +1623,7 @@ describe('procedure flow graph through the shared chart API', () => {
   })
 
   it('keeps the same steps reachable by keyboard in the timeline, with the status written out', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.equal(
       container.querySelector('[data-proc-step-list], .proc-step-list-box'),
       null,
@@ -1596,7 +1679,7 @@ describe('procedure flow graph through the shared chart API', () => {
   })
 
   it('writes the flow hint in English', () => {
-    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.match(container.querySelector('.rail-hint').textContent, /^The selected node/)
   })
 
@@ -1623,7 +1706,7 @@ describe('procedure flow graph through the shared chart API', () => {
 
   it('pulses the active step whatever its status, and never under reduced motion', () => {
     const pulseOf = (events) => {
-      stepper.mount(container, payload([runOf('r1', events)]), storeSpy().ctx)
+      mountOnRun(container, payload([runOf('r1', events)]), storeSpy().ctx)
       return graphEl().getAttribute('data-pulse')
     }
     for (const events of [DONE_TRANSCRIBE, WAITING_REVIEW]) {

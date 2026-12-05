@@ -422,8 +422,6 @@
     var defectsEl = make('div', 'proc-structure-defects')
     strip.appendChild(defectsEl)
 
-    renderBlueprintList(root)
-
     if (entries.length === 0) {
       root.appendChild(make('div', 'empty-state', 'No procedures in this export.'))
       return {
@@ -450,19 +448,22 @@
     var selectedStep = null
     var activeTab = 'flow'
     var runFilter = 'all'
-    var startFormOpen = false
+    // The modal that requests a new run, while it is open. It lives outside `body`, so a
+    // render() (a draft changed elsewhere) never wipes what the person is typing.
+    var startDialog = null
     var savedNote = null
     var actionError = ''
     // What the person wrote for a step's outputs, by run, step and artifact: render() rebuilds
     // the DOM, and an unsent deliverable must survive it.
     var outputDrafts = {}
 
+    // A procedure opens on its Definition. A run is only selected when the person (or the
+    // inbox) names one.
     function selectEntry(entry, run) {
       active = entry
-      var runs = Array.isArray(entry.runs) ? entry.runs : []
-      activeRun = run || (runs.length ? runs[0] : null)
+      activeRun = run || null
       selectedStep = null
-      startFormOpen = false
+      closeStartForm()
     }
 
     function stepsOf(entry) {
@@ -866,6 +867,109 @@
       hostEl.appendChild(ficha)
     }
 
+    function procedureChoices() {
+      const here = []
+      const upstream = []
+      entries.forEach(function (entry) {
+        here.push({ entry: entry, label: entry.title || entry.file })
+      })
+      var listed = Array.isArray(schema.procedures)
+        ? schema.procedures.filter(function (p) {
+            return p && p.status !== 'shadowed'
+          })
+        : []
+      listed.forEach(function (p) {
+        var target = entryForProcedure(p)
+        var scope = p.def && p.def.scope ? String(p.def.scope) : 'an upstream package'
+        if (target) return
+        var name = p.id === 'usage' ? 'Getting started' : p.name || p.id
+        upstream.push({ label: name + ' - ' + scope })
+      })
+      return { here: here, upstream: upstream }
+    }
+
+    function renderProcedurePicker(hostEl) {
+      const choices = procedureChoices()
+      const box = make('div', 'proc-picker')
+      box.setAttribute('data-proc-picker', '')
+      // The select sits inside its label: the view never mints a global id.
+      const label = make('label', 'proc-picker-label', 'Procedure')
+      const select = make('select', 'proc-picker-select')
+      select.setAttribute('data-proc-picker-select', '')
+      label.appendChild(select)
+      box.appendChild(label)
+      const here = make('optgroup', 'proc-picker-group')
+      here.setAttribute('label', 'Usable here')
+      choices.here.forEach(function (c, i) {
+        const opt = make('option', null, c.label)
+        opt.value = String(i)
+        if (c.entry === active) opt.selected = true
+        here.appendChild(opt)
+      })
+      select.appendChild(here)
+      const up = make('optgroup', 'proc-picker-group')
+      up.setAttribute('label', 'Defined upstream - not exported')
+      choices.upstream.forEach(function (c) {
+        const opt = make('option', null, c.label)
+        opt.value = ''
+        opt.disabled = true
+        opt.setAttribute('data-proc-picker-upstream', '')
+        up.appendChild(opt)
+      })
+      if (choices.upstream.length) select.appendChild(up)
+      select.addEventListener('change', function () {
+        const c = choices.here[Number(select.value)]
+        if (!c) return
+        selectEntry(c.entry)
+        render()
+      })
+      if (activeRun) {
+        box.appendChild(
+          button('btn btn-sm proc-picker-definition', 'Open the definition', function () {
+            activeRun = null
+            selectedStep = null
+            render()
+          }),
+        )
+      }
+      hostEl.appendChild(box)
+    }
+
+    function startBlockedReason() {
+      if (!store) return 'This console is read-only, so it cannot hold a run request.'
+      if (!active.graph) {
+        return (
+          'This export carries no definition document for ' +
+          (active.title || active.file) +
+          ', so there is nothing to request a run of.'
+        )
+      }
+      return ''
+    }
+    function startRunButton(className) {
+      const reason = startBlockedReason()
+      const b = button(
+        className + ' proc-start-run',
+        'Start a run',
+        function () {
+          openStartForm()
+        },
+        { 'data-proc-start-run': '' },
+      )
+      if (reason) {
+        b.disabled = true
+        b.setAttribute('aria-disabled', 'true')
+        b.setAttribute('data-proc-start-blocked', reason)
+        b.setAttribute('title', reason)
+      }
+      return b
+    }
+    function startBlockedNote(hostEl) {
+      const reason = startBlockedReason()
+      if (!reason) return
+      hostEl.appendChild(make('span', 'proc-start-blocked', reason))
+    }
+
     // ---- Runs of the active procedure: filters, list, "Start a run" ----
     function runStatus(run) {
       return run.state ? run.state.status : 'unknown'
@@ -877,6 +981,25 @@
       })
     }
 
+    /** The status in words; a run whose state the export does not carry says so. */
+    function statusLabel(run) {
+      return run.state && run.state.status
+        ? labelOfToken(run.state.status)
+        : 'State not recorded in this export'
+    }
+
+    /** "20261204T0930" in a run id -> "2026-12-04 09:30"; empty when the id carries no stamp. */
+    function runStamp(run) {
+      var m = /(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})/i.exec(String(run.id || ''))
+      return m ? m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] : ''
+    }
+
+    /** What the person reads on the chip: the procedure and when it started, else the run id. */
+    function runLabel(run) {
+      var stamp = runStamp(run)
+      return stamp ? (active.title || active.file) + ' · ' + stamp : run.id
+    }
+
     var FILTERS = [
       ['all', 'All'],
       ['mine', 'Waiting for me'],
@@ -884,11 +1007,12 @@
       ['closed', 'Closed'],
     ]
 
-    function passesFilter(run) {
+    function passesFilter(run, which) {
+      var filter = which || runFilter
       var closed = run.closed || TERMINAL_RUN[runStatus(run)]
-      if (runFilter === 'closed') return !!closed
-      if (runFilter === 'open') return !closed
-      if (runFilter === 'mine') return waitsOnMe(run)
+      if (filter === 'closed') return !!closed
+      if (filter === 'open') return !closed
+      if (filter === 'mine') return waitsOnMe(run)
       return true
     }
 
@@ -914,17 +1038,20 @@
       if (runs.length) {
         var filters = make('div', 'proc-run-filters')
         FILTERS.forEach(function (f) {
-          filters.appendChild(
-            button(
-              'proc-run-filter' + (runFilter === f[0] ? ' active' : ''),
-              f[1],
-              function () {
-                runFilter = f[0]
-                render()
-              },
-              { 'data-proc-filter': f[0] },
-            ),
+          var count = runs.filter(function (run) {
+            return passesFilter(run, f[0])
+          }).length
+          var filterBtn = button(
+            'proc-run-filter' + (runFilter === f[0] ? ' active' : ''),
+            f[1],
+            function () {
+              runFilter = f[0]
+              render()
+            },
+            { 'data-proc-filter': f[0] },
           )
+          filterBtn.appendChild(make('span', 'proc-run-filter-count', ' ' + count))
+          filters.appendChild(filterBtn)
         })
         head.appendChild(filters)
       }
@@ -945,14 +1072,21 @@
       runs.forEach(function (run) {
         if (!passesFilter(run)) return
         shown++
-        var label = run.id + ' · ' + runStatus(run)
-        var b = button('proc-run' + (run === activeRun ? ' active' : ''), label, function () {
-          activeRun = run
-          selectedStep = null
-          render()
-        })
+        var b = button(
+          'proc-run' + (run === activeRun ? ' active' : ''),
+          runLabel(run),
+          function () {
+            activeRun = run
+            selectedStep = null
+            render()
+          },
+        )
         b.setAttribute('data-run-id', run.id)
         b.setAttribute('data-status', runStatus(run))
+        b.appendChild(make('span', 'proc-run-status-chip ' + runStatus(run), statusLabel(run)))
+        if (waitsOnMe(run))
+          b.appendChild(make('span', 'proc-run-status-chip handoff', 'Your turn'))
+        if (runLabel(run) !== run.id) b.setAttribute('title', run.id)
         if (draftRequestsOf(run).length) {
           b.classList.add('proc-run-unsent')
           b.setAttribute('title', 'You answered this run; the answer is not sent yet')
@@ -986,19 +1120,6 @@
         selectedStep = null
       }
       bar.appendChild(list)
-      if (store && active.graph && !/^bluepriNNt:/.test(active.file)) {
-        head.appendChild(
-          button(
-            'proc-start-run' + (startFormOpen ? ' active' : ''),
-            'Start a run',
-            function () {
-              startFormOpen = !startFormOpen
-              render()
-            },
-            { 'data-proc-start-run': '' },
-          ),
-        )
-      }
       hostEl.appendChild(bar)
     }
 
@@ -1102,9 +1223,6 @@
     function renderStartForm(hostEl) {
       var form = make('form', 'proc-start-form')
       form.setAttribute('data-proc-start-form', '')
-      form.appendChild(
-        make('div', 'proc-start-title', 'Request a new run of ' + (active.title || active.file)),
-      )
       var slots = slotsOfActive()
       var blocked = slots.filter(function (s) {
         return s.kind !== 'value' && s.required && s.default === undefined
@@ -1259,21 +1377,75 @@
             'The console refused this request: ' + String(e && e.message ? e.message : e)
           return
         }
-        startFormOpen = false
+        closeStartForm()
         savedNote = null
         render()
       })
       form.appendChild(err)
       var actions = make('div', 'proc-start-actions')
       actions.appendChild(submit)
-      actions.appendChild(
-        button('proc-start-cancel', 'Cancel', function () {
-          startFormOpen = false
-          render()
-        }),
-      )
+      actions.appendChild(button('proc-start-cancel', 'Cancel', closeStartForm))
       form.appendChild(actions)
       hostEl.appendChild(form)
+    }
+
+    /** Close the start dialog, if one is open, and hand the focus back to "Start a run". */
+    function closeStartForm() {
+      if (!startDialog) return
+      var dialog = startDialog
+      startDialog = null
+      try {
+        if (typeof dialog.close === 'function' && dialog.hasAttribute('open')) dialog.close()
+      } catch (e) {
+        // jsdom-style environments: the attribute below is the whole state.
+      }
+      dialog.removeAttribute('open')
+      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+      var again = root.querySelector('[data-proc-start-run]')
+      if (again && typeof again.focus === 'function') again.focus()
+    }
+
+    /** Request a new run in a modal <dialog> that holds the typed start form. */
+    function openStartForm() {
+      if (startBlockedReason()) return
+      closeStartForm()
+      var dialog = make('dialog', 'nn-edit-modal proc-start-dialog')
+      dialog.setAttribute('data-proc-start-dialog', '')
+      dialog.setAttribute('role', 'dialog')
+      dialog.setAttribute('aria-modal', 'true')
+      var head = make('div', 'nn-edit-modal-head')
+      var title = make('h2', 'proc-start-title', 'Request a new run of ' + (active.title || active.file))
+      head.appendChild(title)
+      head.appendChild(
+        button('nn-edit-modal-close', '×', closeStartForm, { 'aria-label': 'Close dialog' }),
+      )
+      dialog.setAttribute('aria-label', title.textContent)
+      dialog.appendChild(head)
+      var bodyEl = make('div', 'nn-edit-modal-body proc-start-dialog-body')
+      renderStartForm(bodyEl)
+      dialog.appendChild(bodyEl)
+      dialog.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return
+        ev.preventDefault()
+        closeStartForm()
+      })
+      dialog.addEventListener('click', function (ev) {
+        if (ev.target === dialog) closeStartForm()
+      })
+      // A native close (the browser's own Escape) still clears the state.
+      dialog.addEventListener('close', function () {
+        if (startDialog === dialog) closeStartForm()
+      })
+      startDialog = dialog
+      root.appendChild(dialog)
+      try {
+        if (typeof dialog.showModal === 'function') dialog.showModal()
+        else dialog.setAttribute('open', 'open')
+      } catch (e) {
+        dialog.setAttribute('open', 'open')
+      }
+      var first = bodyEl.querySelector('input, select, textarea, button')
+      if (first && typeof first.focus === 'function') first.focus()
     }
 
     /**
@@ -3517,19 +3689,6 @@
               (store ? ' Use "Start a run" to request one.' : ''),
           ),
         )
-        if (store && active.graph && !/^bluepriNNt:/.test(active.file)) {
-          bar.appendChild(
-            button(
-              'btn btn-sm proc-start-run' + (startFormOpen ? ' active' : ''),
-              'Start a run',
-              function () {
-                startFormOpen = !startFormOpen
-                render()
-              },
-              { 'data-proc-start-run': '' },
-            ),
-          )
-        }
         hostEl.appendChild(bar)
         return
       }
@@ -3750,8 +3909,7 @@
 
     // ---- Render ----
     function render() {
-      // A rebuilt graph must hand the keyboard back to whoever was on it.
-      var focusedNow = document.activeElement
+      const focusedNow = document.activeElement
       if (focusedNow && focusedNow.hasAttribute && focusedNow.hasAttribute('data-proc-graph'))
         refocusGraph = true
       renderResponseBar()
@@ -3759,54 +3917,48 @@
       renderTabs()
       renderDiagnostics()
       body.innerHTML = ''
+      const top = make('div', 'proc-top')
+      renderProcedurePicker(top)
+      const actions = make('div', 'proc-run-action')
+      actions.appendChild(startRunButton('btn btn-sm'))
+      top.appendChild(actions)
+      body.appendChild(top)
       renderFicha(body)
       if (!active.graph) {
-        renderRunList(body)
-        body.appendChild(
-          make(
-            'div',
-            'empty-state',
-            'The definition of ' + active.file + ' is not in this export.',
-          ),
-        )
-        var ws0 = make('div', 'exec-workspace')
+        const ws0 = make('div', 'exec-workspace')
         body.appendChild(ws0)
+        ws0.appendChild(
+          make('div', 'empty-state', 'The definition of ' + active.file + ' is not in this export.'),
+        )
+        const nav0 = make('div', 'proc-nav nav')
+        renderBlueprintList(nav0)
+        renderRunList(nav0)
+        startBlockedNote(nav0)
+        ws0.appendChild(nav0)
         if (activeRun) renderRunPanel(ws0)
         return
       }
-      var ws = make('div', 'exec-workspace proc-bde-layout')
+      const ws = make('div', 'exec-workspace proc-bde-layout')
       body.appendChild(ws)
-
-      // Right column: the flow graph, so the person reads what to do first and looks right
-      // for where that step sits in the procedure.
-      var rail = make('aside', 'proc-rail rail')
+      const rail = make('aside', 'proc-rail rail')
       renderBdeRail(rail)
-
-      // Left column: the runs, the run state and the step timeline, whose rows open in place.
-      // The start form takes the column while it is open, so preparing a run never competes
-      // with the steps of a run the person is answering.
-      var main = make('div', 'proc-main main')
-      var nav = make('nav', 'proc-nav nav')
+      const main = make('div', 'proc-main main')
+      const nav = make('div', 'proc-nav nav')
       renderBlueprintList(nav)
-      renderTabs(nav)
       renderRunList(nav)
+      startBlockedNote(nav)
       main.appendChild(nav)
-      if (startFormOpen && store) {
-        renderStartForm(main)
-      } else {
-        renderBdeRunBar(main)
-        renderBdeTabBar(main)
-        renderBdePanels(main)
-        renderRunPanel(main, true)
-      }
+      renderBdeRunBar(main)
+      renderBdeTabBar(main)
+      renderBdePanels(main)
+      renderRunPanel(main, true)
       ws.appendChild(main)
       ws.appendChild(rail)
     }
 
-    // The inbox is the front door: open on the first run that waits on this person.
-    var firstTurn = store ? inboxOf(entries, allDrafts())[0] : null
-    if (firstTurn) selectEntry(firstTurn.entry, firstTurn.run)
-    else selectEntry(active)
+    // The console opens on the Definition of the first procedure; the inbox above it lists the
+    // runs that wait on this person and opens one on click.
+    selectEntry(active)
     render()
 
     // Drafts change outside this view too (the Changes modal removes one): follow them.
