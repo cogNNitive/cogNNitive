@@ -19,6 +19,7 @@ import {
   buildWorkspaceIntegrityReport,
   summarizeWorkspaceIntegrity,
   parseFrontmatter,
+  parseName,
   resolveProvenance,
   provenanceInput,
   SpecResolutionError,
@@ -488,9 +489,13 @@ async function ancestorDiagnostics(rootDir: string): Promise<LayoutDiagnostic[]>
   const present = await readdir(join(rootDir, 'specs')).catch(() => [] as string[])
   return DOMAIN_ANCESTOR_SPECS.filter(
     (ancestor) =>
-      !present.some((file) =>
-        new RegExp(`^${ancestor.name}_V_\\d+-\\d+-\\d+_NN\\.md$`, 'i').test(file),
-      ),
+      !present.some((file) => {
+        const parsed = parseName(file)
+        return (
+          parsed.kind === 'nn' &&
+          new RegExp(`^${ancestor.name}_V_\\d+-\\d+-\\d+$`, 'i').test(parsed.stem)
+        )
+      }),
   ).map((ancestor) => ({
     code: 'ANCESTOR_SPEC_MISSING' as const,
     severity: 'warning' as const,
