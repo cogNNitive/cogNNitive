@@ -1630,8 +1630,21 @@
     return rec && rec._conceptHexColor ? rec._conceptHexColor : null
   }
 
+  /* The exporter emits element fields as a {name: value} object
+     (scripts/export-console.mjs); older payloads and hand-built fixtures use
+     the [{name, value}] list. Normalise once so both shapes render identically. */
+  function fieldsToList(fields) {
+    if (Array.isArray(fields)) return fields
+    if (fields && typeof fields === 'object') {
+      return Object.keys(fields).map(function (k) {
+        return { name: k, value: fields[k] }
+      })
+    }
+    return []
+  }
+
   function imageFieldOf(fields) {
-    var list = Array.isArray(fields) ? fields : []
+    var list = fieldsToList(fields)
     for (var i = 0; i < list.length; i++) {
       if (list[i] && looksLikeImageValue(list[i].value)) return list[i]
     }
@@ -1670,7 +1683,7 @@
      concept-icon placeholder. Reused by ElementCard and ElementMini so a
      knowledge unit's identity is rendered by a single code path. */
   function elementThumb(doc, data, conceptIconName, iconSize) {
-    var imageField = imageFieldOf(Array.isArray(data.fields) ? data.fields : [])
+    var imageField = imageFieldOf(data.fields)
     function makeConceptThumb() {
       var ph = makeEl(doc, 'span', 'nn-card-thumb nn-card-thumb--concept nn-card-thumb--empty')
       ph.setAttribute('data-concept-icon', conceptIconName)
@@ -1915,7 +1928,7 @@
     card.setAttribute('data-open', open ? 'true' : 'false')
     if (opts && opts.domId) card.setAttribute('id', String(opts.domId))
 
-    var fields = Array.isArray(data.fields) ? data.fields : []
+    var fields = fieldsToList(data.fields)
     var collapsible = !(opts && opts.collapsible === false)
     var byId = (opts && opts.byId) || {}
 
