@@ -29,6 +29,7 @@ const consoleDir = join(import.meta.dirname!, '..', '..', '..', 'specs', 'bluepr
 
 type ConsoleApi = {
   boot: (doc: Document) => void
+  setReviewerName: (name: string) => string
 }
 
 const schemaFixture = { concepts: [{ name: 'Goal' }, { name: 'Metric' }] }
@@ -270,6 +271,8 @@ describe('nn-console â€” export gate', () => {
       }),
     )
     const api = bootConsole()
+    // A reviewer already named sends in a single click (unnamed consoles prompt first).
+    api.setReviewerName('Ana')
 
     const trigger = document.querySelector(
       '#nn-navbar-actions [data-nn="export-menu"]',

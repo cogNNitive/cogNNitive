@@ -9385,6 +9385,14 @@ select {
   border: 1px solid #fecaca;
   border-radius: var(--nn-radius-sm, 6px);
 }
+[data-nn='reviewer-prompt'].nn-export-modal[open] {
+  max-width: 440px;
+}
+[data-nn='reviewer-error'] {
+  margin: 0;
+  color: var(--nn-status-rejected, #dc2626);
+  font-size: var(--nn-text-small);
+}
 [data-nn='copy-status'] {
   font-size: var(--nn-text-micro);
   color: var(--nn-muted);

@@ -135,11 +135,41 @@ async function openConsoleElsewhere(consolePath) {
       click(await until(() => document.querySelector('.proc-inbox-open'), 'the Your turn entry'))
       await until(() => document.querySelector('.exec-step-card'), 'the step card')
     },
-    /** Header menu, "Send": the console saves itself and the person attaches the file. */
-    async send(inbox) {
+    /** The name prompt a console without a stored reviewer shows before it sends. */
+    namePrompt: () => document.querySelector('[data-nn="reviewer-prompt"]'),
+    /** What the page holds as the reviewer's name, or null while it is still the placeholder. */
+    storedName: () => {
+      const name = dom.window.nnConsole.getReviewerName()
+      return name === 'reviewer' ? null : name
+    },
+    downloads: () => blobs.length,
+    /**
+     * Header menu, "Send": the console saves itself and the person attaches the file. A console
+     * with no stored reviewer first asks for the name: `name` is what the person types there,
+     * `null` is cancelling the prompt (then nothing is downloaded and this resolves to null).
+     */
+    async send(inbox, { name = 'Ana Perez' } = {}) {
       const before = blobs.length
       click(document.querySelector('[data-nn="export-menu"]'))
       click(document.querySelector('[data-nn-menu="send"]'))
+      await until(
+        () => blobs.length > before || document.querySelector('[data-nn="reviewer-prompt"]'),
+        'the download or the name prompt',
+      )
+      if (blobs.length === before) {
+        if (name === null) {
+          click(document.querySelector('[data-nn="reviewer-cancel"]'))
+          await until(
+            () => !document.querySelector('[data-nn="reviewer-prompt"]'),
+            'the prompt to close',
+          )
+          await new Promise((resolve) => setTimeout(resolve, 150))
+          assert.equal(blobs.length, before, 'cancelling the prompt cancels the Send')
+          return null
+        }
+        typeInto(document.querySelector('[data-nn="reviewer-name"]'), name)
+        click(document.querySelector('[data-nn="reviewer-confirm"]'))
+      }
       await until(() => blobs.length > before, 'the download')
       const text = await new Promise((resolve, reject) => {
         const reader = new FileReader()
@@ -195,7 +225,6 @@ describe('a console exported, run elsewhere and imported by the agent (S11)', ()
             path: saved,
             apply: true,
             consume: true,
-            author: 'ana',
           })
           assert.equal(imported.ok, true, JSON.stringify(imported).slice(0, 500))
           assert.deepEqual(
@@ -217,7 +246,6 @@ describe('a console exported, run elsewhere and imported by the agent (S11)', ()
             path: saved,
             apply: true,
             consume: true,
-            author: 'ana',
           })
           assert.equal(again.ok, true, JSON.stringify(again).slice(0, 500))
           assert.deepEqual((await agent.ok('procedure_state', { run: 'r1' })).state, after)
@@ -277,7 +305,6 @@ describe('a console exported, run elsewhere and imported by the agent (S11)', ()
             path: saved,
             apply: true,
             consume: true,
-            author: 'ana',
           })
           assert.equal(imported.ok, true, JSON.stringify(imported).slice(0, 500))
 
@@ -294,6 +321,78 @@ describe('a console exported, run elsewhere and imported by the agent (S11)', ()
           assert.equal(state.steps.write.status, 'done')
           assert.equal(state.currentStep, 'publish')
           assert.ok((await stat(join(agent.domain, rel))).isFile())
+        } finally {
+          page.close()
+        }
+      } finally {
+        await agent.close()
+      }
+    },
+  )
+})
+
+describe('the console asks who is sending before it sends (REVIEWER_REQUIRED)', () => {
+  it(
+    'asks once, never accepts the placeholder, and a cancel cancels the Send',
+    TIMEOUT,
+    async () => {
+      const agent = await agentSession('review')
+      try {
+        await agent.ok('procedure_start', {
+          procedure: 'review',
+          params: { doc: 'spec' },
+          run: 'r1',
+        })
+        await agent.ok('procedure_record', { run: 'r1', action: 'start', step: 'draft' })
+        await agent.ok('procedure_record', { run: 'r1', action: 'complete', step: 'draft' })
+        const exported = await agent.call('regenerate_console', {})
+        const page = await openConsoleElsewhere(exported.console.path)
+        try {
+          await page.openWaitingRun()
+          page.click(page.document.querySelector('[data-proc-outcome="approve"]'))
+          assert.equal(page.storedName(), null, 'a fresh console knows nobody')
+          const inbox = await tempDir('nn-inbox-')
+
+          // Cancelling the prompt cancels the Send: no file, no name kept.
+          assert.equal(await page.send(inbox, { name: null }), null)
+          assert.equal(page.storedName(), null)
+
+          // The placeholder names nobody: the prompt stays open and nothing is sent.
+          for (const refused of ['', '   ', 'reviewer', 'Reviewer']) {
+            page.click(page.document.querySelector('[data-nn="export-menu"]'))
+            page.click(page.document.querySelector('[data-nn-menu="send"]'))
+            await until(() => page.namePrompt(), 'the name prompt')
+            page.typeInto(page.document.querySelector('[data-nn="reviewer-name"]'), refused)
+            page.click(page.document.querySelector('[data-nn="reviewer-confirm"]'))
+            assert.ok(page.namePrompt(), `"${refused}" is refused and the prompt stays`)
+            assert.equal(page.downloads(), 0)
+            assert.equal(page.storedName(), null)
+            page.click(page.document.querySelector('[data-nn="reviewer-cancel"]'))
+            await until(() => !page.namePrompt(), 'the prompt to close')
+          }
+
+          // A real name sends, is kept, and the file imports with no author from the agent.
+          const saved = await page.send(inbox, { name: '  Ana Perez  ' })
+          assert.equal(page.storedName(), 'Ana Perez')
+          const imported = await agent.call('import_console', {
+            path: saved,
+            apply: true,
+            consume: true,
+          })
+          assert.equal(imported.ok, true, JSON.stringify(imported).slice(0, 500))
+          assert.equal(
+            (await agent.ok('procedure_state', { run: 'r1' })).state.currentStep,
+            'publish',
+          )
+
+          // Asked only once: the next Send in the same console goes straight out.
+          page.click(
+            page.document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="procedure"]'),
+          )
+          const again = await page.send(inbox, { name: 'someone else' })
+          assert.ok(again, 'the second send produced a file')
+          assert.equal(page.namePrompt(), null, 'no second prompt')
+          assert.equal(page.storedName(), 'Ana Perez', 'the stored name is not replaced')
         } finally {
           page.close()
         }
