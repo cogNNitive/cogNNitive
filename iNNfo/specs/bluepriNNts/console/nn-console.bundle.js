@@ -13543,20 +13543,24 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         reviewer: input.reviewer,
         stamp: input.stamp || compactStamp(now()),
       })
-      var changesDir = await handle.getDirectoryHandle('changes', { create: true })
-      // wx: an existing changeset is never overwritten.
+      // Every failure past this point (quota, permission, a vanished folder) is a reason the
+      // caller can show, never a rejection.
       try {
-        await changesDir.getFileHandle(filename)
-        return { ok: false, reason: 'exists', filename: filename }
-      } catch (err) {
-        if (!err || (err.name !== 'NotFoundError' && err.code !== 8)) {
-          return { ok: false, reason: 'write-failed', error: err }
+        var changesDir = await handle.getDirectoryHandle('changes', { create: true })
+        // wx: an existing changeset is never overwritten.
+        try {
+          await changesDir.getFileHandle(filename)
+          return { ok: false, reason: 'exists', filename: filename }
+        } catch (err) {
+          if (!err || (err.name !== 'NotFoundError' && err.code !== 8)) throw err
         }
+        var file = await changesDir.getFileHandle(filename, { create: true })
+        var writable = await file.createWritable()
+        await writable.write(input.text)
+        await writable.close()
+      } catch (err) {
+        return { ok: false, reason: 'write-failed', error: err }
       }
-      var file = await changesDir.getFileHandle(filename, { create: true })
-      var writable = await file.createWritable()
-      await writable.write(input.text)
-      await writable.close()
       return { ok: true, filename: filename }
     }
 
@@ -13745,10 +13749,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
  *   - `ctx.app`: the app's config (persisted in the domaiNN as `apps/<id>/config.json`)
  *     and `folder(key)`, which resolves a configured folder to a directory handle.
  *
- * The folder contract is the seam: the app asks for a folder by config key and does not
- * know where the handle comes from. Resolver A (implemented) reads the key's value as a
- * path relative to the connected domaiNN folder. A resolver B (the user picks any folder
- * and the handle is remembered) can slot in behind `folder()` later.
+ * The folder contract is the seam: the app asks for a folder by config key (or a picked
+ * folder id) and does not know where the handle comes from. Both resolvers are implemented:
+ * resolver A reads the key's value as a path relative to the connected domaiNN folder;
+ * resolver B resolves a folder the user picked in the access panel and the console remembers
+ * (grant store in IndexedDB). The access panel lists and re-authorizes folders, and "Revoke
+ * access" forgets the approval and every folder grant; each start gets a fresh instance, so a
+ * revoked `ctx.app` stays dead even after the user approves again.
  *
  * `manifest` objects arrive already validated by the exporter (scripts/console-views.mjs,
  * which also stamps `codeHash`); nothing here fetches anything.
@@ -14403,28 +14410,37 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
             return { ok: false, reason: 'fsa-unavailable' }
           },
         }
-    var state = { active: true }
     var panel = null
-    var access = createAccess({
-      manifest: manifest,
-      workspaceId: workspaceId,
-      writer: writer,
-      ensurePermission: fsa ? fsa.ensurePermission : async function () { return 'denied' },
-      grants: idbStore ? createGrantStore(idbStore, workspaceId, manifest.id) : null,
-      state: state,
-      onChange: function () {
-        refreshPanel()
-      },
-      announce: function () {
-        if (fsa && typeof fsa.announceDomainFolderChange === 'function') {
-          fsa.announceDomainFolderChange(win)
-        }
-      },
-    })
     // Repaints this panel when the console's own folder panel (or another app's) changed the
     // domaiNN folder; stops once this panel left the page (a reload mounts a new one).
     var offFolder = null
-    var services = createServices({ access: access })
+    var state = null
+    var access = null
+    var services = null
+
+    // Every start gets its own state, access and services: a revoke kills the instance it
+    // ended for good, so a later re-approval can never revive the old ctx.app.
+    function newInstance() {
+      state = { active: true }
+      access = createAccess({
+        manifest: manifest,
+        workspaceId: workspaceId,
+        writer: writer,
+        ensurePermission: fsa ? fsa.ensurePermission : async function () { return 'denied' },
+        grants: idbStore ? createGrantStore(idbStore, workspaceId, manifest.id) : null,
+        state: state,
+        onChange: function () {
+          refreshPanel()
+        },
+        announce: function () {
+          if (fsa && typeof fsa.announceDomainFolderChange === 'function') {
+            fsa.announceDomainFolderChange(win)
+          }
+        },
+      })
+      services = createServices({ access: access })
+    }
+    newInstance()
     var storage = storageOf(win)
     var store = storage
       ? createConsentStore(storage)
@@ -14582,17 +14598,42 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
     // Forgets the approval and every folder grant of this app (not the connected domaiNN
     // folder, not config.json) and asks again.
-    function revoke() {
+    async function revoke() {
+      var dead = access
       state.active = false
       panel = null
+      if (offFolder) offFolder()
+      offFolder = null
       store.remove(workspaceId, manifest.id)
-      if (access.grants) access.grants.clear().catch(function () {})
+      var failure = null
+      if (dead.grants) {
+        try {
+          await dead.grants.clear()
+        } catch (err) {
+          failure = err
+        }
+      }
+      // Drop the dead instance; the next start builds a fresh one.
+      access = null
+      services = null
       decision = { ask: true, codeChanged: false }
       show()
+      if (failure) {
+        ctx.container.appendChild(
+          el(
+            doc,
+            'p',
+            'nn-app-error text-xs',
+            'Access was revoked, but the app could not forget its remembered folders: ' +
+              String(failure && failure.message ? failure.message : failure) +
+              '. They may still be listed after you approve again.',
+          ),
+        )
+      }
     }
 
     function start() {
-      state.active = true
+      newInstance()
       ctx.container.innerHTML = ''
       if (decision.codeChanged) {
         ctx.container.appendChild(
@@ -26061,6 +26102,12 @@ if (typeof window !== 'undefined') {
               '\\u003c',
             ),
           )
+          // What the page held before, so a failed boot can put it back.
+          var previousModelText = decodedModels && decodedModels.has(active) ? decodedModels.get(active) : null
+          var previousSlots = RELOAD_SLOTS.map(function (id) {
+            var slot = active.getElementById(id)
+            return { id: id, existed: !!slot, text: slot ? slot.textContent : '' }
+          })
           RELOAD_SLOTS.forEach(function (id) {
             var text = slotText(parsed, id)
             var slot = active.getElementById(id)
@@ -26077,9 +26124,31 @@ if (typeof window !== 'undefined') {
           }
           if (!booted || booted.ok === false) {
             var why = booted && booted.error && booted.error.message ? ' (' + booted.error.message + ')' : ''
+            // Put the previous slots back and start the previous state again, so the page
+            // is not left on new data with a broken boot.
+            var restored = true
+            try {
+              previousSlots.forEach(function (prev) {
+                var slot = active.getElementById(prev.id)
+                if (prev.existed) {
+                  if (slot) slot.textContent = prev.text
+                  else writeJsonSlot(active, prev.id, prev.text)
+                } else if (slot && slot.parentNode) {
+                  slot.parentNode.removeChild(slot)
+                }
+              })
+              var again = boot(active, previousModelText === null ? undefined : { modelText: previousModelText })
+              if (!again || again.ok === false) restored = false
+            } catch (restoreErr) {
+              restored = false
+            }
             return fail(
               'boot-failed',
-              'The reloaded console could not start' + why + '. Your drafts are kept: reopen the file.',
+              'The reloaded console could not start' +
+                why +
+                (restored
+                  ? '. The previous version is back and your drafts are kept.'
+                  : '. Your drafts are kept: reopen the file.'),
             )
           }
           if (reloadNotes) {

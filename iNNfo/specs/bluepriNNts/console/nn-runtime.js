@@ -10846,6 +10846,12 @@
               '\\u003c',
             ),
           )
+          // What the page held before, so a failed boot can put it back.
+          var previousModelText = decodedModels && decodedModels.has(active) ? decodedModels.get(active) : null
+          var previousSlots = RELOAD_SLOTS.map(function (id) {
+            var slot = active.getElementById(id)
+            return { id: id, existed: !!slot, text: slot ? slot.textContent : '' }
+          })
           RELOAD_SLOTS.forEach(function (id) {
             var text = slotText(parsed, id)
             var slot = active.getElementById(id)
@@ -10862,9 +10868,31 @@
           }
           if (!booted || booted.ok === false) {
             var why = booted && booted.error && booted.error.message ? ' (' + booted.error.message + ')' : ''
+            // Put the previous slots back and start the previous state again, so the page
+            // is not left on new data with a broken boot.
+            var restored = true
+            try {
+              previousSlots.forEach(function (prev) {
+                var slot = active.getElementById(prev.id)
+                if (prev.existed) {
+                  if (slot) slot.textContent = prev.text
+                  else writeJsonSlot(active, prev.id, prev.text)
+                } else if (slot && slot.parentNode) {
+                  slot.parentNode.removeChild(slot)
+                }
+              })
+              var again = boot(active, previousModelText === null ? undefined : { modelText: previousModelText })
+              if (!again || again.ok === false) restored = false
+            } catch (restoreErr) {
+              restored = false
+            }
             return fail(
               'boot-failed',
-              'The reloaded console could not start' + why + '. Your drafts are kept: reopen the file.',
+              'The reloaded console could not start' +
+                why +
+                (restored
+                  ? '. The previous version is back and your drafts are kept.'
+                  : '. Your drafts are kept: reopen the file.'),
             )
           }
           if (reloadNotes) {
