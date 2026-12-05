@@ -2528,6 +2528,8 @@ async function cmdUpdate(args) {
   const manifestRaw = await fetchManifestString()
   const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw)
   const state = loadState(args.stateFile)
+  // What `update` read, to tell a run that changed state from one that only looked at it.
+  const stateAtStart = JSON.stringify(state)
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
   const reconciled = reconcileStateWithDisk(state, {
@@ -2705,7 +2707,8 @@ async function cmdUpdate(args) {
       state,
       skillNames: args.positional.length > 0 ? args.positional : undefined,
     })
-    saveState(args.stateFile, state)
+    // Nothing was selected: the state file is written only when reconciling or projecting moved it.
+    if (JSON.stringify(state) !== stateAtStart) saveState(args.stateFile, state)
     return
   }
 
@@ -3242,6 +3245,10 @@ function projectSkillsToAgents({
 
       const recordState = (method) => {
         if (state) {
+          // The same projection seen again keeps the time it was made: a refreshed stamp would
+          // make every run rewrite the state file for nothing.
+          if (recorded && recorded.method === method && recorded.source === path.resolve(src))
+            return
           state.projections[target.agent].skills[skill] = {
             method,
             source: path.resolve(src),

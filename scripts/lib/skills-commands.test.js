@@ -572,6 +572,29 @@ test('a unit installed before provenance existed reports unknown, never current 
   }
 })
 
+test('a no-op update leaves the state file alone (S7)', async () => {
+  const f = await fixture({ installed: 'V_0-18-0', published: 'V_0-18-0' })
+  try {
+    const stateFile = f.flags[f.flags.indexOf('--state') + 1]
+    // The first run may legitimately record projections; the run after it has nothing to change.
+    const first = await run(['update', ...f.flags], f.env)
+    assert.strictEqual(first.status, 0, first.stderr)
+    // Age the file: a rewrite, even of identical bytes, moves the modification time.
+    const aged = new Date('2001-01-01T00:00:00Z')
+    fs.utimesSync(stateFile, aged, aged)
+    const res = await run(['update', ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, res.stderr)
+    assert.ok(res.stdout.includes('up to date'), res.stdout)
+    assert.strictEqual(
+      fs.statSync(stateFile).mtime.getTime(),
+      aged.getTime(),
+      'a run that changed nothing must not rewrite state',
+    )
+  } finally {
+    await f.close()
+  }
+})
+
 test('update selects a unit whose provenance reports an available version', async () => {
   const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
   try {
