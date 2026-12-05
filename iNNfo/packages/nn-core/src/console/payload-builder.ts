@@ -377,7 +377,6 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
         name,
         description,
         fields,
-        markers,
       })
 
       // Compute inherited field values delta

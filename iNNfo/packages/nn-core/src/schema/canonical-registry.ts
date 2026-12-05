@@ -5,6 +5,10 @@
  * ensuring CLI tools, MCP operations, and test suites operate with
  * offline resilience and zero workspace pollution when network or local
  * lookups fail.
+ *
+ * `aliases` are live: `findCanonicalBlueprint` resolves a name, shorthand, legacy pin or
+ * spec URL through them (steps 3 and 5), and `defiNNition` is reachable only that way.
+ * Prune an alias only after proving no pinned model, fixture or sample resolves through it.
  */
 
 export interface CanonicalBlueprint {

@@ -17903,8 +17903,7 @@ function buildConsolePayload(options) {
         concept,
         name,
         description,
-        fields,
-        markers
+        fields
       });
       const conceptDefs = resolvedBlueprintSchema?.concepts ? (Array.isArray(resolvedBlueprintSchema.concepts) ? resolvedBlueprintSchema.concepts : Object.values(resolvedBlueprintSchema.concepts)).find((c) => c?.name?.toLowerCase() === concept.toLowerCase())?.fields : void 0;
       const conceptVals = parsed.conceptFields?.[concept];
