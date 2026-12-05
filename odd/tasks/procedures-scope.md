@@ -32,14 +32,14 @@ Branch: `t3/procedure-workflow-investigation`. Delivery: `ask-on-risk`. Merge is
 | T4 | S4 | inline, heavy lane | done inside S3 branch (`call::` implemented & verified) | c5004edbe, L19 |
 | T5 | S5 | inline | blocked by T1, T3 | — |
 | T6 | S6 | coordinated (61a13990) | in review | #972 MERGEABLE |
-| T7 | S7 | inline | blocked by #975 | — |
+| T7 | S7 | inline | done (#1294) | Real pointer click verified 2026-12-05, see L21 |
 | T8 | S8 | inside T3 migration | pending | — |
 | T9 | S9 | inside T5 | pending | — |
 | T10 | S10 | inline | write-back #1000 got an empty `ci:` commit (792111d6c), watching | — |
 | T11 | S11 | inside T3 | pending | — |
 | T12 | S12 | inline docs | done | nn-console-kit Rule E |
 | T13 | S13 | inline | partly blocked by #972 | — |
-| T14 | S14 | inline | blocked by #975 | — |
+| T14 | S14 | inline | done (#1294) | Same check as T7, see L21 |
 | T15 | S15 | parked | deferred | — |
 | T16 | S16 | inline | partial | probe removed |
 
@@ -65,3 +65,4 @@ Branch: `t3/procedure-workflow-investigation`. Delivery: `ask-on-risk`. Merge is
 - L19: S4 committed (`c5004edbe`), M3b coNNtent usage split committed (`7eca067df`), M4 samples and fixtures committed (`1f1afeebb`), M5 console view committed (`158756891`). Merged `origin/main` (`ba071da87`) after burst completion. Mechanical conflicts in bundle and console fixture resolved cleanly via regeneration (`check:regen` passes clean, zero path movement). `check:openspec` (5/5), `check-procedures-runnable` (38/38 runnable, 11/11 tests pass), `export-console.test.mjs` (84/84 pass), `coNNtent/test/procedures.test.mjs` (22/22 pass). PR ready to be opened.
 - L4: Corrections to the original brief: b005800b did propose removing `parent` (document as container; `parent::` redundant in ~94%); whether `parent` goes is part of S3, not closed.
 - L20 (2026-12-05, queue unification, verified against origin/main 72498c592): open rows now tracked as GitHub issues: T7+T14 -> #1294, T15 -> #1297, T13+T16 -> #1298; delta spec procedure-slot-navigation -> #1299. Resolved on main, no issue: T3/T4 #1013 (66a4e32ac), T5/T9 be35f3fb7 (V_0-9-0), T8 6f39cb171 (#1069), T11 16a228279, T6 #972 merged 5075f7bd2 (#980 closed).
+- L21 (2026-12-05, #1294): the real pointer click on a procedure graph node works. Run: headless Chrome 158.0.8127.89 (`C:\Program Files\Google\Chrome\Application\chrome.exe`) driven by Playwright (`@playwright/mcp`'s copy) over `file://` on the exported `test/fixtures/testlab/domaiNN_console.html`, at 1440x900; Procedures tab, `.proc-inbox-open`, then for each of the 6 `.dag-list .dag-node` buttons `page.mouse.click` at the centre of its bounding box (CDP `Input.dispatchMouseEvent`, `elementFromPoint` there is the node's own `span.node-title`). Seen: 5 of 6 nodes gain `.selected` and their row opens in the timeline; the 6th is the current step, which by design toggles (`selectStep`) and stays open as `.current`; no page errors. The flow is a button list since 2026-11-30, so the svg-root delegation named in #1294 no longer exists: each node owns its click handler. Also at 390px: no horizontal scroll (document and body scrollWidth 390).
