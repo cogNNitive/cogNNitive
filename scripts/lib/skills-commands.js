@@ -64,6 +64,7 @@ const {
   declaredDependencies,
   planDependencyInstall,
   findDependencyCycle,
+  satisfiesRange: satisfiesVersionRange,
 } = require('./blueprint-dependencies.js')
 
 const { engineFacts } = require('./engine-facts.js')
@@ -1724,7 +1725,16 @@ async function describeBlueprintPackage(template) {
     extractTarball(tarball, extractDir)
     const repoRoot = findRepoRoot(extractDir)
     const pkgDir = path.join(repoRoot, path.dirname(template.path))
-    const out = { skills: [], npmDeps: [], cli: [], env: [], binaries: [] }
+    const out = { skills: [], npmDeps: [], cli: [], env: [], binaries: [], dependencies: [] }
+    // The package's own declarations: the dependency resolver reads them before anything is
+    // written, so a cycle or an out-of-range pin is refused while the disk is still untouched.
+    try {
+      out.dependencies = declaredDependencies(
+        JSON.parse(fs.readFileSync(path.join(pkgDir, 'blueprint.json'), 'utf8')),
+      )
+    } catch (_) {
+      // no readable blueprint.json: the install itself reports it
+    }
     const skillsDir = path.join(pkgDir, 'skills')
     if (fs.existsSync(skillsDir)) {
       for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
@@ -1945,76 +1955,162 @@ async function cmdInstallBlueprintUrl(args) {
 }
 
 /**
- * Installs the units a freshly installed package declares it needs (delta
- * `blueprint-package-resolution`).
- *
- * The declaring unit is already on disk, so its dependencies are read from its own `blueprint.json`
- * rather than from anything the caller passed. The lock is the only truth about what is installed:
- * a unit whose lock entry satisfies the range is left untouched, a unit the lock does not record is
- * installed, and a unit recorded outside the range fails the install naming it instead of being
- * replaced silently.
- *
- * A cycle is detected on the declaration graph before the first dependency is installed, so a
- * mutual pair is refused with nothing written. Depth is bounded by the cycle check, so this cannot
- * recurse without end.
- *
- * @param {{ name: string, blueprintsDir?: string, skillsDir?: string, stateFile?: string, yes?: boolean, thirdParty?: boolean, force?: boolean, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, agent?: string, scope?: string }} args
- * @returns {Promise<string[]>} the names installed, in the order they were installed
+ * One dependency the resolver decided to install.
+ * @typedef {{ name: string, range: string, requiredBy: string, status: 'missing' | 'unsatisfied', installedVersion?: string | null, peeked: boolean }} DependencyNode
+ * @typedef {{ root: string, declared: Map<string, Array<{ name: string, version: string }>>, nodes: Map<string, DependencyNode>, order: string[] }} DependencyGraph
  */
-async function installDeclaredDependencies(args) {
+
+/**
+ * Wraps a failure with what is already on disk, so a half-finished install is never silent.
+ * @param {any} err
+ * @param {string[]} written
+ */
+function dependencyFailure(err, written) {
+  const message = err && err.message ? err.message : String(err)
+  return new Error(
+    written.length > 0 ? `${message}; already installed: ${written.join(', ')}` : message,
+  )
+}
+
+/** @param {DependencyGraph} graph */
+function assertNoDependencyCycle(graph) {
+  const cycle = findDependencyCycle(graph.root, (name) => graph.declared.get(name) || [])
+  if (cycle) throw new Error(`dependency cycle: ${cycle.join(' -> ')}`)
+}
+
+/**
+ * Walks the declarations of `fromName` and adds every dependency that must be installed to the
+ * graph. Reads only: the lock, the catalog or channels, and the archive's own `blueprint.json`.
+ * Nothing is written, so a cycle or an unsatisfiable range fails here with the disk untouched.
+ *
+ * A unit published as a digest-pinned archive has no manifest to read before it is installed; its
+ * own declarations (`peeked: false`) are resolved by the installer right after it lands.
+ *
+ * @param {any} args
+ * @param {DependencyGraph} graph
+ * @param {string} fromName
+ * @param {{ blueprints: Record<string, any> }} lock
+ */
+async function expandDependencyGraph(args, graph, fromName, lock) {
+  const declared = graph.declared.get(fromName) || []
+  const plan = planDependencyInstall({ manifest: { dependencies: declared }, lock })
+  for (const step of plan.steps) {
+    if (step.status === 'present' || graph.nodes.has(step.name) || step.name === graph.root)
+      continue
+    if (step.status === 'unsatisfied' && args.force !== true) {
+      throw new Error(
+        `dependency '${step.name}' is installed at ${step.installedVersion}, which does not ` +
+          `satisfy ${step.version}; pass --force to replace it`,
+      )
+    }
+    const resolved = await resolveBlueprintPlan(args, step.name)
+    const pinned = resolved.plan.template.version
+    if (!satisfiesVersionRange(pinned, step.version)) {
+      throw new Error(
+        `dependency '${step.name}' resolves to ${pinned}, which does not satisfy ` +
+          `${step.version} declared by '${fromName}'`,
+      )
+    }
+    /** @type {DependencyNode} */
+    const node = {
+      name: step.name,
+      range: step.version,
+      requiredBy: fromName,
+      status: step.status === 'unsatisfied' ? 'unsatisfied' : 'missing',
+      installedVersion: step.installedVersion,
+      peeked: false,
+    }
+    graph.nodes.set(step.name, node)
+    graph.order.push(step.name)
+    const summary = resolved.digestPinned
+      ? null
+      : await describeBlueprintPackage(resolved.plan.template)
+    if (summary) {
+      node.peeked = true
+      graph.declared.set(step.name, summary.dependencies)
+      assertNoDependencyCycle(graph)
+      await expandDependencyGraph(args, graph, step.name, lock)
+    }
+  }
+}
+
+/**
+ * Resolves the full set of units a package needs, before the first write.
+ *
+ * @param {any} args
+ * @param {string} rootName
+ * @param {Array<{ name: string, version: string }>} rootDeclared
+ * @param {{ blueprints: Record<string, any> }} lock
+ * @returns {Promise<DependencyGraph>}
+ */
+async function resolveDependencyGraph(args, rootName, rootDeclared, lock) {
+  /** @type {DependencyGraph} */
+  const graph = {
+    root: rootName,
+    declared: new Map([[rootName, rootDeclared]]),
+    nodes: new Map(),
+    order: [],
+  }
+  assertNoDependencyCycle(graph)
+  await expandDependencyGraph(args, graph, rootName, lock)
+  return graph
+}
+
+/**
+ * Installs a resolved graph, the single place that owns dependency recursion. Every install is
+ * a plain one (`skipDependencies`), and the lock is re-read after each so a unit that landed
+ * outside its declared range is refused rather than accepted silently, `--force` included.
+ *
+ * @param {any} args
+ * @param {DependencyGraph} graph
+ * @param {string[]} written units already on disk, named in any failure
+ * @returns {Promise<string[]>} every unit installed, nested ones included, in install order
+ */
+async function installDependencyGraph(args, graph, written) {
   const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
-  const lock = readLock(blueprintsDir)
-  if (!lock.ok) throw new Error(lock.reason || 'blueprint lock is unreadable')
-
-  /** The declarations of a unit, read from its own manifest; unknown names declare nothing. */
-  const depsOf = (name) => {
-    const dir = path.join(blueprintsDir, name)
-    const manifest = readBlueprintManifest(dir)
-    return manifest.ok ? declaredDependencies(manifest.value) : []
-  }
-
-  const cycle = findDependencyCycle(args.name, depsOf)
-  if (cycle) {
-    throw new Error(`dependency cycle: ${cycle.join(' -> ')}`)
-  }
-
-  const manifest = readBlueprintManifest(path.join(blueprintsDir, args.name))
-  if (!manifest.ok) return []
-
-  // Re-read the lock after the cycle check: nothing wrote, but the plan must be built from the
-  // same snapshot the caller will act on.
-  const plan = planDependencyInstall({ manifest: manifest.value, lock })
   /** @type {string[]} */
   const installed = []
-
-  for (const step of plan.steps) {
-    if (step.status === 'present') continue
-    if (step.status === 'unsatisfied') {
-      if (args.force !== true) {
+  // `graph.order` can grow while it is walked: a unit without a readable manifest up front
+  // declares its own dependencies only once it is on disk.
+  for (let i = 0; i < graph.order.length; i++) {
+    const name = graph.order[i]
+    const node = /** @type {DependencyNode} */ (graph.nodes.get(name))
+    try {
+      if (node.status === 'unsatisfied') {
+        console.log(`  replacing ${name} at ${node.installedVersion}: --force`)
+      }
+      await cmdInstallBlueprint(
+        /** @type {any} */ ({
+          ...args,
+          blueprint: name,
+          // A dependency install asks its own consent: the menu the user answered was for the
+          // package they named, not for everything it pulls in. `--force` is the same kind of
+          // consent, so it is not inherited either.
+          yes: args.yes === true,
+          force: false,
+          skipDependencies: true,
+        }),
+      )
+      const lock = readLock(blueprintsDir)
+      const entry = lock.ok ? lock.blueprints[name] : null
+      const version = entry && typeof entry.version === 'string' ? entry.version : null
+      if (!version || !satisfiesVersionRange(version, node.range)) {
         throw new Error(
-          `dependency '${step.name}' is installed at ${step.installedVersion}, which does not ` +
-            `satisfy ${step.version}; pass --force to replace it`,
+          `dependency '${name}' was installed at ${version || 'an unknown version'}, which ` +
+            `does not satisfy ${node.range} declared by '${node.requiredBy}'`,
         )
       }
-      console.log(`  replacing ${step.name} at ${step.installedVersion}: --force`)
+      installed.push(name)
+      if (!node.peeked) {
+        const manifest = readBlueprintManifest(path.join(blueprintsDir, name))
+        graph.declared.set(name, manifest.ok ? declaredDependencies(manifest.value) : [])
+        assertNoDependencyCycle(graph)
+        await expandDependencyGraph(args, graph, name, lock)
+      }
+    } catch (err) {
+      throw dependencyFailure(err, [...written, ...installed])
     }
-    await cmdInstallBlueprint(
-      /** @type {any} */ ({
-        ...args,
-        blueprint: step.name,
-        // A dependency install asks its own consent: the menu the user answered was for the package
-        // they named, not for everything it pulls in. `--force` is the same kind of consent, so it
-        // is not inherited either: replacing an installed dependency is its own decision.
-        yes: args.yes === true,
-        force: false,
-      }),
-    )
-    installed.push(step.name)
-    // A dependency may declare its own dependencies; resolve them the same way. The cycle check
-    // above already proved the graph terminates.
-    installed.push(...(await installDeclaredDependencies({ ...args, name: step.name })))
   }
-
   if (installed.length > 0) {
     console.log(`  dependencies installed: ${installed.join(', ')}`)
   }
@@ -2022,20 +2118,68 @@ async function installDeclaredDependencies(args) {
 }
 
 /**
- * Installs a single optional catalog bluepriNNt on demand
- * (`skills-manager.js install --blueprint <name>`) from its catalog release pin
- * into the blueprints directory, projecting any embedded `<name>/skills/*` into
- * the skills directory. Consent-gated.
- * @param {{ blueprintsDir?: string, skillsDir?: string, stateFile: string, blueprint: string, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, yes?: boolean, thirdParty?: boolean, replace?: boolean, force?: boolean, agent?: string, scope?: string }} args
- * @returns {Promise<void>}
+ * Installs the units a package already on disk declares it needs (delta
+ * `blueprint-package-resolution`), for the installs whose manifest is only readable after they
+ * landed: a URL install and a digest-pinned channel archive. A catalog or commit-pinned install
+ * resolves its graph before the first write instead (see `cmdInstallBlueprint`).
+ *
+ * Here the declaring unit is already written, so a failure cannot leave the disk untouched. The
+ * graph is still resolved completely before the first dependency is installed, and every error
+ * names the units that are installed, the declaring unit included.
+ *
+ * The lock is the only truth about what is installed: a unit whose lock entry satisfies the range
+ * is left untouched, a unit the lock does not record is installed, and a unit recorded outside
+ * the range fails the install naming it unless `--force` replaces it.
+ *
+ * @param {{ name: string, blueprintsDir?: string, skillsDir?: string, stateFile?: string, yes?: boolean, thirdParty?: boolean, force?: boolean, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, agent?: string, scope?: string }} args
+ * @returns {Promise<string[]>} the names installed, in the order they were installed
  */
-async function cmdInstallBlueprint(args) {
-  const name = args.blueprint
-  if (!name) throw new Error('install --blueprint requires a blueprint name')
-
-  const catalogPath = args.catalogPath
+async function installDeclaredDependencies(args) {
   const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
-  const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR
+  const lock = readLock(blueprintsDir)
+  if (!lock.ok)
+    throw dependencyFailure(new Error(lock.reason || 'blueprint lock is unreadable'), [args.name])
+  const manifest = readBlueprintManifest(path.join(blueprintsDir, args.name))
+  if (!manifest.ok) return []
+  const declared = declaredDependencies(manifest.value)
+  if (declared.length === 0) return []
+  /** @type {DependencyGraph} */
+  let graph
+  try {
+    graph = await resolveDependencyGraph(args, args.name, declared, lock)
+  } catch (err) {
+    throw dependencyFailure(err, [args.name])
+  }
+  return installDependencyGraph(args, graph, [args.name])
+}
+
+/**
+ * What a finished root install owes its dependencies: install the graph resolved before the root
+ * was written, or resolve and install it now when the manifest was not readable up front.
+ *
+ * @param {any} args
+ * @param {string} rootName
+ * @param {DependencyGraph | null} graph
+ */
+async function finishRootDependencies(args, rootName, graph) {
+  if (args.skipDependencies === true) return
+  if (graph) {
+    await installDependencyGraph(args, graph, [rootName])
+    return
+  }
+  await installDeclaredDependencies({ ...args, name: rootName })
+}
+
+/**
+ * Resolves a blueprint name to an install plan (catalog first, then channels) without writing
+ * anything. Shared by the install command and the dependency resolver so a dependency is looked
+ * up exactly like a named install.
+ * @param {any} args
+ * @param {string} name
+ * @returns {Promise<{ plan: any, entry: any, digestPinned: boolean }>}
+ */
+async function resolveBlueprintPlan(args, name) {
+  const catalogPath = args.catalogPath
 
   // Catalog first, unchanged. Then channels (plan P2): "not in the catalog" stops being
   // terminal, and it covers an unreachable catalog too — a transient network failure
@@ -2174,6 +2318,27 @@ async function cmdInstallBlueprint(args) {
       ],
     }
   }
+  return { plan, entry, digestPinned }
+}
+
+/**
+ * Installs a single optional catalog bluepriNNt on demand
+ * (`skills-manager.js install --blueprint <name>`) from its catalog release pin
+ * into the blueprints directory, projecting any embedded `<name>/skills/*` into
+ * the skills directory. Consent-gated.
+ * @param {{ blueprintsDir?: string, skillsDir?: string, stateFile: string, blueprint: string, repo?: string, catalogPath?: string, channelsPath?: string, home?: string, fetchString?: (url: string) => Promise<string>, yes?: boolean, thirdParty?: boolean, replace?: boolean, force?: boolean, skipDependencies?: boolean, agent?: string, scope?: string }} args
+ * @returns {Promise<void>}
+ */
+async function cmdInstallBlueprint(args) {
+  const name = args.blueprint
+  if (!name) throw new Error('install --blueprint requires a blueprint name')
+
+  const catalogPath = args.catalogPath
+  const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
+  const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR
+  const resolvedPlan = await resolveBlueprintPlan(args, name)
+  const { plan, entry } = resolvedPlan
+  const digestPinned = resolvedPlan.digestPinned
 
   const { template } = plan
   const entryName = template.name
@@ -2200,6 +2365,18 @@ async function cmdInstallBlueprint(args) {
     args.yes,
   )
   if (!proceed) return
+
+  // The whole dependency graph is resolved before the first write, so a cycle or a pin outside a
+  // declared range refuses the install with nothing on disk. A digest-pinned archive, or a
+  // package whose tree could not be read for the menu, only exposes its manifest once written:
+  // `finishRootDependencies` resolves those afterwards and names what is left installed.
+  /** @type {DependencyGraph | null} */
+  let graph = null
+  if (summary && args.skipDependencies !== true) {
+    const lock = readLock(blueprintsDir)
+    if (!lock.ok) throw new Error(lock.reason || 'blueprint lock is unreadable')
+    graph = await resolveDependencyGraph(args, entryName, summary.dependencies, lock)
+  }
 
   // A digest-pinned channel hit has no commit tree to read: `installBlueprintFromUrl` fetches and
   // verifies the archive the channel publishes, and records provenance the same way `install
@@ -2233,7 +2410,7 @@ async function cmdInstallBlueprint(args) {
       console.log('  warning: third-party channel: ' + URL_INSTALL_NOTICE)
     }
     console.log('  status: installed from channel, digest verified')
-    await installDeclaredDependencies({ ...args, name: installed.name })
+    await finishRootDependencies(args, installed.name, null)
     return
   }
 
@@ -2262,7 +2439,7 @@ async function cmdInstallBlueprint(args) {
         ? ` and projected ${projected.length} skill(s): ${projected.join(', ')}`
         : ''),
   )
-  await installDeclaredDependencies({ ...args, name: entryName })
+  await finishRootDependencies(args, entryName, graph)
 }
 
 /**
