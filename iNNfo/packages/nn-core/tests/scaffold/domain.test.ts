@@ -50,6 +50,19 @@ describe('planDomainScaffold', () => {
     expect(manifest.content).toContain('# NN index')
   })
 
+  it('carries the ancestor specs every bluepriNNt resolves up to', () => {
+    const ancestors = plan.files.filter((f) => f.path.startsWith('specs/'))
+    expect(ancestors.map((f) => f.path)).toEqual([
+      'specs/defiNNition_V_0-1-0_NN.md',
+      'specs/iNNfo_V_0-10-0_NN.md',
+    ])
+    for (const file of ancestors) {
+      const version = /_(V_\d+-\d+-\d+)_NN\.md$/.exec(file.path)![1]
+      // The file is named for the version it declares: a stale name would hide a stale spec.
+      expect(file.content).toContain(`spec_version: "${version}"`)
+    }
+  })
+
   it('lists no kNNowledge or Tags entries', () => {
     const manifest = plan.files.find((f) => f.path === 'domaiNN_NN.md')!.content
     expect(manifest).not.toMatch(/NN kNNowledge/)

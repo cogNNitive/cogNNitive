@@ -66,6 +66,26 @@ afterEach(async () => {
   await rm(base, { recursive: true, force: true })
 })
 
+describe('init_domain ancestors', () => {
+  it('writes the ancestor specs, and check_domain flags a domain that lost one', async () => {
+    const result = await initDomain(domainDir, 'ACME')
+    expect(result.success).toBe(true)
+    const specs = await readdir(join(domainDir, 'specs'))
+    expect(specs.sort()).toEqual(['defiNNition_V_0-1-0_NN.md', 'iNNfo_V_0-10-0_NN.md'])
+
+    const intact = await checkDomain(domainDir, { offline: true })
+    expect(intact.layout.diagnostics.filter((d) => d.code === 'ANCESTOR_SPEC_MISSING')).toEqual([])
+
+    await rm(join(domainDir, 'specs', 'iNNfo_V_0-10-0_NN.md'))
+    const lost = await checkDomain(domainDir, { offline: true })
+    const missing = lost.layout.diagnostics.filter((d) => d.code === 'ANCESTOR_SPEC_MISSING')
+    expect(missing).toHaveLength(1)
+    expect(missing[0].severity).toBe('warning')
+    expect(missing[0].message).toContain('iNNfo')
+    expect(lost.layout.ok).toBe(true)
+  })
+})
+
 describe('init_domain', () => {
   it('scaffolds an empty conformant domaiNN', async () => {
     const result = await initDomain(domainDir, 'ACME')
