@@ -426,6 +426,44 @@ async function runTests() {
     }
   })()
 
+  // S1: the domain lock is the adopted version. With no --catalog-file the audit plans from
+  // the lock, and a lock record overrides the catalog's adopted version for the same name.
+  await (async () => {
+    const ws = buildWorkspace()
+    try {
+      const lockDir = path.join(ws, 'specs', 'bluepriNNts')
+      fs.mkdirSync(lockDir, { recursive: true })
+      fs.writeFileSync(
+        path.join(lockDir, '.blueprint-lock.json'),
+        JSON.stringify({
+          format_version: 1,
+          blueprints: { business: { version: 'V_0-2-0', digests: {} } },
+        }),
+      )
+
+      const res = await runScriptAsync(['--workspace-dir', ws, '--json', '--plan'])
+      assert.strictEqual(res.status, 0, res.stderr)
+      const parsed = JSON.parse(res.stdout.slice(0, res.stdout.indexOf('\n{\n  "plan"')))
+      assert.strictEqual(parsed.summary.upgradeAvailable, 1, 'the model pinned behind the lock')
+      assert.strictEqual(parsed.summary.current, 1)
+
+      const { loadCatalog } = require('./lineage-audit')
+      const fromLock = loadCatalog(ws, null)
+      assert.strictEqual(fromLock.blueprints.business.adopted, 'V_0-2-0')
+
+      const stale = { blueprints: { business: { name: 'business', adopted: 'V_0-1-0' } } }
+      assert.strictEqual(
+        loadCatalog(ws, stale).blueprints.business.adopted,
+        'V_0-2-0',
+        'the lock record wins over the catalog adopted version',
+      )
+      assert.strictEqual(loadCatalog(path.join(ws, 'nowhere'), null), null, 'no lock, no catalog')
+      console.log('✔ the audit plans from the domain lock when no catalog file is given')
+    } finally {
+      fs.rmSync(ws, { recursive: true, force: true })
+    }
+  })()
+
   console.log('All lineage-audit tests passed successfully!\n')
 }
 

@@ -20,7 +20,7 @@
  * informational and NEVER flip the preflight exit code to a blocker.
  *
  * CLI:
- *   node lineage-audit.js --workspace-dir <dir> --catalog-file <catalog.json> [--json]
+ *   node lineage-audit.js --workspace-dir <dir> [--catalog-file <catalog.json>] [--json]
  */
 
 const fs = require('fs')
@@ -331,6 +331,53 @@ function describePlan(plan) {
   return lines.join('\n')
 }
 
+/**
+ * The catalog an audit classifies against: the installed lock first, the catalog file second.
+ *
+ * A domain pins a blueprint by name and the lock records the version that name resolves to
+ * (S1: pins resolve by bare name against the lock). A lock record therefore decides the
+ * adopted version of its blueprint, and the catalog only fills in the names the lock does not
+ * install. The lock is read where the installer writes it, `<root>/specs/bluepriNNts`.
+ *
+ * @param {string} workspaceDir
+ * @param {any} catalogFile Parsed catalog, or null when none was given.
+ * @returns {any} A catalog, or null when neither source knows a blueprint.
+ */
+function loadCatalog(workspaceDir, catalogFile) {
+  const blueprints = {}
+  const lockFile = path.join(workspaceDir, 'specs', 'bluepriNNts', '.blueprint-lock.json')
+  let installed = {}
+  try {
+    installed = JSON.parse(fs.readFileSync(lockFile, 'utf-8')).blueprints || {}
+  } catch (_) {
+    // A missing or unreadable lock installs nothing; the catalog alone then decides.
+  }
+  for (const [name, record] of Object.entries(installed)) {
+    const version = record && typeof record.version === 'string' ? record.version : null
+    if (!version || !parseSemVer(version)) continue
+    blueprints[name] = { name, adopted: version, versions: [{ blueprint_version: version }] }
+  }
+  // A lock names the version that is installed, not the ones before it. A model pinning an
+  // older version of a locked blueprint pins a version that blueprint published, so it is
+  // listed as history; a pin newer than the lock stays unlisted, which is what it is.
+  const lockedByName = new Map(Object.keys(blueprints).map((k) => [k.toLowerCase(), blueprints[k]]))
+  for (const model of lockedByName.size > 0 ? discoverModels(workspaceDir) : []) {
+    const pin = model.parentUrl ? parsePinnedUrl(model.parentUrl) : null
+    const entry = pin && lockedByName.get(String(pin.name).toLowerCase())
+    if (!entry || compareVersions(pin.version, entry.adopted) >= 0) continue
+    if (!entry.versions.some((v) => v.blueprint_version === pin.version)) {
+      entry.versions.push({ blueprint_version: pin.version })
+    }
+  }
+  if (!catalogFile && Object.keys(blueprints).length === 0) return null
+  const base = catalogFile && catalogFile.blueprints ? catalogFile.blueprints : {}
+  const lockedNames = new Set(Object.keys(blueprints).map((k) => k.toLowerCase()))
+  const kept = Object.fromEntries(
+    Object.entries(base).filter(([name]) => !lockedNames.has(name.toLowerCase())),
+  )
+  return { ...(catalogFile || {}), blueprints: { ...kept, ...blueprints } }
+}
+
 function getArg(flag) {
   const idx = process.argv.indexOf(flag)
   return idx !== -1 && idx + 1 < process.argv.length ? process.argv[idx + 1] : null
@@ -342,22 +389,31 @@ function main() {
   const workspaceDir = getArg('--workspace-dir')
   const catalogFile = getArg('--catalog-file')
 
-  if (!workspaceDir || !catalogFile) {
+  if (!workspaceDir) {
     console.error(
-      'Usage: node lineage-audit.js --workspace-dir <dir> --catalog-file <catalog.json> [--json] [--plan]',
+      'Usage: node lineage-audit.js --workspace-dir <dir> [--catalog-file <catalog.json>] [--json] [--plan]',
     )
     process.exit(2)
   }
 
   let catalog
   try {
-    catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf-8'))
+    catalog = loadCatalog(
+      workspaceDir,
+      catalogFile ? JSON.parse(fs.readFileSync(catalogFile, 'utf-8')) : null,
+    )
   } catch (err) {
     if (isJson) {
       console.log(JSON.stringify({ status: 'ERROR', error: err.message }))
     } else {
       console.error(`lineage-audit: cannot read catalog: ${err.message}`)
     }
+    process.exit(2)
+  }
+  if (!catalog) {
+    console.error(
+      'lineage-audit: no catalog: pass --catalog-file, or install blueprints so the domain lock records them',
+    )
     process.exit(2)
   }
 
@@ -398,6 +454,7 @@ module.exports = {
   parsePinnedUrl,
   discoverModels,
   readNNDocuments,
+  loadCatalog,
   scanWorkspaceUpgrades,
   scanWorkspaceLineage: scanWorkspaceUpgrades,
   planUpgrade,
