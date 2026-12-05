@@ -12,7 +12,8 @@
  * installer's fetchSubdir('assets') copies files only, never nested directories, so a
  * deeply nested `assets/consoles/views/` does not survive an install.
  * An app (experimental) is a view too: `<pkg>/apps/<app-id>/app.json` + `view.js` in a
- * bluepriNNt package. Its view.js is inlined like any view, behind the consent wrapper
+ * bluepriNNt package. Its view.js is inlined inside a function the runtime calls only after
+ * the user approved the app (never at page load), behind the consent wrapper
  * `nnApps.registrar`; `discoverViews` returns apps and views in one list.
  * Everything here is trusted domain-owner code and runs with full page access;
  * the header comment written by `viewsHeader` lets a reviewer see what is included.
@@ -279,11 +280,20 @@ function warnNonViewFiles(dir, entries, onWarning) {
 // ---- Apps (experimental) ---------------------------------------------------------------
 
 /** Weakest to strongest; mirrors PERMISSION_LEVELS in console/nn-apps.js (a test keeps them in step). */
-export const APP_PERMISSION_LEVELS = ['read', 'modify', 'delete', 'execute']
+export const APP_PERMISSION_LEVELS = ['read', 'modify', 'delete']
 const APP_RUNTIMES = ['browser']
 const APP_CONFIG_TYPES = ['string', 'folder']
 const APP_KEYS = ['id', 'name', 'description', 'runtime', 'permissions', 'config']
 const CONFIG_KEY_RE = /^[A-Za-z][A-Za-z0-9_]*$/
+// Mirrors RESERVED_FOLDER in console/nn-apps.js: the console's own data, never an app folder.
+const RESERVED_APP_FOLDER = '.cognnitive'
+const isReservedFolder = (value) => {
+  const first = String(value)
+    .trim()
+    .split(/[\\/]+/)
+    .find((part) => part !== '' && part !== '.')
+  return first !== undefined && first.replace(/[. ]+$/, '').toLowerCase() === RESERVED_APP_FOLDER
+}
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isText = (v) => typeof v === 'string' && v.trim() !== ''
@@ -327,6 +337,11 @@ export function appManifestProblems(app) {
         problems.push(`${at}.type must be one of ${APP_CONFIG_TYPES.join(', ')}`)
       }
       if (typeof def.default !== 'string') problems.push(`${at}.default must be a string`)
+      else if (def.type === 'folder' && isReservedFolder(def.default)) {
+        problems.push(
+          `${at}.default must not point into "${RESERVED_APP_FOLDER}", which belongs to the console`,
+        )
+      }
     }
   }
 
@@ -336,14 +351,17 @@ export function appManifestProblems(app) {
     app.permissions.forEach((p, i) => {
       const at = `permissions[${i}]`
       if (!isPlainObject(p)) return problems.push(`${at} must be an object { kind, folder }`)
-      if (!APP_PERMISSION_LEVELS.includes(p.kind)) {
+      if (p.kind === 'execute') {
+        problems.push(
+          `${at}.kind "execute" is not supported: an app cannot run scripts or commands (levels: ${APP_PERMISSION_LEVELS.join(', ')})`,
+        )
+      } else if (!APP_PERMISSION_LEVELS.includes(p.kind)) {
         problems.push(
           `${at}.kind ${JSON.stringify(p.kind)} is unknown (known: ${APP_PERMISSION_LEVELS.join(', ')})`,
         )
       }
       if (p.folder === undefined) {
-        // Only `execute` may stand without a folder; it is the highest-impact level either way.
-        if (p.kind !== 'execute') problems.push(`${at}.folder must name a folder config key`)
+        problems.push(`${at}.folder must name a folder config key`)
       } else if (!isPlainObject(config[p.folder])) {
         problems.push(`${at}.folder ${JSON.stringify(p.folder)} is not a key of config`)
       } else if (config[p.folder].type !== 'folder') {
@@ -378,7 +396,7 @@ async function readApp(dir, folderName, sourceBase) {
     throw new Error(`${at('view.js')}: file not found; an app ships its UI as view.js`)
   }
   assertClassicScript(code, at('view.js'))
-  // `codeHash` is the app code alone (consent only notes a code change); `sha256`, which the
+  // `codeHash` is the app code alone (a changed hash asks for consent again); `sha256`, which the
   // views header and the freshness check read, also covers app.json, so a changed permission
   // set re-exports the console.
   const codeHash = createHash('sha256').update(code, 'utf8').digest('hex')
@@ -597,12 +615,12 @@ export async function discoverViews({
 /** The exact text that runs, shared by the syntax check and the emitted script. */
 function wrapperText(view) {
   const registrar = `nnConsole.viewRegistrar(${JSON.stringify(view.id)}, ${JSON.stringify(view.source)})`
-  return (
-    ";(function (registerView) { 'use strict';\n" +
-    view.code +
-    // An app view registers through nnApps, which puts consent and `ctx.app` around it.
-    `\n})(${view.app ? `nnApps.registrar(${JSON.stringify(view.app)}, ${registrar})` : registrar});`
-  )
+  const body = "function (registerView) { 'use strict';\n" + view.code + '\n}'
+  // An app's code is only defined here, never run: nnApps.registrar puts consent and
+  // `ctx.app` around the view, registers it from the manifest, and calls the function once
+  // the user approved the app.
+  if (view.app) return `;nnApps.registrar(${JSON.stringify(view.app)}, ${registrar}, ${body});`
+  return `;(${body})(${registrar});`
 }
 
 const WORDS_BEFORE_REGEX = new Set([

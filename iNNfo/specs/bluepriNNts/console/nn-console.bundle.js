@@ -13745,9 +13745,20 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
  * `registerView` as any view; this module wraps that registration with
  *
  *   - a consent notice shown before the view first mounts (capability levels, not
- *     publisher identity; re-asked when the permission set changes),
+ *     publisher identity). The app's code is NOT run before approval: the exporter hands
+ *     `registrar` a loader instead of executing view.js at boot, and the loader runs once
+ *     the user approved. Consent is asked again when the permission set, the code hash or
+ *     the effective folder values change; the notice shows the live folder values,
  *   - `ctx.app`: the app's config (persisted in the domaiNN as `apps/<id>/config.json`)
  *     and `folder(key)`, which resolves a configured folder to a directory handle.
+ *     An app cannot change a folder value (`saveConfig` refuses folder keys); only the
+ *     console does, and a changed value needs a new approval. `.cognnitive` is never a
+ *     folder value.
+ *
+ * Levels are enforced on the handle an app receives: `read` is a read-only wrapper,
+ * `modify` can create and change files but `removeEntry` (at any depth) rejects, and only
+ * `delete` returns removal capability. There is no `execute` level. A folder, picked or
+ * configured, is handed out at the level declared for the config key it belongs to.
  *
  * The folder contract is the seam: the app asks for a folder by config key (or a picked
  * folder id) and does not know where the handle comes from. Both resolvers are implemented:
@@ -13765,15 +13776,17 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 ;(function (root) {
   'use strict'
 
-  /** Weakest to strongest. `execute` is always the highest-impact level. */
-  var PERMISSION_LEVELS = ['read', 'modify', 'delete', 'execute']
+  /** Weakest to strongest. */
+  var PERMISSION_LEVELS = ['read', 'modify', 'delete']
 
   var LEVEL_TEXT = {
     read: 'Read the files in',
     modify: 'Create and change files in',
     delete: 'Delete files in',
-    execute: 'Run scripts or commands',
   }
+
+  /** The first segment no folder value may start with: the console's own data. */
+  var RESERVED_FOLDER = '.cognnitive'
 
   function fail(code, message) {
     var err = new Error(message)
@@ -13783,6 +13796,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
   function levelRank(kind) {
     return PERMISSION_LEVELS.indexOf(kind)
+  }
+
+  /** True when `level` is at least `minimum` (a null level never is). */
+  function atLeast(level, minimum) {
+    return level !== null && levelRank(level) >= levelRank(minimum)
   }
 
   function highestLevel(permissions) {
@@ -13802,11 +13820,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       var text = LEVEL_TEXT[p.kind] || p.kind
       if (p.folder) {
         var current = values && typeof values[p.folder] === 'string' ? values[p.folder] : null
-        text +=
-          p.kind === 'execute'
-            ? ', scoped to the folder'
-            : ' the folder'
-        text += ' "' + p.folder + '"' + (current !== null ? ' (currently ' + current + ')' : '')
+        text += ' the folder "' + p.folder + '"' + (current !== null ? ' (currently ' + current + ')' : '')
       }
       return { level: p.kind, text: text }
     })
@@ -13815,6 +13829,41 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   function folderPermissions(manifest) {
     return (manifest.permissions || []).filter(function (p) {
       return p && p.folder
+    })
+  }
+
+  /** The highest level declared for one folder config key, or null when none is. */
+  function keyLevel(manifest, key) {
+    return highestLevel(
+      folderPermissions(manifest).filter(function (p) {
+        return p.folder === key
+      }),
+    )
+  }
+
+  /** The lowest level declared for any folder key (what a picked folder without a key gets). */
+  function lowestFolderLevel(manifest) {
+    var lowest = null
+    folderPermissions(manifest).forEach(function (p) {
+      if (lowest === null || levelRank(p.kind) < levelRank(lowest)) lowest = p.kind
+    })
+    return lowest
+  }
+
+  /** The level of a picked folder: that of the key it was picked for. */
+  function grantLevel(manifest, grant) {
+    return (grant && grant.key && keyLevel(manifest, grant.key)) || lowestFolderLevel(manifest)
+  }
+
+  /** The browser permission mode a folder at `level` needs. */
+  function modeFor(level) {
+    return atLeast(level, 'modify') ? 'readwrite' : 'read'
+  }
+
+  /** The names of the folder-typed config keys. */
+  function folderKeys(manifest) {
+    return Object.keys(manifest.config || {}).filter(function (key) {
+      return manifest.config[key] && manifest.config[key].type === 'folder'
     })
   }
 
@@ -13858,10 +13907,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       byKey[p.folder] = { id: p.folder, kind: 'domain', level: p.kind, label: label, config: p.folder }
       entries.push(byKey[p.folder])
     })
-    var level = highestLevel(folderPermissions(manifest))
     var stored = grants || []
     stored.forEach(function (grant) {
-      entries.push({ id: grant.id, kind: 'picked', level: level, label: grant.name })
+      entries.push({ id: grant.id, kind: 'picked', level: grantLevel(manifest, grant), label: grant.name })
     })
     return entries
   }
@@ -13876,25 +13924,49 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       .join('|')
   }
 
-  /** What an approval remembers: the permission set and the code that was running. */
-  function consentRecord(manifest) {
-    return {
-      permissions: canonicalPermissions(manifest.permissions),
-      codeHash: String(manifest.codeHash || ''),
-    }
+  /** The effective value of every folder config key of the app, from `values`. */
+  function folderValues(manifest, values) {
+    var out = {}
+    folderKeys(manifest).forEach(function (key) {
+      out[key] = values && typeof values[key] === 'string' ? values[key] : null
+    })
+    return out
+  }
+
+  function sameFolders(manifest, recorded, values) {
+    var now = folderValues(manifest, values)
+    return folderKeys(manifest).every(function (key) {
+      return !!recorded && recorded[key] === now[key]
+    })
   }
 
   /**
-   * ask: the permission set is new or changed (or the record is unusable), so approval is
-   * required. codeChanged: only the code differs, which gets an info line, not a new
-   * approval.
+   * What an approval remembers: the permission set, the code that was running and the
+   * effective folder values the user saw (`values`, the app's live config).
    */
-  function consentDecision(record, manifest) {
+  function consentRecord(manifest, values) {
+    var record = {
+      permissions: canonicalPermissions(manifest.permissions),
+      codeHash: String(manifest.codeHash || ''),
+    }
+    if (values) record.folders = folderValues(manifest, values)
+    return record
+  }
+
+  /**
+   * ask: the permission set, the code or a folder value is new or changed (or the record is
+   * unusable), so approval is required. codeChanged says the code is why. `values` is the
+   * live config; when it is unknown (no readable domaiNN folder) folder values are not
+   * compared here, and `ctx.app.folder` compares them on use.
+   */
+  function consentDecision(record, manifest, values) {
     var now = consentRecord(manifest)
     if (!record || typeof record.permissions !== 'string' || record.permissions !== now.permissions) {
       return { ask: true, codeChanged: false }
     }
-    return { ask: false, codeChanged: record.codeHash !== now.codeHash }
+    if (record.codeHash !== now.codeHash) return { ask: true, codeChanged: true }
+    if (values && !sameFolders(manifest, record.folders, values)) return { ask: true, codeChanged: false }
+    return { ask: false, codeChanged: false }
   }
 
   function consentKey(workspaceId, appId) {
@@ -13932,7 +14004,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   /**
    * Resolver B's memory: the folders a user picked for one app, in the console's IndexedDB
    * store (the one behind "Save changes"; `store` has get/set/remove). Handles live under
-   * `app-grant:<workspace>:<app>:<id>` and an index of `{ id, name, mode }` under
+   * `app-grant:<workspace>:<app>:<id>` and an index of `{ id, name, mode, key }` (key: the folder config key it was picked for) under
    * `...:index`, so an app's grants can be listed and forgotten without touching any other
    * key. The id is `picked:<slug of the folder name>`, numbered when two folders share a name.
    */
@@ -13966,13 +14038,14 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       get: async function (id) {
         return (await find(id)) ? (await store.get(handleKey(id))) || null : null
       },
-      add: async function (handle, mode) {
+      add: async function (handle, mode, key) {
         var entries = await list()
         var taken = {}
         for (var i = 0; i < entries.length; i++) {
           var known = await store.get(handleKey(entries[i].id))
           if (known && typeof known.isSameEntry === 'function' && (await known.isSameEntry(handle))) {
             entries[i].mode = mode
+            if (key) entries[i].key = key
             await store.set(handleKey(entries[i].id), handle)
             await store.set(indexKey, entries)
             return entries[i]
@@ -13983,6 +14056,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         var id = base
         for (var n = 2; taken[id]; n++) id = base + '-' + n
         var entry = { id: id, name: String(handle.name || id), mode: mode }
+        if (key) entry.key = key
         await store.set(handleKey(id), handle)
         entries.push(entry)
         await store.set(indexKey, entries)
@@ -14025,6 +14099,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (s === '..') throw fail('invalid-path', 'The folder must stay inside the domaiNN folder.')
       if (s.indexOf(':') >= 0) throw fail('invalid-path', 'The folder contains an invalid character.')
     })
+    // Case-insensitive and blind to trailing dots/spaces: Windows and macOS resolve them alike.
+    if (segments[0].replace(/[. ]+$/, '').toLowerCase() === RESERVED_FOLDER) {
+      throw fail('reserved-path', 'The folder "' + RESERVED_FOLDER + '" belongs to the console and cannot be used.')
+    }
     return segments
   }
 
@@ -14079,6 +14157,45 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         return file.getFile()
       },
     }
+  }
+
+  /**
+   * A handle that keeps everything but removal: what a `modify` declaration receives.
+   * `removeEntry` (and `remove`, on any handle reached from it) rejects, at every depth.
+   */
+  function noRemoval(handle) {
+    function denied() {
+      return Promise.reject(fail('not-authorized', 'This app may create and change files here, not delete them.'))
+    }
+    function wrapped(name) {
+      return async function () {
+        return noRemoval(await handle[name].apply(handle, arguments))
+      }
+    }
+    var listing = {
+      values: async function* () {
+        for await (var child of handle.values()) yield noRemoval(child)
+      },
+      entries: async function* () {
+        for await (var child of handle.values()) yield [child.name, noRemoval(child)]
+      },
+    }
+    return new Proxy(handle, {
+      get: function (target, prop) {
+        if (prop === 'removeEntry' || prop === 'remove') return denied
+        if (prop === 'getDirectoryHandle' || prop === 'getFileHandle') return wrapped(prop)
+        if (prop === 'values') return listing.values
+        if (prop === 'entries' || prop === Symbol.asyncIterator) return listing.entries
+        var value = target[prop]
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+  }
+
+  /** The handle an app gets for a folder declared at `level`: the capability the level names. */
+  function atLevel(dir, level) {
+    if (atLeast(level, 'delete')) return dir
+    return atLeast(level, 'modify') ? noRemoval(dir) : readOnlyDir(dir)
   }
 
   function defaults(manifest) {
@@ -14194,15 +14311,21 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       return handle
     }
 
-    // Quiet: never prompts, falls back to the defaults.
-    async function config() {
+    // Quiet: never prompts. The stored config, or null while it cannot be read (no connected
+    // folder, or the browser wants the permission confirmed again).
+    async function liveConfig() {
       try {
         var handle = await connected()
-        if ((await permissionState(handle, 'readwrite')) !== 'granted') return defaults(manifest)
+        if ((await permissionState(handle, 'readwrite')) !== 'granted') return null
         return await readConfig(handle, manifest)
       } catch (err) {
-        return defaults(manifest)
+        return null
       }
+    }
+
+    // Quiet: never prompts, falls back to the defaults.
+    async function config() {
+      return (await liveConfig()) || defaults(manifest)
     }
 
     async function connect() {
@@ -14215,15 +14338,48 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       return result
     }
 
+    // What an app calls: folder keys are not its to change (that would widen what it was
+    // approved for), so a different folder value is refused; an unchanged one is kept as is.
     async function saveConfig(values) {
       var handle = await granted()
-      var written = await writeConfig(handle, manifest, values)
+      var current = await readConfig(handle, manifest)
+      var next = {}
+      Object.keys(values || {}).forEach(function (key) {
+        next[key] = values[key]
+      })
+      folderKeys(manifest).forEach(function (key) {
+        if (key in next && next[key] !== current[key]) {
+          throw fail(
+            'folder-not-writable',
+            'The folder "' + key + '" can only be changed from the console, and the app is then asked again.',
+          )
+        }
+        next[key] = current[key]
+      })
+      var written = await writeConfig(handle, manifest, next)
       notify()
       return written
     }
 
-    function pickedMode() {
-      return levelRank(highestLevel(folderPermissions(manifest))) >= levelRank('modify') ? 'readwrite' : 'read'
+    // The console's own path (never given to the app): changes a folder value. The approval no
+    // longer matches the new value, so the app is asked again the next time it mounts.
+    async function setFolder(key, value) {
+      if (folderKeys(manifest).indexOf(key) < 0) throw fail('not-authorized', 'Not a folder key: ' + key)
+      var handle = await granted()
+      var next = await readConfig(handle, manifest)
+      next[key] = value
+      var written = await writeConfig(handle, manifest, next)
+      notify()
+      return written
+    }
+
+    // The folder values the user approved, set when the app starts. Null before that.
+    function approve(values) {
+      state.approved = folderValues(manifest, values)
+    }
+
+    function pickedMode(key) {
+      return modeFor(key ? keyLevel(manifest, key) : lowestFolderLevel(manifest))
     }
 
     /** The authorized folders with their state: not-connected, needs-authorization or ready. */
@@ -14268,16 +14424,17 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         if (permission !== 'granted') {
           throw fail('permission-denied', 'Access to the folder "' + entry.name + '" was not granted.')
         }
-        return levelRank(highestLevel(folderPermissions(manifest))) >= levelRank('modify') ? picked : readOnlyDir(picked)
+        return atLevel(picked, grantLevel(manifest, entry))
       }
-      var declared = folderPermissions(manifest).filter(function (p) {
-        return p.folder === id
-      })
-      if (declared.length === 0) throw notAuthorized(id)
+      var level = keyLevel(manifest, id)
+      if (level === null) throw notAuthorized(id)
       var handle = await granted()
       var values = await readConfig(handle, manifest)
-      var dir = await resolveFolder(handle, values[id])
-      return levelRank(highestLevel(declared)) >= levelRank('modify') ? dir : readOnlyDir(dir)
+      // A value edited outside the console since the approval needs a new approval first.
+      if (state.approved && !sameFolders(manifest, state.approved, values)) {
+        throw fail('consent-required', 'The folders of this app changed since you approved it. Reload the console to review them.')
+      }
+      return atLevel(await resolveFolder(handle, values[id]), level)
     }
 
     // Asks the browser again for a stored folder (a picked id, or the domaiNN folder when
@@ -14310,7 +14467,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       domainHandle: domainHandle,
       connect: connect,
       config: config,
+      liveConfig: liveConfig,
       saveConfig: saveConfig,
+      setFolder: setFolder,
+      approve: approve,
       folders: folders,
       folder: folder,
       reauthorize: reauthorize,
@@ -14352,10 +14512,25 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return node
   }
 
-  function renderConsent(doc, host, manifest, onApprove) {
+  /**
+   * The consent notice. `values` are the app's live config (the folders it would reach), and
+   * `codeChanged` says the app was approved before and its code is what changed. Returns a
+   * `refresh(values)` that redraws the permission list when the live values arrive late.
+   */
+  function renderConsent(doc, host, manifest, onApprove, values, codeChanged) {
     var box = el(doc, 'div', 'nn-app-consent')
     box.setAttribute('role', 'alertdialog')
     box.appendChild(el(doc, 'h3', 'nn-app-consent-title', 'Enable the app "' + manifest.name + '"?'))
+    if (codeChanged) {
+      box.appendChild(
+        el(
+          doc,
+          'p',
+          'nn-app-info',
+          'The code of "' + manifest.name + '" changed since you approved it (sha256 ' + String(manifest.codeHash).slice(0, 12) + '). Approve it again to run the new code.',
+        ),
+      )
+    }
     box.appendChild(
       el(
         doc,
@@ -14366,12 +14541,16 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     )
     box.appendChild(el(doc, 'p', '', 'It declares these permissions:'))
     var list = el(doc, 'ul', 'nn-app-consent-list')
-    permissionLines(manifest, defaults(manifest)).forEach(function (line) {
-      var item = el(doc, 'li')
-      item.appendChild(el(doc, 'strong', 'nn-app-consent-level', line.level))
-      item.appendChild(doc.createTextNode(' ' + line.text))
-      list.appendChild(item)
-    })
+    function fill(current) {
+      list.innerHTML = ''
+      permissionLines(manifest, current).forEach(function (line) {
+        var item = el(doc, 'li')
+        item.appendChild(el(doc, 'strong', 'nn-app-consent-level', line.level))
+        item.appendChild(doc.createTextNode(' ' + line.text))
+        list.appendChild(item)
+      })
+    }
+    fill(values)
     box.appendChild(list)
     var level = highestLevel(manifest.permissions)
     var highest = el(doc, 'p', 'nn-app-consent-highest', 'Highest permission level: ')
@@ -14382,6 +14561,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     button.addEventListener('click', onApprove)
     box.appendChild(button)
     host.appendChild(box)
+    return fill
   }
 
   function storageOf(win) {
@@ -14445,7 +14625,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var store = storage
       ? createConsentStore(storage)
       : { get: function () { return null }, set: function () {}, remove: function () {} }
-    var decision = consentDecision(store.get(workspaceId, manifest.id), manifest)
     var api = {}
 
     function button(label, handler, role) {
@@ -14469,12 +14648,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         })
     }
 
-    function pickFolder() {
+    // Picks a folder for one folder config key; it is handed out at that key's level.
+    function pickFolder(key) {
       if (!win || typeof win.showDirectoryPicker !== 'function') {
         return say('This browser cannot pick folders (the File System Access API is unavailable).')
       }
       if (!access.grants) return say('This browser cannot remember a folder (no IndexedDB).')
-      var mode = access.pickedMode()
+      var mode = access.pickedMode(key)
       return act(async function () {
         var handle
         try {
@@ -14483,7 +14663,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           if (err && err.name === 'AbortError') return
           throw err
         }
-        await access.grants.add(handle, mode)
+        await access.grants.add(handle, mode, key)
         say('')
         access.notify()
       })
@@ -14577,7 +14757,21 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (folderPermissions(manifest).length > 0) {
         box.appendChild(el(doc, 'h5', 'nn-app-access-subtitle', 'Authorized folders'))
         box.appendChild(el(doc, 'ul', 'nn-app-access-folders'))
-        box.appendChild(button('Add folder…', pickFolder, 'add-folder'))
+        var keys = []
+        folderPermissions(manifest).forEach(function (p) {
+          if (keys.indexOf(p.folder) < 0) keys.push(p.folder)
+        })
+        keys.forEach(function (key) {
+          var add = button(
+            keys.length > 1 ? 'Add folder for "' + key + '"…' : 'Add folder…',
+            function () {
+              pickFolder(key)
+            },
+            'add-folder',
+          )
+          add.setAttribute('data-key', key)
+          box.appendChild(add)
+        })
       }
       box.appendChild(el(doc, 'p', 'nn-app-access-msg'))
       box.lastChild.setAttribute('aria-live', 'polite')
@@ -14616,7 +14810,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       // Drop the dead instance; the next start builds a fresh one.
       access = null
       services = null
-      decision = { ask: true, codeChanged: false }
       show()
       if (failure) {
         ctx.container.appendChild(
@@ -14632,19 +14825,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
     }
 
-    function start() {
+    // `values` are the folder values the user approved (the ones the notice showed).
+    function start(values) {
       newInstance()
+      access.approve(values)
       ctx.container.innerHTML = ''
-      if (decision.codeChanged) {
-        ctx.container.appendChild(
-          el(
-            doc,
-            'p',
-            'nn-app-info text-xs opacity-70',
-            'The code of "' + manifest.name + '" changed since you approved it (sha256 ' + String(manifest.codeHash).slice(0, 12) + '). Its permissions are unchanged.',
-          ),
-        )
-      }
       panel = renderPanel()
       ctx.container.appendChild(panel)
       if (offFolder) offFolder()
@@ -14657,30 +14842,76 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           : null
       var inner = el(doc, 'div', 'nn-app-body')
       ctx.container.appendChild(inner)
-      store.set(workspaceId, manifest.id, consentRecord(manifest))
+      store.set(workspaceId, manifest.id, consentRecord(manifest, values))
       refreshPanel()
-      var started = mount(Object.assign({}, ctx, { container: inner, app: services })) || {}
+      var started
+      try {
+        started = mount(Object.assign({}, ctx, { container: inner, app: services })) || {}
+      } catch (err) {
+        inner.appendChild(el(doc, 'p', 'nn-app-error text-xs', 'The app failed to start: ' + String(err && err.message ? err.message : err)))
+        started = {}
+      }
       Object.keys(started).forEach(function (key) {
         api[key] = started[key]
       })
     }
 
+    // The notice. It shows the live folder values: the manifest defaults first, replaced as
+    // soon as the stored config could be read.
+    function askConsent(codeChanged, live) {
+      var shown = live || defaults(manifest)
+      var open = true
+      ctx.container.innerHTML = ''
+      var fill = renderConsent(
+        doc,
+        ctx.container,
+        manifest,
+        function () {
+          open = false
+          start(shown)
+        },
+        shown,
+        codeChanged,
+      )
+      if (live) return
+      if (!access) newInstance()
+      access.liveConfig().then(function (values) {
+        if (!open || !values) return
+        shown = values
+        fill(values)
+      })
+    }
+
     function show() {
-      if (decision.ask) {
-        ctx.container.innerHTML = ''
-        renderConsent(doc, ctx.container, manifest, start)
-      } else {
-        start()
-      }
+      var record = store.get(workspaceId, manifest.id)
+      var base = consentDecision(record, manifest)
+      var hasFolders = folderKeys(manifest).length > 0
+      if (base.ask || (hasFolders && !record.folders)) return askConsent(base.codeChanged)
+      if (!hasFolders) return start({})
+      // Approved: before mounting, make sure the folder values still are the approved ones.
+      if (!access) newInstance()
+      var probe = access
+      probe.liveConfig().then(function (live) {
+        if (probe !== access) return
+        if (live && consentDecision(record, manifest, live).ask) return askConsent(false, live)
+        start(live || record.folders)
+      })
     }
 
     show()
     return api
   }
 
-  /** Wraps a view registrar so the app's view mounts behind consent and gets `ctx.app`. */
-  function registrar(manifest, baseRegistrar) {
-    return function (def) {
+  /**
+   * Wraps a view registrar so the app's view mounts behind consent and gets `ctx.app`.
+   *
+   * With `load` (what the exporter emits) the app's code is not executed here: the view is
+   * registered from the manifest alone and `load(registerView)` runs, once, only after the
+   * user approved, to obtain the real definition (its `mount`). Without `load` it returns
+   * the wrapped `registerView` for code that already ran.
+   */
+  function registrar(manifest, baseRegistrar, load) {
+    function wrap(def) {
       if (!def || typeof def.mount !== 'function') return baseRegistrar(def)
       var mount = def.mount
       return baseRegistrar(
@@ -14691,6 +14922,25 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         }),
       )
     }
+    if (typeof load !== 'function') return wrap
+    var loaded = null
+    return wrap({
+      title: manifest.name,
+      icon: 'folder',
+      order: 900,
+      kind: 'readonly',
+      mount: function (ctx) {
+        if (!loaded) {
+          load(function (def) {
+            loaded = def
+          })
+        }
+        if (!loaded || typeof loaded.mount !== 'function') {
+          throw fail('no-view', 'The app "' + manifest.name + '" did not register a view with a mount function.')
+        }
+        return loaded.mount(ctx)
+      },
+    })
   }
 
   var api = {

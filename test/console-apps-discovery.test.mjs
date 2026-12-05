@@ -4,6 +4,8 @@ import { createRequire } from 'node:module'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import vm from 'node:vm'
+import { JSDOM } from 'jsdom'
 import {
   appManifestProblems,
   APP_PERMISSION_LEVELS,
@@ -50,7 +52,7 @@ describe('app.json validation', () => {
       valid({ permissions: [{ kind: 'admin', folder: 'folder' }] }),
     )
     assert.match(problems.join('\n'), /permissions\[0\]\.kind "admin"/)
-    assert.match(problems.join('\n'), /read, modify, delete, execute/)
+    assert.match(problems.join('\n'), /known: read, modify, delete\)/)
   })
 
   it('rejects a folder permission that names no folder config key', () => {
@@ -73,10 +75,19 @@ describe('app.json validation', () => {
     )
   })
 
-  it('lets execute stand without a folder, and still counts as a permission', () => {
-    assert.deepEqual(
-      appManifestProblems(valid({ permissions: [{ kind: 'execute' }], config: {} })),
-      [],
+  it('rejects the execute level with a clear message, folder or not', () => {
+    for (const permissions of [[{ kind: 'execute' }], [{ kind: 'execute', folder: 'folder' }]]) {
+      const text = appManifestProblems(valid({ permissions })).join('\n')
+      assert.match(text, /permissions\[0\]\.kind "execute" is not supported/)
+      assert.match(text, /read, modify, delete/)
+    }
+  })
+
+  it('rejects a folder default that points into .cognnitive', () => {
+    const config = { folder: { type: 'folder', default: '.cognnitive/x' } }
+    assert.match(
+      appManifestProblems(valid({ config })).join('\n'),
+      /config\.folder\.default[^]*\.cognnitive/,
     )
   })
 
@@ -190,6 +201,36 @@ describe('app discovery', () => {
       viewsHeader([app]),
       /^sample-app app bluepriNNt:sample-blueprint\/apps\/sample-app\/view\.js sha256:[0-9a-f]{12}$/m,
     )
+  })
+
+  it('does not run the app code when the page loads, only after the app is approved', async () => {
+    const views = await discoverViews({ domainRoot: join(root, 'domain'), packagesDir })
+    const found = views.find((v) => v.id === 'sample-app')
+    const view = {
+      ...found,
+      code:
+        'globalThis.__nnAppRan = (globalThis.__nnAppRan || 0) + 1\n' +
+        "registerView({ title: 'X', icon: 'folder', order: 1, kind: 'readonly', mount(ctx) { ctx.container.textContent = 'BODY'; return {} } })",
+    }
+    const script = wrapView(view)
+      .replace(/^<script[^>]*>\n/, '')
+      .replace(/\n<\/script>$/, '')
+    const registered = []
+    const sandbox = {
+      nnApps,
+      nnConsole: { viewRegistrar: () => (def) => (registered.push(def), def.id) },
+    }
+    vm.runInNewContext(script, sandbox)
+    assert.equal(registered.length, 1, 'the view is registered at boot')
+    assert.equal(sandbox.__nnAppRan, undefined, 'the app code has not run at boot')
+    const dom = new JSDOM('<div></div>', { url: 'http://localhost' })
+    const doc = dom.window.document
+    const container = doc.createElement('div')
+    registered[0].mount({ doc, container, payload: { meta: { workspaceId: 'ws' } } })
+    assert.equal(sandbox.__nnAppRan, undefined, 'the consent notice does not run it either')
+    container.querySelector('button').click()
+    assert.equal(sandbox.__nnAppRan, 1)
+    assert.match(container.textContent, /BODY/)
   })
 
   it('rejects an app whose app.json is invalid, naming the file', async () => {
