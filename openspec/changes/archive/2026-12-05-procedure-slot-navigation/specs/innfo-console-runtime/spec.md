@@ -1,5 +1,7 @@
 # Delta for innfo-console-runtime
 
+> Superseded (2026-12-05, maintainer decision, #1299): the step-bound slot is superseded by the `call::` behaviour shipped in #1013 (`16a228279`), so no requirement below is in force.
+
 Scope: the procedures view renders a bound `procedure` slot at its declared step as one
 navigable component, navigates to the target entry by document, and never expands or
 executes the target.

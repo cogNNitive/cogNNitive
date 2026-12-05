@@ -1,14 +1,4 @@
-import {
-  readFile,
-  writeFile,
-  rm,
-  rmdir,
-  mkdir,
-  stat,
-  rename,
-  readdir,
-  open,
-} from 'node:fs/promises'
+import { readFile, writeFile, rm, rmdir, stat, rename, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { basename, dirname, join, relative, isAbsolute, resolve } from 'node:path'
 import {
@@ -107,6 +97,11 @@ import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
 import { loadKnowledge, saveKnowledge, resolveBlueprintForKnowledge } from './knowledge-io.js'
 import { DEFAULT_WORKSPACE_IGNORE, validateBlueprint } from './validate.js'
 import { resolveEffective } from './resolve-effective.js'
+import {
+  createPersistenceJournal,
+  persistAtomic,
+  writeAndSync,
+} from './apply-change-persistence.js'
 
 /** The cascade key a domain declares its accepted verdict origins under. */
 export const REVIEW_ORIGINS_KEY = 'review_origins'
@@ -383,47 +378,6 @@ async function bumpBlueprintVersion(
     return { success: false, errors: [{ path: '', message: `Failed to write model: ${err}` }] }
   }
   return { success: true, model, newPath: filePath, warnings: validationResult.warnings }
-}
-
-/**
- * Writes data to a temporary file and fsyncs it to disk before returning,
- * ensuring all bytes and metadata are flushed before rename (#188).
- */
-async function writeAndSync(filePath: string, data: string): Promise<void> {
-  const handle = await open(filePath, 'w')
-  try {
-    await handle.writeFile(data, 'utf-8')
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
-}
-
-/**
- * Replaces `livePath` with the already-written `stagingPath` by an atomic rename.
- * The live file is never removed, moved or copied first, so at every instant (and
- * after a crash) the live path holds a complete model â€” the old one or the new one.
- * On Windows, handles transient EPERM/EBUSY locks with backoff retries (#188).
- * If the rename fails, the staging file is removed and the live file is untouched.
- */
-async function persistAtomic(stagingPath: string, livePath: string): Promise<void> {
-  const MAX_RETRIES = 5
-  let attempt = 0
-  while (true) {
-    try {
-      await rename(stagingPath, livePath)
-      return
-    } catch (err: any) {
-      const isLockError = err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES'
-      if (isLockError && attempt < MAX_RETRIES) {
-        attempt++
-        await new Promise((r) => setTimeout(r, attempt * 25))
-        continue
-      }
-      await rm(stagingPath, { force: true }).catch(() => {})
-      throw err
-    }
-  }
 }
 
 /**
@@ -3266,116 +3220,10 @@ export async function executeChangesetApply(
       }
     }
 
+    // Durable writes and the rollback that undoes them live in apply-change-persistence.ts.
+    const journal = createPersistenceJournal(loadedModels)
     // Pre-record original content of existing mutated models for full cross-model rollback (#188)
-    const originalModelsBackup = new Map<string, string>()
-    const persistedFiles = new Set<string>()
-    /** Folders this run created, deepest last: a failed persist removes exactly these. */
-    const createdDirectories: string[] = []
-    const ensureDirectory = async (dir: string): Promise<void> => {
-      const missing: string[] = []
-      let current = dir
-      for (;;) {
-        const present = await stat(current).then(
-          (s) => s.isDirectory(),
-          () => false,
-        )
-        if (present) break
-        missing.push(current)
-        const parent = dirname(current)
-        if (parent === current) break
-        current = parent
-      }
-      for (const path of missing.reverse()) {
-        await mkdir(path)
-        createdDirectories.push(path)
-      }
-    }
-    for (const [, entry] of loadedModels) {
-      if ((entry.mutated || entry.removed) && !entry.created) {
-        try {
-          const content = await readFile(entry.filePath, 'utf-8')
-          originalModelsBackup.set(entry.filePath, content)
-        } catch (err) {
-          // Not on disk: nothing to restore. Any other failure (a file locked on
-          // Windows, a permission error) would leave the rollback with no backup, so
-          // refuse before the first write instead of persisting without one.
-          if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') continue
-          throw new Error(
-            `[apply-change] cannot read the rollback backup of "${entry.filePath}" (${err}); nothing was written`,
-          )
-        }
-      }
-    }
-
-    /** Moves this run performed, in order: rollback reverses them. */
-    const performedMoves: Array<{ fromPath: string; toPath: string }> = []
-    /** Source files this run relocated (`move_source`): rollback renames each one back. */
-    const performedSourceMoves: Array<{ fromPath: string; toPath: string }> = []
-
-    // A failure while persisting must rollback all touched models (created AND modified),
-    // guaranteeing cross-model atomicity and leaving no orphan staging files (#188).
-    const rollbackPersistence = async (): Promise<void> => {
-      // 0. Reverse every folder/file relocation first, so the original content can be
-      // installed at the original path (the moved id resolves again).
-      for (const move of [...performedMoves].reverse()) {
-        const oldDir = dirname(move.fromPath)
-        const newDir = dirname(move.toPath)
-        try {
-          if (oldDir !== newDir) await rename(newDir, oldDir)
-          const movedFile = oldDir === newDir ? move.toPath : join(oldDir, basename(move.toPath))
-          if (movedFile !== move.fromPath) await rename(movedFile, move.fromPath)
-        } catch (rollbackErr) {
-          console.warn(
-            `[apply-change] Failed to reverse the move of "${move.fromPath}": ${rollbackErr}`,
-          )
-        }
-      }
-      // 0b. Reverse every source relocation. A single file moves, so the reversal is
-      // the rename back; the folders this run created are pruned in step 4.
-      for (const move of [...performedSourceMoves].reverse()) {
-        try {
-          await rename(move.toPath, move.fromPath)
-        } catch (rollbackErr) {
-          console.warn(
-            `[apply-change] Failed to reverse the source move of "${move.fromPath}": ${rollbackErr}`,
-          )
-        }
-      }
-      // 1. Rollback created models (delete them and their staging files)
-      for (const [, entry] of loadedModels) {
-        if (!entry.created) continue
-        const stem = displayStem(basename(entry.filePath))
-        await rm(entry.filePath, { force: true }).catch(() => {})
-        await rm(join(dirname(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {})
-      }
-      // 2. Rollback modified models that were already written to disk
-      for (const [filePath, originalText] of originalModelsBackup) {
-        if (!persistedFiles.has(filePath)) continue
-        try {
-          const stem = displayStem(basename(filePath))
-          const stagingPath = join(dirname(filePath), `${stem}.rollback.tmp`)
-          await writeAndSync(stagingPath, originalText)
-          await persistAtomic(stagingPath, filePath)
-        } catch (rollbackErr) {
-          console.warn(`[apply-change] Failed to rollback model "${filePath}": ${rollbackErr}`)
-        }
-      }
-      // 3. Clean up any remaining .tmp or .rollback.tmp files. A moved entry has
-      // staged under the new path; both are cleaned so nothing survives.
-      for (const [, entry] of loadedModels) {
-        for (const filePath of [entry.filePath, entry.movedFrom, entry.plannedPath]) {
-          if (!filePath) continue
-          const stem = displayStem(basename(filePath))
-          await rm(join(dirname(filePath), `${stem}.tmp`), { force: true }).catch(() => {})
-          await rm(join(dirname(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {})
-        }
-      }
-      // 4. Remove the folders this run created, deepest first, and only when the
-      // rollback left them empty: a folder that already held files stays.
-      for (const path of [...createdDirectories].sort((a, b) => b.length - a.length)) {
-        await rmdir(path).catch(() => {})
-      }
-    }
+    await journal.backupOriginals()
 
     try {
       // Relocate every moved model first: the folder rename carries descendants and
@@ -3387,12 +3235,12 @@ export async function executeChangesetApply(
         const oldDir = dirname(oldPath)
         const newDir = dirname(plan.toPath)
         if (oldDir !== newDir) {
-          await ensureDirectory(dirname(newDir))
+          await journal.ensureDirectory(dirname(newDir))
           await rename(oldDir, newDir)
         }
         const relocated = oldDir === newDir ? oldPath : join(newDir, basename(oldPath))
         if (relocated !== plan.toPath) await rename(relocated, plan.toPath)
-        performedMoves.push({ fromPath: oldPath, toPath: plan.toPath })
+        journal.recordMove({ fromPath: oldPath, toPath: plan.toPath })
         entry.filePath = plan.toPath
         entry.movedFrom = oldPath
       }
@@ -3400,9 +3248,9 @@ export async function executeChangesetApply(
       // A recorded source move relocates its file here, after every model move and
       // before any model write: the register and the filesystem travel together.
       for (const plan of sourceMovePlans.values()) {
-        await ensureDirectory(dirname(plan.toPath))
+        await journal.ensureDirectory(dirname(plan.toPath))
         await rename(plan.fromPath, plan.toPath)
-        performedSourceMoves.push({ fromPath: plan.fromPath, toPath: plan.toPath })
+        journal.recordSourceMove({ fromPath: plan.fromPath, toPath: plan.toPath })
       }
 
       for (const [, entry] of loadedModels) {
@@ -3417,14 +3265,14 @@ export async function executeChangesetApply(
         const stagingPath = join(dirname(modelFile), `${modelStem}.tmp`)
 
         // An instance model may live in folders that do not exist yet (design A9).
-        await ensureDirectory(dirname(modelFile))
+        await journal.ensureDirectory(dirname(modelFile))
         const serialized = serializeKnowledge(entry.model)
         await writeAndSync(stagingPath, serialized)
         await persistAtomic(stagingPath, modelFile)
-        persistedFiles.add(modelFile)
+        journal.markPersisted(modelFile)
         // A moved model was backed up under its OLD path: once the move is reversed
         // the rollback restores the original content there.
-        if (entry.movedFrom) persistedFiles.add(entry.movedFrom)
+        if (entry.movedFrom) journal.markPersisted(entry.movedFrom)
       }
 
       // Removals last: a removed file is deleted inside the same atomic step, and
@@ -3434,7 +3282,7 @@ export async function executeChangesetApply(
       for (const [, entry] of loadedModels) {
         if (!entry.removed) continue
         await rm(entry.filePath, { force: true })
-        persistedFiles.add(entry.filePath)
+        journal.markPersisted(entry.filePath)
         const knowledgeRoot = join(rootDir, 'kNNowledge')
         let dir = dirname(entry.filePath)
         const ownFolder = dir
@@ -3460,7 +3308,7 @@ export async function executeChangesetApply(
         }
       }
     } catch (err) {
-      await rollbackPersistence()
+      await journal.rollback()
       throw err
     }
 
@@ -3564,7 +3412,7 @@ export async function executeChangesetApply(
       await writeAndSync(csStaging, serializedCs)
       await persistAtomic(csStaging, resolvedChangesetPath)
     } catch (err) {
-      await rollbackPersistence()
+      await journal.rollback()
       throw err
     }
 

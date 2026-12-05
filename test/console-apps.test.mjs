@@ -15,7 +15,10 @@ const manifest = (over = {}) => ({
   runtime: 'browser',
   codeHash: 'a'.repeat(64),
   permissions: [{ kind: 'read', folder: 'folder' }],
-  config: { folder: { type: 'folder', default: 'sources' } },
+  config: {
+    folder: { type: 'folder', default: 'sources' },
+    label: { type: 'string', default: 'Sample' },
+  },
   ...over,
 })
 
@@ -52,6 +55,42 @@ describe('nnApps.folderSegments (resolver A path rule)', () => {
   }
 })
 
+describe('reserved folder paths', () => {
+  for (const reserved of [
+    '.cognnitive',
+    '.cognnitive/changes',
+    './.COGNNITIVE/x',
+    'a/../.cognnitive',
+  ]) {
+    it(`refuses ${JSON.stringify(reserved)} as a folder value`, () => {
+      assert.throws(
+        () => nnApps.folderSegments(reserved),
+        (err) => err.code === 'invalid-path' || err.code === 'reserved-path',
+      )
+    })
+  }
+
+  it('does not refuse a folder that merely contains the name deeper down', () => {
+    assert.deepEqual(nnApps.folderSegments('docs/.cognnitive-notes'), ['docs', '.cognnitive-notes'])
+  })
+
+  it('never hands out .cognnitive, even as a manifest default', async () => {
+    const root = fakeDir({ '.cognnitive': { 'console-secret': 's' } })
+    const m = manifest({ config: { folder: { type: 'folder', default: '.cognnitive' } } })
+    const services = nnApps.createServices({
+      manifest: m,
+      workspaceId: 'ws-1',
+      writer: { restore: async () => root },
+      ensurePermission: async () => 'granted',
+    })
+    await assert.rejects(services.folder('folder'), (e) => e.code === 'reserved-path')
+    await assert.rejects(
+      nnApps.writeConfig(root, manifest(), { folder: '.cognnitive/changes' }),
+      (e) => e.code === 'reserved-path',
+    )
+  })
+})
+
 describe('nnApps.resolveFolder', () => {
   it('walks the segments from the domain root', async () => {
     const root = fakeDir({ sources: { import: { 'a.md': 'x' } } })
@@ -80,11 +119,11 @@ describe('nnApps.resolveFolder', () => {
 })
 
 describe('permission scale', () => {
-  it('orders read < modify < delete < execute', () => {
-    assert.deepEqual(nnApps.PERMISSION_LEVELS, ['read', 'modify', 'delete', 'execute'])
+  it('orders read < modify < delete, with no execute level', () => {
+    assert.deepEqual(nnApps.PERMISSION_LEVELS, ['read', 'modify', 'delete'])
   })
 
-  it('takes the highest declared level, and execute always wins', () => {
+  it('takes the highest declared level', () => {
     assert.equal(nnApps.highestLevel([{ kind: 'read', folder: 'a' }]), 'read')
     assert.equal(
       nnApps.highestLevel([
@@ -92,13 +131,6 @@ describe('permission scale', () => {
         { kind: 'read', folder: 'a' },
       ]),
       'delete',
-    )
-    assert.equal(
-      nnApps.highestLevel([
-        { kind: 'execute', folder: 'a' },
-        { kind: 'delete', folder: 'a' },
-      ]),
-      'execute',
     )
     assert.equal(nnApps.highestLevel([]), null)
   })
@@ -147,9 +179,20 @@ describe('nnApps.consentDecision', () => {
     assert.equal(nnApps.consentDecision(approved, wider).ask, true)
   })
 
-  it('only flags an info line when just the code changed', () => {
+  it('asks again when just the code changed, and says so', () => {
     const newCode = manifest({ codeHash: 'b'.repeat(64) })
-    assert.deepEqual(nnApps.consentDecision(approved, newCode), { ask: false, codeChanged: true })
+    assert.deepEqual(nnApps.consentDecision(approved, newCode), { ask: true, codeChanged: true })
+  })
+
+  it('asks again when an approved folder value is now different', () => {
+    const withFolders = nnApps.consentRecord(m, { folder: 'sources' })
+    assert.equal(nnApps.consentDecision(withFolders, m, { folder: 'sources' }).ask, false)
+    assert.equal(nnApps.consentDecision(withFolders, m, { folder: 'docs' }).ask, true)
+    assert.equal(
+      nnApps.consentDecision(approved, m, { folder: 'sources' }).ask,
+      true,
+      'no folders recorded',
+    )
   })
 
   it('treats a corrupt record as not approved', () => {
@@ -201,19 +244,19 @@ describe('app config in the domain folder', () => {
 
   it('falls back to the manifest defaults when no config.json exists', async () => {
     const root = fakeDir({})
-    assert.deepEqual(await nnApps.readConfig(root, m), { folder: 'sources' })
+    assert.deepEqual(await nnApps.readConfig(root, m), { folder: 'sources', label: 'Sample' })
   })
 
   it('merges the stored values over the defaults, ignoring unknown keys', async () => {
     const root = fakeDir({
       apps: { 'sample-app': { 'config.json': JSON.stringify({ folder: 'docs', stray: 'x' }) } },
     })
-    assert.deepEqual(await nnApps.readConfig(root, m), { folder: 'docs' })
+    assert.deepEqual(await nnApps.readConfig(root, m), { folder: 'docs', label: 'Sample' })
   })
 
   it('falls back to defaults on unreadable JSON', async () => {
     const root = fakeDir({ apps: { 'sample-app': { 'config.json': '{nope' } } })
-    assert.deepEqual(await nnApps.readConfig(root, m), { folder: 'sources' })
+    assert.deepEqual(await nnApps.readConfig(root, m), { folder: 'sources', label: 'Sample' })
   })
 
   it('writes apps/<id>/config.json relative to the domain root', async () => {
@@ -282,7 +325,7 @@ describe('nnApps.createServices (what an app gets as ctx.app)', () => {
       ensurePermission: async () => 'granted',
     })
     await assert.rejects(services.folder('folder'), (err) => err.code === 'no-folder')
-    assert.deepEqual(await services.config(), { folder: 'sources' })
+    assert.deepEqual(await services.config(), { folder: 'sources', label: 'Sample' })
   })
 
   it('reports permission-denied when the user refuses access', async () => {
@@ -318,25 +361,85 @@ describe('nnApps.createServices (what an app gets as ctx.app)', () => {
     )
   })
 
-  it('a modify declaration gets the real handle', async () => {
-    const writable = manifest({ permissions: [{ kind: 'modify', folder: 'folder' }] })
-    const root = fakeDir({ sources: {} })
-    const services = nnApps.createServices({
-      manifest: writable,
+  const levelServices = (kind, root) =>
+    nnApps.createServices({
+      manifest: manifest({ permissions: [{ kind, folder: 'folder' }] }),
       workspaceId: 'ws-1',
       writer: { restore: async () => root },
       ensurePermission: async () => 'granted',
     })
-    const dir = await services.folder('folder')
-    assert.ok(await dir.getFileHandle('x.txt', { create: true }))
+
+  it('a modify declaration can create and change files', async () => {
+    const root = fakeDir({ sources: {} })
+    const dir = await levelServices('modify', root).folder('folder')
+    const file = await dir.getFileHandle('x.txt', { create: true })
+    const writable = await file.createWritable()
+    await writable.write('hi')
+    await writable.close()
+    assert.equal(root._entries.sources['x.txt'], 'hi')
   })
 
-  it('saveConfig persists through the connected handle and validates first', async () => {
+  it('a modify declaration cannot remove entries, nested handles included', async () => {
+    const root = fakeDir({ sources: { 'a.md': 'x', sub: { 'b.md': 'y', deep: { 'c.md': 'z' } } } })
+    const dir = await levelServices('modify', root).folder('folder')
+    await assert.rejects(dir.removeEntry('a.md'), (e) => e.code === 'not-authorized')
+    const sub = await dir.getDirectoryHandle('sub')
+    await assert.rejects(sub.removeEntry('b.md'), (e) => e.code === 'not-authorized')
+    const deep = await sub.getDirectoryHandle('deep')
+    await assert.rejects(
+      deep.removeEntry('c.md', { recursive: true }),
+      (e) => e.code === 'not-authorized',
+    )
+    for await (const [name, handle] of dir.entries()) {
+      if (name === 'sub')
+        await assert.rejects(handle.removeEntry('b.md'), (e) => e.code === 'not-authorized')
+    }
+    for await (const handle of sub.values()) {
+      if (handle.kind === 'directory') {
+        await assert.rejects(handle.removeEntry('c.md'), (e) => e.code === 'not-authorized')
+      }
+    }
+    assert.deepEqual(Object.keys(root._entries.sources).sort(), ['a.md', 'sub'])
+    assert.deepEqual(Object.keys(root._entries.sources.sub.deep), ['c.md'])
+  })
+
+  it('a delete declaration can remove entries', async () => {
+    const root = fakeDir({ sources: { 'a.md': 'x' } })
+    const dir = await levelServices('delete', root).folder('folder')
+    await dir.removeEntry('a.md')
+    assert.deepEqual(Object.keys(root._entries.sources), [])
+  })
+
+  it('saveConfig persists a non-folder key through the connected handle', async () => {
     const root = fakeDir({})
     const services = make(root)
-    await services.saveConfig({ folder: 'docs' })
-    assert.deepEqual(await services.config(), { folder: 'docs' })
-    await assert.rejects(services.saveConfig({ folder: '/abs' }), (e) => e.code === 'invalid-path')
+    await services.saveConfig({ label: 'Mine' })
+    assert.deepEqual(await services.config(), { folder: 'sources', label: 'Mine' })
+  })
+
+  it('saveConfig cannot change a folder key: the console alone widens a folder', async () => {
+    const root = fakeDir({ docs: {}, '.cognnitive': { 'console-secret': 's' } })
+    const services = make(root)
+    for (const value of ['docs', '.cognnitive', '/abs']) {
+      await assert.rejects(
+        services.saveConfig({ folder: value }),
+        (e) => e.code === 'folder-not-writable',
+      )
+    }
+    assert.equal(root._entries.apps, undefined, 'nothing was written')
+    assert.equal(await services.folder('folder').catch((e) => e.code), 'folder-not-found')
+  })
+
+  it('saveConfig keeps the current folder value when it only changes other keys', async () => {
+    const root = fakeDir({
+      docs: {},
+      apps: { 'sample-app': { 'config.json': JSON.stringify({ folder: 'docs' }) } },
+    })
+    const services = make(root)
+    await services.saveConfig({ folder: 'docs', label: 'Mine' })
+    assert.deepEqual(await services.config(), { folder: 'docs', label: 'Mine' })
+    await services.saveConfig({ label: 'Other' })
+    assert.deepEqual(await services.config(), { folder: 'docs', label: 'Other' })
   })
 
   it('saveConfig reports no-folder when nothing is connected', async () => {
@@ -346,11 +449,12 @@ describe('nnApps.createServices (what an app gets as ctx.app)', () => {
       writer: { restore: async () => null },
       ensurePermission: async () => 'granted',
     })
-    await assert.rejects(services.saveConfig({ folder: 'docs' }), (e) => e.code === 'no-folder')
+    await assert.rejects(services.saveConfig({ label: 'x' }), (e) => e.code === 'no-folder')
   })
 })
 
 describe('nnApps.registrar (consent before the view mounts)', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
   const setup = () => {
     const dom = new JSDOM('<div id="panel"></div>', { url: 'http://localhost' })
     const doc = dom.window.document
@@ -393,21 +497,21 @@ describe('nnApps.registrar (consent before the view mounts)', () => {
     assert.doesNotMatch(text, /APP-BODY/)
   })
 
-  it('names execute as the highest level even when folder-scoped', () => {
+  it('names the highest level of the declared permissions', () => {
     const { open } = setup()
     const { container } = open(
       manifest({
         permissions: [
           { kind: 'read', folder: 'folder' },
-          { kind: 'execute', folder: 'folder' },
+          { kind: 'delete', folder: 'folder' },
         ],
       }),
     )
-    assert.match(container.textContent, /Highest permission level: execute/)
-    assert.match(container.textContent, /Run scripts or commands/)
+    assert.match(container.textContent, /Highest permission level: delete/)
+    assert.match(container.textContent, /Delete files in/)
   })
 
-  it('mounts with ctx.app after approval, and remembers the approval', () => {
+  it('mounts with ctx.app after approval, and remembers the approval', async () => {
     const { open, mounted } = setup()
     const first = open(manifest())
     first.container.querySelector('button').click()
@@ -416,11 +520,12 @@ describe('nnApps.registrar (consent before the view mounts)', () => {
     assert.match(first.container.textContent, /APP-BODY/)
     assert.doesNotMatch(first.container.textContent, /not part of the Cognitive core/)
     const second = open(manifest())
+    await settle()
     assert.equal(mounted.length, 2, 'second visit mounts without asking')
     assert.doesNotMatch(second.container.textContent, /not part of the Cognitive core/)
   })
 
-  it('asks again when the permission set changes', () => {
+  it('asks again when the permission set changes', async () => {
     const { open, mounted } = setup()
     open(manifest()).container.querySelector('button').click()
     const wider = open(
@@ -431,20 +536,57 @@ describe('nnApps.registrar (consent before the view mounts)', () => {
         ],
       }),
     )
+    await settle()
     assert.equal(mounted.length, 1)
     assert.match(wider.container.textContent, /not part of the Cognitive core/)
   })
 
-  it('only shows an info line when just the code changed', () => {
+  it('asks again when only the code changed, and says the code changed', async () => {
     const { open, mounted } = setup()
     open(manifest()).container.querySelector('button').click()
     const changed = open(manifest({ codeHash: 'c'.repeat(64) }))
+    await settle()
+    assert.equal(mounted.length, 1, 'the new code is not mounted before approval')
+    assert.match(changed.container.textContent, /not part of the Cognitive core/)
+    assert.match(changed.container.textContent, /code of "Sample app" changed/)
+    changed.container.querySelector('button').click()
     assert.equal(mounted.length, 2)
-    assert.match(changed.container.querySelector('.nn-app-info').textContent, /code .* changed/)
-    assert.doesNotMatch(changed.container.textContent, /not part of the Cognitive core/)
-    // The info line is shown once per code version.
     const again = open(manifest({ codeHash: 'c'.repeat(64) }))
-    assert.equal(again.container.querySelector('.nn-app-info'), null)
+    await settle()
+    assert.equal(mounted.length, 3, 'approved code version mounts without asking')
+    assert.doesNotMatch(again.container.textContent, /not part of the Cognitive core/)
+  })
+
+  it('does not run the app code before approval, only after it', () => {
+    const dom = new JSDOM('<div></div>', { url: 'http://localhost' })
+    const doc = dom.window.document
+    let ran = 0
+    const def = nnApps.registrar(
+      manifest(),
+      (d) => d,
+      (registerView) => {
+        ran++
+        registerView({
+          title: 'App',
+          icon: 'folder',
+          order: 1,
+          kind: 'readonly',
+          mount(ctx) {
+            ctx.container.appendChild(doc.createTextNode('APP-BODY'))
+            return {}
+          },
+        })
+      },
+    )
+    assert.equal(typeof def.mount, 'function', 'the view is registered at boot')
+    assert.equal(ran, 0, 'registering does not run the app')
+    const container = doc.createElement('div')
+    def.mount({ doc, container, payload: { meta: { workspaceId: 'ws-1' } } })
+    assert.equal(ran, 0, 'the consent notice does not run the app')
+    assert.doesNotMatch(container.textContent, /APP-BODY/)
+    container.querySelector('button').click()
+    assert.equal(ran, 1)
+    assert.match(container.textContent, /APP-BODY/)
   })
 
   it('passes the view definition through unchanged when it has no mount', () => {
@@ -485,7 +627,28 @@ describe('nnApps.folderEntries', () => {
     assert.match(entry.label, /invalid path "\.\.\/x"/)
   })
 
-  it('lists picked folders at the highest folder level the app declared', () => {
+  it('lists a picked folder at the level of the key it was picked for', () => {
+    const two = manifest({
+      permissions: [
+        { kind: 'read', folder: 'inbox' },
+        { kind: 'modify', folder: 'out' },
+      ],
+      config: { inbox: { type: 'folder', default: 'a' }, out: { type: 'folder', default: 'b' } },
+    })
+    const entries = nnApps.folderEntries(two, { inbox: 'a', out: 'b' }, 'd', [
+      { id: 'picked:in', name: 'in', mode: 'read', key: 'inbox' },
+      { id: 'picked:out', name: 'out', mode: 'readwrite', key: 'out' },
+    ])
+    assert.deepEqual(
+      entries.filter((e) => e.kind === 'picked').map((e) => [e.id, e.level]),
+      [
+        ['picked:in', 'read'],
+        ['picked:out', 'modify'],
+      ],
+    )
+  })
+
+  it('lists picked folders at the highest level declared for their key', () => {
     const wide = manifest({
       permissions: [
         { kind: 'read', folder: 'folder' },
@@ -493,7 +656,7 @@ describe('nnApps.folderEntries', () => {
       ],
     })
     const entries = nnApps.folderEntries(wide, { folder: 'x' }, 'd', [
-      { id: 'picked:photos', name: 'photos', mode: 'readwrite' },
+      { id: 'picked:photos', name: 'photos', mode: 'readwrite', key: 'folder' },
     ])
     assert.equal(
       entries.length,
@@ -574,7 +737,7 @@ describe('resolver B through ctx.app.folder', () => {
     const root = fakeDir({ docs: {} }, { name: 'sample-domain' })
     const grants = nnApps.createGrantStore(memoryStore(), 'ws-1', 'sample-app')
     const picked = fakeDir({ 'a.txt': 'hello' }, { name: 'photos', ...pickedOpts })
-    const entry = await grants.add(picked, over.mode || 'read')
+    const entry = await grants.add(picked, over.mode || 'read', 'folder')
     const services = nnApps.createServices({
       manifest: over.manifest || manifest(),
       workspaceId: 'ws-1',
@@ -600,6 +763,45 @@ describe('resolver B through ctx.app.folder', () => {
     })
     const dir = await services.folder(entry.id)
     assert.ok(await dir.getFileHandle('new.txt', { create: true }))
+  })
+
+  it('a picked folder gets the level of the key it was picked for, not the highest of all keys', async () => {
+    const two = manifest({
+      permissions: [
+        { kind: 'read', folder: 'inbox' },
+        { kind: 'delete', folder: 'out' },
+      ],
+      config: { inbox: { type: 'folder', default: 'a' }, out: { type: 'folder', default: 'b' } },
+    })
+    const root = fakeDir({})
+    const grants = nnApps.createGrantStore(memoryStore(), 'ws-1', 'sample-app')
+    const readPick = fakeDir({ 'a.txt': 'x' }, { name: 'r' })
+    const deletePick = fakeDir({ 'a.txt': 'x' }, { name: 'd' })
+    const readEntry = await grants.add(readPick, 'read', 'inbox')
+    const deleteEntry = await grants.add(deletePick, 'readwrite', 'out')
+    const services = nnApps.createServices({
+      manifest: two,
+      workspaceId: 'ws-1',
+      writer: { restore: async () => root },
+      ensurePermission: async (h) => h.queryPermission(),
+      grants,
+    })
+    const readDir = await services.folder(readEntry.id)
+    assert.equal(readDir.removeEntry, undefined)
+    assert.equal(readDir.createWritable, undefined)
+    const deleteDir = await services.folder(deleteEntry.id)
+    await deleteDir.removeEntry('a.txt')
+    assert.deepEqual(Object.keys(deletePick._entries), [])
+  })
+
+  it('a picked folder of a modify key cannot be used to remove entries', async () => {
+    const { services, entry, picked } = await setup({
+      mode: 'readwrite',
+      manifest: manifest({ permissions: [{ kind: 'modify', folder: 'folder' }] }),
+    })
+    const dir = await services.folder(entry.id)
+    await assert.rejects(dir.removeEntry('a.txt'), (e) => e.code === 'not-authorized')
+    assert.deepEqual(Object.keys(picked._entries), ['a.txt'])
   })
 
   it('rejects anything outside the authorized list', async () => {
@@ -650,10 +852,10 @@ describe('resolver B through ctx.app.folder', () => {
     const { services } = await setup()
     let calls = 0
     const stop = services.onFoldersChanged(() => calls++)
-    await services.saveConfig({ folder: 'docs' })
+    await services.saveConfig({ label: 'a' })
     assert.equal(calls, 1)
     stop()
-    await services.saveConfig({ folder: 'docs' })
+    await services.saveConfig({ label: 'b' })
     assert.equal(calls, 1)
   })
 })
@@ -702,9 +904,14 @@ describe('access panel and revoke access', () => {
         return {}
       },
     })
-    const container = doc.createElement('div')
-    doc.body.appendChild(container)
-    def.mount({ doc, container, payload: { meta: { workspaceId: 'ws-1' } } })
+    // Mounts the view again in a fresh container, as a later visit does.
+    const open = () => {
+      const fresh = doc.createElement('div')
+      doc.body.appendChild(fresh)
+      def.mount({ doc, container: fresh, payload: { meta: { workspaceId: 'ws-1' } } })
+      return fresh
+    }
+    const container = open()
     const approve = async () => {
       container.querySelector('.nn-app-consent button').click()
       await tick()
@@ -714,7 +921,7 @@ describe('access panel and revoke access', () => {
       await tick()
     }
     const panel = () => container.querySelector('.nn-app-access')
-    return { win, container, mounted, approve, click, panel }
+    return { win, container, mounted, approve, click, panel, open }
   }
 
   it('shows the connected domaiNN folder and the folder it resolves to', async () => {
@@ -765,9 +972,68 @@ describe('access panel and revoke access', () => {
     const root = fakeDir({}, { name: 'sample-domain' })
     const { mounted, approve, panel } = setup({ handle: root })
     await approve()
-    await mounted[0].app.saveConfig({ folder: 'docs' })
+    await mounted[0].app.saveConfig({ label: 'Mine' })
     await tick()
-    assert.match(panel().textContent, /sample-domain \/ docs/)
+    assert.match(panel().textContent, /sample-domain \/ sources/)
+  })
+
+  it('shows the live folder value in the consent notice, not the manifest default', async () => {
+    const root = fakeDir(
+      { apps: { 'sample-app': { 'config.json': '{"folder":"docs"}' } }, docs: {} },
+      { name: 'sample-domain' },
+    )
+    const { container } = setup({ handle: root })
+    await tick()
+    assert.match(container.querySelector('.nn-app-consent-list').textContent, /currently docs/)
+  })
+
+  it('asks again when config.json changes an approved folder value outside the console', async () => {
+    const root = fakeDir({ docs: {}, sources: {} }, { name: 'sample-domain' })
+    const { approve, mounted, open } = setup({ handle: root })
+    await approve()
+    assert.equal(mounted.length, 1)
+    root._entries.apps = { 'sample-app': { 'config.json': '{"folder":"docs"}' } }
+    const fresh = open()
+    await tick()
+    assert.equal(mounted.length, 1, 'not mounted before a new approval')
+    assert.match(fresh.textContent, /not part of the Cognitive core/)
+    assert.match(fresh.querySelector('.nn-app-consent-list').textContent, /currently docs/)
+    fresh.querySelector('.nn-app-consent button').click()
+    await tick()
+    assert.equal(mounted.length, 2)
+    const again = open()
+    await tick()
+    assert.equal(mounted.length, 3, 'the new value is approved now')
+    assert.doesNotMatch(again.textContent, /not part of the Cognitive core/)
+  })
+
+  it('mounts without asking again when the approved folder values are unchanged', async () => {
+    const root = fakeDir({ sources: {} }, { name: 'sample-domain' })
+    const { approve, mounted, open } = setup({ handle: root })
+    await approve()
+    open()
+    await tick()
+    assert.equal(mounted.length, 2)
+  })
+
+  it('a running app cannot use a folder value changed after its approval', async () => {
+    const root = fakeDir({ docs: {}, sources: {} }, { name: 'sample-domain' })
+    const { approve, mounted } = setup({ handle: root })
+    await approve()
+    assert.ok(await mounted[0].app.folder('folder'))
+    root._entries.apps = { 'sample-app': { 'config.json': '{"folder":"docs"}' } }
+    await assert.rejects(mounted[0].app.folder('folder'), (e) => e.code === 'consent-required')
+  })
+
+  it('the app cannot widen its own folder through saveConfig', async () => {
+    const root = fakeDir({ docs: {}, sources: {} }, { name: 'sample-domain' })
+    const { approve, mounted } = setup({ handle: root })
+    await approve()
+    await assert.rejects(
+      mounted[0].app.saveConfig({ folder: '.cognnitive' }),
+      (e) => e.code === 'folder-not-writable',
+    )
+    assert.equal(root._entries.apps, undefined)
   })
 
   it('adds a picked folder (read mode for a read declaration), lists it, and the app can use it', async () => {
@@ -783,6 +1049,34 @@ describe('access panel and revoke access', () => {
     assert.ok(item.querySelector('[data-role="remove"]'))
     const dir = await mounted[0].app.folder('picked:photos')
     assert.ok(await dir.getFileHandle('a.txt'))
+  })
+
+  it('picks a folder for one key, at that key level', async () => {
+    const two = manifest({
+      permissions: [
+        { kind: 'read', folder: 'inbox' },
+        { kind: 'modify', folder: 'out' },
+      ],
+      config: { inbox: { type: 'folder', default: 'a' }, out: { type: 'folder', default: 'b' } },
+    })
+    const state = { handle: null, pick: fakeDir({}, { name: 'work' }) }
+    const { approve, click, panel } = setup(state, two)
+    await approve()
+    panel().querySelector('[data-role="add-folder"][data-key="inbox"]').click()
+    await tick()
+    assert.deepEqual(state.pickerCalls, [{ mode: 'read' }])
+    state.pick = fakeDir({}, { name: 'other' })
+    panel().querySelector('[data-role="add-folder"][data-key="out"]').click()
+    await tick()
+    assert.deepEqual(state.pickerCalls[1], { mode: 'readwrite' })
+    const entries = state.store.map.get('app-grant:ws-1:sample-app:index')
+    assert.deepEqual(
+      entries.map((e) => [e.key, e.mode]),
+      [
+        ['inbox', 'read'],
+        ['out', 'readwrite'],
+      ],
+    )
   })
 
   it('asks for readwrite only when the declared level needs it', async () => {
@@ -911,11 +1205,11 @@ describe('access panel and revoke access', () => {
     await approve()
     assert.equal(mounted.length, 2)
     await assert.rejects(mounted[0].app.folder('folder'), (e) => e.code === 'revoked')
-    await assert.rejects(mounted[0].app.saveConfig({ folder: 'docs' }), (e) => e.code === 'revoked')
+    await assert.rejects(mounted[0].app.saveConfig({ label: 'x' }), (e) => e.code === 'revoked')
     assert.deepEqual(await mounted[0].app.connect(), { ok: false, reason: 'revoked' })
     assert.ok(panel(), 'the new instance has its panel')
     assert.equal(
-      (await mounted[1].app.saveConfig({ folder: 'docs' }).catch((e) => e.code)) === 'revoked',
+      (await mounted[1].app.saveConfig({ label: 'x' }).catch((e) => e.code)) === 'revoked',
       false,
       'the new instance works',
     )

@@ -1,5 +1,7 @@
 # Delta for template-package-structure
 
+> Note (2026-12-05): the `--strip-origin` option below was not built. The publisher drops `origin` from every published archive unconditionally (`scripts/lib/blueprint-publish.js:309`), which delivers the outcome without a flag.
+
 ## ADDED Requirements
 
 ### Requirement: Package Manifest Is The Single Source Of Public Copy
