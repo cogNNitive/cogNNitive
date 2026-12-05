@@ -1,6 +1,6 @@
 ---
 name: nn-dev-orchestrator
-version: "1.5.0"
+version: "1.6.0"
 description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, is the only place PRs get merged, settles finished sessions, snoozes waiting ones, and revives sessions stopped by a model error on the default model. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, settle threads, model quota error, nn-dev-orchestrator.
 ---
 
@@ -78,9 +78,8 @@ Work out who is alive before you rule on anything. Run these in one batch:
    about 1500). Take its `branch` and `worktreePath`, its last user request, and the
    **plan it has announced**. A thread whose project has a different `workspaceRoot` is
    another repository and cannot collide here. Note it and skip it.
-3. `gh pr list --state open --json number,title,headRefName,files,mergeable > temp/prs.json`
-   followed by `node scripts/nn-session.mjs status --prs temp/prs.json` gives the dirty
-   files, the last write and the PR for every worktree.
+3. `node scripts/nn-session.mjs status` gives the dirty files, the last write, and the open PR
+   for every worktree (it calls `gh` itself; no `temp/prs.json` export is needed).
 
 **Attribute a PR by branch and worktree, never by author.** Every session in this
 repository pushes under the maintainer's single GitHub account, so `--author "@me"`
@@ -116,40 +115,29 @@ git grep -n "<pattern>" origin/main -- <path>   # reliable; Select-String "dir\*
 Observed 2026-11-29: a skill was reported missing because the search ran without `--hidden`
 while the working tree sat 457 commits behind `origin/main`. Neither fact announced itself.
 
-### 1.1 Pending work lives in the trackers, not in GitHub
+### 1.1 Pending work lives in GitHub Issues (plus open delta specs)
 
 A repository can have no open PR, every check green and nothing running, and still carry
-weeks of unfinished work, because the queue lives in `odd/tasks/` and `openspec/changes/`.
-"0 open PRs" is not "no work", and reporting a repository idle from the PR list alone is
-the most expensive mistake this skill can make: it schedules cleanup for the tree while
-the real work sits unattended.
+unfinished work. "0 open PRs" is not "no work", and reporting a repository idle from the
+PR list alone schedules cleanup while real work sits unattended.
 
-Before calling anything idle, inventory the trackers in the same batch as the PR census:
+Before calling anything idle, inventory the pending queue in the same batch as the PR census:
 
 ```powershell
-git ls-tree -r --name-only origin/main -- odd/tasks        # one tracker per area
-git ls-tree --name-only origin/main -- openspec/changes/   # delta specs, archived or not
+gh issue list --state open --limit 50 --json number,title,labels
+git ls-tree --name-only origin/main -- openspec/changes/   # unarchived delta specs
 ```
 
-For every tracker on `origin/main`, read its task table or checklist and keep every row
-that is **not** `done`, `complete`, `closed`, `merged` or `verified, no change`. That set
-is the work queue: `pending`, `todo`, `in progress`, `blocked`, `partial`, `deferred`,
-`later`, `parked`. Report it per tracker with the status of each row; that table, not the
-PR list, is what the maintainer needs to choose the next session.
-
-Then resolve every `blocked by` and `in review` reference against GitHub before repeating
-it, because blockers rot faster than anything else in the repository. Measured
-2026-11-30: four `procedures-scope` rows still read as blocked by #972, #975 and #1000,
-all three merged two days earlier. A reader who trusted the tracker called the area
-closed; a reader who checked found four tasks waiting.
+GitHub Issues is the primary pending queue (legacy `odd/tasks/*.md` rows were migrated
+there; check `odd/tasks/` only when verifying an old reference). Verify each open item
+against `origin/main` before dispatching, because blockers and trackers rot fast.
 
 Order follows the queue, not the mess. Cleanup, branch deletion, a release with nothing
-to release and any other chore come **after** the pending tracker work, unless the
-maintainer says otherwise.
+to release and any other chore come **after** the pending queue, unless the maintainer
+says otherwise.
 
-One session per tracker area is the natural unit, not one per task: tasks in the same
-tracker share a surface, so they share a session and a worktree, while different trackers
-are what can run in parallel.
+One session per coherent area is the natural unit, not one per issue: items sharing a
+surface share a session and a worktree, while disjoint areas run in parallel.
 ## 2. Collision map
 
 For every pair of live work items (open PRs plus announced plans), classify each file
@@ -162,7 +150,7 @@ they share:
 | Regen-only metadata (`catalog.json`, `package.json` versions, manifest render) | **MECHANICAL** | Ignore. `regen` handles it after the merge |
 | Repo-wide mechanical change (formatter, EOL, mass rename) | **EXCLUSIVE** | Only with 0 other open PRs and no live writer. Land it last, alone |
 
-`node scripts/pr-overlap.mjs --prs temp/prs.json --branch <head>` answers the question
+`node scripts/pr-overlap.mjs --branch <head>` answers the question
 for one PR against the others (exit 1 = BLOCKING). Plans have no diff yet, so classify
 them by hand from the files the thread names.
 
@@ -177,7 +165,7 @@ of them can be the one holding the file you are about to claim:
 - a **conflicted** PR — GitHub creates no `pull_request` run when it cannot build the test
   merge commit, so there is no CI and no visible signal at all.
 
-So run `node scripts/nn-session.mjs status --prs temp/prs.json` **before** `pr-overlap`,
+So run `node scripts/nn-session.mjs status` **before** `pr-overlap`,
 and treat a dirty worktree as a live writer with the same BLOCKING weight as an open PR.
 "Clean" from `pr-overlap` means "no open PR shares this file", never "nobody is writing
 it".
@@ -226,7 +214,8 @@ Then message every affected session:
   idle and send nothing.
 
 Every message starts with
-`[Orchestrator — the maintainer gave me authority to coordinate all open sessions.]` and
+`[Orchestrator <threadId> — the maintainer gave me authority to coordinate all open sessions.]`
+(using your own `threadId`, so every worker knows the exact active orchestrator thread) and
 contains, in English:
 
 1. the live neighbours and what they touch;
@@ -302,9 +291,9 @@ gh pr view <n> --json state,mergeCommit
   same artifact since its base. A head that moved during your check means you start over.
 - Always use `--merge`, never `--squash` or `--rebase`. The ruleset allows only merge, and
   `nn-session sweep` needs the branch to be an ancestor of `main`.
-- `chore/regen` arrives with no PR checks (it is opened with `GITHUB_TOKEN`). Follow
-  `nn-dev-development` §4: an empty `ci:` commit pushed to it from a detached worktree,
-  then merge on the real `pull_request` run.
+- `chore/regen` is opened with `REGEN_PR_TOKEN` and gets a real `pull_request` run; merge
+  it once its five required checks pass on its exact head. If a legacy bot-authored
+  write-back PR exists, close it once — never push an empty `ci:` commit.
 - Record and report the PR, the head SHA, the merge commit, and after a write-back merge,
   the release legs. Merged, tagged and published are three separate states.
 
