@@ -187,11 +187,12 @@ ref:: #1216(c)
 value:: L
 effort:: S
 risk:: L
-status:: open
+status:: shipped
 lane:: light
-verdict:: current
-evidence:: Verified 2026-12-04. test/simulation/run-all.mjs exists and still reports seven failures (S01 canonical entrypoint, S01 delete-outside-app, S01 rename-cited-heading, S01 query-string citation, S05 delete-cited-row, S05 duplicate keys, S07 shipped workspace parses). The writer of #1215 claimed they fail identically on origin/main and nobody re-ran that on a clean install, so pre-existing versus introduced is unknown.
-done_when:: The same command runs on a clean origin/main install, the two failure lists are diffed, and each failing step is classified pre-existing (then fixed or given its own issue) or introduced by #1215 (then fixed).
+verdict:: obsolete
+evidence:: Verified 2026-12-05 at 3ed5fcbf2 on a clean session worktree built from origin/main. node test/simulation/run-all.mjs reports 49 passed, 0 failed, 8 observed; the seven failures named on 2026-12-04 are gone. Test 07-shipped-workspace now passes, and the S01 query-string and delete-outside-app scenarios pass too.
+done_when:: Satisfied.
+note:: Shipped in ee0573c7d ("test(simulation): clear the two scenarios that still fail on main (#1216)"), reachable from origin/main. The remaining S01 failures were fixed by the same wave (49bc84d66 emits elements caught in a parent cycle instead of dropping them) plus the earlier hermetic work. Kept for history only.
 ref:: #1216(a)
 
 ## NN Item: okf-export-projector
@@ -365,6 +366,6 @@ order:: 67
 lane:: light
 items:: simulation-baseline-unverified
 risk:: L
-state:: planned
-note:: Cheap and honest: run the suite on a clean origin/main and classify the seven failures. Might close items nobody knows are open.
+state:: done
+note:: Closed 2026-12-05 without a code change: the batch asked for one honest run on a clean origin/main install, and that run is green (49 passed, 0 failed, 8 observed). The failing scenarios it named were cleared by ee0573c7d and 49bc84d66 before the batch could be scheduled.
 
