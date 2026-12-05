@@ -10405,8 +10405,8 @@ var require_blueprint_layout = __commonJS({
       for (const entry of subdirs(blueprintsDir)) {
         if (entry.name.startsWith(".")) continue;
         const flat = flattenUnit(blueprintsDir, entry.name, locked);
-        if (flat && flat.migrated) result.migrated.push(flat.migrated);
-        if (flat && flat.skipped) result.skipped.push(flat.skipped);
+        if (flat && "migrated" in flat) result.migrated.push(flat.migrated);
+        if (flat && "skipped" in flat) result.skipped.push(flat.skipped);
         if (!ANCESTORS.has(entry.name.toLowerCase()) || !keepsAncestors || locked.has(entry.name)) {
           continue;
         }
