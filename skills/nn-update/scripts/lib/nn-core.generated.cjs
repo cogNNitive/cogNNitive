@@ -8093,7 +8093,63 @@ function serializeKnowledge(model) {
   const isChildOf = (ch, node) => Boolean(
     ch.parentSlug && node.slug && ch.parentSlug.toLowerCase() === node.slug.toLowerCase() || ch.parentElement && ch.parentElement.concept.toLowerCase() === node.type.toLowerCase() && (ch.parentElement.name.toLowerCase() === node.name.toLowerCase() || ch.parentElement.slug && node.slug && ch.parentElement.slug.toLowerCase() === node.slug.toLowerCase())
   );
-  const hasParentInModel = (ch) => allElements.some((p) => p !== ch && isChildOf(ch, p));
+  const keyIndex = /* @__PURE__ */ new Map();
+  const indexKey = (key, node) => {
+    const list = keyIndex.get(key);
+    if (list) list.push(node);
+    else keyIndex.set(key, [node]);
+  };
+  for (const node of allElements) {
+    const concept = node.type.toLowerCase();
+    if (node.slug) {
+      indexKey(`s|${node.slug.toLowerCase()}`, node);
+      indexKey(`cs|${concept}|${node.slug.toLowerCase()}`, node);
+    }
+    indexKey(`cn|${concept}|${node.name.toLowerCase()}`, node);
+  }
+  const parentsOf = (ch) => {
+    const keys = [];
+    if (ch.parentSlug) keys.push(`s|${ch.parentSlug.toLowerCase()}`);
+    if (ch.parentElement) {
+      const concept = ch.parentElement.concept.toLowerCase();
+      keys.push(`cn|${concept}|${ch.parentElement.name.toLowerCase()}`);
+      if (ch.parentElement.slug) {
+        keys.push(`cs|${concept}|${ch.parentElement.slug.toLowerCase()}`);
+      }
+    }
+    const found = /* @__PURE__ */ new Set();
+    for (const key of keys) {
+      for (const p of keyIndex.get(key) ?? []) if (p !== ch) found.add(p);
+    }
+    return [...found];
+  };
+  const withParent = /* @__PURE__ */ new Set();
+  const childrenOf = /* @__PURE__ */ new Map();
+  const rooted = /* @__PURE__ */ new Set();
+  const queue = [];
+  for (const node of allElements) {
+    const parents = parentsOf(node);
+    if (parents.length === 0) {
+      rooted.add(node);
+      queue.push(node);
+      continue;
+    }
+    withParent.add(node);
+    for (const p of parents) {
+      const list = childrenOf.get(p);
+      if (list) list.push(node);
+      else childrenOf.set(p, [node]);
+    }
+  }
+  for (let i = 0; i < queue.length; i++) {
+    for (const child of childrenOf.get(queue[i]) ?? []) {
+      if (!rooted.has(child)) {
+        rooted.add(child);
+        queue.push(child);
+      }
+    }
+  }
+  const hasParentInModel = (ch) => withParent.has(ch) && rooted.has(ch);
   const emitElement = (node, depth, isLast) => {
     emittedElements.add(node);
     const hDepth = node.headingDepth || depth;
@@ -8219,6 +8275,15 @@ function serializeKnowledge(model) {
   for (const matrix of model.matrices) emitMatrixSection(matrix.name);
   if (model.rawOtherSections) {
     for (const title of Object.keys(model.rawOtherSections)) emitOpaqueSection(title);
+  }
+  let leftoverConcept;
+  for (const node of allElements) {
+    if (emittedElements.has(node)) continue;
+    if (node.type !== leftoverConcept) {
+      leftoverConcept = node.type;
+      lines.push(`# NN ${node.type}`, "");
+    }
+    emitElement(node, 2, true);
   }
   return lines.join("\n");
 }

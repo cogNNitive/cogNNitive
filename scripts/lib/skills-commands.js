@@ -1715,7 +1715,7 @@ function untrackedDisplayName(item) {
  * menu. Best-effort: returns null on failure so the caller falls back to the
  * catalog-derived menu.
  * @param {object} template
- * @returns {Promise<{ skills: string[], npmDeps: string[], cli: string[], env: string[], binaries: string[] } | null>}
+ * @returns {Promise<{ skills: string[], npmDeps: string[], cli: string[], env: string[], binaries: string[], dependencies: Array<{ name: string, version: string }> } | null>}
  */
 async function describeBlueprintPackage(template) {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'actioNN-bp-menu-'))
