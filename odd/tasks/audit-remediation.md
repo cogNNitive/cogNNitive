@@ -140,3 +140,4 @@ Dropped from the audit after verification (evidence, not opinion):
     `history`), not a property of `element`. The first draft of the UI test put it on
     `element` and the notice did not fire — the test was wrong, not the notice. Worth
     remembering, because the payload type and the modal's input type are not the same shape.
+- L-queue (2026-12-05, queue unification): E1 is now issue #1302 (shared with conntent-animation-unify T3).
