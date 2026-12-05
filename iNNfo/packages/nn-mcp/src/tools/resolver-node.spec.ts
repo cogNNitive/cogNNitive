@@ -911,6 +911,25 @@ describe('fetchBlueprintPackageFromRemote', () => {
     ).rejects.toThrow(/skills\/ tree is incomplete/)
   })
 
+  it('rejects (never returns a partial apps tree) when a single apps/ file download fails', async () => {
+    const dir = (name: string) => ({ name, type: 'dir', path: name })
+    mockFetch(
+      {
+        '/demo/spec_NN.md': '# Demo spec',
+        '/demo/apps/sample-app/app.json': '{"id":"sample-app"}',
+        '/demo/apps/sample-app/view.js': null,
+      },
+      {
+        'demo/apps/sample-app?': [file('app.json'), file('view.js')],
+        'demo/apps?': [dir('sample-app')],
+      },
+    )
+
+    await expect(
+      fetchBlueprintPackageFromRemote('demo', 'V_0-1-0', { ref: 'blueprints-v0.18.0' }),
+    ).rejects.toThrow(/apps\/ tree is incomplete/)
+  })
+
   it('rejects when a single skills/ file download fails', async () => {
     mockFetch(
       {

@@ -116,6 +116,45 @@ describe('reloadFromDisk', () => {
     assert.equal(result.codeChanged, false)
   })
 
+  it('restores the previous slots and boots them again when the new boot throws', async () => {
+    const s = setup({
+      page: diskPage({
+        model: modelOf(['Ecto-1', 'Ecto-2']),
+        config: { needs: ['feedback-export'], marker: 'new-config' },
+        viewData: { files: { total: 7 } },
+      }),
+    })
+    addCommentDraft(s.document)
+    const oldSchema = s.slot('nn-schema')
+    const oldConfig = s.slot('nn-config')
+    assert.equal(s.document.getElementById('nn-view-data'), null)
+    // The boot of the new data throws once (the page's window refuses a listener); the
+    // restore boot that follows must work.
+    const win = s.win
+    const add = win.addEventListener.bind(win)
+    let armed = true
+    win.addEventListener = (type, ...rest) => {
+      if (armed && type === 'visibilitychange') {
+        armed = false
+        throw new Error('boom')
+      }
+      return add(type, ...rest)
+    }
+    const result = await s.reload()
+    assert.equal(result.ok, false)
+    assert.equal(result.reason, 'boot-failed')
+    assert.equal(s.slot('nn-schema'), oldSchema)
+    assert.equal(s.slot('nn-config'), oldConfig)
+    assert.equal(
+      s.document.getElementById('nn-view-data'),
+      null,
+      'a slot the page lacked is removed again',
+    )
+    assert.deepEqual(elementIds(s), ['ecto-1'], 'the previous model is live again')
+    assert.equal(s.state().store.drafts().length, 1, 'the drafts are still there')
+    assert.match(result.message, /previous|kept|restored/i)
+  })
+
   it('keeps the pending drafts, in storage and in the nn-drafts slot', async () => {
     const s = setup({ page: diskPage({ model: modelOf(['Ecto-1', 'Ecto-2']) }) })
     addCommentDraft(s.document)

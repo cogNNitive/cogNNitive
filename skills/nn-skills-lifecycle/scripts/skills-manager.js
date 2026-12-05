@@ -10930,7 +10930,8 @@ var require_skills_commands = __commonJS({
     var {
       declaredDependencies,
       planDependencyInstall,
-      findDependencyCycle
+      findDependencyCycle,
+      satisfiesRange: satisfiesVersionRange
     } = require_blueprint_dependencies();
     var { engineFacts } = require_engine_facts();
     function getEngineVersion() {
@@ -12008,7 +12009,13 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         extractTarball(tarball, extractDir);
         const repoRoot = findRepoRoot(extractDir);
         const pkgDir = path2.join(repoRoot, path2.dirname(template.path));
-        const out = { skills: [], npmDeps: [], cli: [], env: [], binaries: [] };
+        const out = { skills: [], npmDeps: [], cli: [], env: [], binaries: [], dependencies: [] };
+        try {
+          out.dependencies = declaredDependencies(
+            JSON.parse(fs.readFileSync(path2.join(pkgDir, "blueprint.json"), "utf8"))
+          );
+        } catch (_) {
+        }
         const skillsDir = path2.join(pkgDir, "skills");
         if (fs.existsSync(skillsDir)) {
           for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
@@ -12147,59 +12154,141 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       await installDeclaredDependencies({ ...args, name: result.name });
       return result;
     }
-    async function installDeclaredDependencies(args) {
-      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const lock = readLock(blueprintsDir);
-      if (!lock.ok) throw new Error(lock.reason || "blueprint lock is unreadable");
-      const depsOf = (name) => {
-        const dir = path2.join(blueprintsDir, name);
-        const manifest2 = readBlueprintManifest(dir);
-        return manifest2.ok ? declaredDependencies(manifest2.value) : [];
-      };
-      const cycle = findDependencyCycle(args.name, depsOf);
-      if (cycle) {
-        throw new Error(`dependency cycle: ${cycle.join(" -> ")}`);
-      }
-      const manifest = readBlueprintManifest(path2.join(blueprintsDir, args.name));
-      if (!manifest.ok) return [];
-      const plan = planDependencyInstall({ manifest: manifest.value, lock });
-      const installed = [];
+    function dependencyFailure(err, written) {
+      const message = err && err.message ? err.message : String(err);
+      return new Error(
+        written.length > 0 ? `${message}; already installed: ${written.join(", ")}` : message
+      );
+    }
+    function assertNoDependencyCycle(graph) {
+      const cycle = findDependencyCycle(graph.root, (name) => graph.declared.get(name) || []);
+      if (cycle) throw new Error(`dependency cycle: ${cycle.join(" -> ")}`);
+    }
+    async function expandDependencyGraph(args, graph, fromName, lock) {
+      const declared = graph.declared.get(fromName) || [];
+      const plan = planDependencyInstall({ manifest: { dependencies: declared }, lock });
       for (const step of plan.steps) {
-        if (step.status === "present") continue;
-        if (step.status === "unsatisfied") {
-          if (args.force !== true) {
+        if (step.status === "present" || graph.nodes.has(step.name) || step.name === graph.root)
+          continue;
+        if (step.status === "unsatisfied" && args.force !== true) {
+          throw new Error(
+            `dependency '${step.name}' is installed at ${step.installedVersion}, which does not satisfy ${step.version}; pass --force to replace it`
+          );
+        }
+        const resolved = await resolveBlueprintPlan(args, step.name);
+        const pinned = resolved.plan.template.version;
+        if (!satisfiesVersionRange(pinned, step.version)) {
+          throw new Error(
+            `dependency '${step.name}' resolves to ${pinned}, which does not satisfy ${step.version} declared by '${fromName}'`
+          );
+        }
+        const node = {
+          name: step.name,
+          range: step.version,
+          requiredBy: fromName,
+          status: step.status === "unsatisfied" ? "unsatisfied" : "missing",
+          installedVersion: step.installedVersion,
+          peeked: false
+        };
+        graph.nodes.set(step.name, node);
+        graph.order.push(step.name);
+        const summary = resolved.digestPinned ? null : await describeBlueprintPackage(resolved.plan.template);
+        if (summary) {
+          node.peeked = true;
+          graph.declared.set(step.name, summary.dependencies);
+          assertNoDependencyCycle(graph);
+          await expandDependencyGraph(args, graph, step.name, lock);
+        }
+      }
+    }
+    async function resolveDependencyGraph(args, rootName, rootDeclared, lock) {
+      const graph = {
+        root: rootName,
+        declared: /* @__PURE__ */ new Map([[rootName, rootDeclared]]),
+        nodes: /* @__PURE__ */ new Map(),
+        order: []
+      };
+      assertNoDependencyCycle(graph);
+      await expandDependencyGraph(args, graph, rootName, lock);
+      return graph;
+    }
+    async function installDependencyGraph(args, graph, written) {
+      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
+      const installed = [];
+      for (let i = 0; i < graph.order.length; i++) {
+        const name = graph.order[i];
+        const node = (
+          /** @type {DependencyNode} */
+          graph.nodes.get(name)
+        );
+        try {
+          if (node.status === "unsatisfied") {
+            console.log(`  replacing ${name} at ${node.installedVersion}: --force`);
+          }
+          await cmdInstallBlueprint(
+            /** @type {any} */
+            {
+              ...args,
+              blueprint: name,
+              // A dependency install asks its own consent: the menu the user answered was for the
+              // package they named, not for everything it pulls in. `--force` is the same kind of
+              // consent, so it is not inherited either.
+              yes: args.yes === true,
+              force: false,
+              skipDependencies: true
+            }
+          );
+          const lock = readLock(blueprintsDir);
+          const entry = lock.ok ? lock.blueprints[name] : null;
+          const version = entry && typeof entry.version === "string" ? entry.version : null;
+          if (!version || !satisfiesVersionRange(version, node.range)) {
             throw new Error(
-              `dependency '${step.name}' is installed at ${step.installedVersion}, which does not satisfy ${step.version}; pass --force to replace it`
+              `dependency '${name}' was installed at ${version || "an unknown version"}, which does not satisfy ${node.range} declared by '${node.requiredBy}'`
             );
           }
-          console.log(`  replacing ${step.name} at ${step.installedVersion}: --force`);
-        }
-        await cmdInstallBlueprint(
-          /** @type {any} */
-          {
-            ...args,
-            blueprint: step.name,
-            // A dependency install asks its own consent: the menu the user answered was for the package
-            // they named, not for everything it pulls in. `--force` is the same kind of consent, so it
-            // is not inherited either: replacing an installed dependency is its own decision.
-            yes: args.yes === true,
-            force: false
+          installed.push(name);
+          if (!node.peeked) {
+            const manifest = readBlueprintManifest(path2.join(blueprintsDir, name));
+            graph.declared.set(name, manifest.ok ? declaredDependencies(manifest.value) : []);
+            assertNoDependencyCycle(graph);
+            await expandDependencyGraph(args, graph, name, lock);
           }
-        );
-        installed.push(step.name);
-        installed.push(...await installDeclaredDependencies({ ...args, name: step.name }));
+        } catch (err) {
+          throw dependencyFailure(err, [...written, ...installed]);
+        }
       }
       if (installed.length > 0) {
         console.log(`  dependencies installed: ${installed.join(", ")}`);
       }
       return installed;
     }
-    async function cmdInstallBlueprint(args) {
-      const name = args.blueprint;
-      if (!name) throw new Error("install --blueprint requires a blueprint name");
-      const catalogPath = args.catalogPath;
+    async function installDeclaredDependencies(args) {
       const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
+      const lock = readLock(blueprintsDir);
+      if (!lock.ok)
+        throw dependencyFailure(new Error(lock.reason || "blueprint lock is unreadable"), [args.name]);
+      const manifest = readBlueprintManifest(path2.join(blueprintsDir, args.name));
+      if (!manifest.ok) return [];
+      const declared = declaredDependencies(manifest.value);
+      if (declared.length === 0) return [];
+      let graph;
+      try {
+        graph = await resolveDependencyGraph(args, args.name, declared, lock);
+      } catch (err) {
+        throw dependencyFailure(err, [args.name]);
+      }
+      return installDependencyGraph(args, graph, [args.name]);
+    }
+    async function finishRootDependencies(args, rootName, graph) {
+      if (args.skipDependencies === true) return;
+      if (graph) {
+        await installDependencyGraph(args, graph, [rootName]);
+        return;
+      }
+      await installDeclaredDependencies({ ...args, name: rootName });
+    }
+    async function resolveBlueprintPlan(args, name) {
+      const catalogPath = args.catalogPath;
       let entry = null;
       let catalogError = null;
       try {
@@ -12214,7 +12303,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         const repo = args.repo || DEFAULT_BLUEPRINT_REPO;
         const ref = entry.release_tag;
         const version = entry.adopted;
-        const entryName2 = entry.name || name;
+        const entryName = entry.name || name;
         let resolvedCommit = ref;
         try {
           const resolved = await resolveRef(repo, ref);
@@ -12223,9 +12312,9 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         }
         plan = {
           template: {
-            name: entryName2,
+            name: entryName,
             repo,
-            path: `iNNfo/specs/bluepriNNts/${entryName2}/spec_NN.md`,
+            path: `iNNfo/specs/bluepriNNts/${entryName}/spec_NN.md`,
             version,
             tag: ref,
             ref,
@@ -12233,7 +12322,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           },
           header: [
             "Optional catalog blueprint (on demand):",
-            `  - ${entryName2} (${version}) from ${repo} @ ${ref}`,
+            `  - ${entryName} (${version}) from ${repo} @ ${ref}`,
             `  tier: ${entry.tier || "free"} \xB7 access: ${entry.access || "public"}`
           ]
         };
@@ -12289,6 +12378,17 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           ]
         };
       }
+      return { plan, entry, digestPinned };
+    }
+    async function cmdInstallBlueprint(args) {
+      const name = args.blueprint;
+      if (!name) throw new Error("install --blueprint requires a blueprint name");
+      const catalogPath = args.catalogPath;
+      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
+      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
+      const resolvedPlan = await resolveBlueprintPlan(args, name);
+      const { plan, entry } = resolvedPlan;
+      const digestPinned = resolvedPlan.digestPinned;
       const { template } = plan;
       const entryName = template.name;
       const embedded = Array.isArray(entry && entry.embedded_skills) ? entry.embedded_skills : [];
@@ -12312,6 +12412,12 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         args.yes
       );
       if (!proceed) return;
+      let graph = null;
+      if (summary && args.skipDependencies !== true) {
+        const lock = readLock(blueprintsDir);
+        if (!lock.ok) throw new Error(lock.reason || "blueprint lock is unreadable");
+        graph = await resolveDependencyGraph(args, entryName, summary.dependencies, lock);
+      }
       if (digestPinned) {
         const hooks = packageInstallHooks({ skillsDir, stateFile: args.stateFile });
         const installed = await installBlueprintFromUrl({
@@ -12339,7 +12445,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           console.log("  warning: third-party channel: " + URL_INSTALL_NOTICE);
         }
         console.log("  status: installed from channel, digest verified");
-        await installDeclaredDependencies({ ...args, name: installed.name });
+        await finishRootDependencies(args, installed.name, null);
         return;
       }
       const state = loadState(args.stateFile);
@@ -12363,7 +12469,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       console.log(
         `installed blueprint ${entryName} (${template.version}) @ ${template.ref}` + (projected.length ? ` and projected ${projected.length} skill(s): ${projected.join(", ")}` : "")
       );
-      await installDeclaredDependencies({ ...args, name: entryName });
+      await finishRootDependencies(args, entryName, graph);
     }
     function reconcileStateWithDisk(state, dirs) {
       const { skillsDir, blueprintsDir, mcpDir, consoleDir } = dirs;

@@ -254,4 +254,25 @@ describe('app discovery', () => {
     const views = await discoverViews({ domainRoot: join(root, 'plain'), packagesDir })
     assert.deepEqual(views, [])
   })
+
+  it('resolves the views and the apps of one blueprint from the same root', async () => {
+    // parent_spec names V_0-9-0 but only V_0-10-0 is installed: views and apps must not
+    // come from different versions (neither adopts the other version; both use the flat
+    // package folder).
+    const base = 'same/specs/bluepriNNts/foo'
+    await write('same/domaiNN_NN.md', '---\nworkspace_id: ws\n---\n')
+    await write(`${base}/V_0-10-0/assets/console-view-v10.js`, VIEW)
+    await write(`${base}/V_0-10-0/apps/app-v10/app.json`, JSON.stringify(valid({ id: 'app-v10' })))
+    await write(`${base}/V_0-10-0/apps/app-v10/view.js`, VIEW)
+    await write(`${base}/assets/console-view-flat.js`, VIEW)
+    await write(`${base}/apps/app-flat/app.json`, JSON.stringify(valid({ id: 'app-flat' })))
+    await write(`${base}/apps/app-flat/view.js`, VIEW)
+    const views = await discoverViews({
+      domainRoot: join(root, 'same'),
+      specNames: ['foo_V_0-9-0'],
+      packagesDir,
+    })
+    const ids = views.map((v) => v.id).sort()
+    assert.deepEqual(ids, ['app-flat', 'flat'])
+  })
 })

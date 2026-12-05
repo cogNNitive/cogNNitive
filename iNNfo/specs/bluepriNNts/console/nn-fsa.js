@@ -156,20 +156,24 @@
         reviewer: input.reviewer,
         stamp: input.stamp || compactStamp(now()),
       })
-      var changesDir = await handle.getDirectoryHandle('changes', { create: true })
-      // wx: an existing changeset is never overwritten.
+      // Every failure past this point (quota, permission, a vanished folder) is a reason the
+      // caller can show, never a rejection.
       try {
-        await changesDir.getFileHandle(filename)
-        return { ok: false, reason: 'exists', filename: filename }
-      } catch (err) {
-        if (!err || (err.name !== 'NotFoundError' && err.code !== 8)) {
-          return { ok: false, reason: 'write-failed', error: err }
+        var changesDir = await handle.getDirectoryHandle('changes', { create: true })
+        // wx: an existing changeset is never overwritten.
+        try {
+          await changesDir.getFileHandle(filename)
+          return { ok: false, reason: 'exists', filename: filename }
+        } catch (err) {
+          if (!err || (err.name !== 'NotFoundError' && err.code !== 8)) throw err
         }
+        var file = await changesDir.getFileHandle(filename, { create: true })
+        var writable = await file.createWritable()
+        await writable.write(input.text)
+        await writable.close()
+      } catch (err) {
+        return { ok: false, reason: 'write-failed', error: err }
       }
-      var file = await changesDir.getFileHandle(filename, { create: true })
-      var writable = await file.createWritable()
-      await writable.write(input.text)
-      await writable.close()
       return { ok: true, filename: filename }
     }
 

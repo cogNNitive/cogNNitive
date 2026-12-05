@@ -899,4 +899,41 @@ describe('access panel and revoke access', () => {
     )
     assert.ok(await mounted[1].app.folder('folder'), 'the config-based folder works again')
   })
+  it('the old instance stays dead after revoke and re-approval (fresh state per start)', async () => {
+    const root = fakeDir({ docs: { 'a.txt': 'x' } }, { name: 'sample-domain' })
+    const state = { handle: root, pick: fakeDir({}, { name: 'photos' }) }
+    const { container, mounted, approve, panel } = setup(state)
+    await approve()
+    ;[...container.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Revoke access')
+      .click()
+    await tick()
+    await approve()
+    assert.equal(mounted.length, 2)
+    await assert.rejects(mounted[0].app.folder('folder'), (e) => e.code === 'revoked')
+    await assert.rejects(mounted[0].app.saveConfig({ folder: 'docs' }), (e) => e.code === 'revoked')
+    assert.deepEqual(await mounted[0].app.connect(), { ok: false, reason: 'revoked' })
+    assert.ok(panel(), 'the new instance has its panel')
+    assert.equal(
+      (await mounted[1].app.saveConfig({ folder: 'docs' }).catch((e) => e.code)) === 'revoked',
+      false,
+      'the new instance works',
+    )
+  })
+
+  it('reports a failing grant clear to the user instead of swallowing it', async () => {
+    const root = fakeDir({}, { name: 'sample-domain' })
+    const state = { handle: root, pick: fakeDir({}, { name: 'photos' }) }
+    const { container, approve, click, panel } = setup(state)
+    await approve()
+    await click('add-folder', panel())
+    state.store.remove = async () => {
+      throw new Error('disk on fire')
+    }
+    ;[...container.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Revoke access')
+      .click()
+    await tick()
+    assert.match(container.textContent, /could not (forget|remove|clear)[^]*disk on fire/i)
+  })
 })

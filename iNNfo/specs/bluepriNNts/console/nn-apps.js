@@ -10,10 +10,13 @@
  *   - `ctx.app`: the app's config (persisted in the domaiNN as `apps/<id>/config.json`)
  *     and `folder(key)`, which resolves a configured folder to a directory handle.
  *
- * The folder contract is the seam: the app asks for a folder by config key and does not
- * know where the handle comes from. Resolver A (implemented) reads the key's value as a
- * path relative to the connected domaiNN folder. A resolver B (the user picks any folder
- * and the handle is remembered) can slot in behind `folder()` later.
+ * The folder contract is the seam: the app asks for a folder by config key (or a picked
+ * folder id) and does not know where the handle comes from. Both resolvers are implemented:
+ * resolver A reads the key's value as a path relative to the connected domaiNN folder;
+ * resolver B resolves a folder the user picked in the access panel and the console remembers
+ * (grant store in IndexedDB). The access panel lists and re-authorizes folders, and "Revoke
+ * access" forgets the approval and every folder grant; each start gets a fresh instance, so a
+ * revoked `ctx.app` stays dead even after the user approves again.
  *
  * `manifest` objects arrive already validated by the exporter (scripts/console-views.mjs,
  * which also stamps `codeHash`); nothing here fetches anything.
@@ -668,28 +671,37 @@
             return { ok: false, reason: 'fsa-unavailable' }
           },
         }
-    var state = { active: true }
     var panel = null
-    var access = createAccess({
-      manifest: manifest,
-      workspaceId: workspaceId,
-      writer: writer,
-      ensurePermission: fsa ? fsa.ensurePermission : async function () { return 'denied' },
-      grants: idbStore ? createGrantStore(idbStore, workspaceId, manifest.id) : null,
-      state: state,
-      onChange: function () {
-        refreshPanel()
-      },
-      announce: function () {
-        if (fsa && typeof fsa.announceDomainFolderChange === 'function') {
-          fsa.announceDomainFolderChange(win)
-        }
-      },
-    })
     // Repaints this panel when the console's own folder panel (or another app's) changed the
     // domaiNN folder; stops once this panel left the page (a reload mounts a new one).
     var offFolder = null
-    var services = createServices({ access: access })
+    var state = null
+    var access = null
+    var services = null
+
+    // Every start gets its own state, access and services: a revoke kills the instance it
+    // ended for good, so a later re-approval can never revive the old ctx.app.
+    function newInstance() {
+      state = { active: true }
+      access = createAccess({
+        manifest: manifest,
+        workspaceId: workspaceId,
+        writer: writer,
+        ensurePermission: fsa ? fsa.ensurePermission : async function () { return 'denied' },
+        grants: idbStore ? createGrantStore(idbStore, workspaceId, manifest.id) : null,
+        state: state,
+        onChange: function () {
+          refreshPanel()
+        },
+        announce: function () {
+          if (fsa && typeof fsa.announceDomainFolderChange === 'function') {
+            fsa.announceDomainFolderChange(win)
+          }
+        },
+      })
+      services = createServices({ access: access })
+    }
+    newInstance()
     var storage = storageOf(win)
     var store = storage
       ? createConsentStore(storage)
@@ -847,17 +859,42 @@
 
     // Forgets the approval and every folder grant of this app (not the connected domaiNN
     // folder, not config.json) and asks again.
-    function revoke() {
+    async function revoke() {
+      var dead = access
       state.active = false
       panel = null
+      if (offFolder) offFolder()
+      offFolder = null
       store.remove(workspaceId, manifest.id)
-      if (access.grants) access.grants.clear().catch(function () {})
+      var failure = null
+      if (dead.grants) {
+        try {
+          await dead.grants.clear()
+        } catch (err) {
+          failure = err
+        }
+      }
+      // Drop the dead instance; the next start builds a fresh one.
+      access = null
+      services = null
       decision = { ask: true, codeChanged: false }
       show()
+      if (failure) {
+        ctx.container.appendChild(
+          el(
+            doc,
+            'p',
+            'nn-app-error text-xs',
+            'Access was revoked, but the app could not forget its remembered folders: ' +
+              String(failure && failure.message ? failure.message : failure) +
+              '. They may still be listed after you approve again.',
+          ),
+        )
+      }
     }
 
     function start() {
-      state.active = true
+      newInstance()
       ctx.container.innerHTML = ''
       if (decision.codeChanged) {
         ctx.container.appendChild(

@@ -111,6 +111,31 @@ async function listEntries(dir) {
 }
 
 /**
+ * Every folder a package's `subpath` (`assets` for views, `apps` for apps) may come from, in
+ * priority order. ONE policy for views and apps, so the views and the apps of one bluepriNNt
+ * never come from different versions. It is the policy the views path already had (and its
+ * tests pin: models on different versions must surface a conflict, never adopt each other's
+ * folder silently):
+ *   - a parent_spec that names a version: that exact installed version, then the flat package
+ *     folder, then the shared packages folder. A version that is not installed does NOT fall
+ *     back to another installed version;
+ *   - a bare base (a model without a version, or a package installed but not yet referenced):
+ *     the installed version folders highest first (V_0-10-0 before V_0-9-0), then the flat
+ *     folder, then the shared packages folder.
+ */
+async function packageRootCandidates({ domainRoot, specName, packagesDir, subpath }) {
+  const candidates = viewRootCandidates({ domainRoot, specName, packagesDir, subpath })
+  const { base, version } = parseSpecName(specName)
+  if (version) return candidates
+  const pkgDir = join(domainRoot, 'specs', 'bluepriNNts', base)
+  const versions = ((await listEntries(pkgDir)) ?? [])
+    .filter((child) => child.isDirectory() && VERSION_DIR_RE.test(child.name))
+    .map((child) => child.name)
+    .sort(compareVersionDirsDesc)
+  return [...versions.map((v) => join(pkgDir, v, ...subpath)), ...candidates]
+}
+
+/**
  * `{ name, slug, dataName }` for every view file in a listing. BluepriNNt roots are flat
  * `assets/` folders, so only `console-view-<slug>.js` counts; domaiNN roots take every `*.js`.
  *
@@ -383,43 +408,35 @@ async function firstAppsDir(candidates) {
  * under its own `specs/bluepriNNts`), as view entries carrying their validated manifest.
  */
 async function discoverApps({ domainRoot, specNames, packagesDir }) {
-  // base -> the exact version folder a model asked for, when its parent_spec names one.
-  const exactByBase = new Map()
+  // base -> the spec name (versioned when any model names a version) to resolve it by.
+  const specByBase = new Map()
   for (const specName of [...new Set(specNames)].sort(compareCodeUnits)) {
     const { base, version } = parseSpecName(specName)
     // Also validates the base name before it becomes a path.
-    const candidates = viewRootCandidates({
-      domainRoot,
-      specName,
-      packagesDir,
-      subpath: BLUEPRINT_APPS_SUBPATH,
-    })
-    if (!exactByBase.has(base) || (version && !exactByBase.get(base))) {
-      exactByBase.set(base, version ? candidates[0] : null)
+    viewRootCandidates({ domainRoot, specName, packagesDir, subpath: BLUEPRINT_APPS_SUBPATH })
+    if (!specByBase.has(base) || (version && !parseSpecName(specByBase.get(base)).version)) {
+      specByBase.set(base, specName)
     }
   }
   const installedRoot = join(domainRoot, 'specs', 'bluepriNNts')
   const installed = ((await listEntries(installedRoot)) ?? []).filter(
     (entry) => entry.isDirectory() && SPEC_BASE_RE.test(entry.name),
   )
-  for (const entry of installed) if (!exactByBase.has(entry.name)) exactByBase.set(entry.name, null)
+  for (const entry of installed)
+    if (!specByBase.has(entry.name)) specByBase.set(entry.name, entry.name)
 
   // The copy installed in the domaiNN wins over the shared packages folder, whether or not a
-  // model's parent_spec names a version.
+  // model's parent_spec names a version (the policy lives in packageRootCandidates).
   const dirByBase = new Map()
-  for (const [base, exact] of exactByBase) {
-    const pkgDir = join(installedRoot, base)
-    const versions = ((await listEntries(pkgDir)) ?? [])
-      .filter((child) => child.isDirectory() && VERSION_DIR_RE.test(child.name))
-      .map((child) => child.name)
-      .sort(compareVersionDirsDesc)
-    const dir = await firstAppsDir([
-      ...(exact ? [exact] : []),
-      ...[...versions.map((v) => join(pkgDir, v)), pkgDir].map((d) =>
-        join(d, ...BLUEPRINT_APPS_SUBPATH),
-      ),
-      join(packagesDir, base, ...BLUEPRINT_APPS_SUBPATH),
-    ])
+  for (const [base, specName] of specByBase) {
+    const dir = await firstAppsDir(
+      await packageRootCandidates({
+        domainRoot,
+        specName,
+        packagesDir,
+        subpath: BLUEPRINT_APPS_SUBPATH,
+      }),
+    )
     if (dir) dirByBase.set(base, dir)
   }
   const apps = []
@@ -466,7 +483,12 @@ export async function discoverViews({
     const { base } = parseSpecName(specName)
     attemptedBases.add(base)
     const skipped = []
-    for (const dir of viewRootCandidates({ domainRoot, specName, packagesDir })) {
+    for (const dir of await packageRootCandidates({
+      domainRoot,
+      specName,
+      packagesDir,
+      subpath: BLUEPRINT_VIEWS_SUBPATH,
+    })) {
       const entries = await listEntries(dir)
       const files = entries ? viewFiles(dir, entries, true) : null
       if (files === null || files.length === 0) {
@@ -507,17 +529,14 @@ export async function discoverViews({
   for (const entry of (await listEntries(installedRoot)) ?? []) {
     if (!entry.isDirectory() || !SPEC_BASE_RE.test(entry.name)) continue
     if (attemptedBases.has(entry.name)) continue
-    // hydrate_blueprint writes each version into its own write-once `V_x-y-z/` folder, so
-    // the highest version folder is read first and the flat folder is the fallback, the
-    // same order a model's own candidates follow.
-    const pkgDir = join(installedRoot, entry.name)
-    const versionDirs = ((await listEntries(pkgDir)) ?? [])
-      .filter((child) => child.isDirectory() && VERSION_DIR_RE.test(child.name))
-      .map((child) => child.name)
-      .sort(compareVersionDirsDesc)
-    for (const dir of [...versionDirs.map((v) => join(pkgDir, v)), pkgDir].map((d) =>
-      join(d, ...BLUEPRINT_VIEWS_SUBPATH),
-    )) {
+    // hydrate_blueprint writes each version into its own write-once `V_x-y-z/` folder; the
+    // candidates follow the one package policy (highest version first, flat, shared).
+    for (const dir of await packageRootCandidates({
+      domainRoot,
+      specName: entry.name,
+      packagesDir,
+      subpath: BLUEPRINT_VIEWS_SUBPATH,
+    })) {
       const entries = await listEntries(dir)
       const files = entries ? viewFiles(dir, entries, true) : null
       if (files === null || files.length === 0) {

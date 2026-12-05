@@ -47,3 +47,18 @@ test('CLI hook exits 2 on billable provider MCP and 0 on non-billable MCP tools'
   })
   assert.equal(resAllow.status, 0)
 })
+
+test('matches billable providers behind plugin and connector server prefixes', () => {
+  assert.equal(matchBillableMcpTool('mcp__plugin_fal_fal__run'), 'fal')
+  assert.equal(matchBillableMcpTool('mcp__claude_ai_Replicate__create_prediction'), 'replicate')
+  assert.equal(matchBillableMcpTool('mcp__plugin_elevenlabs-tts__speak'), 'elevenlabs')
+  // A provider name that is only part of a longer word is not a match.
+  assert.equal(matchBillableMcpTool('mcp__falcon__query'), null)
+  assert.equal(matchBillableMcpTool('mcp__plugin_engram_engram__mem_save'), null)
+})
+
+test('CLI hook fails closed on an unparseable payload', () => {
+  const res = spawnSync('node', [HOOK], { input: '{not json', encoding: 'utf8' })
+  assert.equal(res.status, 2)
+  assert.match(res.stderr, /could not parse/)
+})

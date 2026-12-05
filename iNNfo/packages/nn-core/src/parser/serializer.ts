@@ -303,8 +303,71 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
   // section: a section emitted before the parent's (an empty `# NN Layer`
   // above `# NN Preset`) would otherwise pull it out of the parent. An element
   // whose parent is not in the model has no other place, so its section keeps it.
-  const hasParentInModel = (ch: ElementNode): boolean =>
-    allElements.some((p) => p !== ch && isChildOf(ch, p))
+  //
+  // "Written under its parent" only holds when the parent chain ends at an
+  // element a section emits. Elements in a parent cycle (or hanging below one)
+  // never reach such an element: nobody would emit them and they would vanish on
+  // the next serialize. Those stay with their own concept section.
+  //
+  // Every element is indexed once under the keys `isChildOf` matches on, so
+  // parents are looked up rather than scanned for, with one lower-casing each.
+  const keyIndex = new Map<string, ElementNode[]>()
+  const indexKey = (key: string, node: ElementNode) => {
+    const list = keyIndex.get(key)
+    if (list) list.push(node)
+    else keyIndex.set(key, [node])
+  }
+  for (const node of allElements) {
+    const concept = node.type.toLowerCase()
+    if (node.slug) {
+      indexKey(`s|${node.slug.toLowerCase()}`, node)
+      indexKey(`cs|${concept}|${node.slug.toLowerCase()}`, node)
+    }
+    indexKey(`cn|${concept}|${node.name.toLowerCase()}`, node)
+  }
+  const parentsOf = (ch: ElementNode): ElementNode[] => {
+    const keys: string[] = []
+    if (ch.parentSlug) keys.push(`s|${ch.parentSlug.toLowerCase()}`)
+    if (ch.parentElement) {
+      const concept = ch.parentElement.concept.toLowerCase()
+      keys.push(`cn|${concept}|${ch.parentElement.name.toLowerCase()}`)
+      if (ch.parentElement.slug) {
+        keys.push(`cs|${concept}|${ch.parentElement.slug.toLowerCase()}`)
+      }
+    }
+    const found = new Set<ElementNode>()
+    for (const key of keys) {
+      for (const p of keyIndex.get(key) ?? []) if (p !== ch) found.add(p)
+    }
+    return [...found]
+  }
+  const withParent = new Set<ElementNode>()
+  const childrenOf = new Map<ElementNode, ElementNode[]>()
+  const rooted = new Set<ElementNode>()
+  const queue: ElementNode[] = []
+  for (const node of allElements) {
+    const parents = parentsOf(node)
+    if (parents.length === 0) {
+      rooted.add(node)
+      queue.push(node)
+      continue
+    }
+    withParent.add(node)
+    for (const p of parents) {
+      const list = childrenOf.get(p)
+      if (list) list.push(node)
+      else childrenOf.set(p, [node])
+    }
+  }
+  for (let i = 0; i < queue.length; i++) {
+    for (const child of childrenOf.get(queue[i]) ?? []) {
+      if (!rooted.has(child)) {
+        rooted.add(child)
+        queue.push(child)
+      }
+    }
+  }
+  const hasParentInModel = (ch: ElementNode): boolean => withParent.has(ch) && rooted.has(ch)
 
   const emitElement = (node: ElementNode, depth: number, isLast: boolean) => {
     emittedElements.add(node)
@@ -469,6 +532,18 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
   for (const matrix of model.matrices) emitMatrixSection(matrix.name)
   if (model.rawOtherSections) {
     for (const title of Object.keys(model.rawOtherSections)) emitOpaqueSection(title)
+  }
+
+  // Last line of defence: an element nothing emitted is written under a repeat
+  // of its concept heading rather than dropped.
+  let leftoverConcept: string | undefined
+  for (const node of allElements) {
+    if (emittedElements.has(node)) continue
+    if (node.type !== leftoverConcept) {
+      leftoverConcept = node.type
+      lines.push(`# NN ${node.type}`, '')
+    }
+    emitElement(node, 2, true)
   }
 
   return lines.join('\n')
