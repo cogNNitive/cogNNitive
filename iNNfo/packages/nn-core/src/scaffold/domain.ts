@@ -1,5 +1,6 @@
 import { slugify } from '../parser/slug.js'
 import { SOURCES_CATALOG_FILE } from '../sync/declarations.js'
+import { getCanonicalSpecContent } from '../schema/canonical-registry.js'
 
 /**
  * The pure plan of an empty, conformant domaiNN container. One plan feeds every
@@ -31,6 +32,16 @@ export { SOURCES_CATALOG_FILE }
 
 const SOURCES_BLUEPRINT_URL =
   'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sources/spec_NN.md'
+
+/**
+ * The meta-specifications every bluepriNNt resolves up to, guaranteed by core (S3): a domaiNN
+ * carries them as flat files in its own `specs/`, so no resolution depends on a network or on a
+ * registry that happens to know the version. `iNNfo` is the version the shipped bluepriNNts pin.
+ */
+export const DOMAIN_ANCESTOR_SPECS = [
+  { name: 'defiNNition', file: 'defiNNition_V_0-1-0_NN.md' },
+  { name: 'iNNfo', file: 'iNNfo_V_0-10-0_NN.md' },
+] as const
 
 export interface DomainScaffoldInput {
   /** Display name of the domaiNN (the manifest `title`). */
@@ -99,12 +110,19 @@ export function planDomainScaffold(input: DomainScaffoldInput): DomainScaffoldPl
     '',
   ].join('\n')
 
+  const ancestors = DOMAIN_ANCESTOR_SPECS.map((ancestor) => {
+    const content = getCanonicalSpecContent(ancestor.file)
+    if (!content) throw new Error(`the canonical registry has no ${ancestor.file}`)
+    return { path: `specs/${ancestor.file}`, content }
+  })
+
   return {
     dirs: [...DOMAIN_DIRS],
     files: [
       { path: DOMAIN_MANIFEST_FILE, content: manifest },
       { path: SOURCES_CATALOG_FILE, content: catalog },
       { path: '.gitattributes', content: '* -text\n' },
+      ...ancestors,
     ],
     workspaceId,
   }

@@ -494,21 +494,18 @@ test('status reports current when the installed unit matches the published versi
   }
 })
 
-test('status labels a URL-installed unit as unofficial with no update source (T6, S17)', async () => {
-  // The unit was published; the label must win over any verdict, because a loose URL has no
-  // update channel to compare against.
+test('status checks a URL-installed unit at its URL and keeps the unofficial label (T6, S5, S17)', async () => {
+  // The URL is the update source: the row carries a real verdict, never the old "no update
+  // source" text, and still says the package is not official.
   const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0', source: 'url' })
   try {
     const res = await run(['status', ...f.flags], f.env)
     assert.strictEqual(res.status, 0, res.stderr)
     const row = rowFor(res.stdout, 'TestLab')
     assert.ok(row, res.stdout)
-    assert.strictEqual(
-      row.split('|').map((c) => c.trim())[4],
-      'installed from URL, unofficial, no update source',
-    )
-    assert.ok(!row.includes('update-available'), res.stdout)
-    assert.ok(!/TestLab: .*published/.test(res.stdout), res.stdout)
+    const status = row.split('|').map((c) => c.trim())[4]
+    assert.ok(status.endsWith('(installed from URL, unofficial)'), status)
+    assert.ok(!status.includes('no update source'), status)
   } finally {
     await f.close()
   }
@@ -570,6 +567,45 @@ test('a unit installed before provenance existed reports unknown, never current 
     assert.strictEqual(row.split('|').map((c) => c.trim())[4], 'unknown')
     assert.ok(!row.includes('up-to-date'), res.stdout)
     assert.ok(/no provenance recorded/.test(res.stdout), res.stdout)
+  } finally {
+    await f.close()
+  }
+})
+
+test('a no-op update leaves the state file alone (S7)', async () => {
+  const f = await fixture({ installed: 'V_0-18-0', published: 'V_0-18-0' })
+  try {
+    const stateFile = f.flags[f.flags.indexOf('--state') + 1]
+    // The first run may legitimately record projections; the run after it has nothing to change.
+    const first = await run(['update', ...f.flags], f.env)
+    assert.strictEqual(first.status, 0, first.stderr)
+    // Age the file: a rewrite, even of identical bytes, moves the modification time.
+    const aged = new Date('2001-01-01T00:00:00Z')
+    fs.utimesSync(stateFile, aged, aged)
+    const res = await run(['update', ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, res.stderr)
+    assert.ok(res.stdout.includes('up to date'), res.stdout)
+    assert.strictEqual(
+      fs.statSync(stateFile).mtime.getTime(),
+      aged.getTime(),
+      'a run that changed nothing must not rewrite state',
+    )
+  } finally {
+    await f.close()
+  }
+})
+
+test('update brings an old per-version layout onto the current one first (S6)', async () => {
+  const f = await fixture({ installed: 'V_0-18-0', published: 'V_0-18-0' })
+  try {
+    const legacy = path.join(f.blueprintsDir, 'oldunit', 'V_0-3-0')
+    fs.mkdirSync(legacy, { recursive: true })
+    fs.writeFileSync(path.join(legacy, 'spec_NN.md'), 'level: 2\n')
+    const res = await run(['update', '--blueprint', 'TestLab', ...f.flags], f.env)
+    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.ok(res.stdout.includes('migrated blueprint layout: oldunit V_0-3-0'), res.stdout)
+    assert.ok(fs.existsSync(path.join(f.blueprintsDir, 'oldunit', 'spec_NN.md')))
+    assert.ok(!fs.existsSync(path.join(f.blueprintsDir, 'oldunit', 'V_0-3-0')))
   } finally {
     await f.close()
   }
@@ -936,6 +972,69 @@ test('the CLI accepts --blueprint-url and installs the latest version it publish
   }
 })
 
+test('update re-fetches a URL install and replaces it when the URL publishes other bytes (T5, S5)', async () => {
+  const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
+  // One publisher whose archive can be republished under the same address.
+  let published = archiveWith('demo', { files: { 'notes.md': 'first\n' } })
+  const http = require('node:http')
+  const server = http.createServer((req, res) => {
+    if (req.url === '/versions.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          versions: [{ version: 'V_0-1-0', file: 'demo.zip', digest: sha256Of(published) }],
+        }),
+      )
+      return
+    }
+    if (req.url === '/demo.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/zip' })
+      res.end(published)
+      return
+    }
+    res.writeHead(404)
+    res.end('not found')
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${server.address().port}`
+  try {
+    const install = await run(['install', '--blueprint-url', url, ...f.flags], f.env)
+    assert.strictEqual(install.status, 0, `${install.stdout}\n${install.stderr}`)
+    const notes = path.join(f.blueprintsDir, 'demo', 'notes.md')
+    assert.strictEqual(fs.readFileSync(notes, 'utf8'), 'first\n')
+
+    const same = await run(['update', '--blueprint', 'demo', '--yes', ...f.flags], f.env)
+    assert.strictEqual(same.status, 0, `${same.stdout}\n${same.stderr}`)
+    assert.ok(!same.stdout.includes('updated blueprint demo'), same.stdout)
+
+    published = archiveWith('demo', { files: { 'notes.md': 'second\n' } })
+    const status = await run(['status', ...f.flags], f.env)
+    assert.strictEqual(
+      rowFor(status.stdout, 'demo')
+        .split('|')
+        .map((c) => c.trim())[4],
+      'update-available (installed from URL, unofficial)',
+      status.stdout,
+    )
+    const update = await run(['update', '--blueprint', 'demo', '--yes', ...f.flags], f.env)
+    assert.strictEqual(update.status, 0, `${update.stdout}\n${update.stderr}`)
+    assert.ok(update.stdout.includes('updated blueprint demo'), update.stdout)
+    assert.strictEqual(fs.readFileSync(notes, 'utf8'), 'second\n')
+
+    const after = await run(['status', ...f.flags], f.env)
+    assert.strictEqual(
+      rowFor(after.stdout, 'demo')
+        .split('|')
+        .map((c) => c.trim())[4],
+      'current (installed from URL, unofficial)',
+      after.stdout,
+    )
+  } finally {
+    await new Promise((r) => server.close(r))
+    await f.close()
+  }
+})
+
 test('install --blueprint-url prints the third-party warning, and status repeats it (T6, S16, S17)', async () => {
   const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
   const server = await servePackage(archiveBytes('demo'))
@@ -948,14 +1047,14 @@ test('install --blueprint-url prints the third-party warning, and status repeats
       ),
       res.stdout,
     )
-    assert.ok(res.stdout.includes('status: installed from URL, unofficial, no update source'))
+    assert.ok(res.stdout.includes('status: installed from URL, unofficial; update re-fetches'))
 
     const status = await run(['status', ...f.flags], f.env)
     const row = rowFor(status.stdout, 'demo')
     assert.ok(row, status.stdout)
     assert.strictEqual(
       row.split('|').map((c) => c.trim())[4],
-      'installed from URL, unofficial, no update source',
+      'current (installed from URL, unofficial)',
     )
   } finally {
     await server.close()

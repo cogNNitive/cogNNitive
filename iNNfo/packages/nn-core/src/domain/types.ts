@@ -45,6 +45,7 @@ export type LayoutCode =
   | 'INSTANCE_SHADOWS_ELEMENT_ASSETS'
   | 'BLUEPRINT_VERSION_SKEW'
   | 'PERSISTED_EMPTY_MATRIX_CELLS'
+  | 'ANCESTOR_SPEC_MISSING'
 
 /** Message shape: `<CODE>: <subject> - <what is wrong>; <fix>`. */
 export interface LayoutDiagnostic {

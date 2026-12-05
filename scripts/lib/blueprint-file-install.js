@@ -43,6 +43,7 @@ const {
   recordProvenance,
   readProvenance,
   resolvePublished,
+  isDigestEntry,
 } = require('./blueprint-provenance.js')
 const { fetchString, downloadFile } = require('./github-client.js')
 const {
@@ -289,17 +290,6 @@ function isInstallableUrl(value) {
   } catch (_) {
     return false
   }
-}
-
-/** A `versions.json` entry this path can install: pinned by digest, naming its archive. */
-function isDigestEntry(entry) {
-  return (
-    Boolean(entry) &&
-    !entry.commit &&
-    /^sha256:[0-9a-f]{64}$/i.test(String(entry.digest || '')) &&
-    typeof entry.file === 'string' &&
-    entry.file.trim() !== ''
-  )
 }
 
 /**

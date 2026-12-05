@@ -57,6 +57,7 @@ const {
   distributionUrlParts,
   blueprintVerdict,
 } = require('./blueprint-provenance.js')
+const { migrateBlueprintLayout } = require('./blueprint-layout.js')
 
 const { loadChannels, resolveBlueprintInChannels } = require('./blueprint-channels.js')
 const { satisfiesRange } = require('./node-engine-check.js')
@@ -1189,7 +1190,13 @@ async function cmdStatus(args) {
     // install says so instead of borrowing a catalog verdict (S12, S17). Copied without
     // provenance never carries a source, so it keeps its own status.
     const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source)
-    const status = offChannelLabel || installedBlueprintStatus(verdict, catalogEntry, catalog)
+    const viaUrl = Boolean(provenance.entry && provenance.entry.source === 'url')
+    // A URL install is checked at its own address, so it carries a real verdict; the suffix is the
+    // only place `status` repeats that the package is not official (S16).
+    const status =
+      offChannelLabel ||
+      installedBlueprintStatus(verdict, catalogEntry, catalog) +
+        (viaUrl ? ' (installed from URL, unofficial)' : '')
     rows.push({
       type: 'catalog',
       name: untrackedDisplayName(item),
@@ -1695,7 +1702,6 @@ function untrackedInstalledBlueprints(blueprintsDir, state, manifestNames) {
  */
 function offChannelStatus(source) {
   if (source === 'file') return 'installed from file, no update source'
-  if (source === 'url') return 'installed from URL, unofficial, no update source'
   return null
 }
 
@@ -1949,7 +1955,11 @@ async function cmdInstallBlueprintUrl(args) {
       projectedLine,
   )
   console.log('  warning: ' + URL_INSTALL_NOTICE)
-  console.log('  status: installed from URL, unofficial, no update source')
+  console.log(
+    '  status: installed from URL, unofficial; update re-fetches ' +
+      url +
+      ' and compares its digest',
+  )
   await installDeclaredDependencies({ ...args, name: result.name })
   return result
 }
@@ -2336,6 +2346,7 @@ async function cmdInstallBlueprint(args) {
   const catalogPath = args.catalogPath
   const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
   const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR
+  migrateLayout(blueprintsDir)
   const resolvedPlan = await resolveBlueprintPlan(args, name)
   const { plan, entry } = resolvedPlan
   const digestPinned = resolvedPlan.digestPinned
@@ -2448,6 +2459,24 @@ async function cmdInstallBlueprint(args) {
  * @returns {Promise<void>}
  */
 /**
+ * Brings the installed bluepriNNts onto the current layout before anything reads them (S6), and
+ * says what moved. Nothing is deleted: see `blueprint-layout.js`.
+ * @param {string} blueprintsDir
+ */
+function migrateLayout(blueprintsDir) {
+  const result = migrateBlueprintLayout(blueprintsDir)
+  for (const unit of result.migrated) {
+    console.log(
+      `  migrated blueprint layout: ${unit.name} ${unit.version}` +
+        (unit.kept.length > 0 ? ` (kept aside: ${unit.kept.join(', ')})` : ''),
+    )
+  }
+  for (const ancestor of result.ancestors) {
+    console.log(`  moved ancestor spec ${ancestor.name} to specs/${ancestor.file}`)
+  }
+}
+
+/**
  * Reconciles `state` against actual files on disk before/after `update`:
  * drops stale state entries whose directories/files were removed from disk, and
  * syncs recorded blueprint versions with on-disk provenance when changed out-of-band (U2-8).
@@ -2516,9 +2545,12 @@ function reconcileStateWithDisk(state, dirs) {
 }
 
 async function cmdUpdate(args) {
+  migrateLayout(args.blueprintsDir)
   const manifestRaw = await fetchManifestString()
   const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw)
   const state = loadState(args.stateFile)
+  // What `update` read, to tell a run that changed state from one that only looked at it.
+  const stateAtStart = JSON.stringify(state)
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
   const reconciled = reconcileStateWithDisk(state, {
@@ -2696,7 +2728,8 @@ async function cmdUpdate(args) {
       state,
       skillNames: args.positional.length > 0 ? args.positional : undefined,
     })
-    saveState(args.stateFile, state)
+    // Nothing was selected: the state file is written only when reconciling or projecting moved it.
+    if (JSON.stringify(state) !== stateAtStart) saveState(args.stateFile, state)
     return
   }
 
@@ -2774,6 +2807,33 @@ async function cmdUpdate(args) {
     // the in-repo path are read out of its distribution_url, and the tree is the
     // commit `versions.json` named and `blueprint.json` verified (C3, S5).
     const recorded = readProvenance(args.blueprintsDir, name)
+    // A URL install updates from the address it came from: the same fetch, digest check and
+    // placement as the first install, against the archive the URL publishes now (S5).
+    if (recorded.entry && recorded.entry.source === 'url') {
+      // The update's own state takes the projected skills: `cmdUpdate` saves it once at the end.
+      const result = await installBlueprintFromUrl({
+        url: recorded.entry.distribution_url,
+        blueprintsDir: args.blueprintsDir,
+        expectedName: name,
+        checkCompatible: (unit, dir) => assertBlueprintCompatibility(unit, dir),
+        afterPlace: (unit, dir) => ({
+          projected: installEmbeddedSkills(
+            dir,
+            args.skillsDir,
+            { name: unit, commit: null },
+            state,
+          ),
+        }),
+      })
+      if (result.ok !== true) {
+        failures++
+        console.error(`  FAIL catalog blueprint ${name}: ${result.code}: ${result.detail}`)
+        continue
+      }
+      embeddedSkillNames.push(...result.projected)
+      console.log(`  updated blueprint ${name} -> ${result.version} from ${result.url}`)
+      continue
+    }
     const parts = distributionUrlParts(recorded.entry && recorded.entry.distribution_url)
     if (!parts || !verdict.commit) {
       console.log(
@@ -3206,6 +3266,10 @@ function projectSkillsToAgents({
 
       const recordState = (method) => {
         if (state) {
+          // The same projection seen again keeps the time it was made: a refreshed stamp would
+          // make every run rewrite the state file for nothing.
+          if (recorded && recorded.method === method && recorded.source === path.resolve(src))
+            return
           state.projections[target.agent].skills[skill] = {
             method,
             source: path.resolve(src),

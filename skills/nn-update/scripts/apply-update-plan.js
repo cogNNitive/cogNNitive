@@ -194,13 +194,22 @@ function getArg(flag) {
 function main() {
   const workspaceDir = getArg('--workspace-dir')
   const catalogFile = getArg('--catalog-file')
-  if (!workspaceDir || !catalogFile) {
+  if (!workspaceDir) {
     console.error(
-      'Usage: node apply-update-plan.js --workspace-dir <dir> --catalog-file <catalog.json> [--consent] [--dry-run]',
+      'Usage: node apply-update-plan.js --workspace-dir <dir> [--catalog-file <catalog.json>] [--consent] [--dry-run]',
     )
     process.exit(2)
   }
-  const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf-8'))
+  const catalog = upgrade.loadCatalog(
+    workspaceDir,
+    catalogFile ? JSON.parse(fs.readFileSync(catalogFile, 'utf-8')) : null,
+  )
+  if (!catalog) {
+    console.error(
+      'apply-update-plan: no catalog: pass --catalog-file, or install blueprints so the domain lock records them',
+    )
+    process.exit(2)
+  }
   const plan = upgrade.planUpgrade(workspaceDir, catalog)
   console.log(upgrade.describePlan(plan))
   const result = applyUpdatePlan({

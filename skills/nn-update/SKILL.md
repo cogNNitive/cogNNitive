@@ -64,8 +64,10 @@ Run the Lineage Audit (via `nn-preflight` `--workspace-dir`) and present the per
 
 Add `--plan` for the unit the update will actually apply:
 ```bash
-node ~/.agents/skills/nn-preflight/scripts/lineage-audit.js --workspace-dir <dir> --catalog-file <catalog.json> --plan
+node ~/.agents/skills/nn-preflight/scripts/lineage-audit.js --workspace-dir <dir> [--catalog-file <catalog.json>] --plan
 ```
+
+The domain lock (`specs/bluepriNNts/.blueprint-lock.json`) is the adopted version of every blueprint it installs; `--catalog-file` only supplies the blueprints the lock does not install. A pin resolves by bare name, so a model pinning an older version than the lock moves to the locked one. With neither a lock record nor a catalog file the audit stops with exit 2.
 
 **The unit is the bluepriNNt group, never the model.** Every model pinning a bluepriNNt moves in the same unit; `count` is how many models the consent covers; a group that already holds two pins reports `SKEW:` first and moves whole to the adopted version. Repinning part of a group IS the skew `check_domain` reports as `BLUEPRINT_VERSION_SKEW`.
 
@@ -90,7 +92,7 @@ Hydrate adopted bluepriNNts, update frontmatter (`parent_spec`, `blueprint_name`
 
 Repin **every member of the unit or none**:
 ```bash
-node ~/.agents/skills/nn-update/scripts/apply-update-plan.js --workspace-dir <dir> --catalog-file <catalog.json> [--consent] [--dry-run]
+node ~/.agents/skills/nn-update/scripts/apply-update-plan.js --workspace-dir <dir> [--catalog-file <catalog.json>] [--consent] [--dry-run]
 ```
 The script takes the plan, refuses to write without `--consent`, re-checks `planHash` before the first write (`PLAN_STALE`), backs the workspace up, and restores every member if one fails re-validation (`UNIT_REVALIDATION_FAILED`, naming the failing model). If any member fails, restore the whole unit from the backup and report the failing model's id — never leave a partly repinned group.
 

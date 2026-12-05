@@ -997,7 +997,11 @@ var require_blueprint_provenance = __commonJS({
         rejected
       };
     }
-    var OFF_CHANNEL_SOURCES = /* @__PURE__ */ new Set(["file", "url"]);
+    var OFF_CHANNEL_SOURCES = /* @__PURE__ */ new Set(["file"]);
+    function isDigestEntry(entry) {
+      return Boolean(entry) && !entry.commit && /^sha256:[0-9a-f]{64}$/i.test(String(entry.digest || "")) && typeof entry.file === "string" && entry.file.trim() !== "";
+    }
+    var acceptFor = (entry) => entry.source === "url" ? { accept: isDigestEntry } : {};
     async function blueprintVerdict(target, deps = {}) {
       const resolvedDeps = {
         fetchString: deps.fetchString || fetchString,
@@ -1039,7 +1043,7 @@ var require_blueprint_provenance = __commonJS({
             const resolved2 = await resolvePublished(
               { distributionUrl: entry.distribution_url, name: target.name },
               resolvedDeps,
-              { knownDigest: entry.archive_digest || null }
+              { ...acceptFor(entry), knownDigest: entry.archive_digest || null }
             );
             if (resolved2.ok && resolved2.entry) {
               publishedVersion = resolved2.entry.version;
@@ -1086,7 +1090,7 @@ var require_blueprint_provenance = __commonJS({
       const resolved = await resolvePublished(
         { distributionUrl: entry.distribution_url, name: target.name },
         resolvedDeps,
-        { knownDigest: entry.archive_digest || null }
+        { ...acceptFor(entry), knownDigest: entry.archive_digest || null }
       );
       if (!resolved.ok) {
         const status = /versions\.json is not published|lists no parsable version|expected \{ "versions"/.test(
@@ -1107,6 +1111,31 @@ var require_blueprint_provenance = __commonJS({
       const published = resolved.entry;
       const comparison = installed ? compareVersions(installed, published.version) : null;
       const executable = "update --blueprint " + target.name;
+      if (entry.source === "url" && entry.archive_digest && published.digest) {
+        const same = String(published.digest).toLowerCase() === String(entry.archive_digest);
+        if (same) {
+          return {
+            status: "current",
+            recorded: true,
+            installed,
+            published: published.version,
+            commit: null,
+            tag: recordedTag,
+            detail: null
+          };
+        }
+        if (comparison === null || comparison <= 0) {
+          return {
+            status: "update-available",
+            recorded: true,
+            installed,
+            published: published.version,
+            commit: null,
+            tag: recordedTag,
+            detail: `installed ${installed}, ${entry.distribution_url} now publishes ${published.version} with digest ${published.digest} (installed archive ${entry.archive_digest}); run: ${executable}`
+          };
+        }
+      }
       if (comparison === null) {
         return {
           status: "unverifiable",
@@ -1175,7 +1204,8 @@ var require_blueprint_provenance = __commonJS({
       verifyDigestEntry,
       archiveUrlFor,
       resolvePublished,
-      blueprintVerdict
+      blueprintVerdict,
+      isDigestEntry
     };
   }
 });
@@ -8598,7 +8628,8 @@ var require_blueprint_file_install = __commonJS({
       digestTree,
       recordProvenance,
       readProvenance,
-      resolvePublished
+      resolvePublished,
+      isDigestEntry
     } = require_blueprint_provenance();
     var { fetchString, downloadFile } = require_github_client();
     var {
@@ -8767,9 +8798,6 @@ var require_blueprint_file_install = __commonJS({
       } catch (_) {
         return false;
       }
-    }
-    function isDigestEntry(entry) {
-      return Boolean(entry) && !entry.commit && /^sha256:[0-9a-f]{64}$/i.test(String(entry.digest || "")) && typeof entry.file === "string" && entry.file.trim() !== "";
     }
     async function installBlueprintFromUrl(options) {
       const { url, blueprintsDir, downloadsDir } = options;
@@ -10307,6 +10335,97 @@ var require_mcp_config_adapter = __commonJS({
   }
 });
 
+// scripts/lib/blueprint-layout.js
+var require_blueprint_layout = __commonJS({
+  "scripts/lib/blueprint-layout.js"(exports2, module2) {
+    "use strict";
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var { readLock, parseVersion, compareVersions } = require_blueprint_provenance();
+    var LEGACY_DIR = ".legacy-layout";
+    var VERSION_DIR = /^V_\d+-\d+-\d+$/;
+    var ANCESTORS = /* @__PURE__ */ new Set(["definnition", "innfo"]);
+    function subdirs(dir) {
+      try {
+        return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
+      } catch (_) {
+        return [];
+      }
+    }
+    function keepAside(blueprintsDir, rel, from) {
+      let dest = path2.join(blueprintsDir, LEGACY_DIR, rel);
+      for (let n = 2; fs.existsSync(dest); n += 1) {
+        dest = path2.join(blueprintsDir, LEGACY_DIR, `${rel}.${n}`);
+      }
+      fs.mkdirSync(path2.dirname(dest), { recursive: true });
+      fs.renameSync(from, dest);
+    }
+    function declaredSpecVersion(specFile) {
+      try {
+        const head = fs.readFileSync(specFile, "utf-8").slice(0, 2e3);
+        const match = /^spec_version:\s*["']?(V_\d+-\d+-\d+)["']?\s*$/m.exec(head);
+        return match ? match[1] : null;
+      } catch (_) {
+        return null;
+      }
+    }
+    function flattenUnit(blueprintsDir, name, locked) {
+      const unit = path2.join(blueprintsDir, name);
+      const versions = subdirs(unit).filter((e) => VERSION_DIR.test(e.name));
+      if (versions.length === 0) return null;
+      if (locked.has(name)) return { skipped: { name, reason: "the lock records this unit" } };
+      if (fs.existsSync(path2.join(unit, "spec_NN.md"))) {
+        return { skipped: { name, reason: "already has the current layout beside its version dirs" } };
+      }
+      const best = versions.map((e) => e.name).filter((v) => parseVersion(v) && fs.existsSync(path2.join(unit, v, "spec_NN.md"))).sort((a, b) => compareVersions(b, a))[0];
+      if (!best) return { skipped: { name, reason: "no version dir holds a spec_NN.md" } };
+      const source = path2.join(unit, best);
+      const children = fs.readdirSync(source);
+      const clash = children.find((child) => fs.existsSync(path2.join(unit, child)));
+      if (clash) return { skipped: { name, reason: `${clash} exists beside the version dirs` } };
+      for (const child of children) fs.renameSync(path2.join(source, child), path2.join(unit, child));
+      fs.rmdirSync(source);
+      const kept = [];
+      for (const other of versions) {
+        if (other.name === best) continue;
+        keepAside(blueprintsDir, path2.join(name, other.name), path2.join(unit, other.name));
+        kept.push(other.name);
+      }
+      return { migrated: { name, version: best, kept } };
+    }
+    function migrateBlueprintLayout(blueprintsDir) {
+      const result = { migrated: [], ancestors: [], skipped: [] };
+      if (!fs.existsSync(blueprintsDir)) return result;
+      const lock = readLock(blueprintsDir);
+      if (!lock.ok) return result;
+      const locked = new Set(Object.keys(lock.blueprints));
+      const specsDir = path2.dirname(blueprintsDir);
+      const keepsAncestors = path2.basename(blueprintsDir) === "bluepriNNts" && path2.basename(specsDir) === "specs";
+      for (const entry of subdirs(blueprintsDir)) {
+        if (entry.name.startsWith(".")) continue;
+        const flat = flattenUnit(blueprintsDir, entry.name, locked);
+        if (flat && "migrated" in flat) result.migrated.push(flat.migrated);
+        if (flat && "skipped" in flat) result.skipped.push(flat.skipped);
+        if (!ANCESTORS.has(entry.name.toLowerCase()) || !keepsAncestors || locked.has(entry.name)) {
+          continue;
+        }
+        const version = declaredSpecVersion(path2.join(blueprintsDir, entry.name, "spec_NN.md"));
+        if (!version) continue;
+        const file = `${entry.name}_${version}_NN.md`;
+        const target = path2.join(specsDir, file);
+        if (!fs.existsSync(target)) {
+          fs.copyFileSync(path2.join(blueprintsDir, entry.name, "spec_NN.md"), target);
+        }
+        keepAside(blueprintsDir, entry.name, path2.join(blueprintsDir, entry.name));
+        result.ancestors.push({ name: entry.name, file });
+      }
+      return result;
+    }
+    module2.exports = { migrateBlueprintLayout, LEGACY_DIR };
+  }
+});
+
 // scripts/lib/blueprint-channels.js
 var require_blueprint_channels = __commonJS({
   "scripts/lib/blueprint-channels.js"(exports2, module2) {
@@ -10925,6 +11044,7 @@ var require_skills_commands = __commonJS({
       distributionUrlParts,
       blueprintVerdict
     } = require_blueprint_provenance();
+    var { migrateBlueprintLayout } = require_blueprint_layout();
     var { loadChannels, resolveBlueprintInChannels } = require_blueprint_channels();
     var { satisfiesRange } = require_node_engine_check();
     var {
@@ -11663,7 +11783,8 @@ var require_skills_commands = __commonJS({
         const catalogEntry = item.kind === "dir" ? findCatalogEntry(catalog, name) : null;
         const provenance = item.kind === "dir" ? readProvenance(args.blueprintsDir, name) : { entry: null };
         const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source);
-        const status = offChannelLabel || installedBlueprintStatus(verdict, catalogEntry, catalog);
+        const viaUrl = Boolean(provenance.entry && provenance.entry.source === "url");
+        const status = offChannelLabel || installedBlueprintStatus(verdict, catalogEntry, catalog) + (viaUrl ? " (installed from URL, unofficial)" : "");
         rows.push({
           type: "catalog",
           name: untrackedDisplayName(item),
@@ -11994,7 +12115,6 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
     }
     function offChannelStatus(source) {
       if (source === "file") return "installed from file, no update source";
-      if (source === "url") return "installed from URL, unofficial, no update source";
       return null;
     }
     function untrackedDisplayName(item) {
@@ -12150,7 +12270,9 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         "  installed blueprint " + result.name + " " + result.version + " from " + url + " (" + result.files + " file(s) verified)" + projectedLine
       );
       console.log("  warning: " + URL_INSTALL_NOTICE);
-      console.log("  status: installed from URL, unofficial, no update source");
+      console.log(
+        "  status: installed from URL, unofficial; update re-fetches " + url + " and compares its digest"
+      );
       await installDeclaredDependencies({ ...args, name: result.name });
       return result;
     }
@@ -12386,6 +12508,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       const catalogPath = args.catalogPath;
       const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
       const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
+      migrateLayout(blueprintsDir);
       const resolvedPlan = await resolveBlueprintPlan(args, name);
       const { plan, entry } = resolvedPlan;
       const digestPinned = resolvedPlan.digestPinned;
@@ -12471,6 +12594,17 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       );
       await finishRootDependencies(args, entryName, graph);
     }
+    function migrateLayout(blueprintsDir) {
+      const result = migrateBlueprintLayout(blueprintsDir);
+      for (const unit of result.migrated) {
+        console.log(
+          `  migrated blueprint layout: ${unit.name} ${unit.version}` + (unit.kept.length > 0 ? ` (kept aside: ${unit.kept.join(", ")})` : "")
+        );
+      }
+      for (const ancestor of result.ancestors) {
+        console.log(`  moved ancestor spec ${ancestor.name} to specs/${ancestor.file}`);
+      }
+    }
     function reconcileStateWithDisk(state, dirs) {
       const { skillsDir, blueprintsDir, mcpDir, consoleDir } = dirs;
       let changed = false;
@@ -12524,9 +12658,11 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       return changed;
     }
     async function cmdUpdate(args) {
+      migrateLayout(args.blueprintsDir);
       const manifestRaw = await fetchManifestString();
       const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
       const state = loadState(args.stateFile);
+      const stateAtStart = JSON.stringify(state);
       const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
       const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
       const reconciled = reconcileStateWithDisk(state, {
@@ -12654,7 +12790,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           state,
           skillNames: args.positional.length > 0 ? args.positional : void 0
         });
-        saveState(args.stateFile, state);
+        if (JSON.stringify(state) !== stateAtStart) saveState(args.stateFile, state);
         return;
       }
       const names = [
@@ -12725,6 +12861,30 @@ Overwrite with the catalog copy?
       }
       for (const { name, verdict } of selectedCatalog) {
         const recorded = readProvenance(args.blueprintsDir, name);
+        if (recorded.entry && recorded.entry.source === "url") {
+          const result = await installBlueprintFromUrl({
+            url: recorded.entry.distribution_url,
+            blueprintsDir: args.blueprintsDir,
+            expectedName: name,
+            checkCompatible: (unit, dir) => assertBlueprintCompatibility(unit, dir),
+            afterPlace: (unit, dir) => ({
+              projected: installEmbeddedSkills(
+                dir,
+                args.skillsDir,
+                { name: unit, commit: null },
+                state
+              )
+            })
+          });
+          if (result.ok !== true) {
+            failures++;
+            console.error(`  FAIL catalog blueprint ${name}: ${result.code}: ${result.detail}`);
+            continue;
+          }
+          embeddedSkillNames.push(...result.projected);
+          console.log(`  updated blueprint ${name} -> ${result.version} from ${result.url}`);
+          continue;
+        }
         const parts = distributionUrlParts(recorded.entry && recorded.entry.distribution_url);
         if (!parts || !verdict.commit) {
           console.log(
@@ -13057,6 +13217,8 @@ Skipping skill projection: workspace scope does not project to global editor dir
           const recorded = state && state.projections[target.agent] && state.projections[target.agent].skills[skill];
           const recordState = (method) => {
             if (state) {
+              if (recorded && recorded.method === method && recorded.source === path2.resolve(src))
+                return;
               state.projections[target.agent].skills[skill] = {
                 method,
                 source: path2.resolve(src),

@@ -61,6 +61,9 @@ const offlineRegistryStub = {
       contents: `export const CANONICAL_BLUEPRINTS = {}
 export function findCanonicalBlueprint(key) {
   return key === 'changes' ? { name: 'changes', version: ${JSON.stringify(changesBlueprintVersion)}, aliases: [], specContent: '' } : null
+}
+export function getCanonicalSpecContent() {
+  return null
 }`,
     }))
   },

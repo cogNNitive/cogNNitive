@@ -11,7 +11,7 @@
  * AD-3, AD-4, AD-5.
  */
 
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -19,6 +19,7 @@ import {
   buildWorkspaceIntegrityReport,
   summarizeWorkspaceIntegrity,
   parseFrontmatter,
+  parseName,
   resolveProvenance,
   provenanceInput,
   SpecResolutionError,
@@ -31,6 +32,8 @@ import {
   type IntegrityDiagnostic,
   type CatalogSource,
   type LayoutDiagnostic,
+  DOMAIN_ANCESTOR_SPECS,
+  DOMAIN_MANIFEST_FILE,
   type ProvenanceReport,
   type ReferenceDiagnostic,
 } from '@cognnitive/nn-core'
@@ -475,6 +478,33 @@ function sourceMovesReport(ctx: CheckContext): SourceMoveReport[] {
  * at 25 too; `truncated: true` says either cap was hit and `layoutTruncated: true`
  * that the layout list was; `aggregate` always reflects the full set.
  */
+/**
+ * The ancestor specs (defiNNition, iNNfo) a domaiNN keeps flat in its own `specs/`, which core
+ * guarantees (S3). A missing one is a warning, not an error: resolution still falls back to the
+ * canonical registry for the exact versions it knows, so the domain keeps working; what it loses
+ * is the guarantee that it works offline for any version.
+ */
+async function ancestorDiagnostics(rootDir: string): Promise<LayoutDiagnostic[]> {
+  if (!existsSync(join(rootDir, DOMAIN_MANIFEST_FILE))) return []
+  const present = await readdir(join(rootDir, 'specs')).catch(() => [] as string[])
+  return DOMAIN_ANCESTOR_SPECS.filter(
+    (ancestor) =>
+      !present.some((file) => {
+        const parsed = parseName(file)
+        return (
+          parsed.kind === 'nn' &&
+          new RegExp(`^${ancestor.name}_V_\\d+-\\d+-\\d+$`, 'i').test(parsed.stem)
+        )
+      }),
+  ).map((ancestor) => ({
+    code: 'ANCESTOR_SPEC_MISSING' as const,
+    severity: 'warning' as const,
+    message: `ANCESTOR_SPEC_MISSING: specs/ - no ${ancestor.name} ancestor spec; restore ${ancestor.file} under specs/ (init_domain writes it)`,
+    paths: ['specs'],
+    meta: { ancestor: ancestor.name, file: ancestor.file },
+  }))
+}
+
 export async function checkWorkspace(
   rootDir: string,
   options: CheckWorkspaceOptions = {},
@@ -522,7 +552,10 @@ export async function checkWorkspace(
     index,
     domainLineageOf(ctx),
   )
-  const layoutDiagnostics = (await domainLayoutDiagnostics(rootDir, { index })).diagnostics
+  const layoutDiagnostics = [
+    ...(await domainLayoutDiagnostics(rootDir, { index })).diagnostics,
+    ...(await ancestorDiagnostics(rootDir)),
+  ]
   const report = {
     ...base,
     // A deliberate version read that could not answer is reported, never swallowed: the
