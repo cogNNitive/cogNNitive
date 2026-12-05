@@ -45,18 +45,33 @@ export function normalizeHookPayload(payload) {
 }
 
 /**
- * Returns the matched billable provider name if `toolName` directly targets a billable
- * MCP server (`mcp__<provider>__<tool>` or `<provider>__<tool>`), else `null`.
+ * The MCP server segment of a tool name: `mcp__<server>__<tool>`, `<server>__<tool>` or
+ * `<server>:<tool>`. Plugin and connector servers carry a prefix (`plugin_fal_fal`,
+ * `claude_ai_replicate`), so a provider is looked up inside the segment, not equal to it.
+ */
+function serverSegment(lower) {
+  const mcp = /^mcp__(.+?)__/.exec(lower)
+  if (mcp) return mcp[1]
+  const bare = /^([a-z0-9_-]+?)(?:__|:)/.exec(lower)
+  return bare ? bare[1] : null
+}
+
+/**
+ * Returns the matched billable provider name if `toolName` targets a billable MCP server,
+ * else `null`. A provider matches as a whole `_`/`-`-delimited part of the server segment,
+ * so `plugin_fal_fal` is `fal` while `falcon` is not.
  */
 export function matchBillableMcpTool(toolName, env = process.env) {
   if (typeof toolName !== 'string' || toolName.trim() === '') return null
-  const providers = billableProviders(env)
-  const lower = toolName.trim().toLowerCase()
-  const mcpMatch = /^(?:mcp[_-]+)?([a-z0-9_-]+?)__/.exec(lower)
-  if (mcpMatch && providers.has(mcpMatch[1])) return mcpMatch[1]
-  // Also match server:tool or mcp_<server>_<tool>
-  const colonMatch = /^([a-z0-9_-]+?):/.exec(lower)
-  if (colonMatch && providers.has(colonMatch[1])) return colonMatch[1]
+  const server = serverSegment(toolName.trim().toLowerCase())
+  if (!server) return null
+  const parts = server.split(/[_-]+/)
+  for (const provider of billableProviders(env)) {
+    const words = provider.split(/[_-]+/)
+    for (let i = 0; i + words.length <= parts.length; i++) {
+      if (words.every((w, j) => parts[i + j] === w)) return provider
+    }
+  }
   return null
 }
 
@@ -92,10 +107,11 @@ if (isMain) {
     try {
       payload = JSON.parse(raw)
     } catch {
+      // Fail closed: this hook only runs on mcp__* calls, and an unchecked one may be billable.
       process.stderr.write(
-        'guard-billable-mcp: could not parse hook payload; tool call NOT checked.\n',
+        'guard-billable-mcp: could not parse hook payload; blocking the MCP call unchecked.\n',
       )
-      process.exit(0)
+      process.exit(2)
     }
     const verdict = evaluateBillableMcpHook(payload, process.env)
     if (!verdict.allowed) {
