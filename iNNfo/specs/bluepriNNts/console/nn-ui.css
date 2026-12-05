@@ -6567,6 +6567,76 @@ button.proc-run[data-status='completed'] {
   font-style: italic;
 }
 
+/* Procedure header: the picker, and the one action that requests a run */
+.proc-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 12px 0 10px;
+}
+.proc-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: min(100%, 280px);
+}
+.proc-picker-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--nn-text-micro);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+.proc-picker-select {
+  font: inherit;
+  font-size: var(--nn-text-body);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.proc-run-action {
+  display: flex;
+  align-items: center;
+}
+
+/* A status word on a run chip; "Your turn" is the one that asks for the person */
+.proc-run-status-chip {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--nn-text-micro);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.proc-run-status-chip.completed {
+  border-color: var(--success);
+  color: var(--success);
+}
+.proc-run-status-chip.blocked,
+.proc-run-status-chip.failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.proc-run-status-chip.drifted,
+.proc-run-status-chip.handoff {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
 /* Ficha: the catalog entry that links this procedure document */
 .proc-ficha {
   background: var(--surface);
