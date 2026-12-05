@@ -34,7 +34,6 @@ export function computeElementHash(element: {
   name: string
   description?: string
   fields?: Record<string, unknown>
-  markers?: Record<string, unknown>
 }): string {
   const canonical = canonicalJsonStringify({
     concept: element.concept,
@@ -55,7 +54,6 @@ export function hashParsedElement(
     name?: string
     description?: string
     fields?: Record<string, unknown>
-    markers?: Record<string, unknown>
   },
 ): string {
   const fields: Record<string, unknown> = { ...(node.fields || {}) }

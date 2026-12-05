@@ -275,7 +275,7 @@ export {
   normalizeBaselinePath,
 } from './validator/baseline.js'
 export type { ValidationBaseline, BaselineEntry, BaselineDiff } from './validator/baseline.js'
-export { deriveMatrixWidgetType, normalizeMatrixDecl } from './matrix.js'
+export { deriveMatrixWidgetType } from './matrix.js'
 export type { MatrixWidgetType } from './matrix.js'
 export * from './console/index.js'
 export * from './changelog/index.js'

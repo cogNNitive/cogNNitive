@@ -2944,7 +2944,6 @@ export async function writeConsole(opts = {}) {
             name,
             description,
             fields,
-            markers,
           }),
           modelId: CHANGES_MODEL_ID,
           modelTitle: CHANGES_MODEL_TITLE,
