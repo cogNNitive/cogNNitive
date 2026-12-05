@@ -12102,7 +12102,7 @@ var MUTATION_HANDLERS = {
   add_element: (model, args, schema) => addElement(model, args, schema),
   update_field: (model, args, schema) => updateField(model, args, schema),
   remove_element: (model, args) => removeElement(model, args),
-  rename_concept: (model, args) => renameConcept(model, args),
+  rename_concept: (model, args, schema) => renameConcept(model, args, schema),
   rename_element: (model, args, schema) => renameElement(model, args, schema),
   update_matrix_cell: (model, args, schema) => updateMatrixCell(model, args, schema),
   update_element_text: (model, args) => updateElementText(model, args),
@@ -13430,7 +13430,36 @@ function removeMatrix(model, args) {
   }
   return { success: true };
 }
-function renameConcept(model, args) {
+function renameModelConceptBucket(model, conceptName, declaredName, newName) {
+  const lowerOld = declaredName.toLowerCase();
+  if (RESERVED_CONCEPT_NAMES.has(newName))
+    return {
+      success: false,
+      errors: [{ path: "", message: `"${newName}" is a reserved pseudo-concept name` }]
+    };
+  if (model.elements.has(newName) || model.elements.has(declaredName)) {
+    if (model.elements.has(newName))
+      return {
+        success: false,
+        errors: [{ path: "", message: `Concept "${newName}" already exists in this model` }]
+      };
+    const nodes = model.elements.get(declaredName);
+    for (const node of nodes) node.type = newName;
+    model.elements.set(newName, nodes);
+    model.elements.delete(declaredName);
+    for (const edge of model.taxonomy) {
+      if (edge.parent.toLowerCase() === lowerOld) edge.parent = newName;
+      if (edge.child.toLowerCase() === lowerOld) edge.child = newName;
+    }
+    if (model.rawSections && model.rawSections[declaredName] !== void 0) {
+      const raw = model.rawSections[declaredName];
+      delete model.rawSections[declaredName];
+      model.rawSections[newName] = raw;
+    }
+  }
+  return { success: true };
+}
+function renameConcept(model, args, schema) {
   const req = requireArgs(args, ["conceptName", "newName"]);
   if (!req.ok) return req.result;
   const { conceptName, newName } = req.values;
@@ -13451,6 +13480,8 @@ function renameConcept(model, args) {
     };
   const defs = model.elements.get(CONCEPT_DEFINITION) ?? [];
   const def = defs.find((c) => c.name.toLowerCase() === lowerOld);
+  const declared = (schema?.concepts ?? []).find((c) => c.name.toLowerCase() === lowerOld);
+  if (!def && declared) return renameModelConceptBucket(model, conceptName, declared.name, newName);
   if (!def) {
     return {
       success: false,
