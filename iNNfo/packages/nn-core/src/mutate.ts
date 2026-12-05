@@ -234,7 +234,7 @@ const MUTATION_HANDLERS: Record<string, MutationHandler> = {
   add_element: (model, args, schema) => addElement(model, args, schema),
   update_field: (model, args, schema) => updateField(model, args, schema),
   remove_element: (model, args) => removeElement(model, args),
-  rename_concept: (model, args) => renameConcept(model, args),
+  rename_concept: (model, args, schema) => renameConcept(model, args, schema),
   rename_element: (model, args, schema) => renameElement(model, args, schema),
   update_matrix_cell: (model, args, schema) => updateMatrixCell(model, args, schema),
   update_element_text: (model, args) => updateElementText(model, args),
@@ -2072,9 +2072,54 @@ function removeMatrix(model: ParsedKnowledge, args: Record<string, unknown>): Mu
   return { success: true }
 }
 
+/**
+ * Renames a concept a Level-3 model instantiates when the definition lives in its bluepriNNt.
+ * Only the model changes: its element bucket and every derived reference (element types,
+ * taxonomy edges, raw sections) move to the new name. The bluepriNNt itself is left alone,
+ * so a model rename never edits a shared, versioned artifact.
+ */
+function renameModelConceptBucket(
+  model: ParsedKnowledge,
+  conceptName: string,
+  declaredName: string,
+  newName: string,
+): MutationResult {
+  const lowerOld = declaredName.toLowerCase()
+  if (RESERVED_CONCEPT_NAMES.has(newName))
+    return {
+      success: false,
+      errors: [{ path: '', message: `"${newName}" is a reserved pseudo-concept name` }],
+    }
+  if (model.elements.has(newName) || model.elements.has(declaredName)) {
+    if (model.elements.has(newName))
+      return {
+        success: false,
+        errors: [{ path: '', message: `Concept "${newName}" already exists in this model` }],
+      }
+    const nodes = model.elements.get(declaredName)!
+    for (const node of nodes) node.type = newName
+    model.elements.set(newName, nodes)
+    model.elements.delete(declaredName)
+    for (const edge of model.taxonomy) {
+      if (edge.parent.toLowerCase() === lowerOld) edge.parent = newName
+      if (edge.child.toLowerCase() === lowerOld) edge.child = newName
+    }
+    if (model.rawSections && model.rawSections[declaredName] !== undefined) {
+      const raw = model.rawSections[declaredName]
+      delete model.rawSections[declaredName]
+      model.rawSections[newName] = raw
+    }
+  }
+  return { success: true }
+}
+
 /** Renames a `Concept Definition` element, re-pointing its `Field Definition`
  *  and `Matrix Definition` elements, taxonomy edges, and rawSections. */
-function renameConcept(model: ParsedKnowledge, args: Record<string, unknown>): MutationResult {
+function renameConcept(
+  model: ParsedKnowledge,
+  args: Record<string, unknown>,
+  schema?: BlueprintSchema,
+): MutationResult {
   const req = requireArgs(args, ['conceptName', 'newName'])
   if (!req.ok) return req.result
   const { conceptName, newName } = req.values
@@ -2098,6 +2143,11 @@ function renameConcept(model: ParsedKnowledge, args: Record<string, unknown>): M
 
   const defs = model.elements.get(CONCEPT_DEFINITION) ?? []
   const def = defs.find((c) => c.name.toLowerCase() === lowerOld)
+  // On a Level-3 model the concept is declared by its bluepriNNt (Level 2), not by the model
+  // body: the document index holds no Concept Definition key. Resolve it from the schema and
+  // re-key the model elements only; a model does not rewrite the shared, versioned bluepriNNt.
+  const declared = (schema?.concepts ?? []).find((c) => c.name.toLowerCase() === lowerOld)
+  if (!def && declared) return renameModelConceptBucket(model, conceptName, declared.name, newName)
   if (!def) {
     return {
       success: false,

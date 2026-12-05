@@ -236,6 +236,41 @@ describe('Element Card Redesign Contract', () => {
       assert.equal(thumbEdge.getAttribute('data-concept-icon'), 'flask-conical')
     })
 
+    it('accepts fields as an object (export-console shape) and renders the image thumb plus field rows', () => {
+      const card = UI.ElementCard(
+        {
+          id: 'Person@egon',
+          name: 'Dr. Egon Spengler',
+          conceptId: 'Person',
+          fields: { personId: 'PER-001', image: './assets/people/egon_spengler.png' },
+        },
+        { doc: document },
+      )
+      document.body.appendChild(card)
+      const thumb = card.querySelector('img.nn-card-thumb')
+      assert.ok(thumb, 'image thumb rendered from an object-shaped image field')
+      assert.equal(thumb.getAttribute('src'), './assets/people/egon_spengler.png')
+      assert.equal(card.querySelector('.nn-card-thumb--concept'), null)
+      const personId = card.querySelector('[data-ku-kind="value"][data-field="personId"]')
+      assert.ok(personId, 'the field row is listed')
+      assert.match(personId.textContent, /PER-001/)
+    })
+
+    it('an array-shaped image field and an object-shaped one render the same thumb', () => {
+      const fromArray = UI.ElementCard(
+        { id: 'a', name: 'A', fields: [{ name: 'image', value: './p.png' }] },
+        { doc: document },
+      )
+      const fromObject = UI.ElementCard(
+        { id: 'b', name: 'B', fields: { image: './p.png' } },
+        { doc: document },
+      )
+      assert.equal(
+        fromArray.querySelector('img.nn-card-thumb').getAttribute('src'),
+        fromObject.querySelector('img.nn-card-thumb').getAttribute('src'),
+      )
+    })
+
     it('lazy-mounts the card body only when opened', () => {
       const card = fullCard()
       assert.ok(card.querySelector('.nn-card-body'), 'open card has body immediately')
