@@ -1245,18 +1245,30 @@ async function cmdStatus(args) {
     outdatedMcp.length > 0
   ) {
     console.log('\nDiff previews for outdated items:')
+    // Every kind of outdated row ends with the command that repairs it. A row that says
+    // "outdated" and stops leaves the reader with no next step (decision 4, 2026-11-26);
+    // that rule was applied to blueprints only, so a skill said it and a console asset or an
+    // MCP server was not even listed. `update <name>` selects exactly one unit of that kind,
+    // which is what each of these loops holds.
     for (const skill of outdatedSkills) {
       const installed = state.skills[skill.name].commit
       console.log(`  skill ${skill.name}: ${await fetchCompareSummary(skill, installed)}`)
+      console.log(`    repair: update ${skill.name}`)
     }
     for (const template of outdatedBlueprints) {
       const installed = state.blueprints[template.name]
       const summary = await fetchCompareSummary(template, installed && installed.commit)
       console.log(`  template ${template.name}: ${summary}`)
-      // A blueprint is a unit with its own name, so the repair line can name it. Without this
-      // the report says "outdated" and leaves the reader with no next step (decision 4,
-      // 2026-11-26).
       console.log(`    repair: update --blueprint ${template.name}`)
+    }
+    for (const asset of outdatedConsoleAssets) {
+      const name = path.basename(asset.file || asset.url)
+      console.log(`  console ${name}: pinned ${statusRef(asset.commit)}`)
+      console.log(`    repair: update ${name}`)
+    }
+    for (const server of outdatedMcp) {
+      console.log(`  mcp ${server.name}: pinned ${statusRef(server.commit)}`)
+      console.log(`    repair: update ${server.name}`)
     }
   }
 
