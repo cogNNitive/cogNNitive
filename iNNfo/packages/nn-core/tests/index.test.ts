@@ -581,6 +581,62 @@ describe('applyMutation (R-IE-01)', () => {
     expect(elements![0].type).toBe('Task')
   })
 
+  it('renames a concept a Level-3 model only instantiates from its bluepriNNt', () => {
+    // A Level-3 body: it instantiates Feeds and Platforms and declares no Concept Definition.
+    const body = [
+      '---',
+      'spec_version: "V_0-1-0"',
+      'level: 3',
+      'parent_spec:',
+      '  name: feeds',
+      '  url: https://example.invalid/feeds_V_0-1-0_NN.md',
+      '---',
+      '',
+      '# NN Feeds',
+      '',
+      '## NN Feeds: Tech',
+      'kind:: podcast',
+      '',
+      '# NN Platforms',
+      '',
+      '## NN Platforms: YouTube',
+      'url:: https://youtube.com',
+    ].join(String.fromCharCode(10))
+    const model = parseKnowledge(body, {} as any)
+    expect(model.elements.get('Concept Definition')).toBeUndefined()
+    const schema = {
+      concepts: [
+        { name: 'Feeds', type: 'list' },
+        { name: 'Platforms', type: 'list' },
+      ],
+      matrices: [],
+      taxonomy: [],
+    } as any
+    const result = applyMutation(
+      model,
+      'rename_concept',
+      { conceptName: 'Feeds', newName: 'Channels' },
+      schema,
+    )
+    expect(result.success).toBe(true)
+    expect(model.elements.get('Feeds')).toBeUndefined()
+    const channels = model.elements.get('Channels')!
+    expect(channels.map((el) => el.name)).toEqual(['Tech'])
+    expect(channels[0].type).toBe('Channels')
+  })
+
+  it('still refuses a concept neither the model nor its bluepriNNt declares', () => {
+    const model = makeModel()
+    const result = applyMutation(
+      model,
+      'rename_concept',
+      { conceptName: 'Ghost', newName: 'Specter' },
+      { concepts: [], matrices: [], taxonomy: [] } as any,
+    )
+    expect(result.success).toBe(false)
+    expect(result.errors?.[0]?.message).toMatch(/not found in Concept Definition elements/)
+  })
+
   it('renames an element', () => {
     const model = makeModel()
     const result = applyMutation(model, 'rename_element', {
