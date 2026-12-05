@@ -360,16 +360,16 @@ export async function hydrateBlueprintPackageAtomically(
 }
 
 /**
- * Thrown when a package's `skills/` tree could not be fetched completely.
+ * Thrown when a package's `skills/` or `apps/` tree could not be fetched completely.
  *
  * Hydration is write-once: a version dir that exists is never rewritten. Hydrating a partial
- * `skills/` tree would therefore freeze a broken package forever. Failing the fetch (and
+ * tree would therefore freeze a broken package forever. Failing the fetch (and
  * skipping hydration) keeps the version dir absent, so the next resolution retries cleanly.
  */
-export class IncompleteSkillsTreeError extends Error {
-  constructor(detail: string) {
-    super(`skills/ tree is incomplete: ${detail}`)
-    this.name = 'IncompleteSkillsTreeError'
+export class IncompletePackageTreeError extends Error {
+  constructor(subdir: string, detail: string) {
+    super(`${subdir}/ tree is incomplete: ${detail}`)
+    this.name = 'IncompletePackageTreeError'
   }
 }
 
@@ -428,7 +428,7 @@ export async function fetchBlueprintPackageFromRemote(
     const spec = await download(`${rawBase}/${specName}`, timeout, authHeaders)
 
     // `recursive` is opt-in (`skills/` and `apps/`): samples/assets keep their flat payload.
-    // `strict` (used for `skills/` only) turns every failure into IncompleteSkillsTreeError instead
+    // `strict` (`skills/` and `apps/`) turns every failure into IncompletePackageTreeError instead
     // of a warn-and-skip: a top-level 404 still means "no skills/ dir" (absent), but any other
     // listing failure, a vanished nested dir, or an undownloadable file means the tree is partial.
     const fetchSubdir = async (
@@ -442,7 +442,8 @@ export async function fetchBlueprintPackageFromRemote(
         entries = Array.isArray(listing) ? listing : []
       } catch (err) {
         if (opts.strict && (opts.nested || !/HTTP 404/.test(String(err)))) {
-          throw new IncompleteSkillsTreeError(
+          throw new IncompletePackageTreeError(
+            name.split('/')[0],
             `listing ${dirInRepo}/${name} failed: ${redactToken(String(err), token)}`,
           )
         }
@@ -469,7 +470,8 @@ export async function fetchBlueprintPackageFromRemote(
           out[entry.name] = await download(`${rawBase}/${name}/${entry.name}`, timeout, authHeaders)
         } catch (err) {
           if (opts.strict) {
-            throw new IncompleteSkillsTreeError(
+            throw new IncompletePackageTreeError(
+              name.split('/')[0],
               `fetching ${name}/${entry.name} failed: ${redactToken(String(err), token)}`,
             )
           }
@@ -490,7 +492,7 @@ export async function fetchBlueprintPackageFromRemote(
       procedures: await fetchSubdir('procedures'),
       samples: await fetchSubdir('samples'),
       assets: await fetchSubdir('assets'),
-      apps: await fetchSubdir('apps', { recursive: true }),
+      apps: await fetchSubdir('apps', { recursive: true, strict: true }),
       skills: await fetchSubdir('skills', { recursive: true, strict: true }),
     }
   } catch (err) {
@@ -634,10 +636,10 @@ export async function resolveParentChainNode(
             ref: tagMatch[2],
             timeout,
           }).catch((err) => {
-            // An incomplete skills/ tree must not degrade to spec-only hydration: that would
-            // freeze a skill-less version dir (write-once). Propagate so nothing is hydrated
+            // An incomplete skills/ or apps/ tree must not degrade to spec-only hydration: that
+            // would freeze a partial version dir (write-once). Propagate so nothing is hydrated
             // and the next resolution retries.
-            if (err instanceof IncompleteSkillsTreeError) throw err
+            if (err instanceof IncompletePackageTreeError) throw err
             return content as string
           })
         }
