@@ -75,6 +75,11 @@ export function fakeDir(tree = {}, opts = {}) {
           },
         }
       },
+      async removeEntry(child) {
+        checkName(child)
+        if (entries[child] === undefined) throw notFound(child)
+        delete entries[child]
+      },
       async *values() {
         for (const [childName, value] of Object.entries(entries)) {
           yield typeof value === 'string'

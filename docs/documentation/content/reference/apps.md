@@ -54,24 +54,37 @@ to strongest:
 | `read` | Read the files of a folder. |
 | `modify` | Create and change files in a folder. |
 | `delete` | Delete files in a folder. |
-| `execute` | Run scripts or commands. Always the highest-impact level, even when scoped to a folder. |
 
-An app declaring only `read` for a folder receives a read-only directory handle (list and read,
-no write, no delete). That limits what the app can reach through the API; it is **not** a
-sandbox, because `view.js` still runs with full page access.
+There is no `execute` level: an `app.json` that declares one is rejected (`permissions[0].kind
+"execute" is not supported`).
+
+The level is **enforced on the handle the app receives**, per folder key:
+
+- `read`: a read-only handle (list and read; no write, no delete);
+- `modify`: create and change files, but `removeEntry` rejects with `not-authorized`, on the folder
+  and on every directory reached from it;
+- `delete`: the full handle, including `removeEntry`.
+
+That limits what the app can reach through the API; it is **not** a sandbox, because `view.js`
+still runs with full page access.
 
 ## Consent
 
 Before the view of an app first renders in a console, the console shows a notice: the app is not
 part of the Cognitive core, you are responsible for enabling it, and a plain list of its
-permissions with the highest level. Nothing of the app runs until you approve.
+permissions with the highest level. The notice shows the folders the app would reach **as they are
+now** (the value in `config.json`), not the manifest defaults. **Nothing of the app runs until you
+approve**: its `view.js` is only defined when the page loads and is executed after your approval.
 
 The approval is kept in the browser's local storage, per domaiNN and app, together with the
-permission set it covered.
+permission set, the code hash and the folder values it covered.
 
 - **Permission set changed** (anything added, removed or widened): the notice is shown again.
-- **Only the code changed**: no new approval; the app shows a one-line info message once, with
-  the new code hash.
+- **Code changed** (a new `view.js` hash, even with the same permissions): the notice is shown
+  again, saying the code changed.
+- **A folder value changed** (for example `config.json` was edited outside the console): the notice
+  is shown again, with the new value. A running app whose approved value changed fails with
+  `consent-required` until the console is reloaded and the new value is approved.
 - **Storage unavailable**: the notice is shown every time.
 
 ## Authorized access and revoking
@@ -96,9 +109,11 @@ Once an app is enabled, its view starts with an **Authorized access** panel, dra
 ### Adding and removing a folder
 
 **Add folder…** opens the browser's folder picker, so you can authorize any folder on disk. The
-picker is opened read-only when the app's highest folder level is `read`, and with write access only
-when it is `modify` or `delete` (`execute` counts as write too). The handle is kept in the
-console's IndexedDB, per domaiNN, app and folder name. **Remove** forgets that one folder.
+picker is opened read-only for a `read` key, and with write access for a `modify` or `delete` key.
+An app with several folder keys has one **Add folder for "<key>"…** button per key: a folder is
+handed out at the level of the key it was picked for, not the highest level of the app. The handle
+is kept in the console's IndexedDB, per domaiNN, app and folder name. **Remove** forgets that one
+folder.
 
 Browsers ask again for permission on a later visit. A stored folder that needs confirming shows
 **Re-authorize**; it must be pressed by you (a click), because the browser only prompts then.
@@ -119,6 +134,12 @@ domaiNN folder; the folders you picked for an app stay authorized.
 Settings are saved in the domaiNN as `apps/<app-id>/config.json` (path relative to the domaiNN
 root), through the connected domaiNN folder. Without that file the `default` values of `app.json`
 apply. Writing needs the folder connected with write access, the same one "Save changes" uses.
+
+An app can save its own **string** settings with `ctx.app.saveConfig`, but **not folder keys**: a
+folder value decides what the app can reach, so only the console changes it (and the app is then
+asked again). `saveConfig` fails with `folder-not-writable` when it carries a different folder
+value. `.cognnitive` (and anything under it) is never a valid folder value, in `app.json` defaults
+and in `config.json` alike.
 
 ## Runtimes
 
@@ -142,13 +163,15 @@ id = `picked:<name>`). `status` is `not-connected`, `needs-authorization` or `re
 reach what `folders()` lists: any other id fails with `not-authorized`.
 
 Errors carry a `code`: `no-folder` (no domaiNN folder connected), `permission-denied`,
-`folder-not-found`, `invalid-path`, `not-authorized` (the id is not an authorized folder of the app),
+`folder-not-found`, `invalid-path`, `reserved-path` (the folder is `.cognnitive`), `not-authorized` (the
+id is not an authorized folder of the app, or a `modify` handle was asked to delete), `folder-not-writable`
+(the app tried to change a folder value), `consent-required` (a folder value changed after approval),
 `revoked` (the approval was withdrawn).
 
 | Resolver | Status | What the id means |
 |---|---|---|
 | **A** | Implemented | A config key whose value is a path **relative to the connected domaiNN folder**, for example `sources/import`. Absolute and drive paths, `..`, and anything leaving the domain root are rejected by the resolver, not by the app. A missing folder is never created. It is changed in the app's config, not removed in the panel. |
-| **B** | Implemented | A folder the user picked with **Add folder…** (`showDirectoryPicker`). The handle is remembered and resolves to that folder itself. It gets the app's highest folder level; a `read` declaration receives a read-only handle. |
+| **B** | Implemented | A folder the user picked with **Add folder…** (`showDirectoryPicker`). The handle is remembered and resolves to that folder itself. It gets the level declared for the key it was picked for; a `read` key receives a read-only handle. |
 
 The manifest does not change for resolver B: an app that declares a folder permission can be given
 more folders by the user, at the level it declared.
@@ -157,7 +180,9 @@ more folders by the user, at the level it declared.
 
 `apps/my-app/app.json` is the manifest shown above. `apps/my-app/view.js` is a classic script that
 calls `registerView`; the console wraps its `mount` with the consent notice and the **Authorized
-access** panel, and adds `ctx.app`:
+access** panel, and adds `ctx.app`. The script only runs after approval, so the tab (its title, from
+`app.json`'s `name`) exists before it; `title`, `icon`, `order` and `kind` passed to
+`registerView` are not applied to the tab, only `mount` is used:
 
 ```js
 registerView({

@@ -1,5 +1,7 @@
 # Delta for procedure-extension-points
 
+> Superseded (2026-12-05, maintainer decision, #1299): the step-bound slot is superseded by the `call::` behaviour shipped in #1013 (`16a228279`), so no requirement below is in force.
+
 Scope: the binding a scope supplies for a declared slot is reported by the scoped
 procedure listing, a `procedure` binding names the document that defines its target, and
 a `procedure` slot stays outside run parameters.
