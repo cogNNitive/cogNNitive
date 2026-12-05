@@ -33,3 +33,4 @@ Risk: T1 item 3 (changes the published coNNtent spec: Layer fields), so the slic
 - L3: earlier claim "~14 files differ between installed engine and repo" was wrong: it compared against a stale local `dev`. Against origin/main only `qa.mjs` (and the generated nn-core mirror) differ.
 - L4: T0 done in 8035be81.
 - L5 (2026-11-22): tracker closed into #612. S1 done in 8035be81. S6 handled by #618. S2 and S3 delivered by package A of `odd/tasks/conntent-packages.md`: an `animation` Layer takes validated `inputs::` (and `asset:: component:<name>` mounts a library component), and the inputs feed the per-scene review hash, so a changed input reopens only its scene; no separate builder hash. S4 and S5 are deferred as the backlog Idea "coNNtent animation unification" until a real episode justifies moving template code into the domain library.
+- L6 (2026-12-05, queue unification): T3 is now issue #1302.
