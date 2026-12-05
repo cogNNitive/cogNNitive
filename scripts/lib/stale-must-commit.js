@@ -367,9 +367,26 @@ function findStaleMustCommitPaths({ root, runPass = null, lanes = artifactLanes 
   }
 }
 
+/**
+ * Formats the summary printed by `npm run regen` in write mode.
+ *
+ * A write pass compares against the tree it just materialized, so `all derived artifacts fresh`
+ * hides any MUST_COMMIT path whose committed copy in `HEAD` is still stale. Surfacing those
+ * paths here prevents authors from pushing a branch that will fail `--stale-must-commit` in CI.
+ * @param {{ passOutput: string, stale: { ok: boolean, paths: string[], message: string } }} options
+ * @returns {string}
+ */
+function formatWriteModeSummary({ passOutput, stale }) {
+  if (!stale.ok) {
+    return `${passOutput}\n${stale.message}`
+  }
+  return `${passOutput} Review with: git status --short`
+}
+
 module.exports = {
   findStaleMustCommitPaths,
   formatStaleFailure,
+  formatWriteModeSummary,
   listRegenerationOutputs,
   regenerateMustCommit,
 }

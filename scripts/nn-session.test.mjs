@@ -934,6 +934,74 @@ test('sweep cleans merged t3/* worktrees and skips dirty siblings without aborti
   }
 })
 
+test('sweep fetches origin and fast-forwards a clean primary main before checking merged sessions', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sweep-sync-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const origin = addOrigin(repo, base)
+  const target = join(dirname(repo), 'cogNNitive-remote-merged')
+  try {
+    const start = run(['start', '--id', 'remote-merged', '--root', repo, '--no-install'])
+    assert.equal(start.code, 0, start.out)
+    writeFileSync(join(target, 'feature.txt'), 'shipped remotely')
+    git(['add', '-A'], target)
+    git(['commit', '-q', '-m', 'feat: remote change'], target)
+
+    // Land the session branch directly into origin/main without updating local primary main.
+    const pusher = join(base, 'pusher')
+    git(['clone', '-q', origin, pusher], base)
+    git(['config', 'user.email', 'test@example.com'], pusher)
+    git(['config', 'user.name', 'Test'], pusher)
+    git(['fetch', '-q', repo, 'session/remote-merged'], pusher)
+    git(['merge', '-q', '--no-ff', 'FETCH_HEAD', '-m', 'Merge session/remote-merged'], pusher)
+    git(['push', '-q', 'origin', 'main'], pusher)
+    const remoteTip = git(['rev-parse', 'HEAD'], pusher)
+    assert.notEqual(
+      git(['rev-parse', 'HEAD'], repo),
+      remoteTip,
+      'primary main starts behind origin',
+    )
+
+    const sw = runAll(['sweep', '--root', repo])
+    assert.equal(sw.code, 0, sw.out)
+    assert.equal(
+      git(['rev-parse', 'HEAD'], repo),
+      remoteTip,
+      'primary main fast-forwarded to origin/main',
+    )
+    assert.ok(!existsSync(target), `remotely merged worktree should be swept: ${sw.out}`)
+    assert.equal(git(['branch', '--list', 'session/remote-merged'], repo), '', 'branch deleted')
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('sweep skips primary fast-forward when primary is dirty and still sweeps merged sessions', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-sweep-dirty-primary-'))
+  const repo = makeRepo(join(base, 'repo-copy'))
+  const origin = addOrigin(repo, base)
+  const target = join(dirname(repo), 'cogNNitive-local-merged')
+  try {
+    const start = run(['start', '--id', 'local-merged', '--root', repo, '--no-install'])
+    assert.equal(start.code, 0, start.out)
+    landCommit(repo, target, 'local.txt')
+    const primaryHeadBefore = git(['rev-parse', 'HEAD'], repo)
+    pushOriginCommit(origin, base, 'ahead.txt', 'ahead')
+    writeFileSync(join(repo, 'dirty.txt'), 'untracked in primary')
+
+    const sw = runAll(['sweep', '--root', repo])
+    assert.equal(sw.code, 0, sw.out)
+    assert.equal(
+      git(['rev-parse', 'HEAD'], repo),
+      primaryHeadBefore,
+      'dirty primary stays untouched',
+    )
+    assert.equal(readFileSync(join(repo, 'dirty.txt'), 'utf8'), 'untracked in primary')
+    assert.ok(!existsSync(target), 'merged worktree still swept')
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
 // ── hydrate: prepare ONLY the current checkout (dev-process-friction D4). A T3 "New worktree"
 //    has no node_modules at all, and `relink` skips such a checkout, so it did nothing there.
 

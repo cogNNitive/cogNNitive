@@ -507,34 +507,37 @@ function sessionBase(root) {
 }
 
 /**
- * Safely advances the primary checkout's local `main` to `origin/main`.
- * This is the only permitted primary-tree update: it requires the actual primary,
- * `main`, a clean checkout, no in-progress Git operation, and a strict fast-forward.
- * @param {string[]} argv
+ * Evaluates and performs a safe fast-forward of the primary checkout's `main` to `origin/main`.
+ * Never mutates the tree unless `root` is the primary checkout, clean on `main`, with no Git
+ * operation in progress and a strict fast-forward available.
+ * @param {string} root
+ * @param {{ prune?: boolean, skipFetch?: boolean }} [options]
+ * @returns {{ ok: boolean, status: 'updated' | 'current' | 'refused' | 'warning', message: string }}
  */
-function syncPrimary(argv) {
-  const root = repoRoot(argv)
+function attemptSyncPrimary(root, { prune = false, skipFetch = false } = {}) {
   const primary = primaryCheckout(root)
-  const refuse = (reason) => {
-    console.error(`BLOCKED: sync-primary ${reason}; no local main update made.`)
-    process.exitCode = 1
-  }
+  /**
+   * @param {string} reason
+   * @returns {{ ok: false, status: 'refused', message: string }}
+   */
+  const refused = (reason) => ({
+    ok: false,
+    status: 'refused',
+    message: `BLOCKED: sync-primary ${reason}; no local main update made.`,
+  })
 
   if (!primary || !samePath(root, primary)) {
-    refuse('must target the primary checkout')
-    return
+    return refused('must target the primary checkout')
   }
 
   const branch = tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'], root)
   if (!branch.ok || branch.out !== 'main') {
-    refuse('requires the primary checkout to be on branch main')
-    return
+    return refused('requires the primary checkout to be on branch main')
   }
 
   const status = tryGit(['status', '--porcelain', '--untracked-files=all'], root)
   if (!status.ok || status.out) {
-    refuse('requires a clean primary checkout')
-    return
+    return refused('requires a clean primary checkout')
   }
 
   const operationMarkers = [
@@ -548,14 +551,15 @@ function syncPrimary(argv) {
   for (const marker of operationMarkers) {
     const markerPath = tryGit(['rev-parse', '--git-path', marker], root)
     if (!markerPath.ok || existsSync(resolve(root, markerPath.out))) {
-      refuse('cannot run while a Git operation is in progress')
-      return
+      return refused('cannot run while a Git operation is in progress')
     }
   }
 
-  if (!tryGit(['fetch', 'origin'], root).ok) {
-    refuse('could not fetch origin')
-    return
+  if (!skipFetch) {
+    const fetchArgs = prune ? ['fetch', 'origin', '--prune'] : ['fetch', 'origin']
+    if (!tryGit(fetchArgs, root).ok) {
+      return refused('could not fetch origin')
+    }
   }
 
   const remote = tryGit(
@@ -563,18 +567,19 @@ function syncPrimary(argv) {
     root,
   )
   if (!remote.ok) {
-    refuse('could not resolve origin/main after fetching')
-    return
+    return refused('could not resolve origin/main after fetching')
   }
 
   const current = tryGit(['rev-parse', '--verify', 'HEAD'], root)
   if (!current.ok) {
-    refuse('could not resolve the current main commit')
-    return
+    return refused('could not resolve the current main commit')
   }
   if (current.out === remote.out) {
-    console.log(`Primary main is already up to date at ${remote.out.slice(0, 7)}.`)
-    return
+    return {
+      ok: true,
+      status: 'current',
+      message: `Primary main is already up to date at ${remote.out.slice(0, 7)}.`,
+    }
   }
 
   if (!tryGit(['merge-base', '--is-ancestor', current.out, remote.out], root).ok) {
@@ -582,32 +587,49 @@ function syncPrimary(argv) {
       ['merge-base', '--is-ancestor', remote.out, current.out],
       root,
     ).ok
-    refuse(
+    return refused(
       remoteIsAncestor
         ? 'local main is ahead of origin/main'
         : 'local main and origin/main have diverged',
     )
-    return
   }
 
   if (!tryGit(['merge', '--ff-only', remote.out], root).ok) {
-    refuse('Git refused the fast-forward')
-    return
+    return refused('Git refused the fast-forward')
   }
 
   const updated = tryGit(['rev-parse', '--verify', 'HEAD'], root)
   const cleanAfter = tryGit(['status', '--porcelain', '--untracked-files=all'], root)
   if (!updated.ok || updated.out !== remote.out || !cleanAfter.ok || cleanAfter.out) {
-    console.error(
-      `WARNING: primary main was advanced, but post-sync verification was not clean; inspect ${root} before further use.`,
-    )
+    return {
+      ok: false,
+      status: 'warning',
+      message: `WARNING: primary main was advanced, but post-sync verification was not clean; inspect ${root} before further use.`,
+    }
+  }
+
+  return {
+    ok: true,
+    status: 'updated',
+    message: `Fast-forwarded primary main from ${current.out.slice(0, 7)} to ${remote.out.slice(0, 7)}.`,
+  }
+}
+
+/**
+ * Safely advances the primary checkout's local `main` to `origin/main`.
+ * This is the only permitted primary-tree update: it requires the actual primary,
+ * `main`, a clean checkout, no in-progress Git operation, and a strict fast-forward.
+ * @param {string[]} argv
+ */
+function syncPrimary(argv) {
+  const root = repoRoot(argv)
+  const result = attemptSyncPrimary(root)
+  if (!result.ok) {
+    console.error(result.message)
     process.exitCode = 1
     return
   }
-
-  console.log(
-    `Fast-forwarded primary main from ${current.out.slice(0, 7)} to ${remote.out.slice(0, 7)}.`,
-  )
+  console.log(result.message)
 }
 
 /** Refs a session branch counts as landed in (`main` may be stale locally). */
@@ -1070,6 +1092,14 @@ function stopSession(
 
 function sweep(argv) {
   const root = repoRoot(argv)
+  // Best-effort refresh of origin/main and clean primary fast-forward before judging
+  // which sessions are merged. Never aborts sweep if offline, dirty, or on another branch.
+  if (tryGit(['remote', 'get-url', 'origin'], root).ok) {
+    if (tryGit(['fetch', 'origin', '--prune'], root).ok) {
+      const synced = attemptSyncPrimary(root, { skipFetch: true })
+      if (synced.status === 'updated') console.log(synced.message)
+    }
+  }
   const isAncestor = (branch, ref) => tryGit(['merge-base', '--is-ancestor', branch, ref], root).ok
 
   // 1. Scan registered worktrees (`session/*` and T3 Code `t3/*`)

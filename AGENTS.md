@@ -7,10 +7,11 @@ operation, load the `nn-dev-development` skill via the `skill` tool and follow i
 - Skill name: `nn-dev-development`
 - Path: `.agents/skills/nn-dev-development/SKILL.md`
 
-It enters a per-session `git worktree` (via `scripts/nn-session.mjs start`),
-and holds the whole development and release process: PRs to `main`, release by merge.
-Do not skip it, even for read-only work. Never write to the primary checkout —
-it is read-only (integration/release only) and guarded by a `PreToolUse` hook.
+It isolates work in a per-session `git worktree` (under T3 Code via **New worktree** or
+`t3_worktree_handoff`; outside T3 via `scripts/nn-session.mjs start`), and holds the
+whole development and release process: PRs to `main`, release by merge. Do not skip it,
+even for read-only work. Never write to the primary checkout — it is read-only
+(integration/release only) and guarded by a `PreToolUse` hook.
 <!-- /gentle-ai:session-start-skill -->
 
 `.atl/skill-registry.md` is machine-generated and untracked (each machine
