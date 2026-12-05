@@ -57,6 +57,7 @@ const {
   distributionUrlParts,
   blueprintVerdict,
 } = require('./blueprint-provenance.js')
+const { migrateBlueprintLayout } = require('./blueprint-layout.js')
 
 const { loadChannels, resolveBlueprintInChannels } = require('./blueprint-channels.js')
 const { satisfiesRange } = require('./node-engine-check.js')
@@ -2345,6 +2346,7 @@ async function cmdInstallBlueprint(args) {
   const catalogPath = args.catalogPath
   const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR
   const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR
+  migrateLayout(blueprintsDir)
   const resolvedPlan = await resolveBlueprintPlan(args, name)
   const { plan, entry } = resolvedPlan
   const digestPinned = resolvedPlan.digestPinned
@@ -2457,6 +2459,24 @@ async function cmdInstallBlueprint(args) {
  * @returns {Promise<void>}
  */
 /**
+ * Brings the installed bluepriNNts onto the current layout before anything reads them (S6), and
+ * says what moved. Nothing is deleted: see `blueprint-layout.js`.
+ * @param {string} blueprintsDir
+ */
+function migrateLayout(blueprintsDir) {
+  const result = migrateBlueprintLayout(blueprintsDir)
+  for (const unit of result.migrated) {
+    console.log(
+      `  migrated blueprint layout: ${unit.name} ${unit.version}` +
+        (unit.kept.length > 0 ? ` (kept aside: ${unit.kept.join(', ')})` : ''),
+    )
+  }
+  for (const ancestor of result.ancestors) {
+    console.log(`  moved ancestor spec ${ancestor.name} to specs/${ancestor.file}`)
+  }
+}
+
+/**
  * Reconciles `state` against actual files on disk before/after `update`:
  * drops stale state entries whose directories/files were removed from disk, and
  * syncs recorded blueprint versions with on-disk provenance when changed out-of-band (U2-8).
@@ -2525,6 +2545,7 @@ function reconcileStateWithDisk(state, dirs) {
 }
 
 async function cmdUpdate(args) {
+  migrateLayout(args.blueprintsDir)
   const manifestRaw = await fetchManifestString()
   const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw)
   const state = loadState(args.stateFile)
