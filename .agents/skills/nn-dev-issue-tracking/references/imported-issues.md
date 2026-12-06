@@ -38,6 +38,7 @@ into the source-of-truth engineering tracker (`cogNNitive/cogNNitive`).
 | 779 | 28 | console: fails to start in a sandboxed iframe (localStorage guard throws on read) | 2026-11-21 |
 | 780 | 29 | skills-manager: full update hangs and never records catalog state when a catalog declares an unpinned embedded skill (nn-conntent) | 2026-11-21 |
 | 803 | 30 | Console: element modal Connections tab is empty for reference fields (relations are extracted only from [[wikilinks]]) | 2026-11-22 |
+| 1333 | 51 | skills-manager update reports selected items, not written ones: bootstrap-then-update prints 'Updated 0 console asset(s)' after changing them | 2026-12-06 |
 
 Notes on the 2026-11-22 sweep:
 

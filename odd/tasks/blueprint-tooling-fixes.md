@@ -25,7 +25,7 @@ Objective: fix the blueprint tooling defects found by the 2026-12-01 domain diag
 | T5 | S5 | inline | done - RED (3 verdict tests) -> GREEN; a `url` install is polled at its URL, `current`/`update-available`/`unreachable` by digest, `update` re-fetches it; delta spec `blueprint-url-update-source` | `a03f9fdd2` (PR 3) |
 | T6 | S6 | inline | partly done - `<name>/V_x-y-z/` flattened onto the highest version and defiNNition/iNNfo moved to `specs/`, nothing deleted (kept in `.legacy-layout/`), run first by `update` and `install --blueprint`; the stray `coNNtent/catalog/` is NOT handled (deferred) | `ae56910ab` (PR 3) |
 | T7 | S7 | inline | partly done - a no-op `update` no longer rewrites the state file (RED: mtime moved); the missing-dir and lock-replaces-state parts are deferred (below) | `99e35a535` (PR 3) |
-| T8 | S8 | release lane (merge ΓåÆ regen ΓåÆ auto-tag) | pending | ΓÇö |
+| T8 | S8 | release lane (merge ΓåÆ regen ΓåÆ auto-tag) | done — #1332 archived `openspec/changes/blueprint-url-update-source`; release completed | #1332 |
 
 ## Log
 

@@ -148,6 +148,28 @@ test('start creates and reuses a session worktree; stop removes it', () => {
   }
 })
 
+test('start --branch uses the exact branch and derives a worktree name', () => {
+  const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
+  const repo = makeRepo(base)
+  const target = join(dirname(repo), 'cogNNitive-feature-catalog-refresh')
+  try {
+    const result = runAll([
+      'start',
+      '--branch',
+      'feature/catalog-refresh',
+      '--root',
+      repo,
+      '--no-install',
+    ])
+    assert.equal(result.code, 0, result.stderr)
+    assert.equal(result.out.trim(), target)
+    assert.equal(git(['branch', '--show-current'], target), 'feature/catalog-refresh')
+  } finally {
+    run(['stop', '--branch', 'feature/catalog-refresh', '--root', repo, '--force'])
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
 test('start hydrates dependencies in the worktree (root and skills/nn-sources)', () => {
   const base = mkdtempSync(join(tmpdir(), 'nn-session-'))
   const repo = makeRepo(base)

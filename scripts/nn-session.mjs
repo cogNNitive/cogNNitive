@@ -637,11 +637,17 @@ const INTEGRATION_REFS = ['main', 'origin/main']
 
 function start(argv) {
   const root = repoRoot(argv)
-  const id = sessionId(argv)
+  const explicitBranch = option(argv, '--branch')
+  const id = option(argv, '--id')
+    ? sessionId(argv)
+    : explicitBranch
+      ? explicitBranch.replace(/[^a-zA-Z0-9._-]+/g, '-')
+      : sessionId(argv)
+  const branch = explicitBranch || `session/${id}`
   const target = worktreePath(root, id)
   if (!existsSync(target)) {
     // --no-track: a session branch must not track origin/main (a bare `git push` would target main).
-    git(['worktree', 'add', '--no-track', '-b', `session/${id}`, target, sessionBase(root)], root)
+    git(['worktree', 'add', '--no-track', '-b', branch, target, sessionBase(root)], root)
     if (!argv.includes('--no-install')) {
       hydrateDependencies(target, root, argv.includes('--full-install'))
       buildCore(target)
