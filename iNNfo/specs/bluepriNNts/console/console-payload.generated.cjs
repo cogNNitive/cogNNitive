@@ -11840,7 +11840,7 @@ function parseSpecName(name) {
   const version = rawVersion ? normalizeVersion(rawVersion) : void 0;
   return { base, version };
 }
-async function getMarkdownFiles(dir) {
+async function getMarkdownFiles(dir, skipVersionDirs = false) {
   const { readdir: readdir2 } = await import("node:fs/promises");
   const { join: join13 } = await import("node:path");
   const files = [];
@@ -11850,7 +11850,8 @@ async function getMarkdownFiles(dir) {
       const fullPath = join13(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
-        files.push(...await getMarkdownFiles(fullPath));
+        if (skipVersionDirs && isVersionDirName(entry.name)) continue;
+        files.push(...await getMarkdownFiles(fullPath, skipVersionDirs));
       } else if (entry.isFile() && /\.(md|markdown)$/i.test(entry.name)) {
         files.push(fullPath);
       }
@@ -11921,10 +11922,10 @@ async function preferHighestVersion(matches) {
   }
   return best;
 }
-async function findLocalSpec(specsDir, reqName) {
+async function findLocalSpec(specsDir, reqName, options) {
   const reqParsed = parseSpecName(reqName);
   const matches = [];
-  for (const filePath of await getMarkdownFiles(specsDir)) {
+  for (const filePath of await getMarkdownFiles(specsDir, options?.skipVersionDirs)) {
     if (await matchSpecPath(reqParsed, filePath)) matches.push(filePath);
   }
   if (reqParsed.version) return matches[0] ?? null;
@@ -11996,51 +11997,9 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         tier: "workspace-package"
       };
     }
-    try {
-      const entries = await readdir2(wsPackageBaseDir, { withFileTypes: true });
-      const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
-      let matchDir = null;
-      let matchVer;
-      if (targetVersion) {
-        for (const d of verDirs) {
-          if (normalizeVersion(d.name) === targetVersion) {
-            matchDir = join13(wsPackageBaseDir, d.name);
-            matchVer = targetVersion;
-            break;
-          }
-        }
-      } else if (verDirs.length > 0) {
-        let bestVer = "";
-        for (const d of verDirs) {
-          const v = normalizeVersion(d.name);
-          if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
-            bestVer = v;
-            matchDir = join13(wsPackageBaseDir, d.name);
-            matchVer = v;
-          }
-        }
-      }
-      if (matchDir) {
-        const specFile = await findSpecInPackageDir(matchDir, base);
-        if (specFile) {
-          return {
-            name: base,
-            version: matchVer || "V_0-1-0",
-            packagePath: matchDir,
-            specFilePath: specFile,
-            isPackageDir: true,
-            tier: "workspace-package"
-          };
-        }
-      }
-    } catch (err) {
-      if (err?.code !== "ENOENT") {
-        console.warn(`[resolver] Failed to scan package tier dir: ${err}`);
-      }
-    }
     const flatSearchDirs = [join13(rootDir, "specs")];
     for (const dir of flatSearchDirs) {
-      const matchFile = await findLocalSpec(dir, reqName);
+      const matchFile = await findLocalSpec(dir, reqName, { skipVersionDirs: true });
       if (matchFile) {
         const content = await readFile3(matchFile, "utf-8").catch(() => "");
         const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
@@ -12054,6 +12013,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         };
       }
     }
+    return null;
   }
   const globalBaseDir = await packageDirOf(globalDir, base);
   try {
@@ -18324,7 +18284,11 @@ async function resolveBlueprintContent(rootDir, name, url, globalDir, skillsDir,
   }
   const version = url ? parseSpecName((0, import_node_path11.basename)(url)).version : void 0;
   const resolveOnce = async (refName) => {
-    const pkg = await resolveBlueprintPackage(rootDir, refName, version, { globalDir, skillsDir });
+    const pkg = await resolveBlueprintPackage(rootDir, refName, version, { globalDir, skillsDir }) ?? (globalDir || skillsDir ? await resolveBlueprintPackage(rootDir, refName, version, {
+      globalDir,
+      skillsDir,
+      workspace: false
+    }) : null);
     if (pkg) {
       const content = await (0, import_promises2.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
       if (content !== null) return { content, dir: (0, import_node_path11.dirname)(pkg.specFilePath) };
