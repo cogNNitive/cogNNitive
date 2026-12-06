@@ -111,6 +111,7 @@ The file starts with its instance root already in it (`## NN Book: New Book` wit
 | `ADD_MODEL_INVALID_TARGET` | The id is unsafe, the `concept::` does not belong to the bluepriNNt, or the placement rule rejects the id. | Fix the target or the `concept::` named in the message. |
 | `ADD_MODEL_DUPLICATE` | Two `add_model` changes target the same id. | Merge them, or give one a different slug. |
 | `MODEL_EXISTS` | The id is taken, or the placement folder is occupied. The existing file is untouched and dependent changes are conflicted. | Pick another slug, or edit the existing instance. |
+| `BLUEPRINT_NOT_INSTALLED` | The domaiNN does not carry the bluepriNNt and the global store does not hold it. (When the store does hold it, the apply hydrates it into the domaiNN first and reports it under `hydratedBlueprints`.) Nothing is written. | Run the `skills-manager.js install` command the message names, then apply again. |
 | `BLUEPRINT_UNRESOLVED` | The bluepriNNt could not be resolved. Nothing is written. | Check `blueprint_name` and `blueprint_url`. |
 | `VALIDATION_FAILED` | The created model fails whole-file validation. Nothing is written. | Read the diagnostics it carries and correct the change. |
 
