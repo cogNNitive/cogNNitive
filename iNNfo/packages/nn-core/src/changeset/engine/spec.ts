@@ -11,12 +11,14 @@
  */
 
 import { join, basename, dirname, resolve, relative } from 'node:path'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import {
   getBlueprint as coreGetBlueprint,
   getFormatSpec,
+  getCanonicalSpecContent,
   parseFrontmatter,
+  parseName,
   SpecResolutionError,
   isProcedureDocument,
   procedureIdOf,
@@ -30,7 +32,7 @@ import { compareDottedVersions } from '../../resolver.js'
 import { listScopedProcedures } from './scoped-procedures.js'
 import type { ScopedProceduresResult } from './scoped-procedures.js'
 import type { PackageOptions } from './floor-doc.js'
-import { mkdir, copyFile, readdir, cp, rename, rm } from 'node:fs/promises'
+import { mkdir, copyFile, readdir, cp, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type {
   SpecDocument,
@@ -662,11 +664,17 @@ export class UninstalledBlueprintError extends Error {
  * Hydration refused because it would overwrite something the domaiNN must keep:
  * `NOT_INSTALLED_COPY` — the folder has no lock entry, so it is authored (owned) work;
  * `BLUEPRINT_LOCALLY_MODIFIED` — the hydrated copy differs from its recorded digests;
- * `LOCK_UNREADABLE` — the domaiNN lock cannot be read, so neither can be ruled out.
+ * `LOCK_UNREADABLE` — the domaiNN lock cannot be read, so neither can be ruled out;
+ * `ANCESTOR_NOT_AVAILABLE` — a meta-spec the bluepriNNt pins is neither in the domaiNN nor in
+ * the cogNNitive installation, so the domaiNN could not resolve it.
  */
 export class BlueprintHydrationRefusedError extends Error {
   constructor(
-    readonly code: 'NOT_INSTALLED_COPY' | 'BLUEPRINT_LOCALLY_MODIFIED' | 'LOCK_UNREADABLE',
+    readonly code:
+      | 'NOT_INSTALLED_COPY'
+      | 'BLUEPRINT_LOCALLY_MODIFIED'
+      | 'LOCK_UNREADABLE'
+      | 'ANCESTOR_NOT_AVAILABLE',
     readonly blueprint: string,
     readonly path: string,
     message: string,
@@ -693,9 +701,80 @@ function entryNamed(
   return key && blueprints[key] ? [key, blueprints[key]] : null
 }
 
+/** The stem of a meta-spec file (`iNNfo_V_x-y-z`, `defiNNition_V_x-y-z`), version captured. */
+const META_SPEC_STEM_RE = /^(?:iNNfo|defiNNition)_(V_\d+-\d+-\d+)$/
+
+/** The version of a meta-spec file name, or null when the name is not one. */
+function metaSpecVersionOf(file: string): string | null {
+  const parsed = parseName(file)
+  return parsed.kind === 'nn' && !parsed.sidecarOf
+    ? (META_SPEC_STEM_RE.exec(parsed.stem)?.[1] ?? null)
+    : null
+}
+
+/** The meta-spec file a spec's frontmatter points at, or null when its parent is not one. */
+function metaSpecParentOf(content: string): string | null {
+  const fm = parseFrontmatter(content) as
+    (ReturnType<typeof parseFrontmatter> & { parent?: unknown }) | null
+  const candidates = [
+    fm?.parent_spec?.url,
+    fm?.parent_spec?.name ? `${fm.parent_spec.name}_NN.md` : undefined,
+    typeof fm?.parent === 'string' ? fm.parent : undefined,
+  ]
+  for (const candidate of candidates) {
+    const file = candidate ? basename(candidate.split(/[?#]/)[0]) : ''
+    if (metaSpecVersionOf(file)) return file
+  }
+  return null
+}
+
+/**
+ * The meta-spec chain (`iNNfo_V_x` up to `defiNNition`) a hydrated spec pins, as the files the
+ * domaiNN does not carry yet under `specs/`, with their text from the cogNNitive installation
+ * (the canonical registry). A file the domaiNN already carries is kept, and the walk goes on
+ * from it. Domain resolution then reads the chain from `specs/` alone.
+ */
+function missingAncestorChain(
+  rootDir: string,
+  specContent: string,
+  unitName: string,
+): Array<{ file: string; content: string }> {
+  const specsDir = join(rootDir, 'specs')
+  const missing: Array<{ file: string; content: string }> = []
+  const seen = new Set<string>()
+  let file = metaSpecParentOf(specContent)
+  while (file && !seen.has(file)) {
+    seen.add(file)
+    const carried = join(specsDir, file)
+    let content: string | null
+    if (existsSync(carried)) {
+      content = readFileSync(carried, 'utf-8')
+    } else {
+      // The registry lookup is lenient (aliases, latest version): accept only the exact version.
+      content = getCanonicalSpecContent(file)
+      if (content && parseFrontmatter(content)?.spec_version !== metaSpecVersionOf(file)) {
+        content = null
+      }
+      if (!content) {
+        throw new BlueprintHydrationRefusedError(
+          'ANCESTOR_NOT_AVAILABLE',
+          unitName,
+          carried,
+          `Cannot hydrate blueprint "${unitName}": it resolves up to ${file}, which this domaiNN ` +
+            'does not carry under specs/ and this cogNNitive installation does not ship. ' +
+            'Update the cogNNitive installation, or copy the file into specs/.',
+        )
+      }
+      missing.push({ file, content })
+    }
+    file = metaSpecParentOf(content)
+  }
+  return missing
+}
+
 /**
  * Copies an installed package into the domaiNN's flat folder `specs/bluepriNNts/<name>/` and
- * records it in the domaiNN lock. The provenance (tag, commit, distribution URL, source,
+ * records it in the domaiNN lock. The meta-spec chain it pins is written under `specs/`. The provenance (tag, commit, distribution URL, source,
  * archive digest) is the global store's lock entry for the same version; the digests are
  * those of the copied tree.
  */
@@ -778,6 +857,13 @@ async function hydratePackage(
     }
   }
 
+  // Resolved before anything is written: an unavailable ancestor refuses the whole hydration.
+  const ancestors = missingAncestorChain(
+    rootDir,
+    await readFile(pkg.specFilePath, 'utf-8'),
+    unitName,
+  )
+
   const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
   const staging = join(blueprintsDir, `.${lockKey}.staging-${suffix}`)
   const retired = join(blueprintsDir, `.${lockKey}.retired.staging-${suffix}`)
@@ -798,6 +884,16 @@ async function hydratePackage(
   } finally {
     await rm(staging, { recursive: true, force: true })
     await rm(retired, { recursive: true, force: true })
+  }
+
+  for (const ancestor of ancestors) {
+    const path = join(rootDir, 'specs', ancestor.file)
+    // Write-once: a file that appeared since the walk is kept.
+    await writeFile(path, ancestor.content, { encoding: 'utf-8', flag: 'wx' }).catch(
+      (err: NodeJS.ErrnoException) => {
+        if (err.code !== 'EEXIST') throw err
+      },
+    )
   }
 
   const installed = entryNamed(readLock(storeDir).blueprints, unitName)?.[1]

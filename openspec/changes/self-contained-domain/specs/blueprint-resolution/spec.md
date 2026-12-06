@@ -28,6 +28,13 @@ Hydrating a newer installed version MUST replace the folder and the lock entry.
 Hydrating over a copy whose files differ from its lock digests MUST be refused, and the refusal MUST list the changed files.
 Hydrating a bluepriNNt the domaiNN owns (a folder with no lock entry) MUST be refused with `NOT_INSTALLED_COPY`, because it would overwrite authored work.
 A bluepriNNt that is not installed in the global store MUST be refused with `BLUEPRINT_NOT_INSTALLED`, naming the `skills-manager.js install` command; hydration MUST NOT download anything.
+Hydration MUST write under `specs/` the meta-spec chain the bluepriNNt pins (`iNNfo_V_x-y-z`, then `defiNNition_V_x-y-z`) that the domaiNN does not carry yet, from the cogNNitive installation, and MUST keep a meta-spec file the domaiNN already carries.
+When a pinned meta-spec is neither in the domaiNN nor in the installation, hydration MUST be refused with `ANCESTOR_NOT_AVAILABLE` before writing anything.
+
+#### Scenario: Hydration carries the pinned meta-specs
+- GIVEN an installed bluepriNNt whose `parent_spec` pins `iNNfo_V_0-6-0`, and a domaiNN without that file
+- WHEN it is hydrated
+- THEN `specs/iNNfo_V_0-6-0_NN.md` and `specs/defiNNition_V_0-1-0_NN.md` MUST exist in the domaiNN
 
 #### Scenario: Hydrate then fork
 - GIVEN an installed bluepriNNt hydrated into a domaiNN

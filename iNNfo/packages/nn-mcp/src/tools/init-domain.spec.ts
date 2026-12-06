@@ -80,16 +80,23 @@ describe('init_domain ancestors', () => {
     const result = await initDomain(domainDir, 'ACME')
     expect(result.success).toBe(true)
     const specs = await readdir(join(domainDir, 'specs'))
-    expect(specs.sort()).toEqual([
-      'bluepriNNts',
-      'defiNNition_V_0-1-0_NN.md',
-      'iNNfo_V_0-10-0_NN.md',
-    ])
+    // The scaffold's ancestors, plus the meta-specs the core bluepriNNts pin (hydration).
+    expect(specs).toEqual(
+      expect.arrayContaining([
+        'bluepriNNts',
+        'defiNNition_V_0-1-0_NN.md',
+        'iNNfo_V_0-10-0_NN.md',
+        'iNNfo_V_0-6-0_NN.md',
+        'iNNfo_V_0-9-0_NN.md',
+      ]),
+    )
 
     const intact = await checkDomain(domainDir, { offline: true })
     expect(intact.layout.diagnostics.filter((d) => d.code === 'ANCESTOR_SPEC_MISSING')).toEqual([])
 
-    await rm(join(domainDir, 'specs', 'iNNfo_V_0-10-0_NN.md'))
+    for (const file of specs.filter((f) => f.startsWith('iNNfo_V_'))) {
+      await rm(join(domainDir, 'specs', file))
+    }
     const lost = await checkDomain(domainDir, { offline: true })
     const missing = lost.layout.diagnostics.filter((d) => d.code === 'ANCESTOR_SPEC_MISSING')
     expect(missing).toHaveLength(1)
