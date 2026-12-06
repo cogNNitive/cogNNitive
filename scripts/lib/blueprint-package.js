@@ -182,7 +182,11 @@ function archiveNameFor(name, version) {
  * declare the sha256 of its archive cannot be curated, and is refused here rather than published
  * and rejected later by whoever reads it.
  *
- * @param {{ name: string, versions: Array<{ version: string, digest: string }> }} tree
+ * The index names its package (`name`), so a reader and `generate` can tell one package's index
+ * from another's. An entry that already records its `file` keeps it: a published archive is never
+ * renamed after the fact.
+ *
+ * @param {{ name: string, versions: Array<{ version: string, digest: string, file?: string }> }} tree
  * @returns {{ files: Record<string, string> }} `[relative path]: exact file body`
  */
 function renderPublishedTree(tree) {
@@ -205,7 +209,9 @@ function renderPublishedTree(tree) {
           'A package that declares no digest cannot be curated.',
       )
     }
-    return { version, file: archiveNameFor(name, version), digest: `sha256:${raw.toLowerCase()}` }
+    const recorded = typeof entry?.file === 'string' ? entry.file.trim() : ''
+    const file = recorded || archiveNameFor(name, version)
+    return { version, file, digest: `sha256:${raw.toLowerCase()}` }
   })
 
   // Oldest first, because the list is the history of the base. Position decides nothing: every
@@ -222,7 +228,7 @@ function renderPublishedTree(tree) {
 
   return {
     files: {
-      [PUBLISHED_VERSIONS_FILE]: `${JSON.stringify({ versions: ordered }, null, 2)}\n`,
+      [PUBLISHED_VERSIONS_FILE]: `${JSON.stringify({ name, versions: ordered }, null, 2)}\n`,
     },
   }
 }

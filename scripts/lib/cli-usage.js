@@ -60,7 +60,7 @@ Flags:
   --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
                           Without it the difference is refused as a possible hand edit.
   --domain <dir>          generate/fork: the domaiNN that owns (generate) or installed (fork) the bluepriNNt.
-  --out <dir>             generate: output folder (default: <parent of --domain>/_packages/).
+  --out <dir>             generate: output folder (default: <parent of --domain>/_packages/<slug>/).
   --list                  generate: print every path the archive would carry, one per line, and write nothing.
   --as <name>             fork: name of the owned copy.
   --help, -h              Print this banner.

@@ -27,6 +27,7 @@ const {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -56,9 +57,75 @@ const THROWAWAY_NAME = 'generate-check'
 const AUTHOR = 'nn-generate'
 const DOMAIN_MANIFEST = 'domaiNN_NN.md'
 
-/** `<parent of the domaiNN>/_packages/`: the output folder when `--out` is not given. */
-function defaultOutDir(domain) {
-  return join(dirname(resolve(domain)), '_packages')
+/**
+ * `<parent of the domaiNN>/_packages/<slug>/`: the output folder when `--out` is not given. One
+ * folder per package, so packages generated from sibling domaiNNs never share a version index.
+ */
+function defaultOutDir(domain, slug) {
+  return join(dirname(resolve(domain)), '_packages', slug)
+}
+
+/** What a package always carries; anything else needs a `ship` entry in blueprint.json. */
+const SHIPPED_BY_DEFAULT = new Set([
+  'spec_NN.md',
+  MANIFEST,
+  README,
+  'procedures',
+  'skills',
+  'assets',
+])
+
+/**
+ * The top-level paths of an owned bluepriNNt folder a package would not carry: not in the default
+ * set and not listed under `ship`. Folders are named with a trailing `/`. Never-shipped noise
+ * (`node_modules`, `.git`, caches) is skipped, not reported.
+ *
+ * @param {string} owned
+ * @param {unknown} ship
+ * @returns {string[]}
+ */
+function undeclaredPaths(owned, ship) {
+  const declared = new Set(SHIPPED_BY_DEFAULT)
+  for (const entry of Array.isArray(ship) ? ship : []) {
+    if (typeof entry === 'string' && entry.trim() !== '') {
+      declared.add(entry.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, ''))
+    }
+  }
+  return readdirSync(owned, { withFileTypes: true })
+    .filter((entry) => !isNotShipped(entry.name) && !declared.has(entry.name))
+    .map((entry) => (entry.isDirectory() ? `${entry.name}/` : entry.name))
+    .sort()
+}
+
+/**
+ * Reads the version index already in the output folder and refuses one that belongs to another
+ * package: it names another package, or (an index written before `name` existed) it lists an
+ * archive of another package.
+ *
+ * @returns {{ ok: true, prior: Array<object> } | { ok: false, detail: string }}
+ */
+function priorIndex(versionsFile, slug) {
+  if (!existsSync(versionsFile)) return { ok: true, prior: [] }
+  let index
+  try {
+    index = JSON.parse(readFileSync(versionsFile, 'utf-8'))
+  } catch (err) {
+    return { ok: false, detail: `${versionsFile}: ${err.message}` }
+  }
+  const prior = Array.isArray(index && index.versions) ? index.versions : []
+  if (index && typeof index.name === 'string' && index.name !== slug) {
+    return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` }
+  }
+  const foreign = prior
+    .map((entry) => (entry && typeof entry.file === 'string' ? entry.file : ''))
+    .filter((file) => file && !file.toLowerCase().startsWith(`${slug}_`))
+  if (foreign.length > 0) {
+    return {
+      ok: false,
+      detail: `${versionsFile} lists another package's archive: ${foreign.join(', ')}`,
+    }
+  }
+  return { ok: true, prior }
 }
 
 /**
@@ -251,7 +318,6 @@ async function generateBlueprint(options) {
   const domain = resolve(options.domain)
   const blueprintsDir = join(domain, BLUEPRINTS_DIR)
   const owned = join(blueprintsDir, name)
-  const outDir = resolve(options.out || defaultOutDir(domain))
   const log = options.quiet ? () => {} : (line) => console.log(line)
 
   if (!existsSync(join(domain, DOMAIN_MANIFEST))) {
@@ -299,10 +365,23 @@ async function generateBlueprint(options) {
   // lowercase slug is used only for the archive filename and published package id.
   const slug = packageSlug(declaredName)
   const version = manifest.version
+  const undeclared = undeclaredPaths(owned, manifest.ship)
+  if (undeclared.length > 0) {
+    return fail(
+      'UNDECLARED_PACKAGE_PATH',
+      `${owned} holds ${undeclared.join(', ')}, which a package does not carry. ` +
+        `Move it out of the bluepriNNt folder, or list it under "ship" in blueprint.json.`,
+    )
+  }
   const { paths, bytes: archiveBytes } = await buildArchive(owned, manifest, declaredName)
   if (options.list) {
     return { ok: true, list: true, name: declaredName, slug, version, paths, throwaway: null }
   }
+
+  const outDir = resolve(options.out || defaultOutDir(domain, slug))
+  const versionsFile = join(outDir, VERSIONS)
+  const index = priorIndex(versionsFile, slug)
+  if (index.ok === false) return fail('PACKAGE_MISMATCH', index.detail)
 
   let call
   try {
@@ -390,14 +469,10 @@ async function generateBlueprint(options) {
 
   mkdirSync(outDir, { recursive: true })
   writeFileSync(existing, archiveBytes)
-  const versionsFile = join(outDir, VERSIONS)
-  const prior = existsSync(versionsFile)
-    ? JSON.parse(readFileSync(versionsFile, 'utf-8')).versions || []
-    : []
   const tree = renderPublishedTree({
     name: slug,
     versions: [
-      ...prior.filter((entry) => entry.version !== version),
+      ...index.prior.filter((entry) => entry.version !== version),
       { version, digest: `sha256:${digest}` },
     ],
   })

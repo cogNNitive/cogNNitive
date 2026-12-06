@@ -24,7 +24,7 @@ It **is** the engine-level workflow and procedure for generating the package of 
 
 It **is not** a vendored script copy. Packaging and publishing run directly through the engine (`scripts/lib/blueprint-package.js` and `scripts/lib/blueprint-publish.js`, exposed via `skills-manager.js generate` and `skills-manager.js fork`).
 
-It **does not decide where to host the output.** Where a published directory lives — a static host, a repository, a paywall — is the author's decision. `generate` writes `<slug>_<version>.zip` and `versions.json` to `--out` (default `<parent of --domain>/_packages/`); uploading is the author's step.
+It **does not decide where to host the output.** Where a published directory lives — a static host, a repository, a paywall — is the author's decision. `generate` writes `<slug>_<version>.zip` and `versions.json` to `--out` (default `<parent of --domain>/_packages/<slug>/`, one folder per package); uploading is the author's step.
 
 Follow the step-by-step procedure in [`procedures/package_domain_as_blueprint_procedures_NN.md`](procedures/package_domain_as_blueprint_procedures_NN.md).
 
@@ -36,12 +36,13 @@ An authored bluepriNNt is **owned** by its authoring domaiNN: it lives at `<doma
 node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js generate <name> --domain <dir> [--out <dir>] [--list]
 ```
 
-- Reads `<domain>/specs/bluepriNNts/<name>/` (`spec_NN.md`, `blueprint.json`, `procedures/`, `skills/`, `assets/`) and nothing else: the domaiNN's kNNowledge models are never read, so a package ships no samples. A bluepriNNt's console views live flat in `assets/` as `console-view-<slug>.js` with their `.css`/`.data.mjs` siblings, and they ship with the package like any other file.
+- Reads `<domain>/specs/bluepriNNts/<name>/` (`spec_NN.md`, `blueprint.json`, `procedures/`, `skills/`, `assets/`, plus the paths `blueprint.json` lists under `ship`) and nothing else: the domaiNN's kNNowledge models are never read, so a package ships no samples. A bluepriNNt's console views live flat in `assets/` as `console-view-<slug>.js` with their `.css`/`.data.mjs` siblings, and they ship with the package like any other file.
 - Computes `contents[]` SHA-256 digests and renders `README.md` from `blueprint.json`'s `public` block (`origin` is always stripped from published bytes).
 - Packs a deterministic store-only ZIP (`<slug>_<version>.zip`, where `<slug>` is the lowercase package slug) while keeping `<name>` case-preserved inside `blueprint.json` and the install folder.
 - `--list` prints every path the archive would carry, one per line, and writes nothing: no output folder, no throwaway domaiNN.
 - Proves the archive before writing it: creates a throwaway domaiNN (`init_domain`) outside any git repository, installs the archive through `install --blueprint-file`, creates one probe instance per distributed concept declared by the spec, and runs `check_domain`.
-- Writes `<slug>_<version>.zip` and `versions.json` to `--out` (default `<parent of --domain>/_packages/`) and deletes the throwaway domaiNN only when every check passes. On failure nothing is written to `--out` and the throwaway path is kept and printed.
+- Shipped folders are an allow-list: any other file or folder in the bluepriNNt folder refuses the generation with `UNDECLARED_PACKAGE_PATH` before anything is written. List it under `ship` (for example `"ship": ["tests/"]`) to carry it.
+- Writes `<slug>_<version>.zip` and `versions.json` (`{ "name": "<slug>", "versions": [...] }`) to `--out` (default `<parent of --domain>/_packages/<slug>/`) and deletes the throwaway domaiNN only when every check passes. On failure nothing is written to `--out` and the throwaway path is kept and printed.
 - Refuses to overwrite an already-published version with different bytes (`VERSION_EXISTS`): bump the version in `spec_NN.md` and `blueprint.json`.
 
 ## 1b. Fork an installed bluepriNNt
@@ -73,6 +74,8 @@ A missing public section stays absent, not invented. A package that fails throwa
 | `NOT_OWNED` | The bluepriNNt has a `.blueprint-lock.json` entry | Generate it from its authoring domaiNN, or `fork` it first |
 | `VERSION_MISMATCH` | `blueprint.json` `version` disagrees with `spec_NN.md` `blueprint_version` | Align both versions |
 | `VERSION_EXISTS` | `<out>/<slug>_<version>.zip` already exists with different bytes | Bump the version before generating again |
+| `UNDECLARED_PACKAGE_PATH` | The bluepriNNt folder holds a file or folder a package does not carry | Move it out, or list it under `ship` in `blueprint.json` |
+| `PACKAGE_MISMATCH` | `--out` holds the `versions.json` of another package | Point `--out` at this package's own folder (the default is `_packages/<slug>/`) |
 | `INSTANCE_FAILED` | Creating a probe instance of a distributed concept failed | Inspect the kept throwaway path and fix the spec's `storage`/`container`/`placement` |
 | `CHECK_FAILED` | `check_domain` reported errors on the throwaway domaiNN | Inspect the kept throwaway path and resolve every reported diagnostic |
 

@@ -468,8 +468,35 @@ test('re-installing from the same address replaces without asking', async () => 
   }
 })
 
+test("an index that lists only another package's archives installs nothing", async () => {
+  // `northwind_V_0-1-0.zip` is the name `generate` gives a northwind archive: not demo's.
+  const server = await publishOne(packageBytes())
+  try {
+    const result = await installBlueprintFromUrl({
+      url: server.url,
+      blueprintsDir: blueprints,
+      downloadsDir: downloads,
+      expectedName: 'demo',
+    })
+    assert.equal(result.ok, false)
+    assert.equal(result.code, 'PACKAGE_MISMATCH')
+    assert.match(result.detail, /northwind_V_0-1-0\.zip/)
+    assert.equal(existsSync(join(blueprints, 'demo')), false)
+  } finally {
+    await server.close()
+  }
+})
+
 test('a package whose manifest names another unit than the one asked for installs nothing', async () => {
-  const server = await publishOne(packageBytes({ name: 'business' }))
+  // A file name that does not follow `<slug>_<version>.zip` says nothing about its package, so
+  // the manifest inside the archive is what refuses it.
+  const bytes = packageBytes({ name: 'business' })
+  const server = await publish({
+    versions: {
+      versions: [{ version: 'V_0-1-0', file: 'package.zip', digest: contentDigest(bytes) }],
+    },
+    archives: { '/package.zip': bytes },
+  })
   try {
     const result = await installBlueprintFromUrl({
       url: server.url,

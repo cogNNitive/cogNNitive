@@ -192,9 +192,12 @@ test('generate writes the verified archive and versions.json to --out and delete
   }
 
   const versions = JSON.parse(readFileSync(join(out, 'versions.json'), 'utf-8'))
-  assert.deepEqual(versions.versions, [
-    { version: 'V_0-1-0', file: 'shelf_V_0-1-0.zip', digest: `sha256:${sha256(bytes)}` },
-  ])
+  assert.deepEqual(versions, {
+    name: 'shelf',
+    versions: [
+      { version: 'V_0-1-0', file: 'shelf_V_0-1-0.zip', digest: `sha256:${sha256(bytes)}` },
+    ],
+  })
 
   assert.deepEqual(result.checks.instances, ['probe-shelf', 'probe-shelf/probe-book'])
   assert.equal(result.checks.invalid, 0)
@@ -225,10 +228,118 @@ test('generate leaves node_modules, .git and cache folders out of the archive', 
   )
 })
 
-test('generate defaults --out to <parent of the domaiNN>/_packages/', async () => {
+test('scenario: the default output folder is named after the package', async () => {
   const result = await run()
   assert.equal(result.ok, true, result.detail)
-  assert.equal(result.archive, join(scratch, '_packages', 'shelf_V_0-1-0.zip'))
+  assert.equal(result.archive, join(scratch, '_packages', 'shelf', 'shelf_V_0-1-0.zip'))
+  assert.ok(existsSync(join(scratch, '_packages', 'shelf', 'versions.json')))
+})
+
+/** A sibling domaiNN owning the same schema under another name. */
+function siblingDomain(name) {
+  const other = join(scratch, `${name}_NN`)
+  cpSync(domain, other, { recursive: true })
+  const blueprints = join(other, 'specs', 'bluepriNNts')
+  cpSync(join(blueprints, 'shelf'), join(blueprints, name), { recursive: true })
+  rmSync(join(blueprints, 'shelf'), { recursive: true })
+  const manifest = join(blueprints, name, 'blueprint.json')
+  writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf-8')), name }))
+  return other
+}
+
+test('scenario: two packages into one parent', async () => {
+  const other = siblingDomain('cupboard')
+  assert.equal((await run()).ok, true)
+  const second = await run({ name: 'cupboard', domain: other })
+  assert.equal(second.ok, true, second.detail)
+  assert.deepEqual(readdirSync(join(scratch, '_packages')).sort(), ['cupboard', 'shelf'])
+  for (const name of ['cupboard', 'shelf']) {
+    const index = JSON.parse(
+      readFileSync(join(scratch, '_packages', name, 'versions.json'), 'utf-8'),
+    )
+    assert.equal(index.name, name)
+    assert.deepEqual(
+      index.versions.map((v) => v.file),
+      [`${name}_V_0-1-0.zip`],
+    )
+  }
+})
+
+test('scenario: a foreign index is refused', async () => {
+  const out = join(scratch, 'out')
+  mkdirSync(out)
+  const foreign = `${JSON.stringify({ name: 'cupboard', versions: [] }, null, 2)}\n`
+  writeFileSync(join(out, 'versions.json'), foreign)
+  const result = await run({ out })
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'PACKAGE_MISMATCH')
+  assert.equal(result.throwaway, null)
+  assert.equal(readFileSync(join(out, 'versions.json'), 'utf-8'), foreign)
+  assert.deepEqual(readdirSync(out), ['versions.json'])
+})
+
+test('an unnamed index that lists another package is refused too', async () => {
+  const out = join(scratch, 'out')
+  mkdirSync(out)
+  const shared = JSON.stringify({
+    versions: [
+      { version: 'V_0-1-0', file: 'cupboard_V_0-1-0.zip', digest: `sha256:${'a'.repeat(64)}` },
+    ],
+  })
+  writeFileSync(join(out, 'versions.json'), shared)
+  const result = await run({ out })
+  assert.equal(result.code, 'PACKAGE_MISMATCH')
+  assert.equal(readFileSync(join(out, 'versions.json'), 'utf-8'), shared)
+})
+
+test('a prior entry keeps the file it recorded', async () => {
+  const out = join(scratch, 'out')
+  mkdirSync(out)
+  const prior = {
+    version: 'V_0-0-9',
+    file: 'Shelf_V_0-0-9.zip',
+    digest: `sha256:${'a'.repeat(64)}`,
+  }
+  writeFileSync(join(out, 'versions.json'), JSON.stringify({ versions: [prior] }))
+  const result = await run({ out })
+  assert.equal(result.ok, true, result.detail)
+  const index = JSON.parse(readFileSync(join(out, 'versions.json'), 'utf-8'))
+  assert.equal(index.name, 'shelf')
+  assert.deepEqual(index.versions[0], prior)
+  assert.equal(index.versions[1].file, 'shelf_V_0-1-0.zip')
+})
+
+/* ── shipped folders are an allow-list ──────────────────────────── */
+
+test('scenario: an undeclared folder refuses the package', async () => {
+  const owned = join(domain, 'specs', 'bluepriNNts', 'shelf')
+  mkdirSync(join(owned, 'tests'))
+  writeFileSync(join(owned, 'tests', 'shelf.test.js'), '// local\n')
+  writeFileSync(join(owned, 'notes.txt'), 'draft\n')
+  const out = join(scratch, 'out')
+  const result = await run({ out })
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'UNDECLARED_PACKAGE_PATH')
+  assert.match(result.detail, /tests\//)
+  assert.match(result.detail, /notes\.txt/)
+  assert.equal(result.throwaway, null)
+  assert.equal(existsSync(out), false)
+  const listed = await run({ out, list: true })
+  assert.equal(listed.code, 'UNDECLARED_PACKAGE_PATH')
+})
+
+test('a path blueprint.json lists under ship is carried', async () => {
+  const owned = join(domain, 'specs', 'bluepriNNts', 'shelf')
+  mkdirSync(join(owned, 'tests'))
+  writeFileSync(join(owned, 'tests', 'shelf.test.js'), '// shipped\n')
+  const manifest = join(owned, 'blueprint.json')
+  writeFileSync(
+    manifest,
+    JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf-8')), ship: ['tests/'] }),
+  )
+  const listed = await run({ list: true })
+  assert.equal(listed.ok, true, listed.detail)
+  assert.ok(listed.paths.includes('tests/shelf.test.js'), listed.paths.join(', '))
 })
 
 test('the generated archive installs into another domaiNN with install --blueprint-file', async () => {
@@ -509,6 +620,7 @@ test('skills-manager publish no longer builds a package', () => {
   assert.notEqual(run.status, 0)
   assert.equal(existsSync(out), false)
   assert.equal(existsSync(join(scratch, '_packages')), false)
+  assert.equal(existsSync(join(scratch, '_packages', 'shelf')), false)
 })
 
 /* ── case-sensitive mixed-case bluepriNNts ──────────────────────── */

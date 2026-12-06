@@ -345,6 +345,9 @@ async function installBlueprintFromUrl(options) {
       { fetchString, downloadFile, scratchRoot: downloadsDir || tmpdir() },
       { accept: isDigestEntry },
     )
+    if (!published.ok && published.code === 'PACKAGE_MISMATCH') {
+      return { ok: false, code: 'PACKAGE_MISMATCH', detail: String(published.reason), url }
+    }
     if (!published.ok) {
       const firstRejected = published.rejected && published.rejected[0]
       if (firstRejected) {

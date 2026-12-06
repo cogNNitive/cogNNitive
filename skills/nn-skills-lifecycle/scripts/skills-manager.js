@@ -949,16 +949,34 @@ var require_blueprint_provenance = __commonJS({
         fs.rmSync(scratch, { recursive: true, force: true });
       }
     }
+    function archiveBelongsTo(entry, name) {
+      const file = entry && typeof entry.file === "string" ? entry.file.trim() : "";
+      const slug = String(name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      if (!file || !slug || !entry.version) return true;
+      const suffix = `_${entry.version}.zip`;
+      if (!file.endsWith(suffix)) return true;
+      return file.slice(0, -suffix.length).toLowerCase() === slug;
+    }
     async function resolvePublished(target, deps, options = {}) {
       const fetched = await fetchPublishedVersions(target.distributionUrl, deps);
       if (!fetched.ok) return { ok: false, reason: fetched.reason, entry: null };
       const accept = typeof options.accept === "function" ? options.accept : () => true;
-      const ordered = fetched.versions.filter((entry) => accept(entry)).map((entry) => ({ entry, parts: parseVersion(entry.version) })).filter((item) => item.parts).sort((a, b) => {
+      const accepted = fetched.versions.filter((entry) => accept(entry));
+      const foreign = accepted.filter((entry) => !archiveBelongsTo(entry, target.name)).map((entry) => String(entry.file).trim());
+      const ordered = accepted.filter((entry) => archiveBelongsTo(entry, target.name)).map((entry) => ({ entry, parts: parseVersion(entry.version) })).filter((item) => item.parts).sort((a, b) => {
         for (let i = 0; i < 3; i += 1) {
           if (a.parts[i] !== b.parts[i]) return b.parts[i] - a.parts[i];
         }
         return 0;
       });
+      if (ordered.length === 0 && foreign.length > 0) {
+        return {
+          ok: false,
+          code: "PACKAGE_MISMATCH",
+          reason: `${target.distributionUrl}: versions.json lists only archives of another package (${foreign.join(", ")})`,
+          entry: null
+        };
+      }
       if (ordered.length === 0) {
         return {
           ok: false,
@@ -8817,6 +8835,9 @@ var require_blueprint_file_install = __commonJS({
           { fetchString, downloadFile, scratchRoot: downloadsDir || tmpdir() },
           { accept: isDigestEntry }
         );
+        if (!published.ok && published.code === "PACKAGE_MISMATCH") {
+          return { ok: false, code: "PACKAGE_MISMATCH", detail: String(published.reason), url };
+        }
         if (!published.ok) {
           const firstRejected = published.rejected && published.rejected[0];
           if (firstRejected) {
@@ -9019,7 +9040,9 @@ ${contents}
             `${where} (${version}): needs digest "sha256:<64 hex>", got ${JSON.stringify(entry?.digest ?? null)}. A package that declares no digest cannot be curated.`
           );
         }
-        return { version, file: archiveNameFor(name, version), digest: `sha256:${raw.toLowerCase()}` };
+        const recorded = typeof entry?.file === "string" ? entry.file.trim() : "";
+        const file = recorded || archiveNameFor(name, version);
+        return { version, file, digest: `sha256:${raw.toLowerCase()}` };
       });
       const ordered = [...versions].sort((a, b) => {
         const left = VERSION_PATTERN.exec(a.version).slice(1).map(Number);
@@ -9031,7 +9054,7 @@ ${contents}
       });
       return {
         files: {
-          [PUBLISHED_VERSIONS_FILE]: `${JSON.stringify({ versions: ordered }, null, 2)}
+          [PUBLISHED_VERSIONS_FILE]: `${JSON.stringify({ name, versions: ordered }, null, 2)}
 `
         }
       };
@@ -9290,6 +9313,7 @@ var require_blueprint_publish = __commonJS({
       existsSync,
       mkdirSync,
       mkdtempSync,
+      readdirSync,
       readFileSync,
       rmSync,
       writeFileSync
@@ -9316,8 +9340,46 @@ var require_blueprint_publish = __commonJS({
     var THROWAWAY_NAME = "generate-check";
     var AUTHOR = "nn-generate";
     var DOMAIN_MANIFEST = "domaiNN_NN.md";
-    function defaultOutDir(domain) {
-      return join(dirname(resolve(domain)), "_packages");
+    function defaultOutDir(domain, slug) {
+      return join(dirname(resolve(domain)), "_packages", slug);
+    }
+    var SHIPPED_BY_DEFAULT = /* @__PURE__ */ new Set([
+      "spec_NN.md",
+      MANIFEST,
+      README,
+      "procedures",
+      "skills",
+      "assets"
+    ]);
+    function undeclaredPaths(owned, ship) {
+      const declared = new Set(SHIPPED_BY_DEFAULT);
+      for (const entry of Array.isArray(ship) ? ship : []) {
+        if (typeof entry === "string" && entry.trim() !== "") {
+          declared.add(entry.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, ""));
+        }
+      }
+      return readdirSync(owned, { withFileTypes: true }).filter((entry) => !isNotShipped(entry.name) && !declared.has(entry.name)).map((entry) => entry.isDirectory() ? `${entry.name}/` : entry.name).sort();
+    }
+    function priorIndex(versionsFile, slug) {
+      if (!existsSync(versionsFile)) return { ok: true, prior: [] };
+      let index;
+      try {
+        index = JSON.parse(readFileSync(versionsFile, "utf-8"));
+      } catch (err) {
+        return { ok: false, detail: `${versionsFile}: ${err.message}` };
+      }
+      const prior = Array.isArray(index && index.versions) ? index.versions : [];
+      if (index && typeof index.name === "string" && index.name !== slug) {
+        return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` };
+      }
+      const foreign = prior.map((entry) => entry && typeof entry.file === "string" ? entry.file : "").filter((file) => file && !file.toLowerCase().startsWith(`${slug}_`));
+      if (foreign.length > 0) {
+        return {
+          ok: false,
+          detail: `${versionsFile} lists another package's archive: ${foreign.join(", ")}`
+        };
+      }
+      return { ok: true, prior };
     }
     var fail = (code, detail, throwaway = null) => ({ ok: false, code, detail, throwaway });
     var FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
@@ -9457,7 +9519,6 @@ var require_blueprint_publish = __commonJS({
       const domain = resolve(options.domain);
       const blueprintsDir = join(domain, BLUEPRINTS_DIR);
       const owned = join(blueprintsDir, name);
-      const outDir = resolve(options.out || defaultOutDir(domain));
       const log = options.quiet ? () => {
       } : (line) => console.log(line);
       if (!existsSync(join(domain, DOMAIN_MANIFEST))) {
@@ -9499,10 +9560,21 @@ var require_blueprint_publish = __commonJS({
       }
       const slug = packageSlug(declaredName);
       const version = manifest.version;
+      const undeclared = undeclaredPaths(owned, manifest.ship);
+      if (undeclared.length > 0) {
+        return fail(
+          "UNDECLARED_PACKAGE_PATH",
+          `${owned} holds ${undeclared.join(", ")}, which a package does not carry. Move it out of the bluepriNNt folder, or list it under "ship" in blueprint.json.`
+        );
+      }
       const { paths, bytes: archiveBytes } = await buildArchive(owned, manifest, declaredName);
       if (options.list) {
         return { ok: true, list: true, name: declaredName, slug, version, paths, throwaway: null };
       }
+      const outDir = resolve(options.out || defaultOutDir(domain, slug));
+      const versionsFile = join(outDir, VERSIONS);
+      const index = priorIndex(versionsFile, slug);
+      if (index.ok === false) return fail("PACKAGE_MISMATCH", index.detail);
       let call;
       try {
         call = await loadEngine(options.mcpBundle);
@@ -9582,12 +9654,10 @@ var require_blueprint_publish = __commonJS({
       }
       mkdirSync(outDir, { recursive: true });
       writeFileSync(existing, archiveBytes);
-      const versionsFile = join(outDir, VERSIONS);
-      const prior = existsSync(versionsFile) ? JSON.parse(readFileSync(versionsFile, "utf-8")).versions || [] : [];
       const tree = renderPublishedTree({
         name: slug,
         versions: [
-          ...prior.filter((entry) => entry.version !== version),
+          ...index.prior.filter((entry) => entry.version !== version),
           { version, digest: `sha256:${digest}` }
         ]
       });
@@ -13508,7 +13578,7 @@ Flags:
   --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
                           Without it the difference is refused as a possible hand edit.
   --domain <dir>          generate/fork: the domaiNN that owns (generate) or installed (fork) the bluepriNNt.
-  --out <dir>             generate: output folder (default: <parent of --domain>/_packages/).
+  --out <dir>             generate: output folder (default: <parent of --domain>/_packages/<slug>/).
   --list                  generate: print every path the archive would carry, one per line, and write nothing.
   --as <name>             fork: name of the owned copy.
   --help, -h              Print this banner.

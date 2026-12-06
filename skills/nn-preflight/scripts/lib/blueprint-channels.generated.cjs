@@ -786,16 +786,34 @@ var require_blueprint_provenance = __commonJS({
         fs2.rmSync(scratch, { recursive: true, force: true });
       }
     }
+    function archiveBelongsTo(entry, name) {
+      const file = entry && typeof entry.file === "string" ? entry.file.trim() : "";
+      const slug = String(name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      if (!file || !slug || !entry.version) return true;
+      const suffix = `_${entry.version}.zip`;
+      if (!file.endsWith(suffix)) return true;
+      return file.slice(0, -suffix.length).toLowerCase() === slug;
+    }
     async function resolvePublished2(target, deps, options = {}) {
       const fetched = await fetchPublishedVersions(target.distributionUrl, deps);
       if (!fetched.ok) return { ok: false, reason: fetched.reason, entry: null };
       const accept = typeof options.accept === "function" ? options.accept : () => true;
-      const ordered = fetched.versions.filter((entry) => accept(entry)).map((entry) => ({ entry, parts: parseVersion(entry.version) })).filter((item) => item.parts).sort((a, b) => {
+      const accepted = fetched.versions.filter((entry) => accept(entry));
+      const foreign = accepted.filter((entry) => !archiveBelongsTo(entry, target.name)).map((entry) => String(entry.file).trim());
+      const ordered = accepted.filter((entry) => archiveBelongsTo(entry, target.name)).map((entry) => ({ entry, parts: parseVersion(entry.version) })).filter((item) => item.parts).sort((a, b) => {
         for (let i = 0; i < 3; i += 1) {
           if (a.parts[i] !== b.parts[i]) return b.parts[i] - a.parts[i];
         }
         return 0;
       });
+      if (ordered.length === 0 && foreign.length > 0) {
+        return {
+          ok: false,
+          code: "PACKAGE_MISMATCH",
+          reason: `${target.distributionUrl}: versions.json lists only archives of another package (${foreign.join(", ")})`,
+          entry: null
+        };
+      }
       if (ordered.length === 0) {
         return {
           ok: false,

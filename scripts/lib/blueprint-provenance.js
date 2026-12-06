@@ -621,6 +621,26 @@ async function verifyDigestEntry(candidate, deps) {
 }
 
 /**
+ * Whether a version entry's archive belongs to the package being read. An index that more than
+ * one package wrote into (the old shared `_packages/` folder) can list another package's archive
+ * under the name `generate` gives it, `<slug>_<version>.zip`; such an entry is ignored, never
+ * installed. Any other file name (a channel's own naming, or no `file` at all because the entry
+ * pins a commit) says nothing about ownership, and so does an unknown package name.
+ */
+function archiveBelongsTo(entry, name) {
+  const file = entry && typeof entry.file === 'string' ? entry.file.trim() : ''
+  const slug = String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  if (!file || !slug || !entry.version) return true
+  const suffix = `_${entry.version}.zip`
+  if (!file.endsWith(suffix)) return true
+  return file.slice(0, -suffix.length).toLowerCase() === slug
+}
+
+/**
  * Resolves what is published for one unit: the highest version that can be
  * parsed AND whose pin verifies — a commit's tree, or a digest's bytes.
  *
@@ -635,15 +655,19 @@ async function verifyDigestEntry(candidate, deps) {
  * @param {{ distributionUrl: string, name: string }} target
  * @param {{ fetchString: (url: string) => Promise<string>, downloadFile?: (url: string, dest: string, options?: object) => Promise<void>, scratchRoot?: string }} deps
  * @param {{ accept?: (entry: any) => boolean, knownDigest?: string|null }} [options]
- * @returns {Promise<{ ok: boolean, reason: string|null, entry: { version: string, tag: string|null, commit?: string, digest?: string, file?: string }|null, archive?: Buffer|null, archiveUrl?: string|null, download?: string|null, rejected?: Array<{ version: string, code: string|null, reason: string, download?: string }> }>}
+ * @returns {Promise<{ ok: boolean, code?: string, reason: string|null, entry: { version: string, tag: string|null, commit?: string, digest?: string, file?: string }|null, archive?: Buffer|null, archiveUrl?: string|null, download?: string|null, rejected?: Array<{ version: string, code: string|null, reason: string, download?: string }> }>}
  */
 async function resolvePublished(target, deps, options = {}) {
   const fetched = await fetchPublishedVersions(target.distributionUrl, deps)
   if (!fetched.ok) return { ok: false, reason: fetched.reason, entry: null }
 
   const accept = typeof options.accept === 'function' ? options.accept : () => true
-  const ordered = fetched.versions
-    .filter((entry) => accept(entry))
+  const accepted = fetched.versions.filter((entry) => accept(entry))
+  const foreign = accepted
+    .filter((entry) => !archiveBelongsTo(entry, target.name))
+    .map((entry) => String(entry.file).trim())
+  const ordered = accepted
+    .filter((entry) => archiveBelongsTo(entry, target.name))
     .map((entry) => ({ entry, parts: parseVersion(entry.version) }))
     .filter((item) => item.parts)
     .sort((a, b) => {
@@ -653,6 +677,14 @@ async function resolvePublished(target, deps, options = {}) {
       return 0
     })
 
+  if (ordered.length === 0 && foreign.length > 0) {
+    return {
+      ok: false,
+      code: 'PACKAGE_MISMATCH',
+      reason: `${target.distributionUrl}: versions.json lists only archives of another package (${foreign.join(', ')})`,
+      entry: null,
+    }
+  }
   if (ordered.length === 0) {
     return {
       ok: false,

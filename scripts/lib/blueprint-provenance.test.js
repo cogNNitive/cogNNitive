@@ -457,6 +457,27 @@ test('resolvePublished picks the highest verifiable version, not the highest lis
   assert.strictEqual(resolved.entry.commit, COMMIT)
 })
 
+test('resolvePublished ignores an entry whose archive belongs to another package', async () => {
+  // A version index shared by two packages (the old `_packages/` layout) lists another
+  // package's archive; a reader resolving `demo` never selects it.
+  const digest = `sha256:${'a'.repeat(64)}`
+  const resolved = await resolvePublished(
+    { distributionUrl: URL_BASE, name: 'demo' },
+    {
+      fetchString: serveMap({
+        [`${URL_BASE}/versions.json`]: versionsBody([
+          { version: 'V_0-2-0', file: 'demo_V_0-2-0.zip', digest },
+          { version: 'V_0-3-0', file: 'other_V_0-3-0.zip', digest },
+        ]),
+      }),
+    },
+    { knownDigest: digest },
+  )
+  assert.strictEqual(resolved.ok, true, resolved.reason)
+  assert.strictEqual(resolved.entry.version, 'V_0-2-0')
+  assert.strictEqual(resolved.entry.file, 'demo_V_0-2-0.zip')
+})
+
 test('diffBlueprintTree detects modified, missing, and added files in the managed layer (P3, D9)', () => {
   const t = tmp()
   try {
