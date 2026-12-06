@@ -9284,6 +9284,7 @@ ${contents}
       return { outFile, files: files.length, bytes: zip.length };
     }
     module2.exports = {
+      INSTALL_COMMAND,
       checkSampleCoverage,
       describeCoverageProblem,
       listFiles,
