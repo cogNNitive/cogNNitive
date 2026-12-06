@@ -319,8 +319,9 @@ export function checkElementGroups(
 
 /**
  * Shared property/enum conformance pass (the same check `validateBlueprint` runs
- * against the level-1 metaschema). Undeclared properties are ignored at the
- * model level; bad `select` values are ERRORs.
+ * against the level-1 metaschema). Undeclared properties WARN - the value is kept
+ * and the document stays valid - because a model that carries one is usually
+ * newer than the bluepriNNt it is validated against. Bad `select` values are ERRORs.
  */
 export function checkSchemaConformance(
   groups: ElementGroup[],
@@ -328,7 +329,7 @@ export function checkSchemaConformance(
   d: Diagnostics,
 ): void {
   for (const diag of checkElementsAgainstSchema(groups, templateConcepts, {
-    unknownProperty: 'ignore',
+    unknownProperty: 'warning',
   })) {
     d.add({ ...diag, path: `elements.${diag.path}` })
   }

@@ -5,7 +5,7 @@ Generated from the DocSite model (`documentation_NN.md`) by
 `node scripts/generate-docs-master.mjs`, which `npm run regen` runs: do not edit it by hand,
 and do not copy it back into the pages below it.
 
-41 pages.
+42 pages.
 
 ## Contents
 
@@ -45,6 +45,7 @@ and do not copy it back into the pages below it.
 - [Storage and identity](content/concepts/storage-and-identity.md)
 - [Tags and open taxonomy](content/concepts/tags-and-taxonomy.md)
 - [Validator behavior](content/concepts/validator-behavior.md)
+- [Upgrade contract and compatibility](content/concepts/upgrade-contract.md)
 - [Integrations and discipline overlaps](content/concepts/integrations.md)
 - [Interaction flows](content/skills/interaction-flows.md)
 
@@ -3010,7 +3011,8 @@ Per concept, not per bluepriNNt, is what makes this work: `Series` and `Video` a
 documents while `Scene`, `Layer` and `Preset` stay elements, all in one bluepriNNt. A local
 bluepriNNt that includes `video-script` inherits the declarations through normal composition.
 The three properties are declared by iNNfo `V_0-7-0`; a bluepriNNt that pins an older iNNfo
-gets a warning for each of them as an unknown property.
+gets a warning for each of them as an unknown property. The values are kept, and the document
+stays valid: see [Unrecognised data is distortion, not absence](content/concepts/validator-behavior.md#unrecognised-data-is-distortion-not-absence).
 
 ### The placement pattern
 
@@ -3452,7 +3454,7 @@ Every diagnostic is routed to a bucket by its severity:
 | Severity | Effect | Examples |
 |---|---|---|
 | `error` | The document is invalid. | `MARKERS_REMOVED`, `DUPLICATE_SLUG`, `RESERVED_CONCEPT_NAME`, `L3_SCHEMA_COMPONENTS`, `INVALID_NESTED_CONCEPT`, `AMBIGUOUS_ELEMENT_NAME`, `QU_NOT_PROVENANCE`, `PLACEMENT_MISMATCH`, `DUPLICATE_MODEL_ID`, `BLUEPRINT_VERSION_SKEW` |
-| `warning` | Reported, but does not affect validity. | `UNFROZEN_MODEL`, `PARENT_CONCEPT_GUIDANCE_INCOMPLETE`, `TEMPLATE_CACHE_STALE`, `NN_NAME_INVARIANT` |
+| `warning` | Reported, but does not affect validity. | `UNFROZEN_MODEL`, `PARENT_CONCEPT_GUIDANCE_INCOMPLETE`, `TEMPLATE_CACHE_STALE`, `NN_NAME_INVARIANT`, and an undeclared property (below) |
 | `info` | An informational notice, reported but never blocking. | `BOM_WARNING` (a byte-order mark was stripped before parsing) |
 
 A document is valid when it has **no errors**. Warnings and informational notices are
@@ -3461,6 +3463,22 @@ surfaced so they stay visible, but they do not fail validation. The citation che
 binary's sidecar, and `KU_EXCLUDED_PATH` reports that a `staging/` path is scratch, not
 missing.
 
+## Unrecognised data is distortion, not absence
+
+A value the resolved schema does not declare is reported as a **warning**, never an error, at
+every level: a level-3 document against its bluepriNNt, a bluepriNNt against the iNNfo
+metaschema, and a table row against its own declaration. The value stays exactly where it was
+written, so an older or newer cogNNitive that declares it again reads it back untouched.
+
+This is a forward-compatibility rule, not leniency. A document carrying a property its
+bluepriNNt does not declare usually came from a *newer* bluepriNNt; calling it invalid would
+claim the opposite of what a domain the newer release produced is. It would also make the only
+honest outcome of an upgrade appear broken. The warning is instead what an upgrade reads to
+separate "repin, the document is still valid" from "the schema moved under this data, look
+before you write".
+
+A **concept** the schema does not declare is a different case and stays an error: an element
+of an undeclared concept has nowhere to land, so there is nothing to keep.
 ## The diagnostic list
 
 A diagnostic carries a stable `code`, a `path` into the document, a human-readable
@@ -3528,6 +3546,119 @@ serve different scopes.
 - [Tags and open taxonomy](content/concepts/tags-and-taxonomy.md)
 - [Validate a domaiNN](content/how-to/validate-domain.md)
 - [MCP tools](content/reference/mcp-tools.md)
+
+---
+
+# Upgrade contract and compatibility
+
+Your domaiNN is a folder of open Markdown files. This page states exactly what that buys you
+when cogNNitive updates, and exactly what it does not. It is a contract: it sets the
+expectations the rest of the documentation assumes, so the behaviour of an upgrade never
+comes as a surprise after the fact.
+
+> [!IMPORTANT]
+> **Read this before your first upgrade.** Your files are yours and can always be read; a copy
+> of the folder, together with the cogNNitive version that wrote it, always works; upgrading is
+> the moment a newer cogNNitive can ask you to move data around, and that step is yours to
+> review.
+
+## The promise: three guarantees
+
+cogNNitive commits to three things, and nothing more.
+
+1. **Your data stays readable.** Every piece of knowledge is Markdown (or a source file you
+   imported). Nothing is encrypted, nothing is hidden inside a private store, and reading it
+   never requires cogNNitive. You can open every document in any editor, today and later.
+2. **A snapshot always restores.** A complete copy of the domaiNN folder, together with the
+   cogNNitive version that produced it, restores and works. Because a domaiNN is
+   self-contained and carries a blueprint lock, the folder *is* the backup.
+3. **Nothing is deleted without you.** cogNNitive does not silently rewrite or discard your
+   data. A change that would lose information is refused or reported, never applied quietly.
+
+## What is not promised: no in-place retrocompatibility
+
+cogNNitive is evolving quickly, and so are the bluepriNNts it ships. An older document is not
+guaranteed to stay valid under the newest bluepriNNt without a step, and the newest console is
+not guaranteed to render a document an older release produced. What is guaranteed is that you
+are told, and that the data is never thrown away to make a document fit.
+
+| Situation | What works | What is on you |
+|---|---|---|
+| Copy the folder, open it with the **same** cogNNitive version | Everything | Nothing: this is the guarantee |
+| Upgrade cogNNitive and the document is unchanged | Everything the new release supports | Reading the upgrade report |
+| Upgrade and the bluepriNNt changed | A warning names every field the new bluepriNNt does not declare; the value is **kept** | Deciding to keep it, adapt it, or update the bluepriNNt |
+| Open a document a **newer** cogNNitive wrote with an **older** one | It reads and stays valid; unrecognised values only warn | You cannot display the values the older build does not understand yet |
+| Open a document an **older** cogNNitive wrote with a newer one | It reads | Running the upgrade so the bluepriNNt it pins matches |
+
+There is no compatibility mode and no parser that speaks every past version. A compatibility
+mode is how a tool ends up with two meanings of every field and a parser nobody can test;
+cogNNitive does not have one. It has the three guarantees above, and a validator that tells
+the truth about what it understood.
+
+## Upgrades
+
+An upgrade changes the *tools*, not your data, and it happens in steps with consent between
+them:
+
+1. **Detect.** The agent reads your documents, the bluepriNNts they pin and what the catalog
+   publishes, and reports what would change. Nothing is written.
+2. **Inform.** The report names every document affected and every field the change would
+   touch. A change that would drop or re-type a field is a question, not a decision already
+   taken.
+3. **Back up.** A timestamped copy of the whole domaiNN goes outside the folder, with a
+   fingerprint manifest so the copy can be verified.
+4. **Repin, or re-derive.** If every document is still valid under the new bluepriNNt the
+   bluepriNNt is repinned as a unit and re-validated; if one is not, the whole unit is
+   restored from the backup and nothing changes. When the change is structural the supported
+   path is not an in-place rewrite: the old domain is kept as a Source inside a new domain,
+   byte for byte, and the new content is derived from it.
+
+The details live in [nn-update](content/skills/nn-update.md). The rule that matters here: a failed
+upgrade restores itself, and an upgrade that would remove information reports it instead of
+doing it.
+
+## Backups are yours
+
+cogNNitive makes backups when it changes something on your behalf, but a backup made for one
+upgrade is not a backup strategy. Treat the domaiNN folder as your data:
+
+- copy it somewhere durable: version control, a synced folder with history, or a backup service;
+- keep one copy from before each upgrade until the upgrade is verified;
+- keep the cogNNitive version that wrote a snapshot with it, so the snapshot restores faithfully.
+
+The guarantee is not that cogNNitive can always rescue you. It is that the files are open, so a
+copy you made can always be read, and a copy taken while a version worked always works with
+that version.
+
+## When a step is not supported
+
+If your situation does not fit a step above, cogNNitive says so rather than improvise. A
+document that no longer matches its bluepriNNt, a construct a release removed, or a domain
+layout a release retired is a task to review, not a silent rewrite. You can always:
+
+- ask the agent to diagnose the domain and propose a reviewable changeset;
+- keep the old domain and open a new one, importing the old as a Source;
+- stay on the version that works for you. Remaining on an older release is a legitimate
+  choice, not a broken state.
+
+## What cogNNitive will not do, and why
+
+- **No automatic fix for structural change.** BluepriNNt changes outnumber any set of migrators
+  it could ship, and a permanent, tested migrator that nobody maintains is worse than an
+  honest report.
+- **No promise that older tools understand newer data.** They read it; the values they do not
+  understand stay invisible until you upgrade again.
+- **No promise every past release stays installable from the network.** A snapshot, or a local
+  install, is what keeps a past version at hand.
+
+## See also
+
+- [Validator behavior](content/concepts/validator-behavior.md): how a property the bluepriNNt does not declare
+  is ranked, and why it is never fatal.
+- [nn-update](content/skills/nn-update.md): the consent-gated upgrade engine.
+- [Sync lineage and back up a domaiNN](content/how-to/sync-and-backup.md): taking a verified backup
+  before a risky change.
+- [The specification chain](content/concepts/specifications.md): how versions and parent_spec resolution work.
 
 ---
 
@@ -4712,6 +4843,22 @@ document in isolation:
   written before you accept.
 - **Existing skew comes first.** If the group is already skewed, the skew is reported and the whole
   group goes to the adopted version, never only the documents on one version.
+
+### The undeclared-property signal decides the path
+
+Before writing anything, the document of every unit is validated against the adopted
+bluepriNNt, and the way it classifies an **undeclared property** decides the route:
+
+| Validation against the adopted bluepriNNt | Route |
+|---|---|
+| Valid, no undeclared property | Repin. This is the safe, common case. |
+| Valid, but a warning names an undeclared property | Stop. The model carries data the adopted bluepriNNt does not declare; report every field found and offer the re-derive path. |
+| Invalid for any other reason | Stop. Never repin. |
+
+An undeclared property is never stripped to make a document fit: the value is what an older
+or newer release reads back, so removing it is data loss disguised as a repair. An undeclared
+**concept** is an error rather than a warning, because its elements have nowhere to land, and
+that unit always takes the re-derive path. See [Upgrade contract and compatibility](content/concepts/upgrade-contract.md).
 
 ### Marker-bearing documents
 

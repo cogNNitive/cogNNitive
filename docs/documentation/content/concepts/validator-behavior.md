@@ -36,7 +36,7 @@ Every diagnostic is routed to a bucket by its severity:
 | Severity | Effect | Examples |
 |---|---|---|
 | `error` | The document is invalid. | `MARKERS_REMOVED`, `DUPLICATE_SLUG`, `RESERVED_CONCEPT_NAME`, `L3_SCHEMA_COMPONENTS`, `INVALID_NESTED_CONCEPT`, `AMBIGUOUS_ELEMENT_NAME`, `QU_NOT_PROVENANCE`, `PLACEMENT_MISMATCH`, `DUPLICATE_MODEL_ID`, `BLUEPRINT_VERSION_SKEW` |
-| `warning` | Reported, but does not affect validity. | `UNFROZEN_MODEL`, `PARENT_CONCEPT_GUIDANCE_INCOMPLETE`, `TEMPLATE_CACHE_STALE`, `NN_NAME_INVARIANT` |
+| `warning` | Reported, but does not affect validity. | `UNFROZEN_MODEL`, `PARENT_CONCEPT_GUIDANCE_INCOMPLETE`, `TEMPLATE_CACHE_STALE`, `NN_NAME_INVARIANT`, and an undeclared property (below) |
 | `info` | An informational notice, reported but never blocking. | `BOM_WARNING` (a byte-order mark was stripped before parsing) |
 
 A document is valid when it has **no errors**. Warnings and informational notices are
@@ -45,6 +45,22 @@ surfaced so they stay visible, but they do not fail validation. The citation che
 binary's sidecar, and `KU_EXCLUDED_PATH` reports that a `staging/` path is scratch, not
 missing.
 
+## Unrecognised data is distortion, not absence
+
+A value the resolved schema does not declare is reported as a **warning**, never an error, at
+every level: a level-3 document against its bluepriNNt, a bluepriNNt against the iNNfo
+metaschema, and a table row against its own declaration. The value stays exactly where it was
+written, so an older or newer cogNNitive that declares it again reads it back untouched.
+
+This is a forward-compatibility rule, not leniency. A document carrying a property its
+bluepriNNt does not declare usually came from a *newer* bluepriNNt; calling it invalid would
+claim the opposite of what a domain the newer release produced is. It would also make the only
+honest outcome of an upgrade appear broken. The warning is instead what an upgrade reads to
+separate "repin, the document is still valid" from "the schema moved under this data, look
+before you write".
+
+A **concept** the schema does not declare is a different case and stays an error: an element
+of an undeclared concept has nowhere to land, so there is nothing to keep.
 ## The diagnostic list
 
 A diagnostic carries a stable `code`, a `path` into the document, a human-readable

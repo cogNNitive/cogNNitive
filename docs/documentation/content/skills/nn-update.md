@@ -50,6 +50,22 @@ document in isolation:
 - **Existing skew comes first.** If the group is already skewed, the skew is reported and the whole
   group goes to the adopted version, never only the documents on one version.
 
+### The undeclared-property signal decides the path
+
+Before writing anything, the document of every unit is validated against the adopted
+bluepriNNt, and the way it classifies an **undeclared property** decides the route:
+
+| Validation against the adopted bluepriNNt | Route |
+|---|---|
+| Valid, no undeclared property | Repin. This is the safe, common case. |
+| Valid, but a warning names an undeclared property | Stop. The model carries data the adopted bluepriNNt does not declare; report every field found and offer the re-derive path. |
+| Invalid for any other reason | Stop. Never repin. |
+
+An undeclared property is never stripped to make a document fit: the value is what an older
+or newer release reads back, so removing it is data loss disguised as a repair. An undeclared
+**concept** is an error rather than a warning, because its elements have nowhere to land, and
+that unit always takes the re-derive path. See [Upgrade contract and compatibility](../concepts/upgrade-contract.md).
+
 ### Marker-bearing documents
 
 A document whose source still carries a `# NN Marker Definition` or an `item-markers matrix` is
