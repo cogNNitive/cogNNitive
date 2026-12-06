@@ -196,6 +196,44 @@ describe('check_domain.provenance', () => {
     expect(drift[0]!.message).toContain('concept:vision')
   })
 
+  it('reads the placeholder add_model scaffolds into an untouched text concept as no drift', async () => {
+    await writeFile(
+      join(specsDir, 'strategy_V_0-2-0_NN.md'),
+      BLUEPRINT.replace(
+        '# NN Concept Definition\n',
+        '# NN Concept Definition\n## NN Concept Definition: Vision\ntype:: text\n\n## NN Concept Definition: Mission\ntype:: text\n\n',
+      ),
+      'utf-8',
+    )
+    const applied = await applyChange(
+      root,
+      await writeCs([
+        ADD_MODEL,
+        {
+          id: 'c-01',
+          op: 'update_concept_text',
+          target: 'acme_strategy@Vision',
+          to: 'Be the cooperative every small farm can afford to join.',
+        },
+      ]),
+    )
+    expect(applied.success, JSON.stringify(applied.errors)).toBe(true)
+    const content = await readFile(await modelPath(), 'utf-8')
+    expect(content).toContain('_Describe Mission here._')
+
+    const clean = await checkDomain(root, { offline: true })
+    const codes = clean.provenance.diagnostics.map((d) => d.code)
+    expect(codes).not.toContain('UNIT_WITHOUT_RECORD')
+    expect(codes).not.toContain('EDITED_WITHOUT_RECORD')
+
+    const path = await modelPath()
+    await writeFile(path, content.replace('_Describe Mission here._', 'Written by hand.'), 'utf-8')
+    const edited = await checkDomain(root, { offline: true })
+    const drift = edited.provenance.diagnostics.filter((d) => d.code === 'UNIT_WITHOUT_RECORD')
+    expect(drift).toHaveLength(1)
+    expect(drift[0]!.message).toContain('concept:mission')
+  })
+
   it('surfaces MODEL_WITHOUT_FILE when a touched model has no file entry (distributed-storage S6c)', async () => {
     await applyBaseline()
     await rm(await modelPath())
