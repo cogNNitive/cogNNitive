@@ -247,7 +247,7 @@
     "blueprint package": {
       "canonical": true,
       "aliases": ["independent blueprint"],
-      "sense": "The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js publish` together with its version index, and installable by file or by URL.",
+      "sense": "The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js generate` together with its version index, and installable by file or by URL.",
       "excludes": ["npm-package", "workspace-package"]
     },
     "version index": {

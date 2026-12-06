@@ -27,7 +27,7 @@ function usage() {
   node scripts/skills-manager.js install-external --name <n> --repo <owner/repo> --path <skills/x> --commit <40-hex> [--sha256 <64-hex>] [--skills-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js update    [item ...] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js sync      [--skills-dir <dir>] [--blueprints-dir <dir>] [--direction <local-to-global|global-to-local>] [--yes]
-  node scripts/skills-manager.js publish <name> --domain <dir> [--out <dir>] [--mcp-dir <dir>]
+  node scripts/skills-manager.js generate <name> --domain <dir> [--out <dir>] [--list] [--mcp-dir <dir>]
   node scripts/skills-manager.js fork <installed-name> --as <new-name> --domain <dir>
 
 Commands:
@@ -37,8 +37,8 @@ Commands:
   install-external  Install a single referenced external skill (third-party) from its upstream repo at a pinned commit, verifying its sha256 tree digest when given.
   update    Update outdated skills and blueprints at their pinned commit.
   sync      Synchronize skill and blueprint files between local repository and global agent directory.
-  publish   Package a bluepriNNt the domaiNN owns (specs/bluepriNNts/<name>/, no lock entry) as <slug>_<version>.zip.
-            The package is installed into a throwaway domaiNN, its samples validated, one instance of every
+  generate  Package a bluepriNNt the domaiNN owns (specs/bluepriNNts/<name>/, no lock entry) as <slug>_<version>.zip.
+            A package ships no samples. It is installed into a throwaway domaiNN, one instance of every
             distributed concept created and check_domain run; only then are the zip and versions.json written.
             On failure nothing is written and the throwaway domaiNN is kept for inspection.
   fork      Copy an installed (locked) bluepriNNt as an owned one under a new name, edited in place.
@@ -59,8 +59,9 @@ Flags:
   --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
   --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
                           Without it the difference is refused as a possible hand edit.
-  --domain <dir>          publish/fork: the domaiNN that owns (publish) or installed (fork) the bluepriNNt.
-  --out <dir>             publish: output folder (default: <parent of --domain>/_packages/).
+  --domain <dir>          generate/fork: the domaiNN that owns (generate) or installed (fork) the bluepriNNt.
+  --out <dir>             generate: output folder (default: <parent of --domain>/_packages/).
+  --list                  generate: print every path the archive would carry, one per line, and write nothing.
   --as <name>             fork: name of the owned copy.
   --help, -h              Print this banner.
   --yes, -y               Skip the interactive consent prompt.

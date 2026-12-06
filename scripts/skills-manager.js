@@ -44,7 +44,7 @@ async function main() {
       'install-external',
       'update',
       'sync',
-      'publish',
+      'generate',
       'fork',
     ].includes(command)
   ) {
@@ -88,6 +88,7 @@ async function main() {
     domain: args.domain,
     out: args.out,
     as: args.as,
+    list: args.list,
   }
 
   try {
@@ -102,7 +103,7 @@ async function main() {
     else if (command === 'install') await commands.cmdInstall(resolvedArgs)
     else if (command === 'install-external') await commands.cmdInstallExternal(resolvedArgs)
     else if (command === 'update') await commands.cmdUpdate(resolvedArgs)
-    else if (command === 'publish') await commands.cmdPublish(resolvedArgs)
+    else if (command === 'generate') await commands.cmdGenerate(resolvedArgs)
     else if (command === 'fork') await commands.cmdFork(resolvedArgs)
     else await commands.cmdSync(resolvedArgs)
   } catch (err) {

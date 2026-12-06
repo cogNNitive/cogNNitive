@@ -16,7 +16,7 @@ const {
 const { tmpdir } = require('node:os')
 const { dirname, join, resolve } = require('node:path')
 
-const { publishBlueprint, forkBlueprint, packageSlug } = require('./blueprint-publish.js')
+const { generateBlueprint, forkBlueprint, packageSlug } = require('./blueprint-publish.js')
 const { installBlueprintFromFile } = require('./blueprint-file-install.js')
 const { readProvenance, recordProvenance } = require('./blueprint-provenance.js')
 const { readZip } = require('./zip-read.js')
@@ -35,11 +35,12 @@ process.env.INNFO_GLOBAL_DIR = CORE_STORE
 process.on('exit', () => rmSync(CORE_STORE, { recursive: true, force: true }))
 
 /**
- * Publishing an owned bluepriNNt (S4) and forking an installed one (S3).
+ * Generating the package of an owned bluepriNNt and forking an installed one.
+ * Contract: openspec/changes/package-generate-publish/specs/blueprint-package/spec.md.
  *
- * The promise of `publish`: a package reaches the output folder only after it was installed into
- * a throwaway domaiNN, its samples validated, one instance of every distributed concept created
- * and `check_domain` passed. A package that fails any of that writes nothing and leaves the
+ * The promise of `generate`: a package reaches the output folder only after it was installed into
+ * a throwaway domaiNN, one instance of every distributed concept created and `check_domain`
+ * passed. A package ships no samples: the domaiNN's kNNowledge models are never read. A package that fails any of that writes nothing and leaves the
  * throwaway domaiNN on disk for the author to inspect.
  */
 
@@ -155,7 +156,7 @@ beforeEach(() => {
 afterEach(() => rmSync(scratch, { recursive: true, force: true }))
 
 const run = (opts = {}) =>
-  publishBlueprint({
+  generateBlueprint({
     name: 'shelf',
     domain,
     mcpBundle: MCP_BUNDLE,
@@ -169,7 +170,7 @@ test('packageSlug lowercases the bluepriNNt name into a package slug', () => {
   assert.equal(packageSlug('Design Presets'), 'design-presets')
 })
 
-test('publish writes the verified archive and versions.json to --out and deletes the throwaway', async () => {
+test('generate writes the verified archive and versions.json to --out and deletes the throwaway', async () => {
   const out = join(scratch, 'out')
   const result = await run({ out })
 
@@ -185,12 +186,7 @@ test('publish writes the verified archive and versions.json to --out and deletes
   const manifest = JSON.parse(byPath.get('blueprint.json').toString('utf-8'))
   assert.equal(manifest.name, 'shelf')
   const listed = manifest.contents.map((c) => c.path)
-  assert.deepEqual(listed, [
-    'README.md',
-    'procedures/usage_procedures_NN.md',
-    'samples/demo_shelf_NN.md',
-    'spec_NN.md',
-  ])
+  assert.deepEqual(listed, ['README.md', 'procedures/usage_procedures_NN.md', 'spec_NN.md'])
   for (const entry of manifest.contents) {
     assert.equal(entry.sha256, sha256(byPath.get(entry.path)), entry.path)
   }
@@ -200,13 +196,12 @@ test('publish writes the verified archive and versions.json to --out and deletes
     { version: 'V_0-1-0', file: 'shelf_V_0-1-0.zip', digest: `sha256:${sha256(bytes)}` },
   ])
 
-  assert.deepEqual(result.checks.samples, ['demo_shelf_NN.md'])
   assert.deepEqual(result.checks.instances, ['probe-shelf', 'probe-shelf/probe-book'])
   assert.equal(result.checks.invalid, 0)
   assert.equal(existsSync(result.throwaway), false, 'the throwaway domaiNN is deleted on success')
 })
 
-test('publish leaves node_modules, .git and cache folders out of the archive', async () => {
+test('generate leaves node_modules, .git and cache folders out of the archive', async () => {
   const owned = join(domain, 'specs', 'bluepriNNts', 'shelf')
   const skill = join(owned, 'skills', 'nn-shelf')
   const put = (rel, body = 'x\n') => {
@@ -230,37 +225,37 @@ test('publish leaves node_modules, .git and cache folders out of the archive', a
   )
 })
 
-test('publish defaults --out to <parent of the domaiNN>/_packages/', async () => {
+test('generate defaults --out to <parent of the domaiNN>/_packages/', async () => {
   const result = await run()
   assert.equal(result.ok, true, result.detail)
   assert.equal(result.archive, join(scratch, '_packages', 'shelf_V_0-1-0.zip'))
 })
 
-test('the published archive installs into another domaiNN with install --blueprint-file', async () => {
+test('the generated archive installs into another domaiNN with install --blueprint-file', async () => {
   const published = await run({ out: join(scratch, 'out') })
   assert.equal(published.ok, true, published.detail)
   const blueprintsDir = join(scratch, 'consumer_NN', 'specs', 'bluepriNNts')
   const installed = await installBlueprintFromFile({ file: published.archive, blueprintsDir })
   assert.equal(installed.ok, true, installed.detail)
   assert.equal(installed.name, 'shelf')
-  assert.ok(existsSync(join(blueprintsDir, 'shelf', 'samples', 'demo_shelf_NN.md')))
+  assert.equal(existsSync(join(blueprintsDir, 'shelf', 'samples')), false)
   assert.equal(readProvenance(blueprintsDir, 'shelf').entry.source, 'file')
 })
 
-test('a package whose throwaway check fails writes no archive and keeps the throwaway domaiNN', async () => {
+test('scenario: a domaiNN with models generates a package without them', async () => {
+  // Even a broken model of this bluepriNNt is not read: packages ship no samples.
   writeFileSync(
     join(domain, 'kNNowledge', 'broken_shelf_NN.md'),
     SAMPLE.replace(/# NN Note[\s\S]*$/, 'no elements\n'),
   )
-  const out = join(scratch, 'out')
-  const result = await run({ out })
-
-  assert.equal(result.ok, false)
-  assert.equal(result.code, 'SAMPLE_INVALID')
-  assert.match(result.detail, /broken_shelf_NN\.md/)
-  assert.equal(existsSync(join(out, 'shelf_V_0-1-0.zip')), false)
-  assert.equal(existsSync(join(out, 'versions.json')), false)
-  assert.ok(result.throwaway && existsSync(join(result.throwaway, 'domaiNN_NN.md')))
+  const result = await run({ out: join(scratch, 'out') })
+  assert.equal(result.ok, true, result.detail)
+  const paths = readZip(readFileSync(result.archive)).map((e) => e.path)
+  assert.deepEqual(
+    paths.filter((p) => p.startsWith('samples/') || /_shelf_NN\.md$/.test(p)),
+    [],
+  )
+  assert.equal(result.checks.samples, undefined)
 })
 
 test('a spec whose distributed concept cannot be instantiated writes no archive', async () => {
@@ -270,12 +265,13 @@ test('a spec whose distributed concept cannot be instantiated writes no archive'
   const result = await run({ out })
 
   assert.equal(result.ok, false)
+  assert.equal(result.code, 'INSTANCE_FAILED')
   assert.match(result.detail, /Cupboard/)
   assert.equal(existsSync(out), false)
-  assert.ok(existsSync(result.throwaway))
+  assert.ok(result.throwaway && existsSync(join(result.throwaway, 'domaiNN_NN.md')))
 })
 
-test('publish refuses a --domain that is not a domaiNN', async () => {
+test('generate refuses a --domain that is not a domaiNN', async () => {
   rmSync(join(domain, 'domaiNN_NN.md'))
   const result = await run({ out: join(scratch, 'out') })
   assert.equal(result.ok, false)
@@ -283,7 +279,7 @@ test('publish refuses a --domain that is not a domaiNN', async () => {
   assert.equal(result.throwaway, null)
 })
 
-test('publish refuses a bluepriNNt the domaiNN installed instead of owning', async () => {
+test('generate refuses a bluepriNNt the domaiNN installed instead of owning', async () => {
   const blueprintsDir = join(domain, 'specs', 'bluepriNNts')
   recordProvenance(blueprintsDir, 'shelf', {
     version: 'V_0-1-0',
@@ -300,7 +296,7 @@ test('publish refuses a bluepriNNt the domaiNN installed instead of owning', asy
   assert.equal(result.throwaway, null)
 })
 
-test('publish refuses a version that is already published with other bytes', async () => {
+test('generate refuses a version that is already published with other bytes', async () => {
   const out = join(scratch, 'out')
   assert.equal((await run({ out })).ok, true)
   // Same bytes again: idempotent.
@@ -373,10 +369,10 @@ const cli = (...args) =>
     env: { ...process.env, TMPDIR: scratch, TEMP: scratch, TMP: scratch },
   })
 
-test('skills-manager publish writes the archive and prints where it went', () => {
+test('skills-manager generate writes the archive and prints where it went', () => {
   const out = join(scratch, 'out')
   const run = cli(
-    'publish',
+    'generate',
     'shelf',
     '--domain',
     domain,
@@ -386,18 +382,16 @@ test('skills-manager publish writes the archive and prints where it went', () =>
     dirname(MCP_BUNDLE),
   )
   assert.equal(run.status, 0, run.stderr)
-  assert.match(run.stdout, /published shelf V_0-1-0/)
+  assert.match(run.stdout, /generated shelf V_0-1-0/)
   assert.ok(existsSync(join(out, 'shelf_V_0-1-0.zip')))
 })
 
-test('skills-manager publish exits 1, writes nothing and prints the throwaway path on failure', () => {
-  writeFileSync(
-    join(domain, 'kNNowledge', 'broken_shelf_NN.md'),
-    SAMPLE.replace(/# NN Note[\s\S]*$/, 'no elements\n'),
-  )
+test('skills-manager generate exits 1, writes nothing and prints the throwaway path on failure', () => {
+  const spec = join(domain, 'specs', 'bluepriNNts', 'shelf', 'spec_NN.md')
+  writeFileSync(spec, SPEC.replace('container:: Shelf', 'container:: Cupboard'))
   const out = join(scratch, 'out')
   const run = cli(
-    'publish',
+    'generate',
     'shelf',
     '--domain',
     domain,
@@ -407,7 +401,7 @@ test('skills-manager publish exits 1, writes nothing and prints the throwaway pa
     dirname(MCP_BUNDLE),
   )
   assert.equal(run.status, 1)
-  assert.match(run.stderr, /SAMPLE_INVALID/)
+  assert.match(run.stderr, /INSTANCE_FAILED/)
   assert.match(run.stderr, /throwaway domaiNN kept at /)
   assert.equal(existsSync(out), false)
 })
@@ -425,11 +419,13 @@ test('skills-manager fork copies an installed bluepriNNt as an owned one', async
   assert.ok(existsSync(join(consumer, 'specs', 'bluepriNNts', 'my-shelf', 'blueprint.json')))
 })
 
-test('the usage banner documents publish, fork and their options', () => {
+test('the usage banner documents generate, fork and their options', () => {
   const help = cli('--help')
   assert.equal(help.status, 0)
+  assert.equal(help.stdout.includes('publish <name>'), false, 'publish no longer builds a package')
   for (const fragment of [
-    'publish <name> --domain <dir>',
+    'generate <name> --domain <dir>',
+    '--list',
     'fork <installed-name> --as <new-name>',
     '--out <dir>',
     '--domain <dir>',
@@ -439,11 +435,80 @@ test('the usage banner documents publish, fork and their options', () => {
   }
 })
 
-test('a domaiNN with no models yet publishes a package without samples', async () => {
+test('a domaiNN with no models yet generates a package', async () => {
   rmSync(join(domain, 'kNNowledge'), { recursive: true })
   const result = await run({ out: join(scratch, 'out') })
   assert.equal(result.ok, true, result.detail)
-  assert.deepEqual(result.checks.samples, [])
+})
+
+/* ── generate --list ────────────────────────────────────────────── */
+
+/** Every path under `dir`, relative and sorted: what a run left on disk. */
+const treeOf = (dir) =>
+  existsSync(dir) ? readdirSync(dir, { recursive: true }).map(String).sort() : []
+
+test('scenario: the listing equals the archive', async () => {
+  const out = join(scratch, 'out')
+  const listed = await run({ out, list: true })
+  assert.equal(listed.ok, true, listed.detail)
+  const generated = await run({ out })
+  assert.equal(generated.ok, true, generated.detail)
+  const entries = readZip(readFileSync(generated.archive)).map((e) => e.path)
+  assert.deepEqual(listed.paths, entries)
+})
+
+test('generate --list writes nothing: no output folder, no throwaway domaiNN', async () => {
+  const before = treeOf(scratch)
+  const out = join(scratch, 'out')
+  const listed = await run({ out, list: true })
+  assert.equal(listed.ok, true, listed.detail)
+  assert.equal(listed.throwaway, null)
+  assert.deepEqual(treeOf(scratch), before)
+})
+
+test('generate --list still refuses a bluepriNNt the domaiNN does not own', async () => {
+  recordProvenance(join(domain, 'specs', 'bluepriNNts'), 'shelf', {
+    version: 'V_0-1-0',
+    tag: null,
+    commit: null,
+    distribution_url: null,
+    digests: {},
+    source: 'file',
+    archive_digest: null,
+  })
+  const listed = await run({ list: true })
+  assert.equal(listed.ok, false)
+  assert.equal(listed.code, 'NOT_OWNED')
+})
+
+test('skills-manager generate --list prints one archive path per line and writes nothing', () => {
+  const out = join(scratch, 'out')
+  const listed = cli('generate', 'shelf', '--list', '--domain', domain, '--out', out)
+  assert.equal(listed.status, 0, listed.stderr)
+  assert.deepEqual(listed.stdout.trim().split(/\r?\n/), [
+    'README.md',
+    'blueprint.json',
+    'procedures/usage_procedures_NN.md',
+    'spec_NN.md',
+  ])
+  assert.equal(existsSync(out), false)
+})
+
+test('skills-manager publish no longer builds a package', () => {
+  const out = join(scratch, 'out')
+  const run = cli(
+    'publish',
+    'shelf',
+    '--domain',
+    domain,
+    '--out',
+    out,
+    '--mcp-dir',
+    dirname(MCP_BUNDLE),
+  )
+  assert.notEqual(run.status, 0)
+  assert.equal(existsSync(out), false)
+  assert.equal(existsSync(join(scratch, '_packages')), false)
 })
 
 /* ── case-sensitive mixed-case bluepriNNts ──────────────────────── */
@@ -469,7 +534,7 @@ function ensureCaseSensitiveDir(dir) {
   assert.equal(isCaseSensitive, true, `${dir} must be case-sensitive for this test`)
 }
 
-test('mixed-case bluepriNNt publishes, installs, resolves samples, and forks on a case-sensitive fs', async () => {
+test('mixed-case bluepriNNt generates, installs, resolves a model, and forks on a case-sensitive fs', async () => {
   const csRoot = mkdtempSync(join(tmpdir(), 'nn-publish-cs-'))
   try {
     ensureCaseSensitiveDir(csRoot)
@@ -500,7 +565,7 @@ test('mixed-case bluepriNNt publishes, installs, resolves samples, and forks on 
     writeFileSync(join(csDomain, 'kNNowledge', 'demo_ShelfNN_NN.md'), mixedSample)
 
     const out = join(csRoot, 'out')
-    const published = await publishBlueprint({
+    const published = await generateBlueprint({
       name: bpName,
       domain: csDomain,
       out,
@@ -545,17 +610,15 @@ test('mixed-case bluepriNNt publishes, installs, resolves samples, and forks on 
     assert.equal(readProvenance(consumerBlueprints, bpName).entry.source, 'file')
     assert.equal(readProvenance(consumerBlueprints, slug).entry, null)
 
-    // The installed sample resolves against the case-preserved folder via nn-mcp validate_knowledge.
+    // A model of the bluepriNNt resolves against the case-preserved folder via nn-mcp validate_knowledge.
     // A domaiNN resolves only what it carries: give the hand-built consumer the meta-spec chain
     // the package pins, as hydration would.
     for (const meta of ['iNNfo_V_0-9-0_NN.md', 'defiNNition_V_0-1-0_NN.md']) {
       cpSync(join(SHIPPED_BLUEPRINTS, '..', meta), join(consumer, 'specs', meta))
     }
     const mcp = await import(pathToFileURL(MCP_BUNDLE).href)
-    const sampleContent = readFileSync(
-      join(consumerBlueprints, bpName, 'samples', 'demo_ShelfNN_NN.md'),
-      'utf-8',
-    )
+    const sampleContent = readFileSync(join(csDomain, 'kNNowledge', 'demo_ShelfNN_NN.md'), 'utf-8')
+    assert.equal(existsSync(join(consumerBlueprints, bpName, 'samples')), false)
     const checked = await mcp.dispatchTool('validate_knowledge', {
       domain: consumer,
       content: sampleContent,

@@ -7,7 +7,7 @@ knowledge_version: "V_0-2-0"
 title: "Package a domaiNN as a Blueprint Package Procedure"
 ---
 
-> The procedure owns the decisions and the consent; `skills-manager.js publish` owns the bytes and the throwaway verification. Nothing here computes a hash, renders copy, or writes an archive by hand — those are one reproducible engine command.
+> The procedure owns the decisions and the consent; `skills-manager.js generate` owns the bytes and the throwaway verification. Nothing here computes a hash, renders copy, or writes an archive by hand — those are one reproducible engine command.
 
 # NN Procedure
 
@@ -97,14 +97,14 @@ output_status:: verified
 tool:: @ai-agent
 executor:: agent
 scope:: internal
-Run the engine publisher:
+Run the engine generator:
 
 ```
-node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js publish <name> --domain <dir> [--out <base-dir>]
+node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js generate <name> --domain <dir> [--out <base-dir>]
 ```
 
-It builds the package from `<domain>/specs/bluepriNNts/<name>/` and the domaiNN's compact kNNowledge samples, computes `contents[]` SHA-256 digests, renders `README.md` from `public`, strips `origin`, and packs a deterministic store-only ZIP (`<slug>_<version>.zip`).
+It builds the package from `<domain>/specs/bluepriNNts/<name>/` alone (a package ships no samples; the domaiNN's kNNowledge models are never read), computes `contents[]` SHA-256 digests, renders `README.md` from `public`, strips `origin`, and packs a deterministic store-only ZIP (`<slug>_<version>.zip`).
 
-Before writing anything to `--out` (default `<parent of --domain>/_packages/`), it installs the archive into a throwaway domaiNN created with `init_domain` outside any git repository, validates every packaged sample with `validate_knowledge`, creates one probe instance per distributed concept declared by the spec, and runs `check_domain`. Only when all checks pass does it write `<slug>_<version>.zip` and `versions.json` (`{ "versions": [ { "version", "file", "digest" } ] }`, oldest first, `digest` = `sha256:` over the archive bytes) and remove the throwaway domaiNN. On failure nothing is written and the throwaway domaiNN is kept on disk for inspection.
+Before writing anything to `--out` (default `<parent of --domain>/_packages/`), it installs the archive into a throwaway domaiNN created with `init_domain` outside any git repository, creates one probe instance per distributed concept declared by the spec, and runs `check_domain`. Only when all checks pass does it write `<slug>_<version>.zip` and `versions.json` (`{ "versions": [ { "version", "file", "digest" } ] }`, oldest first, `digest` = `sha256:` over the archive bytes) and remove the throwaway domaiNN. On failure nothing is written and the throwaway domaiNN is kept on disk for inspection.
 
 Nothing else is generated. There is no per-publisher instruction document, no `/use` page, and no required `llms.txt`; an agent that knows the base URL reads `versions.json` and lets the installer resolve the rest. `digest` is what makes the package verifiable on any static host.
