@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.87.0).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.88.0).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
@@ -1208,6 +1208,11 @@ interface ApplyChangeResult {
     }>;
     /** Ids of the models an `add_model` change created in this apply (fresh commits only). */
     createdModels?: string[];
+    /** BluepriNNts an `add_model` change hydrated from the global store in this apply. */
+    hydratedBlueprints?: Array<{
+        name: string;
+        version: string;
+    }>;
     /** Ids of the models a `remove_model` change removed in this apply (fresh commits only). */
     removedModels?: string[];
     /** Number of `review_gate` verdicts recorded by this apply (fresh commits only). */
