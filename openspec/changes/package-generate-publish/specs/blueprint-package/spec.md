@@ -35,6 +35,11 @@ Any other file or folder in the owned bluepriNNt folder MUST refuse the generati
 ### Requirement: One Output Folder Per Package
 Without `--out`, `generate` MUST write into `<parent of the domaiNN>/_packages/<slug>/`, so two packages generated from sibling domaiNNs never share a folder.
 
+#### Scenario: The default output folder is named after the package
+- GIVEN an owned bluepriNNt `Shelf` in the domaiNN `<parent>/shelf_NN/`
+- WHEN `generate` runs without `--out`
+- THEN the archive and its `versions.json` MUST be written to `<parent>/_packages/shelf/`
+
 ### Requirement: The Version Index Names Its Package
 `versions.json` MUST carry the package `name` next to its `versions`.
 `generate` MUST refuse with `PACKAGE_MISMATCH` to write into a `versions.json` that names another package, and MUST write nothing.
