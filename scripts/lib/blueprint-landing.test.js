@@ -58,9 +58,15 @@ describe('renderLanding', () => {
     assert.ok(html.includes(`I want to use ${BASE}/innovation`))
   })
 
-  test('shows the manual install command for the package address', () => {
+  test('a curated package installs by name, through the official channel', () => {
+    assert.match(html, /skills-manager\.js install --blueprint innovation</)
+    assert.ok(!html.includes('--blueprint-url'))
+  })
+
+  test('an uncurated package installs by its address', () => {
+    const uncurated = renderLanding({ manifest, versions, base: BASE, tier: 'uncurated' })
     assert.match(
-      html,
+      uncurated,
       /skills-manager\.js install --blueprint-url https:\/\/blueprints\.cognnitive\.com\/innovation/,
     )
   })
@@ -178,7 +184,7 @@ describe('buildLandings', () => {
       ])
       assert.ok(
         readFileSync(join(repo, 'innovation', 'use.md'), 'utf8').includes(
-          `--blueprint-url ${BASE}/innovation`,
+          'install --blueprint innovation',
         ),
       )
       assert.ok(!existsSync(join(repo, 'loose-example', 'use.md')))
@@ -211,7 +217,13 @@ describe('buildLandings', () => {
 })
 
 describe('renderUseManifest', () => {
-  const md = renderUseManifest({ manifest, versions, base: BASE, consoleUrl: CONSOLE })
+  const md = renderUseManifest({
+    manifest,
+    versions,
+    base: BASE,
+    consoleUrl: CONSOLE,
+    tier: 'curated',
+  })
   const step = (n) => md.split('\n').find((l) => l.startsWith(`${n}. `)) ?? ''
 
   test('names the bluepriNNt, its address and its current version', () => {
@@ -228,8 +240,15 @@ describe('renderUseManifest', () => {
     assert.ok(step(2).includes('https://cognnitive.com/use'))
   })
 
-  test('step 3 installs this package by its address', () => {
-    assert.ok(step(3).includes(`install --blueprint-url ${BASE}/innovation`))
+  test('step 3 installs a curated package by name, through the official channel', () => {
+    assert.ok(step(3).includes('install --blueprint innovation'))
+    assert.ok(!step(3).includes('--blueprint-url'))
+  })
+
+  test('step 3 installs an uncurated package by its address', () => {
+    const uncurated = renderUseManifest({ manifest, versions, base: BASE, tier: 'uncurated' })
+    const line = uncurated.split('\n').find((l) => l.startsWith('3. ')) ?? ''
+    assert.ok(line.includes(`install --blueprint-url ${BASE}/innovation`))
   })
 
   test('step 4 asks for a new or an existing domaiNN', () => {

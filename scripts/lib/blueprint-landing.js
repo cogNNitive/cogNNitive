@@ -79,6 +79,16 @@ const tierBadge = (tier) => {
   return `<span class="tier tier-${t}">${TIER_LABEL[t]}</span>`
 }
 
+/**
+ * The command that installs a package. A curated package (listed in catalog.json) installs by
+ * name through the official `blueprints` channel: first-party, digest verified, with updates. Any
+ * other package installs by its address, which the installer marks as not official.
+ */
+const installCommand = (name, address, tier) =>
+  tier === 'curated'
+    ? `${INSTALL_COMMAND} install --blueprint ${name}`
+    : `${INSTALL_COMMAND} install --blueprint-url ${address}`
+
 const section = (title, text) =>
   text ? `<h2>${escapeHtml(title)}</h2>\n<p>${escapeHtml(text)}</p>\n` : ''
 
@@ -128,7 +138,7 @@ function renderLanding({ manifest, versions, base, consoleUrl, tier, description
     section('What it adds', copy.value),
     `<h2>Install by hand</h2>`,
     copy.install ? `<p>${escapeHtml(copy.install)}</p>` : '',
-    `<pre>${escapeHtml(`${INSTALL_COMMAND} install --blueprint-url ${address}`)}</pre>`,
+    `<pre>${escapeHtml(installCommand(pub.name, address, tier))}</pre>`,
     section('Usage', copy.usage),
     consoleLink,
     `<h2>Versions</h2>`,
@@ -190,7 +200,7 @@ function buildLandings(repoDir, { base, consoleUrl }) {
     written.push(`${entry.name}/index.html`)
     fs.writeFileSync(
       path.join(dir, 'use.md'),
-      renderUseManifest({ manifest, versions, base, consoleUrl }),
+      renderUseManifest({ manifest, versions, base, consoleUrl, tier }),
     )
     written.push(`${entry.name}/use.md`)
     gallery.push({
@@ -210,10 +220,10 @@ function buildLandings(repoDir, { base, consoleUrl }) {
  * `I want to use <base>/<name>`. Modeled on docs/use/manifest-next.md, it never asks the agent
  * to do more than the six steps of plan F4, and it carries only the public copy.
  *
- * @param {{ manifest: object, versions: { versions?: object[] }, base: string, consoleUrl?: string }} input
+ * @param {{ manifest: object, versions: { versions?: object[] }, base: string, consoleUrl?: string, tier?: string }} input
  * @returns {string}
  */
-function renderUseManifest({ manifest, versions, base, consoleUrl }) {
+function renderUseManifest({ manifest, versions, base, consoleUrl, tier }) {
   const pub = /** @type {any} */ (toPublicManifest(manifest))
   const copy = pub.public ?? {}
   const address = `${base.replace(/\/+$/, '')}/${pub.name}`
@@ -232,7 +242,9 @@ function renderUseManifest({ manifest, versions, base, consoleUrl }) {
     '',
     `1. Check the cogNNitive installation: run \`${INSTALL_COMMAND} status\` (read-only) and report what is installed.`,
     '2. If cogNNitive is missing (the command or `~/.agents/skills/nn-skills-lifecycle` does not exist), follow https://cognnitive.com/use first, then come back to step 3.',
-    `3. Install this package with the user's consent: \`${INSTALL_COMMAND} install --blueprint-url ${address}\`. The installer checks the archive digest against \`${address}/versions.json\`.`,
+    tier === 'curated'
+      ? `3. Install this package with the user's consent: \`${installCommand(pub.name, address, tier)}\`. It resolves through the official \`blueprints\` channel and the installer checks the archive digest.`
+      : `3. Install this package with the user's consent: \`${installCommand(pub.name, address, tier)}\`. The installer checks the archive digest against \`${address}/versions.json\` and marks the package as not official.`,
     '4. Ask the user whether to use a new or an existing domaiNN. For a new one, create it with the nn-mcp tool `init_domain` (`{ dir, name }`); for an existing one, use its root folder.',
     `5. Hydrate the bluepriNNt into the domaiNN with the nn-mcp tool \`hydrate_blueprint\` (\`{ domain, blueprint_name: "${pub.name}" }\`); it copies the installed package into \`specs/bluepriNNts/${pub.name}/\` and records it in the lock.`,
     '6. Open the console: regenerate it with the nn-mcp tool `regenerate_console` and open `domaiNN_console.html` from the domaiNN root.',
