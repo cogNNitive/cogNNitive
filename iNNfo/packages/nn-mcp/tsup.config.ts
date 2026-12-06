@@ -26,6 +26,14 @@ const inlineCoreFromSource: Plugin = {
   name: 'nn-core-from-source',
   setup(build) {
     build.onResolve({ filter: /^@cognnitive\/nn-core$/ }, () => ({ path: NN_CORE_SOURCE_ENTRY }))
+    // The engine modules that moved here from nn-mcp are reached through thin wrappers.
+    build.onResolve({ filter: /^@cognnitive\/nn-core\/engine\/.+$/ }, (args) => ({
+      path: resolve(
+        NN_CORE_SOURCE_DIR,
+        'changeset/engine',
+        `${args.path.slice('@cognnitive/nn-core/engine/'.length)}.ts`,
+      ),
+    }))
     build.onResolve({ filter: /^\.\.?\/.*\.js$/ }, (args) => {
       if (!resolve(args.importer || args.resolveDir).startsWith(NN_CORE_SOURCE_DIR))
         return undefined

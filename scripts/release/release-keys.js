@@ -57,9 +57,16 @@ const RELEASE_TABLE = Object.freeze({
     sitePaths: Object.freeze([]),
   }),
   'nn-mcp': Object.freeze({
-    repoPaths: Object.freeze(['iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js']),
+    repoPaths: Object.freeze([
+      'iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js',
+      // The nn-core public API (#1255) ships beside the MCP bundle under this same key: no new
+      // key, no credential. Its CDN names come from `nn-core-api-cdn.js`.
+      'iNNfo/packages/nn-core/bin/nn-core-api.cjs',
+      'iNNfo/packages/nn-core/bin/nn-core-api.d.ts',
+      'iNNfo/packages/nn-core/bin/nn-core-api.cjs.sha256',
+    ]),
     /**
-     * The only repo path is the generated bundle, which is never a trigger, so the source has
+     * The repo paths are generated artifacts, which are never a trigger, so the source has
      * to be listed here: without it the key would only ship when somebody edited a version by
      * hand, which is the lane this file feeds. `nn-core` belongs on the list because the bundle
      * embeds it: a core change that never released nn-mcp would leave consumers on the old code.
@@ -95,6 +102,9 @@ const DISTRIBUTION_PATHS = Object.freeze([
   'skills',
   'iNNfo/specs',
   'iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js',
+  'iNNfo/packages/nn-core/bin/nn-core-api.cjs',
+  'iNNfo/packages/nn-core/bin/nn-core-api.d.ts',
+  'iNNfo/packages/nn-core/bin/nn-core-api.cjs.sha256',
   'scripts/export-console.mjs',
   'scripts/console-views.mjs',
   'THIRD_PARTY.md',
@@ -113,6 +123,7 @@ const DISTRIBUTION_PATHS = Object.freeze([
 const RELEASE_OWNED_GLOBS = Object.freeze([
   'innfo/cdn/nn-mcp-v*.bundle.js',
   'innfo/cdn/innfo-mcp-v*.bundle.js',
+  'innfo/cdn/nn-core-api-v*',
   'innfo/cdn/manifest.json',
   'use/manifest.md',
   'update/manifest.md',

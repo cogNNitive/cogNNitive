@@ -20,9 +20,19 @@ export default defineConfig({
     __INNFO_MCP_VERSION__: JSON.stringify(pkg.version),
   },
   resolve: {
-    alias: {
-      '@cognnitive/nn-core': resolve(import.meta.dirname, '../nn-core/src/index.ts'),
-    },
+    // Array form: the first match wins, so the `engine/*` subpath (the modules that moved from
+    // this package into nn-core) must precede the bare package name, which would otherwise
+    // swallow it as a prefix.
+    alias: [
+      {
+        find: /^@cognnitive\/nn-core\/engine\/(.+)$/,
+        replacement: resolve(import.meta.dirname, '../nn-core/src/changeset/engine/$1.ts'),
+      },
+      {
+        find: /^@cognnitive\/nn-core$/,
+        replacement: resolve(import.meta.dirname, '../nn-core/src/index.ts'),
+      },
+    ],
   },
   test: {
     clearMocks: true,

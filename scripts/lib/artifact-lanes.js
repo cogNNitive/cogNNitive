@@ -266,6 +266,15 @@ const GENERATORS = [
     outputs: ['iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js'],
   },
   {
+    id: 'nn-core-api',
+    script: 'scripts/build-nn-core-api.mjs',
+    outputs: [
+      'iNNfo/packages/nn-core/bin/nn-core-api.cjs',
+      'iNNfo/packages/nn-core/bin/nn-core-api.d.ts',
+      'iNNfo/packages/nn-core/bin/nn-core-api.cjs.sha256',
+    ],
+  },
+  {
     id: 'samples-parity',
     script: 'scripts/sync-samples.mjs',
     outputs: ['iNNfo/specs/bluepriNNts/*/samples/*_NN.md'],

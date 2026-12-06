@@ -14,8 +14,11 @@
  */
 
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+const { stageNnCoreApi } = createRequire(import.meta.url)('./release/nn-core-api-cdn.js')
 
 const defaultRepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -48,6 +51,9 @@ export function stageMcpBundle(options = {}) {
   fs.mkdirSync(cdnDir, { recursive: true })
   const target = path.join(cdnDir, `nn-mcp-v${version}.bundle.js`)
   fs.writeFileSync(target, bytes)
+
+  // The nn-core public API (#1255) is published beside the MCP bundle, under the same version.
+  stageNnCoreApi(repoRoot, cdnDir, version)
 
   const manifest = { latest: `v${version}`, updated: new Date().toISOString().split('T')[0] }
   fs.writeFileSync(

@@ -11,6 +11,16 @@
       "browser": "./dist/browser.js",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./engine/*": {
+      "types": "./dist/changeset/engine/*.d.ts",
+      "import": "./dist/changeset/engine/*.js",
+      "default": "./dist/changeset/engine/*.js"
+    },
+    "./public": {
+      "types": "./dist/public.d.ts",
+      "import": "./dist/public.js",
+      "default": "./dist/public.js"
     }
   },
   "files": [

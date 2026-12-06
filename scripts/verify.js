@@ -739,6 +739,16 @@ function buildSteps(repoRoot, options = {}) {
       return { ok: false, lines: res.errors.map((e) => `  - ${e}`) }
     }),
   })
+  // 5f. The nn-core public API (#1255): the names `public.ts` exports must equal the committed
+  //     snapshot, so a name never joins or leaves the surface vendoring bluepriNNts rely on
+  //     by accident. Static and offline (it reads two files), so it fits the fast tier.
+  steps.push(
+    ro(
+      'nn-core-public-api',
+      'Check nn-core Public API Snapshot',
+      'scripts/check-nn-core-public-api.mjs',
+    ),
+  )
   // 5d. Workflow reachability: a gate can be correct and unreachable. On 2026-11-29 the
   //     release lane's `allow_major` input existed and `plan-auto-tags.js` honoured it, but
   //     `auto-tag.if` was push-only, so a manual dispatch never reached the plan. Every unit
