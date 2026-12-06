@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.84.0
+ * Version: 0.85.0
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -21416,9 +21416,9 @@ function renameElement(model, args, schema) {
       if (cell.row.toLowerCase() === lowerOld) cell.row = newName;
       if (cell.col.toLowerCase() === lowerOld) cell.col = newName;
     }
-    const rename5 = (label) => label.toLowerCase() === lowerOld ? newName : label;
-    if (matrix.rows) matrix.rows = matrix.rows.map(rename5);
-    if (matrix.cols) matrix.cols = matrix.cols.map(rename5);
+    const rename6 = (label) => label.toLowerCase() === lowerOld ? newName : label;
+    if (matrix.rows) matrix.rows = matrix.rows.map(rename6);
+    if (matrix.cols) matrix.cols = matrix.cols.map(rename6);
   }
   const refsByConcept = referenceFieldsByConcept(schema);
   for (const [, elements] of model.elements.entries()) {
@@ -25144,6 +25144,13 @@ var init_resolver_node = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/changeset/engine/blueprint-lock.ts
+var init_blueprint_lock = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/blueprint-lock.ts"() {
+    "use strict";
+  }
+});
+
 // iNNfo/packages/nn-core/src/changeset/engine/domain-index.ts
 async function loadDeclarations(rootDir, parent) {
   let content = null;
@@ -25338,9 +25345,11 @@ var init_spec = __esm({
     "use strict";
     import_node_path15 = require("node:path");
     init_index();
+    init_resolver();
     init_scoped_procedures();
     import_promises7 = require("node:fs/promises");
     init_resolver_node();
+    init_blueprint_lock();
     init_list_read();
     init_path_guard2();
     init_domain_index();
