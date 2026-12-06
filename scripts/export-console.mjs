@@ -3113,6 +3113,20 @@ export async function writeConsole(opts = {}) {
     compare: viewsLib.compareCodeUnits,
   })
 
+  // Local-only snapshot: never run the networked preflight during an export.
+  const localPreflight = wholeDomain
+    ? {
+        scope: 'local-snapshot',
+        items: [
+          ...req('../skills/nn-preflight/scripts/preflight-check.js').scanWorkspaceSources(root)
+            .items,
+          ...req('../skills/nn-preflight/scripts/domain-audit.js').auditDomain(root, {
+            blueprintsDir: packagesDir,
+          }).items,
+        ],
+      }
+    : null
+
   const domainPayload = {
     viewData,
     schema: {
@@ -3135,6 +3149,7 @@ export async function writeConsole(opts = {}) {
         consoleSecret: consoleSecretOf(root),
         generated: undefined,
         changesBlueprintVersion,
+        ...(localPreflight ? { preflight: localPreflight } : {}),
         models: modelSummaries,
         domain: {
           title: basename(root) + ' Domain',
@@ -3210,6 +3225,7 @@ export async function writeConsole(opts = {}) {
     }
     if (domainPayload.model && domainPayload.model.meta) {
       const meta = /** @type {Record<string, any>} */ (domainPayload.model.meta)
+      delete meta.preflight
       delete meta.ledger
       delete meta.costs
       delete meta.budget

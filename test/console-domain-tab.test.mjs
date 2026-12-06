@@ -86,6 +86,24 @@ function kpis(document) {
 }
 
 describe('Domain tab', () => {
+  it('renders local diagnostics as text and explains their snapshot scope', () => {
+    const model = {
+      ...MODEL,
+      meta: {
+        ...MODEL.meta,
+        preflight: {
+          scope: 'local-snapshot',
+          items: [{ status: 'invalid', name: 'model', detail: '<script>unsafe</script>' }],
+        },
+      },
+    }
+    const { document } = bootConsole({ model, schema: SCHEMA })
+    const panel = document.querySelector('.nn-summary-diagnostics')
+    assert.match(panel.textContent, /Local diagnostics at export/)
+    assert.match(panel.textContent, /Remote checks are not included/)
+    assert.match(panel.textContent, /<script>unsafe<\/script>/)
+    assert.equal(panel.querySelector('script'), null)
+  })
   it('is the first tab of the core band', () => {
     const { document } = boot()
     const tabs = [...document.querySelectorAll('.nn-view-tab')].map((b) => b.dataset.tab)

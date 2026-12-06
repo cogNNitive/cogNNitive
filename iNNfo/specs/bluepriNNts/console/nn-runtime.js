@@ -7272,6 +7272,19 @@
     var root = el('div', 'nn-summary')
     if (domain.title) root.appendChild(el('h2', 'nn-summary-title', domain.title))
 
+    var preflight = meta && meta.preflight
+    if (preflight && Array.isArray(preflight.items) && preflight.items.length) {
+      var diagnostics = el('section', 'nn-summary-diagnostics')
+      diagnostics.appendChild(el('h3', '', 'Local diagnostics at export'))
+      diagnostics.appendChild(el('p', '', 'Re-export the console to refresh. Remote checks are not included.'))
+      var diagnosticList = el('ul', '')
+      preflight.items.forEach(function (item) {
+        diagnosticList.appendChild(el('li', '', [item.status, item.name, item.detail].filter(Boolean).join(' — ')))
+      })
+      diagnostics.appendChild(diagnosticList)
+      root.appendChild(diagnostics)
+    }
+
     var kpis = el('div', 'nn-files-kpis nn-summary-kpis')
     kpis.appendChild(kpiCard('Models', String(compactModels.length), 'structural documents'))
 

@@ -161,6 +161,22 @@ async function runTests() {
       assert.ok(unnorm, 'Expected unnormalized source integrity warning in preflight.warnings')
     })
 
+    await test('reports an invalid registered domain model', async () => {
+      const ws = path.join(tmpDir, 'invalid-model-ws')
+      fs.mkdirSync(ws, { recursive: true })
+      fs.writeFileSync(
+        path.join(ws, 'domaiNN_NN.md'),
+        '---\nlevel: 3\n---\n# NN kNNowledge\n\n## NN kNNowledge: Missing\npath:: missing_NN.md\nblueprint:: TestLab\nstatus:: active\n',
+      )
+      const res = await runProbe({ workspaceDir: ws, offline: true })
+      assert.equal(res.preflight.exitCode, 1)
+      assert.ok(
+        res.preflight.warnings.some(
+          (item) => item.type === 'domain-model' && item.status === 'invalid',
+        ),
+      )
+    })
+
     await test('reports no watch_roots, even for a leftover External Watch Roots block', async () => {
       const ws = path.join(tmpDir, 'leftover-roots-ws')
       fs.mkdirSync(ws, { recursive: true })

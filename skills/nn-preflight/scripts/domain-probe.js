@@ -108,6 +108,9 @@ async function runProbe(options = {}) {
           d.status === 'unnormalized' ||
           d.status === 'stale' ||
           d.status === 'dangling' ||
+          d.status === 'invalid' ||
+          d.status === 'behind' ||
+          d.status === 'missing' ||
           d.status === 'upgrade-available' ||
           d.status === 'outdated',
       )

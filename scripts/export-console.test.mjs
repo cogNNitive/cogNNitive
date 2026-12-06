@@ -903,6 +903,34 @@ notes:: "Please review the tagline"
       throw new Error('a test must never open a browser')
     }
 
+    it('embeds a local diagnostics snapshot and refreshes it on export', async () => {
+      await mkdir(join(tempDir, 'sources', 'import'), { recursive: true })
+      const source = join(tempDir, 'sources', 'import', 'unprocessed.txt')
+      await writeFile(source, 'unprocessed')
+      const first = await writeConsole({ rootDir: tempDir, open: false })
+      const meta = JSON.parse(modelSlotMatch(await readFile(first.path, 'utf8'))[1]).meta
+      assert.equal(meta.preflight.scope, 'local-snapshot')
+      assert.ok(meta.preflight.items.some((item) => item.status === 'unnormalized'))
+      assert.equal(await readFile(source, 'utf8'), 'unprocessed')
+      await rm(source)
+      const second = await writeConsole({ rootDir: tempDir, open: false })
+      const next = JSON.parse(modelSlotMatch(await readFile(second.path, 'utf8'))[1]).meta
+      assert.ok(!next.preflight.items.some((item) => item.status === 'unnormalized'))
+    })
+
+    it('does not expose local diagnostics in delivery output', async () => {
+      await mkdir(join(tempDir, 'sources', 'import'), { recursive: true })
+      await writeFile(join(tempDir, 'sources', 'import', 'private.txt'), 'private')
+      const result = await writeConsole({
+        rootDir: tempDir,
+        scope: 'domain',
+        stagingDir: join(tempDir, 'staging'),
+        open: false,
+      })
+      const meta = JSON.parse(modelSlotMatch(await readFile(result.path, 'utf8'))[1]).meta
+      assert.equal(meta.preflight, undefined)
+    })
+
     it('importing the module has no side effect and exposes writeConsole', async () => {
       const mod = await load()
       assert.equal(typeof mod.writeConsole, 'function')

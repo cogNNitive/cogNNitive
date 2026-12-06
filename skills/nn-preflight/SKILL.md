@@ -39,14 +39,7 @@ node ~/.agents/skills/nn-preflight/scripts/preflight-check.js --workspace-dir <d
 Handle the runner process exit code deterministically:
 
 - **Exit code `0` (Success)**: All ecosystem components are installed and up-to-date. Proceed immediately with the skill's intended workflow or menu without user interruption.
-- **Exit code `1` (Warnings / Outdated Components / Unnormalized Sources)**: Updates, missing components, or unnormalized/dangling sources were detected.
-  **HALT immediately.** Display the report of outdated/missing components or source integrity warnings and prompt the user for confirmation:
-  ```markdown
-  ⚠️ Updates or missing components were detected in the cogNNitive ecosystem:
-  [a] (Recommended) Update components now
-  [b] Continue with current version
-  ```
-  **Consent is mandatory**: Do NOT mutate files or update without explicit user consent. If the user selects `[b]`, proceed with the current version.
+- **Exit code `1` (Action required)**: Report the findings and continue unrelated work without asking the user to dismiss them. Before an operation that depends on an affected component or data, check the relevant finding and do not proceed if its prerequisites are not met. Offer a specific repair when useful; never update or repair files without explicit consent.
 - **Exit code `2` (Runtime Blocker)**: Halt and abort execution immediately. Inform the user that Node.js >= 18 is required.
 
 ---
@@ -72,7 +65,7 @@ Environment readiness gate for cogNNitive workflows. Runs deterministic checks a
 
 ## Tier 1 Checks (always run)
 
-1. **Preflight & Integrity Runner**: run `node ~/.agents/skills/nn-preflight/scripts/preflight-check.js` (the skill path, never a bare `scripts/` path from the domaiNN; see §2). When `--workspace-dir <dir>` is passed, audits workspace spec freshness and executes the Universal Source Integrity Audit across `sources/import/` and `sources/conversations/`, checking every raw file against its co-located `<file>_sidecar_NN.md`. Verifies Node.js >= 18, manifest reachability, installed skills vs pinned commits, MCP bundle availability, skill dependencies (`node_modules`), and templates. If exit code is `1`, report outdated/missing components or unnormalized/dangling sources and prompt for confirmation per the Canonical Activation Gate protocol.
+1. **Preflight & Integrity Runner**: run `node ~/.agents/skills/nn-preflight/scripts/preflight-check.js` (the skill path, never a bare `scripts/` path from the domaiNN; see §2). When `--workspace-dir <dir>` is passed, audits workspace spec freshness and executes the Universal Source Integrity Audit across `sources/import/` and `sources/conversations/`, checking every raw file against its co-located `<file>_sidecar_NN.md`. Verifies Node.js >= 18, manifest reachability, installed skills vs pinned commits, MCP bundle availability, skill dependencies (`node_modules`), and templates. For exit code `1`, follow the Canonical Activation Gate protocol above.
 2. **Node.js**: require >= 18.
 3. **nn-mcp availability**: call `nn-mcp_list_knowledge`; if the MCP tool is unavailable, fall back to checking that the bundle exists at `~/.agents/mcp/nn-mcp.bundle.js`.
 4. **Skill Dependencies Integrity**: verify installed skills containing `package.json` have `node_modules` present and resolvable.
