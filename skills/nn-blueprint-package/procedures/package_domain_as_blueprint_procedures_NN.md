@@ -3,7 +3,7 @@ level: 3
 parent_spec:
   name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-2-0"
+knowledge_version: "V_0-3-0"
 title: "Package a domaiNN as a Blueprint Package Procedure"
 ---
 
@@ -14,7 +14,7 @@ title: "Package a domaiNN as a Blueprint Package Procedure"
 ## NN Procedure: Package a domaiNN as a Blueprint Package
 slug:: package-a-domain-as-an-independent-blueprint
 short_name:: Package a domaiNN
-summary:: Consolidate what a domaiNN already declares into an owned bluepriNNt and publish a verified portable package.
+summary:: Consolidate what a domaiNN already declares into an owned bluepriNNt and generate a verified portable package. A package ships no samples.
 inputs_required:: @domaiNN-directory
 outputs_expected:: @blueprint-package-archive; @published-tree
 Covers one domaiNN directory from its declared structure to a portable bluepriNNt package and the predictable tree (`<slug>_<version>.zip` + `versions.json`) that makes it installable by file or URL. Publishing — where the tree lives and who may read it — stays the author's separate decision. It starts when an owned bluepriNNt is ready to leave its authoring domaiNN as a distributable package.
@@ -45,7 +45,7 @@ Ask only about definitions that actually collide. A clean consolidation moves st
 ### NN Work: Confirm the Public Story
 slug:: confirm-the-public-story
 step_type:: task
-next:: @choose-the-sample-theme
+next:: @gate-private-data
 input:: @consolidated-specification
 output:: @public-manifest-block
 output_status:: verified
@@ -54,44 +54,21 @@ executor:: agent
 scope:: internal
 Draft each public section in `<domain>/specs/bluepriNNts/<name>/blueprint.json` — `tagline`, `problem`, `value`, `install`, `usage`, `license`, `author` — from what the domaiNN actually contains (its procedures, its artifacts, its applied changes, its concepts), then ask the author to confirm or correct each one. Package metadata lives exclusively in `blueprint.json`. No section is published unconfirmed; a blank section stays absent rather than invented.
 
-### NN Work: Choose the Sample Theme
-slug:: choose-the-sample-theme
-step_type:: decision
-next:: @rebuild-the-samples
-input:: @consolidated-specification
-tool:: @ai-agent
-executor:: agent
-scope:: internal
-decision:: Which theme or use case should the samples illustrate? Default to a neutral theme unrelated to the source domaiNN.
-The samples keep the shape of two or three real elements and discard every value, so this answer decides only what the invented values describe.
-
-### NN Work: Rebuild the Samples
-slug:: rebuild-the-samples
-step_type:: task
-next:: @gate-private-data
-input:: @consolidated-specification
-output:: @sample-set
-output_status:: verified
-tool:: @ai-agent
-executor:: agent
-scope:: internal
-Write compact kNNowledge sample models in the domaiNN referencing the owned bluepriNNt with the shape of real elements and values from the chosen theme. Coverage should exercise every concept, conditional field, and `select` option declared by the specification.
-
 ### NN Work: Gate Private Data
 slug:: gate-private-data
 step_type:: decision
-next:: @publish-and-verify-the-package
-input:: @sample-set
+next:: @generate-and-verify-the-package
+input:: @consolidated-specification
 tool:: @ai-agent
 executor:: agent
 scope:: internal
 decision:: Does the package contain anything that belongs to a third party — a client name, a price, a quotation, a URL, a citation to a private source?
-Walk the samples, the procedures, the embedded skills, and the specification with that question. The author answers; the package is theirs and the responsibility for what it carries is theirs. `origin` is always stripped from published bytes, but it is not a substitute for this review.
+Walk the specification, `blueprint.json`, the procedures, the embedded skills, and the assets with that question; `generate --list` prints every file the package will carry. The author answers; the package is theirs and the responsibility for what it carries is theirs. `origin` is always stripped from published bytes, but it is not a substitute for this review.
 
-### NN Work: Publish and Verify the Package
-slug:: publish-and-verify-the-package
+### NN Work: Generate and Verify the Package
+slug:: generate-and-verify-the-package
 step_type:: task
-input:: @sample-set
+input:: @consolidated-specification
 output:: @published-tree
 output_status:: verified
 tool:: @ai-agent
