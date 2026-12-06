@@ -105,6 +105,50 @@ describe('hydrate_blueprint writes the flat layout and a domaiNN lock entry', ()
     expect(names.some((n) => /_V_.*_NN\.md$/.test(n))).toBe(false)
   })
 
+  // Contract: "Domain Resolution Reads Only The DomaiNN" — the ancestor specs live under
+  // `specs/`, so hydration writes the meta-spec chain the bluepriNNt pins.
+  const pinTo = async (parent: string) =>
+    writeFile(
+      join(globalDir, 'fixturebp', 'spec_NN.md'),
+      specOf('V_1-2-0').replace(
+        'level: 2\n',
+        `level: 2\nparent_spec:\n  name: "${parent}"\n  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/${parent}_NN.md"\n`,
+      ),
+    )
+
+  it('writes the meta-spec chain the bluepriNNt pins into specs/', async () => {
+    await install('V_1-2-0')
+    await pinTo('iNNfo_V_0-6-0')
+    await hydrate()
+    const specs = join(domain, 'specs')
+    expect(await readFile(join(specs, 'iNNfo_V_0-6-0_NN.md'), 'utf-8')).toMatch(
+      /^---\n[\s\S]*level: 1/,
+    )
+    expect(await readFile(join(specs, 'defiNNition_V_0-1-0_NN.md'), 'utf-8')).toMatch(
+      /^---\n[\s\S]*level: 0/,
+    )
+  })
+
+  it('keeps an ancestor spec the domaiNN already carries', async () => {
+    await install('V_1-2-0')
+    await pinTo('iNNfo_V_0-6-0')
+    await writeFile(join(domain, 'specs', 'iNNfo_V_0-6-0_NN.md'), '---\nlevel: 1\n---\nmine\n')
+    await hydrate()
+    expect(await readFile(join(domain, 'specs', 'iNNfo_V_0-6-0_NN.md'), 'utf-8')).toBe(
+      '---\nlevel: 1\n---\nmine\n',
+    )
+  })
+
+  it('refuses with ANCESTOR_NOT_AVAILABLE, writing nothing, when the pinned meta-spec is unknown', async () => {
+    await install('V_1-2-0')
+    await pinTo('iNNfo_V_9-9-9')
+    const err = await hydrate().catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(BlueprintHydrationRefusedError)
+    expect((err as BlueprintHydrationRefusedError).code).toBe('ANCESTOR_NOT_AVAILABLE')
+    expect((err as Error).message).toContain('iNNfo_V_9-9-9')
+    expect(await readdir(blueprintsDir())).toEqual([])
+  })
+
   it('records the installed unit in the domaiNN lock, digests from the copied tree', async () => {
     await install('V_1-2-0')
     await hydrate()
