@@ -159,8 +159,8 @@ function renderGallery({ packages }) {
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
 /**
- * Write `<name>/index.html` for every package directory (one holding both `blueprint.json`
- * and `versions.json`) and the gallery `index.html`. Returns the written paths, relative and
+ * Write `<name>/index.html` and the agent manifest `<name>/use.md` for every package directory
+ * (one holding both `blueprint.json` and `versions.json`) and the gallery `index.html`. Returns the written paths, relative and
  * forward-slashed.
  *
  * @param {string} repoDir
@@ -188,6 +188,11 @@ function buildLandings(repoDir, { base, consoleUrl }) {
       renderLanding({ manifest, versions, base, consoleUrl, tier, description }),
     )
     written.push(`${entry.name}/index.html`)
+    fs.writeFileSync(
+      path.join(dir, 'use.md'),
+      renderUseManifest({ manifest, versions, base, consoleUrl }),
+    )
+    written.push(`${entry.name}/use.md`)
     gallery.push({
       name: manifest.name,
       version: sortVersions(versions.versions ?? [])[0]?.version ?? manifest.version,
@@ -200,4 +205,48 @@ function buildLandings(repoDir, { base, consoleUrl }) {
   return written
 }
 
-module.exports = { renderLanding, renderGallery, buildLandings, escapeHtml }
+/**
+ * The agent manifest `<name>/use.md`: the steps an agent follows when the user says
+ * `I want to use <base>/<name>`. Modeled on docs/use/manifest-next.md, it never asks the agent
+ * to do more than the six steps of plan F4, and it carries only the public copy.
+ *
+ * @param {{ manifest: object, versions: { versions?: object[] }, base: string, consoleUrl?: string }} input
+ * @returns {string}
+ */
+function renderUseManifest({ manifest, versions, base, consoleUrl }) {
+  const pub = /** @type {any} */ (toPublicManifest(manifest))
+  const copy = pub.public ?? {}
+  const address = `${base.replace(/\/+$/, '')}/${pub.name}`
+  const current = sortVersions(versions?.versions ?? [])[0]?.version ?? pub.version
+  const lines = [
+    `# Use the ${pub.name} bluepriNNt`,
+    '',
+    copy.tagline ?? '',
+    '',
+    `- Package address: ${address}`,
+    `- Current version: ${current}`,
+    `- Human page: ${address}/`,
+    '',
+    `The user said \`I want to use ${address}\`. Follow these steps in order, and ask before`,
+    'any step that installs or writes.',
+    '',
+    `1. Check the cogNNitive installation: run \`${INSTALL_COMMAND} status\` (read-only) and report what is installed.`,
+    '2. If cogNNitive is missing (the command or `~/.agents/skills/nn-skills-lifecycle` does not exist), follow https://cognnitive.com/use first, then come back to step 3.',
+    `3. Install this package with the user's consent: \`${INSTALL_COMMAND} install --blueprint-url ${address}\`. The installer checks the archive digest against \`${address}/versions.json\`.`,
+    '4. Ask the user whether to use a new or an existing domaiNN. For a new one, create it with the nn-mcp tool `init_domain` (`{ dir, name }`); for an existing one, use its root folder.',
+    `5. Hydrate the bluepriNNt into the domaiNN with the nn-mcp tool \`hydrate_blueprint\` (\`{ domain, blueprint_name: "${pub.name}" }\`); it copies the installed package into \`specs/bluepriNNts/${pub.name}/\` and records it in the lock.`,
+    '6. Open the console: regenerate it with the nn-mcp tool `regenerate_console` and open `domaiNN_console.html` from the domaiNN root.',
+    '',
+  ]
+  if (copy.usage) lines.push('## Next', '', copy.usage, '')
+  if (copy.problem || copy.value) {
+    lines.push('## What it is for', '')
+    if (copy.problem) lines.push(copy.problem, '')
+    if (copy.value) lines.push(copy.value, '')
+  }
+  if (consoleUrl)
+    lines.push(`A filled example: ${consoleUrl}#explorer&q=${encodeURIComponent(pub.name)}`, '')
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n')
+}
+
+module.exports = { renderLanding, renderGallery, renderUseManifest, buildLandings, escapeHtml }

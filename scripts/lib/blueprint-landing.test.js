@@ -13,7 +13,12 @@ const {
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 
-const { renderLanding, renderGallery, buildLandings } = require('./blueprint-landing.js')
+const {
+  renderLanding,
+  renderGallery,
+  renderUseManifest,
+  buildLandings,
+} = require('./blueprint-landing.js')
 
 const BASE = 'https://blueprints.cognnitive.com'
 const CONSOLE =
@@ -167,8 +172,16 @@ describe('buildLandings', () => {
       assert.deepEqual(written.sort(), [
         'index.html',
         'innovation/index.html',
+        'innovation/use.md',
         'metrics/index.html',
+        'metrics/use.md',
       ])
+      assert.ok(
+        readFileSync(join(repo, 'innovation', 'use.md'), 'utf8').includes(
+          `--blueprint-url ${BASE}/innovation`,
+        ),
+      )
+      assert.ok(!existsSync(join(repo, 'loose-example', 'use.md')))
       const landing = readFileSync(join(repo, 'innovation', 'index.html'), 'utf8')
       assert.ok(landing.includes(`I want to use ${BASE}/innovation`))
       assert.match(landing, /tier-curated/)
@@ -194,5 +207,48 @@ describe('buildLandings', () => {
     } finally {
       rmSync(repo, { recursive: true, force: true })
     }
+  })
+})
+
+describe('renderUseManifest', () => {
+  const md = renderUseManifest({ manifest, versions, base: BASE, consoleUrl: CONSOLE })
+  const step = (n) => md.split('\n').find((l) => l.startsWith(`${n}. `)) ?? ''
+
+  test('names the bluepriNNt, its address and its current version', () => {
+    assert.ok(md.startsWith('# Use the innovation bluepriNNt'))
+    assert.ok(md.includes(`${BASE}/innovation`))
+    assert.ok(md.includes('V_0-4-2'))
+  })
+
+  test('step 1 checks the cogNNitive installation with skills-manager status', () => {
+    assert.match(step(1), /skills-manager\.js status/)
+  })
+
+  test('step 2 follows https://cognnitive.com/use when cogNNitive is missing', () => {
+    assert.ok(step(2).includes('https://cognnitive.com/use'))
+  })
+
+  test('step 3 installs this package by its address', () => {
+    assert.ok(step(3).includes(`install --blueprint-url ${BASE}/innovation`))
+  })
+
+  test('step 4 asks for a new or an existing domaiNN', () => {
+    assert.match(step(4), /new or an existing domaiNN/i)
+    assert.ok(step(4).includes('init_domain'))
+  })
+
+  test('step 5 hydrates the bluepriNNt into the domaiNN', () => {
+    assert.ok(step(5).includes('hydrate_blueprint'))
+    assert.ok(step(5).includes('"innovation"'))
+  })
+
+  test('step 6 opens the console', () => {
+    assert.match(step(6), /console/i)
+  })
+
+  test('carries the public copy and never the origin', () => {
+    assert.ok(md.includes('Score ideas <fast> & fairly.'))
+    assert.ok(md.includes('Start with the usage procedure.'))
+    assert.ok(!md.includes('private-authoring-domain'))
   })
 })
