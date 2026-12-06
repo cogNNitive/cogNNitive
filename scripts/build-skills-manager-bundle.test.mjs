@@ -232,10 +232,21 @@ function runTests() {
         }),
       )
 
+      // `init_domain` (the throwaway domaiNN) hydrates the core bluepriNNts from the global
+      // store: give publish one holding every package the repository ships, so it never
+      // reads the machine's ~/.agents.
+      const shipped = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts')
+      const coreStore = path.join(smokeRoot, 'global-store')
+      for (const name of fs.readdirSync(shipped)) {
+        if (fs.existsSync(path.join(shipped, name, 'spec_NN.md'))) {
+          fs.cpSync(path.join(shipped, name), path.join(coreStore, name), { recursive: true })
+        }
+      }
+
       const outDir = path.join(smokeRoot, 'out')
       const pub = runBlocked(
         ['publish', 'GuardNN', '--domain', domainDir, '--out', outDir, '--mcp-dir', mcpDir],
-        { TMPDIR: smokeRoot, TEMP: smokeRoot, TMP: smokeRoot },
+        { TMPDIR: smokeRoot, TEMP: smokeRoot, TMP: smokeRoot, INNFO_GLOBAL_DIR: coreStore },
       )
       assert.strictEqual(pub.status, 0, `publish failed:\n${pub.stdout}\n${pub.stderr}`)
       assert.ok(!pub.stderr.includes('BUNDLED_NN_CORE_REACHED'), pub.stderr)

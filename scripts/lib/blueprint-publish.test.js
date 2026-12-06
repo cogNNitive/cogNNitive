@@ -4,6 +4,7 @@ const { test, beforeEach, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
 const {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -19,6 +20,19 @@ const { publishBlueprint, forkBlueprint, packageSlug } = require('./blueprint-pu
 const { installBlueprintFromFile } = require('./blueprint-file-install.js')
 const { readProvenance, recordProvenance } = require('./blueprint-provenance.js')
 const { readZip } = require('./zip-read.js')
+
+// `init_domain` hydrates the core bluepriNNts from the global store, so the throwaway domaiNN
+// needs one: a store holding every package the repository ships, as the skills-manager lays
+// them out (the engine is loaded in-process and reads INNFO_GLOBAL_DIR).
+const SHIPPED_BLUEPRINTS = resolve(__dirname, '..', '..', 'iNNfo', 'specs', 'bluepriNNts')
+const CORE_STORE = mkdtempSync(join(tmpdir(), 'nn-publish-core-store-'))
+for (const name of readdirSync(SHIPPED_BLUEPRINTS)) {
+  if (existsSync(join(SHIPPED_BLUEPRINTS, name, 'spec_NN.md'))) {
+    cpSync(join(SHIPPED_BLUEPRINTS, name), join(CORE_STORE, name), { recursive: true })
+  }
+}
+process.env.INNFO_GLOBAL_DIR = CORE_STORE
+process.on('exit', () => rmSync(CORE_STORE, { recursive: true, force: true }))
 
 /**
  * Publishing an owned bluepriNNt (S4) and forking an installed one (S3).

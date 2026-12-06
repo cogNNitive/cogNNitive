@@ -1,11 +1,14 @@
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { isOsShellFile, planDomainScaffold } from '@cognnitive/nn-core'
+import { DOMAIN_CORE_BLUEPRINTS, isOsShellFile, planDomainScaffold } from '@cognnitive/nn-core'
+import { findUninstalledBlueprints, hydrateBlueprint } from '@cognnitive/nn-core/engine/spec'
 
 /**
  * `init_domain`: creates an empty, conformant domaiNN container from the one pure
- * scaffold plan (`planDomainScaffold` in nn-core). It is not a changeset: a changeset
- * lives inside a domain, and the manifest is the record of the domain.
+ * scaffold plan (`planDomainScaffold` in nn-core), then hydrates the core bluepriNNts
+ * (`DOMAIN_CORE_BLUEPRINTS`) from the global store, each with a domaiNN lock entry, so the
+ * new domaiNN resolves with no global store and no network. It is not a changeset: a
+ * changeset lives inside a domain, and the manifest is the record of the domain.
  */
 
 export interface InitDomainResult {
@@ -14,7 +17,15 @@ export interface InitDomainResult {
   workspace_id?: string
   /** Workspace-relative folders and files that were created. */
   created?: { dirs: string[]; files: string[] }
+  /** The core bluepriNNts hydrated into `specs/bluepriNNts/`, in hydration order. */
+  hydrated?: Array<{ name: string; version?: string }>
   errors?: Array<{ path: string; message: string; code: string }>
+}
+
+export interface InitDomainOptions {
+  /** The global bluepriNNt store; defaults to `INNFO_GLOBAL_DIR` or `~/.agents/bluepriNNts`. */
+  globalDir?: string
+  skillsDir?: string
 }
 
 const WORKSPACE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -27,6 +38,7 @@ export async function initDomain(
   dir: string,
   name: string,
   workspaceId?: string,
+  options: InitDomainOptions = {},
 ): Promise<InitDomainResult> {
   if (!dir || !dir.trim()) return fail('dir', 'INVALID_ARGUMENT', 'init_domain requires dir')
   if (!name || !name.trim()) return fail('name', 'INVALID_ARGUMENT', 'init_domain requires name')
@@ -66,6 +78,19 @@ export async function initDomain(
     )
   }
 
+  // Every core bluepriNNt must be installed before anything is written: a half-made
+  // domaiNN would not resolve, and hydration never downloads.
+  const missing = await findUninstalledBlueprints(DOMAIN_CORE_BLUEPRINTS, options)
+  if (missing.length > 0) {
+    return fail(
+      'blueprints',
+      'BLUEPRINT_NOT_INSTALLED',
+      `the core bluepriNNt(s) ${missing.map((m) => m.name).join(', ')} are not installed in ` +
+        `the global store; nothing was written. Install them with:\n` +
+        missing.map((m) => `  ${m.installCommand}`).join('\n'),
+    )
+  }
+
   await mkdir(root, { recursive: true })
   for (const rel of plan.dirs) await mkdir(join(root, rel), { recursive: true })
   for (const file of plan.files) {
@@ -80,10 +105,18 @@ export async function initDomain(
       throw err
     }
   }
+
+  const hydrated: Array<{ name: string; version?: string }> = []
+  for (const blueprint of DOMAIN_CORE_BLUEPRINTS) {
+    const res = await hydrateBlueprint(root, blueprint, options)
+    hydrated.push({ name: blueprint, version: res.version })
+  }
+
   return {
     success: true,
     dir: root,
     workspace_id: plan.workspaceId,
     created: { dirs: plan.dirs, files: plan.files.map((f) => f.path) },
+    hydrated,
   }
 }

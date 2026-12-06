@@ -9,6 +9,11 @@ import { validateKnowledge } from './validate'
 import { applyChange } from './apply-change'
 import { proposeChangeset } from './propose-changeset'
 import { SPEC_L0, SPEC_L1 } from '../../test/helpers/scaffold-fixtures'
+import { installCoreBlueprints } from '../../test/helpers/core-blueprints'
+import { DOMAIN_CORE_BLUEPRINTS } from '@cognnitive/nn-core'
+import { digestTree, readLock } from '@cognnitive/nn-core/engine/blueprint-lock'
+import { existsSync } from 'node:fs'
+import { rename } from 'node:fs/promises'
 
 const base = join(import.meta.dirname!, '..', '..', 'temp-test-init-domain')
 const domainDir = join(base, 'acme-domain')
@@ -51,12 +56,16 @@ async function stubSpecs(root: string) {
   await writeFile(join(specs, 'business_V_0-2-0_NN.md'), BUSINESS, 'utf-8')
 }
 
+const globalDir = join(base, '.global')
+
 beforeEach(async () => {
   vi.stubEnv('NN_AUTHOR', 'tester')
+  vi.stubEnv('INNFO_GLOBAL_DIR', globalDir)
   process.env.INNFO_CACHE_DIR = join(base, '.cache')
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
   await rm(base, { recursive: true, force: true })
   await mkdir(base, { recursive: true })
+  await installCoreBlueprints(globalDir)
 })
 
 afterEach(async () => {
@@ -71,7 +80,11 @@ describe('init_domain ancestors', () => {
     const result = await initDomain(domainDir, 'ACME')
     expect(result.success).toBe(true)
     const specs = await readdir(join(domainDir, 'specs'))
-    expect(specs.sort()).toEqual(['defiNNition_V_0-1-0_NN.md', 'iNNfo_V_0-10-0_NN.md'])
+    expect(specs.sort()).toEqual([
+      'bluepriNNts',
+      'defiNNition_V_0-1-0_NN.md',
+      'iNNfo_V_0-10-0_NN.md',
+    ])
 
     const intact = await checkDomain(domainDir, { offline: true })
     expect(intact.layout.diagnostics.filter((d) => d.code === 'ANCESTOR_SPEC_MISSING')).toEqual([])
@@ -83,6 +96,64 @@ describe('init_domain ancestors', () => {
     expect(missing[0].severity).toBe('warning')
     expect(missing[0].message).toContain('iNNfo')
     expect(lost.layout.ok).toBe(true)
+  })
+})
+
+// Contract: openspec/changes/self-contained-domain/specs/blueprint-resolution/spec.md,
+// "A New DomaiNN Carries Its Core BluepriNNts".
+describe('init_domain core bluepriNNts', () => {
+  const blueprintsDir = () => join(domainDir, 'specs', 'bluepriNNts')
+
+  it('hydrates every core bluepriNNt flat, each with a domaiNN lock entry', async () => {
+    expect([...DOMAIN_CORE_BLUEPRINTS].sort()).toEqual(
+      [
+        'domaiNN',
+        'changes',
+        'sources',
+        'sidecar',
+        'artifacts',
+        'procedures',
+        'executions',
+        'blank',
+      ].sort(),
+    )
+    const result = await initDomain(domainDir, 'ACME')
+    expect(result.success, JSON.stringify(result.errors)).toBe(true)
+    expect(result.hydrated?.map((h) => h.name)).toEqual([...DOMAIN_CORE_BLUEPRINTS])
+
+    const lock = readLock(blueprintsDir())
+    expect(lock.ok).toBe(true)
+    for (const name of DOMAIN_CORE_BLUEPRINTS) {
+      const folder = join(blueprintsDir(), name)
+      expect(existsSync(join(folder, 'spec_NN.md')), name).toBe(true)
+      expect(
+        (await readdir(folder)).some((n) => /^V_/.test(n)),
+        name,
+      ).toBe(false)
+      expect(lock.blueprints[name]?.version, name).toMatch(/^V_\d+-\d+-\d+$/)
+      expect(lock.blueprints[name]?.digests, name).toEqual(digestTree(folder))
+    }
+  })
+
+  it('refuses before writing anything when a core bluepriNNt is not installed, naming the install command', async () => {
+    await rm(join(globalDir, 'executions'), { recursive: true, force: true })
+
+    const result = await initDomain(domainDir, 'ACME')
+
+    expect(result.success).toBe(false)
+    expect(result.errors?.[0].code).toBe('BLUEPRINT_NOT_INSTALLED')
+    expect(result.errors?.[0].message).toContain('skills-manager.js install --blueprint executions')
+    expect(existsSync(domainDir)).toBe(false)
+  })
+
+  it('scenario: a new domaiNN checks clean with the global store gone and no network', async () => {
+    expect((await initDomain(domainDir, 'ACME')).success).toBe(true)
+    await rename(globalDir, `${globalDir}-away`)
+
+    const report = await checkDomain(domainDir, { offline: true })
+    expect(JSON.stringify(report)).not.toMatch(/"severity":"error"/)
+    const validation = await validateKnowledge(domainDir, 'domaiNN')
+    expect(validation.errors).toEqual([])
   })
 })
 

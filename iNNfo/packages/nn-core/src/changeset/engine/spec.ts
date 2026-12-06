@@ -18,7 +18,6 @@ import {
   getFormatSpec,
   parseFrontmatter,
   SpecResolutionError,
-  UnresolvedBlueprintError,
   isProcedureDocument,
   procedureIdOf,
   resolveProcedures,
@@ -837,6 +836,31 @@ async function hydratePackage(
   }
 }
 
+/**
+ * The names among `names` that the global store does not hold as an installed package, each
+ * with the `skills-manager.js install` command that fixes it. Reads only the global store and
+ * the skills store, never a domaiNN, so a caller can refuse before it writes anything.
+ */
+export async function findUninstalledBlueprints(
+  names: readonly string[],
+  opts?: { globalDir?: string; skillsDir?: string },
+): Promise<Array<{ name: string; installCommand: string }>> {
+  const globalDir =
+    opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join(homedir(), '.agents', 'bluepriNNts')
+  const skillsDir =
+    opts?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join(homedir(), '.agents', 'skills')
+  const missing: Array<{ name: string; installCommand: string }> = []
+  for (const name of names) {
+    const pkg = await resolveBlueprintPackage(globalDir, name, undefined, {
+      globalDir,
+      skillsDir,
+      workspace: false,
+    })
+    if (!pkg?.isPackageDir) missing.push({ name, installCommand: installCommandFor(name) })
+  }
+  return missing
+}
+
 export async function hydrateBlueprint(
   rootDir: string,
   templateName: string,
@@ -857,11 +881,6 @@ export async function hydrateBlueprint(
     opts = { ...opts, targetDir: resolve(rootDir, opts.targetDir) }
   }
   const parsed = parseSpecName(templateName)
-  if (parsed.base === 'domainn' && !parsed.version) {
-    throw new UnresolvedBlueprintError(templateName, [
-      'Versionless hydration for domaiNN is not allowed; specify a versioned blueprint name or ref',
-    ])
-  }
 
   const globalBlueprintsDir =
     opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join(homedir(), '.agents', 'bluepriNNts')
