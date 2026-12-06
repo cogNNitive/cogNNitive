@@ -1,6 +1,99 @@
-import type { ParsedKnowledge, ValidationError } from '../types/index.js'
+import type { ParsedKnowledge, ValidationError, MatrixData } from '../types/index.js'
 const MARKER_DEFINITION = 'Marker Definition'
 import { parseMarkdownTable, normalizeSource } from '../parser/markdown.js'
+import { slugify } from '../parser/slug.js'
+import { slugifyHeading } from '../sourceRef.js'
+
+/** One valued `item-markers` cell whose value is not carried by a field of the same name. */
+export interface UnexpressedMarkerCell {
+  /** Concept of the element (or the concept itself for a concept-level row); `''` when unresolved. */
+  concept: string
+  /** Element name as the matrix writes it. */
+  element: string
+  /** The marker (column) the value was scored on. */
+  column: string
+  value: string
+}
+
+/** True for the legacy `item-markers` matrix (`item-markers` or `item-markers matrix`). */
+export function isItemMarkersMatrix(matrix: Pick<MatrixData, 'name'>): boolean {
+  return /^item-markers(?:\s+matrix)?$/i.test(matrix.name.trim())
+}
+
+/** A flag cell carries no value: a symbol only (`X`, `!`, `*`, `✓`) or an `x`. */
+function isFlagValue(value: string): boolean {
+  return /^[^\p{L}\p{N}]+$/u.test(value) || value.toLowerCase() === 'x'
+}
+
+function sameName(a: string, b: string): boolean {
+  const lower = a.toLowerCase()
+  return (
+    lower === b.toLowerCase() ||
+    slugify(a).toLowerCase() === slugify(b).toLowerCase() ||
+    slugifyHeading(a).toLowerCase() === slugifyHeading(b).toLowerCase()
+  )
+}
+
+/** Whether `holder[marker]` already holds `value` (a scalar, or a list that contains it). */
+function holdsValue(holder: Record<string, unknown> | undefined, marker: string, value: string) {
+  if (!holder) return false
+  const key = Object.keys(holder).find((k) => sameName(k, marker))
+  if (key === undefined) return false
+  const held = holder[key]
+  const wanted = value.trim().toLowerCase()
+  const parts = Array.isArray(held) ? held : [held]
+  return parts.some(
+    (p) =>
+      String(p ?? '')
+        .trim()
+        .toLowerCase() === wanted,
+  )
+}
+
+/**
+ * The valued cells of every `item-markers` matrix that the document does not yet carry
+ * as a field value: a non-empty, non-flag cell whose element (or concept) has no field
+ * named after the marker holding that value. These are the cells `remove_matrix` would
+ * silently discard.
+ *
+ * The rows of a canonical legacy matrix are the items and the columns the markers
+ * (`Item \ Marker`); a matrix whose left axis is labelled `marker` is read the other way.
+ */
+export function findUnexpressedMarkerCells(parsed: ParsedKnowledge): UnexpressedMarkerCell[] {
+  const found: UnexpressedMarkerCell[] = []
+  for (const matrix of parsed.matrices ?? []) {
+    if (!isItemMarkersMatrix(matrix)) continue
+    const rowsAreMarkers = /marker/i.test(matrix.source ?? '')
+    for (const cell of matrix.cells) {
+      const value = cell.value.trim()
+      if (value === '' || isFlagValue(value)) continue
+      const item = rowsAreMarkers ? cell.col : cell.row
+      const marker = rowsAreMarkers ? cell.row : cell.col
+
+      let concept = ''
+      let holder: Record<string, unknown> | undefined
+      for (const [conceptName, nodes] of parsed.elements.entries()) {
+        const node = nodes.find((n) => sameName(n.name, item) || (n.slug && sameName(n.slug, item)))
+        if (node) {
+          concept = conceptName
+          holder = node.fields
+          break
+        }
+      }
+      if (!holder) {
+        const conceptName = Object.keys(parsed.conceptFields ?? {}).find((c) => sameName(c, item))
+        if (conceptName) {
+          concept = conceptName
+          holder = parsed.conceptFields?.[conceptName]
+        }
+      }
+      if (!holdsValue(holder, marker, value)) {
+        found.push({ concept, element: item, column: marker, value })
+      }
+    }
+  }
+  return found
+}
 
 /**
  * Checks for removed Marker constructs (Marker Definitions and item-markers matrix)
@@ -68,6 +161,9 @@ export function checkRemovedMarkerConstructs(
       meta: {
         markers,
         matrixColumns,
+        // Valued cells no field carries yet: `remove_matrix` refuses to drop them
+        // unless the changeset states the loss. Re-express each one first.
+        unexpressibleCells: findUnexpressedMarkerCells(parsed),
       },
     },
   ]

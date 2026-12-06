@@ -8,6 +8,11 @@ import { ICON_CATALOG_HINT, isKnownIcon } from './schema/icons.js'
 import { slugify } from './parser/slug.js'
 import { parsePropertyValue } from './parser/sections.js'
 import { RESERVED_CONCEPT_NAMES, WIDGET_CONFIG_KEYS } from './validator/constants.js'
+import {
+  findUnexpressedMarkerCells,
+  isItemMarkersMatrix,
+  type UnexpressedMarkerCell,
+} from './validator/removed-constructs.js'
 import { levenshteinDistance, slugifyHeading } from './sourceRef.js'
 import { addressElementSlug, updateReferenceString, updateWikiLinks } from './references.js'
 import { validateFieldValue } from './schema/field-values.js'
@@ -25,6 +30,11 @@ export interface MutationResult {
   errors?: Array<{ path: string; message: string }>
   warnings?: Array<{ path: string; message: string }>
   cascadedMatrixCells?: number
+  /**
+   * `remove_matrix` only: the valued legacy marker-matrix cells discarded because the caller
+   * stated the loss (`allowDataLoss`). Absent when nothing was lost.
+   */
+  droppedCells?: UnexpressedMarkerCell[]
   /** `extract_instance` only: the subtree the cut lifted out of the source. */
   extracted?: ExtractedSubtree
 }
@@ -2038,6 +2048,37 @@ function removeMatrix(model: ParsedKnowledge, args: Record<string, unknown>): Mu
     )
   }
 
+  // A valued marker cell with no field carrying it is data: refuse to discard it
+  // unless the caller states the loss (`allowDataLoss` = the reason).
+  let droppedCells: UnexpressedMarkerCell[] | undefined
+  const doomed = (model.matrices ?? []).filter(
+    (m) => matchesMatrix(m.name) && isItemMarkersMatrix(m),
+  )
+  if (doomed.length > 0) {
+    const unexpressed = findUnexpressedMarkerCells({ ...model, matrices: doomed })
+    if (unexpressed.length > 0) {
+      const reason = typeof args.allowDataLoss === 'string' ? args.allowDataLoss.trim() : ''
+      if (!reason) {
+        const cells = unexpressed.map(
+          (c) => `${c.concept || '?'}.${c.element}.${c.column} = ${c.value}`,
+        )
+        return {
+          success: false,
+          errors: [
+            {
+              path: '',
+              message:
+                `DATA_LOSS_REFUSED: removing "${matrixName}" would discard ${cells.length} valued cell(s) ` +
+                `no field carries: ${cells.join('; ')}. Re-express each as a declared Field value first, ` +
+                'or state the loss with a reason (a remove_matrix change carrying `to:` = the reason; a direct call, allowDataLoss: "<reason>").',
+            },
+          ],
+        }
+      }
+      droppedCells = unexpressed
+    }
+  }
+
   let found = false
 
   if (model.matrices && model.matrices.length > 0) {
@@ -2069,7 +2110,7 @@ function removeMatrix(model: ParsedKnowledge, args: Record<string, unknown>): Mu
     }
   }
 
-  return { success: true }
+  return droppedCells ? { success: true, droppedCells } : { success: true }
 }
 
 /**

@@ -232,7 +232,9 @@ export function mutationArgsForChange(
     if (matrixName.toLowerCase().startsWith('matrix:')) {
       matrixName = matrixName.slice('matrix:'.length).trim()
     }
-    return { matrixName, target: change.target }
+    // `to` is the reason the proposer accepts dropping valued cells no field carries.
+    const allowDataLoss = change.to?.trim()
+    return { matrixName, target: change.target, ...(allowDataLoss ? { allowDataLoss } : {}) }
   }
 
   if (change.op === 'add_matrix') {

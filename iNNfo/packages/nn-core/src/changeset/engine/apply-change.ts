@@ -3126,6 +3126,12 @@ export async function executeChangesetApply(
           cascadedCount > 0
             ? `Removed element and cascaded ${cascadedCount} matrix cell(s)`
             : 'Removed element successfully'
+      } else if (change.op === 'remove_matrix' && mutRes.droppedCells?.length) {
+        // The loss was stated in the change (`to` = the reason); the resolution names
+        // every discarded cell so the recorded changeset says exactly what went.
+        change.resolution = `Removed matrix and discarded ${mutRes.droppedCells.length} valued cell(s): ${mutRes.droppedCells
+          .map((c) => `${c.concept || '?'}.${c.element}.${c.column} = ${c.value}`)
+          .join('; ')}`
       } else {
         change.resolution = 'Applied successfully'
       }
@@ -3629,13 +3635,15 @@ async function synthesizeAndExecuteChangeset(
       ? (opArgs.targetConcept as string) || (opArgs.to as string) || undefined
       : op === 'bump_version'
         ? String(opArgs.bump ?? 'patch')
-        : opArgs.value !== undefined
-          ? String(opArgs.value)
-          : opArgs.to !== undefined
-            ? (directTo ?? String(opArgs.to))
-            : opArgs.text !== undefined
-              ? String(opArgs.text)
-              : (opArgs.newName as string | undefined),
+        : op === 'remove_matrix' && typeof opArgs.allowDataLoss === 'string'
+          ? opArgs.allowDataLoss
+          : opArgs.value !== undefined
+            ? String(opArgs.value)
+            : opArgs.to !== undefined
+              ? (directTo ?? String(opArgs.to))
+              : opArgs.text !== undefined
+                ? String(opArgs.text)
+                : (opArgs.newName as string | undefined),
     concept: isAddMatrix
       ? (opArgs.source as string) || undefined
       : (opArgs.conceptName as string) || undefined,
