@@ -137,7 +137,8 @@ Per concept, not per bluepriNNt, is what makes this work: `Series` and `Video` a
 documents while `Scene`, `Layer` and `Preset` stay elements, all in one bluepriNNt. A local
 bluepriNNt that includes `video-script` inherits the declarations through normal composition.
 The three properties are declared by iNNfo `V_0-7-0`; a bluepriNNt that pins an older iNNfo
-gets a warning for each of them as an unknown property.
+gets a warning for each of them as an unknown property. The values are kept, and the document
+stays valid: see [Unrecognised data is distortion, not absence](validator-behavior.md#unrecognised-data-is-distortion-not-absence).
 
 ### The placement pattern
 

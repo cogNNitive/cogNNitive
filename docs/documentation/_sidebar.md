@@ -32,6 +32,7 @@
   - [Storage and identity](content/concepts/storage-and-identity.md)
   - [Tags and open taxonomy](content/concepts/tags-and-taxonomy.md)
   - [Validator behavior](content/concepts/validator-behavior.md)
+  - [Upgrade contract and compatibility](content/concepts/upgrade-contract.md)
   - [Integrations and discipline overlaps](content/concepts/integrations.md)
   - [Interaction flows](content/skills/interaction-flows.md)
 

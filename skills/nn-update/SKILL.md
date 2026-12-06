@@ -87,6 +87,22 @@ Diff the pinned and adopted schemas. Ask mapping questions **once per concept**,
 
 **Marker-bearing models**: a model whose documents still carry a `# NN Marker Definition` or an `item-markers matrix` is legacy. Do NOT ask marker mapping questions at update time — report the `MARKERS_REMOVED` diagnostic and link to the `nn-innfo` recipe `MARKERS_REMOVED` (§8e-bis), which turns the diagnostic into a reviewable changeset.
 
+### Phase B3-bis - The undeclared-property signal decides the path
+
+The one signal that separates a safe repin from a risky one is the undeclared-property
+**warning** the validator emits. Validate each document of the unit against the adopted
+version before writing anything:
+
+- **No undeclared property, document valid** -> repin is safe. Continue to B4.
+- **Undeclared properties, document still valid** -> the model carries data the adopted
+  bluepriNNt does not declare (usually it was authored against a *newer* one). Do NOT repin
+  silently and do NOT strip the values: report every concept.element.field found and stop.
+  Offer the user the re-derive path (a new domain, with the old tree as a Source) instead.
+- **Document invalid for any other reason** -> never repin. Report and stop.
+
+An undeclared **concept** is an error, not a warning: its elements have nowhere to land, so
+that unit is never repinned and always takes the re-derive path.
+
 ### Phase B4 — Rehydrate & Validate
 Hydrate adopted bluepriNNts, update frontmatter (`parent_spec`, `blueprint_name`), bump version, and re-validate through MCP. On validation failure, restore from the backup.
 
@@ -127,3 +143,4 @@ This scaffolds a new domaiNN and copies the old tree byte-identically under the 
 4. **Zero workspace pollution**: All temporary checkouts and backups stay outside the working tree.
 5. **No in-place migration**: An old domain is imported as a Source into a new domain; nothing rewrites or deletes user data.
 6. **No retired paths here**: This skill never names retired layouts or keys. Legacy detail lives in the procedure `upgrade_and_migrate_legacy_workspace_procedures_NN.md`; keep it that way.
+7. **Never strip unrecognised data**: an undeclared property is reported, never removed; it is the signal that routes the unit to repin or re-derive.

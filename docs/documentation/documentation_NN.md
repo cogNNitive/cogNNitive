@@ -356,6 +356,17 @@ tags:: [docs, concept, validator, diagnostics]
 
 Deterministic validation, severity, diagnostics, and resolution order.
 
+## NN Page: Upgrade contract and compatibility
+slug:: upgrade-contract
+title:: Upgrade contract and compatibility
+source:: content/concepts/upgrade-contract.md
+route:: content/concepts/upgrade-contract.md
+order:: 85
+parent:: [[Architecture & Concepts]]
+tags:: [docs, concept, upgrade, compatibility, contract, expectations]
+
+What a domaiNN guarantees across releases, what an upgrade may ask of you, and where the responsibility for backups sits.
+
 ## NN Page: Integrations and discipline overlaps
 slug:: integrations
 title:: Integrations and discipline overlaps
