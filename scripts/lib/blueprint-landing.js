@@ -79,7 +79,8 @@ const tierBadge = (tier) => {
   return `<span class="tier tier-${t}">${TIER_LABEL[t]}</span>`
 }
 
-const section = (title, text) => (text ? `<h2>${escapeHtml(title)}</h2>\n<p>${escapeHtml(text)}</p>\n` : '')
+const section = (title, text) =>
+  text ? `<h2>${escapeHtml(title)}</h2>\n<p>${escapeHtml(text)}</p>\n` : ''
 
 /** Newest first, by the numeric parts of `V_<x>-<y>-<z>`. */
 function sortVersions(entries) {

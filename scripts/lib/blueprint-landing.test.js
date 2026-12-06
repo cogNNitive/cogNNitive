@@ -2,14 +2,22 @@
 
 const { test, describe } = require('node:test')
 const assert = require('node:assert/strict')
-const { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } = require('node:fs')
+const {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  rmSync,
+} = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 
 const { renderLanding, renderGallery, buildLandings } = require('./blueprint-landing.js')
 
 const BASE = 'https://blueprints.cognnitive.com'
-const CONSOLE = 'https://blueprints.cognnitive.com/showcase/brightwater-cooperative_NN/domaiNN_console.html'
+const CONSOLE =
+  'https://blueprints.cognnitive.com/showcase/brightwater-cooperative_NN/domaiNN_console.html'
 
 const manifest = {
   name: 'innovation',
@@ -33,14 +41,23 @@ const versions = {
 }
 
 describe('renderLanding', () => {
-  const html = renderLanding({ manifest, versions, base: BASE, consoleUrl: CONSOLE, tier: 'curated' })
+  const html = renderLanding({
+    manifest,
+    versions,
+    base: BASE,
+    consoleUrl: CONSOLE,
+    tier: 'curated',
+  })
 
   test('shows the agent phrase with the package address', () => {
     assert.ok(html.includes(`I want to use ${BASE}/innovation`))
   })
 
   test('shows the manual install command for the package address', () => {
-    assert.match(html, /skills-manager\.js install --blueprint-url https:\/\/blueprints\.cognnitive\.com\/innovation/)
+    assert.match(
+      html,
+      /skills-manager\.js install --blueprint-url https:\/\/blueprints\.cognnitive\.com\/innovation/,
+    )
   })
 
   test('lists every version with its digest, newest first', () => {
@@ -57,7 +74,12 @@ describe('renderLanding', () => {
   })
 
   test('shows the newest version in the index as current, even when the manifest is older', () => {
-    const stale = renderLanding({ manifest: { ...manifest, version: 'V_0-4-1' }, versions, base: BASE, tier: 'curated' })
+    const stale = renderLanding({
+      manifest: { ...manifest, version: 'V_0-4-1' },
+      versions,
+      base: BASE,
+      tier: 'curated',
+    })
     assert.ok(stale.includes('<code>V_0-4-2</code>'))
   })
 
@@ -76,7 +98,11 @@ describe('renderLanding', () => {
   test('falls back to the catalog description when the manifest has no public copy', () => {
     const bare = renderLanding({
       manifest: { name: 'metrics', version: 'V_0-3-0', format_version: 'V_0-5-0' },
-      versions: { versions: [{ version: 'V_0-3-0', file: 'metrics_V_0-3-0.zip', digest: 'sha256:' + 'c'.repeat(64) }] },
+      versions: {
+        versions: [
+          { version: 'V_0-3-0', file: 'metrics_V_0-3-0.zip', digest: 'sha256:' + 'c'.repeat(64) },
+        ],
+      },
       base: BASE,
       tier: 'uncurated',
       description: 'Metrics App',
@@ -118,18 +144,31 @@ describe('buildLandings', () => {
       )
       writeFileSync(
         join(repo, 'metrics', 'versions.json'),
-        JSON.stringify({ versions: [{ version: 'V_0-3-0', file: 'metrics_V_0-3-0.zip', digest: 'sha256:' + 'c'.repeat(64) }] }),
+        JSON.stringify({
+          versions: [
+            { version: 'V_0-3-0', file: 'metrics_V_0-3-0.zip', digest: 'sha256:' + 'c'.repeat(64) },
+          ],
+        }),
       )
       mkdirSync(join(repo, 'loose-example'))
       writeFileSync(join(repo, 'loose-example', 'spec_NN.md'), '# not a package\n')
       writeFileSync(
         join(repo, 'catalog.json'),
-        JSON.stringify({ packages: [{ name: 'innovation', description: 'Innovation App' }, { name: 'metrics', description: 'Metrics App' }] }),
+        JSON.stringify({
+          packages: [
+            { name: 'innovation', description: 'Innovation App' },
+            { name: 'metrics', description: 'Metrics App' },
+          ],
+        }),
       )
 
       const written = buildLandings(repo, { base: BASE, consoleUrl: CONSOLE })
 
-      assert.deepEqual(written.sort(), ['index.html', 'innovation/index.html', 'metrics/index.html'])
+      assert.deepEqual(written.sort(), [
+        'index.html',
+        'innovation/index.html',
+        'metrics/index.html',
+      ])
       const landing = readFileSync(join(repo, 'innovation', 'index.html'), 'utf8')
       assert.ok(landing.includes(`I want to use ${BASE}/innovation`))
       assert.match(landing, /tier-curated/)

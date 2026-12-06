@@ -26,9 +26,14 @@ const { values } = parseArgs({
 })
 
 if (!values.repo) {
-  console.error('usage: node scripts/blueprint-landings.mjs --repo <dir> [--base <url>] [--console <url>]')
+  console.error(
+    'usage: node scripts/blueprint-landings.mjs --repo <dir> [--base <url>] [--console <url>]',
+  )
   process.exit(2)
 }
 
-const written = buildLandings(resolve(values.repo), { base: values.base, consoleUrl: values.console })
+const written = buildLandings(resolve(values.repo), {
+  base: values.base,
+  consoleUrl: values.console,
+})
 console.log(`blueprint-landings: wrote ${written.length} page(s): ${written.join(', ')}`)
