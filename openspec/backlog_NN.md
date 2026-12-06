@@ -13,6 +13,15 @@ Open ideas: one line, no scoring, no analysis. Triage turns an idea into an Item
 An idea whose reopening condition is already written down is a decision, not an idea; those are
 listed in the comment block after the open ideas and are not waiting for anyone.
 
+## NN Idea: Make preflight findings visible without globally blocking unrelated work, while preserving operation-specific safety checks
+captured:: 2026-12-06
+
+## NN Idea: Investigate actual simultaneous PR overlap and distinguish harmless shared paths from coordination risks
+captured:: 2026-12-06
+
+## NN Idea: Investigate regeneration churn and dependency-aware checks while preserving generated artifact integrity
+captured:: 2026-12-06
+
 ## NN Idea: Merkle style incremental invalidation when a source sha256 changes
 captured:: 2026-10-31
 
