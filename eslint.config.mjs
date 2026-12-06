@@ -34,6 +34,7 @@ export default tseslint.config(
       '**/*.min.js',
       '**/*.bundle.js',
       'iNNfo/packages/nn-mcp/bin/**',
+      'iNNfo/packages/nn-core/bin/**',
       // Generated artifacts and blueprints assets
       '**/*.generated.cjs',
       '**/*.generated.js',
