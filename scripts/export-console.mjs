@@ -3113,6 +3113,37 @@ export async function writeConsole(opts = {}) {
     compare: viewsLib.compareCodeUnits,
   })
 
+  // Local-only snapshot: never run the networked preflight during an export.
+  let localPreflight = null
+  if (wholeDomain) {
+    const auditDirs = [
+      join(repoRoot, 'skills', 'nn-preflight', 'scripts'),
+      join(homedir(), '.agents', 'skills', 'nn-preflight', 'scripts'),
+    ]
+    const auditDir = auditDirs.find(
+      (dir) =>
+        existsSync(join(dir, 'preflight-check.js')) && existsSync(join(dir, 'domain-audit.js')),
+    )
+    try {
+      if (!auditDir) throw new Error('Local preflight auditors are not installed')
+      localPreflight = {
+        scope: 'local-snapshot',
+        items: [
+          ...req(join(auditDir, 'preflight-check.js')).scanWorkspaceSources(root).items,
+          ...req(join(auditDir, 'domain-audit.js')).auditDomain(root, {
+            blueprintsDir: packagesDir,
+          }).items,
+        ],
+      }
+    } catch (err) {
+      warn(`local diagnostics unavailable: ${err.message}`)
+      localPreflight = {
+        scope: 'local-snapshot',
+        items: [{ status: 'unavailable', detail: 'Local diagnostics could not be collected.' }],
+      }
+    }
+  }
+
   const domainPayload = {
     viewData,
     schema: {
@@ -3135,6 +3166,7 @@ export async function writeConsole(opts = {}) {
         consoleSecret: consoleSecretOf(root),
         generated: undefined,
         changesBlueprintVersion,
+        ...(localPreflight ? { preflight: localPreflight } : {}),
         models: modelSummaries,
         domain: {
           title: basename(root) + ' Domain',
@@ -3210,6 +3242,7 @@ export async function writeConsole(opts = {}) {
     }
     if (domainPayload.model && domainPayload.model.meta) {
       const meta = /** @type {Record<string, any>} */ (domainPayload.model.meta)
+      delete meta.preflight
       delete meta.ledger
       delete meta.costs
       delete meta.budget

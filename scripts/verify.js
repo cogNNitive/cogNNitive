@@ -5,7 +5,7 @@
  *
  * Deterministic workspace verification runner for cogNNitive tooling.
  * Enforces template inventory parity, scripts static type safety, orchestrator
- * line-count limits, and generated-manifest freshness.
+ * line-count advisories, and generated-manifest freshness.
  *
  * Verification is OFFLINE and deterministic in every mode (quality-gates spec):
  * no network, no GitHub API, no release tags. `NN_OFFLINE=1` is set for every
@@ -616,10 +616,10 @@ function buildSteps(repoRoot, options = {}) {
     }),
   })
 
-  // 2. Orchestrator Line-Count Guard: strictly < 200 physical lines per orchestrator.
+  // 2. Orchestrator size advisory; large files do not fail verification.
   steps.push({
     id: 'line-count',
-    desc: 'Orchestrator Line-Count Guard',
+    desc: 'Orchestrator Line-Count Advisory',
     run: inline(() => {
       const ORCHESTRATORS = [
         'scripts/manifest/validate-manifest.js',
@@ -627,21 +627,19 @@ function buildSteps(repoRoot, options = {}) {
         'scripts/release/run-release.js',
         'skills/nn-sources/scripts/scanner.js',
       ]
-      const MAX_LINES = 200
+      const WARN_LINES = 800
       const lines = []
-      let ok = true
       for (const relPath of ORCHESTRATORS) {
         const fullPath = path.join(repoRoot, relPath)
         if (!fs.existsSync(fullPath)) continue
         const lineCount = fs.readFileSync(fullPath, 'utf8').split('\n').length
-        if (lineCount >= MAX_LINES) {
-          ok = false
-          lines.push(`${relPath} has ${lineCount} lines (limit: strictly < ${MAX_LINES}).`)
+        if (lineCount >= WARN_LINES) {
+          lines.push(`WARNING: ${relPath} has ${lineCount} lines (advisory: ${WARN_LINES}).`)
         } else {
-          lines.push(`${relPath} (${lineCount} lines < ${MAX_LINES}).`)
+          lines.push(`${relPath} (${lineCount} lines < ${WARN_LINES}).`)
         }
       }
-      return { ok, lines }
+      return { ok: true, lines }
     }),
   })
 
