@@ -16672,6 +16672,7 @@ if (typeof window !== 'undefined') {
           popoverLines.push('<div><strong>Generated:</strong> ' + stamp + ' UTC</div>')
         }
         if (showVocabulary) popoverLines.push(vocabularyLegendHtml())
+        popoverLines.push(upgradeContractNoteHtml())
         popover.innerHTML = popoverLines.join('')
 
         infoBtn.addEventListener('click', function (ev) {
@@ -19862,6 +19863,23 @@ if (typeof window !== 'undefined') {
     ['element', 'one card'],
     ['field', 'one piece of data on a card'],
   ]
+
+  // The upgrade contract, in one line. Someone looking at a domain is wondering
+  // whether their work survives an upgrade; the answer is short enough to sit
+  // under the version it applies to, and the full page is one link away.
+  var UPGRADE_CONTRACT_URL =
+    'https://cognnitive.com/documentation/#/content/concepts/upgrade-contract'
+
+  function upgradeContractNoteHtml() {
+    return (
+      '<div class="nn-contract-note">' +
+      'Your files are yours: they stay readable, a snapshot always restores, and an upgrade ' +
+      'warns instead of rewriting silently. ' +
+      '<a href="' + UPGRADE_CONTRACT_URL + '" target="_blank" rel="noopener">' +
+      'What upgrades guarantee</a>' +
+      '</div>'
+    )
+  }
 
   function vocabularyLegendHtml() {
     return (

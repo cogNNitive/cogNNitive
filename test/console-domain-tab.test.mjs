@@ -290,6 +290,32 @@ describe('Domain tab', () => {
       assert.ok(text.includes(term), term)
   })
 
+  it('states the upgrade contract in the header info popover, one line and a link', () => {
+    const { document } = bootConsole({
+      model: MODEL,
+      schema: SCHEMA,
+      before: (doc) =>
+        doc.body.insertAdjacentHTML(
+          'afterbegin',
+          '<header class="nn-navbar"><div class="nn-brand"><h1 id="nn-domain-title"></h1><div id="nn-navbar-extra"></div></div></header>',
+        ),
+    })
+    const notes = document.querySelectorAll('.nn-contract-note')
+    assert.equal(notes.length, 1, 'the contract note appears once, in the popover')
+    assert.ok(notes[0].closest('.nn-navbar-info-popover'), 'the note lives in the popover')
+    const text = notes[0].textContent
+    assert.ok(/files are yours/i.test(text), 'names the data guarantee')
+    assert.ok(/warn/i.test(text), 'says an upgrade warns, never rewrites silently')
+    const link = notes[0].querySelector('a')
+    assert.ok(link, 'links to the full contract')
+    assert.equal(
+      link.getAttribute('href'),
+      'https://cognnitive.com/documentation/#/content/concepts/upgrade-contract',
+    )
+    assert.equal(link.getAttribute('target'), '_blank')
+    assert.match(link.getAttribute('rel'), /noopener/)
+  })
+
   it('shows the search and filter bar only on Knowledge', () => {
     const { document } = boot()
     const toolbar = document.querySelector('.nn-toolbar')
