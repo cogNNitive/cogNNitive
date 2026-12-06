@@ -35,6 +35,7 @@ const EDITOR_ALLOWLIST = [
   'iNNfo/packages/nn-core/src/schema/canonical-registry.ts', // embeds write-once specs
   'iNNfo/packages/nn-mcp/bin/innfo-mcp.bundle.js', // embeds write-once specs (legacy name)
   'iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js', // embeds write-once specs
+  'iNNfo/packages/nn-core/bin/nn-core-api.cjs', // embeds write-once specs
   'iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs', // embeds write-once specs
   'skills/nn-update/scripts/lib/nn-core.generated.cjs', // embeds write-once specs (planDomainScaffold)
   'test/fixtures/testlab/artifacts/', // stamped console exports of earlier runtimes
