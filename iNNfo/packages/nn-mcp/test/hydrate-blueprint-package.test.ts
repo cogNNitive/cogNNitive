@@ -114,12 +114,13 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
     expect(existsSync(join(pkgDir, 'skills', 'nn-fixture', 'node_modules'))).toBe(false)
   })
 
-  it('keeps the existing package layout and write-once immutability', async () => {
+  it('writes the flat layout and leaves the same version untouched on a second hydration', async () => {
     const first = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
-    // The package folder is named by blueprint_version, not spec_version.
-    expect(first.targetPath).toBe(join(rootDir, 'specs', 'bluepriNNts', 'fixturebp', 'V_1-2-0'))
+    // One flat folder per bluepriNNt, versioned by blueprint_version in the lock.
+    expect(first.targetPath).toBe(join(rootDir, 'specs', 'bluepriNNts', 'fixturebp'))
+    expect(first.version).toBe('V_1-2-0')
     expect(await readFile(join(first.targetPath, 'spec_NN.md'), 'utf-8')).toBe(SPEC)
-    expect(existsSync(join(first.targetPath, 'fixturebp_V_1-2-0_NN.md'))).toBe(true)
+    expect(existsSync(join(first.targetPath, 'fixturebp_V_1-2-0_NN.md'))).toBe(false)
 
     await writeFile(join(globalDir, 'fixturebp', 'skills', 'nn-fixture', 'SKILL.md'), 'changed')
     const second = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })

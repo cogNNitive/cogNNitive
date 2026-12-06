@@ -12,14 +12,12 @@
 
 import { join, basename, dirname, resolve, relative } from 'node:path'
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import {
   getBlueprint as coreGetBlueprint,
   getFormatSpec,
   parseFrontmatter,
   SpecResolutionError,
-  resolveBlueprintPath,
-  getBlueprintSearchPaths,
   UnresolvedBlueprintError,
   isProcedureDocument,
   procedureIdOf,
@@ -29,10 +27,11 @@ import {
   isVersionDirName,
   normalizeVersion,
 } from '../../index.js'
+import { compareDottedVersions } from '../../resolver.js'
 import { listScopedProcedures } from './scoped-procedures.js'
 import type { ScopedProceduresResult } from './scoped-procedures.js'
 import type { PackageOptions } from './floor-doc.js'
-import { mkdir, copyFile, readdir } from 'node:fs/promises'
+import { mkdir, copyFile, readdir, cp, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type {
   SpecDocument,
@@ -41,11 +40,12 @@ import type {
   ProcedureDef,
   TemplateSkill,
   SpecFrontmatter,
+  ResolvedBlueprintPackage,
 } from '../../index.js'
 import {
   resolveParentChainNode,
   resolveBlueprintPackage,
-  hydrateBlueprintPackageAtomically,
+  packageCopyFilter,
   fetchSpecContent,
   isLocalPath,
   toLocalFilePath,
@@ -53,6 +53,8 @@ import {
   findSpecInPackageDir,
 } from './resolver-node.js'
 import type { FreshnessResult, ResolvedCache } from './resolver-node.js'
+import { LOCK_FILE, digestTree, localDrift, readLock, recordProvenance } from './blueprint-lock.js'
+import type { LockEntry } from './blueprint-lock.js'
 
 /**
  * Derive a chain-start name from a spec/template URL.
@@ -638,6 +640,8 @@ export interface HydrateBlueprintResult {
   templateName: string
   targetPath: string
   source: string
+  /** The `V_x-y-z` version the domaiNN now carries (package hydrations only). */
+  version?: string
   message?: string
 }
 
@@ -655,29 +659,181 @@ export class UninstalledBlueprintError extends Error {
   }
 }
 
-export class BlueprintHydrationShadowedError extends Error {
-  readonly code = 'BLUEPRINT_HYDRATE_SHADOWED'
-  readonly installedVersion: string
-  readonly domainVersion: string
+/**
+ * Hydration refused because it would overwrite something the domaiNN must keep:
+ * `NOT_INSTALLED_COPY` — the folder has no lock entry, so it is authored (owned) work;
+ * `BLUEPRINT_LOCALLY_MODIFIED` — the hydrated copy differs from its recorded digests;
+ * `LOCK_UNREADABLE` — the domaiNN lock cannot be read, so neither can be ruled out.
+ */
+export class BlueprintHydrationRefusedError extends Error {
   constructor(
+    readonly code: 'NOT_INSTALLED_COPY' | 'BLUEPRINT_LOCALLY_MODIFIED' | 'LOCK_UNREADABLE',
     readonly blueprint: string,
-    installedVersion: string,
-    domainVersion: string,
-    readonly shadowingPath: string,
+    readonly path: string,
+    message: string,
+    readonly changed: string[] = [],
   ) {
-    // The version dir name the engine reads, not the resolver's dotted form.
-    const dirName = (v: string) => `V_${normalizeVersion(v).replace(/\./g, '-')}`
-    const installed = dirName(installedVersion)
-    const domain = dirName(domainVersion)
-    super(
-      `Cannot upgrade blueprint "${blueprint}" to the installed ${installed}: the domain's ` +
-        `unversioned copy ${shadowingPath} (${domain}) outranks every version directory, so ` +
-        `${installed} would be written but never read. Remove that copy and reinstall the ` +
-        'blueprint with the skills-manager, or hydrate into a domain that has no unversioned copy.',
+    super(message)
+    this.name = 'BlueprintHydrationRefusedError'
+  }
+}
+
+const installCommandFor = (name: string): string =>
+  `node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint ${name}`
+
+const lockVersion = (version: string): string =>
+  `V_${normalizeVersion(version).replace(/\./g, '-')}`
+
+/** The entry recorded under `name`, matched case-insensitively like the package folders. */
+function entryNamed(
+  blueprints: Record<string, LockEntry>,
+  name: string,
+): [string, LockEntry] | null {
+  if (blueprints[name]) return [name, blueprints[name]]
+  const key = Object.keys(blueprints).find((k) => k.toLowerCase() === name.toLowerCase())
+  return key && blueprints[key] ? [key, blueprints[key]] : null
+}
+
+/**
+ * Copies an installed package into the domaiNN's flat folder `specs/bluepriNNts/<name>/` and
+ * records it in the domaiNN lock. The provenance (tag, commit, distribution URL, source,
+ * archive digest) is the global store's lock entry for the same version; the digests are
+ * those of the copied tree.
+ */
+async function hydratePackage(
+  rootDir: string,
+  pkg: ResolvedBlueprintPackage,
+  sourceName: string,
+  templateName: string,
+): Promise<HydrateBlueprintResult> {
+  const versioned = isVersionDirName(basename(pkg.packagePath))
+  const unitName = assertSafeName(
+    basename(versioned ? dirname(pkg.packagePath) : pkg.packagePath),
+    'blueprint name',
+  )
+  const storeDir = versioned ? dirname(dirname(pkg.packagePath)) : dirname(pkg.packagePath)
+  const blueprintsDir = join(rootDir, 'specs', 'bluepriNNts')
+  const version = lockVersion(pkg.version)
+
+  const lock = readLock(blueprintsDir)
+  if (!lock.ok) {
+    throw new BlueprintHydrationRefusedError(
+      'LOCK_UNREADABLE',
+      unitName,
+      join(blueprintsDir, LOCK_FILE),
+      `Cannot hydrate blueprint "${unitName}": the domaiNN lock is unreadable (${lock.reason}).`,
     )
-    this.installedVersion = installed
-    this.domainVersion = domain
-    this.name = 'BlueprintHydrationShadowedError'
+  }
+  const recorded = entryNamed(lock.blueprints, unitName)
+  const lockKey = recorded ? recorded[0] : unitName
+  const target = join(blueprintsDir, lockKey)
+
+  if (existsSync(target)) {
+    if (!recorded) {
+      throw new BlueprintHydrationRefusedError(
+        'NOT_INSTALLED_COPY',
+        unitName,
+        target,
+        `Cannot hydrate blueprint "${unitName}": ${target} has no entry in the domaiNN lock, so it ` +
+          'is a bluepriNNt this domaiNN owns, and hydrating would overwrite authored work. ' +
+          'Fork the installed one under another name, or move the owned copy away first.',
+      )
+    }
+    const entry = recorded[1]
+    if (entry.version && normalizeVersion(entry.version) === normalizeVersion(version)) {
+      return {
+        success: true,
+        templateName,
+        targetPath: target,
+        source: sourceName,
+        version,
+        message: `Blueprint ${unitName} ${version} is already hydrated at ${target}; nothing changed.`,
+      }
+    }
+    // Hydration only moves a domaiNN forward: an older installed version never replaces
+    // the copy the domaiNN carries.
+    if (
+      entry.version &&
+      compareDottedVersions(normalizeVersion(entry.version), normalizeVersion(version)) > 0
+    ) {
+      return {
+        success: true,
+        templateName,
+        targetPath: target,
+        source: sourceName,
+        version: entry.version,
+        message: `Blueprint ${unitName} ${entry.version} at ${target} is newer than the installed ${version}; nothing changed.`,
+      }
+    }
+    const drift = localDrift(target, entry.digests, entry.version)
+    if (drift) {
+      throw new BlueprintHydrationRefusedError(
+        'BLUEPRINT_LOCALLY_MODIFIED',
+        unitName,
+        target,
+        `Cannot hydrate blueprint "${unitName}" ${version} over ${target}: its files differ from ` +
+          `the digests recorded at hydration (${drift.detail}). Hydrating would overwrite those ` +
+          'edits; fork the copy under another name to keep them, or restore the files first.',
+        drift.differing,
+      )
+    }
+  }
+
+  const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  const staging = join(blueprintsDir, `.${lockKey}.staging-${suffix}`)
+  const retired = join(blueprintsDir, `.${lockKey}.retired.staging-${suffix}`)
+  await mkdir(blueprintsDir, { recursive: true })
+  try {
+    await cp(pkg.packagePath, staging, {
+      recursive: true,
+      filter: packageCopyFilter(pkg.packagePath),
+    })
+    const replacing = existsSync(target)
+    if (replacing) await rename(target, retired)
+    try {
+      await rename(staging, target)
+    } catch (err) {
+      if (replacing) await rename(retired, target)
+      throw err
+    }
+  } finally {
+    await rm(staging, { recursive: true, force: true })
+    await rm(retired, { recursive: true, force: true })
+  }
+
+  const installed = entryNamed(readLock(storeDir).blueprints, unitName)?.[1]
+  const provenance =
+    installed?.version && normalizeVersion(installed.version) === normalizeVersion(version)
+      ? installed
+      : null
+  let distributionUrl = provenance?.distribution_url ?? null
+  if (!distributionUrl) {
+    try {
+      const manifest = JSON.parse(await readFile(join(target, 'blueprint.json'), 'utf-8')) as {
+        distribution_url?: unknown
+      }
+      if (typeof manifest.distribution_url === 'string') distributionUrl = manifest.distribution_url
+    } catch {
+      // A package without blueprint.json has no distribution URL to record.
+    }
+  }
+  recordProvenance(blueprintsDir, lockKey, {
+    version,
+    tag: provenance?.tag ?? null,
+    commit: provenance?.commit ?? null,
+    distribution_url: distributionUrl,
+    digests: digestTree(target),
+    source: provenance?.source ?? null,
+    archive_digest: provenance?.archive_digest ?? null,
+  })
+
+  return {
+    success: true,
+    templateName,
+    targetPath: target,
+    source: sourceName,
+    version,
+    message: `Hydrated blueprint package ${unitName} (${version}) from ${sourceName} to ${target}`,
   }
 }
 
@@ -707,184 +863,53 @@ export async function hydrateBlueprint(
     ])
   }
 
-  const globalBlueprintsDir = opts?.globalDir ?? join(homedir(), '.agents', 'bluepriNNts')
-  const skillsDir = opts?.skillsDir ?? join(homedir(), '.agents', 'skills')
+  const globalBlueprintsDir =
+    opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join(homedir(), '.agents', 'bluepriNNts')
+  const skillsDir =
+    opts?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join(homedir(), '.agents', 'skills')
 
-  // Read-only contract: a blueprint this machine does not have installed is named
-  // with its install command before any resolution runs, so an uninstalled catalog
-  // blueprint can never borrow a remote tier or a profile-installed copy.
-  if (!opts?.globalDir && !opts?.skillsDir) {
-    const parsedName = parseSpecName(templateName)
-    const installed =
-      (await resolveBlueprintPackage(rootDir, parsedName.base).catch(() => null)) !== null ||
-      existsSync(join(skillsDir, `nn-${parsedName.base.toLowerCase()}`, 'SKILL.md'))
-    if (!installed) {
-      const catalog = await loadCatalog(rootDir, opts)
-      const entry = catalogEntryFor(catalog, parsedName.base)
-      if (entry) {
-        throw new UninstalledBlueprintError(
-          entry.name,
-          `node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint ${entry.name}`,
-        )
-      }
-    }
-  }
-
-  // Hydration sources the INSTALLED package: resolving the workspace tier first read
-  // the domain's own stale copy back and reported success, so an existing domain could
-  // never be upgraded. `workspace: false` skips Tiers 1–2 for the source.
-  const installed = await resolveBlueprintPackage(rootDir, templateName, undefined, {
+  // Hydration sources only the INSTALLED package (`workspace: false`): the domaiNN's own
+  // copy is never a source, and nothing is ever downloaded.
+  const pkg = await resolveBlueprintPackage(rootDir, templateName, undefined, {
     globalDir: globalBlueprintsDir,
     skillsDir,
     workspace: false,
   })
-  // The domain's current copy is still read, but only to refuse a flat package that
-  // would shadow the version directory this hydration is about to write. Same store
-  // options: the workspace tier wins here, and no default home dir leaks in.
-  const workspace = await resolveBlueprintPackage(rootDir, templateName, undefined, {
-    globalDir: globalBlueprintsDir,
-    skillsDir,
-  })
-
-  if (
-    installed &&
-    workspace &&
-    normalizeVersion(installed.version) !== normalizeVersion(workspace.version) &&
-    (workspace.tier === 'workspace-flat' || !isVersionDirName(basename(workspace.packagePath)))
-  ) {
-    throw new BlueprintHydrationShadowedError(
-      installed.name,
-      installed.version,
-      workspace.version,
-      workspace.specFilePath,
-    )
-  }
-
-  const pkg = installed ?? workspace
-
-  if (pkg) {
-    let content = ''
-    try {
-      content = await readFile(pkg.specFilePath, 'utf-8')
-    } catch (err) {
-      // swallow deliberately: an unreadable spec file yields empty content and
-      // the caller reports it as unresolved.
-      console.warn(`[spec] Failed to read spec ${pkg.specFilePath}: ${err}`)
-    }
-
-    const sourceName =
-      pkg.tier === 'global-cache'
-        ? 'global'
-        : pkg.tier === 'installed-skill'
-          ? 'skill'
-          : pkg.tier === 'workspace-package' || pkg.tier === 'workspace-flat'
-            ? 'workspace'
-            : pkg.tier
-
-    if (content) {
-      if (opts?.targetDir || !pkg.isPackageDir) {
-        const targetDir = opts?.targetDir ?? join(rootDir, 'specs', 'bluepriNNts')
-        await mkdir(targetDir, { recursive: true })
-        const fileName = templateName.endsWith('.md') ? templateName : `${templateName}.md`
-        const targetPath = join(targetDir, fileName)
-        try {
-          await stat(targetPath)
-          return {
-            success: true,
-            templateName,
-            targetPath,
-            source: sourceName,
-            message: `Blueprint ${templateName} already present at ${targetPath} (write-once cache immutability)`,
-          }
-        } catch (err) {
-          /* v8 ignore start */
-          if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-            console.warn(`[spec] Failed to stat target path ${targetPath}: ${err}`)
-          }
-          /* v8 ignore stop */
-          await copyFile(pkg.specFilePath, targetPath)
-          return {
-            success: true,
-            templateName,
-            targetPath,
-            source: sourceName,
-            message: `Hydrated blueprint ${templateName} from ${sourceName} to ${targetPath}`,
-          }
-        }
-      }
-
-      // Default: hydrate into workspace package directory specs/bluepriNNts/<name>/<version>/,
-      // the whole package (skills/, procedures/, defaults/, assets/...), not the spec alone.
-      const targetPkgDir = await hydrateBlueprintPackageAtomically(rootDir, pkg.name, pkg.version, {
-        spec: content,
-        sourceDir: pkg.packagePath,
-      })
-      return {
-        success: true,
-        templateName,
-        targetPath: targetPkgDir,
-        source: sourceName,
-        message: `Hydrated blueprint package ${templateName} (${pkg.version}) from ${sourceName} to ${targetPkgDir}`,
-      }
-    }
-  }
-
-  const location = await resolveBlueprintPath(templateName, {
-    workspaceDir: rootDir,
-    globalBlueprintsDir,
-    skillsDir,
-  })
-
-  if (!location) {
-    // On-demand hydration is owned by the skills-manager CLI: it is the single
-    // writer of bluepriNNt packages and their embedded skills. This tool fetches
-    // nothing, projects nothing and writes no state — it returns the exact command
-    // for the user to run. Once installed, the global-cache tier resolves it.
+  if (!pkg) {
     const catalog = await loadCatalog(rootDir, opts)
-    const entry = catalogEntryFor(catalog, parsed.base)
-    if (entry) {
-      const installCommand = `node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint ${entry.name}`
-      throw new UninstalledBlueprintError(entry.name, installCommand)
-    }
-
-    const checkedPaths = await getBlueprintSearchPaths(templateName, {
-      workspaceDir: rootDir,
-      globalBlueprintsDir,
-      skillsDir,
-    })
-    throw new UnresolvedBlueprintError(templateName, checkedPaths)
+    const name = catalogEntryFor(catalog, parsed.base)?.name ?? templateName.replace(/\.md$/i, '')
+    throw new UninstalledBlueprintError(name, installCommandFor(name))
   }
 
+  const sourceName =
+    pkg.tier === 'global-cache' ? 'global' : pkg.tier === 'installed-skill' ? 'skill' : pkg.tier
+
+  if (!opts?.targetDir && pkg.isPackageDir) {
+    return hydratePackage(rootDir, pkg, sourceName, templateName)
+  }
+
+  // A single spec file (a flat global file, or an explicit target_dir) is copied as is,
+  // write-once.
   const targetDir = opts?.targetDir ?? join(rootDir, 'specs', 'bluepriNNts')
   await mkdir(targetDir, { recursive: true })
-
   const fileName = templateName.endsWith('.md') ? templateName : `${templateName}.md`
   const targetPath = join(targetDir, fileName)
-
-  try {
-    await stat(targetPath)
+  if (existsSync(targetPath)) {
     return {
       success: true,
       templateName,
       targetPath,
-      source: location.source,
+      source: sourceName,
       message: `Blueprint ${templateName} already present at ${targetPath} (write-once cache immutability)`,
     }
-  } catch (err) {
-    /* v8 ignore start */
-    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.warn(`[spec] Failed to stat target path ${targetPath}: ${err}`)
-    }
-    /* v8 ignore stop */
-    await copyFile(location.filePath, targetPath)
   }
-
+  await copyFile(pkg.specFilePath, targetPath)
   return {
     success: true,
     templateName,
     targetPath,
-    source: location.source,
-    message: `Hydrated blueprint ${templateName} from ${location.source} to ${targetPath}`,
+    source: sourceName,
+    message: `Hydrated blueprint ${templateName} from ${sourceName} to ${targetPath}`,
   }
 }
 

@@ -858,13 +858,17 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       expect(Array.isArray(parsed.blueprints)).toBe(true)
     })
 
-    it('hydrate_blueprint returns error when blueprint is missing', async () => {
+    it('hydrate_blueprint returns BLUEPRINT_NOT_INSTALLED when blueprint is missing', async () => {
       const result = await client.callTool({
         name: 'hydrate_blueprint',
         arguments: { blueprint_name: 'non_existent_spec_xyz', domain: rootDir },
       })
       expect(result.isError).toBe(true)
-      expect(textOf(result as CallToolResult)).toContain('Unresolved template')
+      expect(JSON.parse(textOf(result as CallToolResult))).toMatchObject({
+        code: 'BLUEPRINT_NOT_INSTALLED',
+        installCommand:
+          'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint non_existent_spec_xyz',
+      })
     })
 
     it.each([
@@ -892,10 +896,9 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       })
     })
 
-    it('hydrate_blueprint refuses rather than hydrating a version the domain copy shadows', async () => {
-      // The domain carries a flat package (specs/bluepriNNts/<name>/spec_NN.md), which
-      // outranks every version dir; the installed package is newer. Hydrating the newer
-      // version would write a directory the engine never reads.
+    it('hydrate_blueprint refuses NOT_INSTALLED_COPY over a copy the domain owns', async () => {
+      // The domain carries a flat package with no lock entry: it is owned, and hydrating
+      // the installed one would overwrite authored work.
       const flatDir = join(specsDir, 'bluepriNNts', 'testlab')
       await mkdir(flatDir, { recursive: true })
       await writeFile(
@@ -923,10 +926,9 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
         })
         expect(result.isError).toBe(true)
         const parsed = JSON.parse(textOf(result as CallToolResult))
-        expect(parsed.code).toBe('BLUEPRINT_HYDRATE_SHADOWED')
-        expect(parsed.installedVersion).toBe('V_0-35-1')
-        expect(parsed.domainVersion).toBe('V_0-35-0')
-        expect(parsed.shadowingPath).toBe(join(flatDir, 'spec_NN.md'))
+        expect(parsed.code).toBe('NOT_INSTALLED_COPY')
+        expect(parsed.blueprint).toBe('testlab')
+        expect(parsed.path).toBe(flatDir)
       } finally {
         if (previousHome === undefined) delete process.env.HOME
         else process.env.HOME = previousHome

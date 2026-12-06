@@ -30,7 +30,7 @@ on a machine is recorded per-machine in `~/.agents/bootstrap-state.json` (like l
    - DomaiNN Flat Fallback: `./specs/bluepriNNts/<name>/spec_NN.md` or `./specs/`
    - Global User Cache: `~/.agents/bluepriNNts/<name>/<version>/`
    - Installed Skills Directory: `~/.agents/skills/*/specs/bluepriNNts/<name>/<version>/`
-   Hydration into the domaiNN `./specs/bluepriNNts/<name>/<version>/` is atomic and write-once immutable.
+   `hydrate_blueprint` copies the installed package into the flat domaiNN folder `./specs/bluepriNNts/<name>/` and records it in `./specs/bluepriNNts/.blueprint-lock.json`; it refuses to overwrite an owned folder (`NOT_INSTALLED_COPY`) or a locally modified copy.
 8. Attached SOP procedures (`procedures/`) and agent skills (`skills/`) declared in bluepriNNt frontmatter are dynamically discovered up to depth 10 via `list_blueprint_procedures` and `list_blueprint_skills`. Skills embedded in a package (`skills/<name>/SKILL.md`) are listed with `embedded: true` and a resolved `path`.
 9. Present the `workflows[]` as a menu and hand over to the chosen skill.
 
