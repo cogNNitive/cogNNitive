@@ -539,6 +539,7 @@ async function zipPackage(dir, outFile, opts = {}) {
 }
 
 module.exports = {
+  INSTALL_COMMAND,
   checkSampleCoverage,
   describeCoverageProblem,
   listFiles,
