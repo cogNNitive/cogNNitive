@@ -46,7 +46,7 @@ this page is the human-readable rendering of it.
 | Ecosystem / Role | **installed bluepriNNt** | *(none)* | A bluepriNNt the skills-manager placed in the global store, recorded in the global store's blueprint lock with its source, version and commit or digest. |
 | Ecosystem / Role | **hydrated bluepriNNt** | *(none)* | A copy of an installed bluepriNNt that `hydrate_blueprint` placed in a domaiNN's `specs/bluepriNNts/`. It is not owned: changing it means forking it. |
 | Ecosystem / Role | **forked bluepriNNt** | *(none)* | An owned copy of an installed bluepriNNt under a new name (`skills-manager.js fork <installed-name> --as <new-name> --domain <dir>`). From then on it evolves independently. |
-| Ecosystem / Role | **blueprint package** | `independent blueprint` | The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js generate` together with its version index, and installable by file or by URL. |
+| Ecosystem / Role | **blueprint package** | *(none)* | The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js generate` together with its version index, and installable by file or by URL. |
 | Ecosystem / Role | **version index** | *(none)* | `versions.json` at a package address: one entry per published version of a bluepriNNt with its archive file and digest. |
 | Ecosystem / Role | **digest** | *(none)* | `sha256:<hex>` of a blueprint package archive. The version index records it and an install pins it, the way a core bluepriNNt pins a commit. |
 | Ecosystem / Role | **package address** | *(none)* | The https base where a version index and its archives are served; what `--blueprint-url` and a channel point to. |
@@ -54,6 +54,17 @@ this page is the human-readable rendering of it.
 | Ecosystem / Role | **global store** | *(none)* | `~/.agents/bluepriNNts`: where the skills-manager installs bluepriNNts for every domaiNN on the machine, with its own blueprint lock. |
 | Ecosystem / Role | **blueprint lock** | *(none)* | `.blueprint-lock.json`: the provenance record of bluepriNNts that were installed rather than authored where they live (source, version, commit or digest). A bluepriNNt with no entry is owned. |
 | Ecosystem / Role | **cogNNitive installation** | *(none)* | The skills, `nn-mcp` and the core bluepriNNts that bootstrap sets up and the manifest pins. Never called "bundle": that word names the JavaScript bundles such as `nn-mcp.bundle.js`. |
+| Ecosystem / Role | **curator** | *(none)* | cogNNitive, when it admits a third-party blueprint package to the curated catalog. A package cannot curate itself. |
+| Ecosystem / Role | **showcase domaiNN** | *(none)* | The single public, fictional domaiNN that uses every catalog bluepriNNt. It is the integration test bench for a candidate and the public demo; no package derives samples from it. |
+| Ecosystem / Role | **throwaway domaiNN** | *(none)* | The temporary domaiNN `generate` creates outside any git checkout to prove a candidate: install, one instance of every distributed concept, `check_domain`. Deleted on success, kept for inspection on failure. |
+| Ecosystem / Role | **internal bluepriNNt** | *(none)* | An owned bluepriNNt with no `blueprint.json`: it is not meant for distribution, and `generate` refuses it. |
+| Ecosystem / Role | **composite bluepriNNt** | *(none)* | An owned bluepriNNt that `includes` other bluepriNNts and may add concepts, fields and matrices over theirs. |
+| Ecosystem / Role | **package manifest** | *(none)* | The `blueprint.json` of a bluepriNNt: name, version, `public`, `requires` and, in a package, `contents[]` with one sha256 per file. |
+| Ecosystem / Role | **candidate** | *(none)* | A blueprint package `generate` built and proved that has not been published yet. |
+| Ecosystem / Role | **output folder** | *(none)* | The local folder `generate` writes a candidate and its version index to (`--out`, default `<parent of the domaiNN>/_packages/`). One per package. |
+| Ecosystem / Role | **generate** | *(none)* | Builds the blueprint package of an owned bluepriNNt, proves it in a throwaway domaiNN and writes it to the output folder (`skills-manager.js generate <name> --domain <dir>`). `--list` prints what the archive would carry and writes nothing. |
+| Ecosystem / Role | **showcase check** | *(none)* | Installs a candidate into a copy of the showcase domaiNN, reconciles it and runs `check_domain`, so the author reviews the candidate against every other catalog bluepriNNt before publishing. |
+| Ecosystem / Role | **publish** | *(none)* | Delivers a candidate to its package address: a pull request to `cogNNitive_blueprints` for the curated catalog, or the files a third-party publisher uploads. Building is `generate`, never `publish`. |
 
 ## Level Terms Detail
 
@@ -246,7 +257,6 @@ this page is the human-readable rendering of it.
 ### **blueprint package**
 
 - **Sense**: The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js generate` together with its version index, and installable by file or by URL.
-- **Deprecated Aliases**: `independent blueprint`
 - **Excluded Senses** (not renamed): `npm-package`, `workspace-package`
 
 ### **version index**
@@ -282,6 +292,52 @@ this page is the human-readable rendering of it.
 
 - **Sense**: The skills, `nn-mcp` and the core bluepriNNts that bootstrap sets up and the manifest pins. Never called "bundle": that word names the JavaScript bundles such as `nn-mcp.bundle.js`.
 - **Excluded Senses** (not renamed): `js-bundle`
+
+### **curator**
+
+- **Sense**: cogNNitive, when it admits a third-party blueprint package to the curated catalog. A package cannot curate itself.
+- **Excluded Senses** (not renamed): `publisher`
+
+### **showcase domaiNN**
+
+- **Sense**: The single public, fictional domaiNN that uses every catalog bluepriNNt. It is the integration test bench for a candidate and the public demo; no package derives samples from it.
+
+### **throwaway domaiNN**
+
+- **Sense**: The temporary domaiNN `generate` creates outside any git checkout to prove a candidate: install, one instance of every distributed concept, `check_domain`. Deleted on success, kept for inspection on failure.
+
+### **internal bluepriNNt**
+
+- **Sense**: An owned bluepriNNt with no `blueprint.json`: it is not meant for distribution, and `generate` refuses it.
+
+### **composite bluepriNNt**
+
+- **Sense**: An owned bluepriNNt that `includes` other bluepriNNts and may add concepts, fields and matrices over theirs.
+
+### **package manifest**
+
+- **Sense**: The `blueprint.json` of a bluepriNNt: name, version, `public`, `requires` and, in a package, `contents[]` with one sha256 per file.
+
+### **candidate**
+
+- **Sense**: A blueprint package `generate` built and proved that has not been published yet.
+
+### **output folder**
+
+- **Sense**: The local folder `generate` writes a candidate and its version index to (`--out`, default `<parent of the domaiNN>/_packages/`). One per package.
+
+### **generate**
+
+- **Sense**: Builds the blueprint package of an owned bluepriNNt, proves it in a throwaway domaiNN and writes it to the output folder (`skills-manager.js generate <name> --domain <dir>`). `--list` prints what the archive would carry and writes nothing.
+
+### **showcase check**
+
+- **Sense**: Installs a candidate into a copy of the showcase domaiNN, reconciles it and runs `check_domain`, so the author reviews the candidate against every other catalog bluepriNNt before publishing.
+
+### **publish**
+
+- **Sense**: Delivers a candidate to its package address: a pull request to `cogNNitive_blueprints` for the curated catalog, or the files a third-party publisher uploads. Building is `generate`, never `publish`.
+- **Excluded Senses** (not renamed): `npm-publish`
 
 ## Retired Identifiers (Documentation Only)
 
@@ -335,6 +391,10 @@ This mapping is documentation-only; no runtime aliases exist.
 | `<stem> used as a model id` | `<hierarchical-id>` | identity | A bare stem such as intro_video-script is not an id and never resolves. The stem derives from the folder slug and equal stems in different folders are legal. |
 | `a model id rewritten to a path when two stems collided` | `<hierarchical-id>, never rewritten` | identity | The old collision flip is gone: an id depends only on the file's own path and its bluepriNNt declarations. Two documents that derive the same id are DUPLICATE_MODEL_ID. |
 | `AMBIGUOUS_MODEL_ID` | `REF_MODEL_NOT_FOUND with the candidate ids` | diagnostic_code | Retired by distributed-storage together with the package-stem alias and the stem-collision module. An unresolved address lists the candidate ids that share its last segment. |
+| `samples/ in a blueprint package` | `the showcase domaiNN` | package | Blueprint packages ship no samples: `generate` never reads the domaiNN's kNNowledge models. The showcase domaiNN is the test bench and the demo. |
+| `specializes:` | `includes: (with concept extension)` | key | Reserved and inert in bluepriNNt frontmatter; removed with the concept extension work. |
+| `independent blueprint` | `blueprint package` | package | The archive of one owned bluepriNNt is a blueprint package. |
+| `skills-manager.js publish <name> --domain <dir>` | `skills-manager.js generate <name> --domain <dir>` | operation | Building a package is `generate`; `publish` is reserved for delivering a candidate to its package address. |
 
 ## Consumer Notes
 
