@@ -2561,6 +2561,39 @@ async function cmdUpdate(args) {
   const manifestRaw = await fetchManifestString()
   const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw)
   const state = loadState(args.stateFile)
+  const updated = { skills: 0, blueprints: 0, console: 0, mcp: 0, catalog: 0 }
+  let catalogMessage = null
+  if (args.blueprintsDir && fs.existsSync(args.blueprintsDir)) {
+    const localCatalogPath = path.join(args.blueprintsDir, 'catalog.json')
+    const source = args.catalogPath || process.env.COGNNITIVE_CATALOG || process.env.SM_CATALOG
+    const catalogSource =
+      source || (!fs.existsSync(DEFAULT_CATALOG_PATH) ? DEFAULT_CATALOG_URL : null)
+    if (
+      catalogSource &&
+      path.resolve(localCatalogPath) !== path.resolve(DEFAULT_CATALOG_PATH) &&
+      (!isUrl(catalogSource) || path.resolve(catalogSource) !== path.resolve(localCatalogPath))
+    ) {
+      try {
+        const catalog = await loadBlueprintCatalog(catalogSource)
+        const serialized = JSON.stringify(catalog, null, 2)
+        const current = fs.existsSync(localCatalogPath)
+          ? fs.readFileSync(localCatalogPath, 'utf-8')
+          : null
+        const releaseTag =
+          catalog.release_tag ||
+          Object.values(catalog.blueprints || {}).find((entry) => entry.release_tag)?.release_tag ||
+          'unknown'
+        if (current === serialized) {
+          catalogMessage = `catalog: unchanged @ ${releaseTag}`
+        } else {
+          saveJsonAtomic(localCatalogPath, catalog)
+          catalogMessage = `catalog: refreshed from ${catalogSource} @ ${releaseTag}`
+        }
+      } catch (err) {
+        console.error(`catalog: refresh unavailable from ${catalogSource}: ${err.message}`)
+      }
+    }
+  }
   // What `update` read, to tell a run that changed state from one that only looked at it.
   const stateAtStart = JSON.stringify(state)
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
@@ -2733,6 +2766,7 @@ async function cmdUpdate(args) {
     selectedCatalog.length === 0
   ) {
     console.log('All skills, templates, and console assets up to date.')
+    if (catalogMessage) console.log(catalogMessage)
     projectSkillsToAgents({
       canonicalSkillsDir: args.skillsDir,
       targetAgent: args.agent,
@@ -2768,7 +2802,10 @@ async function cmdUpdate(args) {
       `\n[a] Update all listed (Recommended)\n[b] Skip\n`,
     args.yes,
   )
-  if (!proceed) return
+  if (!proceed) {
+    if (catalogMessage) console.log(catalogMessage)
+    return
+  }
 
   // A locally modified skill is overwritten only with explicit consent that names
   // the modified files; declining leaves that skill untouched.
@@ -2790,6 +2827,7 @@ async function cmdUpdate(args) {
   for (const skill of skillsToUpdate) {
     try {
       await installSkillAtCommit(skill, args.skillsDir, state)
+      updated.skills++
       console.log(`  updated skill ${skill.name} -> ${skill.version} (${skill.commit.slice(0, 7)})`)
     } catch (err) {
       failures++
@@ -2804,6 +2842,7 @@ async function cmdUpdate(args) {
           force: forceReplace,
         })),
       )
+      updated.blueprints++
       console.log(
         `  updated template ${template.name} -> ${template.version} (${template.commit.slice(0, 7)})`,
       )
@@ -2843,6 +2882,7 @@ async function cmdUpdate(args) {
         continue
       }
       embeddedSkillNames.push(...result.projected)
+      updated.catalog++
       console.log(`  updated blueprint ${name} -> ${result.version} from ${result.url}`)
       continue
     }
@@ -2868,6 +2908,7 @@ async function cmdUpdate(args) {
           force: forceReplace,
         })),
       )
+      updated.catalog++
       console.log(
         `  updated catalog blueprint ${name} -> ${verdict.published} (${verdict.commit.slice(0, 7)})`,
       )
@@ -2881,6 +2922,7 @@ async function cmdUpdate(args) {
   for (const asset of selectedConsole) {
     try {
       await installConsoleAssetAtCommit(asset, consoleDir, state)
+      updated.console++
       console.log(
         `  updated console ${path.basename(asset.file || asset.url)} -> ${asset.version} (${asset.commit.slice(0, 7)})`,
       )
@@ -2893,6 +2935,7 @@ async function cmdUpdate(args) {
   for (const server of selectedMcp) {
     try {
       await installMcpAtCommit(server, mcpDir, state)
+      updated.mcp++
       const bundleDest = path.join(mcpDir, `${server.name}.bundle.js`)
       registerMcpAuto({
         bundlePath: bundleDest,
@@ -2927,13 +2970,14 @@ async function cmdUpdate(args) {
   })
   saveState(args.stateFile, state)
 
+  console.log(
+    `\nUpdate pass wrote ${updated.skills} skill(s), ${updated.blueprints} template(s), ${updated.console} console asset(s), ${updated.mcp} MCP server(s), and ${updated.catalog} catalog blueprint(s).`,
+  )
+  if (catalogMessage) console.log(catalogMessage)
   if (failures > 0) {
     console.error(`\n${failures} item(s) failed to update.`)
     process.exit(1)
   }
-  console.log(
-    `\nUpdated ${skillsToUpdate.length} skill(s), ${selectedBlueprints.length} template(s), ${selectedConsole.length} console asset(s), ${selectedMcp.length} MCP server(s), and ${selectedCatalog.length} catalog blueprint(s).`,
-  )
 }
 
 /**
@@ -3015,6 +3059,7 @@ async function cmdBootstrap(args) {
   const manifestRaw = await fetchString(url)
   const manifest = parseManifest(manifestRaw)
   const state = loadState(args.stateFile)
+  let installedOrUpdated = 0
 
   const mcpDir = args.mcpDir || DEFAULT_MCP_DIR
   const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR
@@ -3044,6 +3089,7 @@ async function cmdBootstrap(args) {
     const dirPresent = fs.existsSync(path.join(args.skillsDir, skill.name))
     if (!dirPresent || !entry || entry.commit !== skill.commit) {
       await installSkillAtCommit(skill, args.skillsDir, state)
+      installedOrUpdated++
       console.log(`  ✓ skill ${skill.name} (${skill.version}) @ ${skill.commit.slice(0, 7)}`)
     } else {
       console.log(`  ✓ skill ${skill.name} (${skill.version}) up-to-date`)
@@ -3060,6 +3106,7 @@ async function cmdBootstrap(args) {
     const entry = state.blueprints[tmpl.name]
     if (!tmplPresent || !entry || entry.commit !== tmpl.commit) {
       await installBlueprintAtCommit(tmpl, args.blueprintsDir, state, args.skillsDir)
+      installedOrUpdated++
       console.log(`  ✓ template ${tmpl.name} (${tmpl.version}) @ ${tmpl.commit.slice(0, 7)}`)
     } else {
       console.log(`  ✓ template ${tmpl.name} (${tmpl.version}) up-to-date`)
@@ -3076,6 +3123,7 @@ async function cmdBootstrap(args) {
       const entry = state.mcp ? state.mcp[mcp.name] : null
       if (!fs.existsSync(bundleDest) || !entry || entry.commit !== mcp.commit) {
         await installMcpAtCommit(mcp, mcpDir, state)
+        installedOrUpdated++
         console.log(`  ✓ bundle ${mcp.name} (${mcp.version}) @ ${mcp.commit.slice(0, 7)}`)
       } else {
         console.log(`  ✓ bundle ${mcp.name} (${mcp.version}) up-to-date`)
@@ -3105,6 +3153,7 @@ async function cmdBootstrap(args) {
       const entry = state.console ? state.console[fileName] : null
       if (!fs.existsSync(dest) || !entry || entry.commit !== asset.commit) {
         await installConsoleAssetAtCommit(asset, consoleDir, state)
+        installedOrUpdated++
         console.log(`  ✓ console ${fileName} (${asset.version}) @ ${asset.commit.slice(0, 7)}`)
       } else {
         console.log(`  ✓ console ${fileName} (${asset.version}) up-to-date`)
@@ -3124,7 +3173,11 @@ async function cmdBootstrap(args) {
   saveState(args.stateFile, state)
 
   // 8. Summary and workflows
-  console.log(`\nBootstrap completed successfully! All components up-to-date.`)
+  console.log(
+    installedOrUpdated > 0
+      ? `\nBootstrap completed successfully! Installed/updated ${installedOrUpdated} component(s).`
+      : `\nBootstrap completed successfully! All components already up-to-date.`,
+  )
   if (manifest.workflows && manifest.workflows.length > 0) {
     console.log(`\nAvailable workflows:`)
     manifest.workflows.forEach((wf, idx) => {

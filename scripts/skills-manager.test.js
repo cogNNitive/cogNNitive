@@ -376,6 +376,10 @@ agent-bootstrap:
         `Bootstrap command with --yes should succeed. Got: ${res.stderr || res.stdout}`,
       )
       assert(res.stdout.includes('Bootstrap completed successfully!'), 'Output confirms completion')
+      assert.match(
+        res.stdout,
+        /Bootstrap completed successfully! Installed\/updated \d+ component\(s\)\./,
+      )
       assert(res.stdout.includes('Test Workflow'), 'Output lists available workflows')
 
       const stateContent = fs.readFileSync(targetStateFile, 'utf-8')
@@ -410,6 +414,65 @@ agent-bootstrap:
         installed.trim(),
         'ROUTE=tarball',
         `expected the tarball route, got: ${installed.trim()}`,
+      )
+
+      const secondBootstrap = await spawnAsync(
+        [
+          managerScript,
+          'bootstrap',
+          '--skills-dir',
+          targetSkillsDir,
+          '--templates-dir',
+          targetTemplatesDir,
+          '--mcp-dir',
+          targetMcpDir,
+          '--state',
+          targetStateFile,
+          '--yes',
+        ],
+        {
+          env: {
+            ...baseEnv,
+            SM_MANIFEST_URL: manifestServer.url,
+            SM_TEST_GITHUB_PORT: String(githubServer.address().port),
+            NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --require "${githubPreload}"`.trim(),
+          },
+        },
+      )
+      assert.equal(secondBootstrap.status, 0, secondBootstrap.stderr)
+      assert.match(
+        secondBootstrap.stdout,
+        /Bootstrap completed successfully! All components already up-to-date\./,
+      )
+      const updateAfterBootstrap = await spawnAsync(
+        [
+          managerScript,
+          'update',
+          '--skills-dir',
+          targetSkillsDir,
+          '--templates-dir',
+          targetTemplatesDir,
+          '--mcp-dir',
+          targetMcpDir,
+          '--state',
+          targetStateFile,
+          '--scope',
+          'workspace',
+          '--yes',
+        ],
+        {
+          env: {
+            ...baseEnv,
+            SM_MANIFEST_URL: manifestServer.url,
+            SM_TEST_GITHUB_PORT: String(githubServer.address().port),
+            NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --require "${githubPreload}"`.trim(),
+          },
+        },
+      )
+      assert.equal(updateAfterBootstrap.status, 0, updateAfterBootstrap.stderr)
+      assert.match(
+        updateAfterBootstrap.stdout,
+        /Update pass wrote 0 skill\(s\), 1 template\(s\), 0 console asset\(s\), 0 MCP server\(s\), and 0 catalog blueprint\(s\)\./,
       )
 
       console.log('✔ Bootstrap command with --yes test passed')
@@ -666,7 +729,7 @@ agent-bootstrap:
       url: ${base}/console-views.mjs
 ---
 # Manifest`
-    const run = async (preinstall) => {
+    const run = async (preinstall, failingAssets = []) => {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'actioNN-test-update-console-'))
       const consoleDir = path.join(tmpDir, 'console')
       const stateFile = path.join(tmpDir, 'bootstrap-state.json')
@@ -677,6 +740,11 @@ agent-bootstrap:
         const http2 = require('node:http')
         let base = ''
         const sv = http2.createServer((req, res) => {
+          if (failingAssets.includes(req.url)) {
+            res.writeHead(500)
+            res.end('fixture failure')
+            return
+          }
           res.writeHead(200, { 'Content-Type': 'text/plain' })
           res.end(req.url === '/manifest.md' ? mkManifest(base) : '// new')
         })
@@ -711,7 +779,8 @@ agent-bootstrap:
             env: { ...process.env, USERPROFILE: tmpDir, HOME: tmpDir, SM_MANIFEST_URL: srv.url },
           },
         )
-        assert.strictEqual(res.status, 0, `update should succeed. stderr: ${res.stderr}`)
+        if (failingAssets.length === 0)
+          assert.strictEqual(res.status, 0, `update should succeed. stderr: ${res.stderr}`)
         return { consoleDir, res }
       } finally {
         await srv.close()
@@ -727,10 +796,26 @@ agent-bootstrap:
       '// new',
       'update refreshes the present member',
     )
+    assert.match(
+      partial.res.stdout,
+      /Update pass wrote 0 skill\(s\), 0 template\(s\), 2 console asset\(s\), 0 MCP server\(s\), and 0 catalog blueprint\(s\)\./,
+    )
     const empty = await run(false)
     assert(
       !fs.existsSync(path.join(empty.consoleDir, 'console-views.mjs')),
       'update does not start a console set that was never installed',
+    )
+    const partialFailure = await run(true, ['/console-views.mjs'])
+    assert.notEqual(partialFailure.res.status, 0, 'a failed asset makes update fail')
+    assert.match(
+      partialFailure.res.stdout,
+      /Update pass wrote 0 skill\(s\), 0 template\(s\), 1 console asset\(s\)/,
+    )
+    const noWrites = await run(true, ['/export-console.mjs', '/console-views.mjs'])
+    assert.notEqual(noWrites.res.status, 0, 'all failed assets make update fail')
+    assert.match(
+      noWrites.res.stdout,
+      /Update pass wrote 0 skill\(s\), 0 template\(s\), 0 console asset\(s\)/,
     )
     console.log('✔ cmdUpdate completes a partial console asset set test passed')
   }
@@ -2618,6 +2703,64 @@ ${st.stdout}`,
     )
 
     console.log('ok the argv parser and the usage banner document one shared flag surface')
+  }
+
+  // Catalog overrides refresh the profile-local copy, atomically and idempotently.
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'actioNN-test-catalog-refresh-'))
+    const blueprintsDir = path.join(tmpDir, 'bluepriNNts')
+    const stateFile = path.join(tmpDir, 'state.json')
+    const catalog = { release_tag: 'blueprints-v9.1.0', blueprints: {} }
+    const manifest =
+      '---\nagent-bootstrap:\n  version: "2.0"\n  skills: []\n  blueprints: []\n---\n# Manifest'
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(req.url === '/catalog.json' ? JSON.stringify(catalog) : manifest)
+    })
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${server.address().port}`
+    fs.mkdirSync(blueprintsDir, { recursive: true })
+    fs.writeFileSync(stateFile, JSON.stringify({ manifest: '', skills: {}, blueprints: {} }))
+    const runUpdate = () =>
+      spawnAsync(
+        [
+          managerScript,
+          'update',
+          '--skills-dir',
+          path.join(tmpDir, 'skills'),
+          '--templates-dir',
+          blueprintsDir,
+          '--state',
+          stateFile,
+          '--scope',
+          'workspace',
+          '--yes',
+        ],
+        {
+          env: {
+            ...process.env,
+            USERPROFILE: tmpDir,
+            HOME: tmpDir,
+            SM_MANIFEST_URL: `${base}/manifest.md`,
+            COGNNITIVE_CATALOG: `${base}/catalog.json`,
+          },
+        },
+      )
+    try {
+      const first = await runUpdate()
+      assert.equal(first.status, 0, first.stderr)
+      assert.match(first.stdout, /catalog: refreshed from .*catalog\.json @ blueprints-v9\.1\.0/)
+      assert.deepEqual(
+        JSON.parse(fs.readFileSync(path.join(blueprintsDir, 'catalog.json'))),
+        catalog,
+      )
+      const second = await runUpdate()
+      assert.equal(second.status, 0, second.stderr)
+      assert.match(second.stdout, /catalog: unchanged @ blueprints-v9\.1\.0/)
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
   }
 
   console.log('All skills-manager unit tests passed successfully!')
