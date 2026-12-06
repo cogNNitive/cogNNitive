@@ -8,6 +8,7 @@ import { applyChange } from '../src/tools/apply-change.js'
 import { withdrawChangeset, supersedeChangeset } from '../src/tools/changeset-lifecycle.js'
 import { validateProcedure } from '../src/tools/validate-procedure.js'
 import type { ConsoleWriter } from '../src/tools/console-regeneration.js'
+import { carryMetaSpecs } from './helpers/core-blueprints.js'
 
 const root = join(import.meta.dirname!, '..', 'temp-test-u2-fixes')
 const specsDir = join(root, 'specs')
@@ -140,6 +141,8 @@ describe('Upstream U2-3, U2-4, U2-5 integration', () => {
       procBp.specContent,
       'utf-8',
     )
+    // The domaiNN carries the meta-spec chain the procedures bluepriNNt pins.
+    carryMetaSpecs(root, join(specsDir, 'bluepriNNts', 'procedures', 'spec_NN.md'))
   })
 
   afterEach(async () => {

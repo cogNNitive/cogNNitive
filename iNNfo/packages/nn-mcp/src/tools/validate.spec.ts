@@ -380,9 +380,9 @@ describe('baseline differential MCP plumbing (validator-robustness 4.3)', () => 
       },
     )
 
-    // The PARENT_RESOLUTION_FAILED error is new: it MUST surface (gate fails).
+    // The BLUEPRINT_NOT_HYDRATED error is new: it MUST surface (gate fails).
     expect(result.valid).toBe(false)
-    expect(result.errors.some((e) => e.message.includes('[PARENT_RESOLUTION_FAILED]'))).toBe(true)
+    expect(result.errors.some((e) => e.code === 'BLUEPRINT_NOT_HYDRATED')).toBe(true)
     expect(result.suppressedCount).toBe(0)
     // The unmatched baseline entry is reported without failing validation.
     expect(result.staleEntries).toHaveLength(1)
@@ -440,7 +440,7 @@ describe('baseline differential MCP plumbing (validator-robustness 4.3)', () => 
     )
 
     expect(result.valid).toBe(false)
-    expect(result.errors.some((e) => e.message.includes('[PARENT_RESOLUTION_FAILED]'))).toBe(true)
+    expect(result.errors.some((e) => e.code === 'BLUEPRINT_NOT_HYDRATED')).toBe(true)
     expect(result.suppressedCount).toBe(0)
     expect(result.staleEntries).toEqual([])
     expect(result.backlog).toBeNull()

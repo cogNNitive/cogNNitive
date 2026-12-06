@@ -24,6 +24,30 @@ export class SpecResolutionError extends Error {
   }
 }
 
+/**
+ * A model's bluepriNNt (or a spec in its parent chain) is not carried by the domaiNN. Domain
+ * resolution never reads the global store, a cache, the network or a built-in registry, so
+ * the fix is always hydration into the domaiNN.
+ */
+export class BlueprintNotHydratedError extends SpecResolutionError {
+  readonly code = 'BLUEPRINT_NOT_HYDRATED'
+  constructor(
+    readonly blueprint: string,
+    readonly missing: string,
+    url?: string,
+  ) {
+    super(
+      `BLUEPRINT_NOT_HYDRATED: the domaiNN does not carry ${
+        missing === blueprint
+          ? `bluepriNNt "${blueprint}"`
+          : `"${missing}", which "${blueprint}" resolves up to`
+      }. Hydrate it into the domaiNN: hydrate_blueprint { "blueprint_name": "${blueprint}" }`,
+      url,
+    )
+    this.name = 'BlueprintNotHydratedError'
+  }
+}
+
 export interface MultiStoreResolverOptions {
   workspaceDir?: string
   domainDir?: string
@@ -246,7 +270,7 @@ export function parseSpecName(name: string) {
   return { base, version }
 }
 
-async function getMarkdownFiles(dir: string): Promise<string[]> {
+async function getMarkdownFiles(dir: string, skipVersionDirs = false): Promise<string[]> {
   const { readdir } = await import('node:fs/promises')
   const { join } = await import('node:path')
   const files: string[] = []
@@ -258,7 +282,9 @@ async function getMarkdownFiles(dir: string): Promise<string[]> {
         // Vendored dependency trees (embedded skills ship node_modules) and
         // dot dirs (.git, .cache, .staging-*) never hold resolvable specs.
         if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
-        files.push(...(await getMarkdownFiles(fullPath)))
+        // A domaiNN carries one version of each bluepriNNt: its V_x-y-z folders are never read.
+        if (skipVersionDirs && isVersionDirName(entry.name)) continue
+        files.push(...(await getMarkdownFiles(fullPath, skipVersionDirs)))
       } else if (entry.isFile() && /\.(md|markdown)$/i.test(entry.name)) {
         files.push(fullPath)
       }
@@ -359,10 +385,14 @@ async function preferHighestVersion(matches: string[]): Promise<string | null> {
  * hand-placed/vendored templates and anything a previous run already fetched
  * and saved here — there is no separate cache directory to check.
  */
-export async function findLocalSpec(specsDir: string, reqName: string): Promise<string | null> {
+export async function findLocalSpec(
+  specsDir: string,
+  reqName: string,
+  options?: { skipVersionDirs?: boolean },
+): Promise<string | null> {
   const reqParsed = parseSpecName(reqName)
   const matches: string[] = []
-  for (const filePath of await getMarkdownFiles(specsDir)) {
+  for (const filePath of await getMarkdownFiles(specsDir, options?.skipVersionDirs)) {
     if (await matchSpecPath(reqParsed, filePath)) matches.push(filePath)
   }
   if (reqParsed.version) return matches[0] ?? null
@@ -443,12 +473,15 @@ async function packageDirOf(blueprintsDir: string, base: string): Promise<string
 }
 
 /**
- * 5-Tier Template Package Resolver:
- *   Tier 1: Workspace unversioned package: ./specs/bluepriNNts/<name>/spec_NN.md
- *   Tier 1b: Workspace package directory: ./specs/bluepriNNts/<name>/<version>/
- *   Tier 2: Workspace flat fallback: ./specs/
- *   Tier 3: Global user cache: ~/.agents/bluepriNNts/<name>/<version>/
- *   Tier 4: Installed skills directory: ~/.agents/skills/<skill-name>/bluepriNNts/<name>/<version>/
+ * Blueprint package resolver. A domaiNN resolves only what it carries:
+ *   Tier 1: the flat package ./specs/bluepriNNts/<name>/spec_NN.md
+ *   Tier 2: a flat spec file under ./specs/ (the ancestor meta-specs)
+ * A versioned folder ./specs/bluepriNNts/<name>/V_x-y-z/ is never read: a domaiNN carries
+ * one version of each bluepriNNt.
+ *
+ * With `workspace: false` (hydration only) it resolves the INSTALLED package instead:
+ *   Tier 3: global store: ~/.agents/bluepriNNts/<name>/[<version>/]
+ *   Tier 4: installed skills: ~/.agents/skills/<skill-name>/bluepriNNts/<name>/<version>/
  *
  * The unversioned tier fires only when a direct spec file exists in the package
  * directory (never on directory existence alone) and returns `isPackageDir: true`
@@ -463,9 +496,9 @@ export async function resolveBlueprintPackage(
     globalDir?: string
     skillsDir?: string
     /**
-     * `false` skips Tiers 1–2 (the domain's own copy) and resolves only what the
-     * skills-manager installed. Hydration uses it so the stale workspace copy cannot
-     * be read back and reported as the installed package.
+     * `false` resolves only what the skills-manager installed (Tiers 3–4), never the
+     * domain's own copy. Hydration is its one caller. Every other caller resolves the
+     * domaiNN's own copy (Tiers 1–2) and nothing else.
      */
     workspace?: boolean
   },
@@ -506,59 +539,10 @@ export async function resolveBlueprintPackage(
       }
     }
 
-    // Tier 1b: Workspace Package Directory (./specs/bluepriNNts/<name>/<version>/)
-    try {
-      const entries = await readdir(wsPackageBaseDir, { withFileTypes: true })
-      const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name))
-      let matchDir: string | null = null
-      let matchVer: string | undefined
-
-      if (targetVersion) {
-        for (const d of verDirs) {
-          if (normalizeVersion(d.name) === targetVersion) {
-            matchDir = join(wsPackageBaseDir, d.name)
-            matchVer = targetVersion
-            break
-          }
-        }
-      } else if (verDirs.length > 0) {
-        let bestVer = ''
-        for (const d of verDirs) {
-          const v = normalizeVersion(d.name)
-          if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
-            bestVer = v
-            matchDir = join(wsPackageBaseDir, d.name)
-            matchVer = v
-          }
-        }
-      }
-
-      if (matchDir) {
-        const specFile = await findSpecInPackageDir(matchDir, base)
-        if (specFile) {
-          return {
-            name: base,
-            version: matchVer || 'V_0-1-0',
-            packagePath: matchDir,
-            specFilePath: specFile,
-            isPackageDir: true,
-            tier: 'workspace-package',
-          }
-        }
-      }
-    } catch (err) {
-      /* v8 ignore start */
-      // swallow deliberately: a tier directory may legitimately not exist.
-      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-        console.warn(`[resolver] Failed to scan package tier dir: ${err}`)
-      }
-      /* v8 ignore stop */
-    }
-
     // Tier 2: Workspace Flat Fallback (./specs/)
     const flatSearchDirs = [join(rootDir, 'specs')]
     for (const dir of flatSearchDirs) {
-      const matchFile = await findLocalSpec(dir, reqName)
+      const matchFile = await findLocalSpec(dir, reqName, { skipVersionDirs: true })
       if (matchFile) {
         const content = await readFile(matchFile, 'utf-8').catch(() => '')
         const v = targetVersion || versionFromFrontmatter(content) || '0.1.0'
@@ -572,6 +556,8 @@ export async function resolveBlueprintPackage(
         }
       }
     }
+    // A domaiNN resolves only what it carries: the installed stores are read by hydration alone.
+    return null
   }
 
   // Tier 3: Global User Cache (~/.agents/bluepriNNts/<name>/<version>/)

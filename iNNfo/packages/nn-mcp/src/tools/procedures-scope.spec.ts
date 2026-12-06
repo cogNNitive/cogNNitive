@@ -283,8 +283,8 @@ describe('listBlueprintProcedures without a path', () => {
   function chainRoot(): string {
     const dir = join(scratch, `chain-${Math.random().toString(36).slice(2)}`)
     const pkgs = join(dir, 'specs', 'bluepriNNts')
-    const base = join(pkgs, 'base', 'V_0-1-0')
-    const child = join(pkgs, 'child', 'V_0-1-0')
+    const base = join(pkgs, 'base')
+    const child = join(pkgs, 'child')
     for (const d of [join(base, 'procedures'), join(child, 'procedures')])
       mkdirSync(d, { recursive: true })
     writeFileSync(
@@ -298,7 +298,7 @@ describe('listBlueprintProcedures without a path', () => {
     writeFileSync(join(base, 'procedures', 'parent-only_procedures_NN.md'), procDoc('Parent Only'))
     writeFileSync(
       join(child, 'spec_NN.md'),
-      '---\nlevel: 2\nspec_version: "V_0-1-0"\ntitle: "Child"\nparent_spec:\n  name: "base"\n  url: "specs/bluepriNNts/base/V_0-1-0/spec_NN.md"\n---\n',
+      '---\nlevel: 2\nspec_version: "V_0-1-0"\ntitle: "Child"\nparent_spec:\n  name: "base"\n  url: "specs/bluepriNNts/base/spec_NN.md"\n---\n',
     )
     writeFileSync(
       join(child, 'procedures', 'base-check_procedures_NN.md'),
@@ -321,8 +321,8 @@ describe('discoverTransitiveAssets: no silent drop', () => {
   it('reports the parent definition of a clashing id as shadowed, naming the winner', async () => {
     const dir = join(scratch, `chain-drop-${Math.random().toString(36).slice(2)}`)
     const pkgs = join(dir, 'specs', 'bluepriNNts')
-    const base = join(pkgs, 'base', 'V_0-1-0')
-    const child = join(pkgs, 'child', 'V_0-1-0')
+    const base = join(pkgs, 'base')
+    const child = join(pkgs, 'child')
     for (const d of [join(base, 'procedures'), join(child, 'procedures')])
       mkdirSync(d, { recursive: true })
     writeFileSync(
@@ -336,7 +336,7 @@ describe('discoverTransitiveAssets: no silent drop', () => {
     writeFileSync(join(base, 'procedures', 'parent-only_procedures_NN.md'), procDoc('Parent Only'))
     writeFileSync(
       join(child, 'spec_NN.md'),
-      '---\nlevel: 2\nspec_version: "V_0-1-0"\ntitle: "Child"\nparent_spec:\n  name: "base"\n  url: "specs/bluepriNNts/base/V_0-1-0/spec_NN.md"\n---\n',
+      '---\nlevel: 2\nspec_version: "V_0-1-0"\ntitle: "Child"\nparent_spec:\n  name: "base"\n  url: "specs/bluepriNNts/base/spec_NN.md"\n---\n',
     )
     writeFileSync(
       join(child, 'procedures', 'base-check_procedures_NN.md'),
@@ -364,7 +364,7 @@ describe('discoverTransitiveAssets: no silent drop', () => {
 
   it('reports a second frontmatter entry with the same id and another path inside one package', async () => {
     const dir = join(scratch, `dup-id-${Math.random().toString(36).slice(2)}`)
-    const pkg = join(dir, 'specs', 'bluepriNNts', 'solo', 'V_0-1-0')
+    const pkg = join(dir, 'specs', 'bluepriNNts', 'solo')
     mkdirSync(join(pkg, 'procedures'), { recursive: true })
     writeFileSync(
       join(pkg, 'spec_NN.md'),
@@ -380,7 +380,7 @@ describe('discoverTransitiveAssets: no silent drop', () => {
 
   it('still merges the frontmatter entry and the on-disk document of the same file', async () => {
     const dir = join(scratch, `same-file-${Math.random().toString(36).slice(2)}`)
-    const pkg = join(dir, 'specs', 'bluepriNNts', 'solo', 'V_0-1-0')
+    const pkg = join(dir, 'specs', 'bluepriNNts', 'solo')
     mkdirSync(join(pkg, 'procedures'), { recursive: true })
     writeFileSync(
       join(pkg, 'spec_NN.md'),
@@ -393,7 +393,7 @@ describe('discoverTransitiveAssets: no silent drop', () => {
 
   it('applies the one procedure-document rule on disk: catalogs, specs and unsuffixed documents are not procedures (L2.5.2)', async () => {
     const dir = join(scratch, `one-rule-${Math.random().toString(36).slice(2)}`)
-    const pkg = join(dir, 'specs', 'bluepriNNts', 'solo', 'V_0-1-0')
+    const pkg = join(dir, 'specs', 'bluepriNNts', 'solo')
     mkdirSync(join(pkg, 'procedures'), { recursive: true })
     writeFileSync(
       join(pkg, 'spec_NN.md'),

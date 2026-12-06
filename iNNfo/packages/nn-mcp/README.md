@@ -121,21 +121,20 @@ skills:
 
 ---
 
-## 4-Tier Resolution Architecture
+## Resolution reads only the domaiNN
 
-`nn-mcp` resolves blueprint dependencies across four fallback tiers:
+A model's bluepriNNt resolves from the domaiNN alone:
 
-1. **Workspace Package Directory**: `./specs/bluepriNNts/<name>/<version>/`
-2. **Workspace Flat Fallback**: `./bluepriNNts/<name>_V_<version>_NN.md` or `./specs/`
-3. **Global User Cache**: `~/.agents/bluepriNNts/<name>/<version>/`
-4. **Installed Skills Directory**: `~/.agents/skills/*/bluepriNNts/<name>/<version>/`
+1. **The flat package** `specs/bluepriNNts/<name>/spec_NN.md` (a versioned folder `specs/bluepriNNts/<name>/V_x-y-z/` is never read).
+2. **A flat spec under `specs/`**: the ancestor meta-specs (`iNNfo_V_x`, `defiNNition_V_x`) that hydration writes there.
+
+The global store, the installed skills, a temporary cache, the network and the canonical registry are never read, and a `parent_spec` URL is never fetched. A bluepriNNt the domaiNN does not carry fails with `BLUEPRINT_NOT_HYDRATED`, naming the `hydrate_blueprint` call. `hydrate_blueprint` is the one reader of the installed stores (`~/.agents/bluepriNNts/`, `~/.agents/skills/*/bluepriNNts/`).
 
 ## Local caches
 
-Both caches live under `defaultCacheDir()`: `<os temp>/innfo-specs`, or `$INNFO_CACHE_DIR`
+The changeset index lives under `defaultCacheDir()`: `<os temp>/innfo-specs`, or `$INNFO_CACHE_DIR`
 when it is set (tests point it at a temp folder). Nothing is written inside the domaiNN.
 
-- **Fetched specs and bluepriNNts**: the resolver's fetch-and-save tier.
 - **Changeset index** (`changeset-index/<root hash>-<format>.json`, one file per domaiNN
   and index format): the parsed `*_changes_NN.md` documents, each keyed by file size, mtime
   and ctime. Every read lists the folders it reads and stats each changeset; only new or

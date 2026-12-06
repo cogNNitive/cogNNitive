@@ -336,9 +336,9 @@ describe('checkWorkspace (AD-5)', () => {
   it('offline: true still runs local validation and degrades version/freshness', async () => {
     const spy = vi.spyOn(global, 'fetch')
     // Pre-hydrate the template locally so resolution works without network.
-    await mkdir(join(specsDir, 'bluepriNNts', 'business', 'V_0-2-0'), { recursive: true })
+    await mkdir(join(specsDir, 'bluepriNNts', 'business'), { recursive: true })
     await writeFile(
-      join(specsDir, 'bluepriNNts', 'business', 'V_0-2-0', 'spec_NN.md'),
+      join(specsDir, 'bluepriNNts', 'business', 'spec_NN.md'),
       TEMPLATE_CONTENT,
       'utf-8',
     )

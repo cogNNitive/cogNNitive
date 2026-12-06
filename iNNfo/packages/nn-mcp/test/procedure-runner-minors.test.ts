@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { procedureState } from '../src/tools/procedure-state.js'
 import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
 import { foldRun } from '@cognnitive/nn-core'
+import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
  * The four leftovers the 2026-11-22 review found and the runner fixes deferred: inputs that
@@ -38,6 +39,7 @@ beforeEach(() => {
   cpSync(FIXTURE, root, { recursive: true })
   mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
   cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  carryMetaSpecs(root, EXECUTIONS_SPEC)
   writeFileSync(join(root, 'spec.md'), SPEC_CONTENT, 'utf-8')
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')

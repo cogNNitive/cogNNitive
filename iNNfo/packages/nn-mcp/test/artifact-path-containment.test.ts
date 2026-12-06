@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
 import { embedRunArtifacts } from '../../../../scripts/export-console.mjs'
+import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
  * Every procedure artifact path (an `at` filled from run params, an agent-supplied `value`,
@@ -100,6 +101,7 @@ beforeEach(() => {
   cpSync(FIXTURE, root, { recursive: true })
   mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
   cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  carryMetaSpecs(root, EXECUTIONS_SPEC)
   writeFileSync(join(root, 'procedures', 'contained_procedures_NN.md'), PROCEDURE, 'utf-8')
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')

@@ -9,12 +9,11 @@ import { homedir } from 'node:os'
 import {
   parseFrontmatter,
   SpecResolutionError,
-  findCanonicalBlueprint,
+  BlueprintNotHydratedError,
   SPEC_FILENAME,
   resolveBlueprintPackage,
   normalizeVersion,
   parseSpecName,
-  findLocalSpec,
   versionFromFrontmatter,
   defaultCacheDir,
 } from '../../index.js'
@@ -552,6 +551,11 @@ export async function saveSpecOnce(
   await atomicWriteFile(path, content)
 }
 
+/** The bluepriNNt a chain resolves for: its name without a version suffix. */
+function blueprintNameOf(name: string): string {
+  return parseSpecName(name).version ? name.slice(0, name.lastIndexOf('_V_')) : name
+}
+
 export async function resolveParentChainNode(
   rootDir: string,
   parentUrl: string,
@@ -559,14 +563,7 @@ export async function resolveParentChainNode(
   options: ResolverOptionsWithFreshness = {},
 ): Promise<ResolvedCache> {
   const maxDepth = options.maxDepth ?? MAX_DEPTH_DEFAULT
-  const timeout = options.timeout ?? 10000
   const specsDir = join(rootDir, 'specs')
-  // Effective cache dir: the OS temp cache (or an explicit `cacheDir`) takes all
-  // fetch-and-save writes while reads still prefer the workspace tree (vendored
-  // specs win over cached fetches).
-  const cacheDir = options.cacheDir ?? defaultCacheDir()
-  const writeDir = cacheDir
-  const blueprintsBaseDir = join(cacheDir, 'bluepriNNts')
   const specs = new Map<string, SpecDocument>()
   const chain: string[] = []
   const freshness = new Map<string, FreshnessResult>()
@@ -575,124 +572,35 @@ export async function resolveParentChainNode(
   let currentName: string | undefined = parentName
   let depth = 0
 
-  await mkdir(writeDir, { recursive: true })
-
   while (currentUrl && currentName && depth < maxDepth) {
     let content: string | null = null
-    let resolvedFromLocalTier = false
     const attempted: string[] = []
 
-    // 0. If currentUrl is a local file path or file:// URI, read directly via readFile
+    // A domaiNN resolves only what it carries (`Domain Resolution Reads Only The DomaiNN`):
+    // a local parent path, or the flat package / flat spec under its own `specs/`. The global
+    // store, a cache, the network and the built-in registry are never read, and a
+    // `parent_spec` URL only names the bluepriNNt: it is never fetched.
     const localPath = isLocalPath(currentUrl) ? toLocalFilePath(currentUrl, rootDir) : null
     if (localPath) {
       attempted.push(`local path "${localPath}"`)
-      try {
-        content = await readFile(localPath, 'utf-8')
-        const specName = canonicalSpecFilename(currentName, content)
-        await saveSpecOnce(writeDir, `${specName}_NN.md`, content).catch(() => {})
-      } catch (err) {
-        /* v8 ignore start */
-        // log + continue: this tier missed — fall through to the next tier.
-        console.warn(`[resolver-node] Local tier missed for ${currentName}: ${err}`)
-        content = null
-        /* v8 ignore stop */
-      }
+      content = await readFile(localPath, 'utf-8').catch(() => null)
     }
 
-    // 1. 4-tier blueprint package resolution (workspace package -> workspace flat -> global -> skill)
-    if (content === null && !isLocalPath(currentUrl)) {
-      attempted.push(`4-tier package resolver for "${currentName}" in "${specsDir}"`)
-      const pkg = await resolveBlueprintPackage(rootDir, currentName, undefined, options)
+    if (content === null) {
+      attempted.push(`domaiNN package or spec for "${currentName}" in "${specsDir}"`)
+      const pkg = await resolveBlueprintPackage(rootDir, currentName)
       if (pkg) {
         content = await readFile(pkg.specFilePath, 'utf-8')
-        resolvedFromLocalTier = true
-      }
-    }
-
-    // 1b. OS temp cache reuse: a previous default run already fetched this spec.
-    if (content === null && cacheDir !== specsDir && !isLocalPath(currentUrl)) {
-      attempted.push(`temp cache dir "${cacheDir}"`)
-      const hit = await findLocalSpec(cacheDir, currentName)
-      if (hit) {
-        content = await readFile(hit, 'utf-8').catch(() => null)
-      }
-    }
-
-    // 2. Download from network and hydrate into specs/bluepriNNts/<name>/<version>/
-    if (content === null && /^https?:\/\//i.test(currentUrl)) {
-      attempted.push(`network url "${currentUrl}"`)
-      try {
-        content = await download(currentUrl, timeout)
-        const fmVer = versionFromFrontmatter(content) || '0.1.0'
-        const baseName = parseSpecName(currentName).base
-        // Best-effort: pull the full package (procedures/samples/assets) from the
-        // tag-pinned release so agents have execution context offline. Falls
-        // back to spec-only hydration if the tag/API is unreachable.
-        let payload: string | TemplatePackagePayload = content
-        const tagMatch = currentUrl.match(/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\//)
-        if (tagMatch && /^blueprints-v\d+\.\d+\.\d+$/.test(tagMatch[2])) {
-          payload = await fetchBlueprintPackageFromRemote(baseName, fmVer, {
-            repo: tagMatch[1],
-            ref: tagMatch[2],
-            timeout,
-          }).catch((err) => {
-            // An incomplete skills/ or apps/ tree must not degrade to spec-only hydration: that
-            // would freeze a partial version dir (write-once). Propagate so nothing is hydrated
-            // and the next resolution retries.
-            if (err instanceof IncompletePackageTreeError) throw err
-            return content as string
-          })
-        }
-        await hydrateBlueprintPackageAtomically(rootDir, baseName, fmVer, payload, {
-          baseDir: blueprintsBaseDir,
-        })
-        const specName = canonicalSpecFilename(currentName, content)
-        await saveSpecOnce(writeDir, `${specName}_NN.md`, content)
-      } catch (err) {
-        /* v8 ignore start */
-        // log + continue: network/hydration tier missed — report unresolved.
-        console.warn(`[resolver-node] Network tier missed for ${currentName}: ${err}`)
-        content = null
-        /* v8 ignore stop */
-      }
-    }
-
-    // 3. Built-in Canonical Fallback Registry (Tier 4 / Offline fallback).
-    // Also reached when a local/relative parent path missed: ancestors such as
-    // `defiNNe_V_0-1-0` are declared with a relative `specs/...` url, and a domain
-    // that never vendored them must still resolve them by name.
-    if (content === null) {
-      const isRemote = /^https?:\/\//i.test(currentUrl)
-      // Host-agnostic: the canonical raw host moved from the private monorepo
-      // (cogNNitive/cogNNitive) to the public distribution repo
-      // (cogNNitive/cogNNitive-web); either is a valid canonical source for the
-      // offline fallback registry. Matching any cogNNitive raw repo keeps this
-      // working across future host moves.
-      const isCanonicalRemote =
-        isRemote &&
-        /raw\.githubusercontent\.com\/cogNNitive\/[^/]+\/(main|v[\d.]+)\//i.test(currentUrl)
-      if (!isRemote || isCanonicalRemote) {
-        attempted.push(`canonical fallback registry for "${currentName}"`)
-        const canonical =
-          findCanonicalBlueprint(currentName) ||
-          (currentUrl ? findCanonicalBlueprint(currentUrl) : null)
-        // A missed local ancestor takes the canonical copy only for the exact version
-        // it names: the registry stem-matches names, and silently swapping one
-        // meta-spec version for another would hide a genuinely missing ancestor.
-        const pinned = parseSpecName(currentName).version
-        const exactForLocal =
-          !isLocalPath(currentUrl) ||
-          (canonical !== null && !!pinned && normalizeVersion(canonical.version) === pinned)
-        if (canonical && exactForLocal) {
-          content = canonical.specContent
-          resolvedFromLocalTier = true
-        }
       }
     }
 
     if (content === null) {
-      throw new SpecResolutionError(
-        `Failed to resolve parent "${currentName}" from "${currentUrl}". Attempted: ${attempted.join('; ')}`,
+      // The fix is hydrating the bluepriNNt the model uses (depth 0), which also writes the
+      // meta-specs it pins; deeper, the missing spec is named too.
+      const blueprint = blueprintNameOf(chain[0] ?? currentName)
+      throw new BlueprintNotHydratedError(
+        blueprint,
+        chain.length === 0 ? blueprint : currentName,
         currentUrl,
       )
     }
@@ -718,21 +626,8 @@ export async function resolveParentChainNode(
     specs.set(currentName, doc)
     chain.push(currentName)
 
-    // Opt-in freshness: compare the requested template (depth 0) that came
-    // from a LOCAL tier against its canonical remote. Chain parents are never
-    // checked; network-resolved and local-path docs are not compared.
-    if (
-      options.checkFreshness === true &&
-      depth === 0 &&
-      resolvedFromLocalTier &&
-      /^https?:\/\//i.test(currentUrl)
-    ) {
-      freshness.set(currentName, {
-        name: currentName,
-        url: currentUrl,
-        verdict: await freshnessVerdict(currentUrl, content, timeout),
-      })
-    }
+    // No freshness probe here: a parent_spec URL only names the bluepriNNt and is never
+    // fetched. Whether a newer version is available is the global store's answer.
 
     currentName = doc.parentName
     currentUrl = doc.parentUrl
@@ -747,60 +642,32 @@ export async function resolveParentChainNode(
   // template's `includes` list (recursively), so `resolveBlueprintSchema` in
   // nn-core can compose their schemas offline. Best-effort — an
   // unresolvable include is left out and surfaces later as a validation error.
-  await resolveIncludesInto(specs, specsDir, timeout, undefined, cacheDir)
+  await resolveIncludesInto(specs, specsDir)
 
   const result: ResolvedCache = { specs, chain }
   if (options.checkFreshness === true) result.freshness = freshness
   return result
 }
 
-/** Resolve one spec's raw content: local specs dir first, temp cache second, 4-tier package resolver third, then network. */
+/**
+ * Resolve one spec's raw content from the domaiNN alone: a local url, then the flat package or
+ * flat spec under its `specs/` (never a versioned folder). The global store, a cache, the
+ * network and the built-in registry are never read; an include the domaiNN does not carry
+ * resolves to null and surfaces later as a validation error.
+ */
 export async function fetchSpecContent(
   name: string,
   url: string | undefined,
   specsDir: string,
-  timeout: number,
-  cacheDir?: string,
 ): Promise<string | null> {
-  const localPath =
-    url && isLocalPath(url) ? toLocalFilePath(url, specsDir.replace(/[/\\]specs[/\\]?$/, '')) : null
+  const rootDir = specsDir.replace(/[/\\]specs[/\\]?$/, '')
+  const localPath = url && isLocalPath(url) ? toLocalFilePath(url, rootDir) : null
   if (localPath) {
     const direct = await readFile(localPath, 'utf-8').catch(() => null)
     if (direct !== null) return direct
   }
-  const local = await findLocalSpec(specsDir, name)
-  if (local) return readFile(local, 'utf-8').catch(() => null)
-  if (cacheDir && cacheDir !== specsDir) {
-    const hit = await findLocalSpec(cacheDir, name)
-    if (hit) return readFile(hit, 'utf-8').catch(() => null)
-  }
-  const rootDir = specsDir.replace(/[/\\]specs[/\\]?$/, '')
   const pkg = await resolveBlueprintPackage(rootDir, name).catch(() => null)
-  if (pkg) return readFile(pkg.specFilePath, 'utf-8').catch(() => null)
-  if (url && /^https?:\/\//i.test(url)) {
-    try {
-      const content = await download(url, timeout)
-      await saveSpecOnce(
-        cacheDir ?? specsDir,
-        `${canonicalSpecFilename(name, content)}_NN.md`,
-        content,
-      ).catch(() => {})
-      return content
-    } catch (err) {
-      /* v8 ignore start */
-      // log + continue: network resolution failed — report unresolved.
-      console.warn(`[resolver-node] Network fetch failed for ${name}: ${err}`)
-      /* v8 ignore stop */
-    }
-  }
-  const isRemote = url && /^https?:\/\//i.test(url)
-  const isCanonicalRemote =
-    isRemote && /raw\.githubusercontent\.com\/cogNNitive\/[^/]+\/(main|v[\d.]+)\//i.test(url)
-  if (!isRemote || isCanonicalRemote) {
-    const canonical = findCanonicalBlueprint(name) || (url ? findCanonicalBlueprint(url) : null)
-    if (canonical) return canonical.specContent
-  }
-  return null
+  return pkg ? readFile(pkg.specFilePath, 'utf-8').catch(() => null) : null
 }
 
 /**
@@ -812,8 +679,6 @@ export async function fetchSpecContent(
 export async function buildIncludeContentMap(
   specsBaseDir: string,
   refs: Array<{ name: string; url: string }>,
-  timeout = 10000,
-  cacheDir?: string,
 ): Promise<Map<string, string>> {
   const specsDir = join(specsBaseDir, 'specs')
   const out = new Map<string, string>()
@@ -824,13 +689,7 @@ export async function buildIncludeContentMap(
     const key = ref.name.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
-    const content = await fetchSpecContent(
-      ref.name,
-      ref.url || undefined,
-      specsDir,
-      timeout,
-      cacheDir,
-    )
+    const content = await fetchSpecContent(ref.name, ref.url || undefined, specsDir)
     if (content === null) continue
     out.set(ref.name, content)
     out.set(key, content)
@@ -847,9 +706,7 @@ export async function buildIncludeContentMap(
 export async function resolveIncludesInto(
   specs: Map<string, SpecDocument>,
   specsDir: string,
-  timeout: number,
   seen: Set<string> = new Set(),
-  cacheDir?: string,
 ): Promise<void> {
   const queue: SpecDocument[] = [...specs.values()]
   while (queue.length > 0) {
@@ -859,13 +716,7 @@ export async function resolveIncludesInto(
       const key = ref.name.toLowerCase()
       if (seen.has(key) || specs.has(ref.name)) continue
       seen.add(key)
-      const content = await fetchSpecContent(
-        ref.name,
-        ref.url || undefined,
-        specsDir,
-        timeout,
-        cacheDir,
-      )
+      const content = await fetchSpecContent(ref.name, ref.url || undefined, specsDir)
       if (content === null) continue
       const fm = parseFrontmatter(content)
       if (fm === null) continue

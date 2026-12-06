@@ -45,17 +45,19 @@ beforeAll(() => {
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 describe('listBlueprintProcedures({ path }): diagnostics carry no absolute path', () => {
-  it('scrubs an unreadable root procedure and an unreadable floor procedure of a package outside the root', async () => {
+  it('scrubs an unreadable root procedure and an unreadable floor procedure of the package the domaiNN carries', async () => {
     const dir = join(scratch, 'domain')
     cpSync(FIX, dir, { recursive: true })
     writeFileSync(join(dir, 'procedures', 'unreadable_procedures_NN.md'), '---\nlevel: 3\n---\n')
 
+    // A domaiNN reads only its own `specs/bluepriNNts/<name>/`: the floor package is carried here.
     const globalDir = join(scratch, 'global')
-    const pkg = join(globalDir, 'settings')
+    const pkg = join(dir, 'specs', 'bluepriNNts', 'settings')
     mkdirSync(join(pkg, 'procedures'), { recursive: true })
     writeFileSync(join(pkg, 'spec_NN.md'), '---\nlevel: 2\nspec_version: "V_0-1-0"\n---\n')
     writeFileSync(join(pkg, 'procedures', 'unreadable_procedures_NN.md'), '---\nlevel: 3\n---\n')
     const skillsDir = join(scratch, 'skills')
+    mkdirSync(globalDir)
     mkdirSync(skillsDir)
 
     const r = await listBlueprintProcedures(dir, { path: P1 }, { globalDir, skillsDir })

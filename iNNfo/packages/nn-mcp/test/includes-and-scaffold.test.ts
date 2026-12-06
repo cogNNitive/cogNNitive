@@ -8,10 +8,10 @@ import { applyChange } from '../src/tools/apply-change.js'
 import { computeProposalSha, serializeChangeset } from '@cognnitive/nn-core'
 import { readFileSync } from 'node:fs'
 
-const L1 = readFileSync(
-  join(import.meta.dirname!, '..', '..', '..', 'specs', 'iNNfo_V_0-1-0_NN.md'),
-  'utf-8',
-)
+const SHIPPED_SPECS = join(import.meta.dirname!, '..', '..', '..', 'specs')
+const L1 = readFileSync(join(SHIPPED_SPECS, 'iNNfo_V_0-1-0_NN.md'), 'utf-8')
+// The Level-0 parent L1 pins: a domaiNN resolves the whole chain from its own specs/.
+const L0 = readFileSync(join(SHIPPED_SPECS, 'defiNNe_V_0-1-0_NN.md'), 'utf-8')
 
 describe('MCP — includes composition + init_model scaffolding', () => {
   let root: string
@@ -25,6 +25,7 @@ describe('MCP — includes composition + init_model scaffolding', () => {
     // The add_model apply path writes the model under kNNowledge/.
     await mkdir(join(root, 'kNNowledge'), { recursive: true })
     await writeFile(join(specsDir, 'iNNfo_V_0-1-0_NN.md'), L1)
+    await writeFile(join(specsDir, 'defiNNe_V_0-1-0_NN.md'), L0)
     // Hermetic temp cache: file:// template saves must never leak into the
     // shared OS temp cache seen by other suites.
     process.env.INNFO_CACHE_DIR = join(root, 'isolated-cache')

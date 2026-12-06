@@ -472,6 +472,7 @@ describe('resolveBlueprintPackage — unversioned workspace package (Tier 1)', (
       const pkg = await resolveBlueprintPackage(rootDir, 'ShelfNN', undefined, {
         globalDir: csGlobal,
         skillsDir: emptySkills,
+        workspace: false,
       })
 
       expect(pkg?.tier).toBe('global-cache')
