@@ -181,7 +181,7 @@ async function run() {
         'other sidecars untouched',
       )
       assert.ok(
-        !/Orphaned sidecar/.test(res.stdout + res.stderr),
+        !/Raw file not present/.test(res.stdout + res.stderr),
         'no orphaned sidecar is reported afterwards',
       )
     } finally {

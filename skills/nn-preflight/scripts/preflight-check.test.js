@@ -737,10 +737,10 @@ agent-bootstrap:
       )
       assert.strictEqual(res.normalized, 3, 'Normalized sources should be 3')
       assert.strictEqual(res.unnormalized, 0, 'Unnormalized sources should be 0')
-      assert.strictEqual(res.dangling, 0, 'Dangling sources should be 0')
+      assert.strictEqual(res.bytesAbsent, 0, 'No sidecar should miss its raw bytes')
       assert.strictEqual(res.sources_integrity.ok, true, 'sources_integrity.ok should be true')
       assert.strictEqual(res.sources_integrity.unnormalized.length, 0)
-      assert.strictEqual(res.sources_integrity.orphaned.length, 0)
+      assert.strictEqual(res.sources_integrity.bytes_absent.length, 0)
       assert.strictEqual(res.sources_integrity.subtrees.import.total, 2)
       assert.strictEqual(res.sources_integrity.subtrees.conversations.total, 1)
       assert.strictEqual(
@@ -813,31 +813,37 @@ agent-bootstrap:
     }
   }
 
-  // Test 12: scanWorkspaceSources — orphaned sidecar (raw file missing), never deleted
+  // Test 12: scanWorkspaceSources — a sidecar whose raw bytes are absent is a warning, never deleted
   {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-sources-dangling-'))
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-sources-bytes-absent-'))
     try {
       const ws = path.join(tmpDir, 'ws')
       writeSidecar(ws, 'sources/import/old_notes.txt', 'gone')
 
       const res = scanWorkspaceSources(ws)
-      assert.strictEqual(res.dangling, 1)
-      assert.strictEqual(res.sources_integrity.ok, false)
-      assert.strictEqual(res.sources_integrity.orphaned.length, 1)
+      assert.strictEqual(res.bytesAbsent, 1)
+      assert.strictEqual(res.sources_integrity.ok, true, 'absent bytes do not break integrity')
+      assert.strictEqual(res.sources_integrity.bytes_absent.length, 1)
       assert.strictEqual(
-        res.sources_integrity.orphaned[0].path,
+        res.sources_integrity.bytes_absent[0].path,
         'sources/import/old_notes.txt_sidecar_NN.md',
       )
       assert.strictEqual(
-        res.sources_integrity.orphaned[0].missing_source,
+        res.sources_integrity.bytes_absent[0].missing_source,
         'sources/import/old_notes.txt',
       )
-      assert.ok(res.items.some((i) => i.status === 'dangling'))
+      const item = res.items.find((i) => i.status === 'bytes-absent')
+      assert.ok(item, 'the absent bytes are reported')
+      assert.match(item.detail, /sources\/import\/old_notes\.txt/)
+      assert.match(item.detail, /restore it from the backup/)
+      assert.ok(!res.items.some((i) => i.status === 'dangling'))
       assert.ok(
         fs.existsSync(path.join(ws, 'sources/import/old_notes.txt_sidecar_NN.md')),
-        'the orphan is reported, never deleted',
+        'the sidecar is reported, never deleted',
       )
-      console.log('✔ scanWorkspaceSources reports an orphaned sidecar and keeps it')
+      console.log(
+        '✔ scanWorkspaceSources reports absent raw bytes as a warning and keeps the sidecar',
+      )
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
@@ -976,12 +982,62 @@ agent-bootstrap:
       assert.strictEqual(parsedRes.summary.sourcesTotal, 1)
       assert.strictEqual(parsedRes.summary.sourcesNormalized, 1)
       assert.strictEqual(parsedRes.summary.sourcesUnnormalized, 0)
-      assert.strictEqual(parsedRes.summary.sourcesDangling, 0)
+      assert.strictEqual(parsedRes.summary.sourcesBytesAbsent, 0)
       assert.strictEqual(parsedRes.sources_integrity.ok, true)
       assert.strictEqual(parsedRes.sources_integrity.unnormalized.length, 0)
       console.log(
         '✔ CLI preflight with normalized workspace exits 0 and reports sources_integrity.ok === true',
       )
+    } finally {
+      await server.close()
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }
+
+  // Test 15a: CLI integration — a sidecar whose raw bytes are absent (a checkout without
+  // media) is printed as a warning with the fix and does not block
+  {
+    const emptyManifest = `---
+agent-bootstrap:
+  version: "2.0"
+  skills: []
+  blueprints: []
+---
+`
+    const server = await serveManifest(emptyManifest)
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-cli-bytes-absent-'))
+    try {
+      const ws = path.join(tmpDir, 'ws')
+      writeRaw(ws, 'sources/import/doc.txt', 'kept')
+      writeSidecar(ws, 'sources/import/doc.txt', 'kept')
+      writeSidecar(ws, 'sources/import/talk.mp4', 'video bytes')
+
+      const json = await runScriptAsync([
+        '--json',
+        '--workspace-dir',
+        ws,
+        '--manifest-url',
+        server.url,
+      ])
+      assert.strictEqual(
+        json.status,
+        0,
+        `Absent raw bytes must not block. Got: ${json.stdout} ${json.stderr}`,
+      )
+      const parsedRes = JSON.parse(json.stdout)
+      assert.strictEqual(parsedRes.status, 'OK')
+      assert.strictEqual(parsedRes.summary.sourcesBytesAbsent, 1)
+      assert.strictEqual(parsedRes.sources_integrity.ok, true)
+      assert.strictEqual(
+        parsedRes.sources_integrity.bytes_absent[0].missing_source,
+        'sources/import/talk.mp4',
+      )
+
+      const text = await runScriptAsync(['--workspace-dir', ws, '--manifest-url', server.url])
+      assert.strictEqual(text.status, 0)
+      assert.match(text.stdout, /\[BYTES ABSENT\] sources\/import\/talk\.mp4_sidecar_NN\.md/)
+      assert.match(text.stdout, /restore it from the backup/)
+      console.log('✔ CLI preflight reports absent raw bytes as a non-blocking warning')
     } finally {
       await server.close()
       fs.rmSync(tmpDir, { recursive: true, force: true })
