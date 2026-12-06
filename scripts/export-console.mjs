@@ -537,7 +537,15 @@ async function findModelFiles(dir, onWarning = writeExportWarning) {
   // `tests` is skipped like the retired-vocabulary scan skips it: a blueprint's test
   // tree holds frozen golden fixtures written in retired grammar on purpose, and walking
   // it turns a fixture into a live Level-3 model (UNFROZEN_MODEL).
-  const skip = new Set(['node_modules', '.git', '.cogNNitive', 'artifacts', 'dist', 'docs', 'tests'])
+  const skip = new Set([
+    'node_modules',
+    '.git',
+    '.cogNNitive',
+    'artifacts',
+    'dist',
+    'docs',
+    'tests',
+  ])
   async function walk(d) {
     let entries
     try {
