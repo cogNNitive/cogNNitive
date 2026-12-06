@@ -373,7 +373,8 @@ function walkSourceDir(dir, onFile) {
  * Every raw file is checked against its co-located sidecar
  * (`<file>_sidecar_NN.md`): no sidecar is `missing`, a sidecar `sha256` that no
  * longer matches the raw bytes is `hash_mismatch`, and a sidecar whose raw file
- * is gone is an orphan. Nothing is ever deleted. `staging/` is scratch.
+ * is not present is `bytes-absent`, a non-blocking warning. Nothing is ever deleted.
+ * `staging/` is scratch.
  */
 function scanWorkspaceSources(workspaceDir) {
   const sourcesDir = path.join(workspaceDir, 'sources')
@@ -384,12 +385,11 @@ function scanWorkspaceSources(workspaceDir) {
   }
 
   const unnormalizedList = []
-  const orphanedList = []
+  const bytesAbsentList = []
   const items = []
   let totalCount = 0
   let normalizedCount = 0
   let unnormalizedCount = 0
-  let danglingCount = 0
 
   const MEDIA_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.mp4', '.ogg', '.flac', '.aac'])
   const toRel = (abs) => path.relative(workspaceDir, abs).replace(/\\/g, '/')
@@ -466,17 +466,19 @@ function scanWorkspaceSources(workspaceDir) {
       }
     }
 
+    // A sidecar whose raw file is absent is a warning, not a blocker: a checkout without
+    // media (a git worktree, a fresh clone) has no binaries, and the sidecar alone keeps the
+    // hash, size and provenance, so lineage and citations to it still resolve.
     for (const sidecar of sidecars) {
       const relSidecar = toRel(sidecar)
       const missingSource = rawPathOfSidecar(relSidecar)
       if (!missingSource || fs.existsSync(path.join(workspaceDir, missingSource))) continue
-      danglingCount++
-      orphanedList.push({ path: relSidecar, missing_source: missingSource })
+      bytesAbsentList.push({ path: relSidecar, missing_source: missingSource })
       items.push({
         type: 'source-integrity',
         name: relSidecar,
-        status: 'dangling',
-        detail: `Orphaned sidecar: its raw file does not exist: ${missingSource}. It is kept; only a consent-gated GC deletes it.`,
+        status: 'bytes-absent',
+        detail: `Raw file not present in this checkout: ${missingSource}. Its sidecar keeps the hash, size and provenance, so lineage and citations to the sidecar still resolve. If the file should be here, link the media into this checkout or restore it from the backup.`,
       })
     }
   }
@@ -503,13 +505,13 @@ function scanWorkspaceSources(workspaceDir) {
     total: totalCount,
     normalized: normalizedCount,
     unnormalized: unnormalizedCount,
-    dangling: danglingCount,
+    bytesAbsent: bytesAbsentList.length,
     sources_integrity: {
-      ok: unnormalizedCount === 0 && danglingCount === 0,
+      ok: unnormalizedCount === 0,
       text_policy_ok: textPolicyOk,
       subtrees,
       unnormalized: unnormalizedList,
-      orphaned: orphanedList,
+      bytes_absent: bytesAbsentList,
     },
     items,
   }
@@ -1253,7 +1255,7 @@ async function runCheck(options = {}) {
       sourcesTotal: 0,
       sourcesNormalized: 0,
       sourcesUnnormalized: 0,
-      sourcesDangling: 0,
+      sourcesBytesAbsent: 0,
       blueprintModelsScanned: 0,
       templateUpgradesAvailable: 0,
       blueprintModelsCurrent: 0,
@@ -1284,7 +1286,7 @@ async function runCheck(options = {}) {
         conversations: { total: 0, normalized: 0, unnormalized: 0 },
       },
       unnormalized: [],
-      orphaned: [],
+      bytes_absent: [],
     },
     freshnessLines: [],
     items: [],
@@ -1318,7 +1320,7 @@ async function runCheck(options = {}) {
     results.summary.sourcesTotal = sourceResults.total
     results.summary.sourcesNormalized = sourceResults.normalized
     results.summary.sourcesUnnormalized = sourceResults.unnormalized
-    results.summary.sourcesDangling = sourceResults.dangling
+    results.summary.sourcesBytesAbsent = sourceResults.bytesAbsent
     results.sources_integrity = sourceResults.sources_integrity
     results.items.push(...sourceResults.items)
 
@@ -1455,7 +1457,6 @@ async function runCheck(options = {}) {
     if (
       results.summary.specsStale > 0 ||
       results.summary.sourcesUnnormalized > 0 ||
-      results.summary.sourcesDangling > 0 ||
       results.summary.projectionsDrift > 0 ||
       hasDomainIssues(results.summary)
     ) {
@@ -1689,8 +1690,7 @@ async function runCheck(options = {}) {
     results.summary.templatesMissing > 0 ||
     hasSkillDeps
   const hasStaleSpecs = results.summary.specsStale > 0
-  const hasSourceIssues =
-    results.summary.sourcesUnnormalized > 0 || results.summary.sourcesDangling > 0
+  const hasSourceIssues = results.summary.sourcesUnnormalized > 0
   const hasCompositionBlockers = results.summary.templatesCompositionBlockers > 0
   const hasProjectionDrift = (results.summary.projectionsDrift || 0) > 0
   const hasCatalogOutdated = (results.summary.catalogOutdated || 0) > 0
@@ -1780,7 +1780,7 @@ function printHumanReport(results) {
     )
   }
 
-  if (results.summary.sourcesUnnormalized > 0 || results.summary.sourcesDangling > 0) {
+  if (results.summary.sourcesUnnormalized > 0) {
     console.log(`\n⚠️  Workspace source integrity issue(s) detected:`)
     for (const item of results.items) {
       if (item.type === 'source-integrity') {
@@ -1790,15 +1790,22 @@ function printHumanReport(results) {
         } else if (item.status === 'stale') {
           console.log(`  - [STALE] ${item.name}`)
           console.log(`    ${item.detail || 'Source content has changed since normalization.'}`)
-        } else if (item.status === 'dangling') {
-          console.log(`  - [DANGLING] ${item.name}`)
-          console.log(`    ${item.detail || 'Normalized source references missing file.'}`)
         }
       }
     }
     console.log(
       '  Remediation: Run `node scripts/index.js --scan` (nn-sources --scan) or `--cognitivize <path>` to synchronize sources.\n',
     )
+  }
+
+  if (results.summary.sourcesBytesAbsent > 0) {
+    console.log(`\nℹ️  Source raw file(s) not present in this checkout (not blocking):`)
+    for (const item of results.items) {
+      if (item.type === 'source-integrity' && item.status === 'bytes-absent') {
+        console.log(`  - [BYTES ABSENT] ${item.name}`)
+        console.log(`    ${item.detail}`)
+      }
+    }
   }
 
   const textPolicyItem = results.items.find(

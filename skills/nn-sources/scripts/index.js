@@ -751,7 +751,7 @@ async function runProjectMenu(projectDir) {
     console.log(`Processed: ${result.processedCount} files successfully.`)
     console.log(`Skipped/Needs Review: ${result.skippedCount} files.`)
     if (result.orphans.length > 0)
-      console.log(`Orphaned sidecars (raw file missing, preserved): ${result.orphans.length}.`)
+      console.log(`Sidecars whose raw file is not present (kept): ${result.orphans.length}.`)
 
     return runProjectMenu(projectDir)
   }

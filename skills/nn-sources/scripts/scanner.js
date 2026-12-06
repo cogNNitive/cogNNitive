@@ -77,7 +77,7 @@ async function processFile(projectDir, item, normalizer, notes, options, guardCo
 
 /**
  * Cognitivize a list of items, in order, through the one per-file operation.
- * Orphaned sidecars under the scanned raw trees are reported, never deleted.
+ * Sidecars whose raw file is not present are reported, never deleted.
  * @param {string} projectDir
  * @param {Array<{ absPath: string, relPath: string, sourceFileField: string }>} files
  * @param {Record<string, any>} options
@@ -104,10 +104,11 @@ async function cognitivizeItems(projectDir, files, options) {
     registry.push({ name: item.sourceFileField, format: entry.format, size: fs.statSync(item.absPath).size, status: entry.status, action: entry.action, ...importGuard.registryField(entry.guard, entry.decision) });
   }
 
-  // Orphaned sidecars are reported, never deleted (Zero Unilateral Mutation).
+  // A sidecar whose raw file is not present (a checkout without media, or a deleted file)
+  // is reported, never deleted (Zero Unilateral Mutation).
   const orphans = core.findOrphanSidecars(projectDir);
   for (const orphan of orphans) {
-    console.warn(`⚠️  Warning: Orphaned sidecar \`${orphan.sidecar}\` — raw file \`${orphan.sourceFile}\` no longer exists on disk. Preserved.`);
+    console.warn(`⚠️  Raw file not present: \`${orphan.sourceFile}\`. Its sidecar \`${orphan.sidecar}\` is kept with the hash and provenance. If the file should be here, link the media into this checkout or restore it from the backup.`);
   }
 
   return { totalDiscovered: files.length, processedCount, skippedCount, registry, orphans, refreshed };
