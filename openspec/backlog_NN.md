@@ -233,12 +233,13 @@ batch:: b6-on-hold-blueprints
 value:: M
 effort:: S
 risk:: M
-status:: open
-lane:: heavy
-verdict:: current
-evidence:: Re-verified 2026-12-04: skills/nn-skills-lifecycle/scripts/skills-manager.js:11550 prints repair: update --blueprint <name> for an outdated blueprint, so the line shipped. What is missing is the gate: a search for repair: across the test files still returns nothing, and the three row kinds (manifest blueprint, catalog blueprint, untracked blueprint) reach their detail by three different paths.
-done_when:: Every outdated line in status is followed by the exact command that repairs it, and a test pins that pairing.
-batch:: b6-on-hold-blueprints
+status:: shipped
+lane:: light
+verdict:: obsolete
+evidence:: Verified 2026-12-05 at 88a8d6f3a. scripts/lib/skills-commands.js:1247-1261 listed only blueprints under "Diff previews for outdated items"; an outdated skill printed a diff with no next step, and an outdated console asset or MCP server was collected (1145, 1122) and never listed at all. The transcript now prints one repair line per outdated unit for all four kinds. scripts/lib/skills-commands.test.js pins it: status on a fixture whose skill, console asset and MCP server all sit at an older commit, asserting a repair line after each. Reverting the loop turns the test red.
+done_when:: Satisfied.
+note:: Shipped in the b6a batch. The item lived under lane heavy while its own scope was diagnostic output only; it was extracted from b6 and done light.
+batch:: b6a-status-repair
 
 ## NN Item: a2ui-d2-edit-projection
 value:: H
@@ -340,10 +341,10 @@ note:: Unblocked and independent of the blueprint work. Was order 55 before the 
 ## NN Batch: b6-on-hold-blueprints
 order:: 53
 lane:: heavy
-items:: blueprints-per-unit-pins, channel-drift-gate-shape, blueprint-status-repair
+items:: blueprints-per-unit-pins, channel-drift-gate-shape
 risk:: H
 state:: planned
-note:: Trimmed 2026-12-04: two of its five items were retired (blueprint-mirror-freshness and component-html-single-source now live with the coNNtent distribution), so the batch could not run as written. What remains is one atomic release-shape change plus the gate that enforces it plus the status line that says what to run. Still one isolated batch, still run in series.
+note:: Trimmed 2026-12-05 again: blueprint-status-repair left for its own batch b6a, because it was diagnostic output with no release-shape risk and nothing here justified making it wait behind two high-risk items. What remains is one atomic release-shape change plus the gate that enforces it. Still one isolated batch, still run in series.
 
 ## NN Batch: b7-package-dependencies
 order:: 65
@@ -369,3 +370,10 @@ risk:: L
 state:: done
 note:: Closed 2026-12-05 without a code change: the batch asked for one honest run on a clean origin/main install, and that run is green (49 passed, 0 failed, 8 observed). The failing scenarios it named were cleared by ee0573c7d and 49bc84d66 before the batch could be scheduled.
 
+## NN Batch: b6a-status-repair
+order:: 68
+lane:: light
+items:: blueprint-status-repair
+risk:: M
+state:: done
+note:: Closed 2026-12-05. Extracted from b6 because the diagnostic gap was real and cheap while b6 stays blocked behind two high-risk release-shape items. Every outdated row now names its repair command, pinned by a test that goes red when the loop is removed.
