@@ -26,6 +26,9 @@ test('RELEASE_TABLE defines copied paths for every key', () => {
   assert.ok(RELEASE_TABLE['nn-mcp'])
   assert.deepEqual(RELEASE_TABLE['nn-mcp'].repoPaths, [
     'iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js',
+    'iNNfo/packages/nn-core/bin/nn-core-api.cjs',
+    'iNNfo/packages/nn-core/bin/nn-core-api.d.ts',
+    'iNNfo/packages/nn-core/bin/nn-core-api.cjs.sha256',
   ])
 
   assert.ok(RELEASE_TABLE['nn-console'])
@@ -50,4 +53,21 @@ test('DISTRIBUTION_PATHS is derived from RELEASE_TABLE', () => {
 
 test('RELEASE_OWNED_SITE_PATHS includes all release-owned paths relative to docs', () => {
   assert.ok(Array.isArray(RELEASE_OWNED_GLOBS || RELEASE_OWNED_SITE_PATHS))
+})
+
+test('the nn-core public API ships under the nn-mcp key, with no new key (#1255)', () => {
+  assert.deepEqual(RELEASE_KEYS, ['skills', 'blueprints', 'nn-mcp', 'nn-console'])
+  for (const file of ['nn-core-api.cjs', 'nn-core-api.d.ts', 'nn-core-api.cjs.sha256']) {
+    const rel = `iNNfo/packages/nn-core/bin/${file}`
+    assert.ok(RELEASE_TABLE['nn-mcp'].repoPaths.includes(rel), `${rel} is copied by the nn-mcp leg`)
+    assert.ok(DISTRIBUTION_PATHS.includes(rel), `${rel} is a distribution path`)
+    assert.ok(
+      !RELEASE_TABLE['nn-mcp'].changePaths.some((p) => rel.startsWith(p)),
+      `${rel} is generated, so it must not count as a change that cuts a release`,
+    )
+  }
+  assert.ok(
+    RELEASE_OWNED_GLOBS.includes('innfo/cdn/nn-core-api-v*'),
+    'a Pages push must keep the published CDN files',
+  )
 })

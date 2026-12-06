@@ -11,6 +11,7 @@ const { parseReleaseTag } = require('./parse-release-tag.js');
 const { decidePublish } = require('./publish-decision.js');
 const { buildReleaseManifest } = require('./release-manifest.js');
 const { RELEASE_TABLE } = require('./release-keys.js');
+const { stageNnCoreApi } = require('./nn-core-api-cdn.js');
 const { checkVersionAgreement } = require('./version-agreement.js');
 const { buildGitAuthEnv, runGit } = require('../lib/publish-web-git.js');
 const { copyDistributionPath } = require('../lib/publish-web-tree.js');
@@ -85,6 +86,8 @@ async function runRelease(config, options = {}) {
         fs.copyFileSync(src, dst);
         fs.writeFileSync(path.join(work, 'docs', 'innfo', 'cdn', 'manifest.json'), JSON.stringify({ latest: version }, null, 2) + '\n');
       }
+      // The nn-core public API rides this key (#1255): same tag, same CDN folder.
+      stageNnCoreApi(repoRoot, path.join(work, 'docs', 'innfo', 'cdn'), version);
     }
 
     if (key === 'blueprints') stampCatalog(work, tag, logger);

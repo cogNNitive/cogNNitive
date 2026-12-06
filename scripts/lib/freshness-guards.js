@@ -112,6 +112,13 @@ const FRESHNESS_GUARDS = [
     regen: 'node scripts/build-mcp-bundle.mjs',
   },
   {
+    id: 'nn-core-api',
+    desc: 'Check nn-core Public API Bundle Freshness',
+    script: 'scripts/build-nn-core-api.mjs',
+    args: ['--check'],
+    regen: 'node scripts/build-nn-core-api.mjs',
+  },
+  {
     id: 'samples-parity',
     desc: 'Check Samples Parity with _samples_nn',
     script: 'scripts/sync-samples.mjs',

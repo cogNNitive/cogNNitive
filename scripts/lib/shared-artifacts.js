@@ -34,6 +34,10 @@ const SHARED_ARTIFACTS = [
     test: (p) => /\.bundle\.(js|cjs|mjs)$/.test(p),
   },
   {
+    label: 'nn-core API bundle',
+    test: (p) => /^iNNfo\/packages\/nn-core\/bin\/nn-core-api\.(cjs|d\.ts|cjs\.sha256)$/.test(p),
+  },
+  {
     label: 'generated module',
     test: (p) => /\.generated\.(cjs|js|mjs|ts|json)$/.test(p),
   },
