@@ -115,8 +115,8 @@ const WORKSPACE_BLUEPRINT_RETIRED = /bluepriNNts\/workspace(_spec_NN\.md|[\/"'])
 // Changes are reviewed in the static domain console (a file), never in a hosted
 // app or a live-preview URL.
 const PREVIEW_FILES = [
-  'iNNfo/packages/nn-mcp/src/tools/console-regeneration.ts',
-  'iNNfo/packages/nn-mcp/src/tools/propose-changeset.ts',
+  'iNNfo/packages/nn-core/src/changeset/engine/console-regeneration.ts',
+  'iNNfo/packages/nn-core/src/changeset/engine/propose-changeset.ts',
   'iNNfo/packages/nn-mcp/src/tools/init-domain.ts',
   'iNNfo/packages/nn-mcp/README.md',
   'scripts/export-console.mjs',
