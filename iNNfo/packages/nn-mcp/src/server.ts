@@ -102,12 +102,41 @@ export const ROOT_DIR: string = resolveRootDir(process.cwd(), process.env)
 // package.json at boot.
 declare const __INNFO_MCP_VERSION__: string
 
+/**
+ * What every client is told at `initialize`, before it sees a single tool.
+ *
+ * nn-mcp writes to the caller's workspace on their behalf, so the honest thing
+ * to send ahead of the tool list is who owns the consequences: the agent
+ * proposes, a human reviews, and the data is the caller's to back up. The MCP
+ * spec carries this as server `instructions`; per-tool hints (annotations)
+ * describe one call and cannot state it.
+ *
+ * Kept short on purpose: it is context in the model's window on every session,
+ * not a licence agreement. The legal disclaimer lives in LICENSE (MIT, "AS IS").
+ */
+export const serverOptions = {
+  capabilities: { tools: {} },
+  instructions: [
+    'nn-mcp reads and writes a cogNNitive domaiNN: plain Markdown knowledge documents under a workspace directory.',
+    '',
+    'Writes change the workspace on disk. A tool marked readOnlyHint never writes; any other tool may create,',
+    'move or replace files. Nothing is deleted without an explicit changeset you propose and a human applies,',
+    'but the workspace is yours to review and yours to back up.',
+    '',
+    'Review the diff before you apply it. Keep a copy of the workspace (a snapshot, or a commit) before a',
+    'change you cannot undo, and keep the cogNNitive version that wrote it so the copy restores faithfully.',
+    '',
+    'This software is provided "AS IS", without warranty of any kind, under the MIT licence: the outcome of a',
+    "change you approve is yours, not the authors'.",
+  ].join('\n'),
+} as const
+
 export const server = new Server(
   {
     name: 'nn-mcp',
     version: typeof __INNFO_MCP_VERSION__ !== 'undefined' ? __INNFO_MCP_VERSION__ : '0.32.0',
   },
-  { capabilities: { tools: {} } },
+  serverOptions,
 )
 
 /* ── Tool registry ───────────────────────────────────────────── */
