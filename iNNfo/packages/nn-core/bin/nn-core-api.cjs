@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.87.0
+ * Version: 0.88.0
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -4046,10 +4046,10 @@ var require_resolve_block_map = __commonJS({
       let offset = bm.offset;
       let commentEnd = null;
       for (const collItem of bm.items) {
-        const { start, key, sep: sep6, value } = collItem;
+        const { start, key, sep: sep7, value } = collItem;
         const keyProps = resolveProps.resolveProps(start, {
           indicator: "explicit-key-ind",
-          next: key ?? sep6?.[0],
+          next: key ?? sep7?.[0],
           offset,
           onError,
           parentIndent: bm.indent,
@@ -4063,7 +4063,7 @@ var require_resolve_block_map = __commonJS({
             else if ("indent" in key && key.indent !== bm.indent)
               onError(offset, "BAD_INDENT", startColMsg);
           }
-          if (!keyProps.anchor && !keyProps.tag && !sep6) {
+          if (!keyProps.anchor && !keyProps.tag && !sep7) {
             commentEnd = keyProps.end;
             if (keyProps.comment) {
               if (map.comment)
@@ -4087,7 +4087,7 @@ var require_resolve_block_map = __commonJS({
         ctx.atKey = false;
         if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
           onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
-        const valueProps = resolveProps.resolveProps(sep6 ?? [], {
+        const valueProps = resolveProps.resolveProps(sep7 ?? [], {
           indicator: "map-value-ind",
           next: value,
           offset: keyNode.range[2],
@@ -4103,7 +4103,7 @@ var require_resolve_block_map = __commonJS({
             if (ctx.options.strict && keyProps.start < valueProps.found.offset - 1024)
               onError(keyNode.range, "KEY_OVER_1024_CHARS", "The : indicator must be at most 1024 chars after the start of an implicit block mapping key");
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep6, null, valueProps, onError);
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep7, null, valueProps, onError);
           if (ctx.schema.compat)
             utilFlowIndentCheck.flowIndentCheck(bm.indent, value, onError);
           offset = valueNode.range[2];
@@ -4194,7 +4194,7 @@ var require_resolve_end = __commonJS({
       let comment = "";
       if (end) {
         let hasSpace = false;
-        let sep6 = "";
+        let sep7 = "";
         for (const token of end) {
           const { source, type } = token;
           switch (type) {
@@ -4208,13 +4208,13 @@ var require_resolve_end = __commonJS({
               if (!comment)
                 comment = cb;
               else
-                comment += sep6 + cb;
-              sep6 = "";
+                comment += sep7 + cb;
+              sep7 = "";
               break;
             }
             case "newline":
               if (comment)
-                sep6 += source;
+                sep7 += source;
               hasSpace = true;
               break;
             default:
@@ -4257,18 +4257,18 @@ var require_resolve_flow_collection = __commonJS({
       let offset = fc.offset + fc.start.source.length;
       for (let i = 0; i < fc.items.length; ++i) {
         const collItem = fc.items[i];
-        const { start, key, sep: sep6, value } = collItem;
+        const { start, key, sep: sep7, value } = collItem;
         const props = resolveProps.resolveProps(start, {
           flow: fcName,
           indicator: "explicit-key-ind",
-          next: key ?? sep6?.[0],
+          next: key ?? sep7?.[0],
           offset,
           onError,
           parentIndent: fc.indent,
           startOnNewline: false
         });
         if (!props.found) {
-          if (!props.anchor && !props.tag && !sep6 && !value) {
+          if (!props.anchor && !props.tag && !sep7 && !value) {
             if (i === 0 && props.comma)
               onError(props.comma, "UNEXPECTED_TOKEN", `Unexpected , in ${fcName}`);
             else if (i < fc.items.length - 1)
@@ -4322,8 +4322,8 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap && !sep6 && !props.found) {
-          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep6, null, props, onError);
+        if (!isMap && !sep7 && !props.found) {
+          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep7, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
           if (isBlock(value))
@@ -4335,7 +4335,7 @@ var require_resolve_flow_collection = __commonJS({
           if (isBlock(key))
             onError(keyNode.range, "BLOCK_IN_FLOW", blockMsg);
           ctx.atKey = false;
-          const valueProps = resolveProps.resolveProps(sep6 ?? [], {
+          const valueProps = resolveProps.resolveProps(sep7 ?? [], {
             flow: fcName,
             indicator: "map-value-ind",
             next: value,
@@ -4346,8 +4346,8 @@ var require_resolve_flow_collection = __commonJS({
           });
           if (valueProps.found) {
             if (!isMap && !props.found && ctx.options.strict) {
-              if (sep6)
-                for (const st of sep6) {
+              if (sep7)
+                for (const st of sep7) {
                   if (st === valueProps.found)
                     break;
                   if (st.type === "newline") {
@@ -4364,7 +4364,7 @@ var require_resolve_flow_collection = __commonJS({
             else
               onError(valueProps.start, "MISSING_CHAR", `Missing , or : between ${fcName} items`);
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep6, null, valueProps, onError) : null;
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep7, null, valueProps, onError) : null;
           if (valueNode) {
             if (isBlock(value))
               onError(valueNode.range, "BLOCK_IN_FLOW", blockMsg);
@@ -4544,7 +4544,7 @@ var require_resolve_block_scalar = __commonJS({
           chompStart = i + 1;
       }
       let value = "";
-      let sep6 = "";
+      let sep7 = "";
       let prevMoreIndented = false;
       for (let i = 0; i < contentStart; ++i)
         value += lines[i][0].slice(trimIndent) + "\n";
@@ -4561,24 +4561,24 @@ var require_resolve_block_scalar = __commonJS({
           indent = "";
         }
         if (type === Scalar.Scalar.BLOCK_LITERAL) {
-          value += sep6 + indent.slice(trimIndent) + content;
-          sep6 = "\n";
+          value += sep7 + indent.slice(trimIndent) + content;
+          sep7 = "\n";
         } else if (indent.length > trimIndent || content[0] === "	") {
-          if (sep6 === " ")
-            sep6 = "\n";
-          else if (!prevMoreIndented && sep6 === "\n")
-            sep6 = "\n\n";
-          value += sep6 + indent.slice(trimIndent) + content;
-          sep6 = "\n";
+          if (sep7 === " ")
+            sep7 = "\n";
+          else if (!prevMoreIndented && sep7 === "\n")
+            sep7 = "\n\n";
+          value += sep7 + indent.slice(trimIndent) + content;
+          sep7 = "\n";
           prevMoreIndented = true;
         } else if (content === "") {
-          if (sep6 === "\n")
+          if (sep7 === "\n")
             value += "\n";
           else
-            sep6 = "\n";
+            sep7 = "\n";
         } else {
-          value += sep6 + content;
-          sep6 = " ";
+          value += sep7 + content;
+          sep7 = " ";
           prevMoreIndented = false;
         }
       }
@@ -4761,25 +4761,25 @@ var require_resolve_flow_scalar = __commonJS({
         trimBoth = /^[ \t]+|[ \t]+$/g;
       }
       let res = match[1].replace(trimEnd, "");
-      let sep6 = " ";
+      let sep7 = " ";
       let pos = line.lastIndex;
       while (match = line.exec(source)) {
         const lm = match[1].replace(trimBoth, "");
         if (lm === "") {
-          if (sep6 === "\n")
-            res += sep6;
+          if (sep7 === "\n")
+            res += sep7;
           else
-            sep6 = "\n";
+            sep7 = "\n";
         } else {
-          res += sep6 + lm;
-          sep6 = " ";
+          res += sep7 + lm;
+          sep7 = " ";
         }
         pos = line.lastIndex;
       }
       const last = /[ \t]*(.*)/sy;
       last.lastIndex = pos;
       match = last.exec(source);
-      return res + sep6 + (match?.[1] ?? "");
+      return res + sep7 + (match?.[1] ?? "");
     }
     function doubleQuotedValue(source, onError) {
       let res = "";
@@ -5589,14 +5589,14 @@ var require_cst_stringify = __commonJS({
         }
       }
     }
-    function stringifyItem({ start, key, sep: sep6, value }) {
+    function stringifyItem({ start, key, sep: sep7, value }) {
       let res = "";
       for (const st of start)
         res += st.source;
       if (key)
         res += stringifyToken(key);
-      if (sep6)
-        for (const st of sep6)
+      if (sep7)
+        for (const st of sep7)
           res += st.source;
       if (value)
         res += stringifyToken(value);
@@ -6763,18 +6763,18 @@ var require_parser = __commonJS({
         if (this.type === "map-value-ind") {
           const prev = getPrevProps(this.peek(2));
           const start = getFirstKeyStartProps(prev);
-          let sep6;
+          let sep7;
           if (scalar.end) {
-            sep6 = scalar.end;
-            sep6.push(this.sourceToken);
+            sep7 = scalar.end;
+            sep7.push(this.sourceToken);
             delete scalar.end;
           } else
-            sep6 = [this.sourceToken];
+            sep7 = [this.sourceToken];
           const map = {
             type: "block-map",
             offset: scalar.offset,
             indent: scalar.indent,
-            items: [{ start, key: scalar, sep: sep6 }]
+            items: [{ start, key: scalar, sep: sep7 }]
           };
           this.onKeyLine = true;
           this.stack[this.stack.length - 1] = map;
@@ -6927,15 +6927,15 @@ var require_parser = __commonJS({
                 } else if (isFlowToken(it.key) && !includesToken(it.sep, "newline")) {
                   const start2 = getFirstKeyStartProps(it.start);
                   const key = it.key;
-                  const sep6 = it.sep;
-                  sep6.push(this.sourceToken);
+                  const sep7 = it.sep;
+                  sep7.push(this.sourceToken);
                   delete it.key;
                   delete it.sep;
                   this.stack.push({
                     type: "block-map",
                     offset: this.offset,
                     indent: this.indent,
-                    items: [{ start: start2, key, sep: sep6 }]
+                    items: [{ start: start2, key, sep: sep7 }]
                   });
                 } else if (start.length > 0) {
                   it.sep = it.sep.concat(start, this.sourceToken);
@@ -7129,13 +7129,13 @@ var require_parser = __commonJS({
             const prev = getPrevProps(parent);
             const start = getFirstKeyStartProps(prev);
             fixFlowSeqItems(fc);
-            const sep6 = fc.end.splice(1, fc.end.length);
-            sep6.push(this.sourceToken);
+            const sep7 = fc.end.splice(1, fc.end.length);
+            sep7.push(this.sourceToken);
             const map = {
               type: "block-map",
               offset: fc.offset,
               indent: fc.indent,
-              items: [{ start, key: fc, sep: sep6 }]
+              items: [{ start, key: fc, sep: sep7 }]
             };
             this.onKeyLine = true;
             this.stack[this.stack.length - 1] = map;
@@ -12601,6 +12601,9 @@ function findCanonicalBlueprint(identifier) {
   }
   return null;
 }
+function getCanonicalSpecContent(identifier) {
+  return findCanonicalBlueprint(identifier)?.specContent ?? null;
+}
 var INNFO_V_0_5_0_SPEC_CONTENT, DEFINNITION_SPEC_CONTENT, PROCEDURES_SPEC_CONTENT, EXECUTIONS_SPEC_CONTENT, SOURCES_SPEC_CONTENT, ARTIFACTS_SPEC_CONTENT, SIDECAR_SPEC_CONTENT, CHANGES_SPEC_CONTENT, DOMAINN_SPEC_CONTENT, BLANK_SPEC_CONTENT, INNFO_V_0_6_0_SPEC_CONTENT, INNFO_V_0_7_0_SPEC_CONTENT, INNFO_V_0_8_0_SPEC_CONTENT, INNFO_V_0_9_0_SPEC_CONTENT, INNFO_V_0_10_0_SPEC_CONTENT, CANONICAL_BLUEPRINTS;
 var init_canonical_registry = __esm({
   "iNNfo/packages/nn-core/src/schema/canonical-registry.ts"() {
@@ -13031,21 +13034,21 @@ function baseOf(path3) {
   const i = Math.max(path3.lastIndexOf("/"), path3.lastIndexOf("\\"));
   return i < 0 ? path3 : path3.slice(i + 1);
 }
-function parseName(basename10) {
-  if (NN_SUFFIX_RE.test(basename10)) {
-    const stem2 = basename10.replace(NN_SUFFIX_RE, "");
-    const sidecar = SIDECAR_PATH_RE.exec(basename10);
-    return sidecar ? { kind: "nn", basename: basename10, stem: stem2, sidecarOf: sidecar[1] } : { kind: "nn", basename: basename10, stem: stem2 };
+function parseName(basename11) {
+  if (NN_SUFFIX_RE.test(basename11)) {
+    const stem2 = basename11.replace(NN_SUFFIX_RE, "");
+    const sidecar = SIDECAR_PATH_RE.exec(basename11);
+    return sidecar ? { kind: "nn", basename: basename11, stem: stem2, sidecarOf: sidecar[1] } : { kind: "nn", basename: basename11, stem: stem2 };
   }
-  const dot = basename10.lastIndexOf(".");
+  const dot = basename11.lastIndexOf(".");
   const hasExt = dot > 0;
-  const stem = hasExt ? basename10.slice(0, dot) : basename10;
-  const ext = hasExt ? basename10.slice(dot + 1) : "";
+  const stem = hasExt ? basename11.slice(0, dot) : basename11;
+  const ext = hasExt ? basename11.slice(dot + 1) : "";
   const m = STAMP_SUFFIX_RE.exec(stem);
-  if (!m) return { kind: "file", basename: basename10, key: stem, ext };
+  if (!m) return { kind: "file", basename: basename11, key: stem, ext };
   return {
     kind: "file",
-    basename: basename10,
+    basename: basename11,
     key: m[1],
     ext,
     stamp: { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 }
@@ -13064,12 +13067,12 @@ function checkInstanceName(path3, folderSlug, blueprint) {
   const expected = instanceFileName(folderSlug, blueprint);
   return baseOf(path3).toLowerCase() === expected.toLowerCase() ? null : { expected };
 }
-function displayStem(basename10) {
-  if (NN_SUFFIX_RE.test(basename10)) return basename10.replace(NN_SUFFIX_RE, "");
-  return basename10.replace(/\.md$/i, "");
+function displayStem(basename11) {
+  if (NN_SUFFIX_RE.test(basename11)) return basename11.replace(NN_SUFFIX_RE, "");
+  return basename11.replace(/\.md$/i, "");
 }
-function procedureIdOf(basename10) {
-  return displayStem(baseOf(basename10)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
+function procedureIdOf(basename11) {
+  return displayStem(baseOf(basename11)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
 }
 function coreBlueprintKey(parentSpecName2) {
   return (parentSpecName2 ?? "").trim().toLowerCase().split("_")[0];
@@ -14645,8 +14648,8 @@ function validateFormatContent(content, fileName, expectedSpecVersion) {
     const parentName = fm.parent_spec && typeof fm.parent_spec === "object" ? String(fm.parent_spec.name ?? "") : "";
     const nameVersion = /_(V_\d+-\d+-\d+)$/i.exec(parentName.trim())?.[1]?.toUpperCase();
     const declared2 = typeof fm.blueprint_version === "string" ? fm.blueprint_version.trim() : "";
-    const declaredVersion = VERSION_RE.test(declared2) ? declared2.toUpperCase() : void 0;
-    const agree = !nameVersion || !declaredVersion || nameVersion === declaredVersion;
+    const declaredVersion2 = VERSION_RE.test(declared2) ? declared2.toUpperCase() : void 0;
+    const agree = !nameVersion || !declaredVersion2 || nameVersion === declaredVersion2;
     checks.push({
       id: "fm-blueprint-version-matches-parent",
       label: "blueprint_version agrees with parent_spec.name",
@@ -15294,8 +15297,8 @@ function compareVersions(a, b) {
   return va.major - vb.major || va.minor - vb.minor || va.patch - vb.patch;
 }
 function parsePinnedUrl(url) {
-  const basename10 = String(url).split("/").pop()?.replace(/\.md$/i, "") ?? "";
-  const flat = basename10.match(/^(.+?)_V_(\d+)-(\d+)-(\d+)(?:_spec)?_NN$/i);
+  const basename11 = String(url).split("/").pop()?.replace(/\.md$/i, "") ?? "";
+  const flat = basename11.match(/^(.+?)_V_(\d+)-(\d+)-(\d+)(?:_spec)?_NN$/i);
   if (flat) return { name: flat[1], version: `V_${flat[2]}-${flat[3]}-${flat[4]}` };
   const pkg = String(url).match(/bluepriNNts\/([^/]+)\/V_(\d+)-(\d+)-(\d+)\/spec_NN\.md/i);
   if (pkg) return { name: pkg[1], version: `V_${pkg[2]}-${pkg[3]}-${pkg[4]}` };
@@ -15546,7 +15549,7 @@ ${url ?? ""}`;
     const group = byIdGroups.get(id);
     return group?.length === 1 ? group[0].model : void 0;
   };
-  const resolve11 = (address, from, expect) => {
+  const resolve12 = (address, from, expect) => {
     const parsed = typeof address === "string" ? parseAddress(address) : address;
     const text = typeof address === "string" ? address.trim() : formatAddress(address);
     const fail3 = (code, message) => ({
@@ -15647,7 +15650,7 @@ ${url ?? ""}`;
     byId,
     collection,
     byPath: (path3) => pathMap.get(path3),
-    resolve: resolve11,
+    resolve: resolve12,
     placementFor: (concept, id, blueprint) => {
       const declared2 = lookup(blueprint);
       if (!declared2) {
@@ -22621,12 +22624,12 @@ function parseSpecName(name) {
 }
 async function getMarkdownFiles(dir, skipVersionDirs = false) {
   const { readdir: readdir6 } = await import("node:fs/promises");
-  const { join: join19 } = await import("node:path");
+  const { join: join20 } = await import("node:path");
   const files = [];
   try {
     const entries = await readdir6(dir, { withFileTypes: true });
     for (const entry of entries) {
-      const fullPath = join19(dir, entry.name);
+      const fullPath = join20(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
         if (skipVersionDirs && isVersionDirName(entry.name)) continue;
@@ -22663,14 +22666,14 @@ function compareDottedVersions(a, b) {
   return 0;
 }
 async function matchSpecPath(reqParsed, filePath) {
-  const { readFile: readFile11 } = await import("node:fs/promises");
-  const { basename: basename10 } = await import("node:path");
-  const fileParsed = parseSpecName(basename10(filePath));
+  const { readFile: readFile12 } = await import("node:fs/promises");
+  const { basename: basename11 } = await import("node:path");
+  const fileParsed = parseSpecName(basename11(filePath));
   if (fileParsed.base !== reqParsed.base) return false;
   if (!reqParsed.version) return true;
   if (fileParsed.version) return fileParsed.version === reqParsed.version;
   try {
-    const content = await readFile11(filePath, "utf-8");
+    const content = await readFile12(filePath, "utf-8");
     const fmVersion = versionFromFrontmatter(content);
     return fmVersion !== void 0 && fmVersion === reqParsed.version;
   } catch (err) {
@@ -22682,13 +22685,13 @@ async function matchSpecPath(reqParsed, filePath) {
 }
 async function preferHighestVersion(matches) {
   if (matches.length === 0) return null;
-  const { readFile: readFile11 } = await import("node:fs/promises");
-  const { basename: basename10 } = await import("node:path");
+  const { readFile: readFile12 } = await import("node:fs/promises");
+  const { basename: basename11 } = await import("node:path");
   let best = matches[0];
   let bestVersion;
   for (const m of matches) {
-    const nameVersion = parseSpecName(basename10(m)).version;
-    const v = nameVersion ?? versionFromFrontmatter(await readFile11(m, "utf-8").catch(() => ""));
+    const nameVersion = parseSpecName(basename11(m)).version;
+    const v = nameVersion ?? versionFromFrontmatter(await readFile12(m, "utf-8").catch(() => ""));
     if (!bestVersion && v) {
       best = m;
       bestVersion = v;
@@ -22712,22 +22715,22 @@ async function findLocalSpec(specsDir, reqName, options) {
 }
 async function findSpecInPackageDir(dir, base) {
   const { readdir: readdir6 } = await import("node:fs/promises");
-  const { join: join19 } = await import("node:path");
+  const { join: join20 } = await import("node:path");
   try {
     const entries = await readdir6(dir, { withFileTypes: true });
     const files = entries.filter((e) => e.isFile() && /\.(md|markdown)$/i.test(e.name)).map((e) => e.name);
     if (files.length === 0) return null;
     const specNN = files.find((f) => f.toLowerCase() === "spec_nn.md");
-    if (specNN) return join19(dir, specNN);
+    if (specNN) return join20(dir, specNN);
     const baseV = files.find((f) => f.toLowerCase().startsWith(`${base.toLowerCase()}_v_`));
-    if (baseV) return join19(dir, baseV);
+    if (baseV) return join20(dir, baseV);
     const baseNN = files.find((f) => f.toLowerCase() === `${base.toLowerCase()}_nn.md`);
-    if (baseNN) return join19(dir, baseNN);
+    if (baseNN) return join20(dir, baseNN);
     const specMd = files.find((f) => f.toLowerCase() === "spec.md");
-    if (specMd) return join19(dir, specMd);
+    if (specMd) return join20(dir, specMd);
     const baseMd = files.find((f) => f.toLowerCase() === `${base.toLowerCase()}.md`);
-    if (baseMd) return join19(dir, baseMd);
-    return join19(dir, files[0]);
+    if (baseMd) return join20(dir, baseMd);
+    return join20(dir, files[0]);
   } catch (err) {
     if (err?.code !== "ENOENT") {
       console.warn(`[resolver] Failed to scan package dir ${dir}: ${err}`);
@@ -22741,30 +22744,30 @@ function isDirectSpecEntryName(filePath, base) {
 }
 async function packageDirOf(blueprintsDir, base) {
   const { readdir: readdir6 } = await import("node:fs/promises");
-  const { join: join19 } = await import("node:path");
-  const direct = join19(blueprintsDir, base);
+  const { join: join20 } = await import("node:path");
+  const direct = join20(blueprintsDir, base);
   try {
     const entries = await readdir6(blueprintsDir, { withFileTypes: true });
     const match = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === base);
-    return match ? join19(blueprintsDir, match.name) : direct;
+    return match ? join20(blueprintsDir, match.name) : direct;
   } catch {
     return direct;
   }
 }
 async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
-  const { readdir: readdir6, readFile: readFile11 } = await import("node:fs/promises");
-  const { join: join19 } = await import("node:path");
-  const { homedir } = await import("node:os");
-  const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join19(homedir(), ".agents", "bluepriNNts");
-  const skillsDir = options?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join19(homedir(), ".agents", "skills");
+  const { readdir: readdir6, readFile: readFile12 } = await import("node:fs/promises");
+  const { join: join20 } = await import("node:path");
+  const { homedir: homedir2 } = await import("node:os");
+  const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join20(homedir2(), ".agents", "bluepriNNts");
+  const skillsDir = options?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join20(homedir2(), ".agents", "skills");
   const parsed = parseSpecName(reqName);
   const base = parsed.base;
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version;
   if (options?.workspace !== false) {
-    const wsPackageBaseDir = await packageDirOf(join19(rootDir, "specs", "bluepriNNts"), base);
+    const wsPackageBaseDir = await packageDirOf(join20(rootDir, "specs", "bluepriNNts"), base);
     const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base);
     if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
-      const content = await readFile11(unversionedSpecFile, "utf-8").catch(() => "");
+      const content = await readFile12(unversionedSpecFile, "utf-8").catch(() => "");
       const fmVersion = versionFromFrontmatter(content);
       const bpVersion = blueprintVersionFromFrontmatter(content);
       return {
@@ -22776,11 +22779,11 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         tier: "workspace-package"
       };
     }
-    const flatSearchDirs = [join19(rootDir, "specs")];
+    const flatSearchDirs = [join20(rootDir, "specs")];
     for (const dir of flatSearchDirs) {
       const matchFile = await findLocalSpec(dir, reqName, { skipVersionDirs: true });
       if (matchFile) {
-        const content = await readFile11(matchFile, "utf-8").catch(() => "");
+        const content = await readFile12(matchFile, "utf-8").catch(() => "");
         const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
         return {
           name: base,
@@ -22803,7 +22806,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
     if (targetVersion) {
       for (const d of verDirs) {
         if (normalizeVersion(d.name) === targetVersion) {
-          matchDir = join19(globalBaseDir, d.name);
+          matchDir = join20(globalBaseDir, d.name);
           matchVer = targetVersion;
           break;
         }
@@ -22814,7 +22817,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         const v = normalizeVersion(d.name);
         if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
           bestVer = v;
-          matchDir = join19(globalBaseDir, d.name);
+          matchDir = join20(globalBaseDir, d.name);
           matchVer = v;
         }
       }
@@ -22834,7 +22837,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
     } else if (verDirs.length === 0) {
       const specFile = await findSpecInPackageDir(globalBaseDir, base);
       if (specFile) {
-        const specContent = await readFile11(specFile, "utf-8").catch(() => "");
+        const specContent = await readFile12(specFile, "utf-8").catch(() => "");
         const fmVersion = versionFromFrontmatter(specContent);
         const bpVersion = blueprintVersionFromFrontmatter(specContent);
         if (!targetVersion || fmVersion === targetVersion || bpVersion === targetVersion) {
@@ -22852,7 +22855,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   } catch {
     const matchFile = await findLocalSpec(globalDir, reqName);
     if (matchFile) {
-      const content = await readFile11(matchFile, "utf-8").catch(() => "");
+      const content = await readFile12(matchFile, "utf-8").catch(() => "");
       const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
       return {
         name: base,
@@ -22868,7 +22871,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
     const skillEntries = await readdir6(skillsDir, { withFileTypes: true });
     const skillDirs = skillEntries.filter((e) => e.isDirectory()).map((e) => e.name);
     for (const skillName of skillDirs) {
-      const skillPkgBase = await packageDirOf(join19(skillsDir, skillName, "bluepriNNts"), base);
+      const skillPkgBase = await packageDirOf(join20(skillsDir, skillName, "bluepriNNts"), base);
       try {
         const entries = await readdir6(skillPkgBase, { withFileTypes: true });
         const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
@@ -22877,7 +22880,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         if (targetVersion) {
           for (const d of verDirs) {
             if (normalizeVersion(d.name) === targetVersion) {
-              matchDir = join19(skillPkgBase, d.name);
+              matchDir = join20(skillPkgBase, d.name);
               matchVer = targetVersion;
               break;
             }
@@ -22888,7 +22891,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
             const v = normalizeVersion(d.name);
             if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
               bestVer = v;
-              matchDir = join19(skillPkgBase, d.name);
+              matchDir = join20(skillPkgBase, d.name);
               matchVer = v;
             }
           }
@@ -22907,9 +22910,9 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
           }
         }
       } catch {
-        const matchFile = await findLocalSpec(join19(skillsDir, skillName, "bluepriNNts"), reqName) || await findLocalSpec(join19(skillsDir, skillName), reqName);
+        const matchFile = await findLocalSpec(join20(skillsDir, skillName, "bluepriNNts"), reqName) || await findLocalSpec(join20(skillsDir, skillName), reqName);
         if (matchFile) {
-          const content = await readFile11(matchFile, "utf-8").catch(() => "");
+          const content = await readFile12(matchFile, "utf-8").catch(() => "");
           const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
           return {
             name: base,
@@ -24524,10 +24527,27 @@ var init_scoped_procedures = __esm({
 });
 
 // iNNfo/packages/nn-core/src/changeset/engine/path-guard.ts
+function assertSafeName(name, what) {
+  if (!SAFE_NAME.test(name) || name === "." || name === "..") throw new UnsafePathError(what, name);
+  return name;
+}
+var SAFE_NAME, UnsafePathError;
 var init_path_guard2 = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/path-guard.ts"() {
     "use strict";
     init_index();
+    SAFE_NAME = /^[A-Za-z0-9._-]+$/;
+    UnsafePathError = class extends Error {
+      constructor(what, value) {
+        super(`Refusing ${what} "${value}": it must stay inside its directory.`);
+        this.what = what;
+        this.value = value;
+        this.name = "UnsafePathError";
+      }
+      what;
+      value;
+      code = "UNSAFE_PATH";
+    };
   }
 });
 
@@ -24571,6 +24591,15 @@ function toLocalFilePath(url, rootDir) {
   }
   const resolved = (0, import_node_path14.isAbsolute)(candidate) ? candidate : (0, import_node_path14.join)(rootDir, candidate);
   return isInsideRoot(rootDir, resolved) ? resolved : null;
+}
+function packageCopyFilter(sourceDir) {
+  return (src) => {
+    const rel = (0, import_node_path14.relative)(sourceDir, src);
+    if (!rel) return true;
+    const parts = rel.split(import_node_path14.sep);
+    if (parts.some((p) => p.startsWith(".") || p === "node_modules")) return false;
+    return !(parts.length === 1 && /^V_\d/i.test(parts[0]));
+  };
 }
 function blueprintNameOf2(name) {
   return parseSpecName(name).version ? name.slice(0, name.lastIndexOf("_V_")) : name;
@@ -24688,9 +24717,147 @@ var init_resolver_node = __esm({
 });
 
 // iNNfo/packages/nn-core/src/changeset/engine/blueprint-lock.ts
+function lockFilePath(blueprintsDir) {
+  return (0, import_node_path15.join)(blueprintsDir, LOCK_FILE);
+}
+function readLock(blueprintsDir) {
+  const file = lockFilePath(blueprintsDir);
+  if (!(0, import_node_fs9.existsSync)(file)) return { ok: true, reason: null, blueprints: {} };
+  let parsed;
+  try {
+    parsed = JSON.parse((0, import_node_fs9.readFileSync)(file, "utf-8"));
+  } catch (err) {
+    return { ok: false, reason: `${file}: ${err.message}`, blueprints: {} };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, reason: `${file}: not a JSON object`, blueprints: {} };
+  }
+  const blueprints = parsed.blueprints;
+  if (blueprints !== void 0 && (typeof blueprints !== "object" || Array.isArray(blueprints))) {
+    return { ok: false, reason: `${file}: "blueprints" is not an object`, blueprints: {} };
+  }
+  return {
+    ok: true,
+    reason: null,
+    blueprints: blueprints || {}
+  };
+}
+function writeLock(blueprintsDir, lock) {
+  const file = lockFilePath(blueprintsDir);
+  const dir = (0, import_node_path15.dirname)(file);
+  (0, import_node_fs9.mkdirSync)(dir, { recursive: true });
+  const tmp = (0, import_node_path15.join)(
+    dir,
+    `.${(0, import_node_path15.basename)(file)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  );
+  const data = { format_version: LOCK_FORMAT_VERSION, blueprints: lock.blueprints || {} };
+  try {
+    (0, import_node_fs9.writeFileSync)(tmp, JSON.stringify(data, null, 2), "utf-8");
+    (0, import_node_fs9.renameSync)(tmp, file);
+  } catch (err) {
+    try {
+      if ((0, import_node_fs9.existsSync)(tmp)) (0, import_node_fs9.unlinkSync)(tmp);
+    } catch {
+    }
+    throw err;
+  }
+}
+function recordProvenance(blueprintsDir, name, entry) {
+  const lock = readLock(blueprintsDir);
+  if (!lock.ok) throw new Error(`cannot record ${name}: ${lock.reason}`);
+  const commit = typeof entry.commit === "string" && /^[0-9a-f]{40}$/i.test(entry.commit) ? entry.commit.toLowerCase() : null;
+  const record = {
+    version: entry.version || null,
+    tag: entry.tag || null,
+    commit,
+    distribution_url: entry.distribution_url || null,
+    digests: entry.digests || {}
+  };
+  if (entry.source) record.source = entry.source;
+  if (entry.archive_digest) record.archive_digest = String(entry.archive_digest).toLowerCase();
+  lock.blueprints[name] = record;
+  writeLock(blueprintsDir, lock);
+  return record;
+}
+function digestTree(dir) {
+  const out = {};
+  const root = (0, import_node_path15.resolve)(dir);
+  if (!(0, import_node_fs9.existsSync)(root)) return out;
+  const walk = (current) => {
+    for (const entry of (0, import_node_fs9.readdirSync)(current, { withFileTypes: true })) {
+      const abs = (0, import_node_path15.join)(current, entry.name);
+      const rel = (0, import_node_path15.relative)(root, abs).split(import_node_path15.sep).join("/");
+      if (rel === LOCK_FILE) continue;
+      if (entry.name.includes(".tmp-") || entry.name.includes(".staging-")) continue;
+      if (entry.isDirectory()) {
+        walk(abs);
+      } else if (entry.isSymbolicLink()) {
+        const target = (0, import_node_fs9.readlinkSync)(abs);
+        out[rel] = (0, import_node_crypto4.createHash)("sha256").update(`symlink:${target}`).digest("hex");
+      } else if (entry.isFile()) {
+        out[rel] = (0, import_node_crypto4.createHash)("sha256").update((0, import_node_fs9.readFileSync)(abs)).digest("hex");
+      }
+    }
+  };
+  walk(root);
+  return out;
+}
+function diffBlueprintTree(installedDir, recordedDigests) {
+  if (!installedDir || !(0, import_node_fs9.existsSync)(installedDir) || !recordedDigests || typeof recordedDigests !== "object") {
+    return { modified: false, differing: [] };
+  }
+  const recordedKeys = Object.keys(recordedDigests);
+  if (recordedKeys.length === 0) return { modified: false, differing: [] };
+  const current = digestTree(installedDir);
+  const differing = [];
+  for (const rel of recordedKeys) {
+    if (!(rel in current)) differing.push(`${rel} (missing)`);
+    else if (current[rel] !== recordedDigests[rel]) differing.push(`${rel} (modified)`);
+  }
+  for (const rel of Object.keys(current)) {
+    if (!(rel in recordedDigests)) differing.push(`${rel} (added)`);
+  }
+  differing.sort();
+  return { modified: differing.length > 0, differing };
+}
+function declaredVersion(installedDir) {
+  let parsed;
+  try {
+    parsed = JSON.parse((0, import_node_fs9.readFileSync)((0, import_node_path15.join)(installedDir, MANIFEST_FILE), "utf-8"));
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const manifest = parsed;
+  const complete = MANIFEST_FIELDS.every(
+    (field) => typeof manifest[field] === "string" && manifest[field].trim() !== ""
+  );
+  return complete ? manifest.version : null;
+}
+function localDrift(installedDir, recordedDigests, recordedVersion) {
+  const diff = diffBlueprintTree(installedDir, recordedDigests);
+  if (!diff.modified) return null;
+  const declared2 = declaredVersion(installedDir);
+  const recorded = typeof recordedVersion === "string" ? recordedVersion : null;
+  const versionNote = declared2 && recorded && declared2 !== recorded ? `the copy declares ${declared2} while the lock recorded ${recorded}: ` : "";
+  return {
+    declared: declared2,
+    recorded,
+    differing: diff.differing,
+    detail: `${versionNote}${diff.differing.join(", ")}`
+  };
+}
+var import_node_fs9, import_node_path15, import_node_crypto4, LOCK_FILE, LOCK_FORMAT_VERSION, MANIFEST_FILE, MANIFEST_FIELDS;
 var init_blueprint_lock = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/blueprint-lock.ts"() {
     "use strict";
+    import_node_fs9 = require("node:fs");
+    import_node_path15 = require("node:path");
+    import_node_crypto4 = require("node:crypto");
+    LOCK_FILE = ".blueprint-lock.json";
+    LOCK_FORMAT_VERSION = 1;
+    MANIFEST_FILE = "blueprint.json";
+    MANIFEST_FIELDS = ["name", "version", "format_version", "distribution_url"];
   }
 });
 
@@ -24783,7 +24950,7 @@ var init_list_read = __esm({
 // iNNfo/packages/nn-core/src/changeset/engine/spec.ts
 async function collectDomainFiles(dir, rootDir, relPaths, opts, depth = 0) {
   if (depth > 8) return;
-  const entries = await (0, import_promises6.readdir)(dir, { withFileTypes: true }).catch(() => []);
+  const entries = await (0, import_promises7.readdir)(dir, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     const nameLower = entry.name.toLowerCase();
     if (entry.isDirectory()) {
@@ -24791,14 +24958,14 @@ async function collectDomainFiles(dir, rootDir, relPaths, opts, depth = 0) {
       const skip = opts?.includeSpecs ? ["node_modules", ".git", "dist", ".spec-cache", "backups", "archive"] : ["node_modules", ".git", "dist", ".spec-cache", "specs", "backups", "archive"];
       if (skip.includes(nameLower)) continue;
       if (depth === 0 && !opts?.includeChanges && isDomainChangesDir(entry.name)) continue;
-      const child = (0, import_node_path15.join)(dir, entry.name);
+      const child = (0, import_node_path16.join)(dir, entry.name);
       if (isDomainRoot(child)) continue;
       await collectDomainFiles(child, rootDir, relPaths, opts, depth + 1);
       continue;
     }
     if (!entry.isFile()) continue;
     if (entry.name.startsWith(".")) continue;
-    const rel = (0, import_node_path15.relative)(rootDir, (0, import_node_path15.join)(dir, entry.name)).replace(/\\/g, "/");
+    const rel = (0, import_node_path16.relative)(rootDir, (0, import_node_path16.join)(dir, entry.name)).replace(/\\/g, "/");
     relPaths.push(rel);
   }
 }
@@ -24839,7 +25006,7 @@ async function findDocument(rootDir, bare, excluded, opts) {
   const lower = bare.toLowerCase();
   const strip = (p) => p.replace(/\.md$/i, "").replace(/(_NN)+$/i, "").toLowerCase();
   const hits = relPaths.filter((rel) => {
-    if (excluded.has((0, import_node_path15.join)(rootDir, rel))) return false;
+    if (excluded.has((0, import_node_path16.join)(rootDir, rel))) return false;
     if (!/\.md$/i.test(rel) && rel.toLowerCase() !== lower) return false;
     const base = rel.split("/").pop() ?? rel;
     if (strip(rel) === lower || !lower.includes("/") && strip(base) === lower) return true;
@@ -24854,10 +25021,10 @@ async function findDocument(rootDir, bare, excluded, opts) {
     throw new ModelIdError(
       "DUPLICATE_MODEL_ID",
       bare,
-      hits.map((h) => (0, import_node_path15.join)(rootDir, h))
+      hits.map((h) => (0, import_node_path16.join)(rootDir, h))
     );
   }
-  return (0, import_node_path15.join)(rootDir, hits[0]);
+  return (0, import_node_path16.join)(rootDir, hits[0]);
 }
 async function resolveBlueprintWithCache(rootDir, url, name, options) {
   let cache = null;
@@ -24882,15 +25049,279 @@ async function resolveBlueprintWithCache(rootDir, url, name, options) {
   const freshness = cache?.freshness?.get(name) ?? null;
   return { template, cache, resolveInclude, freshness };
 }
-var import_node_path15, import_promises6, ModelIdError;
+async function loadCatalog(rootDir, opts) {
+  if (opts?.catalog) return opts.catalog;
+  const envPath = process.env.INNFO_BLUEPRINT_CATALOG;
+  const candidates = opts?.catalogPath ? [opts.catalogPath] : [
+    ...envPath ? [envPath] : [],
+    (0, import_node_path16.join)(rootDir, "iNNfo", "specs", "bluepriNNts", "catalog.json"),
+    (0, import_node_path16.join)(rootDir, "specs", "bluepriNNts", "catalog.json")
+  ];
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(await (0, import_promises6.readFile)(candidate, "utf-8"));
+      if (parsed && parsed.blueprints) return parsed;
+    } catch {
+    }
+  }
+  return null;
+}
+function catalogEntryFor(catalog, name) {
+  if (!catalog) return void 0;
+  const wanted = name.toLowerCase();
+  for (const [key, entry] of Object.entries(catalog.blueprints ?? {})) {
+    if (key.toLowerCase() === wanted || entry.name.toLowerCase() === wanted) return entry;
+  }
+  return void 0;
+}
+function entryNamed(blueprints, name) {
+  if (blueprints[name]) return [name, blueprints[name]];
+  const key = Object.keys(blueprints).find((k) => k.toLowerCase() === name.toLowerCase());
+  return key && blueprints[key] ? [key, blueprints[key]] : null;
+}
+function metaSpecVersionOf(file) {
+  const parsed = parseName(file);
+  return parsed.kind === "nn" && !parsed.sidecarOf ? META_SPEC_STEM_RE.exec(parsed.stem)?.[1] ?? null : null;
+}
+function metaSpecParentOf(content) {
+  const fm = parseFrontmatter(content);
+  const candidates = [
+    fm?.parent_spec?.url,
+    fm?.parent_spec?.name ? `${fm.parent_spec.name}_NN.md` : void 0,
+    typeof fm?.parent === "string" ? fm.parent : void 0
+  ];
+  for (const candidate of candidates) {
+    const file = candidate ? (0, import_node_path16.basename)(candidate.split(/[?#]/)[0]) : "";
+    if (metaSpecVersionOf(file)) return file;
+  }
+  return null;
+}
+function missingAncestorChain(rootDir, specContent, unitName) {
+  const specsDir = (0, import_node_path16.join)(rootDir, "specs");
+  const missing = [];
+  const seen = /* @__PURE__ */ new Set();
+  let file = metaSpecParentOf(specContent);
+  while (file && !seen.has(file)) {
+    seen.add(file);
+    const carried = (0, import_node_path16.join)(specsDir, file);
+    let content;
+    if ((0, import_node_fs10.existsSync)(carried)) {
+      content = (0, import_node_fs10.readFileSync)(carried, "utf-8");
+    } else {
+      content = getCanonicalSpecContent(file);
+      if (content && parseFrontmatter(content)?.spec_version !== metaSpecVersionOf(file)) {
+        content = null;
+      }
+      if (!content) {
+        throw new BlueprintHydrationRefusedError(
+          "ANCESTOR_NOT_AVAILABLE",
+          unitName,
+          carried,
+          `Cannot hydrate blueprint "${unitName}": it resolves up to ${file}, which this domaiNN does not carry under specs/ and this cogNNitive installation does not ship. Update the cogNNitive installation, or copy the file into specs/.`
+        );
+      }
+      missing.push({ file, content });
+    }
+    file = metaSpecParentOf(content);
+  }
+  return missing;
+}
+async function hydratePackage(rootDir, pkg, sourceName, templateName) {
+  const versioned = isVersionDirName((0, import_node_path16.basename)(pkg.packagePath));
+  const unitName = assertSafeName(
+    (0, import_node_path16.basename)(versioned ? (0, import_node_path16.dirname)(pkg.packagePath) : pkg.packagePath),
+    "blueprint name"
+  );
+  const storeDir = versioned ? (0, import_node_path16.dirname)((0, import_node_path16.dirname)(pkg.packagePath)) : (0, import_node_path16.dirname)(pkg.packagePath);
+  const blueprintsDir = (0, import_node_path16.join)(rootDir, "specs", "bluepriNNts");
+  const version = lockVersion(pkg.version);
+  const lock = readLock(blueprintsDir);
+  if (!lock.ok) {
+    throw new BlueprintHydrationRefusedError(
+      "LOCK_UNREADABLE",
+      unitName,
+      (0, import_node_path16.join)(blueprintsDir, LOCK_FILE),
+      `Cannot hydrate blueprint "${unitName}": the domaiNN lock is unreadable (${lock.reason}).`
+    );
+  }
+  const recorded = entryNamed(lock.blueprints, unitName);
+  const lockKey = recorded ? recorded[0] : unitName;
+  const target = (0, import_node_path16.join)(blueprintsDir, lockKey);
+  if ((0, import_node_fs10.existsSync)(target)) {
+    if (!recorded) {
+      throw new BlueprintHydrationRefusedError(
+        "NOT_INSTALLED_COPY",
+        unitName,
+        target,
+        `Cannot hydrate blueprint "${unitName}": ${target} has no entry in the domaiNN lock, so it is a bluepriNNt this domaiNN owns, and hydrating would overwrite authored work. Fork the installed one under another name, or move the owned copy away first.`
+      );
+    }
+    const entry = recorded[1];
+    if (entry.version && normalizeVersion(entry.version) === normalizeVersion(version)) {
+      return {
+        success: true,
+        templateName,
+        targetPath: target,
+        source: sourceName,
+        version,
+        message: `Blueprint ${unitName} ${version} is already hydrated at ${target}; nothing changed.`
+      };
+    }
+    if (entry.version && compareDottedVersions(normalizeVersion(entry.version), normalizeVersion(version)) > 0) {
+      return {
+        success: true,
+        templateName,
+        targetPath: target,
+        source: sourceName,
+        version: entry.version,
+        message: `Blueprint ${unitName} ${entry.version} at ${target} is newer than the installed ${version}; nothing changed.`
+      };
+    }
+    const drift = localDrift(target, entry.digests, entry.version);
+    if (drift) {
+      throw new BlueprintHydrationRefusedError(
+        "BLUEPRINT_LOCALLY_MODIFIED",
+        unitName,
+        target,
+        `Cannot hydrate blueprint "${unitName}" ${version} over ${target}: its files differ from the digests recorded at hydration (${drift.detail}). Hydrating would overwrite those edits; fork the copy under another name to keep them, or restore the files first.`,
+        drift.differing
+      );
+    }
+  }
+  const ancestors = missingAncestorChain(
+    rootDir,
+    await (0, import_promises6.readFile)(pkg.specFilePath, "utf-8"),
+    unitName
+  );
+  const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const staging = (0, import_node_path16.join)(blueprintsDir, `.${lockKey}.staging-${suffix}`);
+  const retired = (0, import_node_path16.join)(blueprintsDir, `.${lockKey}.retired.staging-${suffix}`);
+  await (0, import_promises7.mkdir)(blueprintsDir, { recursive: true });
+  try {
+    await (0, import_promises7.cp)(pkg.packagePath, staging, {
+      recursive: true,
+      filter: packageCopyFilter(pkg.packagePath)
+    });
+    const replacing = (0, import_node_fs10.existsSync)(target);
+    if (replacing) await (0, import_promises7.rename)(target, retired);
+    try {
+      await (0, import_promises7.rename)(staging, target);
+    } catch (err) {
+      if (replacing) await (0, import_promises7.rename)(retired, target);
+      throw err;
+    }
+  } finally {
+    await (0, import_promises7.rm)(staging, { recursive: true, force: true });
+    await (0, import_promises7.rm)(retired, { recursive: true, force: true });
+  }
+  for (const ancestor of ancestors) {
+    const path3 = (0, import_node_path16.join)(rootDir, "specs", ancestor.file);
+    await (0, import_promises7.writeFile)(path3, ancestor.content, { encoding: "utf-8", flag: "wx" }).catch(
+      (err) => {
+        if (err.code !== "EEXIST") throw err;
+      }
+    );
+  }
+  const installed = entryNamed(readLock(storeDir).blueprints, unitName)?.[1];
+  const provenance = installed?.version && normalizeVersion(installed.version) === normalizeVersion(version) ? installed : null;
+  let distributionUrl = provenance?.distribution_url ?? null;
+  if (!distributionUrl) {
+    try {
+      const manifest = JSON.parse(await (0, import_promises6.readFile)((0, import_node_path16.join)(target, "blueprint.json"), "utf-8"));
+      if (typeof manifest.distribution_url === "string") distributionUrl = manifest.distribution_url;
+    } catch {
+    }
+  }
+  recordProvenance(blueprintsDir, lockKey, {
+    version,
+    tag: provenance?.tag ?? null,
+    commit: provenance?.commit ?? null,
+    distribution_url: distributionUrl,
+    digests: digestTree(target),
+    source: provenance?.source ?? null,
+    archive_digest: provenance?.archive_digest ?? null
+  });
+  return {
+    success: true,
+    templateName,
+    targetPath: target,
+    source: sourceName,
+    version,
+    message: `Hydrated blueprint package ${unitName} (${version}) from ${sourceName} to ${target}`
+  };
+}
+async function findUninstalledBlueprints(names, opts) {
+  const globalDir = opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "bluepriNNts");
+  const skillsDir = opts?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "skills");
+  const missing = [];
+  for (const name of names) {
+    const pkg = await resolveBlueprintPackage(globalDir, name, void 0, {
+      globalDir,
+      skillsDir,
+      workspace: false
+    });
+    if (!pkg?.isPackageDir) missing.push({ name, installCommand: installCommandFor(name) });
+  }
+  return missing;
+}
+async function hydrateBlueprint(rootDir, templateName, opts) {
+  assertSafeName(templateName, "blueprint name");
+  if (opts?.targetDir !== void 0) {
+    if (!isInsideRoot(rootDir, opts.targetDir))
+      throw new UnsafePathError("target_dir", opts.targetDir);
+    opts = { ...opts, targetDir: (0, import_node_path16.resolve)(rootDir, opts.targetDir) };
+  }
+  const parsed = parseSpecName(templateName);
+  const globalBlueprintsDir = opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "bluepriNNts");
+  const skillsDir = opts?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "skills");
+  const pkg = await resolveBlueprintPackage(rootDir, templateName, void 0, {
+    globalDir: globalBlueprintsDir,
+    skillsDir,
+    workspace: false
+  });
+  if (!pkg) {
+    const catalog = await loadCatalog(rootDir, opts);
+    const name = catalogEntryFor(catalog, parsed.base)?.name ?? templateName.replace(/\.md$/i, "");
+    throw new UninstalledBlueprintError(name, installCommandFor(name));
+  }
+  const sourceName = pkg.tier === "global-cache" ? "global" : pkg.tier === "installed-skill" ? "skill" : pkg.tier;
+  if (!opts?.targetDir && pkg.isPackageDir) {
+    return hydratePackage(rootDir, pkg, sourceName, templateName);
+  }
+  const targetDir = opts?.targetDir ?? (0, import_node_path16.join)(rootDir, "specs", "bluepriNNts");
+  await (0, import_promises7.mkdir)(targetDir, { recursive: true });
+  const fileName = templateName.endsWith(".md") ? templateName : `${templateName}.md`;
+  const targetPath = (0, import_node_path16.join)(targetDir, fileName);
+  if ((0, import_node_fs10.existsSync)(targetPath)) {
+    return {
+      success: true,
+      templateName,
+      targetPath,
+      source: sourceName,
+      message: `Blueprint ${templateName} already present at ${targetPath} (write-once cache immutability)`
+    };
+  }
+  await (0, import_promises7.copyFile)(pkg.specFilePath, targetPath);
+  return {
+    success: true,
+    templateName,
+    targetPath,
+    source: sourceName,
+    message: `Hydrated blueprint ${templateName} from ${sourceName} to ${targetPath}`
+  };
+}
+var import_node_path16, import_node_fs10, import_promises6, import_promises7, import_node_os2, ModelIdError, UninstalledBlueprintError, BlueprintHydrationRefusedError, installCommandFor, lockVersion, META_SPEC_STEM_RE;
 var init_spec = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/spec.ts"() {
     "use strict";
-    import_node_path15 = require("node:path");
+    import_node_path16 = require("node:path");
+    import_node_fs10 = require("node:fs");
+    import_promises6 = require("node:fs/promises");
     init_index();
     init_resolver();
     init_scoped_procedures();
-    import_promises6 = require("node:fs/promises");
+    import_promises7 = require("node:fs/promises");
+    import_node_os2 = require("node:os");
     init_resolver_node();
     init_blueprint_lock();
     init_list_read();
@@ -24910,6 +25341,38 @@ var init_spec = __esm({
         this.candidates = candidates;
       }
     };
+    UninstalledBlueprintError = class extends Error {
+      constructor(blueprint, installCommand) {
+        super(
+          `Blueprint "${blueprint}" is not installed. Install it with:
+  ${installCommand}
+This tool never downloads or writes a bluepriNNt: the skills-manager is its only installer.`
+        );
+        this.blueprint = blueprint;
+        this.installCommand = installCommand;
+        this.name = "UninstalledBlueprintError";
+      }
+      blueprint;
+      installCommand;
+      code = "BLUEPRINT_NOT_INSTALLED";
+    };
+    BlueprintHydrationRefusedError = class extends Error {
+      constructor(code, blueprint, path3, message, changed = []) {
+        super(message);
+        this.code = code;
+        this.blueprint = blueprint;
+        this.path = path3;
+        this.changed = changed;
+        this.name = "BlueprintHydrationRefusedError";
+      }
+      code;
+      blueprint;
+      path;
+      changed;
+    };
+    installCommandFor = (name) => `node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint ${name}`;
+    lockVersion = (version) => `V_${normalizeVersion(version).replace(/\./g, "-")}`;
+    META_SPEC_STEM_RE = /^(?:iNNfo|defiNNition)_(V_\d+-\d+-\d+)$/;
   }
 });
 
@@ -25101,7 +25564,7 @@ async function resolveModelCitation(index, modelId, elementSlug) {
     };
   let model;
   try {
-    model = parseKnowledge(await (0, import_promises7.readFile)(path3, "utf-8"));
+    model = parseKnowledge(await (0, import_promises8.readFile)(path3, "utf-8"));
   } catch {
     return { ok: false, code: "CITATION_UNRESOLVED", detail: "which does not resolve (UNREADABLE)" };
   }
@@ -25121,11 +25584,11 @@ async function resolveModelCitation(index, modelId, elementSlug) {
   }
   return { ok: true, path: path3 };
 }
-var import_promises7;
+var import_promises8;
 var init_model_citation = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/model-citation.ts"() {
     "use strict";
-    import_promises7 = require("node:fs/promises");
+    import_promises8 = require("node:fs/promises");
     init_index();
     init_change_args();
   }
@@ -25168,7 +25631,7 @@ var init_model_id = __esm({
 
 // iNNfo/packages/nn-core/src/changeset/engine/produce-artifact.ts
 async function artifactTargetProblem(rootDir, rel) {
-  const info = await (0, import_promises8.stat)((0, import_node_path16.join)(rootDir, rel)).catch(() => null);
+  const info = await (0, import_promises9.stat)((0, import_node_path17.join)(rootDir, rel)).catch(() => null);
   if (info?.isFile()) return null;
   if (info?.isDirectory()) {
     return {
@@ -25181,12 +25644,12 @@ async function artifactTargetProblem(rootDir, rel) {
     message: `"${rel}" does not exist in this domain. produce_artifact records a file that is already written inside the domain, addressed by its path relative to the domain root; no artifact registry or bluepriNNt declaration is involved. Write the file first (into this domain, not another one), then propose produce_artifact with that relative path.`
   };
 }
-var import_promises8, import_node_path16;
+var import_promises9, import_node_path17;
 var init_produce_artifact = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/produce-artifact.ts"() {
     "use strict";
-    import_promises8 = require("node:fs/promises");
-    import_node_path16 = require("node:path");
+    import_promises9 = require("node:fs/promises");
+    import_node_path17 = require("node:path");
   }
 });
 
@@ -25200,14 +25663,14 @@ async function resolveBlueprintForKnowledge(rootDir, model) {
   return { template: null, resolveInclude: () => null };
 }
 async function loadKnowledge(filePath) {
-  const content = await (0, import_promises9.readFile)(filePath, "utf-8");
+  const content = await (0, import_promises10.readFile)(filePath, "utf-8");
   return parseKnowledge(content);
 }
-var import_promises9;
+var import_promises10;
 var init_knowledge_io = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/knowledge-io.ts"() {
     "use strict";
-    import_promises9 = require("node:fs/promises");
+    import_promises10 = require("node:fs/promises");
     init_index();
     init_spec();
   }
@@ -25264,7 +25727,7 @@ function retargetValue(value, fromId, toId) {
 async function findDanglingReferrers(rootDir, check2, retargets) {
   const addressing = await scanAddressingReferences(rootDir, check2.fromId, {
     files: [check2.fromPath],
-    folders: [(0, import_node_path17.dirname)(check2.fromPath)]
+    folders: [(0, import_node_path18.dirname)(check2.fromPath)]
   });
   const out = [];
   for (const hit of addressing) {
@@ -25295,12 +25758,12 @@ async function scanAddressingReferences(rootDir, id, exclude) {
   const out = [];
   for (const model of discovered) {
     if (exclude.files.includes(model.path)) continue;
-    if (exclude.folders.some((folder) => model.path.startsWith(`${folder}${import_node_path17.sep}`))) continue;
+    if (exclude.folders.some((folder) => model.path.startsWith(`${folder}${import_node_path18.sep}`))) continue;
     const modelId = index.byPath(model.input.path)?.id;
     if (!modelId) continue;
     let parsed;
     try {
-      parsed = parseKnowledge(await (0, import_promises10.readFile)(model.path, "utf-8"));
+      parsed = parseKnowledge(await (0, import_promises11.readFile)(model.path, "utf-8"));
     } catch {
       continue;
     }
@@ -25321,12 +25784,12 @@ function clearedBy(hit, id, retargets) {
   const retarget = retargets.get(hit.unit);
   return retarget !== void 0 && !tokensOf(retarget).some((token) => addressesModel(token, id));
 }
-var import_promises10, import_node_path17;
+var import_promises11, import_node_path18;
 var init_move_referrers = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/move-referrers.ts"() {
     "use strict";
-    import_promises10 = require("node:fs/promises");
-    import_node_path17 = require("node:path");
+    import_promises11 = require("node:fs/promises");
+    import_node_path18 = require("node:path");
     init_index();
     init_domain_index();
   }
@@ -25342,13 +25805,13 @@ function fileSegment(value, fallback) {
 }
 async function resolveWorkspaceId(rootDir) {
   try {
-    const manifest = await (0, import_promises11.readFile)((0, import_node_path18.join)(rootDir, ENTRYPOINT_FILENAME), "utf-8");
+    const manifest = await (0, import_promises12.readFile)((0, import_node_path19.join)(rootDir, ENTRYPOINT_FILENAME), "utf-8");
     const frontmatter = parseFrontmatter(manifest) ?? {};
     const declared2 = frontmatter["workspace_id"];
     if (typeof declared2 === "string" && declared2.trim() !== "") return declared2.trim();
   } catch {
   }
-  return slugify((0, import_node_path18.basename)((0, import_node_path18.resolve)(rootDir))) || "domain";
+  return slugify((0, import_node_path19.basename)((0, import_node_path19.resolve)(rootDir))) || "domain";
 }
 function numberChanges(changes, author) {
   return changes.map((change, index) => ({
@@ -25400,7 +25863,7 @@ function resolveDefaultAuthor(rootDir) {
   } catch {
   }
   try {
-    const fromOs = (0, import_node_os2.userInfo)().username.trim();
+    const fromOs = (0, import_node_os3.userInfo)().username.trim();
     if (fromOs) return fromOs;
   } catch {
   }
@@ -25418,15 +25881,15 @@ async function writeProposedChangeset(rootDir, input) {
     atomic: input.atomic
   });
   const text = serializeChangeset(document);
-  const changesDir = (0, import_node_path18.join)(rootDir, "changes");
-  await (0, import_promises11.mkdir)(changesDir, { recursive: true });
+  const changesDir = (0, import_node_path19.join)(rootDir, "changes");
+  await (0, import_promises12.mkdir)(changesDir, { recursive: true });
   const stamp = formatUtcStamp(input.now ?? /* @__PURE__ */ new Date());
   const prefix = `${fileSegment(workspaceId, "domain")}_${fileSegment(author, "agent")}_${stamp}`;
   for (let seq = 1; seq <= MAX_CHANGESETS_PER_SECOND; seq++) {
     const fileName = `${prefix}${seq > 1 ? `-${seq}` : ""}_changes_NN.md`;
-    const absolutePath = (0, import_node_path18.join)(changesDir, fileName);
+    const absolutePath = (0, import_node_path19.join)(changesDir, fileName);
     try {
-      await (0, import_promises11.writeFile)(absolutePath, text, { encoding: "utf-8", flag: "wx" });
+      await (0, import_promises12.writeFile)(absolutePath, text, { encoding: "utf-8", flag: "wx" });
       return { path: `changes/${fileName}`, absolutePath, document };
     } catch (err) {
       if (err?.code !== "EEXIST") throw err;
@@ -25434,14 +25897,14 @@ async function writeProposedChangeset(rootDir, input) {
   }
   throw new Error("Could not allocate a unique changeset file name in changes/");
 }
-var import_node_child_process, import_promises11, import_node_os2, import_node_path18, CHANGES_SPEC_URL, CHANGESET_SPEC_VERSION, MAX_CHANGESETS_PER_SECOND;
+var import_node_child_process, import_promises12, import_node_os3, import_node_path19, CHANGES_SPEC_URL, CHANGESET_SPEC_VERSION, MAX_CHANGESETS_PER_SECOND;
 var init_propose_changeset = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/propose-changeset.ts"() {
     "use strict";
     import_node_child_process = require("node:child_process");
-    import_promises11 = require("node:fs/promises");
-    import_node_os2 = require("node:os");
-    import_node_path18 = require("node:path");
+    import_promises12 = require("node:fs/promises");
+    import_node_os3 = require("node:os");
+    import_node_path19 = require("node:path");
     init_index();
     init_spec();
     init_knowledge_io();
@@ -25504,7 +25967,7 @@ var init_validate = __esm({
 
 // iNNfo/packages/nn-core/src/changeset/engine/apply-change-persistence.ts
 async function writeAndSync(filePath, data) {
-  const handle = await (0, import_promises12.open)(filePath, "w");
+  const handle = await (0, import_promises13.open)(filePath, "w");
   try {
     await handle.writeFile(data, "utf-8");
     await handle.sync();
@@ -25517,7 +25980,7 @@ async function persistAtomic(stagingPath, livePath) {
   let attempt = 0;
   while (true) {
     try {
-      await (0, import_promises12.rename)(stagingPath, livePath);
+      await (0, import_promises13.rename)(stagingPath, livePath);
       return;
     } catch (err) {
       const isLockError = err.code === "EPERM" || err.code === "EBUSY" || err.code === "EACCES";
@@ -25526,7 +25989,7 @@ async function persistAtomic(stagingPath, livePath) {
         await new Promise((r) => setTimeout(r, attempt * 25));
         continue;
       }
-      await (0, import_promises12.rm)(stagingPath, { force: true }).catch(() => {
+      await (0, import_promises13.rm)(stagingPath, { force: true }).catch(() => {
       });
       throw err;
     }
@@ -25542,18 +26005,18 @@ function createPersistenceJournal(loadedModels) {
     const missing = [];
     let current = dir;
     for (; ; ) {
-      const present = await (0, import_promises12.stat)(current).then(
+      const present = await (0, import_promises13.stat)(current).then(
         (s) => s.isDirectory(),
         () => false
       );
       if (present) break;
       missing.push(current);
-      const parent = (0, import_node_path19.dirname)(current);
+      const parent = (0, import_node_path20.dirname)(current);
       if (parent === current) break;
       current = parent;
     }
     for (const path3 of missing.reverse()) {
-      await (0, import_promises12.mkdir)(path3);
+      await (0, import_promises13.mkdir)(path3);
       createdDirectories.push(path3);
     }
   };
@@ -25561,7 +26024,7 @@ function createPersistenceJournal(loadedModels) {
     for (const [, entry] of loadedModels) {
       if ((entry.mutated || entry.removed) && !entry.created) {
         try {
-          const content = await (0, import_promises12.readFile)(entry.filePath, "utf-8");
+          const content = await (0, import_promises13.readFile)(entry.filePath, "utf-8");
           originalModelsBackup.set(entry.filePath, content);
         } catch (err) {
           if (err?.code === "ENOENT") continue;
@@ -25574,12 +26037,12 @@ function createPersistenceJournal(loadedModels) {
   };
   const rollback = async () => {
     for (const move of [...performedMoves].reverse()) {
-      const oldDir = (0, import_node_path19.dirname)(move.fromPath);
-      const newDir = (0, import_node_path19.dirname)(move.toPath);
+      const oldDir = (0, import_node_path20.dirname)(move.fromPath);
+      const newDir = (0, import_node_path20.dirname)(move.toPath);
       try {
-        if (oldDir !== newDir) await (0, import_promises12.rename)(newDir, oldDir);
-        const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path19.join)(oldDir, (0, import_node_path19.basename)(move.toPath));
-        if (movedFile !== move.fromPath) await (0, import_promises12.rename)(movedFile, move.fromPath);
+        if (oldDir !== newDir) await (0, import_promises13.rename)(newDir, oldDir);
+        const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path20.join)(oldDir, (0, import_node_path20.basename)(move.toPath));
+        if (movedFile !== move.fromPath) await (0, import_promises13.rename)(movedFile, move.fromPath);
       } catch (rollbackErr) {
         console.warn(
           `[apply-change] Failed to reverse the move of "${move.fromPath}": ${rollbackErr}`
@@ -25588,7 +26051,7 @@ function createPersistenceJournal(loadedModels) {
     }
     for (const move of [...performedSourceMoves].reverse()) {
       try {
-        await (0, import_promises12.rename)(move.toPath, move.fromPath);
+        await (0, import_promises13.rename)(move.toPath, move.fromPath);
       } catch (rollbackErr) {
         console.warn(
           `[apply-change] Failed to reverse the source move of "${move.fromPath}": ${rollbackErr}`
@@ -25597,17 +26060,17 @@ function createPersistenceJournal(loadedModels) {
     }
     for (const [, entry] of loadedModels) {
       if (!entry.created) continue;
-      const stem = displayStem((0, import_node_path19.basename)(entry.filePath));
-      await (0, import_promises12.rm)(entry.filePath, { force: true }).catch(() => {
+      const stem = displayStem((0, import_node_path20.basename)(entry.filePath));
+      await (0, import_promises13.rm)(entry.filePath, { force: true }).catch(() => {
       });
-      await (0, import_promises12.rm)((0, import_node_path19.join)((0, import_node_path19.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
+      await (0, import_promises13.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
       });
     }
     for (const [filePath, originalText] of originalModelsBackup) {
       if (!persistedFiles.has(filePath)) continue;
       try {
-        const stem = displayStem((0, import_node_path19.basename)(filePath));
-        const stagingPath = (0, import_node_path19.join)((0, import_node_path19.dirname)(filePath), `${stem}.rollback.tmp`);
+        const stem = displayStem((0, import_node_path20.basename)(filePath));
+        const stagingPath = (0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.rollback.tmp`);
         await writeAndSync(stagingPath, originalText);
         await persistAtomic(stagingPath, filePath);
       } catch (rollbackErr) {
@@ -25617,15 +26080,15 @@ function createPersistenceJournal(loadedModels) {
     for (const [, entry] of loadedModels) {
       for (const filePath of [entry.filePath, entry.movedFrom, entry.plannedPath]) {
         if (!filePath) continue;
-        const stem = displayStem((0, import_node_path19.basename)(filePath));
-        await (0, import_promises12.rm)((0, import_node_path19.join)((0, import_node_path19.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
+        const stem = displayStem((0, import_node_path20.basename)(filePath));
+        await (0, import_promises13.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
         });
-        await (0, import_promises12.rm)((0, import_node_path19.join)((0, import_node_path19.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
+        await (0, import_promises13.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
         });
       }
     }
     for (const path3 of [...createdDirectories].sort((a, b) => b.length - a.length)) {
-      await (0, import_promises12.rmdir)(path3).catch(() => {
+      await (0, import_promises13.rmdir)(path3).catch(() => {
       });
     }
   };
@@ -25638,12 +26101,12 @@ function createPersistenceJournal(loadedModels) {
     rollback
   };
 }
-var import_promises12, import_node_path19;
+var import_promises13, import_node_path20;
 var init_apply_change_persistence = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply-change-persistence.ts"() {
     "use strict";
-    import_promises12 = require("node:fs/promises");
-    import_node_path19 = require("node:path");
+    import_promises13 = require("node:fs/promises");
+    import_node_path20 = require("node:path");
     init_index();
   }
 });
@@ -25664,7 +26127,7 @@ async function resolveReviewOrigins(rootDir, changes) {
       const { modelSlug } = parseTargetAddress(change.target);
       const file = await findKnowledgeFile(rootDir, modelSlug);
       if (!file) return void 0;
-      const path3 = ((0, import_node_path20.isAbsolute)(file) ? (0, import_node_path20.relative)(rootDir, file) : file).replace(/\\/g, "/");
+      const path3 = ((0, import_node_path21.isAbsolute)(file) ? (0, import_node_path21.relative)(rootDir, file) : file).replace(/\\/g, "/");
       const r = await resolveEffective(rootDir, {
         path: path3,
         key: REVIEW_ORIGINS_KEY,
@@ -25714,6 +26177,18 @@ function mergeTransitions(perModel) {
   }
   return merged;
 }
+function blueprintBaseName(name) {
+  return parseSpecName(name).version ? name.slice(0, name.lastIndexOf("_V_")) : name;
+}
+async function carriesBlueprint(rootDir, name, url) {
+  if (typeof url === "string" && url !== "" && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+    const local = (0, import_node_path21.isAbsolute)(url) ? url : (0, import_node_path21.join)(rootDir, url);
+    if (isInsideRoot(rootDir, local) && (0, import_node_fs11.existsSync)(local)) return true;
+  }
+  const full = String(name ?? "");
+  if (!full) return true;
+  return await resolveBlueprintPackage(rootDir, full) !== null || await resolveBlueprintPackage(rootDir, blueprintBaseName(full)) !== null;
+}
 function parseVersion(v) {
   const m = v.trim().match(/^V?_?(\d+)[-.](\d+)[-.](\d+)$/i);
   if (!m) return null;
@@ -25747,17 +26222,17 @@ function computeNewVersion(current, args) {
 }
 async function findAllWorkspaceModelFiles(dir, ignore, rootDir) {
   const results = [];
-  const entries = await (0, import_promises13.readdir)(dir, { withFileTypes: true }).catch(() => []);
+  const entries = await (0, import_promises14.readdir)(dir, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     if (entry.isDirectory()) {
       const lowerDir = entry.name.toLowerCase();
       if (entry.name.startsWith(".") || ignore.has(lowerDir) || lowerDir === "changes" || lowerDir === "archive")
         continue;
-      const sub = await findAllWorkspaceModelFiles((0, import_node_path20.join)(dir, entry.name), ignore, rootDir);
+      const sub = await findAllWorkspaceModelFiles((0, import_node_path21.join)(dir, entry.name), ignore, rootDir);
       results.push(...sub);
     } else if (entry.isFile() && isNNName(entry.name) && entry.name.toLowerCase() !== "index.md" && !entry.name.endsWith("_changes_NN.md")) {
-      const filePath = (0, import_node_path20.join)(dir, entry.name);
-      const relPath = (0, import_node_path20.relative)(rootDir, filePath).split("\\").join("/");
+      const filePath = (0, import_node_path21.join)(dir, entry.name);
+      const relPath = (0, import_node_path21.relative)(rootDir, filePath).split("\\").join("/");
       if (isExcludedPath(relPath) || relPath.startsWith("changes/") || relPath.includes("/archive/") || relPath.startsWith("archive/"))
         continue;
       results.push(filePath);
@@ -25851,7 +26326,7 @@ function hasUnfrozenElements(model) {
   return false;
 }
 async function artifactAlreadyRecorded(rootDir, rel) {
-  for (const { name, doc } of readChangesDir((0, import_node_path20.join)(rootDir, "changes"), isNNName)) {
+  for (const { name, doc } of readChangesDir((0, import_node_path21.join)(rootDir, "changes"), isNNName)) {
     if (doc === null) continue;
     const changeset = changesetLikeOf(`changes/${name}`, doc);
     for (const change of doc.changes) {
@@ -25939,8 +26414,8 @@ async function evidenceShas(rootDir, evidence, modelFiles = /* @__PURE__ */ new 
     if (!modelFile && (!isSafeRelativeId(filePath) || !isInsideRoot(rootDir, filePath)))
       return void 0;
     try {
-      const bytes = await (0, import_promises13.readFile)(modelFile ?? (0, import_node_path20.join)(rootDir, filePath));
-      shas.push((0, import_node_crypto4.createHash)("sha256").update(bytes).digest("hex"));
+      const bytes = await (0, import_promises14.readFile)(modelFile ?? (0, import_node_path21.join)(rootDir, filePath));
+      shas.push((0, import_node_crypto5.createHash)("sha256").update(bytes).digest("hex"));
     } catch {
       return void 0;
     }
@@ -25962,7 +26437,7 @@ async function latestAppliedAt(changesDir) {
 }
 async function executeChangesetApply(rootDir, changesetPathInput, options = {}) {
   const dryRun = options.dryRun === true;
-  const resolvedChangesetPath = (0, import_node_path20.isAbsolute)(changesetPathInput) ? changesetPathInput : (0, import_node_path20.join)(rootDir, changesetPathInput);
+  const resolvedChangesetPath = (0, import_node_path21.isAbsolute)(changesetPathInput) ? changesetPathInput : (0, import_node_path21.join)(rootDir, changesetPathInput);
   if (!isInsideRoot(rootDir, resolvedChangesetPath)) {
     return {
       success: false,
@@ -25978,13 +26453,13 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       ]
     };
   }
-  const changesetStem = displayStem((0, import_node_path20.basename)(resolvedChangesetPath));
-  const relChangesetPath = (0, import_node_path20.relative)(rootDir, resolvedChangesetPath).replace(/\\/g, "/");
+  const changesetStem = displayStem((0, import_node_path21.basename)(resolvedChangesetPath));
+  const relChangesetPath = (0, import_node_path21.relative)(rootDir, resolvedChangesetPath).replace(/\\/g, "/");
   const lockHandle = await acquireLock(rootDir, changesetStem);
   try {
     let rawChangeset;
     try {
-      rawChangeset = await (0, import_promises13.readFile)(resolvedChangesetPath, "utf-8");
+      rawChangeset = await (0, import_promises14.readFile)(resolvedChangesetPath, "utf-8");
     } catch (err) {
       return {
         success: false,
@@ -26030,7 +26505,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         }
         const text = writeBack(fresh);
         if (!altersNormativeLines(rawChangeset, text)) {
-          await (0, import_promises13.writeFile)(resolvedChangesetPath, text, "utf-8");
+          await (0, import_promises14.writeFile)(resolvedChangesetPath, text, "utf-8");
         }
       } catch (err) {
         if (persist && !dryRun)
@@ -26103,7 +26578,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       );
     }
     if (claimsConsoleOrigin(csDoc) && !await isDelegatedVerdictOrigin(rootDir, csDoc)) {
-      const consoleSecret = await (0, import_promises13.readFile)((0, import_node_path20.join)(rootDir, CONSOLE_SECRET_FILE), "utf-8").catch(
+      const consoleSecret = await (0, import_promises14.readFile)((0, import_node_path21.join)(rootDir, CONSOLE_SECRET_FILE), "utf-8").catch(
         () => void 0
       );
       const consoleVerdict = verifyConsoleChangesetProvenance(csDoc, relChangesetPath, {
@@ -26169,7 +26644,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           break;
         }
         try {
-          const liveRaw = await (0, import_promises13.readFile)(modelFile, "utf-8");
+          const liveRaw = await (0, import_promises14.readFile)(modelFile, "utf-8");
           const liveModel = parseKnowledge(liveRaw);
           const liveVersion = String(
             liveModel.frontmatter.knowledge_version ?? liveModel.frontmatter.blueprint_version ?? ""
@@ -26329,6 +26804,42 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       }
       addModelIndex.set(key, index);
     }
+    const hydratedBlueprints = [];
+    const toHydrate = /* @__PURE__ */ new Set();
+    for (const change of csDoc.changes) {
+      if (change.op !== "add_model") continue;
+      const name = blueprintBaseName(String(change.blueprint_name ?? ""));
+      if (!SIMPLE_BLUEPRINT_NAME.test(name) || toHydrate.has(name)) continue;
+      if (!await carriesBlueprint(rootDir, change.blueprint_name, change.blueprint_url)) {
+        toHydrate.add(name);
+      }
+    }
+    if (toHydrate.size > 0) {
+      const missing = await findUninstalledBlueprints([...toHydrate]);
+      if (missing.length > 0) {
+        return rejectPhase1(
+          "BLUEPRINT_NOT_INSTALLED",
+          missing.map((m) => m.name).join(", "),
+          `the domaiNN does not carry bluepriNNt(s) ${missing.map((m) => `"${m.name}"`).join(", ")} and the global store does not hold them; nothing was written. Install them with:
+` + missing.map((m) => `  ${m.installCommand}`).join("\n")
+        );
+      }
+      if (!dryRun) {
+        for (const name of toHydrate) {
+          try {
+            const hydrated = await hydrateBlueprint(rootDir, name);
+            hydratedBlueprints.push({ name, version: hydrated.version ?? "" });
+          } catch (err) {
+            const code = err.code;
+            return rejectPhase1(
+              typeof code === "string" ? code : "BLUEPRINT_HYDRATION_FAILED",
+              name,
+              `could not hydrate bluepriNNt "${name}": ${err.message}`
+            );
+          }
+        }
+      }
+    }
     const addModelPlans = /* @__PURE__ */ new Map();
     const plannedConcepts = /* @__PURE__ */ new Map();
     let nodeIndexCache = null;
@@ -26367,7 +26878,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         );
       }
       if (placed.folder === "kNNowledge/") continue;
-      const filePath = (0, import_node_path20.join)(rootDir, placed.folder, placed.file);
+      const filePath = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
       if (!isInsideRoot(rootDir, filePath)) {
         return rejectProposal(
           "ADD_MODEL_INVALID_TARGET",
@@ -26530,7 +27041,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           change.id
         );
       }
-      const path3 = (0, import_node_path20.join)(rootDir, placed.folder, placed.file);
+      const path3 = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
       if (!isInsideRoot(rootDir, path3)) {
         return rejectProposal(
           "EXTRACT_INVALID_TARGET",
@@ -26539,16 +27050,16 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           change.id
         );
       }
-      const occupiedById = domainIndex.byId(toId) !== void 0 || await (0, import_promises13.stat)(path3).then(
+      const occupiedById = domainIndex.byId(toId) !== void 0 || await (0, import_promises14.stat)(path3).then(
         (s) => s.isFile(),
         () => false
       );
-      const occupiedFolder = await (0, import_promises13.stat)((0, import_node_path20.dirname)(path3)).then(
+      const occupiedFolder = await (0, import_promises14.stat)((0, import_node_path21.dirname)(path3)).then(
         (s) => s.isDirectory(),
         () => false
       );
       if (occupiedById || occupiedFolder) {
-        const where = occupiedById ? `instance "${toId}" already exists` : `"${(0, import_node_path20.relative)(rootDir, (0, import_node_path20.dirname)(path3)).replace(/\\/g, "/")}/" already exists`;
+        const where = occupiedById ? `instance "${toId}" already exists` : `"${(0, import_node_path21.relative)(rootDir, (0, import_node_path21.dirname)(path3)).replace(/\\/g, "/")}/" already exists`;
         blockedChanges.set(change.id, {
           code: occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED",
           message: `${occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED"}: ${where}, so extracting into "${toId}" would write into it; remove the registry copy with remove_element instead`
@@ -26701,7 +27212,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       if (change.op !== "produce_artifact") continue;
       const rel = change.target.replace(/\\/g, "/");
       const segments = rel.split("/");
-      if (!isSafeRelativeId(rel) || (0, import_node_path20.isAbsolute)(rel) || segments.includes("..") || !isInsideRoot(rootDir, (0, import_node_path20.join)(rootDir, rel))) {
+      if (!isSafeRelativeId(rel) || (0, import_node_path21.isAbsolute)(rel) || segments.includes("..") || !isInsideRoot(rootDir, (0, import_node_path21.join)(rootDir, rel))) {
         return rejectProposal(
           "ARTIFACT_INVALID_PATH",
           rel,
@@ -26742,8 +27253,8 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       }
       const from = change.target.trim();
       const to = String(change.to ?? "").trim();
-      const fromPath = (0, import_node_path20.join)(rootDir, from);
-      const toPath = (0, import_node_path20.join)(rootDir, to);
+      const fromPath = (0, import_node_path21.join)(rootDir, from);
+      const toPath = (0, import_node_path21.join)(rootDir, to);
       if (!isInsideRoot(rootDir, fromPath) || !isInsideRoot(rootDir, toPath)) {
         return rejectProposal(
           "MOVE_SOURCE_INVALID_TARGET",
@@ -26763,7 +27274,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           change.id
         );
       }
-      const source = await (0, import_promises13.stat)(fromPath).then(
+      const source = await (0, import_promises14.stat)(fromPath).then(
         (s) => s.isFile(),
         () => false
       );
@@ -26774,7 +27285,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         });
         continue;
       }
-      const occupied = await (0, import_promises13.stat)(toPath).then(
+      const occupied = await (0, import_promises14.stat)(toPath).then(
         () => true,
         () => false
       );
@@ -26800,7 +27311,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         else throw err;
       }
       if (!exists && plan) {
-        exists = await (0, import_promises13.stat)(plan.path).then(
+        exists = await (0, import_promises14.stat)(plan.path).then(
           (s) => s.isFile(),
           () => false
         );
@@ -26825,7 +27336,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       }
     }
     if (needsKnowledgeDir) {
-      const kDir = await (0, import_promises13.stat)((0, import_node_path20.join)(rootDir, "kNNowledge")).catch(() => null);
+      const kDir = await (0, import_promises14.stat)((0, import_node_path21.join)(rootDir, "kNNowledge")).catch(() => null);
       if (!kDir || !kDir.isDirectory()) {
         return rejectPhase1(
           "DOMAIN_LAYOUT_INVALID",
@@ -26903,7 +27414,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           change.id
         );
       }
-      const toPath = (0, import_node_path20.join)(rootDir, placed.folder, placed.file);
+      const toPath = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
       if (!isInsideRoot(rootDir, toPath)) {
         return rejectProposal(
           "MOVE_INVALID_TARGET",
@@ -26912,20 +27423,20 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           change.id
         );
       }
-      const fromDir = (0, import_node_path20.dirname)(fromPath);
-      const toDir = (0, import_node_path20.dirname)(toPath);
+      const fromDir = (0, import_node_path21.dirname)(fromPath);
+      const toDir = (0, import_node_path21.dirname)(toPath);
       if (toDir !== fromDir) {
-        if (await (0, import_promises13.stat)(toDir).then(
+        if (await (0, import_promises14.stat)(toDir).then(
           () => true,
           () => false
         )) {
           return rejectPhase1(
             "MOVE_DESTINATION_OCCUPIED",
             toId,
-            `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path20.relative)(rootDir, toDir)}", which already exists`
+            `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path21.relative)(rootDir, toDir)}", which already exists`
           );
         }
-      } else if (toPath !== fromPath && await (0, import_promises13.stat)(toPath).then(
+      } else if (toPath !== fromPath && await (0, import_promises14.stat)(toPath).then(
         () => true,
         () => false
       )) {
@@ -26970,10 +27481,10 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       if (!path3) {
         return rejectPhase1("MODEL_NOT_FOUND", id, `remove_model target "${id}" has no file`);
       }
-      const folder = (0, import_node_path20.resolve)(rootDir, (0, import_node_path20.dirname)(target.path));
+      const folder = (0, import_node_path21.resolve)(rootDir, (0, import_node_path21.dirname)(target.path));
       const children = domainIndex.models.filter((m) => {
         if (m.id === id) return false;
-        return isInsideRoot(folder, (0, import_node_path20.resolve)(rootDir, m.path));
+        return isInsideRoot(folder, (0, import_node_path21.resolve)(rootDir, m.path));
       }).map((m) => m.id);
       if (children.length > 0) {
         return rejectProposal(
@@ -27143,7 +27654,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           ...plan?.root ? { root: plan.root } : {},
           ...compactConcept ? { concept: compactConcept } : {}
         });
-        const filePath = plan ? plan.path : (0, import_node_path20.join)(rootDir, "kNNowledge", `${cleanId}_NN.md`);
+        const filePath = plan ? plan.path : (0, import_node_path21.join)(rootDir, "kNNowledge", `${cleanId}_NN.md`);
         if (!isInsideRoot(rootDir, filePath)) {
           return rejectPhase1(
             "ADD_MODEL_INVALID_TARGET",
@@ -27184,7 +27695,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         }
         if (!modelFile) {
           const { index: di } = await nodeIndex();
-          const stem = di.models.find((m) => displayStem((0, import_node_path20.basename)(m.path)) === modelSlug);
+          const stem = di.models.find((m) => displayStem((0, import_node_path21.basename)(m.path)) === modelSlug);
           if (stem) {
             return {
               success: false,
@@ -27263,7 +27774,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       const allFiles = await findAllWorkspaceModelFiles(rootDir, DEFAULT_WORKSPACE_IGNORE, rootDir);
       const unreadableCandidates = [];
       for (const f of allFiles) {
-        const fStem = displayStem((0, import_node_path20.basename)(f)).toLowerCase();
+        const fStem = displayStem((0, import_node_path21.basename)(f)).toLowerCase();
         if (workspaceModels.has(fStem)) continue;
         try {
           const m = await loadKnowledge(f);
@@ -27273,7 +27784,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           }
         } catch (err) {
           unreadableCandidates.push({
-            path: (0, import_node_path20.relative)(rootDir, f).split("\\").join("/"),
+            path: (0, import_node_path21.relative)(rootDir, f).split("\\").join("/"),
             detail: err instanceof Error ? err.message : String(err)
           });
         }
@@ -27348,7 +27859,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         modelBaseVersions.set(v.model.frontmatter.knowledge_slug.toLowerCase(), v.baseVersion);
       }
     }
-    const changesDir = (0, import_node_path20.join)(rootDir, "changes");
+    const changesDir = (0, import_node_path21.join)(rootDir, "changes");
     const declaredTransitionsByModel = /* @__PURE__ */ new Map();
     for (const [modelKey, entry] of loadedModels) {
       const schema = await schemaFor(entry);
@@ -27424,7 +27935,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
           ]
         };
       }
-      if (!dryRun) await (0, import_promises13.writeFile)(resolvedChangesetPath, serializedCs2, "utf-8");
+      if (!dryRun) await (0, import_promises14.writeFile)(resolvedChangesetPath, serializedCs2, "utf-8");
       return {
         success: false,
         changesetPath: relChangesetPath,
@@ -27813,7 +28324,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       for (const [concept, nodes] of entry.model.elements) {
         for (const node of nodes) if (node.slug) elements.push({ concept, slug: node.slug });
       }
-      const rel = (0, import_node_path20.relative)(rootDir, entry.plannedPath ?? entry.filePath).replace(/\\/g, "/");
+      const rel = (0, import_node_path21.relative)(rootDir, entry.plannedPath ?? entry.filePath).replace(/\\/g, "/");
       const findings = fileLocalDiagnostics(
         { path: rel, frontmatter: entry.model.frontmatter, elements },
         declarations
@@ -27865,7 +28376,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
     const removalLeftovers = [];
     for (const [, entry] of loadedModels) {
       if (!entry.created) continue;
-      if (await (0, import_promises13.stat)(entry.filePath).then(
+      if (await (0, import_promises14.stat)(entry.filePath).then(
         () => true,
         () => false
       )) {
@@ -27883,30 +28394,30 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         const entry = loadedModels.get(plan.fromId.toLowerCase());
         if (!entry || entry.filePath === plan.toPath) continue;
         const oldPath = entry.filePath;
-        const oldDir = (0, import_node_path20.dirname)(oldPath);
-        const newDir = (0, import_node_path20.dirname)(plan.toPath);
+        const oldDir = (0, import_node_path21.dirname)(oldPath);
+        const newDir = (0, import_node_path21.dirname)(plan.toPath);
         if (oldDir !== newDir) {
-          await journal.ensureDirectory((0, import_node_path20.dirname)(newDir));
-          await (0, import_promises13.rename)(oldDir, newDir);
+          await journal.ensureDirectory((0, import_node_path21.dirname)(newDir));
+          await (0, import_promises14.rename)(oldDir, newDir);
         }
-        const relocated = oldDir === newDir ? oldPath : (0, import_node_path20.join)(newDir, (0, import_node_path20.basename)(oldPath));
-        if (relocated !== plan.toPath) await (0, import_promises13.rename)(relocated, plan.toPath);
+        const relocated = oldDir === newDir ? oldPath : (0, import_node_path21.join)(newDir, (0, import_node_path21.basename)(oldPath));
+        if (relocated !== plan.toPath) await (0, import_promises14.rename)(relocated, plan.toPath);
         journal.recordMove({ fromPath: oldPath, toPath: plan.toPath });
         entry.filePath = plan.toPath;
         entry.movedFrom = oldPath;
       }
       for (const plan of sourceMovePlans.values()) {
-        await journal.ensureDirectory((0, import_node_path20.dirname)(plan.toPath));
-        await (0, import_promises13.rename)(plan.fromPath, plan.toPath);
+        await journal.ensureDirectory((0, import_node_path21.dirname)(plan.toPath));
+        await (0, import_promises14.rename)(plan.fromPath, plan.toPath);
         journal.recordSourceMove({ fromPath: plan.fromPath, toPath: plan.toPath });
       }
       for (const [, entry] of loadedModels) {
         if (!entry.mutated) continue;
         modelsTransitionMap[entry.movedTo ?? entry.modelSlug] = entry.created ? { result_version: entry.nextVersion } : { base_version: entry.baseVersion, result_version: entry.nextVersion };
         const modelFile = entry.filePath;
-        const modelStem = displayStem((0, import_node_path20.basename)(modelFile));
-        const stagingPath = (0, import_node_path20.join)((0, import_node_path20.dirname)(modelFile), `${modelStem}.tmp`);
-        await journal.ensureDirectory((0, import_node_path20.dirname)(modelFile));
+        const modelStem = displayStem((0, import_node_path21.basename)(modelFile));
+        const stagingPath = (0, import_node_path21.join)((0, import_node_path21.dirname)(modelFile), `${modelStem}.tmp`);
+        await journal.ensureDirectory((0, import_node_path21.dirname)(modelFile));
         const serialized = serializeKnowledge(entry.model);
         await writeAndSync(stagingPath, serialized);
         await persistAtomic(stagingPath, modelFile);
@@ -27915,27 +28426,27 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       }
       for (const [, entry] of loadedModels) {
         if (!entry.removed) continue;
-        await (0, import_promises13.rm)(entry.filePath, { force: true });
+        await (0, import_promises14.rm)(entry.filePath, { force: true });
         journal.markPersisted(entry.filePath);
-        const knowledgeRoot = (0, import_node_path20.join)(rootDir, "kNNowledge");
-        let dir = (0, import_node_path20.dirname)(entry.filePath);
+        const knowledgeRoot = (0, import_node_path21.join)(rootDir, "kNNowledge");
+        let dir = (0, import_node_path21.dirname)(entry.filePath);
         const ownFolder = dir;
         while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot(rootDir, dir)) {
-          const left = await (0, import_promises13.readdir)(dir).catch(() => null);
+          const left = await (0, import_promises14.readdir)(dir).catch(() => null);
           if (left && left.length > 0 && dir === ownFolder) {
-            const rel = (0, import_node_path20.relative)(rootDir, dir).replace(/\\/g, "/");
+            const rel = (0, import_node_path21.relative)(rootDir, dir).replace(/\\/g, "/");
             removalLeftovers.push({
               path: entry.modelSlug,
               message: `remove_model left ${left.length} file(s) in ${rel}/: ${left.slice(0, 10).join(", ")}${left.length > 10 ? ", ..." : ""}; the folder is kept, delete them if they are not needed`
             });
           }
           if (!left || left.length > 0) break;
-          if (!await (0, import_promises13.rmdir)(dir).then(
+          if (!await (0, import_promises14.rmdir)(dir).then(
             () => true,
             () => false
           ))
             break;
-          dir = (0, import_node_path20.dirname)(dir);
+          dir = (0, import_node_path21.dirname)(dir);
         }
       }
     } catch (err) {
@@ -27959,7 +28470,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         message: diag?.message ?? change?.resolution ?? "CONFLICT: the change was dropped"
       };
     });
-    const batchId = displayStem((0, import_node_path20.basename)(resolvedChangesetPath));
+    const batchId = displayStem((0, import_node_path21.basename)(resolvedChangesetPath));
     csDoc.frontmatter.status = overallStatus;
     csDoc.frontmatter.models = modelsTransitionMap;
     const latest = await latestAppliedAt(changesDir);
@@ -27984,8 +28495,8 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         const artifactRel = resolvedTarget.artifact(change.target);
         change.resolved_target = artifactRel;
         try {
-          const bytes = await (0, import_promises13.readFile)((0, import_node_path20.join)(rootDir, artifactRel));
-          const sha256 = (0, import_node_crypto4.createHash)("sha256").update(bytes).digest("hex");
+          const bytes = await (0, import_promises14.readFile)((0, import_node_path21.join)(rootDir, artifactRel));
+          const sha256 = (0, import_node_crypto5.createHash)("sha256").update(bytes).digest("hex");
           change.artifact_sha256 = sha256;
           producedArtifacts.push({ path: artifactRel, sha256 });
         } catch {
@@ -28014,9 +28525,9 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
     else delete csDoc.frontmatter.evidence_sha256;
     const serializedCs = writeBack(recordedDocument());
     try {
-      const csStaging = (0, import_node_path20.join)(
-        (0, import_node_path20.dirname)(resolvedChangesetPath),
-        `${(0, import_node_path20.basename)(resolvedChangesetPath)}.tmp`
+      const csStaging = (0, import_node_path21.join)(
+        (0, import_node_path21.dirname)(resolvedChangesetPath),
+        `${(0, import_node_path21.basename)(resolvedChangesetPath)}.tmp`
       );
       await writeAndSync(csStaging, serializedCs);
       await persistAtomic(csStaging, resolvedChangesetPath);
@@ -28044,6 +28555,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       model: loadedModels.size === 1 ? loadedModels.values().next().value?.model : void 0,
       newPath: loadedModels.size === 1 ? loadedModels.values().next().value?.filePath : void 0,
       ...createdModelIds.length > 0 ? { createdModels: createdModelIds } : {},
+      ...hydratedBlueprints.length > 0 ? { hydratedBlueprints } : {},
       ...removedModelIds.length > 0 ? { removedModels: removedModelIds } : {},
       ...removalLeftovers.length > 0 ? { warnings: removalLeftovers } : {}
     };
@@ -28051,15 +28563,17 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
     await lockHandle.release();
   }
 }
-var import_promises13, import_node_crypto4, import_node_path20, REVIEW_ORIGINS_KEY, NON_MUTATING_OPS, isNonMutating, ANNOTATION_LINE_RE, isEmptyValue;
+var import_promises14, import_node_fs11, import_node_crypto5, import_node_path21, REVIEW_ORIGINS_KEY, NON_MUTATING_OPS, isNonMutating, SIMPLE_BLUEPRINT_NAME, ANNOTATION_LINE_RE, isEmptyValue;
 var init_apply_change = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply-change.ts"() {
     "use strict";
-    import_promises13 = require("node:fs/promises");
-    import_node_crypto4 = require("node:crypto");
-    import_node_path20 = require("node:path");
+    import_promises14 = require("node:fs/promises");
+    import_node_fs11 = require("node:fs");
+    import_node_crypto5 = require("node:crypto");
+    import_node_path21 = require("node:path");
     init_index();
     init_spec();
+    init_resolver();
     init_domain_index();
     init_model_citation();
     init_model_id();
@@ -28075,6 +28589,7 @@ var init_apply_change = __esm({
     REVIEW_ORIGINS_KEY = "review_origins";
     NON_MUTATING_OPS = /* @__PURE__ */ new Set(["comment", "review_gate"]);
     isNonMutating = (op) => NON_MUTATING_OPS.has(op);
+    SIMPLE_BLUEPRINT_NAME = /^[\w.-]+$/;
     ANNOTATION_LINE_RE = new RegExp(
       `^(${["status", "resolution", "applied_at", "batch", ...EXECUTION_FACT_KEYS].join("|")})::`
     );
