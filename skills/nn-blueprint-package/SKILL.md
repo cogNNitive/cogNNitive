@@ -26,7 +26,11 @@ It **is not** a vendored script copy. Packaging and publishing run directly thro
 
 It **does not decide where to host the output.** Where a published directory lives — a static host, a repository, a paywall — is the author's decision. `generate` writes `<slug>_<version>.zip` and `versions.json` to `--out` (default `<parent of --domain>/_packages/<slug>/`, one folder per package); uploading is the author's step.
 
-Follow the step-by-step procedure in [`procedures/package_domain_as_blueprint_procedures_NN.md`](procedures/package_domain_as_blueprint_procedures_NN.md).
+## 0c. Run the packaging procedure
+
+The steps live in one place: the `package-domain-as-blueprint` procedure, which every domaiNN carries in its `domaiNN` core bluepriNNt. This skill does not repeat them. Start a run with `procedure_start` (`procedure: package-domain-as-blueprint`, `params: { name: <owned bluepriNNt> }`) and record each step with `procedure_record`; the run under `executions/` is the evidence of what was packaged. `list_blueprint_procedures` with `blueprint_name: domaiNN` lists it.
+
+Sections 1–4 below are the reference for the engine command that the procedure runs.
 
 ## 1. Generate the package of an owned bluepriNNt
 

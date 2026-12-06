@@ -233,18 +233,27 @@ blueprints:
       true,
       'nn-blueprint-package engine skill must exist under skills/',
     )
+    // OD-2: the packaging procedure lives in the domaiNN core bluepriNNt, which every domaiNN
+    // carries, so list_blueprint_procedures finds it and its runs are recorded under executions/.
     assert.strictEqual(
       fs.existsSync(
         path.join(
           repoRoot,
-          'skills',
-          'nn-blueprint-package',
+          'iNNfo',
+          'specs',
+          'bluepriNNts',
+          'domaiNN',
           'procedures',
           'package_domain_as_blueprint_procedures_NN.md',
         ),
       ),
       true,
-      'packaging procedure must live under skills/nn-blueprint-package/procedures/',
+      'packaging procedure must live in the domaiNN core bluepriNNt',
+    )
+    assert.strictEqual(
+      fs.existsSync(path.join(repoRoot, 'skills', 'nn-blueprint-package', 'procedures')),
+      false,
+      'the skill carries no copy of the packaging procedure',
     )
     assert.strictEqual(
       fs.existsSync(
@@ -254,7 +263,7 @@ blueprints:
       'no vendored build-package.cjs copy may live in nn-blueprint-package',
     )
     console.log(
-      '✔ source.yaml declares exactly the 8 Core bluepriNNts and nn-blueprint-package lives under skills/',
+      '✔ source.yaml declares exactly the 8 Core bluepriNNts; the packaging procedure lives in the domaiNN bluepriNNt',
     )
   }
 
