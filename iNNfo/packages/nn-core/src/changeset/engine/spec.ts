@@ -27,6 +27,7 @@ import {
   isVersionDirName,
   normalizeVersion,
 } from '../../index.js'
+import { compareDottedVersions } from '../../resolver.js'
 import { listScopedProcedures } from './scoped-procedures.js'
 import type { ScopedProceduresResult } from './scoped-procedures.js'
 import type { PackageOptions } from './floor-doc.js'
@@ -747,6 +748,21 @@ async function hydratePackage(
         source: sourceName,
         version,
         message: `Blueprint ${unitName} ${version} is already hydrated at ${target}; nothing changed.`,
+      }
+    }
+    // Hydration only moves a domaiNN forward: an older installed version never replaces
+    // the copy the domaiNN carries.
+    if (
+      entry.version &&
+      compareDottedVersions(normalizeVersion(entry.version), normalizeVersion(version)) > 0
+    ) {
+      return {
+        success: true,
+        templateName,
+        targetPath: target,
+        source: sourceName,
+        version: entry.version,
+        message: `Blueprint ${unitName} ${entry.version} at ${target} is newer than the installed ${version}; nothing changed.`,
       }
     }
     const drift = localDrift(target, entry.digests, entry.version)

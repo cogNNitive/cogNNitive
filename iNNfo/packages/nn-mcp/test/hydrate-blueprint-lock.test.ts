@@ -150,6 +150,19 @@ describe('hydrate_blueprint writes the flat layout and a domaiNN lock entry', ()
     )
   })
 
+  it('never downgrades: an older installed version leaves the carried copy and entry untouched', async () => {
+    await install('V_1-3-0')
+    await hydrate()
+    const before = await lockBytes()
+    await install('V_1-2-0')
+
+    const res = await hydrate()
+    expect(res.success).toBe(true)
+    expect(res.version).toBe('V_1-3-0')
+    expect(await lockBytes()).toBe(before)
+    expect(await readFile(join(hydrated(), 'spec_NN.md'), 'utf-8')).toBe(specOf('V_1-3-0'))
+  })
+
   it('replaces the folder and the lock entry when a newer version is installed', async () => {
     await install('V_1-2-0', { extra: 'old-only.md' })
     await hydrate()
