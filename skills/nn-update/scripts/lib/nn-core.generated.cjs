@@ -11831,6 +11831,63 @@ function slugifyFlat(part) {
   return filtered.replace(/-+/g, "-").replace(/^-+|-+$/g, "");
 }
 
+// iNNfo/packages/nn-core/src/validator/removed-constructs.ts
+function isItemMarkersMatrix(matrix) {
+  return /^item-markers(?:\s+matrix)?$/i.test(matrix.name.trim());
+}
+function isFlagValue(value) {
+  return /^[^\p{L}\p{N}]+$/u.test(value) || value.toLowerCase() === "x";
+}
+function sameName(a, b) {
+  const lower = a.toLowerCase();
+  return lower === b.toLowerCase() || slugify(a).toLowerCase() === slugify(b).toLowerCase() || slugifyHeading(a).toLowerCase() === slugifyHeading(b).toLowerCase();
+}
+function holdsValue(holder, marker, value) {
+  if (!holder) return false;
+  const key = Object.keys(holder).find((k) => sameName(k, marker));
+  if (key === void 0) return false;
+  const held = holder[key];
+  const wanted = value.trim().toLowerCase();
+  const parts = Array.isArray(held) ? held : [held];
+  return parts.some(
+    (p) => String(p ?? "").trim().toLowerCase() === wanted
+  );
+}
+function findUnexpressedMarkerCells(parsed) {
+  const found = [];
+  for (const matrix of parsed.matrices ?? []) {
+    if (!isItemMarkersMatrix(matrix)) continue;
+    const rowsAreMarkers = /marker/i.test(matrix.source ?? "");
+    for (const cell of matrix.cells) {
+      const value = cell.value.trim();
+      if (value === "" || isFlagValue(value)) continue;
+      const item = rowsAreMarkers ? cell.col : cell.row;
+      const marker = rowsAreMarkers ? cell.row : cell.col;
+      let concept = "";
+      let holder;
+      for (const [conceptName, nodes] of parsed.elements.entries()) {
+        const node = nodes.find((n) => sameName(n.name, item) || n.slug && sameName(n.slug, item));
+        if (node) {
+          concept = conceptName;
+          holder = node.fields;
+          break;
+        }
+      }
+      if (!holder) {
+        const conceptName = Object.keys(parsed.conceptFields ?? {}).find((c) => sameName(c, item));
+        if (conceptName) {
+          concept = conceptName;
+          holder = parsed.conceptFields?.[conceptName];
+        }
+      }
+      if (!holdsValue(holder, marker, value)) {
+        found.push({ concept, element: item, column: marker, value });
+      }
+    }
+  }
+  return found;
+}
+
 // iNNfo/packages/nn-core/src/references.ts
 function addressElementSlug(text) {
   if (!text || typeof text !== "string") return void 0;
@@ -13401,6 +13458,31 @@ function removeMatrix(model, args) {
   const matchesMatrix = (name) => {
     return name.toLowerCase() === mLower || slugify(name).toLowerCase() === mLower || slugifyHeading(name).toLowerCase() === mLower;
   };
+  let droppedCells;
+  const doomed = (model.matrices ?? []).filter(
+    (m) => matchesMatrix(m.name) && isItemMarkersMatrix(m)
+  );
+  if (doomed.length > 0) {
+    const unexpressed = findUnexpressedMarkerCells({ ...model, matrices: doomed });
+    if (unexpressed.length > 0) {
+      const reason = typeof args.allowDataLoss === "string" ? args.allowDataLoss.trim() : "";
+      if (!reason) {
+        const cells = unexpressed.map(
+          (c) => `${c.concept || "?"}.${c.element}.${c.column} = ${c.value}`
+        );
+        return {
+          success: false,
+          errors: [
+            {
+              path: "",
+              message: `DATA_LOSS_REFUSED: removing "${matrixName}" would discard ${cells.length} valued cell(s) no field carries: ${cells.join("; ")}. Re-express each as a declared Field value first, or state the loss with a reason (a remove_matrix change carrying \`to:\` = the reason; a direct call, allowDataLoss: "<reason>").`
+            }
+          ]
+        };
+      }
+      droppedCells = unexpressed;
+    }
+  }
   let found = false;
   if (model.matrices && model.matrices.length > 0) {
     const beforeLen = model.matrices.length;
@@ -13428,7 +13510,7 @@ function removeMatrix(model, args) {
       errors: [{ path: "", message: `Matrix "${matrixName}" not found` }]
     };
   }
-  return { success: true };
+  return droppedCells ? { success: true, droppedCells } : { success: true };
 }
 function renameModelConceptBucket(model, conceptName, declaredName, newName) {
   const lowerOld = declaredName.toLowerCase();
