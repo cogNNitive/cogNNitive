@@ -3,8 +3,7 @@
  *
  * Builds the manifest a release leg publishes, from the monorepo checkout and the mirror clone.
  *
- * Lives beside `run-release.js` because that orchestrator is capped at 200 physical lines, and
- * because it runs twice per leg: once before anything is pushed, so a manifest that cannot be
+ * Runs twice per leg: once before anything is pushed, so a manifest that cannot be
  * assembled (a retained entry with no pin, a version below the previous pin) fails the leg while
  * it has published nothing (#1228), and once more after the pushes, with the commit that was
  * really published.

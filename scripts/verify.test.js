@@ -29,6 +29,26 @@ const { makeGitTestRepo } = require('./lib/git-test-repo.js')
 
 const SCRIPTS_DIR = __dirname
 
+test('orchestrator size warns at 800 lines without failing verification', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-lines-'))
+  try {
+    const file = path.join(root, 'scripts/skills-manager.js')
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const run = () =>
+      buildSteps(root)
+        .find((step) => step.id === 'line-count')
+        .run()
+    fs.writeFileSync(file, Array(799).fill('x').join('\n'))
+    assert.equal(run().ok, true)
+    assert.doesNotMatch(run().output, /warning/i)
+    fs.writeFileSync(file, Array(800).fill('x').join('\n'))
+    assert.equal(run().ok, true)
+    assert.match(run().output, /warning.*800/i)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 /**
  * The console suites are their own group so CI can run them in a job of their own.
  *

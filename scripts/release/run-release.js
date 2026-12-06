@@ -1,7 +1,7 @@
 /**
  * scripts/release/run-release.js
  *
- * Core orchestrator for tag-driven releases (AD-1). Strictly < 200 lines.
+ * Core orchestrator for tag-driven releases (AD-1).
  */
 
 const fs = require('node:fs');
