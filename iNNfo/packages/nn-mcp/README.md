@@ -38,7 +38,7 @@ Model Context Protocol (MCP) server wrapping `@cognnitive/nn-core` for the `cogN
 
 - **`sync_domain_manifest`**: Synchronizes domaiNN manifest entries with on-disk `kNNowledge/` documents.
 - **`check_domain`**: Validates domaiNN structure, entrypoint `domaiNN_NN.md`, and integrity.
-- **`init_domain`**: Creates an empty, conformant domaiNN in a new directory (canonical folders, `changes/`, `.gitattributes` with `* -text`, a manifest listing no models). Refuses a non-empty directory.
+- **`init_domain`**: Creates an empty, conformant domaiNN in a new directory (canonical folders, `changes/`, `.gitattributes` with `* -text`, a manifest listing no models), and hydrates the core bluepriNNts (`domaiNN`, `changes`, `sources`, `sidecar`, `artifacts`, `procedures`, `executions`, `blank`) from the global store into `specs/bluepriNNts/`, each with a domaiNN lock entry, so the new domaiNN resolves offline. Refuses a non-empty directory, and refuses with `BLUEPRINT_NOT_INSTALLED` before writing anything when a core bluepriNNt is not installed.
 
 ---
 

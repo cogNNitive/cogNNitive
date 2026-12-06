@@ -27,6 +27,21 @@ export const DOMAIN_DIRS = [
 
 export const DOMAIN_MANIFEST_FILE = 'domaiNN_NN.md'
 
+/**
+ * The core bluepriNNts every new domaiNN carries, hydrated from the global store with a
+ * domaiNN lock entry each, so the domaiNN resolves with no global store and no network.
+ */
+export const DOMAIN_CORE_BLUEPRINTS = [
+  'domaiNN',
+  'changes',
+  'sources',
+  'sidecar',
+  'artifacts',
+  'procedures',
+  'executions',
+  'blank',
+] as const
+
 /** The sources catalog: where Synchronization elements are declared. */
 export { SOURCES_CATALOG_FILE }
 

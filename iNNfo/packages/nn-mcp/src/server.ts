@@ -417,6 +417,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       annotations: { readOnlyHint: false, destructiveHint: false },
       description:
         'Create an empty, conformant domaiNN container in a new directory: the canonical folders (kNNowledge/, sources/import/, sources/conversations/, conversations/, artifacts/, procedures/, staging/, changes/), a .gitattributes with * -text and a domaiNN_NN.md manifest listing no models. ' +
+        'It hydrates the core bluepriNNts (domaiNN, changes, sources, sidecar, artifacts, procedures, executions, blank) from the global store into specs/bluepriNNts/, each with a domaiNN lock entry, so the domain resolves with no global store and no network. If one is not installed it refuses with BLUEPRINT_NOT_INSTALLED before writing anything and names the skills-manager.js install command. ' +
         'Refuses a directory that exists and is not empty. It is not a changeset; add models afterwards with an add_model changeset (propose_changeset) applied by apply_change. ' +
         'Migration recipe: init_domain for a NEW domain, import the old domain as a source (migrate-domain.js --import-as-source), derive add_model/add_element changes whose evidence cites it, propose_changeset, review, apply_change.',
       inputSchema: {

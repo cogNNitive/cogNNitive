@@ -23,6 +23,7 @@ import { applyChange } from '../src/tools/apply-change.js'
 import { resolveSources } from '../src/tools/resolve-sources.js'
 import { checkDomain } from '../src/tools/check-workspace.js'
 import { SPEC_L0, SPEC_L1 } from './helpers/scaffold-fixtures'
+import { installCoreBlueprints } from './helpers/core-blueprints'
 
 const base = join(import.meta.dirname!, '..', 'temp-test-source-moves')
 const domainDir = join(base, 'domain')
@@ -122,7 +123,9 @@ beforeEach(async () => {
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
   await rm(base, { recursive: true, force: true })
   await mkdir(base, { recursive: true })
-  await initDomain(domainDir, 'ACME')
+  vi.stubEnv('INNFO_GLOBAL_DIR', join(base, '.global'))
+  await installCoreBlueprints(join(base, '.global'))
+  expect((await initDomain(domainDir, 'ACME')).success).toBe(true)
   await stubSpecs()
   await mkdir(join(domainDir, 'sources', 'import'), { recursive: true })
   await writeFile(
@@ -156,6 +159,7 @@ title:: Overview
 
 afterEach(async () => {
   delete process.env.INNFO_CACHE_DIR
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
   await rm(base, { recursive: true, force: true })
 })
