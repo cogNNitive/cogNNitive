@@ -117,7 +117,11 @@ function fileUnits(modelId: string, model: ParsedKnowledge): Map<string, string>
       const body = canonicalFromValue(el.description)
       if (body !== '') units.set(`${elementKey}&#body`, body)
     }
-    const text = model.rawSections?.[concept]
+  }
+
+  // Every concept section's prose, including a text concept that holds no elements
+  // (it never appears in `model.elements`).
+  for (const [concept, text] of Object.entries(model.rawSections ?? {})) {
     const conceptText = canonicalFromValue(text)
     if (conceptText !== '') units.set(`${modelId}@concept:${slugifyHeading(concept)}`, conceptText)
   }
