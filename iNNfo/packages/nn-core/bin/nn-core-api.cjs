@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.91.1
+ * Version: 0.91.2
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -17663,12 +17663,23 @@ var init_units = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/scaffold/placeholder.ts
+function conceptTextPlaceholder(conceptName) {
+  return `_Describe ${conceptName} here._`;
+}
+var init_placeholder = __esm({
+  "iNNfo/packages/nn-core/src/scaffold/placeholder.ts"() {
+    "use strict";
+  }
+});
+
 // iNNfo/packages/nn-core/src/changelog/drift.ts
 var init_drift = __esm({
   "iNNfo/packages/nn-core/src/changelog/drift.ts"() {
     "use strict";
     init_fold();
     init_sourceRef();
+    init_placeholder();
     init_evidence();
   }
 });
@@ -24135,7 +24146,7 @@ function scaffoldBodyFromSchema(schema, root, concept) {
         lines.push(`## NN ${c.name}: ${ex2}`);
         lines.push(`slug:: ${slugify(ex2)}`);
       }
-      lines.push(`_Describe ${c.name} here._`, "");
+      lines.push(conceptTextPlaceholder(c.name), "");
       continue;
     }
     if (root || c.writePolicy && c.writePolicy.policy !== "mutable") {
@@ -24230,6 +24241,7 @@ var init_knowledge3 = __esm({
   "iNNfo/packages/nn-core/src/scaffold/knowledge.ts"() {
     "use strict";
     init_slug();
+    init_placeholder();
     init_canonical_order();
     DEFAULT_KNOWLEDGE_VERSION = "V_0-1-0";
   }
