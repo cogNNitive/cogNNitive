@@ -1,6 +1,6 @@
 ---
 name: nn
-description: Primary Front Controller, ecosystem entry point, job loop menu ([s] Sources, [m] Models, [r] Review/Artifacts, [p] Procedures, [h] Help, [x] Cancel), system governance, and preflight readiness gate. Also the entry point for updating or installing the cogNNitive installation itself (profile install, skills-manager.js status first). Triggers: /nn, NN, nn, cognnitive, cognitive, start, router, update cognnitive, install cognnitive.
+description: Primary Front Controller, ecosystem entry point, job loop menu ([s] Sources, [m] Models, [r] Review/Artifacts, [p] Procedures, [h] Help, [x] Cancel), system governance, and preflight readiness gate. Also the entry point for updating or installing the cogNNitive installation itself (profile install, skills-manager.js status first). Triggers: /nn, NN, nn, cognnitive, cognitive, start, router, update cognnitive, install cognnitive, "I want to use https://blueprints.cognnitive.com/<name>".
 disable-model-invocation: false
 version: "V_3-4-3"
 last_updated: 2026-10-09
@@ -105,6 +105,14 @@ updating it changes nothing the agent runs.
 
 The full flow (install, update, external skills) lives in `/nn-skills-lifecycle`, which the user
 invokes; it is not model-invocable.
+
+## Using a published bluepriNNt
+
+When the user says `I want to use https://blueprints.cognnitive.com/<name>`, fetch
+`https://blueprints.cognnitive.com/<name>/use.md` and follow its steps in order: check the
+installation with `skills-manager.js status`, follow https://cognnitive.com/use first if cogNNitive
+is missing, install the package by its address (`install --blueprint-url`) with consent, pick a new
+or existing domaiNN, run `hydrate_blueprint`, and open the console.
 
 ---
 

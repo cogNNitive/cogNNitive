@@ -57,8 +57,12 @@ If your agent does not have `agent-web-bootstrap` built in (e.g. opencode CLI, o
    4. Download/extract each skill tarball to target skills directory (default: `~/.agents/skills/{name}/`).
    5. For skills with mcp[]: download bundle to target mcp directory (default: `~/.agents/mcp/`) and register in agent MCP config.
    6. Show workflow menu
+
+   When user says "I want to use https://blueprints.cognnitive.com/<name>":
+   1. Fetch `https://blueprints.cognnitive.com/<name>/use.md`, the agent manifest of that bluepriNNt.
+   2. Follow its steps in order: check the cogNNitive installation (`skills-manager.js status`), follow https://cognnitive.com/use first if cogNNitive is missing, install the package by its address, pick a new or existing domaiNN, run `hydrate_blueprint`, open the console.
    ```
 
 2. The canonical reference implementation lives in this repository's `AGENTS.md`.
 
-3. Without the rule above, the agent will not recognize the phrase — paste it into your `AGENTS.md` or global `~/.config/opencode/AGENTS.md`.
+3. Without the rule above, the agent will not recognize the phrases — paste it into your `AGENTS.md` or global `~/.config/opencode/AGENTS.md`.
