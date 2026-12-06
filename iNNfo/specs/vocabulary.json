@@ -246,7 +246,6 @@
     },
     "blueprint package": {
       "canonical": true,
-      "aliases": ["independent blueprint"],
       "sense": "The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js generate` together with its version index, and installable by file or by URL.",
       "excludes": ["npm-package", "workspace-package"]
     },
@@ -287,6 +286,54 @@
       "canonical": true,
       "sense": "The skills, `nn-mcp` and the core bluepriNNts that bootstrap sets up and the manifest pins. Never called \"bundle\": that word names the JavaScript bundles such as `nn-mcp.bundle.js`.",
       "excludes": ["js-bundle"]
+    },
+    "curator": {
+      "canonical": true,
+      "sense": "cogNNitive, when it admits a third-party blueprint package to the curated catalog. A package cannot curate itself.",
+      "excludes": ["publisher"]
+    },
+    "showcase domaiNN": {
+      "canonical": true,
+      "sense": "The single public, fictional domaiNN that uses every catalog bluepriNNt. It is the integration test bench for a candidate and the public demo; no package derives samples from it."
+    },
+    "throwaway domaiNN": {
+      "canonical": true,
+      "sense": "The temporary domaiNN `generate` creates outside any git checkout to prove a candidate: install, one instance of every distributed concept, `check_domain`. Deleted on success, kept for inspection on failure."
+    },
+    "internal bluepriNNt": {
+      "canonical": true,
+      "sense": "An owned bluepriNNt with no `blueprint.json`: it is not meant for distribution, and `generate` refuses it."
+    },
+    "composite bluepriNNt": {
+      "canonical": true,
+      "sense": "An owned bluepriNNt that `includes` other bluepriNNts and may add concepts, fields and matrices over theirs."
+    },
+    "package manifest": {
+      "canonical": true,
+      "sense": "The `blueprint.json` of a bluepriNNt: name, version, `public`, `requires` and, in a package, `contents[]` with one sha256 per file."
+    },
+    "candidate": {
+      "canonical": true,
+      "sense": "A blueprint package `generate` built and proved that has not been published yet.",
+      "stable_identifiers": ["VERSION_EXISTS"]
+    },
+    "output folder": {
+      "canonical": true,
+      "sense": "The local folder `generate` writes a candidate and its version index to (`--out`, default `<parent of the domaiNN>/_packages/`). One per package."
+    },
+    "generate": {
+      "canonical": true,
+      "sense": "Builds the blueprint package of an owned bluepriNNt, proves it in a throwaway domaiNN and writes it to the output folder (`skills-manager.js generate <name> --domain <dir>`). `--list` prints what the archive would carry and writes nothing.",
+      "stable_identifiers": ["NOT_OWNED", "INSTANCE_FAILED", "CHECK_FAILED"]
+    },
+    "showcase check": {
+      "canonical": true,
+      "sense": "Installs a candidate into a copy of the showcase domaiNN, reconciles it and runs `check_domain`, so the author reviews the candidate against every other catalog bluepriNNt before publishing."
+    },
+    "publish": {
+      "canonical": true,
+      "sense": "Delivers a candidate to its package address: a pull request to `cogNNitive_blueprints` for the curated catalog, or the files a third-party publisher uploads. Building is `generate`, never `publish`.",
+      "excludes": ["npm-publish"]
     }
   },
   "retired_identifiers": [
@@ -603,6 +650,34 @@
       "new": "REF_MODEL_NOT_FOUND with the candidate ids",
       "kind": "diagnostic_code",
       "notes": "Retired by distributed-storage together with the package-stem alias and the stem-collision module. An unresolved address lists the candidate ids that share its last segment."
+    },
+    {
+      "id": "sample (package sense)",
+      "old": "samples/ in a blueprint package",
+      "new": "the showcase domaiNN",
+      "kind": "package",
+      "notes": "Blueprint packages ship no samples: `generate` never reads the domaiNN's kNNowledge models. The showcase domaiNN is the test bench and the demo."
+    },
+    {
+      "id": "specializes",
+      "old": "specializes:",
+      "new": "includes: (with concept extension)",
+      "kind": "key",
+      "notes": "Reserved and inert in bluepriNNt frontmatter; removed with the concept extension work."
+    },
+    {
+      "id": "independent blueprint",
+      "old": "independent blueprint",
+      "new": "blueprint package",
+      "kind": "package",
+      "notes": "The archive of one owned bluepriNNt is a blueprint package."
+    },
+    {
+      "id": "skills-manager publish (build)",
+      "old": "skills-manager.js publish <name> --domain <dir>",
+      "new": "skills-manager.js generate <name> --domain <dir>",
+      "kind": "operation",
+      "notes": "Building a package is `generate`; `publish` is reserved for delivering a candidate to its package address."
     }
   ]
 }

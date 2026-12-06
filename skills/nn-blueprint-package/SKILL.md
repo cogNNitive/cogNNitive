@@ -1,7 +1,7 @@
 ---
 name: nn-blueprint-package
 description: |
-  iNNfo-native engine skill for packaging and publishing an owned bluepriNNt from a domaiNN. Consolidates the structure the domaiNN already declares, interviews the author for the public copy, gates private data, proves the package in a throwaway domaiNN, and writes one self-contained archive plus versions.json via skills-manager.js generate. Packages ship no samples. Triggers: package a domain as a blueprint, independent blueprint, extract a blueprint, blueprint package, distributable blueprint, publish blueprint, nn-blueprint-package, publicar un blueprint, empaquetar el dominio.
+  iNNfo-native engine skill for packaging and publishing an owned bluepriNNt from a domaiNN. Consolidates the structure the domaiNN already declares, interviews the author for the public copy, gates private data, proves the package in a throwaway domaiNN, and writes one self-contained archive plus versions.json via skills-manager.js generate. Packages ship no samples. Triggers: package a domain as a blueprint, extract a blueprint, blueprint package, distributable blueprint, publish blueprint, nn-blueprint-package, publicar un blueprint, empaquetar el dominio.
 version: "V_0-2-0"
 last_updated: 2026-12-02
 license: MIT
