@@ -42,7 +42,11 @@ const REQUIRED_BY_PRIMITIVE: Record<string, string[]> = {
 }
 
 export interface SchemaCheckOptions {
-  /** How to report a property no Field Definition declares. Default `warning`. */
+  /**
+   * Whether to report a property no Field Definition declares. Default `warning`; `error`
+   * is accepted for call-site compatibility but degrades to `warning`, because an
+   * undeclared property is distortion, never invalidity (see `checkElementsAgainstSchema`).
+   */
   unknownProperty?: 'error' | 'warning' | 'ignore'
   /** Report elements whose Concept name is not in the schema. Default `false`. */
   reportUnknownConcept?: boolean
@@ -103,10 +107,17 @@ export function checkElementsAgainstSchema(
         const fieldDef = fieldByName.get(key.toLowerCase())
         if (!fieldDef) {
           if (unknownProperty !== 'ignore') {
+            // A property no schema declares is data nobody reads: the schema this
+            // document is validated against does not know what to do with it. That
+            // is distortion, not absence, so it is always a WARNING - never an
+            // ERROR, whatever the caller's unknownProperty says. The value stays
+            // in the file, so an older cogNNitive that declares the property again
+            // reads it back untouched; "the document is invalid" would instead
+            // claim the opposite of what a domain a newer release produced needs.
             diagnostics.push({
               path: `${def.name}.${el.name}.${key}`,
               message: `Property "${key}" is not declared on ${def.name} in the schema`,
-              severity: unknownProperty,
+              severity: 'warning',
             })
           }
           continue

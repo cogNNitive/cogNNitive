@@ -107,14 +107,16 @@ Some description.
     expect(el.fields['tags']).toEqual(['random'])
     expect((el as any).tags).toBeUndefined()
 
-    // When validated against blueprint with unknownProperty: 'error', treats tags exactly like any other undeclared property
+    // Validated against a blueprint with no tags:: field, it is an undeclared property
+    // like any other: reported as a WARNING, never an ERROR, even when the caller asks
+    // for 'error' - the value is kept and the document stays valid.
     const template = { rawContent: blueprintWithoutTagsMd }
     const composed = resolveBlueprintSchema(template.rawContent)
     const diags = checkElementsAgainstSchema([['Task', [el]]], composed.schema.concepts, {
       unknownProperty: 'error',
     })
     const tagDiag = diags.find((d) => d.message.includes('Property "tags" is not declared on Task'))
-    expect(tagDiag).toBeDefined()
+    expect(tagDiag?.severity).toBe('warning')
   })
 
   it('closed select tags validates and rejects invalid option with diagnostic', () => {
