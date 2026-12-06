@@ -46,7 +46,7 @@ this page is the human-readable rendering of it.
 | Ecosystem / Role | **installed bluepriNNt** | *(none)* | A bluepriNNt the skills-manager placed in the global store, recorded in the global store's blueprint lock with its source, version and commit or digest. |
 | Ecosystem / Role | **hydrated bluepriNNt** | *(none)* | A copy of an installed bluepriNNt that `hydrate_blueprint` placed in a domaiNN's `specs/bluepriNNts/`. It is not owned: changing it means forking it. |
 | Ecosystem / Role | **forked bluepriNNt** | *(none)* | An owned copy of an installed bluepriNNt under a new name (`skills-manager.js fork <installed-name> --as <new-name> --domain <dir>`). From then on it evolves independently. |
-| Ecosystem / Role | **blueprint package** | `independent blueprint` | The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js publish` together with its version index, and installable by file or by URL. |
+| Ecosystem / Role | **blueprint package** | `independent blueprint` | The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js generate` together with its version index, and installable by file or by URL. |
 | Ecosystem / Role | **version index** | *(none)* | `versions.json` at a package address: one entry per published version of a bluepriNNt with its archive file and digest. |
 | Ecosystem / Role | **digest** | *(none)* | `sha256:<hex>` of a blueprint package archive. The version index records it and an install pins it, the way a core bluepriNNt pins a commit. |
 | Ecosystem / Role | **package address** | *(none)* | The https base where a version index and its archives are served; what `--blueprint-url` and a channel point to. |
@@ -245,7 +245,7 @@ this page is the human-readable rendering of it.
 
 ### **blueprint package**
 
-- **Sense**: The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js publish` together with its version index, and installable by file or by URL.
+- **Sense**: The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js generate` together with its version index, and installable by file or by URL.
 - **Deprecated Aliases**: `independent blueprint`
 - **Excluded Senses** (not renamed): `npm-package`, `workspace-package`
 

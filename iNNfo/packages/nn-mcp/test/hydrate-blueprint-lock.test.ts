@@ -19,10 +19,10 @@ const provenance = require('../../../../scripts/lib/blueprint-provenance.js') as
   recordProvenance: (dir: string, name: string, entry: Record<string, unknown>) => unknown
   digestTree: (dir: string) => Record<string, string>
 }
-const { forkBlueprint, publishBlueprint } =
+const { forkBlueprint, generateBlueprint } =
   require('../../../../scripts/lib/blueprint-publish.js') as {
     forkBlueprint: (o: Record<string, unknown>) => { ok: boolean; code?: string; path?: string }
-    publishBlueprint: (o: Record<string, unknown>) => Promise<{ ok: boolean; code?: string }>
+    generateBlueprint: (o: Record<string, unknown>) => Promise<{ ok: boolean; code?: string }>
   }
 
 const COMMIT = 'c'.repeat(40)
@@ -273,10 +273,10 @@ describe('hydrate_blueprint writes the flat layout and a domaiNN lock entry', ()
     expect(existsSync(join(blueprintsDir(), 'myfork', 'spec_NN.md'))).toBe(true)
   })
 
-  it('scenario: publishing a hydrated copy is refused with NOT_OWNED', async () => {
+  it('scenario: generating a hydrated copy is refused with NOT_OWNED', async () => {
     await install('V_1-2-0')
     await hydrate()
-    const res = await publishBlueprint({
+    const res = await generateBlueprint({
       name: 'fixturebp',
       domain,
       out: join(scratch, 'out'),

@@ -9295,7 +9295,7 @@ var require_blueprint_publish = __commonJS({
       writeFileSync
     } = require("node:fs");
     var { tmpdir } = require("node:os");
-    var { basename, dirname, join, relative, resolve, sep } = require("node:path");
+    var { dirname, join, relative, resolve, sep } = require("node:path");
     var { pathToFileURL } = require("node:url");
     var {
       archiveNameFor,
@@ -9313,8 +9313,9 @@ var require_blueprint_publish = __commonJS({
     var MANIFEST = "blueprint.json";
     var README = "README.md";
     var VERSIONS = "versions.json";
-    var THROWAWAY_NAME = "publish-check";
-    var AUTHOR = "nn-publish";
+    var THROWAWAY_NAME = "generate-check";
+    var AUTHOR = "nn-generate";
+    var DOMAIN_MANIFEST = "domaiNN_NN.md";
     function defaultOutDir(domain) {
       return join(dirname(resolve(domain)), "_packages");
     }
@@ -9377,17 +9378,6 @@ var require_blueprint_publish = __commonJS({
       const instances = concepts.map((c) => ({ concept: c.name, target: targetOf(c) }));
       return instances.sort((a, b) => a.target.split("/").length - b.target.split("/").length);
     }
-    async function samplesOf(call, domain, name) {
-      const listed = await call("list_knowledge", { domain });
-      if (listed.error && listed.body && listed.body.code === "NO_MODELS") return [];
-      if (listed.error || !listed.body || !Array.isArray(listed.body.knowledge)) {
-        throw new Error(`list_knowledge: ${listed.text}`);
-      }
-      const kNNowledge = join(domain, "kNNowledge") + sep;
-      return listed.body.knowledge.filter(
-        (model) => model.blueprint === name && model.storage && model.storage.kind === "compact"
-      ).map((model) => resolve(model.path)).filter((path2) => path2.startsWith(kNNowledge)).sort();
-    }
     function insideRepository(dir) {
       let current = resolve(dir);
       for (; ; ) {
@@ -9403,7 +9393,7 @@ var require_blueprint_publish = __commonJS({
       }
       const mod = await import(pathToFileURL(resolve(mcpBundle)).href);
       if (typeof mod.dispatchTool !== "function") {
-        throw new Error(`${mcpBundle} does not export dispatchTool; it is too old to publish with`);
+        throw new Error(`${mcpBundle} does not export dispatchTool; it is too old to generate with`);
       }
       return async (tool, args) => {
         const result = await mod.dispatchTool(tool, args);
@@ -9434,16 +9424,45 @@ var require_blueprint_publish = __commonJS({
       }
       return problems;
     }
-    async function publishBlueprint(options) {
+    async function buildArchive(owned, manifest, declaredName) {
+      const stage = mkdtempSync(join(tmpdir(), "nn-generate-stage-"));
+      try {
+        cpSync(owned, stage, {
+          recursive: true,
+          // node_modules, .git and caches are never copied: the installer resolves a skill's
+          // dependencies from its package.json, and copying them first would only be thrown away.
+          filter: (src) => {
+            const rel = relative(owned, src).split(sep).join("/");
+            return rel !== README && !isNotShipped(rel);
+          }
+        });
+        const { origin: _origin, contents: _contents, ...rest } = manifest;
+        writeFileSync(
+          join(stage, MANIFEST),
+          `${JSON.stringify({ ...rest, name: declaredName }, null, 2)}
+`
+        );
+        await writePackageArtifacts(stage);
+        const paths = await listFiles(stage);
+        const bytes = createZip(paths.map((path2) => ({ path: path2, data: readFileSync(join(stage, path2)) })));
+        return { paths, bytes };
+      } finally {
+        rmSync(stage, { recursive: true, force: true });
+      }
+    }
+    async function generateBlueprint(options) {
       const name = options.name;
-      if (!name) return fail("USAGE", "publish needs the name of an owned bluepriNNt");
-      if (!options.domain) return fail("USAGE", "publish needs --domain <dir>");
+      if (!name) return fail("USAGE", "generate needs the name of an owned bluepriNNt");
+      if (!options.domain) return fail("USAGE", "generate needs --domain <dir>");
       const domain = resolve(options.domain);
       const blueprintsDir = join(domain, BLUEPRINTS_DIR);
       const owned = join(blueprintsDir, name);
       const outDir = resolve(options.out || defaultOutDir(domain));
       const log = options.quiet ? () => {
       } : (line) => console.log(line);
+      if (!existsSync(join(domain, DOMAIN_MANIFEST))) {
+        return fail("NOT_A_DOMAIN", `${domain} holds no ${DOMAIN_MANIFEST}`);
+      }
       if (!existsSync(join(owned, "spec_NN.md"))) {
         return fail("NOT_FOUND", `${owned} holds no spec_NN.md`);
       }
@@ -9467,7 +9486,7 @@ var require_blueprint_publish = __commonJS({
       if (lock.entry || fallbackLock.entry) {
         return fail(
           "NOT_OWNED",
-          `${declaredName} is installed in ${domain} (it has a .blueprint-lock.json entry), not owned by it. Publish it from the domaiNN that owns it, or fork it first.`
+          `${declaredName} is installed in ${domain} (it has a .blueprint-lock.json entry), not owned by it. Generate it from the domaiNN that owns it, or fork it first.`
         );
       }
       const specText = readFileSync(join(owned, "spec_NN.md"), "utf-8");
@@ -9478,46 +9497,18 @@ var require_blueprint_publish = __commonJS({
           `blueprint.json declares ${manifest.version} but spec_NN.md declares blueprint_version ${specVersion}`
         );
       }
+      const slug = packageSlug(declaredName);
+      const version = manifest.version;
+      const { paths, bytes: archiveBytes } = await buildArchive(owned, manifest, declaredName);
+      if (options.list) {
+        return { ok: true, list: true, name: declaredName, slug, version, paths, throwaway: null };
+      }
       let call;
       try {
         call = await loadEngine(options.mcpBundle);
       } catch (err) {
         return fail("MCP_UNAVAILABLE", err.message);
       }
-      let samples;
-      try {
-        samples = await samplesOf(call, domain, declaredName);
-      } catch (err) {
-        return fail("NOT_A_DOMAIN", `${domain}: ${err.message}`);
-      }
-      const slug = packageSlug(declaredName);
-      const stage = mkdtempSync(join(tmpdir(), "nn-publish-stage-"));
-      let archiveBytes;
-      try {
-        cpSync(owned, stage, {
-          recursive: true,
-          // node_modules, .git and caches are never copied: the installer resolves a skill's
-          // dependencies from its package.json, and copying them first would only be thrown away.
-          filter: (src) => {
-            const rel = relative(owned, src).split(sep).join("/");
-            return rel !== README && !isNotShipped(rel);
-          }
-        });
-        if (samples.length > 0) mkdirSync(join(stage, "samples"), { recursive: true });
-        for (const sample of samples) cpSync(sample, join(stage, "samples", basename(sample)));
-        const { origin: _origin, contents: _contents, ...rest } = manifest;
-        writeFileSync(
-          join(stage, MANIFEST),
-          `${JSON.stringify({ ...rest, name: declaredName }, null, 2)}
-`
-        );
-        await writePackageArtifacts(stage);
-        const files = await listFiles(stage);
-        archiveBytes = createZip(files.map((path2) => ({ path: path2, data: readFileSync(join(stage, path2)) })));
-      } finally {
-        rmSync(stage, { recursive: true, force: true });
-      }
-      const version = manifest.version;
       const archiveName = archiveNameFor(slug, version);
       const digest = sha256(archiveBytes);
       const existing = join(outDir, archiveName);
@@ -9527,7 +9518,7 @@ var require_blueprint_publish = __commonJS({
           `${existing} is already published with other bytes; a published version never changes. Bump the version.`
         );
       }
-      const base = mkdtempSync(join(options.tmpRoot || tmpdir(), "nn-publish-"));
+      const base = mkdtempSync(join(options.tmpRoot || tmpdir(), "nn-generate-"));
       const repo = insideRepository(base);
       if (repo) {
         rmSync(base, { recursive: true, force: true });
@@ -9546,16 +9537,6 @@ var require_blueprint_publish = __commonJS({
       if (!installed.ok) {
         return fail("INSTALL_FAILED", `${installed.code}: ${installed.detail}`, throwaway);
       }
-      const sampleNames = samples.map((s) => basename(s));
-      for (const sampleName of sampleNames) {
-        const content = readFileSync(join(installed.path, "samples", sampleName), "utf-8");
-        const checked2 = await call("validate_knowledge", { domain: throwaway, content });
-        const errors = checked2.body && checked2.body.errors || [];
-        if (checked2.error || !checked2.body || checked2.body.valid !== true) {
-          const detail = errors.map((e) => e.message).join("; ") || checked2.text;
-          return fail("SAMPLE_INVALID", `${sampleName}: ${detail}`, throwaway);
-        }
-      }
       let instances;
       try {
         instances = probeInstances(
@@ -9568,7 +9549,7 @@ var require_blueprint_publish = __commonJS({
         const blueprintUrl = `${BLUEPRINTS_DIR.split(sep).join("/")}/${declaredName}/spec_NN.md`;
         const proposed = await call("propose_changeset", {
           domain: throwaway,
-          title: `publish ${declaredName}: one instance per distributed concept`,
+          title: `generate ${declaredName}: one instance per distributed concept`,
           author: AUTHOR,
           operations: instances.map((i) => ({
             op: "add_model",
@@ -9622,7 +9603,7 @@ var require_blueprint_publish = __commonJS({
         outDir,
         files: installed.files,
         throwaway,
-        checks: { samples: sampleNames, instances: instances.map((i) => i.target), invalid }
+        checks: { instances: instances.map((i) => i.target), invalid }
       };
     }
     function forkBlueprint(options) {
@@ -9661,7 +9642,7 @@ var require_blueprint_publish = __commonJS({
       defaultOutDir,
       distributedConcepts,
       probeInstances,
-      publishBlueprint,
+      generateBlueprint,
       forkBlueprint
     };
   }
@@ -10935,7 +10916,7 @@ var require_skills_commands = __commonJS({
       installBlueprintFromUrl,
       URL_INSTALL_NOTICE
     } = require_blueprint_file_install();
-    var { publishBlueprint, forkBlueprint } = require_blueprint_publish();
+    var { generateBlueprint, forkBlueprint } = require_blueprint_publish();
     var { hashSkillDir, diffSkillDir } = require_skill_content_hash2();
     var { fetchString, fetchJson, downloadFile, resolveRef } = require_github_client();
     var { parseManifest } = require_yaml_parser();
@@ -12133,26 +12114,31 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       console.log("  status: installed from file, no update source");
       return result;
     }
-    async function cmdPublish(args) {
+    async function cmdGenerate(args) {
       const name = args.positional[0];
-      if (!name || !args.domain) throw new Error("publish requires <name> --domain <dir>");
-      const result = await publishBlueprint({
+      if (!name || !args.domain) throw new Error("generate requires <name> --domain <dir>");
+      const result = await generateBlueprint({
         name,
         domain: args.domain,
         out: args.out || void 0,
-        mcpBundle: path2.join(args.mcpDir || DEFAULT_MCP_DIR, "nn-mcp.bundle.js")
+        mcpBundle: path2.join(args.mcpDir || DEFAULT_MCP_DIR, "nn-mcp.bundle.js"),
+        list: args.list === true
       });
       if (result.ok === false) {
         const kept = result.throwaway ? "\n  throwaway domaiNN kept at " + result.throwaway : "";
         throw new Error(result.code + ": " + result.detail + kept);
       }
+      if ("list" in result) {
+        for (const p of result.paths) console.log(p);
+        return result;
+      }
       console.log(
-        "  published " + result.name + " " + result.version + " (" + result.files + " file(s))"
+        "  generated " + result.name + " " + result.version + " (" + result.files + " file(s))"
       );
       console.log("  archive: " + result.archive);
       console.log("  digest: sha256:" + result.digest);
       console.log(
-        "  checked: " + result.checks.samples.length + " sample(s), " + result.checks.instances.length + " distributed instance(s), check_domain clean"
+        "  checked: " + result.checks.instances.length + " distributed instance(s), check_domain clean"
       );
       return result;
     }
@@ -13354,7 +13340,7 @@ Projected skills to agent directories:`);
       cmdInstallBlueprint,
       cmdInstallBlueprintFile,
       cmdInstallBlueprintUrl,
-      cmdPublish,
+      cmdGenerate,
       cmdFork,
       pinPrefix,
       loadBlueprintCatalog,
@@ -13404,6 +13390,8 @@ var require_cli_args = __commonJS({
       "--third-party": "thirdParty",
       // Explicit consent to replace a unit whose files differ from its recorded digests.
       "--force": "force",
+      // generate: print the archive's paths and write nothing.
+      "--list": "list",
       "--help": "help",
       "-h": "help"
     };
@@ -13422,6 +13410,7 @@ var require_cli_args = __commonJS({
         thirdParty: false,
         // install/update: replace a unit whose files differ from its recorded digests
         force: false,
+        list: false,
         help: false,
         direction: "local-to-global",
         agent: "auto",
@@ -13486,7 +13475,7 @@ var require_cli_usage = __commonJS({
   node scripts/skills-manager.js install-external --name <n> --repo <owner/repo> --path <skills/x> --commit <40-hex> [--sha256 <64-hex>] [--skills-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js update    [item ...] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js sync      [--skills-dir <dir>] [--blueprints-dir <dir>] [--direction <local-to-global|global-to-local>] [--yes]
-  node scripts/skills-manager.js publish <name> --domain <dir> [--out <dir>] [--mcp-dir <dir>]
+  node scripts/skills-manager.js generate <name> --domain <dir> [--out <dir>] [--list] [--mcp-dir <dir>]
   node scripts/skills-manager.js fork <installed-name> --as <new-name> --domain <dir>
 
 Commands:
@@ -13496,8 +13485,8 @@ Commands:
   install-external  Install a single referenced external skill (third-party) from its upstream repo at a pinned commit, verifying its sha256 tree digest when given.
   update    Update outdated skills and blueprints at their pinned commit.
   sync      Synchronize skill and blueprint files between local repository and global agent directory.
-  publish   Package a bluepriNNt the domaiNN owns (specs/bluepriNNts/<name>/, no lock entry) as <slug>_<version>.zip.
-            The package is installed into a throwaway domaiNN, its samples validated, one instance of every
+  generate  Package a bluepriNNt the domaiNN owns (specs/bluepriNNts/<name>/, no lock entry) as <slug>_<version>.zip.
+            A package ships no samples. It is installed into a throwaway domaiNN, one instance of every
             distributed concept created and check_domain run; only then are the zip and versions.json written.
             On failure nothing is written and the throwaway domaiNN is kept for inspection.
   fork      Copy an installed (locked) bluepriNNt as an owned one under a new name, edited in place.
@@ -13518,8 +13507,9 @@ Flags:
   --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
   --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
                           Without it the difference is refused as a possible hand edit.
-  --domain <dir>          publish/fork: the domaiNN that owns (publish) or installed (fork) the bluepriNNt.
-  --out <dir>             publish: output folder (default: <parent of --domain>/_packages/).
+  --domain <dir>          generate/fork: the domaiNN that owns (generate) or installed (fork) the bluepriNNt.
+  --out <dir>             generate: output folder (default: <parent of --domain>/_packages/).
+  --list                  generate: print every path the archive would carry, one per line, and write nothing.
   --as <name>             fork: name of the owned copy.
   --help, -h              Print this banner.
   --yes, -y               Skip the interactive consent prompt.
@@ -13569,7 +13559,7 @@ async function main() {
     "install-external",
     "update",
     "sync",
-    "publish",
+    "generate",
     "fork"
   ].includes(command)) {
     usage();
@@ -13605,7 +13595,8 @@ async function main() {
     blueprintUrl: args.blueprintUrl,
     domain: args.domain,
     out: args.out,
-    as: args.as
+    as: args.as,
+    list: args.list
   };
   try {
     if (command === "bootstrap") await commands.cmdBootstrap(resolvedArgs);
@@ -13619,7 +13610,7 @@ async function main() {
     else if (command === "install") await commands.cmdInstall(resolvedArgs);
     else if (command === "install-external") await commands.cmdInstallExternal(resolvedArgs);
     else if (command === "update") await commands.cmdUpdate(resolvedArgs);
-    else if (command === "publish") await commands.cmdPublish(resolvedArgs);
+    else if (command === "generate") await commands.cmdGenerate(resolvedArgs);
     else if (command === "fork") await commands.cmdFork(resolvedArgs);
     else await commands.cmdSync(resolvedArgs);
   } catch (err) {

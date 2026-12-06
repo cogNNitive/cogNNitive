@@ -187,16 +187,6 @@ const GENERATORS = [
     ],
   },
   {
-    id: 'blueprint-package',
-    script: 'scripts/build-blueprint-package.mjs',
-    // The one committed artifact it produces is not written here: the archive is built in a temp
-    // staging copy and packed to the out-dir argument, so nothing under the repository changes.
-    // `driver: true` is the classification the guard asks for when a generator writes no
-    // repository path: it is still walked, and it still has to stay classified.
-    driver: true,
-    note: 'writes one package archive to the out-dir argument; no committed path',
-  },
-  {
     id: 'skills-manager-bundle',
     script: 'scripts/build-skills-manager-bundle.mjs',
     outputs: ['skills/nn-skills-lifecycle/scripts/skills-manager.js'],

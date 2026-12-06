@@ -97,7 +97,7 @@ function runTests() {
     //      `validateSampleCoverage` thunk inside `scripts/lib/blueprint-package.js`, and no
     //      other bundled module references `checkSampleCoverage` or `validateSampleCoverage`.
     //   2. At runtime: loading the standalone bundle and exercising its CLI commands (`--help`,
-    //      `status`, `publish`, `install --blueprint-file`, `fork`) succeeds with a Node
+    //      `status`, `generate`, `install --blueprint-file`, `fork`) succeeds with a Node
     //      `Module._load` hook that aborts immediately if `@cognnitive/nn-core` is ever loaded.
     // The day a CLI command imports or invokes the sample-coverage rule through the bundle,
     // both assertions fail — telling the author to wire `sample-coverage.mirror.js` (or bundle
@@ -179,7 +179,7 @@ function runTests() {
       const help = runBlocked(['--help'])
       assert.strictEqual(help.status, 0, help.stderr)
 
-      // 2. publish -> install --blueprint-file -> fork -> status, all with nn-core blocked
+      // 2. generate -> install --blueprint-file -> fork -> status, all with nn-core blocked
       const repoRoot = path.join(SCRIPT_DIR, '..')
       const mcpDir = path.join(repoRoot, 'iNNfo', 'packages', 'nn-mcp', 'bin')
       const smokeRoot = path.join(tmp, 'nn-core-guard-smoke')
@@ -233,7 +233,7 @@ function runTests() {
       )
 
       // `init_domain` (the throwaway domaiNN) hydrates the core bluepriNNts from the global
-      // store: give publish one holding every package the repository ships, so it never
+      // store: give generate one holding every package the repository ships, so it never
       // reads the machine's ~/.agents.
       const shipped = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts')
       const coreStore = path.join(smokeRoot, 'global-store')
@@ -245,10 +245,10 @@ function runTests() {
 
       const outDir = path.join(smokeRoot, 'out')
       const pub = runBlocked(
-        ['publish', 'GuardNN', '--domain', domainDir, '--out', outDir, '--mcp-dir', mcpDir],
+        ['generate', 'GuardNN', '--domain', domainDir, '--out', outDir, '--mcp-dir', mcpDir],
         { TMPDIR: smokeRoot, TEMP: smokeRoot, TMP: smokeRoot, INNFO_GLOBAL_DIR: coreStore },
       )
-      assert.strictEqual(pub.status, 0, `publish failed:\n${pub.stdout}\n${pub.stderr}`)
+      assert.strictEqual(pub.status, 0, `generate failed:\n${pub.stdout}\n${pub.stderr}`)
       assert.ok(!pub.stderr.includes('BUNDLED_NN_CORE_REACHED'), pub.stderr)
 
       const consumerDir = path.join(smokeRoot, 'consumer_NN')

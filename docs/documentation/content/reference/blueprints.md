@@ -6,7 +6,7 @@ The catalog below is distributed with the ecosystem and is the authoritative lis
 
 ## Core bluepriNNts
 
-The cogNNitive repository ships only the structural core bluepriNNts below. Domain bluepriNNts (vertical schemas) are authored and owned by their own domaiNNs and published independently as packages (`skills-manager.js publish`).
+The cogNNitive repository ships only the structural core bluepriNNts below. Domain bluepriNNts (vertical schemas) are authored and owned by their own domaiNNs and packaged independently (`skills-manager.js generate`).
 
 | bluepriNNt | Adopted version | Tier |
 |---|---|---|
