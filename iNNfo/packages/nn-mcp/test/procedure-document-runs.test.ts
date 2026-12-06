@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { dispatchTool } from '../src/server.js'
+import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
  * A run walks a whole procedure document: the document is the container, so a
@@ -76,6 +77,7 @@ beforeEach(() => {
   cpSync(FIXTURE, root, { recursive: true })
   mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
   cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  carryMetaSpecs(root, EXECUTIONS_SPEC)
   writeFileSync(join(root, DOC), GUIDE)
   writeFileSync(join(root, DECLARED_DOC), DECLARED)
   process.env.INNFO_CACHE_DIR = join(root, '.cache')

@@ -46,10 +46,8 @@ import type { FoldedRun, ProcedureStateResult, RecordAction, ToolError } from '.
  * completion from an older attempt. There is no run lock and no event log.
  */
 
-/** Where a domain carries the `executions` bluepriNNt package; else the canonical URL. */
+/** Where a domain carries the `executions` bluepriNNt package. There is no URL fallback. */
 const EXECUTIONS_LOCAL = 'specs/bluepriNNts/executions/spec_NN.md'
-const EXECUTIONS_URL =
-  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/executions/spec_NN.md'
 const RUN_ID = /^[a-z0-9][a-z0-9-]*$/
 
 type Change = Omit<ChangeItem, 'id'>
@@ -219,8 +217,9 @@ export async function procedureStart(
 
   // add_model places a run from the declarations it resolves; without them the run would not
   // land at its `executions/{slug}/` placement, so refuse before writing anything.
-  const blueprintUrl = existsSync(join(root, EXECUTIONS_LOCAL)) ? EXECUTIONS_LOCAL : EXECUTIONS_URL
-  const declared = await loadDeclarations(root, { name: 'executions', url: blueprintUrl })
+  const declared = existsSync(join(root, EXECUTIONS_LOCAL))
+    ? await loadDeclarations(root, { name: 'executions', url: EXECUTIONS_LOCAL })
+    : null
   if (declared?.get('Procedure Execution')?.mode !== 'distributed')
     return fail(
       'EXECUTIONS_NOT_INSTALLED',
@@ -248,7 +247,7 @@ export async function procedureStart(
       target: run,
       concept: 'Procedure Execution',
       blueprint_name: 'executions',
-      blueprint_url: blueprintUrl,
+      blueprint_url: EXECUTIONS_LOCAL,
       name: run,
       evidence: 'decision',
     },

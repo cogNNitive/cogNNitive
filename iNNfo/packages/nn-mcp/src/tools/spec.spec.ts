@@ -345,8 +345,8 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     )
   })
 
-  it('S-01: discoverTransitiveAssets parses version strings from inc.url to resolve package templates', async () => {
-    const pkgDir = join(specsDir, 'bluepriNNts', 'sec_pkg', 'V_2-0-0')
+  it('S-01: discoverTransitiveAssets resolves an include url to the flat package the domaiNN carries', async () => {
+    const pkgDir = join(specsDir, 'bluepriNNts', 'sec_pkg')
     await mkdir(pkgDir, { recursive: true })
 
     await writeFile(
@@ -376,7 +376,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
         'title: "Main Template"',
         'includes:',
         '  - name: "sec_pkg"',
-        '    url: "https://example.com/specs/bluepriNNts/sec_pkg/V_2-0-0/spec_NN.md"',
+        '    url: "https://example.com/specs/bluepriNNts/sec_pkg/spec_NN.md"',
         '---',
       ].join('\n'),
       'utf-8',
@@ -387,7 +387,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
   })
 
   it('discoverTransitiveAssets discovers procedures from on-disk procedures/ folder even without explicit frontmatter procedures array', async () => {
-    const pkgDir = join(rootDir, 'specs', 'bluepriNNts', 'video_pkg', 'V_1-0-0')
+    const pkgDir = join(rootDir, 'specs', 'bluepriNNts', 'video_pkg')
     const procsDir = join(pkgDir, 'procedures')
     await mkdir(procsDir, { recursive: true })
 
@@ -418,7 +418,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
   })
 
   describe('embedded skills (skills/<name>/SKILL.md inside a bluepriNNt package)', () => {
-    const embeddedPkgDir = () => join(rootDir, 'specs', 'bluepriNNts', 'emb_pkg', 'V_1-0-0')
+    const embeddedPkgDir = () => join(rootDir, 'specs', 'bluepriNNts', 'emb_pkg')
 
     async function writeOwnerSpec(extraFrontmatter: string[] = []) {
       await mkdir(embeddedPkgDir(), { recursive: true })
@@ -587,7 +587,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
   // after a coverage metric rather than a behaviour.
   it('spec.ts: discoverTransitiveAssets traverses parent_spec and includes', async () => {
     // Create template with procedures and parent_spec
-    const basePkgDir = join(specsDir, 'bluepriNNts', 'base', '0.1.0')
+    const basePkgDir = join(specsDir, 'bluepriNNts', 'base')
     await mkdir(join(basePkgDir, 'procedures'), { recursive: true })
     await writeFile(
       join(basePkgDir, 'spec_NN.md'),
@@ -610,7 +610,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
       'utf-8',
     )
 
-    const childPkgDir = join(specsDir, 'bluepriNNts', 'child', '0.1.0')
+    const childPkgDir = join(specsDir, 'bluepriNNts', 'child')
     await mkdir(childPkgDir, { recursive: true })
     await writeFile(
       join(childPkgDir, 'spec_NN.md'),
@@ -621,7 +621,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
         'title: "Child"',
         'parent_spec:',
         '  name: "base"',
-        '  url: "specs/bluepriNNts/base/0.1.0/spec_NN.md"',
+        '  url: "specs/bluepriNNts/base/spec_NN.md"',
         '---',
       ].join('\n'),
       'utf-8',

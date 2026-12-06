@@ -120,7 +120,18 @@ async function resolveBlueprintContent(
   const version = url ? parseSpecName(basename(url)).version : undefined
 
   const resolveOnce = async (refName: string): Promise<ResolvedBlueprint | null> => {
-    const pkg = await resolveBlueprintPackage(rootDir, refName, version, { globalDir, skillsDir })
+    // The domaiNN first; then, for the console only, the installed store the caller names
+    // (an export from a repo checkout passes the repository's packages). Model resolution
+    // itself never takes this second step.
+    const pkg =
+      (await resolveBlueprintPackage(rootDir, refName, version, { globalDir, skillsDir })) ??
+      (globalDir || skillsDir
+        ? await resolveBlueprintPackage(rootDir, refName, version, {
+            globalDir,
+            skillsDir,
+            workspace: false,
+          })
+        : null)
     if (pkg) {
       const content = await readFile(pkg.specFilePath, 'utf-8').catch(() => null)
       if (content !== null) return { content, dir: dirname(pkg.specFilePath) }

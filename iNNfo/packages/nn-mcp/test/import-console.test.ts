@@ -11,6 +11,7 @@ import { procedureRecord, procedureStart } from '../src/tools/procedure-record.j
 import { procedurePending } from '../src/tools/procedure-pending.js'
 import { importConsole } from '../src/tools/import-console.js'
 import { dispatchTool, toolDefinitions } from '../src/server.js'
+import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
  * `import_console`: the domain owner's agent turns a console HTML the recipient saved
@@ -38,6 +39,7 @@ function makeDomain(prefix: string): string {
   cpSync(FIXTURE, dir, { recursive: true })
   mkdirSync(join(dir, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
   cpSync(EXECUTIONS_SPEC, join(dir, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  carryMetaSpecs(dir, EXECUTIONS_SPEC)
   return dir
 }
 

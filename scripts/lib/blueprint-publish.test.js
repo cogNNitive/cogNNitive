@@ -546,6 +546,11 @@ test('mixed-case bluepriNNt publishes, installs, resolves samples, and forks on 
     assert.equal(readProvenance(consumerBlueprints, slug).entry, null)
 
     // The installed sample resolves against the case-preserved folder via nn-mcp validate_knowledge.
+    // A domaiNN resolves only what it carries: give the hand-built consumer the meta-spec chain
+    // the package pins, as hydration would.
+    for (const meta of ['iNNfo_V_0-9-0_NN.md', 'defiNNition_V_0-1-0_NN.md']) {
+      cpSync(join(SHIPPED_BLUEPRINTS, '..', meta), join(consumer, 'specs', meta))
+    }
     const mcp = await import(pathToFileURL(MCP_BUNDLE).href)
     const sampleContent = readFileSync(
       join(consumerBlueprints, bpName, 'samples', 'demo_ShelfNN_NN.md'),

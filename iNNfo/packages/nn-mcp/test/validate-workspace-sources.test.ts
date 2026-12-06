@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { rm, mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { validateKnowledge, collectWorkspaceDiagnostics } from '../src/tools/validate.js'
+import { carryMetaSpecs, installCoreBlueprints } from './helpers/core-blueprints.js'
 
 let rootDir = ''
 
@@ -18,10 +19,8 @@ title: "Workspace Index"
 * [Plan](./kNNowledge/Plan_V_1-0-0_NN.md)
 `
 
-// Fixtures target `blank`, a core bluepriNNt that ships in the offline canonical
-// registry. Vertical bluepriNNts (e.g. `business`) are distributed on demand and
-// resolve only through the user's global/temp caches, which don't exist on a clean
-// CI runner — a vertical here would make this suite green on Windows and red on Linux.
+// Fixtures target `blank`, a core bluepriNNt. The domaiNN carries it (and the meta-spec chain
+// it pins) under its own `specs/`, because a domaiNN resolves nothing outside itself.
 const MODEL = `---
 level: 3
 blueprint_version: "V_0-4-2"
@@ -65,6 +64,8 @@ describe('validate_model workspace mode — sources:: Citations', () => {
     process.env.INNFO_SKILLS_DIR = join(rootDir, '.isolated-skills')
     await mkdir(join(rootDir, 'kNNowledge'), { recursive: true })
     await mkdir(join(rootDir, 'sources', 'import'), { recursive: true })
+    await installCoreBlueprints(join(rootDir, 'specs', 'bluepriNNts'), ['blank'])
+    carryMetaSpecs(rootDir, join(rootDir, 'specs', 'bluepriNNts', 'blank', 'spec_NN.md'))
     await writeFile(join(rootDir, 'domaiNN_NN.md'), INDEX, 'utf-8')
     await writeFile(join(rootDir, 'kNNowledge', 'Plan_V_1-0-0_NN.md'), MODEL, 'utf-8')
     await writeFile(join(rootDir, 'sources', 'import', 'present.md'), PRESENT_SOURCE, 'utf-8')

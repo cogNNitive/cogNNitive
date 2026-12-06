@@ -1138,7 +1138,7 @@ export async function discoverTransitiveAssets(
 
   if (opts?.url) {
     const name = opts.blueprint_name || deriveNameFromUrl(opts.url)
-    const content = await fetchSpecContent(name, opts.url, specsDir, 10000)
+    const content = await fetchSpecContent(name, opts.url, specsDir)
     if (content) {
       const fm = parseFrontmatter(content)
       if (fm) {
@@ -1336,7 +1336,7 @@ export async function discoverTransitiveAssets(
             incContent = await readFile(pkg.specFilePath, 'utf-8').catch(() => null)
           }
           if (!incContent) {
-            incContent = await fetchSpecContent(inc.name, inc.url, specsDir, 5000)
+            incContent = await fetchSpecContent(inc.name, inc.url, specsDir)
           }
 
           if (incContent) {
@@ -1376,7 +1376,7 @@ export async function discoverTransitiveAssets(
             parentContent = await readFile(pkg.specFilePath, 'utf-8').catch(() => null)
           }
           if (!parentContent) {
-            parentContent = await fetchSpecContent(pName, fm.parent_spec.url, specsDir, 5000)
+            parentContent = await fetchSpecContent(pName, fm.parent_spec.url, specsDir)
           }
           if (parentContent) {
             const pFm = parseFrontmatter(parentContent)

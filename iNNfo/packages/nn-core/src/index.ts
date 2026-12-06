@@ -70,6 +70,7 @@ export {
   resolveBlueprintPath,
   getBlueprintSearchPaths,
   UnresolvedBlueprintError,
+  BlueprintNotHydratedError,
   resolveBlueprintPackage,
   normalizeVersion,
   isVersionDirName,

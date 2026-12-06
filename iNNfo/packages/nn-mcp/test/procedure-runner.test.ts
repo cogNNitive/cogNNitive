@@ -18,6 +18,7 @@ import { procedureRecord, procedureStart } from '../src/tools/procedure-record.j
 import { procedurePending } from '../src/tools/procedure-pending.js'
 import { validateProposal } from '../src/tools/propose-changeset.js'
 import { crashProbe } from '@cognnitive/nn-core'
+import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
  * The three runner tools over a scratch domaiNN holding two procedures: `review` (draft ->
@@ -68,6 +69,7 @@ beforeEach(() => {
   // The domain carries the executions bluepriNNt package, as procedure-execution.test.ts does.
   mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
   cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  carryMetaSpecs(root, EXECUTIONS_SPEC)
   writeFileSync(join(root, 'spec.md'), SPEC_CONTENT, 'utf-8')
   writeFileSync(join(root, 'draft.md'), DRAFT_CONTENT, 'utf-8')
   writeFileSync(join(root, 'report.md'), REPORT_CONTENT, 'utf-8')
@@ -282,9 +284,9 @@ step_type:: task
 executor:: agent
 `
 
-/** `specs/bluepriNNts/<name>/V_0-1-0/`, declaring and shipping `add-music-group`. */
+/** `specs/bluepriNNts/<name>/`, declaring and shipping `add-music-group`. */
 function installBandsBlueprint(name: string): void {
-  const pkg = join(root, 'specs', 'bluepriNNts', name, 'V_0-1-0')
+  const pkg = join(root, 'specs', 'bluepriNNts', name)
   mkdirSync(join(pkg, 'procedures'), { recursive: true })
   writeFileSync(
     join(pkg, 'spec_NN.md'),

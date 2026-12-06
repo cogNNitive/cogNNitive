@@ -38,7 +38,7 @@ const MODEL_CONTENT = [
   '',
 ].join('\n')
 
-describe('validateKnowledge TEMPLATE_CACHE_STALE warning (D3)', () => {
+describe('validateKnowledge never checks template freshness against the network', () => {
   let rootDir: string
 
   beforeEach(async () => {
@@ -52,32 +52,21 @@ describe('validateKnowledge TEMPLATE_CACHE_STALE warning (D3)', () => {
     await rm(rootDir, { recursive: true, force: true })
   })
 
-  it('emits a TEMPLATE_CACHE_STALE warning when the local cache differs from the canonical remote, without downgrading valid', async () => {
+  it('never fetches the parent_spec URL, so a differing remote raises no TEMPLATE_CACHE_STALE warning', async () => {
+    // Contract: a domaiNN resolves only what it carries and never fetches a parent_spec URL.
     const remoteContent = TEMPLATE_CONTENT.replace('Business Template', 'Remote Business Template')
-    vi.spyOn(global, 'fetch').mockImplementation(() =>
-      Promise.resolve({ ok: true, text: () => Promise.resolve(remoteContent) } as Response),
-    )
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockImplementation(() =>
+        Promise.resolve({ ok: true, text: () => Promise.resolve(remoteContent) } as Response),
+      )
 
-    // No options passed — checkFreshness must default to ON at validateKnowledge level.
     const result = await validateKnowledge(rootDir, undefined, MODEL_CONTENT)
 
     expect(result.valid).toBe(true)
-    const warning = result.warnings.find((w) => w.message.includes('[TEMPLATE_CACHE_STALE]'))
-    expect(warning).toBeDefined()
-    expect(warning!.severity).toBe('warning')
-    expect(warning!.path).toBe('parent_spec')
-    expect(warning!.promptHint).toContain('check_domain')
-    expect(warning!.promptHint).toContain(TEMPLATE_URL)
-    expect(warning!.meta).toEqual({
-      canonicalUrl: TEMPLATE_URL,
-      templateName: 'business_V_0-2-0',
-    })
-    expect(warning!.message).toContain('business_V_0-2-0')
-    expect(warning!.message).toContain(TEMPLATE_URL)
-    expect(warning!.message).toContain('check_domain')
-    expect(warning!.message).not.toMatch(/Delete\/replace/)
-    // D8 decoration: parent-scoped diagnostics are attributed to the template file.
-    expect(warning!.filePath).toBe('business_V_0-2-0_NN.md')
+    expect(result.warnings.some((w) => w.message.includes('[TEMPLATE_CACHE_STALE]'))).toBe(false)
+    expect(fetchSpy).not.toHaveBeenCalledWith(TEMPLATE_URL, expect.anything())
+    expect(fetchSpy).not.toHaveBeenCalledWith(TEMPLATE_URL)
   })
 
   it('emits no stale warning when the local cache matches the canonical remote', async () => {

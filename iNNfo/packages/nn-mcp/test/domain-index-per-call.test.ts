@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
  * changes-ledger-scaling T1 (S1, S2): the domain model index never reads the domain's
@@ -80,6 +81,7 @@ beforeEach(() => {
   cpSync(FIXTURE, root, { recursive: true })
   mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
   cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  carryMetaSpecs(root, EXECUTIONS_SPEC)
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')
   process.env.INNFO_SKILLS_DIR = join(root, '.skills')

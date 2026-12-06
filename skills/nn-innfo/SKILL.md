@@ -193,8 +193,8 @@ Before attempting to diagnose or repair child reference warnings, matrix mismatc
    - **HALT**: The agent MUST halt all downstream field, matrix, or reference remediation immediately.
    - **NO MUTATION**: The agent MUST NOT attempt to edit child elements or add missing fields while the parent schema is unreachable.
    - **Report to User**: Report the unresolved parent template to the user, displaying the searched paths `(searched: ...)` and offering concrete remediation options:
-     - Correct `parent_spec.url` to a valid stable HTTP/HTTPS URL or workspace-relative path (`specs/...`).
-     - Rehydrate the template into `specs/` using `nn-mcp_hydrate_blueprint` or canonical registry fallback.
+     - `BLUEPRINT_NOT_HYDRATED`: the domaiNN does not carry the bluepriNNt. Hydrate it with `nn-mcp_hydrate_blueprint` (the error names the call); a domaiNN never resolves from the global store, the network or a built-in registry.
+     - Otherwise correct `parent_spec` to a bluepriNNt the domaiNN carries under `specs/`.
      - Check the MCP root: `INNFO_DOMAIN_DIR`, else the nearest domaiNN root above the server's cwd, else the cwd.
 3. **Execution Condition**: Only after the schema resolution gate passes (`parent_spec` successfully resolved) SHALL the agent proceed to Phase 3/4 content, matrix, and reference remediation.
 

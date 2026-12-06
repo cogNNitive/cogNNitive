@@ -13,6 +13,7 @@ import {
   validateBlueprintAgainstMetaschema,
   resolveBlueprintSchema,
   SpecResolutionError,
+  BlueprintNotHydratedError,
   parseFrontmatter,
   recursiveParse,
   buildWorkspaceIndex,
@@ -829,6 +830,7 @@ export async function validateKnowledge(
   let template: SpecDocument | null = null
   let resolveInclude: (ref: { name: string; url: string }) => string | null = () => null
   let resolutionDetail: string | null = null
+  let notHydrated: BlueprintNotHydratedError | null = null
   let specCache: SpecCache | null = null
   let freshness: FreshnessResult | null = null
   const parentRef = model.frontmatter.parent_spec
@@ -855,7 +857,9 @@ export async function validateKnowledge(
       freshness = resolved.freshness
     }
   } catch (err) {
-    if (
+    if (err instanceof BlueprintNotHydratedError) {
+      notHydrated = err
+    } else if (
       err instanceof Error &&
       (err.name === 'SpecResolutionError' || err instanceof SpecResolutionError)
     ) {
@@ -867,17 +871,26 @@ export async function validateKnowledge(
   // short-circuit validation immediately, suppressing downstream Phase 3 and Phase 4 checks.
   const parentUrl = parentRef?.url ?? templateUrl
   if (!template && parentUrl) {
-    const searchedSuffix = ` (searched: ${rootDir}/specs, network, canonical registry)`
     const detailSuffix = resolutionDetail ? ` Detail: ${resolutionDetail}` : ''
-    const blockingError: ValidationError = {
-      path: 'parent_spec',
-      code: 'PARENT_RESOLUTION_FAILED',
-      message: `[PARENT_RESOLUTION_FAILED] Parent template could not be resolved from parent_spec.url "${parentUrl}"${searchedSuffix}${detailSuffix}`,
-      promptHint:
-        'Correct the parent_spec.url to a valid stable URL or workspace-relative path in specs/.',
-      severity: 'error',
-      filePath: modelPath,
-    }
+    // A domaiNN resolves only what it carries, so a bluepriNNt it does not carry is fixed by
+    // hydration, never by a URL.
+    const blockingError: ValidationError = notHydrated
+      ? {
+          path: 'parent_spec',
+          code: 'BLUEPRINT_NOT_HYDRATED',
+          message: notHydrated.message,
+          promptHint: `Run hydrate_blueprint with blueprint_name "${notHydrated.blueprint}".`,
+          severity: 'error',
+          filePath: modelPath,
+        }
+      : {
+          path: 'parent_spec',
+          code: 'PARENT_RESOLUTION_FAILED',
+          message: `[PARENT_RESOLUTION_FAILED] Parent template could not be resolved from parent_spec.url "${parentUrl}" (searched: ${rootDir}/specs)${detailSuffix}`,
+          promptHint: 'Correct parent_spec to a bluepriNNt the domaiNN carries in specs/.',
+          severity: 'error',
+          filePath: modelPath,
+        }
 
     const initialWarnings: ValidationError[] = []
     const rawToCheck =

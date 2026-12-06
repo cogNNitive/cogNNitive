@@ -81,7 +81,7 @@ describe('Phase 2 Hard-Gate & Concept Drift Diagnostics (innfo-validation-resili
   })
 
   describe('Phase 2 Hard-Gate & Error Suppression', () => {
-    it('emits PARENT_RESOLUTION_FAILED and suppresses downstream errors when parent_spec cannot be resolved', async () => {
+    it('emits BLUEPRINT_NOT_HYDRATED and suppresses downstream errors when parent_spec cannot be resolved', async () => {
       vi.spyOn(global, 'fetch').mockRejectedValue(new Error('offline network'))
 
       const unresolvableModel = `---
@@ -113,17 +113,12 @@ dangling_ref:: [[DoesNotExist]]
 
       expect(result.valid).toBe(false)
       expect(result.errors.length).toBeGreaterThanOrEqual(1)
-      const parentError = result.errors.find(
-        (e) => e.code === 'PARENT_RESOLUTION_FAILED' || e.code === 'PARENT_SPEC_UNRESOLVABLE',
-      )
+      const parentError = result.errors.find((e) => e.code === 'BLUEPRINT_NOT_HYDRATED')
       expect(parentError).toBeDefined()
-      expect(parentError?.message).toContain('https://unknown.invalid/specs/nonexistent_spec_NN.md')
-      expect(parentError?.message).toContain('searched')
+      expect(parentError?.message).toContain('hydrate_blueprint')
 
       // Ensure downstream cascading errors (like field type errors, matrix errors) were suppressed
-      const secondaryErrors = result.errors.filter(
-        (e) => e.code !== 'PARENT_RESOLUTION_FAILED' && e.code !== 'PARENT_SPEC_UNRESOLVABLE',
-      )
+      const secondaryErrors = result.errors.filter((e) => e.code !== 'BLUEPRINT_NOT_HYDRATED')
       expect(secondaryErrors).toHaveLength(0)
     })
   })

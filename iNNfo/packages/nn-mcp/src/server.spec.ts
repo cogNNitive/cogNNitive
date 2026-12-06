@@ -641,7 +641,7 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       expect(textOf(result as CallToolResult)).toBe('Provide either id or content')
     })
 
-    it('reports a clear PARENT_RESOLUTION_FAILED error when no blueprint resolves for a declared parent_spec.url', async () => {
+    it('reports BLUEPRINT_NOT_HYDRATED when the domaiNN does not carry the declared bluepriNNt', async () => {
       const result = await client.callTool({
         name: 'validate_knowledge',
         arguments: { content: MUTABLE_KNOWLEDGE_CONTENT },
@@ -651,7 +651,7 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       expect(parsed.version).toBe('innfo-validate-knowledge@1')
       expect(parsed.valid).toBe(false)
       expect(
-        parsed.errors.some((e: { message: string }) => /PARENT_RESOLUTION_FAILED/.test(e.message)),
+        parsed.errors.some((e: { code?: string }) => e.code === 'BLUEPRINT_NOT_HYDRATED'),
       ).toBe(true)
     })
   })

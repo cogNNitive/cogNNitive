@@ -46,6 +46,7 @@ describe('resolveBlueprintPackage: flat global install version', () => {
     const pkg = await resolveBlueprintPackage(rootDir, 'fixturebp', undefined, {
       globalDir,
       skillsDir,
+      workspace: false,
     })
     expect(pkg?.tier).toBe('global-cache')
     expect(pkg?.version).toBe('1.2.0')
@@ -55,16 +56,19 @@ describe('resolveBlueprintPackage: flat global install version', () => {
     const byPackage = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_1-2-0', {
       globalDir,
       skillsDir,
+      workspace: false,
     })
     expect(byPackage?.version).toBe('1.2.0')
     const bySpec = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_0-5-0', {
       globalDir,
       skillsDir,
+      workspace: false,
     })
     expect(bySpec?.version).toBe('0.5.0')
     const other = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_9-9-9', {
       globalDir,
       skillsDir,
+      workspace: false,
     })
     expect(other).toBeNull()
   })

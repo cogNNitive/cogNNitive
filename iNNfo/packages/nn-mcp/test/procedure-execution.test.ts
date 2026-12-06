@@ -4,6 +4,7 @@ import { mkdir, writeFile, readFile, readdir, rm, copyFile } from 'node:fs/promi
 import { loadChangeLog } from '@cognnitive/nn-core'
 import { applyChange } from '../src/tools/apply-change.js'
 import { validateProposal } from '../src/tools/propose-changeset.js'
+import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
  * A run of a procedure recorded with the canonical `executions` bluepriNNt: a
@@ -79,6 +80,7 @@ beforeEach(async () => {
   // The domain carries its bluepriNNt package, as init_domain installs it.
   await mkdir(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
   await copyFile(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  carryMetaSpecs(root, EXECUTIONS_SPEC)
 })
 
 afterEach(async () => {

@@ -13,6 +13,7 @@ import {
   redactToken,
   BlueprintAuthError,
 } from './resolver-node'
+import { BlueprintNotHydratedError, SpecResolutionError } from '@cognnitive/nn-core'
 import { rmWithRetry } from '../../test/helpers/fs-retry'
 
 const rootDir = join(import.meta.dirname!, '..', '..', 'temp-test-resolver')
@@ -105,78 +106,46 @@ describe('NodeSpecResolver', () => {
     expect(doc?.rawContent).toBe(specContent)
   })
 
-  it('R-LSR-01: bypasses local file if version mismatches and falls back to network', async () => {
-    // Setup local spec file with mismatched version: specs/business_V_0-1-0_NN.md
-    const localSpecPath = join(specsDir, 'business_V_0-1-0_NN.md')
+  it('R-LSR-01: a local file of another version is not used, and nothing is fetched', async () => {
+    // specs/business_V_0-1-0_NN.md is carried, but V_0-1-1 is requested.
     await writeFile(
-      localSpecPath,
+      join(specsDir, 'business_V_0-1-0_NN.md'),
       ['---', 'spec_version: "V_0-1-0"', 'level: 2', '---'].join('\n'),
       'utf-8',
     )
+    const fetchSpy = vi.spyOn(global, 'fetch')
 
-    // Mock fetch for the correct version
-    const remoteContent = [
-      '---',
-      'spec_version: "V_0-1-1"',
-      'level: 2',
-      'title: "Remote Business Spec"',
-      '---',
-      'Remote Content',
-    ].join('\n')
-
-    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(() =>
-      Promise.resolve({
-        ok: true,
-        text: () => Promise.resolve(remoteContent),
-      } as Response),
-    )
-
-    const result = await resolveParentChainNode(
+    const error = await resolveParentChainNode(
       rootDir,
       'https://example.com/business_V_0-1-1_NN.md',
       'business_V_0-1-1',
-      { cacheDir: specsDir },
+    ).then(
+      () => null,
+      (e) => e,
     )
 
-    // Should fetch from network since local version was 0-1-0 and requested was 0-1-1
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    const doc = result.specs.get('business_V_0-1-1')
-    expect(doc?.frontmatter.title).toBe('Remote Business Spec')
-
-    // Verify it was saved into specs/ under its own canonical name
-    const savedFile = await readFile(join(specsDir, 'business_V_0-1-1_NN.md'), 'utf-8')
-    expect(savedFile).toBe(remoteContent)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(error).toBeInstanceOf(BlueprintNotHydratedError)
+    expect(error.code).toBe('BLUEPRINT_NOT_HYDRATED')
+    expect(error.message).toContain('hydrate_blueprint')
   })
 
-  it('R-LSR-02: fetches from network and saves into specs/ when not found locally', async () => {
-    const remoteContent = [
-      '---',
-      'spec_version: "V_0-2-0"',
-      'level: 1',
-      'title: "Remote Spec"',
-      '---',
-    ].join('\n')
-
+  it('R-LSR-02: a parent_spec URL only names the spec: it is never fetched or saved', async () => {
     const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(() =>
       Promise.resolve({
         ok: true,
-        text: () => Promise.resolve(remoteContent),
+        text: () => Promise.resolve('---\nspec_version: "V_0-2-0"\nlevel: 1\n---'),
       } as Response),
     )
 
-    const result = await resolveParentChainNode(
-      rootDir,
-      'https://example.com/iNNfo_V_0-2-0_NN.md',
-      'iNNfo_V_0-2-0',
-      { cacheDir: specsDir },
-    )
+    await expect(
+      resolveParentChainNode(rootDir, 'https://example.com/iNNfo_V_0-2-0_NN.md', 'iNNfo_V_0-2-0', {
+        cacheDir: specsDir,
+      }),
+    ).rejects.toMatchObject({ code: 'BLUEPRINT_NOT_HYDRATED' })
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(result.specs.has('iNNfo_V_0-2-0')).toBe(true)
-
-    // Verify saved on disk
-    const savedContent = await readFile(join(specsDir, 'iNNfo_V_0-2-0_NN.md'), 'utf-8')
-    expect(savedContent).toBe(remoteContent)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(await readdir(specsDir)).toEqual([])
   })
 
   it('R-LSR-02: loads from specs/ on subsequent requests without network fetch', async () => {
@@ -200,39 +169,6 @@ describe('NodeSpecResolver', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     const doc = result.specs.get('iNNfo_V_0-2-0')
     expect(doc?.frontmatter.title).toBe('Local Spec')
-  })
-
-  it('R-LSR-03: saves a downloaded spec under its canonical versioned name', async () => {
-    // Request comes from a `latest/` URL (unversioned basename), content declares V_0-3-0.
-    const remoteContent = [
-      '---',
-      'spec_version: "V_0-3-0"',
-      'level: 2',
-      'title: "Business Latest"',
-      '---',
-      'Canonical Content',
-    ].join('\n')
-    const fetchSpy = vi
-      .spyOn(global, 'fetch')
-      .mockImplementation(() =>
-        Promise.resolve({ ok: true, text: () => Promise.resolve(remoteContent) } as Response),
-      )
-
-    const result = await resolveParentChainNode(
-      rootDir,
-      'https://example.com/specs/latest/level2/business/business_NN.md',
-      'business',
-      { cacheDir: specsDir },
-    )
-
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(result.specs.get('business')).toBeDefined()
-
-    // specs/ is written with the document's own version, not the request name.
-    const saved = await readFile(join(specsDir, 'business_V_0-3-0_NN.md'), 'utf-8')
-    expect(saved).toBe(remoteContent)
-    // No versionless duplicate is produced.
-    await expect(readFile(join(specsDir, 'business_NN.md'), 'utf-8')).rejects.toThrow()
   })
 
   it('R-LSR-03: versioned request reuses the canonical local file without fetching', async () => {
@@ -313,8 +249,8 @@ describe('NodeSpecResolver', () => {
     expect(result.specs.get('business')?.frontmatter.title).toBe('New')
   })
 
-  it('R-LSR-04: throws SpecResolutionError listing the searched locations when all resolution steps fail', async () => {
-    vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled'))
+  it('R-LSR-04: throws BLUEPRINT_NOT_HYDRATED naming the spec and the hydrate_blueprint call', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled'))
 
     const error = await resolveParentChainNode(
       rootDir,
@@ -325,11 +261,13 @@ describe('NodeSpecResolver', () => {
       (e) => e,
     )
 
-    expect(error).toBeInstanceOf(Error)
-    expect(error.message).toContain('business_V_9-9-9')
-    expect(error.message).toContain('Attempted')
-    expect(error.message).toContain(specsDir)
-    expect(error.message).toContain('network url')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(error).toBeInstanceOf(SpecResolutionError)
+    expect(error.code).toBe('BLUEPRINT_NOT_HYDRATED')
+    expect(error.message).toMatch(/^BLUEPRINT_NOT_HYDRATED:/)
+    expect(error.message).toContain('bluepriNNt "business"')
+    expect(error.message).toContain('hydrate_blueprint')
+    expect(error.message).toContain('"blueprint_name": "business"')
   })
 
   it('fails loud (throws) on unparseable frontmatter, regardless of where the content came from', async () => {
@@ -356,30 +294,6 @@ describe('NodeSpecResolver', () => {
     expect(error.message).toContain('business_V_0-7-0')
   })
 
-  it('leaves no leftover .tmp-* files in specs/ after a network fetch writes to it', async () => {
-    const remoteContent = [
-      '---',
-      'spec_version: "V_0-8-0"',
-      'level: 2',
-      'title: "Atomic Write Check"',
-      '---',
-    ].join('\n')
-    vi.spyOn(global, 'fetch').mockImplementation(() =>
-      Promise.resolve({ ok: true, text: () => Promise.resolve(remoteContent) } as Response),
-    )
-
-    await resolveParentChainNode(
-      rootDir,
-      'https://example.com/business_V_0-8-0_NN.md',
-      'business_V_0-8-0',
-      { cacheDir: specsDir },
-    )
-
-    const entries = await readdir(specsDir)
-    expect(entries.some((name) => name.includes('.tmp-'))).toBe(false)
-    expect(entries).toContain('business_V_0-8-0_NN.md')
-  })
-
   describe('saveSpecOnce', () => {
     it('writes a new file', async () => {
       await saveSpecOnce(specsDir, 'fresh_NN.md', 'fresh content')
@@ -394,17 +308,26 @@ describe('NodeSpecResolver', () => {
   })
 
   describe('4-Tier Package Resolver & Immutability (Batch 3)', () => {
-    it('resolves Tier 1 workspace package directory first', async () => {
+    it('resolves Tier 1 workspace flat package first, and never reads a versioned folder', async () => {
       const { resolveBlueprintPackage } = await import('./resolver-node')
-      const pkgDir = join(specsDir, 'bluepriNNts', 'business', 'V_0-2-0')
-      await mkdir(pkgDir, { recursive: true })
+      const pkgDir = join(specsDir, 'bluepriNNts', 'business')
+      await mkdir(join(pkgDir, 'V_0-9-0'), { recursive: true })
       await writeFile(join(pkgDir, 'spec_NN.md'), '---\nspec_version: "V_0-2-0"\nlevel: 2\n---')
+      await writeFile(
+        join(pkgDir, 'V_0-9-0', 'spec_NN.md'),
+        '---\nspec_version: "V_0-9-0"\nlevel: 2\n---',
+      )
 
       const res = await resolveBlueprintPackage(rootDir, 'business_V_0-2-0')
       expect(res).not.toBeNull()
       expect(res?.tier).toBe('workspace-package')
       expect(res?.isPackageDir).toBe(true)
       expect(res?.specFilePath).toBe(join(pkgDir, 'spec_NN.md'))
+
+      // Only a versioned folder: a domaiNN carries one version, so nothing is read.
+      await rmWithRetry(join(pkgDir, 'spec_NN.md'))
+      expect(await resolveBlueprintPackage(rootDir, 'business_V_0-9-0')).toBeNull()
+      expect(await resolveBlueprintPackage(rootDir, 'business')).toBeNull()
     })
 
     it('falls back to Tier 2 workspace flat spec when workspace package dir is missing', async () => {
@@ -420,29 +343,41 @@ describe('NodeSpecResolver', () => {
       expect(res?.isPackageDir).toBe(false)
     })
 
-    it('falls back to Tier 3 global user cache when absent in workspace', async () => {
+    it('Tier 3 global store is read only by hydration (workspace: false), never by a domaiNN', async () => {
       const { resolveBlueprintPackage } = await import('./resolver-node')
       const globalDir = join(rootDir, 'global_agents')
       const globalPkgDir = join(globalDir, 'projects', 'V_0-2-0')
       await mkdir(globalPkgDir, { recursive: true })
       await writeFile(join(globalPkgDir, 'spec_NN.md'), '---\nspec_version: "V_0-2-0"\n---')
 
+      expect(
+        await resolveBlueprintPackage(rootDir, 'projects_V_0-2-0', undefined, { globalDir }),
+      ).toBeNull()
+
       const res = await resolveBlueprintPackage(rootDir, 'projects_V_0-2-0', undefined, {
         globalDir,
+        workspace: false,
       })
       expect(res).not.toBeNull()
       expect(res?.tier).toBe('global-cache')
       expect(res?.isPackageDir).toBe(true)
     })
 
-    it('falls back to Tier 4 installed skill directory', async () => {
+    it('Tier 4 installed skill directory is read only by hydration (workspace: false)', async () => {
       const { resolveBlueprintPackage } = await import('./resolver-node')
       const skillsDir = join(rootDir, 'skills')
       const skillPkgDir = join(skillsDir, 'nn-innfo', 'bluepriNNts', 'custom', 'V_0-1-0')
       await mkdir(skillPkgDir, { recursive: true })
       await writeFile(join(skillPkgDir, 'spec_NN.md'), '---\nspec_version: "V_0-1-0"\n---')
 
-      const res = await resolveBlueprintPackage(rootDir, 'custom_V_0-1-0', undefined, { skillsDir })
+      expect(
+        await resolveBlueprintPackage(rootDir, 'custom_V_0-1-0', undefined, { skillsDir }),
+      ).toBeNull()
+
+      const res = await resolveBlueprintPackage(rootDir, 'custom_V_0-1-0', undefined, {
+        skillsDir,
+        workspace: false,
+      })
       expect(res).not.toBeNull()
       expect(res?.tier).toBe('installed-skill')
     })
@@ -539,7 +474,10 @@ describe('NodeSpecResolver', () => {
       await writeFile(join(flatDir, 'spec_NN.md'), '---\nspec_version: "V_0-3-0"\n---')
       await writeFile(join(flatDir, 'skills', 'nn-testlab', 'SKILL.md'), '# Skill')
 
-      const res = await resolveBlueprintPackage(rootDir, 'book', undefined, { globalDir })
+      const res = await resolveBlueprintPackage(rootDir, 'book', undefined, {
+        globalDir,
+        workspace: false,
+      })
       expect(res).not.toBeNull()
       expect(res?.tier).toBe('global-cache')
       expect(res?.isPackageDir).toBe(true)
@@ -555,11 +493,17 @@ describe('NodeSpecResolver', () => {
       await mkdir(flatDir, { recursive: true })
       await writeFile(join(flatDir, 'spec_NN.md'), '---\nspec_version: "V_0-3-0"\n---')
 
-      const hit = await resolveBlueprintPackage(rootDir, 'book_V_0-3-0', undefined, { globalDir })
+      const hit = await resolveBlueprintPackage(rootDir, 'book_V_0-3-0', undefined, {
+        globalDir,
+        workspace: false,
+      })
       expect(hit?.tier).toBe('global-cache')
       expect(hit?.packagePath).toBe(flatDir)
 
-      const miss = await resolveBlueprintPackage(rootDir, 'book_V_0-9-9', undefined, { globalDir })
+      const miss = await resolveBlueprintPackage(rootDir, 'book_V_0-9-9', undefined, {
+        globalDir,
+        workspace: false,
+      })
       expect(miss).toBeNull()
     })
 
@@ -575,6 +519,7 @@ describe('NodeSpecResolver', () => {
 
       const byBlueprint = await resolveBlueprintPackage(rootDir, 'book_V_0-8-0', undefined, {
         globalDir,
+        workspace: false,
       })
       expect(byBlueprint?.tier).toBe('global-cache')
       expect(byBlueprint?.packagePath).toBe(flatDir)
@@ -582,11 +527,15 @@ describe('NodeSpecResolver', () => {
 
       const bySpec = await resolveBlueprintPackage(rootDir, 'book_V_0-3-0', undefined, {
         globalDir,
+        workspace: false,
       })
       expect(bySpec?.packagePath).toBe(flatDir)
 
       expect(
-        await resolveBlueprintPackage(rootDir, 'book_V_0-9-9', undefined, { globalDir }),
+        await resolveBlueprintPackage(rootDir, 'book_V_0-9-9', undefined, {
+          globalDir,
+          workspace: false,
+        }),
       ).toBeNull()
     })
 
@@ -630,131 +579,17 @@ describe('NodeSpecResolver', () => {
       'Local Content',
     ].join('\n')
 
-    it('marks a local-tier doc stale when the remote content differs (fetch called once)', async () => {
+    it('checkFreshness never fetches the parent_spec URL: freshness stays empty', async () => {
       await writeFile(join(specsDir, 'business_V_0-1-1_NN.md'), localContent, 'utf-8')
-      const remoteContent = localContent.replace('Local Content', 'Remote Content')
-      const fetchSpy = vi
-        .spyOn(global, 'fetch')
-        .mockImplementation(() =>
-          Promise.resolve({ ok: true, text: () => Promise.resolve(remoteContent) } as Response),
-        )
-
-      const result = await resolveParentChainNode(rootDir, remoteUrl, 'business_V_0-1-1', {
-        checkFreshness: true,
-      })
-
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
-      const verdict = result.freshness?.get('business_V_0-1-1')
-      expect(verdict).toEqual({ name: 'business_V_0-1-1', url: remoteUrl, verdict: 'stale' })
-      expect(result.specs.get('business_V_0-1-1')?.frontmatter.title).toBe('Local Business Spec')
-    })
-
-    it('marks a local-tier doc fresh when the remote content matches', async () => {
-      await writeFile(join(specsDir, 'business_V_0-1-1_NN.md'), localContent, 'utf-8')
-      const fetchSpy = vi
-        .spyOn(global, 'fetch')
-        .mockImplementation(() =>
-          Promise.resolve({ ok: true, text: () => Promise.resolve(localContent) } as Response),
-        )
-
-      const result = await resolveParentChainNode(rootDir, remoteUrl, 'business_V_0-1-1', {
-        checkFreshness: true,
-      })
-
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
-      expect(result.freshness?.get('business_V_0-1-1')?.verdict).toBe('fresh')
-    })
-
-    it('records unknown and still resolves when the freshness fetch rejects', async () => {
-      await writeFile(join(specsDir, 'business_V_0-1-1_NN.md'), localContent, 'utf-8')
-      const fetchSpy = vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled'))
-
-      const result = await resolveParentChainNode(rootDir, remoteUrl, 'business_V_0-1-1', {
-        checkFreshness: true,
-      })
-
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
-      expect(result.freshness?.get('business_V_0-1-1')?.verdict).toBe('unknown')
-      expect(result.specs.get('business_V_0-1-1')).toBeDefined()
-    })
-
-    it('does not run a freshness check when content resolved from the network tier', async () => {
-      const remoteContent = [
-        '---',
-        'spec_version: "V_0-1-1"',
-        'level: 2',
-        'title: "Remote Business Spec"',
-        '---',
-        'Remote Content',
-      ].join('\n')
-      const fetchSpy = vi
-        .spyOn(global, 'fetch')
-        .mockImplementation(() =>
-          Promise.resolve({ ok: true, text: () => Promise.resolve(remoteContent) } as Response),
-        )
-
-      const result = await resolveParentChainNode(rootDir, remoteUrl, 'business_V_0-1-1', {
-        checkFreshness: true,
-      })
-
-      // The single fetch is the network resolution itself — no second fetch.
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
-      expect(result.freshness?.size ?? 0).toBe(0)
-    })
-
-    it('does not run a freshness check for a step-0 local path URL', async () => {
-      const localPath = join(specsDir, 'business_V_0-1-1_NN.md')
-      await writeFile(localPath, localContent, 'utf-8')
       const fetchSpy = vi.spyOn(global, 'fetch')
 
-      const result = await resolveParentChainNode(rootDir, localPath, 'business_V_0-1-1', {
+      const result = await resolveParentChainNode(rootDir, remoteUrl, 'business_V_0-1-1', {
         checkFreshness: true,
       })
 
       expect(fetchSpy).not.toHaveBeenCalled()
       expect(result.freshness?.size ?? 0).toBe(0)
-    })
-
-    it('records freshness only for the top document (depth 0), not chain parents', async () => {
-      await writeFile(
-        join(specsDir, 'iNNfo_V_0-2-0_NN.md'),
-        [
-          '---',
-          'spec_version: "V_0-2-0"',
-          'level: 1',
-          'title: "iNNfo Spec"',
-          '---',
-          'Spec Content',
-        ].join('\n'),
-        'utf-8',
-      )
-      const templateWithParent = [
-        '---',
-        'spec_version: "V_0-1-1"',
-        'level: 2',
-        'title: "Business Template"',
-        'parent_spec:',
-        '  name: iNNfo_V_0-2-0',
-        '  url: https://example.com/iNNfo_V_0-2-0_NN.md',
-        '---',
-        'Template Content',
-      ].join('\n')
-      await writeFile(join(specsDir, 'business_V_0-1-1_NN.md'), templateWithParent, 'utf-8')
-
-      const fetchSpy = vi
-        .spyOn(global, 'fetch')
-        .mockImplementation(() =>
-          Promise.resolve({ ok: true, text: () => Promise.resolve('changed') } as Response),
-        )
-
-      const result = await resolveParentChainNode(rootDir, remoteUrl, 'business_V_0-1-1', {
-        checkFreshness: true,
-      })
-
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
-      expect(result.freshness?.size).toBe(1)
-      expect(result.freshness?.get('business_V_0-1-1')?.verdict).toBe('stale')
-      expect(result.freshness?.has('iNNfo_V_0-2-0')).toBe(false)
+      expect(result.specs.get('business_V_0-1-1')?.frontmatter.title).toBe('Local Business Spec')
     })
   })
 })
@@ -948,37 +783,6 @@ describe('fetchBlueprintPackageFromRemote', () => {
     ).rejects.toThrow(/skills\/ tree is incomplete/)
   })
 
-  it('does not hydrate (or freeze) a version dir when the skills fetch is incomplete', async () => {
-    const cacheDir = join(rootDir, 'cache-incomplete')
-    await mkdir(cacheDir, { recursive: true })
-    mockFetch(
-      { '/book/spec_NN.md': '---\nspec_version: "V_0-8-0"\n---\n# Book spec' },
-      {
-        // listing for skills/ itself fails with a non-404-shaped miss on a nested dir
-        'book/skills?': [{ name: 'nn-testlab', type: 'dir', path: 'nn-testlab' }],
-      },
-    )
-
-    // Hermetic: pin the user-global tiers (Tier 3/4) so a developer's ~/.agents
-    // cache cannot mask the network miss. CI has no ~/.agents, so the parent
-    // stays unresolved and the resolver reports it instead of hydrating a
-    // skill-less version dir (write-once freeze).
-    await expect(
-      resolveParentChainNode(
-        rootDir,
-        'https://raw.githubusercontent.com/o/r/blueprints-v0.18.0/iNNfo/specs/bluepriNNts/book/spec_NN.md',
-        'book',
-        {
-          cacheDir,
-          globalDir: join(rootDir, 'isolated-global-incomplete'),
-          skillsDir: join(rootDir, 'isolated-skills-incomplete'),
-        },
-      ),
-    ).rejects.toThrow(/Failed to resolve parent "book"/)
-    // The incomplete skills tree must never freeze a version dir: a later run retries.
-    expect(existsSync(join(cacheDir, 'bluepriNNts', 'book'))).toBe(false)
-  })
-
   it('requires ref and rejects invalid refs like templates-v0.17.0', async () => {
     await expect(fetchBlueprintPackageFromRemote('analysis', '0.2.0')).rejects.toThrow(
       'ref is required',
@@ -1093,64 +897,20 @@ describe('Temp-dir cache default (validator-robustness 4.3)', () => {
     }
   })
 
-  it('Tree clean: a default run caches in the cache dir and writes nothing in-tree', async () => {
-    const content = remoteContentFor('Temp Cache Spec')
-    const fetchSpy = mockRemote(content)
+  it('Tree clean: a default run fetches nothing and writes nothing, in-tree or in the cache dir', async () => {
+    const fetchSpy = mockRemote(remoteContentFor('Temp Cache Spec'))
 
-    const result = await resolveParentChainNode(
-      cacheRootDir,
-      'https://example.com/tempcache_V_0-1-0_NN.md',
-      'tempcache_V_0-1-0',
-    )
+    await expect(
+      resolveParentChainNode(
+        cacheRootDir,
+        'https://example.com/tempcache_V_0-1-0_NN.md',
+        'tempcache_V_0-1-0',
+      ),
+    ).rejects.toMatchObject({ code: 'BLUEPRINT_NOT_HYDRATED' })
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(result.specs.get('tempcache_V_0-1-0')?.rawContent).toBe(content)
-    // Nothing inside the workspace tree …
+    expect(fetchSpy).not.toHaveBeenCalled()
     expect(await readdir(join(cacheRootDir, 'specs'))).toEqual([])
-    // … the fetched content lives in the cache dir instead.
-    const cached = join(cacheIsolatedDir, 'tempcache_V_0-1-0_NN.md')
-    expect(await readFile(cached, 'utf-8')).toBe(content)
-  })
-
-  it('Temp entry reused: resolving the same URL again refetches nothing', async () => {
-    const content = remoteContentFor('Reusable Spec')
-    const fetchSpy = mockRemote(content)
-
-    const first = await resolveParentChainNode(
-      cacheRootDir,
-      'https://example.com/reused_V_0-1-0_NN.md',
-      'reused_V_0-1-0',
-    )
-    const second = await resolveParentChainNode(
-      cacheRootDir,
-      'https://example.com/reused_V_0-1-0_NN.md',
-      'reused_V_0-1-0',
-    )
-
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(second.specs.get('reused_V_0-1-0')?.rawContent).toBe(
-      first.specs.get('reused_V_0-1-0')?.rawContent,
-    )
-  })
-
-  it('Concurrent isolated: two workspaces resolving the same URL keep both trees clean', async () => {
-    const content = remoteContentFor('Shared Spec')
-    const fetchSpy = mockRemote(content)
-    const wsA = join(cacheRootDir, 'ws-a')
-    const wsB = join(cacheRootDir, 'ws-b')
-    await mkdir(join(wsA, 'specs'), { recursive: true })
-    await mkdir(join(wsB, 'specs'), { recursive: true })
-
-    const [resA, resB] = await Promise.all([
-      resolveParentChainNode(wsA, 'https://example.com/shared_V_0-3-0_NN.md', 'shared_V_0-3-0'),
-      resolveParentChainNode(wsB, 'https://example.com/shared_V_0-3-0_NN.md', 'shared_V_0-3-0'),
-    ])
-
-    expect(resA.specs.get('shared_V_0-3-0')?.rawContent).toBe(content)
-    expect(resB.specs.get('shared_V_0-3-0')?.rawContent).toBe(content)
-    expect(await readdir(join(wsA, 'specs'))).toEqual([])
-    expect(await readdir(join(wsB, 'specs'))).toEqual([])
-    expect(fetchSpy.mock.calls.length).toBeLessThanOrEqual(2)
+    expect(existsSync(cacheIsolatedDir)).toBe(false)
   })
 })
 
@@ -1228,30 +988,33 @@ describe('bearer auth, token resolution, and redaction', () => {
     ).rejects.toBeInstanceOf(BlueprintAuthError)
   })
 
-  it('falls back to the canonical registry when a relative ancestor is missing on disk', async () => {
-    // Measured 2026-12-01: a cached Level-1 stub whose parent_spec.url is the relative
-    // `specs/defiNNe_V_0-1-0_NN.md` broke every domain on the machine, because a local
-    // path that missed skipped every later tier — including the canonical registry,
-    // which ships defiNNe_V_0-1-0.
+  it('does not fall back to the canonical registry when a relative ancestor is missing on disk', async () => {
+    // Measured 2026-12-01: a Level-1 stub whose parent_spec.url is the relative
+    // `specs/defiNNe_V_0-1-0_NN.md` used to be completed from the registry embedded in the
+    // package. A domaiNN resolves only what it carries, so the missing ancestor is named.
     const base = await mkdtemp(join(tmpdir(), 'nn-resolver-ancestor-'))
-    const cacheDir = join(base, 'cache')
     const domain = join(base, 'domain')
-    await mkdir(cacheDir, { recursive: true })
     await mkdir(join(domain, 'specs'), { recursive: true })
     await writeFile(
-      join(cacheDir, 'iNNfo_V_0-7-0_NN.md'),
+      join(domain, 'specs', 'iNNfo_V_0-7-0_NN.md'),
       '---\nspec_version: "V_0-7-0"\nlevel: 1\ntitle: "iNNfo"\nparent_spec:\n  name: "defiNNe_V_0-1-0"\n  url: "specs/defiNNe_V_0-1-0_NN.md"\n---\n',
     )
+    const fetchSpy = vi.spyOn(global, 'fetch')
     try {
-      const res = await resolveParentChainNode(
+      const error = await resolveParentChainNode(
         domain,
         'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md',
         'iNNfo_V_0-7-0',
-        { cacheDir, globalDir: join(base, 'global'), skillsDir: join(base, 'skills') },
+        { globalDir: join(base, 'global'), skillsDir: join(base, 'skills') },
+      ).then(
+        () => null,
+        (e) => e,
       )
 
-      expect(res.chain).toContain('defiNNe_V_0-1-0')
-      expect(res.specs.get('defiNNe_V_0-1-0')?.level).toBe(0)
+      expect(fetchSpy).not.toHaveBeenCalled()
+      expect(error).toBeInstanceOf(BlueprintNotHydratedError)
+      expect(error.message).toContain('defiNNe_V_0-1-0')
+      expect(error.message).toContain('hydrate_blueprint')
     } finally {
       await rmWithRetry(base)
     }

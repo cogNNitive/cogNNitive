@@ -116,29 +116,28 @@ describe('mutate tools', () => {
       expect(result.errors[0].message).toBe('Model not found: DoesNotExist')
     })
 
-    it('reports a clear PARENT_RESOLUTION_FAILED error when the declared parent_spec.url cannot be resolved', async () => {
+    it('reports BLUEPRINT_NOT_HYDRATED when the domaiNN does not carry the declared bluepriNNt', async () => {
       const result = await validateKnowledge(rootDir, undefined, MUTABLE_MODEL_CONTENT)
       expect(result.valid).toBe(false)
-      expect(result.errors.some((e) => /PARENT_RESOLUTION_FAILED/.test(e.message))).toBe(true)
-      expect(result.errors.some((e) => /business_V_0-2-0/.test(e.message))).toBe(true)
+      expect(result.errors.some((e) => e.code === 'BLUEPRINT_NOT_HYDRATED')).toBe(true)
+      expect(result.errors.some((e) => /"business"/.test(e.message))).toBe(true)
       expect(result.warnings.some((w) => /no template resolved/i.test(w.message))).toBe(false)
     })
 
-    it('lists the searched directories in the PARENT_RESOLUTION_FAILED message', async () => {
+    it('names hydrate_blueprint as the remedy in the BLUEPRINT_NOT_HYDRATED message', async () => {
       const result = await validateKnowledge(rootDir, undefined, MUTABLE_MODEL_CONTENT)
       expect(result.valid).toBe(false)
-      const err = result.errors.find((e) => /business_V_0-2-0/.test(e.message))
+      const err = result.errors.find((e) => e.code === 'BLUEPRINT_NOT_HYDRATED')
       expect(err).toBeDefined()
-      expect(err!.message).toContain('(searched:')
-      expect(err!.message).toContain('specs')
-      expect(err!.message).toContain('network')
+      expect(err!.message).toContain('hydrate_blueprint')
+      expect(err!.message).toContain('"business"')
     })
 
     it('validates a model loaded from disk by id', async () => {
       await writeFile(join(rootDir, 'OnDisk_NN.md'), MUTABLE_MODEL_CONTENT, 'utf-8')
       const result = await validateKnowledge(rootDir, 'OnDisk')
       expect(result.valid).toBe(false)
-      expect(result.errors.some((e) => /PARENT_RESOLUTION_FAILED/.test(e.message))).toBe(true)
+      expect(result.errors.some((e) => e.code === 'BLUEPRINT_NOT_HYDRATED')).toBe(true)
       expect(result.errors.every((e) => 'filePath' in e)).toBe(true)
     })
 
@@ -224,7 +223,7 @@ describe('mutate tools', () => {
       // Only the model URL resolves; the subsequent parent_spec.url lookup for
       // the template (a second, distinct fetch) is left rejected by the
       // default mock so the declared parent template cannot be resolved — this
-      // is now a clear PARENT_RESOLUTION_FAILED error, not a warning.
+      // is now a clear BLUEPRINT_NOT_HYDRATED error, not a warning.
       vi.spyOn(global, 'fetch').mockImplementation((input) => {
         const url = String(input)
         if (url.includes('Mutable_NN.md')) {
@@ -238,7 +237,7 @@ describe('mutate tools', () => {
 
       const result = await validateKnowledgeUrl(rootDir, 'https://example.com/Mutable_NN.md')
       expect(result.valid).toBe(false)
-      expect(result.errors.some((e) => /PARENT_RESOLUTION_FAILED/.test(e.message))).toBe(true)
+      expect(result.errors.some((e) => e.code === 'BLUEPRINT_NOT_HYDRATED')).toBe(true)
       expect(result.warnings.some((w) => /no template resolved/i.test(w.message))).toBe(false)
     })
 
