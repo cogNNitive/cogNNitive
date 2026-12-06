@@ -377,3 +377,13 @@ items:: blueprint-status-repair
 risk:: M
 state:: done
 note:: Closed 2026-12-05. Extracted from b6 because the diagnostic gap was real and cheap while b6 stays blocked behind two high-risk release-shape items. Every outdated row now names its repair command, pinned by a test that goes red when the loop is removed.
+
+## NN Item: blueprint-catalog-endpoint-consistency
+value:: L
+effort:: S
+risk:: L
+status:: open
+lane:: light
+verdict:: latent
+evidence:: Triaged 2026-12-05 from #1321 on a domaiNN update report. Verified against the live endpoints, the installed manager and the profile index, and the report overstates all three halves. LATENT: the two distribution endpoints serve byte-identical content today, `https://cognnitive.com/innfo/blueprints/catalog.json` and the raw GitHub path, both stamped `blueprints-v0.129.4` with the same 8 core blueprints and the same adopted versions, zero diff; divergence is a future risk of the publish ordering, not a current defect. LATENT: the installed skills-manager.js reads the catalog shipped beside it (`DEFAULT_CATALOG_PATH`) before any URL, and the profile index `~/.agents/bluepriNNts/catalog.json` reads `blueprints-v0.129.4`, written 2026-12-05 20:42, so the '44 releases of drift' in the issue body is one machine's history, not the current state. MECHANICAL only: the in-repo copy `iNNfo/specs/bluepriNNts/catalog.json` reads `blueprints-v0.129.3` while both endpoints read `0.129.4`, which is the one-release regen lag the release wave absorbs after a merge, never a hand fix. The issue's third finding (14 ghost entries for blueprints that moved to standalone packages) is already gone: the published catalog lists only the 8 core units.
+done_when:: Deferred, not scheduled. Open work again only when a catalog consumer reports a wrong classification it can attribute to the index it read, or when the two endpoints are observed to disagree on a release. Neither holds as of 2026-12-05.
