@@ -58,7 +58,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.132.1",
+      "release_tag": null,
       "embedded_skills": [],
       "versions": [
         {
