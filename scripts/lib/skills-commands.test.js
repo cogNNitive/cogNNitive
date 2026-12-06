@@ -434,15 +434,19 @@ function withChannels(env, file) {
   return { ...env, COGNNITIVE_CHANNELS: file }
 }
 
-/** Serves one package the way a compliant publisher does: `versions.json` plus its archive. */
-function servePackage(bytes, { versions } = {}) {
+/**
+ * Serves one package the way a compliant publisher does: `versions.json` plus its archive, named
+ * `<name>_<version>.zip` as `generate` names it. A reader resolving another package ignores it.
+ */
+function servePackage(bytes, { versions, name = 'northwind' } = {}) {
+  const archive = `${name}_V_0-1-0.zip`
   const declared =
     versions === undefined
       ? {
           versions: [
             {
               version: 'V_0-1-0',
-              file: 'northwind_V_0-1-0.zip',
+              file: archive,
               digest: sha256Of(bytes),
             },
           ],
@@ -461,7 +465,7 @@ function servePackage(bytes, { versions } = {}) {
         res.end(body)
         return
       }
-      if (req.url === '/northwind_V_0-1-0.zip') {
+      if (req.url === `/${archive}`) {
         res.writeHead(200, { 'Content-Type': 'application/zip' })
         res.end(bytes)
         return
@@ -1021,7 +1025,7 @@ test('update re-fetches a URL install and replaces it when the URL publishes oth
 
 test('install --blueprint-url prints the third-party warning, and status repeats it (T6, S16, S17)', async () => {
   const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
-  const server = await servePackage(archiveBytes('demo'))
+  const server = await servePackage(archiveBytes('demo'), { name: 'demo' })
   try {
     const res = await run(['install', '--blueprint-url', server.url, ...f.flags], f.env)
     assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)

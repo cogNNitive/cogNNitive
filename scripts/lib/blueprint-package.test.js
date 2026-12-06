@@ -169,6 +169,7 @@ describe('renderPublishedTree', () => {
       ],
     })
     assert.deepEqual(JSON.parse(tree.files['versions.json']), {
+      name: 'northwind',
       versions: [
         { version: 'V_0-2-0', file: 'northwind_V_0-2-0.zip', digest: `sha256:${'b'.repeat(64)}` },
         { version: 'V_0-3-0', file: 'northwind_V_0-3-0.zip', digest: `sha256:${'a'.repeat(64)}` },
@@ -218,6 +219,20 @@ describe('renderPublishedTree', () => {
       () =>
         renderPublishedTree({ name: 'demo', versions: [{ version: 'V_0-1-0', digest: 'abc' }] }),
       /sha256/,
+    )
+  })
+
+  test('a prior entry keeps the file it recorded', () => {
+    const tree = renderPublishedTree({
+      name: 'northwind',
+      versions: [
+        { version: 'V_0-1-0', file: 'Northwind_V_0-1-0.zip', digest: 'a'.repeat(64) },
+        { version: 'V_0-2-0', digest: 'b'.repeat(64) },
+      ],
+    })
+    assert.deepEqual(
+      JSON.parse(tree.files['versions.json']).versions.map((v) => v.file),
+      ['Northwind_V_0-1-0.zip', 'northwind_V_0-2-0.zip'],
     )
   })
 
