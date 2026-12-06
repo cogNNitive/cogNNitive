@@ -725,10 +725,17 @@ notes:: "Please review the tagline"
     it('runs --domain from an installed set alone, with no repo tree around it', async () => {
       const dir = join(tempDir, 'installed')
       await install(dir)
-      const { stdout } = await runInstalled(dir, ['--domain'])
+      const emptyHome = join(tempDir, 'empty-home')
+      await mkdir(emptyHome)
+      const { stdout } = await runInstalled(dir, ['--domain'], {
+        HOME: emptyHome,
+        USERPROFILE: emptyHome,
+      })
       assert.match(stdout, /domaiNN_console\.html/)
       const html = await readFile(join(tempDir, 'domaiNN_console.html'), 'utf-8')
       assert.equal(/<script[^>]*\ssrc=/.test(html), false, 'self-contained')
+      const meta = JSON.parse(modelSlotMatch(html)[1]).meta
+      assert.ok(meta.preflight.items.some((item) => item.status === 'unavailable'))
     })
 
     it('inlines the bundle, the CSS and a domain-local view from an installed set', async () => {

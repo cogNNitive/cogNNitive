@@ -3114,18 +3114,35 @@ export async function writeConsole(opts = {}) {
   })
 
   // Local-only snapshot: never run the networked preflight during an export.
-  const localPreflight = wholeDomain
-    ? {
+  let localPreflight = null
+  if (wholeDomain) {
+    const auditDirs = [
+      join(repoRoot, 'skills', 'nn-preflight', 'scripts'),
+      join(homedir(), '.agents', 'skills', 'nn-preflight', 'scripts'),
+    ]
+    const auditDir = auditDirs.find(
+      (dir) =>
+        existsSync(join(dir, 'preflight-check.js')) && existsSync(join(dir, 'domain-audit.js')),
+    )
+    try {
+      if (!auditDir) throw new Error('Local preflight auditors are not installed')
+      localPreflight = {
         scope: 'local-snapshot',
         items: [
-          ...req('../skills/nn-preflight/scripts/preflight-check.js').scanWorkspaceSources(root)
-            .items,
-          ...req('../skills/nn-preflight/scripts/domain-audit.js').auditDomain(root, {
+          ...req(join(auditDir, 'preflight-check.js')).scanWorkspaceSources(root).items,
+          ...req(join(auditDir, 'domain-audit.js')).auditDomain(root, {
             blueprintsDir: packagesDir,
           }).items,
         ],
       }
-    : null
+    } catch (err) {
+      warn(`local diagnostics unavailable: ${err.message}`)
+      localPreflight = {
+        scope: 'local-snapshot',
+        items: [{ status: 'unavailable', detail: 'Local diagnostics could not be collected.' }],
+      }
+    }
+  }
 
   const domainPayload = {
     viewData,
