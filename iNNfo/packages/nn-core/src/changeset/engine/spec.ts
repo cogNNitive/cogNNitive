@@ -18,6 +18,7 @@ import {
   getFormatSpec,
   getCanonicalSpecContent,
   parseFrontmatter,
+  parseName,
   SpecResolutionError,
   isProcedureDocument,
   procedureIdOf,
@@ -700,8 +701,16 @@ function entryNamed(
   return key && blueprints[key] ? [key, blueprints[key]] : null
 }
 
-/** A meta-spec file name (`iNNfo_V_x-y-z_NN.md`, `defiNNition_V_x-y-z_NN.md`). */
-const META_SPEC_FILE_RE = /^(iNNfo|defiNNition)_V_\d+-\d+-\d+_NN\.md$/
+/** The stem of a meta-spec file (`iNNfo_V_x-y-z`, `defiNNition_V_x-y-z`), version captured. */
+const META_SPEC_STEM_RE = /^(?:iNNfo|defiNNition)_(V_\d+-\d+-\d+)$/
+
+/** The version of a meta-spec file name, or null when the name is not one. */
+function metaSpecVersionOf(file: string): string | null {
+  const parsed = parseName(file)
+  return parsed.kind === 'nn' && !parsed.sidecarOf
+    ? (META_SPEC_STEM_RE.exec(parsed.stem)?.[1] ?? null)
+    : null
+}
 
 /** The meta-spec file a spec's frontmatter points at, or null when its parent is not one. */
 function metaSpecParentOf(content: string): string | null {
@@ -714,7 +723,7 @@ function metaSpecParentOf(content: string): string | null {
   ]
   for (const candidate of candidates) {
     const file = candidate ? basename(candidate.split(/[?#]/)[0]) : ''
-    if (META_SPEC_FILE_RE.test(file)) return file
+    if (metaSpecVersionOf(file)) return file
   }
   return null
 }
@@ -743,8 +752,9 @@ function missingAncestorChain(
     } else {
       // The registry lookup is lenient (aliases, latest version): accept only the exact version.
       content = getCanonicalSpecContent(file)
-      const wanted = file.match(/_(V_\d+-\d+-\d+)_NN\.md$/)?.[1]
-      if (content && parseFrontmatter(content)?.spec_version !== wanted) content = null
+      if (content && parseFrontmatter(content)?.spec_version !== metaSpecVersionOf(file)) {
+        content = null
+      }
       if (!content) {
         throw new BlueprintHydrationRefusedError(
           'ANCESTOR_NOT_AVAILABLE',
