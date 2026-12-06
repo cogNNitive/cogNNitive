@@ -58,7 +58,16 @@ specs/bluepriNNts/music-bands/
           └── scripts/
 ```
 
-When placed inside your domaiNN's `specs/bluepriNNts/` folder, cogNNitive's resolver recognizes it as a **Tier-1 Workspace Blueprint** (`resolveBlueprintPackage`). It resolves immediately in memory with **zero network requests**, allowing completely offline operation.
+A domaiNN resolves only the bluepriNNts it carries in `specs/bluepriNNts/<name>/`, plus the meta-specs under `specs/`. It never reads the global store, a cache or the network, so it works completely offline.
+
+Bring an installed bluepriNNt into the domaiNN with `hydrate_blueprint`. Adding the first model of an installed bluepriNNt through `apply_change` hydrates it for you. A bluepriNNt you author in the domaiNN has no lock entry: it is yours, and hydration never overwrites it.
+
+`check_domain` reports the hydration state in its `hydration` section:
+
+| Diagnostic | Severity | Meaning | Fix |
+|---|---|---|---|
+| `BLUEPRINT_NOT_HYDRATED` | error | A model uses a bluepriNNt the domaiNN does not carry. | Run the `hydrate_blueprint` call the message names. |
+| `BLUEPRINT_UPDATE_AVAILABLE` | info | The global store holds a newer version of a hydrated bluepriNNt. | Run `hydrate_blueprint` again to take it, when you are ready. |
 
 ---
 
