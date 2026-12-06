@@ -15,6 +15,7 @@ import type { ModelId } from '../address/index.js'
 import { canonicalValue, splitUnitKey } from './fold.js'
 import type { ParsedKnowledge, ElementNode } from '../types/index.js'
 import { slugifyHeading } from '../sourceRef.js'
+import { conceptTextPlaceholder } from '../scaffold/placeholder.js'
 import { splitEvidence } from '../changeset/evidence.js'
 import {
   CONSOLE_PROVENANCE_INVALID_SECRET,
@@ -120,10 +121,12 @@ function fileUnits(modelId: string, model: ParsedKnowledge): Map<string, string>
   }
 
   // Every concept section's prose, including a text concept that holds no elements
-  // (it never appears in `model.elements`).
+  // (it never appears in `model.elements`). The placeholder the scaffold writes into an
+  // untouched text concept is no text: nobody set it, so it is not a unit.
   for (const [concept, text] of Object.entries(model.rawSections ?? {})) {
     const conceptText = canonicalFromValue(text)
-    if (conceptText !== '') units.set(`${modelId}@concept:${slugifyHeading(concept)}`, conceptText)
+    if (conceptText !== '' && conceptText !== conceptTextPlaceholder(concept))
+      units.set(`${modelId}@concept:${slugifyHeading(concept)}`, conceptText)
   }
 
   for (const [concept, fields] of Object.entries(model.conceptFields ?? {})) {

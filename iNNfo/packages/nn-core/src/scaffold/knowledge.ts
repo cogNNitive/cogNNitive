@@ -1,4 +1,5 @@
 import { slugify } from '../parser/slug.js'
+import { conceptTextPlaceholder } from './placeholder.js'
 import type { ElementNode, ParsedKnowledge, TaxonomyEdge } from '../types/index.js'
 import { canonicalConceptRank, childOnlyConcepts } from '../layout/canonical-order.js'
 
@@ -135,7 +136,7 @@ export function scaffoldBodyFromSchema(
         lines.push(`## NN ${c.name}: ${ex}`)
         lines.push(`slug:: ${slugify(ex)}`)
       }
-      lines.push(`_Describe ${c.name} here._`, '')
+      lines.push(conceptTextPlaceholder(c.name), '')
       continue
     }
     // A placeholder in a write-once or frozen concept is a fact nobody recorded, and its
