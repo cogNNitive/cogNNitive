@@ -1,4 +1,5 @@
 import { readFile, writeFile, rm, rmdir, stat, rename, readdir } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { basename, dirname, join, relative, isAbsolute, resolve } from 'node:path'
 import {
@@ -83,7 +84,15 @@ import type {
   DeclaredTransitions,
   FieldTransitions,
 } from '../../index.js'
-import { findKnowledgeFile, resolveBlueprintWithCache, normalizeId, ModelIdError } from './spec.js'
+import {
+  findKnowledgeFile,
+  findUninstalledBlueprints,
+  hydrateBlueprint,
+  resolveBlueprintWithCache,
+  normalizeId,
+  ModelIdError,
+} from './spec.js'
+import { parseSpecName, resolveBlueprintPackage } from '../../resolver.js'
 import { buildNodeDomainIndex, loadDeclarations } from './domain-index.js'
 import { resolveModelCitation } from './model-citation.js'
 import { canonicalizeTarget, modelIdAliases } from './model-id.js'
@@ -222,12 +231,39 @@ export interface ApplyChangeResult {
   warnings?: Array<{ path: string; message: string }>
   /** Ids of the models an `add_model` change created in this apply (fresh commits only). */
   createdModels?: string[]
+  /** BluepriNNts an `add_model` change hydrated from the global store in this apply. */
+  hydratedBlueprints?: Array<{ name: string; version: string }>
   /** Ids of the models a `remove_model` change removed in this apply (fresh commits only). */
   removedModels?: string[]
   /** Number of `review_gate` verdicts recorded by this apply (fresh commits only). */
   recordedVerdicts?: number
   /** SHA-256 digests computed for applied `produce_artifact` files (fresh commits only). */
   producedArtifacts?: Array<{ path: string; sha256: string }>
+}
+
+/** A bluepriNNt name hydration can take: one path segment, no separators. */
+const SIMPLE_BLUEPRINT_NAME = /^[\w.-]+$/
+
+/** `business_V_0-2-0` → `business`; an unversioned name is returned as is. */
+function blueprintBaseName(name: string): string {
+  return parseSpecName(name).version ? name.slice(0, name.lastIndexOf('_V_')) : name
+}
+
+/**
+ * Whether the domaiNN carries the bluepriNNt an `add_model` names: its declared local
+ * spec file exists, or the domaiNN's own tiers resolve the name.
+ */
+async function carriesBlueprint(rootDir: string, name: unknown, url: unknown): Promise<boolean> {
+  if (typeof url === 'string' && url !== '' && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+    const local = isAbsolute(url) ? url : join(rootDir, url)
+    if (isInsideRoot(rootDir, local) && existsSync(local)) return true
+  }
+  const full = String(name ?? '')
+  if (!full) return true
+  return (
+    (await resolveBlueprintPackage(rootDir, full)) !== null ||
+    (await resolveBlueprintPackage(rootDir, blueprintBaseName(full))) !== null
+  )
 }
 
 interface VersionParts {
@@ -1199,6 +1235,48 @@ export async function executeChangesetApply(
         )
       }
       addModelIndex.set(key, index)
+    }
+
+    // A model needs its bluepriNNt inside the domaiNN, which resolves only what it carries.
+    // An add_model of a bluepriNNt the domaiNN does not carry hydrates it from the global
+    // store first; one that is not installed refuses the changeset before anything is
+    // written. A dry run checks the store but writes nothing.
+    const hydratedBlueprints: Array<{ name: string; version: string }> = []
+    const toHydrate = new Set<string>()
+    for (const change of csDoc.changes) {
+      if (change.op !== 'add_model') continue
+      const name = blueprintBaseName(String(change.blueprint_name ?? ''))
+      if (!SIMPLE_BLUEPRINT_NAME.test(name) || toHydrate.has(name)) continue
+      if (!(await carriesBlueprint(rootDir, change.blueprint_name, change.blueprint_url))) {
+        toHydrate.add(name)
+      }
+    }
+    if (toHydrate.size > 0) {
+      const missing = await findUninstalledBlueprints([...toHydrate])
+      if (missing.length > 0) {
+        return rejectPhase1(
+          'BLUEPRINT_NOT_INSTALLED',
+          missing.map((m) => m.name).join(', '),
+          `the domaiNN does not carry bluepriNNt(s) ${missing.map((m) => `"${m.name}"`).join(', ')} ` +
+            'and the global store does not hold them; nothing was written. Install them with:\n' +
+            missing.map((m) => `  ${m.installCommand}`).join('\n'),
+        )
+      }
+      if (!dryRun) {
+        for (const name of toHydrate) {
+          try {
+            const hydrated = await hydrateBlueprint(rootDir, name)
+            hydratedBlueprints.push({ name, version: hydrated.version ?? '' })
+          } catch (err) {
+            const code = (err as { code?: unknown }).code
+            return rejectPhase1(
+              typeof code === 'string' ? code : 'BLUEPRINT_HYDRATION_FAILED',
+              name,
+              `could not hydrate bluepriNNt "${name}": ${(err as Error).message}`,
+            )
+          }
+        }
+      }
     }
 
     /**
@@ -3437,6 +3515,7 @@ export async function executeChangesetApply(
       model: loadedModels.size === 1 ? loadedModels.values().next().value?.model : undefined,
       newPath: loadedModels.size === 1 ? loadedModels.values().next().value?.filePath : undefined,
       ...(createdModelIds.length > 0 ? { createdModels: createdModelIds } : {}),
+      ...(hydratedBlueprints.length > 0 ? { hydratedBlueprints } : {}),
       ...(removedModelIds.length > 0 ? { removedModels: removedModelIds } : {}),
       ...(removalLeftovers.length > 0 ? { warnings: removalLeftovers } : {}),
     }

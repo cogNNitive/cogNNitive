@@ -211,14 +211,14 @@ describe('add_model: model creation', () => {
     expect(await kFiles()).toEqual(['strategy_NN.md'])
   })
 
-  it('an unresolvable bluepriNNt writes nothing', async () => {
+  it('a bluepriNNt neither carried nor installed writes nothing', async () => {
     const cs = await writeCs([
       { ...ADD_ACME, blueprint_name: 'ghost_V_0-1-0', blueprint_url: 'specs/ghost_V_0-1-0_NN.md' },
     ])
     const res = await applyChange(root, cs)
     expect(res.success).toBe(false)
     expect(res.status).toBe('rejected')
-    expect(res.errors![0].code).toBe('BLUEPRINT_UNRESOLVED')
+    expect(res.errors![0].code).toBe('BLUEPRINT_NOT_INSTALLED')
     expect(await kFiles()).toEqual(['strategy_NN.md'])
     expect(existsSync(join(changesDir, '.lock'))).toBe(false)
   })

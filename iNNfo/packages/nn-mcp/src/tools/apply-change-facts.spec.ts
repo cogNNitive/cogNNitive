@@ -690,7 +690,7 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     expect(await readFile(path, 'utf-8')).toBe(before)
   })
 
-  it('an unresolvable bluepriNNt writes nothing', async () => {
+  it('a bluepriNNt neither carried nor installed writes nothing', async () => {
     const res = await applyInstance([
       {
         ...ADD_VOLUME,
@@ -701,7 +701,7 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
 
     expect(res.success).toBe(false)
     expect(res.status).toBe('rejected')
-    expect(res.errors![0]!.code).toBe('BLUEPRINT_UNRESOLVED')
+    expect(res.errors![0]!.code).toBe('BLUEPRINT_NOT_INSTALLED')
     expect(existsSync(join(iRoot, 'shelves/fiction/assets/new-volume'))).toBe(false)
   })
 
