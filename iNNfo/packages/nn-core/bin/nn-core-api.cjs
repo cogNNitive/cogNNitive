@@ -12517,7 +12517,7 @@ function checkElementsAgainstSchema(elementGroups, concepts, opts = {}) {
             diagnostics.push({
               path: `${def.name}.${el.name}.${key}`,
               message: `Property "${key}" is not declared on ${def.name} in the schema`,
-              severity: unknownProperty
+              severity: "warning"
             });
           }
           continue;
@@ -14195,7 +14195,7 @@ function checkElementGroups(model, templateConcepts, d) {
 }
 function checkSchemaConformance(groups, templateConcepts, d) {
   for (const diag of checkElementsAgainstSchema(groups, templateConcepts, {
-    unknownProperty: "ignore"
+    unknownProperty: "warning"
   })) {
     d.add({ ...diag, path: `elements.${diag.path}` });
   }
