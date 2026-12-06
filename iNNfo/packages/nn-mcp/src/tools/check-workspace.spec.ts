@@ -333,7 +333,7 @@ describe('checkWorkspace (AD-5)', () => {
     expect(after).toBe(preExisting)
   })
 
-  it('offline: true still runs local validation and degrades version/freshness', async () => {
+  it('offline: true still runs local validation and degrades the version check and never checks freshness', async () => {
     const spy = vi.spyOn(global, 'fetch')
     // Pre-hydrate the template locally so resolution works without network.
     await mkdir(join(specsDir, 'bluepriNNts', 'business'), { recursive: true })
@@ -350,7 +350,7 @@ describe('checkWorkspace (AD-5)', () => {
     expect(report.offline).toBe(true)
     expect(report.catalogSource).toBe('offline')
     expect(report.models.every((m) => m.versionStatus === 'unknown')).toBe(true)
-    expect(report.models.every((m) => m.freshness === 'offline')).toBe(true)
+    expect(report.models.every((m) => m.freshness === 'not-checked')).toBe(true)
     // Local validation still ran: the model has no errors.
     expect(report.models.every((m) => m.errors.length === 0)).toBe(true)
     expect(spy).not.toHaveBeenCalled()

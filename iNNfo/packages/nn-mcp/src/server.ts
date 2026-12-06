@@ -544,7 +544,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       name: 'check_domain',
       annotations: { readOnlyHint: true },
       description:
-        'Run one consolidated domain integrity pass over every Level-3 knowledge document: validate each against its blueprint and traceability, resolve each model blueprint package (a missing one is reported, never downloaded or written), classify each pinned blueprint version against the published catalog, check provenance (evidence warnings, drift between the applied changes and the files, and ARTIFACT_WITHOUT_RECORD; read-only), and return one report with a per-knowledge status and a domain aggregate. Non-blocking and informational - validation failures never fail the tool.',
+        'Run one consolidated domain integrity pass over every Level-3 knowledge document: validate each against its blueprint and traceability, resolve each model blueprint package from the domaiNN only (a missing one is reported, never downloaded or written), report hydration state (hydration: BLUEPRINT_NOT_HYDRATED errors for blueprints models use that the domaiNN does not carry; BLUEPRINT_UPDATE_AVAILABLE information when the global store holds a newer version of a hydrated blueprint), classify each pinned blueprint version against the published catalog, check provenance (evidence warnings, drift between the applied changes and the files, and ARTIFACT_WITHOUT_RECORD; read-only), and return one report with a per-knowledge status and a domain aggregate. Non-blocking and informational - validation failures never fail the tool.',
       inputSchema: {
         type: 'object',
         properties: {

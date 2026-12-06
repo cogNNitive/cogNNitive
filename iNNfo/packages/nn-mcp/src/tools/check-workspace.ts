@@ -23,6 +23,8 @@ import {
   resolveProvenance,
   provenanceInput,
   SpecResolutionError,
+  BlueprintNotHydratedError,
+  normalizeVersion,
   projectLineage,
   type TemplateCatalog,
   type WorkspaceIntegrityPorts,
@@ -54,11 +56,9 @@ import {
   filterDiagnosticsForModel,
   validateKnowledge,
 } from './validate.js'
-import {
-  resolveParentChainNode,
-  resolveBlueprintPackage,
-  freshnessVerdict,
-} from './resolver-node.js'
+import { resolveParentChainNode, resolveBlueprintPackage } from './resolver-node.js'
+import { readLock } from '@cognnitive/nn-core/engine/blueprint-lock'
+import { homedir } from 'node:os'
 
 /** Canonical Pages URL for the Level-2 template catalog (AD-3, tier 1). */
 export const CATALOG_PAGES_URL = 'https://cognnitive.com/innfo/templates/catalog.json'
@@ -67,7 +67,6 @@ export const CATALOG_RAW_URL =
   'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/catalog.json'
 
 const CATALOG_TIMEOUT_MS = 2500
-const FRESHNESS_TIMEOUT_MS = 10000
 
 export interface CheckWorkspaceOptions {
   summaryOnly?: boolean
@@ -115,6 +114,80 @@ interface CheckContext {
    * single pass. Never outlives the call.
    */
   workspaceDiagnostics?: ReferenceDiagnostic[]
+  /**
+   * BluepriNNts models use that the domaiNN does not carry, recorded by resolution:
+   * bluepriNNt name → the file the domaiNN lacks, the refusal message and the models.
+   */
+  notHydrated: Map<string, { missing: string; message: string; paths: string[] }>
+}
+
+/**
+ * The domaiNN's hydration state (contract: "Domain Checks Report Hydration State").
+ * `BLUEPRINT_NOT_HYDRATED` is an error: a model uses a bluepriNNt the domaiNN does not
+ * carry. `BLUEPRINT_UPDATE_AVAILABLE` is information: the global store holds a newer
+ * version of a hydrated (locked) bluepriNNt. A copy with no lock entry is owned and is
+ * never reported here.
+ */
+export interface HydrationDiagnostic {
+  code: 'BLUEPRINT_NOT_HYDRATED' | 'BLUEPRINT_UPDATE_AVAILABLE'
+  severity: 'error' | 'info'
+  message: string
+  /** The models involved (workspace-relative), or the hydrated folder. */
+  paths: string[]
+  meta: Record<string, string>
+}
+
+/** `V_0-37-7` vs `V_0-37-6` → positive; an unparseable version compares as equal. */
+function compareBlueprintVersions(a: string, b: string): number {
+  const pa = normalizeVersion(a).split('.').map(Number)
+  const pb = normalizeVersion(b).split('.').map(Number)
+  if (pa.some(Number.isNaN) || pb.some(Number.isNaN)) return 0
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (diff !== 0) return diff
+  }
+  return 0
+}
+
+async function hydrationDiagnostics(ctx: CheckContext): Promise<HydrationDiagnostic[]> {
+  const out: HydrationDiagnostic[] = []
+  for (const [blueprint, entry] of [...ctx.notHydrated].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    out.push({
+      code: 'BLUEPRINT_NOT_HYDRATED',
+      severity: 'error',
+      message: entry.message,
+      paths: [...entry.paths].sort(),
+      meta: { blueprint, missing: entry.missing },
+    })
+  }
+  const lock = readLock(join(ctx.rootDir, 'specs', 'bluepriNNts'))
+  if (!lock.ok) return out
+  const globalDir = process.env.INNFO_GLOBAL_DIR ?? join(homedir(), '.agents', 'bluepriNNts')
+  const skillsDir = process.env.INNFO_SKILLS_DIR ?? join(homedir(), '.agents', 'skills')
+  for (const [blueprint, locked] of Object.entries(lock.blueprints).sort(([a], [b]) =>
+    a < b ? -1 : 1,
+  )) {
+    if (!locked.version) continue
+    const installed = await resolveBlueprintPackage(globalDir, blueprint, undefined, {
+      globalDir,
+      skillsDir,
+      workspace: false,
+    }).catch(() => null)
+    const available = installed?.version
+      ? `V_${normalizeVersion(installed.version).replace(/\./g, '-')}`
+      : null
+    if (!available || compareBlueprintVersions(available, locked.version) <= 0) continue
+    out.push({
+      code: 'BLUEPRINT_UPDATE_AVAILABLE',
+      severity: 'info',
+      message:
+        `BLUEPRINT_UPDATE_AVAILABLE: the domaiNN carries bluepriNNt "${blueprint}" ${locked.version}; ` +
+        `the global store holds ${available}. Update it with: hydrate_blueprint { "blueprint_name": "${blueprint}" }`,
+      paths: [`specs/bluepriNNts/${blueprint}`],
+      meta: { blueprint, hydrated: locked.version, available },
+    })
+  }
+  return out
 }
 
 /** The call's post-self-heal domain index, built on first use. */
@@ -245,6 +318,17 @@ async function resolveBlueprintForKnowledge(
       ...(localContent !== undefined ? { localContent } : {}),
     }
   } catch (err) {
+    if (err instanceof BlueprintNotHydratedError) {
+      const entry = ctx.notHydrated.get(err.blueprint)
+      if (entry) entry.paths.push(model.path)
+      else
+        ctx.notHydrated.set(err.blueprint, {
+          missing: err.missing,
+          message: err.message,
+          paths: [model.path],
+        })
+      return { outcome: 'unresolved', detail: err.message }
+    }
     if (
       err instanceof Error &&
       (err.name === 'SpecResolutionError' || err instanceof SpecResolutionError)
@@ -358,15 +442,6 @@ async function validateAll(
   return out
 }
 
-/**
- * AD-5 step 6 freshness port: per distinct URL, one byte-hash comparison via
- * `freshnessVerdict`. The builder dedups by URL and caps concurrency.
- */
-function makeCheckFreshness(): NonNullable<WorkspaceIntegrityPorts['checkFreshness']> {
-  return async (templateUrl, localContent) =>
-    freshnessVerdict(templateUrl, localContent, FRESHNESS_TIMEOUT_MS)
-}
-
 export function buildCheckWorkspacePorts(
   ctx: CheckContext,
   channels: Array<{ name: string; distribution_url: string; third_party?: boolean }> = [],
@@ -382,7 +457,8 @@ export function buildCheckWorkspacePorts(
       const cached = ctx.resolutions.get(model.path)
       return cached ? Promise.resolve(cached) : resolveBlueprintForKnowledge(ctx, model)
     },
-    checkFreshness: makeCheckFreshness(),
+    // No freshness port: a domaiNN carries its bluepriNNts and a parent_spec URL is never
+    // fetched. A newer installed version is BLUEPRINT_UPDATE_AVAILABLE (hydration section).
     // The ONE precedence rule, shared with the preflight CLI. `published` is the settled
     // contract's opt-in: a routine pass leaves it null, so a record classifies exactly as
     // the catalog does. Only `fetchPublished` (and not `offline`) reads the unit's own
@@ -480,9 +556,9 @@ function sourceMovesReport(ctx: CheckContext): SourceMoveReport[] {
  */
 /**
  * The ancestor specs (defiNNition, iNNfo) a domaiNN keeps flat in its own `specs/`, which core
- * guarantees (S3). A missing one is a warning, not an error: resolution still falls back to the
- * canonical registry for the exact versions it knows, so the domain keeps working; what it loses
- * is the guarantee that it works offline for any version.
+ * guarantees (S3). A missing one is a warning here; a model whose bluepriNNt pins a meta-spec the
+ * domaiNN does not carry fails resolution, and the hydration section names it as
+ * `BLUEPRINT_NOT_HYDRATED` (domain resolution never falls back to the canonical registry).
  */
 async function ancestorDiagnostics(rootDir: string): Promise<LayoutDiagnostic[]> {
   if (!existsSync(join(rootDir, DOMAIN_MANIFEST_FILE))) return []
@@ -530,6 +606,11 @@ export async function checkWorkspace(
      * documents that need updating.
      */
     sourceMoves: SourceMoveReport[]
+    /**
+     * Hydration state: `BLUEPRINT_NOT_HYDRATED` errors and `BLUEPRINT_UPDATE_AVAILABLE`
+     * information. `ok` is false when any diagnostic is an error.
+     */
+    hydration: { ok: boolean; diagnostics: HydrationDiagnostic[] }
   }
 > {
   const ctx: CheckContext = {
@@ -543,6 +624,7 @@ export async function checkWorkspace(
     resolutions: new Map(),
     mergedCache: newSpecCache(),
     absByPath: new Map(),
+    notHydrated: new Map(),
   }
   const base = await buildWorkspaceIntegrityReport(buildCheckWorkspacePorts(ctx))
   const index = await domainIndexOf(ctx)
@@ -556,6 +638,7 @@ export async function checkWorkspace(
     ...(await domainLayoutDiagnostics(rootDir, { index })).diagnostics,
     ...(await ancestorDiagnostics(rootDir)),
   ]
+  const hydration = await hydrationDiagnostics(ctx)
   const report = {
     ...base,
     // A deliberate version read that could not answer is reported, never swallowed: the
@@ -567,6 +650,10 @@ export async function checkWorkspace(
       diagnostics: layoutDiagnostics,
     },
     sourceMoves: sourceMovesReport(ctx),
+    hydration: {
+      ok: hydration.every((d) => d.severity !== 'error'),
+      diagnostics: hydration,
+    },
   }
 
   if (!options.summaryOnly) return report
