@@ -1429,6 +1429,104 @@ test('install --blueprint-file projects the skills the package embeds, like the 
   }
 })
 
+/**
+ * A `status` run whose every kind of outdated row must end with the command that
+ * repairs it. The blueprint row already did; a skill, a console asset and an MCP
+ * server said "outdated" and left the reader with no next step (decision 4,
+ * 2026-11-26, which only the blueprint loop honoured).
+ */
+const REPAIR_MANIFEST = `---
+agent-bootstrap:
+  version: "2.0"
+  skills:
+    - name: nn-sample
+      repo: cogNNitive/actioNN
+      path: skills/nn-sample
+      version: "2.0.0"
+      commit: "${PUBLISHED_COMMIT}"
+      mcp:
+        - name: nn-mcp
+          bundle: nn-mcp.bundle.js
+          commit: "${PUBLISHED_COMMIT}"
+  console-assets:
+    - file: nn-ui.css
+      commit: "${PUBLISHED_COMMIT}"
+---
+# Manifest`
+
+test('status prints the repair command for every outdated row kind, not only blueprints', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-commands-repair-'))
+  const home = path.join(root, 'home')
+  const skillsDir = path.join(root, 'skills')
+  const blueprintsDir = path.join(root, 'bluepriNNts')
+  const consoleDir = path.join(root, 'console')
+  const mcpDir = path.join(root, 'mcp')
+  const stateFile = path.join(root, 'bootstrap-state.json')
+  fs.mkdirSync(home, { recursive: true })
+  fs.mkdirSync(path.join(skillsDir, 'nn-sample'), { recursive: true })
+  fs.writeFileSync(path.join(skillsDir, 'nn-sample', 'SKILL.md'), '# sample\n')
+  fs.mkdirSync(blueprintsDir, { recursive: true })
+  fs.mkdirSync(consoleDir, { recursive: true })
+  fs.writeFileSync(path.join(consoleDir, 'nn-ui.css'), 'body{}')
+  fs.mkdirSync(mcpDir, { recursive: true })
+  fs.writeFileSync(path.join(mcpDir, 'nn-mcp.bundle.js'), '// bundle')
+  // Every unit is installed at an older commit than the manifest pins.
+  fs.writeFileSync(
+    stateFile,
+    JSON.stringify({
+      skills: { 'nn-sample': { commit: COMMIT, version: '1.0.0' } },
+      blueprints: {},
+      console: { 'nn-ui.css': { commit: COMMIT, version: '0.0.1' } },
+      mcp: { 'nn-mcp': { commit: COMMIT, version: '0.0.1' } },
+    }),
+  )
+  const server = await serve(REPAIR_MANIFEST)
+  const env = {
+    ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    SM_MANIFEST_URL: server.url,
+  }
+  delete env.SM_CATALOG
+  try {
+    const res = await run(
+      [
+        'status',
+        '--skills-dir',
+        skillsDir,
+        '--blueprints-dir',
+        blueprintsDir,
+        '--console-dir',
+        consoleDir,
+        '--mcp-dir',
+        mcpDir,
+        '--state',
+        stateFile,
+      ],
+      env,
+    )
+    const out = `${res.stdout}\n${res.stderr}`
+    // The three rows are outdated...
+    for (const name of ['nn-sample', 'nn-ui.css', 'nn-mcp']) {
+      assert.match(out, new RegExp(name), `expected ${name} to be reported:\n${out}`)
+    }
+    // ...and each one names the command that repairs it, in the same block. Search the
+    // diff-preview block only: the table row already carries the name.
+    const previewAt = out.indexOf('Diff previews for outdated items:')
+    assert.ok(previewAt >= 0, `no diff-preview block:\n${out}`)
+    const preview = out.slice(previewAt)
+    for (const name of ['nn-sample', 'nn-ui.css', 'nn-mcp']) {
+      const lines = preview.split('\n')
+      const row = lines.findIndex((l) => l.includes(name))
+      assert.ok(row >= 0, `${name} is not listed in the diff previews:\n${out}`)
+      const window = lines.slice(row, row + 2).join('\n')
+      assert.match(window, /repair:\s*update/, `no repair line after ${name}:\n${out}`)
+    }
+  } finally {
+    await server.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
 test('the usage banner documents --blueprint-url, --replace and --third-party', async () => {
   const res = await run([], process.env)
   const text = `${res.stdout}\n${res.stderr}`
