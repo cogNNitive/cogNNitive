@@ -12678,7 +12678,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         const localCatalogPath = path2.join(args.blueprintsDir, "catalog.json");
         const source = args.catalogPath || process.env.COGNNITIVE_CATALOG || process.env.SM_CATALOG;
         const catalogSource = source || (!fs.existsSync(DEFAULT_CATALOG_PATH) ? DEFAULT_CATALOG_URL : null);
-        if (catalogSource && path2.resolve(localCatalogPath) !== path2.resolve(DEFAULT_CATALOG_PATH) && (!isUrl(catalogSource) || path2.resolve(catalogSource) !== path2.resolve(localCatalogPath))) {
+        if (catalogSource && path2.resolve(localCatalogPath) !== path2.resolve(DEFAULT_CATALOG_PATH) && (isUrl(catalogSource) || path2.resolve(catalogSource) !== path2.resolve(localCatalogPath))) {
           try {
             const catalog = await loadBlueprintCatalog(catalogSource);
             const serialized = JSON.stringify(catalog, null, 2);

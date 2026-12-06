@@ -2571,10 +2571,12 @@ async function cmdUpdate(args) {
     if (
       catalogSource &&
       path.resolve(localCatalogPath) !== path.resolve(DEFAULT_CATALOG_PATH) &&
-      (!isUrl(catalogSource) || path.resolve(catalogSource) !== path.resolve(localCatalogPath))
+      (isUrl(catalogSource) || path.resolve(catalogSource) !== path.resolve(localCatalogPath))
     ) {
       try {
         const catalog = await loadBlueprintCatalog(catalogSource)
+        // Must match saveJsonAtomic byte for byte: JSON.stringify(data, null, 2) with no
+        // trailing newline, so a second run reports `unchanged` instead of rewriting.
         const serialized = JSON.stringify(catalog, null, 2)
         const current = fs.existsSync(localCatalogPath)
           ? fs.readFileSync(localCatalogPath, 'utf-8')
