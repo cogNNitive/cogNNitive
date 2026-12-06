@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.89.0
+ * Version: 0.90.0
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -14290,7 +14290,532 @@ var init_knowledge_checks = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/assertNever.ts
+function assertNever(value, context = "value") {
+  throw new Error(`Unhandled ${context}: ${JSON.stringify(value)}`);
+}
+var init_assertNever = __esm({
+  "iNNfo/packages/nn-core/src/assertNever.ts"() {
+    "use strict";
+  }
+});
+
+// iNNfo/packages/nn-core/src/jsonPointer.ts
+function isJsonPointer(pointer) {
+  return POINTER_RE.test(pointer);
+}
+function resolveJsonPointer(content, pointer) {
+  let current;
+  try {
+    current = JSON.parse(content);
+  } catch {
+    return { ok: false, reason: "invalid-json" };
+  }
+  if (!isJsonPointer(pointer)) return { ok: false, reason: "unknown-pointer" };
+  if (pointer === "") return { ok: true, value: current };
+  for (const raw of pointer.slice(1).split("/")) {
+    const token = unescapeToken(raw);
+    if (Array.isArray(current)) {
+      if (!ARRAY_INDEX_RE.test(token) || Number(token) >= current.length) {
+        return { ok: false, reason: "unknown-pointer" };
+      }
+      current = current[Number(token)];
+    } else if (current !== null && typeof current === "object" && Object.hasOwn(current, token)) {
+      current = current[token];
+    } else {
+      return { ok: false, reason: "unknown-pointer" };
+    }
+  }
+  return { ok: true, value: current };
+}
+var POINTER_RE, ARRAY_INDEX_RE, unescapeToken;
+var init_jsonPointer = __esm({
+  "iNNfo/packages/nn-core/src/jsonPointer.ts"() {
+    "use strict";
+    POINTER_RE = /^(?:\/(?:[^~/]|~[01])*)*$/;
+    ARRAY_INDEX_RE = /^(?:0|[1-9]\d*)$/;
+    unescapeToken = (token) => token.replace(/~1/g, "/").replace(/~0/g, "~");
+  }
+});
+
+// iNNfo/packages/nn-core/src/naming/index.ts
+var init_naming = __esm({
+  "iNNfo/packages/nn-core/src/naming/index.ts"() {
+    "use strict";
+    init_contract();
+  }
+});
+
+// iNNfo/packages/nn-core/src/sourceRef.ts
+function malformedCitation(raw) {
+  return {
+    kind: "error",
+    code: "ADDRESS_MALFORMED",
+    segment: raw,
+    message: `Malformed citation \`${raw}\`; use \`<path>@<unit>\` for a raw file or \`<hierarchical-id>@<slug>\` for a kNNowledge unit.`
+  };
+}
+function removedPathForm(pathAndUnit) {
+  const at = pathAndUnit.indexOf("@");
+  const pathOnly = at === -1 ? pathAndUnit : pathAndUnit.slice(0, at);
+  const forward = pathOnly.split(/[/\\]/).join("/");
+  if (!SOURCE_FILE_RE.test(forward) || RETIRED_PREFIX_RE.test(forward)) return null;
+  const classified = parseAddress(at === -1 ? forward : forward + pathAndUnit.slice(at));
+  return isAddressError(classified) && REMOVED_PATH_FORMS.has(classified.code) ? classified : null;
+}
+function parseSourceRef(input) {
+  if (!input || typeof input !== "string") return null;
+  const clean = input.trim();
+  if (/#L\d+(-L\d+)?$/i.test(clean)) return null;
+  if (/^src-\d+/i.test(clean)) return null;
+  const legacy = clean.match(new RegExp(`^([^#:]+?)(?:#(${SLUG2}))?$`));
+  if (!legacy) return null;
+  const resolved = resolveUnitPath(legacy[1]);
+  if (!resolved) return null;
+  return {
+    filePath: resolved.filePath,
+    fileName: basename(resolved.filePath),
+    slug: legacy[2] || void 0,
+    kind: resolved.kind,
+    raw: clean
+  };
+}
+function parseCitation(input) {
+  if (!input || typeof input !== "string") return null;
+  const clean = input.trim();
+  if (!clean) return null;
+  if (/[#@]L\d+(-L\d+)?$/i.test(clean)) return null;
+  if (/^src-\d+/i.test(clean)) return null;
+  if (clean.includes("@")) {
+    return parseKnowledgeUnitRef(clean);
+  }
+  if (clean.includes("#")) {
+    const ref = parseSourceRef(clean);
+    if (ref && ref.slug) {
+      return { ...ref, legacyHash: true };
+    }
+    return null;
+  }
+  const resolved = resolveUnitPath(clean);
+  if (!resolved) return null;
+  return {
+    filePath: resolved.filePath,
+    fileName: basename(resolved.filePath),
+    kind: resolved.kind,
+    raw: clean
+  };
+}
+function basename(p) {
+  return p.split(/[/\\]/).pop() || p;
+}
+function cleanSourceItem(v) {
+  if (v === void 0 || v === null) return "";
+  let s = String(v).trim();
+  if (s.startsWith('"') && s.endsWith('"') && s.length >= 2 || s.startsWith("'") && s.endsWith("'") && s.length >= 2) {
+    s = s.slice(1, -1).trim();
+  }
+  return s.replace(/\\,/g, ",").trim();
+}
+function parseBracketedSourceList(inner) {
+  const tokens = [];
+  let cur = "";
+  let inQuote = null;
+  let escaped = false;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (escaped) {
+      if (ch === ",") {
+        cur += ",";
+      } else if (ch === inQuote) {
+        cur += ch;
+      } else if (ch === "\\") {
+        cur += "\\";
+      } else {
+        cur += "\\" + ch;
+      }
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (inQuote) {
+      if (ch === inQuote) {
+        inQuote = null;
+      } else {
+        cur += ch;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inQuote = ch;
+      continue;
+    }
+    if (ch === ",") {
+      const cleaned2 = cleanSourceItem(cur);
+      if (cleaned2) tokens.push(cleaned2);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  if (escaped) {
+    cur += "\\";
+  }
+  const cleaned = cleanSourceItem(cur);
+  if (cleaned) tokens.push(cleaned);
+  return tokens;
+}
+function splitSourceFieldValue(value) {
+  if (Array.isArray(value)) {
+    const out = [];
+    for (const v of value) {
+      const cleaned2 = cleanSourceItem(v);
+      if (cleaned2) out.push(cleaned2);
+    }
+    return out;
+  }
+  const s = typeof value === "string" ? value.trim() : String(value ?? "").trim();
+  if (!s) return [];
+  if (s.startsWith("[")) {
+    const inner = s.endsWith("]") ? s.slice(1, -1) : s.slice(1);
+    if (s.endsWith("]") || s.includes(",")) {
+      return parseBracketedSourceList(inner);
+    }
+  }
+  const cleaned = cleanSourceItem(s);
+  return cleaned ? [cleaned] : [];
+}
+function levenshteinDistance(a, b) {
+  const an = a.length;
+  const bn = b.length;
+  if (an === 0) return bn;
+  if (bn === 0) return an;
+  const matrix = Array.from({ length: bn + 1 }, () => new Array(an + 1).fill(0));
+  for (let i = 0; i <= an; i++) matrix[0][i] = i;
+  for (let j = 0; j <= bn; j++) matrix[j][0] = j;
+  for (let j = 1; j <= bn; j++) {
+    for (let i = 1; i <= an; i++) {
+      const cost = a[i - 1].toLowerCase() === b[j - 1].toLowerCase() ? 0 : 1;
+      matrix[j][i] = Math.min(
+        matrix[j - 1][i] + 1,
+        matrix[j][i - 1] + 1,
+        matrix[j - 1][i - 1] + cost
+      );
+    }
+  }
+  return matrix[bn][an];
+}
+function slugifyHeading(text) {
+  const stripped = nfc(text).replace(/^\s*#{1,6}\s*/, "").replace(/[*_`]/g, "");
+  return stripped.split(/(?<=[\p{L}\p{N}])--(?=[\p{L}\p{N}])/gu).map(slugifyFlat).join("--");
+}
+function slugifyFlat(part) {
+  const transliterated = stripCombiningMarks(part);
+  const dashed = transliterated.trim().toLowerCase().replace(/\s+/g, "-");
+  const filtered = dashed.replace(/[^\p{L}\p{N}-]+/gu, "");
+  return filtered.replace(/-+/g, "-").replace(/^-+|-+$/g, "");
+}
+function extractHeadings(markdown) {
+  const lines = markdown.split("\n");
+  const seen = /* @__PURE__ */ new Map();
+  const headings = [];
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/^(#{1,6})\s+(.+?)\s*$/);
+    if (!match) continue;
+    const level = match[1].length;
+    const text = match[2].replace(/[*_`]/g, "").trim();
+    const { concept, element, slug: baseSlug } = headingSlugParts(text);
+    const occurrence = seen.get(baseSlug) ?? 0;
+    seen.set(baseSlug, occurrence + 1);
+    const slug = occurrence === 0 ? baseSlug : `${baseSlug}-${occurrence}`;
+    headings.push({ level, text, slug, line: i, concept, element });
+  }
+  return headings;
+}
+function resolveHeadingSection(markdown, slug) {
+  const headings = extractHeadings(markdown);
+  const index = headings.findIndex((h) => h.slug === slug);
+  if (index === -1) return null;
+  const heading = headings[index];
+  const lines = markdown.split("\n");
+  let endLine = lines.length;
+  for (let j = index + 1; j < headings.length; j++) {
+    if (headings[j].level <= heading.level) {
+      endLine = headings[j].line;
+      break;
+    }
+  }
+  return { heading, startLine: heading.line, endLine };
+}
+function headingSlugParts(text) {
+  const clean = text.trim();
+  const boundary = clean.indexOf(":");
+  if (boundary > 0) {
+    const concept = clean.slice(0, boundary).trim();
+    const element = clean.slice(boundary + 1).trim();
+    if (concept && element) {
+      return {
+        slug: `${slugifyHeading(concept)}--${slugifyHeading(element)}`,
+        concept,
+        element
+      };
+    }
+  }
+  return { slug: slugifyHeading(clean) };
+}
+function slugifyUnitHeading(level, text) {
+  const clean = text.trim();
+  const { slug } = headingSlugParts(clean);
+  const clamped = Math.min(6, Math.max(1, Math.floor(level) || 1));
+  return { level: clamped, text: clean, slug };
+}
+function normalizeName(name) {
+  return nfc(name).trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_\-\p{L}\p{N}]+/gu, "");
+}
+function resolveUnitPathResult(rawPath) {
+  const trimmed = rawPath.trim();
+  const fail3 = () => ({ ok: false, error: malformedCitation(trimmed) });
+  const at = trimmed.indexOf("@");
+  const pathOnly = at === -1 ? trimmed : trimmed.slice(0, at);
+  if (!pathOnly || /^https?:\/\//i.test(pathOnly)) return fail3();
+  const segments = pathOnly.split(/[/\\]/);
+  if (segments.some((s) => s === "..")) return fail3();
+  const forward = segments.join("/");
+  if (!SOURCE_FILE_RE.test(forward)) {
+    if (RAW_AREA_RE.test(forward)) return fail3();
+    const address = parseAddress(pathOnly);
+    if (isAddressError(address)) return { ok: false, error: address };
+    return address.kind === "model" ? { ok: true, value: { filePath: pathOnly, kind: "model" } } : fail3();
+  }
+  if (/^[a-zA-Z]:[/\\]/.test(pathOnly) || pathOnly.startsWith("/")) return fail3();
+  const removed = removedPathForm(trimmed);
+  if (removed) return { ok: false, error: removed };
+  return {
+    ok: true,
+    value: {
+      filePath: forward,
+      kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source"
+    }
+  };
+}
+function resolveUnitPath(rawPath) {
+  const result = resolveUnitPathResult(rawPath);
+  return result.ok ? result.value : null;
+}
+function parseMirrorElementRef(clean, at) {
+  const mirror = parseMirrorAddress(clean);
+  if (!mirror) return null;
+  if (mirror.unit.kind !== "element" && mirror.unit.kind !== "body") return null;
+  const location = clean.slice(0, at);
+  const base = {
+    filePath: location,
+    fileName: basename(location),
+    kind: "model",
+    raw: clean,
+    slug: mirror.unit.slug,
+    unit: { kind: "element", slug: mirror.unit.slug }
+  };
+  if (mirror.unit.kind === "body") return { ...base, subunits: ["#body"] };
+  return { ...base, subunits: mirror.unit.field === void 0 ? [] : [mirror.unit.field] };
+}
+function parseModelUnitRef(raw) {
+  if (RAW_AREA_RE.test(raw)) return null;
+  const address = parseAddress(raw);
+  if (isAddressError(address) || address.kind !== "unit" || address.model === null) return null;
+  const { model, unit } = address;
+  const base = { filePath: model, fileName: basename(model), kind: "model", raw };
+  switch (unit.kind) {
+    case "element":
+      return {
+        ...base,
+        slug: unit.slug,
+        unit: { kind: "element", slug: unit.slug },
+        subunits: unit.field === void 0 ? [] : [unit.field]
+      };
+    case "body":
+      return {
+        ...base,
+        slug: unit.slug,
+        unit: { kind: "element", slug: unit.slug },
+        subunits: ["#body"]
+      };
+    case "cell":
+      return {
+        ...base,
+        slug: unit.matrix,
+        unit: { kind: "matrix", matrixSlug: unit.matrix, rowSlug: unit.row, colSlug: unit.col },
+        subunits: [unit.row, unit.col]
+      };
+    case "matrix":
+      return {
+        ...base,
+        slug: unit.matrix,
+        unit: { kind: "matrix", matrixSlug: unit.matrix },
+        subunits: []
+      };
+    case "concept": {
+      const slug = slugifyHeading(unit.concept);
+      return {
+        ...base,
+        slug,
+        unit: { kind: "header", level: 1, text: slug, slug },
+        subunits: unit.field === void 0 ? [] : [unit.field]
+      };
+    }
+    default:
+      return assertNever(unit, "address unit kind");
+  }
+}
+function decodeSegment(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch (err) {
+    return null;
+  }
+}
+function parsePointerRef(resolved, rawPointer, raw) {
+  if (rawPointer.includes("&")) return null;
+  const pointer = decodeSegment(rawPointer);
+  if (pointer === null || !isJsonPointer(pointer)) return null;
+  return {
+    filePath: resolved.filePath,
+    fileName: basename(resolved.filePath),
+    kind: resolved.kind,
+    unit: { kind: "pointer", pointer },
+    subunits: [],
+    raw
+  };
+}
+function parseKnowledgeUnitRef(input) {
+  if (!input || typeof input !== "string") return null;
+  const clean = input.trim();
+  const at = clean.indexOf("@");
+  if (at === -1) return null;
+  const mirror = parseMirrorElementRef(clean, at);
+  if (mirror) return mirror;
+  if (!SOURCE_FILE_RE.test(clean.slice(0, at))) return parseModelUnitRef(clean);
+  const resolved = resolveUnitPath(clean.slice(0, at));
+  if (!resolved) return null;
+  if (/\.json$/i.test(resolved.filePath))
+    return parsePointerRef(resolved, clean.slice(at + 1), clean);
+  const rawSegments = clean.slice(at + 1).split("&");
+  if (rawSegments.some((s) => s.trim() === "")) return null;
+  const decoded = [];
+  for (const part of rawSegments) {
+    const text = decodeSegment(part.trim());
+    if (text === null || text.trim() === "") return null;
+    decoded.push(text.trim());
+  }
+  const [unitRaw, ...subunits] = decoded;
+  const isCsv = /\.csv$/i.test(resolved.filePath);
+  if (isCsv) {
+    if (resolved.kind === "model") return null;
+    return {
+      filePath: resolved.filePath,
+      fileName: basename(resolved.filePath),
+      kind: "source",
+      unit: { kind: "row", id: unitRaw },
+      subunits,
+      raw: clean
+    };
+  }
+  const heading = unitRaw.match(HEADER_UNIT);
+  if (!heading) return null;
+  const headed = slugifyUnitHeading(heading[1].length, heading[2]);
+  if (!headed.text || !headed.slug) return null;
+  const unit = {
+    kind: "header",
+    level: headed.level,
+    text: headed.text,
+    slug: headed.slug
+  };
+  return {
+    filePath: resolved.filePath,
+    fileName: basename(resolved.filePath),
+    slug: headed.slug,
+    kind: resolved.kind,
+    unit,
+    subunits,
+    raw: clean
+  };
+}
+var SLUG2, RETIRED_PREFIX_RE, SOURCE_FILE_RE, RAW_AREA_RE, REMOVED_PATH_FORMS, HEADER_UNIT;
+var init_sourceRef = __esm({
+  "iNNfo/packages/nn-core/src/sourceRef.ts"() {
+    "use strict";
+    init_slug();
+    init_assertNever();
+    init_jsonPointer();
+    init_naming();
+    init_address();
+    init_address2();
+    SLUG2 = "[a-z0-9]+(?:-[a-z0-9]+)*";
+    RETIRED_PREFIX_RE = /^(?:sources\/(?:nn|original|export)|export|models)\//;
+    SOURCE_FILE_RE = /\.(md|csv|json)$/i;
+    RAW_AREA_RE = /^sources\//;
+    REMOVED_PATH_FORMS = /* @__PURE__ */ new Set(["MODEL_CITED_BY_PATH", "NN_DOCUMENT_CITED_BY_HEADING"]);
+    HEADER_UNIT = /^(#{1,6})\s*(.+?)\s*$/;
+  }
+});
+
 // iNNfo/packages/nn-core/src/validator/removed-constructs.ts
+function isItemMarkersMatrix(matrix) {
+  return /^item-markers(?:\s+matrix)?$/i.test(matrix.name.trim());
+}
+function isFlagValue(value) {
+  return /^[^\p{L}\p{N}]+$/u.test(value) || value.toLowerCase() === "x";
+}
+function sameName(a, b) {
+  const lower = a.toLowerCase();
+  return lower === b.toLowerCase() || slugify(a).toLowerCase() === slugify(b).toLowerCase() || slugifyHeading(a).toLowerCase() === slugifyHeading(b).toLowerCase();
+}
+function holdsValue(holder, marker, value) {
+  if (!holder) return false;
+  const key = Object.keys(holder).find((k) => sameName(k, marker));
+  if (key === void 0) return false;
+  const held = holder[key];
+  const wanted = value.trim().toLowerCase();
+  const parts = Array.isArray(held) ? held : [held];
+  return parts.some(
+    (p) => String(p ?? "").trim().toLowerCase() === wanted
+  );
+}
+function findUnexpressedMarkerCells(parsed) {
+  const found = [];
+  for (const matrix of parsed.matrices ?? []) {
+    if (!isItemMarkersMatrix(matrix)) continue;
+    const rowsAreMarkers = /marker/i.test(matrix.source ?? "");
+    for (const cell of matrix.cells) {
+      const value = cell.value.trim();
+      if (value === "" || isFlagValue(value)) continue;
+      const item = rowsAreMarkers ? cell.col : cell.row;
+      const marker = rowsAreMarkers ? cell.row : cell.col;
+      let concept = "";
+      let holder;
+      for (const [conceptName, nodes] of parsed.elements.entries()) {
+        const node = nodes.find((n) => sameName(n.name, item) || n.slug && sameName(n.slug, item));
+        if (node) {
+          concept = conceptName;
+          holder = node.fields;
+          break;
+        }
+      }
+      if (!holder) {
+        const conceptName = Object.keys(parsed.conceptFields ?? {}).find((c) => sameName(c, item));
+        if (conceptName) {
+          concept = conceptName;
+          holder = parsed.conceptFields?.[conceptName];
+        }
+      }
+      if (!holdsValue(holder, marker, value)) {
+        found.push({ concept, element: item, column: marker, value });
+      }
+    }
+  }
+  return found;
+}
 function checkRemovedMarkerConstructs(parsed, filePath) {
   const markerDefs = parsed.elements.get(MARKER_DEFINITION) ?? [];
   const markers = markerDefs.map((el) => el.name);
@@ -14337,7 +14862,10 @@ function checkRemovedMarkerConstructs(parsed, filePath) {
       filePath,
       meta: {
         markers,
-        matrixColumns
+        matrixColumns,
+        // Valued cells no field carries yet: `remove_matrix` refuses to drop them
+        // unless the changeset states the loss. Re-express each one first.
+        unexpressibleCells: findUnexpressedMarkerCells(parsed)
       }
     }
   ];
@@ -14347,6 +14875,8 @@ var init_removed_constructs = __esm({
   "iNNfo/packages/nn-core/src/validator/removed-constructs.ts"() {
     "use strict";
     init_markdown();
+    init_slug();
+    init_sourceRef();
     MARKER_DEFINITION = "Marker Definition";
   }
 });
@@ -15697,476 +16227,6 @@ var init_workspaceReferences = __esm({
     init_slug();
     init_blueprintMatching();
     init_address2();
-  }
-});
-
-// iNNfo/packages/nn-core/src/assertNever.ts
-function assertNever(value, context = "value") {
-  throw new Error(`Unhandled ${context}: ${JSON.stringify(value)}`);
-}
-var init_assertNever = __esm({
-  "iNNfo/packages/nn-core/src/assertNever.ts"() {
-    "use strict";
-  }
-});
-
-// iNNfo/packages/nn-core/src/jsonPointer.ts
-function isJsonPointer(pointer) {
-  return POINTER_RE.test(pointer);
-}
-function resolveJsonPointer(content, pointer) {
-  let current;
-  try {
-    current = JSON.parse(content);
-  } catch {
-    return { ok: false, reason: "invalid-json" };
-  }
-  if (!isJsonPointer(pointer)) return { ok: false, reason: "unknown-pointer" };
-  if (pointer === "") return { ok: true, value: current };
-  for (const raw of pointer.slice(1).split("/")) {
-    const token = unescapeToken(raw);
-    if (Array.isArray(current)) {
-      if (!ARRAY_INDEX_RE.test(token) || Number(token) >= current.length) {
-        return { ok: false, reason: "unknown-pointer" };
-      }
-      current = current[Number(token)];
-    } else if (current !== null && typeof current === "object" && Object.hasOwn(current, token)) {
-      current = current[token];
-    } else {
-      return { ok: false, reason: "unknown-pointer" };
-    }
-  }
-  return { ok: true, value: current };
-}
-var POINTER_RE, ARRAY_INDEX_RE, unescapeToken;
-var init_jsonPointer = __esm({
-  "iNNfo/packages/nn-core/src/jsonPointer.ts"() {
-    "use strict";
-    POINTER_RE = /^(?:\/(?:[^~/]|~[01])*)*$/;
-    ARRAY_INDEX_RE = /^(?:0|[1-9]\d*)$/;
-    unescapeToken = (token) => token.replace(/~1/g, "/").replace(/~0/g, "~");
-  }
-});
-
-// iNNfo/packages/nn-core/src/naming/index.ts
-var init_naming = __esm({
-  "iNNfo/packages/nn-core/src/naming/index.ts"() {
-    "use strict";
-    init_contract();
-  }
-});
-
-// iNNfo/packages/nn-core/src/sourceRef.ts
-function malformedCitation(raw) {
-  return {
-    kind: "error",
-    code: "ADDRESS_MALFORMED",
-    segment: raw,
-    message: `Malformed citation \`${raw}\`; use \`<path>@<unit>\` for a raw file or \`<hierarchical-id>@<slug>\` for a kNNowledge unit.`
-  };
-}
-function removedPathForm(pathAndUnit) {
-  const at = pathAndUnit.indexOf("@");
-  const pathOnly = at === -1 ? pathAndUnit : pathAndUnit.slice(0, at);
-  const forward = pathOnly.split(/[/\\]/).join("/");
-  if (!SOURCE_FILE_RE.test(forward) || RETIRED_PREFIX_RE.test(forward)) return null;
-  const classified = parseAddress(at === -1 ? forward : forward + pathAndUnit.slice(at));
-  return isAddressError(classified) && REMOVED_PATH_FORMS.has(classified.code) ? classified : null;
-}
-function parseSourceRef(input) {
-  if (!input || typeof input !== "string") return null;
-  const clean = input.trim();
-  if (/#L\d+(-L\d+)?$/i.test(clean)) return null;
-  if (/^src-\d+/i.test(clean)) return null;
-  const legacy = clean.match(new RegExp(`^([^#:]+?)(?:#(${SLUG2}))?$`));
-  if (!legacy) return null;
-  const resolved = resolveUnitPath(legacy[1]);
-  if (!resolved) return null;
-  return {
-    filePath: resolved.filePath,
-    fileName: basename(resolved.filePath),
-    slug: legacy[2] || void 0,
-    kind: resolved.kind,
-    raw: clean
-  };
-}
-function parseCitation(input) {
-  if (!input || typeof input !== "string") return null;
-  const clean = input.trim();
-  if (!clean) return null;
-  if (/[#@]L\d+(-L\d+)?$/i.test(clean)) return null;
-  if (/^src-\d+/i.test(clean)) return null;
-  if (clean.includes("@")) {
-    return parseKnowledgeUnitRef(clean);
-  }
-  if (clean.includes("#")) {
-    const ref = parseSourceRef(clean);
-    if (ref && ref.slug) {
-      return { ...ref, legacyHash: true };
-    }
-    return null;
-  }
-  const resolved = resolveUnitPath(clean);
-  if (!resolved) return null;
-  return {
-    filePath: resolved.filePath,
-    fileName: basename(resolved.filePath),
-    kind: resolved.kind,
-    raw: clean
-  };
-}
-function basename(p) {
-  return p.split(/[/\\]/).pop() || p;
-}
-function cleanSourceItem(v) {
-  if (v === void 0 || v === null) return "";
-  let s = String(v).trim();
-  if (s.startsWith('"') && s.endsWith('"') && s.length >= 2 || s.startsWith("'") && s.endsWith("'") && s.length >= 2) {
-    s = s.slice(1, -1).trim();
-  }
-  return s.replace(/\\,/g, ",").trim();
-}
-function parseBracketedSourceList(inner) {
-  const tokens = [];
-  let cur = "";
-  let inQuote = null;
-  let escaped = false;
-  for (let i = 0; i < inner.length; i++) {
-    const ch = inner[i];
-    if (escaped) {
-      if (ch === ",") {
-        cur += ",";
-      } else if (ch === inQuote) {
-        cur += ch;
-      } else if (ch === "\\") {
-        cur += "\\";
-      } else {
-        cur += "\\" + ch;
-      }
-      escaped = false;
-      continue;
-    }
-    if (ch === "\\") {
-      escaped = true;
-      continue;
-    }
-    if (inQuote) {
-      if (ch === inQuote) {
-        inQuote = null;
-      } else {
-        cur += ch;
-      }
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      inQuote = ch;
-      continue;
-    }
-    if (ch === ",") {
-      const cleaned2 = cleanSourceItem(cur);
-      if (cleaned2) tokens.push(cleaned2);
-      cur = "";
-      continue;
-    }
-    cur += ch;
-  }
-  if (escaped) {
-    cur += "\\";
-  }
-  const cleaned = cleanSourceItem(cur);
-  if (cleaned) tokens.push(cleaned);
-  return tokens;
-}
-function splitSourceFieldValue(value) {
-  if (Array.isArray(value)) {
-    const out = [];
-    for (const v of value) {
-      const cleaned2 = cleanSourceItem(v);
-      if (cleaned2) out.push(cleaned2);
-    }
-    return out;
-  }
-  const s = typeof value === "string" ? value.trim() : String(value ?? "").trim();
-  if (!s) return [];
-  if (s.startsWith("[")) {
-    const inner = s.endsWith("]") ? s.slice(1, -1) : s.slice(1);
-    if (s.endsWith("]") || s.includes(",")) {
-      return parseBracketedSourceList(inner);
-    }
-  }
-  const cleaned = cleanSourceItem(s);
-  return cleaned ? [cleaned] : [];
-}
-function levenshteinDistance(a, b) {
-  const an = a.length;
-  const bn = b.length;
-  if (an === 0) return bn;
-  if (bn === 0) return an;
-  const matrix = Array.from({ length: bn + 1 }, () => new Array(an + 1).fill(0));
-  for (let i = 0; i <= an; i++) matrix[0][i] = i;
-  for (let j = 0; j <= bn; j++) matrix[j][0] = j;
-  for (let j = 1; j <= bn; j++) {
-    for (let i = 1; i <= an; i++) {
-      const cost = a[i - 1].toLowerCase() === b[j - 1].toLowerCase() ? 0 : 1;
-      matrix[j][i] = Math.min(
-        matrix[j - 1][i] + 1,
-        matrix[j][i - 1] + 1,
-        matrix[j - 1][i - 1] + cost
-      );
-    }
-  }
-  return matrix[bn][an];
-}
-function slugifyHeading(text) {
-  const stripped = nfc(text).replace(/^\s*#{1,6}\s*/, "").replace(/[*_`]/g, "");
-  return stripped.split(/(?<=[\p{L}\p{N}])--(?=[\p{L}\p{N}])/gu).map(slugifyFlat).join("--");
-}
-function slugifyFlat(part) {
-  const transliterated = stripCombiningMarks(part);
-  const dashed = transliterated.trim().toLowerCase().replace(/\s+/g, "-");
-  const filtered = dashed.replace(/[^\p{L}\p{N}-]+/gu, "");
-  return filtered.replace(/-+/g, "-").replace(/^-+|-+$/g, "");
-}
-function extractHeadings(markdown) {
-  const lines = markdown.split("\n");
-  const seen = /* @__PURE__ */ new Map();
-  const headings = [];
-  for (let i = 0; i < lines.length; i++) {
-    const match = lines[i].match(/^(#{1,6})\s+(.+?)\s*$/);
-    if (!match) continue;
-    const level = match[1].length;
-    const text = match[2].replace(/[*_`]/g, "").trim();
-    const { concept, element, slug: baseSlug } = headingSlugParts(text);
-    const occurrence = seen.get(baseSlug) ?? 0;
-    seen.set(baseSlug, occurrence + 1);
-    const slug = occurrence === 0 ? baseSlug : `${baseSlug}-${occurrence}`;
-    headings.push({ level, text, slug, line: i, concept, element });
-  }
-  return headings;
-}
-function resolveHeadingSection(markdown, slug) {
-  const headings = extractHeadings(markdown);
-  const index = headings.findIndex((h) => h.slug === slug);
-  if (index === -1) return null;
-  const heading = headings[index];
-  const lines = markdown.split("\n");
-  let endLine = lines.length;
-  for (let j = index + 1; j < headings.length; j++) {
-    if (headings[j].level <= heading.level) {
-      endLine = headings[j].line;
-      break;
-    }
-  }
-  return { heading, startLine: heading.line, endLine };
-}
-function headingSlugParts(text) {
-  const clean = text.trim();
-  const boundary = clean.indexOf(":");
-  if (boundary > 0) {
-    const concept = clean.slice(0, boundary).trim();
-    const element = clean.slice(boundary + 1).trim();
-    if (concept && element) {
-      return {
-        slug: `${slugifyHeading(concept)}--${slugifyHeading(element)}`,
-        concept,
-        element
-      };
-    }
-  }
-  return { slug: slugifyHeading(clean) };
-}
-function slugifyUnitHeading(level, text) {
-  const clean = text.trim();
-  const { slug } = headingSlugParts(clean);
-  const clamped = Math.min(6, Math.max(1, Math.floor(level) || 1));
-  return { level: clamped, text: clean, slug };
-}
-function normalizeName(name) {
-  return nfc(name).trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_\-\p{L}\p{N}]+/gu, "");
-}
-function resolveUnitPathResult(rawPath) {
-  const trimmed = rawPath.trim();
-  const fail3 = () => ({ ok: false, error: malformedCitation(trimmed) });
-  const at = trimmed.indexOf("@");
-  const pathOnly = at === -1 ? trimmed : trimmed.slice(0, at);
-  if (!pathOnly || /^https?:\/\//i.test(pathOnly)) return fail3();
-  const segments = pathOnly.split(/[/\\]/);
-  if (segments.some((s) => s === "..")) return fail3();
-  const forward = segments.join("/");
-  if (!SOURCE_FILE_RE.test(forward)) {
-    if (RAW_AREA_RE.test(forward)) return fail3();
-    const address = parseAddress(pathOnly);
-    if (isAddressError(address)) return { ok: false, error: address };
-    return address.kind === "model" ? { ok: true, value: { filePath: pathOnly, kind: "model" } } : fail3();
-  }
-  if (/^[a-zA-Z]:[/\\]/.test(pathOnly) || pathOnly.startsWith("/")) return fail3();
-  const removed = removedPathForm(trimmed);
-  if (removed) return { ok: false, error: removed };
-  return {
-    ok: true,
-    value: {
-      filePath: forward,
-      kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source"
-    }
-  };
-}
-function resolveUnitPath(rawPath) {
-  const result = resolveUnitPathResult(rawPath);
-  return result.ok ? result.value : null;
-}
-function parseMirrorElementRef(clean, at) {
-  const mirror = parseMirrorAddress(clean);
-  if (!mirror) return null;
-  if (mirror.unit.kind !== "element" && mirror.unit.kind !== "body") return null;
-  const location = clean.slice(0, at);
-  const base = {
-    filePath: location,
-    fileName: basename(location),
-    kind: "model",
-    raw: clean,
-    slug: mirror.unit.slug,
-    unit: { kind: "element", slug: mirror.unit.slug }
-  };
-  if (mirror.unit.kind === "body") return { ...base, subunits: ["#body"] };
-  return { ...base, subunits: mirror.unit.field === void 0 ? [] : [mirror.unit.field] };
-}
-function parseModelUnitRef(raw) {
-  if (RAW_AREA_RE.test(raw)) return null;
-  const address = parseAddress(raw);
-  if (isAddressError(address) || address.kind !== "unit" || address.model === null) return null;
-  const { model, unit } = address;
-  const base = { filePath: model, fileName: basename(model), kind: "model", raw };
-  switch (unit.kind) {
-    case "element":
-      return {
-        ...base,
-        slug: unit.slug,
-        unit: { kind: "element", slug: unit.slug },
-        subunits: unit.field === void 0 ? [] : [unit.field]
-      };
-    case "body":
-      return {
-        ...base,
-        slug: unit.slug,
-        unit: { kind: "element", slug: unit.slug },
-        subunits: ["#body"]
-      };
-    case "cell":
-      return {
-        ...base,
-        slug: unit.matrix,
-        unit: { kind: "matrix", matrixSlug: unit.matrix, rowSlug: unit.row, colSlug: unit.col },
-        subunits: [unit.row, unit.col]
-      };
-    case "matrix":
-      return {
-        ...base,
-        slug: unit.matrix,
-        unit: { kind: "matrix", matrixSlug: unit.matrix },
-        subunits: []
-      };
-    case "concept": {
-      const slug = slugifyHeading(unit.concept);
-      return {
-        ...base,
-        slug,
-        unit: { kind: "header", level: 1, text: slug, slug },
-        subunits: unit.field === void 0 ? [] : [unit.field]
-      };
-    }
-    default:
-      return assertNever(unit, "address unit kind");
-  }
-}
-function decodeSegment(segment) {
-  try {
-    return decodeURIComponent(segment);
-  } catch (err) {
-    return null;
-  }
-}
-function parsePointerRef(resolved, rawPointer, raw) {
-  if (rawPointer.includes("&")) return null;
-  const pointer = decodeSegment(rawPointer);
-  if (pointer === null || !isJsonPointer(pointer)) return null;
-  return {
-    filePath: resolved.filePath,
-    fileName: basename(resolved.filePath),
-    kind: resolved.kind,
-    unit: { kind: "pointer", pointer },
-    subunits: [],
-    raw
-  };
-}
-function parseKnowledgeUnitRef(input) {
-  if (!input || typeof input !== "string") return null;
-  const clean = input.trim();
-  const at = clean.indexOf("@");
-  if (at === -1) return null;
-  const mirror = parseMirrorElementRef(clean, at);
-  if (mirror) return mirror;
-  if (!SOURCE_FILE_RE.test(clean.slice(0, at))) return parseModelUnitRef(clean);
-  const resolved = resolveUnitPath(clean.slice(0, at));
-  if (!resolved) return null;
-  if (/\.json$/i.test(resolved.filePath))
-    return parsePointerRef(resolved, clean.slice(at + 1), clean);
-  const rawSegments = clean.slice(at + 1).split("&");
-  if (rawSegments.some((s) => s.trim() === "")) return null;
-  const decoded = [];
-  for (const part of rawSegments) {
-    const text = decodeSegment(part.trim());
-    if (text === null || text.trim() === "") return null;
-    decoded.push(text.trim());
-  }
-  const [unitRaw, ...subunits] = decoded;
-  const isCsv = /\.csv$/i.test(resolved.filePath);
-  if (isCsv) {
-    if (resolved.kind === "model") return null;
-    return {
-      filePath: resolved.filePath,
-      fileName: basename(resolved.filePath),
-      kind: "source",
-      unit: { kind: "row", id: unitRaw },
-      subunits,
-      raw: clean
-    };
-  }
-  const heading = unitRaw.match(HEADER_UNIT);
-  if (!heading) return null;
-  const headed = slugifyUnitHeading(heading[1].length, heading[2]);
-  if (!headed.text || !headed.slug) return null;
-  const unit = {
-    kind: "header",
-    level: headed.level,
-    text: headed.text,
-    slug: headed.slug
-  };
-  return {
-    filePath: resolved.filePath,
-    fileName: basename(resolved.filePath),
-    slug: headed.slug,
-    kind: resolved.kind,
-    unit,
-    subunits,
-    raw: clean
-  };
-}
-var SLUG2, RETIRED_PREFIX_RE, SOURCE_FILE_RE, RAW_AREA_RE, REMOVED_PATH_FORMS, HEADER_UNIT;
-var init_sourceRef = __esm({
-  "iNNfo/packages/nn-core/src/sourceRef.ts"() {
-    "use strict";
-    init_slug();
-    init_assertNever();
-    init_jsonPointer();
-    init_naming();
-    init_address();
-    init_address2();
-    SLUG2 = "[a-z0-9]+(?:-[a-z0-9]+)*";
-    RETIRED_PREFIX_RE = /^(?:sources\/(?:nn|original|export)|export|models)\//;
-    SOURCE_FILE_RE = /\.(md|csv|json)$/i;
-    RAW_AREA_RE = /^sources\//;
-    REMOVED_PATH_FORMS = /* @__PURE__ */ new Set(["MODEL_CITED_BY_PATH", "NN_DOCUMENT_CITED_BY_HEADING"]);
-    HEADER_UNIT = /^(#{1,6})\s*(.+?)\s*$/;
   }
 });
 
@@ -21226,6 +21286,31 @@ function removeMatrix(model, args) {
   const matchesMatrix = (name) => {
     return name.toLowerCase() === mLower || slugify(name).toLowerCase() === mLower || slugifyHeading(name).toLowerCase() === mLower;
   };
+  let droppedCells;
+  const doomed = (model.matrices ?? []).filter(
+    (m) => matchesMatrix(m.name) && isItemMarkersMatrix(m)
+  );
+  if (doomed.length > 0) {
+    const unexpressed = findUnexpressedMarkerCells({ ...model, matrices: doomed });
+    if (unexpressed.length > 0) {
+      const reason = typeof args.allowDataLoss === "string" ? args.allowDataLoss.trim() : "";
+      if (!reason) {
+        const cells = unexpressed.map(
+          (c) => `${c.concept || "?"}.${c.element}.${c.column} = ${c.value}`
+        );
+        return {
+          success: false,
+          errors: [
+            {
+              path: "",
+              message: `DATA_LOSS_REFUSED: removing "${matrixName}" would discard ${cells.length} valued cell(s) no field carries: ${cells.join("; ")}. Re-express each as a declared Field value first, or state the loss with a reason (a remove_matrix change carrying \`to:\` = the reason; a direct call, allowDataLoss: "<reason>").`
+            }
+          ]
+        };
+      }
+      droppedCells = unexpressed;
+    }
+  }
   let found = false;
   if (model.matrices && model.matrices.length > 0) {
     const beforeLen = model.matrices.length;
@@ -21253,7 +21338,7 @@ function removeMatrix(model, args) {
       errors: [{ path: "", message: `Matrix "${matrixName}" not found` }]
     };
   }
-  return { success: true };
+  return droppedCells ? { success: true, droppedCells } : { success: true };
 }
 function renameModelConceptBucket(model, conceptName, declaredName, newName) {
   const lowerOld = declaredName.toLowerCase();
@@ -21515,6 +21600,7 @@ var init_mutate = __esm({
     init_slug();
     init_sections();
     init_constants();
+    init_removed_constructs();
     init_sourceRef();
     init_references2();
     init_field_values();
@@ -25528,7 +25614,8 @@ function mutationArgsForChange(change, model, schema) {
     if (matrixName.toLowerCase().startsWith("matrix:")) {
       matrixName = matrixName.slice("matrix:".length).trim();
     }
-    return { matrixName, target: change.target };
+    const allowDataLoss = change.to?.trim();
+    return { matrixName, target: change.target, ...allowDataLoss ? { allowDataLoss } : {} };
   }
   if (change.op === "add_matrix") {
     let matrixName = change.name || remainder.trim();
@@ -28250,6 +28337,8 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       if (change.op === "remove_element") {
         const cascadedCount = mutRes.cascadedMatrixCells ?? matrixCascades.get(change.id)?.length ?? 0;
         change.resolution = cascadedCount > 0 ? `Removed element and cascaded ${cascadedCount} matrix cell(s)` : "Removed element successfully";
+      } else if (change.op === "remove_matrix" && mutRes.droppedCells?.length) {
+        change.resolution = `Removed matrix and discarded ${mutRes.droppedCells.length} valued cell(s): ${mutRes.droppedCells.map((c) => `${c.concept || "?"}.${c.element}.${c.column} = ${c.value}`).join("; ")}`;
       } else {
         change.resolution = "Applied successfully";
       }
