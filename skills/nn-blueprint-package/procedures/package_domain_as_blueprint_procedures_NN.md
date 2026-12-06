@@ -4,20 +4,20 @@ parent_spec:
   name: "procedures_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-2-0"
-title: "Package a domaiNN as an Independent Blueprint Procedure"
+title: "Package a domaiNN as a Blueprint Package Procedure"
 ---
 
 > The procedure owns the decisions and the consent; `skills-manager.js publish` owns the bytes and the throwaway verification. Nothing here computes a hash, renders copy, or writes an archive by hand — those are one reproducible engine command.
 
 # NN Procedure
 
-## NN Procedure: Package a domaiNN as an Independent Blueprint
+## NN Procedure: Package a domaiNN as a Blueprint Package
 slug:: package-a-domain-as-an-independent-blueprint
 short_name:: Package a domaiNN
 summary:: Consolidate what a domaiNN already declares into an owned bluepriNNt and publish a verified portable package.
 inputs_required:: @domaiNN-directory
 outputs_expected:: @blueprint-package-archive; @published-tree
-Covers one domaiNN directory from its declared structure to a portable bluepriNNt package and the predictable tree (`<slug>_<version>.zip` + `versions.json`) that makes it installable by file or URL. Publishing — where the tree lives and who may read it — stays the author's separate decision. It starts when an owned bluepriNNt is ready to leave its origin domaiNN as a distributable package.
+Covers one domaiNN directory from its declared structure to a portable bluepriNNt package and the predictable tree (`<slug>_<version>.zip` + `versions.json`) that makes it installable by file or URL. Publishing — where the tree lives and who may read it — stays the author's separate decision. It starts when an owned bluepriNNt is ready to leave its authoring domaiNN as a distributable package.
 
 ### NN Work: Consolidate the Declared Structure
 slug:: consolidate-the-declared-structure
