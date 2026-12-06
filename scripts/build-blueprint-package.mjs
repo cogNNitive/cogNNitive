@@ -2,7 +2,7 @@
 /**
  * `node scripts/build-blueprint-package.mjs <source-dir> <out-dir>`
  *
- * Builds one independent blueprint package from a blueprint folder and writes the archive the
+ * Builds one blueprint package from a blueprint folder and writes the archive the
  * installer reads. It exists because the three steps this needs each have a way to be got wrong
  * silently, and all three were got wrong when the first package was built by hand:
  *

@@ -195,6 +195,98 @@
       "sense": "The computed view of a domaiNN: the inventory of sources, models, artifacts and changes, with edges derived from the applied changes (live evidence by default, all-time on request). Nothing is persisted, so there is nothing to drift.",
       "excludes": ["lineage-cache"],
       "stable_identifiers": ["read_lineage", "projectLineage", "checkProvenance"]
+    },
+    "author": {
+      "canonical": true,
+      "sense": "A person who edits an owned bluepriNNt inside an authoring domaiNN. Owning a domaiNN does not make one an author of the bluepriNNts it installed.",
+      "excludes": ["git-commit-author", "document-author-field"]
+    },
+    "publisher": {
+      "canonical": true,
+      "sense": "The identity that hosts blueprint packages at a package address. It decides the trust of a package, not its content.",
+      "excludes": ["npm-publisher"]
+    },
+    "consumer": {
+      "canonical": true,
+      "sense": "A person who installs a blueprint package and uses it in their own domaiNN.",
+      "excludes": ["message-queue-consumer"]
+    },
+    "authoring domaiNN": {
+      "canonical": true,
+      "sense": "A domaiNN that owns at least one bluepriNNt. A relation, not a type: the same domaiNN can also be a consumer domaiNN. Replaces \"origin domaiNN\" for this meaning, because an origin domaiNN is the domaiNN a synchronization mirrors from.",
+      "excludes": ["synchronization-origin"]
+    },
+    "consumer domaiNN": {
+      "canonical": true,
+      "sense": "A domaiNN that uses at least one installed bluepriNNt. A relation, not a type.",
+      "excludes": ["mirror-consumer"]
+    },
+    "owned bluepriNNt": {
+      "canonical": true,
+      "sense": "A bluepriNNt that lives in a domaiNN at `specs/bluepriNNts/<name>/` with no entry in that domaiNN's blueprint lock, and is edited in place. Only an owned bluepriNNt can be published (`NOT_OWNED` otherwise).",
+      "excludes": [],
+      "stable_identifiers": ["NOT_OWNED"]
+    },
+    "installed bluepriNNt": {
+      "canonical": true,
+      "sense": "A bluepriNNt the skills-manager placed in the global store, recorded in the global store's blueprint lock with its source, version and commit or digest.",
+      "excludes": []
+    },
+    "hydrated bluepriNNt": {
+      "canonical": true,
+      "sense": "A copy of an installed bluepriNNt that `hydrate_blueprint` placed in a domaiNN's `specs/bluepriNNts/`. It is not owned: changing it means forking it.",
+      "excludes": [],
+      "stable_identifiers": ["hydrate_blueprint"]
+    },
+    "forked bluepriNNt": {
+      "canonical": true,
+      "sense": "An owned copy of an installed bluepriNNt under a new name (`skills-manager.js fork <installed-name> --as <new-name> --domain <dir>`). From then on it evolves independently.",
+      "excludes": ["git-fork"],
+      "stable_identifiers": ["NOT_INSTALLED"]
+    },
+    "blueprint package": {
+      "canonical": true,
+      "aliases": ["independent blueprint"],
+      "sense": "The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js publish` together with its version index, and installable by file or by URL.",
+      "excludes": ["npm-package", "workspace-package"]
+    },
+    "version index": {
+      "canonical": true,
+      "sense": "`versions.json` at a package address: one entry per published version of a bluepriNNt with its archive file and digest.",
+      "excludes": ["catalog"],
+      "stable_identifiers": ["versions.json"]
+    },
+    "digest": {
+      "canonical": true,
+      "sense": "`sha256:<hex>` of a blueprint package archive. The version index records it and an install pins it, the way a core bluepriNNt pins a commit.",
+      "excludes": ["per-file-hash"]
+    },
+    "package address": {
+      "canonical": true,
+      "sense": "The https base where a version index and its archives are served; what `--blueprint-url` and a channel point to.",
+      "excludes": []
+    },
+    "channel": {
+      "canonical": true,
+      "sense": "A named package address that install consults by bluepriNNt name: `official`, `blueprints`, or one the user adds. A third-party channel needs `--third-party`.",
+      "excludes": ["release-channel", "chat-channel"]
+    },
+    "global store": {
+      "canonical": true,
+      "sense": "`~/.agents/bluepriNNts`: where the skills-manager installs bluepriNNts for every domaiNN on the machine, with its own blueprint lock.",
+      "excludes": ["domain-specs-folder"],
+      "stable_identifiers": ["~/.agents/bluepriNNts"]
+    },
+    "blueprint lock": {
+      "canonical": true,
+      "sense": "`.blueprint-lock.json`: the provenance record of bluepriNNts that were installed rather than authored where they live (source, version, commit or digest). A bluepriNNt with no entry is owned.",
+      "excludes": ["package-lock"],
+      "stable_identifiers": [".blueprint-lock.json"]
+    },
+    "cogNNitive installation": {
+      "canonical": true,
+      "sense": "The skills, `nn-mcp` and the core bluepriNNts that bootstrap sets up and the manifest pins. Never called \"bundle\": that word names the JavaScript bundles such as `nn-mcp.bundle.js`.",
+      "excludes": ["js-bundle"]
     }
   },
   "retired_identifiers": [

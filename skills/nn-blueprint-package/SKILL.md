@@ -30,7 +30,7 @@ Follow the step-by-step procedure in [`procedures/package_domain_as_blueprint_pr
 
 ## 1. Publish an owned bluepriNNt
 
-An authored bluepriNNt is **owned** by its origin domaiNN: it lives at `<domain>/specs/bluepriNNts/<name>/` with no entry in `.blueprint-lock.json` and is edited in place.
+An authored bluepriNNt is **owned** by its authoring domaiNN: it lives at `<domain>/specs/bluepriNNts/<name>/` with no entry in `.blueprint-lock.json` and is edited in place.
 
 ```bash
 node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js publish <name> --domain <dir> [--out <dir>]
@@ -70,7 +70,7 @@ A missing public section stays absent, not invented. A package that fails throwa
 
 | Code / Message | Meaning | Fix |
 |---|---|---|
-| `NOT_OWNED` | The bluepriNNt has a `.blueprint-lock.json` entry | Publish from its origin domaiNN, or `fork` it first |
+| `NOT_OWNED` | The bluepriNNt has a `.blueprint-lock.json` entry | Publish from its authoring domaiNN, or `fork` it first |
 | `VERSION_MISMATCH` | `blueprint.json` `version` disagrees with `spec_NN.md` `blueprint_version` | Align both versions |
 | `VERSION_EXISTS` | `<out>/<slug>_<version>.zip` already exists with different bytes | Bump the version before publishing again |
 | `SAMPLE_INVALID` | A packaged sample failed `validate_knowledge` in the throwaway domaiNN | Inspect the kept throwaway path and fix the sample or spec |

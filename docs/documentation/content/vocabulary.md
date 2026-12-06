@@ -37,6 +37,23 @@ this page is the human-readable rendering of it.
 | Ecosystem / Role | **assistant** | `coach`, `architecture coach` | Interactive architecture mentor and modeling guide persona in iNNfo |
 | Ecosystem / Role | **console** | *(none)* | User-facing UI that shows and reviews a domaiNN: the domain console (`domaiNN_console.html`, one per domaiNN) whose specialized surfaces are views shown as tabs. Replaces the retired Vue "editor" and the retired hosted web app. |
 | Ecosystem / Role | **lineage** | *(none)* | The computed view of a domaiNN: the inventory of sources, models, artifacts and changes, with edges derived from the applied changes (live evidence by default, all-time on request). Nothing is persisted, so there is nothing to drift. |
+| Ecosystem / Role | **author** | *(none)* | A person who edits an owned bluepriNNt inside an authoring domaiNN. Owning a domaiNN does not make one an author of the bluepriNNts it installed. |
+| Ecosystem / Role | **publisher** | *(none)* | The identity that hosts blueprint packages at a package address. It decides the trust of a package, not its content. |
+| Ecosystem / Role | **consumer** | *(none)* | A person who installs a blueprint package and uses it in their own domaiNN. |
+| Ecosystem / Role | **authoring domaiNN** | *(none)* | A domaiNN that owns at least one bluepriNNt. A relation, not a type: the same domaiNN can also be a consumer domaiNN. Replaces "origin domaiNN" for this meaning, because an origin domaiNN is the domaiNN a synchronization mirrors from. |
+| Ecosystem / Role | **consumer domaiNN** | *(none)* | A domaiNN that uses at least one installed bluepriNNt. A relation, not a type. |
+| Ecosystem / Role | **owned bluepriNNt** | *(none)* | A bluepriNNt that lives in a domaiNN at `specs/bluepriNNts/<name>/` with no entry in that domaiNN's blueprint lock, and is edited in place. Only an owned bluepriNNt can be published (`NOT_OWNED` otherwise). |
+| Ecosystem / Role | **installed bluepriNNt** | *(none)* | A bluepriNNt the skills-manager placed in the global store, recorded in the global store's blueprint lock with its source, version and commit or digest. |
+| Ecosystem / Role | **hydrated bluepriNNt** | *(none)* | A copy of an installed bluepriNNt that `hydrate_blueprint` placed in a domaiNN's `specs/bluepriNNts/`. It is not owned: changing it means forking it. |
+| Ecosystem / Role | **forked bluepriNNt** | *(none)* | An owned copy of an installed bluepriNNt under a new name (`skills-manager.js fork <installed-name> --as <new-name> --domain <dir>`). From then on it evolves independently. |
+| Ecosystem / Role | **blueprint package** | `independent blueprint` | The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js publish` together with its version index, and installable by file or by URL. |
+| Ecosystem / Role | **version index** | *(none)* | `versions.json` at a package address: one entry per published version of a bluepriNNt with its archive file and digest. |
+| Ecosystem / Role | **digest** | *(none)* | `sha256:<hex>` of a blueprint package archive. The version index records it and an install pins it, the way a core bluepriNNt pins a commit. |
+| Ecosystem / Role | **package address** | *(none)* | The https base where a version index and its archives are served; what `--blueprint-url` and a channel point to. |
+| Ecosystem / Role | **channel** | *(none)* | A named package address that install consults by bluepriNNt name: `official`, `blueprints`, or one the user adds. A third-party channel needs `--third-party`. |
+| Ecosystem / Role | **global store** | *(none)* | `~/.agents/bluepriNNts`: where the skills-manager installs bluepriNNts for every domaiNN on the machine, with its own blueprint lock. |
+| Ecosystem / Role | **blueprint lock** | *(none)* | `.blueprint-lock.json`: the provenance record of bluepriNNts that were installed rather than authored where they live (source, version, commit or digest). A bluepriNNt with no entry is owned. |
+| Ecosystem / Role | **cogNNitive installation** | *(none)* | The skills, `nn-mcp` and the core bluepriNNts that bootstrap sets up and the manifest pins. Never called "bundle": that word names the JavaScript bundles such as `nn-mcp.bundle.js`. |
 
 ## Level Terms Detail
 
@@ -183,6 +200,88 @@ this page is the human-readable rendering of it.
 
 - **Sense**: The computed view of a domaiNN: the inventory of sources, models, artifacts and changes, with edges derived from the applied changes (live evidence by default, all-time on request). Nothing is persisted, so there is nothing to drift.
 - **Excluded Senses** (not renamed): `lineage-cache`
+
+### **author**
+
+- **Sense**: A person who edits an owned bluepriNNt inside an authoring domaiNN. Owning a domaiNN does not make one an author of the bluepriNNts it installed.
+- **Excluded Senses** (not renamed): `git-commit-author`, `document-author-field`
+
+### **publisher**
+
+- **Sense**: The identity that hosts blueprint packages at a package address. It decides the trust of a package, not its content.
+- **Excluded Senses** (not renamed): `npm-publisher`
+
+### **consumer**
+
+- **Sense**: A person who installs a blueprint package and uses it in their own domaiNN.
+- **Excluded Senses** (not renamed): `message-queue-consumer`
+
+### **authoring domaiNN**
+
+- **Sense**: A domaiNN that owns at least one bluepriNNt. A relation, not a type: the same domaiNN can also be a consumer domaiNN. Replaces "origin domaiNN" for this meaning, because an origin domaiNN is the domaiNN a synchronization mirrors from.
+- **Excluded Senses** (not renamed): `synchronization-origin`
+
+### **consumer domaiNN**
+
+- **Sense**: A domaiNN that uses at least one installed bluepriNNt. A relation, not a type.
+- **Excluded Senses** (not renamed): `mirror-consumer`
+
+### **owned bluepriNNt**
+
+- **Sense**: A bluepriNNt that lives in a domaiNN at `specs/bluepriNNts/<name>/` with no entry in that domaiNN's blueprint lock, and is edited in place. Only an owned bluepriNNt can be published (`NOT_OWNED` otherwise).
+
+### **installed bluepriNNt**
+
+- **Sense**: A bluepriNNt the skills-manager placed in the global store, recorded in the global store's blueprint lock with its source, version and commit or digest.
+
+### **hydrated bluepriNNt**
+
+- **Sense**: A copy of an installed bluepriNNt that `hydrate_blueprint` placed in a domaiNN's `specs/bluepriNNts/`. It is not owned: changing it means forking it.
+
+### **forked bluepriNNt**
+
+- **Sense**: An owned copy of an installed bluepriNNt under a new name (`skills-manager.js fork <installed-name> --as <new-name> --domain <dir>`). From then on it evolves independently.
+- **Excluded Senses** (not renamed): `git-fork`
+
+### **blueprint package**
+
+- **Sense**: The deterministic ZIP archive of one owned bluepriNNt, written by `skills-manager.js publish` together with its version index, and installable by file or by URL.
+- **Deprecated Aliases**: `independent blueprint`
+- **Excluded Senses** (not renamed): `npm-package`, `workspace-package`
+
+### **version index**
+
+- **Sense**: `versions.json` at a package address: one entry per published version of a bluepriNNt with its archive file and digest.
+- **Excluded Senses** (not renamed): `catalog`
+
+### **digest**
+
+- **Sense**: `sha256:<hex>` of a blueprint package archive. The version index records it and an install pins it, the way a core bluepriNNt pins a commit.
+- **Excluded Senses** (not renamed): `per-file-hash`
+
+### **package address**
+
+- **Sense**: The https base where a version index and its archives are served; what `--blueprint-url` and a channel point to.
+
+### **channel**
+
+- **Sense**: A named package address that install consults by bluepriNNt name: `official`, `blueprints`, or one the user adds. A third-party channel needs `--third-party`.
+- **Excluded Senses** (not renamed): `release-channel`, `chat-channel`
+
+### **global store**
+
+- **Sense**: `~/.agents/bluepriNNts`: where the skills-manager installs bluepriNNts for every domaiNN on the machine, with its own blueprint lock.
+- **Excluded Senses** (not renamed): `domain-specs-folder`
+
+### **blueprint lock**
+
+- **Sense**: `.blueprint-lock.json`: the provenance record of bluepriNNts that were installed rather than authored where they live (source, version, commit or digest). A bluepriNNt with no entry is owned.
+- **Excluded Senses** (not renamed): `package-lock`
+
+### **cogNNitive installation**
+
+- **Sense**: The skills, `nn-mcp` and the core bluepriNNts that bootstrap sets up and the manifest pins. Never called "bundle": that word names the JavaScript bundles such as `nn-mcp.bundle.js`.
+- **Excluded Senses** (not renamed): `js-bundle`
 
 ## Retired Identifiers (Documentation Only)
 
