@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, readFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hydrateBlueprint, BlueprintHydrationShadowedError } from './spec'
+import { hydrateBlueprint, BlueprintHydrationRefusedError } from './spec'
+import { readLock } from '@cognnitive/nn-core/engine/blueprint-lock'
 
 /**
- * Hydrating a domain that already carries an older copy must upgrade it from the
- * INSTALLED package. Resolving the workspace tier read the stale copy back and
- * reported success, so an existing domain could never be upgraded.
+ * Hydration sources the INSTALLED package (here a store that still keeps version folders)
+ * and writes the domaiNN's one flat copy, never a version folder beside it.
  */
 
 const specOf = (version: string): string =>
@@ -22,83 +22,75 @@ const specOf = (version: string): string =>
     '',
     '# NN Concept Definition',
     '',
-    '## NN Concept Definition: Shelf',
-    'type:: list',
-    'storage:: distributed',
-    'placement:: shelves/{slug}/',
-    '',
   ].join('\n')
 
-describe('hydrate_blueprint upgrades an existing domain from the installed package', () => {
+describe('hydrate_blueprint upgrades a domain from the installed package', () => {
   let scratch: string
   let domain: string
   let globalDir: string
   let skillsDir: string
 
-  const domainPkg = (version: string) => join(domain, 'specs', 'bluepriNNts', 'testlab', version)
+  const blueprintsDir = () => join(domain, 'specs', 'bluepriNNts')
+  const flat = () => join(blueprintsDir(), 'testlab')
   const installedPkg = (version: string) => join(globalDir, 'testlab', version)
+
+  async function install(version: string) {
+    await rm(join(globalDir, 'testlab'), { recursive: true, force: true })
+    await mkdir(installedPkg(version), { recursive: true })
+    await writeFile(join(installedPkg(version), 'spec_NN.md'), specOf(version))
+  }
 
   beforeEach(async () => {
     scratch = await mkdtemp(join(tmpdir(), 'nn-hydrate-upgrade-'))
     domain = join(scratch, 'domain')
     globalDir = join(scratch, 'global')
     skillsDir = join(scratch, 'skills')
-    await mkdir(join(domain, 'specs', 'bluepriNNts'), { recursive: true })
+    await mkdir(blueprintsDir(), { recursive: true })
     await mkdir(skillsDir, { recursive: true })
-    // The installed package this machine has: the newer version.
-    await mkdir(installedPkg('V_0-35-1'), { recursive: true })
-    await writeFile(join(installedPkg('V_0-35-1'), 'spec_NN.md'), specOf('V_0-35-1'))
   })
 
   afterEach(async () => {
     await rm(scratch, { recursive: true, force: true })
   })
 
-  it('hydrates the installed version, not the domain copy it already carries', async () => {
-    // The domain carries the older version in a version directory.
-    await mkdir(domainPkg('V_0-35-0'), { recursive: true })
-    await writeFile(join(domainPkg('V_0-35-0'), 'spec_NN.md'), specOf('V_0-35-0'))
-
+  it('hydrates a versioned store folder into the flat domaiNN folder', async () => {
+    await install('V_0-35-1')
     const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
 
     expect(res.source).toBe('global')
-    expect(res.targetPath).toBe(domainPkg('V_0-35-1'))
-    expect(existsSync(join(domainPkg('V_0-35-1'), 'spec_NN.md'))).toBe(true)
-    // The older copy is write-once: hydration adds the new version beside it.
-    expect(await readFile(join(domainPkg('V_0-35-0'), 'spec_NN.md'), 'utf-8')).toBe(
-      specOf('V_0-35-0'),
-    )
+    expect(res.targetPath).toBe(flat())
+    expect(res.version).toBe('V_0-35-1')
+    expect(await readFile(join(flat(), 'spec_NN.md'), 'utf-8')).toBe(specOf('V_0-35-1'))
+    expect((await readdir(flat())).some((n) => /^V_/.test(n))).toBe(false)
+    expect(readLock(blueprintsDir()).blueprints.testlab?.version).toBe('V_0-35-1')
   })
 
-  it('refuses loudly when the domain’s unversioned copy would shadow the installed version', async () => {
-    // A flat package (spec_NN.md directly in specs/bluepriNNts/<name>/) outranks
-    // every version directory, so hydrating the newer version would change nothing
-    // the engine reads. Refuse instead of reporting a version that is not in force.
-    const flatDir = join(domain, 'specs', 'bluepriNNts', 'testlab')
-    await mkdir(flatDir, { recursive: true })
-    await writeFile(join(flatDir, 'spec_NN.md'), specOf('V_0-35-0'))
+  it('upgrades a hydrated copy to the newer installed version', async () => {
+    await install('V_0-35-0')
+    await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    await install('V_0-35-1')
+
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    expect(res.targetPath).toBe(flat())
+    expect(await readFile(join(flat(), 'spec_NN.md'), 'utf-8')).toBe(specOf('V_0-35-1'))
+    expect(readLock(blueprintsDir()).blueprints.testlab?.version).toBe('V_0-35-1')
+  })
+
+  it('refuses with NOT_INSTALLED_COPY over a copy the lock does not record', async () => {
+    // A copy with no lock entry is owned: hydrating over it would overwrite authored work.
+    await install('V_0-35-1')
+    await mkdir(flat(), { recursive: true })
+    await writeFile(join(flat(), 'spec_NN.md'), specOf('V_0-35-0'))
 
     const err = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir }).catch(
       (e: unknown) => e,
     )
 
-    expect(err).toBeInstanceOf(BlueprintHydrationShadowedError)
-    const shadowed = err as BlueprintHydrationShadowedError
-    expect(shadowed.code).toBe('BLUEPRINT_HYDRATE_SHADOWED')
-    expect(shadowed.installedVersion).toBe('V_0-35-1')
-    expect(shadowed.domainVersion).toBe('V_0-35-0')
-    expect(shadowed.shadowingPath).toBe(join(flatDir, 'spec_NN.md'))
-    expect(existsSync(join(flatDir, 'V_0-35-1'))).toBe(false)
-    expect(await readFile(join(flatDir, 'spec_NN.md'), 'utf-8')).toBe(specOf('V_0-35-0'))
-  })
-
-  it('stays write-once when the domain already carries the installed version', async () => {
-    await mkdir(domainPkg('V_0-35-1'), { recursive: true })
-    await writeFile(join(domainPkg('V_0-35-1'), 'spec_NN.md'), 'domain copy')
-
-    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
-
-    expect(res.targetPath).toBe(domainPkg('V_0-35-1'))
-    expect(await readFile(join(domainPkg('V_0-35-1'), 'spec_NN.md'), 'utf-8')).toBe('domain copy')
+    expect(err).toBeInstanceOf(BlueprintHydrationRefusedError)
+    const refused = err as BlueprintHydrationRefusedError
+    expect(refused.code).toBe('NOT_INSTALLED_COPY')
+    expect(refused.path).toBe(flat())
+    expect(existsSync(join(flat(), 'V_0-35-1'))).toBe(false)
+    expect(await readFile(join(flat(), 'spec_NN.md'), 'utf-8')).toBe(specOf('V_0-35-0'))
   })
 })

@@ -10335,97 +10335,6 @@ var require_mcp_config_adapter = __commonJS({
   }
 });
 
-// scripts/lib/blueprint-layout.js
-var require_blueprint_layout = __commonJS({
-  "scripts/lib/blueprint-layout.js"(exports2, module2) {
-    "use strict";
-    init_define_NN_ENGINE_FACTS();
-    var fs = require("fs");
-    var path2 = require("path");
-    var { readLock, parseVersion, compareVersions } = require_blueprint_provenance();
-    var LEGACY_DIR = ".legacy-layout";
-    var VERSION_DIR = /^V_\d+-\d+-\d+$/;
-    var ANCESTORS = /* @__PURE__ */ new Set(["definnition", "innfo"]);
-    function subdirs(dir) {
-      try {
-        return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
-      } catch (_) {
-        return [];
-      }
-    }
-    function keepAside(blueprintsDir, rel, from) {
-      let dest = path2.join(blueprintsDir, LEGACY_DIR, rel);
-      for (let n = 2; fs.existsSync(dest); n += 1) {
-        dest = path2.join(blueprintsDir, LEGACY_DIR, `${rel}.${n}`);
-      }
-      fs.mkdirSync(path2.dirname(dest), { recursive: true });
-      fs.renameSync(from, dest);
-    }
-    function declaredSpecVersion(specFile) {
-      try {
-        const head = fs.readFileSync(specFile, "utf-8").slice(0, 2e3);
-        const match = /^spec_version:\s*["']?(V_\d+-\d+-\d+)["']?\s*$/m.exec(head);
-        return match ? match[1] : null;
-      } catch (_) {
-        return null;
-      }
-    }
-    function flattenUnit(blueprintsDir, name, locked) {
-      const unit = path2.join(blueprintsDir, name);
-      const versions = subdirs(unit).filter((e) => VERSION_DIR.test(e.name));
-      if (versions.length === 0) return null;
-      if (locked.has(name)) return { skipped: { name, reason: "the lock records this unit" } };
-      if (fs.existsSync(path2.join(unit, "spec_NN.md"))) {
-        return { skipped: { name, reason: "already has the current layout beside its version dirs" } };
-      }
-      const best = versions.map((e) => e.name).filter((v) => parseVersion(v) && fs.existsSync(path2.join(unit, v, "spec_NN.md"))).sort((a, b) => compareVersions(b, a))[0];
-      if (!best) return { skipped: { name, reason: "no version dir holds a spec_NN.md" } };
-      const source = path2.join(unit, best);
-      const children = fs.readdirSync(source);
-      const clash = children.find((child) => fs.existsSync(path2.join(unit, child)));
-      if (clash) return { skipped: { name, reason: `${clash} exists beside the version dirs` } };
-      for (const child of children) fs.renameSync(path2.join(source, child), path2.join(unit, child));
-      fs.rmdirSync(source);
-      const kept = [];
-      for (const other of versions) {
-        if (other.name === best) continue;
-        keepAside(blueprintsDir, path2.join(name, other.name), path2.join(unit, other.name));
-        kept.push(other.name);
-      }
-      return { migrated: { name, version: best, kept } };
-    }
-    function migrateBlueprintLayout(blueprintsDir) {
-      const result = { migrated: [], ancestors: [], skipped: [] };
-      if (!fs.existsSync(blueprintsDir)) return result;
-      const lock = readLock(blueprintsDir);
-      if (!lock.ok) return result;
-      const locked = new Set(Object.keys(lock.blueprints));
-      const specsDir = path2.dirname(blueprintsDir);
-      const keepsAncestors = path2.basename(blueprintsDir) === "bluepriNNts" && path2.basename(specsDir) === "specs";
-      for (const entry of subdirs(blueprintsDir)) {
-        if (entry.name.startsWith(".")) continue;
-        const flat = flattenUnit(blueprintsDir, entry.name, locked);
-        if (flat && "migrated" in flat) result.migrated.push(flat.migrated);
-        if (flat && "skipped" in flat) result.skipped.push(flat.skipped);
-        if (!ANCESTORS.has(entry.name.toLowerCase()) || !keepsAncestors || locked.has(entry.name)) {
-          continue;
-        }
-        const version = declaredSpecVersion(path2.join(blueprintsDir, entry.name, "spec_NN.md"));
-        if (!version) continue;
-        const file = `${entry.name}_${version}_NN.md`;
-        const target = path2.join(specsDir, file);
-        if (!fs.existsSync(target)) {
-          fs.copyFileSync(path2.join(blueprintsDir, entry.name, "spec_NN.md"), target);
-        }
-        keepAside(blueprintsDir, entry.name, path2.join(blueprintsDir, entry.name));
-        result.ancestors.push({ name: entry.name, file });
-      }
-      return result;
-    }
-    module2.exports = { migrateBlueprintLayout, LEGACY_DIR };
-  }
-});
-
 // scripts/lib/blueprint-channels.js
 var require_blueprint_channels = __commonJS({
   "scripts/lib/blueprint-channels.js"(exports2, module2) {
@@ -11044,7 +10953,6 @@ var require_skills_commands = __commonJS({
       distributionUrlParts,
       blueprintVerdict
     } = require_blueprint_provenance();
-    var { migrateBlueprintLayout } = require_blueprint_layout();
     var { loadChannels, resolveBlueprintInChannels } = require_blueprint_channels();
     var { satisfiesRange } = require_node_engine_check();
     var {
@@ -12518,7 +12426,6 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       const catalogPath = args.catalogPath;
       const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
       const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
-      migrateLayout(blueprintsDir);
       const resolvedPlan = await resolveBlueprintPlan(args, name);
       const { plan, entry } = resolvedPlan;
       const digestPinned = resolvedPlan.digestPinned;
@@ -12604,17 +12511,6 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       );
       await finishRootDependencies(args, entryName, graph);
     }
-    function migrateLayout(blueprintsDir) {
-      const result = migrateBlueprintLayout(blueprintsDir);
-      for (const unit of result.migrated) {
-        console.log(
-          `  migrated blueprint layout: ${unit.name} ${unit.version}` + (unit.kept.length > 0 ? ` (kept aside: ${unit.kept.join(", ")})` : "")
-        );
-      }
-      for (const ancestor of result.ancestors) {
-        console.log(`  moved ancestor spec ${ancestor.name} to specs/${ancestor.file}`);
-      }
-    }
     function reconcileStateWithDisk(state, dirs) {
       const { skillsDir, blueprintsDir, mcpDir, consoleDir } = dirs;
       let changed = false;
@@ -12668,7 +12564,6 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       return changed;
     }
     async function cmdUpdate(args) {
-      migrateLayout(args.blueprintsDir);
       const manifestRaw = await fetchManifestString();
       const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
       const state = loadState(args.stateFile);

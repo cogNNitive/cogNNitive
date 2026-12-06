@@ -595,22 +595,6 @@ test('a no-op update leaves the state file alone (S7)', async () => {
   }
 })
 
-test('update brings an old per-version layout onto the current one first (S6)', async () => {
-  const f = await fixture({ installed: 'V_0-18-0', published: 'V_0-18-0' })
-  try {
-    const legacy = path.join(f.blueprintsDir, 'oldunit', 'V_0-3-0')
-    fs.mkdirSync(legacy, { recursive: true })
-    fs.writeFileSync(path.join(legacy, 'spec_NN.md'), 'level: 2\n')
-    const res = await run(['update', '--blueprint', 'TestLab', ...f.flags], f.env)
-    assert.strictEqual(res.status, 0, `${res.stdout}\n${res.stderr}`)
-    assert.ok(res.stdout.includes('migrated blueprint layout: oldunit V_0-3-0'), res.stdout)
-    assert.ok(fs.existsSync(path.join(f.blueprintsDir, 'oldunit', 'spec_NN.md')))
-    assert.ok(!fs.existsSync(path.join(f.blueprintsDir, 'oldunit', 'V_0-3-0')))
-  } finally {
-    await f.close()
-  }
-})
-
 test('update selects a unit whose provenance reports an available version', async () => {
   const f = await fixture({ installed: 'V_0-15-1', published: 'V_0-18-0' })
   try {

@@ -236,7 +236,7 @@ export interface TemplatePackagePayload {
 }
 
 /** Copy filter for {@link TemplatePackagePayload.sourceDir}. */
-function packageCopyFilter(sourceDir: string): (src: string) => boolean {
+export function packageCopyFilter(sourceDir: string): (src: string) => boolean {
   return (src) => {
     const rel = relative(sourceDir, src)
     if (!rel) return true

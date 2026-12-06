@@ -35,7 +35,7 @@ import {
   listBlueprints,
   hydrateBlueprint,
   UninstalledBlueprintError,
-  BlueprintHydrationShadowedError,
+  BlueprintHydrationRefusedError,
   listBlueprintProcedures,
   listBlueprintSkills,
   ModelIdError,
@@ -500,7 +500,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       name: 'hydrate_blueprint',
       annotations: { readOnlyHint: false, destructiveHint: false },
       description:
-        'Copy a Level 2 blueprint already installed by the skills-manager (global or skill store) into the domain spec directory. Never downloads: an uninstalled blueprint returns BLUEPRINT_NOT_INSTALLED with the exact skills-manager install command. A blueprint_name that is not one plain name (a path segment, `.` or `..`) or a target_dir outside the domain root returns UNSAFE_PATH and writes nothing.',
+        'Copy a Level 2 blueprint package already installed by the skills-manager (global or skill store) into the flat domaiNN folder specs/bluepriNNts/<name>/ (spec_NN.md at its top) and record it in the domaiNN lock specs/bluepriNNts/.blueprint-lock.json (version, tag, commit or archive digest, distribution URL, source, per-file digests). Hydrating the version already carried changes nothing; a newer installed version replaces the folder and the lock entry, unless the copy differs from its recorded digests (BLUEPRINT_LOCALLY_MODIFIED, listing the changed files). A folder with no lock entry is owned and returns NOT_INSTALLED_COPY. Never downloads: an uninstalled blueprint returns BLUEPRINT_NOT_INSTALLED with the exact skills-manager install command. A blueprint_name that is not one plain name (a path segment, `.` or `..`) or a target_dir outside the domain root returns UNSAFE_PATH and writes nothing.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1474,16 +1474,15 @@ async function handleHydrateBlueprint(args: Record<string, unknown>): Promise<Ca
         ),
       )
     }
-    if (err instanceof BlueprintHydrationShadowedError) {
+    if (err instanceof BlueprintHydrationRefusedError) {
       return errorResult(
         JSON.stringify(
           envelope('innfo-hydrate-blueprint', {
             ok: false,
             code: err.code,
             blueprint: err.blueprint,
-            installedVersion: err.installedVersion,
-            domainVersion: err.domainVersion,
-            shadowingPath: err.shadowingPath,
+            path: err.path,
+            changed: err.changed,
             message: err.message,
           }),
           null,
