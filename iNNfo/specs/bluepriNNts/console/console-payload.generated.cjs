@@ -12688,6 +12688,445 @@ function sha256Hex(utf8) {
   return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
 }
 
+// iNNfo/packages/nn-core/src/assertNever.ts
+function assertNever(value, context = "value") {
+  throw new Error(`Unhandled ${context}: ${JSON.stringify(value)}`);
+}
+
+// iNNfo/packages/nn-core/src/jsonPointer.ts
+var POINTER_RE = /^(?:\/(?:[^~/]|~[01])*)*$/;
+var ARRAY_INDEX_RE = /^(?:0|[1-9]\d*)$/;
+function isJsonPointer(pointer) {
+  return POINTER_RE.test(pointer);
+}
+var unescapeToken = (token) => token.replace(/~1/g, "/").replace(/~0/g, "~");
+function resolveJsonPointer(content, pointer) {
+  let current;
+  try {
+    current = JSON.parse(content);
+  } catch {
+    return { ok: false, reason: "invalid-json" };
+  }
+  if (!isJsonPointer(pointer)) return { ok: false, reason: "unknown-pointer" };
+  if (pointer === "") return { ok: true, value: current };
+  for (const raw of pointer.slice(1).split("/")) {
+    const token = unescapeToken(raw);
+    if (Array.isArray(current)) {
+      if (!ARRAY_INDEX_RE.test(token) || Number(token) >= current.length) {
+        return { ok: false, reason: "unknown-pointer" };
+      }
+      current = current[Number(token)];
+    } else if (current !== null && typeof current === "object" && Object.hasOwn(current, token)) {
+      current = current[token];
+    } else {
+      return { ok: false, reason: "unknown-pointer" };
+    }
+  }
+  return { ok: true, value: current };
+}
+
+// iNNfo/packages/nn-core/src/sourceRef.ts
+var SLUG2 = "[a-z0-9]+(?:-[a-z0-9]+)*";
+var RETIRED_PREFIX_RE = /^(?:sources\/(?:nn|original|export)|export|models)\//;
+var SOURCE_FILE_RE = /\.(md|csv|json)$/i;
+var RAW_AREA_RE = /^sources\//;
+var REMOVED_PATH_FORMS = /* @__PURE__ */ new Set(["MODEL_CITED_BY_PATH", "NN_DOCUMENT_CITED_BY_HEADING"]);
+function malformedCitation(raw) {
+  return {
+    kind: "error",
+    code: "ADDRESS_MALFORMED",
+    segment: raw,
+    message: `Malformed citation \`${raw}\`; use \`<path>@<unit>\` for a raw file or \`<hierarchical-id>@<slug>\` for a kNNowledge unit.`
+  };
+}
+function removedPathForm(pathAndUnit) {
+  const at = pathAndUnit.indexOf("@");
+  const pathOnly = at === -1 ? pathAndUnit : pathAndUnit.slice(0, at);
+  const forward = pathOnly.split(/[/\\]/).join("/");
+  if (!SOURCE_FILE_RE.test(forward) || RETIRED_PREFIX_RE.test(forward)) return null;
+  const classified = parseAddress(at === -1 ? forward : forward + pathAndUnit.slice(at));
+  return isAddressError(classified) && REMOVED_PATH_FORMS.has(classified.code) ? classified : null;
+}
+function parseSourceRef(input) {
+  if (!input || typeof input !== "string") return null;
+  const clean = input.trim();
+  if (/#L\d+(-L\d+)?$/i.test(clean)) return null;
+  if (/^src-\d+/i.test(clean)) return null;
+  const legacy = clean.match(new RegExp(`^([^#:]+?)(?:#(${SLUG2}))?$`));
+  if (!legacy) return null;
+  const resolved = resolveUnitPath(legacy[1]);
+  if (!resolved) return null;
+  return {
+    filePath: resolved.filePath,
+    fileName: basename(resolved.filePath),
+    slug: legacy[2] || void 0,
+    kind: resolved.kind,
+    raw: clean
+  };
+}
+function parseCitation(input) {
+  if (!input || typeof input !== "string") return null;
+  const clean = input.trim();
+  if (!clean) return null;
+  if (/[#@]L\d+(-L\d+)?$/i.test(clean)) return null;
+  if (/^src-\d+/i.test(clean)) return null;
+  if (clean.includes("@")) {
+    return parseKnowledgeUnitRef(clean);
+  }
+  if (clean.includes("#")) {
+    const ref = parseSourceRef(clean);
+    if (ref && ref.slug) {
+      return { ...ref, legacyHash: true };
+    }
+    return null;
+  }
+  const resolved = resolveUnitPath(clean);
+  if (!resolved) return null;
+  return {
+    filePath: resolved.filePath,
+    fileName: basename(resolved.filePath),
+    kind: resolved.kind,
+    raw: clean
+  };
+}
+function basename(p) {
+  return p.split(/[/\\]/).pop() || p;
+}
+function cleanSourceItem(v) {
+  if (v === void 0 || v === null) return "";
+  let s = String(v).trim();
+  if (s.startsWith('"') && s.endsWith('"') && s.length >= 2 || s.startsWith("'") && s.endsWith("'") && s.length >= 2) {
+    s = s.slice(1, -1).trim();
+  }
+  return s.replace(/\\,/g, ",").trim();
+}
+function parseBracketedSourceList(inner) {
+  const tokens = [];
+  let cur = "";
+  let inQuote = null;
+  let escaped = false;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (escaped) {
+      if (ch === ",") {
+        cur += ",";
+      } else if (ch === inQuote) {
+        cur += ch;
+      } else if (ch === "\\") {
+        cur += "\\";
+      } else {
+        cur += "\\" + ch;
+      }
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (inQuote) {
+      if (ch === inQuote) {
+        inQuote = null;
+      } else {
+        cur += ch;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inQuote = ch;
+      continue;
+    }
+    if (ch === ",") {
+      const cleaned2 = cleanSourceItem(cur);
+      if (cleaned2) tokens.push(cleaned2);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  if (escaped) {
+    cur += "\\";
+  }
+  const cleaned = cleanSourceItem(cur);
+  if (cleaned) tokens.push(cleaned);
+  return tokens;
+}
+function splitSourceFieldValue(value) {
+  if (Array.isArray(value)) {
+    const out = [];
+    for (const v of value) {
+      const cleaned2 = cleanSourceItem(v);
+      if (cleaned2) out.push(cleaned2);
+    }
+    return out;
+  }
+  const s = typeof value === "string" ? value.trim() : String(value ?? "").trim();
+  if (!s) return [];
+  if (s.startsWith("[")) {
+    const inner = s.endsWith("]") ? s.slice(1, -1) : s.slice(1);
+    if (s.endsWith("]") || s.includes(",")) {
+      return parseBracketedSourceList(inner);
+    }
+  }
+  const cleaned = cleanSourceItem(s);
+  return cleaned ? [cleaned] : [];
+}
+function levenshteinDistance(a, b) {
+  const an = a.length;
+  const bn = b.length;
+  if (an === 0) return bn;
+  if (bn === 0) return an;
+  const matrix = Array.from({ length: bn + 1 }, () => new Array(an + 1).fill(0));
+  for (let i = 0; i <= an; i++) matrix[0][i] = i;
+  for (let j = 0; j <= bn; j++) matrix[j][0] = j;
+  for (let j = 1; j <= bn; j++) {
+    for (let i = 1; i <= an; i++) {
+      const cost = a[i - 1].toLowerCase() === b[j - 1].toLowerCase() ? 0 : 1;
+      matrix[j][i] = Math.min(
+        matrix[j - 1][i] + 1,
+        matrix[j][i - 1] + 1,
+        matrix[j - 1][i - 1] + cost
+      );
+    }
+  }
+  return matrix[bn][an];
+}
+function slugifyHeading(text2) {
+  const stripped = nfc(text2).replace(/^\s*#{1,6}\s*/, "").replace(/[*_`]/g, "");
+  return stripped.split(/(?<=[\p{L}\p{N}])--(?=[\p{L}\p{N}])/gu).map(slugifyFlat).join("--");
+}
+function slugifyFlat(part) {
+  const transliterated = stripCombiningMarks(part);
+  const dashed = transliterated.trim().toLowerCase().replace(/\s+/g, "-");
+  const filtered = dashed.replace(/[^\p{L}\p{N}-]+/gu, "");
+  return filtered.replace(/-+/g, "-").replace(/^-+|-+$/g, "");
+}
+function extractHeadings(markdown) {
+  const lines = markdown.split("\n");
+  const seen = /* @__PURE__ */ new Map();
+  const headings = [];
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/^(#{1,6})\s+(.+?)\s*$/);
+    if (!match) continue;
+    const level = match[1].length;
+    const text2 = match[2].replace(/[*_`]/g, "").trim();
+    const { concept, element, slug: baseSlug } = headingSlugParts(text2);
+    const occurrence = seen.get(baseSlug) ?? 0;
+    seen.set(baseSlug, occurrence + 1);
+    const slug = occurrence === 0 ? baseSlug : `${baseSlug}-${occurrence}`;
+    headings.push({ level, text: text2, slug, line: i, concept, element });
+  }
+  return headings;
+}
+function resolveHeadingSection(markdown, slug) {
+  const headings = extractHeadings(markdown);
+  const index = headings.findIndex((h) => h.slug === slug);
+  if (index === -1) return null;
+  const heading = headings[index];
+  const lines = markdown.split("\n");
+  let endLine = lines.length;
+  for (let j = index + 1; j < headings.length; j++) {
+    if (headings[j].level <= heading.level) {
+      endLine = headings[j].line;
+      break;
+    }
+  }
+  return { heading, startLine: heading.line, endLine };
+}
+function headingSlugParts(text2) {
+  const clean = text2.trim();
+  const boundary = clean.indexOf(":");
+  if (boundary > 0) {
+    const concept = clean.slice(0, boundary).trim();
+    const element = clean.slice(boundary + 1).trim();
+    if (concept && element) {
+      return {
+        slug: `${slugifyHeading(concept)}--${slugifyHeading(element)}`,
+        concept,
+        element
+      };
+    }
+  }
+  return { slug: slugifyHeading(clean) };
+}
+function slugifyUnitHeading(level, text2) {
+  const clean = text2.trim();
+  const { slug } = headingSlugParts(clean);
+  const clamped = Math.min(6, Math.max(1, Math.floor(level) || 1));
+  return { level: clamped, text: clean, slug };
+}
+function normalizeName(name) {
+  return nfc(name).trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_\-\p{L}\p{N}]+/gu, "");
+}
+function resolveUnitPathResult(rawPath) {
+  const trimmed = rawPath.trim();
+  const fail = () => ({ ok: false, error: malformedCitation(trimmed) });
+  const at = trimmed.indexOf("@");
+  const pathOnly = at === -1 ? trimmed : trimmed.slice(0, at);
+  if (!pathOnly || /^https?:\/\//i.test(pathOnly)) return fail();
+  const segments = pathOnly.split(/[/\\]/);
+  if (segments.some((s) => s === "..")) return fail();
+  const forward = segments.join("/");
+  if (!SOURCE_FILE_RE.test(forward)) {
+    if (RAW_AREA_RE.test(forward)) return fail();
+    const address = parseAddress(pathOnly);
+    if (isAddressError(address)) return { ok: false, error: address };
+    return address.kind === "model" ? { ok: true, value: { filePath: pathOnly, kind: "model" } } : fail();
+  }
+  if (/^[a-zA-Z]:[/\\]/.test(pathOnly) || pathOnly.startsWith("/")) return fail();
+  const removed = removedPathForm(trimmed);
+  if (removed) return { ok: false, error: removed };
+  return {
+    ok: true,
+    value: {
+      filePath: forward,
+      kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source"
+    }
+  };
+}
+function resolveUnitPath(rawPath) {
+  const result = resolveUnitPathResult(rawPath);
+  return result.ok ? result.value : null;
+}
+function parseMirrorElementRef(clean, at) {
+  const mirror = parseMirrorAddress(clean);
+  if (!mirror) return null;
+  if (mirror.unit.kind !== "element" && mirror.unit.kind !== "body") return null;
+  const location = clean.slice(0, at);
+  const base = {
+    filePath: location,
+    fileName: basename(location),
+    kind: "model",
+    raw: clean,
+    slug: mirror.unit.slug,
+    unit: { kind: "element", slug: mirror.unit.slug }
+  };
+  if (mirror.unit.kind === "body") return { ...base, subunits: ["#body"] };
+  return { ...base, subunits: mirror.unit.field === void 0 ? [] : [mirror.unit.field] };
+}
+function parseModelUnitRef(raw) {
+  if (RAW_AREA_RE.test(raw)) return null;
+  const address = parseAddress(raw);
+  if (isAddressError(address) || address.kind !== "unit" || address.model === null) return null;
+  const { model, unit } = address;
+  const base = { filePath: model, fileName: basename(model), kind: "model", raw };
+  switch (unit.kind) {
+    case "element":
+      return {
+        ...base,
+        slug: unit.slug,
+        unit: { kind: "element", slug: unit.slug },
+        subunits: unit.field === void 0 ? [] : [unit.field]
+      };
+    case "body":
+      return {
+        ...base,
+        slug: unit.slug,
+        unit: { kind: "element", slug: unit.slug },
+        subunits: ["#body"]
+      };
+    case "cell":
+      return {
+        ...base,
+        slug: unit.matrix,
+        unit: { kind: "matrix", matrixSlug: unit.matrix, rowSlug: unit.row, colSlug: unit.col },
+        subunits: [unit.row, unit.col]
+      };
+    case "matrix":
+      return {
+        ...base,
+        slug: unit.matrix,
+        unit: { kind: "matrix", matrixSlug: unit.matrix },
+        subunits: []
+      };
+    case "concept": {
+      const slug = slugifyHeading(unit.concept);
+      return {
+        ...base,
+        slug,
+        unit: { kind: "header", level: 1, text: slug, slug },
+        subunits: unit.field === void 0 ? [] : [unit.field]
+      };
+    }
+    default:
+      return assertNever(unit, "address unit kind");
+  }
+}
+function decodeSegment(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch (err) {
+    return null;
+  }
+}
+var HEADER_UNIT = /^(#{1,6})\s*(.+?)\s*$/;
+function parsePointerRef(resolved, rawPointer, raw) {
+  if (rawPointer.includes("&")) return null;
+  const pointer = decodeSegment(rawPointer);
+  if (pointer === null || !isJsonPointer(pointer)) return null;
+  return {
+    filePath: resolved.filePath,
+    fileName: basename(resolved.filePath),
+    kind: resolved.kind,
+    unit: { kind: "pointer", pointer },
+    subunits: [],
+    raw
+  };
+}
+function parseKnowledgeUnitRef(input) {
+  if (!input || typeof input !== "string") return null;
+  const clean = input.trim();
+  const at = clean.indexOf("@");
+  if (at === -1) return null;
+  const mirror = parseMirrorElementRef(clean, at);
+  if (mirror) return mirror;
+  if (!SOURCE_FILE_RE.test(clean.slice(0, at))) return parseModelUnitRef(clean);
+  const resolved = resolveUnitPath(clean.slice(0, at));
+  if (!resolved) return null;
+  if (/\.json$/i.test(resolved.filePath))
+    return parsePointerRef(resolved, clean.slice(at + 1), clean);
+  const rawSegments = clean.slice(at + 1).split("&");
+  if (rawSegments.some((s) => s.trim() === "")) return null;
+  const decoded = [];
+  for (const part of rawSegments) {
+    const text2 = decodeSegment(part.trim());
+    if (text2 === null || text2.trim() === "") return null;
+    decoded.push(text2.trim());
+  }
+  const [unitRaw, ...subunits] = decoded;
+  const isCsv = /\.csv$/i.test(resolved.filePath);
+  if (isCsv) {
+    if (resolved.kind === "model") return null;
+    return {
+      filePath: resolved.filePath,
+      fileName: basename(resolved.filePath),
+      kind: "source",
+      unit: { kind: "row", id: unitRaw },
+      subunits,
+      raw: clean
+    };
+  }
+  const heading = unitRaw.match(HEADER_UNIT);
+  if (!heading) return null;
+  const headed = slugifyUnitHeading(heading[1].length, heading[2]);
+  if (!headed.text || !headed.slug) return null;
+  const unit = {
+    kind: "header",
+    level: headed.level,
+    text: headed.text,
+    slug: headed.slug
+  };
+  return {
+    filePath: resolved.filePath,
+    fileName: basename(resolved.filePath),
+    slug: headed.slug,
+    kind: resolved.kind,
+    unit,
+    subunits,
+    raw: clean
+  };
+}
+
 // iNNfo/packages/nn-core/src/domain/classify.ts
 function parentSpecOf(frontmatter) {
   const url = frontmatter["parent_spec"]?.url;
@@ -13287,445 +13726,6 @@ ${url ?? ""}`;
       return placementFor(declared.map, concept, id, blueprint);
     },
     diagnostics
-  };
-}
-
-// iNNfo/packages/nn-core/src/assertNever.ts
-function assertNever(value, context = "value") {
-  throw new Error(`Unhandled ${context}: ${JSON.stringify(value)}`);
-}
-
-// iNNfo/packages/nn-core/src/jsonPointer.ts
-var POINTER_RE = /^(?:\/(?:[^~/]|~[01])*)*$/;
-var ARRAY_INDEX_RE = /^(?:0|[1-9]\d*)$/;
-function isJsonPointer(pointer) {
-  return POINTER_RE.test(pointer);
-}
-var unescapeToken = (token) => token.replace(/~1/g, "/").replace(/~0/g, "~");
-function resolveJsonPointer(content, pointer) {
-  let current;
-  try {
-    current = JSON.parse(content);
-  } catch {
-    return { ok: false, reason: "invalid-json" };
-  }
-  if (!isJsonPointer(pointer)) return { ok: false, reason: "unknown-pointer" };
-  if (pointer === "") return { ok: true, value: current };
-  for (const raw of pointer.slice(1).split("/")) {
-    const token = unescapeToken(raw);
-    if (Array.isArray(current)) {
-      if (!ARRAY_INDEX_RE.test(token) || Number(token) >= current.length) {
-        return { ok: false, reason: "unknown-pointer" };
-      }
-      current = current[Number(token)];
-    } else if (current !== null && typeof current === "object" && Object.hasOwn(current, token)) {
-      current = current[token];
-    } else {
-      return { ok: false, reason: "unknown-pointer" };
-    }
-  }
-  return { ok: true, value: current };
-}
-
-// iNNfo/packages/nn-core/src/sourceRef.ts
-var SLUG2 = "[a-z0-9]+(?:-[a-z0-9]+)*";
-var RETIRED_PREFIX_RE = /^(?:sources\/(?:nn|original|export)|export|models)\//;
-var SOURCE_FILE_RE = /\.(md|csv|json)$/i;
-var RAW_AREA_RE = /^sources\//;
-var REMOVED_PATH_FORMS = /* @__PURE__ */ new Set(["MODEL_CITED_BY_PATH", "NN_DOCUMENT_CITED_BY_HEADING"]);
-function malformedCitation(raw) {
-  return {
-    kind: "error",
-    code: "ADDRESS_MALFORMED",
-    segment: raw,
-    message: `Malformed citation \`${raw}\`; use \`<path>@<unit>\` for a raw file or \`<hierarchical-id>@<slug>\` for a kNNowledge unit.`
-  };
-}
-function removedPathForm(pathAndUnit) {
-  const at = pathAndUnit.indexOf("@");
-  const pathOnly = at === -1 ? pathAndUnit : pathAndUnit.slice(0, at);
-  const forward = pathOnly.split(/[/\\]/).join("/");
-  if (!SOURCE_FILE_RE.test(forward) || RETIRED_PREFIX_RE.test(forward)) return null;
-  const classified = parseAddress(at === -1 ? forward : forward + pathAndUnit.slice(at));
-  return isAddressError(classified) && REMOVED_PATH_FORMS.has(classified.code) ? classified : null;
-}
-function parseSourceRef(input) {
-  if (!input || typeof input !== "string") return null;
-  const clean = input.trim();
-  if (/#L\d+(-L\d+)?$/i.test(clean)) return null;
-  if (/^src-\d+/i.test(clean)) return null;
-  const legacy = clean.match(new RegExp(`^([^#:]+?)(?:#(${SLUG2}))?$`));
-  if (!legacy) return null;
-  const resolved = resolveUnitPath(legacy[1]);
-  if (!resolved) return null;
-  return {
-    filePath: resolved.filePath,
-    fileName: basename(resolved.filePath),
-    slug: legacy[2] || void 0,
-    kind: resolved.kind,
-    raw: clean
-  };
-}
-function parseCitation(input) {
-  if (!input || typeof input !== "string") return null;
-  const clean = input.trim();
-  if (!clean) return null;
-  if (/[#@]L\d+(-L\d+)?$/i.test(clean)) return null;
-  if (/^src-\d+/i.test(clean)) return null;
-  if (clean.includes("@")) {
-    return parseKnowledgeUnitRef(clean);
-  }
-  if (clean.includes("#")) {
-    const ref = parseSourceRef(clean);
-    if (ref && ref.slug) {
-      return { ...ref, legacyHash: true };
-    }
-    return null;
-  }
-  const resolved = resolveUnitPath(clean);
-  if (!resolved) return null;
-  return {
-    filePath: resolved.filePath,
-    fileName: basename(resolved.filePath),
-    kind: resolved.kind,
-    raw: clean
-  };
-}
-function basename(p) {
-  return p.split(/[/\\]/).pop() || p;
-}
-function cleanSourceItem(v) {
-  if (v === void 0 || v === null) return "";
-  let s = String(v).trim();
-  if (s.startsWith('"') && s.endsWith('"') && s.length >= 2 || s.startsWith("'") && s.endsWith("'") && s.length >= 2) {
-    s = s.slice(1, -1).trim();
-  }
-  return s.replace(/\\,/g, ",").trim();
-}
-function parseBracketedSourceList(inner) {
-  const tokens = [];
-  let cur = "";
-  let inQuote = null;
-  let escaped = false;
-  for (let i = 0; i < inner.length; i++) {
-    const ch = inner[i];
-    if (escaped) {
-      if (ch === ",") {
-        cur += ",";
-      } else if (ch === inQuote) {
-        cur += ch;
-      } else if (ch === "\\") {
-        cur += "\\";
-      } else {
-        cur += "\\" + ch;
-      }
-      escaped = false;
-      continue;
-    }
-    if (ch === "\\") {
-      escaped = true;
-      continue;
-    }
-    if (inQuote) {
-      if (ch === inQuote) {
-        inQuote = null;
-      } else {
-        cur += ch;
-      }
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      inQuote = ch;
-      continue;
-    }
-    if (ch === ",") {
-      const cleaned2 = cleanSourceItem(cur);
-      if (cleaned2) tokens.push(cleaned2);
-      cur = "";
-      continue;
-    }
-    cur += ch;
-  }
-  if (escaped) {
-    cur += "\\";
-  }
-  const cleaned = cleanSourceItem(cur);
-  if (cleaned) tokens.push(cleaned);
-  return tokens;
-}
-function splitSourceFieldValue(value) {
-  if (Array.isArray(value)) {
-    const out = [];
-    for (const v of value) {
-      const cleaned2 = cleanSourceItem(v);
-      if (cleaned2) out.push(cleaned2);
-    }
-    return out;
-  }
-  const s = typeof value === "string" ? value.trim() : String(value ?? "").trim();
-  if (!s) return [];
-  if (s.startsWith("[")) {
-    const inner = s.endsWith("]") ? s.slice(1, -1) : s.slice(1);
-    if (s.endsWith("]") || s.includes(",")) {
-      return parseBracketedSourceList(inner);
-    }
-  }
-  const cleaned = cleanSourceItem(s);
-  return cleaned ? [cleaned] : [];
-}
-function levenshteinDistance(a, b) {
-  const an = a.length;
-  const bn = b.length;
-  if (an === 0) return bn;
-  if (bn === 0) return an;
-  const matrix = Array.from({ length: bn + 1 }, () => new Array(an + 1).fill(0));
-  for (let i = 0; i <= an; i++) matrix[0][i] = i;
-  for (let j = 0; j <= bn; j++) matrix[j][0] = j;
-  for (let j = 1; j <= bn; j++) {
-    for (let i = 1; i <= an; i++) {
-      const cost = a[i - 1].toLowerCase() === b[j - 1].toLowerCase() ? 0 : 1;
-      matrix[j][i] = Math.min(
-        matrix[j - 1][i] + 1,
-        matrix[j][i - 1] + 1,
-        matrix[j - 1][i - 1] + cost
-      );
-    }
-  }
-  return matrix[bn][an];
-}
-function slugifyHeading(text2) {
-  const stripped = nfc(text2).replace(/^\s*#{1,6}\s*/, "").replace(/[*_`]/g, "");
-  return stripped.split(/(?<=[\p{L}\p{N}])--(?=[\p{L}\p{N}])/gu).map(slugifyFlat).join("--");
-}
-function slugifyFlat(part) {
-  const transliterated = stripCombiningMarks(part);
-  const dashed = transliterated.trim().toLowerCase().replace(/\s+/g, "-");
-  const filtered = dashed.replace(/[^\p{L}\p{N}-]+/gu, "");
-  return filtered.replace(/-+/g, "-").replace(/^-+|-+$/g, "");
-}
-function extractHeadings(markdown) {
-  const lines = markdown.split("\n");
-  const seen = /* @__PURE__ */ new Map();
-  const headings = [];
-  for (let i = 0; i < lines.length; i++) {
-    const match = lines[i].match(/^(#{1,6})\s+(.+?)\s*$/);
-    if (!match) continue;
-    const level = match[1].length;
-    const text2 = match[2].replace(/[*_`]/g, "").trim();
-    const { concept, element, slug: baseSlug } = headingSlugParts(text2);
-    const occurrence = seen.get(baseSlug) ?? 0;
-    seen.set(baseSlug, occurrence + 1);
-    const slug = occurrence === 0 ? baseSlug : `${baseSlug}-${occurrence}`;
-    headings.push({ level, text: text2, slug, line: i, concept, element });
-  }
-  return headings;
-}
-function resolveHeadingSection(markdown, slug) {
-  const headings = extractHeadings(markdown);
-  const index = headings.findIndex((h) => h.slug === slug);
-  if (index === -1) return null;
-  const heading = headings[index];
-  const lines = markdown.split("\n");
-  let endLine = lines.length;
-  for (let j = index + 1; j < headings.length; j++) {
-    if (headings[j].level <= heading.level) {
-      endLine = headings[j].line;
-      break;
-    }
-  }
-  return { heading, startLine: heading.line, endLine };
-}
-function headingSlugParts(text2) {
-  const clean = text2.trim();
-  const boundary = clean.indexOf(":");
-  if (boundary > 0) {
-    const concept = clean.slice(0, boundary).trim();
-    const element = clean.slice(boundary + 1).trim();
-    if (concept && element) {
-      return {
-        slug: `${slugifyHeading(concept)}--${slugifyHeading(element)}`,
-        concept,
-        element
-      };
-    }
-  }
-  return { slug: slugifyHeading(clean) };
-}
-function slugifyUnitHeading(level, text2) {
-  const clean = text2.trim();
-  const { slug } = headingSlugParts(clean);
-  const clamped = Math.min(6, Math.max(1, Math.floor(level) || 1));
-  return { level: clamped, text: clean, slug };
-}
-function normalizeName(name) {
-  return nfc(name).trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_\-\p{L}\p{N}]+/gu, "");
-}
-function resolveUnitPathResult(rawPath) {
-  const trimmed = rawPath.trim();
-  const fail = () => ({ ok: false, error: malformedCitation(trimmed) });
-  const at = trimmed.indexOf("@");
-  const pathOnly = at === -1 ? trimmed : trimmed.slice(0, at);
-  if (!pathOnly || /^https?:\/\//i.test(pathOnly)) return fail();
-  const segments = pathOnly.split(/[/\\]/);
-  if (segments.some((s) => s === "..")) return fail();
-  const forward = segments.join("/");
-  if (!SOURCE_FILE_RE.test(forward)) {
-    if (RAW_AREA_RE.test(forward)) return fail();
-    const address = parseAddress(pathOnly);
-    if (isAddressError(address)) return { ok: false, error: address };
-    return address.kind === "model" ? { ok: true, value: { filePath: pathOnly, kind: "model" } } : fail();
-  }
-  if (/^[a-zA-Z]:[/\\]/.test(pathOnly) || pathOnly.startsWith("/")) return fail();
-  const removed = removedPathForm(trimmed);
-  if (removed) return { ok: false, error: removed };
-  return {
-    ok: true,
-    value: {
-      filePath: forward,
-      kind: roleOf({ path: forward }) === "knowledge" ? "model" : "source"
-    }
-  };
-}
-function resolveUnitPath(rawPath) {
-  const result = resolveUnitPathResult(rawPath);
-  return result.ok ? result.value : null;
-}
-function parseMirrorElementRef(clean, at) {
-  const mirror = parseMirrorAddress(clean);
-  if (!mirror) return null;
-  if (mirror.unit.kind !== "element" && mirror.unit.kind !== "body") return null;
-  const location = clean.slice(0, at);
-  const base = {
-    filePath: location,
-    fileName: basename(location),
-    kind: "model",
-    raw: clean,
-    slug: mirror.unit.slug,
-    unit: { kind: "element", slug: mirror.unit.slug }
-  };
-  if (mirror.unit.kind === "body") return { ...base, subunits: ["#body"] };
-  return { ...base, subunits: mirror.unit.field === void 0 ? [] : [mirror.unit.field] };
-}
-function parseModelUnitRef(raw) {
-  if (RAW_AREA_RE.test(raw)) return null;
-  const address = parseAddress(raw);
-  if (isAddressError(address) || address.kind !== "unit" || address.model === null) return null;
-  const { model, unit } = address;
-  const base = { filePath: model, fileName: basename(model), kind: "model", raw };
-  switch (unit.kind) {
-    case "element":
-      return {
-        ...base,
-        slug: unit.slug,
-        unit: { kind: "element", slug: unit.slug },
-        subunits: unit.field === void 0 ? [] : [unit.field]
-      };
-    case "body":
-      return {
-        ...base,
-        slug: unit.slug,
-        unit: { kind: "element", slug: unit.slug },
-        subunits: ["#body"]
-      };
-    case "cell":
-      return {
-        ...base,
-        slug: unit.matrix,
-        unit: { kind: "matrix", matrixSlug: unit.matrix, rowSlug: unit.row, colSlug: unit.col },
-        subunits: [unit.row, unit.col]
-      };
-    case "matrix":
-      return {
-        ...base,
-        slug: unit.matrix,
-        unit: { kind: "matrix", matrixSlug: unit.matrix },
-        subunits: []
-      };
-    case "concept": {
-      const slug = slugifyHeading(unit.concept);
-      return {
-        ...base,
-        slug,
-        unit: { kind: "header", level: 1, text: slug, slug },
-        subunits: unit.field === void 0 ? [] : [unit.field]
-      };
-    }
-    default:
-      return assertNever(unit, "address unit kind");
-  }
-}
-function decodeSegment(segment) {
-  try {
-    return decodeURIComponent(segment);
-  } catch (err) {
-    return null;
-  }
-}
-var HEADER_UNIT = /^(#{1,6})\s*(.+?)\s*$/;
-function parsePointerRef(resolved, rawPointer, raw) {
-  if (rawPointer.includes("&")) return null;
-  const pointer = decodeSegment(rawPointer);
-  if (pointer === null || !isJsonPointer(pointer)) return null;
-  return {
-    filePath: resolved.filePath,
-    fileName: basename(resolved.filePath),
-    kind: resolved.kind,
-    unit: { kind: "pointer", pointer },
-    subunits: [],
-    raw
-  };
-}
-function parseKnowledgeUnitRef(input) {
-  if (!input || typeof input !== "string") return null;
-  const clean = input.trim();
-  const at = clean.indexOf("@");
-  if (at === -1) return null;
-  const mirror = parseMirrorElementRef(clean, at);
-  if (mirror) return mirror;
-  if (!SOURCE_FILE_RE.test(clean.slice(0, at))) return parseModelUnitRef(clean);
-  const resolved = resolveUnitPath(clean.slice(0, at));
-  if (!resolved) return null;
-  if (/\.json$/i.test(resolved.filePath))
-    return parsePointerRef(resolved, clean.slice(at + 1), clean);
-  const rawSegments = clean.slice(at + 1).split("&");
-  if (rawSegments.some((s) => s.trim() === "")) return null;
-  const decoded = [];
-  for (const part of rawSegments) {
-    const text2 = decodeSegment(part.trim());
-    if (text2 === null || text2.trim() === "") return null;
-    decoded.push(text2.trim());
-  }
-  const [unitRaw, ...subunits] = decoded;
-  const isCsv = /\.csv$/i.test(resolved.filePath);
-  if (isCsv) {
-    if (resolved.kind === "model") return null;
-    return {
-      filePath: resolved.filePath,
-      fileName: basename(resolved.filePath),
-      kind: "source",
-      unit: { kind: "row", id: unitRaw },
-      subunits,
-      raw: clean
-    };
-  }
-  const heading = unitRaw.match(HEADER_UNIT);
-  if (!heading) return null;
-  const headed = slugifyUnitHeading(heading[1].length, heading[2]);
-  if (!headed.text || !headed.slug) return null;
-  const unit = {
-    kind: "header",
-    level: headed.level,
-    text: headed.text,
-    slug: headed.slug
-  };
-  return {
-    filePath: resolved.filePath,
-    fileName: basename(resolved.filePath),
-    slug: headed.slug,
-    kind: resolved.kind,
-    unit,
-    subunits,
-    raw: clean
   };
 }
 
