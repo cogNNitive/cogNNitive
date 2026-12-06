@@ -60,7 +60,7 @@ If your agent does not have `agent-web-bootstrap` built in (e.g. opencode CLI, o
 
    When user says "I want to use https://blueprints.cognnitive.com/<name>":
    1. Fetch `https://blueprints.cognnitive.com/<name>/use.md`, the agent manifest of that bluepriNNt.
-   2. Follow its steps in order: check the cogNNitive installation (`skills-manager.js status`), follow https://cognnitive.com/use first if cogNNitive is missing, install the package by its address, pick a new or existing domaiNN, run `hydrate_blueprint`, open the console.
+   2. Follow its steps in order: check the cogNNitive installation (`skills-manager.js status`), follow https://cognnitive.com/use first if cogNNitive is missing, install the package with the command `use.md` gives, pick a new or existing domaiNN, run `hydrate_blueprint`, open the console.
    ```
 
 2. The canonical reference implementation lives in this repository's `AGENTS.md`.

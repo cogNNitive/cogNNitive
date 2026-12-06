@@ -111,8 +111,9 @@ invokes; it is not model-invocable.
 When the user says `I want to use https://blueprints.cognnitive.com/<name>`, fetch
 `https://blueprints.cognnitive.com/<name>/use.md` and follow its steps in order: check the
 installation with `skills-manager.js status`, follow https://cognnitive.com/use first if cogNNitive
-is missing, install the package by its address (`install --blueprint-url`) with consent, pick a new
-or existing domaiNN, run `hydrate_blueprint`, and open the console.
+is missing, install the package with consent with the command `use.md` gives (`install --blueprint
+<name>` for a curated package, `install --blueprint-url <address>` otherwise), pick a new or
+existing domaiNN, run `hydrate_blueprint`, and open the console.
 
 ---
 
