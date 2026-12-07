@@ -98,6 +98,73 @@ function renameLevel3Sections(serialized, mapping = {}) {
 }
 
 /**
+ * Check every composite bluepriNNt under `specs/bluepriNNts/` against its included
+ * upstream schemas (with any `upstreamSpecs` overrides for the target version being
+ * reconciled). Surfaces Concept Extension rule-5 outcomes:
+ *   - `EXTENSION_FIELD_COLLISION` (blocking error, with two explicit resolutions)
+ *   - `EXTENSION_FIELD_REDUNDANT` (non-blocking info, suggesting removal)
+ *
+ * @param {string} workspaceDir domaiNN root.
+ * @param {Record<string, string>} [upstreamSpecs] Map of blueprint name -> new spec_NN.md content.
+ */
+function checkExtensionCompatibility(workspaceDir, upstreamSpecs = {}) {
+  const blueprintsDir = path.join(workspaceDir, 'specs', 'bluepriNNts')
+  const collisions = []
+  const redundant = []
+  if (!fs.existsSync(blueprintsDir)) {
+    return { ok: true, collisions, redundant }
+  }
+
+  const byLower = new Map()
+  const localSpecs = []
+  for (const entry of fs.readdirSync(blueprintsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const specPath = path.join(blueprintsDir, entry.name, 'spec_NN.md')
+    if (!fs.existsSync(specPath)) continue
+    const content = fs.readFileSync(specPath, 'utf-8')
+    byLower.set(entry.name.toLowerCase(), content)
+    localSpecs.push({ name: entry.name, content })
+  }
+  for (const [name, content] of Object.entries(upstreamSpecs)) {
+    byLower.set(name.toLowerCase(), content)
+  }
+
+  const resolveInclude = (ref) => byLower.get(String(ref.name || '').toLowerCase()) ?? null
+
+  for (const { name, content } of localSpecs) {
+    // Only composite bluepriNNts (or ones declaring Concept Extension) need composition checks.
+    const parsed = core.parseKnowledge(content)
+    const hasIncludes =
+      Array.isArray(parsed.frontmatter?.includes) && parsed.frontmatter.includes.length > 0
+    if (!hasIncludes && !parsed.elements.has('Concept Extension')) continue
+    const composed = core.resolveBlueprintSchema(content, resolveInclude)
+    for (const diag of composed.errors) {
+      if (diag.code === 'EXTENSION_FIELD_COLLISION') {
+        collisions.push({
+          blueprint: name,
+          code: diag.code,
+          severity: diag.severity,
+          path: diag.path,
+          message: diag.message,
+          ...(diag.meta ? { meta: diag.meta } : {}),
+        })
+      } else if (diag.code === 'EXTENSION_FIELD_REDUNDANT') {
+        redundant.push({
+          blueprint: name,
+          code: diag.code,
+          severity: diag.severity,
+          path: diag.path,
+          message: diag.message,
+          ...(diag.meta ? { meta: diag.meta } : {}),
+        })
+      }
+    }
+  }
+
+  return { ok: collisions.length === 0, collisions, redundant }
+}
+
+/**
  * Apply a grouped plan.
  *
  * @param {object} options
@@ -110,6 +177,8 @@ function renameLevel3Sections(serialized, mapping = {}) {
  * @param {(concepts: string[]) => Record<string,string>} [options.onMapping]
  *   Asked ONCE per unit; the returned `{from: to}` map is applied to every member.
  * @param {string[]} [options.concepts] Concepts the caller wants mapped.
+ * @param {Record<string, string>} [options.upstreamSpecs]
+ *   Candidate upstream `spec_NN.md` contents keyed by blueprint name for Concept Extension checks.
  * @param {boolean} [options.dryRun] Report what would happen, write nothing.
  * @param {string} [options.backupTarget] Where the pre-write backup goes.
  */
@@ -129,8 +198,29 @@ function applyUpdatePlan(options) {
   if (!upgrade.isPlanFresh(plan, workspaceDir, options.catalog)) {
     return { ok: false, code: 'PLAN_STALE', written: 0, units: unitCount, models: modelCount }
   }
+
+  const extCheck = checkExtensionCompatibility(workspaceDir, options.upstreamSpecs)
+  if (!extCheck.ok) {
+    return {
+      ok: false,
+      code: 'EXTENSION_FIELD_COLLISION',
+      written: 0,
+      units: unitCount,
+      models: modelCount,
+      collisions: extCheck.collisions,
+      redundant: extCheck.redundant,
+    }
+  }
+
   if (options.dryRun) {
-    return { ok: true, dryRun: true, written: 0, units: unitCount, models: modelCount }
+    return {
+      ok: true,
+      dryRun: true,
+      written: 0,
+      units: unitCount,
+      models: modelCount,
+      ...(extCheck.redundant.length > 0 ? { redundant: extCheck.redundant } : {}),
+    }
   }
 
   const backup = backupWorkspace(workspaceDir, { target: options.backupTarget })
@@ -183,6 +273,7 @@ function applyUpdatePlan(options) {
     units: unitCount,
     models: modelCount,
     backup: backup.target,
+    ...(extCheck.redundant.length > 0 ? { redundant: extCheck.redundant } : {}),
   }
 }
 
@@ -229,5 +320,6 @@ if (require.main === module) {
 
 module.exports = {
   applyUpdatePlan,
+  checkExtensionCompatibility,
   reconcileContent,
 }

@@ -89,9 +89,7 @@ Diff the pinned and adopted schemas. Ask mapping questions **once per concept**,
 
 ### Phase B3-bis - The undeclared-property signal decides the path
 
-The one signal that separates a safe repin from a risky one is the undeclared-property
-**warning** the validator emits. Validate each document of the unit against the adopted
-version before writing anything:
+Normal L3 validation ignores unknown properties silently so upstream validators stay unaware of Concept Extension fields. During update analysis, validate each document of the unit against the adopted version with `unknownProperty: 'warning'` explicitly enabled before writing anything:
 
 - **No undeclared property, document valid** -> repin is safe. Continue to B4.
 - **Undeclared properties, document still valid** -> the model carries data the adopted
@@ -102,6 +100,20 @@ version before writing anything:
 
 An undeclared **concept** is an error, not a warning: its elements have nowhere to land, so
 that unit is never repinned and always takes the re-derive path.
+
+### Phase B3-ter - Concept Extension reconciliation
+
+When the domaiNN carries composite bluepriNNts that declare `# NN Concept Extension` on the
+upgraded upstream bluepriNNt, `apply-update-plan.js` runs `checkExtensionCompatibility` against
+the adopted upstream schema before writing:
+
+- **Identical canonical form (`EXTENSION_FIELD_REDUNDANT`, `info`)** -> the upstream field and
+  extension field merge cleanly into one. Report the notice and suggest removing the redundant
+  extension field from the local composite bluepriNNt.
+- **Differing canonical form (`EXTENSION_FIELD_COLLISION`, `error`)** -> abort before any write,
+  naming the field and both source documents, and present the two explicit resolutions:
+  1. rename the local extension field (with a reconcile of its values), or
+  2. drop the local extension field in favor of the upstream field.
 
 ### Phase B4 — Rehydrate & Validate
 Hydrate adopted bluepriNNts, update frontmatter (`parent_spec`, `blueprint_name`), bump version, and re-validate through MCP. On validation failure, restore from the backup.

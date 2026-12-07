@@ -61,13 +61,17 @@ function blueprint(): SpecDocument {
 }
 
 describe('forward compatibility: data a newer bluepriNNt declares is kept, never fatal', () => {
-  it('an undeclared property is a WARNING and leaves the document valid', () => {
+  it('an undeclared property is ignored silently on L3 validation by default, and warns when unknownProperty: warning is requested (nn-update)', () => {
     const model = parseKnowledge(modelWithUndeclaredField)
     const result = validateKnowledge(model, blueprint(), null)
 
     expect(result.valid).toBe(true)
     expect(result.errors.map((e) => e.message)).toEqual([])
-    const undeclared = result.warnings.filter((w) => w.message.includes('is not declared on Task'))
+    expect(result.warnings.filter((w) => w.message.includes('is not declared on Task'))).toEqual([])
+
+    const strict = validateKnowledge(model, blueprint(), null, { unknownProperty: 'warning' })
+    expect(strict.valid).toBe(true)
+    const undeclared = strict.warnings.filter((w) => w.message.includes('is not declared on Task'))
     expect(undeclared.map((w) => w.path)).toEqual([
       'elements.Task.Do Work.an-field-only-a-newer-blueprint-declares',
     ])

@@ -10,6 +10,7 @@ export {
   CONCEPT_DEFINITION,
   FIELD_DEFINITION,
   MATRIX_DEFINITION,
+  CONCEPT_EXTENSION,
   extractBlueprintSchema,
   extractBlueprintSchemaFromContent,
 } from './extract.js'

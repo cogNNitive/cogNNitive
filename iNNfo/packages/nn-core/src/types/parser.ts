@@ -117,6 +117,19 @@ export interface GlobalField {
   targets?: string[]
 }
 
+export interface ConceptExtensionDecl {
+  /** Name of the included Concept being extended. */
+  concept: string
+  /** Optional explicit slug on the `## NN Concept Extension:` element. */
+  slug?: string
+  /** Single-concept Field Definitions attached to this extended Concept. */
+  fields: ConceptField[]
+  /** Any Concept Definition property other than `slug` authored on the extension element. */
+  forbiddenProperties?: string[]
+  /** Field Definitions targeting this extended Concept with `*` or an array `concept:: [...]`. */
+  ambiguousFields?: Array<{ name: string; target: string }>
+}
+
 export interface ConceptField {
   name: string
   type: FieldType

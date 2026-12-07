@@ -28,6 +28,13 @@ export interface ValidateKnowledgeOptions {
   resolveInclude?: IncludeResolver
   resolveSubmodel?: SubmodelResolver
   referringPath?: string
+  /**
+   * How to treat element properties no Field Definition declares. Defaults to
+   * `'ignore'` (Concept Extension rule 7 / Q2: upstream validators ignore unknown
+   * extension fields silently). Pass `'warning'` when checking whether a repin
+   * would strand data (`nn-update`).
+   */
+  unknownProperty?: 'warning' | 'ignore'
   checkFreshness?: boolean
   remoteContent?: string | null
   canonicalUrl?: string
@@ -156,7 +163,9 @@ export function validateKnowledge(
   checkBlueprintDocumentation(templateConcepts, template.rawContent || '', d, opts.resolveInclude)
 
   const knownConceptGroups = checkElementGroups(model, templateConcepts, d)
-  checkSchemaConformance(knownConceptGroups, templateConcepts, d)
+  checkSchemaConformance(knownConceptGroups, templateConcepts, d, {
+    unknownProperty: opts.unknownProperty,
+  })
   // The L1 the bluepriNNt pins decides whether the provenance ban applies: a
   // document pinned to an older L1 stays valid under that L1.
   const blueprintL1 = String(

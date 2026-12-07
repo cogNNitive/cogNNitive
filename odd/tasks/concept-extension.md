@@ -35,10 +35,15 @@ A user installs `bands` and needs `subgenre` and `decade` on `Band`. `includes` 
 
 ## Tasks
 
-- D1 — S: delta spec + meta-spec V_0-11-0 + vocabulary term. Route: inline (delegated writer from the plan orchestrator). Status: signed off 2026-12-07; Q1-Q3 written into the spec and delta.
+- D1 — S: delta spec + meta-spec V_0-11-0 + vocabulary term. Route: inline (delegated writer from the plan orchestrator). Status: merged in `#1392` (`d6db769c5`); Q1-Q3 written into the spec and delta.
+- D2–D3 — M: parser/extractor (`CONCEPT_EXTENSION`), metaschema (`EXTENSION_PROPERTY_FORBIDDEN`, `SPECIALIZES_REMOVED`), transitive schema composition (`EXTENSION_TARGET_UNKNOWN`, `EXTENSION_FIELD_COLLISION`, `EXTENSION_FIELD_REDUNDANT`, `EXTENSION_FIELD_TARGET_AMBIGUOUS`), and Q2 silent unknown L3 fields (with `unknownProperty: 'warning'` opt-in for `nn-update`). Status: done on `feat/concept-extension-core`.
+- D4 — S: `nn-update` Concept Extension compatibility report (`checkExtensionCompatibility` in `apply-update-plan.js` + `nn-update/SKILL.md`). Status: done on `feat/concept-extension-core`.
+- D5 — S: register `iNNfo_V_0-11-0_NN.md` in `canonical-registry.ts` and `scripts/generate-canonical-registry.mjs`. Status: done on `feat/concept-extension-core`.
+- D6 — S: update `compose-distributed-blueprints.md`, `validator-behavior.md`, and `skills/nn-update.md`. Status: done on `feat/concept-extension-core`.
 
 ## Log
 
 - L1 (2026-12-07) — D1, verbatim: "Delta spec + new iNNfo spec version (write-once: new `iNNfo_V_0-10-0_NN.md`, never edit a published one)." V_0-10-0 was published after the plan was written, so the new version is V_0-11-0.
 - L2 (2026-12-07) — The proposal lives here, not in `openspec/changes/concept-extension/proposal.md`: `scripts/check-openspec-deltas.mjs` (`ALLOWED_CHANGE_ENTRIES`) allows only `specs/` in an active change.
 - L3 (2026-12-07) — Maintainer sign-off, verbatim: "Firmar con recomendaciones (Recomendado)". A1-A6 as written; Q1-Q3 resolved with the recommended answers above.
+- L4 (2026-12-07) — Maintainer resolved Q2 vs `forward-compatibility.test.ts`: silence unknown properties on L3 validation for all blueprints by default, update `forward-compatibility.test.ts`, and expose `unknownProperty: 'warning'` opt-in for `nn-update`. Also fixed a pre-existing transitive `includes` bug in `compose.ts` (`mergeDefinition` dropped depth>=2 concepts when already registered in shared `provenance.concept`).

@@ -52,10 +52,9 @@ document in isolation:
 
 ### The undeclared-property signal decides the path
 
-Before writing anything, the document of every unit is validated against the adopted
-bluepriNNt, and the way it classifies an **undeclared property** decides the route:
+Normal level-3 validation ignores unknown properties silently so upstream validators stay unaware of Concept Extension fields. Before writing anything, `nn-update` validates each document against the adopted bluepriNNt with `unknownProperty: 'warning'` explicitly enabled, and the way it classifies an **undeclared property** decides the route:
 
-| Validation against the adopted bluepriNNt | Route |
+| Validation against the adopted bluepriNNt (`unknownProperty: 'warning'`) | Route |
 |---|---|
 | Valid, no undeclared property | Repin. This is the safe, common case. |
 | Valid, but a warning names an undeclared property | Stop. The model carries data the adopted bluepriNNt does not declare; report every field found and offer the re-derive path. |
@@ -65,6 +64,13 @@ An undeclared property is never stripped to make a document fit: the value is wh
 or newer release reads back, so removing it is data loss disguised as a repair. An undeclared
 **concept** is an error rather than a warning, because its elements have nowhere to land, and
 that unit always takes the re-derive path. See [Upgrade contract and compatibility](../concepts/upgrade-contract.md).
+
+### Concept Extension reconciliation
+
+When a domaiNN holds a local composite bluepriNNt that declares `# NN Concept Extension` on an upgraded upstream bluepriNNt, `nn-update` checks every extended Concept against the adopted upstream schema before writing:
+
+- **Identical canonical form (`EXTENSION_FIELD_REDUNDANT`, `info`)** — the fields merge cleanly and the upgrade proceeds, suggesting removal of the redundant extension field from the composite bluepriNNt.
+- **Differing canonical form (`EXTENSION_FIELD_COLLISION`, `error`)** — the upgrade aborts with zero writes, naming both source documents and the colliding field, and offers two explicit resolutions: rename the local field with a reconcile of its values, or drop it in favor of the upstream field.
 
 ### Marker-bearing documents
 

@@ -8,7 +8,7 @@ Read [The specification chain](../concepts/specifications.md) and [The four leve
 
 1. **Obtain the distributed package**: place or clone the distributed bluepriNNt into `specs/bluepriNNts/<package-name>/`.
 2. **Declare the local bluepriNNt**: create `specs/bluepriNNts/<local-name>/spec_NN.md` and declare `includes:` referencing the distributed package.
-3. **Add local concepts and fields**: declare only your domain-specific concepts and fields. Use a consistent prefix to avoid collision.
+3. **Add local concepts and fields — or extend included concepts**: declare domain-specific concepts and fields, or use `# NN Concept Extension` (`iNNfo_V_0-11-0+`) to add fields directly to a Concept your bluepriNNt `includes`.
 4. **Wire cross-cutting matrices**: create evaluable matrices that cross imported concepts with local concepts.
 5. **Instantiate in kNNowledge (Level 3)**: create a kNNowledge document whose `parent_spec` points to your local composite bluepriNNt.
 6. **Validate**: run your agent's domain validation check and review in the domain console.
@@ -131,6 +131,54 @@ description:: Maximum patron capacity.
 
 > [!TIP]
 > **Naming convention**: Prefix local field slugs with the local concept name (e.g. `venue-city` instead of a generic `city`). This guarantees that if the upstream package later introduces a field with a similar semantic role (e.g. `origin-city` on `Music Group`), no collision occurs.
+
+---
+
+## 2b. Add fields to an included Concept (`Concept Extension`)
+
+When you need **a genuinely new type** (like `Venue` above), declare a new `# NN Concept Definition`. When you need **the same upstream type with extra fields** (for example, adding `subgenre` and `decade` to `Band` from `bands`), declare a **Concept Extension** (`iNNfo_V_0-11-0` or later) instead of redeclaring the Concept:
+
+```markdown
+---
+spec_version: "V_0-11-0"
+level: 2
+parent_spec:
+  name: "iNNfo_V_0-11-0"
+  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-11-0_NN.md"
+blueprint_name: "rock-bands"
+blueprint_version: "V_0-1-0"
+title: "Rock Bands"
+includes:
+  - name: "bands"
+    url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive_blueprints/main/bands/spec_NN.md"
+---
+
+# NN Concept Extension
+
+## NN Concept Extension: Band
+slug:: band
+
+# NN Field Definition
+
+## NN Field Definition: subgenre
+slug:: subgenre
+concept:: Band
+type:: string
+
+## NN Field Definition: decade
+slug:: decade
+concept:: Band
+type:: number
+```
+
+Key rules enforced by `validate_blueprint` and `nn-update`:
+
+- **Target must come from `includes`.** Extending a Concept that is not in the `includes` closure — including one declared locally in the same bluepriNNt — fails with `EXTENSION_TARGET_UNKNOWN`.
+- **Add fields only.** A `## NN Concept Extension:` element accepts only `slug`. Declaring `type`, `icon`, `storage`, `container`, `placement`, `write_policy`, `color`, or `weight` fails with `EXTENSION_PROPERTY_FORBIDDEN`.
+- **Single-concept target.** Every extension field must name one Concept in `concept::`. Using `*` or an array (`[Band, Album]`) fails with `EXTENSION_FIELD_TARGET_AMBIGUOUS`.
+- **No shadowing.** Colliding with an upstream field of different canonical form, or with another Concept Extension's field, fails with `EXTENSION_FIELD_COLLISION` naming both sources. When an upstream update later adds the exact same field (identical canonical form), the engine merges them and reports `EXTENSION_FIELD_REDUNDANT` at `info` severity; when the upstream field differs, `validate_blueprint` and `nn-update` report `EXTENSION_FIELD_COLLISION` offering two resolutions (rename the local field and reconcile its values, or drop it in favor of upstream).
+- **Same instances, unaware upstream.** Extended instances remain instances of the original Concept (same hierarchical id, placement, and console views), and upstream validators ignore unknown extension fields silently.
+- **`specializes:` is removed.** Starting in `iNNfo_V_0-11-0`, declaring `specializes:` in frontmatter fails with `SPECIALIZES_REMOVED`. Use `includes` plus `# NN Concept Extension` instead.
 
 ---
 

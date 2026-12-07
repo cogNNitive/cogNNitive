@@ -2,6 +2,7 @@ import type { Concept, ValidationError } from '../types/index.js'
 import { parseKnowledge } from '../parser/index.js'
 import {
   CONCEPT_DEFINITION,
+  CONCEPT_EXTENSION,
   FIELD_DEFINITION,
   MATRIX_DEFINITION,
   asObject,
@@ -201,6 +202,20 @@ export function checkWidgetConfig(
   return diagnostics
 }
 
+function l1VersionAtLeast(scope: string, floor: [number, number, number]): boolean {
+  for (const m of scope.matchAll(/iNNfo_V_(\d+)-(\d+)-(\d+)/gi)) {
+    const v: [number, number, number] = [Number(m[1]), Number(m[2]), Number(m[3])]
+    for (let i = 0; i < 3; i++) {
+      if (v[i] !== floor[i]) {
+        if (v[i] > floor[i]) return true
+        break
+      }
+      if (i === 2) return true
+    }
+  }
+  return false
+}
+
 /**
  * Validate a level-2 template's root-primitive elements against the level-1
  * metaschema. `metaschemaSpecContent` is the raw content of the resolved
@@ -231,11 +246,16 @@ export function validateBlueprintAgainstMetaschema(
       CONCEPT_DEFINITION,
       FIELD_DEFINITION,
       MATRIX_DEFINITION,
+      CONCEPT_EXTENSION,
       ...metaConcepts.map((c) => c.name),
     ]),
   )
+  // Concept Extension accepts only `slug` (any other property is EXTENSION_PROPERTY_FORBIDDEN,
+  // checked explicitly below as an ERROR rather than a generic unknown-property warning).
   const groups: Array<[string, Array<{ name: string; fields: Record<string, unknown> }>]> =
-    primitiveNames.map((primitive) => [primitive, template.elements.get(primitive) ?? []])
+    primitiveNames
+      .filter((primitive) => primitive !== CONCEPT_EXTENSION)
+      .map((primitive) => [primitive, template.elements.get(primitive) ?? []])
 
   const diagnostics: ValidationError[] = [
     ...checkElementsAgainstSchema(groups, metaConcepts, {
@@ -247,6 +267,42 @@ export function validateBlueprintAgainstMetaschema(
       [MATRIX_DEFINITION, template.elements.get(MATRIX_DEFINITION) ?? []],
     ]),
   ]
+
+  // iNNfo V_0-11-0+: `specializes:` was removed from the Level-2 frontmatter grammar.
+  const parentRef = (template.frontmatter?.parent_spec ?? {}) as { name?: string; url?: string }
+  const templateL1Scope = `${parentRef.name ?? ''} ${parentRef.url ?? ''}`
+  const metaSpecVersion = parseKnowledge(metaschemaSpecContent).frontmatter?.spec_version
+  const effectiveL1Scope = /iNNfo_V_\d+-\d+-\d+/i.test(templateL1Scope)
+    ? templateL1Scope
+    : metaSpecVersion
+      ? `iNNfo_${metaSpecVersion}`
+      : ''
+  if (
+    l1VersionAtLeast(effectiveL1Scope, [0, 11, 0]) &&
+    Object.prototype.hasOwnProperty.call(template.frontmatter, 'specializes') &&
+    template.frontmatter.specializes !== undefined
+  ) {
+    diagnostics.push({
+      path: 'frontmatter.specializes',
+      code: 'SPECIALIZES_REMOVED',
+      message:
+        '`specializes:` was removed in iNNfo V_0-11-0. Use `includes` with `# NN Concept Extension` to add fields to an included Concept, or declare a new Concept Definition.',
+      severity: 'error',
+    })
+  }
+
+  // Concept Extension elements accept only `slug`; any other property is an ERROR.
+  for (const el of template.elements.get(CONCEPT_EXTENSION) ?? []) {
+    for (const key of Object.keys(el.fields)) {
+      if (key.toLowerCase() === 'slug') continue
+      diagnostics.push({
+        path: `${CONCEPT_EXTENSION}.${el.name}.${key}`,
+        code: 'EXTENSION_PROPERTY_FORBIDDEN',
+        message: `Concept Extension "${el.name}" MUST NOT declare property "${key}": a Concept Extension only adds Field Definitions and accepts only slug.`,
+        severity: 'error',
+      })
+    }
+  }
 
   const fieldDefs = template.elements.get(FIELD_DEFINITION) ?? []
   for (const el of fieldDefs) {
