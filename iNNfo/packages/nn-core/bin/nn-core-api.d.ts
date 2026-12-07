@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.92.0).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.93.0).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
@@ -817,6 +817,13 @@ interface ValidateKnowledgeOptions {
     resolveInclude?: IncludeResolver;
     resolveSubmodel?: SubmodelResolver;
     referringPath?: string;
+    /**
+     * How to treat element properties no Field Definition declares. Defaults to
+     * `'ignore'` (Concept Extension rule 7 / Q2: upstream validators ignore unknown
+     * extension fields silently). Pass `'warning'` when checking whether a repin
+     * would strand data (`nn-update`).
+     */
+    unknownProperty?: 'warning' | 'ignore';
     checkFreshness?: boolean;
     remoteContent?: string | null;
     canonicalUrl?: string;

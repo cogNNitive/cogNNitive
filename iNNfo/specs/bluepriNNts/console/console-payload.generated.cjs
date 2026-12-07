@@ -8730,6 +8730,7 @@ function parseTransitions(raw) {
 var CONCEPT_DEFINITION = "Concept Definition";
 var FIELD_DEFINITION = "Field Definition";
 var MATRIX_DEFINITION = "Matrix Definition";
+var CONCEPT_EXTENSION = "Concept Extension";
 function asString(v) {
   return typeof v === "string" && v.trim() !== "" ? v : void 0;
 }
@@ -8759,6 +8760,9 @@ function extractBlueprintSchema(parsed) {
   const concepts = [];
   const fieldsByConcept = /* @__PURE__ */ new Map();
   const globalFields = [];
+  const conceptExtensions = [];
+  const extensionByLower = /* @__PURE__ */ new Map();
+  const localConceptNames = /* @__PURE__ */ new Set();
   for (const el of parsed.elements.get(CONCEPT_DEFINITION) ?? []) {
     const parent = cleanWikilink(el.fields["parent"]);
     const concept = {
@@ -8777,6 +8781,28 @@ function extractBlueprintSchema(parsed) {
     if (writePolicy) concept.writePolicy = writePolicy;
     concepts.push(concept);
     fieldsByConcept.set(concept.name, []);
+    localConceptNames.add(concept.name.toLowerCase());
+  }
+  for (const el of parsed.elements.get(CONCEPT_EXTENSION) ?? []) {
+    const forbidden = Object.keys(el.fields).filter((k) => k.toLowerCase() !== "slug");
+    const key = el.name.toLowerCase();
+    const existing = extensionByLower.get(key);
+    if (existing) {
+      if (forbidden.length > 0) {
+        existing.forbiddenProperties = Array.from(
+          /* @__PURE__ */ new Set([...existing.forbiddenProperties ?? [], ...forbidden])
+        );
+      }
+      continue;
+    }
+    const decl = {
+      concept: el.name,
+      ...el.slug ? { slug: el.slug } : {},
+      fields: [],
+      ...forbidden.length > 0 ? { forbiddenProperties: forbidden } : {}
+    };
+    conceptExtensions.push(decl);
+    extensionByLower.set(key, decl);
   }
   for (const el of parsed.elements.get(FIELD_DEFINITION) ?? []) {
     const rawConcept = el.fields["concept"];
@@ -8823,18 +8849,47 @@ function extractBlueprintSchema(parsed) {
     const transitions = parseTransitions(el.fields["transitions"]);
     if (transitions) field.transitions = transitions;
     if (scope === "concept" && owner) {
-      const list = fieldsByConcept.get(owner);
-      if (list) {
-        list.push(field);
+      if (localConceptNames.has(owner.toLowerCase())) {
+        const list = fieldsByConcept.get(owner);
+        if (list) {
+          list.push(field);
+        } else {
+          fieldsByConcept.set(owner, [field]);
+        }
+      } else if (extensionByLower.has(owner.toLowerCase())) {
+        extensionByLower.get(owner.toLowerCase()).fields.push(field);
       } else {
-        fieldsByConcept.set(owner, [field]);
+        const list = fieldsByConcept.get(owner);
+        if (list) {
+          list.push(field);
+        } else {
+          fieldsByConcept.set(owner, [field]);
+        }
+      }
+    } else if (scope === "list" && targets) {
+      const matchedExt = targets.map((t) => extensionByLower.get(t.toLowerCase())).find(Boolean);
+      if (matchedExt) {
+        matchedExt.ambiguousFields = matchedExt.ambiguousFields ?? [];
+        matchedExt.ambiguousFields.push({ name: el.name, target: `[${targets.join(", ")}]` });
+      } else {
+        globalFields.push({
+          field,
+          scope: "list",
+          targets
+        });
       }
     } else {
-      globalFields.push({
-        field,
-        scope: scope === "list" ? "list" : "*",
-        targets
-      });
+      if (conceptExtensions.length > 0) {
+        const firstExt = conceptExtensions[0];
+        firstExt.ambiguousFields = firstExt.ambiguousFields ?? [];
+        firstExt.ambiguousFields.push({ name: el.name, target: "*" });
+      } else {
+        globalFields.push({
+          field,
+          scope: "*",
+          targets
+        });
+      }
     }
   }
   for (const concept of concepts) {
@@ -8879,6 +8934,9 @@ function extractBlueprintSchema(parsed) {
   };
   if (globalFields.length > 0) {
     result.globalFields = globalFields;
+  }
+  if (conceptExtensions.length > 0) {
+    result.conceptExtensions = conceptExtensions;
   }
   return result;
 }
@@ -11572,9 +11630,151 @@ function expandFieldTargets(concepts, globalFields, sourceLabel, errors, provena
     }
   }
 }
+function applyAliasToExtensions(extensions, alias) {
+  if (!alias || !alias.concepts && !alias.fields) return extensions;
+  const conceptMap = alias.concepts ?? {};
+  const fieldMap = alias.fields ?? {};
+  const conceptRenameLookup = /* @__PURE__ */ new Map();
+  for (const [oldName, newName] of Object.entries(conceptMap)) {
+    conceptRenameLookup.set(oldName.toLowerCase(), newName);
+  }
+  const fieldRenameLookup = /* @__PURE__ */ new Map();
+  for (const [oldKey, newKey] of Object.entries(fieldMap)) {
+    fieldRenameLookup.set(oldKey.toLowerCase(), newKey);
+  }
+  return extensions.map((ext) => {
+    const oldConcept = ext.concept;
+    const newConcept = conceptRenameLookup.get(oldConcept.toLowerCase()) ?? oldConcept;
+    const fields = ext.fields.map((f) => {
+      const oldFieldKey = `${oldConcept.toLowerCase()}.${f.name.toLowerCase()}`;
+      const aliasVal = fieldRenameLookup.get(oldFieldKey);
+      const newFieldName = aliasVal ? aliasVal.includes(".") ? aliasVal.split(".").pop() : aliasVal : f.name;
+      const target_concepts = f.target_concepts?.map(
+        (tc) => conceptRenameLookup.get(tc.toLowerCase()) ?? tc
+      );
+      return {
+        ...f,
+        name: newFieldName,
+        ...target_concepts ? { target_concepts } : {}
+      };
+    });
+    return { ...ext, concept: newConcept, fields };
+  });
+}
+function collectLocalExtensions(localExtensions, includedConceptNames, includesIncomplete, selfLabel, errors, out) {
+  if (!localExtensions || localExtensions.length === 0) return;
+  for (const ext of localExtensions) {
+    for (const prop of ext.forbiddenProperties ?? []) {
+      errors.push({
+        path: `${CONCEPT_EXTENSION}.${ext.concept}.${prop}`,
+        code: "EXTENSION_PROPERTY_FORBIDDEN",
+        message: `Concept Extension "${ext.concept}" MUST NOT declare property "${prop}": a Concept Extension only adds Field Definitions and accepts only slug.`,
+        severity: "error"
+      });
+    }
+    for (const af of ext.ambiguousFields ?? []) {
+      errors.push({
+        path: `Field Definition.${af.name}.concept`,
+        code: "EXTENSION_FIELD_TARGET_AMBIGUOUS",
+        message: `Extension field "${af.name}" declares concept:: ${af.target}: an extension field MUST name exactly one Concept in concept:: (neither "*" nor an array).`,
+        severity: "error"
+      });
+    }
+    if (!includesIncomplete && !includedConceptNames.has(ext.concept.toLowerCase())) {
+      errors.push({
+        path: `${CONCEPT_EXTENSION}.${ext.concept}`,
+        code: "EXTENSION_TARGET_UNKNOWN",
+        message: `Concept Extension "${ext.concept}" targets a Concept not found in the bluepriNNt's \`includes\` closure.`,
+        severity: "error"
+      });
+      continue;
+    }
+    if (ext.fields.length > 0) {
+      out.push({ concept: ext.concept, fields: ext.fields, source: selfLabel });
+    }
+  }
+}
+function applyConceptExtensions(concepts, extensions, provenance, errors) {
+  if (extensions.length === 0) return;
+  const appliedExtFields = /* @__PURE__ */ new Map();
+  for (const ext of extensions) {
+    const target = concepts.find((c) => c.name.toLowerCase() === ext.concept.toLowerCase());
+    if (!target) continue;
+    target.fields = target.fields ? [...target.fields] : [];
+    for (const extField of ext.fields) {
+      const fk = `${target.name.toLowerCase()}.${extField.name.toLowerCase()}`;
+      const priorExt = appliedExtFields.get(fk);
+      if (priorExt) {
+        if (priorExt.source === ext.source && canonicalizeDefinition(priorExt.field) === canonicalizeDefinition(extField)) {
+          continue;
+        }
+        errors.push({
+          path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+          code: "EXTENSION_FIELD_COLLISION",
+          message: `Extension field "${extField.name}" on Concept "${target.name}" collides between Concept Extensions in "${priorExt.source}" and "${ext.source}".`,
+          severity: "error",
+          meta: {
+            concept: target.name,
+            field: extField.name,
+            sources: [priorExt.source, ext.source]
+          }
+        });
+        continue;
+      }
+      const existing = target.fields.find(
+        (f) => f.name.toLowerCase() === extField.name.toLowerCase()
+      );
+      if (existing) {
+        const upstreamSource = provenance.field.get(fk) ?? provenance.starField.get(extField.name.toLowerCase())?.source ?? provenance.concept.get(target.name.toLowerCase())?.source ?? "upstream";
+        if (canonicalizeDefinition(existing) === canonicalizeDefinition(extField)) {
+          errors.push({
+            path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+            code: "EXTENSION_FIELD_REDUNDANT",
+            message: `Extension field "${extField.name}" on Concept "${target.name}" in "${ext.source}" has the identical canonical form to the field declared by "${upstreamSource}" and was merged; consider removing the redundant extension field from "${ext.source}".`,
+            severity: "info",
+            meta: {
+              concept: target.name,
+              field: extField.name,
+              upstreamSource,
+              extensionSource: ext.source
+            }
+          });
+        } else {
+          const resolutions = [
+            "rename the local extension field with a reconcile of its values",
+            "drop the local extension field in favor of the upstream field"
+          ];
+          errors.push({
+            path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+            code: "EXTENSION_FIELD_COLLISION",
+            message: `Extension field "${extField.name}" on Concept "${target.name}" collides between "${upstreamSource}" and "${ext.source}". Choose one resolution: (1) ${resolutions[0]}, or (2) ${resolutions[1]}.`,
+            severity: "error",
+            promptHint: `Resolve EXTENSION_FIELD_COLLISION on ${target.name}.${extField.name}: either ${resolutions[0]}, or ${resolutions[1]}.`,
+            meta: {
+              concept: target.name,
+              field: extField.name,
+              upstreamSource,
+              extensionSource: ext.source,
+              resolutions
+            }
+          });
+        }
+        continue;
+      }
+      target.fields.push({ ...extField });
+      appliedExtFields.set(fk, { source: ext.source, field: extField });
+      provenance.field.set(fk, ext.source);
+    }
+    if (target.storage && !target.storage.statusTransitions) {
+      const status = target.fields.find((f) => f.name.toLowerCase() === "status");
+      if (status?.transitions) target.storage.statusTransitions = status.transitions;
+    }
+  }
+}
 function mergeDefinition(incoming, incomingSource, kindLabel, seen, target, errors, isHost = false) {
   const key = incoming.name.toLowerCase();
   const prior = seen.get(key);
+  const alreadyInTarget = target.some((item) => item.name.toLowerCase() === key);
   if (prior) {
     if (canonicalizeDefinition(prior.def) !== canonicalizeDefinition(incoming)) {
       if (!isHost && prior.source !== incomingSource) {
@@ -11590,6 +11790,8 @@ function mergeDefinition(incoming, incomingSource, kindLabel, seen, target, erro
           severity: "error"
         });
       }
+    } else if (!alreadyInTarget) {
+      target.push(incoming);
     }
     return false;
   }
@@ -11617,7 +11819,7 @@ function mergeSchemaInto(acc, incoming, incomingSource, provenance, errors, isHo
             severity: "error"
           });
         }
-      } else {
+      } else if (!priorFieldSource) {
         provenance.field.set(fieldKey, incomingSource);
       }
     }
@@ -11638,34 +11840,39 @@ function mergeSchemaInto(acc, incoming, incomingSource, provenance, errors, isHo
     }
   }
 }
-function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__PURE__ */ new Set(), _depth = 0, _provenance) {
+function resolveBlueprintTree(templateContent, resolveInclude, _seen, _depth, provenance) {
   const parsed = parseKnowledge(templateContent);
   const local = extractBlueprintSchema(parsed);
   const includes = parsed.frontmatter?.includes ?? [];
   const selfLabel = String(parsed.frontmatter?.title ?? "this template");
   const errors = [];
-  const provenance = _provenance ?? {
-    concept: /* @__PURE__ */ new Map(),
-    matrix: /* @__PURE__ */ new Map(),
-    field: /* @__PURE__ */ new Map(),
-    starField: /* @__PURE__ */ new Map(),
-    meta: /* @__PURE__ */ new Map()
-  };
   provenance.meta.set(selfLabel, declMetaOf(parsed.frontmatter, selfLabel));
   if (!resolveInclude || includes.length === 0) {
     if (local.globalFields && local.globalFields.length > 0) {
       expandFieldTargets(local.concepts, local.globalFields, selfLabel, errors, provenance, true);
       delete local.globalFields;
     }
-    attachDeclaredBy(local, provenance, declMetaOf(parsed.frontmatter, selfLabel));
-    if (_depth === 0 && includes.length === 0) {
-      errors.push(
-        ...validateStorage(local.concepts),
-        ...validateWritePolicy(local.concepts),
-        ...validateIcons(local.concepts)
-      );
+    const extensions = [];
+    collectLocalExtensions(
+      local.conceptExtensions,
+      /* @__PURE__ */ new Set(),
+      includes.length > 0,
+      selfLabel,
+      errors,
+      extensions
+    );
+    delete local.conceptExtensions;
+    if (_depth === 0) {
+      attachDeclaredBy(local, provenance, declMetaOf(parsed.frontmatter, selfLabel));
+      if (includes.length === 0) {
+        errors.push(
+          ...validateStorage(local.concepts),
+          ...validateWritePolicy(local.concepts),
+          ...validateIcons(local.concepts)
+        );
+      }
     }
-    return { schema: local, errors };
+    return { schema: local, errors, extensions };
   }
   if (_depth >= 10) {
     return {
@@ -11676,10 +11883,13 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
           message: "Max inclusion depth of 10 exceeded",
           severity: "error"
         }
-      ]
+      ],
+      extensions: []
     };
   }
   const base = { concepts: [], matrices: [], taxonomy: [] };
+  const allExtensions = [];
+  let hadUnresolvedInclude = false;
   for (const ref of includes) {
     const key = ref.name.toLowerCase();
     if (_seen.has(key)) {
@@ -11692,6 +11902,7 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
     }
     const content = resolveInclude(ref);
     if (content === null) {
+      hadUnresolvedInclude = true;
       errors.push({
         path: `includes.${ref.name}`,
         message: `Included template "${ref.name}" could not be resolved${ref.url ? ` from "${ref.url}"` : ""}`,
@@ -11699,7 +11910,7 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
       });
       continue;
     }
-    const nested = resolveBlueprintSchema(
+    const nested = resolveBlueprintTree(
       content,
       resolveInclude,
       /* @__PURE__ */ new Set([..._seen, key]),
@@ -11708,19 +11919,29 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
     );
     errors.push(...nested.errors);
     const aliasedSchema = ref.alias ? applyAliasToSchema(nested.schema, ref.alias) : nested.schema;
-    const includedLabel = String(parseKnowledge(content).frontmatter?.title ?? ref.name);
-    provenance.meta.set(
-      includedLabel,
-      declMetaOf(parseKnowledge(content).frontmatter, includedLabel, ref.url || ref.name)
-    );
+    const aliasedExtensions = ref.alias ? applyAliasToExtensions(nested.extensions, ref.alias) : nested.extensions;
+    const includedFm = parseKnowledge(content).frontmatter;
+    const includedLabel = String(includedFm?.title ?? ref.name);
+    provenance.meta.set(includedLabel, declMetaOf(includedFm, includedLabel, ref.url || ref.name));
     mergeSchemaInto(base, aliasedSchema, includedLabel, provenance, errors, false);
+    allExtensions.push(...aliasedExtensions);
   }
+  const includedConceptNames = new Set(base.concepts.map((c) => c.name.toLowerCase()));
   mergeSchemaInto(base, local, selfLabel, provenance, errors, true);
+  collectLocalExtensions(
+    local.conceptExtensions,
+    includedConceptNames,
+    hadUnresolvedInclude,
+    selfLabel,
+    errors,
+    allExtensions
+  );
   if (local.globalFields && local.globalFields.length > 0) {
     expandFieldTargets(base.concepts, local.globalFields, selfLabel, errors, provenance, true);
     delete base.globalFields;
   }
   if (_depth === 0) {
+    applyConceptExtensions(base.concepts, allExtensions, provenance, errors);
     const conceptNames = new Set(base.concepts.map((c) => c.name.toLowerCase()));
     const BUILTIN_TARGETS = /* @__PURE__ */ new Set(["element", "item"]);
     for (const mx of base.matrices) {
@@ -11741,8 +11962,6 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
         });
       }
     }
-  }
-  if (_depth === 0) {
     attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel));
     if (!errors.some((e) => e.path.startsWith("includes.") && /could not be resolved/.test(e.message))) {
       errors.push(
@@ -11752,7 +11971,24 @@ function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__P
       );
     }
   }
-  return { schema: base, errors };
+  return { schema: base, errors, extensions: allExtensions };
+}
+function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__PURE__ */ new Set(), _depth = 0, _provenance) {
+  const provenance = _provenance ?? {
+    concept: /* @__PURE__ */ new Map(),
+    matrix: /* @__PURE__ */ new Map(),
+    field: /* @__PURE__ */ new Map(),
+    starField: /* @__PURE__ */ new Map(),
+    meta: /* @__PURE__ */ new Map()
+  };
+  const { schema, errors } = resolveBlueprintTree(
+    templateContent,
+    resolveInclude,
+    _seen,
+    _depth,
+    provenance
+  );
+  return { schema, errors };
 }
 
 // iNNfo/packages/nn-core/src/schema/field-values.ts

@@ -112,6 +112,66 @@ reopens_when:: the first second producer, or the first observed encoding collisi
 captured:: 2026-12-04
 refines:: finalizeConversationSession rebuilds the name from a fresh date prefix (skills/nn-sources/scripts/lib/conversations.js:292), discarding the start time held in YYYY-MM-DD_HHmmss.md. Two sessions about the same topic on the same day therefore resolve to the same name and the second fs.renameSync (conversations.js:297) overwrites the first, which contradicts the Zero Discard policy. Keeping the timestamp yields YYYY-MM-DD_HHmmss_<slug>.md and removes the collision by construction. Same change: the close flow presents 3 suggested titles plus manual entry (SKILL.md Conversation Lifecycle step 4), ceremony the maintainer reports never using once; derive the slug without asking. Touches the date-prefix guard (conversations.js:286-290), duplicate-guards.js slug matching, the assertions in test-conversations-lifecycle.js, nn-sources/SKILL.md and docs.
 
+## NN Item: docs-section-names-describe-jobs-not-artifacts
+value:: M
+effort:: S
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+evidence:: Verified 2026-12-08 in docs/documentation/_sidebar.md:5-45 and docs/documentation/documentation_NN.md:28-58. The five sections are named after what the folders contain (Tutorials, How-To Guides, Architecture and Concepts, Reference, Agent Skills), not after what the reader is trying to accomplish. The emoji prefixes on section titles are visual decoration that carries no information. Three specific defects in the same surface: (1) Architecture and Concepts and Reference are file-type names, not reader jobs; (2) the Agent Skills section mixes canonical skill pages with a concept page (content/skills/interaction-flows.md at _sidebar.md:37 sits under Architecture and Concepts) so the section boundary is not a boundary; (3) the sidebar has no per-entry description while the model already carries one for every page (documentation_NN.md:93, 104, 115 and following carry a one-line summary after the fields), so the reader sees a bare title and has to open the page to learn what it is about. The whole rename is a data change in the model plus a regeneration; no page content moves.
+done_when:: Every section title names a reader job in plain language (not a file type, not an emoji-led label), every sidebar entry shows its one-line description from the model, and interaction-flows.md sits in the section that matches its content. Regenerating from documentation_NN.md alone produces the new sidebar; no hand-edited _sidebar.md.
+
+## NN Item: docs-landing-page-carries-the-mental-model
+value:: H
+effort:: M
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+evidence:: Verified 2026-12-08. docs/documentation/README.md:1-10 is ten lines: a title, a greeting, three bullet points about Docsify and zero-build, and a closing line telling the reader to pick something from the sidebar. It does not say what cogNNitive IS, what a domaiNN is, or how the parts fit. The mental model exists already but one click away and only as a Mermaid diagram inside content/concepts/ecosystem.md:19-50, and the reading order exists only implicitly in section_order. docs/index.html is a product landing page, not a docs entry point, so neither surface tells a new reader where to begin. A reader arriving at the documentation root has no sentence answering what am I looking at and no sentence answering what should I read first.
+done_when:: docs/documentation/README.md opens with three to five sentences of system mental model (who consumes the knowledge, who owns the format logic, where the files live), then a task-oriented map of the sections with one line each, then an explicit start here paragraph naming the single page a first-time reader should open. An architecture diagram ships in a committed assets file (no SVG exists today under docs/: only favicon.svg and logo.svg) and is embedded from there, not hand-drawn per page. The page states which branch or version the guides follow.
+
+## NN Item: docs-caveat-blocks-in-place-for-experimental-features
+value:: M
+effort:: S
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+evidence:: Verified 2026-12-08. The convention partially exists: content/reference/apps.md:3-5 carries a WARNING block that names exactly what can change (file layout, app.json, the console API) and what is missing (only the browser runtime runs). That is the right shape and it is the exception, not the rule. Two gaps. (1) The warning is at the top of the page but the per-capability limits are scattered mid-page with no anchor a reader can jump to. (2) Other incomplete surfaces carry no block at all: the native Skill tool does not resolve the six nn-dev-* skills under .agents/skills/, which is documented in the repo AGENTS.md for maintainers and nowhere in the user documentation; the same is true of the .claude/skills/ pointer stubs and of the Apps runtime split. A reader who hits one of these has no way to learn it from the docs.
+done_when:: A written convention (one paragraph, in the docs contributor notes or in the page itself) says: every experimental or partial surface opens with a WARNING block naming what can change and what is missing, and every capability the page describes but does not fully deliver gets a limitation sentence in place, in the same declarative voice as the rest of the page. apps.md, the skill resolution limitation and the Apps runtime split are the first three applications. No page says experimental without the block becoming the first thing under the title.
+
+## NN Item: docs-llms-index-regenerated-from-the-model
+value:: M
+effort:: M
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+evidence:: Verified 2026-12-08. scripts/generate-docsify-suite.mjs:236-251 builds llms.txt from parseNNModel, and the generator reads a description field (line 245, page.fields.description) that documentation_NN.md never defines: a grep for description:: across the model returns zero matches, so the generator emits a bare title list with no descriptions. The generated docs/documentation/llms.txt:6-48 proves it: 43 flat links with no grouping and no descriptions. The task-oriented grouping exists in the model as sections (NN Section elements, documented at documentation_NN.md:28-58) but buildLlmsTxt ignores the sections argument it receives. The other llms.txt (docs/llms.txt:1-16) is a bootstrap instruction file, not a documentation map, so neither machine-readable index actually answers where is the page about X for an agent. Side effect: the description sentences written for human readers currently appear only in ai-index.yaml as an untitled block, never in the file agents read first.
+done_when:: llms.txt groups pages by their model section in section_order, prints the one-line description each page already carries, and keeps no flat unordered link list. The model gains an explicit description field per page (populated from the summaries already present) so the generator reads a named field instead of an absent one. A test pins the generated shape, and the generator exits non-zero when a page lacks a description.
+
+## NN Item: docs-version-line-pins-what-the-guides-follow
+value:: L
+effort:: S
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+evidence:: Verified 2026-12-08. The documentation has no statement of which release or branch it describes. The nav carries only Website, GitHub and Bootstrap (docs/documentation/_navbar.md:1-3) and the landing page (README.md:1-10) says nothing about version. A reader cannot tell whether a flag they do not see was removed, renamed, or never existed. The ecosystem does carry a version surface (manifest bootstrap pins skills, bluepriNNts, mcp and console at 40-character commits, per AGENTS.md) but that surface is never rendered into the documentation. Effect on support load: every this flag does not exist report costs a round trip that a one-sentence line on the docs index would prevent.
+done_when:: The docs index states in one sentence which release the guides describe (or that they follow main and may be ahead of the latest release), and names where to find the changelog for a specific version. The sentence is generated from the same pin source the bootstrap manifest uses, or is explicitly marked hand-maintained in the same place.
+
+## NN Item: docs-twins-and-tone-conventions-are-encoded-not-implied
+value:: L
+effort:: M
+risk:: L
+status:: open
+lane:: light
+verdict:: current
+evidence:: Verified 2026-12-08. Good habits already exist in the corpus but only as recurring style, never as a named rule: the tutorial pages carry How you check it worked beats (content/tutorials/first-domain.md:23, 58, 74) and a closing Under the hood escape hatch (:94), the docs use declarative present tense with no simply, just or easy padding, and every page has a Markdown source that a Docsify site could serve verbatim. None of it is stated as a convention, so a new page has no way to know it should carry them. The machine-readable twin also exists only by accident: the site serves raw Markdown because Docsify fetches them, but nothing documents that a raw page URL is a supported surface for an agent, so an agent cannot rely on it. docs/documentation/master.md exists as the single-file export and is the closest thing to a declared machine surface.
+done_when:: A short contributor note encodes the three conventions that are already de facto (the check beat per tutorial step, the Under the hood closing escape hatch, the declarative second-person tone with the banned filler words) and states the machine-readable contract: which URL shape serves raw Markdown and that master.md is the single-file dump. At least one page outside the tutorials is brought to the convention so the rule is demonstrated, not only written.
+
 # NN Item
 
 Triaged work, verified against the code, not against a title. Every `verdict:: current` item names
