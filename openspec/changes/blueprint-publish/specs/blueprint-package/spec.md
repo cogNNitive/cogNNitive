@@ -34,7 +34,7 @@ When no such run exists, or its digest differs from the candidate's, `publish` M
 
 ### Requirement: Curated Publish Opens A Pull Request
 `publish --to curated` MUST work on a fresh clone of `cogNNitive/cogNNitive_blueprints` made by `gh`, create the branch `publish/<slug>-<version>` from the repository's `main`, make exactly one commit and open a pull request to `main` with `gh pr create`.
-The commit MUST contain: the archive `<name>/<file>`, `<name>/versions.json` with the new entry (`version`, `file`, `digest`) appended and every prior entry unchanged, the tree extracted from the archive into `<name>/` replacing the stale files, and the `catalog.json` entry of the package with the new `version` and `digest`.
+The commit MUST contain: the archive `<name>/<file>`, `<name>/versions.json` with the new entry (`version`, `file`, `digest`) appended and every prior entry unchanged, and the tree extracted from the archive into `<name>/` replacing the stale files. `publish` MUST NOT edit `catalog.json`: the latest version and digest live only in `<name>/versions.json`, and curated membership is maintained by hand.
 The extracted tree carries the landing source: the `blueprint.json` public copy that the repository's pages workflow renders into the landing and `use.md`. `publish` MUST NOT render or commit HTML landings.
 `publish` MUST NOT push to `main`, MUST NOT merge the pull request and MUST NOT enable auto-merge.
 Before it pushes, `publish` MUST run the repository gate (`verifyRepo` of `scripts/lib/blueprint-repo-check.js`) on the prepared branch and MUST refuse, pushing nothing, when it reports any violation.
@@ -43,7 +43,7 @@ It MUST print the pull request URL.
 #### Scenario: A new version is delivered as a pull request
 - GIVEN a candidate for version V_0-37-8 with a passing gate and an index that lists up to V_0-37-7
 - WHEN `publish --to curated` runs
-- THEN the pull request MUST add `<name>/<file>`, one new `versions.json` entry, the refreshed `<name>/` tree and the updated `catalog.json` entry, and `main` MUST be untouched
+- THEN the pull request MUST add `<name>/<file>`, one new `versions.json` entry and the refreshed `<name>/` tree, `catalog.json` MUST be unchanged, and `main` MUST be untouched
 
 #### Scenario: The repository gate fails
 - GIVEN a prepared branch on which `verifyRepo` reports a violation
