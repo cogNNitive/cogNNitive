@@ -7381,6 +7381,7 @@ __export(stdin_exports, {
   freeze_slugs: () => freeze_slugs,
   parseKnowledge: () => parseKnowledge,
   planDomainScaffold: () => planDomainScaffold,
+  resolveBlueprintSchema: () => resolveBlueprintSchema,
   serializeKnowledge: () => serializeKnowledge
 });
 module.exports = __toCommonJS(stdin_exports);
@@ -8289,6 +8290,14 @@ function serializeKnowledge(model) {
 }
 
 // iNNfo/packages/nn-core/src/types/parser.ts
+function normalizeConceptType(type) {
+  if (type === "model") return "knowledge";
+  return type;
+}
+function normalizeFieldType(type) {
+  if (type === "model") return "knowledge";
+  return type;
+}
 var ElementsMap = class {
   _map = /* @__PURE__ */ new Map();
   set(key, nodes) {
@@ -8555,6 +8564,7 @@ var INNFO_V_0_7_0_SPEC_CONTENT = '---\nspec_version: "V_0-7-0"\nspec_url: "https
 var INNFO_V_0_8_0_SPEC_CONTENT = '---\nspec_version: "V_0-8-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-8-0_NN.md"\nlevel: 1\nparent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"\ntitle: "iNNfo Meta-bluepriNNt Specification"\ndescription: "Level-1 meta-bluepriNNt defining the root primitives (Concept Definition, Field Definition, Matrix Definition), multi-concept targets, multi-valued fields, widgets, concept-level inheritance, per-concept storage declaration (compact or distributed), per-concept write policy (mutable, append-only or read-only), the unified address grammar, stable element identity via immutable slugs, and the unified NN syntax: `# NN` sections, `## NN` elements, and `key:: value` properties."\nauthor: "innV0 Team"\nstatus: "Draft"\n---\n\n> [!NOTE]\n> This is an **iNNfo document** \u2014 a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).\n\n# iNNfo Meta-bluepriNNt Specification\n\n## A concrete specification for semantic modeling with concepts, elements, fields, markers, and relationships, expressed through the unified NN syntax and a self-describing meta-bluepriNNt\n\n## Philosophy\n\niNNfo is designed around five principles:\n\n1. **Rich specs, lean models**: Specification documents (levels 0\u20132) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.\n2. **Self-describing**: Every iNNfo document is valid Markdown with YAML frontmatter and the unified `NN` syntax. No proprietary tooling required to read it.\n3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives \u2014 `Concept Definition`, `Field Definition`, and `Matrix Definition` \u2014 as ordinary elements in their body. There is no separate declaration format.\n4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system \u2014 hierarchy, evaluable matrices, graph edges, and sequences.\n5. **Stable identity via immutable slugs**: Every entity (element, concept, matrix) possesses an explicit, immutable slug identifier (`slug::`). Display names are decoupled from identity and scoped to their concept, allowing identical display names across distinct concepts. Once assigned, a slug is permanent across renames and edits.\n\n## Objectives\n\n- Define a unified, minimal syntax: `# NN <Concept>`, `## NN <Concept>: <Element>`, immutable `slug::` declarations, and `key:: value` properties.\n- Define the **Metaplantilla Nivel 1**: the root primitives that every level-2 bluepriNNt instantiates.\n- Establish immutable slugs for elements, concepts, and matrices to preserve citations and graph stability across renames (D1).\n- Support cross-concept duplicate display names while scoping sibling display names within each concept (D3).\n- Define extension-less model identity (`model_slug`) and universal `@` addressing grammar for elements, fields, and matrix cells (D4, D5).\n- Enforce slug freezing (`freeze_slugs`) on mutation and domain-wide upgrades (D19).\n- Remove the `concepts:` / `markers:` / `matrices:` frontmatter blocks from level-2 bluepriNNts; their schema is expressed as body elements.\n- Enable machine parsing, validation, and visual rendering of kNNowledge via the parent chain resolver.\n- Maintain full human readability and Git-diffability.\n- Ensure that kNNowledge files are lightweight and never duplicate specification content.\n\n## Unified Syntax\n\niNNfo uses three structural markers. The `NN` token is required and distinguishes iNNfo structure from ordinary Markdown.\n\n| Construct | Syntax | Example |\n|---|---|---|\n| Concept section | `# NN <Concept>` (H1) | `# NN Stakeholders` |\n| Element | `## NN <Concept>: <Element>` (H2) | `## NN Stakeholders: Customer` |\n| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3\u2013H6) | `### NN Layer: Title` |\n| Identity slug | `slug:: <slug>` (first property line) | `slug:: customer` |\n| Property | `key:: value` (consecutive lines) | `importance:: high` |\n\nA **Concept** is a named type declared by a bluepriNNt. A Concept section is introduced by an H1 heading `# NN <Concept>`.\n\nAn **Element** is a single instance of a Concept, declared as an H2 heading `## NN <Concept>: <Element>` within the Concept section. The `<Concept>` token names the owning concept (it MUST match the enclosing section concept for top-level H2 headings).\n\n### Hierarchical Element Headings (Level-3 Documents)\n\nLevel-3 kNNowledge documents may author child elements inline beneath their parent element using deeper Markdown headings (`### NN`, `#### NN`, up to `###### NN`), without requiring separate top-level `# NN <ChildConcept>` sections.\n\n- **Nesting Rules**: A child heading `#{3,6} NN <ChildConcept>: <Element>` attaches to the nearest shallower element heading on the heading stack. The parentage relationship (`ParentConcept -> ChildConcept`) MUST be declared as a valid direct parent-child edge in the governing bluepriNNt\'s `# NN index` (`schema.taxonomy`). Disallowed nesting is rejected by validation (`INVALID_NESTED_CONCEPT`).\n- **Parent Identity**: The child element receives `parentSlug` referencing the parent element\'s slug.\n- **Prose Separation**: Any prose body authored for the parent element belongs exclusively to the parent and concludes immediately before the child\'s heading.\n- **Backward Compatibility**: Flat H2 headings in separate `# NN <ChildConcept>` sections remain 100% valid and supported.\n\nAn **Element Slug** is declared on the line immediately following the `## NN` heading via `slug:: <slug>`. The slug MUST be lowercase kebab-case conforming to `^[a-z0-9]+(?:-[a-z0-9]+)*$`. The slug is immutable: renaming an element modifies its display name in the `## NN` heading but preserves `slug::` unchanged.\n\nA **Field** is a typed key-value property of an Element. Element properties are written on consecutive `key:: value` lines immediately after the `slug::` line (or heading), before any free-form description text.\n\n```markdown\n# NN Stakeholders\n\n## NN Stakeholders: Customer\nslug:: customer\nimportance:: high\nneeds:: [speed, accuracy]\nCustomer description text follows the properties.\n```\n\nProperty values follow a small value grammar:\n\n- Plain text \u2014 `relationship_model:: Dedicated`\n- Quoted text \u2014 `brand_name:: "Acme Inc."`\n- Numbers \u2014 `weight:: 90`\n- Booleans \u2014 `published:: true`\n- Inline arrays \u2014 `options:: [Ideation, MVP, Validation]`\n- Inline objects (JSON) \u2014 `config:: {"a": 1}`\n\nThere is exactly ONE syntax. Older documents that use the legacy `_NN` markers or\nfenced ```yaml blocks are not supported and MUST be migrated to the unified syntax.\n\n## Unified Address Grammar\n\nThere is exactly ONE grammar for pointing at a model, an element, a field, a body or a matrix cell. Every typed reference, citation, change target and tool argument uses it. A title is display text and never resolves: the title of an element can change freely without breaking a single reference.\n\n```\naddress   = model-id [ "@" unit ] / relative\nrelative  = "@" unit                      ; only inside a model document, same model\nmodel-id  = head *( "/" slug )\nhead      = 1*alnum *( ( "-" / "_" ) 1*alnum )\nslug      = 1*lower-alnum *( "-" 1*lower-alnum )\nunit      = element [ "&" ( field / "#body" ) ]\n          / slug "&" slug "&" slug        ; matrix cell: matrix & row & column\n          / "concept:" Name [ "&" field ]\n          / "matrix:" slug\n```\n\n| Target | Syntax | Resolves To |\n|---|---|---|\n| Entire model | `model-id` | The model document root |\n| Element | `model-id@element-slug` | One element instance |\n| Element field | `model-id@element-slug&field` | The value of one field |\n| Element body | `model-id@element-slug&#body` | The prose body of one element |\n| Matrix | `model-id@matrix:matrix-slug` | One matrix definition and table |\n| Matrix cell | `model-id@matrix-slug&row-slug&col-slug` | The cell at row and column |\n| Concept | `model-id@concept:Name` | One concept section; `&field` addresses a concept-level field |\n| Same model | `@element-slug` | An element of the model that contains the reference |\n\n- **Model identity.** A `model-id` is hierarchical and derived, never stored. A compact model (`kNNowledge/<stem>_NN.md`) has the stem without its `_NN` suffix as its id. An instance model (see Storage Declaration) has an id made of its container chain and its own slug, for example `villabotijos-today/intro`. The same slug under two containers is two distinct models.\n- **Reserved head.** `specs` is reserved as the head of a model id: `specs/<family>@concept:<Name>` addresses a bluepriNNt definition, not a model.\n- **Typed fields.** A field whose type is `reference`, `knowledge`, `model` or `address` holds addresses only. A relative address (`@slug`) is the canonical form inside the model that holds the element; an absolute address to the same model is not canonical.\n- **Removed forms.** A model addressed by file path, a change document addressed by heading, a title-qualified wikilink (a title, `::`, then a name inside double brackets) and a bare title are not addresses. They are rejected naming the form and the address that replaces them.\n- **Raw-file citations.** A citation of a raw file under `sources/`, and of any file that is not a model (sidecars, CSV rows, JSON pointers, plain Markdown), keeps its path grammar: `<path>.<md|csv|json>@<unit>`.\n- **Prose wikilinks.** A `[[target]]` wikilink inside Markdown prose is not a typed reference. It still resolves inside its own model by element slug first, then by display name, and a display name shared by elements of different concepts is rejected as ambiguous (`AMBIGUOUS_ELEMENT_NAME`); qualify it by using the element\'s `slug`.\n- **Resolution.** An address resolves exactly or not at all. An unresolved address reports the candidate model ids that share its last segment, and a stale address names its recorded successor when the history holds one.\n\n## Root Primitives (Metaplantilla Nivel 1)\n\nA level-2 **bluepriNNt** is an iNNfo document (level 2) that instantiates the root primitives. Each primitive is a reserved Concept name whose Elements carry the schema of the bluepriNNt.\n\n| Primitive | Reserved Concept | Purpose | Instantiation |\n|---|---|---|---|\n| `Concept Definition` | `# NN Concept Definition` | Declares one Concept of the bluepriNNt | `## NN Concept Definition: <Name>` |\n| `Field Definition` | `# NN Field Definition` | Declares one typed Field of a Concept | `## NN Field Definition: <Name>` |\n| `Matrix Definition` | `# NN Matrix Definition` | Declares one evaluable Matrix | `## NN Matrix Definition: <Name>` |\n\n### Concept Definition\n\nDeclares a Concept. The Element name is the Concept name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `type` | `text` \\| `category` \\| `weight` \\| `list` \\| `steps` \\| `sequence` \\| `knowledge` \\| `model` | Representation of the Concept (required) |\n| `icon` | string | Lucide icon identifier |\n| `color` | string | Theme color |\n| `weight` | number | Display priority (higher = more prominent) |\n| `storage` | `compact` \\| `distributed` | Where the instances of the Concept live. Absent means `compact` |\n| `container` | string | Name of the distributed Concept an instance is stored under. Only for `storage:: distributed` |\n| `placement` | string | Folder template of an instance model. Required for `storage:: distributed`, forbidden otherwise |\n| `write_policy` | `mutable` | `append-only` | `read-only` | Which kinds of write the instances of the Concept accept. Absent means the bluepriNNt default, else `mutable` |\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Stakeholders\nslug:: stakeholders\nicon:: users\ntype:: weight\ncolor:: blue\nweight:: 80\n```\n\n#### Storage Declaration\n\nA Concept declares where its instances live. The declaration is per Concept, so one bluepriNNt MAY mix both forms, and it is the only source of truth: no tool infers storage from the shape of a folder.\n\n- `storage:: compact` (the default when the property is absent): the instances are elements of one kNNowledge model.\n- `storage:: distributed`: each instance is the root of its own kNNowledge model, called an **instance model**. The child Concepts of a distributed Concept remain elements of that instance model.\n\n`placement::` is a POSIX path relative to the domaiNN root, ending in `/`. It is made of kebab-case literal segments, exactly one `{slug}` token (the instance slug) and, only when `container::` is declared, `{container}` as the first segment (it expands to the container instance\'s root folder, so containment is physical nesting). A placement MUST NOT contain `..` or a `.`-prefixed segment, MUST NOT use the literals `archive`, `staging`, `specs`, `backups` or `kNNowledge`, and MUST NOT begin with the literal `sources`. A literal after `{slug}` is allowed (`proyectos/{slug}/models/`). The container of a distributed Concept MUST itself be a distributed Concept of the same bluepriNNt, and the chain of containers MUST NOT loop. Two placements of one bluepriNNt MUST NOT be able to match the same folder.\n\n```markdown\n## NN Concept Definition: Series\nslug:: series\ntype:: list\nstorage:: distributed\nplacement:: "series/{slug}/"\n\n## NN Concept Definition: Video\nslug:: video\ntype:: list\nstorage:: distributed\ncontainer:: Series\nplacement:: "{container}/assets/{slug}/"\n```\n\nStorage composes like any other Concept property: a bluepriNNt that `includes` another inherits its declarations unchanged. The declaration changes neither the scope chain nor the way values are inherited.\n\n#### Write Policy\n\nA Concept declares which kinds of write its instances accept. Every write to an instance is one of three kinds: adding an instance, updating one (its fields, text, name or address) or removing one.\n\n- `write_policy:: mutable`: add, update and remove. This is the behavior of a Concept that declares nothing.\n- `write_policy:: append-only`: write once. Instances are added and a value that is still empty may be filled, but a written value is never changed or removed, nor is the instance. Suited to logs, executions and readings.\n- `write_policy:: read-only`: no write. Suited to imported snapshots.\n\nThe policy cascades. A bluepriNNt MAY declare `write_policy` in its frontmatter as the default for the Concepts that declare none, and a Concept declaration overrides that default in either direction. At kNNowledge level, the domaiNN root and its `scope: true` folders MAY declare `write_policy::` in their scope document; such a declaration only keeps or tightens the policy inherited from above (`mutable` > `append-only` > `read-only`), never loosens it, and an isolated scope does not escape it. An unknown value at any level is treated as `read-only`.\n\n```markdown\n## NN Concept Definition: Procedure Execution\nslug:: procedure-execution\ntype:: list\nstorage:: distributed\nplacement:: "executions/{slug}/"\nwrite_policy:: append-only\n```\n\nChanging a Concept\'s write policy is a change to its bluepriNNt, made like any other bluepriNNt change. A tool that writes instances MUST refuse a write the resolved policy does not allow, and MUST NOT write when it cannot read a scope document that could tighten it.\n\n### Field Definition\n\nDeclares a typed Field of a Concept. The Element name is the Field name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `concept` | string or array | Name of the owning Concept Definition, list of Concepts, or `*` for all non-text concepts (required) |\n| `type` | `string` \\| `number` \\| `boolean` \\| `select` \\| `reference` \\| `markdown_inline` \\| `markdown_file` \\| `image` \\| `file` \\| `video` \\| `audio` \\| `url` \\| `knowledge` \\| `model` \\| `address` \\| `citation` | Field type (required) |\n| `multiple` | boolean | Multi-valued field flag (allowed only on `type:: select`) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Field interaction widget |\n| `widget_config` | object | Widget configuration parameters (JSON object) |\n| `options` | array | Allowed values for `select` fields |\n| `target_concepts` | array | Target concepts for `reference` fields |\n| `description` | string | Human-readable explanation |\n| `target_blueprint` | string | Required bluepriNNt name or URL for fields of type knowledge |\n\n```markdown\n# NN Field Definition\n\n## NN Field Definition: status\nconcept:: Stakeholders\ntype:: select\noptions:: [Ideation, MVP, Validation]\n\n## NN Field Definition: tags\nconcept:: *\ntype:: select\nmultiple:: true\n```\n\n**Reference Fields (`type:: reference`).** Property values for fields declared with `type:: reference` MUST be formatted using WikiLink syntax `[[Target Element]]` (e.g. `location:: [[Sal\xF3n-Comedor]]`). Bare string values without WikiLink delimiters are not parsed as active element-to-element graph references.\n\n**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document\'s `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges \u2014 a diamond is not a cycle.\n\n**Citation Fields (`type:: citation`).** A Field declared `type:: citation` is RESERVED for the changes collection: the ONE allowed citation is `changes.evidence`, the provenance of an applied change. A kNNowledge document MUST NOT declare its own citation Field, and MUST NOT write the reserved `sources::`/`source::` property: a unit declares no provenance of its own, because its history, origin and drift are derived from the applied changes. The fields `type` may take are otherwise unchanged; `address` remains valid everywhere.\n\n**Reserved `sources::`.** `sources::` (and its singular `source::`) is reserved and banned on L3. A kNNowledge document that carries it is INVALID (`SOURCES_FIELD_BANNED`); a document that declares a `type:: citation` field is INVALID (`CITATION_FIELD_BANNED`). Evidence lives in the change that set the value, never in the model.\n\n**Address Fields (`type:: address`).** A Field declared `type:: address` holds one structural address `<target>@<unit>`: `<target>` is a workspace-relative path or a `knowledge_slug`; `<unit>` is `## Heading`, `RowID&col`, `/json/pointer`, `element-slug`, `element-slug&field`, or `matrix&row&col`. Its value MUST resolve to an existing unit; a dangling address is an **error**. `address` is the base of the address grammar: `citation` is an `address` that additionally asserts derivation (evidence), and `knowledge` is an `address` that is traversed. All three share the same parser.\n\n**Qualified Cross-Knowledge References.** A `reference` or `knowledge` Field MAY target an Element in another kNNowledge document in the same domaiNN using the qualified form `[[Document Title :: Element Name]]` or `[[model_slug@element-slug]]`.\n\n### Matrix Definition\n\nDeclares an evaluable Matrix. The Element name is the Matrix name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `source` | string | Source Concept (rows) \u2014 required |\n| `target` | string | Target Concept or reserved pseudo-Concept (columns) \u2014 required |\n| `values` | array | Allowed cell values (empty cell `-` and boolean marker `X` are always accepted) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Cell interaction widget |\n| `widget_config` | object | Widget-specific configuration \u2014 see Widget Configuration |\n| `description` | string | Human-readable explanation |\n\n```markdown\n# NN Matrix Definition\n\n## NN Matrix Definition: problems-value propositions matrix\nslug:: problems-value-propositions\nsource:: Problems\ntarget:: Value propositions\nwidget:: set\nvalues:: [Max, Very High, High]\n```\n\n### Widget Configuration\n\n`widget_config` is an OPTIONAL inline JSON object that parameterizes the cell\ninteraction widget. It MUST be valid JSON on a single line.\n\n| Widget | Key | Type | Default | Description |\n|---|---|---|---|---|\n| `scale` | `min` | number | `0` | Minimum numeric score |\n| | `max` | number | `100` | Maximum numeric score |\n| | `step` | number | `1` | Step increment |\n| | `unit` | string | `""` | Optional display suffix (e.g. `"%"` or `"pts"`) |\n| `set` | `max_selections` | number | `undefined` | Maximum number of simultaneous selections |\n| `cycle` | (none) | | | Cycle through values in order |\n| `boolean` | `true_label` | string | `"X"` | Display text when true |\n| | `false_label` | string | `"-"` | Display text when false |\n| `text` | `max_length` | number | `200` | Character limit for cell input |\n\n### Free Matrices\n\nAn evaluable relationship between two domain Concepts (e.g. `Problems` \xD7 `Value propositions`).\n\n```markdown\n# NN matrices: problems-value propositions matrix\n\n| Problems | Solution A | Solution B |\n|---|---|---|\n| High latency | Max | High |\n| Data loss | Max | Very High |\n```\n\n### Relationship Types Block (Frontmatter)\n\nLevel-2 bluepriNNts MAY declare custom graph edge types in frontmatter under\n`relationship_types:`. A relationship type defines a typed directed connection\nbetween elements.\n\n```yaml\n---\nrelationship_types:\n  depends_on:\n    directed: true\n    label: "Depends on"\n    inverse: "Required by"\n    color: "#e06c75"\n    style: "dashed"\n  influences:\n    directed: true\n    label: "Influences"\n    color: "#61afef"\n    style: "solid"\n---\n```\n\nGraph edges are written in the kNNowledge document\'s element section using `->` syntax:\n\n```markdown\n## NN Work: Deploy\ndepends_on -> [[Build]]\ninfluences -> [[Monitoring]]\n```\n\n### Custom Guidance Headings in BluepriNNts\n\nLevel-2 bluepriNNts MAY include prose documentation sections after the schema definitions.\nThese sections provide human-readable guidance for authors and AI assistants filling out\nkNNowledge documents based on the bluepriNNt.\n\nTo prevent guidance text from being parsed as model elements, bluepriNNt authors MUST use\nregular Markdown headings (without the `NN` token) for guidance sections:\n\n```markdown\n# Concept Guidance Documentation\n\n## Stakeholders\n### Summary\nStakeholders are individuals, groups, or organizations that have an interest in or are affected by the system.\n\n### Identification Strategy\n1. Identify direct users who interact with the system daily.\n2. Identify decision makers who approve funding and strategy.\n3. Identify external parties subject to compliance or regulation.\n\n### Fields Reference\n- `importance`: Relative business impact (high, medium, low).\n- `needs`: Bulleted list of explicit operational requirements.\n```\n\n- Headings starting with `# NN` or `## NN` are **structural** (parsed as schema).\n- Headings starting with `#` or `##` (without `NN`) are **descriptive** (ignored by the schema parser).\n\n## Level 2 BluepriNNt Structure\n\nA level 2 bluepriNNt MUST follow this structure:\n\nFrontmatter:\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/<name>/spec_NN.md"\nlevel: 2\nparent_spec:\n  name: "iNNfo_V_0-5-0"\n  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-8-0_NN.md"\ntitle: "<BluepriNNt Title>"\nblueprint_name: "<blueprint-name>"\nblueprint_version: "V_x-y-z"\nincludes:                        # OPTIONAL \u2014 additive schema composition\n  - name: "<blueprint>"\n    url: "<immutable-URL>"\nrelationship_types:              # OPTIONAL \u2014 custom graph edges\n  ...\n---\n```\n\n### Schema Composition (`includes`)\n\nA level-2 bluepriNNt MAY declare `includes:`, an array of `{name, url}` references to\npeer level-2 bluepriNNts. `includes` composes the schemas of the included bluepriNNts into\nthe including bluepriNNt additively.\n\n#### Collision Rules\n\nWhen two included bluepriNNts (or an included bluepriNNt and the including bluepriNNt) declare a\nDefinition with the same name:\n\n1. If their canonical forms are **identical**, the collision is resolved cleanly: they\n   carry a shared Definition and still compose.\n2. If their canonical forms **differ**, it is a validation ERROR that MUST name\n   both source documents and the Definition.\n\nThe **canonical form** of a Definition is its parsed body with: property order\nnormalized, surrounding whitespace in values trimmed, and set-like arrays\n(`options`, `target_concepts`) treated as order-insensitive. Every\nactual value \u2014 `type`, `source`, `target`, `values`, `weight`,\n`description`, a Concept\'s Field set, etc. \u2014 is significant. This rule applies\nacross the whole `includes` graph (transitively, depth-first, left to right); the\n`includes` cycle check is unaffected (a diamond is not a cycle).\n\nBody:\n\n```markdown\n> [!NOTE]\n> This is an **iNNfo document**...\n\n# NN index\n* [[...]]  (the blueprint\'s root concepts)\n\n# NN Concept Definition\n## NN Concept Definition: <Concept>\nslug:: <concept-slug>\nicon:: <icon>\ntype:: <type>\ncolor:: <color>\nweight:: <n>\n\n# NN Field Definition\n## NN Field Definition: <Field>\nslug:: <field-slug>\nconcept:: <Concept>\ntype:: <type>\noptions:: [...]\ntarget_concepts:: [...]\n\n# NN Matrix Definition\n## NN Matrix Definition: <Matrix>\nslug:: <matrix-slug>\nsource:: <Concept>\ntarget:: <Concept>\nvalues:: [..]\nwidget:: set\n\n# <Blueprint Name>       (prose: Philosophy, Objectives, Specification)\n# Concept Guidance Documentation   (## <Concept> with ### Summary/Description/...)\n```\n\n## Level 3 kNNowledge Structure (Lightweight)\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-8-0_NN.md"\nmodel_slug: "<model-slug>"\nworkspace_id: "<workspace-id>"\nlevel: 3\nparent_spec:\n  name: "<blueprint-name>"\n  url: "<immutable-url>"\nknowledge_version: "V_x-y-z"\ntitle: "..."\n---\n\n> [!NOTE]\n> ...\n# NN index\n...\n# NN Concept\ntags:: [inherited-tag]\n\n## NN Concept: Element\nslug:: <element-slug>\nkey:: value\n...\n```\n\n## DomaiNN Structure\n\nAn iNNfo DomaiNN is a workspace directory containing one or more kNNowledge documents. The entry point is a\n`domaiNN_NN.md` (or root index) file at the DomaiNN root.\n\nStandard directory conventions:\n- `knowledge_dir`: `kNNowledge/`\n- `blueprints_dir`: `specs/bluepriNNts/`\n\n## Immutable Versioning Policy\n\n- **Published specs are frozen.** Once a specification version is released, its file is\n  never modified. Corrections or improvements require a new spec version.\n- **Migrating a kNNowledge document** to a new spec version means creating a new copy of the document\n  adapted to the new version.\n- **Parent chain resolution** always resolves to the version the document was authored\n  against.\n\n## Removed Constructs\n\nThe following are NOT part of iNNfo:\n\n- **FOLDER mode / `_F` markers** \u2014 documents are single files using `NN` markers only.\n- **Hierarchy matrices** \u2014 hierarchy is expressed only through the index block.\n- **`_FORMAT.md` filenames** \u2014 the canonical suffix is `_NN.md`.\n- **`* _NN` element bullets and fenced ```yaml property blocks** \u2014 replaced by the\n  unified `## NN` headings and `key:: value` properties.\n- **Marker Definition and item-markers matrix** \u2014 replaced by typed Field Definitions and concept-level values.\n\n## Metaschema (Self-Description)\n\nThe root primitives are described by the prose tables above **and** expressed\nmechanically, in iNNfo\'s own syntax, by the metaschema below. An application MUST\nbe able to validate any level-2 bluepriNNt by resolving this metaschema and checking\nthe bluepriNNt\'s `\u2026 Definition` elements against it.\n\n### The Metaschema\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Concept Definition\ntype:: list\n\n## NN Concept Definition: Field Definition\ntype:: list\n\n## NN Concept Definition: Matrix Definition\ntype:: list\n\n# NN Field Definition\n\n## NN Field Definition: type\nconcept:: Concept Definition\ntype:: select\noptions:: [text, category, weight, list, steps, sequence, knowledge, model]\ndescription:: Representation of the Concept (required).\n\n## NN Field Definition: icon\nconcept:: Concept Definition\ntype:: string\ndescription:: Lucide icon identifier.\n\n## NN Field Definition: color\nconcept:: Concept Definition\ntype:: string\ndescription:: Theme color.\n\n## NN Field Definition: weight\nconcept:: Concept Definition\ntype:: string\ndescription:: Display priority (higher = more prominent).\n\n## NN Field Definition: storage\nconcept:: Concept Definition\ntype:: select\noptions:: [compact, distributed]\ndescription:: Where the instances of the Concept live. Absent means compact.\n\n## NN Field Definition: container\nconcept:: Concept Definition\ntype:: string\ndescription:: Name of the distributed Concept an instance is stored under.\n\n## NN Field Definition: placement\nconcept:: Concept Definition\ntype:: string\ndescription:: Folder template of an instance model (required when storage is distributed).\n\n## NN Field Definition: write_policy\nconcept:: Concept Definition\ntype:: select\noptions:: [mutable, append-only, read-only]\ndescription:: Which kinds of write the instances accept. Absent means the bluepriNNt default, else mutable.\n\n## NN Field Definition: concept\nconcept:: Field Definition\ntype:: string\ndescription:: Name of the owning Concept Definition, list of concepts, or * (required).\n\n## NN Field Definition: type\nconcept:: Field Definition\ntype:: select\noptions:: [string, number, boolean, select, reference, markdown_inline, markdown_file, image, file, video, audio, url, knowledge, model, address, citation]\ndescription:: Field type (required).\n\n## NN Field Definition: multiple\nconcept:: Field Definition\ntype:: boolean\ndescription:: Multi-valued field flag (allowed only on select fields).\n\n## NN Field Definition: widget\nconcept:: Field Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Field interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Field Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: options\nconcept:: Field Definition\ntype:: string\ndescription:: Allowed values for select fields (inline array).\n\n## NN Field Definition: target_concepts\nconcept:: Field Definition\ntype:: string\ndescription:: Target concepts for reference fields (inline array).\n\n## NN Field Definition: target_blueprint\nconcept:: Field Definition\ntype:: string\ndescription:: Required blueprint name or URL for fields of type knowledge or model.\n\n## NN Field Definition: description\nconcept:: Field Definition\ntype:: string\ndescription:: Human-readable explanation.\n\n## NN Field Definition: source\nconcept:: Matrix Definition\ntype:: string\ndescription:: Source Concept (rows) \u2014 required.\n\n## NN Field Definition: target\nconcept:: Matrix Definition\ntype:: string\ndescription:: Target Concept or reserved pseudo-Concept (columns) \u2014 required.\n\n## NN Field Definition: values\nconcept:: Matrix Definition\ntype:: string\ndescription:: Allowed cell values (inline array). Empty cell - and boolean marker X are always accepted.\n\n## NN Field Definition: widget\nconcept:: Matrix Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Cell interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Matrix Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: description\nconcept:: Matrix Definition\ntype:: string\ndescription:: Human-readable explanation.\n```\n\n### Bootstrap Axiom\n\nThe metaschema is written in the very syntax it constrains. Its own conformance is\nthe single irreducible axiom of the system: an application **asserts** \u2014 it does\nnot derive \u2014 that the metaschema\'s `Field Definition` elements are valid\n`Field Definition` instances. Every other conformance check in the ecosystem\n(L2 against L1, L3 against L2) is mechanical and follows from it. This mirrors MOF\nbeing defined in MOF and `Ecore.ecore` describing Ecore.\n\n## Self-Description\n\nThis document (`iNNfo_V_0-8-0_NN.md`) is itself a level 1 specification following\ndefiNNition. It declares `parent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"` and defines\nthe root primitives \u2014 plus the mechanical metaschema above \u2014 that every\nlevel-2 bluepriNNt instantiates.\n';
 var INNFO_V_0_9_0_SPEC_CONTENT = '\uFEFF---\nspec_version: "V_0-9-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"\nlevel: 1\nparent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"\ntitle: "iNNfo Meta-bluepriNNt Specification"\ndescription: "Level-1 meta-bluepriNNt defining the root primitives (Concept Definition, Field Definition, Matrix Definition), multi-concept targets, multi-valued fields, widgets, concept-level inheritance, per-concept storage declaration (compact or distributed), per-concept write policy (mutable, append-only or read-only), the unified address grammar, stable element identity via immutable slugs, and the unified NN syntax: `# NN` sections, `## NN` elements, and `key:: value` properties."\nauthor: "innV0 Team"\nstatus: "Draft"\n---\n\n> [!NOTE]\n> This is an **iNNfo document** \xE2\u20AC\u201D a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).\n\n# iNNfo Meta-bluepriNNt Specification\n\n## A concrete specification for semantic modeling with concepts, elements, fields, markers, and relationships, expressed through the unified NN syntax and a self-describing meta-bluepriNNt\n\n## Philosophy\n\niNNfo is designed around five principles:\n\n1. **Rich specs, lean models**: Specification documents (levels 0\xE2\u20AC\u201C2) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.\n2. **Self-describing**: Every iNNfo document is valid Markdown with YAML frontmatter and the unified `NN` syntax. No proprietary tooling required to read it.\n3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives \xE2\u20AC\u201D `Concept Definition`, `Field Definition`, and `Matrix Definition` \xE2\u20AC\u201D as ordinary elements in their body. There is no separate declaration format.\n4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system \xE2\u20AC\u201D hierarchy, evaluable matrices, graph edges, and sequences.\n5. **Stable identity via immutable slugs**: Every entity (element, concept, matrix) possesses an explicit, immutable slug identifier (`slug::`). Display names are decoupled from identity and scoped to their concept, allowing identical display names across distinct concepts. Once assigned, a slug is permanent across renames and edits.\n\n## Objectives\n\n- Define a unified, minimal syntax: `# NN <Concept>`, `## NN <Concept>: <Element>`, immutable `slug::` declarations, and `key:: value` properties.\n- Define the **Metaplantilla Nivel 1**: the root primitives that every level-2 bluepriNNt instantiates.\n- Establish immutable slugs for elements, concepts, and matrices to preserve citations and graph stability across renames (D1).\n- Support cross-concept duplicate display names while scoping sibling display names within each concept (D3).\n- Define extension-less model identity (`model_slug`) and universal `@` addressing grammar for elements, fields, and matrix cells (D4, D5).\n- Enforce slug freezing (`freeze_slugs`) on mutation and domain-wide upgrades (D19).\n- Remove the `concepts:` / `markers:` / `matrices:` frontmatter blocks from level-2 bluepriNNts; their schema is expressed as body elements.\n- Enable machine parsing, validation, and visual rendering of kNNowledge via the parent chain resolver.\n- Maintain full human readability and Git-diffability.\n- Ensure that kNNowledge files are lightweight and never duplicate specification content.\n\n## Unified Syntax\n\niNNfo uses three structural markers. The `NN` token is required and distinguishes iNNfo structure from ordinary Markdown.\n\n| Construct | Syntax | Example |\n|---|---|---|\n| Concept section | `# NN <Concept>` (H1) | `# NN Stakeholders` |\n| Element | `## NN <Concept>: <Element>` (H2) | `## NN Stakeholders: Customer` |\n| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3\xE2\u20AC\u201CH6) | `### NN Layer: Title` |\n| Identity slug | `slug:: <slug>` (first property line) | `slug:: customer` |\n| Property | `key:: value` (consecutive lines) | `importance:: high` |\n\nA **Concept** is a named type declared by a bluepriNNt. A Concept section is introduced by an H1 heading `# NN <Concept>`.\n\nAn **Element** is a single instance of a Concept, declared as an H2 heading `## NN <Concept>: <Element>` within the Concept section. The `<Concept>` token names the owning concept (it MUST match the enclosing section concept for top-level H2 headings).\n\n### Hierarchical Element Headings (Level-3 Documents)\n\nLevel-3 kNNowledge documents may author child elements inline beneath their parent element using deeper Markdown headings (`### NN`, `#### NN`, up to `###### NN`), without requiring separate top-level `# NN <ChildConcept>` sections.\n\n- **Nesting Rules**: A child heading `#{3,6} NN <ChildConcept>: <Element>` attaches to the nearest shallower element heading on the heading stack. The parentage relationship (`ParentConcept -> ChildConcept`) MUST be declared as a valid direct parent-child edge in the governing bluepriNNt\'s `# NN index` (`schema.taxonomy`). Disallowed nesting is rejected by validation (`INVALID_NESTED_CONCEPT`).\n- **Parent Identity**: The child element receives `parentSlug` referencing the parent element\'s slug.\n- **Prose Separation**: Any prose body authored for the parent element belongs exclusively to the parent and concludes immediately before the child\'s heading.\n- **Backward Compatibility**: Flat H2 headings in separate `# NN <ChildConcept>` sections remain 100% valid and supported.\n\nAn **Element Slug** is declared on the line immediately following the `## NN` heading via `slug:: <slug>`. The slug MUST be lowercase kebab-case conforming to `^[a-z0-9]+(?:-[a-z0-9]+)*$`. The slug is immutable: renaming an element modifies its display name in the `## NN` heading but preserves `slug::` unchanged.\n\nA **Field** is a typed key-value property of an Element. Element properties are written on consecutive `key:: value` lines immediately after the `slug::` line (or heading), before any free-form description text.\n\n```markdown\n# NN Stakeholders\n\n## NN Stakeholders: Customer\nslug:: customer\nimportance:: high\nneeds:: [speed, accuracy]\nCustomer description text follows the properties.\n```\n\nProperty values follow a small value grammar:\n\n- Plain text \xE2\u20AC\u201D `relationship_model:: Dedicated`\n- Quoted text \xE2\u20AC\u201D `brand_name:: "Acme Inc."`\n- Numbers \xE2\u20AC\u201D `weight:: 90`\n- Booleans \xE2\u20AC\u201D `published:: true`\n- Inline arrays \xE2\u20AC\u201D `options:: [Ideation, MVP, Validation]`\n- Inline objects (JSON) \xE2\u20AC\u201D `config:: {"a": 1}`\n\nThere is exactly ONE syntax. Older documents that use the legacy `_NN` markers or\nfenced ```yaml blocks are not supported and MUST be migrated to the unified syntax.\n\n## Unified Address Grammar\n\nThere is exactly ONE grammar for pointing at a model, an element, a field, a body or a matrix cell. Every typed reference, citation, change target and tool argument uses it. A title is display text and never resolves: the title of an element can change freely without breaking a single reference.\n\n```\naddress   = model-id [ "@" unit ] / relative\nrelative  = "@" unit                      ; only inside a model document, same model\nmodel-id  = head *( "/" slug )\nhead      = 1*alnum *( ( "-" / "_" ) 1*alnum )\nslug      = 1*lower-alnum *( "-" 1*lower-alnum )\nunit      = element [ "&" ( field / "#body" ) ]\n          / slug "&" slug "&" slug        ; matrix cell: matrix & row & column\n          / "concept:" Name [ "&" field ]\n          / "matrix:" slug\n```\n\n| Target | Syntax | Resolves To |\n|---|---|---|\n| Entire model | `model-id` | The model document root |\n| Element | `model-id@element-slug` | One element instance |\n| Element field | `model-id@element-slug&field` | The value of one field |\n| Element body | `model-id@element-slug&#body` | The prose body of one element |\n| Matrix | `model-id@matrix:matrix-slug` | One matrix definition and table |\n| Matrix cell | `model-id@matrix-slug&row-slug&col-slug` | The cell at row and column |\n| Concept | `model-id@concept:Name` | One concept section; `&field` addresses a concept-level field |\n| Same model | `@element-slug` | An element of the model that contains the reference |\n\n- **Model identity.** A `model-id` is hierarchical and derived, never stored. A compact model (`kNNowledge/<stem>_NN.md`) has the stem without its `_NN` suffix as its id. An instance model (see Storage Declaration) has an id made of its container chain and its own slug, for example `villabotijos-today/intro`. The same slug under two containers is two distinct models.\n- **Reserved head.** `specs` is reserved as the head of a model id: `specs/<family>@concept:<Name>` addresses a bluepriNNt definition, not a model.\n- **Typed fields.** A field whose type is `reference`, `knowledge`, `model` or `address` holds addresses only. A relative address (`@slug`) is the canonical form inside the model that holds the element; an absolute address to the same model is not canonical.\n- **Removed forms.** A model addressed by file path, a change document addressed by heading, a WikiLink in a typed Field value (a plain `[[Name]]` or a title-qualified `[[Title :: Name]]`), and a bare title are not addresses. They are rejected naming the form and the address that replaces them.\n- **Raw-file citations.** A citation of a raw file under `sources/`, and of any file that is not a model (sidecars, CSV rows, JSON pointers, plain Markdown), keeps its path grammar: `<path>.<md|csv|json>@<unit>`.\n- **Prose wikilinks.** A `[[target]]` wikilink inside Markdown prose is not a typed reference. It still resolves inside its own model by element slug first, then by display name, and a display name shared by elements of different concepts is rejected as ambiguous (`AMBIGUOUS_ELEMENT_NAME`); qualify it by using the element\'s `slug`.\n- **Resolution.** An address resolves exactly or not at all. An unresolved address reports the candidate model ids that share its last segment, and a stale address names its recorded successor when the history holds one.\n\n## Root Primitives (Metaplantilla Nivel 1)\n\nA level-2 **bluepriNNt** is an iNNfo document (level 2) that instantiates the root primitives. Each primitive is a reserved Concept name whose Elements carry the schema of the bluepriNNt.\n\n| Primitive | Reserved Concept | Purpose | Instantiation |\n|---|---|---|---|\n| `Concept Definition` | `# NN Concept Definition` | Declares one Concept of the bluepriNNt | `## NN Concept Definition: <Name>` |\n| `Field Definition` | `# NN Field Definition` | Declares one typed Field of a Concept | `## NN Field Definition: <Name>` |\n| `Matrix Definition` | `# NN Matrix Definition` | Declares one evaluable Matrix | `## NN Matrix Definition: <Name>` |\n\n### Concept Definition\n\nDeclares a Concept. The Element name is the Concept name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `type` | `text` \\| `category` \\| `weight` \\| `list` \\| `steps` \\| `sequence` \\| `knowledge` \\| `model` | Representation of the Concept (required) |\n| `icon` | string | Lucide icon identifier |\n| `color` | string | Theme color |\n| `weight` | number | Display priority (higher = more prominent) |\n| `storage` | `compact` \\| `distributed` | Where the instances of the Concept live. Absent means `compact` |\n| `container` | string | Name of the distributed Concept an instance is stored under. Only for `storage:: distributed` |\n| `placement` | string | Folder template of an instance model. Required for `storage:: distributed`, forbidden otherwise |\n| `write_policy` | `mutable` | `append-only` | `read-only` | Which kinds of write the instances of the Concept accept. Absent means the bluepriNNt default, else `mutable` |\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Stakeholders\nslug:: stakeholders\nicon:: users\ntype:: weight\ncolor:: blue\nweight:: 80\n```\n\n#### Storage Declaration\n\nA Concept declares where its instances live. The declaration is per Concept, so one bluepriNNt MAY mix both forms, and it is the only source of truth: no tool infers storage from the shape of a folder.\n\n- `storage:: compact` (the default when the property is absent): the instances are elements of one kNNowledge model.\n- `storage:: distributed`: each instance is the root of its own kNNowledge model, called an **instance model**. The child Concepts of a distributed Concept remain elements of that instance model.\n\n`placement::` is a POSIX path relative to the domaiNN root, ending in `/`. It is made of kebab-case literal segments, exactly one `{slug}` token (the instance slug) and, only when `container::` is declared, `{container}` as the first segment (it expands to the container instance\'s root folder, so containment is physical nesting). A placement MUST NOT contain `..` or a `.`-prefixed segment, MUST NOT use the literals `archive`, `staging`, `specs`, `backups` or `kNNowledge`, and MUST NOT begin with the literal `sources`. A literal after `{slug}` is allowed (`proyectos/{slug}/models/`). The container of a distributed Concept MUST itself be a distributed Concept of the same bluepriNNt, and the chain of containers MUST NOT loop. Two placements of one bluepriNNt MUST NOT be able to match the same folder.\n\n```markdown\n## NN Concept Definition: Series\nslug:: series\ntype:: list\nstorage:: distributed\nplacement:: "series/{slug}/"\n\n## NN Concept Definition: Video\nslug:: video\ntype:: list\nstorage:: distributed\ncontainer:: Series\nplacement:: "{container}/assets/{slug}/"\n```\n\nStorage composes like any other Concept property: a bluepriNNt that `includes` another inherits its declarations unchanged. The declaration changes neither the scope chain nor the way values are inherited.\n\n#### Write Policy\n\nA Concept declares which kinds of write its instances accept. Every write to an instance is one of three kinds: adding an instance, updating one (its fields, text, name or address) or removing one.\n\n- `write_policy:: mutable`: add, update and remove. This is the behavior of a Concept that declares nothing.\n- `write_policy:: append-only`: write once. Instances are added and a value that is still empty may be filled, but a written value is never changed or removed, nor is the instance. Suited to logs, executions and readings.\n- `write_policy:: read-only`: no write. Suited to imported snapshots.\n\nThe policy cascades. A bluepriNNt MAY declare `write_policy` in its frontmatter as the default for the Concepts that declare none, and a Concept declaration overrides that default in either direction. At kNNowledge level, the domaiNN root and its `scope: true` folders MAY declare `write_policy::` in their scope document; such a declaration only keeps or tightens the policy inherited from above (`mutable` > `append-only` > `read-only`), never loosens it, and an isolated scope does not escape it. An unknown value at any level is treated as `read-only`.\n\n```markdown\n## NN Concept Definition: Procedure Execution\nslug:: procedure-execution\ntype:: list\nstorage:: distributed\nplacement:: "executions/{slug}/"\nwrite_policy:: append-only\n```\n\nChanging a Concept\'s write policy is a change to its bluepriNNt, made like any other bluepriNNt change. A tool that writes instances MUST refuse a write the resolved policy does not allow, and MUST NOT write when it cannot read a scope document that could tighten it.\n\n### Field Definition\n\nDeclares a typed Field of a Concept. The Element name is the Field name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `concept` | string or array | Name of the owning Concept Definition, list of Concepts, or `*` for all non-text concepts (required) |\n| `type` | `string` \\| `number` \\| `boolean` \\| `select` \\| `reference` \\| `markdown_inline` \\| `markdown_file` \\| `image` \\| `file` \\| `video` \\| `audio` \\| `url` \\| `knowledge` \\| `model` \\| `address` \\| `citation` | Field type (required) |\n| `multiple` | boolean | Multi-valued field flag (allowed only on `type:: select`) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Field interaction widget |\n| `widget_config` | object | Widget configuration parameters (JSON object) |\n| `options` | array | Allowed values for `select` fields |\n| `transitions` | object | Declared lifecycle of a `select` field: current value (`""` = unset) to the values it may move to. Every key and target is one of `options`, and every option is a key |\n| `target_concepts` | array | Target concepts for `reference` fields |\n| `description` | string | Human-readable explanation |\n| `target_blueprint` | string | Required bluepriNNt name or URL for fields of type knowledge |\n\n```markdown\n# NN Field Definition\n\n## NN Field Definition: status\nconcept:: Stakeholders\ntype:: select\noptions:: [Ideation, MVP, Validation]\ntransitions:: {"": ["Ideation"], "Ideation": ["MVP", "Validation"], "MVP": ["Validation"], "Validation": []}\n\nA `select` field MAY declare `transitions` as an inline JSON object. The declaration is normative:\nevery key MUST be `""` or one of `options`, every target MUST be one of `options`, and every option\nMUST be a key (a terminal value states `[]` instead of being omitted). At apply, a write that changes\nthe value of such a field MUST follow a declared edge (`TRANSITION_NOT_ALLOWED` otherwise); writing\nthe value the field already holds is always allowed and never checked. An `add_element` writes its\ninitial fields from `""`. Transitions are level 2 only \u2014 no cascade and no override at kNNowledge\nlevel \u2014 and they are a validity rule over new writes, never a schema for history: a model whose\nvalue was set before the declaration stays valid. A field without `transitions` accepts any option.\n\n## NN Field Definition: tags\nconcept:: *\ntype:: select\nmultiple:: true\n```\n\n**Reference Fields (`type:: reference`).** A value of a Field declared `type:: reference` is an address, never a title, a bare name or a WikiLink: `@<slug>` for an element of the model that holds it (e.g. `location:: @dining-room`), or `<hierarchical-id>@<slug>` for an element of another model. The WikiLink form `[[Target Element]]` is a removed form; a `type:: reference` value that starts with `[[` or ends with `]]` MUST be rejected with `ADDRESS_MALFORMED`, with a hint naming the address that replaces it (`@<slug>` inside this model, `<hierarchical-id>@<slug>` across models), and MUST NOT be resolved by name. Prose wikilinks are unaffected (see Prose wikilinks).\n\n**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document\'s `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges \xE2\u20AC\u201D a diamond is not a cycle.\n\n**Citation Fields (`type:: citation`).** A Field declared `type:: citation` is RESERVED for the changes collection: the ONE allowed citation is `changes.evidence`, the provenance of an applied change. A kNNowledge document MUST NOT declare its own citation Field, and MUST NOT write the reserved `sources::`/`source::` property: a unit declares no provenance of its own, because its history, origin and drift are derived from the applied changes. The fields `type` may take are otherwise unchanged; `address` remains valid everywhere.\n\n**Reserved `sources::`.** `sources::` (and its singular `source::`) is reserved and banned on L3. A kNNowledge document that carries it is INVALID (`SOURCES_FIELD_BANNED`); a document that declares a `type:: citation` field is INVALID (`CITATION_FIELD_BANNED`). Evidence lives in the change that set the value, never in the model.\n\n**Address Fields (`type:: address`).** A Field declared `type:: address` holds one structural address `<target>@<unit>`: `<target>` is a workspace-relative path or a `knowledge_slug`; `<unit>` is `## Heading`, `RowID&col`, `/json/pointer`, `element-slug`, `element-slug&field`, or `matrix&row&col`. Its value MUST resolve to an existing unit; a dangling address is an **error**. `address` is the base of the address grammar: `citation` is an `address` that additionally asserts derivation (evidence), and `knowledge` is an `address` that is traversed. All three share the same parser.\n\n**Cross-Knowledge References.** A `reference` Field MAY target an Element of another kNNowledge document in the same domaiNN with the absolute address `<hierarchical-id>@<element-slug>`. The title-qualified wikilink `[[Document Title :: Element Name]]` and the bare `[[model_slug@element-slug]]` wikilink are removed forms rejected with `ADDRESS_MALFORMED`, like every other wikilink used as a typed reference value.\n\n### Matrix Definition\n\nDeclares an evaluable Matrix. The Element name is the Matrix name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `source` | string | Source Concept (rows) \xE2\u20AC\u201D required |\n| `target` | string | Target Concept or reserved pseudo-Concept (columns) \xE2\u20AC\u201D required |\n| `values` | array | Allowed cell values (empty cell `-` and boolean marker `X` are always accepted) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Cell interaction widget |\n| `widget_config` | object | Widget-specific configuration \xE2\u20AC\u201D see Widget Configuration |\n| `description` | string | Human-readable explanation |\n\n```markdown\n# NN Matrix Definition\n\n## NN Matrix Definition: problems-value propositions matrix\nslug:: problems-value-propositions\nsource:: Problems\ntarget:: Value propositions\nwidget:: set\nvalues:: [Max, Very High, High]\n```\n\n### Widget Configuration\n\n`widget_config` is an OPTIONAL inline JSON object that parameterizes the cell\ninteraction widget. It MUST be valid JSON on a single line.\n\n| Widget | Key | Type | Default | Description |\n|---|---|---|---|---|\n| `scale` | `min` | number | `0` | Minimum numeric score |\n| | `max` | number | `100` | Maximum numeric score |\n| | `step` | number | `1` | Step increment |\n| | `unit` | string | `""` | Optional display suffix (e.g. `"%"` or `"pts"`) |\n| `set` | `max_selections` | number | `undefined` | Maximum number of simultaneous selections |\n| `cycle` | (none) | | | Cycle through values in order |\n| `boolean` | `true_label` | string | `"X"` | Display text when true |\n| | `false_label` | string | `"-"` | Display text when false |\n| `text` | `max_length` | number | `200` | Character limit for cell input |\n\n### Free Matrices\n\nAn evaluable relationship between two domain Concepts (e.g. `Problems` \xC3\u2014 `Value propositions`).\n\n```markdown\n# NN matrices: problems-value propositions matrix\n\n| Problems | Solution A | Solution B |\n|---|---|---|\n| High latency | Max | High |\n| Data loss | Max | Very High |\n```\n\n### Relationship Types Block (Frontmatter)\n\nLevel-2 bluepriNNts MAY declare custom graph edge types in frontmatter under\n`relationship_types:`. A relationship type defines a typed directed connection\nbetween elements.\n\n```yaml\n---\nrelationship_types:\n  depends_on:\n    directed: true\n    label: "Depends on"\n    inverse: "Required by"\n    color: "#e06c75"\n    style: "dashed"\n  influences:\n    directed: true\n    label: "Influences"\n    color: "#61afef"\n    style: "solid"\n---\n```\n\nGraph edges are written in the kNNowledge document\'s element section using `->` syntax:\n\n```markdown\n## NN Work: Deploy\ndepends_on -> [[Build]]\ninfluences -> [[Monitoring]]\n```\n\n### Custom Guidance Headings in BluepriNNts\n\nLevel-2 bluepriNNts MAY include prose documentation sections after the schema definitions.\nThese sections provide human-readable guidance for authors and AI assistants filling out\nkNNowledge documents based on the bluepriNNt.\n\nTo prevent guidance text from being parsed as model elements, bluepriNNt authors MUST use\nregular Markdown headings (without the `NN` token) for guidance sections:\n\n```markdown\n# Concept Guidance Documentation\n\n## Stakeholders\n### Summary\nStakeholders are individuals, groups, or organizations that have an interest in or are affected by the system.\n\n### Identification Strategy\n1. Identify direct users who interact with the system daily.\n2. Identify decision makers who approve funding and strategy.\n3. Identify external parties subject to compliance or regulation.\n\n### Fields Reference\n- `importance`: Relative business impact (high, medium, low).\n- `needs`: Bulleted list of explicit operational requirements.\n```\n\n- Headings starting with `# NN` or `## NN` are **structural** (parsed as schema).\n- Headings starting with `#` or `##` (without `NN`) are **descriptive** (ignored by the schema parser).\n\n## Level 2 BluepriNNt Structure\n\nA level 2 bluepriNNt MUST follow this structure:\n\nFrontmatter:\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/<name>/spec_NN.md"\nlevel: 2\nparent_spec:\n  name: "iNNfo_V_0-5-0"\n  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"\ntitle: "<BluepriNNt Title>"\nblueprint_name: "<blueprint-name>"\nblueprint_version: "V_x-y-z"\nincludes:                        # OPTIONAL \xE2\u20AC\u201D additive schema composition\n  - name: "<blueprint>"\n    url: "<immutable-URL>"\nrelationship_types:              # OPTIONAL \xE2\u20AC\u201D custom graph edges\n  ...\n---\n```\n\n### Schema Composition (`includes`)\n\nA level-2 bluepriNNt MAY declare `includes:`, an array of `{name, url}` references to\npeer level-2 bluepriNNts. `includes` composes the schemas of the included bluepriNNts into\nthe including bluepriNNt additively.\n\n#### Collision Rules\n\nWhen two included bluepriNNts (or an included bluepriNNt and the including bluepriNNt) declare a\nDefinition with the same name:\n\n1. If their canonical forms are **identical**, the collision is resolved cleanly: they\n   carry a shared Definition and still compose.\n2. If their canonical forms **differ**, it is a validation ERROR that MUST name\n   both source documents and the Definition.\n\nThe **canonical form** of a Definition is its parsed body with: property order\nnormalized, surrounding whitespace in values trimmed, and set-like arrays\n(`options`, `target_concepts`) treated as order-insensitive. Every\nactual value \xE2\u20AC\u201D `type`, `source`, `target`, `values`, `weight`,\n`description`, a Concept\'s Field set, etc. \xE2\u20AC\u201D is significant. This rule applies\nacross the whole `includes` graph (transitively, depth-first, left to right); the\n`includes` cycle check is unaffected (a diamond is not a cycle).\n\nBody:\n\n```markdown\n> [!NOTE]\n> This is an **iNNfo document**...\n\n# NN index\n* [[...]]  (the blueprint\'s root concepts)\n\n# NN Concept Definition\n## NN Concept Definition: <Concept>\nslug:: <concept-slug>\nicon:: <icon>\ntype:: <type>\ncolor:: <color>\nweight:: <n>\n\n# NN Field Definition\n## NN Field Definition: <Field>\nslug:: <field-slug>\nconcept:: <Concept>\ntype:: <type>\noptions:: [...]\ntarget_concepts:: [...]\n\n# NN Matrix Definition\n## NN Matrix Definition: <Matrix>\nslug:: <matrix-slug>\nsource:: <Concept>\ntarget:: <Concept>\nvalues:: [..]\nwidget:: set\n\n# <Blueprint Name>       (prose: Philosophy, Objectives, Specification)\n# Concept Guidance Documentation   (## <Concept> with ### Summary/Description/...)\n```\n\n## Level 3 kNNowledge Structure (Lightweight)\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"\nmodel_slug: "<model-slug>"\nworkspace_id: "<workspace-id>"\nlevel: 3\nparent_spec:\n  name: "<blueprint-name>"\n  url: "<immutable-url>"\nknowledge_version: "V_x-y-z"\ntitle: "..."\n---\n\n> [!NOTE]\n> ...\n# NN index\n...\n# NN Concept\ntags:: [inherited-tag]\n\n## NN Concept: Element\nslug:: <element-slug>\nkey:: value\n...\n```\n\n## DomaiNN Structure\n\nAn iNNfo DomaiNN is a workspace directory containing one or more kNNowledge documents. The entry point is a\n`domaiNN_NN.md` (or root index) file at the DomaiNN root.\n\nStandard directory conventions:\n- `knowledge_dir`: `kNNowledge/`\n- `blueprints_dir`: `specs/bluepriNNts/`\n\n## Immutable Versioning Policy\n\n- **Published specs are frozen.** Once a specification version is released, its file is\n  never modified. Corrections or improvements require a new spec version.\n- **Migrating a kNNowledge document** to a new spec version means creating a new copy of the document\n  adapted to the new version.\n- **Parent chain resolution** always resolves to the version the document was authored\n  against.\n\n## Removed Constructs\n\nThe following are NOT part of iNNfo:\n\n- **FOLDER mode / `_F` markers** \xE2\u20AC\u201D documents are single files using `NN` markers only.\n- **Hierarchy matrices** \xE2\u20AC\u201D hierarchy is expressed only through the index block.\n- **`_FORMAT.md` filenames** \xE2\u20AC\u201D the canonical suffix is `_NN.md`.\n- **`* _NN` element bullets and fenced ```yaml property blocks** \xE2\u20AC\u201D replaced by the\n  unified `## NN` headings and `key:: value` properties.\n- **Marker Definition and item-markers matrix** \xE2\u20AC\u201D replaced by typed Field Definitions and concept-level values.\n\n## Metaschema (Self-Description)\n\nThe root primitives are described by the prose tables above **and** expressed\nmechanically, in iNNfo\'s own syntax, by the metaschema below. An application MUST\nbe able to validate any level-2 bluepriNNt by resolving this metaschema and checking\nthe bluepriNNt\'s `\xE2\u20AC\xA6 Definition` elements against it.\n\n### The Metaschema\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Concept Definition\ntype:: list\n\n## NN Concept Definition: Field Definition\ntype:: list\n\n## NN Concept Definition: Matrix Definition\ntype:: list\n\n# NN Field Definition\n\n## NN Field Definition: type\nconcept:: Concept Definition\ntype:: select\noptions:: [text, category, weight, list, steps, sequence, knowledge, model]\ndescription:: Representation of the Concept (required).\n\n## NN Field Definition: icon\nconcept:: Concept Definition\ntype:: string\ndescription:: Lucide icon identifier.\n\n## NN Field Definition: color\nconcept:: Concept Definition\ntype:: string\ndescription:: Theme color.\n\n## NN Field Definition: weight\nconcept:: Concept Definition\ntype:: string\ndescription:: Display priority (higher = more prominent).\n\n## NN Field Definition: storage\nconcept:: Concept Definition\ntype:: select\noptions:: [compact, distributed]\ndescription:: Where the instances of the Concept live. Absent means compact.\n\n## NN Field Definition: container\nconcept:: Concept Definition\ntype:: string\ndescription:: Name of the distributed Concept an instance is stored under.\n\n## NN Field Definition: placement\nconcept:: Concept Definition\ntype:: string\ndescription:: Folder template of an instance model (required when storage is distributed).\n\n## NN Field Definition: write_policy\nconcept:: Concept Definition\ntype:: select\noptions:: [mutable, append-only, read-only]\ndescription:: Which kinds of write the instances accept. Absent means the bluepriNNt default, else mutable.\n\n## NN Field Definition: concept\nconcept:: Field Definition\ntype:: string\ndescription:: Name of the owning Concept Definition, list of concepts, or * (required).\n\n## NN Field Definition: type\nconcept:: Field Definition\ntype:: select\noptions:: [string, number, boolean, select, reference, markdown_inline, markdown_file, image, file, video, audio, url, knowledge, model, address, citation]\ndescription:: Field type (required).\n\n## NN Field Definition: multiple\nconcept:: Field Definition\ntype:: boolean\ndescription:: Multi-valued field flag (allowed only on select fields).\n\n## NN Field Definition: widget\nconcept:: Field Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Field interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Field Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: options\nconcept:: Field Definition\ntype:: string\ndescription:: Allowed values for select fields (inline array).\n\n## NN Field Definition: transitions\nconcept:: Field Definition\ntype:: string\ndescription:: Declared lifecycle of a select field (inline JSON object mapping a current value \u2014 "" for unset \u2014 to the values it may move to). Every key and every target is one of options, and every option is a key. A write that changes the value must follow a declared edge; writing the value the field already holds is always allowed. Level 2 only: no cascade and no override at kNNowledge level. A field without transitions accepts any option, as before. Transitions are a validity rule, not a concurrency guard.\n\n## NN Field Definition: target_concepts\nconcept:: Field Definition\ntype:: string\ndescription:: Target concepts for reference fields (inline array).\n\n## NN Field Definition: target_blueprint\nconcept:: Field Definition\ntype:: string\ndescription:: Required blueprint name or URL for fields of type knowledge or model.\n\n## NN Field Definition: description\nconcept:: Field Definition\ntype:: string\ndescription:: Human-readable explanation.\n\n## NN Field Definition: source\nconcept:: Matrix Definition\ntype:: string\ndescription:: Source Concept (rows) \xE2\u20AC\u201D required.\n\n## NN Field Definition: target\nconcept:: Matrix Definition\ntype:: string\ndescription:: Target Concept or reserved pseudo-Concept (columns) \xE2\u20AC\u201D required.\n\n## NN Field Definition: values\nconcept:: Matrix Definition\ntype:: string\ndescription:: Allowed cell values (inline array). Empty cell - and boolean marker X are always accepted.\n\n## NN Field Definition: widget\nconcept:: Matrix Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Cell interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Matrix Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: description\nconcept:: Matrix Definition\ntype:: string\ndescription:: Human-readable explanation.\n```\n\n### Bootstrap Axiom\n\nThe metaschema is written in the very syntax it constrains. Its own conformance is\nthe single irreducible axiom of the system: an application **asserts** \xE2\u20AC\u201D it does\nnot derive \xE2\u20AC\u201D that the metaschema\'s `Field Definition` elements are valid\n`Field Definition` instances. Every other conformance check in the ecosystem\n(L2 against L1, L3 against L2) is mechanical and follows from it. This mirrors MOF\nbeing defined in MOF and `Ecore.ecore` describing Ecore.\n\n## Self-Description\n\nThis document (`iNNfo_V_0-9-0_NN.md`) is itself a level 1 specification following\ndefiNNition. It declares `parent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"` and defines\nthe root primitives \xE2\u20AC\u201D plus the mechanical metaschema above \xE2\u20AC\u201D that every\nlevel-2 bluepriNNt instantiates.\n';
 var INNFO_V_0_10_0_SPEC_CONTENT = '\uFEFF---\nspec_version: "V_0-10-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-10-0_NN.md"\nlevel: 1\nparent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"\ntitle: "iNNfo Meta-bluepriNNt Specification"\ndescription: "Level-1 meta-bluepriNNt defining the root primitives (Concept Definition, Field Definition, Matrix Definition), multi-concept targets, multi-valued fields, widgets, concept-level inheritance, per-concept storage declaration (compact or distributed), per-concept write policy (mutable, append-only or read-only), the closed member set of a concept icon (`icon`, bound to the generated console icon catalog), the unified address grammar, stable element identity via immutable slugs, and the unified NN syntax: `# NN` sections, `## NN` elements, and `key:: value` properties."\nauthor: "innV0 Team"\nstatus: "Draft"\n---\n\n> [!NOTE]\n> This is an **iNNfo document** \xE2\u20AC\u201D a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).\n\n# iNNfo Meta-bluepriNNt Specification\n\n## A concrete specification for semantic modeling with concepts, elements, fields, markers, and relationships, expressed through the unified NN syntax and a self-describing meta-bluepriNNt\n\n## Philosophy\n\niNNfo is designed around five principles:\n\n1. **Rich specs, lean models**: Specification documents (levels 0\xE2\u20AC\u201C2) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.\n2. **Self-describing**: Every iNNfo document is valid Markdown with YAML frontmatter and the unified `NN` syntax. No proprietary tooling required to read it.\n3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives \xE2\u20AC\u201D `Concept Definition`, `Field Definition`, and `Matrix Definition` \xE2\u20AC\u201D as ordinary elements in their body. There is no separate declaration format.\n4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system \xE2\u20AC\u201D hierarchy, evaluable matrices, graph edges, and sequences.\n5. **Stable identity via immutable slugs**: Every entity (element, concept, matrix) possesses an explicit, immutable slug identifier (`slug::`). Display names are decoupled from identity and scoped to their concept, allowing identical display names across distinct concepts. Once assigned, a slug is permanent across renames and edits.\n\n## Objectives\n\n- Define a unified, minimal syntax: `# NN <Concept>`, `## NN <Concept>: <Element>`, immutable `slug::` declarations, and `key:: value` properties.\n- Define the **Metaplantilla Nivel 1**: the root primitives that every level-2 bluepriNNt instantiates.\n- Establish immutable slugs for elements, concepts, and matrices to preserve citations and graph stability across renames (D1).\n- Support cross-concept duplicate display names while scoping sibling display names within each concept (D3).\n- Define extension-less model identity (`model_slug`) and universal `@` addressing grammar for elements, fields, and matrix cells (D4, D5).\n- Enforce slug freezing (`freeze_slugs`) on mutation and domain-wide upgrades (D19).\n- Remove the `concepts:` / `markers:` / `matrices:` frontmatter blocks from level-2 bluepriNNts; their schema is expressed as body elements.\n- Enable machine parsing, validation, and visual rendering of kNNowledge via the parent chain resolver.\n- Maintain full human readability and Git-diffability.\n- Ensure that kNNowledge files are lightweight and never duplicate specification content.\n\n## Unified Syntax\n\niNNfo uses three structural markers. The `NN` token is required and distinguishes iNNfo structure from ordinary Markdown.\n\n| Construct | Syntax | Example |\n|---|---|---|\n| Concept section | `# NN <Concept>` (H1) | `# NN Stakeholders` |\n| Element | `## NN <Concept>: <Element>` (H2) | `## NN Stakeholders: Customer` |\n| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3\xE2\u20AC\u201CH6) | `### NN Layer: Title` |\n| Identity slug | `slug:: <slug>` (first property line) | `slug:: customer` |\n| Property | `key:: value` (consecutive lines) | `importance:: high` |\n\nA **Concept** is a named type declared by a bluepriNNt. A Concept section is introduced by an H1 heading `# NN <Concept>`.\n\nAn **Element** is a single instance of a Concept, declared as an H2 heading `## NN <Concept>: <Element>` within the Concept section. The `<Concept>` token names the owning concept (it MUST match the enclosing section concept for top-level H2 headings).\n\n### Hierarchical Element Headings (Level-3 Documents)\n\nLevel-3 kNNowledge documents may author child elements inline beneath their parent element using deeper Markdown headings (`### NN`, `#### NN`, up to `###### NN`), without requiring separate top-level `# NN <ChildConcept>` sections.\n\n- **Nesting Rules**: A child heading `#{3,6} NN <ChildConcept>: <Element>` attaches to the nearest shallower element heading on the heading stack. The parentage relationship (`ParentConcept -> ChildConcept`) MUST be declared as a valid direct parent-child edge in the governing bluepriNNt\'s `# NN index` (`schema.taxonomy`). Disallowed nesting is rejected by validation (`INVALID_NESTED_CONCEPT`).\n- **Parent Identity**: The child element receives `parentSlug` referencing the parent element\'s slug.\n- **Prose Separation**: Any prose body authored for the parent element belongs exclusively to the parent and concludes immediately before the child\'s heading.\n- **Backward Compatibility**: Flat H2 headings in separate `# NN <ChildConcept>` sections remain 100% valid and supported.\n\nAn **Element Slug** is declared on the line immediately following the `## NN` heading via `slug:: <slug>`. The slug MUST be lowercase kebab-case conforming to `^[a-z0-9]+(?:-[a-z0-9]+)*$`. The slug is immutable: renaming an element modifies its display name in the `## NN` heading but preserves `slug::` unchanged.\n\nA **Field** is a typed key-value property of an Element. Element properties are written on consecutive `key:: value` lines immediately after the `slug::` line (or heading), before any free-form description text.\n\n```markdown\n# NN Stakeholders\n\n## NN Stakeholders: Customer\nslug:: customer\nimportance:: high\nneeds:: [speed, accuracy]\nCustomer description text follows the properties.\n```\n\nProperty values follow a small value grammar:\n\n- Plain text \xE2\u20AC\u201D `relationship_model:: Dedicated`\n- Quoted text \xE2\u20AC\u201D `brand_name:: "Acme Inc."`\n- Numbers \xE2\u20AC\u201D `weight:: 90`\n- Booleans \xE2\u20AC\u201D `published:: true`\n- Inline arrays \xE2\u20AC\u201D `options:: [Ideation, MVP, Validation]`\n- Inline objects (JSON) \xE2\u20AC\u201D `config:: {"a": 1}`\n\nThere is exactly ONE syntax. Older documents that use the legacy `_NN` markers or\nfenced ```yaml blocks are not supported and MUST be migrated to the unified syntax.\n\n## Unified Address Grammar\n\nThere is exactly ONE grammar for pointing at a model, an element, a field, a body or a matrix cell. Every typed reference, citation, change target and tool argument uses it. A title is display text and never resolves: the title of an element can change freely without breaking a single reference.\n\n```\naddress   = model-id [ "@" unit ] / relative\nrelative  = "@" unit                      ; only inside a model document, same model\nmodel-id  = head *( "/" slug )\nhead      = 1*alnum *( ( "-" / "_" ) 1*alnum )\nslug      = 1*lower-alnum *( "-" 1*lower-alnum )\nunit      = element [ "&" ( field / "#body" ) ]\n          / slug "&" slug "&" slug        ; matrix cell: matrix & row & column\n          / "concept:" Name [ "&" field ]\n          / "matrix:" slug\n```\n\n| Target | Syntax | Resolves To |\n|---|---|---|\n| Entire model | `model-id` | The model document root |\n| Element | `model-id@element-slug` | One element instance |\n| Element field | `model-id@element-slug&field` | The value of one field |\n| Element body | `model-id@element-slug&#body` | The prose body of one element |\n| Matrix | `model-id@matrix:matrix-slug` | One matrix definition and table |\n| Matrix cell | `model-id@matrix-slug&row-slug&col-slug` | The cell at row and column |\n| Concept | `model-id@concept:Name` | One concept section; `&field` addresses a concept-level field |\n| Same model | `@element-slug` | An element of the model that contains the reference |\n\n- **Model identity.** A `model-id` is hierarchical and derived, never stored. A compact model (`kNNowledge/<stem>_NN.md`) has the stem without its `_NN` suffix as its id. An instance model (see Storage Declaration) has an id made of its container chain and its own slug, for example `villabotijos-today/intro`. The same slug under two containers is two distinct models.\n- **Reserved head.** `specs` is reserved as the head of a model id: `specs/<family>@concept:<Name>` addresses a bluepriNNt definition, not a model.\n- **Typed fields.** A field whose type is `reference`, `knowledge`, `model` or `address` holds addresses only. A relative address (`@slug`) is the canonical form inside the model that holds the element; an absolute address to the same model is not canonical.\n- **Removed forms.** A model addressed by file path, a change document addressed by heading, a WikiLink in a typed Field value (a plain `[[Name]]` or a title-qualified `[[Title :: Name]]`), and a bare title are not addresses. They are rejected naming the form and the address that replaces them.\n- **Raw-file citations.** A citation of a raw file under `sources/`, and of any file that is not a model (sidecars, CSV rows, JSON pointers, plain Markdown), keeps its path grammar: `<path>.<md|csv|json>@<unit>`.\n- **Prose wikilinks.** A `[[target]]` wikilink inside Markdown prose is not a typed reference. It still resolves inside its own model by element slug first, then by display name, and a display name shared by elements of different concepts is rejected as ambiguous (`AMBIGUOUS_ELEMENT_NAME`); qualify it by using the element\'s `slug`.\n- **Resolution.** An address resolves exactly or not at all. An unresolved address reports the candidate model ids that share its last segment, and a stale address names its recorded successor when the history holds one.\n\n## Root Primitives (Metaplantilla Nivel 1)\n\nA level-2 **bluepriNNt** is an iNNfo document (level 2) that instantiates the root primitives. Each primitive is a reserved Concept name whose Elements carry the schema of the bluepriNNt.\n\n| Primitive | Reserved Concept | Purpose | Instantiation |\n|---|---|---|---|\n| `Concept Definition` | `# NN Concept Definition` | Declares one Concept of the bluepriNNt | `## NN Concept Definition: <Name>` |\n| `Field Definition` | `# NN Field Definition` | Declares one typed Field of a Concept | `## NN Field Definition: <Name>` |\n| `Matrix Definition` | `# NN Matrix Definition` | Declares one evaluable Matrix | `## NN Matrix Definition: <Name>` |\n\n### Concept Definition\n\nDeclares a Concept. The Element name is the Concept name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `type` | `text` \\| `category` \\| `weight` \\| `list` \\| `steps` \\| `sequence` \\| `knowledge` \\| `model` | Representation of the Concept (required) |\n| `icon` | string | Name of an icon in the console icon catalog \u2014 lowercase kebab-case. Closed over the catalog: an absent property means no icon, an empty one is no icon, and a name the catalog does not carry is `INVALID_ICON` |\n| `color` | string | Theme color |\n| `weight` | number | Display priority (higher = more prominent) |\n| `storage` | `compact` \\| `distributed` | Where the instances of the Concept live. Absent means `compact` |\n| `container` | string | Name of the distributed Concept an instance is stored under. Only for `storage:: distributed` |\n| `placement` | string | Folder template of an instance model. Required for `storage:: distributed`, forbidden otherwise |\n| `write_policy` | `mutable` | `append-only` | `read-only` | Which kinds of write the instances of the Concept accept. Absent means the bluepriNNt default, else `mutable` |\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Stakeholders\nslug:: stakeholders\nicon:: users\ntype:: weight\ncolor:: blue\nweight:: 80\n```\n\n#### Storage Declaration\n\nA Concept declares where its instances live. The declaration is per Concept, so one bluepriNNt MAY mix both forms, and it is the only source of truth: no tool infers storage from the shape of a folder.\n\n- `storage:: compact` (the default when the property is absent): the instances are elements of one kNNowledge model.\n- `storage:: distributed`: each instance is the root of its own kNNowledge model, called an **instance model**. The child Concepts of a distributed Concept remain elements of that instance model.\n\n`placement::` is a POSIX path relative to the domaiNN root, ending in `/`. It is made of kebab-case literal segments, exactly one `{slug}` token (the instance slug) and, only when `container::` is declared, `{container}` as the first segment (it expands to the container instance\'s root folder, so containment is physical nesting). A placement MUST NOT contain `..` or a `.`-prefixed segment, MUST NOT use the literals `archive`, `staging`, `specs`, `backups` or `kNNowledge`, and MUST NOT begin with the literal `sources`. A literal after `{slug}` is allowed (`proyectos/{slug}/models/`). The container of a distributed Concept MUST itself be a distributed Concept of the same bluepriNNt, and the chain of containers MUST NOT loop. Two placements of one bluepriNNt MUST NOT be able to match the same folder.\n\n```markdown\n## NN Concept Definition: Series\nslug:: series\ntype:: list\nstorage:: distributed\nplacement:: "series/{slug}/"\n\n## NN Concept Definition: Video\nslug:: video\ntype:: list\nstorage:: distributed\ncontainer:: Series\nplacement:: "{container}/assets/{slug}/"\n```\n\nStorage composes like any other Concept property: a bluepriNNt that `includes` another inherits its declarations unchanged. The declaration changes neither the scope chain nor the way values are inherited.\n\n#### Write Policy\n\nA Concept declares which kinds of write its instances accept. Every write to an instance is one of three kinds: adding an instance, updating one (its fields, text, name or address) or removing one.\n\n- `write_policy:: mutable`: add, update and remove. This is the behavior of a Concept that declares nothing.\n- `write_policy:: append-only`: write once. Instances are added and a value that is still empty may be filled, but a written value is never changed or removed, nor is the instance. Suited to logs, executions and readings.\n- `write_policy:: read-only`: no write. Suited to imported snapshots.\n\nThe policy cascades. A bluepriNNt MAY declare `write_policy` in its frontmatter as the default for the Concepts that declare none, and a Concept declaration overrides that default in either direction. At kNNowledge level, the domaiNN root and its `scope: true` folders MAY declare `write_policy::` in their scope document; such a declaration only keeps or tightens the policy inherited from above (`mutable` > `append-only` > `read-only`), never loosens it, and an isolated scope does not escape it. An unknown value at any level is treated as `read-only`.\n\n```markdown\n## NN Concept Definition: Procedure Execution\nslug:: procedure-execution\ntype:: list\nstorage:: distributed\nplacement:: "executions/{slug}/"\nwrite_policy:: append-only\n```\n\nChanging a Concept\'s write policy is a change to its bluepriNNt, made like any other bluepriNNt change. A tool that writes instances MUST refuse a write the resolved policy does not allow, and MUST NOT write when it cannot read a scope document that could tighten it.\n\n#### Icon\n\n`icon::` names a glyph the console can draw. Its member set is CLOSED and it is not written in this document: the catalog is external, generated and large (2,490 names at the time of writing), so inlining it would make every upstream icon release a new meta-bluepriNNt version and still leave the two halves free to drift.\n\n- **Authority.** The console icon catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js` is the one member set. `scripts/generate-nn-icons.mjs` writes it from the `lucide-static` package it pins \u2014 one entry per `icons/*.svg`, aliases included \u2014 together with `iNNfo/packages/nn-core/src/schema/icon-names.generated.ts`, the name list the engine validates against. One generator, two halves, so the accepted set and the rendered map cannot disagree.\n- **Form.** A member is lowercase kebab-case (`^[a-z0-9-]+$`): the generator emits Lucide file stems, and a name is matched after trimming and lowercasing. Every name the catalog carries satisfies that form, so the catalog and the accepted set are the same set.\n- **Closed.** An absent `icon::` means no icon, and so does an empty one. A name the catalog does not carry is INVALID (`INVALID_ICON`), never drawn as a placeholder: a generic glyph would hide the typo.\n- **Versioned elsewhere.** Changing an icon is a change to the catalog, made by its generator against a new `lucide-static` pin, not a change to this specification. This document constrains the SHAPE of the value and names where the members live; it MUST NOT enumerate them.\n- **Declaration.** A Field Definition states the authority with `options_source::`, which names the catalog instead of enumerating it in `options::`. It is the only form that expresses a closed set whose members live outside the document, and it is reserved for exactly that: a Field whose members are this document\'s own `options::` uses `options::`.\n\n### Field Definition\n\nDeclares a typed Field of a Concept. The Element name is the Field name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `concept` | string or array | Name of the owning Concept Definition, list of Concepts, or `*` for all non-text concepts (required) |\n| `type` | `string` \\| `number` \\| `boolean` \\| `select` \\| `reference` \\| `markdown_inline` \\| `markdown_file` \\| `image` \\| `file` \\| `video` \\| `audio` \\| `url` \\| `knowledge` \\| `model` \\| `address` \\| `citation` | Field type (required) |\n| `multiple` | boolean | Multi-valued field flag (allowed only on `type:: select`) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Field interaction widget |\n| `widget_config` | object | Widget configuration parameters (JSON object) |\n| `options` | array | Allowed values for `select` fields |\n| `transitions` | object | Declared lifecycle of a `select` field: current value (`""` = unset) to the values it may move to. Every key and target is one of `options`, and every option is a key |\n| `target_concepts` | array | Target concepts for `reference` fields |\n| `description` | string | Human-readable explanation |\n| `target_blueprint` | string | Required bluepriNNt name or URL for fields of type knowledge |\n\n```markdown\n# NN Field Definition\n\n## NN Field Definition: status\nconcept:: Stakeholders\ntype:: select\noptions:: [Ideation, MVP, Validation]\ntransitions:: {"": ["Ideation"], "Ideation": ["MVP", "Validation"], "MVP": ["Validation"], "Validation": []}\n\nA `select` field MAY declare `transitions` as an inline JSON object. The declaration is normative:\nevery key MUST be `""` or one of `options`, every target MUST be one of `options`, and every option\nMUST be a key (a terminal value states `[]` instead of being omitted). At apply, a write that changes\nthe value of such a field MUST follow a declared edge (`TRANSITION_NOT_ALLOWED` otherwise); writing\nthe value the field already holds is always allowed and never checked. An `add_element` writes its\ninitial fields from `""`. Transitions are level 2 only \u2014 no cascade and no override at kNNowledge\nlevel \u2014 and they are a validity rule over new writes, never a schema for history: a model whose\nvalue was set before the declaration stays valid. A field without `transitions` accepts any option.\n\n## NN Field Definition: tags\nconcept:: *\ntype:: select\nmultiple:: true\n```\n\n**Reference Fields (`type:: reference`).** A value of a Field declared `type:: reference` is an address, never a title, a bare name or a WikiLink: `@<slug>` for an element of the model that holds it (e.g. `location:: @dining-room`), or `<hierarchical-id>@<slug>` for an element of another model. The WikiLink form `[[Target Element]]` is a removed form; a `type:: reference` value that starts with `[[` or ends with `]]` MUST be rejected with `ADDRESS_MALFORMED`, with a hint naming the address that replaces it (`@<slug>` inside this model, `<hierarchical-id>@<slug>` across models), and MUST NOT be resolved by name. Prose wikilinks are unaffected (see Prose wikilinks).\n\n**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document\'s `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges \xE2\u20AC\u201D a diamond is not a cycle.\n\n**Citation Fields (`type:: citation`).** A Field declared `type:: citation` is RESERVED for the changes collection: the ONE allowed citation is `changes.evidence`, the provenance of an applied change. A kNNowledge document MUST NOT declare its own citation Field, and MUST NOT write the reserved `sources::`/`source::` property: a unit declares no provenance of its own, because its history, origin and drift are derived from the applied changes. The fields `type` may take are otherwise unchanged; `address` remains valid everywhere.\n\n**Reserved `sources::`.** `sources::` (and its singular `source::`) is reserved and banned on L3. A kNNowledge document that carries it is INVALID (`SOURCES_FIELD_BANNED`); a document that declares a `type:: citation` field is INVALID (`CITATION_FIELD_BANNED`). Evidence lives in the change that set the value, never in the model.\n\n**Address Fields (`type:: address`).** A Field declared `type:: address` holds one structural address `<target>@<unit>`: `<target>` is a workspace-relative path or a `knowledge_slug`; `<unit>` is `## Heading`, `RowID&col`, `/json/pointer`, `element-slug`, `element-slug&field`, or `matrix&row&col`. Its value MUST resolve to an existing unit; a dangling address is an **error**. `address` is the base of the address grammar: `citation` is an `address` that additionally asserts derivation (evidence), and `knowledge` is an `address` that is traversed. All three share the same parser.\n\n**Cross-Knowledge References.** A `reference` Field MAY target an Element of another kNNowledge document in the same domaiNN with the absolute address `<hierarchical-id>@<element-slug>`. The title-qualified wikilink `[[Document Title :: Element Name]]` and the bare `[[model_slug@element-slug]]` wikilink are removed forms rejected with `ADDRESS_MALFORMED`, like every other wikilink used as a typed reference value.\n\n### Matrix Definition\n\nDeclares an evaluable Matrix. The Element name is the Matrix name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `source` | string | Source Concept (rows) \xE2\u20AC\u201D required |\n| `target` | string | Target Concept or reserved pseudo-Concept (columns) \xE2\u20AC\u201D required |\n| `values` | array | Allowed cell values (empty cell `-` and boolean marker `X` are always accepted) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Cell interaction widget |\n| `widget_config` | object | Widget-specific configuration \xE2\u20AC\u201D see Widget Configuration |\n| `description` | string | Human-readable explanation |\n\n```markdown\n# NN Matrix Definition\n\n## NN Matrix Definition: problems-value propositions matrix\nslug:: problems-value-propositions\nsource:: Problems\ntarget:: Value propositions\nwidget:: set\nvalues:: [Max, Very High, High]\n```\n\n### Widget Configuration\n\n`widget_config` is an OPTIONAL inline JSON object that parameterizes the cell\ninteraction widget. It MUST be valid JSON on a single line.\n\n| Widget | Key | Type | Default | Description |\n|---|---|---|---|---|\n| `scale` | `min` | number | `0` | Minimum numeric score |\n| | `max` | number | `100` | Maximum numeric score |\n| | `step` | number | `1` | Step increment |\n| | `unit` | string | `""` | Optional display suffix (e.g. `"%"` or `"pts"`) |\n| `set` | `max_selections` | number | `undefined` | Maximum number of simultaneous selections |\n| `cycle` | (none) | | | Cycle through values in order |\n| `boolean` | `true_label` | string | `"X"` | Display text when true |\n| | `false_label` | string | `"-"` | Display text when false |\n| `text` | `max_length` | number | `200` | Character limit for cell input |\n\n### Free Matrices\n\nAn evaluable relationship between two domain Concepts (e.g. `Problems` \xC3\u2014 `Value propositions`).\n\n```markdown\n# NN matrices: problems-value propositions matrix\n\n| Problems | Solution A | Solution B |\n|---|---|---|\n| High latency | Max | High |\n| Data loss | Max | Very High |\n```\n\n### Relationship Types Block (Frontmatter)\n\nLevel-2 bluepriNNts MAY declare custom graph edge types in frontmatter under\n`relationship_types:`. A relationship type defines a typed directed connection\nbetween elements.\n\n```yaml\n---\nrelationship_types:\n  depends_on:\n    directed: true\n    label: "Depends on"\n    inverse: "Required by"\n    color: "#e06c75"\n    style: "dashed"\n  influences:\n    directed: true\n    label: "Influences"\n    color: "#61afef"\n    style: "solid"\n---\n```\n\nGraph edges are written in the kNNowledge document\'s element section using `->` syntax:\n\n```markdown\n## NN Work: Deploy\ndepends_on -> [[Build]]\ninfluences -> [[Monitoring]]\n```\n\n### Custom Guidance Headings in BluepriNNts\n\nLevel-2 bluepriNNts MAY include prose documentation sections after the schema definitions.\nThese sections provide human-readable guidance for authors and AI assistants filling out\nkNNowledge documents based on the bluepriNNt.\n\nTo prevent guidance text from being parsed as model elements, bluepriNNt authors MUST use\nregular Markdown headings (without the `NN` token) for guidance sections:\n\n```markdown\n# Concept Guidance Documentation\n\n## Stakeholders\n### Summary\nStakeholders are individuals, groups, or organizations that have an interest in or are affected by the system.\n\n### Identification Strategy\n1. Identify direct users who interact with the system daily.\n2. Identify decision makers who approve funding and strategy.\n3. Identify external parties subject to compliance or regulation.\n\n### Fields Reference\n- `importance`: Relative business impact (high, medium, low).\n- `needs`: Bulleted list of explicit operational requirements.\n```\n\n- Headings starting with `# NN` or `## NN` are **structural** (parsed as schema).\n- Headings starting with `#` or `##` (without `NN`) are **descriptive** (ignored by the schema parser).\n\n## Level 2 BluepriNNt Structure\n\nA level 2 bluepriNNt MUST follow this structure:\n\nFrontmatter:\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/<name>/spec_NN.md"\nlevel: 2\nparent_spec:\n  name: "iNNfo_V_0-5-0"\n  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-10-0_NN.md"\ntitle: "<BluepriNNt Title>"\nblueprint_name: "<blueprint-name>"\nblueprint_version: "V_x-y-z"\nincludes:                        # OPTIONAL \xE2\u20AC\u201D additive schema composition\n  - name: "<blueprint>"\n    url: "<immutable-URL>"\nrelationship_types:              # OPTIONAL \xE2\u20AC\u201D custom graph edges\n  ...\n---\n```\n\n### Schema Composition (`includes`)\n\nA level-2 bluepriNNt MAY declare `includes:`, an array of `{name, url}` references to\npeer level-2 bluepriNNts. `includes` composes the schemas of the included bluepriNNts into\nthe including bluepriNNt additively.\n\n#### Collision Rules\n\nWhen two included bluepriNNts (or an included bluepriNNt and the including bluepriNNt) declare a\nDefinition with the same name:\n\n1. If their canonical forms are **identical**, the collision is resolved cleanly: they\n   carry a shared Definition and still compose.\n2. If their canonical forms **differ**, it is a validation ERROR that MUST name\n   both source documents and the Definition.\n\nThe **canonical form** of a Definition is its parsed body with: property order\nnormalized, surrounding whitespace in values trimmed, and set-like arrays\n(`options`, `target_concepts`) treated as order-insensitive. Every\nactual value \xE2\u20AC\u201D `type`, `source`, `target`, `values`, `weight`,\n`description`, a Concept\'s Field set, etc. \xE2\u20AC\u201D is significant. This rule applies\nacross the whole `includes` graph (transitively, depth-first, left to right); the\n`includes` cycle check is unaffected (a diamond is not a cycle).\n\nBody:\n\n```markdown\n> [!NOTE]\n> This is an **iNNfo document**...\n\n# NN index\n* [[...]]  (the blueprint\'s root concepts)\n\n# NN Concept Definition\n## NN Concept Definition: <Concept>\nslug:: <concept-slug>\nicon:: <icon>\ntype:: <type>\ncolor:: <color>\nweight:: <n>\n\n# NN Field Definition\n## NN Field Definition: <Field>\nslug:: <field-slug>\nconcept:: <Concept>\ntype:: <type>\noptions:: [...]\ntarget_concepts:: [...]\n\n# NN Matrix Definition\n## NN Matrix Definition: <Matrix>\nslug:: <matrix-slug>\nsource:: <Concept>\ntarget:: <Concept>\nvalues:: [..]\nwidget:: set\n\n# <Blueprint Name>       (prose: Philosophy, Objectives, Specification)\n# Concept Guidance Documentation   (## <Concept> with ### Summary/Description/...)\n```\n\n## Level 3 kNNowledge Structure (Lightweight)\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-10-0_NN.md"\nmodel_slug: "<model-slug>"\nworkspace_id: "<workspace-id>"\nlevel: 3\nparent_spec:\n  name: "<blueprint-name>"\n  url: "<immutable-url>"\nknowledge_version: "V_x-y-z"\ntitle: "..."\n---\n\n> [!NOTE]\n> ...\n# NN index\n...\n# NN Concept\ntags:: [inherited-tag]\n\n## NN Concept: Element\nslug:: <element-slug>\nkey:: value\n...\n```\n\n## DomaiNN Structure\n\nAn iNNfo DomaiNN is a workspace directory containing one or more kNNowledge documents. The entry point is a\n`domaiNN_NN.md` (or root index) file at the DomaiNN root.\n\nStandard directory conventions:\n- `knowledge_dir`: `kNNowledge/`\n- `blueprints_dir`: `specs/bluepriNNts/`\n\n## Immutable Versioning Policy\n\n- **Published specs are frozen.** Once a specification version is released, its file is\n  never modified. Corrections or improvements require a new spec version.\n- **Migrating a kNNowledge document** to a new spec version means creating a new copy of the document\n  adapted to the new version.\n- **Parent chain resolution** always resolves to the version the document was authored\n  against.\n\n## Removed Constructs\n\nThe following are NOT part of iNNfo:\n\n- **FOLDER mode / `_F` markers** \xE2\u20AC\u201D documents are single files using `NN` markers only.\n- **Hierarchy matrices** \xE2\u20AC\u201D hierarchy is expressed only through the index block.\n- **`_FORMAT.md` filenames** \xE2\u20AC\u201D the canonical suffix is `_NN.md`.\n- **`* _NN` element bullets and fenced ```yaml property blocks** \xE2\u20AC\u201D replaced by the\n  unified `## NN` headings and `key:: value` properties.\n- **Marker Definition and item-markers matrix** \xE2\u20AC\u201D replaced by typed Field Definitions and concept-level values.\n\n## Metaschema (Self-Description)\n\nThe root primitives are described by the prose tables above **and** expressed\nmechanically, in iNNfo\'s own syntax, by the metaschema below. An application MUST\nbe able to validate any level-2 bluepriNNt by resolving this metaschema and checking\nthe bluepriNNt\'s `\xE2\u20AC\xA6 Definition` elements against it.\n\n### The Metaschema\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Concept Definition\ntype:: list\n\n## NN Concept Definition: Field Definition\ntype:: list\n\n## NN Concept Definition: Matrix Definition\ntype:: list\n\n# NN Field Definition\n\n## NN Field Definition: type\nconcept:: Concept Definition\ntype:: select\noptions:: [text, category, weight, list, steps, sequence, knowledge, model]\ndescription:: Representation of the Concept (required).\n\n## NN Field Definition: icon\nconcept:: Concept Definition\ntype:: string\noptions_source:: console icon catalog (iNNfo/specs/bluepriNNts/console/nn-icons.js)\ndescription:: Name of an icon in the console icon catalog: lowercase kebab-case, closed over the catalog. Absent or empty means no icon; a name the catalog does not carry is INVALID_ICON.\n\n## NN Field Definition: color\nconcept:: Concept Definition\ntype:: string\ndescription:: Theme color.\n\n## NN Field Definition: weight\nconcept:: Concept Definition\ntype:: string\ndescription:: Display priority (higher = more prominent).\n\n## NN Field Definition: storage\nconcept:: Concept Definition\ntype:: select\noptions:: [compact, distributed]\ndescription:: Where the instances of the Concept live. Absent means compact.\n\n## NN Field Definition: container\nconcept:: Concept Definition\ntype:: string\ndescription:: Name of the distributed Concept an instance is stored under.\n\n## NN Field Definition: placement\nconcept:: Concept Definition\ntype:: string\ndescription:: Folder template of an instance model (required when storage is distributed).\n\n## NN Field Definition: write_policy\nconcept:: Concept Definition\ntype:: select\noptions:: [mutable, append-only, read-only]\ndescription:: Which kinds of write the instances accept. Absent means the bluepriNNt default, else mutable.\n\n## NN Field Definition: concept\nconcept:: Field Definition\ntype:: string\ndescription:: Name of the owning Concept Definition, list of concepts, or * (required).\n\n## NN Field Definition: type\nconcept:: Field Definition\ntype:: select\noptions:: [string, number, boolean, select, reference, markdown_inline, markdown_file, image, file, video, audio, url, knowledge, model, address, citation]\ndescription:: Field type (required).\n\n## NN Field Definition: multiple\nconcept:: Field Definition\ntype:: boolean\ndescription:: Multi-valued field flag (allowed only on select fields).\n\n## NN Field Definition: widget\nconcept:: Field Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Field interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Field Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: options\nconcept:: Field Definition\ntype:: string\ndescription:: Allowed values for select fields (inline array).\n\n## NN Field Definition: transitions\nconcept:: Field Definition\ntype:: string\ndescription:: Declared lifecycle of a select field (inline JSON object mapping a current value \u2014 "" for unset \u2014 to the values it may move to). Every key and every target is one of options, and every option is a key. A write that changes the value must follow a declared edge; writing the value the field already holds is always allowed. Level 2 only: no cascade and no override at kNNowledge level. A field without transitions accepts any option, as before. Transitions are a validity rule, not a concurrency guard.\n\n## NN Field Definition: target_concepts\nconcept:: Field Definition\ntype:: string\ndescription:: Target concepts for reference fields (inline array).\n\n## NN Field Definition: target_blueprint\nconcept:: Field Definition\ntype:: string\ndescription:: Required blueprint name or URL for fields of type knowledge or model.\n\n## NN Field Definition: description\nconcept:: Field Definition\ntype:: string\ndescription:: Human-readable explanation.\n\n## NN Field Definition: source\nconcept:: Matrix Definition\ntype:: string\ndescription:: Source Concept (rows) \xE2\u20AC\u201D required.\n\n## NN Field Definition: target\nconcept:: Matrix Definition\ntype:: string\ndescription:: Target Concept or reserved pseudo-Concept (columns) \xE2\u20AC\u201D required.\n\n## NN Field Definition: values\nconcept:: Matrix Definition\ntype:: string\ndescription:: Allowed cell values (inline array). Empty cell - and boolean marker X are always accepted.\n\n## NN Field Definition: widget\nconcept:: Matrix Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Cell interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Matrix Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: description\nconcept:: Matrix Definition\ntype:: string\ndescription:: Human-readable explanation.\n```\n\n### Bootstrap Axiom\n\nThe metaschema is written in the very syntax it constrains. Its own conformance is\nthe single irreducible axiom of the system: an application **asserts** \xE2\u20AC\u201D it does\nnot derive \xE2\u20AC\u201D that the metaschema\'s `Field Definition` elements are valid\n`Field Definition` instances. Every other conformance check in the ecosystem\n(L2 against L1, L3 against L2) is mechanical and follows from it. This mirrors MOF\nbeing defined in MOF and `Ecore.ecore` describing Ecore.\n\n## Self-Description\n\nThis document (`iNNfo_V_0-10-0_NN.md`) is itself a level 1 specification following\ndefiNNition. It declares `parent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"` and defines\nthe root primitives \xE2\u20AC\u201D plus the mechanical metaschema above \xE2\u20AC\u201D that every\nlevel-2 bluepriNNt instantiates.\n';
+var INNFO_V_0_11_0_SPEC_CONTENT = '\uFEFF---\nspec_version: "V_0-11-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-11-0_NN.md"\nlevel: 1\nparent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"\ntitle: "iNNfo Meta-bluepriNNt Specification"\ndescription: "Level-1 meta-bluepriNNt defining the root primitives (Concept Definition, Field Definition, Matrix Definition), multi-concept targets, multi-valued fields, widgets, concept-level inheritance, per-concept storage declaration (compact or distributed), per-concept write policy (mutable, append-only or read-only), the closed member set of a concept icon (`icon`, bound to the generated console icon catalog), concept extension (a composite bluepriNNt adding Field Definitions to a Concept it includes), the unified address grammar, stable element identity via immutable slugs, and the unified NN syntax: `# NN` sections, `## NN` elements, and `key:: value` properties."\nauthor: "innV0 Team"\nstatus: "Draft"\n---\n\n> [!NOTE]\n> This is an **iNNfo document** \xE2\u20AC\u201D a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).\n\n# iNNfo Meta-bluepriNNt Specification\n\n## A concrete specification for semantic modeling with concepts, elements, fields, markers, and relationships, expressed through the unified NN syntax and a self-describing meta-bluepriNNt\n\n## Philosophy\n\niNNfo is designed around five principles:\n\n1. **Rich specs, lean models**: Specification documents (levels 0\xE2\u20AC\u201C2) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.\n2. **Self-describing**: Every iNNfo document is valid Markdown with YAML frontmatter and the unified `NN` syntax. No proprietary tooling required to read it.\n3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives \xE2\u20AC\u201D `Concept Definition`, `Field Definition`, and `Matrix Definition` \xE2\u20AC\u201D as ordinary elements in their body. There is no separate declaration format.\n4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system \xE2\u20AC\u201D hierarchy, evaluable matrices, graph edges, and sequences.\n5. **Stable identity via immutable slugs**: Every entity (element, concept, matrix) possesses an explicit, immutable slug identifier (`slug::`). Display names are decoupled from identity and scoped to their concept, allowing identical display names across distinct concepts. Once assigned, a slug is permanent across renames and edits.\n\n## Objectives\n\n- Define a unified, minimal syntax: `# NN <Concept>`, `## NN <Concept>: <Element>`, immutable `slug::` declarations, and `key:: value` properties.\n- Define the **Metaplantilla Nivel 1**: the root primitives that every level-2 bluepriNNt instantiates.\n- Establish immutable slugs for elements, concepts, and matrices to preserve citations and graph stability across renames (D1).\n- Support cross-concept duplicate display names while scoping sibling display names within each concept (D3).\n- Define extension-less model identity (`model_slug`) and universal `@` addressing grammar for elements, fields, and matrix cells (D4, D5).\n- Enforce slug freezing (`freeze_slugs`) on mutation and domain-wide upgrades (D19).\n- Remove the `concepts:` / `markers:` / `matrices:` frontmatter blocks from level-2 bluepriNNts; their schema is expressed as body elements.\n- Enable machine parsing, validation, and visual rendering of kNNowledge via the parent chain resolver.\n- Maintain full human readability and Git-diffability.\n- Ensure that kNNowledge files are lightweight and never duplicate specification content.\n\n## Unified Syntax\n\niNNfo uses three structural markers. The `NN` token is required and distinguishes iNNfo structure from ordinary Markdown.\n\n| Construct | Syntax | Example |\n|---|---|---|\n| Concept section | `# NN <Concept>` (H1) | `# NN Stakeholders` |\n| Element | `## NN <Concept>: <Element>` (H2) | `## NN Stakeholders: Customer` |\n| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3\xE2\u20AC\u201CH6) | `### NN Layer: Title` |\n| Identity slug | `slug:: <slug>` (first property line) | `slug:: customer` |\n| Property | `key:: value` (consecutive lines) | `importance:: high` |\n\nA **Concept** is a named type declared by a bluepriNNt. A Concept section is introduced by an H1 heading `# NN <Concept>`.\n\nAn **Element** is a single instance of a Concept, declared as an H2 heading `## NN <Concept>: <Element>` within the Concept section. The `<Concept>` token names the owning concept (it MUST match the enclosing section concept for top-level H2 headings).\n\n### Hierarchical Element Headings (Level-3 Documents)\n\nLevel-3 kNNowledge documents may author child elements inline beneath their parent element using deeper Markdown headings (`### NN`, `#### NN`, up to `###### NN`), without requiring separate top-level `# NN <ChildConcept>` sections.\n\n- **Nesting Rules**: A child heading `#{3,6} NN <ChildConcept>: <Element>` attaches to the nearest shallower element heading on the heading stack. The parentage relationship (`ParentConcept -> ChildConcept`) MUST be declared as a valid direct parent-child edge in the governing bluepriNNt\'s `# NN index` (`schema.taxonomy`). Disallowed nesting is rejected by validation (`INVALID_NESTED_CONCEPT`).\n- **Parent Identity**: The child element receives `parentSlug` referencing the parent element\'s slug.\n- **Prose Separation**: Any prose body authored for the parent element belongs exclusively to the parent and concludes immediately before the child\'s heading.\n- **Backward Compatibility**: Flat H2 headings in separate `# NN <ChildConcept>` sections remain 100% valid and supported.\n\nAn **Element Slug** is declared on the line immediately following the `## NN` heading via `slug:: <slug>`. The slug MUST be lowercase kebab-case conforming to `^[a-z0-9]+(?:-[a-z0-9]+)*$`. The slug is immutable: renaming an element modifies its display name in the `## NN` heading but preserves `slug::` unchanged.\n\nA **Field** is a typed key-value property of an Element. Element properties are written on consecutive `key:: value` lines immediately after the `slug::` line (or heading), before any free-form description text.\n\n```markdown\n# NN Stakeholders\n\n## NN Stakeholders: Customer\nslug:: customer\nimportance:: high\nneeds:: [speed, accuracy]\nCustomer description text follows the properties.\n```\n\nProperty values follow a small value grammar:\n\n- Plain text \xE2\u20AC\u201D `relationship_model:: Dedicated`\n- Quoted text \xE2\u20AC\u201D `brand_name:: "Acme Inc."`\n- Numbers \xE2\u20AC\u201D `weight:: 90`\n- Booleans \xE2\u20AC\u201D `published:: true`\n- Inline arrays \xE2\u20AC\u201D `options:: [Ideation, MVP, Validation]`\n- Inline objects (JSON) \xE2\u20AC\u201D `config:: {"a": 1}`\n\nThere is exactly ONE syntax. Older documents that use the legacy `_NN` markers or\nfenced ```yaml blocks are not supported and MUST be migrated to the unified syntax.\n\n## Unified Address Grammar\n\nThere is exactly ONE grammar for pointing at a model, an element, a field, a body or a matrix cell. Every typed reference, citation, change target and tool argument uses it. A title is display text and never resolves: the title of an element can change freely without breaking a single reference.\n\n```\naddress   = model-id [ "@" unit ] / relative\nrelative  = "@" unit                      ; only inside a model document, same model\nmodel-id  = head *( "/" slug )\nhead      = 1*alnum *( ( "-" / "_" ) 1*alnum )\nslug      = 1*lower-alnum *( "-" 1*lower-alnum )\nunit      = element [ "&" ( field / "#body" ) ]\n          / slug "&" slug "&" slug        ; matrix cell: matrix & row & column\n          / "concept:" Name [ "&" field ]\n          / "matrix:" slug\n```\n\n| Target | Syntax | Resolves To |\n|---|---|---|\n| Entire model | `model-id` | The model document root |\n| Element | `model-id@element-slug` | One element instance |\n| Element field | `model-id@element-slug&field` | The value of one field |\n| Element body | `model-id@element-slug&#body` | The prose body of one element |\n| Matrix | `model-id@matrix:matrix-slug` | One matrix definition and table |\n| Matrix cell | `model-id@matrix-slug&row-slug&col-slug` | The cell at row and column |\n| Concept | `model-id@concept:Name` | One concept section; `&field` addresses a concept-level field |\n| Same model | `@element-slug` | An element of the model that contains the reference |\n\n- **Model identity.** A `model-id` is hierarchical and derived, never stored. A compact model (`kNNowledge/<stem>_NN.md`) has the stem without its `_NN` suffix as its id. An instance model (see Storage Declaration) has an id made of its container chain and its own slug, for example `villabotijos-today/intro`. The same slug under two containers is two distinct models.\n- **Reserved head.** `specs` is reserved as the head of a model id: `specs/<family>@concept:<Name>` addresses a bluepriNNt definition, not a model.\n- **Typed fields.** A field whose type is `reference`, `knowledge`, `model` or `address` holds addresses only. A relative address (`@slug`) is the canonical form inside the model that holds the element; an absolute address to the same model is not canonical.\n- **Removed forms.** A model addressed by file path, a change document addressed by heading, a WikiLink in a typed Field value (a plain `[[Name]]` or a title-qualified `[[Title :: Name]]`), and a bare title are not addresses. They are rejected naming the form and the address that replaces them.\n- **Raw-file citations.** A citation of a raw file under `sources/`, and of any file that is not a model (sidecars, CSV rows, JSON pointers, plain Markdown), keeps its path grammar: `<path>.<md|csv|json>@<unit>`.\n- **Prose wikilinks.** A `[[target]]` wikilink inside Markdown prose is not a typed reference. It still resolves inside its own model by element slug first, then by display name, and a display name shared by elements of different concepts is rejected as ambiguous (`AMBIGUOUS_ELEMENT_NAME`); qualify it by using the element\'s `slug`.\n- **Resolution.** An address resolves exactly or not at all. An unresolved address reports the candidate model ids that share its last segment, and a stale address names its recorded successor when the history holds one.\n\n## Root Primitives (Metaplantilla Nivel 1)\n\nA level-2 **bluepriNNt** is an iNNfo document (level 2) that instantiates the root primitives. Each primitive is a reserved Concept name whose Elements carry the schema of the bluepriNNt.\n\n| Primitive | Reserved Concept | Purpose | Instantiation |\n|---|---|---|---|\n| `Concept Definition` | `# NN Concept Definition` | Declares one Concept of the bluepriNNt | `## NN Concept Definition: <Name>` |\n| `Field Definition` | `# NN Field Definition` | Declares one typed Field of a Concept | `## NN Field Definition: <Name>` |\n| `Matrix Definition` | `# NN Matrix Definition` | Declares one evaluable Matrix | `## NN Matrix Definition: <Name>` |\n| `Concept Extension` | `# NN Concept Extension` | Adds Field Definitions to a Concept the bluepriNNt `includes` (see Concept Extension) | `## NN Concept Extension: <Included Concept>` |\n\n### Concept Definition\n\nDeclares a Concept. The Element name is the Concept name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `type` | `text` \\| `category` \\| `weight` \\| `list` \\| `steps` \\| `sequence` \\| `knowledge` \\| `model` | Representation of the Concept (required) |\n| `icon` | string | Name of an icon in the console icon catalog \u2014 lowercase kebab-case. Closed over the catalog: an absent property means no icon, an empty one is no icon, and a name the catalog does not carry is `INVALID_ICON` |\n| `color` | string | Theme color |\n| `weight` | number | Display priority (higher = more prominent) |\n| `storage` | `compact` \\| `distributed` | Where the instances of the Concept live. Absent means `compact` |\n| `container` | string | Name of the distributed Concept an instance is stored under. Only for `storage:: distributed` |\n| `placement` | string | Folder template of an instance model. Required for `storage:: distributed`, forbidden otherwise |\n| `write_policy` | `mutable` | `append-only` | `read-only` | Which kinds of write the instances of the Concept accept. Absent means the bluepriNNt default, else `mutable` |\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Stakeholders\nslug:: stakeholders\nicon:: users\ntype:: weight\ncolor:: blue\nweight:: 80\n```\n\n#### Storage Declaration\n\nA Concept declares where its instances live. The declaration is per Concept, so one bluepriNNt MAY mix both forms, and it is the only source of truth: no tool infers storage from the shape of a folder.\n\n- `storage:: compact` (the default when the property is absent): the instances are elements of one kNNowledge model.\n- `storage:: distributed`: each instance is the root of its own kNNowledge model, called an **instance model**. The child Concepts of a distributed Concept remain elements of that instance model.\n\n`placement::` is a POSIX path relative to the domaiNN root, ending in `/`. It is made of kebab-case literal segments, exactly one `{slug}` token (the instance slug) and, only when `container::` is declared, `{container}` as the first segment (it expands to the container instance\'s root folder, so containment is physical nesting). A placement MUST NOT contain `..` or a `.`-prefixed segment, MUST NOT use the literals `archive`, `staging`, `specs`, `backups` or `kNNowledge`, and MUST NOT begin with the literal `sources`. A literal after `{slug}` is allowed (`proyectos/{slug}/models/`). The container of a distributed Concept MUST itself be a distributed Concept of the same bluepriNNt, and the chain of containers MUST NOT loop. Two placements of one bluepriNNt MUST NOT be able to match the same folder.\n\n```markdown\n## NN Concept Definition: Series\nslug:: series\ntype:: list\nstorage:: distributed\nplacement:: "series/{slug}/"\n\n## NN Concept Definition: Video\nslug:: video\ntype:: list\nstorage:: distributed\ncontainer:: Series\nplacement:: "{container}/assets/{slug}/"\n```\n\nStorage composes like any other Concept property: a bluepriNNt that `includes` another inherits its declarations unchanged. The declaration changes neither the scope chain nor the way values are inherited.\n\n#### Write Policy\n\nA Concept declares which kinds of write its instances accept. Every write to an instance is one of three kinds: adding an instance, updating one (its fields, text, name or address) or removing one.\n\n- `write_policy:: mutable`: add, update and remove. This is the behavior of a Concept that declares nothing.\n- `write_policy:: append-only`: write once. Instances are added and a value that is still empty may be filled, but a written value is never changed or removed, nor is the instance. Suited to logs, executions and readings.\n- `write_policy:: read-only`: no write. Suited to imported snapshots.\n\nThe policy cascades. A bluepriNNt MAY declare `write_policy` in its frontmatter as the default for the Concepts that declare none, and a Concept declaration overrides that default in either direction. At kNNowledge level, the domaiNN root and its `scope: true` folders MAY declare `write_policy::` in their scope document; such a declaration only keeps or tightens the policy inherited from above (`mutable` > `append-only` > `read-only`), never loosens it, and an isolated scope does not escape it. An unknown value at any level is treated as `read-only`.\n\n```markdown\n## NN Concept Definition: Procedure Execution\nslug:: procedure-execution\ntype:: list\nstorage:: distributed\nplacement:: "executions/{slug}/"\nwrite_policy:: append-only\n```\n\nChanging a Concept\'s write policy is a change to its bluepriNNt, made like any other bluepriNNt change. A tool that writes instances MUST refuse a write the resolved policy does not allow, and MUST NOT write when it cannot read a scope document that could tighten it.\n\n#### Icon\n\n`icon::` names a glyph the console can draw. Its member set is CLOSED and it is not written in this document: the catalog is external, generated and large (2,490 names at the time of writing), so inlining it would make every upstream icon release a new meta-bluepriNNt version and still leave the two halves free to drift.\n\n- **Authority.** The console icon catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js` is the one member set. `scripts/generate-nn-icons.mjs` writes it from the `lucide-static` package it pins \u2014 one entry per `icons/*.svg`, aliases included \u2014 together with `iNNfo/packages/nn-core/src/schema/icon-names.generated.ts`, the name list the engine validates against. One generator, two halves, so the accepted set and the rendered map cannot disagree.\n- **Form.** A member is lowercase kebab-case (`^[a-z0-9-]+$`): the generator emits Lucide file stems, and a name is matched after trimming and lowercasing. Every name the catalog carries satisfies that form, so the catalog and the accepted set are the same set.\n- **Closed.** An absent `icon::` means no icon, and so does an empty one. A name the catalog does not carry is INVALID (`INVALID_ICON`), never drawn as a placeholder: a generic glyph would hide the typo.\n- **Versioned elsewhere.** Changing an icon is a change to the catalog, made by its generator against a new `lucide-static` pin, not a change to this specification. This document constrains the SHAPE of the value and names where the members live; it MUST NOT enumerate them.\n- **Declaration.** A Field Definition states the authority with `options_source::`, which names the catalog instead of enumerating it in `options::`. It is the only form that expresses a closed set whose members live outside the document, and it is reserved for exactly that: a Field whose members are this document\'s own `options::` uses `options::`.\n\n### Field Definition\n\nDeclares a typed Field of a Concept. The Element name is the Field name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `concept` | string or array | Name of the owning Concept Definition, list of Concepts, or `*` for all non-text concepts (required) |\n| `type` | `string` \\| `number` \\| `boolean` \\| `select` \\| `reference` \\| `markdown_inline` \\| `markdown_file` \\| `image` \\| `file` \\| `video` \\| `audio` \\| `url` \\| `knowledge` \\| `model` \\| `address` \\| `citation` | Field type (required) |\n| `multiple` | boolean | Multi-valued field flag (allowed only on `type:: select`) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Field interaction widget |\n| `widget_config` | object | Widget configuration parameters (JSON object) |\n| `options` | array | Allowed values for `select` fields |\n| `transitions` | object | Declared lifecycle of a `select` field: current value (`""` = unset) to the values it may move to. Every key and target is one of `options`, and every option is a key |\n| `target_concepts` | array | Target concepts for `reference` fields |\n| `description` | string | Human-readable explanation |\n| `target_blueprint` | string | Required bluepriNNt name or URL for fields of type knowledge |\n\n```markdown\n# NN Field Definition\n\n## NN Field Definition: status\nconcept:: Stakeholders\ntype:: select\noptions:: [Ideation, MVP, Validation]\ntransitions:: {"": ["Ideation"], "Ideation": ["MVP", "Validation"], "MVP": ["Validation"], "Validation": []}\n\nA `select` field MAY declare `transitions` as an inline JSON object. The declaration is normative:\nevery key MUST be `""` or one of `options`, every target MUST be one of `options`, and every option\nMUST be a key (a terminal value states `[]` instead of being omitted). At apply, a write that changes\nthe value of such a field MUST follow a declared edge (`TRANSITION_NOT_ALLOWED` otherwise); writing\nthe value the field already holds is always allowed and never checked. An `add_element` writes its\ninitial fields from `""`. Transitions are level 2 only \u2014 no cascade and no override at kNNowledge\nlevel \u2014 and they are a validity rule over new writes, never a schema for history: a model whose\nvalue was set before the declaration stays valid. A field without `transitions` accepts any option.\n\n## NN Field Definition: tags\nconcept:: *\ntype:: select\nmultiple:: true\n```\n\n**Reference Fields (`type:: reference`).** A value of a Field declared `type:: reference` is an address, never a title, a bare name or a WikiLink: `@<slug>` for an element of the model that holds it (e.g. `location:: @dining-room`), or `<hierarchical-id>@<slug>` for an element of another model. The WikiLink form `[[Target Element]]` is a removed form; a `type:: reference` value that starts with `[[` or ends with `]]` MUST be rejected with `ADDRESS_MALFORMED`, with a hint naming the address that replaces it (`@<slug>` inside this model, `<hierarchical-id>@<slug>` across models), and MUST NOT be resolved by name. Prose wikilinks are unaffected (see Prose wikilinks).\n\n**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document\'s `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges \xE2\u20AC\u201D a diamond is not a cycle.\n\n**Citation Fields (`type:: citation`).** A Field declared `type:: citation` is RESERVED for the changes collection: the ONE allowed citation is `changes.evidence`, the provenance of an applied change. A kNNowledge document MUST NOT declare its own citation Field, and MUST NOT write the reserved `sources::`/`source::` property: a unit declares no provenance of its own, because its history, origin and drift are derived from the applied changes. The fields `type` may take are otherwise unchanged; `address` remains valid everywhere.\n\n**Reserved `sources::`.** `sources::` (and its singular `source::`) is reserved and banned on L3. A kNNowledge document that carries it is INVALID (`SOURCES_FIELD_BANNED`); a document that declares a `type:: citation` field is INVALID (`CITATION_FIELD_BANNED`). Evidence lives in the change that set the value, never in the model.\n\n**Address Fields (`type:: address`).** A Field declared `type:: address` holds one structural address `<target>@<unit>`: `<target>` is a workspace-relative path or a `knowledge_slug`; `<unit>` is `## Heading`, `RowID&col`, `/json/pointer`, `element-slug`, `element-slug&field`, or `matrix&row&col`. Its value MUST resolve to an existing unit; a dangling address is an **error**. `address` is the base of the address grammar: `citation` is an `address` that additionally asserts derivation (evidence), and `knowledge` is an `address` that is traversed. All three share the same parser.\n\n**Cross-Knowledge References.** A `reference` Field MAY target an Element of another kNNowledge document in the same domaiNN with the absolute address `<hierarchical-id>@<element-slug>`. The title-qualified wikilink `[[Document Title :: Element Name]]` and the bare `[[model_slug@element-slug]]` wikilink are removed forms rejected with `ADDRESS_MALFORMED`, like every other wikilink used as a typed reference value.\n\n### Matrix Definition\n\nDeclares an evaluable Matrix. The Element name is the Matrix name. Allowed properties:\n\n| Property | Type | Description |\n|---|---|---|\n| `slug` | string | Explicit kebab-case slug identifier |\n| `source` | string | Source Concept (rows) \xE2\u20AC\u201D required |\n| `target` | string | Target Concept or reserved pseudo-Concept (columns) \xE2\u20AC\u201D required |\n| `values` | array | Allowed cell values (empty cell `-` and boolean marker `X` are always accepted) |\n| `widget` | `boolean` \\| `cycle` \\| `scale` \\| `set` \\| `text` | Cell interaction widget |\n| `widget_config` | object | Widget-specific configuration \xE2\u20AC\u201D see Widget Configuration |\n| `description` | string | Human-readable explanation |\n\n```markdown\n# NN Matrix Definition\n\n## NN Matrix Definition: problems-value propositions matrix\nslug:: problems-value-propositions\nsource:: Problems\ntarget:: Value propositions\nwidget:: set\nvalues:: [Max, Very High, High]\n```\n\n### Widget Configuration\n\n`widget_config` is an OPTIONAL inline JSON object that parameterizes the cell\ninteraction widget. It MUST be valid JSON on a single line.\n\n| Widget | Key | Type | Default | Description |\n|---|---|---|---|---|\n| `scale` | `min` | number | `0` | Minimum numeric score |\n| | `max` | number | `100` | Maximum numeric score |\n| | `step` | number | `1` | Step increment |\n| | `unit` | string | `""` | Optional display suffix (e.g. `"%"` or `"pts"`) |\n| `set` | `max_selections` | number | `undefined` | Maximum number of simultaneous selections |\n| `cycle` | (none) | | | Cycle through values in order |\n| `boolean` | `true_label` | string | `"X"` | Display text when true |\n| | `false_label` | string | `"-"` | Display text when false |\n| `text` | `max_length` | number | `200` | Character limit for cell input |\n\n### Free Matrices\n\nAn evaluable relationship between two domain Concepts (e.g. `Problems` \xC3\u2014 `Value propositions`).\n\n```markdown\n# NN matrices: problems-value propositions matrix\n\n| Problems | Solution A | Solution B |\n|---|---|---|\n| High latency | Max | High |\n| Data loss | Max | Very High |\n```\n\n### Relationship Types Block (Frontmatter)\n\nLevel-2 bluepriNNts MAY declare custom graph edge types in frontmatter under\n`relationship_types:`. A relationship type defines a typed directed connection\nbetween elements.\n\n```yaml\n---\nrelationship_types:\n  depends_on:\n    directed: true\n    label: "Depends on"\n    inverse: "Required by"\n    color: "#e06c75"\n    style: "dashed"\n  influences:\n    directed: true\n    label: "Influences"\n    color: "#61afef"\n    style: "solid"\n---\n```\n\nGraph edges are written in the kNNowledge document\'s element section using `->` syntax:\n\n```markdown\n## NN Work: Deploy\ndepends_on -> [[Build]]\ninfluences -> [[Monitoring]]\n```\n\n### Custom Guidance Headings in BluepriNNts\n\nLevel-2 bluepriNNts MAY include prose documentation sections after the schema definitions.\nThese sections provide human-readable guidance for authors and AI assistants filling out\nkNNowledge documents based on the bluepriNNt.\n\nTo prevent guidance text from being parsed as model elements, bluepriNNt authors MUST use\nregular Markdown headings (without the `NN` token) for guidance sections:\n\n```markdown\n# Concept Guidance Documentation\n\n## Stakeholders\n### Summary\nStakeholders are individuals, groups, or organizations that have an interest in or are affected by the system.\n\n### Identification Strategy\n1. Identify direct users who interact with the system daily.\n2. Identify decision makers who approve funding and strategy.\n3. Identify external parties subject to compliance or regulation.\n\n### Fields Reference\n- `importance`: Relative business impact (high, medium, low).\n- `needs`: Bulleted list of explicit operational requirements.\n```\n\n- Headings starting with `# NN` or `## NN` are **structural** (parsed as schema).\n- Headings starting with `#` or `##` (without `NN`) are **descriptive** (ignored by the schema parser).\n\n## Level 2 BluepriNNt Structure\n\nA level 2 bluepriNNt MUST follow this structure:\n\nFrontmatter:\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/<name>/spec_NN.md"\nlevel: 2\nparent_spec:\n  name: "iNNfo_V_0-5-0"\n  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-11-0_NN.md"\ntitle: "<BluepriNNt Title>"\nblueprint_name: "<blueprint-name>"\nblueprint_version: "V_x-y-z"\nincludes:                        # OPTIONAL \xE2\u20AC\u201D additive schema composition\n  - name: "<blueprint>"\n    url: "<immutable-URL>"\nrelationship_types:              # OPTIONAL \xE2\u20AC\u201D custom graph edges\n  ...\n---\n```\n\n### Schema Composition (`includes`)\n\nA level-2 bluepriNNt MAY declare `includes:`, an array of `{name, url}` references to\npeer level-2 bluepriNNts. `includes` composes the schemas of the included bluepriNNts into\nthe including bluepriNNt additively.\n\n#### Collision Rules\n\nWhen two included bluepriNNts (or an included bluepriNNt and the including bluepriNNt) declare a\nDefinition with the same name:\n\n1. If their canonical forms are **identical**, the collision is resolved cleanly: they\n   carry a shared Definition and still compose.\n2. If their canonical forms **differ**, it is a validation ERROR that MUST name\n   both source documents and the Definition.\n\nThe **canonical form** of a Definition is its parsed body with: property order\nnormalized, surrounding whitespace in values trimmed, and set-like arrays\n(`options`, `target_concepts`) treated as order-insensitive. Every\nactual value \xE2\u20AC\u201D `type`, `source`, `target`, `values`, `weight`,\n`description`, a Concept\'s Field set, etc. \xE2\u20AC\u201D is significant. This rule applies\nacross the whole `includes` graph (transitively, depth-first, left to right); the\n`includes` cycle check is unaffected (a diamond is not a cycle).\n\nA Field Definition added by a Concept Extension is not a redeclaration of a Definition: it\nfollows the field-name rules of the Concept Extension section below, which reuse this same\ncanonical form.\n\n### Concept Extension\n\nA composite bluepriNNt adds fields to a Concept it does not own with a **Concept\nExtension**. Two needs, two answers: **the same type with more fields** is a Concept\nExtension; **a genuinely new type** is a new Concept Definition in the composite\nbluepriNNt, related to the included one. Redeclaring the included Concept with more fields\nis not an extension: it is a Definition with a different canonical form, and therefore an\nERROR under the Collision Rules above.\n\n```markdown\n---\nblueprint_name: "rock-bands"\nincludes:\n  - name: "bands"\n    url: "<immutable-URL>"\n---\n\n# NN Concept Extension\n\n## NN Concept Extension: Band\nslug:: band\n\n# NN Field Definition\n\n## NN Field Definition: subgenre\nconcept:: Band\ntype:: string\n\n## NN Field Definition: decade\nconcept:: Band\ntype:: number\n```\n\nThe Element name of a `## NN Concept Extension:` element is the name of the extended\nConcept. A Field Definition of the composite bluepriNNt whose `concept::` names an extended\nConcept is an **extension field** of that Concept.\n\n1. **Target.** A Concept Extension MUST target a Concept that exists in the bluepriNNt\'s\n   `includes` closure. A Concept Extension whose target is not in that closure \u2014 including\n   a Concept the extending bluepriNNt declares itself \u2014 is a validation ERROR\n   (`EXTENSION_TARGET_UNKNOWN`).\n2. **Add only.** A Concept Extension MUST only add Field Definitions. It MUST NOT remove,\n   rename or redefine a field of the target, and MUST NOT change the target\'s `storage`,\n   `container`, `placement`, `write_policy` or `icon`. A Concept Extension element that\n   carries any Concept Definition property other than `slug` is a validation ERROR\n   (`EXTENSION_PROPERTY_FORBIDDEN`).\n3. **No shadowing.** An extension field whose name already exists on the target \u2014 declared\n   by the target\'s own bluepriNNt or by another Concept Extension \u2014 is a validation ERROR\n   (`EXTENSION_FIELD_COLLISION`) that MUST name both source documents and the field. The one\n   exception is rule 5\'s identical case.\n4. **Same instances.** An instance of an extended Concept remains an instance of the\n   original Concept: the same hierarchical id, the same placement and the same console\n   views. Extension fields render as ordinary fields of that Concept.\n5. **Upstream gains the same name.** When an included bluepriNNt declares a field with the\n   name of an extension field of the same Concept \u2014 typically after an upstream update:\n   - if both Field Definitions have the **identical canonical form** (the rule `includes`\n     uses above), they merge into one field, and the extension field MUST be reported as\n     redundant at info severity (`EXTENSION_FIELD_REDUNDANT`), suggesting its removal;\n   - if they **differ**, `validate_blueprint` and `nn-update` MUST report an ERROR\n     (`EXTENSION_FIELD_COLLISION`) offering two explicit resolutions: rename the local field\n     (with a reconcile of its values), or drop it in favor of the upstream field.\n6. **Composition.** Extensions compose transitively like `includes`: depth-first, left to\n   right. The `includes` cycle check is unchanged.\n7. **Upstream is unaware.** Upstream procedures, skills and validators MUST ignore extension\n   fields they do not know; only the composite bluepriNNt validates them. An upstream update\n   MUST NOT fail because a consumer extended it. A kNNowledge instance validated against the\n   upstream bluepriNNt that carries an extension field the upstream does not declare MUST be\n   accepted silently: no error and no warning.\n8. **One target.** An extension field MUST name exactly one Concept in `concept::`. An\n   extension field whose `concept::` is `*` or an array is a validation ERROR\n   (`EXTENSION_FIELD_TARGET_AMBIGUOUS`).\n\nScenarios for rules 7 and 8:\n\n- GIVEN a model whose `parent_spec` is `bands` holding a `Band` instance with\n  `subgenre:: punk`, a field only `rock-bands` declares; WHEN the model is validated against\n  `bands`; THEN no error and no warning is reported for `subgenre`.\n- GIVEN `rock-bands` declaring `## NN Concept Extension: Band` and a Field Definition\n  `subgenre` with `concept:: [Band, Album]`; WHEN `validate_blueprint` runs; THEN it reports\n  `EXTENSION_FIELD_TARGET_AMBIGUOUS` naming `subgenre`.\n\nBody:\n\n```markdown\n> [!NOTE]\n> This is an **iNNfo document**...\n\n# NN index\n* [[...]]  (the blueprint\'s root concepts)\n\n# NN Concept Definition\n## NN Concept Definition: <Concept>\nslug:: <concept-slug>\nicon:: <icon>\ntype:: <type>\ncolor:: <color>\nweight:: <n>\n\n# NN Field Definition\n## NN Field Definition: <Field>\nslug:: <field-slug>\nconcept:: <Concept>\ntype:: <type>\noptions:: [...]\ntarget_concepts:: [...]\n\n# NN Matrix Definition\n## NN Matrix Definition: <Matrix>\nslug:: <matrix-slug>\nsource:: <Concept>\ntarget:: <Concept>\nvalues:: [..]\nwidget:: set\n\n# NN Concept Extension               (OPTIONAL \u2014 only for a Concept in the includes closure)\n## NN Concept Extension: <Included Concept>\nslug:: <concept-slug>\n\n# <Blueprint Name>       (prose: Philosophy, Objectives, Specification)\n# Concept Guidance Documentation   (## <Concept> with ### Summary/Description/...)\n```\n\n## Level 3 kNNowledge Structure (Lightweight)\n\n```yaml\n---\nspec_version: "V_0-5-0"\nspec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-11-0_NN.md"\nmodel_slug: "<model-slug>"\nworkspace_id: "<workspace-id>"\nlevel: 3\nparent_spec:\n  name: "<blueprint-name>"\n  url: "<immutable-url>"\nknowledge_version: "V_x-y-z"\ntitle: "..."\n---\n\n> [!NOTE]\n> ...\n# NN index\n...\n# NN Concept\ntags:: [inherited-tag]\n\n## NN Concept: Element\nslug:: <element-slug>\nkey:: value\n...\n```\n\n## DomaiNN Structure\n\nAn iNNfo DomaiNN is a workspace directory containing one or more kNNowledge documents. The entry point is a\n`domaiNN_NN.md` (or root index) file at the DomaiNN root.\n\nStandard directory conventions:\n- `knowledge_dir`: `kNNowledge/`\n- `blueprints_dir`: `specs/bluepriNNts/`\n\n## Immutable Versioning Policy\n\n- **Published specs are frozen.** Once a specification version is released, its file is\n  never modified. Corrections or improvements require a new spec version.\n- **Migrating a kNNowledge document** to a new spec version means creating a new copy of the document\n  adapted to the new version.\n- **Parent chain resolution** always resolves to the version the document was authored\n  against.\n\n## Removed Constructs\n\nThe following are NOT part of iNNfo:\n\n- **FOLDER mode / `_F` markers** \xE2\u20AC\u201D documents are single files using `NN` markers only.\n- **Hierarchy matrices** \xE2\u20AC\u201D hierarchy is expressed only through the index block.\n- **`_FORMAT.md` filenames** \xE2\u20AC\u201D the canonical suffix is `_NN.md`.\n- **`* _NN` element bullets and fenced ```yaml property blocks** \xE2\u20AC\u201D replaced by the\n  unified `## NN` headings and `key:: value` properties.\n- **Marker Definition and item-markers matrix** \xE2\u20AC\u201D replaced by typed Field Definitions and concept-level values.\n- **`specializes:` in bluepriNNt frontmatter** \u2014 reserved and inert since it was introduced,\n  never read by any tool; removed from the grammar. More fields on an included Concept is a\n  Concept Extension; a genuinely new type is a new Concept Definition related to the\n  included one. A bluepriNNt whose `parent_spec` is this version or later and whose\n  frontmatter declares `specializes:` MUST be reported as a validation ERROR\n  (`SPECIALIZES_REMOVED`). Scenario: GIVEN a bluepriNNt pinned to `iNNfo_V_0-11-0` whose\n  frontmatter declares `specializes: "bands"`; WHEN `validate_blueprint` runs; THEN it reports\n  `SPECIALIZES_REMOVED`.\n\n## Metaschema (Self-Description)\n\nThe root primitives are described by the prose tables above **and** expressed\nmechanically, in iNNfo\'s own syntax, by the metaschema below. An application MUST\nbe able to validate any level-2 bluepriNNt by resolving this metaschema and checking\nthe bluepriNNt\'s `\xE2\u20AC\xA6 Definition` elements against it.\n\n### The Metaschema\n\n```markdown\n# NN Concept Definition\n\n## NN Concept Definition: Concept Definition\ntype:: list\n\n## NN Concept Definition: Field Definition\ntype:: list\n\n## NN Concept Definition: Matrix Definition\ntype:: list\n\n## NN Concept Definition: Concept Extension\ntype:: list\n\n# NN Field Definition\n\n## NN Field Definition: type\nconcept:: Concept Definition\ntype:: select\noptions:: [text, category, weight, list, steps, sequence, knowledge, model]\ndescription:: Representation of the Concept (required).\n\n## NN Field Definition: icon\nconcept:: Concept Definition\ntype:: string\noptions_source:: console icon catalog (iNNfo/specs/bluepriNNts/console/nn-icons.js)\ndescription:: Name of an icon in the console icon catalog: lowercase kebab-case, closed over the catalog. Absent or empty means no icon; a name the catalog does not carry is INVALID_ICON.\n\n## NN Field Definition: color\nconcept:: Concept Definition\ntype:: string\ndescription:: Theme color.\n\n## NN Field Definition: weight\nconcept:: Concept Definition\ntype:: string\ndescription:: Display priority (higher = more prominent).\n\n## NN Field Definition: storage\nconcept:: Concept Definition\ntype:: select\noptions:: [compact, distributed]\ndescription:: Where the instances of the Concept live. Absent means compact.\n\n## NN Field Definition: container\nconcept:: Concept Definition\ntype:: string\ndescription:: Name of the distributed Concept an instance is stored under.\n\n## NN Field Definition: placement\nconcept:: Concept Definition\ntype:: string\ndescription:: Folder template of an instance model (required when storage is distributed).\n\n## NN Field Definition: write_policy\nconcept:: Concept Definition\ntype:: select\noptions:: [mutable, append-only, read-only]\ndescription:: Which kinds of write the instances accept. Absent means the bluepriNNt default, else mutable.\n\n## NN Field Definition: concept\nconcept:: Field Definition\ntype:: string\ndescription:: Name of the owning Concept Definition, list of concepts, or * (required).\n\n## NN Field Definition: type\nconcept:: Field Definition\ntype:: select\noptions:: [string, number, boolean, select, reference, markdown_inline, markdown_file, image, file, video, audio, url, knowledge, model, address, citation]\ndescription:: Field type (required).\n\n## NN Field Definition: multiple\nconcept:: Field Definition\ntype:: boolean\ndescription:: Multi-valued field flag (allowed only on select fields).\n\n## NN Field Definition: widget\nconcept:: Field Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Field interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Field Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: options\nconcept:: Field Definition\ntype:: string\ndescription:: Allowed values for select fields (inline array).\n\n## NN Field Definition: transitions\nconcept:: Field Definition\ntype:: string\ndescription:: Declared lifecycle of a select field (inline JSON object mapping a current value \u2014 "" for unset \u2014 to the values it may move to). Every key and every target is one of options, and every option is a key. A write that changes the value must follow a declared edge; writing the value the field already holds is always allowed. Level 2 only: no cascade and no override at kNNowledge level. A field without transitions accepts any option, as before. Transitions are a validity rule, not a concurrency guard.\n\n## NN Field Definition: target_concepts\nconcept:: Field Definition\ntype:: string\ndescription:: Target concepts for reference fields (inline array).\n\n## NN Field Definition: target_blueprint\nconcept:: Field Definition\ntype:: string\ndescription:: Required blueprint name or URL for fields of type knowledge or model.\n\n## NN Field Definition: description\nconcept:: Field Definition\ntype:: string\ndescription:: Human-readable explanation.\n\n## NN Field Definition: source\nconcept:: Matrix Definition\ntype:: string\ndescription:: Source Concept (rows) \xE2\u20AC\u201D required.\n\n## NN Field Definition: target\nconcept:: Matrix Definition\ntype:: string\ndescription:: Target Concept or reserved pseudo-Concept (columns) \xE2\u20AC\u201D required.\n\n## NN Field Definition: values\nconcept:: Matrix Definition\ntype:: string\ndescription:: Allowed cell values (inline array). Empty cell - and boolean marker X are always accepted.\n\n## NN Field Definition: widget\nconcept:: Matrix Definition\ntype:: select\noptions:: [boolean, cycle, scale, set, text]\ndescription:: Cell interaction widget.\n\n## NN Field Definition: widget_config\nconcept:: Matrix Definition\ntype:: string\ndescription:: Widget-specific configuration (inline JSON object).\n\n## NN Field Definition: description\nconcept:: Matrix Definition\ntype:: string\ndescription:: Human-readable explanation.\n```\n\n### Bootstrap Axiom\n\nThe metaschema is written in the very syntax it constrains. Its own conformance is\nthe single irreducible axiom of the system: an application **asserts** \xE2\u20AC\u201D it does\nnot derive \xE2\u20AC\u201D that the metaschema\'s `Field Definition` elements are valid\n`Field Definition` instances. Every other conformance check in the ecosystem\n(L2 against L1, L3 against L2) is mechanical and follows from it. This mirrors MOF\nbeing defined in MOF and `Ecore.ecore` describing Ecore.\n\n## Self-Description\n\nThis document (`iNNfo_V_0-11-0_NN.md`) is itself a level 1 specification following\ndefiNNition. It declares `parent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"` and defines\nthe root primitives \xE2\u20AC\u201D plus the mechanical metaschema above \xE2\u20AC\u201D that every\nlevel-2 bluepriNNt instantiates.\n';
 var CANONICAL_BLUEPRINTS = {
   procedures: {
     name: "procedures",
@@ -8787,6 +8797,22 @@ var CANONICAL_BLUEPRINTS = {
     ],
     specContent: INNFO_V_0_10_0_SPEC_CONTENT
   },
+  innfo_v_0_11_0: {
+    name: "innfo",
+    version: "V_0-11-0",
+    aliases: [
+      "innfo_v_0-11-0",
+      "iNNfo_V_0-11-0",
+      "innfo_V_0-11-0_NN",
+      "iNNfo_V_0-11-0_NN",
+      "specs/iNNfo_V_0-11-0_NN.md",
+      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-11-0_nn.md",
+      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-11-0_NN.md",
+      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/innfo_v_0-11-0_nn.md",
+      "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-11-0_NN.md"
+    ],
+    specContent: INNFO_V_0_11_0_SPEC_CONTENT
+  },
   changes: {
     name: "changes",
     version: "V_0-17-0",
@@ -8975,15 +9001,510 @@ function planDomainScaffold(input) {
 }
 
 // iNNfo/packages/nn-core/src/schema/writePolicy.ts
+var WRITE_POLICIES = ["mutable", "append-only", "read-only"];
+var WRITE_POLICY_KEY = "write_policy";
 var MODEL_CLOSED_KEY = "closed";
 function isModelClosed(frontmatter) {
   return frontmatter?.[MODEL_CLOSED_KEY] === true;
+}
+function parseWritePolicy(raw) {
+  if (typeof raw !== "string") return void 0;
+  const value = raw.trim().toLowerCase();
+  return WRITE_POLICIES.find((p) => p === value);
+}
+function readWritePolicy(fields) {
+  const raw = fields[WRITE_POLICY_KEY];
+  if (raw === void 0 || raw === null || typeof raw === "string" && raw.trim() === "")
+    return void 0;
+  const policy = parseWritePolicy(raw);
+  return policy ? { policy } : { unknown: String(raw).trim() };
+}
+function validateWritePolicy(concepts) {
+  const diagnostics = [];
+  for (const concept of concepts) {
+    const unknown = concept.writePolicy?.unknown;
+    if (unknown === void 0) continue;
+    diagnostics.push({
+      code: "WRITE_POLICY_UNKNOWN",
+      severity: "error",
+      path: `Concept Definition.${concept.name}.${WRITE_POLICY_KEY}`,
+      message: `WRITE_POLICY_UNKNOWN: concept "${concept.name}" - write_policy "${unknown}" is not a known policy; use one of: ${WRITE_POLICIES.join(", ")}`
+    });
+  }
+  return diagnostics;
+}
+
+// iNNfo/packages/nn-core/src/schema/storage.ts
+var STORAGE_MODES = ["compact", "distributed"];
+var LITERAL_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+var RESERVED_LITERALS = /* @__PURE__ */ new Set(["archive", "staging", "specs", "backups"]);
+var SLUG_TOKEN = "{slug}";
+var CONTAINER_TOKEN = "{container}";
+function invalid(template, why) {
+  return {
+    ok: false,
+    code: "PLACEMENT_INVALID",
+    message: `placement "${template}" is invalid: ${why}`
+  };
+}
+function parsePlacement(template, opts) {
+  if (template.trim() === "") return invalid(template, "the template is empty");
+  if (template.includes("\\"))
+    return invalid(template, 'use POSIX separators ("/"), not backslashes');
+  if (template.startsWith("/"))
+    return invalid(template, "the path must be relative to the domaiNN root");
+  if (!template.endsWith("/")) return invalid(template, 'the template must end with "/"');
+  const parts = template.slice(0, -1).split("/");
+  const segments = [];
+  let slugCount = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (part === "") return invalid(template, "it contains an empty segment");
+    if (part === "..") return invalid(template, 'a ".." segment is not allowed');
+    if (part.startsWith("."))
+      return invalid(
+        template,
+        `segment "${part}" starts with "." (a "."-prefixed segment is not allowed)`
+      );
+    if (part === SLUG_TOKEN) {
+      slugCount++;
+      segments.push({ kind: "slug" });
+      continue;
+    }
+    if (part === CONTAINER_TOKEN) {
+      if (i !== 0) return invalid(template, "{container} is allowed only as the first segment");
+      if (!opts.hasContainer)
+        return invalid(template, "{container} requires the concept to declare container::");
+      segments.push({ kind: "container" });
+      continue;
+    }
+    if (part.includes("{") || part.includes("}")) {
+      return invalid(
+        template,
+        `unknown token "${part}"; the only tokens are {slug} and {container}`
+      );
+    }
+    const folded = part.toLowerCase();
+    if (folded === "knowledge") {
+      return invalid(template, 'the literal "kNNowledge" is reserved for compact models');
+    }
+    if (RESERVED_LITERALS.has(part)) return invalid(template, `the literal "${part}" is reserved`);
+    if (i === 0 && part === "sources")
+      return invalid(template, 'the literal "sources" is reserved at the domaiNN root');
+    if (!LITERAL_RE.test(part)) {
+      return invalid(template, `literal "${part}" must be kebab-case ([a-z0-9]+(-[a-z0-9]+)*)`);
+    }
+    segments.push({ kind: "literal", value: part });
+  }
+  if (slugCount === 0) return invalid(template, "it must contain exactly one {slug} (found none)");
+  if (slugCount > 1)
+    return invalid(template, `it must contain exactly one {slug} (found ${slugCount})`);
+  return { ok: true, segments, slugIndex: segments.findIndex((s) => s.kind === "slug") };
+}
+function nonEmpty(v) {
+  return typeof v === "string" && v.trim() !== "" ? v.trim() : void 0;
+}
+function readStorage(fields) {
+  const rawMode = nonEmpty(fields["storage"]);
+  const container = nonEmpty(fields["container"]);
+  const placement = nonEmpty(fields["placement"]);
+  if (!rawMode && !container && !placement) return void 0;
+  const storage = { mode: "compact" };
+  if (rawMode) {
+    const mode = STORAGE_MODES.find((m) => m === rawMode.toLowerCase());
+    if (mode) storage.mode = mode;
+    else storage.unknownMode = rawMode;
+  }
+  if (container) storage.container = container;
+  if (placement) storage.placement = placement;
+  return storage;
+}
+function validateStorage(concepts) {
+  const diagnostics = [];
+  const byName = new Map(concepts.map((c) => [c.name.toLowerCase(), c]));
+  const report = (code, concept, property, detail) => {
+    diagnostics.push({
+      code,
+      severity: "error",
+      path: `Concept Definition.${concept}.${property}`,
+      message: `${code}: concept "${concept}" - ${detail}`
+    });
+  };
+  const parsed = /* @__PURE__ */ new Map();
+  for (const concept of concepts) {
+    const storage = concept.storage;
+    if (!storage) continue;
+    const name = concept.name;
+    if (storage.unknownMode !== void 0) {
+      report(
+        "STORAGE_UNKNOWN_MODE",
+        name,
+        "storage",
+        `storage "${storage.unknownMode}" is not a known mode; use one of: ${STORAGE_MODES.join(", ")}`
+      );
+      continue;
+    }
+    if (storage.mode === "compact") {
+      if (storage.placement !== void 0 || storage.container !== void 0) {
+        const property = storage.placement !== void 0 ? "placement" : "container";
+        report(
+          "PLACEMENT_FORBIDDEN",
+          name,
+          property,
+          `a compact concept cannot declare ${property}::; declare storage:: distributed or remove it`
+        );
+      }
+      continue;
+    }
+    if (storage.placement === void 0) {
+      report(
+        "PLACEMENT_REQUIRED",
+        name,
+        "placement",
+        'a distributed concept must declare placement:: (for example placement:: "series/{slug}/"); add it'
+      );
+      continue;
+    }
+    const result = parsePlacement(storage.placement, {
+      hasContainer: storage.container !== void 0
+    });
+    if (!result.ok) {
+      report("PLACEMENT_INVALID", name, "placement", `${result.message}; fix the template`);
+      continue;
+    }
+    if (storage.container !== void 0 && !result.segments.some((s) => s.kind === "container")) {
+      report(
+        "PLACEMENT_INVALID",
+        name,
+        "placement",
+        `container:: ${storage.container} is declared but placement "${storage.placement}" never names {container}; start the template with {container}/`
+      );
+      continue;
+    }
+    parsed.set(name.toLowerCase(), { segments: result.segments, slugIndex: result.slugIndex });
+  }
+  const next = /* @__PURE__ */ new Map();
+  for (const concept of concepts) {
+    const storage = concept.storage;
+    if (!storage || storage.mode !== "distributed" || storage.container === void 0) continue;
+    const target = byName.get(storage.container.toLowerCase());
+    if (!target) {
+      report(
+        "CONTAINER_NOT_DISTRIBUTED",
+        concept.name,
+        "container",
+        `container "${storage.container}" is not a concept of this schema; declare it distributed or fix the name`
+      );
+    } else if (target.storage?.mode !== "distributed") {
+      report(
+        "CONTAINER_NOT_DISTRIBUTED",
+        concept.name,
+        "container",
+        `container "${target.name}" is not distributed, so it cannot hold instance models; declare storage:: distributed on "${target.name}"`
+      );
+    } else {
+      next.set(concept.name.toLowerCase(), target.name.toLowerCase());
+    }
+  }
+  const cyclic = /* @__PURE__ */ new Set();
+  const seenCycles = /* @__PURE__ */ new Set();
+  for (const start of next.keys()) {
+    const path = [];
+    let at = start;
+    while (at !== void 0 && !path.includes(at)) {
+      path.push(at);
+      at = next.get(at);
+    }
+    if (at === void 0) continue;
+    const members = path.slice(path.indexOf(at));
+    members.forEach((m) => cyclic.add(m));
+    const key = [...members].sort().join("|");
+    if (seenCycles.has(key)) continue;
+    seenCycles.add(key);
+    const names = members.map((m) => byName.get(m).name);
+    report(
+      "CONTAINER_CYCLE",
+      names[0],
+      "container",
+      `containers form a cycle (${[...names, names[0]].join(" -> ")}); break it so every chain ends at the domaiNN root`
+    );
+  }
+  const expand = (key) => {
+    const own = parsed.get(key);
+    if (!own || cyclic.has(key)) return null;
+    if (own.segments[0].kind !== "container") return own.segments;
+    const containerKey = next.get(key);
+    const container = containerKey ? parsed.get(containerKey) : void 0;
+    const containerFolder = containerKey ? expand(containerKey) : null;
+    if (!container || !containerFolder) return null;
+    return [...containerFolder.slice(0, container.slugIndex + 1), ...own.segments.slice(1)];
+  };
+  const folders = /* @__PURE__ */ new Map();
+  for (const key of parsed.keys()) {
+    const folder = expand(key);
+    if (folder) folders.set(key, folder);
+  }
+  const keys = [...folders.keys()];
+  for (let i = 0; i < keys.length; i++) {
+    for (let j = i + 1; j < keys.length; j++) {
+      const a = folders.get(keys[i]);
+      const b = folders.get(keys[j]);
+      if (a.length !== b.length) continue;
+      const collide = a.every((seg, n) => {
+        const other = b[n];
+        if (seg.kind === "slug" || other.kind === "slug") return true;
+        return seg.kind === "literal" && other.kind === "literal" && seg.value === other.value;
+      });
+      if (!collide) continue;
+      const first = byName.get(keys[i]);
+      const second = byName.get(keys[j]);
+      report(
+        "PLACEMENT_OVERLAP",
+        first.name,
+        "placement",
+        `placement "${first.storage?.placement}" can match the same folder as "${second.name}" ("${second.storage?.placement}"); give each concept its own folder shape`
+      );
+    }
+  }
+  return diagnostics;
+}
+
+// iNNfo/packages/nn-core/src/schema/transitions.ts
+function parseTransitions(raw) {
+  let value = raw;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return void 0;
+    try {
+      value = JSON.parse(trimmed);
+    } catch {
+      return void 0;
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
+  const out = {};
+  for (const [from, targets] of Object.entries(value)) {
+    if (!Array.isArray(targets)) return void 0;
+    if (!targets.every((t) => typeof t === "string")) return void 0;
+    out[from] = targets;
+  }
+  return out;
 }
 
 // iNNfo/packages/nn-core/src/schema/extract.ts
 var CONCEPT_DEFINITION = "Concept Definition";
 var FIELD_DEFINITION = "Field Definition";
 var MATRIX_DEFINITION = "Matrix Definition";
+var CONCEPT_EXTENSION = "Concept Extension";
+function asString(v) {
+  return typeof v === "string" && v.trim() !== "" ? v : void 0;
+}
+function asStringArray(v) {
+  if (Array.isArray(v)) return v.map(String);
+  return void 0;
+}
+function asNumber(v) {
+  if (typeof v === "number") return v;
+  if (typeof v === "string" && v.trim() !== "" && !isNaN(Number(v))) return Number(v);
+  return void 0;
+}
+function asObject(v) {
+  return v && typeof v === "object" && !Array.isArray(v) ? v : void 0;
+}
+function cleanWikilink(v) {
+  const str2 = asString(v);
+  if (!str2) return void 0;
+  const trimmed = str2.trim();
+  if (trimmed.startsWith("[[") && trimmed.endsWith("]]")) {
+    const inner = trimmed.slice(2, -2).trim();
+    return inner !== "" ? inner : void 0;
+  }
+  return trimmed !== "" ? trimmed : void 0;
+}
+function extractBlueprintSchema(parsed) {
+  const concepts = [];
+  const fieldsByConcept = /* @__PURE__ */ new Map();
+  const globalFields = [];
+  const conceptExtensions = [];
+  const extensionByLower = /* @__PURE__ */ new Map();
+  const localConceptNames = /* @__PURE__ */ new Set();
+  for (const el of parsed.elements.get(CONCEPT_DEFINITION) ?? []) {
+    const parent = cleanWikilink(el.fields["parent"]);
+    const concept = {
+      name: el.name,
+      parent,
+      type: normalizeConceptType(asString(el.fields["type"]) ?? "text"),
+      icon: asString(el.fields["icon"]),
+      color: asString(el.fields["color"]),
+      weight: asNumber(el.fields["weight"])
+    };
+    const conceptDescription = asString(el.fields["description"]);
+    if (conceptDescription) concept.description = conceptDescription;
+    const storage = readStorage(el.fields);
+    if (storage) concept.storage = storage;
+    const writePolicy = readWritePolicy(el.fields);
+    if (writePolicy) concept.writePolicy = writePolicy;
+    concepts.push(concept);
+    fieldsByConcept.set(concept.name, []);
+    localConceptNames.add(concept.name.toLowerCase());
+  }
+  for (const el of parsed.elements.get(CONCEPT_EXTENSION) ?? []) {
+    const forbidden = Object.keys(el.fields).filter((k) => k.toLowerCase() !== "slug");
+    const key = el.name.toLowerCase();
+    const existing = extensionByLower.get(key);
+    if (existing) {
+      if (forbidden.length > 0) {
+        existing.forbiddenProperties = Array.from(
+          /* @__PURE__ */ new Set([...existing.forbiddenProperties ?? [], ...forbidden])
+        );
+      }
+      continue;
+    }
+    const decl = {
+      concept: el.name,
+      ...el.slug ? { slug: el.slug } : {},
+      fields: [],
+      ...forbidden.length > 0 ? { forbiddenProperties: forbidden } : {}
+    };
+    conceptExtensions.push(decl);
+    extensionByLower.set(key, decl);
+  }
+  for (const el of parsed.elements.get(FIELD_DEFINITION) ?? []) {
+    const rawConcept = el.fields["concept"];
+    let scope = "concept";
+    let targets;
+    let owner;
+    if (rawConcept === "*" || Array.isArray(rawConcept) && rawConcept.length === 1 && String(rawConcept[0]).trim() === "*") {
+      scope = "*";
+    } else if (Array.isArray(rawConcept)) {
+      scope = "list";
+      targets = rawConcept.map(String).map((s) => s.trim()).filter(Boolean);
+    } else if (typeof rawConcept === "string") {
+      const trimmed = rawConcept.trim();
+      if (trimmed === "*") {
+        scope = "*";
+      } else if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+        scope = "list";
+        targets = trimmed.slice(1, -1).split(",").map((s) => s.trim()).filter(Boolean);
+      } else if (trimmed !== "") {
+        scope = "concept";
+        owner = trimmed;
+      }
+    }
+    if (!owner && !targets && scope !== "*") continue;
+    const targetBlueprint = asString(el.fields["target_blueprint"]);
+    const multiple = el.fields["multiple"] === true || el.fields["multiple"] === "true";
+    const widget = asString(el.fields["widget"]);
+    const widgetConfig = asObject(el.fields["widget_config"]);
+    const field = {
+      name: el.name,
+      type: normalizeFieldType(asString(el.fields["type"]) ?? "string"),
+      options: asStringArray(el.fields["options"]),
+      target_concepts: asStringArray(el.fields["target_concepts"]),
+      target_blueprint: targetBlueprint,
+      scope
+    };
+    if (multiple) field.multiple = true;
+    if (widget) field.widget = widget;
+    if (widgetConfig) field.widgetConfig = widgetConfig;
+    const fieldDescription = asString(el.fields["description"]);
+    if (fieldDescription) field.description = fieldDescription;
+    const optionsFrom = asString(el.fields["options_from"]);
+    if (optionsFrom) field.options_from = optionsFrom;
+    const transitions = parseTransitions(el.fields["transitions"]);
+    if (transitions) field.transitions = transitions;
+    if (scope === "concept" && owner) {
+      if (localConceptNames.has(owner.toLowerCase())) {
+        const list = fieldsByConcept.get(owner);
+        if (list) {
+          list.push(field);
+        } else {
+          fieldsByConcept.set(owner, [field]);
+        }
+      } else if (extensionByLower.has(owner.toLowerCase())) {
+        extensionByLower.get(owner.toLowerCase()).fields.push(field);
+      } else {
+        const list = fieldsByConcept.get(owner);
+        if (list) {
+          list.push(field);
+        } else {
+          fieldsByConcept.set(owner, [field]);
+        }
+      }
+    } else if (scope === "list" && targets) {
+      const matchedExt = targets.map((t) => extensionByLower.get(t.toLowerCase())).find(Boolean);
+      if (matchedExt) {
+        matchedExt.ambiguousFields = matchedExt.ambiguousFields ?? [];
+        matchedExt.ambiguousFields.push({ name: el.name, target: `[${targets.join(", ")}]` });
+      } else {
+        globalFields.push({
+          field,
+          scope: "list",
+          targets
+        });
+      }
+    } else {
+      if (conceptExtensions.length > 0) {
+        const firstExt = conceptExtensions[0];
+        firstExt.ambiguousFields = firstExt.ambiguousFields ?? [];
+        firstExt.ambiguousFields.push({ name: el.name, target: "*" });
+      } else {
+        globalFields.push({
+          field,
+          scope: "*",
+          targets
+        });
+      }
+    }
+  }
+  for (const concept of concepts) {
+    const fields = fieldsByConcept.get(concept.name);
+    if (fields && fields.length > 0) concept.fields = fields;
+    const status = fields?.find((field) => field.name.toLowerCase() === "status");
+    if (concept.storage) concept.storage.statusTransitions = status?.transitions;
+  }
+  const matrices = (parsed.elements.get(MATRIX_DEFINITION) ?? []).map((el) => {
+    const decl = {
+      name: el.name,
+      source: asString(el.fields["source"]) ?? "",
+      target: asString(el.fields["target"]) ?? "",
+      params: asString(el.fields["params"]) ?? ""
+    };
+    const values = asStringArray(el.fields["values"]);
+    if (values) decl.values = values;
+    const widget = asString(el.fields["widget"]);
+    if (widget) decl.widgetType = widget;
+    const widgetConfig = asObject(el.fields["widget_config"]);
+    if (widgetConfig) decl.widgetConfig = widgetConfig;
+    const description = asString(el.fields["description"]);
+    if (description) decl.description = description;
+    return decl;
+  });
+  let taxonomy = [];
+  const hasParentField = concepts.some((c) => c.parent !== void 0);
+  if (hasParentField) {
+    for (const concept of concepts) {
+      taxonomy.push({
+        parent: concept.parent ?? "",
+        child: concept.name
+      });
+    }
+  } else {
+    taxonomy = parsed.taxonomy;
+  }
+  const result = {
+    concepts,
+    matrices,
+    taxonomy
+  };
+  if (globalFields.length > 0) {
+    result.globalFields = globalFields;
+  }
+  if (conceptExtensions.length > 0) {
+    result.conceptExtensions = conceptExtensions;
+  }
+  return result;
+}
 
 // iNNfo/packages/nn-core/src/schema/icon-names.generated.ts
 var CONSOLE_ICONS = [
@@ -11488,6 +12009,552 @@ function normalizeIcon(name) {
 function isKnownIcon(name) {
   return VALID_ICONS.has(normalizeIcon(name));
 }
+function validateIcons(concepts) {
+  const diagnostics = [];
+  for (const concept of concepts) {
+    if (concept.icon === void 0 || concept.icon.trim() === "") continue;
+    if (isKnownIcon(concept.icon)) continue;
+    diagnostics.push({
+      code: "INVALID_ICON",
+      severity: "error",
+      path: `Concept Definition.${concept.name}.icon`,
+      message: `INVALID_ICON: concept "${concept.name}" - icon "${concept.icon}" is not a known icon; ${ICON_CATALOG_HINT}`
+    });
+  }
+  return diagnostics;
+}
+
+// iNNfo/packages/nn-core/src/schema/compose.ts
+var SET_LIKE_KEYS = /* @__PURE__ */ new Set(["applies_to", "options", "target_concepts"]);
+function canonicalValue(v, key) {
+  if (Array.isArray(v)) {
+    const items = v.map((x) => canonicalValue(x));
+    if (key === "fields") {
+      return [...items].map((x) => JSON.stringify(x)).sort().map((s) => JSON.parse(s));
+    }
+    if (key && SET_LIKE_KEYS.has(key)) {
+      return [...items].map((x) => JSON.stringify(x)).sort();
+    }
+    return items;
+  }
+  if (v && typeof v === "object") {
+    const out = {};
+    for (const k of Object.keys(v).sort()) {
+      if (k === "declaredBy") continue;
+      const val = v[k];
+      if (val === void 0 || val === null) continue;
+      out[k] = canonicalValue(val, k);
+    }
+    return out;
+  }
+  if (typeof v === "string") return v.trim();
+  return v;
+}
+function canonicalizeDefinition(def) {
+  return JSON.stringify(canonicalValue(def));
+}
+function applyAliasToSchema(schema, alias) {
+  if (!alias || !alias.concepts && !alias.fields) {
+    return schema;
+  }
+  const conceptMap = alias.concepts ?? {};
+  const fieldMap = alias.fields ?? {};
+  const conceptRenameLookup = /* @__PURE__ */ new Map();
+  for (const [oldName, newName] of Object.entries(conceptMap)) {
+    conceptRenameLookup.set(oldName.toLowerCase(), newName);
+  }
+  const fieldRenameLookup = /* @__PURE__ */ new Map();
+  for (const [oldKey, newKey] of Object.entries(fieldMap)) {
+    fieldRenameLookup.set(oldKey.toLowerCase(), newKey);
+  }
+  const concepts = schema.concepts.map((c) => {
+    const oldName = c.name;
+    const newConceptName = conceptRenameLookup.get(oldName.toLowerCase()) ?? oldName;
+    const fields = c.fields?.map((f) => {
+      const oldFieldKey = `${oldName.toLowerCase()}.${f.name.toLowerCase()}`;
+      const aliasVal = fieldRenameLookup.get(oldFieldKey);
+      let newFieldName = f.name;
+      if (aliasVal) {
+        newFieldName = aliasVal.includes(".") ? aliasVal.split(".").pop() : aliasVal;
+      }
+      let target_concepts = f.target_concepts;
+      if (target_concepts) {
+        target_concepts = target_concepts.map(
+          (tc) => conceptRenameLookup.get(tc.toLowerCase()) ?? tc
+        );
+      }
+      return {
+        ...f,
+        name: newFieldName,
+        ...target_concepts ? { target_concepts } : {}
+      };
+    });
+    const storage = c.storage?.container ? {
+      ...c.storage,
+      container: conceptRenameLookup.get(c.storage.container.toLowerCase()) ?? c.storage.container
+    } : c.storage;
+    return {
+      ...c,
+      name: newConceptName,
+      ...fields ? { fields } : {},
+      ...storage ? { storage } : {}
+    };
+  });
+  const matrices = schema.matrices.map((mx) => {
+    const source = conceptRenameLookup.get(mx.source.toLowerCase()) ?? mx.source;
+    const target = conceptRenameLookup.get(mx.target.toLowerCase()) ?? mx.target;
+    return {
+      ...mx,
+      source,
+      target
+    };
+  });
+  const taxonomy = schema.taxonomy.map((edge) => {
+    const parent = conceptRenameLookup.get(edge.parent.toLowerCase()) ?? edge.parent;
+    const child = conceptRenameLookup.get(edge.child.toLowerCase()) ?? edge.child;
+    return { parent, child };
+  });
+  return { concepts, matrices, taxonomy };
+}
+function familySlug(raw) {
+  return String(raw ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+function declMetaOf(fm, label, location) {
+  const family = familySlug(fm?.blueprint_name || fm?.title || label);
+  const version = fm?.blueprint_version ? String(fm.blueprint_version) : void 0;
+  return { family, ...version ? { version } : {}, ...location ? { location } : {} };
+}
+function attachDeclaredBy(schema, provenance, fallback) {
+  const metaFor = (source) => (source ? provenance.meta.get(source) : void 0) ?? fallback;
+  for (const c of schema.concepts) {
+    const cm = metaFor(provenance.concept.get(c.name.toLowerCase())?.source);
+    if (cm) c.declaredBy = cm;
+    for (const f of c.fields ?? []) {
+      const fk = `${c.name.toLowerCase()}.${f.name.toLowerCase()}`;
+      const src = provenance.field.get(fk) ?? provenance.starField.get(f.name.toLowerCase())?.source;
+      const fm = metaFor(src);
+      if (fm) f.declaredBy = fm;
+    }
+  }
+  for (const mx of schema.matrices) {
+    const mm = metaFor(provenance.matrix.get(mx.name.toLowerCase())?.source);
+    if (mm) mx.declaredBy = mm;
+  }
+}
+function expandFieldTargets(concepts, globalFields, sourceLabel, errors, provenance, isHost = true) {
+  if (!globalFields || globalFields.length === 0) return;
+  for (const gf of globalFields) {
+    if (gf.scope === "*") {
+      if (provenance) {
+        const key = gf.field.name.toLowerCase();
+        const prior = provenance.starField.get(key);
+        if (prior) {
+          if (canonicalizeDefinition(prior.def) !== canonicalizeDefinition(gf.field)) {
+            errors.push({
+              path: `includes.Field.${gf.field.name}`,
+              message: `[COMPOSITION_COLLISION] Field Definition "${gf.field.name}" with concept:: * collision detected between included templates "${prior.source}" and "${sourceLabel}". Use frontmatter \`alias\` to resolve collisions.`,
+              severity: "error"
+            });
+          }
+        } else {
+          provenance.starField.set(key, { source: sourceLabel, def: gf.field });
+        }
+      }
+      for (const c of concepts) {
+        if (c.type === "text") continue;
+        if (!c.fields) c.fields = [];
+        const existingField = c.fields.find(
+          (f) => f.name.toLowerCase() === gf.field.name.toLowerCase()
+        );
+        if (!existingField) {
+          c.fields.push({ ...gf.field });
+        }
+      }
+    } else if (gf.scope === "list") {
+      const targets = gf.targets ?? [];
+      for (const t of targets) {
+        const concept = concepts.find((c) => c.name.toLowerCase() === t.toLowerCase());
+        if (!concept) {
+          errors.push({
+            path: `Field Definition.${gf.field.name}.concept`,
+            message: `Unknown concept "${t}" in Field "${gf.field.name}" concept list`,
+            severity: "error"
+          });
+          continue;
+        }
+        if (!concept.fields) concept.fields = [];
+        const existingIdx = concept.fields.findIndex(
+          (f) => f.name.toLowerCase() === gf.field.name.toLowerCase()
+        );
+        if (existingIdx === -1) {
+          concept.fields.push({ ...gf.field });
+        } else if (concept.fields[existingIdx].scope !== "concept") {
+          concept.fields[existingIdx] = { ...gf.field };
+        }
+      }
+    }
+  }
+}
+function applyAliasToExtensions(extensions, alias) {
+  if (!alias || !alias.concepts && !alias.fields) return extensions;
+  const conceptMap = alias.concepts ?? {};
+  const fieldMap = alias.fields ?? {};
+  const conceptRenameLookup = /* @__PURE__ */ new Map();
+  for (const [oldName, newName] of Object.entries(conceptMap)) {
+    conceptRenameLookup.set(oldName.toLowerCase(), newName);
+  }
+  const fieldRenameLookup = /* @__PURE__ */ new Map();
+  for (const [oldKey, newKey] of Object.entries(fieldMap)) {
+    fieldRenameLookup.set(oldKey.toLowerCase(), newKey);
+  }
+  return extensions.map((ext) => {
+    const oldConcept = ext.concept;
+    const newConcept = conceptRenameLookup.get(oldConcept.toLowerCase()) ?? oldConcept;
+    const fields = ext.fields.map((f) => {
+      const oldFieldKey = `${oldConcept.toLowerCase()}.${f.name.toLowerCase()}`;
+      const aliasVal = fieldRenameLookup.get(oldFieldKey);
+      const newFieldName = aliasVal ? aliasVal.includes(".") ? aliasVal.split(".").pop() : aliasVal : f.name;
+      const target_concepts = f.target_concepts?.map(
+        (tc) => conceptRenameLookup.get(tc.toLowerCase()) ?? tc
+      );
+      return {
+        ...f,
+        name: newFieldName,
+        ...target_concepts ? { target_concepts } : {}
+      };
+    });
+    return { ...ext, concept: newConcept, fields };
+  });
+}
+function collectLocalExtensions(localExtensions, includedConceptNames, includesIncomplete, selfLabel, errors, out) {
+  if (!localExtensions || localExtensions.length === 0) return;
+  for (const ext of localExtensions) {
+    for (const prop of ext.forbiddenProperties ?? []) {
+      errors.push({
+        path: `${CONCEPT_EXTENSION}.${ext.concept}.${prop}`,
+        code: "EXTENSION_PROPERTY_FORBIDDEN",
+        message: `Concept Extension "${ext.concept}" MUST NOT declare property "${prop}": a Concept Extension only adds Field Definitions and accepts only slug.`,
+        severity: "error"
+      });
+    }
+    for (const af of ext.ambiguousFields ?? []) {
+      errors.push({
+        path: `Field Definition.${af.name}.concept`,
+        code: "EXTENSION_FIELD_TARGET_AMBIGUOUS",
+        message: `Extension field "${af.name}" declares concept:: ${af.target}: an extension field MUST name exactly one Concept in concept:: (neither "*" nor an array).`,
+        severity: "error"
+      });
+    }
+    if (!includesIncomplete && !includedConceptNames.has(ext.concept.toLowerCase())) {
+      errors.push({
+        path: `${CONCEPT_EXTENSION}.${ext.concept}`,
+        code: "EXTENSION_TARGET_UNKNOWN",
+        message: `Concept Extension "${ext.concept}" targets a Concept not found in the bluepriNNt's \`includes\` closure.`,
+        severity: "error"
+      });
+      continue;
+    }
+    if (ext.fields.length > 0) {
+      out.push({ concept: ext.concept, fields: ext.fields, source: selfLabel });
+    }
+  }
+}
+function applyConceptExtensions(concepts, extensions, provenance, errors) {
+  if (extensions.length === 0) return;
+  const appliedExtFields = /* @__PURE__ */ new Map();
+  for (const ext of extensions) {
+    const target = concepts.find((c) => c.name.toLowerCase() === ext.concept.toLowerCase());
+    if (!target) continue;
+    target.fields = target.fields ? [...target.fields] : [];
+    for (const extField of ext.fields) {
+      const fk = `${target.name.toLowerCase()}.${extField.name.toLowerCase()}`;
+      const priorExt = appliedExtFields.get(fk);
+      if (priorExt) {
+        if (priorExt.source === ext.source && canonicalizeDefinition(priorExt.field) === canonicalizeDefinition(extField)) {
+          continue;
+        }
+        errors.push({
+          path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+          code: "EXTENSION_FIELD_COLLISION",
+          message: `Extension field "${extField.name}" on Concept "${target.name}" collides between Concept Extensions in "${priorExt.source}" and "${ext.source}".`,
+          severity: "error",
+          meta: {
+            concept: target.name,
+            field: extField.name,
+            sources: [priorExt.source, ext.source]
+          }
+        });
+        continue;
+      }
+      const existing = target.fields.find(
+        (f) => f.name.toLowerCase() === extField.name.toLowerCase()
+      );
+      if (existing) {
+        const upstreamSource = provenance.field.get(fk) ?? provenance.starField.get(extField.name.toLowerCase())?.source ?? provenance.concept.get(target.name.toLowerCase())?.source ?? "upstream";
+        if (canonicalizeDefinition(existing) === canonicalizeDefinition(extField)) {
+          errors.push({
+            path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+            code: "EXTENSION_FIELD_REDUNDANT",
+            message: `Extension field "${extField.name}" on Concept "${target.name}" in "${ext.source}" has the identical canonical form to the field declared by "${upstreamSource}" and was merged; consider removing the redundant extension field from "${ext.source}".`,
+            severity: "info",
+            meta: {
+              concept: target.name,
+              field: extField.name,
+              upstreamSource,
+              extensionSource: ext.source
+            }
+          });
+        } else {
+          const resolutions = [
+            "rename the local extension field with a reconcile of its values",
+            "drop the local extension field in favor of the upstream field"
+          ];
+          errors.push({
+            path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+            code: "EXTENSION_FIELD_COLLISION",
+            message: `Extension field "${extField.name}" on Concept "${target.name}" collides between "${upstreamSource}" and "${ext.source}". Choose one resolution: (1) ${resolutions[0]}, or (2) ${resolutions[1]}.`,
+            severity: "error",
+            promptHint: `Resolve EXTENSION_FIELD_COLLISION on ${target.name}.${extField.name}: either ${resolutions[0]}, or ${resolutions[1]}.`,
+            meta: {
+              concept: target.name,
+              field: extField.name,
+              upstreamSource,
+              extensionSource: ext.source,
+              resolutions
+            }
+          });
+        }
+        continue;
+      }
+      target.fields.push({ ...extField });
+      appliedExtFields.set(fk, { source: ext.source, field: extField });
+      provenance.field.set(fk, ext.source);
+    }
+    if (target.storage && !target.storage.statusTransitions) {
+      const status = target.fields.find((f) => f.name.toLowerCase() === "status");
+      if (status?.transitions) target.storage.statusTransitions = status.transitions;
+    }
+  }
+}
+function mergeDefinition(incoming, incomingSource, kindLabel, seen, target, errors, isHost = false) {
+  const key = incoming.name.toLowerCase();
+  const prior = seen.get(key);
+  const alreadyInTarget = target.some((item) => item.name.toLowerCase() === key);
+  if (prior) {
+    if (canonicalizeDefinition(prior.def) !== canonicalizeDefinition(incoming)) {
+      if (!isHost && prior.source !== incomingSource) {
+        errors.push({
+          path: `includes.${kindLabel}.${incoming.name}`,
+          message: `[COMPOSITION_COLLISION] ${kindLabel} Definition "${incoming.name}" collision detected between included templates "${prior.source}" and "${incomingSource}". Use frontmatter \`alias\` to resolve collisions.`,
+          severity: "error"
+        });
+      } else {
+        errors.push({
+          path: `includes.${kindLabel}.${incoming.name}`,
+          message: `${kindLabel} Definition "${incoming.name}" is declared with different bodies by both "${prior.source}" and "${incomingSource}" \u2014 \`includes\` composition is additive and MUST NOT redeclare a Definition differently`,
+          severity: "error"
+        });
+      }
+    } else if (!alreadyInTarget) {
+      target.push(incoming);
+    }
+    return false;
+  }
+  seen.set(key, { source: incomingSource, def: incoming });
+  target.push(incoming);
+  return true;
+}
+function mergeSchemaInto(acc, incoming, incomingSource, provenance, errors, isHost = false) {
+  for (const c of incoming.concepts) {
+    mergeDefinition(c, incomingSource, "Concept", provenance.concept, acc.concepts, errors, isHost);
+    for (const f of c.fields ?? []) {
+      const fieldKey = `${c.name.toLowerCase()}.${f.name.toLowerCase()}`;
+      const priorFieldSource = provenance.field.get(fieldKey);
+      if (priorFieldSource && priorFieldSource !== incomingSource && !isHost) {
+        const existingConcept = acc.concepts.find(
+          (ac) => ac.name.toLowerCase() === c.name.toLowerCase()
+        );
+        const existingField = existingConcept?.fields?.find(
+          (af) => af.name.toLowerCase() === f.name.toLowerCase()
+        );
+        if (existingField && JSON.stringify(existingField) !== JSON.stringify(f)) {
+          errors.push({
+            path: `includes.Field.${c.name}.${f.name}`,
+            message: `[COMPOSITION_COLLISION] Field "${c.name}.${f.name}" collision detected between included templates "${priorFieldSource}" and "${incomingSource}". Use frontmatter \`alias\` to resolve collisions.`,
+            severity: "error"
+          });
+        }
+      } else if (!priorFieldSource) {
+        provenance.field.set(fieldKey, incomingSource);
+      }
+    }
+  }
+  for (const mx of incoming.matrices) {
+    mergeDefinition(mx, incomingSource, "Matrix", provenance.matrix, acc.matrices, errors, isHost);
+  }
+  for (const edge of incoming.taxonomy) {
+    const existingIndex = acc.taxonomy.findIndex(
+      (e) => e.child.toLowerCase() === edge.child.toLowerCase()
+    );
+    if (existingIndex !== -1) {
+      if (isHost) {
+        acc.taxonomy[existingIndex] = edge;
+      }
+    } else {
+      acc.taxonomy.push(edge);
+    }
+  }
+}
+function resolveBlueprintTree(templateContent, resolveInclude, _seen, _depth, provenance) {
+  const parsed = parseKnowledge(templateContent);
+  const local = extractBlueprintSchema(parsed);
+  const includes = parsed.frontmatter?.includes ?? [];
+  const selfLabel = String(parsed.frontmatter?.title ?? "this template");
+  const errors = [];
+  provenance.meta.set(selfLabel, declMetaOf(parsed.frontmatter, selfLabel));
+  if (!resolveInclude || includes.length === 0) {
+    if (local.globalFields && local.globalFields.length > 0) {
+      expandFieldTargets(local.concepts, local.globalFields, selfLabel, errors, provenance, true);
+      delete local.globalFields;
+    }
+    const extensions = [];
+    collectLocalExtensions(
+      local.conceptExtensions,
+      /* @__PURE__ */ new Set(),
+      includes.length > 0,
+      selfLabel,
+      errors,
+      extensions
+    );
+    delete local.conceptExtensions;
+    if (_depth === 0) {
+      attachDeclaredBy(local, provenance, declMetaOf(parsed.frontmatter, selfLabel));
+      if (includes.length === 0) {
+        errors.push(
+          ...validateStorage(local.concepts),
+          ...validateWritePolicy(local.concepts),
+          ...validateIcons(local.concepts)
+        );
+      }
+    }
+    return { schema: local, errors, extensions };
+  }
+  if (_depth >= 10) {
+    return {
+      schema: local,
+      errors: [
+        {
+          path: "includes",
+          message: "Max inclusion depth of 10 exceeded",
+          severity: "error"
+        }
+      ],
+      extensions: []
+    };
+  }
+  const base = { concepts: [], matrices: [], taxonomy: [] };
+  const allExtensions = [];
+  let hadUnresolvedInclude = false;
+  for (const ref of includes) {
+    const key = ref.name.toLowerCase();
+    if (_seen.has(key)) {
+      errors.push({
+        path: `includes.${ref.name}`,
+        message: `Cyclic \`includes\`: "${ref.name}" is already being composed further up the chain`,
+        severity: "error"
+      });
+      continue;
+    }
+    const content = resolveInclude(ref);
+    if (content === null) {
+      hadUnresolvedInclude = true;
+      errors.push({
+        path: `includes.${ref.name}`,
+        message: `Included template "${ref.name}" could not be resolved${ref.url ? ` from "${ref.url}"` : ""}`,
+        severity: "error"
+      });
+      continue;
+    }
+    const nested = resolveBlueprintTree(
+      content,
+      resolveInclude,
+      /* @__PURE__ */ new Set([..._seen, key]),
+      _depth + 1,
+      provenance
+    );
+    errors.push(...nested.errors);
+    const aliasedSchema = ref.alias ? applyAliasToSchema(nested.schema, ref.alias) : nested.schema;
+    const aliasedExtensions = ref.alias ? applyAliasToExtensions(nested.extensions, ref.alias) : nested.extensions;
+    const includedFm = parseKnowledge(content).frontmatter;
+    const includedLabel = String(includedFm?.title ?? ref.name);
+    provenance.meta.set(includedLabel, declMetaOf(includedFm, includedLabel, ref.url || ref.name));
+    mergeSchemaInto(base, aliasedSchema, includedLabel, provenance, errors, false);
+    allExtensions.push(...aliasedExtensions);
+  }
+  const includedConceptNames = new Set(base.concepts.map((c) => c.name.toLowerCase()));
+  mergeSchemaInto(base, local, selfLabel, provenance, errors, true);
+  collectLocalExtensions(
+    local.conceptExtensions,
+    includedConceptNames,
+    hadUnresolvedInclude,
+    selfLabel,
+    errors,
+    allExtensions
+  );
+  if (local.globalFields && local.globalFields.length > 0) {
+    expandFieldTargets(base.concepts, local.globalFields, selfLabel, errors, provenance, true);
+    delete base.globalFields;
+  }
+  if (_depth === 0) {
+    applyConceptExtensions(base.concepts, allExtensions, provenance, errors);
+    const conceptNames = new Set(base.concepts.map((c) => c.name.toLowerCase()));
+    const BUILTIN_TARGETS = /* @__PURE__ */ new Set(["element", "item"]);
+    for (const mx of base.matrices) {
+      const srcKey = mx.source.toLowerCase();
+      const tgtKey = mx.target.toLowerCase();
+      if (!conceptNames.has(srcKey) && !BUILTIN_TARGETS.has(srcKey)) {
+        errors.push({
+          path: `matrix.${mx.name}.source`,
+          message: `Matrix "${mx.name}" source concept "${mx.source}" does not resolve to any concept in the composed template schema`,
+          severity: "error"
+        });
+      }
+      if (!conceptNames.has(tgtKey) && !BUILTIN_TARGETS.has(tgtKey)) {
+        errors.push({
+          path: `matrix.${mx.name}.target`,
+          message: `Matrix "${mx.name}" target concept "${mx.target}" does not resolve to any concept in the composed template schema`,
+          severity: "error"
+        });
+      }
+    }
+    attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel));
+    if (!errors.some((e) => e.path.startsWith("includes.") && /could not be resolved/.test(e.message))) {
+      errors.push(
+        ...validateStorage(base.concepts),
+        ...validateWritePolicy(base.concepts),
+        ...validateIcons(base.concepts)
+      );
+    }
+  }
+  return { schema: base, errors, extensions: allExtensions };
+}
+function resolveBlueprintSchema(templateContent, resolveInclude, _seen = /* @__PURE__ */ new Set(), _depth = 0, _provenance) {
+  const provenance = _provenance ?? {
+    concept: /* @__PURE__ */ new Map(),
+    matrix: /* @__PURE__ */ new Map(),
+    field: /* @__PURE__ */ new Map(),
+    starField: /* @__PURE__ */ new Map(),
+    meta: /* @__PURE__ */ new Map()
+  };
+  const { schema, errors } = resolveBlueprintTree(
+    templateContent,
+    resolveInclude,
+    _seen,
+    _depth,
+    provenance
+  );
+  return { schema, errors };
+}
 
 // iNNfo/packages/nn-core/src/schema/field-values.ts
 function valueKey(v) {
@@ -12840,8 +13907,8 @@ function coerceFieldValue(existing, incoming, def) {
   if (declared === "number" || declared === void 0 && typeof existing === "number") {
     const trimmed = incoming.trim();
     if (trimmed !== "") {
-      const asNumber = Number(trimmed);
-      if (Number.isFinite(asNumber)) return asNumber;
+      const asNumber2 = Number(trimmed);
+      if (Number.isFinite(asNumber2)) return asNumber2;
     }
     return incoming;
   }
@@ -13859,5 +14926,6 @@ function modelLacksField(model, field, scope) {
   freeze_slugs,
   parseKnowledge,
   planDomainScaffold,
+  resolveBlueprintSchema,
   serializeKnowledge
 });

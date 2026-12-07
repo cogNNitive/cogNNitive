@@ -19,6 +19,7 @@ export {
 
 export {
   CONCEPT_DEFINITION,
+  CONCEPT_EXTENSION,
   FIELD_DEFINITION,
   MATRIX_DEFINITION,
   extractBlueprintSchema,

@@ -1,6 +1,7 @@
 import type {
   AliasMap,
   Concept,
+  ConceptExtensionDecl,
   ConceptField,
   GlobalField,
   IncludedBlueprintRef,
@@ -8,7 +9,7 @@ import type {
   ValidationError,
 } from '../types/index.js'
 import { parseKnowledge } from '../parser/index.js'
-import { type BlueprintSchema, extractBlueprintSchema } from './extract.js'
+import { type BlueprintSchema, CONCEPT_EXTENSION, extractBlueprintSchema } from './extract.js'
 import { validateStorage } from './storage.js'
 import { validateIcons } from './icons.js'
 import { validateWritePolicy } from './writePolicy.js'
@@ -308,6 +309,188 @@ export function expandFieldTargets(
   }
 }
 
+interface TaggedConceptExtension {
+  concept: string
+  fields: ConceptField[]
+  source: string
+}
+
+function applyAliasToExtensions(
+  extensions: TaggedConceptExtension[],
+  alias?: AliasMap,
+): TaggedConceptExtension[] {
+  if (!alias || (!alias.concepts && !alias.fields)) return extensions
+  const conceptMap = alias.concepts ?? {}
+  const fieldMap = alias.fields ?? {}
+  const conceptRenameLookup = new Map<string, string>()
+  for (const [oldName, newName] of Object.entries(conceptMap)) {
+    conceptRenameLookup.set(oldName.toLowerCase(), newName)
+  }
+  const fieldRenameLookup = new Map<string, string>()
+  for (const [oldKey, newKey] of Object.entries(fieldMap)) {
+    fieldRenameLookup.set(oldKey.toLowerCase(), newKey)
+  }
+  return extensions.map((ext) => {
+    const oldConcept = ext.concept
+    const newConcept = conceptRenameLookup.get(oldConcept.toLowerCase()) ?? oldConcept
+    const fields = ext.fields.map((f) => {
+      const oldFieldKey = `${oldConcept.toLowerCase()}.${f.name.toLowerCase()}`
+      const aliasVal = fieldRenameLookup.get(oldFieldKey)
+      const newFieldName = aliasVal
+        ? aliasVal.includes('.')
+          ? aliasVal.split('.').pop()!
+          : aliasVal
+        : f.name
+      const target_concepts = f.target_concepts?.map(
+        (tc) => conceptRenameLookup.get(tc.toLowerCase()) ?? tc,
+      )
+      return {
+        ...f,
+        name: newFieldName,
+        ...(target_concepts ? { target_concepts } : {}),
+      }
+    })
+    return { ...ext, concept: newConcept, fields }
+  })
+}
+
+function collectLocalExtensions(
+  localExtensions: ConceptExtensionDecl[] | undefined,
+  includedConceptNames: Set<string>,
+  includesIncomplete: boolean,
+  selfLabel: string,
+  errors: ValidationError[],
+  out: TaggedConceptExtension[],
+): void {
+  if (!localExtensions || localExtensions.length === 0) return
+  for (const ext of localExtensions) {
+    for (const prop of ext.forbiddenProperties ?? []) {
+      errors.push({
+        path: `${CONCEPT_EXTENSION}.${ext.concept}.${prop}`,
+        code: 'EXTENSION_PROPERTY_FORBIDDEN',
+        message: `Concept Extension "${ext.concept}" MUST NOT declare property "${prop}": a Concept Extension only adds Field Definitions and accepts only slug.`,
+        severity: 'error',
+      })
+    }
+    for (const af of ext.ambiguousFields ?? []) {
+      errors.push({
+        path: `Field Definition.${af.name}.concept`,
+        code: 'EXTENSION_FIELD_TARGET_AMBIGUOUS',
+        message: `Extension field "${af.name}" declares concept:: ${af.target}: an extension field MUST name exactly one Concept in concept:: (neither "*" nor an array).`,
+        severity: 'error',
+      })
+    }
+    if (!includesIncomplete && !includedConceptNames.has(ext.concept.toLowerCase())) {
+      errors.push({
+        path: `${CONCEPT_EXTENSION}.${ext.concept}`,
+        code: 'EXTENSION_TARGET_UNKNOWN',
+        message: `Concept Extension "${ext.concept}" targets a Concept not found in the bluepriNNt's \`includes\` closure.`,
+        severity: 'error',
+      })
+      continue
+    }
+    if (ext.fields.length > 0) {
+      out.push({ concept: ext.concept, fields: ext.fields, source: selfLabel })
+    }
+  }
+}
+
+function applyConceptExtensions(
+  concepts: Concept[],
+  extensions: TaggedConceptExtension[],
+  provenance: Provenance,
+  errors: ValidationError[],
+): void {
+  if (extensions.length === 0) return
+  const appliedExtFields = new Map<string, { source: string; field: ConceptField }>()
+
+  for (const ext of extensions) {
+    const target = concepts.find((c) => c.name.toLowerCase() === ext.concept.toLowerCase())
+    if (!target) continue
+    target.fields = target.fields ? [...target.fields] : []
+
+    for (const extField of ext.fields) {
+      const fk = `${target.name.toLowerCase()}.${extField.name.toLowerCase()}`
+      const priorExt = appliedExtFields.get(fk)
+      if (priorExt) {
+        if (
+          priorExt.source === ext.source &&
+          canonicalizeDefinition(priorExt.field) === canonicalizeDefinition(extField)
+        ) {
+          // Diamond include of the exact same extension from the same source: deduplicate.
+          continue
+        }
+        errors.push({
+          path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+          code: 'EXTENSION_FIELD_COLLISION',
+          message: `Extension field "${extField.name}" on Concept "${target.name}" collides between Concept Extensions in "${priorExt.source}" and "${ext.source}".`,
+          severity: 'error',
+          meta: {
+            concept: target.name,
+            field: extField.name,
+            sources: [priorExt.source, ext.source],
+          },
+        })
+        continue
+      }
+
+      const existing = target.fields.find(
+        (f) => f.name.toLowerCase() === extField.name.toLowerCase(),
+      )
+      if (existing) {
+        const upstreamSource =
+          provenance.field.get(fk) ??
+          provenance.starField.get(extField.name.toLowerCase())?.source ??
+          provenance.concept.get(target.name.toLowerCase())?.source ??
+          'upstream'
+        if (canonicalizeDefinition(existing) === canonicalizeDefinition(extField)) {
+          errors.push({
+            path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+            code: 'EXTENSION_FIELD_REDUNDANT',
+            message: `Extension field "${extField.name}" on Concept "${target.name}" in "${ext.source}" has the identical canonical form to the field declared by "${upstreamSource}" and was merged; consider removing the redundant extension field from "${ext.source}".`,
+            severity: 'info',
+            meta: {
+              concept: target.name,
+              field: extField.name,
+              upstreamSource,
+              extensionSource: ext.source,
+            },
+          })
+        } else {
+          const resolutions = [
+            'rename the local extension field with a reconcile of its values',
+            'drop the local extension field in favor of the upstream field',
+          ]
+          errors.push({
+            path: `${CONCEPT_EXTENSION}.${target.name}.${extField.name}`,
+            code: 'EXTENSION_FIELD_COLLISION',
+            message: `Extension field "${extField.name}" on Concept "${target.name}" collides between "${upstreamSource}" and "${ext.source}". Choose one resolution: (1) ${resolutions[0]}, or (2) ${resolutions[1]}.`,
+            severity: 'error',
+            promptHint: `Resolve EXTENSION_FIELD_COLLISION on ${target.name}.${extField.name}: either ${resolutions[0]}, or ${resolutions[1]}.`,
+            meta: {
+              concept: target.name,
+              field: extField.name,
+              upstreamSource,
+              extensionSource: ext.source,
+              resolutions,
+            },
+          })
+        }
+        continue
+      }
+
+      target.fields.push({ ...extField })
+      appliedExtFields.set(fk, { source: ext.source, field: extField })
+      provenance.field.set(fk, ext.source)
+    }
+
+    if (target.storage && !target.storage.statusTransitions) {
+      const status = target.fields.find((f) => f.name.toLowerCase() === 'status')
+      if (status?.transitions) target.storage.statusTransitions = status.transitions
+    }
+  }
+}
+
 /**
  * Merge one already-resolved schema into the accumulator. A same-named
  * Definition from a different source is silently dropped when its body is
@@ -325,6 +508,7 @@ function mergeDefinition<T extends Concept | MatrixDecl>(
 ): boolean {
   const key = incoming.name.toLowerCase()
   const prior = seen.get(key)
+  const alreadyInTarget = target.some((item) => item.name.toLowerCase() === key)
   if (prior) {
     if (canonicalizeDefinition(prior.def) !== canonicalizeDefinition(incoming)) {
       if (!isHost && prior.source !== incomingSource) {
@@ -340,6 +524,10 @@ function mergeDefinition<T extends Concept | MatrixDecl>(
           severity: 'error',
         })
       }
+    } else if (!alreadyInTarget) {
+      // Transitive include: the definition was registered in `seen` at a deeper frame,
+      // so carry it up into this frame's accumulator without overwriting its origin.
+      target.push(incoming)
     }
     // AST-identical → deduplicate silently
     return false
@@ -376,7 +564,7 @@ function mergeSchemaInto(
             severity: 'error',
           })
         }
-      } else {
+      } else if (!priorFieldSource) {
         provenance.field.set(fieldKey, incomingSource)
       }
     }
@@ -398,34 +586,22 @@ function mergeSchemaInto(
   }
 }
 
-/**
- * Resolve a level-2 template's effective schema, composing every template it
- * `includes` (recursively, depth-first, left to right up to depth 10) on top of a base of
- * the included schemas. Returns the merged schema plus any composition
- * errors (name collisions, cycles, unresolved includes). When the template
- * declares no `includes`, or no resolver is supplied, this is just
- * `extractBlueprintSchema` with an empty error list.
- */
-export function resolveBlueprintSchema(
+interface ResolvedTreeResult extends ResolvedBlueprintSchema {
+  extensions: TaggedConceptExtension[]
+}
+
+function resolveBlueprintTree(
   templateContent: string,
-  resolveInclude?: IncludeResolver,
-  _seen: Set<string> = new Set(),
-  _depth: number = 0,
-  _provenance?: Provenance,
-): ResolvedBlueprintSchema {
+  resolveInclude: IncludeResolver | undefined,
+  _seen: Set<string>,
+  _depth: number,
+  provenance: Provenance,
+): ResolvedTreeResult {
   const parsed = parseKnowledge(templateContent)
   const local = extractBlueprintSchema(parsed)
   const includes = parsed.frontmatter?.includes ?? []
   const selfLabel = String(parsed.frontmatter?.title ?? 'this template')
   const errors: ValidationError[] = []
-
-  const provenance: Provenance = _provenance ?? {
-    concept: new Map(),
-    matrix: new Map(),
-    field: new Map(),
-    starField: new Map(),
-    meta: new Map(),
-  }
 
   provenance.meta.set(selfLabel, declMetaOf(parsed.frontmatter, selfLabel))
 
@@ -434,17 +610,29 @@ export function resolveBlueprintSchema(
       expandFieldTargets(local.concepts, local.globalFields, selfLabel, errors, provenance, true)
       delete local.globalFields
     }
-    attachDeclaredBy(local, provenance, declMetaOf(parsed.frontmatter, selfLabel))
-    // With includes declared but no resolver the schema is incomplete (a container may live in an
-    // include), so the storage check only runs on a schema that is whole.
-    if (_depth === 0 && includes.length === 0) {
-      errors.push(
-        ...validateStorage(local.concepts),
-        ...validateWritePolicy(local.concepts),
-        ...validateIcons(local.concepts),
-      )
+    const extensions: TaggedConceptExtension[] = []
+    collectLocalExtensions(
+      local.conceptExtensions,
+      new Set(),
+      includes.length > 0,
+      selfLabel,
+      errors,
+      extensions,
+    )
+    delete local.conceptExtensions
+    if (_depth === 0) {
+      attachDeclaredBy(local, provenance, declMetaOf(parsed.frontmatter, selfLabel))
+      // With includes declared but no resolver the schema is incomplete (a container may live in an
+      // include), so the storage check only runs on a schema that is whole.
+      if (includes.length === 0) {
+        errors.push(
+          ...validateStorage(local.concepts),
+          ...validateWritePolicy(local.concepts),
+          ...validateIcons(local.concepts),
+        )
+      }
     }
-    return { schema: local, errors }
+    return { schema: local, errors, extensions }
   }
 
   if (_depth >= 10) {
@@ -457,10 +645,13 @@ export function resolveBlueprintSchema(
           severity: 'error',
         },
       ],
+      extensions: [],
     }
   }
 
   const base: BlueprintSchema = { concepts: [], matrices: [], taxonomy: [] }
+  const allExtensions: TaggedConceptExtension[] = []
+  let hadUnresolvedInclude = false
 
   for (const ref of includes) {
     const key = ref.name.toLowerCase()
@@ -474,6 +665,7 @@ export function resolveBlueprintSchema(
     }
     const content = resolveInclude(ref)
     if (content === null) {
+      hadUnresolvedInclude = true
       errors.push({
         path: `includes.${ref.name}`,
         message: `Included template "${ref.name}" could not be resolved${ref.url ? ` from "${ref.url}"` : ''}`,
@@ -481,7 +673,7 @@ export function resolveBlueprintSchema(
       })
       continue
     }
-    const nested = resolveBlueprintSchema(
+    const nested = resolveBlueprintTree(
       content,
       resolveInclude,
       new Set([..._seen, key]),
@@ -490,16 +682,32 @@ export function resolveBlueprintSchema(
     )
     errors.push(...nested.errors)
     const aliasedSchema = ref.alias ? applyAliasToSchema(nested.schema, ref.alias) : nested.schema
-    const includedLabel = String(parseKnowledge(content).frontmatter?.title ?? ref.name)
-    provenance.meta.set(
-      includedLabel,
-      declMetaOf(parseKnowledge(content).frontmatter, includedLabel, ref.url || ref.name),
-    )
+    const aliasedExtensions = ref.alias
+      ? applyAliasToExtensions(nested.extensions, ref.alias)
+      : nested.extensions
+    const includedFm = parseKnowledge(content).frontmatter
+    const includedLabel = String(includedFm?.title ?? ref.name)
+    provenance.meta.set(includedLabel, declMetaOf(includedFm, includedLabel, ref.url || ref.name))
     mergeSchemaInto(base, aliasedSchema, includedLabel, provenance, errors, false)
+    allExtensions.push(...aliasedExtensions)
   }
+
+  // Snapshot the concepts coming strictly from this blueprint's `includes` closure before
+  // merging local definitions, so a Concept Extension cannot target a local Concept.
+  const includedConceptNames = new Set(base.concepts.map((c) => c.name.toLowerCase()))
 
   // The composite template's own definitions apply on top of the union.
   mergeSchemaInto(base, local, selfLabel, provenance, errors, true)
+
+  // Validate and collect this blueprint's own Concept Extensions (in depth-first order after includes).
+  collectLocalExtensions(
+    local.conceptExtensions,
+    includedConceptNames,
+    hadUnresolvedInclude,
+    selfLabel,
+    errors,
+    allExtensions,
+  )
 
   // Expand the root template's local globalFields across base.concepts
   if (local.globalFields && local.globalFields.length > 0) {
@@ -507,8 +715,10 @@ export function resolveBlueprintSchema(
     delete base.globalFields
   }
 
-  // Validate matrix endpoints at top-level resolution
+  // Validate matrix endpoints and apply all collected Concept Extensions at top-level resolution
   if (_depth === 0) {
+    applyConceptExtensions(base.concepts, allExtensions, provenance, errors)
+
     const conceptNames = new Set(base.concepts.map((c) => c.name.toLowerCase()))
     const BUILTIN_TARGETS = new Set(['element', 'item'])
 
@@ -530,9 +740,7 @@ export function resolveBlueprintSchema(
         })
       }
     }
-  }
 
-  if (_depth === 0) {
     attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel))
     // A composition that failed to resolve an include is incomplete, same as above.
     if (
@@ -546,5 +754,37 @@ export function resolveBlueprintSchema(
     }
   }
 
-  return { schema: base, errors }
+  return { schema: base, errors, extensions: allExtensions }
+}
+
+/**
+ * Resolve a level-2 template's effective schema, composing every template it
+ * `includes` (recursively, depth-first, left to right up to depth 10) on top of a base of
+ * the included schemas, and applying Concept Extensions transitively. Returns the merged
+ * schema plus any composition diagnostics (name collisions, cycles, unresolved includes,
+ * extension target/property/field checks). When the template declares no `includes`, or no
+ * resolver is supplied, this still validates local Concept Extensions and storage/icon rules.
+ */
+export function resolveBlueprintSchema(
+  templateContent: string,
+  resolveInclude?: IncludeResolver,
+  _seen: Set<string> = new Set(),
+  _depth: number = 0,
+  _provenance?: Provenance,
+): ResolvedBlueprintSchema {
+  const provenance: Provenance = _provenance ?? {
+    concept: new Map(),
+    matrix: new Map(),
+    field: new Map(),
+    starField: new Map(),
+    meta: new Map(),
+  }
+  const { schema, errors } = resolveBlueprintTree(
+    templateContent,
+    resolveInclude,
+    _seen,
+    _depth,
+    provenance,
+  )
+  return { schema, errors }
 }

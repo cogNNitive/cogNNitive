@@ -32,6 +32,7 @@ import {
   fingerprint,
   diffNewOnly,
   normalizeBaselinePath,
+  CONCEPT_EXTENSION,
   findCanonicalBlueprint,
   CANONICAL_BLUEPRINTS,
   checkRemovedMarkerConstructs,
@@ -576,6 +577,7 @@ const RESERVED_STRUCTURAL_HEADINGS = new Set([
   'agent modification:',
   'agent modifications',
   'concept definition',
+  'concept extension',
   'field definition',
   'matrix definition',
   'concepts',
@@ -1307,16 +1309,28 @@ export async function validateBlueprint(
     ;(diag.severity === 'error' ? errors : warnings).push(diag)
   }
 
-  // `includes` composition: resolve every referenced template and surface any
-  // name collision (a Definition declared by two sources) as an ERROR.
+  // `includes` composition and Concept Extensions: resolve every referenced template and
+  // surface any name collision, unknown extension target, forbidden extension property, or
+  // ambiguous extension field target. Runs even with no `includes` when the blueprint
+  // declares `# NN Concept Extension` (so empty-closure targets emit EXTENSION_TARGET_UNKNOWN).
   const includeRefs = fm?.includes ?? []
-  if (includeRefs.length > 0) {
-    const includeMap = await buildIncludeContentMap(rootDir, includeRefs)
+  const hasConceptExtensions = (parsed.elements.get(CONCEPT_EXTENSION) ?? []).length > 0
+  if (includeRefs.length > 0 || hasConceptExtensions) {
+    const includeMap =
+      includeRefs.length > 0 ? await buildIncludeContentMap(rootDir, includeRefs) : new Map()
     const composed = resolveBlueprintSchema(
       templateContent,
-      (ref) => includeMap.get(ref.name) ?? includeMap.get(ref.name.toLowerCase()) ?? null,
+      includeRefs.length > 0
+        ? (ref) => includeMap.get(ref.name) ?? includeMap.get(ref.name.toLowerCase()) ?? null
+        : undefined,
+    )
+    const seenKeys = new Set(
+      [...errors, ...warnings].map((d) => `${d.code ?? ''}\0${d.path}\0${d.severity}`),
     )
     for (const diag of composed.errors) {
+      const k = `${diag.code ?? ''}\0${diag.path}\0${diag.severity}`
+      if (seenKeys.has(k)) continue
+      seenKeys.add(k)
       ;(diag.severity === 'error' ? errors : warnings).push(diag)
     }
   }

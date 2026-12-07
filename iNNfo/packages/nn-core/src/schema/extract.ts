@@ -1,5 +1,6 @@
 import type {
   Concept,
+  ConceptExtensionDecl,
   ConceptField,
   GlobalField,
   MatrixDecl,
@@ -13,7 +14,7 @@ import { readWritePolicy } from './writePolicy.js'
 import { parseTransitions } from './transitions.js'
 
 /**
- * Root primitives of the Metaplantilla Nivel 1 (V_0-5-0). A level-2 template
+ * Root primitives of the Metaplantilla Nivel 1 (V_0-5-0 .. V_0-11-0). A level-2 template
  * instantiates these primitives as ordinary elements in its body, using
  * the unified syntax:
  *
@@ -30,17 +31,23 @@ import { parseTransitions } from './transitions.js'
  *   ## NN Matrix Definition: <Matrix Name>
  *   source:: <Concept Name>
  *   target:: <Concept Name>
+ *
+ *   # NN Concept Extension
+ *   ## NN Concept Extension: <Included Concept Name>
+ *   slug:: <concept-slug>
  */
 
 export const CONCEPT_DEFINITION = 'Concept Definition'
 export const FIELD_DEFINITION = 'Field Definition'
 export const MATRIX_DEFINITION = 'Matrix Definition'
+export const CONCEPT_EXTENSION = 'Concept Extension'
 
 export interface BlueprintSchema {
   concepts: Concept[]
   matrices: MatrixDecl[]
   taxonomy: TaxonomyEdge[]
   globalFields?: GlobalField[]
+  conceptExtensions?: ConceptExtensionDecl[]
 }
 
 export function asString(v: unknown): string | undefined {
@@ -84,6 +91,9 @@ export function extractBlueprintSchema(parsed: ParsedKnowledge): BlueprintSchema
   const concepts: Concept[] = []
   const fieldsByConcept = new Map<string, ConceptField[]>()
   const globalFields: GlobalField[] = []
+  const conceptExtensions: ConceptExtensionDecl[] = []
+  const extensionByLower = new Map<string, ConceptExtensionDecl>()
+  const localConceptNames = new Set<string>()
 
   for (const el of parsed.elements.get(CONCEPT_DEFINITION) ?? []) {
     const parent = cleanWikilink(el.fields['parent'])
@@ -103,6 +113,29 @@ export function extractBlueprintSchema(parsed: ParsedKnowledge): BlueprintSchema
     if (writePolicy) concept.writePolicy = writePolicy
     concepts.push(concept)
     fieldsByConcept.set(concept.name, [])
+    localConceptNames.add(concept.name.toLowerCase())
+  }
+
+  for (const el of parsed.elements.get(CONCEPT_EXTENSION) ?? []) {
+    const forbidden = Object.keys(el.fields).filter((k) => k.toLowerCase() !== 'slug')
+    const key = el.name.toLowerCase()
+    const existing = extensionByLower.get(key)
+    if (existing) {
+      if (forbidden.length > 0) {
+        existing.forbiddenProperties = Array.from(
+          new Set([...(existing.forbiddenProperties ?? []), ...forbidden]),
+        )
+      }
+      continue
+    }
+    const decl: ConceptExtensionDecl = {
+      concept: el.name,
+      ...(el.slug ? { slug: el.slug } : {}),
+      fields: [],
+      ...(forbidden.length > 0 ? { forbiddenProperties: forbidden } : {}),
+    }
+    conceptExtensions.push(decl)
+    extensionByLower.set(key, decl)
   }
 
   for (const el of parsed.elements.get(FIELD_DEFINITION) ?? []) {
@@ -164,18 +197,47 @@ export function extractBlueprintSchema(parsed: ParsedKnowledge): BlueprintSchema
     if (transitions) field.transitions = transitions
 
     if (scope === 'concept' && owner) {
-      const list = fieldsByConcept.get(owner)
-      if (list) {
-        list.push(field)
+      if (localConceptNames.has(owner.toLowerCase())) {
+        const list = fieldsByConcept.get(owner)
+        if (list) {
+          list.push(field)
+        } else {
+          fieldsByConcept.set(owner, [field])
+        }
+      } else if (extensionByLower.has(owner.toLowerCase())) {
+        extensionByLower.get(owner.toLowerCase())!.fields.push(field)
       } else {
-        fieldsByConcept.set(owner, [field])
+        const list = fieldsByConcept.get(owner)
+        if (list) {
+          list.push(field)
+        } else {
+          fieldsByConcept.set(owner, [field])
+        }
+      }
+    } else if (scope === 'list' && targets) {
+      const matchedExt = targets.map((t) => extensionByLower.get(t.toLowerCase())).find(Boolean)
+      if (matchedExt) {
+        matchedExt.ambiguousFields = matchedExt.ambiguousFields ?? []
+        matchedExt.ambiguousFields.push({ name: el.name, target: `[${targets.join(', ')}]` })
+      } else {
+        globalFields.push({
+          field,
+          scope: 'list',
+          targets,
+        })
       }
     } else {
-      globalFields.push({
-        field,
-        scope: scope === 'list' ? 'list' : '*',
-        targets,
-      })
+      if (conceptExtensions.length > 0) {
+        const firstExt = conceptExtensions[0]
+        firstExt.ambiguousFields = firstExt.ambiguousFields ?? []
+        firstExt.ambiguousFields.push({ name: el.name, target: '*' })
+      } else {
+        globalFields.push({
+          field,
+          scope: '*',
+          targets,
+        })
+      }
     }
   }
 
@@ -226,6 +288,9 @@ export function extractBlueprintSchema(parsed: ParsedKnowledge): BlueprintSchema
   }
   if (globalFields.length > 0) {
     result.globalFields = globalFields
+  }
+  if (conceptExtensions.length > 0) {
+    result.conceptExtensions = conceptExtensions
   }
 
   return result

@@ -36,8 +36,8 @@ Every diagnostic is routed to a bucket by its severity:
 | Severity | Effect | Examples |
 |---|---|---|
 | `error` | The document is invalid. | `MARKERS_REMOVED`, `DUPLICATE_SLUG`, `RESERVED_CONCEPT_NAME`, `L3_SCHEMA_COMPONENTS`, `INVALID_NESTED_CONCEPT`, `AMBIGUOUS_ELEMENT_NAME`, `QU_NOT_PROVENANCE`, `PLACEMENT_MISMATCH`, `DUPLICATE_MODEL_ID`, `BLUEPRINT_VERSION_SKEW` |
-| `warning` | Reported, but does not affect validity. | `UNFROZEN_MODEL`, `PARENT_CONCEPT_GUIDANCE_INCOMPLETE`, `TEMPLATE_CACHE_STALE`, `NN_NAME_INVARIANT`, and an undeclared property (below) |
-| `info` | An informational notice, reported but never blocking. | `BOM_WARNING` (a byte-order mark was stripped before parsing) |
+| `warning` | Reported, but does not affect validity. | `UNFROZEN_MODEL`, `PARENT_CONCEPT_GUIDANCE_INCOMPLETE`, `TEMPLATE_CACHE_STALE`, `NN_NAME_INVARIANT`, and undeclared properties on L2 metaschema checks or explicit `nn-update` checks (below) |
+| `info` | An informational notice, reported but never blocking. | `BOM_WARNING` (a byte-order mark was stripped before parsing), `EXTENSION_FIELD_REDUNDANT` (an upstream bluepriNNt now declares the same canonical field as a local Concept Extension) |
 
 A document is valid when it has **no errors**. Warnings and informational notices are
 surfaced so they stay visible, but they do not fail validation. The citation checks
@@ -47,17 +47,10 @@ missing.
 
 ## Unrecognised data is distortion, not absence
 
-A value the resolved schema does not declare is reported as a **warning**, never an error, at
-every level: a level-3 document against its bluepriNNt, a bluepriNNt against the iNNfo
-metaschema, and a table row against its own declaration. The value stays exactly where it was
-written, so an older or newer cogNNitive that declares it again reads it back untouched.
+A property the resolved schema does not declare is **never an error**, at any level. The value stays exactly where it was written, so a composite bluepriNNt or another cogNNitive release that declares it reads it back untouched:
 
-This is a forward-compatibility rule, not leniency. A document carrying a property its
-bluepriNNt does not declare usually came from a *newer* bluepriNNt; calling it invalid would
-claim the opposite of what a domain the newer release produced is. It would also make the only
-honest outcome of an upgrade appear broken. The warning is instead what an upgrade reads to
-separate "repin, the document is still valid" from "the schema moved under this data, look
-before you write".
+- On **level-3 kNNowledge validation** against a bluepriNNt, an undeclared property is accepted **silently** (no error and no warning). This ensures upstream validators and procedures stay unaware of fields added by a consumer's **Concept Extension**.
+- On **level-2 metaschema checks** (a bluepriNNt against `iNNfo`) and when **`nn-update`** explicitly opts into `unknownProperty: 'warning'` to judge whether a repin would strand data, undeclared properties are reported as **warnings** — never errors.
 
 A **concept** the schema does not declare is a different case and stays an error: an element
 of an undeclared concept has nowhere to land, so there is nothing to keep.
@@ -68,7 +61,8 @@ A diagnostic carries a stable `code`, a `path` into the document, a human-readab
 
 | Area | Codes |
 |---|---|
-| Removed constructs | `MARKERS_REMOVED` |
+| Removed constructs | `MARKERS_REMOVED`, `SPECIALIZES_REMOVED` |
+| Concept extensions | `EXTENSION_TARGET_UNKNOWN`, `EXTENSION_PROPERTY_FORBIDDEN`, `EXTENSION_FIELD_COLLISION`, `EXTENSION_FIELD_REDUNDANT`, `EXTENSION_FIELD_TARGET_AMBIGUOUS` |
 | Identity and naming | `DUPLICATE_SLUG`, `UNFROZEN_MODEL`, `RESERVED_CONCEPT_NAME`, `NN_NAME_INVARIANT` |
 | Structure | `INVALID_NESTED_CONCEPT`, `SECTION_CONCEPT_MISMATCH`, `L3_SCHEMA_COMPONENTS` |
 | References | `AMBIGUOUS_ELEMENT_NAME`, `SUBMODEL_NOT_FOUND`, `SUBMODEL_TEMPLATE_MISMATCH`, `ADDRESS_MALFORMED`, `ADDRESS_NOT_CANONICAL`, `REF_MODEL_NOT_FOUND`, `REF_ELEMENT_NOT_FOUND` |

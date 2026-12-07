@@ -11,7 +11,11 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const assert = require('assert')
-const { applyUpdatePlan, reconcileContent } = require('./apply-update-plan')
+const {
+  applyUpdatePlan,
+  checkExtensionCompatibility,
+  reconcileContent,
+} = require('./apply-update-plan')
 const upgrade = require('../../nn-preflight/scripts/lineage-audit')
 
 const CATALOG = {
@@ -222,6 +226,113 @@ function runTests() {
         'the workspace is byte-identical after the rollback',
       )
       console.log('✔ one member failing re-validation restores all 24 and names the failing model')
+    } finally {
+      fs.rmSync(ws, { recursive: true, force: true })
+      fs.rmSync(backupTarget, { recursive: true, force: true })
+    }
+  }
+
+  // Test 6: Concept Extension rule 5 — differing upstream decade blocks with EXTENSION_FIELD_COLLISION
+  // and two resolutions; identical upstream decade merges with EXTENSION_FIELD_REDUNDANT (info)
+  {
+    const ws = buildDomain(2)
+    const backupTarget = path.join(os.tmpdir(), `apply-plan-backup-ext-${process.pid}`)
+    try {
+      const bandsV1 = [
+        '---',
+        'level: 2',
+        'title: "Bands"',
+        'blueprint_name: "bands"',
+        'blueprint_version: "V_0-1-0"',
+        '---',
+        '',
+        '# NN Concept Definition',
+        '## NN Concept Definition: Band',
+        'type:: list',
+        '',
+        '# NN Field Definition',
+        '## NN Field Definition: name',
+        'concept:: Band',
+        'type:: string',
+        '',
+      ].join('\n')
+      const rockBands = [
+        '---',
+        'level: 2',
+        'title: "Rock Bands"',
+        'blueprint_name: "rock-bands"',
+        'blueprint_version: "V_0-1-0"',
+        'includes:',
+        '  - name: "bands"',
+        '    url: "specs/bluepriNNts/bands/spec_NN.md"',
+        '---',
+        '',
+        '# NN Concept Extension',
+        '## NN Concept Extension: Band',
+        'slug:: band',
+        '',
+        '# NN Field Definition',
+        '## NN Field Definition: decade',
+        'concept:: Band',
+        'type:: number',
+        '',
+      ].join('\n')
+
+      fs.mkdirSync(path.join(ws, 'specs', 'bluepriNNts', 'bands'), { recursive: true })
+      fs.mkdirSync(path.join(ws, 'specs', 'bluepriNNts', 'rock-bands'), { recursive: true })
+      fs.writeFileSync(path.join(ws, 'specs', 'bluepriNNts', 'bands', 'spec_NN.md'), bandsV1)
+      fs.writeFileSync(path.join(ws, 'specs', 'bluepriNNts', 'rock-bands', 'spec_NN.md'), rockBands)
+
+      // 6a: upstream adds differing `decade` (select vs number) -> ERROR with two resolutions
+      const bandsV2Different =
+        bandsV1 +
+        '\n## NN Field Definition: decade\nconcept:: Band\ntype:: select\noptions:: [60s, 70s, 80s]\n'
+      const plan = upgrade.planUpgrade(ws, CATALOG)
+      const before = readAll(ws)
+      const colResult = applyUpdatePlan({
+        workspaceDir: ws,
+        catalog: CATALOG,
+        plan,
+        consent: true,
+        backupTarget,
+        upstreamSpecs: { bands: bandsV2Different },
+      })
+      assert.strictEqual(colResult.ok, false)
+      assert.strictEqual(colResult.code, 'EXTENSION_FIELD_COLLISION')
+      assert.strictEqual(colResult.written, 0)
+      assert.strictEqual(colResult.collisions.length, 1)
+      const col = colResult.collisions[0]
+      assert.ok(col.message.includes('decade'), col.message)
+      assert.ok(col.message.includes('Bands'), col.message)
+      assert.ok(col.message.includes('Rock Bands'), col.message)
+      assert.strictEqual(col.meta.resolutions.length, 2)
+      assert.deepStrictEqual(readAll(ws), before, 'collision aborts with zero writes')
+
+      // 6b: upstream adds identical `decade` (number) -> merges, 0 errors, info EXTENSION_FIELD_REDUNDANT
+      const bandsV2Identical =
+        bandsV1 + '\n## NN Field Definition: decade\nconcept:: Band\ntype:: number\n'
+      const redCheck = checkExtensionCompatibility(ws, { bands: bandsV2Identical })
+      assert.strictEqual(redCheck.ok, true)
+      assert.strictEqual(redCheck.collisions.length, 0)
+      assert.strictEqual(redCheck.redundant.length, 1)
+      assert.strictEqual(redCheck.redundant[0].severity, 'info')
+      assert.strictEqual(redCheck.redundant[0].code, 'EXTENSION_FIELD_REDUNDANT')
+      assert.ok(redCheck.redundant[0].message.includes('decade'))
+      assert.ok(redCheck.redundant[0].message.includes('Rock Bands'))
+
+      const dryResult = applyUpdatePlan({
+        workspaceDir: ws,
+        catalog: CATALOG,
+        plan,
+        consent: true,
+        dryRun: true,
+        upstreamSpecs: { bands: bandsV2Identical },
+      })
+      assert.strictEqual(dryResult.ok, true)
+      assert.strictEqual(dryResult.redundant.length, 1)
+      console.log(
+        '✔ Concept Extension rule 5 reports EXTENSION_FIELD_COLLISION and EXTENSION_FIELD_REDUNDANT',
+      )
     } finally {
       fs.rmSync(ws, { recursive: true, force: true })
       fs.rmSync(backupTarget, { recursive: true, force: true })

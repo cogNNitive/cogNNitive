@@ -319,17 +319,21 @@ export function checkElementGroups(
 
 /**
  * Shared property/enum conformance pass (the same check `validateBlueprint` runs
- * against the level-1 metaschema). Undeclared properties WARN - the value is kept
- * and the document stays valid - because a model that carries one is usually
- * newer than the bluepriNNt it is validated against. Bad `select` values are ERRORs.
+ * against the level-1 metaschema). On L3 validation, undeclared properties are
+ * ignored silently by default (Concept Extension rule 7 / Q2: an upstream
+ * validator stays silent on extension fields it does not declare). Callers that
+ * need the undeclared-property signal (such as `nn-update` checking whether a
+ * repin would strand fields) pass `{ unknownProperty: 'warning' }`.
+ * Bad `select` values remain ERRORs.
  */
 export function checkSchemaConformance(
   groups: ElementGroup[],
   templateConcepts: Concept[],
   d: Diagnostics,
+  opts?: { unknownProperty?: 'warning' | 'ignore' },
 ): void {
   for (const diag of checkElementsAgainstSchema(groups, templateConcepts, {
-    unknownProperty: 'warning',
+    unknownProperty: opts?.unknownProperty ?? 'ignore',
   })) {
     d.add({ ...diag, path: `elements.${diag.path}` })
   }

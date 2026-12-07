@@ -180,6 +180,7 @@ const BUNDLE_TARGETS = [
       "export { parseKnowledge, serializeKnowledge } from './src/parser/index.ts'",
       "export { applyMutation, freeze_slugs } from './src/mutate.ts'",
       "export { buildLineageChangeset } from './src/changeset/lineage/builder.ts'",
+      "export { resolveBlueprintSchema } from './src/schema/compose.ts'",
     ].join('\n'),
     resolveDir: path.join(REPO_ROOT, 'iNNfo', 'packages', 'nn-core'),
     platform: 'node',
