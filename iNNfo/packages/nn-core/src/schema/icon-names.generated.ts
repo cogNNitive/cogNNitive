@@ -1,6 +1,6 @@
 /**
  * GENERATED FILE - DO NOT EDIT BY HAND.
- * Source: lucide-static 1.85.0, every icons/*.svg (aliases included).
+ * Source: lucide-static 1.87.0, every icons/*.svg (aliases included).
  * Regenerate: node scripts/generate-nn-icons.mjs
  *
  * The names the console map (iNNfo/specs/bluepriNNts/console/nn-icons.js)
@@ -361,6 +361,8 @@ export const CONSOLE_ICONS: readonly string[] = [
   'bug',
   'bug-off',
   'bug-play',
+  'bug-stop',
+  'bug-x',
   'building',
   'building-2',
   'building-complex',
@@ -1111,6 +1113,9 @@ export const CONSOLE_ICONS: readonly string[] = [
   'grid-3x2',
   'grid-3x3',
   'grid-3x3-off',
+  'grid-lines',
+  'grid-lines-horizontal',
+  'grid-lines-vertical',
   'grip',
   'grip-horizontal',
   'grip-vertical',
@@ -1133,6 +1138,7 @@ export const CONSOLE_ICONS: readonly string[] = [
   'hand-truck',
   'handbag',
   'handle-bottom-right',
+  'hands-folded',
   'handshake',
   'hard-drive',
   'hard-drive-download',
@@ -1186,6 +1192,7 @@ export const CONSOLE_ICONS: readonly string[] = [
   'house-heart',
   'house-plug',
   'house-plus',
+  'house-plus-center',
   'house-wifi',
   'houses',
   'ice-cream',
@@ -1556,6 +1563,8 @@ export const CONSOLE_ICONS: readonly string[] = [
   'navigation-2',
   'navigation-2-off',
   'navigation-off',
+  'navigation-vertical',
+  'navigation-vertical-off',
   'nepali-rupee',
   'network',
   'newspaper',
@@ -1781,6 +1790,7 @@ export const CONSOLE_ICONS: readonly string[] = [
   'rectangle-horizontal-plus',
   'rectangle-landscape-play',
   'rectangle-vertical',
+  'rectangle-vertical-arrow-down',
   'recycle',
   'redo',
   'redo-2',
@@ -1882,6 +1892,7 @@ export const CONSOLE_ICONS: readonly string[] = [
   'search-code',
   'search-exclamation-point',
   'search-slash',
+  'search-sparkles',
   'search-x',
   'section',
   'send',
@@ -2385,6 +2396,7 @@ export const CONSOLE_ICONS: readonly string[] = [
   'user-round-search',
   'user-round-shield',
   'user-round-star',
+  'user-round-stethoscope',
   'user-round-x',
   'user-search',
   'user-shield',
