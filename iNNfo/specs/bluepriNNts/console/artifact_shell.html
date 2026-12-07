@@ -210,9 +210,11 @@
       .nn-facet-item:hover { background: var(--surface-2); }
       .nn-view-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
       .nn-navbar .nn-view-tabs { flex: 1 1 auto; min-width: 0; margin-left: 6px; align-items: center; }
-      .nn-view-tab { appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 0.83rem; font-weight: 600; padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-      .nn-view-tab:hover { color: var(--text); background: var(--surface-2); }
-      .nn-view-tab.active { color: var(--primary); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+      .nn-view-tab { appearance: none; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: var(--nn-text-small); font-weight: 600; padding: 8px 12px; border-radius: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+      .nn-view-tab:hover { color: var(--text); background: transparent; }
+      /* The header tabs use the same language as the group sub-tabs: plain text, a thin
+         underline when active, no fill and no tone colour. */
+      .nn-view-tab.active { color: var(--text); border-bottom-color: currentColor; background: transparent; }
       .nn-tab-panel { display: none; padding: 22px 30px 90px; }
       .nn-tab-panel.active { display: block; }
       @media (max-width: 640px) {

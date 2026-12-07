@@ -358,11 +358,9 @@
     '.nn-facet-back{appearance:none;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-micro,12px);padding:.3em .5em;cursor:pointer;text-align:left;width:100%}',
     '.nn-facet-back:hover{color:var(--nn-text);background:var(--nn-surface-2)}',
     '.nn-facet-input{font:inherit;font-size:var(--nn-text-micro,12px);padding:.25em .4em;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-text);width:100%}',
-    // View tabs carry a TONE by where the view comes from: the three core views are
-    // purple, a bluepriNNt view is blue, a domaiNN/user view is black.
-    '.nn-view-tabs .nn-view-tab.tone-core{color:#6d28d9}',
-    '.nn-view-tabs .nn-view-tab.tone-blueprint{color:#2563eb}',
-    '.nn-view-tabs .nn-view-tab.tone-custom{color:var(--nn-text,#0a0a0a)}',
+    // Header tabs no longer colour themselves by where the view comes from: one underline
+    // language for the header and for every group's sub-tabs, so the hierarchy reads from
+    // position and weight rather than from hue.
     // Structure warning inside the edit modal (the structure pencil is ungated).
     '.nn-edit-warn{display:flex;align-items:flex-start;gap:.6rem;padding:.7rem 1.25rem;border-bottom:1px solid var(--nn-status-pending);background:var(--nn-status-pending-bg);color:var(--nn-status-pending);font-size:var(--nn-text-small,14px);line-height:1.45}',
     '.nn-edit-warn-icon{flex:0 0 auto;display:inline-flex;margin-top:.1rem}',

@@ -407,20 +407,12 @@
     var runCount = entries.reduce(function (n, e) {
       return n + (Array.isArray(e.runs) ? e.runs.length : 0)
     }, 0)
+    // The counts moved onto the view tabs; the strip keeps only the defect notice, and it
+    // stays out of the layout entirely when there is nothing to report.
     var strip = make('div', 'proc-structure-strip')
-    var plural = function (n, noun) {
-      return n + ' ' + noun + (n === 1 ? '' : 's')
-    }
-    strip.appendChild(
-      make(
-        'div',
-        'proc-structure-summary',
-        plural(entries.length, 'procedure') + ' · ' + plural(runCount, 'run'),
-      ),
-    )
-    root.appendChild(strip)
     var defectsEl = make('div', 'proc-structure-defects')
     strip.appendChild(defectsEl)
+    root.appendChild(strip)
 
     if (entries.length === 0) {
       root.appendChild(make('div', 'empty-state', 'No procedures in this export.'))
@@ -451,6 +443,8 @@
     var procedurePage = 'definition'
     var procedureTreeSearch = ''
     var procedureTreeExpanded = {}
+    var procedurePickerOpen = false
+    var pickerSeq = 0
     var allRunsSearch = ''
     var allRunsFilter = 'all'
     var allRunsSort = { key: '', dir: 'asc' }
@@ -980,9 +974,10 @@
       row.appendChild(
         button(
           'proc-tree-select' + (entry === active ? ' active' : ''),
-          entry.title || entry.file,
+          procedureDisplayName(entry),
           function () {
             procedureView = 'procedures'
+            procedurePickerOpen = false
             selectEntry(entry)
             render()
           },
@@ -1037,7 +1032,57 @@
         procedureTreeHost.appendChild(make('div', 'proc-tree-empty', 'No procedures match this search.'))
     }
 
+    // A procedure's human name: its title when the export carries one, else the file name
+    // without the blueprint prefix and the _NN.md suffix, so the picker reads like a name
+    // and not like a path.
+    function procedureDisplayName(entry) {
+      if (!entry) return ''
+      var raw = String(entry.title || entry.file || '')
+      // An export often stores the file address as the title too. A value that still looks
+      // like an address is reduced to its last segment so the picker reads as a name.
+      var looksLikePath = /::|\.md$|\//.test(raw)
+      if (!looksLikePath) return raw
+      var base = raw.indexOf('::') >= 0 ? raw.slice(raw.indexOf('::') + 2) : raw
+      base = base.slice(base.lastIndexOf('/') + 1)
+      base = base.replace(/_NN\.md$/, '').replace(/\.md$/, '')
+      return base.replace(/_/g, ' ').replace(/^\w/, function (ch) { return ch.toUpperCase() })
+    }
+
+    // The picker: a collapsed row names the active procedure; opening it drops a
+    // full-width panel with the tree and its search over the runner.
+    // procedurePickerOpen survives a render so filtering the tree does not collapse it.
     function renderProcedureNavigator(hostEl) {
+      var picker = make('div', 'proc-picker')
+      picker.setAttribute('data-procedure-picker', '')
+      picker.setAttribute('data-open', String(procedurePickerOpen))
+
+      var trigger = make('button', 'proc-picker-trigger')
+      trigger.setAttribute('type', 'button')
+      trigger.setAttribute('aria-expanded', String(procedurePickerOpen))
+      trigger.setAttribute('aria-controls', panelId)
+      trigger.setAttribute('data-procedure-picker-trigger', '')
+      var caret = make('span', 'proc-picker-caret')
+      caret.innerHTML = vIcon('chevron-down', 16)
+      trigger.appendChild(caret)
+      var activeLabel = make('span', 'proc-picker-label', procedureDisplayName(active))
+      // The picker is the one place that names the selected procedure now, so it carries the
+      // same hook the removed page title used to expose.
+      activeLabel.setAttribute('data-procedure-title', '')
+      trigger.appendChild(activeLabel)
+      trigger.addEventListener('click', function () {
+        procedurePickerOpen = !procedurePickerOpen
+        picker.setAttribute('data-open', String(procedurePickerOpen))
+        trigger.setAttribute('aria-expanded', String(procedurePickerOpen))
+        panel.hidden = !procedurePickerOpen
+        if (procedurePickerOpen) search.focus()
+      })
+
+      var panel = make('div', 'proc-picker-panel')
+      // The view renders into a host page it does not own, so it carries no id: a shared
+      // counter keeps aria-controls pointing at this instance's panel only.
+      var panelId = 'proc-picker-panel-' + ++pickerSeq
+      panel.setAttribute('data-procedure-picker-panel', '')
+      panel.hidden = !procedurePickerOpen
       var nav = make('aside', 'proc-navigator')
       nav.setAttribute('aria-label', 'Procedure definitions')
       nav.setAttribute('data-procedure-tree', '')
@@ -1056,28 +1101,34 @@
         renderProcedureTree()
       })
       renderProcedureTree()
-      hostEl.appendChild(nav)
+      panel.appendChild(nav)
+      picker.appendChild(trigger)
+      picker.appendChild(panel)
+      hostEl.appendChild(picker)
     }
-
     function renderProcedureModeTabs(hostEl) {
       var bar = make('nav', 'proc-mode-tabs')
       bar.setAttribute('aria-label', 'Procedure views')
+      // The counters sit on the tabs that own the lists, replacing the old summary strip:
+      // Procedures counts the definitions, Executions counts every run in the export.
       ;[
-        { id: 'procedures', label: 'Procedures' },
-        { id: 'executions', label: 'All executions' },
+        { id: 'procedures', label: 'Procedures', count: entries.length },
+        { id: 'executions', label: 'Executions', count: runCount },
       ].forEach(function (view) {
         var selected = procedureView === view.id
-        bar.appendChild(
-          button(
-            'proc-mode-tab' + (selected ? ' active' : ''),
-            view.label,
-            function () {
-              procedureView = view.id
-              render()
-            },
-            { 'data-procedure-mode': view.id, 'aria-pressed': String(selected) },
-          ),
+        var tab = button(
+          'proc-mode-tab' + (selected ? ' active' : ''),
+          view.label,
+          function () {
+            procedureView = view.id
+            render()
+          },
+          { 'data-procedure-mode': view.id, 'aria-pressed': String(selected) },
         )
+        var count = make('span', 'proc-mode-count', String(view.count))
+        count.setAttribute('data-procedure-mode-count', view.id)
+        tab.appendChild(count)
+        bar.appendChild(tab)
       })
       hostEl.appendChild(bar)
     }
@@ -1108,13 +1159,18 @@
       hostEl.appendChild(nav)
     }
 
-    function renderAllExecutions(hostEl) {
+    // scope narrows the table to one procedure: the same rows, columns and pick action,
+    // pre-filtered. Without it the table covers every procedure in the export.
+    function renderAllExecutions(hostEl, scope) {
+      var scopedEntry = scope && scope.entry ? scope.entry : null
       var view = make('section', 'proc-all-executions')
       view.setAttribute('data-all-executions', '')
-      view.appendChild(make('h1', 'proc-all-executions-title', 'All executions'))
-      view.appendChild(
-        make('p', 'proc-all-executions-help', 'Browse and open executions across every procedure.'),
-      )
+      if (!scopedEntry) {
+        view.appendChild(make('h1', 'proc-all-executions-title', 'Executions'))
+        view.appendChild(
+          make('p', 'proc-all-executions-help', 'Browse and open executions across every procedure.'),
+        )
+      }
       var search = make('input', 'proc-all-executions-search')
       search.type = 'search'
       search.value = allRunsSearch
@@ -1128,7 +1184,7 @@
       function refresh() {
         var owners = {}
         var rows = []
-        entries.forEach(function (entry) {
+        ;(scopedEntry ? [scopedEntry] : entries).forEach(function (entry) {
           ;(Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
             owners[String(run.id || '')] = { entry: entry, run: run }
             var state = run.state || {}
@@ -2565,7 +2621,8 @@
         ),
       )
       card.appendChild(head)
-      card.appendChild(make('h2', 'exec-step-title', step.name || slug))
+      // The expanded toggle above already names the step in full, so the card opens with
+      // its question, description or body instead of repeating the title.
       if (step.decision) {
         card.appendChild(make('p', 'exec-step-question', fillSlots(step.decision, vals)))
       }
@@ -4258,19 +4315,29 @@
         renderAllExecutions(body)
         return
       }
-      const workspace = make('div', 'proc-explorer')
-      const navigator = make('aside', 'proc-explorer-nav')
-      renderProcedureNavigator(navigator)
-      workspace.appendChild(navigator)
+      // One column: the picker sits above the runner at full width, and the selected
+      // procedure's content owns the rest of the row.
+      const workspace = make('div', 'proc-explorer proc-explorer-stacked')
+      renderProcedureNavigator(workspace)
       const content = make('main', 'proc-explorer-content')
+      // The picker above already names the selected procedure, so the page starts with the
+      // action instead of repeating the title.
       const top = make('div', 'proc-top')
-      const heading = make('h1', 'proc-selected-title', active.title || active.file)
-      heading.setAttribute('data-procedure-title', '')
-      top.appendChild(heading)
       const actions = make('div', 'proc-run-action')
       actions.appendChild(startRunButton('btn btn-sm'))
       top.appendChild(actions)
       content.appendChild(top)
+      // The workspace joins the document before its pages render: the element table measures
+      // its host, and a detached one mounts empty.
+      workspace.appendChild(content)
+      body.appendChild(workspace)
+      // Steps & flow and this procedure's executions are two pages of one selection. The
+      // executions page is the same table as the global one, narrowed to this procedure.
+      renderProcedurePageTabs(content)
+      if (procedurePage === 'executions') {
+        renderAllExecutions(content, { entry: active })
+        return
+      }
       renderFicha(content)
       if (!active.graph) {
         const ws0 = make('div', 'exec-workspace')
