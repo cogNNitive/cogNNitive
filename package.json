@@ -30,8 +30,6 @@
     "check:integrity": "node scripts/check-integrity.js",
     "check:licenses": "node scripts/check-licenses.mjs --check",
     "licenses:write": "node scripts/check-licenses.mjs --write",
-    "sync:samples": "node scripts/sync-samples.mjs",
-    "check:samples": "node scripts/sync-samples.mjs --check",
     "sync:versions": "node scripts/sync-versions.mjs && node scripts/blueprint-catalog.mjs",
     "check:versions": "node scripts/sync-versions.mjs --check && node scripts/blueprint-catalog.mjs --check",
     "check:spec-version": "node scripts/check-spec-version.mjs",

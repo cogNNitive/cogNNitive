@@ -9,7 +9,7 @@
  * installed and locked by digest. `generateBlueprint` is the one way from the first state to the
  * second, and `forkBlueprint` the one way back.
  *
- * A package ships no samples: the domaiNN's kNNowledge models are never read.
+ * A package ships no kNNowledge models: the domaiNN's kNNowledge models are never read.
  *
  * Generating proves the package before it exists: the archive is installed through the same door
  * a consumer uses (`installBlueprintFromFile`) into a throwaway domaiNN created by `init_domain`,

@@ -28,14 +28,14 @@ Welcome to the **cogNNitive** monorepo. cogNNitive turns scattered ideas in huma
 cogNNitive/
 ├── iNNfo/                # The product's semantic layer
 │   ├── packages/         # nn-core (TS semantic engine) & nn-mcp (MCP server) — the npm workspaces
-│   └── specs/            # Canonical specs, bluepriNNts and their shipped samples (published, write-once)
+│   └── specs/            # Canonical specs, bluepriNNts (published, write-once)
 ├── skills/               # Distributed agent skills (nn-innfo, nn-sources, nn-preflight, ...)
 ├── docs/                 # Public website (https://cognnitive.com), documentation and agent bootstrap (/use)
 ├── manifest/             # Source of the generated distribution manifest
 ├── scripts/              # Build, release, sync and verification tooling (`verify.js` is the gate)
 ├── test/                 # Root-level tests and everything used as test data
 │   ├── fixtures/         # Frozen inputs (console exports, testlab domaiNN)
-│   ├── _samples_nn/      # Sample domaiNN: source of truth for every blueprint sample
+│   ├── _samples_nn/      # Sample domaiNN used as a test corpus
 │   ├── ecosystem_NN/     # Dogfooding domaiNN for the ecosystem itself
 │   └── simulation/       # Executable user-journey simulations (diagnostic, not a CI gate)
 ├── openspec/             # Active delta specs, archived changes and `backlog_NN.md` (planned work)
