@@ -5,9 +5,10 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /**
- * The MCP validate tool must keep a document VALID (valid: true, empty errors) when
- * the only finding is a property the installed bluepriNNt does not declare, so a
- * domain whose data is newer than its bluepriNNt is never reported broken.
+ * The MCP validate tool must keep a document VALID (valid: true, empty errors) and
+ * stay silent (no warning) when the only finding is a property the installed
+ * bluepriNNt does not declare (Concept Extension rule 7 / Q2: upstream validators
+ * ignore unknown extension fields silently).
  */
 describe('validate_knowledge forward compatibility through the MCP engine', () => {
   const tmpDir = resolve('./test-tmp-validate-forward-compat')
@@ -55,7 +56,7 @@ type:: string
     await rm(tmpDir, { recursive: true, force: true })
   })
 
-  it('a property the bluepriNNt does not declare warns without failing validation', async () => {
+  it('a property the bluepriNNt does not declare is ignored silently without failing validation', async () => {
     const content = `---
 spec_version: "V_0-5-0"
 level: 3
@@ -77,7 +78,6 @@ later-field:: still here
     expect(result.errors).toEqual([])
     expect(result.valid).toBe(true)
     const warned = result.warnings.find((w) => w.message.includes('"later-field" is not declared'))
-    expect(warned).toBeDefined()
-    expect(warned?.severity).toBe('warning')
+    expect(warned).toBeUndefined()
   })
 })
