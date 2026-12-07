@@ -1,4 +1,3 @@
-<!-- gentle-ai:session-start-skill -->
 ## Session Start: Load nn-dev-development (MANDATORY)
 
 At the very start of every session in this repository, before any repository
@@ -12,19 +11,13 @@ It isolates work in a per-session `git worktree` (under T3 Code via **New worktr
 whole development and release process: PRs to `main`, release by merge. Do not skip it,
 even for read-only work. Never write to the primary checkout — it is read-only
 (integration/release only) and guarded by a `PreToolUse` hook.
-<!-- /gentle-ai:session-start-skill -->
-
-`.atl/skill-registry.md` is machine-generated and untracked (each machine
-regenerates it with different absolute paths). If it is missing locally, run
-`gentle-ai skill-registry refresh --force` to regenerate it.
 
 **Two-tier skill resolution.** The canonical content for `nn-dev-development`,
 `nn-dev-issue-tracking`, `nn-dev-backlog`, `nn-dev-multimodel-review`,
-`nn-dev-reduce-technical-debt` and `nn-dev-orchestrator` lives only under
-`.agents/skills/<name>/SKILL.md` — that convention belongs to the
-"Agent Teams Lite" / gentle-ai orchestrator layer, not to Claude Code's native
-`Skill` tool. Claude Code's native `Skill` tool only resolves skills placed
-under `.claude/skills/<name>/SKILL.md` (project-scoped) or the user's global
+`nn-dev-reduce-technical-debt` and `nn-dev-orchestrator` lives under
+`.agents/skills/<name>/SKILL.md`, which Antigravity and Codex resolve directly.
+Claude Code's native `Skill` tool only resolves skills placed under
+`.claude/skills/<name>/SKILL.md` (project-scoped) or the user's global
 `~/.claude/skills/<name>/SKILL.md`. To make these maintainer-only skills
 resolvable by name there too, thin pointer stubs exist at
 `.claude/skills/<name>/SKILL.md` for all six — each one just tells the

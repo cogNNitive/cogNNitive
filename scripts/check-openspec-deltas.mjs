@@ -23,7 +23,7 @@
  * openspec's terse message.
  *
  * Repository rule on top of the mirror: an active change holds only `specs/` (and the
- * CLI's `.openspec.yaml`); plan and progress live in odd/tasks/<feature>.md.
+ * CLI's `.openspec.yaml`); plan and progress live in GitHub Issues.
  *
  * Deliberately NOT checked here:
  *   - "## Why" / "## What Changes": `validate` never reads proposal.md
@@ -221,9 +221,9 @@ const ALLOWED_CHANGE_ENTRIES = new Set(['specs', '.openspec.yaml'])
 
 /**
  * An active change holds only its delta specs. Planning and progress live in one
- * place, `odd/tasks/<feature>.md` (nn-dev-development §2): a second copy here
- * (proposal.md, tasks.md, apply-progress.md, handoffs) drifts from it, as the
- * a blueprint redesign showed when 142 stale checkboxes outlived the finished work.
+ * place, GitHub Issues (nn-dev-development §3): a second copy here
+ * (proposal.md, tasks.md, apply-progress.md, handoffs) drifts from it, as a
+ * blueprint redesign showed when 142 stale checkboxes outlived the finished work.
  * @param {string} changesRoot
  * @returns {Array<{ file: string, line: number, message: string }>}
  */
@@ -238,7 +238,7 @@ export function findExtraChangeEntries(changesRoot) {
         file: `${change.name}/${entry}`,
         line: 0,
         message:
-          'an active change holds only its delta specs under specs/; track plan and progress in odd/tasks/<feature>.md',
+          'an active change holds only its delta specs under specs/; track plan and progress in GitHub Issues',
       })
     }
   }
