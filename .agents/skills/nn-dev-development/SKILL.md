@@ -146,7 +146,8 @@ session.
   pass — fix the install or state it explicitly in the PR. Assert properties, never exact
   `argv` or host env; set required env vars inside the test. Three `nn-mcp` suites
   (`check-workspace`, `layout`) can flake under CPU contention — re-run with
-  `--no-file-parallelism` before calling them red.
+  `node node_modules/vitest/vitest.mjs run --no-file-parallelism` (a Vitest flag,
+  never pass `--no-file-parallelism` to `node` directly) before calling them red.
 - **One thread, one area, 3–5 items.** Land shared contracts first.
 - **Derived vs. `MUST_COMMIT` artifacts.**
   - Lane-owned derived artifacts (`catalog.json`, `nn-mcp.bundle.js`, version mirrors)
