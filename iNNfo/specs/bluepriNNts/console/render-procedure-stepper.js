@@ -447,7 +447,16 @@
     var activeRun = null
     var selectedStep = null
     var activeTab = 'flow'
+    var procedureView = 'procedures'
+    var procedurePage = 'definition'
+    var procedureTreeSearch = ''
+    var procedureTreeExpanded = {}
+    var allRunsSearch = ''
+    var allRunsFilter = 'all'
+    var allRunsSort = { key: '', dir: 'asc' }
     var runFilter = 'all'
+    var runSearch = ''
+    var runTableSort = { key: '', dir: 'asc' }
     // The modal that requests a new run, while it is open. It lives outside `body`, so a
     // render() (a draft changed elsewhere) never wipes what the person is typing.
     var startDialog = null
@@ -463,6 +472,9 @@
       active = entry
       activeRun = run || null
       selectedStep = null
+      procedurePage = 'definition'
+      runSearch = ''
+      runTableSort = { key: '', dir: 'asc' }
       closeStartForm()
     }
 
@@ -888,51 +900,302 @@
       return { here: here, upstream: upstream }
     }
 
-    function renderProcedurePicker(hostEl) {
-      const choices = procedureChoices()
-      const box = make('div', 'proc-picker')
-      box.setAttribute('data-proc-picker', '')
-      // The select sits inside its label: the view never mints a global id.
-      const label = make('label', 'proc-picker-label', 'Procedure')
-      const select = make('select', 'proc-picker-select')
-      select.setAttribute('data-proc-picker-select', '')
-      label.appendChild(select)
-      box.appendChild(label)
-      const here = make('optgroup', 'proc-picker-group')
-      here.setAttribute('label', 'Usable here')
-      choices.here.forEach(function (c, i) {
-        const opt = make('option', null, c.label)
-        opt.value = String(i)
-        if (c.entry === active) opt.selected = true
-        here.appendChild(opt)
+    function procedureTreeModel() {
+      var children = {}
+      var parents = {}
+      entries.forEach(function (entry) {
+        children[entry.file] = []
       })
-      select.appendChild(here)
-      const up = make('optgroup', 'proc-picker-group')
-      up.setAttribute('label', 'Defined upstream - not exported')
-      choices.upstream.forEach(function (c) {
-        const opt = make('option', null, c.label)
-        opt.value = ''
-        opt.disabled = true
-        opt.setAttribute('data-proc-picker-upstream', '')
-        up.appendChild(opt)
+      entries.forEach(function (entry) {
+        var steps = (entry.graph && entry.graph.steps) || {}
+        Object.keys(steps).forEach(function (slug) {
+          var targetName = steps[slug] && steps[slug].call
+          if (!targetName || /^\{[^{}]+\}$/.test(String(targetName))) return
+          var target = entryForCall(targetName, entry)
+          if (!target || target === entry) return
+          if (children[entry.file].indexOf(target) === -1) children[entry.file].push(target)
+          parents[target.file] = true
+        })
       })
-      if (choices.upstream.length) select.appendChild(up)
-      select.addEventListener('change', function () {
-        const c = choices.here[Number(select.value)]
-        if (!c) return
-        selectEntry(c.entry)
-        render()
+      var roots = entries.filter(function (entry) {
+        return !parents[entry.file]
       })
-      if (activeRun) {
-        box.appendChild(
-          button('btn btn-sm proc-picker-definition', 'Open the definition', function () {
-            activeRun = null
-            selectedStep = null
-            render()
-          }),
-        )
+      var reachable = {}
+      function mark(entry, path) {
+        if (!entry || path[entry.file]) return
+        reachable[entry.file] = true
+        var nextPath = Object.assign({}, path)
+        nextPath[entry.file] = true
+        ;(children[entry.file] || []).forEach(function (child) {
+          mark(child, nextPath)
+        })
       }
-      hostEl.appendChild(box)
+      roots.forEach(function (entry) {
+        mark(entry, {})
+      })
+      entries.forEach(function (entry) {
+        // A closed call cycle has no natural root; expose its first unseen definition as one.
+        if (!reachable[entry.file]) {
+          roots.push(entry)
+          mark(entry, {})
+        }
+      })
+      return { children: children, roots: roots }
+    }
+
+    function procedureTreeMatches(entry, query, tree, path) {
+      if (!query) return true
+      if (String(entry.title || entry.file).toLowerCase().indexOf(query) !== -1) return true
+      if (path[entry.file]) return false
+      var nextPath = Object.assign({}, path)
+      nextPath[entry.file] = true
+      return (tree.children[entry.file] || []).some(function (child) {
+        return procedureTreeMatches(child, query, tree, nextPath)
+      })
+    }
+
+    function renderProcedureTreeEntry(entry, treeHost, tree, query, path, depth) {
+      var node = make('div', 'proc-tree-node')
+      node.setAttribute('data-procedure-tree-item', entry.file)
+      node.style.setProperty('--proc-tree-depth', String(depth))
+      var row = make('div', 'proc-tree-row')
+      var children = tree.children[entry.file] || []
+      var expanded = Boolean(query) || procedureTreeExpanded[entry.file] === true
+      if (children.length) {
+        row.appendChild(
+          button(
+            'proc-tree-disclosure',
+            expanded ? '▾' : '▸',
+            function () {
+              procedureTreeExpanded[entry.file] = !expanded
+              renderProcedureTree()
+            },
+            {
+              'aria-label': (expanded ? 'Collapse ' : 'Expand ') + (entry.title || entry.file),
+              'aria-expanded': String(expanded),
+            },
+          ),
+        )
+      } else row.appendChild(make('span', 'proc-tree-spacer', ''))
+      row.appendChild(
+        button(
+          'proc-tree-select' + (entry === active ? ' active' : ''),
+          entry.title || entry.file,
+          function () {
+            procedureView = 'procedures'
+            selectEntry(entry)
+            render()
+          },
+          {
+            'data-procedure-tree-select': entry.file,
+            'aria-current': entry === active ? 'page' : 'false',
+          },
+        ),
+      )
+      node.appendChild(row)
+      if (children.length && expanded) {
+        var nextPath = Object.assign({}, path)
+        nextPath[entry.file] = true
+        var childList = make('div', 'proc-tree-children')
+        children
+          .filter(function (child) {
+            return procedureTreeMatches(child, query, tree, nextPath)
+          })
+          .forEach(function (child) {
+            if (nextPath[child.file]) {
+              var cycle = make(
+                'div',
+                'proc-tree-cycle',
+                (child.title || child.file) + ' · already listed above',
+              )
+              cycle.setAttribute('data-procedure-cycle-reference', child.file)
+              childList.appendChild(cycle)
+            } else {
+              childList.appendChild(
+                renderProcedureTreeEntry(child, treeHost, tree, query, nextPath, depth + 1),
+              )
+            }
+          })
+        node.appendChild(childList)
+      }
+      return node
+    }
+
+    var procedureTreeHost = null
+    function renderProcedureTree() {
+      if (!procedureTreeHost) return
+      procedureTreeHost.innerHTML = ''
+      var tree = procedureTreeModel()
+      var query = procedureTreeSearch.trim().toLowerCase()
+      var roots = tree.roots.filter(function (entry) {
+        return procedureTreeMatches(entry, query, tree, {})
+      })
+      roots.forEach(function (entry) {
+        procedureTreeHost.appendChild(renderProcedureTreeEntry(entry, procedureTreeHost, tree, query, {}, 0))
+      })
+      if (!roots.length)
+        procedureTreeHost.appendChild(make('div', 'proc-tree-empty', 'No procedures match this search.'))
+    }
+
+    function renderProcedureNavigator(hostEl) {
+      var nav = make('aside', 'proc-navigator')
+      nav.setAttribute('aria-label', 'Procedure definitions')
+      nav.setAttribute('data-procedure-tree', '')
+      nav.appendChild(make('h2', 'proc-navigator-title', 'Procedures'))
+      var search = make('input', 'proc-navigator-search')
+      search.type = 'search'
+      search.value = procedureTreeSearch
+      search.placeholder = 'Find a procedure'
+      search.setAttribute('aria-label', 'Find a procedure')
+      search.setAttribute('data-procedure-tree-search', '')
+      nav.appendChild(search)
+      procedureTreeHost = make('div', 'proc-tree')
+      nav.appendChild(procedureTreeHost)
+      search.addEventListener('input', function () {
+        procedureTreeSearch = search.value
+        renderProcedureTree()
+      })
+      renderProcedureTree()
+      hostEl.appendChild(nav)
+    }
+
+    function renderProcedureModeTabs(hostEl) {
+      var bar = make('nav', 'proc-mode-tabs')
+      bar.setAttribute('aria-label', 'Procedure views')
+      ;[
+        { id: 'procedures', label: 'Procedures' },
+        { id: 'executions', label: 'All executions' },
+      ].forEach(function (view) {
+        var selected = procedureView === view.id
+        bar.appendChild(
+          button(
+            'proc-mode-tab' + (selected ? ' active' : ''),
+            view.label,
+            function () {
+              procedureView = view.id
+              render()
+            },
+            { 'data-procedure-mode': view.id, 'aria-pressed': String(selected) },
+          ),
+        )
+      })
+      hostEl.appendChild(bar)
+    }
+
+    function renderProcedurePageTabs(hostEl) {
+      var nav = make('nav', 'proc-page-tabs')
+      nav.setAttribute('aria-label', 'Selected procedure')
+      ;[
+        { id: 'definition', label: 'Steps & flow' },
+        {
+          id: 'executions',
+          label: 'Executions' + (active.runs && active.runs.length ? ' (' + active.runs.length + ')' : ''),
+        },
+      ].forEach(function (page) {
+        var selected = procedurePage === page.id
+        nav.appendChild(
+          button(
+            'proc-page-tab' + (selected ? ' active' : ''),
+            page.label,
+            function () {
+              procedurePage = page.id
+              render()
+            },
+            { 'data-procedure-page': page.id, 'aria-pressed': String(selected) },
+          ),
+        )
+      })
+      hostEl.appendChild(nav)
+    }
+
+    function renderAllExecutions(hostEl) {
+      var view = make('section', 'proc-all-executions')
+      view.setAttribute('data-all-executions', '')
+      view.appendChild(make('h1', 'proc-all-executions-title', 'All executions'))
+      view.appendChild(
+        make('p', 'proc-all-executions-help', 'Browse and open executions across every procedure.'),
+      )
+      var search = make('input', 'proc-all-executions-search')
+      search.type = 'search'
+      search.value = allRunsSearch
+      search.placeholder = 'Search executions'
+      search.setAttribute('aria-label', 'Search all executions')
+      search.setAttribute('data-all-executions-search', '')
+      view.appendChild(search)
+      var tableHost = make('div', 'proc-all-executions-table')
+      view.appendChild(tableHost)
+
+      function refresh() {
+        var owners = {}
+        var rows = []
+        entries.forEach(function (entry) {
+          ;(Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
+            owners[String(run.id || '')] = { entry: entry, run: run }
+            var state = run.state || {}
+            var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
+            rows.push({
+              id: String(run.id || ''),
+              name: runLabel(run, entry),
+              concept: 'Execution',
+              modelId: String(meta.modelId || meta.model || ''),
+              fields: {
+                procedure: entry.title || entry.file,
+                status: statusLabel(run),
+                status_code: runStatus(run),
+                current_step: state.currentStep || '',
+                started: runStamp(run) || run.id,
+                seq: seq === undefined || seq === null ? '' : String(seq),
+                waiting_for: waitsOnMe(run, entry) ? 'Your turn' : '',
+              },
+            })
+          })
+        })
+        var filtered = runtime.filterElements(rows, allRunsSearch, { schema: schema })
+        runtime.mountElementTable(
+          document,
+          filtered,
+          [],
+          concepts,
+          allRunsSort,
+          schema,
+          function (key) {
+            if (allRunsSort.key === key) allRunsSort.dir = allRunsSort.dir === 'asc' ? 'desc' : 'asc'
+            else {
+              allRunsSort.key = key
+              allRunsSort.dir = 'asc'
+            }
+            refresh()
+          },
+          String(meta.modelId || meta.model || ''),
+          {
+            target: tableHost,
+            actionLabel: 'Open',
+            actionClass: 'proc-all-execution-open',
+            actionAttributes: function (element) {
+              return {
+                'data-all-execution-open': element.id,
+                'data-run-id': element.id,
+                'aria-label': 'Open execution ' + element.id,
+              }
+            },
+            onPick: function (element) {
+              var owner = owners[String(element.id)]
+              if (!owner) return
+              procedureView = 'procedures'
+              selectEntry(owner.entry, owner.run)
+              render()
+            },
+          },
+        )
+        if (!rows.length) tableHost.appendChild(make('div', 'proc-runs-empty', 'No executions recorded yet.'))
+      }
+
+      search.addEventListener('input', function () {
+        allRunsSearch = search.value
+        refresh()
+      })
+      refresh()
+      hostEl.appendChild(view)
     }
 
     function startBlockedReason() {
@@ -975,8 +1238,8 @@
       return run.state ? run.state.status : 'unknown'
     }
 
-    function waitsOnMe(run) {
-      return inboxOf([active], allDrafts()).some(function (i) {
+    function waitsOnMe(run, entry) {
+      return inboxOf([entry || active], allDrafts()).some(function (i) {
         return i.run === run
       })
     }
@@ -995,9 +1258,10 @@
     }
 
     /** What the person reads on the chip: the procedure and when it started, else the run id. */
-    function runLabel(run) {
+    function runLabel(run, entry) {
       var stamp = runStamp(run)
-      return stamp ? (active.title || active.file) + ' · ' + stamp : run.id
+      var owner = entry || active
+      return stamp ? (owner.title || owner.file) + ' · ' + stamp : run.id
     }
 
     var FILTERS = [
@@ -1068,31 +1332,96 @@
           },
         ),
       )
-      var shown = 0
-      runs.forEach(function (run) {
-        if (!passesFilter(run)) return
-        shown++
-        var b = button(
-          'proc-run' + (run === activeRun ? ' active' : ''),
-          runLabel(run),
-          function () {
-            activeRun = run
-            selectedStep = null
-            render()
-          },
-        )
-        b.setAttribute('data-run-id', run.id)
-        b.setAttribute('data-status', runStatus(run))
-        b.appendChild(make('span', 'proc-run-status-chip ' + runStatus(run), statusLabel(run)))
-        if (waitsOnMe(run))
-          b.appendChild(make('span', 'proc-run-status-chip handoff', 'Your turn'))
-        if (runLabel(run) !== run.id) b.setAttribute('title', run.id)
-        if (draftRequestsOf(run).length) {
-          b.classList.add('proc-run-unsent')
-          b.setAttribute('title', 'You answered this run; the answer is not sent yet')
-        }
-        list.appendChild(b)
+      var visibleRuns = runs.filter(function (run) {
+        return passesFilter(run)
       })
+      if (runs.length) {
+        var search = make('input', 'proc-runs-search')
+        search.type = 'search'
+        search.value = runSearch
+        search.placeholder = 'Filter executions'
+        search.setAttribute('aria-label', 'Filter executions for this procedure')
+        search.setAttribute('data-proc-runs-search', '')
+        list.appendChild(search)
+        var tableHost = make('div', 'proc-runs-table')
+        tableHost.setAttribute('data-proc-runs-table', '')
+        list.appendChild(tableHost)
+
+        function refreshRunTable() {
+          var rows = visibleRuns.map(function (run) {
+            var state = run.state || {}
+            var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
+            return {
+              id: String(run.id || ''),
+              name: runLabel(run),
+              concept: 'Execution',
+              modelId: String(meta.modelId || meta.model || ''),
+              fields: {
+                procedure: active.file,
+                status: statusLabel(run),
+                status_code: runStatus(run),
+                current_step: state.currentStep || '',
+                started: runStamp(run) || run.id,
+                seq: seq === undefined || seq === null ? '' : String(seq),
+                waiting_for: waitsOnMe(run) ? 'Your turn' : '',
+              },
+            }
+          })
+          var filteredRows = runtime.filterElements(rows, runSearch, { schema: schema })
+          runtime.mountElementTable(
+            document,
+            filteredRows,
+            [],
+            concepts,
+            runTableSort,
+            schema,
+            function (key) {
+              if (runTableSort.key === key)
+                runTableSort.dir = runTableSort.dir === 'asc' ? 'desc' : 'asc'
+              else {
+                runTableSort.key = key
+                runTableSort.dir = 'asc'
+              }
+              refreshRunTable()
+            },
+            String(meta.modelId || meta.model || ''),
+            {
+              target: tableHost,
+              actionLabel: 'Open',
+              actionClass: 'proc-run-table-open',
+              selectedId: activeRun && activeRun.id,
+              actionAttributes: function (element) {
+                var matching = runs.filter(function (run) {
+                  return String(run.id) === String(element.id)
+                })[0]
+                return {
+                  'data-proc-execution-open': element.id,
+                  'data-run-id': element.id,
+                  'data-status': element.fields.status_code,
+                  'aria-label': matching
+                    ? 'Open ' + runLabel(matching) + ', ' + statusLabel(matching)
+                    : 'Open execution ' + element.id,
+                }
+              },
+              onPick: function (element) {
+                var selected = runs.filter(function (run) {
+                  return String(run.id) === String(element.id)
+                })[0]
+                if (!selected) return
+                activeRun = selected
+                selectedStep = null
+                render()
+              },
+            },
+          )
+        }
+
+        search.addEventListener('input', function () {
+          runSearch = search.value
+          refreshRunTable()
+        })
+        refreshRunTable()
+      }
       runStartDrafts().forEach(function (d) {
         var chip = make('span', 'proc-run proc-run-requested')
         chip.setAttribute('data-proc-run-request', d.id || '')
@@ -1112,7 +1441,7 @@
         list.appendChild(chip)
       })
       if (!runs.length) list.appendChild(make('span', 'proc-runs-empty', 'No run recorded yet.'))
-      else if (!shown) list.appendChild(make('span', 'proc-runs-empty', 'No run matches.'))
+      else if (!visibleRuns.length) list.appendChild(make('span', 'proc-runs-empty', 'No run matches.'))
       // The filter also owns the selection: a panel that keeps showing the run the list just
       // hid is the same lie as a filter that does not filter.
       if (activeRun && !passesFilter(activeRun)) {
@@ -2442,11 +2771,18 @@
 
     // ---- Call steps: a step that runs another procedure ----
     /** The exported procedure a `call` names: a document file name of the caller's folder. */
-    function entryForCall(target) {
-      var dir = String(active.file || '').replace(/[^/]*$/, '')
+    function entryForCall(target, callerEntry) {
+      var caller = callerEntry || active
+      var dir = String((caller && caller.file) || '').replace(/[^/]*$/, '')
+      var wanted = String(target || '').replace(/\\/g, '/')
       for (var i = 0; i < entries.length; i++) {
-        if (entries[i].file === dir + target) return entries[i]
+        if (entries[i].file === dir + wanted || entries[i].file === wanted) return entries[i]
       }
+      var basename = wanted.split('/').pop()
+      var matches = entries.filter(function (entry) {
+        return String(entry.file || '').split('/').pop() === basename
+      })
+      if (matches.length === 1) return matches[0]
       return null
     }
 
@@ -3917,16 +4253,28 @@
       renderTabs()
       renderDiagnostics()
       body.innerHTML = ''
+      renderProcedureModeTabs(body)
+      if (procedureView === 'executions') {
+        renderAllExecutions(body)
+        return
+      }
+      const workspace = make('div', 'proc-explorer')
+      const navigator = make('aside', 'proc-explorer-nav')
+      renderProcedureNavigator(navigator)
+      workspace.appendChild(navigator)
+      const content = make('main', 'proc-explorer-content')
       const top = make('div', 'proc-top')
-      renderProcedurePicker(top)
+      const heading = make('h1', 'proc-selected-title', active.title || active.file)
+      heading.setAttribute('data-procedure-title', '')
+      top.appendChild(heading)
       const actions = make('div', 'proc-run-action')
       actions.appendChild(startRunButton('btn btn-sm'))
       top.appendChild(actions)
-      body.appendChild(top)
-      renderFicha(body)
+      content.appendChild(top)
+      renderFicha(content)
       if (!active.graph) {
         const ws0 = make('div', 'exec-workspace')
-        body.appendChild(ws0)
+        content.appendChild(ws0)
         ws0.appendChild(
           make('div', 'empty-state', 'The definition of ' + active.file + ' is not in this export.'),
         )
@@ -3936,10 +4284,12 @@
         startBlockedNote(nav0)
         ws0.appendChild(nav0)
         if (activeRun) renderRunPanel(ws0)
+        workspace.appendChild(content)
+        body.appendChild(workspace)
         return
       }
       const ws = make('div', 'exec-workspace proc-bde-layout')
-      body.appendChild(ws)
+      content.appendChild(ws)
       const rail = make('aside', 'proc-rail rail')
       renderBdeRail(rail)
       const main = make('div', 'proc-main main')
@@ -3954,6 +4304,8 @@
       renderRunPanel(main, true)
       ws.appendChild(main)
       ws.appendChild(rail)
+      workspace.appendChild(content)
+      body.appendChild(workspace)
     }
 
     // The console opens on the Definition of the first procedure; the inbox above it lists the
