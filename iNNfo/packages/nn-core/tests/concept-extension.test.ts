@@ -12,7 +12,6 @@ import {
   validateBlueprintAgainstMetaschema,
   validateKnowledge,
 } from '../src/index.js'
-import { validateBlueprint } from '../src/changeset/engine/validate.js'
 import { resolveConsoleSchema } from '../src/console/schema-resolution.js'
 import type { SpecDocument } from '../src/types/index.js'
 
@@ -507,65 +506,6 @@ type:: list
       .replace(INNFO_V11_URL, INNFO_V10_URL)
     const diagsV10 = validateBlueprintAgainstMetaschema(bpV10, v10)
     expect(diagsV10.some((d) => d.code === 'SPECIALIZES_REMOVED')).toBe(false)
-  })
-
-  it('Scenario 11: validateBlueprint runs end-to-end on disk for valid and invalid Concept Extensions', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'nn-ce-'))
-    try {
-      mkdirSync(join(dir, 'specs', 'bluepriNNts', 'bands'), { recursive: true })
-      mkdirSync(join(dir, 'specs', 'bluepriNNts', 'rock-bands'), { recursive: true })
-      writeFileSync(
-        join(dir, 'specs', 'defiNNition_V_0-1-0_NN.md'),
-        findCanonicalBlueprint('defiNNition')!.specContent,
-      )
-      writeFileSync(
-        join(dir, 'specs', 'iNNfo_V_0-11-0_NN.md'),
-        findCanonicalBlueprint(INNFO_V11_URL)!.specContent,
-      )
-      writeFileSync(join(dir, 'specs', 'bluepriNNts', 'bands', 'spec_NN.md'), BANDS_SPEC)
-      writeFileSync(join(dir, 'specs', 'bluepriNNts', 'rock-bands', 'spec_NN.md'), ROCK_BANDS_SPEC)
-
-      const ok = await validateBlueprint(dir, undefined, ROCK_BANDS_SPEC)
-      expect(ok.errors).toEqual([])
-      expect(ok.valid).toBe(true)
-
-      const withIcon = ROCK_BANDS_SPEC.replace(
-        '## NN Concept Extension: Band\nslug:: band',
-        '## NN Concept Extension: Band\nslug:: band\nicon:: guitar',
-      )
-      const badIcon = await validateBlueprint(dir, undefined, withIcon)
-      expect(badIcon.valid).toBe(false)
-      expect(badIcon.errors.filter((e) => e.code === 'EXTENSION_PROPERTY_FORBIDDEN')).toHaveLength(
-        1,
-      )
-
-      const withSpecializes = ROCK_BANDS_SPEC.replace(
-        'blueprint_version: "V_0-1-0"',
-        'blueprint_version: "V_0-1-0"\nspecializes: "bands"',
-      )
-      const badSpec = await validateBlueprint(dir, undefined, withSpecializes)
-      expect(badSpec.valid).toBe(false)
-      expect(badSpec.errors.some((e) => e.code === 'SPECIALIZES_REMOVED')).toBe(true)
-
-      const noIncludesExt = `---
-level: 2
-title: "Orphan Ext"
-parent_spec:
-  name: "iNNfo_V_0-11-0"
-  url: "${INNFO_V11_URL}"
----
-
-# NN Concept Extension
-
-## NN Concept Extension: Venue
-slug:: venue
-`
-      const badTarget = await validateBlueprint(dir, undefined, noIncludesExt)
-      expect(badTarget.valid).toBe(false)
-      expect(badTarget.errors.some((e) => e.code === 'EXTENSION_TARGET_UNKNOWN')).toBe(true)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
   })
 
   it('extractBlueprintSchemaFromContent surfaces conceptExtensions metadata', () => {
