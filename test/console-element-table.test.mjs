@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { bootConsole, bootConsoleFromShell } from './helpers/console-boot.mjs'
+import { bootConsole, bootConsoleFromShell, nnConsole } from './helpers/console-boot.mjs'
 
 const MODEL = {
   meta: { title: 'Sort Model', modelId: 'sort-model', modelVersion: 'V_1-0-0' },
@@ -166,6 +166,34 @@ describe('Model Explorer element table view', () => {
     const rows = document.querySelectorAll('.nn-element-table tbody tr')
     assert.equal(rows.length, 1)
     assert.match(rows[0].textContent, /Alpha/)
+  })
+
+  it('mounts in a caller host and exposes an optional row action without replacing Explorer', () => {
+    const { document } = bootConsole({ model: MODEL })
+    const explorerContent = document.getElementById('nn-content')
+    const originalContent = explorerContent.innerHTML
+    const host = document.createElement('section')
+    document.body.appendChild(host)
+    const picked = []
+
+    nnConsole.mountElementTable(
+      document,
+      MODEL.elements,
+      [],
+      [],
+      { key: 'name', dir: 'asc' },
+      { fields: [] },
+      () => {},
+      'sort-model',
+      { target: host, onPick: (element) => picked.push(element.id) },
+    )
+
+    assert.ok(host.querySelector('.nn-element-table'), 'table mounts in the supplied host')
+    assert.equal(explorerContent.innerHTML, originalContent, 'Explorer content stays untouched')
+    const open = host.querySelector('[data-element-table-open="b"]')
+    assert.ok(open, 'each row exposes an accessible open action')
+    click(open)
+    assert.deepEqual(picked, ['b'])
   })
 
   it('renders the toggle from the real artifact shell', () => {

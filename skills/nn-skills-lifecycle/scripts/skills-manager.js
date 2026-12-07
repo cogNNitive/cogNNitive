@@ -30,7 +30,7 @@ var __commonJS = (cb, mod) => function __require() {
 var define_NN_ENGINE_FACTS_default;
 var init_define_NN_ENGINE_FACTS = __esm({
   "<define:__NN_ENGINE_FACTS__>"() {
-    define_NN_ENGINE_FACTS_default = { engineVersion: "0.91.2", formatVersions: ["V_0-1-0", "V_0-2-0", "V_0-2-1", "V_0-2-2", "V_0-3-0", "V_0-4-0", "V_0-5-0", "V_0-6-0", "V_0-7-0", "V_0-8-0", "V_0-9-0", "V_0-10-0", "V_0-11-0"] };
+    define_NN_ENGINE_FACTS_default = { engineVersion: "0.91.3", formatVersions: ["V_0-1-0", "V_0-2-0", "V_0-2-1", "V_0-2-2", "V_0-3-0", "V_0-4-0", "V_0-5-0", "V_0-6-0", "V_0-7-0", "V_0-8-0", "V_0-9-0", "V_0-10-0", "V_0-11-0"] };
   }
 });
 
@@ -8930,7 +8930,6 @@ var require_blueprint_package = __commonJS({
     var { createHash } = require("node:crypto");
     var { readdir, readFile, stat, writeFile, mkdir } = require("node:fs/promises");
     var { join, relative, sep } = require("node:path");
-    var validateSampleCoverage = (...args) => require("@cognnitive/nn-core").validateSampleCoverage(...args);
     var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
     var byPath = (a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
     var NOT_SHIPPED_DIRS = /* @__PURE__ */ new Set([
@@ -9085,121 +9084,6 @@ ${contents}
       await writeFile(readmePath, readme, "utf-8");
       return { manifest: next, readme };
     }
-    var MARKER = /^([a-z][a-z0-9_-]*)::\s*(.*)$/;
-    var CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/;
-    var FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/;
-    var ELEMENT_HEADING = /^#{2,3} NN ([^:]+):\s*(.+?)\s*$/;
-    var listOf = (raw) => raw.replace(/^\[|\]$/g, "").split(",").map((value) => value.trim()).filter(Boolean);
-    function parseConditionalFields(specText) {
-      const out = {};
-      let inBlock = false;
-      for (const line of String(specText ?? "").split(/\r?\n/)) {
-        if (/^\s*conditional_fields:\s*$/.test(line)) {
-          inBlock = true;
-          continue;
-        }
-        if (!inBlock) continue;
-        const entry = /^\s+([A-Za-z0-9_-]+):\s*\[([^\]]*)\]/.exec(line);
-        if (!entry) break;
-        out[entry[1]] = entry[2].split(",").map((value) => value.trim()).filter(Boolean);
-      }
-      return out;
-    }
-    function parseSpecification(specText) {
-      const concepts = [];
-      const fields = [];
-      let field = null;
-      for (const line of String(specText ?? "").split(/\r?\n/)) {
-        const concept = CONCEPT_HEADING.exec(line);
-        if (concept) {
-          concepts.push({ name: concept[1] });
-          field = null;
-          continue;
-        }
-        const heading = FIELD_HEADING.exec(line);
-        if (heading) {
-          field = { slug: heading[1] };
-          fields.push(field);
-          continue;
-        }
-        if (/^#{1,6}\s/.test(line)) {
-          field = null;
-          continue;
-        }
-        if (!field) continue;
-        const marker = MARKER.exec(line);
-        if (!marker) continue;
-        const [, key, raw] = marker;
-        if (key === "concept") field.concept = raw.trim();
-        else if (key === "type") field.type = raw.trim();
-        else if (key === "options") field.options = listOf(raw);
-      }
-      return { concepts, fields };
-    }
-    function parseSampleValue(raw) {
-      const value = String(raw ?? "").trim();
-      return /^\[.*\]$/.test(value) ? listOf(value) : value;
-    }
-    function parseSampleElements(text) {
-      const elements = [];
-      let current = null;
-      for (const line of String(text ?? "").split(/\r?\n/)) {
-        const heading = ELEMENT_HEADING.exec(line);
-        if (heading) {
-          const concept = heading[1].trim();
-          current = /Definition$/.test(concept) ? null : { concept, fields: {} };
-          if (current) elements.push(current);
-          continue;
-        }
-        if (/^#{1,6}\s/.test(line)) {
-          current = null;
-          continue;
-        }
-        if (!current) continue;
-        const marker = MARKER.exec(line);
-        if (marker) current.fields[marker[1]] = parseSampleValue(marker[2]);
-      }
-      return elements;
-    }
-    function toSampleSchema(specText) {
-      const { concepts, fields } = parseSpecification(specText);
-      const conditional = new Set(Object.values(parseConditionalFields(specText)).flat());
-      return {
-        concepts: concepts.map((concept) => {
-          const declared = fields.filter((field) => field.concept === concept.name);
-          const selects = {};
-          for (const field of declared) {
-            if (field.type === "select") selects[field.slug] = field.options ?? [];
-          }
-          return {
-            name: concept.name,
-            selects,
-            requiredFields: declared.filter((field) => conditional.has(field.slug)).map((f) => f.slug)
-          };
-        })
-      };
-    }
-    function checkSampleCoverage(specText, samples = []) {
-      return validateSampleCoverage(
-        toSampleSchema(specText),
-        samples.flatMap((sample) => parseSampleElements(sample.text))
-      );
-    }
-    function describeCoverageProblem(problem) {
-      if (problem.kind === "missing-concept") {
-        return `samples: concept '${problem.concept}' has no sample element`;
-      }
-      if (problem.kind === "unknown-concept") {
-        return `samples: concept '${problem.concept}' is not declared by the specification`;
-      }
-      if (problem.kind === "missing-option") {
-        return `samples: field '${problem.field}' option '${problem.option}' never appears`;
-      }
-      if (problem.kind === "missing-required-field") {
-        return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`;
-      }
-      return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`;
-    }
     var CRC_TABLE = (() => {
       const table = new Int32Array(256);
       for (let i = 0; i < 256; i += 1) {
@@ -9285,8 +9169,6 @@ ${contents}
     }
     module2.exports = {
       INSTALL_COMMAND,
-      checkSampleCoverage,
-      describeCoverageProblem,
       listFiles,
       isNotShipped,
       hashPackage,

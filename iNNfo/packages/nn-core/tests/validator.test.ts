@@ -5,6 +5,21 @@ import { parseKnowledge } from '../src/parser/index'
 import { validateKnowledge } from '../src/validator/knowledge'
 
 const specsRoot = join(import.meta.dirname!, '..', '..', '..', 'specs')
+const proceduresModel = (): string =>
+  readFileSync(
+    join(
+      import.meta.dirname!,
+      '..',
+      '..',
+      '..',
+      '..',
+      'test',
+      '_samples_nn',
+      'kNNowledge',
+      'Ghostbusters_procedures_NN.md',
+    ),
+    'utf-8',
+  )
 const readSpec = (relPath: string): string => readFileSync(join(specsRoot, relPath), 'utf-8')
 
 describe('parent spec resolution failure diagnostics', () => {
@@ -73,10 +88,8 @@ describe('parent spec resolution failure diagnostics', () => {
     expect(parentError).toBeUndefined()
   })
 
-  it('validates the official Ghostbusters procedures sample against the shipped procedures template', () => {
-    const modelContent = readSpec(
-      'bluepriNNts/procedures/samples/Ghostbusters_V_0-9-0_procedures_NN.md',
-    )
+  it('validates the Ghostbusters procedures model against the shipped procedures template', () => {
+    const modelContent = proceduresModel()
     const templateContent = readSpec('bluepriNNts/procedures/spec_NN.md')
 
     const model = parseKnowledge(modelContent)

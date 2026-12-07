@@ -240,8 +240,8 @@ describe('procedure runner UX (standalone console)', () => {
   // A procedure opens on its Definition: a test about a run opts in by opening the first one.
   const mountOnRun = (c, data, ctx) => {
     const handle = stepper.mount(c, data, ctx)
-    const chip = c.querySelector('button.proc-run[data-run-id]')
-    if (chip) click(chip)
+    const open = c.querySelector('[data-proc-execution-open]')
+    if (open) click(open)
     return handle
   }
   const text = () => container.textContent
@@ -318,7 +318,11 @@ describe('procedure runner UX (standalone console)', () => {
   it('opens on the Definition, with no run selected, even when a run waits on the person', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.ok(container.querySelector('.proc-run-definition').classList.contains('active'))
-    assert.equal(container.querySelector('.proc-run[data-run-id].active'), null, 'no run is open')
+    assert.equal(
+      container.querySelector('[data-proc-execution-open].active'),
+      null,
+      'no run is open',
+    )
     assert.equal(container.querySelector('[data-proc-outcome]'), null, 'no step is answerable yet')
     assert.ok(container.querySelector('[data-proc-inbox-item]'), 'the turn is still in the inbox')
   })
@@ -652,11 +656,15 @@ describe('procedure runner UX (standalone console)', () => {
       'the inbox comes before the graph',
     )
     // The console opens on the Definition; the inbox is what opens a run.
-    assert.equal(container.querySelector('.proc-run[data-run-id].active'), null, 'no run is open')
+    assert.equal(
+      container.querySelector('[data-proc-execution-open].active'),
+      null,
+      'no run is open',
+    )
     assert.ok(container.querySelector('.proc-run-definition').classList.contains('active'))
     click(items[0].querySelector('.proc-inbox-open'))
     assert.ok(
-      container.querySelector('.proc-run[data-run-id="r-b"]').classList.contains('active'),
+      container.querySelector('[data-proc-execution-open="r-b"]').classList.contains('active'),
       'the inbox opens the run waiting on the person',
     )
   })
@@ -672,7 +680,7 @@ describe('procedure runner UX (standalone console)', () => {
       storeSpy().ctx,
     )
     const shown = () =>
-      [...container.querySelectorAll('.proc-run[data-run-id]')].map((b) =>
+      [...container.querySelectorAll('[data-proc-execution-open]')].map((b) =>
         b.getAttribute('data-run-id'),
       )
     click(container.querySelector('[data-proc-filter="closed"]'))
@@ -681,6 +689,134 @@ describe('procedure runner UX (standalone console)', () => {
     assert.deepEqual(shown(), ['r-a'])
     click(container.querySelector('[data-proc-filter="open"]'))
     assert.deepEqual(shown(), ['r-a', 'r-c'])
+  })
+
+  it('shows this procedure’s executions in the shared sortable table and opens a selected run', () => {
+    stepper.mount(
+      container,
+      payload([runOf('r-open', AT_TRANSCRIBE), runOf('r-wait', WAITING_REVIEW)]),
+      storeSpy().ctx,
+    )
+    const tableHost = container.querySelector('[data-proc-runs-table]')
+    assert.ok(tableHost, 'the definition exposes its execution table')
+    const table = tableHost.querySelector('.nn-element-table')
+    assert.ok(table, 'the console element-table renderer is reused')
+    const keys = [...table.querySelectorAll('thead th')].map((th) =>
+      th.getAttribute('data-sort-key'),
+    )
+    assert.ok(
+      keys.includes('status') && keys.includes('procedure') && keys.includes('current_step'),
+    )
+    assert.deepEqual(
+      [...table.querySelectorAll('tbody tr[data-element-id]')].map((row) =>
+        row.getAttribute('data-element-id'),
+      ),
+      ['r-open', 'r-wait'],
+    )
+
+    click(table.querySelector('th[data-sort-key="name"] .nn-element-table-sort'))
+    click(tableHost.querySelector('th[data-sort-key="name"] .nn-element-table-sort'))
+    assert.deepEqual(
+      [...tableHost.querySelectorAll('tbody tr[data-element-id]')].map((row) =>
+        row.getAttribute('data-element-id'),
+      ),
+      ['r-wait', 'r-open'],
+      'the shared table sort is wired to the procedure-specific rows',
+    )
+
+    const search = container.querySelector('[data-proc-runs-search]')
+    search.value = 'r-wait'
+    search.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }))
+    assert.deepEqual(
+      [...tableHost.querySelectorAll('tbody tr[data-element-id]')].map((row) =>
+        row.getAttribute('data-element-id'),
+      ),
+      ['r-wait'],
+    )
+
+    search.value = ''
+    search.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }))
+    click(container.querySelector('[data-proc-execution-open="r-wait"]'))
+    assert.equal(
+      container.querySelector('[data-proc-execution-open="r-wait"]').getAttribute('aria-current'),
+      'true',
+      'the selected execution is marked in the table',
+    )
+    assert.ok(
+      container.querySelector('.exec-step-card'),
+      'the selected execution opens in the runner',
+    )
+  })
+
+  it('organizes called procedures under their callers in the procedure navigator', () => {
+    const parentGraph = graph()
+    parentGraph.steps.transcribe.call = 'publish_procedures_NN.md'
+    const data = payload([], parentGraph)
+    data.model.procedureGraphs.push({
+      file: 'procedures/publish_procedures_NN.md',
+      title: 'Publish a Draft',
+      graph: deliverGraph(),
+      slots: [],
+      runs: [],
+    })
+
+    stepper.mount(container, data, storeSpy().ctx)
+
+    const tree = container.querySelector('[data-procedure-tree]')
+    assert.ok(tree, 'procedure definitions have a dedicated navigator')
+    const parent = tree.querySelector(`[data-procedure-tree-item="${FILE}"]`)
+    assert.ok(parent, 'the top-level procedure is discoverable')
+    assert.equal(
+      tree.querySelector('[data-procedure-tree-item="procedures/publish_procedures_NN.md"]'),
+      null,
+      'nested definitions stay tucked away until their parent is expanded',
+    )
+    click(parent.querySelector('.proc-tree-disclosure'))
+    const expandedParent = tree.querySelector(`[data-procedure-tree-item="${FILE}"]`)
+    const child = tree.querySelector(
+      '[data-procedure-tree-item="procedures/publish_procedures_NN.md"]',
+    )
+    assert.ok(child, 'expanding the caller reveals the called definition')
+    assert.ok(expandedParent.contains(child), 'the called definition appears below its caller')
+    click(child.querySelector('[data-procedure-tree-select]'))
+    assert.match(container.querySelector('[data-procedure-title]').textContent, /Publish a Draft/)
+  })
+
+  it('provides a separate all-executions view and opens a run in its owning procedure', () => {
+    const parentGraph = graph()
+    parentGraph.steps.transcribe.call = 'publish_procedures_NN.md'
+    const data = payload([runOf('r-parent', AT_TRANSCRIBE)], parentGraph)
+    data.model.procedureGraphs.push({
+      file: 'procedures/publish_procedures_NN.md',
+      title: 'Publish a Draft',
+      graph: deliverGraph(),
+      slots: [],
+      runs: [runOf('r-child', AT_WRITE, { graph: deliverGraph() })],
+    })
+
+    stepper.mount(container, data, storeSpy().ctx)
+    click(container.querySelector('[data-procedure-mode="executions"]'))
+
+    const table = container.querySelector('[data-all-executions] .nn-element-table')
+    assert.ok(table, 'all executions use the shared console table')
+    const keys = [...table.querySelectorAll('thead th')].map((th) =>
+      th.getAttribute('data-sort-key'),
+    )
+    assert.ok(keys.includes('procedure') && keys.includes('status'))
+    assert.deepEqual(
+      [...table.querySelectorAll('tbody tr[data-element-id]')].map((row) =>
+        row.getAttribute('data-element-id'),
+      ),
+      ['r-parent', 'r-child'],
+    )
+
+    click(container.querySelector('[data-all-execution-open="r-child"]'))
+    assert.equal(
+      container.querySelector('[data-procedure-mode="procedures"]').getAttribute('aria-pressed'),
+      'true',
+    )
+    assert.match(container.querySelector('[data-procedure-title]').textContent, /Publish a Draft/)
+    assert.ok(container.querySelector('[data-proc-execution-open="r-child"].active'))
   })
 
   it('reads each run as a date and a status in words, counting every filter', () => {
@@ -693,13 +829,19 @@ describe('procedure runner UX (standalone console)', () => {
       ]),
       storeSpy().ctx,
     )
-    const chip = (id) => container.querySelector(`.proc-run[data-run-id="${id}"]`)
-    assert.match(chip('sop-20261204t0930').textContent, /· 2026-12-04 09:30/, 'a stamp reads')
-    assert.equal(chip('sop-20261204t0930').getAttribute('title'), 'sop-20261204t0930', 'id kept')
-    assert.match(chip('r-c').textContent, /^r-c/, 'an id without a stamp stays as it is')
-    assert.match(chip('r-z').textContent, /Completed/, 'the status is a word, not a token')
-    assert.match(chip('sop-20261204t0930').textContent, /Your turn/)
-    assert.doesNotMatch(chip('r-c').textContent, /Your turn/)
+    const row = (id) => container.querySelector(`tr[data-element-id="${id}"]`)
+    assert.match(row('sop-20261204t0930').textContent, /2026-12-04 09:30/, 'a stamp reads')
+    assert.equal(
+      container
+        .querySelector('[data-proc-execution-open="sop-20261204t0930"]')
+        .getAttribute('data-run-id'),
+      'sop-20261204t0930',
+      'the stable run id remains available',
+    )
+    assert.match(row('r-c').textContent, /r-c/, 'an id without a stamp stays as it is')
+    assert.match(row('r-z').textContent, /Completed/, 'the status is a word, not a token')
+    assert.match(row('sop-20261204t0930').textContent, /Your turn/)
+    assert.doesNotMatch(row('r-c').textContent, /Your turn/)
     const count = (f) =>
       container.querySelector(`[data-proc-filter="${f}"] .proc-run-filter-count`).textContent.trim()
     assert.deepEqual(['all', 'mine', 'open', 'closed'].map(count), ['3', '1', '2', '1'])
@@ -944,8 +1086,8 @@ describe('procedure runner UX (standalone console)', () => {
       spy.ctx,
     )
     assert.equal(container.querySelector('[data-proc-inbox-item]'), null)
-    container.querySelector('.proc-run[data-run-id="r-done"]') &&
-      click(container.querySelector('.proc-run[data-run-id="r-done"]'))
+    container.querySelector('[data-proc-execution-open="r-done"]') &&
+      click(container.querySelector('[data-proc-execution-open="r-done"]'))
     const card = container.querySelector('[data-proc-handoff]')
     assert.ok(card, 'the run still says what became of its result')
     assert.equal(card.querySelector('[data-proc-handoff-choice]'), null)
@@ -1413,7 +1555,7 @@ describe('procedure flow graph through the shared chart API', () => {
     global.window = d.window
     const scratch = d.window.document.getElementById('c')
     stepper.mount(scratch, payload([runOf('r1', WAITING_REVIEW)]), spy.ctx)
-    scratch.querySelector('button.proc-run[data-run-id]').dispatchEvent(new d.window.Event('click'))
+    scratch.querySelector('[data-proc-execution-open]').dispatchEvent(new d.window.Event('click'))
     scratch
       .querySelector('[data-proc-outcome="approve"]')
       .dispatchEvent(new d.window.Event('click'))
@@ -1468,8 +1610,8 @@ describe('procedure flow graph through the shared chart API', () => {
   // A procedure opens on its Definition: a test about a run opts in by opening the first one.
   const mountOnRun = (c, data, ctx) => {
     const handle = stepper.mount(c, data, ctx)
-    const chip = c.querySelector('button.proc-run[data-run-id]')
-    if (chip) click(chip)
+    const open = c.querySelector('[data-proc-execution-open]')
+    if (open) click(open)
     return handle
   }
   const key = (el, k) =>
@@ -1663,10 +1805,10 @@ describe('procedure flow graph through the shared chart API', () => {
 
   it('filters the run list, and drops a selection the filter hides', () => {
     stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
-    assert.ok(container.querySelector('.proc-run[data-run-id="r1"]'), 'the run is listed')
+    assert.ok(container.querySelector('[data-proc-execution-open="r1"]'), 'the run is listed')
     click(container.querySelector('[data-proc-filter="closed"]'))
     assert.equal(
-      container.querySelector('.proc-run[data-run-id="r1"]'),
+      container.querySelector('[data-proc-execution-open="r1"]'),
       null,
       'a waiting run is not closed',
     )

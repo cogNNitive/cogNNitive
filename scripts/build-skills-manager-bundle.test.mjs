@@ -90,18 +90,15 @@ function runTests() {
 
     // Test 2c: @cognnitive/nn-core exclusion guard.
     //
-    // `build-skills-manager-bundle.mjs` marks `@cognnitive/nn-core` external so the bundle does
-    // not inline the whole engine (~1.5 MB) for `blueprint-package.js`'s `checkSampleCoverage`
-    // rule, which no skills-manager CLI command runs. That exclusion is only safe while:
-    //   1. Statically: the ONLY `require("@cognnitive/nn-core")` in the bundle is the lazy
-    //      `validateSampleCoverage` thunk inside `scripts/lib/blueprint-package.js`, and no
-    //      other bundled module references `checkSampleCoverage` or `validateSampleCoverage`.
+    // `build-skills-manager-bundle.mjs` marks `@cognnitive/nn-core` external so the bundle never
+    // inlines the whole engine (~1.5 MB). That exclusion is only safe while:
+    //   1. Statically: the bundle holds no `require("@cognnitive/nn-core")` at all.
     //   2. At runtime: loading the standalone bundle and exercising its CLI commands (`--help`,
     //      `status`, `generate`, `install --blueprint-file`, `fork`) succeeds with a Node
     //      `Module._load` hook that aborts immediately if `@cognnitive/nn-core` is ever loaded.
-    // The day a CLI command imports or invokes the sample-coverage rule through the bundle,
-    // both assertions fail — telling the author to wire `sample-coverage.mirror.js` (or bundle
-    // a narrow verifier mirror) instead of letting installed machines crash with MODULE_NOT_FOUND.
+    // The day a CLI command imports the engine through the bundle, both assertions fail, so the
+    // author must bundle a narrow mirror instead of letting installed machines crash with
+    // MODULE_NOT_FOUND.
     {
       const bundleText = fs.readFileSync(tmpBundle, 'utf-8')
       const nnCoreRequires = [
@@ -109,28 +106,9 @@ function runTests() {
       ]
       assert.strictEqual(
         nnCoreRequires.length,
-        1,
-        `expected exactly one lazy require("@cognnitive/nn-core") in the bundle, found ${nnCoreRequires.length}`,
+        0,
+        `expected no require("@cognnitive/nn-core") in the bundle, found ${nnCoreRequires.length}`,
       )
-      assert.ok(
-        /var validateSampleCoverage = \(\.\.\.args\) => require\(["']@cognnitive\/nn-core["']\)\.validateSampleCoverage\(\.\.\.args\);/.test(
-          bundleText,
-        ),
-        'the lone @cognnitive/nn-core require must stay behind the lazy validateSampleCoverage thunk',
-      )
-
-      // Split the esbuild bundle into per-module sections by esbuild's `// <path>` markers and
-      // prove no bundled module outside `scripts/lib/blueprint-package.js` calls or references
-      // `checkSampleCoverage` or `validateSampleCoverage`.
-      const moduleSections = bundleText.split(/^\/\/ (?=scripts\/|skills\/|iNNfo\/)/m)
-      for (const section of moduleSections.slice(1)) {
-        const header = section.split('\n', 1)[0].trim()
-        if (header === 'scripts/lib/blueprint-package.js') continue
-        assert.ok(
-          !/\b(checkSampleCoverage|validateSampleCoverage)\b/.test(section),
-          `bundled module "${header}" references sample-coverage and would reach external @cognnitive/nn-core at runtime`,
-        )
-      }
 
       // Runtime guard: preload hook that throws immediately if @cognnitive/nn-core is loaded.
       const blocker = path.join(tmp, 'block-nn-core.cjs')

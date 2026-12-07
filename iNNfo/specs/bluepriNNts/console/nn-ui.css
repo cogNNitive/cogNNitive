@@ -12005,6 +12005,170 @@ table.proc-artifacts-table tbody tr:hover {
 .proc-runs-head button.proc-start-run {
   margin-left: auto;
 }
+.proc-mode-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.proc-mode-tab {
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted, #667085);
+  cursor: pointer;
+  font: inherit;
+}
+.proc-mode-tab.active {
+  border-bottom-color: var(--accent, #315efb);
+  color: var(--text, #202124);
+  font-weight: 600;
+}
+.proc-explorer {
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.proc-explorer-nav {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--surface, #fff);
+}
+.proc-navigator-title {
+  margin: 0 0 10px;
+  font-size: var(--nn-text-body);
+}
+.proc-navigator-search,
+.proc-all-executions-search {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 10px;
+}
+.proc-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.proc-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: calc(var(--proc-tree-depth, 0) * 12px);
+}
+.proc-tree-disclosure,
+.proc-tree-spacer {
+  display: inline-grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 28px;
+  place-items: center;
+}
+.proc-tree-disclosure {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted, #667085);
+  cursor: pointer;
+}
+.proc-tree-disclosure:hover {
+  background: var(--surface-2, #f3f4f6);
+}
+.proc-tree-select {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text, #202124);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proc-tree-select:hover,
+.proc-tree-select.active {
+  background: var(--surface-2, #f3f4f6);
+}
+.proc-tree-select.active {
+  color: var(--accent, #315efb);
+  font-weight: 600;
+}
+.proc-tree-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.proc-tree-cycle,
+.proc-tree-empty {
+  padding: 6px 8px 6px 36px;
+  color: var(--muted, #667085);
+  font-size: var(--nn-text-small);
+}
+.proc-explorer-content {
+  min-width: 0;
+}
+.proc-selected-title {
+  margin: 0;
+  font-size: var(--nn-text-title);
+}
+.proc-explorer-content > .proc-top {
+  align-items: center;
+}
+.proc-all-executions {
+  min-width: 0;
+  padding: 0 4px;
+}
+.proc-all-executions-title {
+  margin: 0 0 4px;
+}
+.proc-all-executions-help {
+  margin: 0 0 14px;
+  color: var(--muted, #667085);
+}
+.proc-all-executions-table {
+  min-width: 0;
+}
+.proc-run-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+.proc-run-list > .proc-run-definition {
+  align-self: flex-start;
+}
+.proc-runs-search {
+  align-self: flex-end;
+  width: min(100%, 24rem);
+}
+.proc-runs-table {
+  width: 100%;
+  min-width: 0;
+}
+.proc-runs-table .nn-element-table-open {
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  .proc-explorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .proc-explorer-nav {
+    position: static;
+    max-height: 16rem;
+  }
+}
 button.proc-run {
   font-weight: 500;
 }

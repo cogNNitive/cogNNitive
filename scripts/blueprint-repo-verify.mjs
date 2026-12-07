@@ -22,6 +22,7 @@ import { parseArgs } from 'node:util'
 
 const require = createRequire(import.meta.url)
 const { verifyRepo } = require('./lib/blueprint-repo-check.js')
+const { sortVersions } = require('./lib/blueprint-landing.js')
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SKILLS_MANAGER = join(ROOT, 'skills', 'nn-skills-lifecycle', 'scripts', 'skills-manager.js')
@@ -66,15 +67,6 @@ function diagnostics(value, found = []) {
   return found
 }
 
-const newest = (index) =>
-  [...(index.versions ?? [])].sort((a, b) => {
-    const ka = (a.version.match(/\d+/g) ?? []).map(Number)
-    const kb = (b.version.match(/\d+/g) ?? []).map(Number)
-    for (let i = 0; i < Math.max(ka.length, kb.length); i++)
-      if ((kb[i] ?? 0) !== (ka[i] ?? 0)) return (kb[i] ?? 0) - (ka[i] ?? 0)
-    return 0
-  })[0]
-
 const { errors, changed } = verifyRepo(repo, { baseRef: values.base })
 for (const e of errors) console.error(`::error::${e}`)
 console.log(
@@ -92,7 +84,9 @@ if (!failed && values.showcase && changed.length > 0) {
     cpSync(resolve(repo, values.showcase), domain, { recursive: true })
 
     for (const name of changed) {
-      const entry = newest(JSON.parse(readFileSync(join(repo, name, 'versions.json'), 'utf8')))
+      const entry = sortVersions(
+        JSON.parse(readFileSync(join(repo, name, 'versions.json'), 'utf8')).versions ?? [],
+      )[0]
       execFileSync(
         process.execPath,
         [

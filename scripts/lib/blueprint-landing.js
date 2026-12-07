@@ -261,4 +261,11 @@ function renderUseManifest({ manifest, versions, base, consoleUrl, tier }) {
   return lines.join('\n').replace(/\n{3,}/g, '\n\n')
 }
 
-module.exports = { renderLanding, renderGallery, renderUseManifest, buildLandings, escapeHtml }
+module.exports = {
+  renderLanding,
+  renderGallery,
+  renderUseManifest,
+  buildLandings,
+  escapeHtml,
+  sortVersions,
+}

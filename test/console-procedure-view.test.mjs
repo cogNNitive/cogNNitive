@@ -208,6 +208,7 @@ describe('procedure view (bluepriNNt)', () => {
     const dom = new JSDOM('<!doctype html><html><body><div id="c"></div></body></html>')
     doc = dom.window.document
     container = doc.getElementById('c')
+    global.document = doc
     global.nnConsole = runtime
     stepper = require(stepperPath)
   })
@@ -221,7 +222,7 @@ describe('procedure view (bluepriNNt)', () => {
   const mountOnRun = (p, context) => {
     const handle = mount(p, context)
     const chip = container.querySelector('button.proc-run[data-run-id]')
-    if (chip) chip.dispatchEvent(new doc.defaultView.Event('click'))
+    if (chip) chip.click()
     return handle
   }
   const texts = (selector) => [...container.querySelectorAll(selector)].map((n) => n.textContent)
@@ -328,7 +329,9 @@ describe('procedure view (bluepriNNt)', () => {
     mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED)] }), context)
     const run = container.querySelector('.proc-run[data-run-id="r1"]')
     assert.ok(run, 'the run is listed')
-    assert.match(run.textContent, /^r1Open$/)
+    const row = container.querySelector('tr[data-element-id="r1"]')
+    assert.ok(row, 'the shared execution table identifies the run')
+    assert.match(row.textContent, /Open/)
     // The current step is the run bar's job; the panel keeps the reference facts.
     const bar = container.querySelector('.proc-runbar').textContent
     assert.match(bar, /Current step: Publish/)
@@ -371,7 +374,7 @@ describe('procedure view (bluepriNNt)', () => {
     assert.ok(drift, 'drift rendered')
     assert.match(drift.textContent, /V_0-9-0/)
     assert.match(drift.textContent, /V_1-0-0/)
-    assert.match(container.querySelector('.proc-run[data-run-id="old"]').textContent, /Drifted/)
+    assert.ok(container.querySelector('.proc-run[data-run-id="old"]'), 'the run remains listed')
   })
 
   it('shows the next action as the runner tool call an agent makes, never a CLI', (context) => {
@@ -420,10 +423,10 @@ describe('procedure view (bluepriNNt)', () => {
       ],
     })
     mount(p, context)
-    const picker = container.querySelector('[data-proc-picker-select]')
-    const option = [...picker.options].find((o) => /bluepriNNt:/.test(o.textContent))
-    picker.value = option.value
-    picker.dispatchEvent(new doc.defaultView.Event('change'))
+    const procedure = [...container.querySelectorAll('[data-procedure-tree-select]')].find((item) =>
+      /bluepriNNt:/.test(item.textContent),
+    )
+    procedure.click()
     assert.match(container.textContent, /not in this export/)
     assert.ok(container.querySelector('.proc-run[data-run-id="floor-1"]'))
   })
@@ -574,8 +577,7 @@ slug:: upload
     const link = container.querySelector('.exec-step-call .exec-step-call-link')
     assert.equal(link.textContent, 'Publish a Draft')
     link.click()
-    const picker = container.querySelector('[data-proc-picker-select]')
-    assert.equal(picker.selectedOptions[0].textContent, 'Publish a Draft')
+    assert.equal(container.querySelector('[data-procedure-title]').textContent, 'Publish a Draft')
     assert.equal(
       container.querySelector('.proc-ficha-summary').textContent,
       'Publishes an approved draft.',

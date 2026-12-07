@@ -3561,8 +3561,17 @@
   // Read-only table of the filtered elements: one row per element, one column
   // per field key, sortable by clicking a header. Mirrors the editor's
   // ConceptTableView (table view + header sort) inside the domain console.
-  function mountElementTable(doc, elements, drafts, concepts, sortState, schema, onSort, modelId) {
-    var content = doc.getElementById('nn-content')
+  function mountElementTable(doc, elements, drafts, concepts, sortState, schema, onSort, modelId, options) {
+    var target =
+      options && options.target && options.target.nodeType === 1
+        ? options.target
+        : doc.getElementById('nn-content')
+    var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
+    var actionLabel = options && options.actionLabel ? String(options.actionLabel) : 'Open'
+    var actionClass = options && options.actionClass ? String(options.actionClass) : ''
+    var actionAttributes = options && options.actionAttributes
+    var selectedId = options && options.selectedId != null ? String(options.selectedId) : null
+    var content = target
     if (!content) return
     content.innerHTML = ''
     content.__nnCardWindow = null
@@ -3585,6 +3594,7 @@
       columns.push({ key: k, label: k })
     })
     columns.push({ key: 'tags', label: 'Tags' })
+    if (onPick) columns.push({ key: '__action', label: '' })
 
     var schemaFields = schema && Array.isArray(schema.fields) ? schema.fields : []
     function fieldDefOf(name) {
@@ -3789,6 +3799,37 @@
       }
       if (tags) tagsTd.setAttribute('title', tags)
       tr.appendChild(tagsTd)
+
+      if (onPick) {
+        var actionTd = el('td', 'nn-element-table-action')
+        var openBtn = el(
+          'button',
+          'btn btn-sm nn-element-table-open' + (actionClass ? ' ' + actionClass : ''),
+          actionLabel,
+        )
+        openBtn.type = 'button'
+        openBtn.setAttribute('data-element-table-open', String(element.id || ''))
+        if (selectedId === String(element.id || '')) {
+          openBtn.classList.add('active')
+          openBtn.setAttribute('aria-current', 'true')
+        }
+        if (typeof actionAttributes === 'function') {
+          var attrs = actionAttributes(element)
+          if (attrs && typeof attrs === 'object') {
+            Object.keys(attrs).forEach(function (key) {
+              if (attrs[key] !== undefined && attrs[key] !== null)
+                openBtn.setAttribute(key, String(attrs[key]))
+            })
+          }
+        }
+        openBtn.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault()
+          if (ev && ev.stopPropagation) ev.stopPropagation()
+          onPick(element)
+        })
+        actionTd.appendChild(openBtn)
+        tr.appendChild(actionTd)
+      }
 
       return tr
     }

@@ -40,7 +40,7 @@ process.on('exit', () => rmSync(CORE_STORE, { recursive: true, force: true }))
  *
  * The promise of `generate`: a package reaches the output folder only after it was installed into
  * a throwaway domaiNN, one instance of every distributed concept created and `check_domain`
- * passed. A package ships no samples: the domaiNN's kNNowledge models are never read. A package that fails any of that writes nothing and leaves the
+ * passed. A package ships no kNNowledge models: the domaiNN's kNNowledge models are never read. A package that fails any of that writes nothing and leaves the
  * throwaway domaiNN on disk for the author to inspect.
  */
 
@@ -108,7 +108,7 @@ description:: One line.
 # NN Matrix Definition
 `
 
-const SAMPLE = `---
+const MODEL = `---
 level: 3
 parent_spec:
   name: "shelf"
@@ -145,11 +145,11 @@ beforeEach(() => {
       license: 'MIT',
     }),
   )
-  writeFileSync(join(domain, 'kNNowledge', 'demo_shelf_NN.md'), SAMPLE)
-  // A model of another bluepriNNt is not a sample of this one.
+  writeFileSync(join(domain, 'kNNowledge', 'demo_shelf_NN.md'), MODEL)
+  // A model of another bluepriNNt is not an instance of this one.
   writeFileSync(
     join(domain, 'kNNowledge', 'other_blank_NN.md'),
-    SAMPLE.replace('name: "shelf"', 'name: "blank"'),
+    MODEL.replace('name: "shelf"', 'name: "blank"'),
   )
 })
 
@@ -349,24 +349,22 @@ test('the generated archive installs into another domaiNN with install --bluepri
   const installed = await installBlueprintFromFile({ file: published.archive, blueprintsDir })
   assert.equal(installed.ok, true, installed.detail)
   assert.equal(installed.name, 'shelf')
-  assert.equal(existsSync(join(blueprintsDir, 'shelf', 'samples')), false)
   assert.equal(readProvenance(blueprintsDir, 'shelf').entry.source, 'file')
 })
 
 test('scenario: a domaiNN with models generates a package without them', async () => {
-  // Even a broken model of this bluepriNNt is not read: packages ship no samples.
+  // Even a broken model of this bluepriNNt is not read: packages ship no models.
   writeFileSync(
     join(domain, 'kNNowledge', 'broken_shelf_NN.md'),
-    SAMPLE.replace(/# NN Note[\s\S]*$/, 'no elements\n'),
+    MODEL.replace(/# NN Note[\s\S]*$/, 'no elements\n'),
   )
   const result = await run({ out: join(scratch, 'out') })
   assert.equal(result.ok, true, result.detail)
   const paths = readZip(readFileSync(result.archive)).map((e) => e.path)
   assert.deepEqual(
-    paths.filter((p) => p.startsWith('samples/') || /_shelf_NN\.md$/.test(p)),
+    paths.filter((p) => /_shelf_NN\.md$/.test(p)),
     [],
   )
-  assert.equal(result.checks.samples, undefined)
 })
 
 test('a spec whose distributed concept cannot be instantiated writes no archive', async () => {
@@ -670,11 +668,11 @@ test('mixed-case bluepriNNt generates, installs, resolves a model, and forks on 
         public: { tagline: 'Mixed-case shelf', install: 'Install the archive.' },
       }),
     )
-    const mixedSample = SAMPLE.replace('name: "shelf"', `name: "${bpName}"`).replace(
+    const mixedModel = MODEL.replace('name: "shelf"', `name: "${bpName}"`).replace(
       'url: "specs/bluepriNNts/shelf/spec_NN.md"',
       `url: "specs/bluepriNNts/${bpName}/spec_NN.md"`,
     )
-    writeFileSync(join(csDomain, 'kNNowledge', 'demo_ShelfNN_NN.md'), mixedSample)
+    writeFileSync(join(csDomain, 'kNNowledge', 'demo_ShelfNN_NN.md'), mixedModel)
 
     const out = join(csRoot, 'out')
     const published = await generateBlueprint({
@@ -729,11 +727,10 @@ test('mixed-case bluepriNNt generates, installs, resolves a model, and forks on 
       cpSync(join(SHIPPED_BLUEPRINTS, '..', meta), join(consumer, 'specs', meta))
     }
     const mcp = await import(pathToFileURL(MCP_BUNDLE).href)
-    const sampleContent = readFileSync(join(csDomain, 'kNNowledge', 'demo_ShelfNN_NN.md'), 'utf-8')
-    assert.equal(existsSync(join(consumerBlueprints, bpName, 'samples')), false)
+    const modelContent = readFileSync(join(csDomain, 'kNNowledge', 'demo_ShelfNN_NN.md'), 'utf-8')
     const checked = await mcp.dispatchTool('validate_knowledge', {
       domain: consumer,
-      content: sampleContent,
+      content: modelContent,
     })
     const body = JSON.parse(checked.content[0].text)
     assert.equal(body.valid, true, checked.content[0].text)

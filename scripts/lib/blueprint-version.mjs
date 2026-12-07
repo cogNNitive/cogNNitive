@@ -2,7 +2,7 @@
  * scripts/lib/blueprint-version.mjs
  *
  * Shared helpers for the blueprint-version coupling guards
- * (check-procedures-version.mjs, check-samples-version.mjs).
+ * (check-procedures-version.mjs).
  */
 
 import fs from 'node:fs'

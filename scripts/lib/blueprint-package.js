@@ -18,19 +18,6 @@ const { createHash } = require('node:crypto')
 const { readdir, readFile, stat, writeFile, mkdir } = require('node:fs/promises')
 const { join, relative, sep } = require('node:path')
 
-/**
- * The coverage rule is `@cognnitive/nn-core`'s `validateSampleCoverage`: this module parses a
- * package into the shapes the engine takes and never restates the rule.
- *
- * The engine is required on first use, not at load: the skills-manager bundle reaches this module
- * for the archive writer (`publish`) and must not carry the whole engine for a rule it never runs,
- * so `build-skills-manager-bundle.mjs` leaves `@cognnitive/nn-core` external.
- *
- * @param {Parameters<typeof import('@cognnitive/nn-core').validateSampleCoverage>} args
- */
-const validateSampleCoverage = (...args) =>
-  require('@cognnitive/nn-core').validateSampleCoverage(...args)
-
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
 /** Stable, locale-independent ordering, so a rewrite never reorders what was already written. */
@@ -271,178 +258,6 @@ async function writePackageArtifacts(dir, opts = {}) {
   return { manifest: next, readme }
 }
 
-/* ── sample coverage ────────────────────────────────────────────── */
-
-const MARKER = /^([a-z][a-z0-9_-]*)::\s*(.*)$/
-const CONCEPT_HEADING = /^## NN Concept Definition:\s*(.+?)\s*$/
-const FIELD_HEADING = /^## NN Field Definition:\s*(.+?)\s*$/
-// An element heading is `## NN <Concept>: <Title>` for a section concept, and
-// `### NN <Concept>: <Title>` for one nested under its header. `Work` lives at `###` in every
-// real document, because the parser derives its `parentElement` from that depth. Pinning this to
-// `##` made a concept the engine parses correctly look absent to the coverage rule.
-const ELEMENT_HEADING = /^#{2,3} NN ([^:]+):\s*(.+?)\s*$/
-
-const listOf = (raw) =>
-  raw
-    .replace(/^\[|\]$/g, '')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean)
-
-/**
- * `validation.conditional_fields` from the specification frontmatter: the OR groups of fields a
- * package declares required when a given option is chosen. It is a package-local convention and
- * not schema, so a package that declares none is not held to it.
- */
-function parseConditionalFields(specText) {
-  const out = {}
-  let inBlock = false
-  for (const line of String(specText ?? '').split(/\r?\n/)) {
-    if (/^\s*conditional_fields:\s*$/.test(line)) {
-      inBlock = true
-      continue
-    }
-    if (!inBlock) continue
-    const entry = /^\s+([A-Za-z0-9_-]+):\s*\[([^\]]*)\]/.exec(line)
-    if (!entry) break
-    out[entry[1]] = entry[2]
-      .split(',')
-      .map((value) => value.trim())
-      .filter(Boolean)
-  }
-  return out
-}
-
-/**
- * The concepts and fields a Level 2 specification declares, read from its double-colon blocks.
- * A spreading matrix or a prose table is not a declaration, so it is not read here: only what
- * the engine would accept as schema counts as shape.
- *
- * @param {string} specText
- * @returns {{ concepts: Array<{ name: string }>, fields: Array<{ slug: string, concept?: string, type?: string, options?: string[] }> }}
- */
-function parseSpecification(specText) {
-  /** @type {Array<{ name: string }>} */
-  const concepts = []
-  /** @type {Array<{ slug: string, concept?: string, type?: string, options?: string[] }>} */
-  const fields = []
-  /** @type {{ slug: string, concept?: string, type?: string, options?: string[] } | null} */
-  let field = null
-
-  for (const line of String(specText ?? '').split(/\r?\n/)) {
-    const concept = CONCEPT_HEADING.exec(line)
-    if (concept) {
-      concepts.push({ name: concept[1] })
-      field = null
-      continue
-    }
-    const heading = FIELD_HEADING.exec(line)
-    if (heading) {
-      field = { slug: heading[1] }
-      fields.push(field)
-      continue
-    }
-    if (/^#{1,6}\s/.test(line)) {
-      field = null
-      continue
-    }
-    if (!field) continue
-    const marker = MARKER.exec(line)
-    if (!marker) continue
-    const [, key, raw] = marker
-    if (key === 'concept') field.concept = raw.trim()
-    else if (key === 'type') field.type = raw.trim()
-    else if (key === 'options') field.options = listOf(raw)
-  }
-  return { concepts, fields }
-}
-
-/**
- * One element per `## NN <Concept>: <Title>` block, shaped as nn-core's `SampleElement`.
- * A sample value is a scalar unless it is written as a bracketed list, which is how a field
- * declared `multiple:: true` carries more than one option. nn-core takes `string | string[]`
- * and compares option by option, so the list has to come out of the parser as an array: a raw
- * `[a, b]` string matches no option at all and makes the coverage gate unsatisfiable.
- */
-function parseSampleValue(raw) {
-  const value = String(raw ?? '').trim()
-  return /^\[.*\]$/.test(value) ? listOf(value) : value
-}
-
-function parseSampleElements(text) {
-  const elements = []
-  let current = null
-  for (const line of String(text ?? '').split(/\r?\n/)) {
-    const heading = ELEMENT_HEADING.exec(line)
-    if (heading) {
-      const concept = heading[1].trim()
-      current = /Definition$/.test(concept) ? null : { concept, fields: {} }
-      if (current) elements.push(current)
-      continue
-    }
-    if (/^#{1,6}\s/.test(line)) {
-      current = null
-      continue
-    }
-    if (!current) continue
-    const marker = MARKER.exec(line)
-    if (marker) current.fields[marker[1]] = parseSampleValue(marker[2])
-  }
-  return elements
-}
-
-/**
- * The `SampleSchema` nn-core's validator takes, built from the package's own specification: one
- * entry per concept, the `select` fields it declares and the conditional fields it opted into.
- *
- * @param {string} specText
- * @returns {{ concepts: Array<{ name: string, selects: Record<string, readonly string[]>, requiredFields: string[] }> }}
- */
-function toSampleSchema(specText) {
-  const { concepts, fields } = parseSpecification(specText)
-  const conditional = new Set(Object.values(parseConditionalFields(specText)).flat())
-  return {
-    concepts: concepts.map((concept) => {
-      const declared = fields.filter((field) => field.concept === concept.name)
-      /** @type {Record<string, readonly string[]>} */
-      const selects = {}
-      for (const field of declared) {
-        if (field.type === 'select') selects[field.slug] = field.options ?? []
-      }
-      return {
-        name: concept.name,
-        selects,
-        requiredFields: declared.filter((field) => conditional.has(field.slug)).map((f) => f.slug),
-      }
-    }),
-  }
-}
-
-/** Coverage of one package, from its specification text and its sample documents. */
-function checkSampleCoverage(specText, samples = []) {
-  return validateSampleCoverage(
-    toSampleSchema(specText),
-    samples.flatMap((sample) => parseSampleElements(sample.text)),
-  )
-}
-
-/** One sentence per coverage problem, in the order the rule reported them. */
-function describeCoverageProblem(problem) {
-  if (problem.kind === 'missing-concept') {
-    return `samples: concept '${problem.concept}' has no sample element`
-  }
-  if (problem.kind === 'unknown-concept') {
-    return `samples: concept '${problem.concept}' is not declared by the specification`
-  }
-  if (problem.kind === 'missing-option') {
-    return `samples: field '${problem.field}' option '${problem.option}' never appears`
-  }
-  if (problem.kind === 'missing-required-field') {
-    return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`
-  }
-  return `samples: conditional field '${problem.field}' of concept '${problem.concept}' is never exercised`
-}
-
 /* ── store-only ZIP ─────────────────────────────────────────────── */
 
 const CRC_TABLE = (() => {
@@ -540,8 +355,6 @@ async function zipPackage(dir, outFile, opts = {}) {
 
 module.exports = {
   INSTALL_COMMAND,
-  checkSampleCoverage,
-  describeCoverageProblem,
   listFiles,
   isNotShipped,
   hashPackage,
