@@ -18140,13 +18140,6 @@ var init_packageManifest = __esm({
   }
 });
 
-// iNNfo/packages/nn-core/src/validator/sampleCoverage.ts
-var init_sampleCoverage = __esm({
-  "iNNfo/packages/nn-core/src/validator/sampleCoverage.ts"() {
-    "use strict";
-  }
-});
-
 // iNNfo/packages/nn-core/src/validator/index.ts
 var init_validator = __esm({
   "iNNfo/packages/nn-core/src/validator/index.ts"() {
@@ -18161,7 +18154,6 @@ var init_validator = __esm({
     init_workspaceReferences();
     init_workspaceSources();
     init_packageManifest();
-    init_sampleCoverage();
   }
 });
 
