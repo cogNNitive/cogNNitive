@@ -71,6 +71,24 @@ Deferred by the maintainer's instruction: a Windows smoke test of `agentsview`
 against the real transcript corpus, run with `DeepSeek V4.1 Flash` **after** phase 2,
 never in parallel with the panel.
 
+## Phase 2 outcome
+
+Cross critique ran with the same three models. Two of the three withdrew or degraded their
+own phase-1 candidate:
+
+- Analyst B withdrew `CASS` after reading its `LICENSE`: a **non-OSI OpenAI/Anthropic rider**
+  that applies to derivative works. Terra's own words: "my phase-1 recommendation failed to
+  consider it".
+- Analyst A withdrew `mnemo-search` for **the same defect it was proposed to fix**: no
+  model, token, `effort` or duration columns. 4 stars, 1 commit in 30 days.
+- Analyst C accepted two real gaps in its own `agentsview` proposal: no raw-byte archive, and
+  CGO-required SQLite linked to the still-open Windows hang issue #1599.
+
+The consolidated verdict is `consolidated-plan-and-verdict.md`: adopt a two-layer contract
+(raw archive plus rebuildable index), pick the indexer only after a Windows smoke test, and
+note that **every candidate reads only `transcript.jsonl`**, leaving `transcript_full.jsonl`
+unindexed — a finding nobody raised in phase 1.
+
 ## How to read these files
 
 - `orchestrator-prompt.md` — the brief every analyst received.
@@ -78,6 +96,11 @@ never in parallel with the panel.
 - `independent-analysis-<key>.md` — **verbatim model output**, one file per analyst.
   These are evidence, not accepted conclusions. Every finding carries an `evidence`
   field (`verified`, `inferred`, `unverified`); treat `unverified` as a question.
+- `cross-critique-<key>.md` — **verbatim model output**, phase 2. Each analyst judged the
+  other two reports and the two foreign candidates.
+- `consolidated-plan-and-verdict.md` — the orchestrator's consolidation. It is **not** an
+  independent fourth voice: the Anthropic quota was exhausted, so no consolidator model was
+  available. Read it with that discount, which the file itself declares.
 - A finding that cites a URL was reachable when the analyst opened it. A finding that
   cites `path:line` refers to the SHA above.
 
