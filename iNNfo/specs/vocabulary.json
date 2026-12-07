@@ -109,6 +109,12 @@
       "sense": "The closed set of names a Concept Definition's `icon::` may take: the generated console catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js`, written from the pinned `lucide-static` package by `scripts/generate-nn-icons.mjs` together with the name list the engine validates against. A member is lowercase kebab-case; a name it does not carry is `INVALID_ICON`. Declared on the Field Definition with `options_source::`, because inlining 2,490 names into the meta-spec would version the specification on every upstream icon release.",
       "excludes": ["emoji-icon", "font-awesome", "custom-svg-icon"]
     },
+    "concept extension": {
+      "canonical": true,
+      "aliases": [],
+      "sense": "A Level-1 primitive (`## NN Concept Extension: <Concept>`, iNNfo V_0-11-0) by which a composite bluepriNNt adds Field Definitions to a Concept in its `includes` closure. It only adds fields: it never removes, renames or redefines one, nor changes storage, placement, write policy or icon. Instances stay instances of the original Concept, and upstream tools ignore extension fields they do not know.",
+      "excludes": ["inheritance", "specializes", "satellite-concept", "fork"]
+    },
     "synchronization": {
       "canonical": true,
       "aliases": [],
