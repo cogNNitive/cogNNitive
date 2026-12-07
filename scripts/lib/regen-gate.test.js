@@ -399,7 +399,6 @@ test('verify.js carries one derived-artifact gate instead of the twelve freshnes
     'console-bundle',
     'mcp-bundle',
     'canonical-registry',
-    'samples-parity',
     'version-parity',
     'console-shells-fresh',
   ]) {

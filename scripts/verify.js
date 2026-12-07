@@ -361,7 +361,6 @@ const SLOW_SUITES = new Set([
   'scripts/pre-push-check.test.js',
   'scripts/release/run-release.test.js',
   'scripts/skills-manager.test.js',
-  'scripts/sync-samples.test.mjs',
   'scripts/verify.test.js',
   'skills/nn-preflight/scripts/preflight-check.test.js',
   'test/console-draft-Reconcile.test.mjs',
@@ -791,13 +790,6 @@ function buildSteps(repoRoot, options = {}) {
       '--check',
     ),
   )
-  // 7c-bis. Samples version coherence: every sample tracks a current shipped blueprint_version.
-  steps.push(
-    ro('samples-version', 'Check Samples Version Coherence', 'scripts/check-samples-version.mjs'),
-  )
-  // 7c-bis-2. Samples coverage: a published sample that is in sync and on-version can still
-  // miss a concept, a `select` option or a declared conditional field.
-  steps.push(ro('samples-coverage', 'Check Samples Coverage', 'scripts/check-samples-coverage.mjs'))
   // 7c-ter. Procedures version coherence: every procedure tracks the current `procedures` blueprint_version.
   steps.push(
     ro(

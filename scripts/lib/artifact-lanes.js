@@ -124,11 +124,6 @@ const MUST_COMMIT_ARTIFACTS = [
     reason: 'test-gated: test/console-export.test.mjs fails on a stale fixture',
   },
   {
-    glob: 'iNNfo/specs/bluepriNNts/*/samples/*_NN.md',
-    reason:
-      'sample models copied from test/_samples_nn by scripts/sync-samples.mjs; they ship with the blueprint, so a PR that moves the source must commit the copy',
-  },
-  {
     glob: 'docs/documentation/content/reference/mcp-tools.md',
     reason: 'published reference page with a generated MCP tool region (generate-docs-facts)',
   },
@@ -263,11 +258,6 @@ const GENERATORS = [
       'iNNfo/packages/nn-core/bin/nn-core-api.d.ts',
       'iNNfo/packages/nn-core/bin/nn-core-api.cjs.sha256',
     ],
-  },
-  {
-    id: 'samples-parity',
-    script: 'scripts/sync-samples.mjs',
-    outputs: ['iNNfo/specs/bluepriNNts/*/samples/*_NN.md'],
   },
   {
     id: 'version-parity',
