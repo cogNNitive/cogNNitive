@@ -531,7 +531,7 @@ test('skills-manager fork copies an installed bluepriNNt as an owned one', async
 test('the usage banner documents generate, fork and their options', () => {
   const help = cli('--help')
   assert.equal(help.status, 0)
-  assert.equal(help.stdout.includes('publish <name>'), false, 'publish no longer builds a package')
+  assert.ok(help.stdout.includes('publish <name>'), 'publish delivers a generated candidate')
   for (const fragment of [
     'generate <name> --domain <dir>',
     '--list',
@@ -603,19 +603,22 @@ test('skills-manager generate --list prints one archive path per line and writes
   assert.equal(existsSync(out), false)
 })
 
-test('skills-manager publish no longer builds a package', () => {
+test('skills-manager publish never builds a package', () => {
   const out = join(scratch, 'out')
   const run = cli(
     'publish',
     'shelf',
     '--domain',
     domain,
+    '--to',
+    'curated',
     '--out',
     out,
     '--mcp-dir',
     dirname(MCP_BUNDLE),
   )
   assert.notEqual(run.status, 0)
+  assert.match(run.stderr, /NO_CANDIDATE/)
   assert.equal(existsSync(out), false)
   assert.equal(existsSync(join(scratch, '_packages')), false)
   assert.equal(existsSync(join(scratch, '_packages', 'shelf')), false)

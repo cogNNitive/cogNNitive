@@ -9186,6 +9186,90 @@ ${contents}
   }
 });
 
+// scripts/lib/blueprint-repo-check.js
+var require_blueprint_repo_check = __commonJS({
+  "scripts/lib/blueprint-repo-check.js"(exports2, module2) {
+    "use strict";
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var { createHash } = require("crypto");
+    var { execFileSync } = require("child_process");
+    var INDEX = "versions.json";
+    var sha256 = (bytes) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
+    var git = (repoDir, args) => execFileSync("git", args, {
+      cwd: repoDir,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    function packageDirs(repoDir) {
+      return fs.readdirSync(repoDir, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path2.join(repoDir, e.name, INDEX))).map((e) => e.name).sort();
+    }
+    function indexAt(repoDir, ref, name) {
+      try {
+        return JSON.parse(git(repoDir, ["show", `${ref}:${name}/${INDEX}`]));
+      } catch {
+        return null;
+      }
+    }
+    function packageDirsAt(repoDir, ref) {
+      return git(repoDir, ["ls-tree", "-r", "--name-only", ref]).split(/\r?\n/).filter((f) => /^[^/]+\/versions\.json$/.test(f)).map((f) => f.split("/")[0]);
+    }
+    function changedPackages(repoDir, baseRef) {
+      const names = new Set(packageDirs(repoDir));
+      const changed = /* @__PURE__ */ new Set();
+      for (const line of git(repoDir, ["diff", "--name-only", baseRef, "--"]).split(/\r?\n/)) {
+        const top = line.split("/")[0];
+        if (line.includes("/") && names.has(top)) changed.add(top);
+      }
+      return [...changed].sort();
+    }
+    function verifyRepo(repoDir, { baseRef }) {
+      const errors = [];
+      const changed = changedPackages(repoDir, baseRef);
+      const present = new Set(packageDirs(repoDir));
+      for (const name of [.../* @__PURE__ */ new Set([...present, ...packageDirsAt(repoDir, baseRef)])].sort()) {
+        const index = present.has(name) ? JSON.parse(fs.readFileSync(path2.join(repoDir, name, INDEX), "utf8")) : {};
+        const entries = Array.isArray(index.versions) ? index.versions : [];
+        for (const entry of entries) {
+          const file = path2.join(repoDir, name, entry.file);
+          if (!fs.existsSync(file)) {
+            errors.push(
+              `${name}/${entry.file}: missing (listed in ${name}/${INDEX} as ${entry.version})`
+            );
+            continue;
+          }
+          const actual = sha256(fs.readFileSync(file));
+          if (actual !== entry.digest)
+            errors.push(
+              `${name}/${entry.file}: digest ${actual} does not match the index (${entry.digest})`
+            );
+        }
+        if (present.has(name) && changed.includes(name)) {
+          if (index.name === void 0)
+            errors.push(`${name}/${INDEX}: has no "name"; a package this PR changes must name itself`);
+          else if (index.name !== name)
+            errors.push(`${name}/${INDEX}: names "${index.name}" but lives in ${name}/`);
+        }
+        const before = indexAt(repoDir, baseRef, name);
+        for (const old of before?.versions ?? []) {
+          const now = entries.find((e) => e.version === old.version);
+          if (!now) {
+            errors.push(`${name} ${old.version}: removed from the index; a published version stays`);
+          } else if (now.file !== old.file || now.digest !== old.digest) {
+            errors.push(
+              `${name} ${old.version}: the archive of an existing version changed; publish a new version instead`
+            );
+          }
+        }
+      }
+      return { errors, changed };
+    }
+    module2.exports = { verifyRepo, changedPackages, packageDirs };
+  }
+});
+
 // scripts/lib/blueprint-publish.js
 var require_blueprint_publish = __commonJS({
   "scripts/lib/blueprint-publish.js"(exports2, module2) {
@@ -9201,6 +9285,7 @@ var require_blueprint_publish = __commonJS({
       rmSync,
       writeFileSync
     } = require("node:fs");
+    var { spawnSync } = require("node:child_process");
     var { tmpdir } = require("node:os");
     var { dirname, join, relative, resolve, sep } = require("node:path");
     var { pathToFileURL } = require("node:url");
@@ -9214,7 +9299,9 @@ var require_blueprint_publish = __commonJS({
       sha256,
       writePackageArtifacts
     } = require_blueprint_package();
-    var { installBlueprintFromFile } = require_blueprint_file_install();
+    var { installBlueprintFromFile, URL_INSTALL_NOTICE } = require_blueprint_file_install();
+    var { verifyRepo } = require_blueprint_repo_check();
+    var { readZip } = require_zip_read();
     var { readLock, readProvenance, writeLock } = require_blueprint_provenance();
     var BLUEPRINTS_DIR = join("specs", "bluepriNNts");
     var MANIFEST = "blueprint.json";
@@ -9559,6 +9646,347 @@ var require_blueprint_publish = __commonJS({
         checks: { instances: instances.map((i) => i.target), invalid }
       };
     }
+    var CURATED_REPO = "cogNNitive/cogNNitive_blueprints";
+    var PACKAGING_PROCEDURE = "package_domain_as_blueprint_procedures_NN.md";
+    var PUBLISH_TARGETS = ["curated", "third-party"];
+    function runProcess(cmd, args, opts = {}) {
+      const r = spawnSync(cmd, args, { cwd: opts.cwd, encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 });
+      return { status: r.status, stdout: r.stdout || "", stderr: r.stderr || "", error: r.error };
+    }
+    function elementsOf(text) {
+      const elements = [];
+      let current = null;
+      for (const line of String(text).split(/\r?\n/)) {
+        const heading = /^## NN ([^:]+):\s*(.*)$/.exec(line);
+        if (heading) {
+          current = { concept: heading[1].trim(), name: heading[2].trim(), fields: {} };
+          elements.push(current);
+          continue;
+        }
+        if (/^#{1,6}\s/.test(line)) {
+          current = null;
+          continue;
+        }
+        const field = current && /^([a-z_]+)::\s*(.*?)\s*$/.exec(line);
+        if (field) current.fields[field[1]] = field[2];
+      }
+      return elements;
+    }
+    function runParams(raw) {
+      try {
+        let value = JSON.parse(raw);
+        if (typeof value === "string") value = JSON.parse(value);
+        return value && typeof value === "object" ? value : {};
+      } catch (_) {
+        return {};
+      }
+    }
+    function readGate(domain, name, digest) {
+      const executions = join(domain, "executions");
+      const missing = [];
+      const runs = existsSync(executions) ? readdirSync(executions, { withFileTypes: true }).filter((e) => e.isDirectory()) : [];
+      for (const entry of runs) {
+        const dir = join(executions, entry.name);
+        for (const file of readdirSync(dir).filter((f) => f.endsWith("_executions_NN.md"))) {
+          const elements = elementsOf(readFileSync(join(dir, file), "utf-8"));
+          const header = elements.find((e) => e.concept === "Procedure Execution");
+          if (!header) continue;
+          const procedure = (header.fields.procedure || "").replace(/\\/g, "/");
+          if (!procedure.endsWith(`/${PACKAGING_PROCEDURE}`)) continue;
+          const params = runParams(header.fields.params || "");
+          if (String(params.name || "").toLowerCase() !== name.toLowerCase()) continue;
+          const run = header.fields.slug || entry.name;
+          if (header.fields.state !== "completed") {
+            missing.push(`run ${run} is ${header.fields.state || "not completed"}`);
+            continue;
+          }
+          const step = (slug) => elements.find((e) => e.concept === "Step Run" && e.fields.slug === slug);
+          const artifact = (slug) => elements.find(
+            (e) => e.concept === "Run Artifact" && e.fields.slug === slug && e.fields.status === "validated"
+          );
+          const showcase = step("showcase-check");
+          if (!showcase || showcase.fields.status !== "done" || !artifact("showcase-report")) {
+            missing.push(`run ${run} recorded no passing showcase check`);
+            continue;
+          }
+          const report = artifact("package-report");
+          const reportFile = report && join(domain, report.fields.value || "");
+          const text = reportFile && existsSync(reportFile) ? readFileSync(reportFile, "utf-8") : "";
+          if (!text.toLowerCase().includes(digest)) {
+            missing.push(
+              `run ${run}: its package-report digest is not the candidate's sha256:${digest}`
+            );
+            continue;
+          }
+          return { ok: (
+            /** @type {true} */
+            true
+          ), run };
+        }
+      }
+      const what = missing.length > 0 ? missing.join("; ") : `no run of package-domain-as-blueprint for ${name} under ${executions}`;
+      return {
+        ok: false,
+        detail: `${what}. Complete the package-domain-as-blueprint procedure for this candidate, showcase check included.`
+      };
+    }
+    function readCandidate(options) {
+      const domain = resolve(options.domain);
+      const owned = join(domain, BLUEPRINTS_DIR, options.name);
+      if (!existsSync(join(domain, DOMAIN_MANIFEST))) {
+        return fail("NOT_A_DOMAIN", `${domain} holds no ${DOMAIN_MANIFEST}`);
+      }
+      let manifest;
+      try {
+        manifest = JSON.parse(readFileSync(join(owned, MANIFEST), "utf-8"));
+      } catch (err) {
+        return fail("NO_MANIFEST", `${join(owned, MANIFEST)}: ${err.message}`);
+      }
+      const declaredName = typeof manifest.name === "string" && manifest.name.trim() !== "" ? manifest.name.trim() : options.name;
+      const slug = packageSlug(declaredName);
+      const version = manifest.version;
+      const outDir = resolve(options.out || defaultOutDir(domain, slug));
+      const file = archiveNameFor(slug, version);
+      const archive = join(outDir, file);
+      if (!version || !existsSync(archive)) {
+        return fail(
+          "NO_CANDIDATE",
+          `${outDir} holds no ${file}. Run generate for ${declaredName} ${version || "(no version)"} first.`
+        );
+      }
+      const bytes = readFileSync(archive);
+      const digest = sha256(bytes);
+      let index = null;
+      try {
+        index = JSON.parse(readFileSync(join(outDir, VERSIONS), "utf-8"));
+      } catch (_) {
+        index = null;
+      }
+      const entry = (index && index.versions || []).find((v) => v && v.version === version);
+      const recorded = entry ? String(entry.digest || "").replace(/^sha256:/i, "").toLowerCase() : "";
+      if (recorded !== digest) {
+        return fail(
+          "DIGEST_MISMATCH",
+          entry ? `${archive} is sha256:${digest} but ${join(outDir, VERSIONS)} records ${entry.digest}; restore it, or delete it and generate again.` : `${join(outDir, VERSIONS)} lists no ${version}; generate it again.`
+        );
+      }
+      return {
+        ok: (
+          /** @type {true} */
+          true
+        ),
+        domain,
+        declaredName,
+        slug,
+        version,
+        outDir,
+        file,
+        archive,
+        bytes,
+        digest
+      };
+    }
+    function filesUnder(dir, rel = "") {
+      const out = [];
+      for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
+        const path2 = rel ? `${rel}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) out.push(...filesUnder(dir, path2));
+        else out.push(path2);
+      }
+      return out;
+    }
+    async function publishBlueprint(options) {
+      const log = options.log || ((line) => console.log(line));
+      const exec = options.exec || runProcess;
+      const repo = options.repo || CURATED_REPO;
+      if (!options.name) return fail("USAGE", "publish needs the name of an owned bluepriNNt");
+      if (!options.domain) return fail("USAGE", "publish needs --domain <dir>");
+      if (!PUBLISH_TARGETS.includes(options.to)) {
+        return fail("USAGE", "publish needs --to curated|third-party");
+      }
+      const candidate = readCandidate(options);
+      if (candidate.ok === false) return candidate;
+      const { slug, version, outDir, file, archive, bytes, digest } = candidate;
+      const gate = readGate(candidate.domain, candidate.declaredName, digest);
+      if (gate.ok === false) return fail("GATE_NOT_PASSED", gate.detail);
+      if (options.to === "third-party") {
+        log("  upload these files to the folder that serves the package:");
+        log(archive);
+        log(join(outDir, VERSIONS));
+        if (options.address) log(`  package address: ${options.address}`);
+        else {
+          log(
+            "  package address: the URL of the folder you upload them to; it depends on where you host it."
+          );
+        }
+        log(`  warning: ${URL_INSTALL_NOTICE}`);
+        return {
+          ok: (
+            /** @type {true} */
+            true
+          ),
+          to: "third-party",
+          upload: [archive, join(outDir, VERSIONS)]
+        };
+      }
+      const branch = `publish/${slug}-${version}`;
+      const title = `feat(${slug}): publish ${version}`;
+      const tree = readZip(bytes).map((entry) => entry.path);
+      if (options.dryRun) {
+        log("  dry run: nothing cloned, pushed or opened");
+        log(`  repository: ${repo}`);
+        log(`  branch: ${branch} (from main)`);
+        log(`  pull request: ${title}`);
+        log("  commit:");
+        log(`    ${slug}/${file}`);
+        log(`    ${slug}/${VERSIONS} (appends ${version})`);
+        for (const path2 of tree) log(`    ${slug}/${path2}`);
+        return { ok: (
+          /** @type {true} */
+          true
+        ), to: "curated", dryRun: true, branch, title };
+      }
+      const auth = exec("gh", ["auth", "status"]);
+      if (auth.error || auth.status !== 0) {
+        const why = auth.error ? auth.error.message : (auth.stderr || auth.stdout).trim();
+        return fail("GH_UNAVAILABLE", `gh is not installed or not authenticated: ${why}`);
+      }
+      const listed = exec("gh", [
+        "pr",
+        "list",
+        "--repo",
+        repo,
+        "--head",
+        branch,
+        "--state",
+        "open",
+        "--json",
+        "url"
+      ]);
+      if (listed.status !== 0) return fail("GH_FAILED", `gh pr list: ${listed.stderr.trim()}`);
+      const open = JSON.parse(listed.stdout || "[]");
+      if (open.length > 0) {
+        log(`  already open: ${open[0].url}`);
+        return {
+          ok: (
+            /** @type {true} */
+            true
+          ),
+          to: "curated",
+          existing: true,
+          url: open[0].url,
+          branch
+        };
+      }
+      const base = mkdtempSync(join(options.tmpRoot || tmpdir(), "nn-publish-"));
+      const clone = join(base, "catalog");
+      const step = (code, cmd, args) => {
+        const r = exec(cmd, args);
+        return r.error || r.status !== 0 ? fail(
+          code,
+          `${cmd} ${args.join(" ")}: ${(r.error ? r.error.message : r.stderr).trim()}`,
+          base
+        ) : null;
+      };
+      const cloned = step("CLONE_FAILED", "gh", ["repo", "clone", repo, clone]);
+      if (cloned) return cloned;
+      const branched = step("CLONE_FAILED", "git", [
+        "-C",
+        clone,
+        "checkout",
+        "-q",
+        "-b",
+        branch,
+        "origin/main"
+      ]);
+      if (branched) return branched;
+      const target = join(clone, slug);
+      const index = priorIndex(join(target, VERSIONS), slug);
+      if (index.ok === false) return fail("PACKAGE_MISMATCH", index.detail, base);
+      if (index.prior.some((entry) => entry && entry.version === version)) {
+        return fail(
+          "VERSION_EXISTS",
+          `${repo} already lists ${slug} ${version}; a published version never changes. Bump the version.`,
+          base
+        );
+      }
+      const current = existsSync(join(target, VERSIONS)) ? JSON.parse(readFileSync(join(target, VERSIONS), "utf-8")) : { name: slug, versions: [] };
+      if (existsSync(target)) {
+        for (const path2 of filesUnder(target)) {
+          if (path2 === VERSIONS || !path2.includes("/") && path2.endsWith(".zip")) continue;
+          rmSync(join(target, path2), { force: true });
+        }
+      }
+      for (const entry of readZip(bytes)) {
+        mkdirSync(dirname(join(target, entry.path)), { recursive: true });
+        writeFileSync(join(target, entry.path), entry.data);
+      }
+      writeFileSync(join(target, file), bytes);
+      const versions = Array.isArray(current.versions) ? current.versions : [];
+      writeFileSync(
+        join(target, VERSIONS),
+        `${JSON.stringify(
+          {
+            ...current,
+            name: slug,
+            versions: [...versions, { version, file, digest: `sha256:${digest}` }]
+          },
+          null,
+          2
+        )}
+`
+      );
+      const committed = step("COMMIT_FAILED", "git", ["-C", clone, "add", "-A", "--", slug]) || step("COMMIT_FAILED", "git", ["-C", clone, "commit", "-q", "-m", title]);
+      if (committed) return committed;
+      const checked = verifyRepo(clone, { baseRef: "origin/main" });
+      if (checked.errors.length > 0) {
+        for (const error of checked.errors) log(`  violation: ${error}`);
+        return fail(
+          "REPO_GATE_FAILED",
+          `the repository gate reported ${checked.errors.length} violation(s); nothing was pushed`,
+          base
+        );
+      }
+      const pushed = step("PUSH_FAILED", "git", [
+        "-C",
+        clone,
+        "push",
+        "-q",
+        "origin",
+        `${branch}:refs/heads/${branch}`
+      ]);
+      if (pushed) return pushed;
+      const body = `Publishes ${slug} ${version}: \`${slug}/${file}\` (sha256:${digest}), its \`${VERSIONS}\` entry and the refreshed \`${slug}/\` tree.
+
+Gate: packaging run \`${gate.run}\` completed with a passing showcase check.
+
+Opened by \`skills-manager.js publish\`.
+`;
+      const created = exec("gh", [
+        "pr",
+        "create",
+        "--repo",
+        repo,
+        "--base",
+        "main",
+        "--head",
+        branch,
+        "--title",
+        title,
+        "--body",
+        body
+      ]);
+      if (created.error || created.status !== 0) {
+        return fail("PR_FAILED", `gh pr create: ${(created.stderr || "").trim()}`, base);
+      }
+      const url = created.stdout.trim().split(/\r?\n/).pop();
+      rmSync(base, { recursive: true, force: true });
+      log(`  pull request: ${url}`);
+      return { ok: (
+        /** @type {true} */
+        true
+      ), to: "curated", url, branch };
+    }
     function forkBlueprint(options) {
       if (!options.from || !options.as)
         return fail("USAGE", "fork needs <installed-name> --as <new-name>");
@@ -9596,6 +10024,7 @@ var require_blueprint_publish = __commonJS({
       distributedConcepts,
       probeInstances,
       generateBlueprint,
+      publishBlueprint,
       forkBlueprint
     };
   }
@@ -10869,7 +11298,7 @@ var require_skills_commands = __commonJS({
       installBlueprintFromUrl,
       URL_INSTALL_NOTICE
     } = require_blueprint_file_install();
-    var { generateBlueprint, forkBlueprint } = require_blueprint_publish();
+    var { generateBlueprint, publishBlueprint, forkBlueprint } = require_blueprint_publish();
     var { hashSkillDir, diffSkillDir } = require_skill_content_hash2();
     var { fetchString, fetchJson, downloadFile, resolveRef } = require_github_client();
     var { parseManifest } = require_yaml_parser();
@@ -12095,6 +12524,28 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       );
       return result;
     }
+    async function cmdPublish(args) {
+      const name = args.positional[0];
+      if (!name || !args.domain || !["curated", "third-party"].includes(args.to || "")) {
+        throw new Error("publish requires <name> --domain <dir> --to curated|third-party");
+      }
+      if (args.force) {
+        throw new Error("publish has no --force: the packaging procedure gate cannot be skipped");
+      }
+      const result = await publishBlueprint({
+        name,
+        domain: args.domain,
+        to: args.to,
+        out: args.out || void 0,
+        address: args.address || void 0,
+        dryRun: args.dryRun === true
+      });
+      if (result.ok === false) {
+        const kept = result.throwaway ? "\n  scratch clone kept at " + result.throwaway : "";
+        throw new Error(result.code + ": " + result.detail + kept);
+      }
+      return result;
+    }
     async function cmdFork(args) {
       const from = args.positional[0];
       if (!from || !args.as || !args.domain) {
@@ -13294,6 +13745,7 @@ Projected skills to agent directories:`);
       cmdInstallBlueprintFile,
       cmdInstallBlueprintUrl,
       cmdGenerate,
+      cmdPublish,
       cmdFork,
       pinPrefix,
       loadBlueprintCatalog,
@@ -13334,7 +13786,10 @@ var require_cli_args = __commonJS({
       "--blueprint-url": "blueprintUrl",
       "--domain": "domain",
       "--out": "out",
-      "--as": "as"
+      "--as": "as",
+      // publish: the delivery target and, for a third-party host, the package address.
+      "--to": "to",
+      "--address": "address"
     };
     var BOOLEAN_FLAGS = {
       "--yes": "yes",
@@ -13345,6 +13800,8 @@ var require_cli_args = __commonJS({
       "--force": "force",
       // generate: print the archive's paths and write nothing.
       "--list": "list",
+      // publish: print what would be delivered and contact nothing.
+      "--dry-run": "dryRun",
       "--help": "help",
       "-h": "help"
     };
@@ -13364,6 +13821,7 @@ var require_cli_args = __commonJS({
         // install/update: replace a unit whose files differ from its recorded digests
         force: false,
         list: false,
+        dryRun: false,
         help: false,
         direction: "local-to-global",
         agent: "auto",
@@ -13381,7 +13839,9 @@ var require_cli_args = __commonJS({
         // publish / fork flags
         domain: null,
         out: null,
-        as: null
+        as: null,
+        to: null,
+        address: null
       };
     }
     function parseArgs2(argv) {
@@ -13429,6 +13889,7 @@ var require_cli_usage = __commonJS({
   node scripts/skills-manager.js update    [item ...] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js sync      [--skills-dir <dir>] [--blueprints-dir <dir>] [--direction <local-to-global|global-to-local>] [--yes]
   node scripts/skills-manager.js generate <name> --domain <dir> [--out <dir>] [--list] [--mcp-dir <dir>]
+  node scripts/skills-manager.js publish <name> --domain <dir> --to <curated|third-party> [--address <base-url>] [--out <dir>] [--dry-run]
   node scripts/skills-manager.js fork <installed-name> --as <new-name> --domain <dir>
 
 Commands:
@@ -13442,6 +13903,15 @@ Commands:
             A package ships no samples. It is installed into a throwaway domaiNN, one instance of every
             distributed concept created and check_domain run; only then are the zip and versions.json written.
             On failure nothing is written and the throwaway domaiNN is kept for inspection.
+  publish   Deliver the candidate generate wrote; it never builds. Gate: a completed package-domain-as-blueprint
+            run under <domain>/executions/ whose package-report digest is the archive's and which recorded a
+            passing showcase check (GATE_NOT_PASSED otherwise; no flag skips it). Also refuses NO_CANDIDATE,
+            DIGEST_MISMATCH, VERSION_EXISTS and PACKAGE_MISMATCH.
+            --to curated: needs gh (GH_UNAVAILABLE otherwise); clones cogNNitive/cogNNitive_blueprints, commits
+            the archive, the appended versions.json entry and the extracted tree on publish/<slug>-<version>,
+            runs the repository gate, pushes that branch and opens a pull request to main. Never pushes main,
+            never merges, never edits catalog.json. A rerun while that pull request is open prints it.
+            --to third-party: prints the files to upload and, with --address, the package address.
   fork      Copy an installed (locked) bluepriNNt as an owned one under a new name, edited in place.
 
 Flags:
@@ -13460,8 +13930,11 @@ Flags:
   --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
   --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
                           Without it the difference is refused as a possible hand edit.
-  --domain <dir>          generate/fork: the domaiNN that owns (generate) or installed (fork) the bluepriNNt.
-  --out <dir>             generate: output folder (default: <parent of --domain>/_packages/<slug>/).
+  --domain <dir>          generate/publish/fork: the domaiNN that owns (generate, publish) or installed (fork) the bluepriNNt.
+  --out <dir>             generate/publish: output folder (default: <parent of --domain>/_packages/<slug>/).
+  --to <target>           publish: curated (pull request to the curated catalog) or third-party (upload list).
+  --address <base-url>    publish --to third-party: the URL the folder will be served from; printed, never probed.
+  --dry-run               publish: print the commit and pull request it would produce; clone, push and open nothing.
   --list                  generate: print every path the archive would carry, one per line, and write nothing.
   --as <name>             fork: name of the owned copy.
   --help, -h              Print this banner.
@@ -13513,6 +13986,7 @@ async function main() {
     "update",
     "sync",
     "generate",
+    "publish",
     "fork"
   ].includes(command)) {
     usage();
@@ -13549,7 +14023,10 @@ async function main() {
     domain: args.domain,
     out: args.out,
     as: args.as,
-    list: args.list
+    list: args.list,
+    to: args.to,
+    address: args.address,
+    dryRun: args.dryRun
   };
   try {
     if (command === "bootstrap") await commands.cmdBootstrap(resolvedArgs);
@@ -13564,6 +14041,7 @@ async function main() {
     else if (command === "install-external") await commands.cmdInstallExternal(resolvedArgs);
     else if (command === "update") await commands.cmdUpdate(resolvedArgs);
     else if (command === "generate") await commands.cmdGenerate(resolvedArgs);
+    else if (command === "publish") await commands.cmdPublish(resolvedArgs);
     else if (command === "fork") await commands.cmdFork(resolvedArgs);
     else await commands.cmdSync(resolvedArgs);
   } catch (err) {

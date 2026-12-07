@@ -40,6 +40,9 @@ const VALUE_FLAGS = {
   '--domain': 'domain',
   '--out': 'out',
   '--as': 'as',
+  // publish: the delivery target and, for a third-party host, the package address.
+  '--to': 'to',
+  '--address': 'address',
 }
 
 /** Boolean switches, with their accepted aliases, to the destination key each one sets. */
@@ -52,6 +55,8 @@ const BOOLEAN_FLAGS = {
   '--force': 'force',
   // generate: print the archive's paths and write nothing.
   '--list': 'list',
+  // publish: print what would be delivered and contact nothing.
+  '--dry-run': 'dryRun',
   '--help': 'help',
   '-h': 'help',
 }
@@ -76,6 +81,7 @@ function createArgs() {
     // install/update: replace a unit whose files differ from its recorded digests
     force: false,
     list: false,
+    dryRun: false,
     help: false,
     direction: 'local-to-global',
     agent: 'auto',
@@ -94,13 +100,15 @@ function createArgs() {
     domain: null,
     out: null,
     as: null,
+    to: null,
+    address: null,
   }
 }
 
 /**
  * Parses CLI command line arguments into structured SkillManagerArgs.
  * @param {string[]} argv
- * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, replace: boolean, thirdParty: boolean, force: boolean, list: boolean, help: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null, blueprintUrl: string | null, domain: string | null, out: string | null, as: string | null }}
+ * @returns {{ positional: string[], skillsDir: string | null, blueprintsDir: string | null, mcpDir: string | null, consoleDir: string | null, state: string | null, stateFile: string | null, yes: boolean, replace: boolean, thirdParty: boolean, force: boolean, list: boolean, dryRun: boolean, help: boolean, direction: string, agent: string, scope: string, name: string | null, repo: string | null, path: string | null, commit: string | null, sha256: string | null, blueprint: string | null, blueprintFile: string | null, blueprintUrl: string | null, domain: string | null, out: string | null, as: string | null, to: string | null, address: string | null }}
  */
 function parseArgs(argv) {
   const args = createArgs()
