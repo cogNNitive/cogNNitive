@@ -404,14 +404,15 @@ describe('the domaiNN folder panel', () => {
     assert.equal(nnConsole.buildFolderPanel(s.document, scoped, { win: s.win }), null)
   })
 
-  it('lives in the Send menu, below the items', async () => {
+  it('sits in the menu directly under Save Changes', async () => {
     const s = setup({ page: diskPage({ model: modelOf(['Ecto-1']) }) })
     await tick()
     const menu = s.document.querySelector('.nn-navbar-actions-menu')
     assert.ok(menu, 'the menu exists')
     const panel = menu.querySelector('.nn-folder-access')
     assert.ok(panel, 'the folder block is inside the menu')
-    assert.equal(menu.lastElementChild, panel)
+    // One section, two halves: saving needs a folder, so the folder block follows Save.
+    assert.equal(panel.previousElementSibling.dataset.nnMenu, 'save-to-changes')
     assert.equal(s.document.querySelectorAll('.nn-folder-access').length, 1)
   })
 })

@@ -4140,7 +4140,11 @@
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'metamodel', 'map', 'versions']
+  var DOMAIN_SUBVIEWS = ['domain', 'metamodel', 'structure', 'map', 'versions']
+
+  // The Knowledge view and the views shown as its sub-tabs, in sub-tab order. The first one is
+  // the explorer (its "Elements" sub-tab), the model explorer over the regular elements.
+  var KNOWLEDGE_SUBVIEWS = ['explorer', 'files', 'matrices']
 
   var TAB_ICONS = {
     chart: 'bar-chart-2',
@@ -4693,18 +4697,48 @@
       shell.main.insertBefore(panel, shell.review)
     })
 
-    // Schema, Map and Versions describe the domaiNN as a whole, so they live inside the
-    // Domain view as its sub-tabs instead of beside it. Their ids, panels and hash routes
-    // stay the same; only the button moves. Without a Domain view they stay top-level.
-    var hasDomain = tabs.some(function (t) {
-      return t.id === 'domain'
-    })
-    var inDomain = function (id) {
-      return hasDomain && DOMAIN_SUBVIEWS.indexOf(id) > 0
+    // A view group is one top-level button whose children are shown in a sub-tab strip.
+    // A view belongs to a group when its id appears in that group's list after the first
+    // entry, which is the group's own view (its "Overview" / "Elements" sub-tab).
+    // Without the group's own view, its children stay top-level.
+    var VIEW_GROUPS = [
+      {
+        id: 'domain',
+        owner: 'domain',
+        subviews: DOMAIN_SUBVIEWS,
+        ownerTitle: 'Overview',
+        aria: 'Domain views',
+        css: 'nn-domain-subtabs',
+        navId: 'nn-domain-subtabs',
+      },
+      {
+        id: 'explorer',
+        owner: 'explorer',
+        subviews: KNOWLEDGE_SUBVIEWS,
+        ownerTitle: 'Elements',
+        aria: 'Knowledge views',
+        css: 'nn-knowledge-subtabs',
+        navId: 'nn-knowledge-subtabs',
+      },
+    ]
+    var hasId = function (id) {
+      return tabs.some(function (t) {
+        return t.id === id
+      })
     }
-    var subnav = doc.getElementById('nn-domain-subtabs')
-    if (subnav && subnav.parentNode) subnav.parentNode.removeChild(subnav)
-    subnav = null
+    VIEW_GROUPS.forEach(function (g) {
+      g.active = hasId(g.owner)
+    })
+    var inGroup = function (id) {
+      return VIEW_GROUPS.some(function (g) {
+        return g.active && g.subviews.indexOf(id) > 0
+      })
+    }
+    var subnavs = {}
+    VIEW_GROUPS.forEach(function (g) {
+      var old = doc.getElementById(g.navId)
+      if (old && old.parentNode) old.parentNode.removeChild(old)
+    })
 
     function tabButton(t, title, extraClass) {
       var btn = el(
@@ -4725,30 +4759,36 @@
 
     nav.innerHTML = ''
     nav.style.display = 'flex'
-    nav.className = 'nn-view-tabs tabs tabs-boxed bg-base-200 p-1 rounded-lg gap-1 mb-4 inline-flex'
+    nav.className = 'nn-view-tabs gap-1 mb-4 inline-flex'
     tabs.forEach(function (t) {
       if (t.id === 'review' || t.id === 'changes') return
-      if (inDomain(t.id)) return
+      if (inGroup(t.id)) return
       nav.appendChild(tabButton(t, t.title))
     })
-    var grouped = DOMAIN_SUBVIEWS.map(function (id) {
-      return tabs.filter(function (t) {
-        return t.id === id
-      })[0]
-    }).filter(Boolean)
-    if (hasDomain && grouped.length > 1) {
-      subnav = el('nav', 'nn-domain-subtabs tabs tabs-bordered gap-1 mb-3')
-      subnav.id = 'nn-domain-subtabs'
-      subnav.setAttribute('aria-label', 'Domain views')
-      subnav.style.display = 'none'
+    VIEW_GROUPS.forEach(function (g) {
+      if (!g.active) return
+      var grouped = g.subviews
+        .map(function (id) {
+          return tabs.filter(function (t) {
+            return t.id === id
+          })[0]
+        })
+        .filter(Boolean)
+      if (grouped.length < 2) return
+      var strip = el('nav', g.css + ' tabs tabs-bordered gap-1 mb-3')
+      strip.id = g.navId
+      strip.setAttribute('aria-label', g.aria)
+      strip.style.display = 'none'
       grouped.forEach(function (t) {
-        subnav.appendChild(tabButton(t, t.id === 'domain' ? 'Overview' : t.title, 'nn-view-subtab'))
+        strip.appendChild(tabButton(t, t.id === g.owner ? g.ownerTitle : t.title, 'nn-view-subtab'))
       })
-      // Above the Domain view's own content, not in the header next to the main tabs.
+      subnavs[g.owner] = strip
+      // Above the group's own content, not in the header next to the main tabs.
       var firstPanel = shell.main && shell.main.querySelector('.nn-tab-panel')
-      if (firstPanel) shell.main.insertBefore(subnav, firstPanel)
-      else nav.parentNode.insertBefore(subnav, nav.nextSibling)
-    }
+      if (firstPanel) shell.main.insertBefore(strip, firstPanel)
+      else nav.parentNode.insertBefore(strip, nav.nextSibling)
+    })
+
     updateTabBadges(doc, opts.state)
 
     var current = ''
@@ -5163,7 +5203,12 @@
       if (!next || tabId === current) return
       var prev = current
       current = tabId
-      var domainOpen = tabId === 'domain' || inDomain(tabId)
+      // The group whose sub-tab strip is open, if any: its owner is showing, or one of
+      // its sub-views is. openGroup is the owner id ('' when no strip applies).
+      var openGroup = ''
+      VIEW_GROUPS.forEach(function (g) {
+        if (g.active && g.subviews.indexOf(tabId) >= 0) openGroup = g.owner
+      })
       // Two tabs may own the same panel (Knowledge and Structure share the explorer),
       // so the lit set is decided first and applied once: toggling per tab would let
       // the later tab switch the shared panel off again.
@@ -5175,21 +5220,31 @@
         var btn = nav.querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
         var panel = doc.getElementById(t.panelId)
         // The Domain button stays lit while one of its sub-tabs is showing.
-        var lit = t.id === tabId || (t.id === 'domain' && domainOpen)
+        // A group owner stays lit while one of its sub-tabs is showing.
+        var lit = t.id === tabId || (openGroup !== '' && t.id === openGroup)
         if (btn) {
           btn.classList.toggle('active', lit)
           btn.classList.toggle('tab-active', lit)
           btn.setAttribute('aria-current', lit ? 'page' : 'false')
         }
-        var sub = subnav && subnav.querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
-        if (sub) {
-          sub.classList.toggle('active', t.id === tabId)
-          sub.classList.toggle('tab-active', t.id === tabId)
-          sub.setAttribute('aria-current', t.id === tabId ? 'page' : 'false')
-        }
+        // A sub-view lives in its group's strip, not in a strip keyed by its own id: look
+        // across every strip so Schema, Structure, Files and Matrices light up too.
+        Object.keys(subnavs).forEach(function (owner) {
+          var sub = subnavs[owner].querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
+          if (!sub) return
+          var on = t.id === tabId
+          sub.classList.toggle('active', on)
+          sub.classList.toggle('tab-active', on)
+          sub.setAttribute('aria-current', on ? 'page' : 'false')
+        })
         if (panel) panel.classList.toggle('active', !!litPanels[t.panelId])
       })
-      if (subnav) subnav.style.display = domainOpen ? 'flex' : 'none'
+      // A strip is drawn only while its group owns the active view.
+      VIEW_GROUPS.forEach(function (g) {
+        var strip = subnavs[g.owner]
+        if (!strip) return
+        strip.style.display = openGroup === g.owner ? 'flex' : 'none'
+      })
       var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
       if (dockChangesBtn) dockChangesBtn.classList.toggle('active', tabId === 'review')
       if (!scopedView && doc.querySelector) {
@@ -10801,7 +10856,7 @@
     var items = [
       {
         key: 'save-to-changes',
-        label: 'Save to changes/',
+        label: 'Save Changes',
         icon: menuIconSvg('folder-check'),
         help: !canWrite
           ? (direct && direct.reason) || 'Direct save is not available here: use Send instead.'
@@ -11278,8 +11333,16 @@
     if (actionsEl) {
       // The domaiNN folder lives where Save and Send live: a block under the menu items.
       var menu = actionsEl.querySelector('.nn-navbar-actions-menu')
+      // The domaiNN folder sits directly under Save Changes: saving needs a folder, and a
+      // folder with nothing to save is what that row explains. One section, two halves.
       var folderPanel = menu ? buildFolderPanel(active, state) : null
-      if (folderPanel) menu.appendChild(folderPanel)
+      if (folderPanel) {
+        folderPanel.classList.add('nn-actions-menu-folder')
+        var saveItem = menu.querySelector('[data-nn-menu="save-to-changes"]')
+        if (saveItem && saveItem.nextSibling) menu.insertBefore(folderPanel, saveItem.nextSibling)
+        else if (saveItem) menu.appendChild(folderPanel)
+        else menu.insertBefore(folderPanel, menu.firstChild)
+      }
       target.appendChild(actionsEl)
     }
     // The one Changes entry keeps its id: it is the menu's read-only review link, not a
