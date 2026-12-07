@@ -28,6 +28,7 @@ function usage() {
   node scripts/skills-manager.js update    [item ...] [--skills-dir <dir>] [--blueprints-dir <dir>] [--state <file>] [--yes]
   node scripts/skills-manager.js sync      [--skills-dir <dir>] [--blueprints-dir <dir>] [--direction <local-to-global|global-to-local>] [--yes]
   node scripts/skills-manager.js generate <name> --domain <dir> [--out <dir>] [--list] [--mcp-dir <dir>]
+  node scripts/skills-manager.js publish <name> --domain <dir> --to <curated|third-party> [--address <base-url>] [--out <dir>] [--dry-run]
   node scripts/skills-manager.js fork <installed-name> --as <new-name> --domain <dir>
 
 Commands:
@@ -41,6 +42,15 @@ Commands:
             A package ships no samples. It is installed into a throwaway domaiNN, one instance of every
             distributed concept created and check_domain run; only then are the zip and versions.json written.
             On failure nothing is written and the throwaway domaiNN is kept for inspection.
+  publish   Deliver the candidate generate wrote; it never builds. Gate: a completed package-domain-as-blueprint
+            run under <domain>/executions/ whose package-report digest is the archive's and which recorded a
+            passing showcase check (GATE_NOT_PASSED otherwise; no flag skips it). Also refuses NO_CANDIDATE,
+            DIGEST_MISMATCH, VERSION_EXISTS and PACKAGE_MISMATCH.
+            --to curated: needs gh (GH_UNAVAILABLE otherwise); clones cogNNitive/cogNNitive_blueprints, commits
+            the archive, the appended versions.json entry and the extracted tree on publish/<slug>-<version>,
+            runs the repository gate, pushes that branch and opens a pull request to main. Never pushes main,
+            never merges, never edits catalog.json. A rerun while that pull request is open prints it.
+            --to third-party: prints the files to upload and, with --address, the package address.
   fork      Copy an installed (locked) bluepriNNt as an owned one under a new name, edited in place.
 
 Flags:
@@ -59,8 +69,11 @@ Flags:
   --third-party           Consent to resolving --blueprint <name> through a channel marked third_party (not official).
   --force                 Replace an installed bluepriNNt whose files differ from .blueprint-lock.json.
                           Without it the difference is refused as a possible hand edit.
-  --domain <dir>          generate/fork: the domaiNN that owns (generate) or installed (fork) the bluepriNNt.
-  --out <dir>             generate: output folder (default: <parent of --domain>/_packages/<slug>/).
+  --domain <dir>          generate/publish/fork: the domaiNN that owns (generate, publish) or installed (fork) the bluepriNNt.
+  --out <dir>             generate/publish: output folder (default: <parent of --domain>/_packages/<slug>/).
+  --to <target>           publish: curated (pull request to the curated catalog) or third-party (upload list).
+  --address <base-url>    publish --to third-party: the URL the folder will be served from; printed, never probed.
+  --dry-run               publish: print the commit and pull request it would produce; clone, push and open nothing.
   --list                  generate: print every path the archive would carry, one per line, and write nothing.
   --as <name>             fork: name of the owned copy.
   --help, -h              Print this banner.
