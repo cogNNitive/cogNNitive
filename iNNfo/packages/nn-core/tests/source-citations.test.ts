@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
-import { dirname, join, basename } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { attachSourceCitations } from '../src/recursiveParser/normalize'
 import { parseKnowledge, serializeKnowledge } from '../src/parser'
@@ -116,26 +116,15 @@ describe('serializePropertyValue citation round-trip (H3b, via parseKnowledge/se
   })
 })
 
-describe('corpus round-trip: parse -> serialize is a fixed point for every real model sample', () => {
+describe('corpus round-trip: parse -> serialize is a fixed point for every model of the sample domaiNN', () => {
   const here = dirname(fileURLToPath(import.meta.url))
-  const templatesDir = join(here, '..', '..', '..', 'specs', 'bluepriNNts')
+  const modelsDir = join(here, '..', '..', '..', '..', 'test', '_samples_nn', 'kNNowledge')
 
-  function findSampleModels(dir: string): string[] {
-    const out: string[] = []
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name)
-      if (entry.isDirectory()) {
-        out.push(...findSampleModels(full))
-      } else if (entry.isFile() && entry.name.endsWith('_NN.md') && basename(dir) === 'samples') {
-        out.push(full)
-      }
-    }
-    return out
-  }
+  const corpus = readdirSync(modelsDir)
+    .filter((name) => name.endsWith('_NN.md'))
+    .map((name) => join(modelsDir, name))
 
-  const corpus = findSampleModels(templatesDir)
-
-  it('finds at least one sample model under specs/bluepriNNts/**/samples to verify against', () => {
+  it('finds at least one model in the sample domaiNN to verify against', () => {
     expect(corpus.length).toBeGreaterThan(0)
   })
 

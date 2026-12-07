@@ -12,9 +12,7 @@ import type { SpecDocument } from '../src/index.js'
  * `next::` and `output::` are typed `reference` fields of the
  * `procedures` blueprint (a step's parent is the document's Procedure header, never a field), so their value is an address — `@<slug>` inside the
  * document — and the wikilink `[[Name]]` form is removed and never resolved by
- * title. The shipped samples already follow that rule
- * (`iNNfo/specs/bluepriNNts/procedures/samples/`) and the shipped workspace
- * procedures follow that rule. Both directions are pinned here.
+ * title. The shipped workspace procedures follow that rule. Both directions are pinned here.
  */
 
 const here = dirname(fileURLToPath(import.meta.url))

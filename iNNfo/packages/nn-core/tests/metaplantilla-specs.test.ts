@@ -7,6 +7,22 @@ import type { SpecDocument } from '../src/types'
 
 const specsRoot = join(import.meta.dirname!, '..', '..', '..', 'specs')
 
+const proceduresModel = (): string =>
+  readFileSync(
+    join(
+      import.meta.dirname!,
+      '..',
+      '..',
+      '..',
+      '..',
+      'test',
+      '_samples_nn',
+      'kNNowledge',
+      'Ghostbusters_procedures_NN.md',
+    ),
+    'utf-8',
+  )
+
 function readSpec(pathSegments: string): string {
   return readFileSync(join(specsRoot, pathSegments), 'utf-8')
 }
@@ -151,20 +167,18 @@ Reviews the pull request.
     expect(direct.matrices.length).toBe(fromContent.matrices.length)
   })
 
-  it('migrated samples use the unified syntax with no legacy markers', () => {
-    for (const p of ['bluepriNNts/procedures/samples/Ghostbusters_V_0-9-0_procedures_NN.md']) {
-      const content = readSpec(p)
-      const body = content.replace(/^---[\s\S]*?---\n/, '')
-      expect(body).not.toMatch(/# _NN/)
-      expect(body).not.toMatch(/[*-]\s+_NN/)
-      expect(body).not.toMatch(/```yaml/)
-      const parsed = parseKnowledge(content)
-      expect(parsed.elements.size).toBeGreaterThan(0)
-    }
+  it('the shipped procedures model uses the unified syntax with no legacy markers', () => {
+    const content = proceduresModel()
+    const body = content.replace(/^---[\s\S]*?---\n/, '')
+    expect(body).not.toMatch(/# _NN/)
+    expect(body).not.toMatch(/[*-]\s+_NN/)
+    expect(body).not.toMatch(/```yaml/)
+    const parsed = parseKnowledge(content)
+    expect(parsed.elements.size).toBeGreaterThan(0)
   })
 
-  it('parses the Ghostbusters procedures sample with key:: value properties', () => {
-    const content = readSpec('bluepriNNts/procedures/samples/Ghostbusters_V_0-9-0_procedures_NN.md')
+  it('parses the Ghostbusters procedures model with key:: value properties', () => {
+    const content = proceduresModel()
     const parsed = parseKnowledge(content)
     const work = parsed.elements.get('Work')!
     const triage = work.find((e) => e.name === 'Emergency Call Triage')!
