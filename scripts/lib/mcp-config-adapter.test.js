@@ -45,7 +45,7 @@ async function testMcpAdapter() {
           {
             $schema: 'https://opencode.ai/config.json',
             mcp: {
-              engram: { type: 'local', command: ['engram', 'mcp'] },
+              context7: { type: 'remote', url: 'https://mcp.context7.com/mcp' },
             },
           },
           null,
@@ -67,7 +67,7 @@ async function testMcpAdapter() {
       assert.strictEqual(updated.mcp['innfo-mcp'].type, 'local')
       assert.deepStrictEqual(updated.mcp['innfo-mcp'].command, ['node', bundlePath])
       assert.strictEqual(updated.mcp['innfo-mcp'].enabled, true)
-      assert(updated.mcp.engram, 'existing engram mcp preserved')
+      assert(updated.mcp.context7, 'existing context7 mcp preserved')
 
       // Idempotency
       const result2 = registerMcpForOpenCode({

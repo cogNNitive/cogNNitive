@@ -58,7 +58,7 @@ const mustAllow = [
   `${G} commit -m msg`,
   `${G} status --porcelain`,
   `${G} worktree add --detach /tmp/x abc`,
-  `${G} rm --cached .atl/skill-registry.md`,
+  `${G} rm --cached temp/scratch.md`,
   `${G} restore --staged src/foo.ts`,
   // Read-only escapes: these inspect without moving the tree.
   `${G} stash list`,

@@ -54,7 +54,7 @@ test('matches billable providers behind plugin and connector server prefixes', (
   assert.equal(matchBillableMcpTool('mcp__plugin_elevenlabs-tts__speak'), 'elevenlabs')
   // A provider name that is only part of a longer word is not a match.
   assert.equal(matchBillableMcpTool('mcp__falcon__query'), null)
-  assert.equal(matchBillableMcpTool('mcp__plugin_engram_engram__mem_save'), null)
+  assert.equal(matchBillableMcpTool('mcp__plugin_context7_context7__query_docs'), null)
 })
 
 test('CLI hook fails closed on an unparseable payload', () => {
