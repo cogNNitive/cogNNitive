@@ -108,9 +108,34 @@ Upstream procedures, skills and validators MUST ignore extension fields they do 
 - WHEN it is validated and published
 - THEN no extension declared by any consumer is read
 
+### Requirement: An upstream kNNowledge instance ignores unknown extension fields silently
+
+A kNNowledge instance validated against the upstream bluepriNNt that carries an extension field the upstream does not declare MUST be accepted with no error and no warning.
+
+#### Scenario: An upstream model carrying an extension field stays silent
+- GIVEN a model whose `parent_spec` is `bands` holding a `Band` instance with `subgenre:: punk`, a field only `rock-bands` declares
+- WHEN the model is validated against `bands`
+- THEN no error and no warning is reported for `subgenre`
+
+### Requirement: An extension field names exactly one Concept
+
+An extension field MUST name exactly one Concept in `concept::`, and an extension field whose `concept::` is `*` or an array MUST be reported as a validation ERROR (`EXTENSION_FIELD_TARGET_AMBIGUOUS`).
+
+#### Scenario: An array target errors
+- GIVEN `rock-bands` declaring `## NN Concept Extension: Band` and a Field Definition `subgenre` with `concept:: [Band, Album]`
+- WHEN `validate_blueprint` runs
+- THEN it reports `EXTENSION_FIELD_TARGET_AMBIGUOUS` naming `subgenre`
+
 ### Requirement: specializes is removed from the grammar
 
 The meta-spec `iNNfo_V_0-11-0_NN.md` MUST NOT define `specializes:` as a bluepriNNt frontmatter key, and MUST list it under Removed Constructs.
+
+A bluepriNNt pinned to `iNNfo_V_0-11-0` or later whose frontmatter declares `specializes:` MUST be reported as a validation ERROR (`SPECIALIZES_REMOVED`).
+
+#### Scenario: A declared specializes errors
+- GIVEN a bluepriNNt pinned to `iNNfo_V_0-11-0` whose frontmatter declares `specializes: "bands"`
+- WHEN `validate_blueprint` runs
+- THEN it reports `SPECIALIZES_REMOVED`
 
 #### Scenario: The new meta-spec has no specializes key
 - GIVEN `iNNfo/specs/iNNfo_V_0-11-0_NN.md`

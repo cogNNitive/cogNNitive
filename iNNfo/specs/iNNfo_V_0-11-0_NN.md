@@ -507,7 +507,21 @@ Concept is an **extension field** of that Concept.
    right. The `includes` cycle check is unchanged.
 7. **Upstream is unaware.** Upstream procedures, skills and validators MUST ignore extension
    fields they do not know; only the composite bluepriNNt validates them. An upstream update
-   MUST NOT fail because a consumer extended it.
+   MUST NOT fail because a consumer extended it. A kNNowledge instance validated against the
+   upstream bluepriNNt that carries an extension field the upstream does not declare MUST be
+   accepted silently: no error and no warning.
+8. **One target.** An extension field MUST name exactly one Concept in `concept::`. An
+   extension field whose `concept::` is `*` or an array is a validation ERROR
+   (`EXTENSION_FIELD_TARGET_AMBIGUOUS`).
+
+Scenarios for rules 7 and 8:
+
+- GIVEN a model whose `parent_spec` is `bands` holding a `Band` instance with
+  `subgenre:: punk`, a field only `rock-bands` declares; WHEN the model is validated against
+  `bands`; THEN no error and no warning is reported for `subgenre`.
+- GIVEN `rock-bands` declaring `## NN Concept Extension: Band` and a Field Definition
+  `subgenre` with `concept:: [Band, Album]`; WHEN `validate_blueprint` runs; THEN it reports
+  `EXTENSION_FIELD_TARGET_AMBIGUOUS` naming `subgenre`.
 
 Body:
 
@@ -610,7 +624,11 @@ The following are NOT part of iNNfo:
 - **`specializes:` in bluepriNNt frontmatter** — reserved and inert since it was introduced,
   never read by any tool; removed from the grammar. More fields on an included Concept is a
   Concept Extension; a genuinely new type is a new Concept Definition related to the
-  included one.
+  included one. A bluepriNNt whose `parent_spec` is this version or later and whose
+  frontmatter declares `specializes:` MUST be reported as a validation ERROR
+  (`SPECIALIZES_REMOVED`). Scenario: GIVEN a bluepriNNt pinned to `iNNfo_V_0-11-0` whose
+  frontmatter declares `specializes: "bands"`; WHEN `validate_blueprint` runs; THEN it reports
+  `SPECIALIZES_REMOVED`.
 
 ## Metaschema (Self-Description)
 

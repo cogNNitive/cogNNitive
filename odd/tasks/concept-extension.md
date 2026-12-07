@@ -21,7 +21,7 @@ A user installs `bands` and needs `subgenre` and `decade` on `Band`. `includes` 
 - Namespacing extension fields (Salesforce-style prefixes): the heavier fallback if upstream name collisions become frequent.
 - D2-D6: parser/validator, schema resolution, `nn-update` report, nn-core registration of V_0-11-0, how-to rewrite.
 
-## Open questions and assumptions (for maintainer sign-off)
+## Assumptions and resolved questions
 
 - A1 (assumption) — How fields attach: an extension field is any Field Definition of the composite whose `concept::` names a Concept the composite declares a `## NN Concept Extension:` for. The plan gives the heading syntax but not the attachment.
 - A2 (assumption) — A Concept Extension element accepts only `slug`; any other Concept Definition property is an ERROR. The plan forbids storage, placement, write policy and icon; the closed list also forbids `container`, `type`, `color` and `weight`.
@@ -29,15 +29,16 @@ A user installs `bands` and needs `subgenre` and `decade` on `Band`. `includes` 
 - A4 (assumption, reconciles rules 3 and 5) — Validation is stateless and cannot tell "the author redeclared an upstream field" from "upstream added it later". So an extension field identical in canonical form to an upstream field is always the info `EXTENSION_FIELD_REDUNDANT`; a differing one is always `EXTENSION_FIELD_COLLISION`. Two extensions declaring the same field are always an ERROR, identical or not. Should an identical redeclaration at authoring time be an ERROR instead?
 - A5 (assumption) — Diagnostic codes `EXTENSION_TARGET_UNKNOWN`, `EXTENSION_PROPERTY_FORBIDDEN`, `EXTENSION_FIELD_COLLISION`, `EXTENSION_FIELD_REDUNDANT` are proposed names; the plan names none.
 - A6 (assumption) — `Concept Extension` joins the metaschema as a reserved Concept (`type:: list`), so the engine's metaschema check must learn it in D2.
-- Q1 — A bluepriNNt that still declares `specializes:` under V_0-11-0: ignored as before, or an error? The plan only says "remove from the grammar"; the spec text lists it as removed and states no diagnostic.
-- Q2 — Rule 7 on L3: a model whose `parent_spec` is `bands` but whose instance carries `subgenre` (written under `rock-bands` and copied): ignored silently, or the usual unknown-field warning? The spec says upstream validators ignore extension fields "they do not know", which reads as silent.
-- Q3 — Which Concept owns the extension field for `concept:: *` or an array `concept::` that mixes local and included Concepts? Not covered; the delta assumes a single named Concept.
+- Q1 (resolved) — A bluepriNNt pinned to V_0-11-0 that declares `specializes:` is an ERROR (`SPECIALIZES_REMOVED`).
+- Q2 (resolved) — An L3 instance validated against the upstream that carries an extension field the upstream does not know is accepted silently, with no warning (rule 7).
+- Q3 (resolved) — An extension field names exactly one Concept in `concept::`; `*` or an array is an ERROR (`EXTENSION_FIELD_TARGET_AMBIGUOUS`).
 
 ## Tasks
 
-- D1 — S: delta spec + meta-spec V_0-11-0 + vocabulary term. Route: inline (delegated writer from the plan orchestrator). Status: PR open, awaiting sign-off.
+- D1 — S: delta spec + meta-spec V_0-11-0 + vocabulary term. Route: inline (delegated writer from the plan orchestrator). Status: signed off 2026-12-07; Q1-Q3 written into the spec and delta.
 
 ## Log
 
 - L1 (2026-12-07) — D1, verbatim: "Delta spec + new iNNfo spec version (write-once: new `iNNfo_V_0-10-0_NN.md`, never edit a published one)." V_0-10-0 was published after the plan was written, so the new version is V_0-11-0.
 - L2 (2026-12-07) — The proposal lives here, not in `openspec/changes/concept-extension/proposal.md`: `scripts/check-openspec-deltas.mjs` (`ALLOWED_CHANGE_ENTRIES`) allows only `specs/` in an active change.
+- L3 (2026-12-07) — Maintainer sign-off, verbatim: "Firmar con recomendaciones (Recomendado)". A1-A6 as written; Q1-Q3 resolved with the recommended answers above.
