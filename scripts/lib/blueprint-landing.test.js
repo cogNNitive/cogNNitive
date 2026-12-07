@@ -18,6 +18,7 @@ const {
   renderGallery,
   renderUseManifest,
   buildLandings,
+  sortVersions,
 } = require('./blueprint-landing.js')
 
 const BASE = 'https://blueprints.cognnitive.com'
@@ -269,5 +270,15 @@ describe('renderUseManifest', () => {
     assert.ok(md.includes('Score ideas <fast> & fairly.'))
     assert.ok(md.includes('Start with the usage procedure.'))
     assert.ok(!md.includes('private-authoring-domain'))
+  })
+})
+
+describe('sortVersions', () => {
+  test('orders newest first by numeric parts, not lexically', () => {
+    const entries = [{ version: 'V_0-5-3' }, { version: 'V_0-37-8' }, { version: 'V_0-37-10' }]
+    assert.deepEqual(
+      sortVersions(entries).map((e) => e.version),
+      ['V_0-37-10', 'V_0-37-8', 'V_0-5-3'],
+    )
   })
 })
