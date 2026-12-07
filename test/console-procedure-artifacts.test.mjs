@@ -146,7 +146,10 @@ describe('procedure artifacts are files with a way in', () => {
     click(container.querySelector('.dag-node[data-step="review"]'))
     const chip = container.querySelector('[data-proc-artifact="draft-doc"]')
     click(chip.querySelector('.proc-artifact-producer'))
-    assert.match(container.querySelector('.proc-step-toggle[aria-expanded="true"]').textContent, /Draft/)
+    assert.match(
+      container.querySelector('.proc-step-toggle[aria-expanded="true"]').textContent,
+      /Draft/,
+    )
   })
 
   it('offers the file its verify names', () => {

@@ -281,8 +281,12 @@ describe('procedure view (bluepriNNt)', () => {
     mount(payload(), context)
     // The counts live on the tabs that own the lists now; the summary strip is gone.
     assert.equal(container.querySelector('.proc-structure-summary'), null)
-    const procedures = container.querySelector('[data-procedure-mode-count="procedures"]').textContent
-    const executions = container.querySelector('[data-procedure-mode-count="executions"]').textContent
+    const procedures = container.querySelector(
+      '[data-procedure-mode-count="procedures"]',
+    ).textContent
+    const executions = container.querySelector(
+      '[data-procedure-mode-count="executions"]',
+    ).textContent
     assert.equal(procedures, '1')
     assert.match(executions, /^\d+$/)
     assert.doesNotMatch(container.textContent, /\b1 (procedures|runs)\b/)
