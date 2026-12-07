@@ -146,7 +146,8 @@ session.
   pass — fix the install or state it explicitly in the PR. Assert properties, never exact
   `argv` or host env; set required env vars inside the test. Three `nn-mcp` suites
   (`check-workspace`, `layout`) can flake under CPU contention — re-run with
-  `--no-file-parallelism` before calling them red.
+  `node node_modules/vitest/vitest.mjs run --no-file-parallelism` (a Vitest flag,
+  never pass `--no-file-parallelism` to `node` directly) before calling them red.
 - **One thread, one area, 3–5 items.** Land shared contracts first.
 - **Derived vs. `MUST_COMMIT` artifacts.**
   - Lane-owned derived artifacts (`catalog.json`, `nn-mcp.bundle.js`, version mirrors)
@@ -245,7 +246,9 @@ versions from Conventional Commits into a single `chore/regen` PR (opened under
   UTF-16 or UTF-8 BOM and corrupt code/frontmatter/JSON. Use native file-edit tools,
   `node -e` with UTF-8 without BOM, or `cmd /c "... > file"` for byte-exact patches.
 - **PowerShell quirks:** `git push` writes `remote:` lines to stderr (red text ≠ failure;
-  verify with `git ls-remote origin <branch>`). Quote `@{...}` refs (`"stash@{0}"`).
+  never pipe `git push ... 2>&1 | Select-Object` in PS 5.1, which turns stderr lines into
+  `NativeCommandError` even on exit 0 — run `git push` plain and check `$LASTEXITCODE` or
+  `git ls-remote origin <branch>`). Quote `@{...}` refs (`"stash@{0}"`).
   Paste one command per line.
 - Never guess git state (`git status -sb` / `git fetch` before reporting). Disposable
   scratch goes in `temp/` (gitignored) and is deleted after use.

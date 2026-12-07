@@ -43,18 +43,6 @@ Session-scoped: once per conversation.
 
 ---
 
-## 0. Engram Recall (if available)
-
-1. `mem_search` for `"issue triage OR web intake OR transfer OR backlog OR cogNNitive-web"`
-   scoped to this project.
-2. `mem_get_observation` on any hit about a prior sweep or an unresolved triage.
-3. If a genuinely new pattern shows up, record it and tell the maintainer this skill should
-   be extended.
-
-If engram is unavailable, say so once and proceed.
-
----
-
 ## 1. When to run
 
 - Before merging a batch of PRs to `main`.

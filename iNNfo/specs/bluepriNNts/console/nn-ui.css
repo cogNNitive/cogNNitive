@@ -8933,11 +8933,14 @@ select {
   display: inline-flex !important;
   width: fit-content !important;
   margin-bottom: 8px !important;
+  gap: 2px;
 }
 
-/* Domain sub-tabs: Overview, Schema, Map and Versions under the Domain view. A lighter,
-   underlined strip so it reads as a level below the main tabs. Shown by the runtime. */
-#nn-domain-subtabs {
+/* Group sub-tabs: Overview/Schema/Structure/Map/Versions under Domain, and
+   Elements/Files/Matrices under Knowledge. A lighter, underlined strip so it reads as a
+   level below the main tabs. Shown by the runtime. */
+.nn-domain-subtabs,
+.nn-knowledge-subtabs {
   align-items: center;
   gap: 2px;
   width: 100%;
@@ -8948,7 +8951,8 @@ select {
   border-bottom: 1px solid var(--border, #e2e8f0);
   background: var(--surface, #ffffff);
 }
-#nn-domain-subtabs .nn-view-subtab {
+.nn-domain-subtabs .nn-view-subtab,
+.nn-knowledge-subtabs .nn-view-subtab {
   font-size: var(--nn-text-small) !important;
   padding: 8px 12px !important;
   min-height: auto !important;
@@ -8961,10 +8965,12 @@ select {
   color: var(--muted, #475569) !important;
   margin-bottom: -1px !important;
 }
-#nn-domain-subtabs .nn-view-subtab:hover {
+.nn-domain-subtabs .nn-view-subtab:hover,
+.nn-knowledge-subtabs .nn-view-subtab:hover {
   color: var(--text, #0f172a) !important;
 }
-#nn-domain-subtabs .nn-view-subtab.active {
+.nn-domain-subtabs .nn-view-subtab.active,
+.nn-knowledge-subtabs .nn-view-subtab.active {
   border-bottom-color: currentColor !important;
   color: var(--text, #0f172a) !important;
   font-weight: 600 !important;
@@ -11961,6 +11967,167 @@ table.proc-artifacts-table tbody tr:hover {
   border-radius: var(--radius-sm, 6px);
 }
 
+/* ---- Procedures: console feedback round (2026-12-07) ----
+   White surface under the runner, a collapsed procedure picker instead of a permanent
+   sidebar, and counters that live on the view tabs instead of a summary strip. */
+
+/* The runner reads as a document on white, not as a panel on the page grey. */
+.nn-procedure-view {
+  background: var(--surface, #fff);
+  border-radius: var(--radius, 8px);
+}
+
+/* Mode tabs carry their own count, so the "23 procedures / 5 runs" strip is gone. */
+.proc-mode-tab .proc-mode-count {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-2, #f1f5f9);
+  color: var(--muted, #475569);
+  font-size: var(--nn-text-micro);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.proc-mode-tab.active .proc-mode-count {
+  background: var(--surface-2, #f1f5f9);
+  color: var(--text, #202124);
+}
+
+/* Procedure picker: one collapsed row showing the active procedure; opening it drops a
+   full-width panel over the runner with the tree and its search. */
+.proc-picker {
+  position: relative;
+  margin-bottom: 14px;
+}
+.proc-picker-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--surface, #fff);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--nn-text-body);
+  text-align: start;
+  cursor: pointer;
+}
+.proc-picker-trigger:hover {
+  border-color: var(--primary);
+}
+.proc-picker-trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.proc-picker-caret {
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+.proc-picker[data-open='true'] .proc-picker-caret {
+  transform: rotate(180deg);
+}
+.proc-picker-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.proc-picker-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: min(60vh, 520px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--surface, #fff);
+  box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.28);
+}
+.proc-picker-panel[hidden] {
+  display: none;
+}
+.proc-picker-panel .proc-navigator-title {
+  margin: 0 0 8px;
+}
+
+/* The picker replaced the sticky sidebar: the runner is one full-width column now. */
+.proc-explorer.proc-explorer-stacked {
+  display: block;
+}
+.proc-explorer-stacked .proc-explorer-content {
+  min-width: 0;
+}
+
+/* With the title gone, the action row is just the primary action, kept to the left. */
+.proc-explorer-stacked .proc-explorer-content > .proc-top {
+  justify-content: flex-start;
+  margin: 0 0 10px;
+}
+
+/* Pages of one procedure: Steps & flow and its Executions, as a small underline strip
+   under the action row. Rendered by renderProcedurePageTabs. */
+.proc-page-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+.proc-page-tab {
+  appearance: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted, #475569);
+  font: inherit;
+  font-size: var(--nn-text-small);
+  font-weight: 600;
+  padding: 8px 12px;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.proc-page-tab:hover {
+  color: var(--text, #0f172a);
+}
+.proc-page-tab.active {
+  border-bottom-color: currentColor;
+  color: var(--text, #0f172a);
+}
+.proc-page-tab:focus-visible {
+  outline: 2px solid var(--primary, #4d0e4e);
+  outline-offset: 2px;
+}
+
+/* An expanded step owns its heading: the toggle grows and the duplicate <h2> is gone. */
+.proc-step-toggle[aria-expanded='true'] {
+  font-size: var(--nn-text-title);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.proc-all-executions {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0 4px;
+}
+
+/* Inside the export menu the folder block is the second half of the Save section:
+   it sits right under Save Changes and explains whether there is anywhere to save. */
+.nn-navbar-actions-menu .nn-actions-menu-folder {
+  margin-top: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--nn-border, #e2e8f0);
+  border-bottom: 1px solid var(--nn-border, #e2e8f0);
+}
 /* ---- Procedures: runs bar, blueprint list and stepper (2026-11-27 feedback) ----
    Later rules on purpose: the rules above are scattered across the file. */
 
@@ -12021,7 +12188,8 @@ table.proc-artifacts-table tbody tr:hover {
   font: inherit;
 }
 .proc-mode-tab.active {
-  border-bottom-color: var(--accent, #315efb);
+  /* Same underline language as the header tabs and every group's sub-tabs. */
+  border-bottom-color: currentColor;
   color: var(--text, #202124);
   font-weight: 600;
 }

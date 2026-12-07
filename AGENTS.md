@@ -1,4 +1,3 @@
-<!-- gentle-ai:session-start-skill -->
 ## Session Start: Load nn-dev-development (MANDATORY)
 
 At the very start of every session in this repository, before any repository
@@ -12,19 +11,13 @@ It isolates work in a per-session `git worktree` (under T3 Code via **New worktr
 whole development and release process: PRs to `main`, release by merge. Do not skip it,
 even for read-only work. Never write to the primary checkout — it is read-only
 (integration/release only) and guarded by a `PreToolUse` hook.
-<!-- /gentle-ai:session-start-skill -->
-
-`.atl/skill-registry.md` is machine-generated and untracked (each machine
-regenerates it with different absolute paths). If it is missing locally, run
-`gentle-ai skill-registry refresh --force` to regenerate it.
 
 **Two-tier skill resolution.** The canonical content for `nn-dev-development`,
 `nn-dev-issue-tracking`, `nn-dev-backlog`, `nn-dev-multimodel-review`,
-`nn-dev-reduce-technical-debt` and `nn-dev-orchestrator` lives only under
-`.agents/skills/<name>/SKILL.md` — that convention belongs to the
-"Agent Teams Lite" / gentle-ai orchestrator layer, not to Claude Code's native
-`Skill` tool. Claude Code's native `Skill` tool only resolves skills placed
-under `.claude/skills/<name>/SKILL.md` (project-scoped) or the user's global
+`nn-dev-reduce-technical-debt` and `nn-dev-orchestrator` lives under
+`.agents/skills/<name>/SKILL.md`, which Antigravity and Codex resolve directly.
+Claude Code's native `Skill` tool only resolves skills placed under
+`.claude/skills/<name>/SKILL.md` (project-scoped) or the user's global
 `~/.claude/skills/<name>/SKILL.md`. To make these maintainer-only skills
 resolvable by name there too, thin pointer stubs exist at
 `.claude/skills/<name>/SKILL.md` for all six — each one just tells the
@@ -47,10 +40,13 @@ Read/Glob as a fallback and proceed.
   checkout, which is read-only (integration/release). Work in a session worktree.
 
 Safe substitutes: `git reset --soft HEAD~1` to drop a commit while keeping the
-tree, `git checkout HEAD -- <explicit/path>` to revert one file, and
-`git worktree add --detach <tmp> <sha>` when you need a clean tree for a build
-or a release rehearsal. `git push` is deliberately NOT blocked — it carries its
-own pre-push typecheck hook.
+tree, `cmd /c "git show HEAD:<path> > <path>"` to revert one file (never
+`git checkout HEAD -- <path>` or `git restore --worktree`, which `CC Safety Net`
+blocks), and `git worktree add --detach <tmp> <sha>` when you need a clean tree
+for a build or a release rehearsal. Also avoid `git worktree remove --force` and
+`rm -rf` outside the current working directory (`CC Safety Net` blocks both; use
+`node scripts/nn-session.mjs stop --id <id>` or explicit in-cwd deletes). `git push`
+is deliberately NOT blocked — it carries its own pre-push typecheck hook.
 
 The hooks match on the command text, so a command that merely quotes one of
 those patterns is refused too. Verify the rules with

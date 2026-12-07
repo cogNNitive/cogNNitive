@@ -278,10 +278,11 @@ function main() {
     fs.mkdirSync(path.join(root, 'my-change', 'handoffs'))
     const result = checkOpenSpecDeltas({ changesRoot: root })
     assert.strictEqual(result.ok, false)
-    const extra = result.issues
-      .filter((i) => /only its delta specs/.test(i.message))
-      .map((i) => i.file)
-      .sort()
+    const extraIssues = result.issues.filter((i) => /only its delta specs/.test(i.message))
+    for (const issue of extraIssues) {
+      assert.match(issue.message, /GitHub Issues/)
+    }
+    const extra = extraIssues.map((i) => i.file).sort()
     assert.deepStrictEqual(extra, [
       'my-change/apply-progress.md',
       'my-change/handoffs',

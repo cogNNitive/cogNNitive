@@ -4122,11 +4122,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-facet-back{appearance:none;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-micro,12px);padding:.3em .5em;cursor:pointer;text-align:left;width:100%}',
     '.nn-facet-back:hover{color:var(--nn-text);background:var(--nn-surface-2)}',
     '.nn-facet-input{font:inherit;font-size:var(--nn-text-micro,12px);padding:.25em .4em;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-text);width:100%}',
-    // View tabs carry a TONE by where the view comes from: the three core views are
-    // purple, a bluepriNNt view is blue, a domaiNN/user view is black.
-    '.nn-view-tabs .nn-view-tab.tone-core{color:#6d28d9}',
-    '.nn-view-tabs .nn-view-tab.tone-blueprint{color:#2563eb}',
-    '.nn-view-tabs .nn-view-tab.tone-custom{color:var(--nn-text,#0a0a0a)}',
+    // Header tabs no longer colour themselves by where the view comes from: one underline
+    // language for the header and for every group's sub-tabs, so the hierarchy reads from
+    // position and weight rather than from hue.
     // Structure warning inside the edit modal (the structure pencil is ungated).
     '.nn-edit-warn{display:flex;align-items:flex-start;gap:.6rem;padding:.7rem 1.25rem;border-bottom:1px solid var(--nn-status-pending);background:var(--nn-status-pending-bg);color:var(--nn-status-pending);font-size:var(--nn-text-small,14px);line-height:1.45}',
     '.nn-edit-warn-icon{flex:0 0 auto;display:inline-flex;margin-top:.1rem}',
@@ -10957,8 +10955,12 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     }
 
     function buildNewElementButton() {
-      var banner = doc.getElementById('nn-feedback-banner') || doc.getElementById('nn-banner')
-      var host = doc.getElementById('nn-navbar-actions') || banner
+      // It lives in the Changes modal footer, next to Discard all and Send: creating a draft
+      // is the start of the same flow that dialog reviews and sends.
+      var modalHost = doc.getElementById('nn-feedback-modal')
+      var host = modalHost
+        ? modalHost.querySelector('.nn-export-actions')
+        : doc.getElementById('nn-navbar-actions')
       if (!host || !store || !canReview(meta, elements, needs)) return null
       var existing = doc.querySelector('[data-nn="new-element"]')
       if (existing) return existing
@@ -19659,7 +19661,11 @@ if (typeof window !== 'undefined') {
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'metamodel', 'map', 'versions']
+  var DOMAIN_SUBVIEWS = ['domain', 'metamodel', 'structure', 'map', 'versions']
+
+  // The Knowledge view and the views shown as its sub-tabs, in sub-tab order. The first one is
+  // the explorer (its "Elements" sub-tab), the model explorer over the regular elements.
+  var KNOWLEDGE_SUBVIEWS = ['explorer', 'files', 'matrices']
 
   var TAB_ICONS = {
     chart: 'bar-chart-2',
@@ -20212,18 +20218,48 @@ if (typeof window !== 'undefined') {
       shell.main.insertBefore(panel, shell.review)
     })
 
-    // Schema, Map and Versions describe the domaiNN as a whole, so they live inside the
-    // Domain view as its sub-tabs instead of beside it. Their ids, panels and hash routes
-    // stay the same; only the button moves. Without a Domain view they stay top-level.
-    var hasDomain = tabs.some(function (t) {
-      return t.id === 'domain'
-    })
-    var inDomain = function (id) {
-      return hasDomain && DOMAIN_SUBVIEWS.indexOf(id) > 0
+    // A view group is one top-level button whose children are shown in a sub-tab strip.
+    // A view belongs to a group when its id appears in that group's list after the first
+    // entry, which is the group's own view (its "Overview" / "Elements" sub-tab).
+    // Without the group's own view, its children stay top-level.
+    var VIEW_GROUPS = [
+      {
+        id: 'domain',
+        owner: 'domain',
+        subviews: DOMAIN_SUBVIEWS,
+        ownerTitle: 'Overview',
+        aria: 'Domain views',
+        css: 'nn-domain-subtabs',
+        navId: 'nn-domain-subtabs',
+      },
+      {
+        id: 'explorer',
+        owner: 'explorer',
+        subviews: KNOWLEDGE_SUBVIEWS,
+        ownerTitle: 'Elements',
+        aria: 'Knowledge views',
+        css: 'nn-knowledge-subtabs',
+        navId: 'nn-knowledge-subtabs',
+      },
+    ]
+    var hasId = function (id) {
+      return tabs.some(function (t) {
+        return t.id === id
+      })
     }
-    var subnav = doc.getElementById('nn-domain-subtabs')
-    if (subnav && subnav.parentNode) subnav.parentNode.removeChild(subnav)
-    subnav = null
+    VIEW_GROUPS.forEach(function (g) {
+      g.active = hasId(g.owner)
+    })
+    var inGroup = function (id) {
+      return VIEW_GROUPS.some(function (g) {
+        return g.active && g.subviews.indexOf(id) > 0
+      })
+    }
+    var subnavs = {}
+    VIEW_GROUPS.forEach(function (g) {
+      var old = doc.getElementById(g.navId)
+      if (old && old.parentNode) old.parentNode.removeChild(old)
+    })
 
     function tabButton(t, title, extraClass) {
       var btn = el(
@@ -20244,30 +20280,36 @@ if (typeof window !== 'undefined') {
 
     nav.innerHTML = ''
     nav.style.display = 'flex'
-    nav.className = 'nn-view-tabs tabs tabs-boxed bg-base-200 p-1 rounded-lg gap-1 mb-4 inline-flex'
+    nav.className = 'nn-view-tabs gap-1 mb-4 inline-flex'
     tabs.forEach(function (t) {
       if (t.id === 'review' || t.id === 'changes') return
-      if (inDomain(t.id)) return
+      if (inGroup(t.id)) return
       nav.appendChild(tabButton(t, t.title))
     })
-    var grouped = DOMAIN_SUBVIEWS.map(function (id) {
-      return tabs.filter(function (t) {
-        return t.id === id
-      })[0]
-    }).filter(Boolean)
-    if (hasDomain && grouped.length > 1) {
-      subnav = el('nav', 'nn-domain-subtabs tabs tabs-bordered gap-1 mb-3')
-      subnav.id = 'nn-domain-subtabs'
-      subnav.setAttribute('aria-label', 'Domain views')
-      subnav.style.display = 'none'
+    VIEW_GROUPS.forEach(function (g) {
+      if (!g.active) return
+      var grouped = g.subviews
+        .map(function (id) {
+          return tabs.filter(function (t) {
+            return t.id === id
+          })[0]
+        })
+        .filter(Boolean)
+      if (grouped.length < 2) return
+      var strip = el('nav', g.css + ' tabs tabs-bordered gap-1 mb-3')
+      strip.id = g.navId
+      strip.setAttribute('aria-label', g.aria)
+      strip.style.display = 'none'
       grouped.forEach(function (t) {
-        subnav.appendChild(tabButton(t, t.id === 'domain' ? 'Overview' : t.title, 'nn-view-subtab'))
+        strip.appendChild(tabButton(t, t.id === g.owner ? g.ownerTitle : t.title, 'nn-view-subtab'))
       })
-      // Above the Domain view's own content, not in the header next to the main tabs.
+      subnavs[g.owner] = strip
+      // Above the group's own content, not in the header next to the main tabs.
       var firstPanel = shell.main && shell.main.querySelector('.nn-tab-panel')
-      if (firstPanel) shell.main.insertBefore(subnav, firstPanel)
-      else nav.parentNode.insertBefore(subnav, nav.nextSibling)
-    }
+      if (firstPanel) shell.main.insertBefore(strip, firstPanel)
+      else nav.parentNode.insertBefore(strip, nav.nextSibling)
+    })
+
     updateTabBadges(doc, opts.state)
 
     var current = ''
@@ -20682,7 +20724,12 @@ if (typeof window !== 'undefined') {
       if (!next || tabId === current) return
       var prev = current
       current = tabId
-      var domainOpen = tabId === 'domain' || inDomain(tabId)
+      // The group whose sub-tab strip is open, if any: its owner is showing, or one of
+      // its sub-views is. openGroup is the owner id ('' when no strip applies).
+      var openGroup = ''
+      VIEW_GROUPS.forEach(function (g) {
+        if (g.active && g.subviews.indexOf(tabId) >= 0) openGroup = g.owner
+      })
       // Two tabs may own the same panel (Knowledge and Structure share the explorer),
       // so the lit set is decided first and applied once: toggling per tab would let
       // the later tab switch the shared panel off again.
@@ -20694,21 +20741,31 @@ if (typeof window !== 'undefined') {
         var btn = nav.querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
         var panel = doc.getElementById(t.panelId)
         // The Domain button stays lit while one of its sub-tabs is showing.
-        var lit = t.id === tabId || (t.id === 'domain' && domainOpen)
+        // A group owner stays lit while one of its sub-tabs is showing.
+        var lit = t.id === tabId || (openGroup !== '' && t.id === openGroup)
         if (btn) {
           btn.classList.toggle('active', lit)
           btn.classList.toggle('tab-active', lit)
           btn.setAttribute('aria-current', lit ? 'page' : 'false')
         }
-        var sub = subnav && subnav.querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
-        if (sub) {
-          sub.classList.toggle('active', t.id === tabId)
-          sub.classList.toggle('tab-active', t.id === tabId)
-          sub.setAttribute('aria-current', t.id === tabId ? 'page' : 'false')
-        }
+        // A sub-view lives in its group's strip, not in a strip keyed by its own id: look
+        // across every strip so Schema, Structure, Files and Matrices light up too.
+        Object.keys(subnavs).forEach(function (owner) {
+          var sub = subnavs[owner].querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
+          if (!sub) return
+          var on = t.id === tabId
+          sub.classList.toggle('active', on)
+          sub.classList.toggle('tab-active', on)
+          sub.setAttribute('aria-current', on ? 'page' : 'false')
+        })
         if (panel) panel.classList.toggle('active', !!litPanels[t.panelId])
       })
-      if (subnav) subnav.style.display = domainOpen ? 'flex' : 'none'
+      // A strip is drawn only while its group owns the active view.
+      VIEW_GROUPS.forEach(function (g) {
+        var strip = subnavs[g.owner]
+        if (!strip) return
+        strip.style.display = openGroup === g.owner ? 'flex' : 'none'
+      })
       var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
       if (dockChangesBtn) dockChangesBtn.classList.toggle('active', tabId === 'review')
       if (!scopedView && doc.querySelector) {
@@ -26320,7 +26377,7 @@ if (typeof window !== 'undefined') {
     var items = [
       {
         key: 'save-to-changes',
-        label: 'Save to changes/',
+        label: 'Save Changes',
         icon: menuIconSvg('folder-check'),
         help: !canWrite
           ? (direct && direct.reason) || 'Direct save is not available here: use Send instead.'
@@ -26797,8 +26854,16 @@ if (typeof window !== 'undefined') {
     if (actionsEl) {
       // The domaiNN folder lives where Save and Send live: a block under the menu items.
       var menu = actionsEl.querySelector('.nn-navbar-actions-menu')
+      // The domaiNN folder sits directly under Save Changes: saving needs a folder, and a
+      // folder with nothing to save is what that row explains. One section, two halves.
       var folderPanel = menu ? buildFolderPanel(active, state) : null
-      if (folderPanel) menu.appendChild(folderPanel)
+      if (folderPanel) {
+        folderPanel.classList.add('nn-actions-menu-folder')
+        var saveItem = menu.querySelector('[data-nn-menu="save-to-changes"]')
+        if (saveItem && saveItem.nextSibling) menu.insertBefore(folderPanel, saveItem.nextSibling)
+        else if (saveItem) menu.appendChild(folderPanel)
+        else menu.insertBefore(folderPanel, menu.firstChild)
+      }
       target.appendChild(actionsEl)
     }
     // The one Changes entry keeps its id: it is the menu's read-only review link, not a
@@ -28664,20 +28729,12 @@ if (typeof window !== 'undefined') {
     var runCount = entries.reduce(function (n, e) {
       return n + (Array.isArray(e.runs) ? e.runs.length : 0)
     }, 0)
+    // The counts moved onto the view tabs; the strip keeps only the defect notice, and it
+    // stays out of the layout entirely when there is nothing to report.
     var strip = make('div', 'proc-structure-strip')
-    var plural = function (n, noun) {
-      return n + ' ' + noun + (n === 1 ? '' : 's')
-    }
-    strip.appendChild(
-      make(
-        'div',
-        'proc-structure-summary',
-        plural(entries.length, 'procedure') + ' · ' + plural(runCount, 'run'),
-      ),
-    )
-    root.appendChild(strip)
     var defectsEl = make('div', 'proc-structure-defects')
     strip.appendChild(defectsEl)
+    root.appendChild(strip)
 
     if (entries.length === 0) {
       root.appendChild(make('div', 'empty-state', 'No procedures in this export.'))
@@ -28708,6 +28765,8 @@ if (typeof window !== 'undefined') {
     var procedurePage = 'definition'
     var procedureTreeSearch = ''
     var procedureTreeExpanded = {}
+    var procedurePickerOpen = false
+    var pickerSeq = 0
     var allRunsSearch = ''
     var allRunsFilter = 'all'
     var allRunsSort = { key: '', dir: 'asc' }
@@ -29237,9 +29296,10 @@ if (typeof window !== 'undefined') {
       row.appendChild(
         button(
           'proc-tree-select' + (entry === active ? ' active' : ''),
-          entry.title || entry.file,
+          procedureDisplayName(entry),
           function () {
             procedureView = 'procedures'
+            procedurePickerOpen = false
             selectEntry(entry)
             render()
           },
@@ -29294,7 +29354,57 @@ if (typeof window !== 'undefined') {
         procedureTreeHost.appendChild(make('div', 'proc-tree-empty', 'No procedures match this search.'))
     }
 
+    // A procedure's human name: its title when the export carries one, else the file name
+    // without the blueprint prefix and the _NN.md suffix, so the picker reads like a name
+    // and not like a path.
+    function procedureDisplayName(entry) {
+      if (!entry) return ''
+      var raw = String(entry.title || entry.file || '')
+      // An export often stores the file address as the title too. A value that still looks
+      // like an address is reduced to its last segment so the picker reads as a name.
+      var looksLikePath = /::|\.md$|\//.test(raw)
+      if (!looksLikePath) return raw
+      var base = raw.indexOf('::') >= 0 ? raw.slice(raw.indexOf('::') + 2) : raw
+      base = base.slice(base.lastIndexOf('/') + 1)
+      base = base.replace(/_NN\.md$/, '').replace(/\.md$/, '')
+      return base.replace(/_/g, ' ').replace(/^\w/, function (ch) { return ch.toUpperCase() })
+    }
+
+    // The picker: a collapsed row names the active procedure; opening it drops a
+    // full-width panel with the tree and its search over the runner.
+    // procedurePickerOpen survives a render so filtering the tree does not collapse it.
     function renderProcedureNavigator(hostEl) {
+      var picker = make('div', 'proc-picker')
+      picker.setAttribute('data-procedure-picker', '')
+      picker.setAttribute('data-open', String(procedurePickerOpen))
+
+      var trigger = make('button', 'proc-picker-trigger')
+      trigger.setAttribute('type', 'button')
+      trigger.setAttribute('aria-expanded', String(procedurePickerOpen))
+      trigger.setAttribute('aria-controls', panelId)
+      trigger.setAttribute('data-procedure-picker-trigger', '')
+      var caret = make('span', 'proc-picker-caret')
+      caret.innerHTML = vIcon('chevron-down', 16)
+      trigger.appendChild(caret)
+      var activeLabel = make('span', 'proc-picker-label', procedureDisplayName(active))
+      // The picker is the one place that names the selected procedure now, so it carries the
+      // same hook the removed page title used to expose.
+      activeLabel.setAttribute('data-procedure-title', '')
+      trigger.appendChild(activeLabel)
+      trigger.addEventListener('click', function () {
+        procedurePickerOpen = !procedurePickerOpen
+        picker.setAttribute('data-open', String(procedurePickerOpen))
+        trigger.setAttribute('aria-expanded', String(procedurePickerOpen))
+        panel.hidden = !procedurePickerOpen
+        if (procedurePickerOpen) search.focus()
+      })
+
+      var panel = make('div', 'proc-picker-panel')
+      // The view renders into a host page it does not own, so it carries no id: a shared
+      // counter keeps aria-controls pointing at this instance's panel only.
+      var panelId = 'proc-picker-panel-' + ++pickerSeq
+      panel.setAttribute('data-procedure-picker-panel', '')
+      panel.hidden = !procedurePickerOpen
       var nav = make('aside', 'proc-navigator')
       nav.setAttribute('aria-label', 'Procedure definitions')
       nav.setAttribute('data-procedure-tree', '')
@@ -29313,28 +29423,34 @@ if (typeof window !== 'undefined') {
         renderProcedureTree()
       })
       renderProcedureTree()
-      hostEl.appendChild(nav)
+      panel.appendChild(nav)
+      picker.appendChild(trigger)
+      picker.appendChild(panel)
+      hostEl.appendChild(picker)
     }
-
     function renderProcedureModeTabs(hostEl) {
       var bar = make('nav', 'proc-mode-tabs')
       bar.setAttribute('aria-label', 'Procedure views')
+      // The counters sit on the tabs that own the lists, replacing the old summary strip:
+      // Procedures counts the definitions, Executions counts every run in the export.
       ;[
-        { id: 'procedures', label: 'Procedures' },
-        { id: 'executions', label: 'All executions' },
+        { id: 'procedures', label: 'Procedures', count: entries.length },
+        { id: 'executions', label: 'Executions', count: runCount },
       ].forEach(function (view) {
         var selected = procedureView === view.id
-        bar.appendChild(
-          button(
-            'proc-mode-tab' + (selected ? ' active' : ''),
-            view.label,
-            function () {
-              procedureView = view.id
-              render()
-            },
-            { 'data-procedure-mode': view.id, 'aria-pressed': String(selected) },
-          ),
+        var tab = button(
+          'proc-mode-tab' + (selected ? ' active' : ''),
+          view.label,
+          function () {
+            procedureView = view.id
+            render()
+          },
+          { 'data-procedure-mode': view.id, 'aria-pressed': String(selected) },
         )
+        var count = make('span', 'proc-mode-count', String(view.count))
+        count.setAttribute('data-procedure-mode-count', view.id)
+        tab.appendChild(count)
+        bar.appendChild(tab)
       })
       hostEl.appendChild(bar)
     }
@@ -29365,13 +29481,18 @@ if (typeof window !== 'undefined') {
       hostEl.appendChild(nav)
     }
 
-    function renderAllExecutions(hostEl) {
+    // scope narrows the table to one procedure: the same rows, columns and pick action,
+    // pre-filtered. Without it the table covers every procedure in the export.
+    function renderAllExecutions(hostEl, scope) {
+      var scopedEntry = scope && scope.entry ? scope.entry : null
       var view = make('section', 'proc-all-executions')
       view.setAttribute('data-all-executions', '')
-      view.appendChild(make('h1', 'proc-all-executions-title', 'All executions'))
-      view.appendChild(
-        make('p', 'proc-all-executions-help', 'Browse and open executions across every procedure.'),
-      )
+      if (!scopedEntry) {
+        view.appendChild(make('h1', 'proc-all-executions-title', 'Executions'))
+        view.appendChild(
+          make('p', 'proc-all-executions-help', 'Browse and open executions across every procedure.'),
+        )
+      }
       var search = make('input', 'proc-all-executions-search')
       search.type = 'search'
       search.value = allRunsSearch
@@ -29385,7 +29506,7 @@ if (typeof window !== 'undefined') {
       function refresh() {
         var owners = {}
         var rows = []
-        entries.forEach(function (entry) {
+        ;(scopedEntry ? [scopedEntry] : entries).forEach(function (entry) {
           ;(Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
             owners[String(run.id || '')] = { entry: entry, run: run }
             var state = run.state || {}
@@ -30822,7 +30943,8 @@ if (typeof window !== 'undefined') {
         ),
       )
       card.appendChild(head)
-      card.appendChild(make('h2', 'exec-step-title', step.name || slug))
+      // The expanded toggle above already names the step in full, so the card opens with
+      // its question, description or body instead of repeating the title.
       if (step.decision) {
         card.appendChild(make('p', 'exec-step-question', fillSlots(step.decision, vals)))
       }
@@ -32515,19 +32637,29 @@ if (typeof window !== 'undefined') {
         renderAllExecutions(body)
         return
       }
-      const workspace = make('div', 'proc-explorer')
-      const navigator = make('aside', 'proc-explorer-nav')
-      renderProcedureNavigator(navigator)
-      workspace.appendChild(navigator)
+      // One column: the picker sits above the runner at full width, and the selected
+      // procedure's content owns the rest of the row.
+      const workspace = make('div', 'proc-explorer proc-explorer-stacked')
+      renderProcedureNavigator(workspace)
       const content = make('main', 'proc-explorer-content')
+      // The picker above already names the selected procedure, so the page starts with the
+      // action instead of repeating the title.
       const top = make('div', 'proc-top')
-      const heading = make('h1', 'proc-selected-title', active.title || active.file)
-      heading.setAttribute('data-procedure-title', '')
-      top.appendChild(heading)
       const actions = make('div', 'proc-run-action')
       actions.appendChild(startRunButton('btn btn-sm'))
       top.appendChild(actions)
       content.appendChild(top)
+      // The workspace joins the document before its pages render: the element table measures
+      // its host, and a detached one mounts empty.
+      workspace.appendChild(content)
+      body.appendChild(workspace)
+      // Steps & flow and this procedure's executions are two pages of one selection. The
+      // executions page is the same table as the global one, narrowed to this procedure.
+      renderProcedurePageTabs(content)
+      if (procedurePage === 'executions') {
+        renderAllExecutions(content, { entry: active })
+        return
+      }
       renderFicha(content)
       if (!active.graph) {
         const ws0 = make('div', 'exec-workspace')

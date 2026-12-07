@@ -1,7 +1,7 @@
 ---
 name: nn-dev-docs-harvest
 version: "0.1.0"
-description: Internal developer skill for cogNNitive maintainers. Turns scattered session rationale into verified public documentation — harvests recent Engram conversations, extracts the WHY behind product decisions, verifies every claim against current code (parser, validator, MCP, editor, spec), then writes and registers pages under docs/documentation/ in the Docsify suite. Read-only harvest before any write; user-facing why/how content only; every published claim verified; generated artifacts never hand-edited. Trigger: harvest docs, session rationale to docs, document decisions, why/how documentation, write docs from memory, turn memory into documentation.
+description: Internal developer skill for cogNNitive maintainers. Turns scattered session rationale into verified public documentation — harvests recent session transcripts, PRs, commits, and issues, extracts the WHY behind product decisions, verifies every claim against current code (parser, validator, MCP, console, spec), then writes and registers pages under docs/documentation/ in the Docsify suite. Read-only harvest before any write; user-facing why/how content only; every published claim verified; generated artifacts never hand-edited. Trigger: harvest docs, session rationale to docs, document decisions, why/how documentation, write docs from sessions, turn sessions into documentation.
 ---
 
 # nn-dev-docs-harvest Skill (Session Rationale to Verified Docs)
@@ -10,15 +10,15 @@ description: Internal developer skill for cogNNitive maintainers. Turns scattere
 
 `nn-dev-docs-harvest` is an internal maintenance skill for maintainers of `cogNNitive`.
 It closes the gap between what sessions decide and what the product documents: it
-harvests recent Engram conversations, extracts the **WHY** behind product decisions,
-**verifies each claim against the current code**, and writes/registers public pages
-under `docs/documentation/`.
+harvests recent session transcripts, PRs, commits, and issues, extracts the **WHY**
+behind product decisions, **verifies each claim against the current code**, and
+writes/registers public pages under `docs/documentation/`.
 
-The recurring failure it fixes: rationale lives in chat and Engram (why the validator
-infers a version, why consoles boot offline, why a field is optional) while the
-published docs only describe surface behavior. Re-deriving that rationale later is
-expensive; publishing an unverified guess as fact is worse. This skill makes the
-pipeline **harvest → extract → verify → publish** repeatable.
+The recurring failure it fixes: rationale lives in session transcripts, PR threads, and
+commits (why the validator infers a version, why consoles boot offline, why a field is
+optional) while the published docs only describe surface behavior. Re-deriving that
+rationale later is expensive; publishing an unverified guess as fact is worse. This skill
+makes the pipeline **harvest → extract → verify → publish** repeatable.
 
 This skill is maintainer-only. It is **not** distributed: it is not under
 `actioNN/skills/` and is not registered in `manifest/source.yaml`. It is a sibling of
@@ -44,8 +44,8 @@ Session-scoped: once per conversation.
 
 | Input | Default | Meaning |
 |-------|---------|---------|
-| `window_days` | `14` | How far back the Engram harvest looks. |
-| `project` | `cognnitive` | Engram project filter. |
+| `window_days` | `14` | How far back the harvest looks (PRs, commits, issues, session transcripts). |
+| `sources` | `git+gh` | Primary sources to scan (`git log`, merged PRs, closed/open issues, and any session transcript paths supplied by the maintainer). |
 | `doc_root` | `docs/documentation/` | Where public pages live and are registered. |
 | `focus` | *(optional)* | Subsystem/topic to prioritize, e.g. `validator`, `offline consoles`. |
 
@@ -55,9 +55,9 @@ State the resolved values in one line before harvesting.
 
 ## 0. Preconditions
 
-1. Load and obey `nn-dev-development` **before any write**: run its concurrency scan
-   (Section 1) and pass its single-branch consent gate (Section 2) on `dev`. That
-   skill owns the "never stage foreign files / never `git add .` / `-A`" rule.
+1. Load and obey `nn-dev-development` **before any write**: isolate work in a dedicated
+   session worktree cut from `origin/main` and run its collision check (`nn-session status`
+   and `pr-overlap.mjs`).
 2. Harvest is **read-only first** — Sections 1–3 mutate nothing on disk.
 3. Confirm the tree state so new pages are attributable: `git status -sb`.
 
@@ -65,18 +65,13 @@ State the resolved values in one line before harvesting.
 
 ## 1. Harvest (read-only)
 
-1. `mem_context` (project `cognnitive`) — recent sessions overview.
-2. `mem_search` across the `window_days` window, per branch:
-   - `session summary` (the per-session summaries),
-   - types `architecture` / `decision` / `bugfix` / `discovery`,
-   - feature/topic names from `focus` and from product surfaces (validator, MCP tools,
-     editor, offline consoles, templates).
-3. **Previews are ~300 chars.** A search hit is a pointer, not content — always
-   `mem_get_observation` on the id before using anything from it.
-4. Record a raw candidate list: `{ claim, source_id }`. Do not filter yet.
+1. Scan merged PRs and recent commits over `window_days` (`git log --since="<window_days> days ago" --oneline`, `gh pr list --state merged --limit 50 --json number,title,body,mergedAt`).
+2. Inspect relevant GitHub Issues / decision records (`openspec/decisions/`, `openspec/changes/archive/`) and any local session transcript or session-viewer exports supplied by the maintainer, focusing on `focus` and product surfaces (validator, MCP tools, offline consoles, blueprints).
+3. Read the full source (PR body/comments, commit message, issue thread, or transcript excerpt) before extracting a claim — never rely on titles alone.
+4. Record a raw candidate list: `{ claim, source_ref }` (PR `#n`, commit SHA, issue `#n`, or transcript path). Do not filter yet.
 
-Completion criterion: every session summary in the window reviewed, and every
-non-summary hit triaged (kept as a candidate or dismissed).
+Completion criterion: every merged PR and supplied session source in the window reviewed,
+and every candidate triaged (kept or dismissed).
 
 ---
 
@@ -94,8 +89,8 @@ user documentation.
 
 For each surviving candidate, record the full triple:
 
-| claim (one sentence) | source observation id | target doc page (slug) |
-|----------------------|-----------------------|------------------------|
+| claim (one sentence) | source reference | target doc page (slug) |
+|----------------------|------------------|------------------------|
 | | | |
 
 Completion criterion: every candidate either has a triple or is explicitly excluded, and
@@ -170,10 +165,9 @@ Completion criterion: the generator exits 0, `npm run check:docs-links` passes w
 
 ## 5. Close-out
 
-1. `mem_save` a summary of what was published (title e.g. `Harvested session rationale
-   into docs`, type `pattern`/`architecture`, `capture_prompt: false`).
-2. Open the PR to `main` (`nn-dev-development` §4); CI checks the docs build and
-   generated drift, and merging releases.
+1. Open the PR to `main` (`nn-dev-development` §4) summarizing which claims were harvested,
+   verified, and published; CI checks the docs build and generated drift, and merging
+   releases.
 
 ---
 

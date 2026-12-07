@@ -26,7 +26,6 @@ export default tseslint.config(
       'test/ecosystem_NN/**',
       'skills/**',
       '.agents/**',
-      '.atl/**',
       '.claude/**',
       '.github/**',
       'openspec/**',

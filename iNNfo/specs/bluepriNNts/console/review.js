@@ -1416,8 +1416,12 @@
     }
 
     function buildNewElementButton() {
-      var banner = doc.getElementById('nn-feedback-banner') || doc.getElementById('nn-banner')
-      var host = doc.getElementById('nn-navbar-actions') || banner
+      // It lives in the Changes modal footer, next to Discard all and Send: creating a draft
+      // is the start of the same flow that dialog reviews and sends.
+      var modalHost = doc.getElementById('nn-feedback-modal')
+      var host = modalHost
+        ? modalHost.querySelector('.nn-export-actions')
+        : doc.getElementById('nn-navbar-actions')
       if (!host || !store || !canReview(meta, elements, needs)) return null
       var existing = doc.querySelector('[data-nn="new-element"]')
       if (existing) return existing

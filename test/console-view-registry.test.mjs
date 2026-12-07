@@ -125,9 +125,15 @@ describe('tabs from the registry', () => {
     registry.register(def({ id: 'alpha', title: 'Alpha', order: 20 }))
     registry.register(def({ id: 'first', title: 'First', order: 10 }))
     const { document } = bootConsole({ registry })
-    const ids = [...document.querySelectorAll('.nn-view-tab')].map((b) => b.dataset.tab)
+    const ids = [...document.querySelectorAll('#nn-view-tabs .nn-view-tab')].map(
+      (b) => b.dataset.tab,
+    )
     // Band order: the built-in core tabs first, then domain custom views by (order, id).
-    assert.deepEqual(ids, ['metamodel', 'explorer', 'matrices', 'first', 'alpha', 'zeta'])
+    // Schema and Matrices describe the domaiNN as a whole, so they live in their group's
+    // sub-tabs (Domain and Knowledge) instead of beside it on the top row.
+    // This shell carries no Domain view, so the Domain group has no owner to hang its strip
+    // on and Schema stays on the top row. Matrices follows Knowledge into its group.
+    assert.deepEqual(ids, ['metamodel', 'explorer', 'first', 'alpha', 'zeta'])
   })
 
   it('opens on the model explorer by default, not the lowest-order view', () => {
