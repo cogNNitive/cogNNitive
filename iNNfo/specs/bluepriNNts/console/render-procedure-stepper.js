@@ -1388,7 +1388,7 @@
             {
               target: tableHost,
               actionLabel: 'Open',
-              actionClass: 'proc-run-table-open',
+              actionClass: 'proc-run proc-run-table-open',
               selectedId: activeRun && activeRun.id,
               actionAttributes: function (element) {
                 var matching = runs.filter(function (run) {

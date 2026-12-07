@@ -12044,7 +12044,7 @@ table.proc-artifacts-table tbody tr:hover {
 }
 .proc-navigator-title {
   margin: 0 0 10px;
-  font-size: var(--nn-text-body, 1rem);
+  font-size: var(--nn-text-body);
 }
 .proc-navigator-search,
 .proc-all-executions-search {
@@ -12113,14 +12113,14 @@ table.proc-artifacts-table tbody tr:hover {
 .proc-tree-empty {
   padding: 6px 8px 6px 36px;
   color: var(--muted, #667085);
-  font-size: var(--nn-text-sm, 0.875rem);
+  font-size: var(--nn-text-small);
 }
 .proc-explorer-content {
   min-width: 0;
 }
 .proc-selected-title {
   margin: 0;
-  font-size: var(--nn-text-heading, 1.4rem);
+  font-size: var(--nn-text-title);
 }
 .proc-explorer-content > .proc-top {
   align-items: center;
