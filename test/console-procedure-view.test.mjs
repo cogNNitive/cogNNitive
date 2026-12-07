@@ -277,11 +277,15 @@ describe('procedure view (bluepriNNt)', () => {
     assert.match(container.querySelector('.exec-step-card').textContent, /Approve the draft\?/)
   })
 
-  it('counts procedures and runs with the right plural, never "1 procedures"', (context) => {
+  it('counts procedures and runs on the view tabs, never "1 procedures"', (context) => {
     mount(payload(), context)
-    const summary = container.querySelector('.proc-structure-summary').textContent
-    assert.match(summary, /^1 procedure · \d+ runs?$/)
-    assert.doesNotMatch(summary, /\b1 (procedures|runs)\b/)
+    // The counts live on the tabs that own the lists now; the summary strip is gone.
+    assert.equal(container.querySelector('.proc-structure-summary'), null)
+    const procedures = container.querySelector('[data-procedure-mode-count="procedures"]').textContent
+    const executions = container.querySelector('[data-procedure-mode-count="executions"]').textContent
+    assert.equal(procedures, '1')
+    assert.match(executions, /^\d+$/)
+    assert.doesNotMatch(container.textContent, /\b1 (procedures|runs)\b/)
     assert.doesNotMatch(container.textContent, /flow graph shows the same steps/)
   })
 
@@ -423,9 +427,9 @@ describe('procedure view (bluepriNNt)', () => {
       ],
     })
     mount(p, context)
-    const procedure = [...container.querySelectorAll('[data-procedure-tree-select]')].find((item) =>
-      /bluepriNNt:/.test(item.textContent),
-    )
+    // The tree lives behind the picker now: open it before choosing.
+    container.querySelector('[data-procedure-picker-trigger]').click()
+    const procedure = container.querySelector('[data-procedure-tree-select*=x_procedures_NN]')
     procedure.click()
     assert.match(container.textContent, /not in this export/)
     assert.ok(container.querySelector('.proc-run[data-run-id="floor-1"]'))

@@ -589,11 +589,12 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
       return { ctl, store }
     }
 
-    it('offers a New element button in the banner', () => {
+    it('offers a New element button, never beside the export banner', () => {
       mountController()
-      assert.ok(document.querySelector('#nn-banner [data-nn="new-element"]'))
+      // It creates a draft, which is what the Changes dialog reviews and sends.
+      // This shell has neither that dialog nor navbar actions, so no button is offered.
+      assert.equal(document.querySelector('#nn-banner [data-nn="new-element"]'), null)
     })
-
     it('stores a new draft whose export is add_element then one update_field per field', () => {
       const { ctl, store } = mountController()
       assert.equal(ctl.openNew(), true)
