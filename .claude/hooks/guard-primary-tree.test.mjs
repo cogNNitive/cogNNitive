@@ -136,6 +136,63 @@ expect(
   0,
 )
 
+console.log('\ncd / shell variable target resolution (prevent worktree false positives):')
+expect(
+  'cd worktree && git add (from primary) → allow',
+  run(claude(primary, 'Bash', `cd "${worktree}" && ${G} add -A && ${G} commit -m x`)),
+  0,
+)
+expect(
+  'Push-Location worktree; git add (from primary) → allow',
+  run(claude(primary, 'Bash', `Push-Location "${worktree}"; ${G} add -A`)),
+  0,
+)
+expect(
+  'POSIX W=worktree; git -C $W add (from primary) → allow',
+  run(claude(primary, 'Bash', `W="${worktree}"; ${G} -C $W add -A && ${G} -C "$W" commit -m x`)),
+  0,
+)
+expect(
+  'PowerShell $W = worktree; git -C $W add (from primary) → allow',
+  run(claude(primary, 'Bash', `$W = "${worktree}"; ${G} -C $W add -A`)),
+  0,
+)
+if (process.platform === 'win32') {
+  const msysWorktree = worktree
+    .replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`)
+    .replace(/\\/g, '/')
+  expect(
+    'MSYS2 /drive/... cd worktree && git add (from primary) → allow',
+    run(claude(primary, 'Bash', `cd ${msysWorktree} && ${G} add -A`)),
+    0,
+  )
+  expect(
+    'MSYS2 /drive/... W=worktree; git -C $W add (from primary) → allow',
+    run(claude(primary, 'Bash', `W=${msysWorktree}; ${G} -C $W add -A`)),
+    0,
+  )
+}
+expect(
+  'cd primary && git add (from worktree) → block',
+  run(claude(worktree, 'Bash', `cd "${primary}" && ${G} add -A`)),
+  2,
+)
+expect(
+  'W=primary; git -C $W commit (from worktree) → block',
+  run(claude(worktree, 'Bash', `W="${primary}"; ${G} -C $W commit -m x`)),
+  2,
+)
+expect(
+  'unresolved $UNKNOWN var in git -C (from primary, fail-closed) → block',
+  run(claude(primary, 'Bash', `${G} -C $UNKNOWN add -A`)),
+  2,
+)
+expect(
+  'mixed: git -C worktree add && bare git commit (from primary) → block',
+  run(claude(primary, 'Bash', `${G} -C "${worktree}" add -A && ${G} commit -m x`)),
+  2,
+)
+
 rmSync(base, { recursive: true, force: true })
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`)
 process.exit(failures === 0 ? 0 : 1)
