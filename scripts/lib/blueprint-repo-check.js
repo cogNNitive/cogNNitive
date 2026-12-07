@@ -50,6 +50,14 @@ function indexAt(repoDir, ref, name) {
   }
 }
 
+/** Package directories that held an index at `ref`. */
+function packageDirsAt(repoDir, ref) {
+  return git(repoDir, ['ls-tree', '-r', '--name-only', ref])
+    .split(/\r?\n/)
+    .filter((f) => /^[^/]+\/versions\.json$/.test(f))
+    .map((f) => f.split('/')[0])
+}
+
 /** Package directories with any file changed between `baseRef` and the working tree. */
 function changedPackages(repoDir, baseRef) {
   const names = new Set(packageDirs(repoDir))
@@ -72,8 +80,12 @@ function verifyRepo(repoDir, { baseRef }) {
   const errors = []
   const changed = changedPackages(repoDir, baseRef)
 
-  for (const name of packageDirs(repoDir)) {
-    const index = JSON.parse(fs.readFileSync(path.join(repoDir, name, INDEX), 'utf8'))
+  const present = new Set(packageDirs(repoDir))
+  for (const name of [...new Set([...present, ...packageDirsAt(repoDir, baseRef)])].sort()) {
+    // A package the PR deleted has no index now: every published version then reports as removed.
+    const index = present.has(name)
+      ? JSON.parse(fs.readFileSync(path.join(repoDir, name, INDEX), 'utf8'))
+      : {}
     const entries = Array.isArray(index.versions) ? index.versions : []
     for (const entry of entries) {
       const file = path.join(repoDir, name, entry.file)
@@ -90,7 +102,7 @@ function verifyRepo(repoDir, { baseRef }) {
         )
     }
 
-    if (changed.includes(name)) {
+    if (present.has(name) && changed.includes(name)) {
       if (index.name === undefined)
         errors.push(`${name}/${INDEX}: has no "name"; a package this PR changes must name itself`)
       else if (index.name !== name)

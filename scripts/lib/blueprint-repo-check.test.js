@@ -96,6 +96,16 @@ describe('verifyRepo', () => {
     assert.ok(errors.some((e) => e.includes('V_0-4-1') && e.includes('removed')))
   })
 
+  test('refuses deleting a whole published package directory', () => {
+    const base = commitAll('base')
+    rmSync(join(repo, 'innovation'), { recursive: true, force: true })
+    commitAll('delete the package')
+    const { errors } = verifyRepo(repo, { baseRef: base })
+    assert.ok(
+      errors.some((e) => e.includes('innovation V_0-4-1') && e.includes('removed from the index')),
+    )
+  })
+
   test('a changed package must carry its own name in versions.json', () => {
     const base = commitAll('base')
     writePackage(
