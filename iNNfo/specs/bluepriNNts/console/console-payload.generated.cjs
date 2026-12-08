@@ -18234,6 +18234,7 @@ function buildConsolePayload(options) {
       matrices.push({
         name: mat.name,
         slug: slugify(mat.name),
+        modelId,
         source: mat.source || "",
         target: mat.target || "",
         rows,

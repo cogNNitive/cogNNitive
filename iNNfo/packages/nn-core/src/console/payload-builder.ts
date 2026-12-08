@@ -104,6 +104,8 @@ export interface ConsoleMatrixHeadEntry {
 export interface ConsolePayloadMatrix {
   name: string
   slug?: string
+  /** Owning model id. Two models may declare a matrix with the same name. */
+  modelId?: string
   source: string
   target: string
   rows: string[]
@@ -533,6 +535,7 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
       matrices.push({
         name: mat.name,
         slug: slugify(mat.name),
+        modelId,
         source: mat.source || '',
         target: mat.target || '',
         rows,
