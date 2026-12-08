@@ -40,13 +40,14 @@ again buries the findings that matter. Every candidate must answer one question 
 
 If that sentence cannot be completed with a date, a commit, a version or a vanished
 consumer, the candidate is not temporal debt and is dropped from the report.
+
 ## 2. The four classes (MANDATORY classification)
 
 Every candidate lands in exactly one class. This split is not invented here: it is the
 accepted ruling in `legacy-format-tolerance-stays-inline.md`, and it exists because "looks
 like compatibility" and "is compatibility" are different code.
 
-### Debt - delete it
+### Debt — delete it
 
 Code nobody needs. No consumer reads it, no document produces it, no test defends any
 observable behaviour through it. It survives only because deleting it felt risky.
@@ -59,7 +60,7 @@ Typical shapes:
 - a no-op option documented but never read;
 - a migration that migrates a state file no installer can still write.
 
-### Tolerance - it stays, and it must pay four taxes
+### Tolerance — it stays, and it must pay four taxes
 
 It reads a form that still exists outside the code: a published document, a recorded
 citation, a pinned artifact. Deleting it breaks real data that can never be migrated.
@@ -74,7 +75,7 @@ A tolerance is legitimate only with all four:
 Missing any of the four is not Tolerance. It is either a Debt with an unfinished removal,
 or a Detector that forgot its diagnostic.
 
-### Detector - it is a product feature
+### Detector — it is a product feature
 
 It refuses a removed shape and names the repair. Deleting it lets broken documents through
 silently. It looks like backwards compatibility and is the opposite: it is how the product
@@ -83,11 +84,12 @@ rejects the old format *loudly*.
 Test to tell it from Debt: remove it, and does a legacy document now **pass** that should
 **fail**? If yes, it is a Detector.
 
-### Feature - it is current behaviour wearing a compat costume
+### Feature — it is current behaviour wearing a compat costume
 
 Code on the current entrypoint that happens to accept a permissive input. Nothing expired;
 it was never compatibility. Examples in this repo: bare-operation synthesis in
 `apply-change.ts`; aliases that are the documented public contract.
+
 ## 3. Scan: where temporal debt actually hides
 
 Run these probes from the repo root of your worktree. They are starting points, not a
@@ -95,10 +97,10 @@ checklist to complete mechanically: the value is in reading what they surface.
 
 ### 3a. Vocabulary that expired
 
-Every rename in this repo (FORMAT to iNNfo, model to knowledge, template/app to bluepriNNt,
-`upgrade-available` to `update-available`, the nn- prefix move) left tokens behind. Search
-the retired token and ask of each hit: is this reading old data (Tolerance), refusing old
-data (Detector), or just an old name that nothing emits (Debt)?
+Every rename in this repo (FORMAT→iNNfo, model→knowledge, template/app→bluepriNNt,
+`upgrade-available`→`update-available`, the nn- prefix move) left tokens behind. Search the
+retired token and ask of each hit: is this reading old data (Tolerance), refusing old data
+(Detector), or just an old name that nothing emits (Debt)?
 
 ```powershell
 git grep -nE "DEPRECATED|deprecated|legacy|Legacy" -- "iNNfo/packages/*/src/**/*.ts"
@@ -114,7 +116,7 @@ A fallback chain is the highest-yield shape, because each link was added when a 
 still emitted the old key.
 
 ```powershell
-git grep -nE "\?\? \w+\.|\|\| \w+_\w+" -- "iNNfo/packages/*/src/**/*.ts"
+git grep -nE "\?\? \w+\.|\|\| \w+_\w+|if \(!?\w+\.\w+ && \w+\.\w+\)" -- "iNNfo/packages/*/src/**/*.ts"
 ```
 
 For each chain, find the producer. If nothing in the repo, the specs or the published
@@ -150,6 +152,7 @@ Check before flagging anything that looks like "we still support the old locatio
 Exports used only by tests, fixtures named after removed features, and assertions that
 pin a shape no document uses. A test defending dead code is not a safety net; it is the
 lock on the door. Read the fixture it guards before proposing removal.
+
 ## 4. Evidence rule (blocking)
 
 A finding without evidence does not enter the report. Each one needs:
@@ -203,18 +206,19 @@ For every compatibility-shaped candidate, answer both, in order:
 
 Only "yes and yes" earns Tolerance. Everything else is a removal, at the lane its blast
 radius demands.
+
 ## 6. Output: the report
 
 Write to `temp/analysis/tech-debt-<YYYY-MM-DD>.md` (gitignored scratch) and print the
 summary in the conversation. Never write the report into a tracked path without being
 asked; never convert it into issues here (that is `nn-dev-issue-tracking`'s job).
 
-Header: verified against `<sha>`, date, scope scanned, files and probes run.
+Header: verified against `<sha>`, date, scope scanned, files/probes run.
 
 Then, grouped by class and ordered by value over risk:
 
 ```
-### D1 - <short title>          [Debt]        lane: light    value: M  risk: L
+### D1 — <short title>            [Debt]        lane: light    value: M  risk: L
 Where:     path/to/file.ts:120-138
 Expired:   <commit abc1234> removed the last producer of `oldKey`
 Proof:     git grep oldKey origin/main  ->  only this file
@@ -227,10 +231,10 @@ marked, so an unfinished removal becomes visible rather than invisible.
 
 Close with three bounded lists:
 
-- **Remove now** - light-lane, proven, no live consumer; batchable into one PR per area;
-- **Remove with a plan** - needs a migration or a heavy lane; name the delta spec;
-- **Keep, and here is why** - the keep-list from 4b, so the next audit does not
-  re-litigate it. This list is the most valuable part of the report.
+- **Remove now** — light-lane, proven, no live consumer; batchable into one PR per area;
+- **Remove with a plan** — needs a migration or a heavy lane; name the delta spec;
+- **Keep, and here is why** — the keep-list from §4b, so the next audit does not re-litigate
+  it. This list is the most valuable part of the report.
 
 ## 7. Hard rules
 
@@ -239,9 +243,9 @@ Close with three bounded lists:
 - **One class per finding.** A finding that needs two classes is two findings.
 - **No temporal claim without a date, commit, version or vanished consumer.**
 - **Never flag a frozen path, a published write-once document, a detector, or the current
-  MCP entrypoint as debt.** Read section 2 before writing a single finding.
+  MCP entrypoint as debt.** Read §2 before writing a single finding.
 - **Verify on `origin/main`.** An audit against a stale checkout is worse than no audit.
-- **The keep-list is mandatory.** An audit that only accumulates deletions has not
-  understood the code; it has only read it.
-- **Batch by area, cap the PR at 3-5 items.** Same rule as `nn-dev-development` section 3:
-  one thread, one area.
+- **The keep-list is mandatory.** An audit that only accumulates deletions has not understood
+  the code; it has only read it.
+- **Batch by area, cap the PR at 3-5 items.** Same rule as `nn-dev-development` §3: one
+  thread, one area.
