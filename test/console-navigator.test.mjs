@@ -4,6 +4,57 @@ import { readFileSync } from 'node:fs'
 import { inflateRawSync } from 'node:zlib'
 import { bootConsole } from './helpers/console-boot.mjs'
 
+it('finds and opens a scene through its series and episode hierarchy', () => {
+  const model = {
+    meta: {
+      title: 'Domain',
+      modelId: 'domain',
+      models: [
+        {
+          id: 'series-a',
+          title: 'Series A',
+          storage: { kind: 'instance', concept: 'Series', slug: 'series-a' },
+        },
+        {
+          id: 'series-a/episode-1',
+          title: 'Episode 1',
+          storage: { kind: 'instance', concept: 'Video', container: 'series-a', slug: 'episode-1' },
+        },
+        { id: 'other', title: 'Other' },
+      ],
+    },
+    elements: [
+      {
+        id: 'series-a/episode-1@scene-3',
+        slug: 'scene-3',
+        name: 'Scene Three',
+        concept: 'Scene',
+        modelId: 'series-a/episode-1',
+        fields: {},
+      },
+    ],
+    matrices: [],
+  }
+  const { dom, document } = bootConsole({ model, url: 'http://localhost/#navigator' })
+  const panel = document.querySelector('#nn-tab-navigator')
+  const search = panel.querySelector('[aria-label="Search Navigator"]')
+  assert.ok(search)
+  search.value = 'Scene Three'
+  search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+  assert.ok(panel.textContent.includes('Series A'))
+  assert.ok(panel.textContent.includes('Episode 1'))
+  assert.ok(panel.textContent.includes('Scene Three'))
+  assert.ok(!panel.textContent.includes('Other'))
+  panel.querySelector('[data-navigator-element="series-a/episode-1@scene-3"]').click()
+  assert.match(dom.window.location.hash, /element=series-a%2Fepisode-1%40scene-3/)
+  assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
+  assert.ok(panel.querySelector('button[aria-label="Navigate to Series A"]'))
+  const reopened = bootConsole({ model, url: dom.window.location.href })
+  assert.ok(reopened.document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]'))
+  reopened.dom.window.close()
+  dom.window.close()
+})
+
 it('opens Navigator from the header and navigates to a model using a reproducible URL', () => {
   const { document, dom } = bootConsole()
   const tab = document.querySelector('[data-tab="navigator"]')

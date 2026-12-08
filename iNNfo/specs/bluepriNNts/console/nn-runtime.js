@@ -4553,6 +4553,71 @@
       } else host.appendChild(section)
       return head
     }
+    // Instance model IDs are hierarchical addresses. Only attach an instance to an
+    // existing parent when its declared container agrees with that address.
+    function parentModel(entry) {
+      var id = String(entry && entry.id || '')
+      var storage = entry && entry.storage
+      if (!storage || storage.kind !== 'instance' || !storage.container || id.lastIndexOf('/') < 0) return null
+      var parentId = id.slice(0, id.lastIndexOf('/'))
+      if (String(storage.container) !== parentId) return null
+      return models.find(function (m) { return String(m.id) === parentId }) || null
+    }
+    function renderModelTree(container) {
+      var search = el('input', 'input input-bordered input-sm nn-navigator-search')
+      search.type = 'search'
+      search.placeholder = 'Search models and scenes'
+      search.setAttribute('aria-label', 'Search Navigator')
+      search.value = current.q || ''
+      container.appendChild(search)
+      var tree = el('ul', 'nn-navigator-tree')
+      container.appendChild(tree)
+      function draw() {
+        tree.innerHTML = ''
+        var term = search.value.trim().toLocaleLowerCase()
+        function includes(value) { return String(value || '').toLocaleLowerCase().indexOf(term) >= 0 }
+        function branch(m) {
+          var children = models.filter(function (candidate) { return parentModel(candidate) === m })
+          var scenes = elements.filter(function (e) { return e.concept === 'Scene' && String(e.modelId) === String(m.id) })
+          var childNodes = children.map(branch).filter(Boolean)
+          var matchingScenes = scenes.filter(function (scene) { return !term || includes(scene.name) || includes(scene.slug) || includes(scene.id) })
+          var match = !term || includes(m.title) || includes(m.id)
+          if (!match && !childNodes.length && !matchingScenes.length) return null
+          var li = el('li', 'nn-navigator-tree-item')
+          var row = navigationRow('document', m.title || m.id, m.version || '', function () { go({ focus: String(m.id) }) }, isCoreModel(m))
+          row.setAttribute('data-navigator-model', String(m.id))
+          li.appendChild(row)
+          if (childNodes.length || matchingScenes.length) {
+            var nested = el('ul', 'nn-navigator-tree')
+            childNodes.forEach(function (child) { nested.appendChild(child) })
+            matchingScenes.forEach(function (scene) {
+              var item = el('li', 'nn-navigator-tree-item')
+              var sceneRow = navigationRow('element', scene.name || scene.slug || scene.id, scene.concept, function () {
+                go({ focus: String(m.id), concept: scene.concept, element: String(scene.id) })
+              })
+              sceneRow.setAttribute('data-navigator-element', String(scene.id))
+              item.appendChild(sceneRow)
+              nested.appendChild(item)
+            })
+            li.appendChild(nested)
+          }
+          return li
+        }
+        models.filter(function (m) { return !parentModel(m) }).forEach(function (m) {
+          var node = branch(m)
+          if (node) tree.appendChild(node)
+        })
+        if (!tree.children.length) tree.appendChild(el('li', 'nn-navigator-empty', 'No matching models or scenes.'))
+      }
+      search.addEventListener('input', function () {
+        current.q = search.value
+        var params = new URLSearchParams(String(doc.location.hash || '').replace(/^#navigator&?/, ''))
+        if (current.q) params.set('q', current.q); else params.delete('q')
+        doc.defaultView.history.replaceState(null, '', '#navigator' + (params.toString() ? '&' + params.toString() : ''))
+        draw()
+      })
+      draw()
+    }
     function render() {
       host.innerHTML = ''
       if (current.from) host.appendChild(button('← Back', function () { doc.location.hash = current.from }))
@@ -4566,14 +4631,16 @@
       } else breadcrumb = null
       var domain = sheet('domain', meta.title || 'Domain', chosen ? function () { go({}) } : null)
       if (!chosen) {
-        models.forEach(function (m) {
-          var b = navigationRow('document', m.title || m.id, m.version || '', function () { go({ focus: String(m.id) }) }, isCoreModel(m))
-          b.setAttribute('data-navigator-model', String(m.id))
-          domain.appendChild(b)
-        })
+        renderModelTree(domain)
         return
       }
       var inModel = elements.filter(function (e) { return String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id) })
+      var ancestors = []
+      var parent = parentModel(chosen)
+      while (parent && ancestors.indexOf(parent) < 0) { ancestors.unshift(parent); parent = parentModel(parent) }
+      ancestors.forEach(function (ancestor) {
+        sheet('document', ancestor.title || ancestor.id, function () { go({ focus: String(ancestor.id) }) }, isCoreModel(ancestor))
+      })
       var modelSheet = sheet('document', chosen.title || chosen.id, current.concept ? function () { go({ focus: String(chosen.id) }) } : null, isCoreModel(chosen))
       if (!current.concept) {
         var names = (chosen.declaredConcepts || chosen.conceptNames || []).slice()
