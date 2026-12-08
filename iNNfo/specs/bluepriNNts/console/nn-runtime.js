@@ -686,6 +686,131 @@
     return v
   }
 
+  // The bare slug an `@address` names. A relation target is stored model-qualified
+  // (`<model>@<slug>`) while a field value may be written short (`@slug`), so neither
+  // side of a comparison may assume which form it got.
+  function bareSlugOf(value) {
+    var s = String(value == null ? '' : value).trim().replace(/^@/, '')
+    var at = s.lastIndexOf('@')
+    return (at === -1 ? s : s.slice(at + 1)).toLowerCase()
+  }
+
+  // True when this element carries the relation `field|@target`: the field names the
+  // relation and the target names the unit, which is exactly how the card draws the
+  // edge (`field|@target`). Both halves must agree, so the pair answers a different
+  // question from `field:<field>` (every edge out of that field) or a bare `@target`.
+  function matchesRelationPair(el, pair) {
+    if (!el) return false
+    var bar = String(pair).indexOf('|')
+    if (bar < 1) return false
+    var field = String(pair).slice(0, bar).trim()
+    var target = bareSlugOf(String(pair).slice(bar + 1))
+    if (!field || !target) return false
+    var edges = Array.isArray(el.relations) ? el.relations : []
+    var declared = edges.some(function (r) {
+      return (
+        r &&
+        String(r.field || '').toLowerCase() === field.toLowerCase() &&
+        bareSlugOf(r.target) === target
+      )
+    })
+    if (declared) return true
+    var value = getElementFieldValue(el, field)
+    var targets = Array.isArray(value) ? value : value == null ? [] : [value]
+    return targets.some(function (v) {
+      return bareSlugOf(v) === target
+    })
+  }
+  // The bare slugs every loaded element is, or is reachable as through a declared
+  // relation: the set a `@target` term can legitimately address.
+  function reachableRelationTargets(elements) {
+    var seen = {}
+    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+      if (!e) return
+      var slug = bareSlugOf(e.id)
+      if (slug) seen[slug] = true
+      ;(Array.isArray(e.relations) ? e.relations : []).forEach(function (r) {
+        var target = r && bareSlugOf(r.target)
+        if (target) seen[target] = true
+      })
+    })
+    return seen
+  }
+
+  // Field keys the loaded elements actually carry (own fields and relation fields).
+  function declaredFieldNames(elements) {
+    var seen = {}
+    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+      if (!e) return
+      Object.keys(e.fields || {}).forEach(function (k) {
+        seen[String(k).toLowerCase()] = true
+      })
+      ;(Array.isArray(e.relations) ? e.relations : []).forEach(function (r) {
+        if (r && r.field) seen[String(r.field).toLowerCase()] = true
+      })
+    })
+    return seen
+  }
+
+  // Operators that address the console's own facets rather than an element field.
+  var QUERY_META_KEYS = {
+    model: true,
+    file: true,
+    concept: true,
+    is: true,
+    has: true,
+    field: true,
+    tags: true,
+  }
+
+  // Sentences naming the parts of `query` this payload cannot answer at all: a field no
+  // element declares, a target `@slug` no element is or reaches. Empty when the corpus
+  // can answer every part, so a genuinely empty result blames nobody.
+  function unmatchedQueryNotes(elements, query) {
+    var parsed = parseFilterQuery(query)
+    if (!parsed.operators.length) return []
+    var fields = declaredFieldNames(elements)
+    var targets = reachableRelationTargets(elements)
+    var notes = []
+    var seen = {}
+    function note(key, text) {
+      if (seen[key]) return
+      seen[key] = true
+      notes.push(text)
+    }
+    function checkTarget(slug) {
+      if (slug && !targets[slug]) {
+        note('target:' + slug, '"@' + slug + '" is not an element of this domaiNN.')
+      }
+    }
+    parsed.operators.forEach(function (op) {
+      var key = String(op.key || '').replace(/^[!-]/, '')
+      if (!key || QUERY_META_KEYS[key]) return
+      if (op.val.charAt(0) === '@') {
+        checkTarget(bareSlugOf(op.val))
+        return
+      }
+      if (key === 'field') {
+        var eq = op.val.indexOf('=')
+        if (eq < 0) return
+        var pair = op.val.slice(eq + 1)
+        var bar = pair.indexOf('|')
+        var fieldName = String(bar === -1 ? pair : pair.slice(0, bar)).trim()
+        if (fieldName && !fields[fieldName.toLowerCase()]) {
+          note('field:' + fieldName.toLowerCase(), 'no element field named "' + fieldName + '".')
+        }
+        if (bar !== -1) checkTarget(bareSlugOf(pair.slice(bar + 1)))
+        return
+      }
+      if (!fields[key.toLowerCase()]) {
+        note(
+          'field:' + key.toLowerCase(),
+          'no element field named "' + key + '"; a relation edge is addressed as field:<field>|@<element>.',
+        )
+      }
+    })
+    return notes
+  }
   function matchAtom(el, atom, draftsById, reviewedMap, selectFields) {
     if (!atom) return true
     if (atom.type === 'text') {
@@ -743,6 +868,16 @@
         return isNeg ? !mField : mField
       }
       return true
+    }
+
+    // Two forms answer this operator and they are not interchangeable. A plain value
+    // (or a plain field:key=value, scanned over the whole element below) asks WHICH UNIT.
+    // The pair form ield:<field>|<target> asks WHICH RELATION, field and target
+    // together, exactly as the card draws the edge.
+    var pairAt = opVal.indexOf('|')
+    if (pairAt > 0) {
+      var pairMatch = matchesRelationPair(el, opVal)
+      return isNeg ? !pairMatch : pairMatch
     }
 
     var actual = getElementFieldValue(el, key)
@@ -2998,35 +3133,26 @@
     return def ? def.type || def.widget || '' : ''
   }
 
-  // Map of element id -> incoming relations (every other element that points at
-  // it). RelList links to the target, so an incoming entry targets the *source*
-  // element of the relation.
-  function incomingRelationsMap(elements) {
-    var map = {}
-    ;(Array.isArray(elements) ? elements : []).forEach(function (other) {
-      if (!other) return
-      var edges = (Array.isArray(other.relations) ? other.relations : []).slice()
-      Object.keys(other.fields || {}).forEach(function (field) {
-        var value = other.fields[field]
-        ;(Array.isArray(value) ? value : [value]).forEach(function (token) {
-          if (typeof token !== 'string' || token.trim().charAt(0) !== '@') return
-          var target = token.trim().slice(1)
-          if (target.indexOf('@') < 0 && other.modelId) target = String(other.modelId) + '@' + target
-          if (!edges.some(function (edge) { return edge && edge.field === field && edge.target === target })) edges.push({ field: field, target: target })
-        })
-      })
-      edges.forEach(function (r) {
-        if (!r || !r.target) return
-        if (!map[r.target]) map[r.target] = []
-        map[r.target].push({
-          field: r.field,
-          target: other.id,
-          targetLabel: other.name || other.id,
-        })
-      })
+  // Shared empty state for the non-table explorer views (the table renders its own row).
+  // When the filter names something this payload cannot answer at all (a field no element
+  // declares, a target no element reaches) say so: that is not the same "nothing here" as
+  // a real empty result, and naming the part keeps a reader from reading it as breakage.
+  function mountEmptyFilterState(content, elements, query) {
+    var empty = el('div', 'nn-element-empty', EMPTY_FILTER_MESSAGE)
+    empty.setAttribute('data-nn-component', 'element-empty')
+    content.appendChild(empty)
+    var notes = unmatchedQueryNotes(emptyStateUniverse, emptyStateQuery)
+    if (!notes.length) return
+    var why = el('div', 'nn-element-empty-why', 'This filter asks for what the domaiNN does not hold:')
+    why.setAttribute('data-nn-component', 'element-empty-why')
+    var list = el('ul', 'nn-element-empty-why-list')
+    notes.forEach(function (text) {
+      list.appendChild(el('li', null, text))
     })
-    return map
+    why.appendChild(list)
+    empty.appendChild(why)
   }
+
 
   // Progressive render window shared by every element view: render RENDER_PAGE
   // items, then append the rest on demand, so a broad query never builds the
@@ -3131,6 +3257,12 @@
   // element is projected, and deleted elements are styled. The change STATE is
   // painted by the review controller as ONE badge per row.
   var EMPTY_FILTER_MESSAGE = 'No elements match the current filter.'
+  // The snapshot and the query the current view is showing, so the shared empty state can
+  // say WHICH part of a zero-hit filter this payload cannot answer. Set by the explorer's
+  // refresh on every render; a view mounted on its own leaves them empty and stays quiet.
+  var emptyStateUniverse = null
+  var emptyStateQuery = ''
+
 
   // Shared empty state for the non-table explorer views (the table renders its own row).
   function mountEmptyFilterState(content) {
@@ -3266,14 +3398,6 @@
           history:
             Array.isArray(element.history) && element.history.length ? element.history : undefined,
           historyTotal: typeof element.historyTotal === 'number' ? element.historyTotal : undefined,
-          qud: {
-            id: element.id,
-            concept: element.concept,
-            hash: element.hash,
-            path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
-          },
-          path: element.location || element.modelFile || element.modelTitle || null,
-          tags: getElementEffectiveTags(element),
           relations:
             Array.isArray(element.relations) && element.relations.length ? element.relations : null,
           incomingRelations:
@@ -3337,8 +3461,6 @@
         thumbEl.setAttribute('title', 'View media preview')
         thumbEl.setAttribute('aria-label', 'View media preview')
         thumbEl.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation()
-          renderMediaDialog(doc, mediaItems, 0)
         })
         thumbEl.addEventListener('keydown', function (ev) {
           if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
@@ -12570,6 +12692,8 @@
       }
 
       var filteredElements = filterElements(visibleElements, activeSearchQuery || '', filterCtx)
+      emptyStateUniverse = visibleElements
+      emptyStateQuery = activeSearchQuery || ''
       lastFilteredElements = filteredElements
       if (tabs && typeof tabs.notifyFilter === 'function') {
         tabs.notifyFilter(filteredElements, activeSearchQuery || '')
