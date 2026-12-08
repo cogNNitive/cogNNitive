@@ -12703,6 +12703,11 @@ button.proc-run.active {
 }
 
 /* Navigator composes the standard KU badges and element cards into one hierarchy. */
+.nn-navigator-search { display: block; width: 100%; margin-top: 16px; }
+.nn-navigator-tree { list-style: none; margin: 10px 0 0; padding: 0; }
+.nn-navigator-tree .nn-navigator-tree { margin-left: 20px; padding-left: 12px; border-left: 1px solid var(--nn-border); }
+.nn-navigator-tree-item + .nn-navigator-tree-item { margin-top: 8px; }
+.nn-navigator-empty { color: var(--nn-muted); }
 .nn-navigator-sheet {
   border: 1px solid var(--nn-border);
   border-radius: var(--nn-radius, 10px);
