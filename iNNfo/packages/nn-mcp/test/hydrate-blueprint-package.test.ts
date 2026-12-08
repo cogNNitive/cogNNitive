@@ -49,6 +49,20 @@ description: Fixture skill shipped inside the package.
 // Bytes that are not valid UTF-8: a text-only copy would corrupt them.
 const BINARY = Buffer.from([0x00, 0xff, 0xfe, 0x80, 0x81, 0x10, 0x00, 0xc3])
 
+/** A retired sample: a full Level-3 document, which is why it reads as a domain model. */
+const SAMPLE = `---
+level: 3
+blueprint_version: "V_1-2-0"
+parent_spec:
+  name: "fixturebp_V_1-2-0"
+  url: "https://example.invalid/specs/bluepriNNts/fixturebp/spec_NN.md"
+knowledge_version: "V_0-1-0"
+title: "Fixture sample"
+---
+
+# A sample, not a domain model
+`
+
 describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
   let scratch: string
   let rootDir: string
@@ -112,6 +126,32 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
 
     expect(await readFile(join(pkgDir, 'assets', 'clip.mp4'))).toEqual(BINARY)
     expect(existsSync(join(pkgDir, 'skills', 'nn-fixture', 'node_modules'))).toBe(false)
+  })
+
+  // Issue #52: a package ships no samples. An older install still carries `samples/`, and
+  // copying it made the retired Ghostbusters models look like files the domaiNN owns: it
+  // reached the console and, once copied, discovery could no longer tell them from a model.
+  it('never copies a samples/ folder nor records it in the lock', async () => {
+    const pkg = join(globalDir, 'fixturebp')
+    await mkdir(join(pkg, 'samples'), { recursive: true })
+    await writeFile(join(pkg, 'samples', 'Ghostbusters_fixturebp_NN.md'), SAMPLE)
+
+    const res = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    expect(res.targetPath).toBe(join(rootDir, 'specs', 'bluepriNNts', 'fixturebp'))
+    expect(existsSync(join(res.targetPath, 'samples'))).toBe(false)
+    // The rest of the package contract still travels.
+    expect(existsSync(join(res.targetPath, 'procedures', 'usage_procedures_NN.md'))).toBe(true)
+    expect(existsSync(join(res.targetPath, 'assets', 'clip.mp4'))).toBe(true)
+
+    const lock = JSON.parse(
+      await readFile(join(rootDir, 'specs', 'bluepriNNts', '.blueprint-lock.json'), 'utf-8'),
+    )
+    expect(Object.keys(lock.blueprints.fixturebp.digests)).not.toContain(
+      'samples/Ghostbusters_fixturebp_NN.md',
+    )
+    expect(
+      Object.keys(lock.blueprints.fixturebp.digests).some((p) => p.startsWith('samples/')),
+    ).toBe(false)
   })
 
   it('writes the flat layout and leaves the same version untouched on a second hydration', async () => {
