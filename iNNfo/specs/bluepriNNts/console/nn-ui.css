@@ -12710,7 +12710,7 @@ button.proc-run.active {
 .nn-navigator-groups { display: flex; flex-direction: column; gap: 18px; }
 .nn-navigator-group { border: 1px solid var(--nn-border); border-radius: var(--nn-radius-md, 8px); padding: 12px 14px; }
 .nn-navigator-group-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.nn-navigator-group-head > strong { font-size: var(--nn-text-base, 0.95rem); }
+.nn-navigator-group-head > strong { font-size: var(--nn-text-body); }
 .nn-navigator-group-count { margin-left: auto; color: var(--nn-muted); font-size: var(--nn-text-small); font-variant-numeric: tabular-nums; }
 .nn-navigator-toggle { font-size: var(--nn-text-small); }
 .nn-navigator-group[data-navigator-group="records"] { border-style: dashed; }
