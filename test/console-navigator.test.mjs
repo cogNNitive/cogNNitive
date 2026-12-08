@@ -4,32 +4,185 @@ import { readFileSync } from 'node:fs'
 import { inflateRawSync } from 'node:zlib'
 import { bootConsole } from './helpers/console-boot.mjs'
 
-it('finds and opens a scene through its series and episode hierarchy', () => {
+it('drills through generic instance containment and opens members without searching', () => {
   const model = {
     meta: {
       title: 'Domain',
       modelId: 'domain',
       models: [
         {
-          id: 'series-a',
-          title: 'Series A',
-          storage: { kind: 'instance', concept: 'Series', slug: 'series-a' },
+          id: 'alpha',
+          title: 'Alpha',
+          storage: { kind: 'instance', concept: 'Project', slug: 'alpha' },
         },
         {
-          id: 'series-a/episode-1',
-          title: 'Episode 1',
-          storage: { kind: 'instance', concept: 'Video', container: 'series-a', slug: 'episode-1' },
+          id: 'alpha/beta',
+          title: 'Beta',
+          storage: { kind: 'instance', concept: 'Phase', container: 'alpha', slug: 'beta' },
+        },
+      ],
+    },
+    elements: [
+      {
+        id: 'alpha@alpha',
+        slug: 'alpha',
+        name: 'Alpha',
+        concept: 'Project',
+        modelId: 'alpha',
+        fields: {},
+      },
+      {
+        id: 'alpha/beta@beta',
+        slug: 'beta',
+        name: 'Beta',
+        concept: 'Phase',
+        modelId: 'alpha/beta',
+        fields: {},
+      },
+      {
+        id: 'alpha/beta@task',
+        slug: 'task',
+        name: 'Task',
+        concept: 'Work',
+        modelId: 'alpha/beta',
+        fields: {},
+      },
+    ],
+    matrices: [],
+  }
+  const { dom, document } = bootConsole({ model, url: 'http://localhost/#navigator' })
+  const panel = document.querySelector('#nn-tab-navigator')
+  panel.querySelector('[data-navigator-model="alpha"]').click()
+  assert.ok(panel.querySelector('[data-navigator-child="alpha/beta"]'), 'model shows its child')
+  panel.querySelector('[data-navigator-child="alpha/beta"]').click()
+  assert.ok(
+    panel.querySelector('[data-navigator-member="alpha/beta@task"]'),
+    'child model shows members',
+  )
+  panel.querySelector('[data-navigator-member="alpha/beta@task"]').click()
+  assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
+  assert.ok(panel.querySelector('button[aria-label="Navigate to Alpha"]'))
+  dom.window.close()
+  const series = bootConsole({
+    model,
+    url: 'http://localhost/#navigator&focus=alpha&concept=Project&element=alpha%40alpha',
+  })
+  assert.ok(
+    series.document.querySelector('[data-navigator-contained="alpha/beta"]'),
+    'instance element exposes contained model',
+  )
+  series.dom.window.close()
+})
+
+it('resolves a relation using its full model address when slugs collide', () => {
+  const model = {
+    meta: {
+      modelId: 'domain',
+      models: [
+        { id: 'first', title: 'First' },
+        { id: 'second', title: 'Second' },
+      ],
+    },
+    elements: [
+      {
+        id: 'first@same',
+        slug: 'same',
+        name: 'Wrong',
+        modelId: 'first',
+        concept: 'Thing',
+        fields: {},
+      },
+      {
+        id: 'first@source',
+        slug: 'source',
+        name: 'Source',
+        modelId: 'first',
+        concept: 'Thing',
+        fields: {},
+        relations: [{ field: 'link', target: 'second@same' }],
+      },
+      {
+        id: 'second@same',
+        slug: 'same',
+        name: 'Right',
+        modelId: 'second',
+        concept: 'Thing',
+        fields: {},
+      },
+    ],
+    matrices: [],
+  }
+  const { dom, document } = bootConsole({
+    model,
+    url: 'http://localhost/#navigator&focus=first&concept=Thing&element=first%40source',
+  })
+  const link = document.querySelector('[data-navigator-graph] button')
+  assert.equal(link.textContent, 'Right')
+  link.click()
+  assert.match(dom.window.location.hash, /focus=second/)
+  dom.window.close()
+})
+
+it('shows incoming references declared in element fields', () => {
+  const model = {
+    meta: { modelId: 'alpha', models: [{ id: 'alpha', title: 'Alpha' }] },
+    elements: [
+      {
+        id: 'alpha@source',
+        slug: 'source',
+        name: 'Source',
+        modelId: 'alpha',
+        concept: 'Thing',
+        fields: { link: '@target' },
+      },
+      {
+        id: 'alpha@target',
+        slug: 'target',
+        name: 'Target',
+        modelId: 'alpha',
+        concept: 'Thing',
+        fields: {},
+      },
+    ],
+    matrices: [],
+  }
+  const { dom, document } = bootConsole({
+    model,
+    url: 'http://localhost/#navigator&focus=alpha&concept=Thing&element=alpha%40target',
+  })
+  const link = document.querySelector(
+    '[data-navigator-graph] [data-navigator-direction="in"] button',
+  )
+  assert.equal(link.textContent, 'Source')
+  dom.window.close()
+})
+
+it('finds and opens a member through a generic model hierarchy', () => {
+  const model = {
+    meta: {
+      title: 'Domain',
+      modelId: 'domain',
+      models: [
+        {
+          id: 'project-a',
+          title: 'Project A',
+          storage: { kind: 'instance', concept: 'Project', slug: 'project-a' },
+        },
+        {
+          id: 'project-a/phase-1',
+          title: 'Phase 1',
+          storage: { kind: 'instance', concept: 'Phase', container: 'project-a', slug: 'phase-1' },
         },
         { id: 'other', title: 'Other' },
       ],
     },
     elements: [
       {
-        id: 'series-a/episode-1@scene-3',
-        slug: 'scene-3',
-        name: 'Scene Three',
-        concept: 'Scene',
-        modelId: 'series-a/episode-1',
+        id: 'project-a/phase-1@task-3',
+        slug: 'task-3',
+        name: 'Task Three',
+        concept: 'Task',
+        modelId: 'project-a/phase-1',
         fields: {},
       },
     ],
@@ -39,16 +192,16 @@ it('finds and opens a scene through its series and episode hierarchy', () => {
   const panel = document.querySelector('#nn-tab-navigator')
   const search = panel.querySelector('[aria-label="Search Navigator"]')
   assert.ok(search)
-  search.value = 'Scene Three'
+  search.value = 'Task Three'
   search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-  assert.ok(panel.textContent.includes('Series A'))
-  assert.ok(panel.textContent.includes('Episode 1'))
-  assert.ok(panel.textContent.includes('Scene Three'))
+  assert.ok(panel.textContent.includes('Project A'))
+  assert.ok(panel.textContent.includes('Phase 1'))
+  assert.ok(panel.textContent.includes('Task Three'))
   assert.ok(!panel.textContent.includes('Other'))
-  panel.querySelector('[data-navigator-element="series-a/episode-1@scene-3"]').click()
-  assert.match(dom.window.location.hash, /element=series-a%2Fepisode-1%40scene-3/)
+  panel.querySelector('[data-navigator-element="project-a/phase-1@task-3"]').click()
+  assert.match(dom.window.location.hash, /element=project-a%2Fphase-1%40task-3/)
   assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
-  assert.ok(panel.querySelector('button[aria-label="Navigate to Series A"]'))
+  assert.ok(panel.querySelector('button[aria-label="Navigate to Project A"]'))
   const reopened = bootConsole({ model, url: dom.window.location.href })
   assert.ok(reopened.document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]'))
   reopened.dom.window.close()
