@@ -53,7 +53,6 @@ __export(index_exports, {
   isNNName: () => isNNName,
   isProcedureDocument: () => isProcedureDocument,
   isRegenerableView: () => isRegenerableView,
-  isSamplePath: () => isSamplePath,
   isSidecarName: () => isSidecarName,
   isUnderRootSources: () => isUnderRootSources,
   nextStamp: () => nextStamp,
@@ -183,9 +182,6 @@ function hasHiddenSegment(path) {
     (s) => s === "archive" || s === "staging" || s.startsWith(".") && s !== ".."
   );
 }
-function isSamplePath(path) {
-  return segmentsOf(path).some((s) => s.toLowerCase() === "samples");
-}
 function isRegenerableView(path) {
   const normalized = String(path ?? "").replace(/\\/g, "/").toLowerCase();
   if (!normalized) return false;
@@ -251,14 +247,12 @@ function isModelCandidate(f) {
   if (f.frontmatter["level"] !== 3) return false;
   if (!f.frontmatter["parent_spec"]) return false;
   if (isExcludedPath(f.path)) return false;
-  if (isSamplePath(f.path)) return false;
   if (isUnderRootSources(f.path)) return false;
   if (parseName(baseOf(f.path)).kind !== "nn") return false;
   return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === "knowledge";
 }
 function isConsoleModel(f) {
   const parentSpecName = parentSpecNameOf(f.frontmatter);
-  if (isSamplePath(f.path)) return false;
   const role = roleOf({ path: f.path, parentSpecName });
   if (isExcludedPath(f.path) && !(role === "procedure" && !hasHiddenSegment(f.path))) return false;
   if ((role === "knowledge" || role === "procedure") && isUnderRootSources(f.path)) return false;
