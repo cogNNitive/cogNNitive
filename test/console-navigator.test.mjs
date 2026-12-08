@@ -74,6 +74,111 @@ it('drills through generic instance containment and opens members without search
   series.dom.window.close()
 })
 
+it('groups the domain root by content, collections and records instead of listing every model', () => {
+  // The shape of a growing domaiNN: content to work on, a collection that nests, and a set of
+  // records that only grows. All forty-one rows used to look the same.
+  const model = {
+    meta: {
+      title: 'Domain',
+      modelId: 'domain',
+      models: [
+        {
+          id: 'video-defaults',
+          title: 'Video Defaults',
+          storage: { kind: 'compact' },
+          elementCount: 1,
+        },
+        {
+          id: 'series',
+          title: 'A Series',
+          storage: { kind: 'instance', concept: 'Series', slug: 'series' },
+        },
+        {
+          id: 'series/episode',
+          title: 'An Episode',
+          storage: { kind: 'instance', concept: 'Video', container: 'series', slug: 'episode' },
+        },
+        {
+          id: 'run-open',
+          title: 'run-open',
+          storage: { kind: 'instance', concept: 'Procedure Execution', slug: 'run-open' },
+          structure: 'members',
+          lifecycle: { field: 'state', value: 'open', terminal: false },
+        },
+        {
+          id: 'run-done',
+          title: 'run-done',
+          storage: { kind: 'instance', concept: 'Procedure Execution', slug: 'run-done' },
+          structure: 'members',
+          lifecycle: { field: 'state', value: 'completed', terminal: true },
+        },
+        {
+          id: 'run-failed',
+          title: 'run-failed',
+          storage: { kind: 'instance', concept: 'Procedure Execution', slug: 'run-failed' },
+          structure: 'members',
+          lifecycle: { field: 'state', value: 'failed', terminal: true },
+        },
+        {
+          id: 'procedures_thing',
+          title: 'procedures_thing',
+          storage: { kind: 'compact' },
+          structure: 'catalog',
+          ownership: 'derived',
+        },
+      ],
+    },
+    elements: [],
+    matrices: [],
+  }
+  const { dom, document } = bootConsole({ model, url: 'http://localhost/#navigator' })
+  const panel = document.querySelector('#nn-tab-navigator')
+  const group = (name) => panel.querySelector('[data-navigator-group="' + name + '"]')
+
+  assert.ok(group('content'), 'content has its own group')
+  assert.ok(group('collections'), 'content collections have their own group')
+  assert.ok(group('records'), 'records have their own group')
+
+  assert.ok(
+    group('content').querySelector('[data-navigator-model="video-defaults"]'),
+    'a content compact model is content, not a record',
+  )
+  assert.ok(
+    group('collections').querySelector('[data-navigator-model="series"]'),
+    'a content collection is content, not a record',
+  )
+  assert.equal(
+    group('records').querySelector('[data-navigator-model="run-open"]') !== null,
+    true,
+    'a working run is reachable without opening its group',
+  )
+  assert.equal(
+    group('records').querySelector('[data-navigator-model="run-done"]'),
+    null,
+    'a terminal record is collapsed by default',
+  )
+  assert.match(
+    group('records').textContent,
+    /2 (closed|cerradas)/,
+    'the collapsed records are counted where a person can see them',
+  )
+  assert.match(
+    group('records').textContent,
+    /1 failed/,
+    'a failed record is called out, not silent',
+  )
+
+  // Never a silent filter: the toggle brings every model back.
+  const toggle = group('records').querySelector('[data-navigator-toggle]')
+  assert.ok(toggle, 'records offer a toggle')
+  toggle.click()
+  assert.ok(
+    group('records').querySelector('[data-navigator-model="run-done"]'),
+    'the toggle reveals closed records',
+  )
+  dom.window.close()
+})
+
 it('resolves a relation using its full model address when slugs collide', () => {
   const model = {
     meta: {

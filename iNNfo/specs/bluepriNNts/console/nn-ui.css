@@ -12704,6 +12704,16 @@ button.proc-run.active {
 
 /* Navigator composes the standard KU badges and element cards into one hierarchy. */
 .nn-navigator-search { display: block; width: 100%; margin-top: 16px; }
+/* The domain root reads as three groups, not as one flat list: content, the collections
+   that nest, and the records the system keeps. A record group never disappears in
+   silence; it carries its count and the toggle that brings the closed ones back. */
+.nn-navigator-groups { display: flex; flex-direction: column; gap: 18px; }
+.nn-navigator-group { border: 1px solid var(--nn-border); border-radius: var(--nn-radius-md, 8px); padding: 12px 14px; }
+.nn-navigator-group-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nn-navigator-group-head > strong { font-size: var(--nn-text-base, 0.95rem); }
+.nn-navigator-group-count { margin-left: auto; color: var(--nn-muted); font-size: var(--nn-text-small); font-variant-numeric: tabular-nums; }
+.nn-navigator-toggle { font-size: var(--nn-text-small); }
+.nn-navigator-group[data-navigator-group="records"] { border-style: dashed; }
 .nn-navigator-tree { list-style: none; margin: 10px 0 0; padding: 0; }
 .nn-navigator-tree .nn-navigator-tree { margin-left: 20px; padding-left: 12px; border-left: 1px solid var(--nn-border); }
 .nn-navigator-tree-item + .nn-navigator-tree-item { margin-top: 8px; }
