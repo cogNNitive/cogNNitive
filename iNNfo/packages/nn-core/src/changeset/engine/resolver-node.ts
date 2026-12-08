@@ -241,8 +241,28 @@ export function packageCopyFilter(sourceDir: string): (src: string) => boolean {
     if (!rel) return true
     const parts = rel.split(sep)
     if (parts.some((p) => p.startsWith('.') || p === 'node_modules')) return false
+    // A package ships no samples (issue #52): a `samples/` folder belongs to the package
+    // authoring side, never to an installed copy, and a retired sample is a complete
+    // Level-3 document that a domaiNN would then read as one of its own models. `assets/`
+    // is deliberately kept — the console view reads it. See `isExcludedPackageMember`.
+    if (parts.some((p) => p.toLowerCase() === SAMPLES_DIR)) return false
     return !(parts.length === 1 && /^V_\d/i.test(parts[0]))
   }
+}
+
+/** The package member an installed copy never carries. */
+const SAMPLES_DIR = 'samples'
+
+/**
+ * True when `relPath` (POSIX or native separators, relative to a package root) sits under
+ * the `samples/` a package never ships — the same rule {@link packageCopyFilter} applies
+ * to the copy, so a lock written by an older filter is read with the new one.
+ */
+export function isExcludedPackageMember(relPath: string): boolean {
+  return relPath
+    .split(/[\\/]/)
+    .filter((s) => s !== '')
+    .some((s) => s.toLowerCase() === SAMPLES_DIR)
 }
 
 async function writeStagedTree(

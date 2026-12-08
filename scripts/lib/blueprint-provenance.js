@@ -43,6 +43,23 @@ const MANIFEST_FILE = 'blueprint.json'
 const MANIFEST_FIELDS = ['name', 'version', 'format_version', 'distribution_url']
 
 /**
+ * A package member an installed copy never carries (issue #52): a package ships no
+ * samples, and a retired sample is a complete Level-3 document that a domaiNN would
+ * read as one of its own models. Mirrors `isExcludedPackageMember` in
+ * `iNNfo/packages/nn-core/src/changeset/engine/resolver-node.ts`; pinned by
+ * `iNNfo/packages/nn-core/tests/blueprint-lock-parity.test.ts`.
+ *
+ * @param {string} relPath a POSIX or native relative path
+ * @returns {boolean}
+ */
+function isExcludedPackageMember(relPath) {
+  return relPath
+    .split(/[\\/]/)
+    .filter((s) => s !== '')
+    .some((s) => s.toLowerCase() === 'samples')
+}
+
+/**
  * @param {string} blueprintsDir
  * @returns {string}
  */
@@ -190,6 +207,7 @@ function digestTree(dir) {
       const rel = path.relative(root, abs).split(path.sep).join('/')
       if (rel === LOCK_FILE) continue
       if (entry.name.includes('.tmp-') || entry.name.includes('.staging-')) continue
+      if (isExcludedPackageMember(rel)) continue
       if (entry.isDirectory()) {
         walk(abs)
       } else if (entry.isSymbolicLink()) {
@@ -230,6 +248,7 @@ function diffBlueprintTree(installedDir, recordedDigests) {
   const differing = []
 
   for (const rel of recordedKeys) {
+    if (isExcludedPackageMember(rel)) continue
     if (!(rel in current)) {
       differing.push(`${rel} (missing)`)
     } else if (current[rel] !== recordedDigests[rel]) {

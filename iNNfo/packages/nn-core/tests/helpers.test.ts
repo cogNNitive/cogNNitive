@@ -154,6 +154,36 @@ describe('listKnowledge (recursive scan)', () => {
     expect(after[0]).toBe('Solo_business')
   })
 
+  // Issue #52: a bluepriNNt package ships no samples (the retired Ghostbusters models were).
+  // A `samples/` folder is never a source of domain kNNowledge, so a Level-3 document kept
+  // there is not a model of the domaiNN that carries it, whatever folder holds it.
+  it('never lists a Level-3 document under a bluepriNNt samples/ folder', async () => {
+    const root = await makeRoot()
+    await writeFile(join(root, 'Real_business_NN.md'), MODEL_FRONTMATTER, 'utf-8')
+
+    // The retired shape: a sample kept beside the package it illustrates (hydrated copy).
+    await mkdir(join(root, 'specs', 'bluepriNNts', 'business', 'samples'), { recursive: true })
+    await writeFile(
+      join(root, 'specs', 'bluepriNNts', 'business', 'samples', 'Ghostbusters_business_NN.md'),
+      MODEL_FRONTMATTER,
+      'utf-8',
+    )
+    // The worst shape: the sample copied into kNNowledge, where discovery does walk.
+    await mkdir(join(root, 'kNNowledge', 'bluepriNNts', 'business', 'samples'), { recursive: true })
+    await writeFile(
+      join(root, 'kNNowledge', 'bluepriNNts', 'business', 'samples', 'Ghostbusters_business_NN.md'),
+      MODEL_FRONTMATTER,
+      'utf-8',
+    )
+
+    // A sample is excluded; the rest of a package keeps being readable: its procedures feed
+    // the Procedures view through another path, not through the model index.
+    await mkdir(join(root, 'specs', 'bluepriNNts', 'business', 'assets'), { recursive: true })
+
+    const models = await listKnowledge(root)
+    expect(models.map((m) => m.id)).toEqual(['Real_business'])
+  })
+
   it('lists a misplaced file under kNNowledge and never lists a changeset', async () => {
     const root = await makeRoot()
     await mkdir(join(root, 'kNNowledge', 'deep', 'er'), { recursive: true })

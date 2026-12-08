@@ -39,8 +39,22 @@ export interface KnowledgeInfo {
 
 const MD_FILE_RE = /\.md$/i
 
-/** Directories that must never be scanned for model files. */
-const IGNORED_DIRS = new Set(['backups', 'archive', 'specs', 'node_modules', '.git'])
+/**
+ * Directories that must never be scanned for model files, at any depth.
+ *
+ * `specs` is pruned so the walk never enters a published bluepriNNt package. A package
+ * folder that a domaiNN carries elsewhere (`kNNowledge/bluepriNNts/<name>/`) is still a
+ * package, so its non-model members are pruned here too: a retired sample is a complete
+ * Level-3 document, and nothing below a `samples/` segment is ever a model of the domaiNN.
+ * A sample belongs to the package authoring side, never to an installed copy.
+ *
+ * `assets` and `procedures` are deliberately NOT pruned. A `placement::` may put a
+ * distributed instance under `{container}/assets/{slug}/` (the iNNfo Series/Video
+ * declaration), so `assets` can hold the domaiNN's own models; the package's `assets/`
+ * only ever holds binaries, which this walk skips by extension. Pruning either one
+ * dropped live models from `list_knowledge` and from the domain index.
+ */
+const IGNORED_DIRS = new Set(['backups', 'archive', 'specs', 'node_modules', '.git', 'samples'])
 
 function isIgnoredDir(name: string): boolean {
   return name.startsWith('.') || IGNORED_DIRS.has(name.toLowerCase())

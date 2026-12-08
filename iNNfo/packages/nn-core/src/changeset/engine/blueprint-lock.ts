@@ -27,6 +27,7 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { createHash } from 'node:crypto'
+import { isExcludedPackageMember } from './resolver-node.js'
 
 export const LOCK_FILE = '.blueprint-lock.json'
 export const LOCK_FORMAT_VERSION = 1
@@ -157,6 +158,10 @@ export function readProvenance(
 /**
  * SHA-256 of every file below a directory, keyed by POSIX relative path. Symlinks are
  * hashed by their target so a link cannot hide a change.
+ *
+ * A package member an installed copy never carries (a `samples/` folder, issue #52) is
+ * not digested: the lock describes what hydration copies, so an older lock cannot keep
+ * calling a retired sample a file the domaiNN owns.
  */
 export function digestTree(dir: string): Record<string, string> {
   const out: Record<string, string> = {}
@@ -168,6 +173,7 @@ export function digestTree(dir: string): Record<string, string> {
       const rel = relative(root, abs).split(sep).join('/')
       if (rel === LOCK_FILE) continue
       if (entry.name.includes('.tmp-') || entry.name.includes('.staging-')) continue
+      if (isExcludedPackageMember(rel)) continue
       if (entry.isDirectory()) {
         walk(abs)
       } else if (entry.isSymbolicLink()) {
@@ -182,7 +188,14 @@ export function digestTree(dir: string): Record<string, string> {
   return out
 }
 
-/** The files of `installedDir` that differ from the recorded digests, sorted. */
+/**
+ * The files of `installedDir` that differ from the recorded digests, sorted.
+ *
+ * A recorded digest for a path the copy no longer carries because it is excluded from
+ * the copy is not drift: it is what a lock written before the rule existed looks like.
+ * Counting it would refuse every hydration of an already-installed package forever, so
+ * the caller can migrate the entry instead of blocking the domaiNN.
+ */
 export function diffBlueprintTree(
   installedDir: string,
   recordedDigests: Record<string, string> | null | undefined,
@@ -200,6 +213,7 @@ export function diffBlueprintTree(
   const current = digestTree(installedDir)
   const differing: string[] = []
   for (const rel of recordedKeys) {
+    if (isExcludedPackageMember(rel)) continue
     if (!(rel in current)) differing.push(`${rel} (missing)`)
     else if (current[rel] !== recordedDigests[rel]) differing.push(`${rel} (modified)`)
   }

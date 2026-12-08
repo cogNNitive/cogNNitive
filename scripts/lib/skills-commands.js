@@ -751,10 +751,11 @@ async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDi
       recordedPath = pkgDestPath
     } else {
       const srcParentDir = path.dirname(src)
+      // A package ships no samples (issue #52): `samples/` is not a package marker, or it
+      // keeps reviving a folder the tooling no longer copies, hydrates, or digests.
       const hasPackageSubdirs =
         fs.existsSync(path.join(srcParentDir, 'procedures')) ||
         fs.existsSync(path.join(srcParentDir, 'assets')) ||
-        fs.existsSync(path.join(srcParentDir, 'samples')) ||
         path.basename(srcParentDir).toLowerCase() === template.name.toLowerCase()
 
       if (hasPackageSubdirs) {
