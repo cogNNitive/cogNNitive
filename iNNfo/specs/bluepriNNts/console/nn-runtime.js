@@ -753,15 +753,7 @@
   }
 
   // Operators that address the console's own facets rather than an element field.
-  var QUERY_META_KEYS = {
-    model: true,
-    file: true,
-    concept: true,
-    is: true,
-    has: true,
-    field: true,
-    tags: true,
-  }
+  var QUERY_META_KEYS = { model: true, file: true, concept: true, is: true, has: true, tags: true }
 
   // Sentences naming the parts of `query` this payload cannot answer at all: a field no
   // element declares, a target `@slug` no element is or reaches. Empty when the corpus
@@ -791,9 +783,10 @@
         return
       }
       if (key === 'field') {
-        var eq = op.val.indexOf('=')
-        if (eq < 0) return
-        var pair = op.val.slice(eq + 1)
+        var raw = op.val
+        var eq = raw.indexOf('=')
+        if (eq >= 0) raw = raw.slice(eq + 1)
+        var pair = raw
         var bar = pair.indexOf('|')
         var fieldName = String(bar === -1 ? pair : pair.slice(0, bar)).trim()
         if (fieldName && !fields[fieldName.toLowerCase()]) {
@@ -820,6 +813,16 @@
     var opVal = String(op.val == null ? '' : op.val).trim()
     var isNeg = op.key.charAt(0) === '!' || op.key.charAt(0) === '-'
     var key = isNeg ? op.key.slice(1) : op.key
+
+    // Two forms answer this operator and they are not interchangeable. A plain value
+    // (or a plain key:value, scanned over the whole element below) asks WHICH UNIT.
+    // The pair form field:<field>|<target> asks WHICH RELATION, field and target
+    // together, exactly as the card draws the edge.
+    var pairAt = key === 'field' ? opVal.indexOf('|') : -1
+    if (pairAt > 0) {
+      var pairMatch = matchesRelationPair(el, opVal)
+      return isNeg ? !pairMatch : pairMatch
+    }
 
     if (key === 'concept') {
       var elConcept = String(el.concept || '').toLowerCase()
@@ -870,15 +873,6 @@
       return true
     }
 
-    // Two forms answer this operator and they are not interchangeable. A plain value
-    // (or a plain field:key=value, scanned over the whole element below) asks WHICH UNIT.
-    // The pair form ield:<field>|<target> asks WHICH RELATION, field and target
-    // together, exactly as the card draws the edge.
-    var pairAt = opVal.indexOf('|')
-    if (pairAt > 0) {
-      var pairMatch = matchesRelationPair(el, opVal)
-      return isNeg ? !pairMatch : pairMatch
-    }
 
     var actual = getElementFieldValue(el, key)
     if (actual === null || actual === undefined) return isNeg
@@ -3079,6 +3073,36 @@
     }
   }
 
+  // Map of element id -> incoming relations (every other element that points at
+  // it). RelList links to the target, so an incoming entry targets the *source*
+  // element of the relation.
+  function incomingRelationsMap(elements) {
+    var map = {}
+    ;(Array.isArray(elements) ? elements : []).forEach(function (other) {
+      if (!other) return
+      var edges = (Array.isArray(other.relations) ? other.relations : []).slice()
+      Object.keys(other.fields || {}).forEach(function (field) {
+        var value = other.fields[field]
+        ;(Array.isArray(value) ? value : [value]).forEach(function (token) {
+          if (typeof token !== 'string' || token.trim().charAt(0) !== '@') return
+          var target = token.trim().slice(1)
+          if (target.indexOf('@') < 0 && other.modelId) target = String(other.modelId) + '@' + target
+          if (!edges.some(function (edge) { return edge && edge.field === field && edge.target === target })) edges.push({ field: field, target: target })
+        })
+      })
+      edges.forEach(function (r) {
+        if (!r || !r.target) return
+        if (!map[r.target]) map[r.target] = []
+        map[r.target].push({
+          field: r.field,
+          target: other.id,
+          targetLabel: other.name || other.id,
+        })
+      })
+    })
+    return map
+  }
+
   // Projects live drafts over the element list: a correction draft patches its
   // field value and a new draft becomes a projected element. Shared by the card
   // and table explorer views so both show the same pending state.
@@ -3192,7 +3216,7 @@
     var empty = el('div', 'nn-element-empty', EMPTY_FILTER_MESSAGE)
     empty.setAttribute('data-nn-component', 'element-empty')
     content.appendChild(empty)
-    var notes = unmatchedQueryNotes(emptyStateUniverse, emptyStateQuery)
+    var notes = unmatchedQueryNotes(elements, query)
     if (!notes.length) return
     var why = el('div', 'nn-element-empty-why', 'This filter asks for what the domaiNN does not hold:')
     why.setAttribute('data-nn-component', 'element-empty-why')
@@ -3313,14 +3337,10 @@
   // refresh on every render; a view mounted on its own leaves them empty and stays quiet.
   var emptyStateUniverse = null
   var emptyStateQuery = ''
+  // The snapshot the view filtered (before any tab scoping), for the same message.
+  var emptyStateUniverse = null
 
 
-  // Shared empty state for the non-table explorer views (the table renders its own row).
-  function mountEmptyFilterState(content) {
-    var empty = el('div', 'nn-element-empty', EMPTY_FILTER_MESSAGE)
-    empty.setAttribute('data-nn-component', 'element-empty')
-    content.appendChild(empty)
-  }
 
   // The compact storage form of a standalone console: every loaded element is a
   // member of its concept's collection, addressed `<model-id>@<slug>`. A console
@@ -3364,7 +3384,7 @@
     content.__nnCardWindow = null
 
     var projectedElements = sortElements(projectElements(elements, drafts), sortState)
-    if (!projectedElements.length) return mountEmptyFilterState(content)
+    if (!projectedElements.length) return mountEmptyFilterState(content, emptyStateUniverse, emptyStateQuery)
 
     var visuals = typeof self !== 'undefined' && self.nnVisuals ? self.nnVisuals : null
     if (refs && isObject(refs)) {
@@ -3449,6 +3469,14 @@
           history:
             Array.isArray(element.history) && element.history.length ? element.history : undefined,
           historyTotal: typeof element.historyTotal === 'number' ? element.historyTotal : undefined,
+          qud: {
+            id: element.id,
+            concept: element.concept,
+            hash: element.hash,
+            path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
+          },
+          path: element.location || element.modelFile || element.modelTitle || null,
+          tags: getElementEffectiveTags(element),
           relations:
             Array.isArray(element.relations) && element.relations.length ? element.relations : null,
           incomingRelations:
@@ -3512,6 +3540,8 @@
         thumbEl.setAttribute('title', 'View media preview')
         thumbEl.setAttribute('aria-label', 'View media preview')
         thumbEl.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation()
+          renderMediaDialog(doc, mediaItems, 0)
         })
         thumbEl.addEventListener('keydown', function (ev) {
           if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
@@ -3586,7 +3616,7 @@
     var wrap = el('div', 'nn-element-badges-wrap')
     wrap.setAttribute('data-nn-component', 'element-badges-view')
     var projectedElements = sortElements(projectElements(elements, drafts), sortState)
-    if (!projectedElements.length) return mountEmptyFilterState(content)
+    if (!projectedElements.length) return mountEmptyFilterState(content, emptyStateUniverse, emptyStateQuery)
     chunked(wrap, projectedElements, function (pageElements) {
       var frag = doc.createDocumentFragment()
       pageElements.forEach(function (element) {
@@ -3637,7 +3667,7 @@
     var grid = el('div', 'nn-element-minicards-grid')
     grid.setAttribute('data-nn-component', 'element-minicards-view')
     var projectedElements = sortElements(projectElements(elements, drafts), sortState)
-    if (!projectedElements.length) return mountEmptyFilterState(content)
+    if (!projectedElements.length) return mountEmptyFilterState(content, emptyStateUniverse, emptyStateQuery)
     chunked(grid, projectedElements, function (pageElements) {
       var frag = doc.createDocumentFragment()
       pageElements.forEach(function (element) {
@@ -4622,6 +4652,7 @@
     if (sub) card.appendChild(el('div', 'kpi-sub', sub))
     return card
   }
+
 
   // Navigator is a view over the same exported records and UI primitives as Knowledge.
   // Its address is kept in the hash so the standalone file works offline as well.
@@ -12799,8 +12830,9 @@
         })
       }
 
-      var filteredElements = filterElements(visibleElements, activeSearchQuery || '', filterCtx)
       emptyStateUniverse = visibleElements
+      emptyStateQuery = activeSearchQuery || ''
+      var filteredElements = filterElements(visibleElements, activeSearchQuery || '', filterCtx)
       emptyStateQuery = activeSearchQuery || ''
       lastFilteredElements = filteredElements
       if (tabs && typeof tabs.notifyFilter === 'function') {
