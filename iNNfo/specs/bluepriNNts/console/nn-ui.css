@@ -12723,7 +12723,7 @@ button.proc-run.active {
   color: var(--nn-muted);
   background: var(--nn-surface);
   font-family: var(--nn-mono, monospace);
-  font-size: var(--nn-text-small, 14px);
+  font-size: var(--nn-text-small);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .03em;
@@ -12776,6 +12776,6 @@ button.proc-run.active {
 .nn-navigator-row:hover { border-color: var(--nn-accent); background: var(--nn-surface); }
 .nn-navigator-row:focus-visible { outline: 2px solid var(--nn-accent); outline-offset: 2px; }
 .nn-navigator-row-label { font-weight: 600; }
-.nn-navigator-row-detail { color: var(--nn-muted); font-size: var(--nn-text-small, 14px); }
+.nn-navigator-row-detail { color: var(--nn-muted); font-size: var(--nn-text-small); }
 .nn-navigator-row-arrow { margin-left: auto; color: var(--nn-muted); }
 .nn-navigator-sheet-heading + .nn-navigator-row { margin-top: 16px; }
