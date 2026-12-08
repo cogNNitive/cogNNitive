@@ -13,6 +13,9 @@ Open ideas: one line, no scoring, no analysis. Triage turns an idea into an Item
 An idea whose reopening condition is already written down is a decision, not an idea; those are
 listed in the comment block after the open ideas and are not waiting for anyone.
 
+## NN Idea: Shareable console deep links - extend the existing hash router, preserve old links and history, and restore catalog, procedure definition, run, step, native filters, view-specific filters and selections through the same behavior as manual navigation; use existing hierarchical knowledge IDs and fixed slugs, never new stable IDs; encode URL components safely and validate actual definition/run addressing; keep the design simple and separate from Procedure Runner redesign; retain offline file:// support while explaining that links do not transfer the console, data or local drafts and identical results require matching state; update domain skills to include valid deep links when referencing a console view or element, without inventing links; investigate consolidating existing console and knowledge query mechanisms only if all functionality and semantics remain compatible; verify special characters, missing targets, back/forward, no actions on navigation and existing routes; query documentation currently incorrectly says concept-scoped queries are unsupported
+captured:: 2026-12-06
+
 ## NN Idea: Make preflight findings visible without globally blocking unrelated work, while preserving operation-specific safety checks
 captured:: 2026-12-06
 
