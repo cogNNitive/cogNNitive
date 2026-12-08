@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.93.3).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.94.0).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
@@ -38,12 +38,19 @@ interface ConceptStorage {
     /** The raw `storage::` value when it is not an accepted mode (mode stays `compact`). */
     unknownMode?: string;
     /**
-     * The declared lifecycle (`transitions::`) of this concept's `status` field: current value
-     * -> the values it may move to, with `[]` meaning terminal. The version aggregation reads
-     * it to tell a terminal model (a delivered episode, an archived record) from a working
-     * one, so the vocabulary stays the bluepriNNt's own and never a list hard-coded in nn-core.
+     * The name of the Field Definition that carries this concept's lifecycle, or undefined
+     * when the concept declares none. It is resolved from the declarations, never from a
+     * hard-coded name: the coNNtent Video calls it `status`, a Procedure Execution calls it
+     * `state`, and both are equally the concept's life.
      */
-    statusTransitions?: Record<string, string[]>;
+    lifecycleField?: string;
+    /**
+     * The declared lifecycle of `lifecycleField`: current value (`""` = unset) -> the values
+     * it may move to, with `[]` meaning terminal. The version aggregation reads it to tell a
+     * terminal model (a delivered episode, an archived record) from a working one, so the
+     * vocabulary stays the bluepriNNt's own and never a list hard-coded in nn-core.
+     */
+    lifecycleTransitions?: Record<string, string[]>;
 }
 
 /** Plain JSON data. Everything the scope module returns is made of these. */
