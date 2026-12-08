@@ -3004,8 +3004,18 @@
   function incomingRelationsMap(elements) {
     var map = {}
     ;(Array.isArray(elements) ? elements : []).forEach(function (other) {
-      if (!other || !Array.isArray(other.relations)) return
-      other.relations.forEach(function (r) {
+      if (!other) return
+      var edges = (Array.isArray(other.relations) ? other.relations : []).slice()
+      Object.keys(other.fields || {}).forEach(function (field) {
+        var value = other.fields[field]
+        ;(Array.isArray(value) ? value : [value]).forEach(function (token) {
+          if (typeof token !== 'string' || token.trim().charAt(0) !== '@') return
+          var target = token.trim().slice(1)
+          if (target.indexOf('@') < 0 && other.modelId) target = String(other.modelId) + '@' + target
+          if (!edges.some(function (edge) { return edge && edge.field === field && edge.target === target })) edges.push({ field: field, target: target })
+        })
+      })
+      edges.forEach(function (r) {
         if (!r || !r.target) return
         if (!map[r.target]) map[r.target] = []
         map[r.target].push({
@@ -4553,6 +4563,75 @@
       } else host.appendChild(section)
       return head
     }
+    // Instance model IDs are hierarchical addresses. Only attach an instance to an
+    // existing parent when its declared container agrees with that address.
+    function parentModel(entry) {
+      var id = String(entry && entry.id || '')
+      var storage = entry && entry.storage
+      if (!storage || storage.kind !== 'instance' || !storage.container || id.lastIndexOf('/') < 0) return null
+      var parentId = id.slice(0, id.lastIndexOf('/'))
+      if (String(storage.container) !== parentId) return null
+      return models.find(function (m) { return String(m.id) === parentId }) || null
+    }
+    function renderModelTree(container) {
+      var search = el('input', 'input input-bordered input-sm nn-navigator-search')
+      search.type = 'search'
+      search.placeholder = 'Search models and elements'
+      search.setAttribute('aria-label', 'Search Navigator')
+      search.value = current.q || ''
+      container.appendChild(search)
+      var tree = el('ul', 'nn-navigator-tree')
+      container.appendChild(tree)
+      function draw() {
+        tree.innerHTML = ''
+        var term = search.value.trim().toLocaleLowerCase()
+        function includes(value) { return String(value || '').toLocaleLowerCase().indexOf(term) >= 0 }
+        function branch(m) {
+          var children = models.filter(function (candidate) { return parentModel(candidate) === m })
+          var members = term ? elements.filter(function (e) { return String(e.modelId) === String(m.id) }) : []
+          var childNodes = children.map(branch).filter(Boolean)
+          var matches = members.filter(function (item) { return includes(item.name) || includes(item.slug) || includes(item.id) || includes(item.concept) })
+          var match = !term || includes(m.title) || includes(m.id)
+          if (!match && !childNodes.length && !matches.length) return null
+          var li = el('li', 'nn-navigator-tree-item')
+          var row = navigationRow('document', m.title || m.id, m.version || '', function () { go({ focus: String(m.id) }) }, isCoreModel(m))
+          row.setAttribute('data-navigator-model', String(m.id))
+          li.appendChild(row)
+          if (childNodes.length || matches.length) {
+            var nested = el('ul', 'nn-navigator-tree')
+            childNodes.forEach(function (child) { nested.appendChild(child) })
+            if (matches.length) chunked(nested, matches, function (slice) {
+              var fragment = doc.createDocumentFragment()
+              slice.forEach(function (itemRecord) {
+                var item = el('li', 'nn-navigator-tree-item')
+                var elementRow = navigationRow('element', itemRecord.name || itemRecord.slug || itemRecord.id, itemRecord.concept, function () {
+                  go({ focus: String(m.id), concept: itemRecord.concept, element: String(itemRecord.id) })
+                })
+                elementRow.setAttribute('data-navigator-element', String(itemRecord.id))
+                item.appendChild(elementRow)
+                fragment.appendChild(item)
+              })
+              return fragment
+            })
+            li.appendChild(nested)
+          }
+          return li
+        }
+        models.filter(function (m) { return !parentModel(m) }).forEach(function (m) {
+          var node = branch(m)
+          if (node) tree.appendChild(node)
+        })
+        if (!tree.children.length) tree.appendChild(el('li', 'nn-navigator-empty', 'No matching models or elements.'))
+      }
+      search.addEventListener('input', function () {
+        current.q = search.value
+        var params = new URLSearchParams(String(doc.location.hash || '').replace(/^#navigator&?/, ''))
+        if (current.q) params.set('q', current.q); else params.delete('q')
+        doc.defaultView.history.replaceState(null, '', '#navigator' + (params.toString() ? '&' + params.toString() : ''))
+        draw()
+      })
+      draw()
+    }
     function render() {
       host.innerHTML = ''
       if (current.from) host.appendChild(button('← Back', function () { doc.location.hash = current.from }))
@@ -4566,16 +4645,41 @@
       } else breadcrumb = null
       var domain = sheet('domain', meta.title || 'Domain', chosen ? function () { go({}) } : null)
       if (!chosen) {
-        models.forEach(function (m) {
-          var b = navigationRow('document', m.title || m.id, m.version || '', function () { go({ focus: String(m.id) }) }, isCoreModel(m))
-          b.setAttribute('data-navigator-model', String(m.id))
-          domain.appendChild(b)
-        })
+        renderModelTree(domain)
         return
       }
       var inModel = elements.filter(function (e) { return String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id) })
+      var ancestors = []
+      var parent = parentModel(chosen)
+      while (parent && ancestors.indexOf(parent) < 0) { ancestors.unshift(parent); parent = parentModel(parent) }
+      ancestors.forEach(function (ancestor) {
+        sheet('document', ancestor.title || ancestor.id, function () { go({ focus: String(ancestor.id) }) }, isCoreModel(ancestor))
+      })
       var modelSheet = sheet('document', chosen.title || chosen.id, current.concept ? function () { go({ focus: String(chosen.id) }) } : null, isCoreModel(chosen))
       if (!current.concept) {
+        var children = models.filter(function (m) { return parentModel(m) === chosen })
+        if (children.length) {
+          modelSheet.appendChild(el('h3', 'font-semibold mt-4', 'Contained models'))
+          children.forEach(function (child) {
+            var row = navigationRow('document', child.title || child.id, child.storage.concept || '', function () { go({ focus: String(child.id) }) }, isCoreModel(child))
+            row.setAttribute('data-navigator-child', String(child.id))
+            modelSheet.appendChild(row)
+          })
+        }
+        if (inModel.length) {
+          modelSheet.appendChild(el('h3', 'font-semibold mt-4', 'Elements'))
+          var memberList = el('div', 'nn-navigator-members')
+          modelSheet.appendChild(memberList)
+          chunked(memberList, inModel, function (slice) {
+            var fragment = doc.createDocumentFragment()
+            slice.forEach(function (member) {
+              var row = navigationRow('element', member.name || member.slug || member.id, member.concept, function () { go({ focus: String(chosen.id), concept: member.concept, element: String(member.id) }) })
+              row.setAttribute('data-navigator-member', String(member.id))
+              fragment.appendChild(row)
+            })
+            return fragment
+          })
+        }
         var names = (chosen.declaredConcepts || chosen.conceptNames || []).slice()
         inModel.forEach(function (e) { if (names.indexOf(e.concept) < 0) names.push(e.concept) })
         names.forEach(function (name) { if (name) modelSheet.appendChild(navigationRow('section', name, '', function () { go({ focus: String(chosen.id), concept: name }) })) })
@@ -4699,6 +4803,22 @@
       var cardHead = card.querySelector('.nn-card-head')
       if (cardHead) cardHead.insertBefore(levelBadge('element', isCoreModel(chosen)), cardHead.firstChild)
       host.appendChild(card)
+      var storage = chosen.storage || {}
+      if (storage.kind === 'instance' && storage.concept === item.concept && String(storage.slug) === String(item.slug || String(item.id).split('@').pop())) {
+        var contained = models.filter(function (m) { return parentModel(m) === chosen })
+        var container = parentModel(chosen)
+        if (contained.length || container) {
+          var containment = el('section', 'nn-navigator-relations')
+          containment.appendChild(el('h3', 'nn-navigator-relations-title', 'Containment'))
+          if (container) containment.appendChild(navigationRow('document', container.title || container.id, 'Contained by', function () { go({ focus: String(container.id) }) }))
+          contained.forEach(function (child) {
+            var row = navigationRow('document', child.title || child.id, 'Contains', function () { go({ focus: String(child.id) }) })
+            row.setAttribute('data-navigator-contained', String(child.id))
+            containment.appendChild(row)
+          })
+          host.appendChild(containment)
+        }
+      }
       // Relations are a GRAPH, not the tree: they never join the breadcrumb, so they get
       // their own block with an explicit direction and a deliberate go-there action.
       // The payload stores a reference inside the element's FIELDS (sibling: '@x'), not in a
@@ -4733,8 +4853,7 @@
       ;seeded.concat(derived).forEach(function (edge) {
         if (!edge) return
         var raw = String(edge.target || '')
-        var tail = raw.slice(raw.lastIndexOf(String.fromCharCode(64)) + 1)
-        var key = String(edge.field || "") + "|" + tail
+        var key = String(edge.field || "") + "|" + raw
         var existing = seen[key]
         var qualified = raw.indexOf(String.fromCharCode(64)) >= 0
         if (existing === undefined) { seen[key] = outgoing.length; outgoing.push(edge); return }
@@ -4760,8 +4879,8 @@
             var candidateAt = candidateId.lastIndexOf(String.fromCharCode(64))
             var shortId = candidateAt >= 0 ? candidateId.slice(candidateAt + 1) : candidateId
             if (shortId !== wanted) return false
-            if (!owner) return true
-            return true // the owner segment is advisory: a mismatched owner must not hide a real edge
+            if (!owner) return String(candidate.modelId || chosen.id) === String(chosen.id)
+            return candidateId === address || (String(candidate.modelId || '') === owner && shortId === wanted)
           })
           var li = el('li', 'nn-navigator-relations-item')
           li.setAttribute('data-navigator-direction', entry.dir)
