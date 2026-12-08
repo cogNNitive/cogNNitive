@@ -214,6 +214,21 @@ function hasHiddenSegment(path: string): boolean {
 }
 
 /**
+ * A package member that is never a domaiNN model, at any depth: `samples/`. A package
+ * ships no samples (issue #52), so a sample kept beside the package it illustrates is
+ * authoring material, never kNNowledge of the domaiNN that carries it — even when it is a
+ * complete Level-3 document, which is exactly what made the retired ones leak.
+ *
+ * This is the directory half of the copy rule
+ * (`isExcludedPackageMember`, `changeset/engine/resolver-node.ts`): what hydration refuses
+ * to copy is what discovery refuses to read. `assets/` is deliberately absent — a
+ * `placement::` may put a distributed instance under `{container}/assets/{slug}/`.
+ */
+export function isSamplePath(path: string): boolean {
+  return segmentsOf(path).some((s) => s.toLowerCase() === 'samples')
+}
+
+/**
  * THE regenerable-view predicate (change-provenance A8): console exports
  * (`artifacts/<name>_console/**`) and the `Impact_Audit_report*` family are
  * regenerable from the log, so they never need a `produce_artifact` record.
@@ -331,6 +346,7 @@ export function isModelCandidate(f: {
   if (f.frontmatter['level'] !== 3) return false
   if (!f.frontmatter['parent_spec']) return false
   if (isExcludedPath(f.path)) return false
+  if (isSamplePath(f.path)) return false
   if (isUnderRootSources(f.path)) return false
   if (parseName(baseOf(f.path)).kind !== 'nn') return false
   return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === 'knowledge'
@@ -349,6 +365,8 @@ export function isModelCandidate(f: {
  */
 export function isConsoleModel(f: { path: string; frontmatter: Record<string, unknown> }): boolean {
   const parentSpecName = parentSpecNameOf(f.frontmatter)
+  // A sample is never a model of the domaiNN that carries it, whatever its role (issue #52).
+  if (isSamplePath(f.path)) return false
   const role = roleOf({ path: f.path, parentSpecName })
   // `isExcludedPath` rejects a `specs` root so the engine never walks a published package. A
   // domain that keeps its own procedures under `specs/bluepriNNts/<bp>/procedures/` is not a
