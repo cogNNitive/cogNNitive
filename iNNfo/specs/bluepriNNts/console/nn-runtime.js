@@ -2347,6 +2347,57 @@
     return key + ':' + (s.indexOf(' ') !== -1 ? '"' + s + '"' : s)
   }
 
+  /**
+   * The one classification of the domaiNN's models. Every view reads this and none of them
+   * re-derives its own ifs: the Navigator, the domain overview and the map disagreed
+   * because each filtered for itself.
+   *
+   * Three axes, all already in the payload, never a field name and never a state value:
+   * - `structure` says whether a model is content or a record the system keeps (`catalog`,
+   *   `members`, `projection`). A model without it is content.
+   * - `storage` says whether an instance collection can nest (Series holds Videos).
+   * - `lifecycle.terminal` says whether the work is finished. It is the bluepriNNt own
+   *   declaration, so a Procedure Execution (`state`) reads exactly like a Video (`status`).
+   *
+   * A model with no lifecycle at all is never terminal: silence in the schema is not
+   * evidence that work is finished.
+   */
+  function classifyModels(models) {
+    var list = Array.isArray(models) ? models.filter(Boolean) : []
+    var out = { content: [], collections: [], records: [], historical: 0, failed: 0 }
+    list.forEach(function (m) {
+      var terminal = !!(m.lifecycle && m.lifecycle.terminal === true)
+      var structure = String(m.structure || '').trim()
+      if (structure) {
+        out.records.push(m)
+        if (terminal) {
+          out.historical += 1
+          if (String((m.lifecycle && m.lifecycle.value) || '').toLowerCase() === 'failed') {
+            out.failed += 1
+          }
+        }
+        return
+      }
+      var storage = m.storage || {}
+      if (storage.kind === 'instance') out.collections.push(m)
+      else out.content.push(m)
+    })
+    return out
+  }
+
+  /** True when a model's work cannot move again, per its bluepriNNt's declaration. */
+  function isHistorical(entry) {
+    return !!(entry && entry.lifecycle && entry.lifecycle.terminal === true)
+  }
+
+  /** The collection a content instance belongs to: its blueprint and its root concept. */
+  function collectionKeyOf(entry) {
+    var storage = (entry && entry.storage) || {}
+    var blueprint = String((entry && (entry.blueprint || entry.family)) || '')
+    return blueprint + '\u0000' + String(storage.concept || '')
+  }
+
+
   // Flattens the domaiNN's models into rail entries grouped by blueprint, so the
   // Knowledge rail is never a flat dump of every model. The key is the payload's own
   // `blueprint` (derived from each model's parent_spec, so it always exists); nothing
@@ -4590,6 +4641,9 @@
     // element of the console, not only the members of the concept being displayed.
     var allElements = elements
     var current = {}
+    // Which model groups the person opened. Terminal records stay collapsed until asked for,
+    // so nothing disappears without a count and a toggle that brings it back.
+    var openGroups = {}
     var breadcrumb = null
     function state() {
       var hash = String(doc.location.hash || '')
@@ -4695,6 +4749,9 @@
       if (String(storage.container) !== parentId) return null
       return models.find(function (m) { return String(m.id) === parentId }) || null
     }
+    // One group per class of model, so a domain that grows does not read as one long list.
+    // Nothing is filtered out: records collapse behind a counted toggle, and the search
+    // still reaches every model and element.
     function renderModelTree(container) {
       var search = el('input', 'input input-bordered input-sm nn-navigator-search')
       search.type = 'search'
@@ -4702,10 +4759,10 @@
       search.setAttribute('aria-label', 'Search Navigator')
       search.value = current.q || ''
       container.appendChild(search)
-      var tree = el('ul', 'nn-navigator-tree')
-      container.appendChild(tree)
+      var groups = el('div', 'nn-navigator-groups')
+      container.appendChild(groups)
       function draw() {
-        tree.innerHTML = ''
+        groups.innerHTML = ''
         var term = search.value.trim().toLocaleLowerCase()
         function includes(value) { return String(value || '').toLocaleLowerCase().indexOf(term) >= 0 }
         function branch(m) {
@@ -4739,11 +4796,51 @@
           }
           return li
         }
-        models.filter(function (m) { return !parentModel(m) }).forEach(function (m) {
-          var node = branch(m)
-          if (node) tree.appendChild(node)
+        function renderGroup(id, title, members, opts) {
+          var section = el('section', 'nn-navigator-group')
+          section.setAttribute('data-navigator-group', id)
+          var head = el('div', 'nn-navigator-group-head')
+          head.appendChild(el('strong', null, title))
+          var toggle = null
+          if (opts && typeof opts.hidden === 'function') {
+            var hiddenRows = members.filter(opts.hidden)
+            var shown = members.filter(function (m) { return !opts.hidden(m) })
+            members = shown
+            if (hiddenRows.length) {
+              toggle = button('', function () {})
+              toggle.classList.add('nn-navigator-toggle')
+              toggle.setAttribute('data-navigator-toggle', id)
+              var open = openGroups[id] === true
+              toggle.textContent = open ? 'Hide ' + hiddenRows.length + ' closed' : 'Show ' + hiddenRows.length + ' closed'
+              if (opts.failedCount) toggle.textContent += ' \u00b7 ' + opts.failedCount + ' failed'
+              toggle.setAttribute('aria-expanded', open ? 'true' : 'false')
+              toggle.addEventListener('click', function (event) {
+                if (event && event.stopPropagation) event.stopPropagation()
+                openGroups[id] = !openGroups[id]
+                draw()
+              })
+              head.appendChild(toggle)
+              if (open) members = members.concat(hiddenRows)
+            }
+          }
+          section.appendChild(el('span', 'nn-navigator-group-count', String(members.length)))
+          section.appendChild(head)
+          var list = el('ul', 'nn-navigator-tree')
+          members.forEach(function (m) {
+            var node = branch(m)
+            if (node) list.appendChild(node)
+          })
+          section.appendChild(list)
+          if (list.children.length) groups.appendChild(section)
+        }
+        var split = classifyModels(models.filter(function (m) { return !parentModel(m) }))
+        renderGroup('content', 'Content', split.content)
+        renderGroup('collections', 'Collections', split.collections)
+        renderGroup('records', 'Records', split.records, {
+          hidden: isHistorical,
+          failedCount: split.failed,
         })
-        if (!tree.children.length) tree.appendChild(el('li', 'nn-navigator-empty', 'No matching models or elements.'))
+        if (!groups.children.length) groups.appendChild(el('p', 'nn-navigator-empty', 'No matching models or elements.'))
       }
       search.addEventListener('input', function () {
         current.q = search.value
@@ -7933,13 +8030,15 @@
     var fill = fieldFill(elements, schema)
     var domain = (meta && meta.domain) || {}
 
-    // Separate compact (structural) models from distributed instance models
-    var compactModels = models.filter(function (m) {
-      return !m.storage || m.storage.kind !== 'instance'
-    })
-    var instanceModels = models.filter(function (m) {
-      return m.storage && m.storage.kind === 'instance'
-    })
+    // One classification for every view. A derived catalog (procedures, sources, the changes
+    // ledger) is scaffolding, so it is a record and never a "model" a person authored; an
+    // instance collection is content; a run is a record too, even though it is distributed.
+    // Before this the overview counted 29 models where 10 are content, and 11 instances
+    // where 5 are. The same split the Navigator uses, so the numbers finally agree.
+    var split = classifyModels(models)
+    var records = split.records
+    var instanceModels = records.concat(split.collections)
+    var compactModels = split.content
 
     // Distributed concepts declared in schema or present on instance models
     var schemaConcepts = schema && Array.isArray(schema.concepts) ? schema.concepts : []
@@ -8707,10 +8806,19 @@
     var host = doc.getElementById('nn-tab-map')
     if (!host) return
     host.innerHTML = ''
-    var models = summaryModels(meta)
+    // The map shows the architecture a person builds: content and the collections that nest
+    // under it. A record the system keeps (procedure catalogs, the changes ledger, finished
+    // runs) would drown the treemap in scaffolding, so it is left for the Navigator records
+    // group, which is where a person goes to read it.
+    var mapSplit = classifyModels(summaryModels(meta))
+    var models = mapSplit.content.concat(mapSplit.collections)
+    var mapModelIds = {}
+    models.forEach(function (m) {
+      mapModelIds[String(m.id)] = true
+    })
     var elements = (model && Array.isArray(model.elements) ? model.elements : []).filter(
       function (e) {
-        return e && e.id && e.modelId !== 'changes'
+        return e && e.id && e.modelId !== 'changes' && mapModelIds[String(e.modelId)] === true
       },
     )
     var titleOf = {}

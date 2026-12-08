@@ -887,6 +887,91 @@ scenarioMonths:: 12
     })
   })
 
+  describe('the console payload carries each model lifecycle as declared (lifecycle-field)', () => {
+    /**
+     * A view that hides finished work needs to know WHICH field carries a model's life and
+     * whether the value it holds can move again. That is the bluepriNNt's declaration, not a
+     * name spelled in this exporter: the coNNtent Video calls it status, a Procedure
+     * Execution calls it state.
+     */
+    const SPEC = [
+      '---',
+      'title: "Runs"',
+      'knowledge_version: "V_0-1-0"',
+      '---',
+      '',
+      '# NN Concept Definition',
+      '',
+      '## NN Concept Definition: Run',
+      'type:: list',
+      'color:: blue',
+      'storage:: distributed',
+      'placement:: "executions/{slug}/"',
+      '',
+      '# NN Field Definition',
+      '',
+      '## NN Field Definition: state',
+      'concept:: Run',
+      'type:: select',
+      'options:: [open, completed]',
+      'transitions:: {"": ["open"], "open": ["completed"], "completed": []}',
+      'description:: The stored lifecycle of the run.',
+      '',
+    ].join('\n')
+    const RUN = (slug, state) =>
+      [
+        '---',
+        'title: "' + slug + '"',
+        'knowledge_version: "V_1-0-0"',
+        'level: 3',
+        'parent_spec:',
+        '  name: Run_V_0-1-0',
+        '  url: specs/bluepriNNts/run/spec_NN.md',
+        '---',
+        '',
+        '# NN Run',
+        '',
+        '## NN Run: ' + slug,
+        '  slug:: ' + slug,
+        '  state:: ' + state,
+        '',
+      ].join('\n')
+
+    const modelSlot = async () =>
+      modelOf(await readFile(join(tempDir, 'domaiNN_console.html'), 'utf-8'))
+
+    it('reports the declared lifecycle field, its value and the derived terminality', async () => {
+      await mkdir(join(tempDir, 'specs', 'bluepriNNts', 'run'), { recursive: true })
+      await writeFile(join(tempDir, 'specs', 'bluepriNNts', 'run', 'spec_NN.md'), SPEC, 'utf-8')
+      for (const [slug, state] of [
+        ['done-run', 'completed'],
+        ['live-run', 'open'],
+      ]) {
+        await mkdir(join(tempDir, 'executions', slug), { recursive: true })
+        await writeFile(
+          join(tempDir, 'executions', slug, slug + '_run_NN.md'),
+          RUN(slug, state),
+          'utf-8',
+        )
+      }
+
+      assert.equal((await runCli([tempDir, '--domain'])).code, 0)
+      const models = (await modelSlot()).meta.models
+      const byId = (id) => models.find((m) => m.id === id)
+
+      assert.deepEqual(byId('done-run').lifecycle, {
+        field: 'state',
+        value: 'completed',
+        terminal: true,
+      })
+      assert.deepEqual(byId('live-run').lifecycle, {
+        field: 'state',
+        value: 'open',
+        terminal: false,
+      })
+    })
+  })
+
   describe('model identity in the console payload (d06)', () => {
     const DUP = (title, slug) =>
       `---\ntitle: "${title}"\nknowledge_version: "V_1-0-0"\nlevel: 3\n---\n\n# NN Item\n## NN Item: ${slug}\n  slug:: ${slug}\n`

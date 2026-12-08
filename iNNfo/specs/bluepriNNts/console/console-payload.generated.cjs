@@ -8725,6 +8725,16 @@ function parseTransitions(raw) {
   }
   return out;
 }
+var LIFECYCLE_FLAG = "lifecycle";
+function lifecycleFieldOf(fields) {
+  if (!fields || fields.length === 0) return void 0;
+  const flagged = fields.filter((f) => f.flags?.[LIFECYCLE_FLAG] === true);
+  const candidates = flagged.length === 1 ? flagged : fields.filter((f) => f.transitions);
+  if (candidates.length !== 1) return void 0;
+  const [only] = candidates;
+  if (!only?.transitions) return void 0;
+  return { name: only.name, transitions: only.transitions };
+}
 
 // iNNfo/packages/nn-core/src/schema/extract.ts
 var CONCEPT_DEFINITION = "Concept Definition";
@@ -8895,8 +8905,11 @@ function extractBlueprintSchema(parsed) {
   for (const concept of concepts) {
     const fields = fieldsByConcept.get(concept.name);
     if (fields && fields.length > 0) concept.fields = fields;
-    const status = fields?.find((field) => field.name.toLowerCase() === "status");
-    if (concept.storage) concept.storage.statusTransitions = status?.transitions;
+    if (concept.storage) {
+      const lifecycle = lifecycleFieldOf(fields);
+      concept.storage.lifecycleField = lifecycle?.name;
+      concept.storage.lifecycleTransitions = lifecycle?.transitions;
+    }
   }
   const matrices = (parsed.elements.get(MATRIX_DEFINITION) ?? []).map((el) => {
     const decl = {
@@ -11777,9 +11790,12 @@ function applyConceptExtensions(concepts, extensions, provenance, errors) {
       appliedExtFields.set(fk, { source: ext.source, field: extField });
       provenance.field.set(fk, ext.source);
     }
-    if (target.storage && !target.storage.statusTransitions) {
-      const status = target.fields.find((f) => f.name.toLowerCase() === "status");
-      if (status?.transitions) target.storage.statusTransitions = status.transitions;
+    if (target.storage && !target.storage.lifecycleTransitions) {
+      const lifecycle = lifecycleFieldOf(target.fields);
+      if (lifecycle) {
+        target.storage.lifecycleField = lifecycle.name;
+        target.storage.lifecycleTransitions = lifecycle.transitions;
+      }
     }
   }
 }
@@ -13722,8 +13738,14 @@ function versionSkew(models) {
 }
 
 // iNNfo/packages/nn-core/src/domain/index.ts
-function statusOf(input, concept) {
-  return input.statuses?.[concept.toLowerCase()];
+function lifecycleValueOf(input, concept, field) {
+  return input.statuses?.[(concept + "." + field).toLowerCase()];
+}
+function modelLifecycleOf(input, rootConcept, transitions, field) {
+  if (!rootConcept || !field) return void 0;
+  const value = lifecycleValueOf(input, rootConcept, field);
+  const outgoing = value === void 0 ? void 0 : transitions?.[value];
+  return { field, value, terminal: Array.isArray(outgoing) && outgoing.length === 0 };
 }
 function buildDomainIndex(inputs, declarations) {
   const diagnostics = [];
@@ -13775,17 +13797,27 @@ ${url ?? ""}`;
     } : { kind: "compact" };
     const blueprint = { name: blueprintNameOf(name ?? ""), version: versionTokenOf(name ?? "") };
     const rootConcept = classification.kind === "instance" ? classification.rootConcept : void 0;
+    const rootStorage = rootConcept ? declared.map.get(rootConcept) : void 0;
+    const lifecycle = modelLifecycleOf(
+      input,
+      rootConcept,
+      rootStorage?.lifecycleTransitions,
+      rootStorage?.lifecycleField
+    );
     entries.push({
       input,
       classification,
       rules: declared.rules,
-      model: { id, path: input.path, blueprint, storage },
-      // The bluepriNNt's own declared lifecycle (`transitions::` on the root concept's
-      // `status`), read from the same declarations that give the storage rules, plus the
-      // `status::` value this model's own root element carries.
+      model: {
+        id,
+        path: input.path,
+        blueprint,
+        storage,
+        ...lifecycle ? { lifecycle } : {}
+      },
       lifecycle: {
-        value: rootConcept ? statusOf(input, rootConcept) : void 0,
-        transitions: rootConcept ? declared.map.get(rootConcept)?.statusTransitions : void 0
+        value: lifecycle?.value,
+        transitions: rootStorage?.lifecycleTransitions
       }
     });
   }
@@ -15728,13 +15760,14 @@ function statusesOf(content) {
     const parsed = parseKnowledge(content);
     const out = {};
     for (const [concept, elements] of parsed.elements) {
-      const key = concept.toLowerCase();
-      if (out[key] !== void 0) continue;
+      const prefix = concept.toLowerCase() + ".";
       for (const element of elements) {
-        const status = element.fields["status"];
-        if (typeof status === "string" && status.trim() !== "") {
-          out[key] = status.trim();
-          break;
+        for (const [field, value] of Object.entries(element.fields)) {
+          if (typeof value !== "string") continue;
+          const trimmed = value.trim();
+          if (trimmed === "") continue;
+          const key = prefix + field.toLowerCase();
+          if (out[key] === void 0) out[key] = trimmed;
         }
       }
     }
