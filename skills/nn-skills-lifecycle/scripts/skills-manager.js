@@ -603,6 +603,9 @@ var require_blueprint_provenance = __commonJS({
     var LOCK_FORMAT_VERSION = 1;
     var MANIFEST_FILE = "blueprint.json";
     var MANIFEST_FIELDS = ["name", "version", "format_version", "distribution_url"];
+    function isExcludedPackageMember(relPath) {
+      return relPath.split(/[\\/]/).filter((s) => s !== "").some((s) => s.toLowerCase() === "samples");
+    }
     function lockFilePath(blueprintsDir) {
       return path2.join(blueprintsDir, LOCK_FILE);
     }
@@ -686,6 +689,7 @@ var require_blueprint_provenance = __commonJS({
           const rel = path2.relative(root, abs).split(path2.sep).join("/");
           if (rel === LOCK_FILE) continue;
           if (entry.name.includes(".tmp-") || entry.name.includes(".staging-")) continue;
+          if (isExcludedPackageMember(rel)) continue;
           if (entry.isDirectory()) {
             walk(abs);
           } else if (entry.isSymbolicLink()) {
@@ -708,6 +712,7 @@ var require_blueprint_provenance = __commonJS({
       const current = digestTree(installedDir);
       const differing = [];
       for (const rel of recordedKeys) {
+        if (isExcludedPackageMember(rel)) continue;
         if (!(rel in current)) {
           differing.push(`${rel} (missing)`);
         } else if (current[rel] !== recordedDigests[rel]) {
@@ -11763,7 +11768,7 @@ var require_skills_commands = __commonJS({
           recordedPath = pkgDestPath;
         } else {
           const srcParentDir = path2.dirname(src);
-          const hasPackageSubdirs = fs.existsSync(path2.join(srcParentDir, "procedures")) || fs.existsSync(path2.join(srcParentDir, "assets")) || fs.existsSync(path2.join(srcParentDir, "samples")) || path2.basename(srcParentDir).toLowerCase() === template.name.toLowerCase();
+          const hasPackageSubdirs = fs.existsSync(path2.join(srcParentDir, "procedures")) || fs.existsSync(path2.join(srcParentDir, "assets")) || path2.basename(srcParentDir).toLowerCase() === template.name.toLowerCase();
           if (hasPackageSubdirs) {
             if (fs.existsSync(pkgDestPath)) replaceDirAtomic(srcParentDir, pkgDestPath);
             else copyDirAtomic(srcParentDir, pkgDestPath);
