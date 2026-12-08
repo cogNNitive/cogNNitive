@@ -9290,6 +9290,16 @@ function parseTransitions(raw) {
   }
   return out;
 }
+var LIFECYCLE_FLAG = "lifecycle";
+function lifecycleFieldOf(fields) {
+  if (!fields || fields.length === 0) return void 0;
+  const flagged = fields.filter((f) => f.flags?.[LIFECYCLE_FLAG] === true);
+  const candidates = flagged.length === 1 ? flagged : fields.filter((f) => f.transitions);
+  if (candidates.length !== 1) return void 0;
+  const [only] = candidates;
+  if (!only?.transitions) return void 0;
+  return { name: only.name, transitions: only.transitions };
+}
 
 // iNNfo/packages/nn-core/src/schema/extract.ts
 var CONCEPT_DEFINITION = "Concept Definition";
@@ -9460,8 +9470,11 @@ function extractBlueprintSchema(parsed) {
   for (const concept of concepts) {
     const fields = fieldsByConcept.get(concept.name);
     if (fields && fields.length > 0) concept.fields = fields;
-    const status = fields?.find((field) => field.name.toLowerCase() === "status");
-    if (concept.storage) concept.storage.statusTransitions = status?.transitions;
+    if (concept.storage) {
+      const lifecycle = lifecycleFieldOf(fields);
+      concept.storage.lifecycleField = lifecycle?.name;
+      concept.storage.lifecycleTransitions = lifecycle?.transitions;
+    }
   }
   const matrices = (parsed.elements.get(MATRIX_DEFINITION) ?? []).map((el) => {
     const decl = {
@@ -12342,9 +12355,12 @@ function applyConceptExtensions(concepts, extensions, provenance, errors) {
       appliedExtFields.set(fk, { source: ext.source, field: extField });
       provenance.field.set(fk, ext.source);
     }
-    if (target.storage && !target.storage.statusTransitions) {
-      const status = target.fields.find((f) => f.name.toLowerCase() === "status");
-      if (status?.transitions) target.storage.statusTransitions = status.transitions;
+    if (target.storage && !target.storage.lifecycleTransitions) {
+      const lifecycle = lifecycleFieldOf(target.fields);
+      if (lifecycle) {
+        target.storage.lifecycleField = lifecycle.name;
+        target.storage.lifecycleTransitions = lifecycle.transitions;
+      }
     }
   }
 }

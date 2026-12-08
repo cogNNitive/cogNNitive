@@ -2774,6 +2774,11 @@ export async function writeConsole(opts = {}) {
       const storage = rawStorage ? { ...rawStorage } : { kind: 'compact' }
       if (isMisplaced) storage.placement = 'PLACEMENT_MISMATCH'
       if (isMixed) storage.problem = 'mixed'
+      // The declared lifecycle of the model's root concept, as the domain index reads it:
+      // which field carries it, the value this model holds and whether that value can never
+      // move again. A view that hides finished records reads this, never a hard-coded
+      // `status` and never a list of state names spelled here.
+      const lifecycle = domainIndex.byPath(relPath)?.lifecycle
 
       modelSummaries.push({
         id: mId,
@@ -2806,6 +2811,7 @@ export async function writeConsole(opts = {}) {
         ),
         elementCount: Array.isArray(payload.model.elements) ? payload.model.elements.length : 0,
         storage,
+        ...(lifecycle ? { lifecycle } : {}),
       })
       scopeModelIds.push(mId)
     }
