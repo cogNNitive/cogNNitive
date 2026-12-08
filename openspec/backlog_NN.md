@@ -245,11 +245,12 @@ ref:: #1216(b)
 value:: M
 effort:: M
 risk:: M
-status:: open
+status:: shipped
 lane:: heavy
-verdict:: current
-evidence:: Verified 2026-12-04 at 659904f1d. iNNfo/packages/nn-core/src/validator/packageManifest.ts:52-63 defines PackageManifest with name, version, format_version, license, author, public, origin, contents, distribution_url and embedded_skills, and no dependencies field. business_NN therefore ships its five sub-blueprints as plain copies with no .blueprint-lock.json entry, and no package can declare what it needs.
-done_when:: The manifest accepts dependencies (name plus version range), the installer resolves them through the lock, and business_NN installs its sub-blueprints by digest instead of copying them.
+verdict:: obsolete
+evidence:: Shipped 2026-12-04 in PR #1272 (59c1db881, batch b7). iNNfo/packages/nn-core/src/validator/packageManifest.ts:81 declares dependencies?: readonly PackageDependency[], validated at :146-160 with the V_x-y-z, ^V_x-y-z and ~V_x-y-z range grammar, and only when present so an older four-field manifest stays valid. scripts/lib/blueprint-dependencies.js turns a declaration plus the lock into a plan without fetching, installing or writing, and scripts/lib/skills-commands.js:2053 runs planDependencyInstall over it. This row read open and current until 2026-12-08 while its batch was already done, which is the drift this repair closes.
+done_when:: Satisfied.
+note:: One half is not claimed here: business_NN no longer lives in this repo, so nothing here can install its sub-blueprints by digest. If a workspace package still ships copies, that is an install-time observation against this contract, not a failure of it.
 ref:: #1216(c)
 
 ## NN Item: simulation-baseline-unverified
@@ -421,7 +422,7 @@ lane:: heavy
 items:: package-manifest-dependencies
 risk:: M
 state:: done
-note:: A manifest contract change: it needs an OpenSpec delta before code, because it changes what a package may declare and what the installer resolves.
+note:: Closed 2026-12-04 in PR #1272 (59c1db881): the manifest validates declared dependencies with the V_x-y-z, ^V_x-y-z and ~V_x-y-z range grammar, and scripts/lib/blueprint-dependencies.js turns a declaration plus a lock into a plan the installer executes.
 
 ## NN Batch: b8-console-data-model
 order:: 66
@@ -446,6 +447,23 @@ items:: blueprint-status-repair
 risk:: M
 state:: done
 note:: Closed 2026-12-05. Extracted from b6 because the diagnostic gap was real and cheap while b6 stays blocked behind two high-risk release-shape items. Every outdated row now names its repair command, pinned by a test that goes red when the loop is removed.
+
+## NN Batch: b10-docs-reader-jobs
+order:: 69
+lane:: light
+items:: docs-section-names-describe-jobs-not-artifacts, docs-landing-page-carries-the-mental-model, docs-caveat-blocks-in-place-for-experimental-features, docs-llms-index-regenerated-from-the-model, docs-version-line-pins-what-the-guides-follow, docs-twins-and-tone-conventions-are-encoded-not-implied
+risk:: L
+state:: planned
+note:: The six docs items captured 2026-12-08 were the only open items with no batch, so nothing could pick them. They share one surface (docs/documentation plus the generator that builds it from documentation_NN.md) and one risk level, and two of them edit the same model fields: docs-llms-index needs an explicit per-page description while docs-section-names needs that description rendered in the sidebar. Landing them together turns one model edit and one regeneration into two. Start with docs-section-names, because it introduces the field the llms index then reads. Nothing here repairs a defect; it is reader experience, so it yields to every heavy item.
+
+## NN Batch: b11-openspec-hygiene
+order:: 70
+lane:: light
+items:: openspec-change-folder-retention
+risk:: L
+state:: planned
+note:: Three folders sit in openspec/changes/ with a delta spec and no code behind them. concept-extension (10 requirements) shipped in PR #1397 and its folder never moved to archive/; blueprint-publish (7) and package-generate-publish (5) describe behaviour that already ships -- cmdGenerate at scripts/lib/skills-commands.js:1882, cmdPublish at :1921 -- and were never archived either, so the folders read as work in progress when they are records. The change this batch makes is process, not product: archiving touches no runtime code. Verify each folder against main before moving it; a delta whose requirement the code does not meet stays where it is and is reported, never archived to make the directory look tidy. Decide in the same pass whether generate and publish are one archived change or two.
+
 
 ## NN Item: blueprint-catalog-endpoint-consistency
 value:: L
