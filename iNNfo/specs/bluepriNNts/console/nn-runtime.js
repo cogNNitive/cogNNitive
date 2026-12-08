@@ -4112,7 +4112,7 @@
      renders as the #nn-view-errors notice (a throw inside a <script> is
      otherwise visible only in devtools). */
   var VIEW_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
-  var RESERVED_VIEW_IDS = ['explorer', 'structure', 'matrices', 'review']
+  var RESERVED_VIEW_IDS = ['explorer', 'structure', 'matrices', 'review', 'navigator']
   // The Structure tab renders the Knowledge explorer over the other half of the
   // domaiNN: the models whose blueprint declares a `nature` collection. It shares the
   // explorer panel, the rail and every filter; only the model slice differs.
@@ -4440,6 +4440,214 @@
     return card
   }
 
+  // Navigator is a view over the same exported records and UI primitives as Knowledge.
+  // Its address is kept in the hash so the standalone file works offline as well.
+  function mountNavigator(ctx) {
+    var doc = ctx.doc
+    var host = ctx.container
+    var model = ctx.payload.model || {}
+    var meta = ctx.payload.meta || {}
+    var schema = ctx.payload.schema || {}
+    var elements = Array.isArray(model.elements) ? model.elements : []
+    var models = Array.isArray(meta.models) && meta.models.length ? meta.models : [
+      { id: meta.modelId || meta.model || 'model', title: meta.title || 'Model' },
+    ]
+    var refs = buildRefsByName(elements)
+    var incoming = incomingRelationsMap(elements)
+    var current = {}
+    var breadcrumb = null
+    function state() {
+      var hash = String(doc.location.hash || '')
+      var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
+      return { focus: params.get('focus') || '', concept: params.get('concept') || '',
+        element: params.get('element') || '', from: params.get('from') || '',
+        field: params.get('field') || '', q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '' }
+    }
+    function go(next) {
+      if (next.focus) {
+        var def = next.field && (schema.concepts || []).find(function (c) { return c.name === next.concept })
+        var family = def && def.declaredBy && def.declaredBy.family
+        next.address = next.element
+          ? (next.element.indexOf('@') >= 0 ? next.element : next.focus + '@' + next.element)
+          : next.concept ? (family ? 'specs/' + family : next.focus) + '@concept:' + next.concept + (next.field ? '&' + next.field : '') : next.focus
+      }
+      var params = new URLSearchParams()
+      Object.keys(next).forEach(function (key) { if (next[key]) params.set(key, next[key]) })
+      var nextHash = '#navigator' + (params.toString() ? '&' + params.toString() : '')
+      if (doc.location.hash !== nextHash) doc.location.hash = nextHash
+      current = next
+      render()
+    }
+    function button(label, fn) {
+      var b = el('button', 'btn btn-ghost btn-sm', label)
+      b.type = 'button'
+      b.addEventListener('click', fn)
+      return b
+    }
+    function levelBadge(kind) {
+      var names = { domain: 'Domain', document: 'Model', section: 'Concept', field: 'Field', element: 'Element' }
+      var badge = el('span', 'nn-navigator-level', names[kind] || kind)
+      badge.setAttribute('data-navigator-level', kind === 'document' ? 'model' : kind === 'section' ? 'concept' : kind)
+      return badge
+    }
+    function navigationRow(kind, label, detail, action) {
+      var row = button('', action)
+      row.className = 'nn-navigator-row'
+      row.appendChild(levelBadge(kind))
+      row.appendChild(el('span', 'nn-navigator-row-label', label))
+      if (detail) row.appendChild(el('span', 'nn-navigator-row-detail', detail))
+      var arrow = el('span', 'nn-navigator-row-arrow', '→')
+      arrow.setAttribute('aria-hidden', 'true')
+      row.appendChild(arrow)
+      return row
+    }
+    function sheet(kind, label, action) {
+      var section = el(action ? 'li' : 'section', action ? 'nn-navigator-crumb' : 'nn-navigator-sheet nn-navigator-sheet--open')
+      var head = el('div', action ? 'nn-navigator-crumb-body' : 'nn-navigator-sheet-body')
+      var title = el('div', 'nn-navigator-sheet-heading')
+      title.appendChild(levelBadge(kind))
+      if (UI && typeof UI.Ku === 'function') {
+        try { title.appendChild(UI.Ku(kind, { label: label, name: label, concept: kind === 'section' ? label : undefined,
+          model: kind === 'domain' ? (meta.modelId || meta.model || '') : (current.focus || '') }, { doc: doc })) }
+        catch (_) { title.appendChild(el('strong', null, label)) }
+      } else title.appendChild(el('strong', null, label))
+      if (action) {
+        var open = button('', action)
+        open.classList.add('nn-navigator-parent-action')
+        open.setAttribute('aria-label', 'Navigate to ' + label)
+        open.setAttribute('title', 'Navigate to ' + label)
+        open.innerHTML = UI.icon('arrow-right-circle', 17)
+        title.appendChild(open)
+      }
+      head.appendChild(title)
+      section.appendChild(head)
+      if (action) {
+        if (breadcrumb.children.length) {
+          var separator = el('li', 'nn-navigator-separator', '→')
+          separator.setAttribute('aria-hidden', 'true')
+          breadcrumb.appendChild(separator)
+        }
+        breadcrumb.appendChild(section)
+      } else host.appendChild(section)
+      return head
+    }
+    function render() {
+      host.innerHTML = ''
+      if (current.from) host.appendChild(button('← Back', function () { doc.location.hash = current.from }))
+      var chosen = models.find(function (m) { return String(m.id) === current.focus })
+      if (chosen) {
+        var nav = el('nav', 'nn-navigator-breadcrumb')
+        nav.setAttribute('aria-label', 'Navigator ancestors')
+        breadcrumb = el('ol', 'nn-navigator-breadcrumb-list')
+        nav.appendChild(breadcrumb)
+        host.appendChild(nav)
+      } else breadcrumb = null
+      var domain = sheet('domain', meta.title || 'Domain', chosen ? function () { go({}) } : null)
+      if (!chosen) {
+        models.forEach(function (m) {
+          var b = navigationRow('document', m.title || m.id, m.version || '', function () { go({ focus: String(m.id) }) })
+          b.setAttribute('data-navigator-model', String(m.id))
+          domain.appendChild(b)
+        })
+        return
+      }
+      var inModel = elements.filter(function (e) { return String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id) })
+      var modelSheet = sheet('document', chosen.title || chosen.id, current.concept ? function () { go({ focus: String(chosen.id) }) } : null)
+      if (!current.concept) {
+        var names = (chosen.declaredConcepts || chosen.conceptNames || []).slice()
+        inModel.forEach(function (e) { if (names.indexOf(e.concept) < 0) names.push(e.concept) })
+        names.forEach(function (name) { if (name) modelSheet.appendChild(navigationRow('section', name, '', function () { go({ focus: String(chosen.id), concept: name }) })) })
+        return
+      }
+      var concept = current.concept
+      var conceptSheet = sheet('section', concept, current.element || current.field ? function () { go({ focus: String(chosen.id), concept: concept }) } : null)
+      var members = inModel.filter(function (e) { return e.concept === concept })
+      var conceptDef = (schema.concepts || []).find(function (c) { return c.name === concept })
+      var fieldDefs = conceptDef && Array.isArray(conceptDef.fields) ? conceptDef.fields : []
+      if (current.field) {
+        var field = fieldDefs.find(function (f) { return f.name === current.field })
+        var fieldSheet = sheet('field', current.field)
+        fieldSheet.appendChild(el('p', 'text-sm', field ? (field.type || '') + (field.description ? ' · ' + field.description : '') : 'Field definition not available.'))
+        return
+      }
+      if (!current.element) {
+        if (conceptDef && conceptDef.storage && conceptDef.storage.mode === 'distributed') {
+          var family = chosen.family || chosen.blueprint
+          members = elements.filter(function (e) {
+            var owner = models.find(function (m) { return String(m.id) === String(e.modelId) })
+            return e.concept === concept && owner && (!family || (owner.family || owner.blueprint) === family)
+          })
+        }
+        var query = el('input', 'input input-bordered input-sm')
+        query.type = 'search'
+        query.placeholder = 'Filter elements'
+        query.setAttribute('aria-label', 'Filter elements')
+        query.value = current.q || ''
+        query.addEventListener('change', function () { go(Object.assign({}, current, { q: query.value })) })
+        conceptSheet.appendChild(query)
+        if (current.q) {
+          var term = current.q.toLowerCase()
+          members = members.filter(function (e) { return JSON.stringify(e).toLowerCase().indexOf(term) >= 0 })
+        }
+        var table = el('div', 'overflow-x-auto')
+        conceptSheet.appendChild(table)
+        mountElementTable(doc, members, [], schema.concepts || [], { key: current.sort, dir: current.dir }, schema, function (key) {
+          go(Object.assign({}, current, { sort: key, dir: current.sort === key && current.dir !== 'desc' ? 'desc' : 'asc' }))
+        }, String(chosen.id), {
+          target: table, onPick: function (element) { go({ focus: String(element.modelId || chosen.id), concept: concept, element: String(element.id) }) },
+        })
+        // The name badge is visible even in a wide table; the shared table's
+        // explicit Open action remains available for keyboard navigation.
+        table.addEventListener('click', function (event) {
+          var badge = event.target.closest && event.target.closest('[data-ku-kind="element"]')
+          var row = badge && badge.closest('tr')
+          var open = row && row.querySelector('[data-element-table-open]')
+          if (open) open.click()
+        })
+        if (fieldDefs.length) {
+          var fieldsHead = el('h3', 'font-semibold mt-4', 'Fields')
+          conceptSheet.appendChild(fieldsHead)
+          fieldDefs.forEach(function (field) { conceptSheet.appendChild(button(field.name, function () {
+            go({ focus: String(chosen.id), concept: concept, field: field.name })
+          })) })
+        }
+        return
+      }
+      var item = members.find(function (e) { return String(e.id) === current.element })
+      if (!item) { host.appendChild(el('p', null, 'Element not found in this model.')); return }
+      var fields = Object.keys(item.fields || {}).map(function (key) { return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) } })
+      var card = UI.ElementCard({ id: item.id, name: item.name, conceptId: item.concept, description: item.description,
+        fields: fields, relations: item.relations || [], incomingRelations: incoming[item.id] || [], citations: item.citations },
+      { doc: doc, modelId: chosen.id, byId: refs, collapsible: false })
+      var cardHead = card.querySelector('.nn-card-head')
+      if (cardHead) cardHead.insertBefore(levelBadge('element'), cardHead.firstChild)
+      host.appendChild(card)
+      var related = (item.relations || []).concat(incoming[item.id] || [])
+      if (related.length) {
+        var links = el('div', 'flex flex-wrap gap-2')
+        related.forEach(function (relation) {
+          var address = String(relation.target || '')
+          var parts = address.split('@')
+          var target = elements.find(function (candidate) {
+            return (String(candidate.id) === address || String(candidate.id) === (parts.length > 1 ? parts[1] : address)) &&
+              (parts.length < 2 || String(candidate.modelId || '') === parts[0])
+          })
+          if (!target) return
+          links.appendChild(button((relation.field || 'Related') + ': ' + (target.name || target.id), function () {
+            go({ focus: String(target.modelId || meta.modelId || meta.model || 'model'),
+              concept: target.concept, element: String(target.id), from: doc.location.hash })
+          }))
+        })
+        host.appendChild(links)
+      }
+    }
+    function onHash() { if (String(doc.location.hash || '').indexOf('#navigator') === 0) { current = state(); render() } }
+    if (doc.defaultView) doc.defaultView.addEventListener('hashchange', onHash)
+    current = state()
+    render()
+    return { onShow: onHash, destroy: function () { if (doc.defaultView) doc.defaultView.removeEventListener('hashchange', onHash) } }
+  }
+
   function builtinViews(doc, config, model, meta, shell, schema) {
     var views = []
     // Files sits after the knowledge/changes band and only exists when the
@@ -4464,6 +4672,11 @@
       }
       return views
     }
+    views.push({
+      id: 'navigator', title: 'Navigator', icon: 'compass', order: 19, tone: 'core',
+      panelId: 'nn-tab-navigator', external: true, source: 'built-in',
+      mount: mountNavigator,
+    })
     if (summaryModels(meta).length > 0) {
       views.push({
         id: 'domain',

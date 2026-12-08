@@ -27,7 +27,7 @@ import { Script } from 'node:vm'
 
 // Mirrors nn-runtime.js (VIEW_ID_RE, RESERVED_VIEW_IDS); a test keeps them in step.
 export const VIEW_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
-export const RESERVED_VIEW_IDS = ['explorer', 'structure', 'matrices', 'review']
+export const RESERVED_VIEW_IDS = ['explorer', 'structure', 'matrices', 'review', 'navigator']
 
 const DOMAIN_VIEWS_SUBPATH = ['consoles', 'views']
 const BLUEPRINT_VIEWS_SUBPATH = ['assets']
