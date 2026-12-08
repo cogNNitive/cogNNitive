@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.93.2
+ * Version: 0.93.3
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -13373,9 +13373,6 @@ function hasHiddenSegment(path3) {
     (s) => s === "archive" || s === "staging" || s.startsWith(".") && s !== ".."
   );
 }
-function isSamplePath(path3) {
-  return segmentsOf(path3).some((s) => s.toLowerCase() === "samples");
-}
 function changesetStampOf(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
   if (parsed.kind !== "nn" || parsed.sidecarOf !== void 0) return null;
@@ -13402,7 +13399,6 @@ function isModelCandidate(f) {
   if (f.frontmatter["level"] !== 3) return false;
   if (!f.frontmatter["parent_spec"]) return false;
   if (isExcludedPath(f.path)) return false;
-  if (isSamplePath(f.path)) return false;
   if (isUnderRootSources(f.path)) return false;
   if (parseName(baseOf(f.path)).kind !== "nn") return false;
   return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === "knowledge";
@@ -23597,7 +23593,7 @@ var init_helpers = __esm({
     init_contract();
     init_root();
     MD_FILE_RE = /\.md$/i;
-    IGNORED_DIRS = /* @__PURE__ */ new Set(["backups", "archive", "specs", "node_modules", ".git", "samples"]);
+    IGNORED_DIRS = /* @__PURE__ */ new Set(["backups", "archive", "specs", "node_modules", ".git"]);
     DOMAIN_CHANGES_DIR = "changes";
   }
 });
