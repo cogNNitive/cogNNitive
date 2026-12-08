@@ -62,11 +62,31 @@ export type ModelStorage =
   | { kind: 'compact' }
   | { kind: 'instance'; concept: string; container: ModelId | null; slug: string }
 
+/**
+ * The declared lifecycle of a model's root concept: the field that carries it, the value
+ * this model holds, and whether that value can never move again (`terminal`).
+ *
+ * The field is the one the bluepriNNt declares, whatever its name, so a Procedure Execution
+ * (`state`) and a Video (`status`) are read the same way. A concept that declares no
+ * lifecycle, or more than one candidate, yields no `lifecycle` at all: silence in the schema
+ * is never evidence that work is finished.
+ */
+export interface ModelLifecycle {
+  /** The Field Definition that carries the lifecycle. */
+  field: string
+  /** This model's own value, or undefined when it carries none. */
+  value: string | undefined
+  /** True when the declared transitions of `value` are empty: the value can never move. */
+  terminal: boolean
+}
+
 export interface IndexedModel {
   id: ModelId
   path: string
   blueprint: { name: string; version: string | null }
   storage: ModelStorage
+  /** Present only when the model's root concept declares exactly one lifecycle field. */
+  lifecycle?: ModelLifecycle
 }
 
 export type ResolutionCode =

@@ -11,7 +11,7 @@ import { normalizeConceptType, normalizeFieldType } from '../types/parser.js'
 import { parseKnowledge } from '../parser/index.js'
 import { readStorage } from './storage.js'
 import { readWritePolicy } from './writePolicy.js'
-import { parseTransitions } from './transitions.js'
+import { lifecycleFieldOf, parseTransitions } from './transitions.js'
 
 /**
  * Root primitives of the Metaplantilla Nivel 1 (V_0-5-0 .. V_0-11-0). A level-2 template
@@ -244,10 +244,15 @@ export function extractBlueprintSchema(parsed: ParsedKnowledge): BlueprintSchema
   for (const concept of concepts) {
     const fields = fieldsByConcept.get(concept.name)
     if (fields && fields.length > 0) concept.fields = fields
-    // The status lifecycle of a concept, lifted onto its storage so a resolver that already
-    // returns storage declarations also returns the terminal vocabulary (`transitions::`).
-    const status = fields?.find((field) => field.name.toLowerCase() === 'status')
-    if (concept.storage) concept.storage.statusTransitions = status?.transitions
+    // The lifecycle of a concept, lifted onto its storage so a resolver that already returns
+    // storage declarations also returns the field that carries it and its terminal
+    // vocabulary. The field is resolved from the declarations, never from the name `status`:
+    // a Procedure Execution declares it as `state`.
+    if (concept.storage) {
+      const lifecycle = lifecycleFieldOf(fields)
+      concept.storage.lifecycleField = lifecycle?.name
+      concept.storage.lifecycleTransitions = lifecycle?.transitions
+    }
   }
 
   const matrices: MatrixDecl[] = (parsed.elements.get(MATRIX_DEFINITION) ?? []).map((el) => {

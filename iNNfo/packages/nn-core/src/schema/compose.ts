@@ -13,6 +13,7 @@ import { type BlueprintSchema, CONCEPT_EXTENSION, extractBlueprintSchema } from 
 import { validateStorage } from './storage.js'
 import { validateIcons } from './icons.js'
 import { validateWritePolicy } from './writePolicy.js'
+import { lifecycleFieldOf } from './transitions.js'
 
 /* ── Additive template composition (`includes`) ─────────────────
  *
@@ -484,9 +485,12 @@ function applyConceptExtensions(
       provenance.field.set(fk, ext.source)
     }
 
-    if (target.storage && !target.storage.statusTransitions) {
-      const status = target.fields.find((f) => f.name.toLowerCase() === 'status')
-      if (status?.transitions) target.storage.statusTransitions = status.transitions
+    if (target.storage && !target.storage.lifecycleTransitions) {
+      const lifecycle = lifecycleFieldOf(target.fields)
+      if (lifecycle) {
+        target.storage.lifecycleField = lifecycle.name
+        target.storage.lifecycleTransitions = lifecycle.transitions
+      }
     }
   }
 }

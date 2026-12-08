@@ -140,3 +140,36 @@ export function transitionsProblems(field: {
   }
   return problems
 }
+
+/** The name a lifecycle field carries when the bluepriNNt names it explicitly. */
+export const LIFECYCLE_FLAG = 'lifecycle'
+
+/**
+ * The lifecycle field of one concept, resolved from its declarations and never from a
+ * hard-coded name:
+ *
+ * 1. the single field that flags itself with `lifecycle:: true`, when exactly one does;
+ * 2. otherwise the single field that declares `transitions::`;
+ * 3. otherwise none. An ambiguous or silent concept has no lifecycle, and a value under it
+ *    is never read as terminal.
+ *
+ * The coNNtent Video calls this field `status`; a Procedure Execution calls it `state`.
+ * Both resolve here, so the engine and every reader see the same life.
+ */
+export function lifecycleFieldOf(
+  fields:
+    | ReadonlyArray<{
+        name: string
+        transitions?: FieldTransitions
+        flags?: Readonly<Record<string, boolean>>
+      }>
+    | undefined,
+): { name: string; transitions: FieldTransitions } | undefined {
+  if (!fields || fields.length === 0) return undefined
+  const flagged = fields.filter((f) => f.flags?.[LIFECYCLE_FLAG] === true)
+  const candidates = flagged.length === 1 ? flagged : fields.filter((f) => f.transitions)
+  if (candidates.length !== 1) return undefined
+  const [only] = candidates
+  if (!only?.transitions) return undefined
+  return { name: only.name, transitions: only.transitions }
+}

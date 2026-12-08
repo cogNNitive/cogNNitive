@@ -116,21 +116,26 @@ function matricesOf(content: string): DomainModelInput['matrices'] {
 }
 
 /**
- * The `status::` value each concept's own elements declare, keyed by lowercased concept.
- * The first element of a concept wins, which is its instance root for a distributed model.
+ * The value each concept's own elements declare, keyed by `<concept>.<field>` in lower case.
+ *
+ * Every declared field is recorded, not only `status`: which field carries a concept's
+ * lifecycle is the bluepriNNt's decision (`status` in coNNtent, `state` in executions), so
+ * discovery records them all and the index asks for the one the bluepriNNt declares. The
+ * first element of a concept wins, which is its instance root for a distributed model.
  */
 function statusesOf(content: string): DomainModelInput['statuses'] {
   try {
     const parsed = parseKnowledge(content)
     const out: Record<string, string> = {}
     for (const [concept, elements] of parsed.elements) {
-      const key = concept.toLowerCase()
-      if (out[key] !== undefined) continue
+      const prefix = concept.toLowerCase() + '.'
       for (const element of elements) {
-        const status = element.fields['status']
-        if (typeof status === 'string' && status.trim() !== '') {
-          out[key] = status.trim()
-          break
+        for (const [field, value] of Object.entries(element.fields)) {
+          if (typeof value !== 'string') continue
+          const trimmed = value.trim()
+          if (trimmed === '') continue
+          const key = prefix + field.toLowerCase()
+          if (out[key] === undefined) out[key] = trimmed
         }
       }
     }

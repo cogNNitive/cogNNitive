@@ -40,6 +40,7 @@ import type {
   ElementRef,
   IndexedModel,
   LayoutCode,
+  ModelLifecycle,
   LayoutDiagnostic,
   ResolutionProblem,
   ResolveExpectation,
@@ -81,10 +82,32 @@ interface Entry {
 }
 
 /**
- * The `status::` value of one concept in a model, from the statuses discovery already read.
+ * The value of one lifecycle field in a model, from the values discovery already read.
+ * The field is the concept's own (`status`, `state`, anything), never a hard-coded name.
  */
-function statusOf(input: DomainModelInput, concept: string): string | undefined {
-  return input.statuses?.[concept.toLowerCase()]
+function lifecycleValueOf(
+  input: DomainModelInput,
+  concept: string,
+  field: string,
+): string | undefined {
+  return input.statuses?.[(concept + '.' + field).toLowerCase()]
+}
+
+/**
+ * The model's own lifecycle: the field its root concept declares, the value it carries and
+ * whether that value is terminal. `terminal` compares the value against the declared
+ * transitions; an absent or unknown value is unknown, never terminal.
+ */
+function modelLifecycleOf(
+  input: DomainModelInput,
+  rootConcept: string | undefined,
+  transitions: Record<string, string[]> | undefined,
+  field: string | undefined,
+): ModelLifecycle | undefined {
+  if (!rootConcept || !field) return undefined
+  const value = lifecycleValueOf(input, rootConcept, field)
+  const outgoing = value === undefined ? undefined : transitions?.[value]
+  return { field, value, terminal: Array.isArray(outgoing) && outgoing.length === 0 }
 }
 
 export function buildDomainIndex(
@@ -148,17 +171,31 @@ export function buildDomainIndex(
         : { kind: 'compact' }
     const blueprint = { name: blueprintNameOf(name ?? ''), version: versionTokenOf(name ?? '') }
     const rootConcept = classification.kind === 'instance' ? classification.rootConcept : undefined
+    // The bluepriNNt's own declared lifecycle: which field carries it and its transitions,
+    // read from the same declarations that give the storage rules, plus the value this
+    // model's own ROOT element carries. A nested row with its own lifecycle never decides
+    // the model's life.
+    const rootStorage = rootConcept ? declared.map.get(rootConcept) : undefined
+    const lifecycle = modelLifecycleOf(
+      input,
+      rootConcept,
+      rootStorage?.lifecycleTransitions,
+      rootStorage?.lifecycleField,
+    )
     entries.push({
       input,
       classification,
       rules: declared.rules,
-      model: { id: id as ModelId, path: input.path, blueprint, storage },
-      // The bluepriNNt's own declared lifecycle (`transitions::` on the root concept's
-      // `status`), read from the same declarations that give the storage rules, plus the
-      // `status::` value this model's own root element carries.
+      model: {
+        id: id as ModelId,
+        path: input.path,
+        blueprint,
+        storage,
+        ...(lifecycle ? { lifecycle } : {}),
+      },
       lifecycle: {
-        value: rootConcept ? statusOf(input, rootConcept) : undefined,
-        transitions: rootConcept ? declared.map.get(rootConcept)?.statusTransitions : undefined,
+        value: lifecycle?.value,
+        transitions: rootStorage?.lifecycleTransitions,
       },
     })
   }
