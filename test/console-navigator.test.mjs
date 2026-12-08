@@ -75,8 +75,8 @@ it('follows a cross-model relation and restores the source from a copied link', 
   const url = 'http://localhost/#navigator&focus=alpha&concept=Thing&element=one'
   const { dom, document } = bootConsole({ model, url })
   const panel = document.querySelector('#nn-tab-navigator')
-  const link = [...panel.querySelectorAll('button')].find((button) =>
-    button.textContent.includes('next: Two'),
+  const link = [...panel.querySelectorAll('.nn-navigator-relations-item button')].find((button) =>
+    button.textContent.includes('Two'),
   )
   assert.ok(link)
   link.click()

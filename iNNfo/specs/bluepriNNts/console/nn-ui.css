@@ -12729,7 +12729,55 @@ button.proc-run.active {
   letter-spacing: .03em;
 }
 .nn-navigator-level[data-navigator-level='concept'],
-.nn-navigator-level[data-navigator-level='field'] { border-style: dashed; }
+.nn-navigator-level[data-navigator-level='field'],
+.nn-navigator-level[data-navigator-level='matrix'] { border-style: dashed; }
+
+/* Nature is the console-wide KU vocabulary (KU_NATURE in ui-kit): a thick solid
+   border is a container, a thin mono border is structure, no border is content.
+   Navigator reuses it so a level reads the same here as in every other view. */
+.nn-navigator-level[data-navigator-nature='container'] {
+  border: 2px solid var(--nn-accent, #171717);
+  color: var(--nn-text);
+}
+.nn-navigator-level[data-navigator-nature='structure'] {
+  border-width: 1.5px;
+  border-color: var(--nn-concept-2, #8b5cf6);
+  color: var(--nn-text);
+}
+.nn-navigator-level[data-navigator-nature='content'] { border: 0; }
+
+/* Core is provenance, not nature: a core blueprint ships with cogNNitive, so the
+   mark is an independent pip that never overrides the nature border. */
+.nn-navigator-level[data-navigator-core='true']::before {
+  content: '\25cf';
+  margin-right: 3px;
+  color: var(--nn-concept-2, #8b5cf6);
+}
+
+/* Relations are a graph, not the tree: they never join the breadcrumb. */
+.nn-navigator-relations { margin-top: 16px; }
+.nn-navigator-relations-title {
+  margin: 0 0 8px;
+  font-size: var(--nn-text-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nn-muted);
+}
+.nn-navigator-relations-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nn-navigator-relations-item { display: flex; align-items: center; gap: 8px; }
+.nn-navigator-relations-arrow { color: var(--nn-muted); font-family: var(--nn-mono, monospace); }
+.nn-navigator-relations-field {
+  font-family: var(--nn-mono, monospace);
+  font-size: var(--nn-text-small);
+  color: var(--nn-muted);
+}
 .nn-navigator-breadcrumb { margin-bottom: 12px; }
 .nn-navigator-breadcrumb-list {
   display: flex;
