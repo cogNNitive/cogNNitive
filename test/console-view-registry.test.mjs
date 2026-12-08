@@ -133,7 +133,7 @@ describe('tabs from the registry', () => {
     // sub-tabs (Domain and Knowledge) instead of beside it on the top row.
     // This shell carries no Domain view, so the Domain group has no owner to hang its strip
     // on and Schema stays on the top row. Matrices follows Knowledge into its group.
-    assert.deepEqual(ids, ['metamodel', 'explorer', 'first', 'alpha', 'zeta'])
+    assert.deepEqual(ids, ['metamodel', 'navigator', 'explorer', 'first', 'alpha', 'zeta'])
   })
 
   it('opens on the model explorer by default, not the lowest-order view', () => {

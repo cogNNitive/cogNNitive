@@ -12701,3 +12701,81 @@ button.proc-run.active {
 .nn-folder-access-msg:empty {
   display: none;
 }
+
+/* Navigator composes the standard KU badges and element cards into one hierarchy. */
+.nn-navigator-sheet {
+  border: 1px solid var(--nn-border);
+  border-radius: var(--nn-radius, 10px);
+  background: var(--nn-surface);
+  margin-bottom: 10px;
+}
+.nn-navigator-sheet--collapsed { background: var(--nn-surface-2); }
+.nn-navigator-sheet-body { padding: 14px 16px; }
+.nn-navigator-sheet--collapsed .nn-navigator-sheet-body { padding: 9px 16px; }
+.nn-navigator-sheet-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.nn-navigator-level {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--nn-border);
+  border-radius: var(--nn-radius-sm, 6px);
+  color: var(--nn-muted);
+  background: var(--nn-surface);
+  font-family: var(--nn-mono, monospace);
+  font-size: var(--nn-text-small, 14px);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.nn-navigator-level[data-navigator-level='concept'],
+.nn-navigator-level[data-navigator-level='field'] { border-style: dashed; }
+.nn-navigator-breadcrumb { margin-bottom: 12px; }
+.nn-navigator-breadcrumb-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nn-navigator-crumb {
+  max-width: 100%;
+  border: 1px solid var(--nn-border);
+  border-radius: var(--nn-radius-sm, 6px);
+  background: var(--nn-surface-2);
+}
+.nn-navigator-crumb-body { padding: 6px 8px; }
+.nn-navigator-crumb .nn-navigator-sheet-heading { gap: 6px; }
+.nn-navigator-separator { color: var(--nn-muted); }
+.nn-navigator-parent-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--nn-accent);
+}
+.nn-navigator-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--nn-text);
+  background: var(--nn-surface-2);
+  border: 1px solid var(--nn-border);
+  border-radius: var(--nn-radius-sm, 6px);
+  cursor: pointer;
+}
+.nn-navigator-row:hover { border-color: var(--nn-accent); background: var(--nn-surface); }
+.nn-navigator-row:focus-visible { outline: 2px solid var(--nn-accent); outline-offset: 2px; }
+.nn-navigator-row-label { font-weight: 600; }
+.nn-navigator-row-detail { color: var(--nn-muted); font-size: var(--nn-text-small, 14px); }
+.nn-navigator-row-arrow { margin-left: auto; color: var(--nn-muted); }
+.nn-navigator-sheet-heading + .nn-navigator-row { margin-top: 16px; }
