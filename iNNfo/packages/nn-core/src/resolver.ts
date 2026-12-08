@@ -222,7 +222,7 @@ export async function resolveBlueprintPath(
 /**
  * Canonical blueprint package directories that are NOT version directories.
  * Canonical Level-2 packages are unversioned (`<name>/spec_NN.md` + optional
- * `procedures/`, `samples/`, `assets/`), so when the package resolver scans
+ * `procedures/`, `assets/`), so when the package resolver scans
  * `<name>/*` for a version sub-directory it must skip these siblings — otherwise
  * `procedures` is mistaken for the version and the resolver points at a
  * procedure file instead of `spec_NN.md`. Mirrors the skip list `listBlueprints`

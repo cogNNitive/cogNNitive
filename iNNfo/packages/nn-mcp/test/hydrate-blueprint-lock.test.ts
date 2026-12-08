@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -238,6 +239,60 @@ describe('hydrate_blueprint writes the flat layout and a domaiNN lock entry', ()
     expect(refused.changed).toEqual(['spec_NN.md (modified)'])
     expect(refused.message).toContain('spec_NN.md')
     expect(await readFile(join(hydrated(), 'spec_NN.md'), 'utf-8')).toBe('hand edit')
+    expect(await lockBytes()).toBe(before)
+  })
+
+  // Issue #52 migration: a lock written by the older filter digests the `samples/` it
+  // copied. Those files are what the new filter no longer carries, so they read as
+  // "(missing)" and would refuse the hydration forever. The only differing paths being
+  // under the excluded folder, the entry is migrated instead of the domaiNN being blocked.
+  it('migrates a lock whose only extra digests are the samples/ the filter now excludes', async () => {
+    await install('V_1-2-0')
+    await hydrate()
+    // An older hydrate: the folder carried samples/ and the lock named them. The digest is
+    // written literally, because today's `digestTree` already refuses to record one.
+    await mkdir(join(hydrated(), 'samples'), { recursive: true })
+    await writeFile(join(hydrated(), 'samples', 'Ghostbusters_fixturebp_NN.md'), '# retired\n')
+    const stale = readLock(blueprintsDir()).blueprints.fixturebp
+    provenance.recordProvenance(blueprintsDir(), 'fixturebp', {
+      version: 'V_1-2-0',
+      tag: stale.tag,
+      commit: stale.commit,
+      distribution_url: URL_BASE,
+      digests: {
+        ...stale.digests,
+        'samples/Ghostbusters_fixturebp_NN.md': createHash('sha256')
+          .update('# retired\n')
+          .digest('hex'),
+      },
+    })
+    expect(Object.keys(readLock(blueprintsDir()).blueprints.fixturebp.digests)).toContain(
+      'samples/Ghostbusters_fixturebp_NN.md',
+    )
+
+    await install('V_1-3-0')
+    const res = await hydrate()
+    expect(res.success).toBe(true)
+    expect(res.version).toBe('V_1-3-0')
+    expect(existsSync(join(hydrated(), 'samples'))).toBe(false)
+    const digests = readLock(blueprintsDir()).blueprints.fixturebp.digests
+    expect(Object.keys(digests).some((p) => p.startsWith('samples/'))).toBe(false)
+    expect(digests).toEqual(digestTree(hydrated()))
+  })
+
+  it('still refuses when a sample is not the only thing that differs', async () => {
+    await install('V_1-2-0')
+    await hydrate()
+    await mkdir(join(hydrated(), 'samples'), { recursive: true })
+    await writeFile(join(hydrated(), 'samples', 'Ghostbusters_fixturebp_NN.md'), '# retired\n')
+    await writeFile(join(hydrated(), 'spec_NN.md'), 'hand edit')
+    const before = await lockBytes()
+
+    await install('V_1-3-0')
+    const err = await hydrate().catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(BlueprintHydrationRefusedError)
+    expect((err as BlueprintHydrationRefusedError).code).toBe('BLUEPRINT_LOCALLY_MODIFIED')
+    expect((err as BlueprintHydrationRefusedError).changed).toEqual(['spec_NN.md (modified)'])
     expect(await lockBytes()).toBe(before)
   })
 

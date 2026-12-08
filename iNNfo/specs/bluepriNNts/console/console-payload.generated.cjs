@@ -12491,6 +12491,9 @@ function hasHiddenSegment(path3) {
     (s) => s === "archive" || s === "staging" || s.startsWith(".") && s !== ".."
   );
 }
+function isSamplePath(path3) {
+  return segmentsOf(path3).some((s) => s.toLowerCase() === "samples");
+}
 function changesetStampOf(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
   if (parsed.kind !== "nn" || parsed.sidecarOf !== void 0) return null;
@@ -12541,12 +12544,14 @@ function isModelCandidate(f) {
   if (f.frontmatter["level"] !== 3) return false;
   if (!f.frontmatter["parent_spec"]) return false;
   if (isExcludedPath(f.path)) return false;
+  if (isSamplePath(f.path)) return false;
   if (isUnderRootSources(f.path)) return false;
   if (parseName(baseOf(f.path)).kind !== "nn") return false;
   return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === "knowledge";
 }
 function isConsoleModel(f) {
   const parentSpecName = parentSpecNameOf(f.frontmatter);
+  if (isSamplePath(f.path)) return false;
   const role = roleOf({ path: f.path, parentSpecName });
   if (isExcludedPath(f.path) && !(role === "procedure" && !hasHiddenSegment(f.path))) return false;
   if ((role === "knowledge" || role === "procedure") && isUnderRootSources(f.path)) return false;
@@ -15680,7 +15685,7 @@ function resolveKnowledgeVersion(frontmatter) {
   return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
 }
 var MD_FILE_RE = /\.md$/i;
-var IGNORED_DIRS = /* @__PURE__ */ new Set(["backups", "archive", "specs", "node_modules", ".git"]);
+var IGNORED_DIRS = /* @__PURE__ */ new Set(["backups", "archive", "specs", "node_modules", ".git", "samples"]);
 function isIgnoredDir(name) {
   return name.startsWith(".") || IGNORED_DIRS.has(name.toLowerCase());
 }

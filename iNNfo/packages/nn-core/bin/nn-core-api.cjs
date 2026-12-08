@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.93.0
+ * Version: 0.93.1
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -13361,6 +13361,9 @@ function hasHiddenSegment(path3) {
     (s) => s === "archive" || s === "staging" || s.startsWith(".") && s !== ".."
   );
 }
+function isSamplePath(path3) {
+  return segmentsOf(path3).some((s) => s.toLowerCase() === "samples");
+}
 function changesetStampOf(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
   if (parsed.kind !== "nn" || parsed.sidecarOf !== void 0) return null;
@@ -13387,6 +13390,7 @@ function isModelCandidate(f) {
   if (f.frontmatter["level"] !== 3) return false;
   if (!f.frontmatter["parent_spec"]) return false;
   if (isExcludedPath(f.path)) return false;
+  if (isSamplePath(f.path)) return false;
   if (isUnderRootSources(f.path)) return false;
   if (parseName(baseOf(f.path)).kind !== "nn") return false;
   return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === "knowledge";
@@ -23581,7 +23585,7 @@ var init_helpers = __esm({
     init_contract();
     init_root();
     MD_FILE_RE = /\.md$/i;
-    IGNORED_DIRS = /* @__PURE__ */ new Set(["backups", "archive", "specs", "node_modules", ".git"]);
+    IGNORED_DIRS = /* @__PURE__ */ new Set(["backups", "archive", "specs", "node_modules", ".git", "samples"]);
     DOMAIN_CHANGES_DIR = "changes";
   }
 });
@@ -24943,8 +24947,12 @@ function packageCopyFilter(sourceDir) {
     if (!rel) return true;
     const parts = rel.split(import_node_path14.sep);
     if (parts.some((p) => p.startsWith(".") || p === "node_modules")) return false;
+    if (parts.some((p) => p.toLowerCase() === SAMPLES_DIR)) return false;
     return !(parts.length === 1 && /^V_\d/i.test(parts[0]));
   };
+}
+function isExcludedPackageMember(relPath) {
+  return relPath.split(/[\\/]/).filter((s) => s !== "").some((s) => s.toLowerCase() === SAMPLES_DIR);
 }
 function blueprintNameOf2(name) {
   return parseSpecName(name).version ? name.slice(0, name.lastIndexOf("_V_")) : name;
@@ -25046,7 +25054,7 @@ async function resolveIncludesInto(specs, specsDir, seen = /* @__PURE__ */ new S
     }
   }
 }
-var import_promises4, import_node_path14, import_node_url, MAX_DEPTH_DEFAULT;
+var import_promises4, import_node_path14, import_node_url, MAX_DEPTH_DEFAULT, SAMPLES_DIR;
 var init_resolver_node = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/resolver-node.ts"() {
     "use strict";
@@ -25058,6 +25066,7 @@ var init_resolver_node = __esm({
     init_index();
     init_index();
     MAX_DEPTH_DEFAULT = 10;
+    SAMPLES_DIR = "samples";
   }
 });
 
@@ -25134,6 +25143,7 @@ function digestTree(dir) {
       const rel = (0, import_node_path15.relative)(root, abs).split(import_node_path15.sep).join("/");
       if (rel === LOCK_FILE) continue;
       if (entry.name.includes(".tmp-") || entry.name.includes(".staging-")) continue;
+      if (isExcludedPackageMember(rel)) continue;
       if (entry.isDirectory()) {
         walk(abs);
       } else if (entry.isSymbolicLink()) {
@@ -25156,6 +25166,7 @@ function diffBlueprintTree(installedDir, recordedDigests) {
   const current = digestTree(installedDir);
   const differing = [];
   for (const rel of recordedKeys) {
+    if (isExcludedPackageMember(rel)) continue;
     if (!(rel in current)) differing.push(`${rel} (missing)`);
     else if (current[rel] !== recordedDigests[rel]) differing.push(`${rel} (modified)`);
   }
@@ -25199,6 +25210,7 @@ var init_blueprint_lock = __esm({
     import_node_fs9 = require("node:fs");
     import_node_path15 = require("node:path");
     import_node_crypto4 = require("node:crypto");
+    init_resolver_node();
     LOCK_FILE = ".blueprint-lock.json";
     LOCK_FORMAT_VERSION = 1;
     MANIFEST_FILE = "blueprint.json";
