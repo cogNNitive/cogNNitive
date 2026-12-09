@@ -737,4 +737,88 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
       assert.ok(res.text.includes('# NN index'))
     })
   })
+
+  describe('Accept provenance warnings in Console UI & Export', () => {
+    it('renders provenance warnings in Domain summary and queues an accept_warnings draft', () => {
+      const meta = {
+        modelId: 'test-domain',
+        domainId: 'test-domain-1234',
+        title: 'Test Domain',
+        changesBlueprintVersion: 'V_0-17-0',
+        domain: { title: 'Test Domain' },
+        models: [
+          {
+            id: 'hombre-decimo/e01-georec',
+            title: 'E01 Georec',
+            ownership: 'authored',
+            storage: { kind: 'instance', concept: 'Episode', slug: 'e01-georec' },
+            provenanceWarnings: {
+              total: 2,
+              codes: { EVIDENCE_UNKNOWN: 1, UNIT_WITHOUT_RECORD: 1 },
+            },
+          },
+          {
+            id: 'other',
+            title: 'Other',
+            ownership: 'authored',
+            storage: { kind: 'compact' },
+          },
+        ],
+        provenanceSummary: {
+          models: [
+            {
+              id: 'hombre-decimo/e01-georec',
+              title: 'E01 Georec',
+              archived: true,
+              total: 2,
+              codes: { EVIDENCE_UNKNOWN: 1, UNIT_WITHOUT_RECORD: 1 },
+              acknowledged: 0,
+            },
+          ],
+        },
+      }
+      for (const [id, data] of [
+        ['nn-config', { needs: ['feedback-export'] }],
+        ['nn-schema', { concepts: [], fields: [] }],
+      ]) {
+        const s = document.createElement('script')
+        s.type = 'application/json'
+        s.id = id
+        s.textContent = JSON.stringify(data)
+        document.body.appendChild(s)
+      }
+      const bootRes = nnConsole.boot(document, {
+        modelText: JSON.stringify({ meta, elements: [], changes: [] }),
+      })
+      assert.equal(bootRes.ok, true)
+
+      const btn = document.querySelector(
+        '.nn-provenance-warnings [data-nn-action="accept-warnings"]',
+      )
+      assert.ok(btn, 'Accept warnings button rendered in provenance warnings section')
+      btn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+
+      const modal = document.getElementById('nn-accept-warnings-modal')
+      assert.ok(modal, 'Accept warnings confirmation modal opened')
+      const reasonInput = modal.querySelector('#nn-accept-reason')
+      reasonInput.value = 'Reviewed archived episode import.'
+      modal
+        .querySelector('[data-nn-action="confirm-accept-warnings"]')
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+
+      const state = bootRes.state
+      const drafts = state.store.drafts()
+      assert.equal(drafts.length, 1)
+      assert.equal(drafts[0].kind, 'accept_warnings')
+      assert.equal(drafts[0].target, 'hombre-decimo/e01-georec')
+      assert.deepEqual(drafts[0].codes, ['EVIDENCE_UNKNOWN', 'UNIT_WITHOUT_RECORD'])
+      assert.equal(drafts[0].notes, 'Reviewed archived episode import.')
+
+      const exported = nnConsole.composeChangesetExport(state, 'lucas')
+      assert.equal(exported.ok, true)
+      assert.ok(exported.text.includes('op:: accept_warnings'))
+      assert.ok(exported.text.includes('target:: hombre-decimo/e01-georec'))
+      assert.ok(exported.text.includes('codes:: [EVIDENCE_UNKNOWN, UNIT_WITHOUT_RECORD]'))
+    })
+  })
 })

@@ -10201,6 +10201,40 @@ select {
   gap: 4px;
 }
 
+.nn-provenance-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nn-provenance-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.nn-provenance-label {
+  font-size: var(--nn-text-small);
+}
+
+.nn-accept-reason {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+  font-family: inherit;
+  font-size: var(--nn-text-small);
+  background: var(--surface);
+  color: var(--text);
+}
+
 .nn-storage-bar-wrap {
   display: flex;
   flex-direction: column;

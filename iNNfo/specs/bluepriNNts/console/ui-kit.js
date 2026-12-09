@@ -2385,6 +2385,8 @@
         return 'Rename concept `' + (e.concept || '') + '`'
       case 'comment':
         return 'Comment on `' + (element || '') + '`'
+      case 'accept_warnings':
+        return 'Accept warnings on `' + (e.target || e.knowledge_id || e.model || '') + '`'
       default:
         return String(op || 'Change')
     }
@@ -2410,6 +2412,9 @@
       return String(e.from != null ? e.from : e.element || e.name || '')
     }
     if (op === 'comment') return ''
+    if (op === 'accept_warnings') {
+      return Array.isArray(e.codes) ? e.codes.join(', ') : String(e.codes || '')
+    }
     if (op === 'set_fields') {
       return setFieldsOf(e)
         .map(function (f) {
@@ -2445,6 +2450,15 @@
     }
 
     if (variant === 'draft') {
+      if (op === 'accept_warnings') {
+        push('target', e.target || e.knowledge_id)
+        push('codes', Array.isArray(e.codes) ? '[' + e.codes.join(', ') + ']' : e.codes)
+        if (Array.isArray(e.change_ids) && e.change_ids.length) {
+          push('change_ids', '[' + e.change_ids.join(', ') + ']')
+        }
+        push('notes', e.notes || e.comment)
+        return fields
+      }
       // One scalar row carries the edit: `4 -> 6` reads better than two rows.
       push('value', cardDiff(op, e))
       push('concept', e.concept)
@@ -2468,8 +2482,15 @@
       push('name', e.name)
     }
     push('author', e.author)
-    // An applied block's `status` also feeds ElementCard's header status pill.
-    if (variant === 'applied') push('status', e.status)
+    if (variant === 'applied') {
+      push('status', e.status)
+      if (op === 'accept_warnings') {
+        push('codes', Array.isArray(e.codes) ? '[' + e.codes.join(', ') + ']' : e.codes)
+        if (Array.isArray(e.change_ids) && e.change_ids.length) {
+          push('change_ids', '[' + e.change_ids.join(', ') + ']')
+        }
+      }
+    }
 
     // Evidence / sources are citations: the standard citation value widget keeps
     // the icon live, so the reviewer opens the source from the change sheet.
@@ -2670,6 +2691,7 @@
   }
 
   function draftOp(d) {
+    if (d.kind === 'accept_warnings' || d.op === 'accept_warnings') return 'accept_warnings'
     if (d.matrix != null && d.matrix !== '') return 'update_matrix_cell'
     var canUpdate = !!d.field && d.proposed !== undefined
     if (canUpdate && String(d.field).toLowerCase() === 'name') return 'rename_element'

@@ -2584,6 +2584,7 @@ export async function writeConsole(opts = {}) {
   const allProcedures = []
   const seenProcedureSources = new Set()
   const procedureWinners = new Map()
+  /** @type {Array<Record<string, any>>} */
   const modelSummaries = []
   const blueprintUses = []
   const scopeModelIds = []
@@ -3080,9 +3081,111 @@ export async function writeConsole(opts = {}) {
     }
   }
 
-  // Drift is not computed here: the change log owns it (checkProvenance in
-  // nn-core, wired into validate_knowledge and check_domain). The console export
-  // carries the data; it does not re-implement the matching.
+  // Compute per-model provenance warning counts through nn-core's `checkProvenance`
+  // (`includeArchived: true` so the console lets a human review and accept warnings on
+  // archived, closed, and missing-file models too).
+  let provenanceSummary = null
+  if (
+    payloadHelper.checkProvenance &&
+    payloadHelper.buildChangeLogFromChangesets &&
+    payloadHelper.parseKnowledge
+  ) {
+    try {
+      const log = payloadHelper.buildChangeLogFromChangesets(
+        Array.isArray(changesets) ? changesets : [],
+      )
+      const provModels = []
+      for (const m of payloadModels) {
+        const relPath = relative(root, m.filePath).replace(/\\/g, '/')
+        const indexEntry = domainIndex.byPath(relPath)
+        const modelId = indexEntry?.id || payloadHelper.displayStem(basename(relPath))
+        try {
+          provModels.push({
+            modelId,
+            model: payloadHelper.parseKnowledge(m.content),
+            path: relPath,
+            archived: indexEntry?.lifecycle?.terminal === true,
+          })
+        } catch {
+          // Skip unparseable model documents.
+        }
+      }
+      const provReport = payloadHelper.checkProvenance(log, provModels, { includeArchived: true })
+      const byModel = new Map()
+      const ensure = (id) => {
+        const key = String(id || '').trim()
+        if (!key) return null
+        let bucket = byModel.get(key)
+        if (!bucket) {
+          bucket = { total: 0, codes: {}, acknowledged: 0 }
+          byModel.set(key, bucket)
+        }
+        return bucket
+      }
+      for (const d of provReport.diagnostics || []) {
+        const unit = String(d.unit || '')
+        const at = unit.indexOf('@')
+        let mId = at === -1 ? unit : unit.slice(0, at)
+        if (!mId && d.message) {
+          const mMatch = /of model "([^"]+)"/.exec(d.message)
+          if (mMatch) mId = mMatch[1]
+        }
+        const bucket = ensure(mId)
+        if (!bucket) continue
+        bucket.total++
+        bucket.codes[d.code] = (bucket.codes[d.code] || 0) + 1
+      }
+      for (const d of provReport.acknowledged || []) {
+        const unit = String(d.unit || '')
+        const at = unit.indexOf('@')
+        let mId = at === -1 ? unit : unit.slice(0, at)
+        if (!mId && d.message) {
+          const mMatch = /of model "([^"]+)"/.exec(d.message)
+          if (mMatch) mId = mMatch[1]
+        }
+        const bucket = ensure(mId)
+        if (bucket) bucket.acknowledged++
+      }
+      const summaryById = new Map()
+      for (const ms of modelSummaries) {
+        if (!ms || ms.id === 'changes') continue
+        const bucket = byModel.get(ms.id)
+        if (bucket) {
+          if (bucket.total > 0) {
+            ms.provenanceWarnings = { total: bucket.total, codes: bucket.codes }
+          }
+          if (bucket.acknowledged > 0) {
+            ms.acknowledgedWarnings = bucket.acknowledged
+          }
+          summaryById.set(ms.id, {
+            id: ms.id,
+            title: ms.title || ms.id,
+            archived: Boolean(ms.lifecycle && ms.lifecycle.terminal),
+            total: bucket.total,
+            codes: bucket.codes,
+            acknowledged: bucket.acknowledged,
+          })
+        }
+      }
+      for (const [mId, bucket] of byModel) {
+        if (summaryById.has(mId) || (bucket.total === 0 && bucket.acknowledged === 0)) continue
+        summaryById.set(mId, {
+          id: mId,
+          title: mId,
+          archived: false,
+          total: bucket.total,
+          codes: bucket.codes,
+          acknowledged: bucket.acknowledged,
+        })
+      }
+      const items = [...summaryById.values()].filter((x) => x.total > 0 || x.acknowledged > 0)
+      if (items.length > 0) {
+        provenanceSummary = { models: items }
+      }
+    } catch (err) {
+      warn(`provenance summary unavailable: ${err.message}`)
+    }
+  }
 
   // No fabricated domain version: the domain meta carries `generated` plus the real
   // per-model `knowledge_version` / `sha256` in `models[]` (D4). The draft store key
@@ -3173,6 +3276,7 @@ export async function writeConsole(opts = {}) {
         generated: undefined,
         changesBlueprintVersion,
         ...(localPreflight ? { preflight: localPreflight } : {}),
+        ...(provenanceSummary ? { provenanceSummary } : {}),
         models: modelSummaries,
         domain: {
           title: basename(root) + ' Domain',

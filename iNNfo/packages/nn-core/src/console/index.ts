@@ -17,6 +17,13 @@ export * from './unit-address.js'
 // ships the browser-safe builder so the exporter reuses it.
 export { buildChangeLogFromChangesets } from '../changelog/load.js'
 export type { ChangeLog, LoggedChange } from '../changelog/index.js'
+export {
+  checkProvenance,
+  touchedModels,
+  type ProvenanceDiagnostic,
+  type ProvenanceModel,
+  type ProvenanceReport,
+} from '../changelog/drift.js'
 // The recordless-model audit (#587): a model no applied change names was written
 // as a raw file, so its elements carry no history. The exporter reports it.
 export { auditModelRecords, type RecordedModel } from '../changelog/audit.js'

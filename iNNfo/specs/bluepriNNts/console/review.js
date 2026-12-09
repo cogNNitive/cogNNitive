@@ -19,7 +19,7 @@
   // starts the run through procedure_start).
   // `run_handoff` is the person's final choice for a completed run: { run, choice }. It
   // targets no element either, and the changeset export skips it (import_console records it).
-  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'run_start', 'run_handoff']
+  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'run_start', 'run_handoff']
   var HANDOFF_CHOICES = ['administrator', 'agent']
   var RUN_SLUG = /^[a-z0-9][a-z0-9-]*$/
   // A verdict is a decision on a gate, not a mutation: it carries the gate, its outcome and
@@ -117,6 +117,9 @@
     if (d.matrix != null && d.matrix !== '') draft.matrix = String(d.matrix)
     if (d.row != null && d.row !== '') draft.row = String(d.row)
     if (d.col != null && d.col !== '') draft.col = String(d.col)
+    if (d.target != null && d.target !== '') draft.target = String(d.target)
+    if (Array.isArray(d.codes)) draft.codes = d.codes.map(String)
+    if (Array.isArray(d.change_ids)) draft.change_ids = d.change_ids.map(String)
     if (d.field !== undefined && d.field !== null) draft.field = String(d.field)
     if (d.original !== undefined) draft.original = d.original
     if (d.proposed !== undefined) draft.proposed = d.proposed
@@ -142,7 +145,9 @@
     // edits one field. A record that predates the field is derived from its own keys, so the
     // decoration can match exactly instead of guessing by suffix.
     var fieldPart = d.field && d.field !== '__name' ? '&' + String(d.field) : ''
-    if (d.address != null && d.address !== '') {
+    if (d.kind === 'accept_warnings') {
+      draft.address = String(d.target || d.knowledge_id || d.address || '')
+    } else if (d.address != null && d.address !== '') {
       draft.address = String(d.address)
     } else if (
       d.knowledge_id != null &&
@@ -362,6 +367,18 @@
           if (VERDICTS.indexOf(String(raw.verdict)) === -1) {
             throw new TypeError('nnReview.createDraftStore: verdict must be one of ' + VERDICTS.join(', '))
           }
+        } else if (raw.kind === 'accept_warnings') {
+          var acceptTarget = raw.target || raw.knowledge_id
+          if (!acceptTarget || String(acceptTarget).trim() === '') {
+            throw new TypeError('nnReview.createDraftStore: accept_warnings draft requires target')
+          }
+          if (!Array.isArray(raw.codes) || raw.codes.length === 0) {
+            throw new TypeError('nnReview.createDraftStore: accept_warnings draft requires codes')
+          }
+          var acceptNotes = raw.notes != null ? raw.notes : raw.comment
+          if (!acceptNotes || String(acceptNotes).trim() === '') {
+            throw new TypeError('nnReview.createDraftStore: accept_warnings draft requires notes')
+          }
         } else if (raw.kind === 'run_start') {
           if (raw.procedure == null || String(raw.procedure).trim() === '') {
             throw new TypeError('nnReview.createDraftStore: run_start draft requires procedure')
@@ -403,6 +420,22 @@
                   var replaced = normalizeDraft(raw, prev.id, modelId)
                   s.drafts[i] = replaced
                   return replaced
+                }
+              }
+            }
+            // An accept_warnings draft replaces any prior unsent acceptance for the same model.
+            if (raw.kind === 'accept_warnings') {
+              var wantTarget = String(raw.target || raw.knowledge_id)
+              for (var aw = 0; aw < s.drafts.length; aw++) {
+                var prevAw = s.drafts[aw]
+                if (
+                  prevAw &&
+                  prevAw.kind === 'accept_warnings' &&
+                  String(prevAw.target || prevAw.knowledge_id || '') === wantTarget
+                ) {
+                  var updatedAw = normalizeDraft(raw, prevAw.id, modelId)
+                  s.drafts[aw] = updatedAw
+                  return updatedAw
                 }
               }
             }
@@ -461,6 +494,8 @@
     // A verdict's authorisation is `reviewed_hash`, checked by the engine against the
     // content it is applied to; there is no element `base_hash` to compare here.
     if (d.kind === 'verdict') return false
+    // An accept_warnings decision targets a model, never an element hash.
+    if (d.kind === 'accept_warnings') return false
     // A run request targets no element.
     if (d.kind === 'run_start' || d.kind === 'run_handoff') return false
     // Matrix-cell drafts have no element hash to compare against.
@@ -745,6 +780,25 @@
         showChangeToast()
         refreshCount()
         return savedFresh
+      }
+      if (payload.kind === 'accept_warnings') {
+        var acceptTargetId = String(
+          payload.target || anchorData.modelId || anchorData.knowledge_id || meta.modelId || '',
+        )
+        var acceptDraft = {
+          kind: 'accept_warnings',
+          target: acceptTargetId,
+          knowledge_id: acceptTargetId,
+          codes: Array.isArray(payload.codes) ? payload.codes.slice() : [],
+          notes: String(payload.notes || payload.comment || ''),
+        }
+        if (Array.isArray(payload.change_ids) && payload.change_ids.length > 0) {
+          acceptDraft.change_ids = payload.change_ids.slice()
+        }
+        var savedAccept = store.addDraft(acceptDraft)
+        showChangeToast()
+        refreshCount()
+        return savedAccept
       }
       if (anchorData.matrixCell) {
         var matrixDraft = {
