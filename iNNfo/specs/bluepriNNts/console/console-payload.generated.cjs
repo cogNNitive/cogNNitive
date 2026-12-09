@@ -12064,20 +12064,23 @@ var REQUIRED_BY_PRIMITIVE = {
 
 // stub:canonical-registry-stub
 function findCanonicalBlueprint(key) {
-  return key === "changes" ? { name: "changes", version: "V_0-18-0", aliases: [], specContent: "" } : null;
+  return key === "changes" ? { name: "changes", version: "V_0-19-0", aliases: [], specContent: "" } : null;
 }
 
 // iNNfo/packages/nn-core/src/schema/nature.ts
 var CORE_BLUEPRINT_NATURE = {
-  sources: { structure: "catalog", ownership: "derived" },
-  artifacts: { structure: "catalog", ownership: "derived" },
-  procedures: { structure: "catalog", ownership: "derived" },
-  changes: { structure: "members", ownership: "derived" },
-  executions: { structure: "members", ownership: "authored" },
-  sidecar: { structure: "members", ownership: "derived" }
+  sources: { structure: "catalog", ownership: "derived", role: "catalog" },
+  artifacts: { structure: "catalog", ownership: "derived", role: "catalog" },
+  procedures: { structure: "catalog", ownership: "derived", role: "procedure" },
+  changes: { structure: "members", ownership: "derived", role: "changeset" },
+  executions: { structure: "members", ownership: "authored", role: "procedure-execution" },
+  sidecar: { structure: "members", ownership: "derived", role: "sidecar" }
 };
 function natureOfBlueprint(blueprintName) {
   return CORE_BLUEPRINT_NATURE[blueprintName];
+}
+function roleOfBlueprint(blueprintName) {
+  return CORE_BLUEPRINT_NATURE[blueprintName]?.role;
 }
 
 // iNNfo/packages/nn-core/src/resolver.ts
@@ -12484,13 +12487,6 @@ function procedureIdOf(basename7) {
   return displayStem(baseOf(basename7)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
 }
 var IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"]);
-var CORE_BLUEPRINT_ROLE = {
-  sidecar: "sidecar",
-  changes: "changeset",
-  workspace: "catalog",
-  sources: "catalog",
-  artifacts: "catalog"
-};
 function coreBlueprintKey(parentSpecName) {
   return (parentSpecName ?? "").trim().toLowerCase().split("_")[0];
 }
@@ -12506,10 +12502,11 @@ function roleOf(i) {
   if (lower === ENTRYPOINT_FILENAME.toLowerCase()) return "entrypoint";
   if (lower === SPEC_FILENAME.toLowerCase()) return "spec";
   const bp = coreBlueprintKey(i.parentSpecName);
-  if (bp === "procedures") {
+  const declared = roleOfBlueprint(bp);
+  if (bp === "procedures" && declared === "procedure") {
     return parsed.stem.toLowerCase() === "procedures" ? "catalog" : "procedure";
   }
-  return CORE_BLUEPRINT_ROLE[bp] ?? "knowledge";
+  return declared ?? "knowledge";
 }
 function isProcedureDocument(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
@@ -12577,14 +12574,20 @@ function isModelCandidate(f) {
   if (isExcludedPath(f.path)) return false;
   if (isUnderRootSources(f.path)) return false;
   if (parseName(baseOf(f.path)).kind !== "nn") return false;
-  return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === "knowledge";
+  const role = roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) });
+  return role === "knowledge" || role === "procedure-execution";
 }
+var ROOT_SOURCES_CONTENT_ROLES = /* @__PURE__ */ new Set([
+  "knowledge",
+  "procedure",
+  "procedure-execution"
+]);
 function isConsoleModel(f) {
   const parentSpecName = parentSpecNameOf(f.frontmatter);
   const role = roleOf({ path: f.path, parentSpecName });
   if (isExcludedPath(f.path) && !(role === "procedure" && !hasHiddenSegment(f.path))) return false;
-  if ((role === "knowledge" || role === "procedure") && isUnderRootSources(f.path)) return false;
-  if (role === "knowledge" || role === "procedure") return true;
+  if (ROOT_SOURCES_CONTENT_ROLES.has(role) && isUnderRootSources(f.path)) return false;
+  if (ROOT_SOURCES_CONTENT_ROLES.has(role)) return true;
   return natureOfBlueprint(coreBlueprintKey(parentSpecName))?.structure === "catalog";
 }
 function blueprintNameOf(parentSpecName) {
@@ -13768,7 +13771,8 @@ ${url ?? ""}`;
   const entries = [];
   for (const input of [...inputs].sort((a, b) => byText(a.path, b.path))) {
     const { name, url } = parentSpecOf(input.frontmatter);
-    if (roleOf({ path: basenameOf(input.path), parentSpecName: name }) !== "knowledge") continue;
+    const _role = roleOf({ path: basenameOf(input.path), parentSpecName: name });
+    if (_role !== "knowledge" && _role !== "procedure-execution") continue;
     const declared = name ? lookup(name, url) : null;
     if (!declared) {
       const subject = name ? `bluepriNNt "${name}" cannot be resolved` : "it pins no bluepriNNt (parent_spec.name is missing)";
@@ -18877,6 +18881,7 @@ function buildConsolePayload(options) {
   };
   if (blueprintNature) {
     meta.structure = blueprintNature.structure;
+    if (blueprintNature.role) meta.role = blueprintNature.role;
   }
   if (template) {
     meta.template = template;
