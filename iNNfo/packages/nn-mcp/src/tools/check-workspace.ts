@@ -36,6 +36,8 @@ import {
   type LayoutDiagnostic,
   DOMAIN_ANCESTOR_SPECS,
   DOMAIN_MANIFEST_FILE,
+  isModelArchivedOrClosed,
+  parseKnowledge,
   type ProvenanceReport,
   type ReferenceDiagnostic,
 } from '@cognnitive/nn-core'
@@ -74,6 +76,11 @@ export interface CheckWorkspaceOptions {
   /** Strict provenance: replay the applied changes and compare serialized bodies. */
   strict?: boolean
   /**
+   * Include individual provenance diagnostics for archived/closed models instead of
+   * collapsing them into `provenance.archived`. Default `false` in fold mode, `true` in strict mode.
+   */
+  includeArchived?: boolean
+  /**
    * Deliberate opt-in: read each recorded unit's own `<origin>/versions.json` so a
    * classification can answer "is there a newer published version?" from the unit's
    * origin instead of the catalog. Default false — a routine pass makes no such call
@@ -85,6 +92,8 @@ export interface CheckWorkspaceOptions {
 interface CheckContext {
   rootDir: string
   offline: boolean
+  /** Whether archived/closed models emit individual provenance diagnostics. */
+  includeArchived: boolean
   /** Whether this call may read a recorded unit's `versions.json` (see the option). */
   fetchPublished: boolean
   /** Per-call notes on what a deliberate version read could NOT determine. */
@@ -407,12 +416,65 @@ async function validateAll(
   })
   ctx.workspaceDiagnostics = workspaceDiags
 
+  const archivedManifest = new Set<string>()
+  if (!ctx.includeArchived) {
+    const rawManifest = await readFile(join(ctx.rootDir, DOMAIN_MANIFEST_FILE), 'utf-8').catch(
+      () => null,
+    )
+    if (rawManifest) {
+      try {
+        const parsed = parseKnowledge(rawManifest)
+        for (const [concept, elements] of parsed.elements.entries()) {
+          const lower = concept.toLowerCase()
+          if (lower !== 'knnowledge' && lower !== 'models') continue
+          for (const el of elements) {
+            const status = String(el.fields?.status ?? '')
+              .trim()
+              .toLowerCase()
+            const rel = String(el.fields?.path ?? '')
+              .trim()
+              .replace(/\\/g, '/')
+              .replace(/^\.\//, '')
+            if (status === 'archived' && rel) archivedManifest.add(rel)
+          }
+        }
+      } catch {
+        // Ignore malformed manifest.
+      }
+    }
+  }
+  const lineageLog = domainLineageOf(ctx).log
+
   const out = new Map<string, { errors: IntegrityDiagnostic[]; warnings: IntegrityDiagnostic[] }>()
   for (const model of models) {
     const abs = ctx.absByPath.get(model.path)
     const filtered = abs
       ? filterDiagnosticsForModel(workspaceDiags, ctx.rootDir, abs)
       : workspaceDiags
+
+    let hideArchivedProvenance = false
+    if (!ctx.includeArchived && abs) {
+      const archivedByIndex =
+        archivedManifest.has(model.path) ||
+        index.index.byPath(model.path)?.lifecycle?.terminal === true
+      let parsedModel: ReturnType<typeof parseKnowledge> | undefined
+      try {
+        parsedModel = parseKnowledge(await readFile(abs, 'utf-8'))
+      } catch {
+        parsedModel = undefined
+      }
+      if (
+        archivedByIndex ||
+        (parsedModel &&
+          isModelArchivedOrClosed(
+            model.id ?? model.path,
+            { modelId: model.id ?? model.path, model: parsedModel, archived: archivedByIndex },
+            lineageLog,
+          ))
+      ) {
+        hideArchivedProvenance = true
+      }
+    }
 
     // AD-5 step 4: per-model validation (workspace=false → single-file pass)
     // plus the filtered cross-model diagnostics.
@@ -436,7 +498,13 @@ async function validateAll(
     }
 
     const errors = [...filtered.filter((d) => d.severity === 'error'), ...fileErrors]
-    const warnings = [...filtered.filter((d) => d.severity === 'warning'), ...fileWarnings]
+    const warnings = [
+      ...filtered.filter(
+        (d) =>
+          d.severity === 'warning' && !(hideArchivedProvenance && d.code === 'EVIDENCE_UNKNOWN'),
+      ),
+      ...fileWarnings,
+    ]
     out.set(model.path, { errors, warnings })
   }
   return out
@@ -484,10 +552,16 @@ export function buildCheckWorkspacePorts(
 async function provenanceWithArtifacts(
   rootDir: string,
   strict: boolean,
+  includeArchived: boolean,
   index: NodeDomainIndex,
   lineage: DomainLineage,
 ): Promise<ProvenanceReport> {
-  const provenance = await checkDomainProvenance(rootDir, { strict, index, lineage })
+  const provenance = await checkDomainProvenance(rootDir, {
+    strict,
+    includeArchived,
+    index,
+    lineage,
+  })
   const projection = projectLineage(lineage.files, lineage.log, { parses: lineage.parses })
   const artifactDiagnostics = projection.diagnostics
     .filter((diagnostic) => diagnostic.code === 'ARTIFACT_WITHOUT_RECORD')
@@ -613,9 +687,11 @@ export async function checkWorkspace(
     hydration: { ok: boolean; diagnostics: HydrationDiagnostic[] }
   }
 > {
+  const includeArchived = options.includeArchived ?? options.strict === true
   const ctx: CheckContext = {
     rootDir,
     offline: options.offline ?? false,
+    includeArchived,
     // Offline wins: a deliberate version read is still network, and `offline: true` has
     // always meant "no network at all".
     fetchPublished: (options.fetchPublished ?? false) && !(options.offline ?? false),
@@ -631,6 +707,7 @@ export async function checkWorkspace(
   const provenance = await provenanceWithArtifacts(
     rootDir,
     options.strict === true,
+    includeArchived,
     index,
     domainLineageOf(ctx),
   )
