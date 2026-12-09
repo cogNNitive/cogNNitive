@@ -420,6 +420,16 @@ order:: 40
 parent:: [[Reference]]
 tags:: [docs, reference, glossary]
 
+## NN Page: User Interface Glossary
+slug:: ui-glossary
+title:: User Interface Glossary
+source:: content/ui-glossary.md
+route:: content/ui-glossary.md
+order:: 50
+parent:: [[Reference]]
+tags:: [docs, reference, glossary, console, ux-copy]
+description:: Plain-English guidance for consistent terminology and English copy in the domain console, skills, and procedures.
+
 Short definitions of the terms used across the documentation.
 
 ## NN Page: Agent skills overview

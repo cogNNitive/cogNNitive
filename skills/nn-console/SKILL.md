@@ -30,9 +30,27 @@ This skill governs the lifecycle of **domaiNN consoles** (`domaiNN_console.html`
 
 ---
 
-## 2. UI & Design Rules: Knowledge Units & DaisyUI
+## 2. UI Copy & Design Rules: Knowledge Units & DaisyUI
 
-### 2a. Knowledge Unit Presentation (Mandatory Component Reuse)
+### 2a. English UI Copy and Canonical Vocabulary
+
+All user-visible text in a console MUST be in English, including tab titles,
+buttons, labels, placeholders, tooltips, errors, empty states, confirmations,
+and accessible names. Use the canonical terms `domaiNN`, `bluepriNNt`, and
+`kNNowledge`; explain them in plain English when context does not make their
+meaning clear. Treat `workspace`, `template`, and `model` as legacy routing
+aliases where applicable, not as preferred product labels. Keep API property
+names, file paths, and protocol values unchanged unless the task explicitly
+changes their contract.
+
+Action labels MUST describe the result of the action. Use “Send” only when the
+console sends content to a recipient; use “Download” or “Save” when it creates a
+file. Name views for the task they support rather than their layout.
+
+Use the [User Interface Glossary](../../docs/documentation/content/ui-glossary.md)
+for the approved user-facing meanings and copy patterns.
+
+### 2b. Knowledge Unit Presentation (Mandatory Component Reuse)
 Whenever displaying, citing, or referencing a **Knowledge Unit** (element, concept, field, cell, marker, citation, status), the agent **MUST** reuse canonical `ctx.ui` (`InnfoUI`) components rather than crafting custom markup:
 - **Entities & Badges**: Represent entities with `ctx.ui.KuBadge({ kind, id, name, value, ... })` or `ctx.ui.ElementPill(...)`.
 - **Tabular Data**: Use `ctx.ui.Table({ columns, rows }, { onEdit, onSelect })`. It automatically renders proper `KuBadge` elements and handles styling.
@@ -40,7 +58,7 @@ Whenever displaying, citing, or referencing a **Knowledge Unit** (element, conce
 - **Card Presentations**: Use `ctx.ui.ElementCard(...)`.
 - **Action Triggers**: Use `ctx.ui.KuActions(...)` or `ctx.ui.icon(name, size)`.
 
-### 2b. Custom UI & Styling (DaisyUI First)
+### 2c. Custom UI & Styling (DaisyUI First)
 When custom UI elements, panels, cards, filters, or layout controls are needed:
 1. **Use DaisyUI**: Style elements using the **DaisyUI** component classes and Tailwind utility classes already embedded in `nn-ui.css`:
    - **Buttons**: `btn`, `btn-primary`, `btn-sm`, `btn-outline`, `btn-ghost`.
@@ -90,7 +108,7 @@ Every view file must call `registerView(def)`:
 
 ```javascript
 registerView({
-  title: 'Triage Fuentes',   // String visible in tab
+  title: 'Source Triage',    // String visible in tab
   icon: 'filter',             // Icon slug from Lucide/InnfoUI
   order: 40,                  // Numeric tab order (lower appears first)
   kind: 'editable',           // 'editable' (can propose changes) or 'readonly' (isolated)
