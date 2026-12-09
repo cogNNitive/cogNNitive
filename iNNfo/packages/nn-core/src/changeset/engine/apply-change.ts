@@ -3979,6 +3979,22 @@ export async function applyChange(
     }
   }
 
+  // accept_warnings records a reviewed acceptance snapshot with codes, rationale and
+  // stamped provenance_accepted counts: it exists only inside a changeset.
+  if (op === 'accept_warnings') {
+    return {
+      success: false,
+      errors: [
+        {
+          path: 'op',
+          code: 'ACCEPT_WARNINGS_REQUIRES_CHANGESET',
+          message:
+            'ACCEPT_WARNINGS_REQUIRES_CHANGESET: accept_warnings is only valid inside a changeset; propose it with propose_changeset and apply that changeset with apply_change',
+        },
+      ],
+    }
+  }
+
   // Direct operations are a closed, classified set. Maintenance and schema operations
   // alter no Level-3 content, so they run straight against the engine and leave no
   // changeset. Anything that is neither a ChangeOp nor in those lists is rejected.

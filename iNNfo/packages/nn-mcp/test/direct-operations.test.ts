@@ -98,6 +98,7 @@ describe('direct apply_change operations are a closed, classified set', () => {
     // exactly like `comment`.
     const apply_only = new Set([
       'comment',
+      'accept_warnings',
       'add_model',
       'move_model',
       'move_source',
@@ -133,6 +134,13 @@ describe('direct apply_change operations are a closed, classified set', () => {
     expect(res.success).toBe(false)
     expect(res.errors![0].code).toBe('ADD_MODEL_REQUIRES_CHANGESET')
     expect(existsSync(join(knowledgeDir, 'acme_NN.md'))).toBe(false)
+  })
+
+  it('accept_warnings is refused as a bare operation', async () => {
+    const res = await applyChange(root, 'strategy', 'accept_warnings', {})
+    expect(res.success).toBe(false)
+    expect(res.errors![0].code).toBe('ACCEPT_WARNINGS_REQUIRES_CHANGESET')
+    expect(existsSync(changesDir)).toBe(false)
   })
 
   it.each([
