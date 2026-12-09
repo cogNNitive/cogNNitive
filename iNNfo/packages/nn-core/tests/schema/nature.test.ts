@@ -39,22 +39,82 @@ describe('parseNature', () => {
   })
 })
 
+describe('nature.role', () => {
+  it('reads a declared role', () => {
+    const { nature, diagnostics } = parseNature({
+      nature: { structure: 'members', ownership: 'authored', role: 'procedure-execution' },
+    })
+    expect(nature).toEqual({
+      structure: 'members',
+      ownership: 'authored',
+      role: 'procedure-execution',
+    })
+    expect(diagnostics).toEqual([])
+  })
+
+  it('flags an unknown role', () => {
+    const { nature, diagnostics } = parseNature({
+      nature: { structure: 'catalog', ownership: 'derived', role: 'catalg' },
+    })
+    expect(nature).toBeUndefined()
+    expect(diagnostics.map((d) => d.code)).toEqual(['NATURE_UNKNOWN_ROLE'])
+  })
+
+  it('flags a role whose structure contradicts it', () => {
+    const { diagnostics } = parseNature({
+      nature: { structure: 'members', ownership: 'derived', role: 'catalog' },
+    })
+    expect(diagnostics.map((d) => d.code)).toEqual(['NATURE_ROLE_STRUCTURE_MISMATCH'])
+  })
+
+  it('leaves role absent when the blueprint declares none', () => {
+    const { nature } = parseNature({ nature: { structure: 'members', ownership: 'derived' } })
+    expect(nature).toEqual({ structure: 'members', ownership: 'derived' })
+  })
+})
+
 describe('natureOfBlueprint', () => {
   it('resolves the declared core collections', () => {
-    expect(natureOfBlueprint('sources')).toEqual({ structure: 'catalog', ownership: 'derived' })
-    expect(natureOfBlueprint('artifacts')).toEqual({ structure: 'catalog', ownership: 'derived' })
-    expect(natureOfBlueprint('procedures')).toEqual({ structure: 'catalog', ownership: 'derived' })
+    expect(natureOfBlueprint('sources')).toEqual({
+      structure: 'catalog',
+      ownership: 'derived',
+      role: 'catalog',
+    })
+    expect(natureOfBlueprint('artifacts')).toEqual({
+      structure: 'catalog',
+      ownership: 'derived',
+      role: 'catalog',
+    })
+    // The procedures bluepriNNt declares the `procedure` role: `procedures_NN.md` is its
+    // catalog, and that single name-split stays the only one `roleOf` performs.
+    expect(natureOfBlueprint('procedures')).toEqual({
+      structure: 'catalog',
+      ownership: 'derived',
+      role: 'procedure',
+    })
   })
 
   it('declares the changes collection as members/derived', () => {
-    expect(natureOfBlueprint('changes')).toEqual({ structure: 'members', ownership: 'derived' })
+    expect(natureOfBlueprint('changes')).toEqual({
+      structure: 'members',
+      ownership: 'derived',
+      role: 'changeset',
+    })
   })
 
   it('declares the executions and sidecar collections as members', () => {
     // `executions` is authored and still structure: the split is the declaration,
     // never the ownership.
-    expect(natureOfBlueprint('executions')).toEqual({ structure: 'members', ownership: 'authored' })
-    expect(natureOfBlueprint('sidecar')).toEqual({ structure: 'members', ownership: 'derived' })
+    expect(natureOfBlueprint('executions')).toEqual({
+      structure: 'members',
+      ownership: 'authored',
+      role: 'procedure-execution',
+    })
+    expect(natureOfBlueprint('sidecar')).toEqual({
+      structure: 'members',
+      ownership: 'derived',
+      role: 'sidecar',
+    })
   })
 
   it('returns undefined for undeclared or domain-local blueprints', () => {

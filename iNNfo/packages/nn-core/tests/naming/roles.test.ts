@@ -26,9 +26,19 @@ describe('roleOf', () => {
     )
     expect(roleOf({ path: 'sources/sources_NN.md', parentSpecName: 'sources' })).toBe('catalog')
     expect(roleOf({ path: 'artifacts_NN.md', parentSpecName: 'artifacts' })).toBe('catalog')
-    expect(roleOf({ path: 'workspace_NN.md', parentSpecName: 'workspace' })).toBe('catalog')
+    // `workspace` is a retired word and not a blueprint: a document that still names it
+    // as its parent is an ordinary knowledge document, not a catalog.
+    expect(roleOf({ path: 'workspace_NN.md', parentSpecName: 'workspace' })).toBe('knowledge')
     expect(roleOf({ path: 'procedures/procedures_NN.md', parentSpecName: 'procedures' })).toBe(
       'catalog',
+    )
+  })
+
+  it('reads the role a blueprint declares in its nature', () => {
+    // A blueprint that declares `nature.role` decides its own role; the compiled map
+    // is only the core blueprints' projection of the same declaration.
+    expect(roleOf({ path: 'executions/run_a_NN.md', parentSpecName: 'executions' })).toBe(
+      'procedure-execution',
     )
   })
 

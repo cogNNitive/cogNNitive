@@ -20,6 +20,7 @@ relationship_types:
 nature:
   structure: catalog
   ownership: derived
+  role: catalog
 ---
 
 # NN index

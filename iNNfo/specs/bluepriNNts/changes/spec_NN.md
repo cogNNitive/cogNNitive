@@ -12,6 +12,7 @@ description: "Level-2 blueprint defining the normative document model for graph 
 nature:
   structure: members
   ownership: derived
+  role: changeset
 ---
 
 # NN index

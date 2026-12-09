@@ -6,6 +6,7 @@ import { parseFrontmatter, parseKnowledge, slugify, splitSourceFieldValue } from
 import { computeSha256 } from '../validator/crypto.js'
 import { findCanonicalBlueprint } from '../schema/canonical-registry.js'
 import { natureOfBlueprint } from '../schema/nature.js'
+import type { BlueprintRole } from '../schema/nature.js'
 import type { BlueprintStructure } from '../schema/nature.js'
 import { coreBlueprintKey, displayStem, parentSpecNameOf } from '../naming/contract.js'
 import type { SourceResolver } from '../index.js'
@@ -147,6 +148,12 @@ export interface ConsolePayloadMeta {
    * Structure view shows the ones that declare it.
    */
   structure?: BlueprintStructure
+  /**
+   * The blueprint's declared `nature.role`, present only when the blueprint declares
+   * one. It names the kind of document a model is, so a view can select its models by
+   * declaration instead of by a blueprint literal.
+   */
+  role?: BlueprintRole
 }
 
 export interface ConsolePayload {
@@ -598,6 +605,7 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
   // payload distinguishes "declares no collection" from any declared structure.
   if (blueprintNature) {
     meta.structure = blueprintNature.structure
+    if (blueprintNature.role) meta.role = blueprintNature.role
   }
 
   if (template) {

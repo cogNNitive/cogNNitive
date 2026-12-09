@@ -21,6 +21,7 @@ relationship_types:
 nature:
   structure: members
   ownership: authored
+  role: procedure-execution
 ---
 
 # NN index

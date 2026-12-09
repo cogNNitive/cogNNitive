@@ -64,9 +64,12 @@ describe('discoverModels: isReconcilableModel', () => {
   })
 
   it('excludes the manifest file itself, matched by normalized path', () => {
-    const file = candidate('./workspace_NN.md', {
+    // The exclusion must come from the path alone, so the fixture carries a knowledge
+    // parent and the path is spelled with a `./` prefix: no role can be the reason this
+    // file is skipped, and only normalization can explain the match.
+    const file = candidate('./domaiNN_NN.md', {
       level: 3,
-      parent_spec: { name: 'workspace_V_0-2-0' },
+      parent_spec: { name: 'business' },
     })
     expect(isReconcilableModel(file, MANIFEST_PATH)).toBe(false)
   })

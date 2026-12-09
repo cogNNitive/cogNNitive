@@ -20,6 +20,7 @@ relationship_types:
 nature:
   structure: members
   ownership: derived
+  role: sidecar
 ---
 
 # NN index
