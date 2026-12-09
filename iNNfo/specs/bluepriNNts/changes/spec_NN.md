@@ -37,7 +37,7 @@ description:: Open vocabulary ad-hoc tags and classification labels.
 ## NN Field Definition: op
 concept:: Change
 type:: select
-options:: [update_field, set_fields, add_element, remove_element, rename_element, rename_concept, update_matrix_cell, update_concept_text, update_concept_field, remove_matrix, add_matrix, comment, add_model, move_model, move_source, remove_model, extract_instance, freeze_slugs, bump_version, update_element_text, produce_artifact, repin_blueprint, rename_field, set_field_default, close_model]
+options:: [update_field, set_fields, add_element, remove_element, rename_element, rename_concept, update_matrix_cell, update_concept_text, update_concept_field, remove_matrix, add_matrix, comment, add_model, move_model, move_source, remove_model, extract_instance, freeze_slugs, bump_version, update_element_text, produce_artifact, repin_blueprint, rename_field, set_field_default, close_model, accept_warnings]
 description:: Mutation or review operation.
 
 ## NN Field Definition: target
@@ -156,6 +156,21 @@ concept:: Change
 type:: string
 description:: Run context, in the changeset frontmatter: <run-id>@<step-slug> when the changeset was written inside a procedure step. Sealed into proposal_sha, because it is part of what was proposed. It is a frontmatter fact rather than evidence because an open run is not citable. A human gate verdict carries none and links to its step through that step's evidence.
 
+## NN Field Definition: codes
+concept:: Change
+type:: string
+description:: accept_warnings only. Bracketed list of provenance warning codes accepted for the target model (EVIDENCE_UNKNOWN, UNIT_WITHOUT_RECORD, MODEL_WITHOUT_FILE, EVIDENCE_SOURCE_CHANGED, EDITED_WITHOUT_RECORD). Sealed into proposal_sha.
+
+## NN Field Definition: change_ids
+concept:: Change
+type:: string
+description:: accept_warnings only. Optional bracketed list of change ids scoping the acceptance to diagnostics carrying one of those ids (only for change-level diagnostics such as EVIDENCE_UNKNOWN). Sealed into proposal_sha.
+
+## NN Field Definition: provenance_accepted
+concept:: Change
+type:: string
+description:: Execution fact stamped by the apply engine on an applied accept_warnings change: JSON object {model, codes, reviewer, accepted_at, change_ids?} recording the snapshot count of each accepted code at acceptance time. Outside the seal.
+
 # Changeset Blueprint
 
 ## A level-2 blueprint defining the normative document model for graph mutations, proposals, reviews, and version transitions in cogNNitive
@@ -177,7 +192,7 @@ Every graph mutation in cogNNitive is represented as a structured changeset docu
 A changeset document lives in the changes/ directory at the domain root with the filename pattern <prefix>_<author>_<stamp>_changes_NN.md. The prefix is the workspace_id for a changeset written by the MCP (propose_changeset, apply_change) and the model slug for a changeset exported by the console review.
 
 Each change is declared as an element of concept Change:
-- op: One of update_field, set_fields, add_element, remove_element, rename_element, rename_concept, update_matrix_cell, update_concept_text, update_concept_field, remove_matrix, add_matrix, comment, add_model, move_model, move_source, remove_model, extract_instance, freeze_slugs, bump_version, update_element_text, produce_artifact, repin_blueprint, rename_field, set_field_default, close_model.
+- op: One of update_field, set_fields, add_element, remove_element, rename_element, rename_concept, update_matrix_cell, update_concept_text, update_concept_field, remove_matrix, add_matrix, comment, add_model, move_model, move_source, remove_model, extract_instance, freeze_slugs, bump_version, update_element_text, produce_artifact, repin_blueprint, rename_field, set_field_default, close_model, accept_warnings.
 - update_element_text: Replaces the prose body of an element (ElementNode.description), named to mirror update_concept_text. target is model@element; from is the current prose and to the new prose. notes never writes the prose body, and update_field on description is rejected with USE_UPDATE_ELEMENT_TEXT.
 - rename_element: Changes one element's display name. target is model@element (with concept when the name is ambiguous) and to is the new display name. The element's slug is immutable and is preserved, so every address that uses the slug keeps resolving after the rename; that is why renaming is not a way to change identity. The cascade is part of the same atomic change, never a follow-up: taxonomy parent/child labels, matrix row and column labels, `[[...]]` wikilinks in fields and prose, declared `reference` and `knowledge` field values, and `relationships[].target` are all rewritten on apply. A sibling with the same display name inside the same concept is rejected (D3). On a model whose slugs are not frozen yet, the mutation freezes them first, so the applied change leaves explicit `slug::` declarations behind.
 - produce_artifact: Records that an artifact was produced. target is a workspace-relative artifact path; evidence lists the units or sources consumed; author is the producing procedure. A regenerable view (the console HTML, the impact report family) needs no record.
@@ -185,6 +200,7 @@ Each change is declared as an element of concept Change:
 - rename_field: Renames one field key on every element of the model that carries it. target is the bare model id, from is the current field name, to is the new one, and concept optionally scopes the rename to one concept. It replaces text-level rewrites of a field a newer bluepriNNt renamed. Renaming a field no element carries is a successful no-op with a warning.
 - set_field_default: Populates a field introduced by the newer bluepriNNt on every element that lacks it, never overwriting an existing value. target is the bare model id, name is the field, to is the default value, and concept optionally scopes it. It is a successful no-op when every element already carries the field.
 - close_model: The closing event of a model. target is the bare model id; it sets `closed: true` in the model frontmatter, and the changeset that carries it records who closed the model and when. After it, every write to the model is refused with MODEL_CLOSED, in the same changeset too, and a second close_model is MODEL_CLOSED. A log that never ends is closed in segments.
+- accept_warnings: Records an explicit human or reviewer acceptance of existing provenance warnings on a model without mutating the model file (valid on open, archived, closed, and missing-file models). target is the bare model id, codes is a non-empty list of provenance warning codes, notes is the rationale, and change_ids optionally scopes change-level warnings to specific change ids. On apply, the engine stamps provenance_accepted with the live warning counts per code at acceptance time. Diagnostics matching an accepted code whose live count has not grown beyond the accepted count move to provenance.acknowledged; any growth beyond the accepted count invalidates that acceptance and surfaces the warnings again.
 - add_element: Creates an element with its concept, name and optional explicit slug, and optionally its initial fields in to: a one-line JSON object field -> serialized value, the shape set_fields uses (an empty or non-object to or a repeated key is INVALID_OPERATION; the key description is USE_UPDATE_ELEMENT_TEXT). Every value is validated like update_field validates it, and the element is written with its fields in the one change under its one evidence, all or nothing; an append-only instance is thus written once with its values. The change log records one unit per field (model@slug&field) whose origin is the add_element. There is no fields key. A field whose evidence differs is set afterwards by its own update_field change (no from, because the field does not exist yet). notes is rationale, never prose.
 - set_fields: Sets several fields of one element from one evidence in one change. target is model@element (no &field); to is a one-line JSON object whose keys are field names and whose values are the serialized field values update_field would write; from is optional and holds the expected current value of a subset of the keys of to (a key absent from from has no precondition). It is all or nothing: a failed from or base_hash precondition conflicts the whole change and writes no field. An empty or non-object to, a repeated key, or a from key that to does not set is INVALID_OPERATION; the key description is USE_UPDATE_ELEMENT_TEXT. to and from are sealed as written. The change log records one unit per field (model@slug&field), each with the same history hop, evidence and position. update_field stays for a single field or for fields whose evidence differs.
 - target: Canonical target address identifying the model, element, field, matrix, row, or column.

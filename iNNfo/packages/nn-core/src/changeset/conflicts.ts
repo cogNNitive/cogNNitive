@@ -145,7 +145,7 @@ export async function partitionChangeset(
     (history ??= await loadStalenessHistory(dir))
 
   for (const change of changes) {
-    if (change.op === 'comment') {
+    if (change.op === 'comment' || change.op === 'accept_warnings') {
       cleanSubset.push(change)
       continue
     }

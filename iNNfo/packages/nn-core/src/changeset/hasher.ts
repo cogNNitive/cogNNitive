@@ -11,6 +11,7 @@ export const EXECUTION_FACT_KEYS = [
   'evidence_sha256',
   'artifact_sha256',
   'extracted_slugs',
+  'provenance_accepted',
 ] as const
 
 export type ExecutionFactKey = (typeof EXECUTION_FACT_KEYS)[number]
@@ -57,6 +58,8 @@ export const PROPOSAL_KEYS = [
   'verdict',
   'reviewed_hash',
   'plan_hash',
+  'codes',
+  'change_ids',
 ] as const
 
 /**

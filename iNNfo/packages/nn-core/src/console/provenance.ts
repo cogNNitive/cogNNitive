@@ -73,6 +73,8 @@ export const CONSOLE_PROVENANCE_ITEM_KEYS = [
   'concept',
   'base_hash',
   'author',
+  'codes',
+  'change_ids',
 ] as const
 
 export interface ConsoleChangesetSealInput {
@@ -204,7 +206,8 @@ export function deriveConsoleNonce(input: {
 export function canonicalizeConsoleItem(item: Record<string, unknown>): string[] {
   return CONSOLE_PROVENANCE_ITEM_KEYS.map((key) => {
     const val = item[key]
-    return val === undefined || val === null ? '' : String(val)
+    if (val === undefined || val === null) return ''
+    return Array.isArray(val) ? JSON.stringify(val) : String(val)
   })
 }
 
