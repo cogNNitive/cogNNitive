@@ -663,6 +663,8 @@ describe('procedure runner UX (standalone console)', () => {
     )
     assert.ok(container.querySelector('.proc-run-definition').classList.contains('active'))
     click(items[0].querySelector('.proc-inbox-open'))
+    // The run list folds once a run is open: open it to read the row it holds.
+    click(container.querySelector('[data-proc-runs-toggle]'))
     assert.ok(
       container.querySelector('[data-proc-execution-open="r-b"]').classList.contains('active'),
       'the inbox opens the run waiting on the person',
@@ -691,7 +693,7 @@ describe('procedure runner UX (standalone console)', () => {
     assert.deepEqual(shown(), ['r-a', 'r-c'])
   })
 
-  it('shows this procedure’s executions in the shared sortable table and opens a selected run', () => {
+  it('shows this procedure’s runs in the shared sortable table and opens a selected run', () => {
     stepper.mount(
       container,
       payload([runOf('r-open', AT_TRANSCRIBE), runOf('r-wait', WAITING_REVIEW)]),
@@ -737,6 +739,7 @@ describe('procedure runner UX (standalone console)', () => {
     search.value = ''
     search.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }))
     click(container.querySelector('[data-proc-execution-open="r-wait"]'))
+    click(container.querySelector('[data-proc-runs-toggle]'))
     assert.equal(
       container.querySelector('[data-proc-execution-open="r-wait"]').getAttribute('aria-current'),
       'true',
@@ -782,7 +785,7 @@ describe('procedure runner UX (standalone console)', () => {
     assert.match(container.querySelector('[data-procedure-title]').textContent, /Publish a Draft/)
   })
 
-  it('provides a separate all-executions view and opens a run in its owning procedure', () => {
+  it('provides a separate all-runs view and opens a run in its owning procedure', () => {
     const parentGraph = graph()
     parentGraph.steps.transcribe.call = 'publish_procedures_NN.md'
     const data = payload([runOf('r-parent', AT_TRANSCRIBE)], parentGraph)
@@ -795,7 +798,7 @@ describe('procedure runner UX (standalone console)', () => {
     })
 
     stepper.mount(container, data, storeSpy().ctx)
-    click(container.querySelector('[data-procedure-mode="executions"]'))
+    click(container.querySelector('[data-procedure-mode="runs"]'))
 
     const table = container.querySelector('[data-all-executions] .nn-element-table')
     assert.ok(table, 'all executions use the shared console table')
@@ -816,6 +819,7 @@ describe('procedure runner UX (standalone console)', () => {
       'true',
     )
     assert.match(container.querySelector('[data-procedure-title]').textContent, /Publish a Draft/)
+    click(container.querySelector('[data-proc-runs-toggle]'))
     assert.ok(container.querySelector('[data-proc-execution-open="r-child"].active'))
   })
 
@@ -1912,5 +1916,113 @@ describe('procedure flow graph through the shared chart API', () => {
       )
     assert.ok(/@keyframes dag-pulse/.test(css), 'and exists to be switched off')
     assert.match(css, /\.dag-graph:focus-visible/, 'a visible focus style')
+  }) // Progressive disclosure (slender runner): what the person acts on stays above the fold;
+  // reference material folds behind a disclosure they can open. Nothing is removed.
+  it('shows one axis of procedure views instead of the same choice twice', () => {
+    stepper.mount(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
+    const modeTabs = container.querySelector('.proc-mode-tabs')
+    assert.ok(modeTabs, 'the procedures/runs axis is the one switch')
+    assert.equal(
+      container.querySelectorAll('.proc-page-tabs').length,
+      0,
+      'the second axis that repeated runs is gone',
+    )
+    const labels = [...modeTabs.querySelectorAll('button')].map((b) => b.textContent.trim())
+    assert.equal(labels.length, 2)
+    assert.match(labels[0], /^Procedures/)
+    assert.match(labels[1], /^Runs/)
+  })
+
+  it('leaves the run list collapsed while a run is open, and opens it again', () => {
+    mountOnRun(
+      container,
+      payload([runOf('r-open', AT_TRANSCRIBE), runOf('r-wait', WAITING_REVIEW)]),
+    )
+    const runs = container.querySelector('[data-proc-runs]')
+    assert.ok(runs, 'the runs control stays on screen')
+    assert.equal(
+      runs.getAttribute('data-proc-runs-collapsed'),
+      'true',
+      'no run list to scroll past',
+    )
+    assert.equal(
+      container.querySelector('[data-proc-runs-table]'),
+      null,
+      'the table is not rendered',
+    )
+    click(runs.querySelector('[data-proc-runs-toggle]'))
+    assert.ok(container.querySelector('[data-proc-runs-table]'), 'opening it brings the table back')
+    click(container.querySelector('.proc-run-definition'))
+    assert.equal(
+      container.querySelector('[data-proc-runs]').getAttribute('data-proc-runs-collapsed'),
+      'false',
+      'a definition has no run open, so the list that chooses one is shown',
+    )
+  })
+
+  it('folds the procedure description behind an about disclosure', () => {
+    const data = payload([runOf('r1', WAITING_REVIEW)])
+    // A procedure document holds exactly one Procedure element; the fixture carries none for other
+    // procedures, so give this one its header and read what the console does with it.
+    data.model.elements.push({
+      concept: 'Procedure',
+      modelFile: data.model.procedureGraphs[0].file,
+      fields: {
+        summary: 'Walk the console.',
+        inputs_required: 'The export',
+        outputs_expected: 'A check',
+      },
+    })
+    stepper.mount(container, data)
+    const ficha = container.querySelector('[data-proc-ficha]')
+    assert.ok(ficha, 'the description is still there')
+    assert.equal(ficha.tagName, 'DETAILS', 'behind a disclosure')
+    assert.equal(ficha.open, false, 'collapsed until the person asks for it')
+    assert.match(ficha.querySelector('summary').textContent, /About this procedure/)
+    click(ficha.querySelector('summary'))
+    assert.match(ficha.textContent, /Inputs required/)
+  })
+
+  it('folds the flow diagram and the step reference, keeping the action in the open', () => {
+    // Reference material of a step (here its call, as a real procedure has) folds; the action does not.
+    const withCall = graph()
+    withCall.steps.review.call = 'publish_procedures_NN.md'
+    mountOnRun(
+      container,
+      payload([runOf('r-wait', WAITING_REVIEW, { graph: withCall })], withCall),
+      storeSpy().ctx,
+    )
+    const fold = container.querySelector('[data-proc-graph-details]')
+    assert.ok(fold, 'the diagram is behind a disclosure, not a permanent column')
+    assert.equal(fold.tagName, 'DETAILS')
+    assert.match(fold.querySelector('summary').textContent, /Flow diagram/)
+    assert.ok(fold.querySelector('.exec-dag-view'), 'the diagram lives inside the fold')
+    // Opening it is the person's choice: folding it back stays folded across renders.
+    fold.open = false
+    fold.dispatchEvent(new doc.defaultView.Event('toggle'))
+    click(container.querySelector('[data-proc-runs-toggle]'))
+    assert.equal(
+      container.querySelector('[data-proc-graph-details]').open,
+      false,
+      'a fold the person closed stays closed',
+    )
+    // The one action stays outside every fold: it is what the person came for.
+    assert.ok(container.querySelector('[data-proc-action]'), 'the action is rendered')
+    assert.equal(
+      container.querySelector('[data-proc-action]').closest('details'),
+      null,
+      'the action is not behind a disclosure',
+    )
+    const reference = container.querySelector('[data-proc-step-reference]')
+    assert.ok(reference, 'the step reference is folded')
+    assert.equal(reference.tagName, 'DETAILS')
+    assert.equal(reference.open, false)
+  })
+
+  it('names a run a run everywhere, never an execution', () => {
+    mountOnRun(container, payload([runOf('r-wait', WAITING_REVIEW)]))
+    assert.match(container.querySelector('.proc-mode-tabs').textContent, /Runs/)
+    assert.doesNotMatch(container.querySelector('.proc-mode-tabs').textContent, /Executions/)
+    assert.doesNotMatch(container.textContent, /Search executions|Filter executions/)
   })
 })

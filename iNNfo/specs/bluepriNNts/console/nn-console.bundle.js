@@ -29952,7 +29952,10 @@ if (typeof window !== 'undefined') {
     var selectedStep = null
     var activeTab = 'flow'
     var procedureView = 'procedures'
-    var procedurePage = 'definition'
+    // A run list is reference once a run is open: it folds away and opens on demand.
+    var runsOpen = false
+    // The diagram folds once the person is working a step; picking or leaving a node opens it.
+    var graphOpen = true
     var procedureTreeSearch = ''
     var procedureTreeExpanded = {}
     var procedurePickerOpen = false
@@ -29978,7 +29981,8 @@ if (typeof window !== 'undefined') {
       active = entry
       activeRun = run || null
       selectedStep = null
-      procedurePage = 'definition'
+      runsOpen = false
+      graphOpen = !run
       runSearch = ''
       runTableSort = { key: '', dir: 'asc' }
       closeStartForm()
@@ -30372,15 +30376,19 @@ if (typeof window !== 'undefined') {
       })
       if (!header) return
       var f = header.fields || {}
-      var ficha = make('div', 'proc-ficha')
-      if (f.summary) ficha.appendChild(make('div', 'proc-ficha-summary', f.summary))
+      var ficha = make('details', 'proc-ficha')
+      ficha.setAttribute('data-proc-ficha', '')
+      ficha.appendChild(make('summary', 'proc-details-summary', 'About this procedure'))
+      var about = make('div', 'proc-ficha-body')
+      ficha.appendChild(about)
+      if (f.summary) about.appendChild(make('div', 'proc-ficha-summary', f.summary))
       ;[
         ['category', 'Category'],
         ['inputs_required', 'Inputs required'],
         ['outputs_expected', 'Outputs expected'],
       ].forEach(function (pair) {
         if (f[pair[0]])
-          ficha.appendChild(make('div', 'proc-ficha-' + pair[0], pair[1] + ': ' + f[pair[0]]))
+          about.appendChild(make('div', 'proc-ficha-' + pair[0], pair[1] + ': ' + f[pair[0]]))
       })
       hostEl.appendChild(ficha)
     }
@@ -30625,7 +30633,8 @@ if (typeof window !== 'undefined') {
       // Procedures counts the definitions, Executions counts every run in the export.
       ;[
         { id: 'procedures', label: 'Procedures', count: entries.length },
-        { id: 'executions', label: 'Executions', count: runCount },
+        // A run is a run: one name for the concept everywhere on this view.
+        { id: 'runs', label: 'Runs', count: runCount },
       ].forEach(function (view) {
         var selected = procedureView === view.id
         var tab = button(
@@ -30645,31 +30654,6 @@ if (typeof window !== 'undefined') {
       hostEl.appendChild(bar)
     }
 
-    function renderProcedurePageTabs(hostEl) {
-      var nav = make('nav', 'proc-page-tabs')
-      nav.setAttribute('aria-label', 'Selected procedure')
-      ;[
-        { id: 'definition', label: 'Steps & flow' },
-        {
-          id: 'executions',
-          label: 'Executions' + (active.runs && active.runs.length ? ' (' + active.runs.length + ')' : ''),
-        },
-      ].forEach(function (page) {
-        var selected = procedurePage === page.id
-        nav.appendChild(
-          button(
-            'proc-page-tab' + (selected ? ' active' : ''),
-            page.label,
-            function () {
-              procedurePage = page.id
-              render()
-            },
-            { 'data-procedure-page': page.id, 'aria-pressed': String(selected) },
-          ),
-        )
-      })
-      hostEl.appendChild(nav)
-    }
 
     // scope narrows the table to one procedure: the same rows, columns and pick action,
     // pre-filtered. Without it the table covers every procedure in the export.
@@ -30686,8 +30670,8 @@ if (typeof window !== 'undefined') {
       var search = make('input', 'proc-all-executions-search')
       search.type = 'search'
       search.value = allRunsSearch
-      search.placeholder = 'Search executions'
-      search.setAttribute('aria-label', 'Search all executions')
+      search.placeholder = 'Search runs'
+      search.setAttribute('aria-label', 'Search all runs')
       search.setAttribute('data-all-executions-search', '')
       view.appendChild(search)
       var tableHost = make('div', 'proc-all-executions-table')
@@ -30862,9 +30846,32 @@ if (typeof window !== 'undefined') {
 
     function renderRunList(hostEl) {
       var runs = Array.isArray(active.runs) ? active.runs : []
+      var collapsed = !!activeRun && !runsOpen
       var bar = make('div', 'proc-runs')
-      // Three jobs, three places: the head holds the filter and the one action, the list below
-      // is the choice between the definition and a run. They used to wrap as one row of chips.
+      bar.setAttribute('data-proc-runs', '')
+      bar.setAttribute('data-proc-runs-collapsed', String(collapsed))
+      var howMany = runs.length
+        ? runs.length + ' run' + (runs.length === 1 ? '' : 's')
+        : 'the run list'
+      // While a run is open this whole block is one line: the rest is how a person chooses among
+      // runs, and it folds away with them. Unfolded, the head holds the label and the filter.
+      if (collapsed) {
+        var single = make('div', 'proc-runs-head proc-runs-head-folded')
+        single.appendChild(
+          button(
+            'proc-runs-toggle',
+            'Show ' + howMany,
+            function () {
+              runsOpen = true
+              render()
+            },
+            { 'data-proc-runs-toggle': '', 'aria-expanded': 'false' },
+          ),
+        )
+        bar.appendChild(single)
+        hostEl.appendChild(bar)
+        return
+      }
       var head = make('div', 'proc-runs-head')
       head.appendChild(make('span', 'proc-runs-label', 'Runs'))
       if (runs.length) {
@@ -30887,6 +30894,18 @@ if (typeof window !== 'undefined') {
         })
         head.appendChild(filters)
       }
+      if (activeRun)
+        head.appendChild(
+          button(
+            'proc-runs-toggle',
+            'Hide ' + howMany,
+            function () {
+              runsOpen = false
+              render()
+            },
+            { 'data-proc-runs-toggle': '', 'aria-expanded': 'true' },
+          ),
+        )
       bar.appendChild(head)
       var list = make('div', 'proc-run-list')
       list.appendChild(
@@ -30896,6 +30915,7 @@ if (typeof window !== 'undefined') {
           function () {
             activeRun = null
             selectedStep = null
+            runsOpen = false
             render()
           },
         ),
@@ -30907,7 +30927,7 @@ if (typeof window !== 'undefined') {
         var search = make('input', 'proc-runs-search')
         search.type = 'search'
         search.value = runSearch
-        search.placeholder = 'Filter executions'
+        search.placeholder = 'Filter runs'
         search.setAttribute('aria-label', 'Filter executions for this procedure')
         search.setAttribute('data-proc-runs-search', '')
         list.appendChild(search)
@@ -30978,6 +30998,7 @@ if (typeof window !== 'undefined') {
                 if (!selected) return
                 activeRun = selected
                 selectedStep = null
+                runsOpen = false
                 render()
               },
             },
@@ -31463,6 +31484,8 @@ if (typeof window !== 'undefined') {
       var state = viewState()
       selectedStep =
         state && !TERMINAL_RUN[state.status] && state.currentStep === slug ? null : slug
+      // Picking a node asks to see the graph it was picked in, not to fold it away.
+      graphOpen = true
       render()
     }
 
@@ -32205,15 +32228,20 @@ if (typeof window !== 'undefined') {
         })
         card.appendChild(branches)
       }
-      renderCall(card, step)
+      var reference = detailsBox('proc-step-reference')
+      reference.setAttribute('data-proc-step-reference', '')
+      reference.querySelector('summary').textContent = 'Step reference'
+      renderCall(reference, step)
+      if (reference.children.length > 1) card.appendChild(reference)
       var raci = rolesForStep(step)
       if (raci.length) {
+        var raciHost = reference
         var raciBox = make('div', 'exec-raci-box')
         raciBox.appendChild(make('div', 'exec-box-title', 'Governance & Roles (RACI)'))
         raci.forEach(function (r) {
           raciBox.appendChild(make('span', 'raci-item', r.value + ' ' + r.label))
         })
-        card.appendChild(raciBox)
+        raciHost.appendChild(raciBox)
       }
       var details = detailsBox()
       fact('Command', step.command ? fillSlots(step.command, vals) : '', details)
@@ -33347,17 +33375,7 @@ if (typeof window !== 'undefined') {
       hostEl.appendChild(col)
       var panel = make('div', 'proc-run-state')
       col.appendChild(panel)
-      if (!activeRun) {
-        panel.appendChild(
-          make(
-            'p',
-            null,
-            'No run selected: this is the procedure definition.' +
-              (store ? ' Use "Start a run" to request one.' : ''),
-          ),
-        )
-        return
-      }
+      if (!activeRun) return
       var recorded = activeRun.state
       // The run bar above already names the run, its status, its current step and the path
       // travelled. Only the degenerate path (the export carries no definition) has no bar,
@@ -33465,7 +33483,6 @@ if (typeof window !== 'undefined') {
               .join(', '),
         )
       }
-      details.appendChild(make('div', 'proc-run-seq', 'Run seq: ' + runSeq()))
       // The path travelled is reference material, not a headline: it grows with the run and
       // used to push the status badge off the bar.
       details.appendChild(
@@ -33809,7 +33826,33 @@ if (typeof window !== 'undefined') {
     // The graph keeps the column; the step card lives in the timeline row it belongs to, so
     // the person reads a step beside the graph instead of in a second scroll box.
     function renderBdeRail(hostEl) {
-      renderGraph(hostEl)
+      var steps = Object.keys(stepsOf(active)).length
+      var state = activeRun ? viewState() : null
+      var current = state && state.currentStep ? stepName(state.currentStep) : null
+      var fold = make('details', 'proc-graph-details')
+      fold.setAttribute('data-proc-graph-details', '')
+      fold.open = graphOpen
+      fold.addEventListener('toggle', function () {
+        graphOpen = !!fold.open
+        // Folded, the column collapses to one line instead of holding empty space.
+        var host = fold.closest('[data-proc-graph-col]')
+        if (host) host.classList.toggle('is-folded', !graphOpen)
+      })
+      fold.appendChild(
+        make(
+          'summary',
+          'proc-details-summary proc-graph-summary',
+          'Flow diagram \u00b7 ' +
+            steps +
+            ' steps' +
+            (current ? ' \u00b7 current: ' + current : ''),
+        ),
+      )
+      renderGraph(fold)
+      var col = make('div', 'exec-dag-col' + (graphOpen ? '' : ' is-folded'))
+      col.setAttribute('data-proc-graph-col', '')
+      col.appendChild(fold)
+      hostEl.appendChild(col)
     }
 
     // ---- Render ----
@@ -33823,7 +33866,7 @@ if (typeof window !== 'undefined') {
       renderDiagnostics()
       body.innerHTML = ''
       renderProcedureModeTabs(body)
-      if (procedureView === 'executions') {
+      if (procedureView === 'runs') {
         renderAllExecutions(body)
         return
       }
@@ -33843,13 +33886,6 @@ if (typeof window !== 'undefined') {
       // its host, and a detached one mounts empty.
       workspace.appendChild(content)
       body.appendChild(workspace)
-      // Steps & flow and this procedure's executions are two pages of one selection. The
-      // executions page is the same table as the global one, narrowed to this procedure.
-      renderProcedurePageTabs(content)
-      if (procedurePage === 'executions') {
-        renderAllExecutions(content, { entry: active })
-        return
-      }
       renderFicha(content)
       if (!active.graph) {
         const ws0 = make('div', 'exec-workspace')
@@ -33873,8 +33909,12 @@ if (typeof window !== 'undefined') {
       renderBdeRail(rail)
       const main = make('div', 'proc-main main')
       const nav = make('div', 'proc-nav nav')
-      renderBlueprintList(nav)
-      renderRunList(nav)
+      // The two ways of leaving this procedure - an upstream package, or a run of this one - are
+      // one line; folded, the run list joins the blueprint line instead of stacking under it.
+      const pickers = make('div', 'proc-nav-pickers')
+      renderBlueprintList(pickers)
+      renderRunList(pickers)
+      nav.appendChild(pickers)
       startBlockedNote(nav)
       main.appendChild(nav)
       renderBdeRunBar(main)

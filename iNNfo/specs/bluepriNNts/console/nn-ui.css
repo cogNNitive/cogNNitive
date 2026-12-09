@@ -12876,3 +12876,75 @@ button.proc-run.active {
 .nn-navigator-row-detail { color: var(--nn-muted); font-size: var(--nn-text-small); }
 .nn-navigator-row-arrow { margin-left: auto; color: var(--nn-muted); }
 .nn-navigator-sheet-heading + .nn-navigator-row { margin-top: 16px; }
+
+/* ---- Slender runner: reference folds away, the action stays in the open ---- */
+.proc-ficha {
+  display: block;
+  padding: 0;
+}
+.proc-ficha > .proc-details-summary {
+  padding: 10px 16px;
+  font-size: var(--nn-text-small);
+  font-weight: 600;
+}
+.proc-ficha-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 16px 12px;
+}
+.proc-graph-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.proc-graph-details > .proc-details-summary {
+  padding: 10px 14px;
+  font-size: var(--nn-text-small);
+  font-weight: 600;
+}
+.proc-graph-details[open] > .proc-details-summary {
+  border-bottom: 1px solid var(--border);
+}
+.proc-graph-details .exec-dag-col {
+  padding: 10px;
+}
+.proc-runs-toggle {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--nn-text-small);
+  padding: 2px 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.proc-runs-toggle:hover { color: var(--text); }
+.proc-runs-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.proc-step-reference > summary { font-weight: 600; }
+/* Folded, the flow diagram is a line under the runner, not an empty half-column. */
+.nn-procedure-view .exec-workspace.proc-bde-layout:has([data-proc-graph-col].is-folded) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.nn-procedure-view .exec-workspace.proc-bde-layout:has([data-proc-graph-col].is-folded) [data-proc-graph-col] {
+  order: 2;
+}
+/* Folded, the runs block is one quiet line: label, filter and the way back in are gone with it. */
+.proc-runs-head-folded .proc-runs-toggle {
+  color: var(--faint);
+}
+.proc-runs-head .proc-runs-toggle {
+  margin-left: auto;
+}
+/* The blueprint line and the folded runs line share one row: both are ways out of this procedure. */
+.proc-nav-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.proc-nav-pickers .proc-runs {
+  margin: 0;
+}
