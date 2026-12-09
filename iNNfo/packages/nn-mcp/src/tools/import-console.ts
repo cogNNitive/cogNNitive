@@ -226,16 +226,14 @@ function domainIdOf(root: string, mod: ExportConsoleModule): string {
   return `${basename(resolve(root))}-${hash.slice(0, 8)}`
 }
 
-/**
- * The run requests a changeset carries in its NN Run Request blocks, in file order.
- * A direct save files them there so a procedure can be advanced with no agent present;
- * the console writes one block per request, with kind::, procedure::, params::,
- * run::, path:: (a start) or run::, choice:: (a handoff).
- */
+const FRONTMATTER_BLOCK = /^---\r?\n([\s\S]*?)\r?\n---/
+const INACTIVE_CHANGESET_STATUS = /^status:\s*['"]?(?:withdrawn|superseded|rejected)['"]?\s*$/m
+
 /**
  * The run requests filed in the domaiNN changes folder by a direct save, oldest first.
- * A malformed or unreadable file is skipped: the console slot stays authoritative and a
- * broken changeset must never fail an import that would otherwise work.
+ * Withdrawn, superseded, rejected, malformed or unreadable files are skipped: the console
+ * slot stays authoritative and a broken changeset must never fail an import that would
+ * otherwise work.
  */
 async function runRequestsFromChanges(root: string): Promise<Json[]> {
   const dir = join(root, 'changes')
@@ -249,7 +247,10 @@ async function runRequestsFromChanges(root: string): Promise<Json[]> {
   const out: Json[] = []
   for (const name of names) {
     try {
-      out.push(...runRequestsOfChangeset(await readFile(join(dir, name), 'utf-8')))
+      const markdown = await readFile(join(dir, name), 'utf-8')
+      const fm = FRONTMATTER_BLOCK.exec(markdown.trimStart())?.[1]
+      if (fm && INACTIVE_CHANGESET_STATUS.test(fm)) continue
+      out.push(...runRequestsOfChangeset(markdown))
     } catch {
       // Unreadable: skip it rather than fail the whole import.
     }
@@ -257,23 +258,36 @@ async function runRequestsFromChanges(root: string): Promise<Json[]> {
   return out
 }
 
+/**
+ * The run requests a changeset carries in its NN Run Request blocks, in file order.
+ * A direct save files them there so a procedure can be advanced with no agent present;
+ * the console writes one block per request, with kind::, procedure::, params::,
+ * run::, path::, created_at:: (a start) or run::, choice:: (a handoff).
+ */
 export function runRequestsOfChangeset(markdown: string): Json[] {
   const out: Json[] = []
   const blocks = markdown.split(/^## NN Run Request: /m).slice(1)
   for (const raw of blocks) {
     const body = raw.split(/^## /m)[0] ?? raw
+    const lines = body.split(/\r?\n/)
+    const id = (lines[0] ?? '').trim()
     const fields: Record<string, string> = {}
-    for (const line of body.split(String.fromCharCode(10))) {
+    for (const line of lines.slice(1)) {
       const m = /^([a-z_]+):: (.*)$/.exec(line.trim())
       if (m) fields[m[1]!] = m[2]!
     }
     const kind = fields['kind']
     if (kind !== 'run_start' && kind !== 'run_handoff') continue
     if (kind === 'run_handoff') {
-      out.push({ kind, run: fields['run'] ?? '', choice: fields['choice'] ?? '' })
+      out.push({
+        ...(id ? { id } : {}),
+        kind,
+        run: fields['run'] ?? '',
+        choice: fields['choice'] ?? '',
+      })
       continue
     }
-    const request: Json = { kind, procedure: fields['procedure'] ?? '' }
+    const request: Json = { ...(id ? { id } : {}), kind, procedure: fields['procedure'] ?? '' }
     const rawParams = fields['params']
     if (rawParams) {
       try {
@@ -285,6 +299,7 @@ export function runRequestsOfChangeset(markdown: string): Json[] {
     }
     if (fields['run']) request['run'] = fields['run']
     if (fields['path']) request['path'] = fields['path']
+    if (fields['created_at']) request['created_at'] = fields['created_at']
     out.push(request)
   }
   return out
@@ -393,6 +408,7 @@ export async function importConsole(
     return fail(snapshotProvenance.code, snapshotProvenance.message)
   const runStarts: RunStartDraft[] = []
   const derivedRuns = new Set<string>()
+  const changesetRuns = new Set<string>()
   const handoffAsks: Array<{ run: string; choice: HandoffChoice }> = []
   const changeDrafts: Json[] = []
   // A direct save writes its run requests into changesets (changes/<file>_changes_NN.md)
@@ -400,6 +416,7 @@ export async function importConsole(
   // present. They join the slot's requests here, in file order, and the loop below treats
   // both exactly alike. A run already asked for by the slot is de-duplicated below.
   const fromChangesets = await runRequestsFromChanges(root)
+  const changesetDrafts = new Set<Json>(fromChangesets)
   for (const d of [...drafts, ...fromChangesets]) {
     if (d['kind'] === 'run_handoff') {
       const run = text(d['run'])
@@ -436,18 +453,23 @@ export async function importConsole(
     // same saved file again finds the run it already started instead of starting another.
     const last = runStarts[runStarts.length - 1]!
     if (!last.run) derivedRuns.add((last.run = derivedRunId(procedure, d)))
+    if (changesetDrafts.has(d) && last.run) changesetRuns.add(last.run)
   }
   // The console slot and a changeset can name the same request: a direct save and a Send
-  // both covering one run start. A run id already queued here is dropped, so the run is
-  // started once and the second occurrence reads as a duplicate of the first.
+  // both covering one run start. The first starts the run; each repeat is kept aside so
+  // apply reports it as already_started instead of starting a second run.
   const seenRuns = new Set<string>()
-  const uniqueStarts = runStarts.filter((r) => {
+  const uniqueStarts: RunStartDraft[] = []
+  const duplicateStarts: RunStartDraft[] = []
+  for (const r of runStarts) {
     const id = r.run ?? ''
-    if (!id) return true
-    if (seenRuns.has(id)) return false
-    seenRuns.add(id)
-    return true
-  })
+    if (!id || !seenRuns.has(id)) {
+      if (id) seenRuns.add(id)
+      uniqueStarts.push(r)
+    } else {
+      duplicateStarts.push(r)
+    }
+  }
   runStarts.length = 0
   runStarts.push(...uniqueStarts)
   const wouldStart = runStarts.map(({ procedure, params, run, path }) => ({
@@ -485,9 +507,10 @@ export async function importConsole(
     else handoffs.push({ ...h, status: 'refused', code: checked.code, detail: checked.detail })
   }
   const seen = new Set(reconciled.duplicates.map((d) => d.draft))
-  // The changeset the console composes from the same slots carries every draft, run
-  // requests included, so the bytes this tool writes match the ones the console shows.
-  const freshDrafts = drafts.filter((d) => !seen.has(d))
+  // Only model changes belong in the composed changeset: run_start and run_handoff are
+  // actions executed below, never model mutations, so re-importing the same HTML stays
+  // byte-compatible and idempotent.
+  const freshDrafts = changeDrafts.filter((d) => !seen.has(d))
 
   // 3. The changeset the console's "Download changes" composes from the same slots.
   let changeset: string | null = null
@@ -649,9 +672,21 @@ export async function importConsole(
           ...(r.path ? { path: r.path } : {}),
           actor: author,
         })
-        if (!res.ok && res.code === 'RUN_EXISTS' && r.run && derivedRuns.has(r.run)) {
-          // The run id was derived from this very draft: the run is the one it started before.
-          if ((await readRun(root, r.run)).ok) {
+        if (
+          !res.ok &&
+          res.code === 'RUN_EXISTS' &&
+          r.run &&
+          (derivedRuns.has(r.run) || changesetRuns.has(r.run))
+        ) {
+          // The run id was derived from this very draft or came from a persistent direct-save
+          // changeset in changes/: if that run exists for the same procedure, treat replay as
+          // already_started rather than failing every later import.
+          const existing = await readRun(root, r.run)
+          if (
+            existing.ok &&
+            (derivedRuns.has(r.run) ||
+              procedureIdOf(existing.run.procedure) === procedureIdOf(r.procedure))
+          ) {
             started.push({ procedure: r.procedure, run: r.run, ok: true, already_started: true })
             continue
           }
@@ -667,6 +702,11 @@ export async function importConsole(
             code: res.code,
             detail: res.detail,
           })
+      }
+      for (const dup of duplicateStarts) {
+        if (dup.run && started.some((s) => s.ok && s.run === dup.run)) {
+          started.push({ procedure: dup.procedure, run: dup.run, ok: true, already_started: true })
+        }
       }
       // The final choices come last: they record a decision about a run that is already complete.
       for (const h of handoffs) {

@@ -150,6 +150,39 @@ test('Save to changes/ writes one sealed changeset per model into changes/ and d
   )
 })
 
+test('a run request alone is saved to changes/ with its created_at and clears the draft', async () => {
+  const dir = fakeDirectory()
+  const win = { nnFsa, showDirectoryPicker: async () => dir }
+  const runStart = {
+    id: 'run-solo',
+    kind: 'run_start',
+    procedure: 'produce',
+    params: { doc: 'guide' },
+    created_at: '2026-12-09T12:00:00.000Z',
+  }
+  const handoff = { id: 'ho-1', kind: 'run_handoff', run: 'r1', choice: 'agent' }
+  const state = stateWith([runStart, handoff])
+
+  const result = await nnConsole.saveChangesToDomain(null, state, {
+    win,
+    store: memoryStore(),
+    reviewer: 'Ana',
+    now: () => new Date('2026-12-09T12:00:00Z'),
+  })
+
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.equal(dir.changes.size, 1, 'one changeset for run requests')
+  const [text] = [...dir.changes.values()].map((f) => f.text)
+  assert.match(text, /## NN Run Request: run-solo/)
+  assert.match(text, /kind:: run_start/)
+  assert.match(text, /procedure:: produce/)
+  assert.match(text, /created_at:: 2026-12-09T12:00:00\.000Z/)
+  assert.match(text, /## NN Run Request: ho-1/)
+  assert.match(text, /kind:: run_handoff/)
+  assert.match(text, /choice:: agent/)
+  assert.equal(state.store.drafts().length, 0)
+})
+
 test('a folder of another domaiNN writes nothing and keeps every draft', async () => {
   const dir = fakeDirectory(DOMAIN.replace('ws-1', 'ws-other'))
   const win = { nnFsa, showDirectoryPicker: async () => dir }

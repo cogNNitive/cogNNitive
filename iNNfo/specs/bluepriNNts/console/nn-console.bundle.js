@@ -26359,13 +26359,15 @@ if (typeof window !== 'undefined') {
   function runRequestBlocksOf(draft, index) {
     if (!draft || (draft.kind !== 'run_start' && draft.kind !== 'run_handoff')) return []
     var id = oneLine(draft.id || 'r-' + String(index + 1).padStart(2, '0'))
-    var lines = [RUN_REQUEST_BLOCK + ": " + id, "kind:: " + draft.kind]
+    var lines = [RUN_REQUEST_BLOCK + ': ' + id, 'kind:: ' + draft.kind]
     if (draft.kind === 'run_start') {
       lines.push('procedure:: ' + oneLine(draft.procedure || ''))
       if (draft.params && typeof draft.params === 'object')
         lines.push('params:: ' + JSON.stringify(draft.params))
       if (nonEmptyString(draft.run)) lines.push('run:: ' + oneLine(draft.run))
       if (nonEmptyString(draft.path)) lines.push('path:: ' + oneLine(draft.path))
+      if (nonEmptyString(draft.created_at))
+        lines.push('created_at:: ' + oneLine(draft.created_at))
     } else {
       lines.push('run:: ' + oneLine(draft.run || ''))
       lines.push('choice:: ' + oneLine(draft.choice || ''))
@@ -26399,12 +26401,13 @@ if (typeof window !== 'undefined') {
     }
     lines.push('---', '', '# NN index', '', '* [[Change]]', '', '# NN Change', '')
     var modelName = fallbackModel || meta.source_knowledge || 'model'
+    var includeRunRequests = Boolean(meta && meta.modelId === RUN_REQUESTS_MODEL)
     var blocks = []
     drafts.forEach(function (d, i) {
       blocks = blocks.concat(draftToChanges(d, i, modelName, author, elements))
-      // A run request is not a change: import_console reads it from its own block and starts
-      // (or answers) the run there. It still travels in the file the direct save writes.
-      blocks = blocks.concat(runRequestBlocksOf(d, i))
+      // A run request is not a change: only a direct save's dedicated run-requests group
+      // emits NN Run Request blocks, so downloaded and imported model changesets stay untouched.
+      if (includeRunRequests) blocks = blocks.concat(runRequestBlocksOf(d, i))
     })
     lines.push(blocks.join('\n\n'))
     lines.push('')
@@ -27113,17 +27116,12 @@ if (typeof window !== 'undefined') {
   }
 
   /**
-   * The pending model changes, one group per model they touch, in first-seen order. Run
-   * actions are not changes (only `import_console` reads them), so they stay out. One
-   * changeset per group means a verdict on one episode never travels in the file another
-   * episode's gate is approved from (UP-12).
-   */
-  /**
    * The drafts of a direct save, grouped by the changeset each one belongs to: one group per
    * model, plus one group for the run requests (a run start or a handoff), which belong to no
    * model at all. A run request is an ACTION, not a mutation, but it still travels to
    * `changes/` so the person can keep working without the agent in front of them; see
-   * `RUN_REQUESTS_MODEL` for the name that group's changeset is filed under.
+   * `RUN_REQUESTS_MODEL` for the name that group's changeset is filed under. One changeset
+   * per model means a verdict on one episode never travels in another episode's file (UP-12).
    */
   function changeGroupsOf(state) {
     var drafts =
