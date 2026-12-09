@@ -3084,7 +3084,7 @@ export async function writeConsole(opts = {}) {
   // Compute per-model provenance warning counts through nn-core's `checkProvenance`
   // (`includeArchived: true` so the console lets a human review and accept warnings on
   // archived, closed, and missing-file models too).
-  let provenanceSummary = null
+  let lineageSummary = null
   if (
     payloadHelper.checkProvenance &&
     payloadHelper.buildChangeLogFromChangesets &&
@@ -3152,7 +3152,7 @@ export async function writeConsole(opts = {}) {
         const bucket = byModel.get(ms.id)
         if (bucket) {
           if (bucket.total > 0) {
-            ms.provenanceWarnings = { total: bucket.total, codes: bucket.codes }
+            ms.lineageWarnings = { total: bucket.total, codes: bucket.codes }
           }
           if (bucket.acknowledged > 0) {
             ms.acknowledgedWarnings = bucket.acknowledged
@@ -3180,10 +3180,10 @@ export async function writeConsole(opts = {}) {
       }
       const items = [...summaryById.values()].filter((x) => x.total > 0 || x.acknowledged > 0)
       if (items.length > 0) {
-        provenanceSummary = { models: items }
+        lineageSummary = { models: items }
       }
     } catch (err) {
-      warn(`provenance summary unavailable: ${err.message}`)
+      warn(`lineage summary unavailable: ${err.message}`)
     }
   }
 
@@ -3276,7 +3276,7 @@ export async function writeConsole(opts = {}) {
         generated: undefined,
         changesBlueprintVersion,
         ...(localPreflight ? { preflight: localPreflight } : {}),
-        ...(provenanceSummary ? { provenanceSummary } : {}),
+        ...(lineageSummary ? { lineageSummary } : {}),
         models: modelSummaries,
         domain: {
           title: basename(root) + ' Domain',

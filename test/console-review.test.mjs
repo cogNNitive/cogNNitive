@@ -738,8 +738,8 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
     })
   })
 
-  describe('Accept provenance warnings in Console UI & Export', () => {
-    it('renders provenance warnings in Domain summary and queues an accept_warnings draft', () => {
+  describe('Accept lineage warnings in Console UI & Export', () => {
+    it('renders lineage warnings in Domain summary and queues an accept_warnings draft', () => {
       const meta = {
         modelId: 'test-domain',
         domainId: 'test-domain-1234',
@@ -752,7 +752,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
             title: 'E01 Georec',
             ownership: 'authored',
             storage: { kind: 'instance', concept: 'Episode', slug: 'e01-georec' },
-            provenanceWarnings: {
+            lineageWarnings: {
               total: 2,
               codes: { EVIDENCE_UNKNOWN: 1, UNIT_WITHOUT_RECORD: 1 },
             },
@@ -764,7 +764,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
             storage: { kind: 'compact' },
           },
         ],
-        provenanceSummary: {
+        lineageSummary: {
           models: [
             {
               id: 'hombre-decimo/e01-georec',
@@ -792,10 +792,8 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
       })
       assert.equal(bootRes.ok, true)
 
-      const btn = document.querySelector(
-        '.nn-provenance-warnings [data-nn-action="accept-warnings"]',
-      )
-      assert.ok(btn, 'Accept warnings button rendered in provenance warnings section')
+      const btn = document.querySelector('.nn-lineage-warnings [data-nn-action="accept-warnings"]')
+      assert.ok(btn, 'Accept warnings button rendered in lineage warnings section')
       btn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
 
       const modal = document.getElementById('nn-accept-warnings-modal')

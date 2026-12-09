@@ -10201,7 +10201,7 @@ select {
   gap: 4px;
 }
 
-.nn-provenance-list {
+.nn-lineage-list {
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
@@ -10210,7 +10210,7 @@ select {
   gap: 6px;
 }
 
-.nn-provenance-item {
+.nn-lineage-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -10221,7 +10221,7 @@ select {
   border: 1px solid var(--border);
 }
 
-.nn-provenance-label {
+.nn-lineage-label {
   font-size: var(--nn-text-small);
 }
 

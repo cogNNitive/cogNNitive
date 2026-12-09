@@ -7937,7 +7937,7 @@
     dialog.setAttribute('aria-modal', 'true')
     var content = el('div', 'nn-modal-content')
     var header = el('div', 'nn-modal-header')
-    header.appendChild(el('h2', '', 'Accept provenance warnings — ' + (item.title || item.id)))
+    header.appendChild(el('h2', '', 'Accept lineage warnings — ' + (item.title || item.id)))
     var closeBtn = el('button', 'nn-modal-close', '×')
     closeBtn.setAttribute('type', 'button')
     closeBtn.setAttribute('aria-label', 'Close')
@@ -7991,7 +7991,7 @@
     )
     reasonInput.value =
       (existing && (existing.notes || existing.comment)) ||
-      'Reviewed provenance warnings in console; accepted at current snapshot.'
+      'Reviewed lineage warnings in console; accepted at current snapshot.'
     body.appendChild(reasonInput)
 
     var errorEl = el('p', 'nn-accept-error text-sm mt-2')
@@ -8082,19 +8082,19 @@
       var placementWarn = el('span', 'nn-summary-instance-warning-badge', 'PLACEMENT_MISMATCH')
       metaCol.appendChild(placementWarn)
     }
-    if (m.provenanceWarnings && m.provenanceWarnings.total > 0) {
-      var pwBadge = el(
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+      var lwBadge = el(
         'span',
-        'nn-summary-instance-warning-badge nn-provenance-badge',
-        String(m.provenanceWarnings.total) +
-          (m.provenanceWarnings.total === 1 ? ' provenance warning' : ' provenance warnings'),
+        'nn-summary-instance-warning-badge nn-lineage-badge',
+        String(m.lineageWarnings.total) +
+          (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
       )
-      metaCol.appendChild(pwBadge)
+      metaCol.appendChild(lwBadge)
     }
     row.appendChild(metaCol)
 
     var actionsCol = el('div', 'nn-summary-instance-actions')
-    if (m.provenanceWarnings && m.provenanceWarnings.total > 0) {
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
       var queuedInst = queuedAcceptDraftFor(doc, m.id)
       var acceptInstBtn = el(
         'button',
@@ -8108,7 +8108,7 @@
         openAcceptWarningsModal(doc, meta, {
           id: m.id,
           title: m.title || m.id,
-          codes: m.provenanceWarnings.codes || {},
+          codes: m.lineageWarnings.codes || {},
         })
       })
       actionsCol.appendChild(acceptInstBtn)
@@ -8166,16 +8166,16 @@
       warnBox.appendChild(doc.createTextNode(' Holds distributed elements (mixed storage)'))
       card.appendChild(warnBox)
     }
-    if (m.provenanceWarnings && m.provenanceWarnings.total > 0) {
-      var provWarnBox = el('div', 'nn-summary-model-warning nn-summary-provenance-warning')
-      provWarnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
-      provWarnBox.appendChild(
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+      var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
+      lineageWarnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
+      lineageWarnBox.appendChild(
         doc.createTextNode(
           ' ' +
-            String(m.provenanceWarnings.total) +
-            (m.provenanceWarnings.total === 1
-              ? ' provenance warning'
-              : ' provenance warnings'),
+            String(m.lineageWarnings.total) +
+            (m.lineageWarnings.total === 1
+              ? ' lineage warning'
+              : ' lineage warnings'),
         ),
       )
       var queuedCard = queuedAcceptDraftFor(doc, m.id)
@@ -8191,11 +8191,11 @@
         openAcceptWarningsModal(doc, meta, {
           id: m.id,
           title: m.title || m.id,
-          codes: m.provenanceWarnings.codes || {},
+          codes: m.lineageWarnings.codes || {},
         })
       })
-      provWarnBox.appendChild(acceptCardBtn)
-      card.appendChild(provWarnBox)
+      lineageWarnBox.appendChild(acceptCardBtn)
+      card.appendChild(lineageWarnBox)
     }
 
     card.appendChild(
@@ -8364,26 +8364,26 @@
       root.appendChild(diagnostics)
     }
 
-    var provSummary = meta && meta.provenanceSummary
-    var provItems =
-      provSummary && Array.isArray(provSummary.models)
-        ? provSummary.models.filter(function (pm) {
+    var lineageSummary = meta && meta.lineageSummary
+    var lineageItems =
+      lineageSummary && Array.isArray(lineageSummary.models)
+        ? lineageSummary.models.filter(function (pm) {
             return pm && pm.total > 0
           })
         : []
-    if (provItems.length) {
-      var provSection = el('section', 'nn-summary-diagnostics nn-provenance-warnings')
-      provSection.appendChild(el('h3', '', 'Provenance warnings'))
-      provSection.appendChild(
+    if (lineageItems.length) {
+      var lineageSection = el('section', 'nn-summary-diagnostics nn-lineage-warnings')
+      lineageSection.appendChild(el('h3', '', 'Lineage warnings'))
+      lineageSection.appendChild(
         el(
           'p',
           '',
           'Review unrecorded units or unknown evidence and queue an accept_warnings decision for models whose content is final.',
         ),
       )
-      var provList = el('ul', 'nn-provenance-list')
-      provItems.forEach(function (pm) {
-        var li = el('li', 'nn-provenance-item')
+      var lineageList = el('ul', 'nn-lineage-list')
+      lineageItems.forEach(function (pm) {
+        var li = el('li', 'nn-lineage-item')
         li.setAttribute('data-model-id', pm.id)
         var codeParts = Object.keys(pm.codes || {})
           .sort()
@@ -8395,7 +8395,7 @@
           (pm.archived ? ' [archived]' : '') +
           ' — ' +
           codeParts.join(' · ')
-        li.appendChild(el('span', 'nn-provenance-label', labelText))
+        li.appendChild(el('span', 'nn-lineage-label', labelText))
         var queued = queuedAcceptDraftFor(doc, pm.id)
         var btn = el(
           'button',
@@ -8409,10 +8409,10 @@
           openAcceptWarningsModal(doc, meta, pm)
         })
         li.appendChild(btn)
-        provList.appendChild(li)
+        lineageList.appendChild(li)
       })
-      provSection.appendChild(provList)
-      root.appendChild(provSection)
+      lineageSection.appendChild(lineageList)
+      root.appendChild(lineageSection)
     }
 
     var kpis = el('div', 'nn-files-kpis nn-summary-kpis')

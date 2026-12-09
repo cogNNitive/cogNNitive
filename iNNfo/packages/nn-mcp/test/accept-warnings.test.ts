@@ -286,7 +286,7 @@ describe('accept_warnings MCP lifecycle', () => {
 })
 
 describe('console review action -> import_console roundtrip for accept_warnings', () => {
-  it('exports provenanceSummary, composes an accept_warnings changeset from a saved console, and applies it', async () => {
+  it('exports lineageSummary, composes an accept_warnings changeset from a saved console, and applies it', async () => {
     const cs1 = await writeCs(
       [
         {
@@ -313,7 +313,7 @@ describe('console review action -> import_console roundtrip for accept_warnings'
 
     const html = await readFile(outPath, 'utf-8')
     const consoleModel = exportMod.readConsoleModel(html)
-    expect(consoleModel.meta.provenanceSummary?.models).toEqual([
+    expect(consoleModel.meta.lineageSummary?.models).toEqual([
       expect.objectContaining({
         id: 'strategy',
         total: 1,
