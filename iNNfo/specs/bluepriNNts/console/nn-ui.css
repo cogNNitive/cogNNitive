@@ -12154,13 +12154,38 @@ table.proc-artifacts-table tbody tr:hover {
   padding: 0 4px;
 }
 
-/* Inside the export menu the folder block is the second half of the Save section:
-   it sits right under Save Changes and explains whether there is anywhere to save. */
-.nn-navbar-actions-menu .nn-actions-menu-folder {
-  margin-top: 0;
-  border-radius: 0;
-  border-top: 1px solid var(--nn-border, #e2e8f0);
+/* Save Changes and the domaiNN folder are ONE section. The wrapper is the group; the
+   folder block is its envelope, not a separate menu entry: no card of its own, no bold
+   uppercase banner competing with the item labels beside it. It reads as the answer to
+   "where does Save write?", indented under the row that needs the answer. */
+.nn-navbar-actions-menu .nn-actions-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--nn-border, #e2e8f0);
+  margin-bottom: 4px;
+}
+.nn-navbar-actions-menu .nn-actions-menu-folder {
+  margin: 2px 0 0 0;
+  padding: 8px 12px 10px 34px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  gap: 7px;
+}
+.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-title {
+  font-size: var(--nn-text-micro);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--nn-muted);
+}
+.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-status {
+  font-size: var(--nn-text-small);
+}
+.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-actions {
+  margin-top: 2px;
 }
 /* ---- Procedures: runs bar, blueprint list and stepper (2026-11-27 feedback) ----
    Later rules on purpose: the rules above are scattered across the file. */

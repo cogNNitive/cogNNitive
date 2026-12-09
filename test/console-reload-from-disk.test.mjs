@@ -415,6 +415,34 @@ describe('the domaiNN folder panel', () => {
     assert.equal(panel.previousElementSibling.dataset.nnMenu, 'save-to-changes')
     assert.equal(s.document.querySelectorAll('.nn-folder-access').length, 1)
   })
+
+  it('groups Save Changes and the folder block into one menu section', async () => {
+    const s = setup({ page: diskPage({ model: modelOf(['Ecto-1']) }) })
+    await tick()
+    const menu = s.document.querySelector('.nn-navbar-actions-menu')
+    // The section is what makes them read as one thing: both live inside it, and no other
+    // menu entry does. Without the wrapper the folder block is a sibling entry that looks
+    // like a command of its own.
+    const section = menu.querySelector('.nn-actions-menu-section')
+    assert.ok(section, 'the save section exists')
+    assert.equal(section.dataset.nn, 'save-section')
+    assert.equal(
+      section.querySelector('[data-nn-menu="save-to-changes"]') !== null,
+      true,
+      'Save Changes is inside the section',
+    )
+    assert.equal(
+      section.querySelector('.nn-folder-access') !== null,
+      true,
+      'the folder block is inside the same section',
+    )
+    assert.equal(
+      menu.querySelectorAll('.nn-actions-menu-section .nn-actions-menu-item').length,
+      1,
+      'no other menu entry joins the save section',
+    )
+    assert.equal(menu.firstElementChild, section, 'the save section leads the menu')
+  })
 })
 
 describe('the console panel and an app panel show one domaiNN folder', () => {
