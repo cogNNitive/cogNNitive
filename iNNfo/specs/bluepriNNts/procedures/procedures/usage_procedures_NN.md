@@ -11,7 +11,7 @@ title: "Using the domaiNN Blueprint"
 
 ## NN Procedure: Using the domaiNN Blueprint
 slug:: using-the-domain-blueprint
-short_name:: Set up and validate a domaiNN
+short_name:: Set up a domaiNN
 category:: transformation
 summary:: Set up and validate a domaiNN: declare its root document, list its knowledge documents and their bluepriNNts, import sources, and check the result. Use this procedure to prepare a domaiNN; use “Package an owned bluepriNNt” to create a portable package.
 inputs_required:: @domain-root
