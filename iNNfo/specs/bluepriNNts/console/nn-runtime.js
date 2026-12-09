@@ -4714,14 +4714,19 @@
     // Navigator reuses the console's own KU nature vocabulary (KU_NATURE in ui-kit).
     // container = thick solid border, structure = thin mono border, content = no border.
     var NAV_NATURE = { domain: 'container', document: 'container', section: 'structure', field: 'structure', matrix: 'structure', element: 'content' }
-    // Core blueprints cogNNitive ships itself (nn-core CORE_BLUEPRINT_NATURE). The origin
-    // mark is orthogonal to nature, so it is a separate attribute, never a second nature.
-    var NAV_CORE_MODELS = { sources: 1, artifacts: 1, procedures: 1, changes: 1, executions: 1, sidecar: 1 }
+    // Core blueprints cogNNitive ships itself: exactly the blueprints that declare a
+    // `nature`. The payload carries that declaration as `role`/`structure`, so the console keeps
+    // no list of its own and a new core blueprint is recognised without an edit here.
+    // A model built before the declaration was exported carries neither, and the origin
+    // mark is cosmetic: it falls back to the blueprint name only to keep that badge, and
+    // never to decide what a model IS.
+    var NAV_CORE_FALLBACK = { sources: 1, artifacts: 1, procedures: 1, changes: 1, executions: 1, sidecar: 1 }
     function natureOf(kind) { return NAV_NATURE[kind] || 'content' }
     function isCoreModel(entry) {
       if (!entry) return false
+      if (entry.role || entry.structure) return true
       var name = String(entry.blueprint || entry.template || entry.family || '')
-      return !!NAV_CORE_MODELS[name]
+      return !!NAV_CORE_FALLBACK[name]
     }
     function levelBadge(kind, core) {
       var names = { domain: 'Domain', document: 'Model', section: 'Concept', field: 'Field', matrix: 'Matrix', element: 'Element' }
@@ -13053,26 +13058,22 @@
       return set
     }
 
-    // The element concepts the `executions` blueprint declares, ceded to the view that
+    // The element concepts a run-recording blueprint declares, ceded to the view that
     // owns them. The concept stays model-scoped: `storage.kind` is a placement rule (a
     // compact Procedure Execution and a distributed Step Run can live in one model, and
-    // the step-status table is the useful case), so it cannot decide ownership. The
-    // `executions` model in the payload carries that list: its summaries are built from
-    // `parent_spec` (blueprint `executions`), while `conceptNames` is the concepts the
-    // model actually declares. Reading it from the payload keeps this view free of any
-    // domaiNN or blueprint literal. Returns null when no such model exists, in which case
+    // the step-status table is the useful case), so it cannot decide ownership. The model
+    // in the payload carries both facts this needs: its declared `nature.role` and its
+    // `conceptNames`. Selecting by the declared role keeps this view free of any domaiNN
+    // or blueprint literal, so a blueprint that starts declaring the role is picked up
+    // without an edit here. Returns null when no such model exists, in which case
     // Knowledge keeps rendering every content card instead of guessing which types drop.
+    var RUN_ROLE = 'procedure-execution'
     function executionTypeSet() {
       var list = meta && Array.isArray(meta.models) ? meta.models : []
       var concepts = {}
       var found = false
       list.forEach(function (m) {
-        if (!m) return
-        var blueprint = String(m.blueprint || m.family || '')
-          .trim()
-          .toLowerCase()
-          .split('_')[0]
-        if (blueprint !== 'executions') return
+        if (!m || String(m.role || '') !== RUN_ROLE) return
         found = true
         ;(Array.isArray(m.conceptNames) ? m.conceptNames : []).forEach(function (c) {
           if (c) concepts[String(c)] = true

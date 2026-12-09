@@ -2798,6 +2798,9 @@ export async function writeConsole(opts = {}) {
         ...(payload.model.meta && payload.model.meta.structure
           ? { structure: payload.model.meta.structure }
           : {}),
+        // Present only when the blueprint declares `nature.role`: the console selects
+        // the models a view owns by this declaration, never by a blueprint literal.
+        ...(payload.model.meta && payload.model.meta.role ? { role: payload.model.meta.role } : {}),
         conceptNames: Array.from(modelConcepts),
         // Every concept the model's bluepriNNt declares, with or without elements.
         declaredConcepts: Array.from(

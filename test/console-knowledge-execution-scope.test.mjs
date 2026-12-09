@@ -30,8 +30,9 @@ const element = (modelId, id, concept, name) => ({
   location: `kNNowledge/${modelId}_NN.md@## ${concept}: ${name}`,
 })
 
-// The payload the exporter builds: one summary per model, `blueprint` from `parent_spec`
-// and `conceptNames` from the model itself.
+// The payload the exporter builds: one summary per model, carrying the blueprint's
+// declared `nature.role` and the `conceptNames` the model itself declares. The runtime
+// selects the models a view owns by `role`, never by a blueprint name.
 const MODEL = {
   meta: {
     title: 'Scope Model',
@@ -43,6 +44,7 @@ const MODEL = {
         id: 'verify-lineage-1',
         title: 'verify-lineage-1',
         blueprint: 'executions',
+        role: 'procedure-execution',
         conceptNames: ['Procedure Execution', 'Step Run', 'Run Artifact'],
       },
       {
@@ -67,7 +69,7 @@ const MODEL = {
 
 const ids = () => cardIds(bootConsole({ model: MODEL }).document)
 
-describe('#912 Knowledge skips the element types the executions blueprint owns', () => {
+describe('#912 Knowledge skips the element types of a run-recording blueprint owns', () => {
   it('renders no card for an execution-type element', () => {
     const cards = ids()
 
@@ -85,5 +87,30 @@ describe('#912 Knowledge skips the element types the executions blueprint owns',
     const knowledge = MODEL.elements.filter((e) => e.modelId === 'coverage').map((e) => e.id)
 
     assert.deepEqual(cards.slice().sort(), knowledge.slice().sort())
+  })
+
+  it('selects by the declared role, not by the blueprint name', () => {
+    // The same concepts under a blueprint that declares no role stay in Knowledge: the
+    // runtime reads `role`, so renaming or replacing the blueprint changes nothing.
+    const renamed = JSON.parse(JSON.stringify(MODEL))
+    const runModel = renamed.meta.models.find((m) => m.id === 'verify-lineage-1')
+    runModel.blueprint = 'some-other-run-blueprint'
+    runModel.role = 'procedure-execution'
+    const cards = cardIds(bootConsole({ model: renamed }).document)
+    for (const type of ['Procedure Execution', 'Step Run', 'Run Artifact']) {
+      for (const e of renamed.elements.filter((x) => x.concept === type)) {
+        assert.ok(!cards.includes(e.id), `Knowledge must not render ${type} ${e.id}`)
+      }
+    }
+  })
+
+  it('leaves a model that declares no role in Knowledge, whatever its blueprint is named', () => {
+    const unroled = JSON.parse(JSON.stringify(MODEL))
+    delete unroled.meta.models.find((m) => m.id === 'verify-lineage-1').role
+    const cards = cardIds(bootConsole({ model: unroled }).document)
+    assert.ok(
+      cards.includes('verify-lineage-1@verify-lineage-1'),
+      'a run model that declares no role is content, not structure',
+    )
   })
 })
