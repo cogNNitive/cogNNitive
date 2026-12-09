@@ -12064,7 +12064,7 @@ var REQUIRED_BY_PRIMITIVE = {
 
 // stub:canonical-registry-stub
 function findCanonicalBlueprint(key) {
-  return key === "changes" ? { name: "changes", version: "V_0-17-0", aliases: [], specContent: "" } : null;
+  return key === "changes" ? { name: "changes", version: "V_0-18-0", aliases: [], specContent: "" } : null;
 }
 
 // iNNfo/packages/nn-core/src/schema/nature.ts
@@ -14564,7 +14564,9 @@ function acceptWarningsProblems(change) {
   }
   if (change.change_ids !== void 0) {
     if (!Array.isArray(change.change_ids) || change.change_ids.length === 0 || change.change_ids.some((c) => typeof c !== "string" || c.trim() === "")) {
-      problems.push(`change "${id}": accept_warnings "change_ids" must be a non-empty list of change ids`);
+      problems.push(
+        `change "${id}": accept_warnings "change_ids" must be a non-empty list of change ids`
+      );
     } else if (codes.includes("UNIT_WITHOUT_RECORD")) {
       problems.push(
         `change "${id}": accept_warnings cannot scope UNIT_WITHOUT_RECORD by "change_ids" (unit warnings carry no change id)`
@@ -15507,7 +15509,8 @@ function isModelArchivedOrClosed(modelId, entry, log) {
   if (entry) {
     const fm = entry.model.frontmatter;
     if (isModelClosed(fm)) return true;
-    if (String(fm?.status ?? "").trim().toLowerCase() === "archived") return true;
+    if (String(fm?.status ?? "").trim().toLowerCase() === "archived")
+      return true;
     if (isInstanceModelArchived(entry)) return true;
   }
   const canonical = canonicalUnitModelId(modelId);
