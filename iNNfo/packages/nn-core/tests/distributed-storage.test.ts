@@ -244,4 +244,3 @@ describe('changes regression (changes-collection)', () => {
     ).toEqual([])
   })
 })
-
