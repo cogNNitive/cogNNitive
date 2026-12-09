@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.94.0).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.95.0).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
@@ -234,7 +234,15 @@ declare function resolve(loaded: LoadedChain, key: string, strategy: string, opt
  * Normative document model for changesets conforming to blueprint 'changes'.
  */
 /** Every operation a changeset change may carry. */
-declare const CHANGE_OPS: readonly ["update_field", "set_fields", "add_element", "remove_element", "rename_element", "rename_concept", "update_matrix_cell", "update_concept_text", "update_concept_field", "remove_matrix", "add_matrix", "comment", "add_model", "move_model", "move_source", "remove_model", "extract_instance", "freeze_slugs", "bump_version", "update_element_text", "produce_artifact", "repin_blueprint", "rename_field", "set_field_default", "review_gate", "close_model"];
+declare const CHANGE_OPS: readonly ["update_field", "set_fields", "add_element", "remove_element", "rename_element", "rename_concept", "update_matrix_cell", "update_concept_text", "update_concept_field", "remove_matrix", "add_matrix", "comment", "add_model", "move_model", "move_source", "remove_model", "extract_instance", "freeze_slugs", "bump_version", "update_element_text", "produce_artifact", "repin_blueprint", "rename_field", "set_field_default", "review_gate", "close_model", "accept_warnings"];
+/** Execution fact stamped by `apply_change` when applying `accept_warnings`. */
+interface ProvenanceAcceptedFact {
+    model: string;
+    codes: Record<string, number>;
+    reviewer: string;
+    accepted_at: string;
+    change_ids?: string[];
+}
 type ChangeOp = (typeof CHANGE_OPS)[number];
 type ChangeStatus = 'proposed' | 'applied' | 'partially_applied' | 'rejected' | 'conflict' | 'withdrawn' | 'superseded';
 interface ChangeItem {
@@ -290,6 +298,12 @@ interface ChangeItem {
     reviewed_hash?: string;
     /** `review_gate` only: optional sha256 hex of the plan the verdict did not approve. */
     plan_hash?: string;
+    /** `accept_warnings` only: provenance warning codes accepted for `target`. Sealed into `proposal_sha`. */
+    codes?: string[];
+    /** `accept_warnings` only: optional change ids scoping the acceptance. Sealed into `proposal_sha`. */
+    change_ids?: string[];
+    /** Execution fact (`accept_warnings` only): snapshot counts stamped at apply. Outside the seal. */
+    provenance_accepted?: ProvenanceAcceptedFact;
     /** Execution / Resolution annotations (excluded from proposal_sha) */
     status?: ChangeStatus;
     resolution?: string;
@@ -1231,6 +1245,8 @@ interface ApplyChangeResult {
     removedModels?: string[];
     /** Number of `review_gate` verdicts recorded by this apply (fresh commits only). */
     recordedVerdicts?: number;
+    /** Number of `accept_warnings` acknowledgements recorded by this apply (fresh commits only). */
+    acceptedWarnings?: number;
     /** SHA-256 digests computed for applied `produce_artifact` files (fresh commits only). */
     producedArtifacts?: Array<{
         path: string;
