@@ -226,12 +226,32 @@ function latestVersion(tags, key) {
  * @returns {Array<{ key: string, version: string, tag: string, previousVersion: string|null }>}
  * @throws {NonConventionalCommitError} when a commit in range has an unreadable subject
  */
+/**
+ * Historical commits already merged into `main` whose subject bypassed the conventional-commit
+ * guard. Rewriting `main` is forbidden, so once one lands between a release tag and `HEAD`,
+ * the plan cannot advance until the next tag clears the range. Keyed by full 40-char SHA so
+ * no future `wip:` commit is ever exempted by pattern.
+ */
+const HISTORICAL_SUBJECT_OVERRIDES = Object.freeze({
+  '438af672cc4d27a0570e17d821d90cbb8396d6f0':
+    'chore(console): relation filter console work carried from the primary checkout',
+})
+
+function effectiveCommits(commits) {
+  return commits.map((commit) =>
+    Object.prototype.hasOwnProperty.call(HISTORICAL_SUBJECT_OVERRIDES, commit.sha)
+      ? { ...commit, message: HISTORICAL_SUBJECT_OVERRIDES[commit.sha] }
+      : commit,
+  )
+}
+
 function planAutoTags({ tags, commitsSinceTag, unpinned = {} }) {
   const plan = []
   for (const key of legOrder(unpinned)) {
     const latest = latestVersion(tags, key)
-    const commits = commitsSinceTag[key] ?? []
-    if (commits.length === 0) continue
+    const rawCommits = commitsSinceTag[key] ?? []
+    if (rawCommits.length === 0) continue
+    const commits = effectiveCommits(rawCommits)
     assertConventionalCommits(key, commits)
     const version = latest
       ? bump(
