@@ -1,4 +1,4 @@
-import type { ElementNode, ParsedKnowledge } from '../types/index.js'
+﻿import type { ElementNode, ParsedKnowledge } from '../types/index.js'
 import type {
   Executor,
   GraphDiagnostic,
@@ -62,7 +62,7 @@ const str = (v: unknown): string | undefined =>
   v === undefined || v === null || v === '' ? undefined : String(v)
 
 /**
- * Parses a procedures-bluepriNNt model into its runnable steps (design §2, §3). Every Work
+ * Parses a procedures-bluepriNNt model into its runnable steps (design Â§2, Â§3). Every Work
  * element is a step: the procedure document is the container, so a run walks the whole
  * document. Structural problems are reported, never thrown. A loop is runnable only when it
  * is guarded (see `findCycles`); any other loop is reported as CYCLE.
@@ -170,7 +170,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     })
   diagnostics.push(...cycles.diagnostics)
 
-  // Slots (design §4.6): the `{name}` placeholders the procedure declares, from the
+  // Slots (design Â§4.6): the `{name}` placeholders the procedure declares, from the
   // frontmatter `slots` list and from every step command and every artifact `at`.
   const declaredSlots: string[] = Array.isArray(model.frontmatter['slots'])
     ? (model.frontmatter['slots'] as unknown[]).map((s) =>
@@ -201,6 +201,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     steps,
     artifacts,
     start: starts.length === 1 ? starts[0] : null,
+    backEdges: [...cycles.backEdges],
     terminals: Object.values(steps)
       .filter((s) => s.next.length === 0)
       .map((s) => s.slug),
@@ -210,7 +211,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
 }
 
 /**
- * `exit_codes::` maps an exit code to an outcome name (design §4.6). A JSON object of
+ * `exit_codes::` maps an exit code to an outcome name (design Â§4.6). A JSON object of
  * `"<code>": "<outcome>"`. Exit 0 is always `done`, and an unmapped nonzero exit is
  * `failed`; the map only overrides those, so a controlled gate stop can become a wait.
  */
@@ -233,7 +234,7 @@ function exitCodesOf(v: unknown): Record<string, string> | undefined {
 }
 
 /**
- * An artifact's `verify` defaults from its `kind` (design §4.1): `file` verifies the file at
+ * An artifact's `verify` defaults from its `kind` (design Â§4.1): `file` verifies the file at
  * `at`, `element` the element at `at`, and `changeset` is satisfied by being applied. An
  * explicit `verify` wins.
  */
@@ -256,7 +257,7 @@ function maxAttemptsOf(v: unknown): number | undefined {
 }
 
 /**
- * Loops (design §10.2). A loop is runnable when it is guarded: one of its edges leaves a step
+ * Loops (design Â§10.2). A loop is runnable when it is guarded: one of its edges leaves a step
  * with several targets for a target that carries a `condition`, so the run only goes round
  * when an actor chooses that branch, and the other targets are the way out. Taking the loop's
  * back-edge reopens its span (the runner's `complete`), bounded by the target's attempts.
@@ -302,3 +303,4 @@ function findCycles(steps: Record<string, ProcedureStep>): {
   for (const slug of roots) if (!state.has(slug)) visit(slug, [])
   return { diagnostics, backEdges }
 }
+

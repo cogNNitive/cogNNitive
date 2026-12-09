@@ -1,4 +1,4 @@
-/** Who performs a step (design §3). A step that declares none is performed by an agent. */
+﻿/** Who performs a step (design Â§3). A step that declares none is performed by an agent. */
 export type Executor = 'human' | 'agent' | 'engine'
 
 export interface ProcedureStep {
@@ -31,7 +31,7 @@ export interface ProcedureStep {
   maxAttempts?: number
 }
 
-/** How an output artifact is carried (design §4.1). */
+/** How an output artifact is carried (design Â§4.1). */
 export type ArtifactKind = 'file' | 'element' | 'changeset'
 
 export interface ProcedureArtifact {
@@ -71,6 +71,12 @@ export interface ProcedureGraph {
   artifacts: Record<string, ProcedureArtifact>
   /** The one step with no incoming `next`, or null when there is none or several. */
   start: string | null
+  /**
+   * The guarded loops, as `from>to` keys: an edge that returns to a step the walk already
+   * visited. A reader that draws the graph needs these to tell a loop from a forward edge;
+   * a run needs them to know the loop is legal (anything here is guarded by construction).
+   */
+  backEdges: string[]
   /** Steps with no `next`. */
   terminals: string[]
   /** Slot names the procedure declares (`{name}` placeholders). */
@@ -79,7 +85,7 @@ export interface ProcedureGraph {
 }
 
 /**
- * The stored lifecycle of a run (design §3.1). The header holds `state`; the tools return the
+ * The stored lifecycle of a run (design Â§3.1). The header holds `state`; the tools return the
  * fold's derived `RunStatus`, which reports `paused` when `state` is `paused`.
  */
 export type RunStateValue = 'open' | 'paused' | 'completed' | 'failed' | 'cancelled'
@@ -98,7 +104,7 @@ export type StepStatus =
 export type ArtifactStatus =
   'expected' | 'produced' | 'validated' | 'rejected' | 'stale' | 'not_required'
 
-/** One `Step Run` row as stored (design §3.1). Slug = step slug. */
+/** One `Step Run` row as stored (design Â§3.1). Slug = step slug. */
 export interface StepRow {
   status: StepRowStatus
   attempt: number
@@ -114,7 +120,7 @@ export interface StepRow {
   holder?: string
 }
 
-/** One `Run Artifact` row as stored (design §3.1). Slug = artifact slug. */
+/** One `Run Artifact` row as stored (design Â§3.1). Slug = artifact slug. */
 export interface ArtifactRow {
   kind: ArtifactKind
   value?: string
@@ -124,7 +130,7 @@ export interface ArtifactRow {
   step?: string
 }
 
-/** The run as its model holds it: header + one row per step and per artifact (design §3.1). */
+/** The run as its model holds it: header + one row per step and per artifact (design Â§3.1). */
 export interface RunModel {
   state: RunStateValue
   seq: number
@@ -237,7 +243,7 @@ export interface RunState {
   blockedBy?: string
   /** The walk reached a done terminal step and nothing is stale: the terminal `completed` may be recorded. */
   canComplete: boolean
-  /** Latest recorded input per field (design §7). */
+  /** Latest recorded input per field (design Â§7). */
   inputs: Record<string, { value?: string; rev?: string }>
   /** Recorded inputs whose rev differs from the caller-supplied current rev: the computed value must be recomputed. */
   staleInputs: string[]
@@ -249,11 +255,12 @@ export interface FoldOptions {
   /** The run's pinned `def_rev` from its header. */
   defRev: string | null
   /**
-   * Crash derivation input (design §3.3): whether the holder of an `active` step is gone.
+   * Crash derivation input (design Â§3.3): whether the holder of an `active` step is gone.
    * The I/O layer probes the pid for this host and falls back to `claimed_at + timeout_ms +
    * grace` when the pid cannot be probed. Never read from the apply lock.
    */
   activeStepIsStale?: (step: string, row: StepRow) => boolean
-  /** Current revisions of recorded input fields, for computed values (design §7). */
+  /** Current revisions of recorded input fields, for computed values (design Â§7). */
   currentRevs?: Record<string, string>
 }
+
