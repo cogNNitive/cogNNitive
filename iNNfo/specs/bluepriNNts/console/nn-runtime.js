@@ -695,6 +695,15 @@
     return (at === -1 ? s : s.slice(at + 1)).toLowerCase()
   }
 
+  function relationTargetMatches(actual, requested, modelId) {
+    var wanted = String(requested || '').trim().replace(/^@/, '').toLowerCase()
+    var found = String(actual || '').trim().replace(/^@/, '').toLowerCase()
+    if (!wanted || !found) return false
+    if (wanted.indexOf('@') < 0) return bareSlugOf(found) === wanted
+    if (found.indexOf('@') < 0 && modelId) found = String(modelId).toLowerCase() + '@' + found
+    return found === wanted
+  }
+
   // True when this element carries the relation `field|@target`: the field names the
   // relation and the target names the unit, which is exactly how the card draws the
   // edge (`field|@target`). Both halves must agree, so the pair answers a different
@@ -704,21 +713,21 @@
     var bar = String(pair).indexOf('|')
     if (bar < 1) return false
     var field = String(pair).slice(0, bar).trim()
-    var target = bareSlugOf(String(pair).slice(bar + 1))
+    var target = String(pair).slice(bar + 1).trim()
     if (!field || !target) return false
     var edges = Array.isArray(el.relations) ? el.relations : []
     var declared = edges.some(function (r) {
       return (
         r &&
         String(r.field || '').toLowerCase() === field.toLowerCase() &&
-        bareSlugOf(r.target) === target
+        relationTargetMatches(r.target, target, el.modelId)
       )
     })
     if (declared) return true
     var value = getElementFieldValue(el, field)
     var targets = Array.isArray(value) ? value : value == null ? [] : [value]
     return targets.some(function (v) {
-      return bareSlugOf(v) === target
+      return relationTargetMatches(v, target, el.modelId)
     })
   }
   // The bare slugs every loaded element is, or is reachable as through a declared
@@ -3337,8 +3346,6 @@
   // refresh on every render; a view mounted on its own leaves them empty and stays quiet.
   var emptyStateUniverse = null
   var emptyStateQuery = ''
-  // The snapshot the view filtered (before any tab scoping), for the same message.
-  var emptyStateUniverse = null
 
 
 
@@ -12833,7 +12840,6 @@
       emptyStateUniverse = visibleElements
       emptyStateQuery = activeSearchQuery || ''
       var filteredElements = filterElements(visibleElements, activeSearchQuery || '', filterCtx)
-      emptyStateQuery = activeSearchQuery || ''
       lastFilteredElements = filteredElements
       if (tabs && typeof tabs.notifyFilter === 'function') {
         tabs.notifyFilter(filteredElements, activeSearchQuery || '')

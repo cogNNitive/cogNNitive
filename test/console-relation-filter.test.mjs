@@ -47,14 +47,23 @@ describe('relation pair filter asks WHICH RELATION', () => {
     assert.match(cards(document), /Member/)
   })
 
-  it('keeps a bare field: operator as the wider any-of form', () => {
+  it('preserves the existing no-op behavior for field: without a value comparison', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
     setQuery(document, 'field:crew')
     assert.equal(
       document.querySelectorAll('#nn-content ' + CARD).length,
       3,
-      'every element carrying the field still matches',
+      'field:crew has no value comparison and leaves the list unchanged',
     )
+  })
+
+  it('distinguishes qualified targets with the same slug in different models', () => {
+    const model = structuredClone(MODEL)
+    model.elements.push({ id: 'other', concept: 'Fleet', name: 'Other', fields: {}, relations: [{ field: 'crew', target: 'another-model@unit' }] })
+    const { document } = bootConsole({ model, schema: SCHEMA })
+    setQuery(document, 'field:crew|@relation-lab@unit')
+    assert.equal(document.querySelectorAll('#nn-content ' + CARD).length, 1)
+    assert.match(cards(document), /Member/)
   })
 
   it('accepts a model-qualified target on either side', () => {
