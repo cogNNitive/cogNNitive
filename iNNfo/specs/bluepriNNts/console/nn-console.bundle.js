@@ -4232,10 +4232,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-btn-caret{font-size:var(--nn-text-micro,12px);line-height:1;margin-left:2px;opacity:.85}',
     // One control: the action button IS the menu trigger, so no second button sits
     // beside it. The menu is wide enough for each item's icon, label and explanation.
-    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:2px;min-width:22rem;max-width:min(26rem,calc(100vw - 2rem));padding:6px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
+    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:4px;min-width:27rem;max-width:min(31rem,calc(100vw - 2rem));padding:8px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
     '.nn-navbar-actions-menu[data-open=true]{display:flex}',
     '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%;text-align:left}',
-    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px}',
+    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:3px;padding:11px 12px}',
     '.nn-actions-menu-head{display:flex;align-items:center;gap:8px}',
     '.nn-actions-menu-item .nn-btn-icon{color:var(--nn-muted)}',
     '.nn-actions-menu-label{font-weight:700}',
@@ -28038,17 +28038,27 @@ if (typeof window !== 'undefined') {
       },
     )
     if (actionsEl) {
-      // The domaiNN folder lives where Save and Send live: a block under the menu items.
+      // Save Changes and the domaiNN folder are ONE section: saving needs a folder, and the
+      // folder row only means something as the second half of the save. They are wrapped in
+      // a single `nn-actions-menu-section` so the menu reads them as one block instead of two
+      // sibling entries. The panel stays a sibling of the button (a button may not nest
+      // interactive controls), inside the wrapper the layout carries the grouping.
       var menu = actionsEl.querySelector('.nn-navbar-actions-menu')
-      // The domaiNN folder sits directly under Save Changes: saving needs a folder, and a
-      // folder with nothing to save is what that row explains. One section, two halves.
+      var saveItem = menu ? menu.querySelector('[data-nn-menu="save-to-changes"]') : null
       var folderPanel = menu ? buildFolderPanel(active, state) : null
       if (folderPanel) {
         folderPanel.classList.add('nn-actions-menu-folder')
-        var saveItem = menu.querySelector('[data-nn-menu="save-to-changes"]')
-        if (saveItem && saveItem.nextSibling) menu.insertBefore(folderPanel, saveItem.nextSibling)
-        else if (saveItem) menu.appendChild(folderPanel)
-        else menu.insertBefore(folderPanel, menu.firstChild)
+        var section = active.createElement('div')
+        section.className = 'nn-actions-menu-section'
+        section.setAttribute('data-nn', 'save-section')
+        if (saveItem && saveItem.parentNode) {
+          saveItem.parentNode.insertBefore(section, saveItem)
+          section.appendChild(saveItem)
+          section.appendChild(folderPanel)
+        } else {
+          section.appendChild(folderPanel)
+          menu.insertBefore(section, menu.firstChild)
+        }
       }
       target.appendChild(actionsEl)
     }
