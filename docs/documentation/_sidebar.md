@@ -41,6 +41,7 @@
   - [bluepriNNts catalog](content/reference/blueprints.md)
   - [CLI and scripts](content/reference/cli.md)
   - [Glossary](content/reference/glossary.md)
+  - [User Interface Glossary](content/ui-glossary.md)
   - [Query languages](content/reference/query-languages.md)
   - [Apps (experimental)](content/reference/apps.md)
 

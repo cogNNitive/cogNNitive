@@ -8,7 +8,7 @@ metadata:
 license: MIT
 bundled_blueprints: []
 description: |
-  Domain skill for creating, editing, validating, scaffolding, or discussing iNNfo models, apps, specializations, samples, or specification files. Includes the conversational Model Creation Wizard and Architecture Assistant. Triggers: innfo, iNNfo, info, /nn-innfo, model, modelo, template, plantilla, spec, wizard, *_NN.md.
+  Domain skill for creating, editing, validating, scaffolding, or discussing iNNfo documents, bluepriNNts, and specifications. Includes a knowledge-document creation guide and architecture assistant. Recognizes legacy terms such as model, template, and workspace for routing; use canonical vocabulary in new user-facing copy. Triggers: innfo, iNNfo, info, /nn-innfo, model, modelo, template, plantilla, spec, wizard, *_NN.md.
   This includes but is not limited to:
   - Creating a new model step-by-step using apps (Business, Procedures, Organization, Metrics, Blank)
   - Creating or editing any file matching *_NN.md
@@ -117,6 +117,19 @@ If you'd prefer a different location or want to stop, tell me before I begin."*
 
 ## Activation Contract
 
+### User-facing terminology
+
+Use `kNNowledge` as an uncountable product term and “knowledge document” for a
+concrete document. Use `bluepriNNt` for the schema that defines concepts and
+fields, and `domaiNN` for the container. Recognize “model,” “template,” and
+“workspace” when they appear in legacy requests or technical identifiers, but
+prefer the canonical terms in menus and explanations. Keep API names, file paths,
+and serialized values unchanged when they are compatibility-sensitive.
+
+All interface copy and skill menus MUST be in English. Follow the [User Interface
+Glossary](../../docs/documentation/content/ui-glossary.md) for definitions and
+copy guidance.
+
 Activates when the user invokes `/nn-innfo`, mentions domain keywords `innfo`, `iNNfo`, `model`, `template`, references files matching `*_NN.md`, or explicitly asks to:
 - Create a new model step-by-step using apps (Business, Procedures, Organization, Metrics, Blank).
 - Create or edit any file matching `*_NN.md`.
@@ -163,11 +176,11 @@ If the user's message already expresses an explicit, actionable intent (e.g. "ru
 #### 2. Entry Menu (Undecided / Open-Ended Invocations)
 When the user invokes the skill without an explicit intent (e.g., bare `/nn-innfo`, "hola", "qué podés hacer?", or open-ended browsing), present the entry menu:
 
-- **[a] (Recommended)** Create a new model (Conversational Wizard)
-- **[b]** Edit / extend an existing model (Conversational Wizard)
-- **[c]** Audit & validate model (MCP Syntax + Architecture Coherence)
+- **[a] (Recommended)** Create a knowledge document (guided setup)
+- **[b]** Edit or extend a knowledge document
+- **[c]** Audit and validate a knowledge document
 - **[d]** Export / update console artifacts (domaiNN console)
-- **[x]** Execute a model procedure — delegate selection and execution to the canonical Procedure Execution Protocol (§16-bis), which discovers procedures from model `## NN Procedure:` sections, blueprint frontmatter, and the domaiNN root `procedures/` folder
+- **[x]** Run a procedure — delegate selection and execution to the canonical Procedure Execution Protocol (§16-bis), which discovers procedures from `## NN Procedure:` sections, bluepriNNt frontmatter, and the domaiNN root `procedures/` folder
 - **[w]** View & consult documentation — browse iNNfo specs, primitives, and guides
 - **[y]** Cancel / help
 
