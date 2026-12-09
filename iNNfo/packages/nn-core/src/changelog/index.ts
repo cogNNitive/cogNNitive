@@ -10,7 +10,12 @@
  * Browser-safe: pure over parsed input. The filesystem reader lives in
  * `node.ts`.
  */
-import type { ChangeItem, ChangeOp, ChangeStatus } from '../changeset/types.js'
+import type {
+  ChangeItem,
+  ChangeOp,
+  ChangeStatus,
+  ProvenanceAcceptedFact,
+} from '../changeset/types.js'
 import type { ModelId } from '../address/index.js'
 import { splitEvidence } from '../changeset/evidence.js'
 import { compareChanges } from './order.js'
@@ -18,6 +23,7 @@ import {
   elementKeyOf,
   foldChanges,
   rekeyKey,
+  type AcceptedWarningEntry,
   type FoldResult,
   type Rekey,
   type SourceMove,
@@ -80,6 +86,9 @@ export interface LoggedChange {
   readonly notes?: string
   readonly resolution?: string
   readonly fields?: Readonly<Record<string, string>>
+  readonly codes?: readonly string[]
+  readonly changeIds?: readonly string[]
+  readonly provenanceAccepted?: ProvenanceAcceptedFact
   /** The evidence list the change carries, split by the shared grammar. */
   readonly evidenceItems?: readonly string[]
   /** True when this change contributes to derived provenance. */
@@ -168,6 +177,10 @@ export interface ChangeLog {
    * citation that still spells an older path.
    */
   resolveSourceMove(path: string): string | undefined
+  /** Snapshot acceptances from applied `accept_warnings` changes, in canonical order. */
+  readonly acceptedWarnings: readonly AcceptedWarningEntry[]
+  /** Canonical model ids that received an applied `close_model` change. */
+  readonly closedModels: ReadonlySet<string>
 }
 
 /**
@@ -345,6 +358,14 @@ class ChangeLogImpl implements ChangeLog {
     return this.fold.sourceMoves
   }
 
+  get acceptedWarnings(): readonly AcceptedWarningEntry[] {
+    return this.fold.acceptedWarnings
+  }
+
+  get closedModels(): ReadonlySet<string> {
+    return this.fold.closedModels
+  }
+
   /**
    * Walks the chain forward: the first recorded move a path matches renames it, and
    * a later move of the new path keeps going, so a chained move yields the current
@@ -393,6 +414,7 @@ export {
   rekeyKey,
   splitUnitKey,
   unitKindOf,
+  type AcceptedWarningEntry,
   type FoldedUnit,
   type FoldResult,
   type FoldUnitKind,
@@ -403,7 +425,13 @@ export {
 export { unitsFromFold, type UnitState } from './units.js'
 export {
   checkProvenance,
+  diagnosticModelIdForChange,
+  isModelArchivedOrClosed,
+  partitionAcceptedDiagnostics,
+  summarizeArchivedDiagnostics,
   touchedModels,
+  type AttributedDiagnostic,
+  type ProvenanceArchivedSummary,
   type ProvenanceDiagnostic,
   type ProvenanceModel,
   type ProvenanceOptions,

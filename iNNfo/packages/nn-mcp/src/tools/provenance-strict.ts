@@ -15,14 +15,16 @@
  * `EVIDENCE_SOURCE_CHANGED`) come from the same fold pass in both modes.
  */
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import {
   buildChangeLog,
   canonicalUnitModelId,
   checkProvenance,
   claimsConsoleOrigin,
   CONSOLE_SECRET_FILE,
+  ENTRYPOINT_FILENAME,
   isChangesetPath,
+  isModelArchivedOrClosed,
   parseKnowledge,
   parsedChangesetOf,
   replayMutations,
@@ -32,7 +34,9 @@ import {
   serializeKnowledge,
   slugifyHeading,
   subtreeOf,
+  summarizeArchivedDiagnostics,
   verifyConsoleChangesetProvenance,
+  type AttributedDiagnostic,
   type ChangeItem,
   type FileSnapshot,
   type LoggedChange,
@@ -53,6 +57,12 @@ import { readDomainLineage, type DomainLineage } from './domain-lineage.js'
 
 export interface StrictProvenanceOptions {
   strict?: boolean
+  /**
+   * Include individual diagnostics for archived/closed models instead of
+   * collapsing them into `provenance.archived`. Default `false` in fold mode,
+   * `true` in strict mode.
+   */
+  includeArchived?: boolean
   /** A domain index already built for this root in the same tool call (see `findKnowledgeFile`). */
   index?: NodeDomainIndex
   /** Current sha256 of a cited file, for `EVIDENCE_SOURCE_CHANGED`. */
@@ -332,6 +342,33 @@ async function verifyConsoleProvenance(
   }
 }
 
+/** Paths whose `## NN kNNowledge` entry in `domaiNN_NN.md` carries `status:: archived`. */
+async function archivedManifestPaths(rootDir: string): Promise<Set<string>> {
+  const out = new Set<string>()
+  const raw = await readFile(join(rootDir, ENTRYPOINT_FILENAME), 'utf-8').catch(() => null)
+  if (!raw) return out
+  try {
+    const manifest = parseKnowledge(raw)
+    for (const [concept, elements] of manifest.elements.entries()) {
+      const lower = concept.toLowerCase()
+      if (lower !== 'knnowledge' && lower !== 'models') continue
+      for (const el of elements) {
+        const status = String(el.fields?.status ?? '')
+          .trim()
+          .toLowerCase()
+        const rel = String(el.fields?.path ?? '')
+          .trim()
+          .replace(/\\/g, '/')
+          .replace(/^\.\//, '')
+        if (status === 'archived' && rel) out.add(rel)
+      }
+    }
+  } catch {
+    // Ignore malformed manifest; index & model frontmatter still apply.
+  }
+  return out
+}
+
 /**
  * The provenance report for a workspace. Fold mode by default; with
  * `strict: true` the unit drift is replaced by the replay comparison (errors),
@@ -343,39 +380,94 @@ export async function checkDomainProvenance(
 ): Promise<ProvenanceReport> {
   const { files, log, parses } = options.lineage ?? readDomainLineage(rootDir)
   const models = await collectProvenanceModels(rootDir, log, { index: options.index })
+  const manifestArchived = await archivedManifestPaths(rootDir)
+  for (const entry of models) {
+    if (!entry.path) continue
+    const rel = relative(rootDir, entry.path).replace(/\\/g, '/')
+    if (
+      manifestArchived.has(rel) ||
+      options.index?.index.byPath(rel)?.lifecycle?.terminal === true
+    ) {
+      entry.archived = true
+    }
+  }
   const consoleCheck = await verifyConsoleProvenance(rootDir, files, parses)
+  const strict = options.strict === true
+  const includeArchived = options.includeArchived ?? strict
 
-  if (options.strict !== true) {
-    const fold = checkProvenance(log, models, options.sha256 ? { sha256: options.sha256 } : {})
+  if (!strict) {
+    const fold = checkProvenance(log, models, {
+      includeArchived,
+      ...(options.sha256 ? { sha256: options.sha256 } : {}),
+    })
     const diagnostics = [...fold.diagnostics, ...consoleCheck.diagnostics]
     return {
-      ok: !diagnostics.some((d) => d.severity === 'error'),
+      ok: fold.ok && !consoleCheck.diagnostics.some((d) => d.severity === 'error'),
       mode: 'fold',
       ...(consoleCheck.consoleProvenance
         ? { consoleProvenance: consoleCheck.consoleProvenance }
         : {}),
       diagnostics,
+      acknowledged: fold.acknowledged,
+      ...(fold.archived ? { archived: fold.archived } : {}),
     }
   }
 
   const fold = checkProvenance(log, models, {
     strict: true,
+    includeArchived,
     ...(options.sha256 ? { sha256: options.sha256 } : {}),
   })
   const diagnostics: ProvenanceDiagnostic[] = [
     ...fold.diagnostics.filter((d) => EVIDENCE_CODES.has(d.code)),
     ...consoleCheck.diagnostics,
   ]
+  const acknowledged: ProvenanceDiagnostic[] = fold.acknowledged.filter((d) =>
+    EVIDENCE_CODES.has(d.code),
+  )
+  const archivedItems: AttributedDiagnostic[] = []
+  if (!includeArchived) {
+    const modelById = new Map(models.map((m) => [canonicalUnitModelId(m.modelId).toLowerCase(), m]))
+    const archivedEvidence = fold.archived
+    void archivedEvidence
+    // Re-collect suppressed evidence items for archived models by running evidence check on them
+    const fullFold = checkProvenance(log, models, {
+      strict: true,
+      includeArchived: true,
+      ...(options.sha256 ? { sha256: options.sha256 } : {}),
+    })
+    const liveSet = new Set(fold.diagnostics)
+    for (const d of fullFold.diagnostics) {
+      if (!EVIDENCE_CODES.has(d.code) || liveSet.has(d)) continue
+      const unit = d.unit ?? ''
+      const at = unit.indexOf('@')
+      const rawId = at === -1 ? unit : unit.slice(0, at)
+      const canonical = rawId ? canonicalUnitModelId(rawId) : ''
+      const resolvedId = canonical ? (log.successorOf(canonical as ModelId) ?? canonical) : ''
+      if (
+        resolvedId &&
+        isModelArchivedOrClosed(resolvedId, modelById.get(resolvedId.toLowerCase()), log)
+      ) {
+        archivedItems.push({ modelId: resolvedId, diag: d })
+      }
+    }
+  }
   const createdIds = creationModelsByChangeset(files, parses)
 
   for (const entry of models) {
+    const isSuppressedArchived =
+      !includeArchived && isModelArchivedOrClosed(entry.modelId, entry, log)
+    const pushReplay = (diag: ProvenanceDiagnostic) => {
+      if (isSuppressedArchived) archivedItems.push({ modelId: entry.modelId, diag })
+      else diagnostics.push(diag)
+    }
     const creation = creationOf(log, createdIds, entry.modelId)
     if (!creation) {
       // An instance model has no other construction: without its recorded
       // `add_model` its skeleton cannot be replayed, and strict mode says so
       // instead of skipping it silently (change-addressing-for-instance-models).
       if (entry.modelId.includes('/')) {
-        diagnostics.push({
+        pushReplay({
           code: 'MODEL_WITHOUT_RECORD',
           severity: 'error',
           message: `MODEL_WITHOUT_RECORD: instance model "${entry.modelId}" has no applied add_model change, so its skeleton cannot be rebuilt and strict replay cannot check it; recreate it through add_model`,
@@ -394,7 +486,7 @@ export async function checkDomainProvenance(
     const actual = bodyOf(await readFile(entry.path!, 'utf-8')).trimEnd()
     if (expected === actual) continue
     const diff = firstDifference(expected, actual)
-    diagnostics.push({
+    pushReplay({
       code: 'EDITED_WITHOUT_RECORD',
       severity: 'error',
       message: `EDITED_WITHOUT_RECORD: the body of model "${entry.modelId}" differs from the replay of its applied changes (expected "${diff.expected}", found "${diff.actual}")`,
@@ -405,12 +497,17 @@ export async function checkDomainProvenance(
     })
   }
 
+  const archived = summarizeArchivedDiagnostics(archivedItems)
   return {
-    ok: !diagnostics.some((d) => d.severity === 'error'),
+    ok:
+      !diagnostics.some((d) => d.severity === 'error') &&
+      !archivedItems.some((item) => item.diag.severity === 'error'),
     mode: 'strict',
     ...(consoleCheck.consoleProvenance
       ? { consoleProvenance: consoleCheck.consoleProvenance }
       : {}),
     diagnostics,
+    acknowledged,
+    ...(archived ? { archived } : {}),
   }
 }

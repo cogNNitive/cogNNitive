@@ -54,6 +54,9 @@ function annotationLines(item: ChangeItem): string[] {
   if (item.extracted_slugs !== undefined && item.extracted_slugs.length > 0) {
     lines.push(`extracted_slugs:: ${formatShaList(item.extracted_slugs)}`)
   }
+  if (item.provenance_accepted !== undefined) {
+    lines.push(`provenance_accepted:: ${JSON.stringify(item.provenance_accepted)}`)
+  }
   if (item.applied_at !== undefined) {
     lines.push(`applied_at:: ${formatPropertyValue(item.applied_at)}`)
   }
@@ -109,6 +112,12 @@ function formatChangeItem(item: ChangeItem): string {
   }
   if (item.seed !== undefined) {
     lines.push(`seed:: ${JSON.stringify(item.seed)}`)
+  }
+  if (item.codes !== undefined && item.codes.length > 0) {
+    lines.push(`codes:: ${formatShaList(item.codes)}`)
+  }
+  if (item.change_ids !== undefined && item.change_ids.length > 0) {
+    lines.push(`change_ids:: ${formatShaList(item.change_ids)}`)
   }
   if (item.author !== undefined) {
     lines.push(`author:: ${item.author}`)

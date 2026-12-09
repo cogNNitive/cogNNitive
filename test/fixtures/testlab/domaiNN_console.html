@@ -10,7 +10,7 @@ procedure bluepriNNt bluepriNNt:procedures/assets/console-view-procedure.js sha2
          appends the hashes to script-src when it inlines the bundle and views. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/gh/cogNNitive/ 'sha256-t13iflhUIrD7xk59AGfBgecBRLD0xNP4QOMnmn0Od2M=' 'sha256-qsjLjnpwNES4Y0CM36eMiDfJELR1nScCKX3nlAuFDJI='; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob: https://raw.githubusercontent.com/cogNNitive/ https://cdn.jsdelivr.net/gh/cogNNitive/ https:; media-src 'self' file: blob:; font-src 'self' data:; frame-src 'self' blob: data: about:; connect-src 'self'; object-src 'none'; base-uri 'none'"
+      content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/gh/cogNNitive/ 'sha256-THD1GBGs4H+OKYjDu+RDndppCGOAp2eyofYTQ+Td8/k=' 'sha256-qsjLjnpwNES4Y0CM36eMiDfJELR1nScCKX3nlAuFDJI='; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob: https://raw.githubusercontent.com/cogNNitive/ https://cdn.jsdelivr.net/gh/cogNNitive/ https:; media-src 'self' file: blob:; font-src 'self' data:; frame-src 'self' blob: data: about:; connect-src 'self'; object-src 'none'; base-uri 'none'"
     />
     <title>iNNfo Console</title>
     <!--
@@ -10233,6 +10233,40 @@ select {
   gap: 4px;
 }
 
+.nn-lineage-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nn-lineage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.nn-lineage-label {
+  font-size: var(--nn-text-small);
+}
+
+.nn-accept-reason {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+  font-family: inherit;
+  font-size: var(--nn-text-small);
+  background: var(--surface);
+  color: var(--text);
+}
+
 .nn-storage-bar-wrap {
   display: flex;
   flex-direction: column;
@@ -13258,7 +13292,7 @@ button.proc-run.active {
 {"concepts":[{"name":"Procedure Execution","type":"list","icon":"play-circle","color":"purple","weight":100,"storage":{"mode":"distributed","placement":"executions/{slug}/","lifecycleField":"state","lifecycleTransitions":{"":["open"],"open":["paused","completed","failed","cancelled"],"paused":["open","completed","failed","cancelled"],"completed":[],"failed":[],"cancelled":[]}},"fields":[{"name":"procedure","type":"address","scope":"concept","description":"Address of the Procedure or root Work this run executes (model@element or document@container).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"def_rev","type":"string","scope":"concept","description":"knowledge_version of the procedure model when the run started; the run follows that revision to the end.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"params","type":"string","scope":"concept","description":"Opaque parameters the run was started with (a JSON object of slot values).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"seq","type":"number","scope":"concept","description":"The run's write counter. Every runner changeset increments it with a from guard, so any concurrent write to the same run conflicts the whole changeset.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"state","type":"select","options":["open","paused","completed","failed","cancelled"],"scope":"concept","description":"The stored lifecycle of the run. The status the tools return is the fold's derived RunStatus, which reports paused when this is paused.","transitions":{"":["open"],"open":["paused","completed","failed","cancelled"],"paused":["open","completed","failed","cancelled"],"completed":[],"failed":[],"cancelled":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-4"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"Step Run","type":"list","icon":"list-checks","color":"blue","weight":90,"description":"One row per step of the procedure. Its slug is the step slug. Mutable: the runner writes it as the step advances.","fields":[{"name":"status","type":"select","options":["pending","active","waiting","done","failed"],"scope":"concept","description":"The stored lifecycle of a step row (pending, active, waiting, done, failed). Each row only takes the edges of its own lifecycle. A step row goes back to pending only when a loop's back-edge reopens it.","transitions":{"":["pending"],"pending":["active","failed","done"],"active":["waiting","done","failed","pending"],"waiting":["active","done","failed","pending"],"failed":["active"],"done":["active","pending"]},"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"attempt","type":"number","scope":"concept","description":"The attempt number of the current claim, 1 for the first try.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"outcome","type":"string","scope":"concept","description":"The answer the step recorded; for a decision step, the token its next conditions test.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"next","type":"string","scope":"concept","description":"The slug of the step this one moved to.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"inputs","type":"string","scope":"concept","description":"The input artifact revisions frozen at claim time: a JSON object mapping artifact slug to its rev.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"waiting_on","type":"string","scope":"concept","description":"What a waiting step waits on.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"failure","type":"string","scope":"concept","description":"Why the step failed.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"claimed_at","type":"string","scope":"concept","description":"When the current attempt was claimed (ISO 8601).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"timeout_ms","type":"number","scope":"concept","description":"The budget of the current attempt. At most 300000.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"holder","type":"string","scope":"concept","description":"Who holds the claim, as pid@host. For an engine step it is the process that runs the command, not the server that reports it. A step whose holder is gone is a crash, derived from it; a claim that names neither a holder nor a claim time is broken, never a permanent holder.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"evidence","type":"string","scope":"concept","description":"The applied change ids a human step observed, such as the verdicts it waited on.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"Run Artifact","type":"list","icon":"package","color":"orange","weight":80,"description":"One row per artifact of the procedure. Its slug is the artifact slug. Mutable: verification and staleness move it.","fields":[{"name":"status","type":"select","options":["expected","produced","validated","rejected"],"scope":"concept","description":"The stored lifecycle of an artifact row (expected, produced, validated, rejected). Each row only takes the edges of its own lifecycle.","transitions":{"":["expected"],"expected":["produced","validated","rejected"],"produced":["validated","rejected"],"validated":["produced"],"rejected":["produced"]},"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"How the artifact is carried: a file, a model element, or a changeset of several elements.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"Input","type":"list","icon":"log-in","color":"grey","weight":70,"description":"A computed or entered input the run recorded, with its revision. One row per input name.","fields":[{"name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"Step Request","type":"list","icon":"inbox","color":"yellow","weight":60,"description":"One row per human request that an action be recorded on a step. Intent, never state: only the runner consumes it, and it never moves a Step Run row by itself.","fields":[{"name":"action","type":"select","options":["start","wait","complete","fail"],"scope":"concept","description":"The action the person asked the runner to record on the step.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"step","type":"string","scope":"concept","description":"The slug of the step the request names.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"base_seq","type":"number","scope":"concept","description":"The run's header seq when the request was made. A consumer refuses the request when the run has advanced past it.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"reason","type":"string","scope":"concept","description":"Why the request was rejected or found stale, as the runner reported it.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"request_status","type":"select","options":["pending","done","stale","rejected"],"scope":"concept","description":"The life of a request: pending while nobody consumed it, then done, stale or rejected. A resolved request never returns to pending.","transitions":{"":["pending"],"pending":["done","stale","rejected"],"done":[],"stale":[],"rejected":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"requested_outcome","type":"string","scope":"concept","description":"The outcome the person asked for when the request names a branching step.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"requested_value","type":"string","scope":"concept","description":"The value the person attached to the request, such as who a step waits on or why it failed.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"requested_outputs","type":"string","scope":"concept","description":"The deliverables a person wrote for the step's file outputs, as one line of JSON: artifact slug -> { \"name\"?: string, \"text\": string }. Valid only with action complete; each text is UTF-8 and at most 256 KiB.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}}],"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"name":"Procedure","type":"list","icon":"workflow","color":"teal","weight":110,"fields":[{"name":"category","type":"select","options":["ingestion","transformation","audit","reporting","custom"],"scope":"concept","description":"Functional classification of the procedure workflow.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"summary","type":"string","scope":"concept","description":"Mandatory concise summary of the workflow intent and transformation steps.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"short_name","type":"string","scope":"concept","description":"Mandatory compact label: two to five words, at most 60 characters, no trailing period. It is the name a list, a run header and a step that calls this procedure show. Nothing derives it: a Procedure without one is an authoring defect, and `title`, the slug and the file name never stand in for it.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"inputs_required","type":"string","scope":"concept","description":"References to required Source or Model concepts consumed as inputs.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"outputs_expected","type":"string","scope":"concept","description":"References to expected Artifact concepts produced by the procedure.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Work","type":"list","icon":"list-ordered","color":"blue","weight":100,"fields":[{"name":"step_type","type":"select","options":["task","decision","event"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"next","type":"reference","target_concepts":["Work"],"scope":"concept","description":"Step or steps that may follow. A decision step lists several targets as an inline list (next:: [@approve, @decline], addresses like every reference field); the run records the one it took.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"condition","type":"string","scope":"concept","description":"Guard to enter the step. Evaluable forms are outcome == \u003ctoken> and [[artifact]] validated; anything else is prose the actor asserts.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"decision","type":"string","scope":"concept","description":"Question a decision step asks; its answer is the outcome the run records.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"command","type":"string","scope":"concept","description":"Shell command an engine step runs; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"call","type":"string","scope":"concept","description":"The procedure this step runs as a sub-procedure: the file name of a procedure document in the same procedures folder, or {slot} naming a procedure slot that a scope fills. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"produces","type":"string","scope":"concept","description":"Path or address the step produces; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"executor","type":"select","options":["human","agent","engine"],"scope":"concept","description":"How the step runs: performed by a person (human), by an agent (agent, the default for a step that declares none) or by the runner executing command (engine). Who answers for the step is the work-roles matrix.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"input","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"output","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"output_status","type":"string","scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tool","type":"reference","target_concepts":["Tools"],"scope":"concept","description":"The Tools element the step uses. It never sets how the step runs: that is executor.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Artifact","type":"list","icon":"package","color":"orange","weight":80,"fields":[{"name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"What the artifact is: a file on disk (default), an element in a domain model, or an applied changeset.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"at","type":"string","scope":"concept","description":"Declared path or address for the artifact; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"verify","type":"string","scope":"concept","description":"How the artifact is checked: file:\u003cglob>, element:\u003caddress>, command:\u003ccmd> or human. Defaults from kind and at.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"required","type":"boolean","scope":"concept","description":"Whether a run must produce the artifact when its producer is on the walked path (default true).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Tools","type":"list","icon":"wrench","color":"orange","weight":70,"fields":[{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Roles","type":"list","icon":"users","color":"green","weight":60,"fields":[{"name":"scope","type":"select","options":["internal","external"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}}],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Concept 1","type":"list","icon":"box","color":"blue","weight":100,"description":"Baseline domain concept holding the 1A/1B/1C element triangle. Concept 1 carries every field type and anchors the Concept 1-Concept 2 matrix.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"manual","type":"markdown_file","scope":"concept","description":"External markdown file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"photo","type":"image","scope":"concept","description":"Image attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"demo_video","type":"video","scope":"concept","description":"Downloaded video asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"voice_note","type":"audio","scope":"concept","description":"Downloaded and transcribed audio asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"sibling","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"Reference to an element of Concept 2.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"status","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"Lifecycle status of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Concept 2","type":"list","icon":"boxes","color":"green","weight":90,"description":"Owner concept holding the 2A/2B elements that reference Concept 1. Concept 2 closes the matrix crossings and proves bidirectional reference resolution.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"owner","type":"reference","target_concepts":["Concept 1"],"scope":"concept","description":"Reference back to an element of Concept 1.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Edge Cases","type":"list","icon":"flask-conical","color":"amber","weight":80,"description":"Quarantined stress probes with literal names describing the case under test: traceability probes, the very-long-description probe, the file probe, the artifact-as-source probe, the broken reference probe, and the sourceless probe.","fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"photo","type":"image","scope":"concept","description":"Image attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Modification Cases","type":"list","icon":"git-pull-request","color":"violet","weight":70,"description":"One field per Level-1 field type, so the review pass can exercise every kind of modification (a field of each type) with a self-describing name.","fields":[{"name":"string_field","type":"string","scope":"concept","description":"A string field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"number_field","type":"number","scope":"concept","description":"A number field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"boolean_field","type":"boolean","scope":"concept","description":"A boolean field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"select_field","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"A select field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"reference_field","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"A reference field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"image_field","type":"image","scope":"concept","description":"An image field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"file_field","type":"file","scope":"concept","description":"A file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"video_field","type":"video","scope":"concept","description":"A video field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"audio_field","type":"audio","scope":"concept","description":"An audio field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"url_field","type":"url","scope":"concept","description":"A URL field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"markdown_inline_field","type":"markdown_inline","scope":"concept","description":"A markdown_inline field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"markdown_file_field","type":"markdown_file","scope":"concept","description":"A markdown_file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"knowledge_field","type":"knowledge","target_blueprint":"TestLab","scope":"concept","description":"A knowledge field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"address_field","type":"address","scope":"concept","description":"An address field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"citation_field","type":"citation","scope":"concept","description":"A citation field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Shelf","type":"list","icon":"library","color":"teal","weight":60,"description":"Distributed container concept: every Shelf is its own instance model under shelves/\u003cslug>/. It holds Books.","storage":{"mode":"distributed","placement":"shelves/{slug}/"},"fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the shelf.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Book","type":"list","icon":"book","color":"indigo","weight":50,"description":"Distributed concept nested in a Shelf: every Book is its own instance model under shelves/\u003cshelf>/books/\u003cslug>/. It holds Chapters.","storage":{"mode":"distributed","container":"Shelf","placement":"{container}/books/{slug}/"},"fields":[{"name":"summary","type":"string","scope":"concept","description":"One-line summary of the book.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Chapter","type":"list","icon":"bookmark","color":"slate","weight":40,"description":"Compact concept stored as an element inside its Book instance model. It holds Passages.","fields":[{"name":"title","type":"string","scope":"concept","description":"Display title of the chapter.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"Passage","type":"list","icon":"text","color":"gray","weight":30,"description":"Compact concept nested under a Chapter inside its Book instance model.","fields":[{"name":"text","type":"markdown_inline","scope":"concept","description":"Body text of the passage.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"fields":[{"concept":"Procedure Execution","name":"procedure","type":"address","scope":"concept","description":"Address of the Procedure or root Work this run executes (model@element or document@container).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Procedure Execution","name":"def_rev","type":"string","scope":"concept","description":"knowledge_version of the procedure model when the run started; the run follows that revision to the end.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Procedure Execution","name":"params","type":"string","scope":"concept","description":"Opaque parameters the run was started with (a JSON object of slot values).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Procedure Execution","name":"seq","type":"number","scope":"concept","description":"The run's write counter. Every runner changeset increments it with a from guard, so any concurrent write to the same run conflicts the whole changeset.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Procedure Execution","name":"state","type":"select","options":["open","paused","completed","failed","cancelled"],"scope":"concept","description":"The stored lifecycle of the run. The status the tools return is the fold's derived RunStatus, which reports paused when this is paused.","transitions":{"":["open"],"open":["paused","completed","failed","cancelled"],"paused":["open","completed","failed","cancelled"],"completed":[],"failed":[],"cancelled":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"status","type":"select","options":["pending","active","waiting","done","failed"],"scope":"concept","description":"The stored lifecycle of a step row (pending, active, waiting, done, failed). Each row only takes the edges of its own lifecycle. A step row goes back to pending only when a loop's back-edge reopens it.","transitions":{"":["pending"],"pending":["active","failed","done"],"active":["waiting","done","failed","pending"],"waiting":["active","done","failed","pending"],"failed":["active"],"done":["active","pending"]},"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"attempt","type":"number","scope":"concept","description":"The attempt number of the current claim, 1 for the first try.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"outcome","type":"string","scope":"concept","description":"The answer the step recorded; for a decision step, the token its next conditions test.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"next","type":"string","scope":"concept","description":"The slug of the step this one moved to.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"inputs","type":"string","scope":"concept","description":"The input artifact revisions frozen at claim time: a JSON object mapping artifact slug to its rev.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"waiting_on","type":"string","scope":"concept","description":"What a waiting step waits on.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"failure","type":"string","scope":"concept","description":"Why the step failed.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"claimed_at","type":"string","scope":"concept","description":"When the current attempt was claimed (ISO 8601).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"timeout_ms","type":"number","scope":"concept","description":"The budget of the current attempt. At most 300000.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"holder","type":"string","scope":"concept","description":"Who holds the claim, as pid@host. For an engine step it is the process that runs the command, not the server that reports it. A step whose holder is gone is a crash, derived from it; a claim that names neither a holder nor a claim time is broken, never a permanent holder.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Run","name":"evidence","type":"string","scope":"concept","description":"The applied change ids a human step observed, such as the verdicts it waited on.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Run Artifact","name":"status","type":"select","options":["expected","produced","validated","rejected"],"scope":"concept","description":"The stored lifecycle of an artifact row (expected, produced, validated, rejected). Each row only takes the edges of its own lifecycle.","transitions":{"":["expected"],"expected":["produced","validated","rejected"],"produced":["validated","rejected"],"validated":["produced"],"rejected":["produced"]},"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Run Artifact","name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"How the artifact is carried: a file, a model element, or a changeset of several elements.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Run Artifact","name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Run Artifact","name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Input","name":"value","type":"string","scope":"list","description":"Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Input","name":"rev","type":"string","scope":"list","description":"The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Request","name":"action","type":"select","options":["start","wait","complete","fail"],"scope":"concept","description":"The action the person asked the runner to record on the step.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Request","name":"step","type":"string","scope":"concept","description":"The slug of the step the request names.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Request","name":"base_seq","type":"number","scope":"concept","description":"The run's header seq when the request was made. A consumer refuses the request when the run has advanced past it.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Request","name":"reason","type":"string","scope":"concept","description":"Why the request was rejected or found stale, as the runner reported it.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Request","name":"request_status","type":"select","options":["pending","done","stale","rejected"],"scope":"concept","description":"The life of a request: pending while nobody consumed it, then done, stale or rejected. A resolved request never returns to pending.","transitions":{"":["pending"],"pending":["done","stale","rejected"],"done":[],"stale":[],"rejected":[]},"declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Request","name":"requested_outcome","type":"string","scope":"concept","description":"The outcome the person asked for when the request names a branching step.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Request","name":"requested_value","type":"string","scope":"concept","description":"The value the person attached to the request, such as who a step waits on or why it failed.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Step Request","name":"requested_outputs","type":"string","scope":"concept","description":"The deliverables a person wrote for the step's file outputs, as one line of JSON: artifact slug -> { \"name\"?: string, \"text\": string }. Valid only with action complete; each text is UTF-8 and at most 256 KiB.","declaredBy":{"family":"executions-app","version":"V_0-7-4"}},{"concept":"Procedure","name":"category","type":"select","options":["ingestion","transformation","audit","reporting","custom"],"scope":"concept","description":"Functional classification of the procedure workflow.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"summary","type":"string","scope":"concept","description":"Mandatory concise summary of the workflow intent and transformation steps.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"short_name","type":"string","scope":"concept","description":"Mandatory compact label: two to five words, at most 60 characters, no trailing period. It is the name a list, a run header and a step that calls this procedure show. Nothing derives it: a Procedure without one is an authoring defect, and `title`, the slug and the file name never stand in for it.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"inputs_required","type":"string","scope":"concept","description":"References to required Source or Model concepts consumed as inputs.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"outputs_expected","type":"string","scope":"concept","description":"References to expected Artifact concepts produced by the procedure.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Procedure","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"step_type","type":"select","options":["task","decision","event"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"next","type":"reference","target_concepts":["Work"],"scope":"concept","description":"Step or steps that may follow. A decision step lists several targets as an inline list (next:: [@approve, @decline], addresses like every reference field); the run records the one it took.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"condition","type":"string","scope":"concept","description":"Guard to enter the step. Evaluable forms are outcome == \u003ctoken> and [[artifact]] validated; anything else is prose the actor asserts.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"decision","type":"string","scope":"concept","description":"Question a decision step asks; its answer is the outcome the run records.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"command","type":"string","scope":"concept","description":"Shell command an engine step runs; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"call","type":"string","scope":"concept","description":"The procedure this step runs as a sub-procedure: the file name of a procedure document in the same procedures folder, or {slot} naming a procedure slot that a scope fills. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"produces","type":"string","scope":"concept","description":"Path or address the step produces; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"executor","type":"select","options":["human","agent","engine"],"scope":"concept","description":"How the step runs: performed by a person (human), by an agent (agent, the default for a step that declares none) or by the runner executing command (engine). Who answers for the step is the work-roles matrix.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"input","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"output","type":"reference","target_concepts":["Artifact"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"output_status","type":"string","scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"tool","type":"reference","target_concepts":["Tools"],"scope":"concept","description":"The Tools element the step uses. It never sets how the step runs: that is executor.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Work","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"kind","type":"select","options":["file","element","changeset"],"scope":"concept","description":"What the artifact is: a file on disk (default), an element in a domain model, or an applied changeset.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"at","type":"string","scope":"concept","description":"Declared path or address for the artifact; {slot} placeholders take the run's parameters.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"verify","type":"string","scope":"concept","description":"How the artifact is checked: file:\u003cglob>, element:\u003caddress>, command:\u003ccmd> or human. Defaults from kind and at.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"required","type":"boolean","scope":"concept","description":"Whether a run must produce the artifact when its producer is on the walked path (default true).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Artifact","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Tools","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Tools","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Roles","name":"scope","type":"select","options":["internal","external"],"scope":"concept","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Roles","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Roles","name":"complexity","type":"number","scope":"*","widget":"scale","widgetConfig":{"min":0,"max":100,"step":5},"description":"Relative complexity score (0-100 scale, step 5).","declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"concept":"Concept 1","name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"manual","type":"markdown_file","scope":"concept","description":"External markdown file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"photo","type":"image","scope":"concept","description":"Image attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"demo_video","type":"video","scope":"concept","description":"Downloaded video asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"voice_note","type":"audio","scope":"concept","description":"Downloaded and transcribed audio asset attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"sibling","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"Reference to an element of Concept 2.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"status","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"Lifecycle status of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 1","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 2","name":"summary","type":"string","scope":"concept","description":"One-line summary of the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 2","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 2","name":"owner","type":"reference","target_concepts":["Concept 1"],"scope":"concept","description":"Reference back to an element of Concept 1.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Concept 2","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"summary","type":"string","scope":"concept","description":"One-line summary of the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"long_description","type":"markdown_inline","scope":"concept","description":"Very long inline description used to stress-test rendering of large text fields.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"photo","type":"image","scope":"concept","description":"Image attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"attachment","type":"file","scope":"concept","description":"Generic file attached to the edge-case element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Edge Cases","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"string_field","type":"string","scope":"concept","description":"A string field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"number_field","type":"number","scope":"concept","description":"A number field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"boolean_field","type":"boolean","scope":"concept","description":"A boolean field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"select_field","type":"select","options":["draft","reviewed","published"],"scope":"concept","description":"A select field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"reference_field","type":"reference","target_concepts":["Concept 2"],"scope":"concept","description":"A reference field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"image_field","type":"image","scope":"concept","description":"An image field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"file_field","type":"file","scope":"concept","description":"A file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"video_field","type":"video","scope":"concept","description":"A video field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"audio_field","type":"audio","scope":"concept","description":"An audio field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"url_field","type":"url","scope":"concept","description":"A URL field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"markdown_inline_field","type":"markdown_inline","scope":"concept","description":"A markdown_inline field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"markdown_file_field","type":"markdown_file","scope":"concept","description":"A markdown_file field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"knowledge_field","type":"knowledge","target_blueprint":"TestLab","scope":"concept","description":"A knowledge field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"address_field","type":"address","scope":"concept","description":"An address field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"citation_field","type":"citation","scope":"concept","description":"A citation field, one of the modification cases.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Modification Cases","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Shelf","name":"summary","type":"string","scope":"concept","description":"One-line summary of the shelf.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Shelf","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Book","name":"summary","type":"string","scope":"concept","description":"One-line summary of the book.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Book","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Chapter","name":"title","type":"string","scope":"concept","description":"Display title of the chapter.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Chapter","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Passage","name":"text","type":"markdown_inline","scope":"concept","description":"Body text of the passage.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}},{"concept":"Passage","name":"tags","type":"select","scope":"*","multiple":true,"description":"Open vocabulary ad-hoc tags and classification labels.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"markers":[],"matrices":[{"name":"work-roles matrix","source":"Work","target":"Roles","params":"","values":["Responsible","Accountable","Consulted","Informed"],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"work-tools matrix","source":"Work","target":"Tools","params":"","values":["Uses"],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"work-artifacts matrix","source":"Work","target":"Artifact","params":"","values":["Creates","Modifies","Validates","Reviews"],"declaredBy":{"family":"procedures-app","version":"V_0-9-0"}},{"name":"Concept 1-Concept 2 Matrix","source":"Concept 1","target":"Concept 2","params":"","values":["relevant","archived"],"widgetType":"set","description":"Scores how relevant each Concept 1 element is to each Concept 2 element.","declaredBy":{"family":"testlab-coverage-app","version":"V_0-2-0"}}],"procedures":[{"id":"usage","name":"Getting started","path":"procedures/usage_procedures_NN.md","def":{"scope":"bluepriNNt:procedures","doc":"procedures/usage_procedures_NN.md","slots":[]},"status":"selected","slots":[]},{"id":"usage","name":"Getting started","path":"procedures/usage_procedures_NN.md","def":{"scope":"bluepriNNt:procedures","doc":"procedures/usage_procedures_NN.md","slots":[]},"status":"shadowed","shadowed_by":"procedures_V_0-6-1","slots":[]}]}
 </script>
     <script type="application/x-nn-deflate-base64" id="nn-model">
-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
+7X15k9tGku9XqeBE+NkTJIX74O7sWmrZO3pry3qSxhMxI0dPoapAwgIBGAC7xXHou7/IOnCQAAh0s2W1uv/rJgqFOjJ/mZVX/T7bshLPVr/PyqiM2Ww1K1lRxjhAz9MtjpLZfLZNKYvrB+qXF7T1G+XNmz8ubA8HhuaT2XxG0qRIY/YyTQh8w7NNn2merocBMQLqu1Qntu4FWkg8HWusfuMNIzkrZ6uZbtmYMA1bDjbNMKTUNgKqebbl+hQHxHAIdXyLmpZmGrrmBW5o2dTysOsxD4eaNZvP1ixhOS4ZjNHQDGehGwvNf6vrK8tfadZSN7x/wJc3OFmz4lm8Y1keJeXPLC+iNJmtZj9fagvdW2iz+SzLWRhH600JS1eQNINpxSnB8aJIcFZs0nI2n0Ul2xaz1T9/n5V73qJIdzlhiygp2TqPyv1sPkvwtn5SPIm2WZqXTyguccHKJSmuZvNZUeJyV8xWs12SpPkWx9G/GYVFZyWOYG/e8LfRBhcoSRFJFzCUklFURJQRnC/R612C/pWklKGC5FFWFk+ihLIPy18LtFgUBCf/QmmO/rVYkHSdRGV0Ff2bof/McLn5r38tZx/nN5/Cr0Wa3Nc5hBGL6SJJS1Yst/S+zmKLkx2Ol+WH8t7MYLmOSlyWeRTsSlY0h12yD+UiS+OI7BfbqCiiZN0c/dsNQxyLXr5UU/jXn9EC3voXiqOEoShB7d7/g/++YAmNkjUiaXIlOB4RnKAgZ/g9yvH1ItiXDBUbbNgOIhtG3hetuQgAXGxxEoWsKOupyNFcvnx5QELXOE/E6HdJztZRUbIcwOmfM/aBkV0ZpUnx5IrlUbhfwAjxmi30ox8u68byE780lqP1cURTBitSIvU5pCMO5l8X36Byg0vEPkRFCUtUNtbx61uN55slerNPCIpK9HWSLLYkQ/8q9gm5FCt2qVbsX98sZx9/+Tifya7e7LZbnO8BYPkYBZBGgN5vWVH+gIPLKCnxe3Yp/53NKyEmf0EveAP0Ixdh8xnOySa6gjUOcVyw+axMSxzPVroLAoeyAj72t5cv3l7+/cXbv/70t7eXr7+7+On189lK1+ez756/ePvd86NHzsf5DJP3SXodM7qGzjUgCz7Q9y9fyp+fqDGT9IrleN016nGteyfRmMOPPz3/7odqpN+/+OG72UrvGCcs9+HiHm5oY4Adj8IoZq9wuZmtbkm181mgJG6rL/gG3kbx/vDXq5ZcNrlYFuwJdO9gHWPT1TWMdWZZZhhoOnMsYmuexyjVTMcNHRs7mmfrhu17BnGZaxFGvcCxLBgOAYyAb71mRRpfMfq0nK2SXRzPFb6ehVWFunGR7mDe2nyWXicsLzZRNlvN8K7cpDkTqJHvSLnLYRu2bBuwvBBaEmFZ+RJvxWhe5SlhdJcz9J361Gw+e1OyDEBbIAOJcc7ohXhzzFvzGQD+07yMQkwA2F4k2a6sWrDfdoB3v8xnLGZblpRyLi4MOgXiBYp8HyVAXFFSlBiUwGrss1XP90malDhKWF6terxbdxEhh4yQkT2J+ae40AbpUuISPnSF4x0sW5ox6Ldk+TZKgGM4/3ysmLXiuQ1Oi8uccd7bX2ZqdEUHwFxAW/Ratm3zQxc793XdyQStL1dM0Pp1kAlcSoljuCFjBAdmaDvY9WxCNOJrTHf10LY0rDFMbdOycOg6umsyy9ID3dEMRh0ymgluMNMTlE9ZzjGuTfgElzhO10OEP5vP/p7m70+Sumo3nzUI+22axrCqr9OYFccUrdtdJE3SbQavdxBSP9RX9CObVCLqBP0c9NhJNvXXKpqpz2ltgtE5hlcEY/tmYBPDYRqhxDZCV8M48AwbM5viwLEMPSDUDw1DM4ihYc+klm0x13DCkAYB1voIpvO4pRk2HLdOkFH3hA+px+jFzUNCkcSAYN7qb2M2n31H1wxd4ELsexfpjHhzPvsxpVEYEb4E1Y9vNiwOZ/PZszQFgrvY4Kxk+Ww+e4WLAojpmNKcaZQ2VREaprJ2b+emMccMNdOhnkNJ6FKdMdt1qOaFgUltjImp6w5gErEZI4aPA51ohkc1IwgMP2DWbUCpc2JHtKTdmpg6qOAzICprkKYqvfvv4ljC9cjz6MfH9NoQB8c/dZDvzyDz1Qq8aonFQUoe/M6dyFwvDG1s+MS3fcfUAt0mVLNDTXex77uG79maY9PQxL7r6Z5mY81hoRewwHa00A59/zbkPWa291HuutPAMGdXEbseJqjXvA2QUpYWOD5NSUed3gn1mCFxLMsyLN31TOyZlm9pRGOmYfnEZoZNQkt3GQld5mnYskOTBr5v0MB1PNOzXOM21NM3w/tIMf44ipGm3gZ9XFS/NMjhP2W7/zrY7fr1aqvrn666zMa1FNQBFRzbdIPQdjU/1DXdIpTqJHAI1T0DawHGdshYYFLieqahMxf7gWb4ju45o6XgkXDzx+xe/wFTrM/xghsnVvwX5SEYdDVgSnNWFB1GM26kaMABn6D8HwwwcrW5gFK0t5rhKxzFOIhZc+OEqUMa5+r9qswg1W+/zGdZlCTcX8D30OZ7iGmalYc/VkY9sstzlgCJrjEscAHfAYKTH2yZMOpvHh1qDz/udHzbmfbpFgzVnx5z7B0rt/sh+Hg+esd89CnzqXXQjskcH716dOWjXW4vtGSo2mgeg+GUVoNK0oTNgLy5ZSOOOUs2nUJUETcwQ5owRYCSRYr3URzXxuIkaUGHvnSWMJxdRsEE3zhL6QtD44vR188iSpIwvWFvkllevmzYsQekmNi4093+ePEKFSy/4npqPdItyVpdakvHGDlQ6SZsdSd/Wwa7hMZs+Wtx0Lk93PkvoK8qeBuwi37bYQ3tM1GdtnbJ4Xe8SZnwsojhc8nEYsqRrtqS22i/lIXAry2FJMM5Bs/l7PePMCv2mxSpYFCThjSwHOP8PYiJ1e8f57MNLkBWmth1qBuafuCGgWNoLXdxx+z4w7f99mX+/PsoZmcwMPO+nkf5cFezOXfkyvU+2e+3f/oT6tjSFeqwU/ZREizootywhXQi1VQtCaq/QU1XDXutJKafMiYcOULAoovqrQGaqqCOArLNZ7gs2RY+oM9nCfvAjfMJyNSFAPkFrGofNbge9V0vDB3Hcj3Tpg+CGtRGrFDfBvRTQsfSVkTQ+Wxo/7/jL6izzo/ihdttPSdEiY0LPejbd8Zcx8fMwNizfZ1pD2zfOxb+BPM3lrTN9K0HJ5n9O9Ea6c9uvdM5w5RDjlSHWanG3LfplFmhY/iuEVoE6771EJm9sQH9Oz6wtNXmD7YZooPXDFOOORfqRfRD9eIYkrjGUSnCEppUIX+95C8KCGI5BEuEUb4tUBgsNE2HwIG/RnAO3KOvQCpesYR7+/ooxtEN2w7NIAxdhzjOA6OYga3qJ56Mm6zYAkvKWERCMzjSGU43HCIjYRljCMvBqZiQaTpEJoJqmrSk9aKHaVOmEdM3NN/SyQOjhVPr3U8QJM32B0iR5SmsdUUKQ02GiOAizfYHBPpKvXfm7ddc29IM0/N1GuqOHj6w7e9f6fHhCd/yJwucpFsc7xc52zIa8fEscEIXeR2koMhibPuOw2uDSHgIxFPRC3pd94K+agZGDNALhBeu05xH+GxZvmYJ4aNUAWCzv0brDeCWsAiRPeIjR40Ro+s0fx/G6TUKGS53OUTywSE2jlmMaHQlemVzRBnLUMm1qjLfoyxPgyhZz1GcplmAyXu0Scsw+oB4NEkxR9biGu/RlhUbBEFrmzxNon+LT4pIQdkvTiiiOxyjagZIBZpAUF1ZLCEeGAJnYO9+20U81G+mlq0eEY5xvuXdFfuiZFtEI7xO0qKMCIrTNRgz0l3J+2EfMkaE+eyCgW08YhTJsBmuhcTpGiIx6yFFRRrLwe/KNAz7BLPnBZ5uWESnRhhoTjvoe4zBsMWevcEyTSa9UbRMgzPr99uMOLKz1jF+hUYR9QTWpKxkpFyILVUsV3Ni3+Oa8aQLRPLcc94evREU8rRq32ayFxB8i2OEY5aXqMyj9ZrlK1SwpEhzBBom+HmR+DhieY6ByLJiTzbp+yhh8F8Y7z4gTPK0KFqkBeG/nKabsM+ySxkNy66E5VagXgobhNfiJ3G++Ofs2xAX5aLMMXm/+G2Hc5yUET+MfAs8uqg4AkRVwH/H+XYR4iiG1V2QKCe7qOSWZWVrhUDiHEK7+oxTDiGmY3iUOKZuuCBkciYYQhj6VOgYH+N8VuJ8zcpRG9w3GdHFDzjgORTf46JEb6EV+n91K6Cjm3+5Z7XaH34OsPe2AplXvNHtvtu9G4cffppv0feyFbpQrcBg/gAABZh2hbqZdQJ49NGWBI++x33g0U2Eh+Dx3YcMfHENkQEB/CuU4yyi8R7FKXlfIJpeJyjdleIsWKFDxvJoy+DX600UMxTsM8xD9ZGITGe0JdbwnuUDYFLi4v0Qlsy+rUUzP9+ocSxAbs8m4IMehLbphNTVmUvIOfHhxAjbTPOmbgwHgGpZf4TGD4p3+gFztODtRMdK7nY+7Re7HSh6zDgbvCvK6Iod6JkM4QTH+38DG/Dsmas0LvEatMwMk/esRL9GZclyoUyymJEyT7d43RDEV4yU6e1YRfIdW+RpWi4I3hVsAodoDtNwaAY2phYNbe+MHNI9sAMxJtug12laogve5oHJkh45PpYdundfckPnw15m6NiLQ154m0cQ3NzAetA6011ZoCgpU0TyqIwIjhEoErucn8/WOaaMojSDZM0ohQMUdzzO4ShT5jgpIsBCOKyt83SXUJSkUcH6eYIyEhXCy9rgi81uixM+YPl0Nfs7ZEBFBT+HFwxO8OUekRgkVxV8mIYiNYrLdEalfixk+n83tdvq0NUQyosrvItLrspmWbxfvGd5wuKFOHLCz8Uu41KXp8TlW4CDpFzw+U3Rcz2DGJhpNnVcjejWObl0cFptZv2uOnbW0I1+5k1vqXl2Lt6B3glt0P/yNuivos3tvjq0N0cCXLaFuOuqLXrJ2z4svOoC7PFwNUhtyi061KYPvAZo8wjDlBmHgksmZiCipS5cwRdkiZINirbbCCJ85vAXtxiweI9+ZWUZFWmCdhAiBI5BfngWCAhgIlRsyLDdBSUcwxOGE8SnMEXSK0QjaUIjOfh0V5J0y9Bf/lINdoK0J9T2fJ9R2wuZbmJt9oAo9wR6jSTgbqiSlNv9sI9kuxDtkFafsyxO94juE7wFUw4ugSqBzvJdUkZb1jqlwd95GscsL1CZgpQNIkgHR2lBIh7KlqwrJfUmOmcPJSoZ39BKIRRULsFCjoOng4+mVJ+EOg5Nk7imrhvnlHh9Q2sjPvQjdwW9qVo9KKzvE7kjWaWXBASz9D3uY5fuDTlkmNeQ9w+aNIMsUSwit6IQSaDmw2MUuKNyAcxRWm5Yfh0VjHsNuCYKLTpcCwyF3NJKcBwFQp09g576PBJuY8APMPlLl0XNv/XBMs1Boc3ZQjo6kPI9tHTVE8aJ7kP0BH2UGqFpWXZIQ80LsWF9nnaVP8oK+5Awogcmx6PEsBYusWK4UR9iDCnth7jxfRSDGlgfR4VTZS/OoqjIoves4HacqshKAxrKTc6KTRrTAl1H5SbdgSymDEn3/BlFbTXA8xtLQ83xdezb2HQC3fP0R2PpH81cg6fOCTprj2NHaa09j3v11k4P0CFDvVLO+mvQWWm6RkGOE7JZoQxcCahgQOE433Nxu8tQlkIAGlDcXjAa3n2I4ghaVDbTYBeGt/QsyDgOOc9F5Q2ZopuaGrZtwwhCi4aOdk7pNzC6NpPwBNq9Wn70omr4sDTUbmfkeNYYooZW6kdXiz4G6d2bQx65ENGWCDKJYlYy6SPgFog1jq9wEpGGvy4NOe8AR6zziKKAhWnOQBtNk4SRYWX0k/ncXGYzHeuORwym+VR7FCN/NJf0Y8UENe0EcUg9bbhVr6I2tFWHTPMj/jXNm7FaKEujpERfWyhKSLqFQ1GME1Z8s0Lc5INqfzqqLYpzkc9TH7fmSGmZTHoghN+uMuYp0SjsLxjtEvG6OEiCR+M23BeCSbK1aHhHo3IC4xmOr/m+YXkGZBg7/jmDYXoHdxAOw+2qzS18yts9LK3t1KF0bJRIP0XIOJHeBr2RIj37c3wa4l46HLJyj3inStiIzH7gsaY/Tw2fmyd4kBo3NdZxiiI68RymEqh4yP159SpLFoSIFDVmIsInxSZyqwnUjpRW/eq0hgLGEsRj4Q4MKCTdbqOyCpldiNIHDfcF11YXMuhyguXEoczzia0xXbf9EJ9Td+wec5tBL3ibioXQD+n6lnaSniXp9x2+4nr+hQxXfVCxL33oOCEivHOPq6yArod9WNBFCkcKahWFXHE4xD6v0HUelQyRfJ+V6TrH2YZHAsgmkBtQiFoWSHnEttudsMCKhFfE1zM/ozdMSfMJAlP3A5+4lmF61PAx0x+SN6wPCCb7cQ+4/siHe/D8tP+2hQ9HBAk1qMs85QSHgzQvJUHy8A5ITYNTEo5jaU4AYuE6W5mibLMv4GgVgymfxzOjEBNusERbFpcQ+nhGghTCZkqwIvZ83XU9Rokf+g55mM7Ztng4VYHx2yqdFjeIr/lbTXDN0myK6lR259PjqL/qkYogEnVGUIALBllAS/SCBxeRCA4Hgcj2uWbsfbxHOYM63fz4kLOQQY4LtIETSJinW1RVhjugt7qe02Ddcli37yOeiiXC5avEGlkWsMzxvhookuux5HuUrC/bE3120IxbsBFGxQam0GjLJwyzFcvBh4T4kFAoBwNWPWWGEEXKpaPvSRh9gFpExRNZI+jJYEnzKIghzWw1q/bXwM1KMjTHYdnrnNJsz4JkF8cnjhP2u47VZ7r0nT464+M4UG3kuhlPuTpTlXFq7+jvs0wUnzpVkX6TsxAKpj851RCsqRyI1OpzeIoKqHFS5js2n6V5tIYKTTOakt1WJXAQlnN+aBDRu+Rd8pbvaV6U6BrH78tNnu7WG5UQDC7TTc7A2JQxLCR5GkDpFzHXVZNDwjTfAmcU76MsYxTtEgquFbD68vM1jwuE9tkmLVOe1CRZbJsWkNeyg4o8XJ/IqTiEw8MNTig39MEawEEkopIUQWtFxSYKy+W7RNQc34is5braC0mvFhrUU0t5DUhKL+WWNrd/RMHSNuIEYNyuK19dYrqNkvqduhqVKDrJv7zl1YNgOYoSb7OqWo220PS3mr/StJWmLTVN+0eT5KVvGHbwKqJM3LsxHiXq1y4kffJ6M5NI8vYEqTivmsKDpdEpgqkhIB4o0PccE49rgnWrQIc1mU+pQH1FmadoPp19AEtWu71CjV2eoOkEHZpOMFrTedav6TxTJC7KQSABi0v0hjH+syw0gELGKNdl4DqcRqUILMs5VnsvS9vwG2Nurun8LwOtkBf6mw9cq/PtFsbRVodeVczbovloC9QAPAtFIQWBFz1c01gdgvM8kkxx0EVRcj+t7Am9rYCjHzRQKgoCBCwhm0kAMkcFnKqjopqV/EqasOb+cYOY2MRCwCbMkY+rS8HgD5YZV4j435dwlRSscLPG41uA2AXHHUjR5qNvyjfFdCRn19V+cZkAKCIWpZJ3LgAhLktMNhz6O0Y1DS9kIRPaqxtiyvQg0InrEJ+55hevG75ncASXzDNRO6wZD2SvkDjzWiDO28S6RC8ScedMmoMshcQKIHgh7vqm2L4Xq29+7VbV5ATHT5sXf2dOcAZS6hKuD5trS98a0hrNc2qNwWenNR5j6BRlsXMDb7N9k3XE3h2dIhK7dKxH6dEvPUbpekMSZfb7OyFT3s1W6F2nWHk3m6N3kgdkq4ZwEU/FF8XTbhHzbvZxdiBk7kBRrQVPpckJxUhhBxjnb4UbX4mlP0YPVbzrEuasa7r2Vjc0AIIuIFGNe7CEv9zGEi5VeGQ1Jwv4V9XCFFphVeBG1sbhIdI14S9P4lHT+dePOy0X4VjAEDbaL/78AAiW4+vv60KyN2XTW/HJxwmnGNJxiiGjTzEX6GsYzjf9h5kLROK0kOhXdQVFU3CyjtnY40jz0stvn/D7P59oT/hwWieNH3dxGS14FjhEmjAZCY1EdydO5o1BC9IGiN729AiObGHniNm6WIGBWpzVQd8FH8acSxv+08Wbn1EW7wohcOZ8VfgDjP7vm59eisgZli/RU/gG1FSG1F2wUONkX1upEa8wL/MipNFFImKBtjsQTukOxFAci6EteyAzaGJBtgviqNj0K+uMBGYQ+L7lh0QTNfLPqKwH/cr6s5so6wfXo55SZWWzShlq09Y0nVbYtBZg0xrSY61z6rHks9VjO1j1Jgptex/PsouTVdvWxo7Gxh519hGibgNRPWpdzmD574Sb4h3BhVLqjLe6CyWuOpU63rJPo4M3V6a5Mvylbpi39Cl8Ej/CDZjm43wGNHHIBr1qw5euENYTHa2RGR0edKPbg24cL63R70E3ngJzdvrQZYCtdDOAX4cH4/HwwrCtuS1qVt/iMo8+nNt1/gYOxxJGGlg4wTrJ322CiY577ZCu5RqYYGZCFKDu9qo2os8pio3eb4XUHz3Un7uH2j6jjmY8eqgfPdRn9VD3AX+XujkGT6cb4jox9kuU5kYtzfkSt8w7n8pKY3T4mo1gtE7Q72s2ntU6QeMUoSzSDbVA5InegV5w6PYw2urAXxWfnFcjIL3ByG5InZAaxLEcirFxTo2A9GsELY34hhaPG/vujBv47oy5QrBLCrnCl9somevGkEx1zilTP3//nfEp/XfGefx3vbs6BWq6pNBINj6HICJfviB69qkFETcKLZrGpcOKrwMtaspp3b4tSecF98G27FZZZ/3Xroa4ANdCmsR7dBVhIagiyggWleTGyqDK83Ip324sPxbfb8cz8RJEPMgiOh5VLu6NLSoDWGNYPWa9t+AHFoWN6oA/oVCq+RAxkDlKIMVCOJ2jBOd7MMnJT+ZiTJjw234RRjTKoUR2NT+kREtVH6W5ZFGBrvM0Wd/v8KS+o75HvdAJA8fxHeL5zmyynO2hkgGZ2/9GBd5yW6efyCVhwmHn72qFxcKtlNEXlAw46+RQyuPrSAYOYQI1lOcIrij7RlT4gENSDI468h7CUK9BwWsdUrZRsisZnEcady1Ti3mai1mg+SSwoHAxcUKdMBr4mm1jrDGXmoGmWzoNNN80KPZcbLqOaZssZIwJXeFLweka21ZoANPuh3u4PgsMgv6pZsPI3+cI6Yb/vtaqAkGBNixnZ7BGzscEZt3QPd0QHIJHpdOH33MOUUkSyCGsKD0ZSf6jdOMIxw14cPL0WvzT9NlAZxjBqS2ue0QvQu65ga/Is5wYEZQg4nl6cijSuCGK7vFnGCTL9QauAu7NoTMty/Ac4hlwB51nzR6tnZ+BJenzD/6c3wev/pcosYax+LTAkJfnDgmLoSbDgkKGvI0QEl0tG/FHKjOC1xftFRVd+RNAXXLZXrMCihX34TquEzC46ivxUtjPFps0k5g/5SSwZgkU+WD0ILE150OpkoB4xKp8FJUFi0NEWR7BUaSV7qorKVDIIFRWxQxGRT16KM4KdMZrGIsxo+d5mmVKPdxlEDGLt2oAwsEPCdfvRWSrmEec7mi875UVhskwDc3QCKAEABkjKwZ2qAkOw80qcBCrOF1KCEIAGVHxtVivqqIRXwTYslXH2iP96RP92RMZaNFK71LQrkS6wMtGlEXVB38VmrYEvnpfKH1zBOiACDBV/QKvYEnyKGAUvXr+/fz4yCl+AvNRWrXOylrwQEGa5pMleskFDly+2M5g4jHMafMW38r99iWCaT9enQZS0OfiFKp4L/jKH92s0/d8GEKfV6/JDe3Gz5/rZ4gPrWjQgDyb43KDWMJrN7OEjjbzs2263GbWsYXlbUVA/ZiK6OH4j4wsvLpE1dVJe4ualLChAL0KuwovIyCQtNmbBDipKTcMJjz0OhKa3y6JyiV6Ja7dQjnj+h1M/FJ+i8FFmuLmLvWeuAGMZ/cgXLY4MyuX/RcImMzQHNvWdY9gFkzXr7v3Y0i16nuhwtF63NOxtCYCwNMGtTaVbrGKX2vGytK/WaKXGG5WTHOekQCWJjjLRAVShg5ufSqvefqGMnqI37jKHhXcBMJPQhHPvkjSkudP8lZz+JFCmSv4mU9n+W7WtoAYhuNSUzeo5hKdeBYOAxsbhhZqxAj90MeG69lMMwJTD5iOLZ8xmzqWq1keY9QKv1wI7MGb0/jXEEu8jNoRAPY3GEbAtw15JyRXNwQ+rZ81IVC8cisI5LKZJ+JuM/NGONhAQTGeEygI2HIaCEVX04CwmUUlKtClOfptBydQHCi7slA/UMBAYYzWSZrDwKX2UB9yxXN5vO2FPEYpsbFphQFjzHLwdMgbWP8B3Bt+6w7A75hQqyGgr3V9pdnfLNFPcs0B+16mQUr3/AYwsSGwz3Lxl+g7KPnDG/AVLtqLLza4bUKo8tD4/ckfSkF7WygnlhdHGBi6lNmmh52AEReHruZgii2HEtt3NINq1HcM3cGaG5i+FxjYA9OvRWxKHcPVlcf4S8TAPsSZBoIZDYcgsPl4PAC+ev59D/xVT5rgJ7BhUaYLpfnku/G5O/LQldHwGPS6Y0D7VD8YXCfkVZcB0BF4B710oh0KGL+cTzwFeMM54+K/0tRkIqZgG7UYh9U4kLiCgJvg6oGpoPtmVI3wXOI4olWAfS/+uTxElZiUGUwT+z0N//r2YQD8Bl45t5n1gDrFl1dQSxjiF0q4e2W3ZWids2tkfwA9DdQ9KCTM0xJesyJLk4IJe+qGxfVutqVNzrbpFTejgnVGbGTz8iZe0jthjBbCAv+hzLHK2E3ScsMLqsbFoTPMtfXQttzQchzDxhbRWEgxCyi1jMDWPaybgcZsx8bYsA3sWMxiHvZsyjzP0xzHfBgwWOPOaRCUtTOT9aLBwodQONxoGBB/hoKLXFY23u2BxR9YsoaccxkjzzBYrpXmwrhd/nbup0Z1lQ4olCWCrqoRRwmP228OnPc5AHsThLzIao8KkdauLD5g0MM55nVGVfZRyYXaVQXWgyMUJ+JiLhAPl3CREvsAC8I7knVtxOf4DaSLMo+y+i6XMt8l6rrQnJssF7+mUcKvv8bgcoXaF9zVUpQ4l6pOGKfXwg2j/C9hFMesKtsPTjC4uymrcvAhQYnReYUfGG4YVBjGqCi3w8KQ8TNlvD84JSIgOmEm4KG3PHE/2BV7gTXiJIqyDYZ7rrhxNkqqs+ocXQMdIfYBkzIWR1qBXRnLa9Mafs9ECAdKUgSYyhcYzLmR+vgYJ1KljHMyUJFiB74jdB3FMQx7x2t2BiyO2BVboiqkq2Fg5/d2VdOBY/ZKisGSIWC7Al3Ly2Dh7D2v/gsg9oBJr9b1RlpC+CCAblu5Y9wbV5shG7ELIkxBxLHwW1rEPepFiqB0fCKuXUdXESScgVuuKBmmvFJpvt6BCWeJfhZihuAErcH0GkZXLIQa1dwwIMUN//ZvOyzy9kpYHyHycSGInyfesUL5VDc4AC2F17oWtSvKmryEIEI0KnCWMZzDErFEWYL2RcMyW9Sz5iuK19A775FX1OYXqAGZ1fftcj8td0QAI8ylo1LCFaIsjgLuWoihXjCKBcwVqeTVJremecWu/Gc+EgYgABuwZYwra4eAJICB4AT4I2Dg/IQrPJX8XsdQLHZ0wNFtg4AsRhzHCh3N911f0/HsAdcC+lL1jWGxfj/ib6AczUJQ0IHC0/FkWMv5viqO06PaHDYA4bkv2tCQxThK7kq5gTollZczIo1yPgiKPg9ZrqptUBNoGdL5qBdcu5GmqKLECV1EorQi+8ByEhVVeUWwyu8zJsx7SueIkqs0vuIGLJEYzc2Z/CoDZYIDoIxE1ORt8SkwLAN7pmmEduhbofGIT18ePnUw5CeN5VZe8QUuFqKjQ4wZaDGMNU9V6AAuVGRbN+a8bQZjRDw+gjfnR2z0K+h6OEHprsx25fnjNBTgbFMKd4oBJOSMa/pqSGRP4j7g+Q6uYRn49hy95xfWbpgcAtowDHYOeflt8zjFhwPNC+4jBxRBr3kpAwAYyvhtZJxBVB8H73K1GMLy5vwcpiIz2msLpwy1H+LqTKGqYYpImvVHZriG4YQEa2HAqOtr2mNkxmNkxv3G3l6AOg2bQZ6+Z8miukfgEDR7nw9D5jP+Wn09QQ9gymbBHpTaaJ3MG1eo8VsPoLtzl2Jo2Z5a+iCF4l3i2ms17q/Zh4wROFnK8yLPMsE5mGe+OR3sVmtuOKnyT6XTs+WDRz9Xx1GJfjFeg69exFUwcf8VHISrboRCC2flRAS88VMrHPEhfygXyqLYP86LcDitrnvsRUePGq7lO56ja0QjpvMY4/yZVHT4EoGrByZOw5agpBgu7T4ArI4nw1D1pnqhL3QiKJi8+kcSMDe3Ab8u+2q71hCTpNVbQuLCqX2XZ2nRp4m9rN/IcohCgJpXYNYCFInjJfppGxVQqxKGEbM1jgWtVrgQbbNYlMlK0trHB3sl7VsqLPa3HeP+QA44OSt3eYLYNiv3TSMiy/NUHAR7EEPT7dDWCMMstB2TBbMvk1aP6OSISgVY1NmlIsK+TglXOaWHvw8WXpOm/7r1Qfpo67FCnVrSKJWIX34NXdLK3Zcm/8G9zE17UlQ0U2f4SUJecyjUueXwhRFV5SWSC3MsD9BWmqVKYxh5gYQchIRgvp/zqmN5IxLPfI+KUkTqdH5Nho9Xi3Cdp1wjjdozp7tcHTMaSuRySvl3Pwg8m1m+SX3L8EI4WByVDMgb18TsMvAWXYqU9o6SC4P09NXREg7U7pU9Ta/Ya+hvdWtlPlb/Pq7+LSvC3RXZwoakVe4Hj7ittnrVWe3sGtcOol3W2WsvlXeXFmgTYB9kS94fCdjtPm8C1109HFSqOwDNkUitap+0cVr9OlgpQn5Qte3EaFEjouFWVCTCC8vUNWi42tCeQR/s/sS7FNkwDbAVZ3O8h/iiZbOaxIHo6cExrAWW6fpBqAXUxwabXizmlCRsl4s53K0viBaNihbFWo2kRCg0ust6CPLg4Ri6FK8Mk2ezDVpHV0xZVJRuLtRXlfMlY8bg4IkbjRiNpHkuZziW5dv7yPcN7wki1tJuQq5Dpm5Axr6OHYdqGPs60wJDeyTjM5Bxi5JOUXNTf1wQeexSSfZdz2pa/rGpeh5m2B+ppehrpZsd12zvaK3CvEHVlYeyUJpYfmBXLF7oDUfdf7S1aCBwRg9e5fd+g5NNRRh143YJwvdSkZ2U7BSJ3+FEuYP9SXbbgOWqmWXMZ0Gaxgwn6iehyxQsZqSsequUU6ByyY3Vwx5c4b6/qtFgiAL4Eftb1gGVs/mMG3D726qMG66F0migZStGfTaf7fK4arwpy6xYPXnCPuBtFrMlSbdPGkugolIvRbzW8Zr/+c/iyZ//XEWwLpvvteY7vX7T+0TyW9XHlLMrphSsStW749QWddJXr90wYrmv0IwZeAY2fRr4tmHqYS+aHlLfaFw9IM5OcG3Dzy/dByz7hgesY0j6qsVkn8UB6+6vM6mONuJ6RHkOaRx+65V2z7fSx2Tz+Z1mRzHQlAPu6dj1c0au37r67IMPZq9Y4xB7OYt0AlmTXbzzsUtTdH+OrDKi9twURjlZpOx8JcpuwiVfQtUyScQTgwab5O2fj7wb6tdDk7rTlc3x+9bQ0xsbp2vn27im8v9ZGqTHFGyYZKM+UXHgnPUGbgJND7UEwRS2qI6kTabQz8cUzXPu58gU41P4p3DGqMT0s6el355HHlym+hRWadtkmvxinI9fakPPQxP+XWatKInKCMdK0A9avu5oQ7rNaQ9tc16IjeizHTbdtT0Gxrvenke1eRi9jiIOxwNfK8vlTnbx0Gb8YHaQb8J4+/gdLX/b6P7Q2Ge0yzMd6Y9o7tIZzcQHTo5HK/GjlfgztBJzLvnnRJNMP7X80nR1vU1LHM9WunP/wwuOnfwrdMq530oqbDuwJ+c7T3fyDji6p1kaDp3fNzl8HYVfZHlKGIUeLo9/+lblpK13Ea+zypPG5F7VRbgGG9XxGa9Uv41KXJK6/oe/CgnrzVcPsg2hCkq6gGqDTTsUP+jyyiuyBKkAb1ZWIetZlPFoxxXU50sOykjTdIujpK64whKe1iEL1wLBzsVrdV6YCtfsjj8X4fIyY0TejFNyq7wsnyjEgYqlFMNF4g5nnoxdQs0L0X6TXvOoKBlHAqH9PBIQo6R6tR0vQnDJ1ty5zYmFh5BXsVN/x/H71lU8fctwPIXj2ZN2PqEYMMSGH20AjDBKsl1ZXOZQXyZnVCa+dq+gKAtWFr3DA/HCE2KLS5VqBTkXdU7jMQ2wpMz3PN21nkl/fUWNerqNTUY9Gth6Z3LCIN/0gWiTvtGro+b9eDr4tZvA64gOAW2rMa7QEKtORBXgp0W5YQuxrYt6WyWi9Deo0QScZjWQ/KQ4+7mglIvqjTaI8Ha815cvL2W3y025jVWlBElpeZqWnBtFSra4MQTqyC+kugAhh1HMVoimuyBmCxJH5D1wuiBelO+SAqVhyMOswY6d7CGx7rpgeZtj2QdGdiXXr4SCDaojyy4hNgzAFRd8muxDye924/C0kDcIwIaLRaGRyjxqcI3iZlmh6niG8C2S8u9wOZHguPceE524oa5rpkFM0wrt3lgePtIOPX2YJDrndXBDZAuZASl64iUfBmsC/a9QH91P5MjO5VfXrPaQXCcfdmzSIQtecE55N2uI2HczXioLMr7TDAU4SUCr/1tSRrGIjeQ5RvMqX0KGFfNzSaM0JXTMP6+SJfPqExBXXFVeAnhh9DZsyAGqumcxOODBtzWXKRaECWQsmcBwdhDYNg5sYtuuF3jszAx3PIM2t/3U1nkeWQ114c8N5F5rzZvy7pCc+uVcY1s65Vs5rFoJUYUlF0HthjRsKnhfg5okXQW8r3eiPNS7GTT+RpyaFSsK3oIJiOqE3Mdb4qBYIVEeJKHor+IUir6C3b5iiSp0dlPuA68ZVw8qPW8h9bwDRmxADHCgQDI6gQkpMUNieq7hUos4vntmJhycSJsfX0NqLU/NqnTbH2TTR9Y8AqtpfDm4DdWdTcM018mtA5t2yLhvrqMSMgJSyXFdPPNuBpwFghFKCbybHfWKvuLwxBO9ZQfvZmif7kS6dsHYySPoCgmbJ3pX2TzfzUShgr+9vUCV8bO6k1TX3upG47LoeXV8k3WtQnVruqx8Ch5vcIDL0gYMij9FaV4f2gr1QTkwGolCPbnImRAmu+qY2ryzSZ30eR1NXidgEsw0rOIKauSRe4Hlvi8icTBpnUhagr8NjFLutwvLTNECqO04posD27EsQ9fODECnp9dGoVeiPcKSopXaVqmdDx6KhnB6Giqd3hsJTaNotBOfTm3nkeouWinVgWcf8QLEDF/BzyTdipICSaukgGCFMq1q7SKeJgCKhNDt++1cEgJUDULIpFLBrcLuFOx5JMxt1Amo/HUA7VmebrPy3NqER23qadRzLZdCvZwzM/PQPNpsfJFm+wMifSVaPjLwSYibxsVDmyL59wT9dXJu/w72Hbe/4/WKlZSVIjYBLQK6OuwGnoN0zXAha7HJGxalgoLX/Orct+pPXkXgyAIfJVDMXPz7RISqc9UDDMUiR5Ila5DXBcNxoa7XzdICi5MKVN6oupXVyAX2/J+iqlJzdHMjVKtWhxFVFyln0izG61hNx4qWiQ2qQ2Ne3pwJJAM4yBh3vE2AA8enEJ7q+pZrEI8+ZDuzYL0BWDpkOiEr2ko8t08p+lkoXfDo2tWuFoNOKon7rxRlvqrfa7NanyeGh55CPbDKcXZYBEdp4kJ+QqHzPOIKrfomp6k5IpsUsClg5TVjCaR1QC0QdRUX2XCu2eJf0xwVZMO2IFSLMt+RkhfxqO8b4A2LEr5RsWu3n+Z525Alyp5L7uSDDhmjkL7U7ZV5A99oemTgACA8McD0Ec8H6b7Zz3I8jem252gh1kLWyR5HdNDHEgebOIIXjrq+Cf33dHLgW+mlsBF0LyNopOoHG8eK48pRR4/7BIskSCn7XlftO28XVluPil2whSoycMcdrmglbyhMKdwRWewgRIO8Z0dZ7keA2wHLSl8TvFHzscDb8bjreprmBcSntsOwTa3JatjxJvQNqa12vRVMXW3zG96qW+W6x4QtwLybkEYQdO/2qiu/uh/3EXT3oh8FF8BZBnDxesN4xUyh8vBBMypKlIjQMlYIfxocQxrHoAIoXMJmgTDlJYrTXFZWhn/kAIt+0m9F5R2Rf/V0NXtRCLcIUeexY0EAVdmRgn7wfsiyHDmDqq9p/t8VQ/1z9i1/RdbSVyUlvq0lBz9KwtsLIVR4bdSRzKYzYuhWYEBOjk9NfAZm6xrtgZmCLwGP+YEiqTsBpNO/NLAEx/bZqmlVAuWNaPqFMngPmp1m8K79U6aMjke9xoujTT5k6r/x0NEDryGNcsYvFJLnuqaP8CZSqXkySHclSbcM/eUvgiMbQkspXgsR4r/gM50mtFzfsin2TGJqN/BEHO9D35DahP2z0hhfiGus+LJ/qTTdDRwn6Ll3a+XFbD2P++i6e8GPNLBdApb6dMsjPaSyX99PhPAaQ0HWxplaHZ25MJtC6fyA3yBlfmxoGyv4Lk6gZuKHGnENU/OxQQyfnoGaB0bVJmh+ImkfMUXDL5Smexh4zIl6QPpVZ+qBNv1usV5ZeUjmz7l5RcY7yqaVVoUUzajLSBWmB/GOZXkEhY15t+fEdThcN5kh2u7gSrXFNloL89Ii2maYTImtsl1Px1qAsQb24fAcOtLQsA7YQbZEP6qW6IVo+YXyw5CmdpopBvdblhMfaNLHEv270AX8NN8v8h3Yf1RjsmEQ08ELgvJb6KozirqG4w9GfNOyfDPATuBZZuif5RzwiPg9FD7A0iMIfGCvJX33t+gl774dODYswT2m4g6MVRXKeuBWqO6PVrlFovqntMALk3xxGwsT3CuySMPwJoRueASHYeDhwHAMzfLPAubHwzkE8XWCfgrDL5+0e1l5DHR37KqC7ONH/VB9uNbH9wgm4MDKICsFguPCtmdLXrcrr7lSHjXpCQPDOHeSkQ5f1TgqHkupATU8AxPXIn6AbdubfaFgeMQailRU/me8I7i4FDW1LwmLY5UBevny5Z9EWNRRttPIlxqVlvnTmoxkXmujAzQin/nbqmL5or5p60fex1d1gFH1p/F02EnVzLBtjKQJS3c0KJlDjHOygfrNdcnImF1hrnxUubd8pZsZteo8O/YagSMGaN1OVHfxz0mXChxXqW21ukGGLL+zR93P6/nM9lhga4FJme+3mLNOUG6x4kX7Z8l5/ylb/1ebseo+ePJ1sYkyboLO5XY0eG0MyQPDvXwpkXklgwmPWY3fYlATUINlSHq16OKzEW/0Mxmm9FLECQ1cKnOKP6pOuqR1R38V4fKhT00FH7iSbK46uMRlI/lc099qfiMC89bkfpe3cd06VfyLuqBLBYaFlmb7vsv0gJnEpJ8Ds/fy3QGnSy6cyunGZE43TnK6MvSPEVlVtgUeiQCHJfxHisbWdx6R4REZpiFDQEPD0g3bcXTqa55375DBmIwM5mRkMO8GGYJPhAy31xm6rsz6NIBwE834k1241eAj3/WwZxjMxAFhLnPuHR+Zk/nImsxH1t3wEflEfETOxke/Fmny7ZOoZNviifaEz/9TMxQMYQRHyWYVSx0O+pasJaMHQSC22Mm1Q9PwDZtahu57rnvv2MmazE72ZHay74SdjE+ksBqPCuujwnqDo6zNAoap4WkuI7oT3jtksCcjgzMZGZy7QYZPpLAa51dYjfujsBrnUViNueKuS8pivL/cRskcKms3eIkGmm6YlmWYlsM8C987XnKOeamqtQk7rGs8e1yDnR3jc5n2cj+HqTzV7iIZ36pAJr1Rk+MrDp19iRAAkCtRf2zfU4WuXXtsecyZclAdRuZJ4+sqWTq6ZGwnDx5m+E/nwVuUm23waNVLk0eIZVm2reum6YQ6Nj6Lg90YMh3pLxEuF9mP8VZ3Td1w/zHePznqzX5GEfe/392xr93/rU5+0qFYsdjFoAtxuvrayx2wtivTXBn+UjfMP1JlvaXLkWhewKir6cTDlo/tz8flOEDFk/yO7frOwAN4wOfY23qKv/Gouu6tvI1Hvd1ODRtZdrqT7g3tzJrZ6ZLVyyePRas/p6LVDeywPdfCTDO0wHVD2/mMPJhHXHyAGHgxES+MSXgx3mvZU9C+iq25+eFuRM+fyP9wdtC4L/4H2yJGqDtBYLtBaHrhveIPYxJ/mJP4wzwXfxh3xh/GH+BXuDNG+bz9CjahoaUHumWaIfGZfq/YxJzEJtYkNrEeAps8qqOP6uh51FFHI0z3LWJS6rta4NwrHLEm4Yg9CUfs2+LI8f0rZweUzk88IssjsnwOyOIa1PVNHFgaoSHT3HuFLPYkZHEmIctpn6ZIHOgDFvF01Z9KMtZ2phqfvCluxAd5Tsr5zwGP5+S+czK2PZe5nu7qNg2te3ZOdiaxlzuJvdypyWSnjD7HqVqyYpcU1OpfcTXjbbPIzj2a3mSxR768E760WBBSm+iYOpRpmn2v+NIdCEM4ZrZ8MRh60PvCaC/q6JtLb+VAnfIV6Ts9vkfxTuIJji5L/ZziCQIaegQTbNqBbngB+6ziCU7Ret7pyxgmXWMqrRtjJJGoNDXqhuCv4jRZXzYJfbSwGXsp8OkPSg54hgtxgYTiVZm7L+Mst+KCR5IzXnUrELE+HIeiosyh8pYoRcGLGL/5GSngPrjqPUeNr7ciOQM1gGtc8JraJUvQLuvsFVFe1LdZxQ5qCixvxLQ3loi3ZuZ7KhGN0NWCwAody3FDquH7BhTGVKAwpwKFeWug6LjMuyiB5ivOPzNQnP6gBIoXSVRGUJebP0VVGdIGk9PDh7dmyunx9Gfnzsd4+k8cT6+7jm5T39U9hzguM+4bzJhTYcaaCjPWXcBMstsGLP+EMHPwQQkzmsIUy3iU6p9CquuBr9k+MX3fCCnG5L6xmzWV3eyp7DbsQSpYKWi4OOsxt+72NkfcZZCmMcPJpSKdEMcFUw8LFjNSVs94FTnOfkevAf2JJwfvyJWjD+/YTHSH2YQaFiZEc5l33/jGnso37lS+ce9CTOUsZDns2CeUVMfflMJKHbNbNlr1I1wTssuqZ7cWZbfy6J5buj16dO+xR9c3HZt4gWublIWOp9036Jps3famQpd3F9AVbSGV59PBVvt7HJuOmJIT7jLjt7jdGqGqzo4B6gIru+OnwaeeoQzAU/8bFTqRahK3Bye5IIBNULUzYAnZCBhZyWN7DJVu4RCf432Bvhb7PUeYlNEVmyOaJuwbccMgnP5jROIU7qXapNfKRFqdvrdRsisPIYVazNNczALNJ4GFqUWJE+qEUTgQ2BhrzKVmoOmWTgPNNw2KPRebrmPaJgsZY+0keJ0EBDvMx46j68a9sw3ym0nx9fcVD3J2gZ6ehNEHOD4VT2S//Sz0cSIs+VNhyb8LWAqj+FOiUutzUo8atc5bnOxwvCxFDenR21OrHQ/vjMJs4oQ41BziUJ8Y9+5s708U9Py28CkcxV84O0fBfqWfkKXa3xvPGpRt0+U2s85iaJN9HYt+pXrzm3o/ke2tczBDZri+FyrZXzZncXvxXy8KaADP0+skTjFltGXI5/uKvtaMlaV/s0Qvcc4driv0bvY2x3t+gIDrxKVmAIoCKq9T+E1pCeI3rk9EBdcZluhFiCJ+gW+S8ovLMW81hx9pysTPfIbLd7O2ymAYjktN3aAaXG7nWTgMbAw3+mrECP3Qx4br2UwzAlMPmI4tnzGbOparWR5j1ArbBhQX26Hv61rgaWZI3XsGTro2FZymxtjo+l2AE97R6FOCU/t748GJ1/KH1VluM/McCNXq8LOAqYERDWDV8FufBrCa5hS+wagaFfpa11ea/c0S/ZSxCq9epkFK9/wqZOH/g4gUJFU69N0Vy/e8AXckFm2bijCitF2J0vmYJvEeleBKLDcYrkkpS5YXR7gVupTZpoedgBEXh67mYIothxLbdzSDatR3DN3BmhuYvhcY2IPzjUVsSh3D1Q9qFAW6FXpeGHhECxzTuG/WE31qvJQ+NV5KN+6xw2SXx5VzY1OWWbF68oR9wNssZkuSbp9EIgxCNVcX81yKqw6rV1W0xJ//LB78+c/VHT7Lo3cbR6KR4HgUa8A7xJSCr77qalRsmHDrnJp2w89Tpr2zruJAeqbdfHX6pA8OgMv3iayXU3UzooROBZRlOnG9bm7Iv9dnSN13mAfXhgemFmDzvll29KlRX/pUP5d+J34uteWfUFM7+iRX1v450crS75z65dEL9ugF+4y8YJbuBqFm2z5zdc2+d3rcVC+YPtULpnuPGVjN0UhjdSMHiwNk40Kvx3C1Ow9X8yzP0m2HGZ6vGyG5b2E3uifuqQR6I0xcjyn5aTAtV/JtXQdV/WUsqvTf46sMO67qEhva/FyTZZqJv3l6DeOr60vCJXZ1PdfmPxfoa1iLb2a/AGDErdeM5mvGM2iyYZgCWYov/N78wur3WSxv+Gx9twFDjXG/jxJOYNVJRi5T4wqij60xd3X/7ObdB63uq1Xo+kr18MYfI+BflMv7e3N5Oz5ndK+ZMeI7RmvNjM41M57dvPtg9pHPg8Vxx+Y3p1Uj7dEmtppVANy3Gc3JNDr92HOvZ7v28OlbPXuOmCCd7461j+piTmfstrRr8u6B4HuhMrUgoE3+2sHGB/016ObgyVQWODBYNNmgNdLjL6oZTKPV1oH/Y/f8j7/VenzDT7ZiBtt8cry67bk32KCPsOULI8m6TWGKqIFKpIRsKBPypyenJaI0vsiRqezAFWJgAkbbw3xclCZH6YjdSlWX7iWfPh3UnNoT4vq0zG8+Y77xJzAazWcBLsnmtF7C7+cu0viK0cuzJ09LxDt+hr5WNsRv6oOLTK69mwzXP1Abv5O9eGA5vU0iMW9IJKezGz+HFMVPxLlnS+xs7ox1vp05SAj70tj3RilwzaW21VLf3tX1JYqj39/NWmlL72ardyLf6d1s/m7WTFzij3i607vZR7Xane+DJaP7dSXNoIfmLrnnY4jjvJPPy3z+qdjkDPk3zR3yzrdD7RD7zymA/lPtTUeSwdSo6cbW+Ofbmlac8ZeDd39k/HRjp3jg7J2Er35ekaifaldvHcLb3Bv9fHvTjt77DGPwPtUGnSeMsblLxqM6d0Kdq4KSuMI1EI3FNbTOoCT+5lAwVvvVGlyF9jc9Fov31wos4j2NOtK3ldHTs69V0MHpD0Zl3X7+tVzhfR1EZfF+RhvNb7R6XMM7UMP1M6rhR3ExD1MLv/vwoOb+HSrpn8jH/6UZHe4s2AF88qfN/wPXQbYdAcpFId68nYX/6PbODgt/dRPkXV9EyuXCLa9NPfNlpgOE1rdfnSQ36cJKtUqDdCPuPmywei+9yDfQ83SL29WPszzN0qJNMOoyzBNkMAw1Y6Y7wG71ln7V8tL339jZmMkovKm5thGS1C4bPWL1B26eHLsFHSyrJtfJr4f3iZ7cqDNeovqHXJh6zIHDa3979uu7L1a6647DJgYppacOdZs+nkKjlXQzcaxTmNr0Q9U+oVfPv59zxxDUNPi/b356ieRinyAtVf+809l7WL28g7Rww9l7b68iPaaorj2aoDnUtNEZPVCparjhwb1/lzGefdlas+qOcpHLehQTU8e2FrvtFuf7ZmiJ9Kcqn22fe/bIJ3ynzuBqk0TluI9NojBvRxSfxQ2Ed0cdRm+AUJs6Km28gzZ+gmdIBqbWe8SRM8N7yCdfqijWhlukEUVV75b1R+/W5w2Gk/ftIBasa/veMJImFOd70ep4I+sEjdHbaN9sGz/368fOv5+dM643tvNxb2RTe4ObMRa9wRUtx7/w+PdV6uwp0nnoEz12ho7PZL1hEus581dvl8t5s8TXFus4LRXwnDdqfTm6zY3uDxtUgga6am6O+wcbA78crfR2t06NOBRWPHriWCjRJ/p3+2ioXm8eDkXqLAcLfjaUC3ubc6Gmnz4XkvRq7MmwI8/mdrQzPaiwY0bdRHS4QYNk1DGxg1PhQbJExbV89U6dDCeZMPC9X9XJ0x3EzlZ+1MDhkZeACg5OgWMPi9dRuUGQmpvmZTPcd4lelIhEpbzNocmiKnsZFYzwplxVAB/hjSJViiiIowRyJL5tpCgNHD455ZnnpLzg08mCP5DggtEE96yH4F5V+d8t8uEhYhy5QVEUtFL0EGD9DURwnkeSvg66KEpQ91RPPLtc5J7330miEklEodUp95PMUZGichMV1ayq4kPsMGodiaUvxK0sMEfh9ZgcFCdfvNyyEgPxiJAALkPfzXgBOKjptuC8fa3qx76bzdE7SamylRKrObsWT8UXxVPBtWLlKgJ0RRQCLktMNiLV6C64tiooc8C41jkZl/wBVqQ/kIPJaA6+6OHgH3dxGS2SlHKxQRgOojgq99ISf0J4NJwIIhEcGGfb0+MGF6rOMVsXK6Q/leJEnSrnHAP4T2B2zOJdIWBgDh8QD7C0dqU8ymqJnsI3rlheYKk64mSPao1XGFrANoNUiUVJpwXa7gAy0h2AQxyLoS17CDloeel2QRwVm2NKts9IycbDUn4MfMrO1nKhdprXALrljjfI9pawVlnhmhnm7W13zrnt59c8jM9wt4PRu92nefxVyfG733BIw/8F0mBBE+HDiJIrlpQpDKTyKeZlFGJSVh9ZSIMoPwrLA/RwI4JLtuadVg05HP2bzVaW4zSrsvqmbfi+a3tO4BCLOMTVfUwwZjr2TaJ5RPNc3Se6RZjtO7ruM2KZPsGa7hgav2drG23Z230m3PofYA0ECMMjqPVT0Ymx0HygE0tbae7SNQx+dFa1Ri7SHayzURX1qH+QxCJ/0OazXQIYTmcrbuicz4oEbp7jRYsqa8A1Y+/jvbSCQwGjP/0JahDtYv7PRdtWwINqIn7rXVTwV1cV9uuKJAqkP32iP3siRciRbUF5ufL0GolyJA35UfXBX62dLUL8VO8LApojoH6Z+1q9ULYrMDXv1JN2cvGTKP1b1/Csr9QT5TbrJ0v0kquqJcuUYtpUSNOkGUwk1/BvGWjQeMtrDzf9DsOWVigAtSv4RYIYhG/BXRiLTZpJBWGlJhoVQlHHJfq22jNZzEns89t8lwCJKwKozX0dXMHjp0EFG2aeZrMh9vG1Jvv4voEtXbdCzKzA9V0c6iELaGjYhgVFZlyLhMTTtEDXvICYzAu0wKaY+p5rsNDR2uzDsVV4B57IoQxzkN3FQdohB2mTOOj3d9WkhaavEJykSZHGbLkpt7E8Lch2l6A2wYUUvL221Jfa8XFCxYmJJ+wDsCWXI+JxfYZ4y+XIStP+IZpyxRka/ROy7HDBLqGcT2tsCz0QbWUwnnjYOA8KLpF3cIBFYgeci7eSsbguye/KWMrhqaDqdj/ioYotRu/EQUsOU/4koo3Eb1CxQfxK0jwXJg3xRBQzguhzeHrdvsVDNFEhXHKmHWe2ZmshPaHt7++UQBRvVjg2Ymry4WVUDfs4ZLF7ETq5EzIgK+YcDD4bU1iqwZayYEnFlHaDJ3VGfd3WDT8MdI0YOg0Cy3Jtw8fM80PmOLZLA9eh2HbtgGLPdz1mQfVxKEnu22aHSBPfH+JFT9f/wYfDcRgk+8kZHdXwUxWwJEte4TiqEe6IzfUjSanrh4yuDzF6ROdbBqWk5tyz+C7pKaElHhhzZe+4pCzG+8ttlMx1Qzw058LiEKfrS246gRe9UZA9cGY+SRbHcH1IF1qDLiyH+p6HQ50aGvGx7bvEs7Ht+b7hMOwblmHiQKO+7XthaBk2MT2dUTPUbEaIqxu3wmpPNyfRB3R5SwKxDunDmioHWsgLaCn4XbpC4dpfiT2w5fBMW1r6xzlqteaUsYjT9VFb3/v4y8cbEUl998TwHQ6DxOHo57ydoJc4UlKyciF0ppNE4o4jkr4bJ9o19CR9iH9EF7JiT/9ynXNBRF8/wkGQFQfjSPMtP0GKrybwL/jzDjxtDV1g9vEsZ4U+kjoKKhh5oXc/eZlak750U6fYoAyHumWbluu6ADihaRuahi1T03EQMttk2KOeYzPqUouwwNIo9TTLIsHNz1meMU4ytaf2RwsnsDBVpyt58vgSby/nE/tftkev4CDIp/ZCXslSfW/e7myJXiTiyoI0h6FCTCYMYnkTKD28KWPEZRPjQfXWVyecBVQNaxT9D1+NcUNkPVy4cy7NOHg1Pwt4bdnFute/1aSfwAzHbJ6/Dey5lmeGhu7rLsYscAkOPNM3dFMnrq5Ty7ds3XWw75qa5oe6YRl6iPXQIDo+PH9zWM1ikZEySFOmNoqm6jndEk+nneklKVRgqkxiKb9UBbqVdib0NZ/tohRWIJzQRZTwJDKMgiiBANPaBvoNh6s34hSL9JUE0CX6PuJODwmlAQvTnAl3CIQtghuF/baLMm5VrTswVs1bWn5KFMBmLOcGKSjmjWDS/MxeNN40VxUgCv8th9h9uuPlwqr7XTjE8p+hNeLNbwKRLcfq8IWhg5Srm5rtnfMOzRbtcvfWEzGGYdIddxDpv9L0hlDYXKRzrsEYGBRf/eNhsHWf5KlrAcbL2VuXtu+Vs2IYw/TkjaKngbsLbkhQrZU651qMoij+1RtSlHNIUc5pivpFFUCHKMNfhCNPXjZbYl6JtZitdG0u/n+255nDum06Rk1GvHPh/ZIFf735DBcFkxKmcgRq89rwDeS+S0iMi4K7SGYr7SN8PgUb/7P9RUWida+66YPl5WTPuul2d877US6a17iEF5eea1er8ka2UAcJSVI/RkURJeva3iF/f5FwqqoXt26/hW3uk7IWjEbmVsMEh7xujccvTrvx1NNXY9x5uyQqX1C58VXSd/WLWC7oif/wcX7CwTFmpE13yIixNptPHC1UHM7ylDC6y9n/5DjbiDjasL9m9ganxSUcuKDu72X1cn9lgAt4A72Wb8zmszV8BxaCsvA1u5qtZj9fagtzwe+ALVlWiGclI+Wi2Bcl2y5wkm5xLOhc1F3ufl45np/zx+gNf4yeVo+hfwm17EpdY8DIrhSO+rX4CU6JUE47xEUJZn/yfgFXqeCkjBLGr7dg2aLkVvky3y+yPA14WFG+XYQ4imGiCxLlZBeVBRTcjpJsV8otSHel+ufjvOcL9TT7RiCn+T0uSii+RN6j/9d83JhmiYv3w7Ms9gnZ5GkS/ZstGne9LLas2AyPvnMdmnvUuUzVFrEMvVVP0Sv5dNLQaYTXSVqwRZ6m5YJfaHNixB0vNAbc8bQer3yIXqdpiS7kw8ZwW3d5VUNWl3WpIbMty9csIfvGhi6u8C5WpbP2i/csT1i82KRlKArN7zJuDVnwE+2WV+UtF0kaidlW313N/g6WCaWCQ2VuiNhSCC9Tn2QaqWAg8B/Huw9IMtB/z4YWb2Do9RoOzk+Fhag2DapFP8s2gwRwsJq89H1CIxnIlu5Kkm4Z+stfEMmjMiI8S6p/Ql3LXc+kezPkFJ7CQ/S//CH6a7VTU4gXEFz2uyhKGV83658SZescrhoenFJ3p/Wkup+3sgPkdNCbxuPJZD4IKj3I0abl55GMmxBBT0gMGslB/5vBnVclXrNijtIciD5nvB849+Zw6M0ZHabnIb6qV2yoVbVub2QjSLavGqGXstFZ4biHOnhgSSS6GqD4ThHVoPnO5zXV51v0vXyMLurHkyYoiuio3hdRkcbiYp5B5O59qx58b5Nq/D+L+j1y5OhFo8UnEpmDbzaIbph9FNXVrSDaqbql7UfRatKUQoiIaH0LApbKE+pLz0sNBaanRa3CQIPW6J/KBpMxBwJQonKhlFPwe86aUitLr4Gqd2Uahodgk0oHQWPhKYLVFtFYBQ4ZiFIG+reUpBx3IBw6yBkmG+72KDYpv1uPJYjkaVGcgqCuIdeL1z2hKgUTHlaKNfqBPzyP9FQheSPVgdbCdqkCrQYdasAreI4u1PPzTEJsy8AUmoc1cflaUeK8HDhdcGxPsLhsZ1DTmUqLRZyqIUottIxIBRr1w3yXyF+HTmmNY1nHT30nNY6OSk18VbUfe2RLM5Ysyg1bUF5YaiFj1hoE0deiooifMiayfURtKoAF2WAKScxYAm5HeTReQJTpoeB8itYsAYM8o0iOQuU+4FLox2IEcBIY5oLjbzU44PhhTf38GZL15X4UzyZNky9nIw3sYI5v61moKUYF+CGSwQkd9nqwfa20s+a2tbLMJs0DLpfnZFEZLBbK7nMwJblYsJAwF7G8wyg10Hk9s4FG1SRfMyzDjKvKfz9UbSbLKhlguMDyk4tIcIZiiY69VFls25TiWG1lO054cCVOfbJejlMtqzV5JRoiLBcFLp7lS3QzviVptj/YhixPt1l5Bjro77spb/vaNKRutj+ggleqyS3E1tMSxQyMOZCbyBNjYV4Z40EXNxJh/VjbEmKDSz5RKEm/i1TDJQMt9NlcSSqxHGCMf3LY6OiHy7pxJbBIzMsqKr9thzDKcI63aiXYb7OVDwjw244Van1ELQBe8IXbtmcSEFXrSk7eRrKeGtkYkVmlSafcpIfLknFq1WtqgL4EPXVJmn7hNK3rQ9jvkRHTOh1A3NOgrT51jaNS8Eff12SLn5JGcVcVqVQgES4OoPXXCJwqe/QVcPMVSzA4TEZiZpVQWHFrNRqtOZqTIDS6o2Oub32FbQNG5QNu5RbMKa8w5AAhKm4QAU0sWYPZGFTKqg3LLuuG8O8gpNTLf9gJSaFu0chuhmj5xNg6Na1Jw+rW1fpYYMxStesQTF6itqY1gm1OjGlQyekfXs1kY/oRhbJuwmzSr9rH4WSX5ywp34wYg3CC/3OA0Dr3+njRhxXT26L4mZH7bGh99wj9R6PyrZC4A31xHKfXjL4Uqt3vovjSaSV6vcM5911LdsvytBAKGt+AHiX3o+QUmCdXvhjsL6hFXE/Lo7CcrZJdHM9nJMc8wV0pTBk4rep/CU4uJPZUvzWFJ//Ii4bmKRdBCqETNgixsWPsDnKi4jABeulIg4PMhZDLK9W8hjrf/fyw5KM8ubyuHk86spR5BOpqJse+KEianfBBdr/ScNF0Pq9dNPxxtVrojXw8/QgK0RcLEXqu6hvmrCjzHYEkpOo664Js2BYfGExfFCJbVCwuwmgbJVBxVlQmgZ4Rj2RU3eEYyf5QzkKueQxbRo9H1zifdoxcnUj5p0X8+s/y0aQN5cEquAR2BUBb8G8N+F34vAdn0t1jw23R+bz2WcjH6AV/jF7Jx9McFuApa2Mdp55hSh2ghqbtpLdRw3ZStanSst+oNpO2p4i2uxgWaxutRTztItpmENE0sEX41xNb1N9rwyXT26b2x8gm6EfVBL1QTT7BdvW+1ZhEX5N6DtCibd1QLSZu1DpZpGE4duxHzZsrf/isseLrBP0Uhjcd5i83Ma30yZWWYaVz/pOt/L98/P8=
 </script>
     <script type="application/json" id="nn-procedure-core"></script>
     <script type="application/json" id="nn-drafts">
@@ -19432,6 +19466,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         return 'Rename concept `' + (e.concept || '') + '`'
       case 'comment':
         return 'Comment on `' + (element || '') + '`'
+      case 'accept_warnings':
+        return 'Accept warnings on `' + (e.target || e.knowledge_id || e.model || '') + '`'
       default:
         return String(op || 'Change')
     }
@@ -19457,6 +19493,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       return String(e.from != null ? e.from : e.element || e.name || '')
     }
     if (op === 'comment') return ''
+    if (op === 'accept_warnings') {
+      return Array.isArray(e.codes) ? e.codes.join(', ') : String(e.codes || '')
+    }
     if (op === 'set_fields') {
       return setFieldsOf(e)
         .map(function (f) {
@@ -19492,6 +19531,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     }
 
     if (variant === 'draft') {
+      if (op === 'accept_warnings') {
+        push('target', e.target || e.knowledge_id)
+        push('codes', Array.isArray(e.codes) ? '[' + e.codes.join(', ') + ']' : e.codes)
+        if (Array.isArray(e.change_ids) && e.change_ids.length) {
+          push('change_ids', '[' + e.change_ids.join(', ') + ']')
+        }
+        push('notes', e.notes || e.comment)
+        return fields
+      }
       // One scalar row carries the edit: `4 -> 6` reads better than two rows.
       push('value', cardDiff(op, e))
       push('concept', e.concept)
@@ -19515,8 +19563,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       push('name', e.name)
     }
     push('author', e.author)
-    // An applied block's `status` also feeds ElementCard's header status pill.
-    if (variant === 'applied') push('status', e.status)
+    if (variant === 'applied') {
+      push('status', e.status)
+      if (op === 'accept_warnings') {
+        push('codes', Array.isArray(e.codes) ? '[' + e.codes.join(', ') + ']' : e.codes)
+        if (Array.isArray(e.change_ids) && e.change_ids.length) {
+          push('change_ids', '[' + e.change_ids.join(', ') + ']')
+        }
+      }
+    }
 
     // Evidence / sources are citations: the standard citation value widget keeps
     // the icon live, so the reviewer opens the source from the change sheet.
@@ -19717,6 +19772,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   }
 
   function draftOp(d) {
+    if (d.kind === 'accept_warnings' || d.op === 'accept_warnings') return 'accept_warnings'
     if (d.matrix != null && d.matrix !== '') return 'update_matrix_cell'
     var canUpdate = !!d.field && d.proposed !== undefined
     if (canUpdate && String(d.field).toLowerCase() === 'name') return 'rename_element'
@@ -22841,7 +22897,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   // starts the run through procedure_start).
   // `run_handoff` is the person's final choice for a completed run: { run, choice }. It
   // targets no element either, and the changeset export skips it (import_console records it).
-  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'run_start', 'run_handoff']
+  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'run_start', 'run_handoff']
   var HANDOFF_CHOICES = ['administrator', 'agent']
   var RUN_SLUG = /^[a-z0-9][a-z0-9-]*$/
   // A verdict is a decision on a gate, not a mutation: it carries the gate, its outcome and
@@ -22939,6 +22995,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     if (d.matrix != null && d.matrix !== '') draft.matrix = String(d.matrix)
     if (d.row != null && d.row !== '') draft.row = String(d.row)
     if (d.col != null && d.col !== '') draft.col = String(d.col)
+    if (d.target != null && d.target !== '') draft.target = String(d.target)
+    if (Array.isArray(d.codes)) draft.codes = d.codes.map(String)
+    if (Array.isArray(d.change_ids)) draft.change_ids = d.change_ids.map(String)
     if (d.field !== undefined && d.field !== null) draft.field = String(d.field)
     if (d.original !== undefined) draft.original = d.original
     if (d.proposed !== undefined) draft.proposed = d.proposed
@@ -22964,7 +23023,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // edits one field. A record that predates the field is derived from its own keys, so the
     // decoration can match exactly instead of guessing by suffix.
     var fieldPart = d.field && d.field !== '__name' ? '&' + String(d.field) : ''
-    if (d.address != null && d.address !== '') {
+    if (d.kind === 'accept_warnings') {
+      draft.address = String(d.target || d.knowledge_id || d.address || '')
+    } else if (d.address != null && d.address !== '') {
       draft.address = String(d.address)
     } else if (
       d.knowledge_id != null &&
@@ -23184,6 +23245,18 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           if (VERDICTS.indexOf(String(raw.verdict)) === -1) {
             throw new TypeError('nnReview.createDraftStore: verdict must be one of ' + VERDICTS.join(', '))
           }
+        } else if (raw.kind === 'accept_warnings') {
+          var acceptTarget = raw.target || raw.knowledge_id
+          if (!acceptTarget || String(acceptTarget).trim() === '') {
+            throw new TypeError('nnReview.createDraftStore: accept_warnings draft requires target')
+          }
+          if (!Array.isArray(raw.codes) || raw.codes.length === 0) {
+            throw new TypeError('nnReview.createDraftStore: accept_warnings draft requires codes')
+          }
+          var acceptNotes = raw.notes != null ? raw.notes : raw.comment
+          if (!acceptNotes || String(acceptNotes).trim() === '') {
+            throw new TypeError('nnReview.createDraftStore: accept_warnings draft requires notes')
+          }
         } else if (raw.kind === 'run_start') {
           if (raw.procedure == null || String(raw.procedure).trim() === '') {
             throw new TypeError('nnReview.createDraftStore: run_start draft requires procedure')
@@ -23225,6 +23298,22 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                   var replaced = normalizeDraft(raw, prev.id, modelId)
                   s.drafts[i] = replaced
                   return replaced
+                }
+              }
+            }
+            // An accept_warnings draft replaces any prior unsent acceptance for the same model.
+            if (raw.kind === 'accept_warnings') {
+              var wantTarget = String(raw.target || raw.knowledge_id)
+              for (var aw = 0; aw < s.drafts.length; aw++) {
+                var prevAw = s.drafts[aw]
+                if (
+                  prevAw &&
+                  prevAw.kind === 'accept_warnings' &&
+                  String(prevAw.target || prevAw.knowledge_id || '') === wantTarget
+                ) {
+                  var updatedAw = normalizeDraft(raw, prevAw.id, modelId)
+                  s.drafts[aw] = updatedAw
+                  return updatedAw
                 }
               }
             }
@@ -23283,6 +23372,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // A verdict's authorisation is `reviewed_hash`, checked by the engine against the
     // content it is applied to; there is no element `base_hash` to compare here.
     if (d.kind === 'verdict') return false
+    // An accept_warnings decision targets a model, never an element hash.
+    if (d.kind === 'accept_warnings') return false
     // A run request targets no element.
     if (d.kind === 'run_start' || d.kind === 'run_handoff') return false
     // Matrix-cell drafts have no element hash to compare against.
@@ -23567,6 +23658,25 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         showChangeToast()
         refreshCount()
         return savedFresh
+      }
+      if (payload.kind === 'accept_warnings') {
+        var acceptTargetId = String(
+          payload.target || anchorData.modelId || anchorData.knowledge_id || meta.modelId || '',
+        )
+        var acceptDraft = {
+          kind: 'accept_warnings',
+          target: acceptTargetId,
+          knowledge_id: acceptTargetId,
+          codes: Array.isArray(payload.codes) ? payload.codes.slice() : [],
+          notes: String(payload.notes || payload.comment || ''),
+        }
+        if (Array.isArray(payload.change_ids) && payload.change_ids.length > 0) {
+          acceptDraft.change_ids = payload.change_ids.slice()
+        }
+        var savedAccept = store.addDraft(acceptDraft)
+        showChangeToast()
+        refreshCount()
+        return savedAccept
       }
       if (anchorData.matrixCell) {
         var matrixDraft = {
@@ -28839,7 +28949,7 @@ if (typeof window !== 'undefined') {
   // `run_start` asks the domain owner's agent to start a procedure run (import_console calls
   // procedure_start); it is never a changeset change, so the export skips it.
   // `run_handoff` records the person's final choice for a completed run (import_console too).
-  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'run_start', 'run_handoff']
+  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'run_start', 'run_handoff']
   // Values the `is:` filter operator understands (see matchAtom).
   var KNOWN_IS_VALUES = ['draft', 'reviewed', 'changed']
   var activeState = null
@@ -34451,6 +34561,34 @@ if (typeof window !== 'undefined') {
               else opts.onDraftsChanged()
               return handed
             }
+            if (p.kind === 'accept_warnings') {
+              var awTarget = p.target || p.knowledge_id || p.modelId
+              if (!nonEmptyString(awTarget)) {
+                throw new Error('cannot propose: accept_warnings needs a target model id')
+              }
+              if (!Array.isArray(p.codes) || p.codes.length === 0) {
+                throw new Error('cannot propose: accept_warnings needs a non-empty codes array')
+              }
+              var awNotes = p.notes != null ? p.notes : p.comment
+              if (!nonEmptyString(awNotes)) {
+                throw new Error('cannot propose: accept_warnings needs notes explaining the acceptance')
+              }
+              var awDraft = {
+                kind: 'accept_warnings',
+                target: String(awTarget),
+                knowledge_id: String(awTarget),
+                codes: p.codes.map(String),
+                notes: String(awNotes),
+              }
+              if (Array.isArray(p.change_ids) && p.change_ids.length > 0) {
+                awDraft.change_ids = p.change_ids.map(String)
+              }
+              var savedAw = opts.state.store.addDraft(awDraft)
+              var ac = opts.getController()
+              if (ac) ac.refresh()
+              else opts.onDraftsChanged()
+              return savedAw
+            }
             if (p.kind === 'comment' && !nonEmptyString(p.comment)) {
               throw new Error('cannot propose: a comment needs non-empty comment text')
             }
@@ -36684,7 +36822,150 @@ if (typeof window !== 'undefined') {
     return null
   }
 
-  function renderInstanceRow(doc, m, elements, schema) {
+  function queuedAcceptDraftFor(doc, modelId) {
+    var st = (doc && doc.__nnConsoleState) || activeState
+    var drafts = st && st.store && typeof st.store.drafts === 'function' ? st.store.drafts() : []
+    var want = String(modelId || '')
+    for (var i = 0; i < drafts.length; i++) {
+      var d = drafts[i]
+      if (
+        d &&
+        d.kind === 'accept_warnings' &&
+        String(d.target || d.knowledge_id || '') === want
+      ) {
+        return d
+      }
+    }
+    return null
+  }
+
+  function openAcceptWarningsModal(doc, meta, item) {
+    if (!doc || !doc.body || !item) return
+    var st = (doc && doc.__nnConsoleState) || activeState
+    if (!st || !st.store || typeof st.store.addDraft !== 'function') return
+    var prev = doc.getElementById('nn-accept-warnings-modal')
+    if (prev && prev.parentNode) prev.parentNode.removeChild(prev)
+
+    var dialog = el('dialog', 'nn-export-modal nn-accept-warnings-modal')
+    dialog.id = 'nn-accept-warnings-modal'
+    dialog.setAttribute('aria-modal', 'true')
+    var content = el('div', 'nn-modal-content')
+    var header = el('div', 'nn-modal-header')
+    header.appendChild(el('h2', '', 'Accept lineage warnings — ' + (item.title || item.id)))
+    var closeBtn = el('button', 'nn-modal-close', '×')
+    closeBtn.setAttribute('type', 'button')
+    closeBtn.setAttribute('aria-label', 'Close')
+    header.appendChild(closeBtn)
+    content.appendChild(header)
+
+    var body = el('div', 'nn-modal-body')
+    body.appendChild(
+      el(
+        'p',
+        'text-sm opacity-80 mb-3',
+        'Records an accept_warnings change for "' +
+          item.id +
+          '". Only existing counts are acknowledged; any growth re-surfaces as a live warning.',
+      ),
+    )
+    var existing = queuedAcceptDraftFor(doc, item.id)
+    var selected = {}
+    var codeList = Object.keys((item && item.codes) || {})
+    codeList.forEach(function (c) {
+      selected[c] = existing && Array.isArray(existing.codes) ? existing.codes.indexOf(c) !== -1 : true
+    })
+
+    var codesWrap = el('div', 'nn-accept-codes mb-3')
+    codeList.forEach(function (code) {
+      var label = el('label', 'nn-accept-code-item flex items-center gap-2 mb-1')
+      var cb = el('input')
+      cb.setAttribute('type', 'checkbox')
+      cb.setAttribute('value', code)
+      cb.checked = !!selected[code]
+      cb.addEventListener('change', function () {
+        selected[code] = cb.checked
+      })
+      label.appendChild(cb)
+      label.appendChild(
+        doc.createTextNode(code + ' (' + String(item.codes[code] || 0) + ')'),
+      )
+      codesWrap.appendChild(label)
+    })
+    body.appendChild(codesWrap)
+
+    var reasonLabel = el('label', 'block text-sm font-semibold mb-1', 'Reason (notes)')
+    reasonLabel.setAttribute('for', 'nn-accept-reason')
+    body.appendChild(reasonLabel)
+    var reasonInput = el('textarea', 'nn-accept-reason w-full')
+    reasonInput.id = 'nn-accept-reason'
+    reasonInput.setAttribute('rows', '3')
+    reasonInput.setAttribute(
+      'placeholder',
+      'e.g. Imported historical model; content reviewed and accepted.',
+    )
+    reasonInput.value =
+      (existing && (existing.notes || existing.comment)) ||
+      'Reviewed lineage warnings in console; accepted at current snapshot.'
+    body.appendChild(reasonInput)
+
+    var errorEl = el('p', 'nn-accept-error text-sm mt-2')
+    errorEl.style.color = '#b91c1c'
+    errorEl.style.display = 'none'
+    body.appendChild(errorEl)
+    content.appendChild(body)
+
+    var footer = el('div', 'nn-modal-footer flex justify-end gap-2')
+    var cancelBtn = el('button', 'nn-btn btn btn-ghost btn-sm', 'Cancel')
+    cancelBtn.setAttribute('type', 'button')
+    var confirmBtn = el('button', 'nn-btn btn btn-primary btn-sm', 'Record acceptance')
+    confirmBtn.setAttribute('type', 'button')
+    confirmBtn.setAttribute('data-nn-action', 'confirm-accept-warnings')
+    footer.appendChild(cancelBtn)
+    footer.appendChild(confirmBtn)
+    content.appendChild(footer)
+    dialog.appendChild(content)
+    doc.body.appendChild(dialog)
+
+    function closeDialog() {
+      if (typeof dialog.close === 'function' && dialog.open) dialog.close()
+      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+    }
+    closeBtn.addEventListener('click', closeDialog)
+    cancelBtn.addEventListener('click', closeDialog)
+    confirmBtn.addEventListener('click', function () {
+      var chosen = codeList.filter(function (c) {
+        return !!selected[c]
+      })
+      var notes = String(reasonInput.value || '').trim()
+      if (chosen.length === 0) {
+        errorEl.textContent = 'Select at least one warning code.'
+        errorEl.style.display = 'block'
+        return
+      }
+      if (!notes) {
+        errorEl.textContent = 'Enter a reason explaining the acceptance.'
+        errorEl.style.display = 'block'
+        return
+      }
+      st.store.addDraft({
+        kind: 'accept_warnings',
+        target: item.id,
+        knowledge_id: item.id,
+        codes: chosen,
+        notes: notes,
+      })
+      closeDialog()
+      if (typeof st.onDraftsChanged === 'function') st.onDraftsChanged()
+      var ctrl = st.controller || null
+      if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh()
+      renderSummaryView(doc, st.model, st.schema, meta)
+    })
+
+    if (typeof dialog.showModal === 'function') dialog.showModal()
+    else dialog.setAttribute('open', 'open')
+  }
+
+  function renderInstanceRow(doc, m, elements, schema, meta) {
     var row = el('div', 'nn-summary-instance-row')
     row.setAttribute('data-model', m.id)
     var ownCount = elements.filter(function (e) {
@@ -36715,9 +36996,37 @@ if (typeof window !== 'undefined') {
       var placementWarn = el('span', 'nn-summary-instance-warning-badge', 'PLACEMENT_MISMATCH')
       metaCol.appendChild(placementWarn)
     }
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+      var lwBadge = el(
+        'span',
+        'nn-summary-instance-warning-badge nn-lineage-badge',
+        String(m.lineageWarnings.total) +
+          (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
+      )
+      metaCol.appendChild(lwBadge)
+    }
     row.appendChild(metaCol)
 
     var actionsCol = el('div', 'nn-summary-instance-actions')
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+      var queuedInst = queuedAcceptDraftFor(doc, m.id)
+      var acceptInstBtn = el(
+        'button',
+        'nn-summary-instance-open nn-accept-warnings-btn',
+        queuedInst ? 'Acceptance queued' : 'Accept warnings',
+      )
+      acceptInstBtn.setAttribute('type', 'button')
+      acceptInstBtn.setAttribute('data-nn-action', 'accept-warnings')
+      acceptInstBtn.setAttribute('data-model-id', m.id)
+      acceptInstBtn.addEventListener('click', function () {
+        openAcceptWarningsModal(doc, meta, {
+          id: m.id,
+          title: m.title || m.id,
+          codes: m.lineageWarnings.codes || {},
+        })
+      })
+      actionsCol.appendChild(acceptInstBtn)
+    }
     var openBtn = el('button', 'nn-summary-instance-open', 'Knowledge')
     openBtn.setAttribute('type', 'button')
     openBtn.setAttribute('title', 'Open in Knowledge')
@@ -36737,7 +37046,7 @@ if (typeof window !== 'undefined') {
 
   // Each model card: title, bluepriNNt, size, completeness and a stacked bar of its
   // elements by concept (CSS segments; the card still reads without them).
-  function renderSummaryModelCard(doc, m, elements, schema) {
+  function renderSummaryModelCard(doc, m, elements, schema, meta) {
     var own = elements.filter(function (e) {
       return e.modelId === m.id
     })
@@ -36770,6 +37079,37 @@ if (typeof window !== 'undefined') {
       warnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
       warnBox.appendChild(doc.createTextNode(' Holds distributed elements (mixed storage)'))
       card.appendChild(warnBox)
+    }
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+      var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
+      lineageWarnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
+      lineageWarnBox.appendChild(
+        doc.createTextNode(
+          ' ' +
+            String(m.lineageWarnings.total) +
+            (m.lineageWarnings.total === 1
+              ? ' lineage warning'
+              : ' lineage warnings'),
+        ),
+      )
+      var queuedCard = queuedAcceptDraftFor(doc, m.id)
+      var acceptCardBtn = el(
+        'button',
+        'nn-summary-instance-open nn-accept-warnings-btn ml-auto',
+        queuedCard ? 'Acceptance queued' : 'Accept warnings',
+      )
+      acceptCardBtn.setAttribute('type', 'button')
+      acceptCardBtn.setAttribute('data-nn-action', 'accept-warnings')
+      acceptCardBtn.setAttribute('data-model-id', m.id)
+      acceptCardBtn.addEventListener('click', function () {
+        openAcceptWarningsModal(doc, meta, {
+          id: m.id,
+          title: m.title || m.id,
+          codes: m.lineageWarnings.codes || {},
+        })
+      })
+      lineageWarnBox.appendChild(acceptCardBtn)
+      card.appendChild(lineageWarnBox)
     }
 
     card.appendChild(
@@ -36938,6 +37278,57 @@ if (typeof window !== 'undefined') {
       root.appendChild(diagnostics)
     }
 
+    var lineageSummary = meta && meta.lineageSummary
+    var lineageItems =
+      lineageSummary && Array.isArray(lineageSummary.models)
+        ? lineageSummary.models.filter(function (pm) {
+            return pm && pm.total > 0
+          })
+        : []
+    if (lineageItems.length) {
+      var lineageSection = el('section', 'nn-summary-diagnostics nn-lineage-warnings')
+      lineageSection.appendChild(el('h3', '', 'Lineage warnings'))
+      lineageSection.appendChild(
+        el(
+          'p',
+          '',
+          'Review unrecorded units or unknown evidence and queue an accept_warnings decision for models whose content is final.',
+        ),
+      )
+      var lineageList = el('ul', 'nn-lineage-list')
+      lineageItems.forEach(function (pm) {
+        var li = el('li', 'nn-lineage-item')
+        li.setAttribute('data-model-id', pm.id)
+        var codeParts = Object.keys(pm.codes || {})
+          .sort()
+          .map(function (c) {
+            return c + ': ' + String(pm.codes[c])
+          })
+        var labelText =
+          (pm.title && pm.title !== pm.id ? pm.title + ' (' + pm.id + ')' : pm.id) +
+          (pm.archived ? ' [archived]' : '') +
+          ' — ' +
+          codeParts.join(' · ')
+        li.appendChild(el('span', 'nn-lineage-label', labelText))
+        var queued = queuedAcceptDraftFor(doc, pm.id)
+        var btn = el(
+          'button',
+          'nn-btn btn btn-xs nn-accept-warnings-btn',
+          queued ? 'Acceptance queued' : 'Accept warnings',
+        )
+        btn.setAttribute('type', 'button')
+        btn.setAttribute('data-nn-action', 'accept-warnings')
+        btn.setAttribute('data-model-id', pm.id)
+        btn.addEventListener('click', function () {
+          openAcceptWarningsModal(doc, meta, pm)
+        })
+        li.appendChild(btn)
+        lineageList.appendChild(li)
+      })
+      lineageSection.appendChild(lineageList)
+      root.appendChild(lineageSection)
+    }
+
     var kpis = el('div', 'nn-files-kpis nn-summary-kpis')
     kpis.appendChild(kpiCard('Models', String(compactModels.length), 'structural documents'))
 
@@ -37064,7 +37455,7 @@ if (typeof window !== 'undefined') {
         var compactGrid = el('div', 'nn-summary-models')
         root.appendChild(compactGrid)
         compactModels.forEach(function (m) {
-          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema))
+          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta))
         })
       }
 
@@ -37139,7 +37530,7 @@ if (typeof window !== 'undefined') {
 
         rcInstances.forEach(function (inst) {
           var box = el('div', 'nn-summary-instance-box')
-          box.appendChild(renderInstanceRow(doc, inst, elements, schema))
+          box.appendChild(renderInstanceRow(doc, inst, elements, schema, meta))
 
           // Check for child concepts nested under this concept
           allDistConceptNames.forEach(function (childCName) {
@@ -37173,7 +37564,7 @@ if (typeof window !== 'undefined') {
                 )
                 childGroup.appendChild(childSummary)
                 childInstances.forEach(function (cInst) {
-                  childGroup.appendChild(renderInstanceRow(doc, cInst, elements, schema))
+                  childGroup.appendChild(renderInstanceRow(doc, cInst, elements, schema, meta))
                 })
                 box.appendChild(childGroup)
               }
@@ -37200,7 +37591,7 @@ if (typeof window !== 'undefined') {
         )
         warnGroup.appendChild(warnSummary)
         unplaced.forEach(function (uInst) {
-          warnGroup.appendChild(renderInstanceRow(doc, uInst, elements, schema))
+          warnGroup.appendChild(renderInstanceRow(doc, uInst, elements, schema, meta))
         })
         instHost.appendChild(warnGroup)
       }
@@ -38609,6 +39000,9 @@ if (typeof window !== 'undefined') {
     }
     if (d.kind === 'delete') return 'delete ' + address
     if (d.kind === 'verdict') return 'record a verdict on ' + address
+    if (d.kind === 'accept_warnings') {
+      return 'accept warnings on ' + oneLine(d.target || d.knowledge_id || identity.model)
+    }
     if (d.matrix) return 'change a matrix cell in ' + oneLine(d.matrix)
     var field = identity.field && identity.field !== '__name' ? identity.field : ''
     return 'change ' + address + (field ? '&' + field : '')
@@ -38663,6 +39057,7 @@ if (typeof window !== 'undefined') {
     if (!drafts.length) return ''
     return (
       verdictDraftProblem(drafts) ||
+      acceptWarningsDraftProblem(drafts) ||
       absentElementProblem(
         drafts,
         state && state.modelId,
@@ -38688,6 +39083,50 @@ if (typeof window !== 'undefined') {
     var model = identity.model
     // A verdict is not a mutation: it records a human decision on a gate. It carries no
     // evidence (its authority is the changeset frontmatter) and never a base_hash.
+    if (d.kind === 'accept_warnings' || d.op === 'accept_warnings') {
+      var acceptTarget = oneLine(d.target || d.knowledge_id || model || 'model')
+      var acceptCodes = Array.isArray(d.codes)
+        ? d.codes.map(oneLine).filter(Boolean)
+        : []
+      var acceptChangeIds = Array.isArray(d.change_ids)
+        ? d.change_ids.map(oneLine).filter(Boolean)
+        : []
+      var acceptNotes = d.notes != null ? oneLine(d.notes) : d.comment != null ? oneLine(d.comment) : ''
+      var acceptEv = d.evidence || d.sources || d.source || 'decision'
+      if (Array.isArray(acceptEv)) acceptEv = acceptEv.join(', ')
+      var acceptLines = [
+        '## NN Change: ' + id,
+        'op:: accept_warnings',
+        'target:: ' + acceptTarget,
+        'codes:: [' + acceptCodes.join(', ') + ']',
+      ]
+      if (acceptChangeIds.length > 0) {
+        acceptLines.push('change_ids:: [' + acceptChangeIds.join(', ') + ']')
+      }
+      acceptLines.push('author:: ' + oneLine(author || 'reviewer'))
+      if (acceptNotes) acceptLines.push('notes:: ' + formatChangesetValue(acceptNotes))
+      acceptLines.push('evidence:: ' + oneLine(acceptEv))
+      return {
+        id: id,
+        model: acceptTarget,
+        blocks: [acceptLines.join('\n')],
+        items: [
+          {
+            id: id,
+            op: 'accept_warnings',
+            target: acceptTarget,
+            codes: acceptCodes,
+            change_ids: acceptChangeIds.length > 0 ? acceptChangeIds : '',
+            notes: acceptNotes,
+            evidence: oneLine(acceptEv),
+            author: oneLine(author || 'reviewer'),
+          },
+        ],
+        target: acceptTarget,
+        problem: '',
+        elementProblem: '',
+      }
+    }
     if (d.kind === 'verdict' || d.op === 'review_gate') {
       var gate = oneLine(d.gate || 'script')
       var verdict = oneLine(d.verdict || 'approved')
@@ -38958,6 +39397,24 @@ if (typeof window !== 'undefined') {
     return null
   }
 
+  /** The first reason an accept_warnings draft cannot be exported, or null. */
+  function acceptWarningsDraftProblem(drafts) {
+    for (var i = 0; i < drafts.length; i++) {
+      var d = drafts[i]
+      if (!d || (d.kind !== 'accept_warnings' && d.op !== 'accept_warnings')) continue
+      var id = d.id || 'c-' + String(i + 1).padStart(2, '0')
+      if (!d.target && !d.knowledge_id) return 'accept_warnings change "' + id + '" requires target'
+      if (!Array.isArray(d.codes) || d.codes.length === 0) {
+        return 'accept_warnings change "' + id + '" requires codes'
+      }
+      var notes = d.notes != null ? d.notes : d.comment
+      if (!notes || String(notes).trim() === '') {
+        return 'accept_warnings change "' + id + '" requires notes'
+      }
+    }
+    return null
+  }
+
   /** The first reason a verdict draft cannot be exported, or null. */
   function verdictDraftProblem(drafts) {
     for (var i = 0; i < drafts.length; i++) {
@@ -39014,6 +39471,8 @@ if (typeof window !== 'undefined') {
     'concept',
     'base_hash',
     'author',
+    'codes',
+    'change_ids',
   ]
   var SHA256_K = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
@@ -39136,7 +39595,8 @@ if (typeof window !== 'undefined') {
     var d = isObject(item) ? item : {}
     return CONSOLE_ITEM_KEYS.map(function (key) {
       var val = d[key]
-      return val === undefined || val === null ? '' : String(val)
+      if (val === undefined || val === null) return ''
+      return Array.isArray(val) ? JSON.stringify(val) : String(val)
     })
   }
 
@@ -39377,6 +39837,10 @@ if (typeof window !== 'undefined') {
     var verdictProblem = verdictDraftProblem(drafts)
     if (verdictProblem) {
       return { ok: false, errors: [verdictProblem] }
+    }
+    var acceptProblem = acceptWarningsDraftProblem(drafts)
+    if (acceptProblem) {
+      return { ok: false, errors: [acceptProblem] }
     }
     var blockingProblem = absentElementProblem(
       drafts,
@@ -41548,6 +42012,7 @@ if (typeof window !== 'undefined') {
       renderReviewTab(active, state, config, function () {
         refresh(activeSearchQuery)
       })
+      renderSummaryView(active, model, schema, meta)
       renderRail(
         active,
         concepts,
@@ -41778,6 +42243,7 @@ if (typeof window !== 'undefined') {
       renderReviewTab(active, state, config, function () {
         refresh(activeSearchQuery)
       })
+      renderSummaryView(active, model, schema, meta)
       updateTabBadges(active, state)
 
       var hist =

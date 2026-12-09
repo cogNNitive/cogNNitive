@@ -23,6 +23,8 @@ const SEALED_KEY_SPEC = [
   'verdict',
   'reviewed_hash',
   'plan_hash',
+  'codes',
+  'change_ids',
 ] as const
 
 describe('Proposal Hasher', () => {

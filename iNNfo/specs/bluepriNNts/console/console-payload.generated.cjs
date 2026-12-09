@@ -7398,6 +7398,7 @@ __export(index_exports, {
   canonicalJsonStringify: () => canonicalJsonStringify,
   canonicalizeConsoleItem: () => canonicalizeConsoleItem,
   capExcerpt: () => capExcerpt,
+  checkProvenance: () => checkProvenance,
   citationFieldsFor: () => citationFieldsFor,
   claimsConsoleOrigin: () => claimsConsoleOrigin,
   classifyFileCategory: () => classifyFileCategory,
@@ -7468,6 +7469,7 @@ __export(index_exports, {
   serializeConsoleSlot: () => serializeConsoleSlot,
   sidecarPathFor: () => sidecarPathFor,
   sidecarSubjectPath: () => sidecarSubjectPath,
+  touchedModels: () => touchedModels,
   unitAddress: () => unitAddress,
   unitHome: () => unitHome,
   verifyConsoleChangesetProvenance: () => verifyConsoleChangesetProvenance,
@@ -8677,6 +8679,10 @@ function resolve2(loaded, key, strategy, options) {
 // iNNfo/packages/nn-core/src/schema/writePolicy.ts
 var WRITE_POLICIES = ["mutable", "append-only", "read-only"];
 var WRITE_POLICY_KEY = "write_policy";
+var MODEL_CLOSED_KEY = "closed";
+function isModelClosed(frontmatter) {
+  return frontmatter?.[MODEL_CLOSED_KEY] === true;
+}
 function parseWritePolicy(raw) {
   if (typeof raw !== "string") return void 0;
   const value = raw.trim().toLowerCase();
@@ -14283,7 +14289,15 @@ var CHANGE_OPS = [
   "rename_field",
   "set_field_default",
   "review_gate",
-  "close_model"
+  "close_model",
+  "accept_warnings"
+];
+var ACCEPTABLE_WARNING_CODES = [
+  "EVIDENCE_UNKNOWN",
+  "UNIT_WITHOUT_RECORD",
+  "MODEL_WITHOUT_FILE",
+  "EVIDENCE_SOURCE_CHANGED",
+  "EDITED_WITHOUT_RECORD"
 ];
 function isChangeStatus(val) {
   return typeof val === "string" && [
@@ -14522,6 +14536,66 @@ function addElementFieldsEntries(change) {
   if (change.op !== "add_element" || change.to === void 0) return [];
   const to = parseFieldMap(change.to, "to", "add_element");
   return to.ok ? [...to.values].map(([field, value]) => ({ field, to: value })) : [];
+}
+var ACCEPTABLE_WARNING_SET = new Set(ACCEPTABLE_WARNING_CODES);
+function acceptWarningsProblems(change) {
+  if (change.op !== "accept_warnings") return [];
+  const problems = [];
+  const id = change.id;
+  if (!change.target || change.target.includes("@") || change.target.includes("&") || change.target.includes("\\") || /\.[a-z0-9]+$/i.test(change.target)) {
+    problems.push(`change "${id}": accept_warnings target must be a bare model id`);
+  }
+  const codes = change.codes ?? [];
+  if (!Array.isArray(change.codes) || codes.length === 0) {
+    problems.push(`change "${id}": accept_warnings requires a non-empty "codes" list`);
+  } else {
+    const seen = /* @__PURE__ */ new Set();
+    for (const raw of codes) {
+      const code = String(raw ?? "").trim();
+      if (!ACCEPTABLE_WARNING_SET.has(code)) {
+        problems.push(
+          `change "${id}": accept_warnings code "${code}" is not an acceptable provenance warning (${ACCEPTABLE_WARNING_CODES.join(", ")})`
+        );
+      } else if (seen.has(code)) {
+        problems.push(`change "${id}": accept_warnings repeats code "${code}"`);
+      }
+      seen.add(code);
+    }
+  }
+  if (change.change_ids !== void 0) {
+    if (!Array.isArray(change.change_ids) || change.change_ids.length === 0 || change.change_ids.some((c) => typeof c !== "string" || c.trim() === "")) {
+      problems.push(`change "${id}": accept_warnings "change_ids" must be a non-empty list of change ids`);
+    } else if (codes.includes("UNIT_WITHOUT_RECORD")) {
+      problems.push(
+        `change "${id}": accept_warnings cannot scope UNIT_WITHOUT_RECORD by "change_ids" (unit warnings carry no change id)`
+      );
+    }
+  }
+  if (!change.notes || String(change.notes).trim() === "") {
+    problems.push(`change "${id}": accept_warnings requires "notes" explaining the acceptance`);
+  }
+  for (const key of [
+    "from",
+    "to",
+    "base_hash",
+    "fields",
+    "slug",
+    "concept",
+    "name",
+    "seed",
+    "blueprint_name",
+    "blueprint_url",
+    "knowledge_version",
+    "gate",
+    "verdict",
+    "reviewed_hash",
+    "plan_hash"
+  ]) {
+    if (change[key] !== void 0) {
+      problems.push(`change "${id}": accept_warnings must not carry "${key}"`);
+    }
+  }
+  return problems;
 }
 
 // iNNfo/packages/nn-core/src/changeset/evidence.ts
@@ -14807,6 +14881,36 @@ function parseChangeset(rawContent) {
         if (slugs.length > 0) currentChange.extracted_slugs = slugs;
         break;
       }
+      case "codes": {
+        const codes = splitSourceFieldValue(rawVal);
+        if (codes.length > 0) currentChange.codes = codes;
+        break;
+      }
+      case "change_ids": {
+        const changeIds = splitSourceFieldValue(rawVal);
+        if (changeIds.length > 0) currentChange.change_ids = changeIds;
+        break;
+      }
+      case "provenance_accepted": {
+        const parsedFact = parseJsonObject(rawVal);
+        if (parsedFact && typeof parsedFact.model === "string" && typeof parsedFact.codes === "object" && parsedFact.codes !== null && !Array.isArray(parsedFact.codes) && typeof parsedFact.reviewer === "string" && typeof parsedFact.accepted_at === "string") {
+          const codesRecord = {};
+          for (const [k, v] of Object.entries(parsedFact.codes)) {
+            if (typeof v === "number" && Number.isFinite(v)) codesRecord[k] = v;
+          }
+          const fact = {
+            model: parsedFact.model,
+            codes: codesRecord,
+            reviewer: parsedFact.reviewer,
+            accepted_at: parsedFact.accepted_at
+          };
+          if (Array.isArray(parsedFact.change_ids)) {
+            fact.change_ids = parsedFact.change_ids.map((v) => String(v));
+          }
+          currentChange.provenance_accepted = fact;
+        }
+        break;
+      }
       case "seed": {
         const parsedSeed = parseJsonObject(rawVal);
         if (parsedSeed) {
@@ -14848,6 +14952,10 @@ function parseChangeset(rawContent) {
   if (removeProblems.length > 0) {
     throw new Error(`Invalid remove_model change: ${removeProblems.join("; ")}`);
   }
+  const acceptProblems = changes.flatMap(acceptWarningsProblems);
+  if (acceptProblems.length > 0) {
+    throw new Error(`Invalid accept_warnings change: ${acceptProblems.join("; ")}`);
+  }
   const hasGate = changes.some((c) => c.op === "review_gate");
   if (hasGate) {
     for (const key of ["author_kind", "origin", "reviewer"]) {
@@ -14887,6 +14995,12 @@ function compareChanges(a, b) {
   const byIndex = a.index - b.index;
   if (byIndex !== 0) return byIndex;
   return (a.subIndex ?? -1) - (b.subIndex ?? -1);
+}
+
+// iNNfo/packages/nn-core/src/changeset/resolved-target.ts
+var VERSION_TOKEN_RE2 = /_V_\d+-\d+-\d+$/;
+function canonicalUnitModelId(model) {
+  return String(model ?? "").trim().replace(VERSION_TOKEN_RE2, "");
 }
 
 // iNNfo/packages/nn-core/src/references.ts
@@ -15016,6 +15130,8 @@ function foldChanges(changes) {
   const relinks = /* @__PURE__ */ new Map();
   const rekeys = [];
   const sourceMoves = [];
+  const acceptedWarnings = [];
+  const closedModels = /* @__PURE__ */ new Set();
   const addRelink = (model, from, to, order) => {
     if (!from || !to) return;
     const bucket = relinks.get(model);
@@ -15123,6 +15239,22 @@ function foldChanges(changes) {
           change,
           ...slugs ? { slugs } : {}
         });
+        if (!slugs) {
+          for (let i = 0; i < acceptedWarnings.length; i++) {
+            const entry = acceptedWarnings[i];
+            const nextModel = canonicalUnitModelId(rekey(entry.model));
+            if (nextModel !== entry.model) {
+              acceptedWarnings[i] = { ...entry, model: nextModel };
+            }
+          }
+          for (const closedId of [...closedModels]) {
+            const nextClosed = canonicalUnitModelId(rekey(closedId));
+            if (nextClosed !== closedId) {
+              closedModels.delete(closedId);
+              closedModels.add(nextClosed);
+            }
+          }
+        }
         return;
       }
       case "remove_element": {
@@ -15186,11 +15318,46 @@ function foldChanges(changes) {
       case "produce_artifact":
         setUnit(units, cleared, address, "artifact", address, change, order);
         return;
+      case "close_model": {
+        const id = canonicalUnitModelId(address.trim());
+        if (id) closedModels.add(id);
+        return;
+      }
+      case "accept_warnings": {
+        const fact = change.provenanceAccepted;
+        if (!fact) return;
+        const model = canonicalUnitModelId(fact.model || address.trim());
+        const changeIds = fact.change_ids;
+        for (const [code, count] of Object.entries(fact.codes)) {
+          acceptedWarnings.push({
+            model,
+            code,
+            count,
+            reviewer: fact.reviewer,
+            acceptedAt: fact.accepted_at,
+            ...changeIds && changeIds.length > 0 ? { changeIds: [...changeIds] } : {},
+            change
+          });
+        }
+        return;
+      }
       default:
         return;
     }
   });
-  return { units, cleared, tombstones, epochs, elements, models, relinks, rekeys, sourceMoves };
+  return {
+    units,
+    cleared,
+    tombstones,
+    epochs,
+    elements,
+    models,
+    relinks,
+    rekeys,
+    sourceMoves,
+    acceptedWarnings,
+    closedModels
+  };
 }
 function applyRelinks(unit, relinks) {
   if (unit.kind === "cell" || unit.kind === "artifact") return unit.value;
@@ -15224,7 +15391,75 @@ function unitsFromFold(fold, model) {
   return out;
 }
 
+// iNNfo/packages/nn-core/src/scaffold/placeholder.ts
+function conceptTextPlaceholder(conceptName) {
+  return `_Describe ${conceptName} here._`;
+}
+
 // iNNfo/packages/nn-core/src/changelog/drift.ts
+function canonicalFromValue(value) {
+  if (value === void 0 || value === null) return "";
+  if (Array.isArray(value)) return `[${value.map((v) => String(v)).join(", ")}]`;
+  if (typeof value === "string") return canonicalValue2(value);
+  return String(value);
+}
+function normalizeConceptKey(key) {
+  const { model, parts } = splitUnitKey(key);
+  if (parts.length === 0 || !parts[0].startsWith("concept:")) return key;
+  const name = parts[0].slice("concept:".length);
+  const slug = slugifyHeading(name);
+  if (slug === name) return key;
+  const rest = parts.length > 1 ? `&${parts.slice(1).join("&")}` : "";
+  return `${model}@concept:${slug}${rest}`;
+}
+function isKeyword2(item) {
+  const lower = item.toLowerCase();
+  return lower === "decision" || lower === "unknown";
+}
+function fileUnits(modelId, model) {
+  const units = /* @__PURE__ */ new Map();
+  const nameToSlug = /* @__PURE__ */ new Map();
+  for (const [, elements] of model.elements.entries()) {
+    for (const el of elements) {
+      if (el.slug) nameToSlug.set(el.name.toLowerCase(), el.slug);
+    }
+  }
+  for (const [concept, elements] of model.elements.entries()) {
+    for (const el of elements) {
+      if (!el.slug) continue;
+      const elementKey = `${modelId}@${el.slug}`;
+      for (const [field, value] of Object.entries(el.fields ?? {})) {
+        const canonical = canonicalFromValue(value);
+        if (canonical !== "") units.set(`${elementKey}&${field}`, canonical);
+      }
+      const body = canonicalFromValue(el.description);
+      if (body !== "") units.set(`${elementKey}&#body`, body);
+    }
+  }
+  for (const [concept, text2] of Object.entries(model.rawSections ?? {})) {
+    const conceptText = canonicalFromValue(text2);
+    if (conceptText !== "" && conceptText !== conceptTextPlaceholder(concept))
+      units.set(`${modelId}@concept:${slugifyHeading(concept)}`, conceptText);
+  }
+  for (const [concept, fields] of Object.entries(model.conceptFields ?? {})) {
+    for (const [field, value] of Object.entries(fields)) {
+      const canonical = canonicalFromValue(value);
+      if (canonical !== "")
+        units.set(`${modelId}@concept:${slugifyHeading(concept)}&${field}`, canonical);
+    }
+  }
+  for (const matrix of model.matrices ?? []) {
+    const matrixSlug = slugifyHeading(matrix.name);
+    for (const cell of matrix.cells ?? []) {
+      const canonical = canonicalFromValue(cell.value);
+      if (canonical === "") continue;
+      const rowSlug = nameToSlug.get(cell.row.toLowerCase()) ?? slugifyHeading(cell.row);
+      const colSlug = nameToSlug.get(cell.col.toLowerCase()) ?? slugifyHeading(cell.col);
+      units.set(`${modelId}@${matrixSlug}&${rowSlug}&${colSlug}`, canonical);
+    }
+  }
+  return units;
+}
 function modelOfUnit(unit) {
   return splitUnitKey(unit).model;
 }
@@ -15245,6 +15480,339 @@ function touchedModels(log) {
     if (model && !touched.has(model)) touched.set(model, change);
   }
   return touched;
+}
+function diagnosticModelIdForChange(change, log) {
+  if (change.op === "produce_artifact" || change.op === "move_source") return "";
+  const unit = change.resolvedTarget ?? change.target;
+  const at = unit.indexOf("@");
+  const raw = (at === -1 ? unit : unit.slice(0, at)).trim();
+  if (!raw) return "";
+  const canonical = canonicalUnitModelId(raw);
+  return log.successorOf(canonical) ?? canonical;
+}
+function isInstanceModelArchived(entry) {
+  if (!entry.modelId.includes("/")) return false;
+  const slug = entry.modelId.split("/").pop()?.toLowerCase() ?? "";
+  for (const [, elements] of entry.model.elements.entries()) {
+    for (const el of elements) {
+      if (slug && el.slug?.toLowerCase() === slug) {
+        return String(el.fields?.status ?? "").trim().toLowerCase() === "archived";
+      }
+    }
+  }
+  return false;
+}
+function isModelArchivedOrClosed(modelId, entry, log) {
+  if (entry?.archived === true) return true;
+  if (entry) {
+    const fm = entry.model.frontmatter;
+    if (isModelClosed(fm)) return true;
+    if (String(fm?.status ?? "").trim().toLowerCase() === "archived") return true;
+    if (isInstanceModelArchived(entry)) return true;
+  }
+  const canonical = canonicalUnitModelId(modelId);
+  if (log.closedModels.has(canonical)) return true;
+  for (const former of log.identities(canonical)) {
+    if (log.closedModels.has(canonicalUnitModelId(former))) return true;
+  }
+  return false;
+}
+function partitionAcceptedDiagnostics(items, acceptedWarnings) {
+  if (acceptedWarnings.length === 0 || items.length === 0) {
+    return { acknowledged: [], live: [...items] };
+  }
+  const rulesByBucket = /* @__PURE__ */ new Map();
+  for (const entry of acceptedWarnings) {
+    const bucketKey = `${canonicalUnitModelId(entry.model).toLowerCase()}\0${entry.code}`;
+    let scopes = rulesByBucket.get(bucketKey);
+    if (!scopes) {
+      scopes = /* @__PURE__ */ new Map();
+      rulesByBucket.set(bucketKey, scopes);
+    }
+    if (!entry.changeIds || entry.changeIds.length === 0) {
+      scopes.clear();
+      scopes.set("*", { count: entry.count });
+    } else {
+      const sortedIds = [...entry.changeIds].map((c) => c.trim()).filter(Boolean).sort();
+      if (sortedIds.length > 0) {
+        scopes.set(sortedIds.join(""), {
+          changeIds: new Set(sortedIds),
+          count: entry.count
+        });
+      }
+    }
+  }
+  const itemsByBucket = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const key = `${canonicalUnitModelId(item.modelId).toLowerCase()}\0${item.diag.code}`;
+    const list = itemsByBucket.get(key);
+    if (list) list.push(item);
+    else itemsByBucket.set(key, [item]);
+  }
+  const acknowledgedSet = /* @__PURE__ */ new Set();
+  for (const [bucketKey, bucketItems] of itemsByBucket) {
+    const scopes = rulesByBucket.get(bucketKey);
+    if (!scopes || scopes.size === 0) continue;
+    const modelWide = scopes.get("*");
+    if (modelWide) {
+      if (bucketItems.length <= modelWide.count) {
+        for (const item of bucketItems) acknowledgedSet.add(item);
+      }
+      continue;
+    }
+    for (const scope of scopes.values()) {
+      if (!scope.changeIds) continue;
+      const matching = bucketItems.filter(
+        (item) => item.diag.changeId !== void 0 && scope.changeIds.has(item.diag.changeId)
+      );
+      if (matching.length > 0 && matching.length <= scope.count) {
+        for (const item of matching) acknowledgedSet.add(item);
+      }
+    }
+  }
+  const acknowledged = [];
+  const live = [];
+  for (const item of items) {
+    if (acknowledgedSet.has(item)) acknowledged.push(item);
+    else live.push(item);
+  }
+  return { acknowledged, live };
+}
+function summarizeArchivedDiagnostics(items) {
+  if (items.length === 0) return void 0;
+  const models = /* @__PURE__ */ new Set();
+  const codes = {};
+  for (const item of items) {
+    if (item.modelId) models.add(canonicalUnitModelId(item.modelId));
+    codes[item.diag.code] = (codes[item.diag.code] ?? 0) + 1;
+  }
+  return {
+    models: models.size,
+    diagnostics: items.length,
+    codes,
+    detail: "Pass include_archived: true to list them."
+  };
+}
+function evidenceDiagnostics(log, options, severity) {
+  const out = [];
+  for (const change of log.all) {
+    if (!change.applied) continue;
+    const items = change.evidenceItems ?? splitEvidence(change.evidence);
+    const modelId = diagnosticModelIdForChange(change, log);
+    if (items.length === 0 || items.some((item) => item.toLowerCase() === "unknown")) {
+      out.push({
+        modelId,
+        diag: {
+          code: "EVIDENCE_UNKNOWN",
+          severity,
+          message: `EVIDENCE_UNKNOWN: change "${change.id}" by ${change.author ?? "unknown"} on ${change.target} has ${items.length === 0 ? "no evidence" : "unknown evidence"}`,
+          unit: change.resolvedTarget ?? change.target,
+          changeId: change.id,
+          author: change.author,
+          citation: items.join(", ")
+        }
+      });
+    }
+    if (!options.sha256 || !change.evidenceSha256) continue;
+    items.forEach((item, index) => {
+      if (isKeyword2(item)) return;
+      const stamped = change.evidenceSha256?.[index];
+      if (!stamped) return;
+      const path3 = item.split("@")[0];
+      const current = options.sha256(path3);
+      if (current !== void 0 && current !== stamped) {
+        out.push({
+          modelId,
+          diag: {
+            code: "EVIDENCE_SOURCE_CHANGED",
+            severity,
+            message: `EVIDENCE_SOURCE_CHANGED: change "${change.id}" cites ${item}, but the source changed since it was applied`,
+            unit: change.resolvedTarget ?? change.target,
+            changeId: change.id,
+            author: change.author,
+            citation: item
+          }
+        });
+      }
+    });
+  }
+  return out;
+}
+function checkProvenance(log, models, options = {}) {
+  const strict = options.strict === true;
+  const includeArchived = options.includeArchived ?? strict;
+  const mode = strict ? "strict" : "fold";
+  const severity = strict ? "error" : "warning";
+  const attributed = [];
+  const modelById = /* @__PURE__ */ new Map();
+  for (const entry of models) {
+    modelById.set(canonicalUnitModelId(entry.modelId).toLowerCase(), entry);
+  }
+  const touched = touchedModels(log);
+  attributed.push(...evidenceDiagnostics(log, options, severity));
+  const covered = /* @__PURE__ */ new Set();
+  for (const entry of models) {
+    covered.add(entry.modelId);
+    for (const former of log.identities(entry.modelId)) covered.add(former);
+  }
+  for (const [modelId, change] of touched) {
+    if (covered.has(modelId)) continue;
+    if (log.removalOf(modelId)) continue;
+    const canonical = log.successorOf(modelId) ?? canonicalUnitModelId(modelId);
+    attributed.push({
+      modelId: canonical,
+      diag: {
+        code: "MODEL_WITHOUT_FILE",
+        severity,
+        message: `MODEL_WITHOUT_FILE: model "${modelId}" is touched by change "${change.id}" but has no file entry; restore the file or record the change`,
+        unit: modelId,
+        changeId: change.id
+      }
+    });
+  }
+  for (const entry of models) {
+    if (!touched.has(entry.modelId) && !log.identities(entry.modelId).some((former) => touched.has(former)))
+      continue;
+    const units = fileUnits(entry.modelId, entry.model);
+    const live2 = new Map(
+      [...log.units(entry.modelId)].map((unit) => [normalizeConceptKey(unit.key), unit])
+    );
+    const cleared = new Set([...log.cleared].map(normalizeConceptKey));
+    for (const [key, actual] of units) {
+      const unit = live2.get(key);
+      if (unit) {
+        if (unit.value !== actual) {
+          attributed.push({
+            modelId: entry.modelId,
+            diag: {
+              code: "EDITED_WITHOUT_RECORD",
+              severity,
+              message: `EDITED_WITHOUT_RECORD: ${key} is "${actual}" in the file but the last applied change sets "${unit.value}"; record the change or revert it`,
+              unit: key,
+              expected: unit.value,
+              actual,
+              changeId: unit.origin.id
+            }
+          });
+        }
+      } else if (cleared.has(key)) {
+        attributed.push({
+          modelId: entry.modelId,
+          diag: {
+            code: "EDITED_WITHOUT_RECORD",
+            severity,
+            message: `EDITED_WITHOUT_RECORD: ${key} was cleared by an applied change but is "${actual}" in the file`,
+            unit: key,
+            expected: "",
+            actual
+          }
+        });
+      } else {
+        attributed.push({
+          modelId: entry.modelId,
+          diag: {
+            code: "UNIT_WITHOUT_RECORD",
+            severity,
+            message: `UNIT_WITHOUT_RECORD: ${key} is "${actual}" in the file and no applied change set it`,
+            unit: key,
+            actual
+          }
+        });
+      }
+    }
+    for (const [key, unit] of live2) {
+      if (units.has(key)) continue;
+      attributed.push({
+        modelId: entry.modelId,
+        diag: {
+          code: "EDITED_WITHOUT_RECORD",
+          severity,
+          message: `EDITED_WITHOUT_RECORD: the last applied change sets ${key} to "${unit.value}" but the file has no such value`,
+          unit: key,
+          expected: unit.value,
+          actual: "",
+          changeId: unit.origin.id
+        }
+      });
+    }
+    const fileSlugs = /* @__PURE__ */ new Set();
+    for (const [, elements] of entry.model.elements.entries()) {
+      for (const el of elements) {
+        if (!el.slug || el.slugExplicit !== true) {
+          attributed.push({
+            modelId: entry.modelId,
+            diag: {
+              code: "UNIT_WITHOUT_RECORD",
+              severity,
+              message: `UNIT_WITHOUT_RECORD: element "${el.name}" of model "${entry.modelId}" has no frozen slug`,
+              unit: el.slug ? `${entry.modelId}@${el.slug}` : void 0,
+              actual: el.name
+            }
+          });
+        }
+        if (el.slug) fileSlugs.add(el.slug);
+      }
+    }
+    for (const [key, origin] of log.elements) {
+      if (modelOfUnit(key) !== entry.modelId) continue;
+      const slug = key.slice(key.indexOf("@") + 1);
+      if (origin.op === "remove_element") {
+        if (fileSlugs.has(slug)) {
+          attributed.push({
+            modelId: entry.modelId,
+            diag: {
+              code: "EDITED_WITHOUT_RECORD",
+              severity,
+              message: `EDITED_WITHOUT_RECORD: element ${key} was removed by an applied change but is present in the file`,
+              unit: key,
+              expected: "",
+              actual: slug,
+              changeId: origin.id
+            }
+          });
+        }
+        continue;
+      }
+      if (!fileSlugs.has(slug)) {
+        attributed.push({
+          modelId: entry.modelId,
+          diag: {
+            code: "EDITED_WITHOUT_RECORD",
+            severity,
+            message: `EDITED_WITHOUT_RECORD: element ${key} was created by an applied change but is missing from the file`,
+            unit: key,
+            expected: slug,
+            actual: "",
+            changeId: origin.id
+          }
+        });
+      }
+    }
+  }
+  const { acknowledged, live } = partitionAcceptedDiagnostics(attributed, log.acceptedWarnings);
+  const activeItems = [];
+  const archivedItems = [];
+  if (includeArchived) {
+    activeItems.push(...live);
+  } else {
+    for (const item of live) {
+      const entry = modelById.get(canonicalUnitModelId(item.modelId).toLowerCase());
+      if (item.modelId && isModelArchivedOrClosed(item.modelId, entry, log)) {
+        archivedItems.push(item);
+      } else {
+        activeItems.push(item);
+      }
+    }
+  }
+  const diagnostics = activeItems.map((item) => item.diag);
+  const archived = summarizeArchivedDiagnostics(archivedItems);
+  return {
+    ok: !live.some((item) => item.diag.severity === "error"),
+    mode,
+    diagnostics,
+    acknowledged: acknowledged.map((item) => item.diag),
+    ...archived ? { archived } : {}
+  };
 }
 
 // iNNfo/packages/nn-core/src/changelog/index.ts
@@ -15387,6 +15955,12 @@ var ChangeLogImpl = class {
   get sourceMoves() {
     return this.fold.sourceMoves;
   }
+  get acceptedWarnings() {
+    return this.fold.acceptedWarnings;
+  }
+  get closedModels() {
+    return this.fold.closedModels;
+  }
   /**
    * Walks the chain forward: the first recorded move a path matches renames it, and
    * a later move of the new path keeps going, so a chained move yields the current
@@ -15523,6 +16097,9 @@ function loggedChanges(cs) {
       notes: change.notes,
       resolution: change.resolution,
       fields: change.fields,
+      ...change.codes ? { codes: [...change.codes] } : {},
+      ...change.change_ids ? { changeIds: [...change.change_ids] } : {},
+      ...change.provenance_accepted ? { provenanceAccepted: change.provenance_accepted } : {},
       applied: status === "applied"
     });
   });
@@ -15531,12 +16108,6 @@ function buildChangeLogFromChangesets(changesets) {
   const changes = [];
   for (const cs of changesets) changes.push(...loggedChanges(cs));
   return createChangeLog(changes);
-}
-
-// iNNfo/packages/nn-core/src/changeset/resolved-target.ts
-var VERSION_TOKEN_RE2 = /_V_\d+-\d+-\d+$/;
-function canonicalUnitModelId(model) {
-  return String(model ?? "").trim().replace(VERSION_TOKEN_RE2, "");
 }
 
 // iNNfo/packages/nn-core/src/writeOnce/fs.ts
@@ -15977,7 +16548,8 @@ var EXECUTION_FACT_KEYS = [
   "resolved_target",
   "evidence_sha256",
   "artifact_sha256",
-  "extracted_slugs"
+  "extracted_slugs",
+  "provenance_accepted"
 ];
 
 // iNNfo/packages/nn-core/src/changeset/serializer.ts
@@ -18343,7 +18915,9 @@ var CONSOLE_PROVENANCE_ITEM_KEYS = [
   "name",
   "concept",
   "base_hash",
-  "author"
+  "author",
+  "codes",
+  "change_ids"
 ];
 var BLOCK_BYTES = 64;
 function sha256Bytes(bytes) {
@@ -18388,7 +18962,8 @@ function deriveConsoleNonce(input) {
 function canonicalizeConsoleItem(item) {
   return CONSOLE_PROVENANCE_ITEM_KEYS.map((key) => {
     const val = item[key];
-    return val === void 0 || val === null ? "" : String(val);
+    if (val === void 0 || val === null) return "";
+    return Array.isArray(val) ? JSON.stringify(val) : String(val);
   });
 }
 function consoleChangesetPayload(input) {
@@ -19069,6 +19644,7 @@ function auditModelRecords(log, models) {
   canonicalJsonStringify,
   canonicalizeConsoleItem,
   capExcerpt,
+  checkProvenance,
   citationFieldsFor,
   claimsConsoleOrigin,
   classifyFileCategory,
@@ -19139,6 +19715,7 @@ function auditModelRecords(log, models) {
   serializeConsoleSlot,
   sidecarPathFor,
   sidecarSubjectPath,
+  touchedModels,
   unitAddress,
   unitHome,
   verifyConsoleChangesetProvenance,

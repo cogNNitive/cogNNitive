@@ -8,6 +8,7 @@
  * Browser-safe: pure over the log, no filesystem.
  */
 import type { LoggedChange } from './index.js'
+import { canonicalUnitModelId } from '../changeset/resolved-target.js'
 import { parsePropertyValue } from '../parser/sections.js'
 import { slugifyHeading } from '../sourceRef.js'
 import { updateReferenceString, updateWikiLinks } from '../references.js'
@@ -106,6 +107,17 @@ export interface FoldedUnit {
   readonly setOrder: number
 }
 
+/** A snapshot acceptance recorded by an applied `accept_warnings` change. */
+export interface AcceptedWarningEntry {
+  readonly model: string
+  readonly code: string
+  readonly count: number
+  readonly reviewer: string
+  readonly acceptedAt: string
+  readonly changeIds?: readonly string[]
+  readonly change: LoggedChange
+}
+
 export interface FoldResult {
   /** Live units after the epoch cut, in first-set order. */
   readonly units: Map<string, FoldedUnit>
@@ -130,6 +142,10 @@ export interface FoldResult {
   readonly rekeys: readonly Rekey[]
   /** `move_source` path changes, in canonical order. */
   readonly sourceMoves: readonly SourceMove[]
+  /** Applied `accept_warnings` snapshots, in canonical order (re-keyed on `move_model`). */
+  readonly acceptedWarnings: readonly AcceptedWarningEntry[]
+  /** Canonical model ids that received an applied `close_model` change. */
+  readonly closedModels: ReadonlySet<string>
 }
 
 /**
@@ -209,6 +225,8 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
   const relinks = new Map<string, Relink[]>()
   const rekeys: Rekey[] = []
   const sourceMoves: SourceMove[] = []
+  const acceptedWarnings: AcceptedWarningEntry[] = []
+  const closedModels = new Set<string>()
 
   const addRelink = (model: string, from: string, to: string, order: number): void => {
     if (!from || !to) return
@@ -336,6 +354,22 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
           change,
           ...(slugs ? { slugs } : {}),
         })
+        if (!slugs) {
+          for (let i = 0; i < acceptedWarnings.length; i++) {
+            const entry = acceptedWarnings[i]!
+            const nextModel = canonicalUnitModelId(rekey(entry.model))
+            if (nextModel !== entry.model) {
+              acceptedWarnings[i] = { ...entry, model: nextModel }
+            }
+          }
+          for (const closedId of [...closedModels]) {
+            const nextClosed = canonicalUnitModelId(rekey(closedId))
+            if (nextClosed !== closedId) {
+              closedModels.delete(closedId)
+              closedModels.add(nextClosed)
+            }
+          }
+        }
         return
       }
       case 'remove_element': {
@@ -410,12 +444,47 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
       case 'produce_artifact':
         setUnit(units, cleared, address, 'artifact', address, change, order)
         return
+      case 'close_model': {
+        const id = canonicalUnitModelId(address.trim())
+        if (id) closedModels.add(id)
+        return
+      }
+      case 'accept_warnings': {
+        const fact = change.provenanceAccepted
+        if (!fact) return
+        const model = canonicalUnitModelId(fact.model || address.trim())
+        const changeIds = fact.change_ids
+        for (const [code, count] of Object.entries(fact.codes)) {
+          acceptedWarnings.push({
+            model,
+            code,
+            count,
+            reviewer: fact.reviewer,
+            acceptedAt: fact.accepted_at,
+            ...(changeIds && changeIds.length > 0 ? { changeIds: [...changeIds] } : {}),
+            change,
+          })
+        }
+        return
+      }
       default:
         return
     }
   })
 
-  return { units, cleared, tombstones, epochs, elements, models, relinks, rekeys, sourceMoves }
+  return {
+    units,
+    cleared,
+    tombstones,
+    epochs,
+    elements,
+    models,
+    relinks,
+    rekeys,
+    sourceMoves,
+    acceptedWarnings,
+    closedModels,
+  }
 }
 
 /**

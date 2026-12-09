@@ -12205,7 +12205,15 @@ var CHANGE_OPS = [
   "rename_field",
   "set_field_default",
   "review_gate",
-  "close_model"
+  "close_model",
+  "accept_warnings"
+];
+var ACCEPTABLE_WARNING_CODES = [
+  "EVIDENCE_UNKNOWN",
+  "UNIT_WITHOUT_RECORD",
+  "MODEL_WITHOUT_FILE",
+  "EVIDENCE_SOURCE_CHANGED",
+  "EDITED_WITHOUT_RECORD"
 ];
 function isChangeStatus(val) {
   return typeof val === "string" && [
@@ -12444,6 +12452,68 @@ function addElementFieldsEntries(change) {
   if (change.op !== "add_element" || change.to === void 0) return [];
   const to = parseFieldMap(change.to, "to", "add_element");
   return to.ok ? [...to.values].map(([field, value]) => ({ field, to: value })) : [];
+}
+var ACCEPTABLE_WARNING_SET = new Set(ACCEPTABLE_WARNING_CODES);
+function acceptWarningsProblems(change) {
+  if (change.op !== "accept_warnings") return [];
+  const problems = [];
+  const id = change.id;
+  if (!change.target || change.target.includes("@") || change.target.includes("&") || change.target.includes("\\") || /\.[a-z0-9]+$/i.test(change.target)) {
+    problems.push(`change "${id}": accept_warnings target must be a bare model id`);
+  }
+  const codes = change.codes ?? [];
+  if (!Array.isArray(change.codes) || codes.length === 0) {
+    problems.push(`change "${id}": accept_warnings requires a non-empty "codes" list`);
+  } else {
+    const seen = /* @__PURE__ */ new Set();
+    for (const raw of codes) {
+      const code = String(raw ?? "").trim();
+      if (!ACCEPTABLE_WARNING_SET.has(code)) {
+        problems.push(
+          `change "${id}": accept_warnings code "${code}" is not an acceptable provenance warning (${ACCEPTABLE_WARNING_CODES.join(", ")})`
+        );
+      } else if (seen.has(code)) {
+        problems.push(`change "${id}": accept_warnings repeats code "${code}"`);
+      }
+      seen.add(code);
+    }
+  }
+  if (change.change_ids !== void 0) {
+    if (!Array.isArray(change.change_ids) || change.change_ids.length === 0 || change.change_ids.some((c) => typeof c !== "string" || c.trim() === "")) {
+      problems.push(
+        `change "${id}": accept_warnings "change_ids" must be a non-empty list of change ids`
+      );
+    } else if (codes.includes("UNIT_WITHOUT_RECORD")) {
+      problems.push(
+        `change "${id}": accept_warnings cannot scope UNIT_WITHOUT_RECORD by "change_ids" (unit warnings carry no change id)`
+      );
+    }
+  }
+  if (!change.notes || String(change.notes).trim() === "") {
+    problems.push(`change "${id}": accept_warnings requires "notes" explaining the acceptance`);
+  }
+  for (const key of [
+    "from",
+    "to",
+    "base_hash",
+    "fields",
+    "slug",
+    "concept",
+    "name",
+    "seed",
+    "blueprint_name",
+    "blueprint_url",
+    "knowledge_version",
+    "gate",
+    "verdict",
+    "reviewed_hash",
+    "plan_hash"
+  ]) {
+    if (change[key] !== void 0) {
+      problems.push(`change "${id}": accept_warnings must not carry "${key}"`);
+    }
+  }
+  return problems;
 }
 
 // iNNfo/packages/nn-core/src/changeset/evidence.ts
@@ -12729,6 +12799,36 @@ function parseChangeset(rawContent) {
         if (slugs.length > 0) currentChange.extracted_slugs = slugs;
         break;
       }
+      case "codes": {
+        const codes = splitSourceFieldValue(rawVal);
+        if (codes.length > 0) currentChange.codes = codes;
+        break;
+      }
+      case "change_ids": {
+        const changeIds = splitSourceFieldValue(rawVal);
+        if (changeIds.length > 0) currentChange.change_ids = changeIds;
+        break;
+      }
+      case "provenance_accepted": {
+        const parsedFact = parseJsonObject(rawVal);
+        if (parsedFact && typeof parsedFact.model === "string" && typeof parsedFact.codes === "object" && parsedFact.codes !== null && !Array.isArray(parsedFact.codes) && typeof parsedFact.reviewer === "string" && typeof parsedFact.accepted_at === "string") {
+          const codesRecord = {};
+          for (const [k, v] of Object.entries(parsedFact.codes)) {
+            if (typeof v === "number" && Number.isFinite(v)) codesRecord[k] = v;
+          }
+          const fact = {
+            model: parsedFact.model,
+            codes: codesRecord,
+            reviewer: parsedFact.reviewer,
+            accepted_at: parsedFact.accepted_at
+          };
+          if (Array.isArray(parsedFact.change_ids)) {
+            fact.change_ids = parsedFact.change_ids.map((v) => String(v));
+          }
+          currentChange.provenance_accepted = fact;
+        }
+        break;
+      }
       case "seed": {
         const parsedSeed = parseJsonObject(rawVal);
         if (parsedSeed) {
@@ -12769,6 +12869,10 @@ function parseChangeset(rawContent) {
   const removeProblems = changes.flatMap(removeModelProblems);
   if (removeProblems.length > 0) {
     throw new Error(`Invalid remove_model change: ${removeProblems.join("; ")}`);
+  }
+  const acceptProblems = changes.flatMap(acceptWarningsProblems);
+  if (acceptProblems.length > 0) {
+    throw new Error(`Invalid accept_warnings change: ${acceptProblems.join("; ")}`);
   }
   const hasGate = changes.some((c) => c.op === "review_gate");
   if (hasGate) {
@@ -12829,6 +12933,12 @@ function compareChanges(a, b) {
   const byIndex = a.index - b.index;
   if (byIndex !== 0) return byIndex;
   return (a.subIndex ?? -1) - (b.subIndex ?? -1);
+}
+
+// iNNfo/packages/nn-core/src/changeset/resolved-target.ts
+var VERSION_TOKEN_RE3 = /_V_\d+-\d+-\d+$/;
+function canonicalUnitModelId(model) {
+  return String(model ?? "").trim().replace(VERSION_TOKEN_RE3, "");
 }
 
 // iNNfo/packages/nn-core/src/references.ts
@@ -12958,6 +13068,8 @@ function foldChanges(changes) {
   const relinks = /* @__PURE__ */ new Map();
   const rekeys = [];
   const sourceMoves = [];
+  const acceptedWarnings = [];
+  const closedModels = /* @__PURE__ */ new Set();
   const addRelink = (model, from, to, order) => {
     if (!from || !to) return;
     const bucket = relinks.get(model);
@@ -13065,6 +13177,22 @@ function foldChanges(changes) {
           change,
           ...slugs ? { slugs } : {}
         });
+        if (!slugs) {
+          for (let i = 0; i < acceptedWarnings.length; i++) {
+            const entry = acceptedWarnings[i];
+            const nextModel = canonicalUnitModelId(rekey(entry.model));
+            if (nextModel !== entry.model) {
+              acceptedWarnings[i] = { ...entry, model: nextModel };
+            }
+          }
+          for (const closedId of [...closedModels]) {
+            const nextClosed = canonicalUnitModelId(rekey(closedId));
+            if (nextClosed !== closedId) {
+              closedModels.delete(closedId);
+              closedModels.add(nextClosed);
+            }
+          }
+        }
         return;
       }
       case "remove_element": {
@@ -13128,11 +13256,46 @@ function foldChanges(changes) {
       case "produce_artifact":
         setUnit(units, cleared, address, "artifact", address, change, order);
         return;
+      case "close_model": {
+        const id = canonicalUnitModelId(address.trim());
+        if (id) closedModels.add(id);
+        return;
+      }
+      case "accept_warnings": {
+        const fact = change.provenanceAccepted;
+        if (!fact) return;
+        const model = canonicalUnitModelId(fact.model || address.trim());
+        const changeIds = fact.change_ids;
+        for (const [code, count] of Object.entries(fact.codes)) {
+          acceptedWarnings.push({
+            model,
+            code,
+            count,
+            reviewer: fact.reviewer,
+            acceptedAt: fact.accepted_at,
+            ...changeIds && changeIds.length > 0 ? { changeIds: [...changeIds] } : {},
+            change
+          });
+        }
+        return;
+      }
       default:
         return;
     }
   });
-  return { units, cleared, tombstones, epochs, elements, models, relinks, rekeys, sourceMoves };
+  return {
+    units,
+    cleared,
+    tombstones,
+    epochs,
+    elements,
+    models,
+    relinks,
+    rekeys,
+    sourceMoves,
+    acceptedWarnings,
+    closedModels
+  };
 }
 function applyRelinks(unit, relinks) {
   if (unit.kind === "cell" || unit.kind === "artifact") return unit.value;
@@ -13306,6 +13469,12 @@ var ChangeLogImpl = class {
   get sourceMoves() {
     return this.fold.sourceMoves;
   }
+  get acceptedWarnings() {
+    return this.fold.acceptedWarnings;
+  }
+  get closedModels() {
+    return this.fold.closedModels;
+  }
   /**
    * Walks the chain forward: the first recorded move a path matches renames it, and
    * a later move of the new path keeps going, so a chained move yields the current
@@ -13459,6 +13628,9 @@ function loggedChanges(cs) {
       notes: change.notes,
       resolution: change.resolution,
       fields: change.fields,
+      ...change.codes ? { codes: [...change.codes] } : {},
+      ...change.change_ids ? { changeIds: [...change.change_ids] } : {},
+      ...change.provenance_accepted ? { provenanceAccepted: change.provenance_accepted } : {},
       applied: status === "applied"
     });
   });
@@ -13470,12 +13642,6 @@ function buildChangeLogFromChangesets(changesets) {
 }
 function buildChangeLog(files, parses) {
   return buildChangeLogFromChangesets(parseChangesetSnapshots(files, parses));
-}
-
-// iNNfo/packages/nn-core/src/changeset/resolved-target.ts
-var VERSION_TOKEN_RE3 = /_V_\d+-\d+-\d+$/;
-function canonicalUnitModelId(model) {
-  return String(model ?? "").trim().replace(VERSION_TOKEN_RE3, "");
 }
 
 // iNNfo/packages/nn-core/src/lineage/project.ts

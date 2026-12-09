@@ -35,7 +35,7 @@
   // `run_start` asks the domain owner's agent to start a procedure run (import_console calls
   // procedure_start); it is never a changeset change, so the export skips it.
   // `run_handoff` records the person's final choice for a completed run (import_console too).
-  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'run_start', 'run_handoff']
+  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'run_start', 'run_handoff']
   // Values the `is:` filter operator understands (see matchAtom).
   var KNOWN_IS_VALUES = ['draft', 'reviewed', 'changed']
   var activeState = null
@@ -5647,6 +5647,34 @@
               else opts.onDraftsChanged()
               return handed
             }
+            if (p.kind === 'accept_warnings') {
+              var awTarget = p.target || p.knowledge_id || p.modelId
+              if (!nonEmptyString(awTarget)) {
+                throw new Error('cannot propose: accept_warnings needs a target model id')
+              }
+              if (!Array.isArray(p.codes) || p.codes.length === 0) {
+                throw new Error('cannot propose: accept_warnings needs a non-empty codes array')
+              }
+              var awNotes = p.notes != null ? p.notes : p.comment
+              if (!nonEmptyString(awNotes)) {
+                throw new Error('cannot propose: accept_warnings needs notes explaining the acceptance')
+              }
+              var awDraft = {
+                kind: 'accept_warnings',
+                target: String(awTarget),
+                knowledge_id: String(awTarget),
+                codes: p.codes.map(String),
+                notes: String(awNotes),
+              }
+              if (Array.isArray(p.change_ids) && p.change_ids.length > 0) {
+                awDraft.change_ids = p.change_ids.map(String)
+              }
+              var savedAw = opts.state.store.addDraft(awDraft)
+              var ac = opts.getController()
+              if (ac) ac.refresh()
+              else opts.onDraftsChanged()
+              return savedAw
+            }
             if (p.kind === 'comment' && !nonEmptyString(p.comment)) {
               throw new Error('cannot propose: a comment needs non-empty comment text')
             }
@@ -7880,7 +7908,150 @@
     return null
   }
 
-  function renderInstanceRow(doc, m, elements, schema) {
+  function queuedAcceptDraftFor(doc, modelId) {
+    var st = (doc && doc.__nnConsoleState) || activeState
+    var drafts = st && st.store && typeof st.store.drafts === 'function' ? st.store.drafts() : []
+    var want = String(modelId || '')
+    for (var i = 0; i < drafts.length; i++) {
+      var d = drafts[i]
+      if (
+        d &&
+        d.kind === 'accept_warnings' &&
+        String(d.target || d.knowledge_id || '') === want
+      ) {
+        return d
+      }
+    }
+    return null
+  }
+
+  function openAcceptWarningsModal(doc, meta, item) {
+    if (!doc || !doc.body || !item) return
+    var st = (doc && doc.__nnConsoleState) || activeState
+    if (!st || !st.store || typeof st.store.addDraft !== 'function') return
+    var prev = doc.getElementById('nn-accept-warnings-modal')
+    if (prev && prev.parentNode) prev.parentNode.removeChild(prev)
+
+    var dialog = el('dialog', 'nn-export-modal nn-accept-warnings-modal')
+    dialog.id = 'nn-accept-warnings-modal'
+    dialog.setAttribute('aria-modal', 'true')
+    var content = el('div', 'nn-modal-content')
+    var header = el('div', 'nn-modal-header')
+    header.appendChild(el('h2', '', 'Accept lineage warnings — ' + (item.title || item.id)))
+    var closeBtn = el('button', 'nn-modal-close', '×')
+    closeBtn.setAttribute('type', 'button')
+    closeBtn.setAttribute('aria-label', 'Close')
+    header.appendChild(closeBtn)
+    content.appendChild(header)
+
+    var body = el('div', 'nn-modal-body')
+    body.appendChild(
+      el(
+        'p',
+        'text-sm opacity-80 mb-3',
+        'Records an accept_warnings change for "' +
+          item.id +
+          '". Only existing counts are acknowledged; any growth re-surfaces as a live warning.',
+      ),
+    )
+    var existing = queuedAcceptDraftFor(doc, item.id)
+    var selected = {}
+    var codeList = Object.keys((item && item.codes) || {})
+    codeList.forEach(function (c) {
+      selected[c] = existing && Array.isArray(existing.codes) ? existing.codes.indexOf(c) !== -1 : true
+    })
+
+    var codesWrap = el('div', 'nn-accept-codes mb-3')
+    codeList.forEach(function (code) {
+      var label = el('label', 'nn-accept-code-item flex items-center gap-2 mb-1')
+      var cb = el('input')
+      cb.setAttribute('type', 'checkbox')
+      cb.setAttribute('value', code)
+      cb.checked = !!selected[code]
+      cb.addEventListener('change', function () {
+        selected[code] = cb.checked
+      })
+      label.appendChild(cb)
+      label.appendChild(
+        doc.createTextNode(code + ' (' + String(item.codes[code] || 0) + ')'),
+      )
+      codesWrap.appendChild(label)
+    })
+    body.appendChild(codesWrap)
+
+    var reasonLabel = el('label', 'block text-sm font-semibold mb-1', 'Reason (notes)')
+    reasonLabel.setAttribute('for', 'nn-accept-reason')
+    body.appendChild(reasonLabel)
+    var reasonInput = el('textarea', 'nn-accept-reason w-full')
+    reasonInput.id = 'nn-accept-reason'
+    reasonInput.setAttribute('rows', '3')
+    reasonInput.setAttribute(
+      'placeholder',
+      'e.g. Imported historical model; content reviewed and accepted.',
+    )
+    reasonInput.value =
+      (existing && (existing.notes || existing.comment)) ||
+      'Reviewed lineage warnings in console; accepted at current snapshot.'
+    body.appendChild(reasonInput)
+
+    var errorEl = el('p', 'nn-accept-error text-sm mt-2')
+    errorEl.style.color = '#b91c1c'
+    errorEl.style.display = 'none'
+    body.appendChild(errorEl)
+    content.appendChild(body)
+
+    var footer = el('div', 'nn-modal-footer flex justify-end gap-2')
+    var cancelBtn = el('button', 'nn-btn btn btn-ghost btn-sm', 'Cancel')
+    cancelBtn.setAttribute('type', 'button')
+    var confirmBtn = el('button', 'nn-btn btn btn-primary btn-sm', 'Record acceptance')
+    confirmBtn.setAttribute('type', 'button')
+    confirmBtn.setAttribute('data-nn-action', 'confirm-accept-warnings')
+    footer.appendChild(cancelBtn)
+    footer.appendChild(confirmBtn)
+    content.appendChild(footer)
+    dialog.appendChild(content)
+    doc.body.appendChild(dialog)
+
+    function closeDialog() {
+      if (typeof dialog.close === 'function' && dialog.open) dialog.close()
+      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+    }
+    closeBtn.addEventListener('click', closeDialog)
+    cancelBtn.addEventListener('click', closeDialog)
+    confirmBtn.addEventListener('click', function () {
+      var chosen = codeList.filter(function (c) {
+        return !!selected[c]
+      })
+      var notes = String(reasonInput.value || '').trim()
+      if (chosen.length === 0) {
+        errorEl.textContent = 'Select at least one warning code.'
+        errorEl.style.display = 'block'
+        return
+      }
+      if (!notes) {
+        errorEl.textContent = 'Enter a reason explaining the acceptance.'
+        errorEl.style.display = 'block'
+        return
+      }
+      st.store.addDraft({
+        kind: 'accept_warnings',
+        target: item.id,
+        knowledge_id: item.id,
+        codes: chosen,
+        notes: notes,
+      })
+      closeDialog()
+      if (typeof st.onDraftsChanged === 'function') st.onDraftsChanged()
+      var ctrl = st.controller || null
+      if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh()
+      renderSummaryView(doc, st.model, st.schema, meta)
+    })
+
+    if (typeof dialog.showModal === 'function') dialog.showModal()
+    else dialog.setAttribute('open', 'open')
+  }
+
+  function renderInstanceRow(doc, m, elements, schema, meta) {
     var row = el('div', 'nn-summary-instance-row')
     row.setAttribute('data-model', m.id)
     var ownCount = elements.filter(function (e) {
@@ -7911,9 +8082,37 @@
       var placementWarn = el('span', 'nn-summary-instance-warning-badge', 'PLACEMENT_MISMATCH')
       metaCol.appendChild(placementWarn)
     }
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+      var lwBadge = el(
+        'span',
+        'nn-summary-instance-warning-badge nn-lineage-badge',
+        String(m.lineageWarnings.total) +
+          (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
+      )
+      metaCol.appendChild(lwBadge)
+    }
     row.appendChild(metaCol)
 
     var actionsCol = el('div', 'nn-summary-instance-actions')
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+      var queuedInst = queuedAcceptDraftFor(doc, m.id)
+      var acceptInstBtn = el(
+        'button',
+        'nn-summary-instance-open nn-accept-warnings-btn',
+        queuedInst ? 'Acceptance queued' : 'Accept warnings',
+      )
+      acceptInstBtn.setAttribute('type', 'button')
+      acceptInstBtn.setAttribute('data-nn-action', 'accept-warnings')
+      acceptInstBtn.setAttribute('data-model-id', m.id)
+      acceptInstBtn.addEventListener('click', function () {
+        openAcceptWarningsModal(doc, meta, {
+          id: m.id,
+          title: m.title || m.id,
+          codes: m.lineageWarnings.codes || {},
+        })
+      })
+      actionsCol.appendChild(acceptInstBtn)
+    }
     var openBtn = el('button', 'nn-summary-instance-open', 'Knowledge')
     openBtn.setAttribute('type', 'button')
     openBtn.setAttribute('title', 'Open in Knowledge')
@@ -7933,7 +8132,7 @@
 
   // Each model card: title, bluepriNNt, size, completeness and a stacked bar of its
   // elements by concept (CSS segments; the card still reads without them).
-  function renderSummaryModelCard(doc, m, elements, schema) {
+  function renderSummaryModelCard(doc, m, elements, schema, meta) {
     var own = elements.filter(function (e) {
       return e.modelId === m.id
     })
@@ -7966,6 +8165,37 @@
       warnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
       warnBox.appendChild(doc.createTextNode(' Holds distributed elements (mixed storage)'))
       card.appendChild(warnBox)
+    }
+    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+      var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
+      lineageWarnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
+      lineageWarnBox.appendChild(
+        doc.createTextNode(
+          ' ' +
+            String(m.lineageWarnings.total) +
+            (m.lineageWarnings.total === 1
+              ? ' lineage warning'
+              : ' lineage warnings'),
+        ),
+      )
+      var queuedCard = queuedAcceptDraftFor(doc, m.id)
+      var acceptCardBtn = el(
+        'button',
+        'nn-summary-instance-open nn-accept-warnings-btn ml-auto',
+        queuedCard ? 'Acceptance queued' : 'Accept warnings',
+      )
+      acceptCardBtn.setAttribute('type', 'button')
+      acceptCardBtn.setAttribute('data-nn-action', 'accept-warnings')
+      acceptCardBtn.setAttribute('data-model-id', m.id)
+      acceptCardBtn.addEventListener('click', function () {
+        openAcceptWarningsModal(doc, meta, {
+          id: m.id,
+          title: m.title || m.id,
+          codes: m.lineageWarnings.codes || {},
+        })
+      })
+      lineageWarnBox.appendChild(acceptCardBtn)
+      card.appendChild(lineageWarnBox)
     }
 
     card.appendChild(
@@ -8134,6 +8364,57 @@
       root.appendChild(diagnostics)
     }
 
+    var lineageSummary = meta && meta.lineageSummary
+    var lineageItems =
+      lineageSummary && Array.isArray(lineageSummary.models)
+        ? lineageSummary.models.filter(function (pm) {
+            return pm && pm.total > 0
+          })
+        : []
+    if (lineageItems.length) {
+      var lineageSection = el('section', 'nn-summary-diagnostics nn-lineage-warnings')
+      lineageSection.appendChild(el('h3', '', 'Lineage warnings'))
+      lineageSection.appendChild(
+        el(
+          'p',
+          '',
+          'Review unrecorded units or unknown evidence and queue an accept_warnings decision for models whose content is final.',
+        ),
+      )
+      var lineageList = el('ul', 'nn-lineage-list')
+      lineageItems.forEach(function (pm) {
+        var li = el('li', 'nn-lineage-item')
+        li.setAttribute('data-model-id', pm.id)
+        var codeParts = Object.keys(pm.codes || {})
+          .sort()
+          .map(function (c) {
+            return c + ': ' + String(pm.codes[c])
+          })
+        var labelText =
+          (pm.title && pm.title !== pm.id ? pm.title + ' (' + pm.id + ')' : pm.id) +
+          (pm.archived ? ' [archived]' : '') +
+          ' — ' +
+          codeParts.join(' · ')
+        li.appendChild(el('span', 'nn-lineage-label', labelText))
+        var queued = queuedAcceptDraftFor(doc, pm.id)
+        var btn = el(
+          'button',
+          'nn-btn btn btn-xs nn-accept-warnings-btn',
+          queued ? 'Acceptance queued' : 'Accept warnings',
+        )
+        btn.setAttribute('type', 'button')
+        btn.setAttribute('data-nn-action', 'accept-warnings')
+        btn.setAttribute('data-model-id', pm.id)
+        btn.addEventListener('click', function () {
+          openAcceptWarningsModal(doc, meta, pm)
+        })
+        li.appendChild(btn)
+        lineageList.appendChild(li)
+      })
+      lineageSection.appendChild(lineageList)
+      root.appendChild(lineageSection)
+    }
+
     var kpis = el('div', 'nn-files-kpis nn-summary-kpis')
     kpis.appendChild(kpiCard('Models', String(compactModels.length), 'structural documents'))
 
@@ -8260,7 +8541,7 @@
         var compactGrid = el('div', 'nn-summary-models')
         root.appendChild(compactGrid)
         compactModels.forEach(function (m) {
-          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema))
+          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta))
         })
       }
 
@@ -8335,7 +8616,7 @@
 
         rcInstances.forEach(function (inst) {
           var box = el('div', 'nn-summary-instance-box')
-          box.appendChild(renderInstanceRow(doc, inst, elements, schema))
+          box.appendChild(renderInstanceRow(doc, inst, elements, schema, meta))
 
           // Check for child concepts nested under this concept
           allDistConceptNames.forEach(function (childCName) {
@@ -8369,7 +8650,7 @@
                 )
                 childGroup.appendChild(childSummary)
                 childInstances.forEach(function (cInst) {
-                  childGroup.appendChild(renderInstanceRow(doc, cInst, elements, schema))
+                  childGroup.appendChild(renderInstanceRow(doc, cInst, elements, schema, meta))
                 })
                 box.appendChild(childGroup)
               }
@@ -8396,7 +8677,7 @@
         )
         warnGroup.appendChild(warnSummary)
         unplaced.forEach(function (uInst) {
-          warnGroup.appendChild(renderInstanceRow(doc, uInst, elements, schema))
+          warnGroup.appendChild(renderInstanceRow(doc, uInst, elements, schema, meta))
         })
         instHost.appendChild(warnGroup)
       }
@@ -9805,6 +10086,9 @@
     }
     if (d.kind === 'delete') return 'delete ' + address
     if (d.kind === 'verdict') return 'record a verdict on ' + address
+    if (d.kind === 'accept_warnings') {
+      return 'accept warnings on ' + oneLine(d.target || d.knowledge_id || identity.model)
+    }
     if (d.matrix) return 'change a matrix cell in ' + oneLine(d.matrix)
     var field = identity.field && identity.field !== '__name' ? identity.field : ''
     return 'change ' + address + (field ? '&' + field : '')
@@ -9859,6 +10143,7 @@
     if (!drafts.length) return ''
     return (
       verdictDraftProblem(drafts) ||
+      acceptWarningsDraftProblem(drafts) ||
       absentElementProblem(
         drafts,
         state && state.modelId,
@@ -9884,6 +10169,50 @@
     var model = identity.model
     // A verdict is not a mutation: it records a human decision on a gate. It carries no
     // evidence (its authority is the changeset frontmatter) and never a base_hash.
+    if (d.kind === 'accept_warnings' || d.op === 'accept_warnings') {
+      var acceptTarget = oneLine(d.target || d.knowledge_id || model || 'model')
+      var acceptCodes = Array.isArray(d.codes)
+        ? d.codes.map(oneLine).filter(Boolean)
+        : []
+      var acceptChangeIds = Array.isArray(d.change_ids)
+        ? d.change_ids.map(oneLine).filter(Boolean)
+        : []
+      var acceptNotes = d.notes != null ? oneLine(d.notes) : d.comment != null ? oneLine(d.comment) : ''
+      var acceptEv = d.evidence || d.sources || d.source || 'decision'
+      if (Array.isArray(acceptEv)) acceptEv = acceptEv.join(', ')
+      var acceptLines = [
+        '## NN Change: ' + id,
+        'op:: accept_warnings',
+        'target:: ' + acceptTarget,
+        'codes:: [' + acceptCodes.join(', ') + ']',
+      ]
+      if (acceptChangeIds.length > 0) {
+        acceptLines.push('change_ids:: [' + acceptChangeIds.join(', ') + ']')
+      }
+      acceptLines.push('author:: ' + oneLine(author || 'reviewer'))
+      if (acceptNotes) acceptLines.push('notes:: ' + formatChangesetValue(acceptNotes))
+      acceptLines.push('evidence:: ' + oneLine(acceptEv))
+      return {
+        id: id,
+        model: acceptTarget,
+        blocks: [acceptLines.join('\n')],
+        items: [
+          {
+            id: id,
+            op: 'accept_warnings',
+            target: acceptTarget,
+            codes: acceptCodes,
+            change_ids: acceptChangeIds.length > 0 ? acceptChangeIds : '',
+            notes: acceptNotes,
+            evidence: oneLine(acceptEv),
+            author: oneLine(author || 'reviewer'),
+          },
+        ],
+        target: acceptTarget,
+        problem: '',
+        elementProblem: '',
+      }
+    }
     if (d.kind === 'verdict' || d.op === 'review_gate') {
       var gate = oneLine(d.gate || 'script')
       var verdict = oneLine(d.verdict || 'approved')
@@ -10154,6 +10483,24 @@
     return null
   }
 
+  /** The first reason an accept_warnings draft cannot be exported, or null. */
+  function acceptWarningsDraftProblem(drafts) {
+    for (var i = 0; i < drafts.length; i++) {
+      var d = drafts[i]
+      if (!d || (d.kind !== 'accept_warnings' && d.op !== 'accept_warnings')) continue
+      var id = d.id || 'c-' + String(i + 1).padStart(2, '0')
+      if (!d.target && !d.knowledge_id) return 'accept_warnings change "' + id + '" requires target'
+      if (!Array.isArray(d.codes) || d.codes.length === 0) {
+        return 'accept_warnings change "' + id + '" requires codes'
+      }
+      var notes = d.notes != null ? d.notes : d.comment
+      if (!notes || String(notes).trim() === '') {
+        return 'accept_warnings change "' + id + '" requires notes'
+      }
+    }
+    return null
+  }
+
   /** The first reason a verdict draft cannot be exported, or null. */
   function verdictDraftProblem(drafts) {
     for (var i = 0; i < drafts.length; i++) {
@@ -10210,6 +10557,8 @@
     'concept',
     'base_hash',
     'author',
+    'codes',
+    'change_ids',
   ]
   var SHA256_K = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
@@ -10332,7 +10681,8 @@
     var d = isObject(item) ? item : {}
     return CONSOLE_ITEM_KEYS.map(function (key) {
       var val = d[key]
-      return val === undefined || val === null ? '' : String(val)
+      if (val === undefined || val === null) return ''
+      return Array.isArray(val) ? JSON.stringify(val) : String(val)
     })
   }
 
@@ -10573,6 +10923,10 @@
     var verdictProblem = verdictDraftProblem(drafts)
     if (verdictProblem) {
       return { ok: false, errors: [verdictProblem] }
+    }
+    var acceptProblem = acceptWarningsDraftProblem(drafts)
+    if (acceptProblem) {
+      return { ok: false, errors: [acceptProblem] }
     }
     var blockingProblem = absentElementProblem(
       drafts,
@@ -12744,6 +13098,7 @@
       renderReviewTab(active, state, config, function () {
         refresh(activeSearchQuery)
       })
+      renderSummaryView(active, model, schema, meta)
       renderRail(
         active,
         concepts,
@@ -12974,6 +13329,7 @@
       renderReviewTab(active, state, config, function () {
         refresh(activeSearchQuery)
       })
+      renderSummaryView(active, model, schema, meta)
       updateTabBadges(active, state)
 
       var hist =

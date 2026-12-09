@@ -9,6 +9,7 @@ import {
   type ChangeOp,
   type ChangesetDocument,
   type ChangeStatus,
+  type ProvenanceAcceptedFact,
 } from '../changeset/types.js'
 import { inheritedEvidenceShas } from '../changeset/execution-facts.js'
 import type { FileSnapshot } from '../queryUnits.js'
@@ -66,6 +67,9 @@ export interface ChangeLike {
   notes?: string
   resolution?: string
   fields?: Record<string, string>
+  codes?: readonly string[]
+  change_ids?: readonly string[]
+  provenance_accepted?: ProvenanceAcceptedFact
 }
 
 /**
@@ -248,6 +252,9 @@ function loggedChanges(cs: ChangesetLike): LoggedChange[] {
       notes: change.notes,
       resolution: change.resolution,
       fields: change.fields,
+      ...(change.codes ? { codes: [...change.codes] } : {}),
+      ...(change.change_ids ? { changeIds: [...change.change_ids] } : {}),
+      ...(change.provenance_accepted ? { provenanceAccepted: change.provenance_accepted } : {}),
       applied: status === 'applied',
     })
   })

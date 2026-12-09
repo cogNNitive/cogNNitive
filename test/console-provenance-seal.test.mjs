@@ -126,6 +126,8 @@ test('the console seal matches the engine payload byte for byte', () => {
       '',
       '',
       '',
+      '',
+      '',
     ]),
   ])
   assert.equal(
@@ -186,4 +188,74 @@ test('a hand-written file claiming origin: console carries no seal (the UP-19 fo
   ].join('\n')
   assert.match(forged, /^origin: console$/m, 'the old scheme accepted exactly these markers')
   assert.doesNotMatch(forged, /^console_seal:/m, 'and cannot produce a seal it has no secret for')
+})
+
+test('accept_warnings seals codes and change_ids in the canonical payload alongside a verdict', () => {
+  const acceptDraft = {
+    id: 'fb-01',
+    kind: 'accept_warnings',
+    target: 'strategy',
+    knowledge_id: 'strategy',
+    codes: ['EVIDENCE_UNKNOWN', 'UNIT_WITHOUT_RECORD'],
+    change_ids: ['c-01'],
+    notes: 'Reviewed historical import',
+  }
+  const res = nnConsole.composeChangesetExport(
+    stateWith([verdict(), acceptDraft], { domainId: 'demo-1' }),
+    'Ana',
+  )
+  assert.equal(res.ok, true)
+  const fm = frontmatterOf(res.text)
+  const nonce = field(fm, 'console_nonce')
+  const payload = JSON.stringify([
+    'nn-console-seal:v1',
+    nonce,
+    'human',
+    'console',
+    'Ana',
+    [
+      [
+        'c-01',
+        'review_gate',
+        's/e@one',
+        'script',
+        'approved',
+        HASH,
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'fb-01',
+        'accept_warnings',
+        'strategy',
+        '',
+        '',
+        '',
+        '',
+        'Reviewed historical import',
+        'decision',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'Ana',
+        JSON.stringify(['EVIDENCE_UNKNOWN', 'UNIT_WITHOUT_RECORD']),
+        JSON.stringify(['c-01']),
+      ],
+    ],
+  ])
+  assert.equal(
+    field(fm, 'console_seal'),
+    createHmac('sha256', SECRET).update(payload, 'utf8').digest('hex'),
+  )
 })

@@ -1,5 +1,6 @@
 import { parse as parseYaml } from 'yaml'
 import {
+  acceptWarningsProblems,
   addModelProblems,
   extractInstanceProblems,
   isChangeOp,
@@ -8,6 +9,7 @@ import {
   moveSourceProblems,
   removeModelProblems,
 } from './types.js'
+import type { ProvenanceAcceptedFact } from './types.js'
 import { splitSourceFieldValue } from '../sourceRef.js'
 import type { ChangesetDocument, ChangesetFrontmatter, ChangeItem } from './types.js'
 
@@ -278,6 +280,44 @@ export function parseChangeset(rawContent: string): ChangesetDocument {
         if (slugs.length > 0) currentChange.extracted_slugs = slugs
         break
       }
+      case 'codes': {
+        const codes = splitSourceFieldValue(rawVal)
+        if (codes.length > 0) currentChange.codes = codes
+        break
+      }
+      case 'change_ids': {
+        const changeIds = splitSourceFieldValue(rawVal)
+        if (changeIds.length > 0) currentChange.change_ids = changeIds
+        break
+      }
+      case 'provenance_accepted': {
+        const parsedFact = parseJsonObject(rawVal)
+        if (
+          parsedFact &&
+          typeof parsedFact.model === 'string' &&
+          typeof parsedFact.codes === 'object' &&
+          parsedFact.codes !== null &&
+          !Array.isArray(parsedFact.codes) &&
+          typeof parsedFact.reviewer === 'string' &&
+          typeof parsedFact.accepted_at === 'string'
+        ) {
+          const codesRecord: Record<string, number> = {}
+          for (const [k, v] of Object.entries(parsedFact.codes as Record<string, unknown>)) {
+            if (typeof v === 'number' && Number.isFinite(v)) codesRecord[k] = v
+          }
+          const fact: ProvenanceAcceptedFact = {
+            model: parsedFact.model,
+            codes: codesRecord,
+            reviewer: parsedFact.reviewer,
+            accepted_at: parsedFact.accepted_at,
+          }
+          if (Array.isArray(parsedFact.change_ids)) {
+            fact.change_ids = parsedFact.change_ids.map((v) => String(v))
+          }
+          currentChange.provenance_accepted = fact
+        }
+        break
+      }
       case 'seed': {
         const parsedSeed = parseJsonObject(rawVal)
         if (parsedSeed) {
@@ -322,6 +362,10 @@ export function parseChangeset(rawContent: string): ChangesetDocument {
   const removeProblems = changes.flatMap(removeModelProblems)
   if (removeProblems.length > 0) {
     throw new Error(`Invalid remove_model change: ${removeProblems.join('; ')}`)
+  }
+  const acceptProblems = changes.flatMap(acceptWarningsProblems)
+  if (acceptProblems.length > 0) {
+    throw new Error(`Invalid accept_warnings change: ${acceptProblems.join('; ')}`)
   }
 
   // A file carrying any review_gate change must declare the three provenance

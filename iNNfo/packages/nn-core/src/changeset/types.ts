@@ -31,7 +31,28 @@ export const CHANGE_OPS = [
   'set_field_default',
   'review_gate',
   'close_model',
+  'accept_warnings',
 ] as const
+
+/** Provenance warning codes that `accept_warnings` may acknowledge. */
+export const ACCEPTABLE_WARNING_CODES = [
+  'EVIDENCE_UNKNOWN',
+  'UNIT_WITHOUT_RECORD',
+  'MODEL_WITHOUT_FILE',
+  'EVIDENCE_SOURCE_CHANGED',
+  'EDITED_WITHOUT_RECORD',
+] as const
+
+export type AcceptableWarningCode = (typeof ACCEPTABLE_WARNING_CODES)[number]
+
+/** Execution fact stamped by `apply_change` when applying `accept_warnings`. */
+export interface ProvenanceAcceptedFact {
+  model: string
+  codes: Record<string, number>
+  reviewer: string
+  accepted_at: string
+  change_ids?: string[]
+}
 
 /** Version levels a `bump_version` change may request (carried in `to`). */
 export const BUMP_LEVELS = ['patch', 'minor', 'major'] as const
@@ -102,6 +123,12 @@ export interface ChangeItem {
   reviewed_hash?: string
   /** `review_gate` only: optional sha256 hex of the plan the verdict did not approve. */
   plan_hash?: string
+  /** `accept_warnings` only: provenance warning codes accepted for `target`. Sealed into `proposal_sha`. */
+  codes?: string[]
+  /** `accept_warnings` only: optional change ids scoping the acceptance. Sealed into `proposal_sha`. */
+  change_ids?: string[]
+  /** Execution fact (`accept_warnings` only): snapshot counts stamped at apply. Outside the seal. */
+  provenance_accepted?: ProvenanceAcceptedFact
   /** Execution / Resolution annotations (excluded from proposal_sha) */
   status?: ChangeStatus
   resolution?: string
@@ -744,6 +771,85 @@ export function reviewGateProblems(change: ChangeItem): string[] {
   ] as const) {
     if (change[key] !== undefined) {
       problems.push(`change "${id}": review_gate must not carry "${key}"`)
+    }
+  }
+  return problems
+}
+
+const ACCEPTABLE_WARNING_SET: ReadonlySet<string> = new Set(ACCEPTABLE_WARNING_CODES)
+
+/**
+ * Structural problems of one `accept_warnings` change, as human-readable messages
+ * naming the change id. An empty list means the change is well formed.
+ */
+export function acceptWarningsProblems(change: ChangeItem): string[] {
+  if (change.op !== 'accept_warnings') return []
+  const problems: string[] = []
+  const id = change.id
+
+  if (
+    !change.target ||
+    change.target.includes('@') ||
+    change.target.includes('&') ||
+    change.target.includes('\\') ||
+    /\.[a-z0-9]+$/i.test(change.target)
+  ) {
+    problems.push(`change "${id}": accept_warnings target must be a bare model id`)
+  }
+  const codes = change.codes ?? []
+  if (!Array.isArray(change.codes) || codes.length === 0) {
+    problems.push(`change "${id}": accept_warnings requires a non-empty "codes" list`)
+  } else {
+    const seen = new Set<string>()
+    for (const raw of codes) {
+      const code = String(raw ?? '').trim()
+      if (!ACCEPTABLE_WARNING_SET.has(code)) {
+        problems.push(
+          `change "${id}": accept_warnings code "${code}" is not an acceptable provenance warning (${ACCEPTABLE_WARNING_CODES.join(', ')})`,
+        )
+      } else if (seen.has(code)) {
+        problems.push(`change "${id}": accept_warnings repeats code "${code}"`)
+      }
+      seen.add(code)
+    }
+  }
+  if (change.change_ids !== undefined) {
+    if (
+      !Array.isArray(change.change_ids) ||
+      change.change_ids.length === 0 ||
+      change.change_ids.some((c) => typeof c !== 'string' || c.trim() === '')
+    ) {
+      problems.push(
+        `change "${id}": accept_warnings "change_ids" must be a non-empty list of change ids`,
+      )
+    } else if (codes.includes('UNIT_WITHOUT_RECORD')) {
+      problems.push(
+        `change "${id}": accept_warnings cannot scope UNIT_WITHOUT_RECORD by "change_ids" (unit warnings carry no change id)`,
+      )
+    }
+  }
+  if (!change.notes || String(change.notes).trim() === '') {
+    problems.push(`change "${id}": accept_warnings requires "notes" explaining the acceptance`)
+  }
+  for (const key of [
+    'from',
+    'to',
+    'base_hash',
+    'fields',
+    'slug',
+    'concept',
+    'name',
+    'seed',
+    'blueprint_name',
+    'blueprint_url',
+    'knowledge_version',
+    'gate',
+    'verdict',
+    'reviewed_hash',
+    'plan_hash',
+  ] as const) {
+    if (change[key] !== undefined) {
+      problems.push(`change "${id}": accept_warnings must not carry "${key}"`)
     }
   }
   return problems
