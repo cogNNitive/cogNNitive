@@ -1,4 +1,4 @@
-﻿---
+---
 level: 3
 parent_spec:
   name: "domaiNN"
@@ -101,5 +101,3 @@ template:: procedures
 status:: active
 author:: TestLab crew
 Topology probe: a single-step procedure with no edges and no run.
-
-

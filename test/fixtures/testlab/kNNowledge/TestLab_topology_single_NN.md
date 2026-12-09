@@ -1,4 +1,4 @@
-﻿---
+---
 level: 3
 parent_spec:
   name: "procedures"

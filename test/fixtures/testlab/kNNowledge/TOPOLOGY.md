@@ -1,4 +1,4 @@
-﻿# Topology probes
+# Topology probes
 
 These seven documents exist to make the Procedure tree draw shapes a normal procedure never
 produces. Each one is a **separate procedure document**, because the engine reads one

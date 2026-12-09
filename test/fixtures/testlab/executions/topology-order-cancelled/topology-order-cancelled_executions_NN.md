@@ -1,4 +1,4 @@
-﻿---
+---
 spec_version: "V_0-9-0"
 spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"
 knowledge_slug: "topology-order-cancelled"
