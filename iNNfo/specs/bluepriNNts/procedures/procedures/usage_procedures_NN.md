@@ -13,12 +13,12 @@ title: "Using the domaiNN Blueprint"
 slug:: using-the-domain-blueprint
 short_name:: Set up a domaiNN
 category:: transformation
-summary:: Getting started with the domaiNN blueprint: declare the root document, register the models and the bluepriNNts each one follows, bring the sources in, and validate the domaiNN.
+summary:: Set up and validate a domaiNN: declare its root document, list its knowledge documents and their bluepriNNts, import sources, and check the result. Use this procedure to prepare a domaiNN; use “Package an owned bluepriNNt” to create a portable package.
 inputs_required:: @domain-root
 outputs_expected:: @validated-domain
 tags:: [procedure, domain, setup, models, sources, validation]
 
-Covers one domaiNN from an undefined root to a validated domain with its sources imported. It does not cover the blueprint content of the models it registers, and it does not cover upgrading a domaiNN built on older bluepriNNt versions. It starts when a domaiNN has to be set up and maintained.
+Covers setting up one domaiNN, importing its sources, and validating the result. It does not cover the content of the bluepriNNts or knowledge documents it registers, or upgrading a domaiNN built on older bluepriNNt versions. Start when a domaiNN needs to be set up or brought up to date.
 
 ### NN Work: Declare the domain root
 slug:: declare-the-domain-root
@@ -42,7 +42,7 @@ output:: @registered-domain
 tool:: @console
 executor:: human
 scope:: internal
-List each kNNowledge model in the root's Models index and declare the bluepriNNt it follows in its `parent_spec`. A model whose `parent_spec` resolves to nothing validates against no schema, so register the parent before the model that needs it.
+List each knowledge document in the root document's Models index and declare its bluepriNNt in `parent_spec`. If `parent_spec` does not resolve, the document has no schema to validate against; register the bluepriNNt before the document that uses it.
 
 ### NN Work: Import sources and run procedures
 slug:: import-sources-and-run-procedures

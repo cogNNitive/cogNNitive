@@ -11,14 +11,14 @@ title: "Using the domaiNN Core Blueprint"
 
 ## NN Procedure: Using the domaiNN Core Blueprint
 slug:: using-the-domain-core-blueprint
-short_name:: Use the domaiNN core
+short_name:: Package an owned bluepriNNt
 category:: transformation
-summary:: What the domaiNN core bluepriNNt gives every domaiNN: a root document that indexes its models, and the procedure that turns an owned bluepriNNt into a portable package.
+summary:: Check the domaiNN root, then package one bluepriNNt that this domaiNN owns. Use this procedure when the goal is to create a portable bluepriNNt package, not to set up a domaiNN.
 inputs_required:: @domain-root
 outputs_expected:: @packaging-run
 tags:: [procedure, domain, packaging]
 
-Covers one domaiNN from its root document to a packaging run of one of its owned bluepriNNts. It does not cover the content of the models the domaiNN holds. It starts when a domaiNN has an owned bluepriNNt ready to leave it as a package.
+Covers checking a domaiNN root and packaging one bluepriNNt owned by that domaiNN. It does not cover the content of the knowledge documents the domaiNN holds. Start when an owned bluepriNNt is ready to become a portable package.
 
 ### NN Work: Check the Domain Root
 slug:: check-the-domain-root
@@ -29,7 +29,7 @@ output:: @domain-root
 tool:: @nn-mcp
 executor:: agent
 scope:: internal
-Run `check_domain` on the domaiNN. Its root document `domaiNN_NN.md` indexes the models, and every model resolves the bluepriNNt it follows; fix what the check names before packaging anything from it.
+Run `check_domain` on the domaiNN. Its root document `domaiNN_NN.md` indexes the knowledge documents, and each document resolves the bluepriNNt it follows. Fix the issues reported by the check before packaging.
 
 ### NN Work: Start the Packaging Procedure
 slug:: start-the-packaging-procedure

@@ -36,6 +36,7 @@
 - [bluepriNNts catalog](content/reference/blueprints.md)
 - [CLI and scripts](content/reference/cli.md)
 - [Glossary](content/reference/glossary.md)
+- [User Interface Glossary](content/ui-glossary.md): Plain-English guidance for consistent terminology and English copy in the domain console, skills, and procedures.
 - [Agent skills overview](content/skills/README.md)
 - [nn](content/skills/nn.md)
 - [nn-sources](content/skills/nn-sources.md)
