@@ -36,6 +36,12 @@
   // procedure_start); it is never a changeset change, so the export skips it.
   // `run_handoff` records the person's final choice for a completed run (import_console too).
   var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'run_start', 'run_handoff']
+  // The changeset a direct save files the run requests under. They name a procedure, not a
+  // model, so they cannot join a model changeset; this is the model id their file carries.
+  var RUN_REQUESTS_MODEL = 'run-requests'
+  // The block a changeset uses for a run request. import_console reads it back and starts the
+  // run; it is never a change, so nothing here becomes an NN Change block.
+  var RUN_REQUEST_BLOCK = '## NN Run Request'
   // Values the `is:` filter operator understands (see matchAtom).
   var KNOWN_IS_VALUES = ['draft', 'reviewed', 'changed']
   var activeState = null
@@ -10737,6 +10743,27 @@
     return sha256Hex(utf8Bytes('nn-console-nonce:v1:' + seed)).slice(0, 32)
   }
 
+  /**
+   * The markdown block of one run request, or [] for any other draft. The console and the
+   * importer share this shape: the direct save writes it, import_console reads it back.
+   */
+  function runRequestBlocksOf(draft, index) {
+    if (!draft || (draft.kind !== 'run_start' && draft.kind !== 'run_handoff')) return []
+    var id = oneLine(draft.id || 'r-' + String(index + 1).padStart(2, '0'))
+    var lines = [RUN_REQUEST_BLOCK + ": " + id, "kind:: " + draft.kind]
+    if (draft.kind === 'run_start') {
+      lines.push('procedure:: ' + oneLine(draft.procedure || ''))
+      if (draft.params && typeof draft.params === 'object')
+        lines.push('params:: ' + JSON.stringify(draft.params))
+      if (nonEmptyString(draft.run)) lines.push('run:: ' + oneLine(draft.run))
+      if (nonEmptyString(draft.path)) lines.push('path:: ' + oneLine(draft.path))
+    } else {
+      lines.push('run:: ' + oneLine(draft.run || ''))
+      lines.push('choice:: ' + oneLine(draft.choice || ''))
+    }
+    return [lines.join('\n')]
+  }
+
   function serializeChangesetMarkdown(meta, drafts, fallbackModel, elements) {
     // The stamped version is the changes bluepriNNt version the payload was built
     // against (core's canonical registry); composeExport refuses to export without it.
@@ -10766,6 +10793,9 @@
     var blocks = []
     drafts.forEach(function (d, i) {
       blocks = blocks.concat(draftToChanges(d, i, modelName, author, elements))
+      // A run request is not a change: import_console reads it from its own block and starts
+      // (or answers) the run there. It still travels in the file the direct save writes.
+      blocks = blocks.concat(runRequestBlocksOf(d, i))
     })
     lines.push(blocks.join('\n\n'))
     lines.push('')
@@ -11479,19 +11509,31 @@
    * changeset per group means a verdict on one episode never travels in the file another
    * episode's gate is approved from (UP-12).
    */
+  /**
+   * The drafts of a direct save, grouped by the changeset each one belongs to: one group per
+   * model, plus one group for the run requests (a run start or a handoff), which belong to no
+   * model at all. A run request is an ACTION, not a mutation, but it still travels to
+   * `changes/` so the person can keep working without the agent in front of them; see
+   * `RUN_REQUESTS_MODEL` for the name that group's changeset is filed under.
+   */
   function changeGroupsOf(state) {
     var drafts =
       state && state.store && typeof state.store.drafts === 'function' ? state.store.drafts() : []
     var order = []
     var byModel = {}
     drafts.forEach(function (d) {
-      if (!d || isPendingAction(d)) return
-      // A verdict names its subject in `target` (model or model@element); every other draft
-      // resolves through its element address.
-      var target = d.kind === 'verdict' && nonEmptyString(d.target) ? oneLine(d.target) : ''
-      var model = target
-        ? target.split('@')[0]
-        : draftIdentity(d, state && state.modelId, state && state.elements).model
+      if (!d) return
+      var model
+      if (isPendingAction(d)) {
+        model = RUN_REQUESTS_MODEL
+      } else {
+        // A verdict names its subject in `target` (model or model@element); every other draft
+        // resolves through its element address.
+        var target = d.kind === 'verdict' && nonEmptyString(d.target) ? oneLine(d.target) : ''
+        model = target
+          ? target.split('@')[0]
+          : draftIdentity(d, state && state.modelId, state && state.elements).model
+      }
       if (!byModel[model]) {
         byModel[model] = []
         order.push(model)
@@ -11499,7 +11541,7 @@
       byModel[model].push(d)
     })
     return order.map(function (model) {
-      return { model: model, drafts: byModel[model] }
+      return { model: model, drafts: byModel[model], runRequests: model === RUN_REQUESTS_MODEL }
     })
   }
 
@@ -11601,7 +11643,9 @@
    * folder through nn-fsa, one sealed changeset per model, and drops the drafts it wrote.
    * The folder is asked for once (the handle is remembered per workspace) and must be the
    * domaiNN this console was exported from. Every group is composed before anything is
-   * written, so a refused group writes nothing at all; run actions stay for Send.
+   * written, so a refused group writes nothing at all. Run starts and handoffs are written
+   * too, in their own changeset under `RUN_REQUESTS_MODEL`, so a procedure can be advanced
+   * with no agent in front of the person.
    * opts: { win, store, reviewer, now } — injectable for tests.
    */
   function saveChangesToDomain(doc, state, opts) {
@@ -11635,6 +11679,14 @@
           },
         },
       })
+      // A run-request changeset is filed under its own model id, or the runner cannot tell
+      // which procedure it asks for from the file name alone.
+      if (g.runRequests) {
+        scoped = Object.assign({}, scoped, {
+          modelId: RUN_REQUESTS_MODEL,
+          meta: Object.assign({}, current.meta, { modelId: RUN_REQUESTS_MODEL }),
+        })
+      }
       return composeChangesetExport(scoped, reviewer)
     })
     for (var i = 0; i < composed.length; i++) {

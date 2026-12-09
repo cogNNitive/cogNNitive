@@ -9,7 +9,7 @@ import { parseChangeset } from '@cognnitive/nn-core'
 import { procedureState } from '../src/tools/procedure-state.js'
 import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
 import { procedurePending } from '../src/tools/procedure-pending.js'
-import { importConsole } from '../src/tools/import-console.js'
+import { importConsole, runRequestsOfChangeset } from '../src/tools/import-console.js'
 import { dispatchTool, toolDefinitions } from '../src/server.js'
 import { carryMetaSpecs } from './helpers/core-blueprints'
 
@@ -399,8 +399,9 @@ describe('import_console', SLOW, () => {
     const file = await savedConsole([runStartDraft()], 'ana')
     const res = ok(await importConsole(root, { path: file, author: 'luis', apply: true }))
     expect(res).toMatchObject({ author: 'luis' })
-    // Only a run request: no changeset is written, the run is started.
-    expect(res.changeset).toBeNull()
+    // A run request now travels in a changeset too (a direct save can file one with no
+    // agent present), so the import writes that file and then starts the run.
+    expect(res.changeset).not.toBeNull()
     expect(res.runs_started).toEqual([expect.objectContaining({ run: 'r2', ok: true })])
   })
 })
@@ -492,5 +493,54 @@ describe('console draft contract: run_start', () => {
     })
     expect(composed.ok).toBe(true)
     expect(parseChangeset(composed.changesetText).changes).toEqual([])
+  })
+})
+
+describe('run requests carried by a changeset', () => {
+  it('reads a run start and a handoff from their own blocks', () => {
+    const md = [
+      '---',
+      'status: proposed',
+      '---',
+      '',
+      '## NN Run Request: r-01',
+      'kind:: run_start',
+      'procedure:: ingest-resources',
+      'params:: {"folder":"sources"}',
+      'run:: intake-1',
+      '',
+      '## NN Run Request: r-02',
+      'kind:: run_handoff',
+      'run:: intake-0',
+      'choice:: agent',
+    ].join(String.fromCharCode(10))
+    const out = runRequestsOfChangeset(md)
+    expect(out).toHaveLength(2)
+    expect(out[0]).toMatchObject({
+      kind: 'run_start',
+      procedure: 'ingest-resources',
+      run: 'intake-1',
+    })
+    expect(out[0]!['params']).toEqual({ folder: 'sources' })
+    expect(out[1]).toMatchObject({ kind: 'run_handoff', run: 'intake-0', choice: 'agent' })
+  })
+
+  it('ignores a changeset with no run request block', () => {
+    const md = [
+      '---',
+      'status: proposed',
+      '---',
+      '',
+      '## NN Change: c-01',
+      'op:: update_field',
+    ].join(String.fromCharCode(10))
+    expect(runRequestsOfChangeset(md)).toEqual([])
+  })
+
+  it('skips a block whose kind is neither a start nor a handoff', () => {
+    const md = ['## NN Run Request: r-01', 'kind:: something_else', 'procedure:: x'].join(
+      String.fromCharCode(10),
+    )
+    expect(runRequestsOfChangeset(md)).toEqual([])
   })
 })

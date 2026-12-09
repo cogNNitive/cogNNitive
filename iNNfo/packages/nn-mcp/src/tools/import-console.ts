@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
@@ -226,6 +226,70 @@ function domainIdOf(root: string, mod: ExportConsoleModule): string {
   return `${basename(resolve(root))}-${hash.slice(0, 8)}`
 }
 
+/**
+ * The run requests a changeset carries in its NN Run Request blocks, in file order.
+ * A direct save files them there so a procedure can be advanced with no agent present;
+ * the console writes one block per request, with kind::, procedure::, params::,
+ * run::, path:: (a start) or run::, choice:: (a handoff).
+ */
+/**
+ * The run requests filed in the domaiNN changes folder by a direct save, oldest first.
+ * A malformed or unreadable file is skipped: the console slot stays authoritative and a
+ * broken changeset must never fail an import that would otherwise work.
+ */
+async function runRequestsFromChanges(root: string): Promise<Json[]> {
+  const dir = join(root, 'changes')
+  if (!existsSync(dir)) return []
+  let names: string[]
+  try {
+    names = (await readdir(dir)).filter((n) => n.endsWith('_changes_NN.md')).sort()
+  } catch {
+    return []
+  }
+  const out: Json[] = []
+  for (const name of names) {
+    try {
+      out.push(...runRequestsOfChangeset(await readFile(join(dir, name), 'utf-8')))
+    } catch {
+      // Unreadable: skip it rather than fail the whole import.
+    }
+  }
+  return out
+}
+
+export function runRequestsOfChangeset(markdown: string): Json[] {
+  const out: Json[] = []
+  const blocks = markdown.split(/^## NN Run Request: /m).slice(1)
+  for (const raw of blocks) {
+    const body = raw.split(/^## /m)[0] ?? raw
+    const fields: Record<string, string> = {}
+    for (const line of body.split(String.fromCharCode(10))) {
+      const m = /^([a-z_]+):: (.*)$/.exec(line.trim())
+      if (m) fields[m[1]!] = m[2]!
+    }
+    const kind = fields['kind']
+    if (kind !== 'run_start' && kind !== 'run_handoff') continue
+    if (kind === 'run_handoff') {
+      out.push({ kind, run: fields['run'] ?? '', choice: fields['choice'] ?? '' })
+      continue
+    }
+    const request: Json = { kind, procedure: fields['procedure'] ?? '' }
+    const rawParams = fields['params']
+    if (rawParams) {
+      try {
+        const parsed: unknown = JSON.parse(rawParams)
+        if (isObject(parsed)) request['params'] = parsed
+      } catch {
+        // A malformed params line is left out: validateRunStart reports the missing shape.
+      }
+    }
+    if (fields['run']) request['run'] = fields['run']
+    if (fields['path']) request['path'] = fields['path']
+    out.push(request)
+  }
+  return out
+}
+
 function validateRunStart(d: Json): string | null {
   if (!text(d['procedure'])) return 'a run_start draft names its procedure'
   if (d['params'] !== undefined && d['params'] !== null && !isObject(d['params']))
@@ -331,7 +395,12 @@ export async function importConsole(
   const derivedRuns = new Set<string>()
   const handoffAsks: Array<{ run: string; choice: HandoffChoice }> = []
   const changeDrafts: Json[] = []
-  for (const d of drafts) {
+  // A direct save writes its run requests into changesets (changes/<file>_changes_NN.md)
+  // rather than into this console slot, so the person can advance a procedure with no agent
+  // present. They join the slot's requests here, in file order, and the loop below treats
+  // both exactly alike. A run already asked for by the slot is de-duplicated below.
+  const fromChangesets = await runRequestsFromChanges(root)
+  for (const d of [...drafts, ...fromChangesets]) {
     if (d['kind'] === 'run_handoff') {
       const run = text(d['run'])
       if (!run || !RUN_SLUG.test(run) || !isHandoffChoice(d['choice']))
@@ -368,6 +437,19 @@ export async function importConsole(
     const last = runStarts[runStarts.length - 1]!
     if (!last.run) derivedRuns.add((last.run = derivedRunId(procedure, d)))
   }
+  // The console slot and a changeset can name the same request: a direct save and a Send
+  // both covering one run start. A run id already queued here is dropped, so the run is
+  // started once and the second occurrence reads as a duplicate of the first.
+  const seenRuns = new Set<string>()
+  const uniqueStarts = runStarts.filter((r) => {
+    const id = r.run ?? ''
+    if (!id) return true
+    if (seenRuns.has(id)) return false
+    seenRuns.add(id)
+    return true
+  })
+  runStarts.length = 0
+  runStarts.push(...uniqueStarts)
   const wouldStart = runStarts.map(({ procedure, params, run, path }) => ({
     procedure,
     ...(params ? { params } : {}),
@@ -403,7 +485,9 @@ export async function importConsole(
     else handoffs.push({ ...h, status: 'refused', code: checked.code, detail: checked.detail })
   }
   const seen = new Set(reconciled.duplicates.map((d) => d.draft))
-  const freshDrafts = changeDrafts.filter((d) => !seen.has(d))
+  // The changeset the console composes from the same slots carries every draft, run
+  // requests included, so the bytes this tool writes match the ones the console shows.
+  const freshDrafts = drafts.filter((d) => !seen.has(d))
 
   // 3. The changeset the console's "Download changes" composes from the same slots.
   let changeset: string | null = null

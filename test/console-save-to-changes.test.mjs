@@ -91,7 +91,7 @@ function stateWith(drafts, meta = {}) {
 
 const RUN = { id: 'run-1', kind: 'run_start', procedure: 'produce' }
 
-test('pending changes are grouped per model, and run actions stay out', () => {
+test('pending changes are grouped per model, and run actions get their own group', () => {
   const state = stateWith([
     verdictOn('s/e1@one'),
     RUN,
@@ -99,11 +99,14 @@ test('pending changes are grouped per model, and run actions stay out', () => {
     verdictOn('s/e1@three'),
   ])
   const groups = nnConsole.changeGroupsOf(state)
+  // A run request belongs to no model, but it still travels to changes/ so a procedure can
+  // be advanced with no agent present: it gets the one group that is not a model.
   assert.deepEqual(
-    groups.map((g) => [g.model, g.drafts.length]),
+    groups.map((g) => [g.model, g.drafts.length, g.runRequests]),
     [
-      ['s/e1', 2],
-      ['s/e2', 1],
+      ['s/e1', 2, false],
+      ['run-requests', 1, true],
+      ['s/e2', 1, false],
     ],
   )
 })
@@ -122,7 +125,9 @@ test('Save to changes/ writes one sealed changeset per model into changes/ and d
 
   assert.equal(result.ok, true, JSON.stringify(result))
   const names = [...dir.changes.keys()].sort()
-  assert.equal(names.length, 2, 'one file per model')
+  // One file per model, plus the one that carries the run request: a procedure can be
+  // advanced with no agent present, so the run start is saved rather than left for Send.
+  assert.equal(names.length, 3, 'one file per model plus the run request')
   for (const name of names) assert.match(name, /^ws-1_ana_\d{8}T\d{6}Z_changes_NN\.md$/)
   const texts = names.map((n) => dir.changes.get(n).text)
   const e1 = texts.find((t) => t.includes('s/e1@one'))
@@ -130,11 +135,18 @@ test('Save to changes/ writes one sealed changeset per model into changes/ and d
   assert.ok(e1 && e2, 'each model has its own file')
   assert.doesNotMatch(e1, /s\/e2@two/, "episode 2's verdict never travels in episode 1's file")
   assert.doesNotMatch(e2, /s\/e1@one/)
-  for (const text of texts) assert.match(text, /^console_seal: "?[0-9a-f]{64}"?$/m, 'sealed')
+  const runFile = texts.find((t) => t.includes('## NN Run Request'))
+  assert.ok(runFile, 'the run request has its own file')
+  assert.match(runFile, /kind:: run_start/)
+  assert.match(runFile, /procedure:: produce/)
+  // The seal marks a human decision; a run request is an action, not a verdict, so its
+  // file carries none and the model changesets still do.
+  for (const text of texts.filter((t) => t !== runFile))
+    assert.match(text, /^console_seal: "?[0-9a-f]{64}"?$/m, 'sealed')
   assert.deepEqual(
     state.store.drafts().map((d) => d.kind),
-    ['run_start'],
-    'the saved changes are dropped; the run action still waits for Send',
+    [],
+    'every draft was written, the run action included',
   )
 })
 
