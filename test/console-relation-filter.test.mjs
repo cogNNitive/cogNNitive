@@ -59,7 +59,13 @@ describe('relation pair filter asks WHICH RELATION', () => {
 
   it('distinguishes qualified targets with the same slug in different models', () => {
     const model = structuredClone(MODEL)
-    model.elements.push({ id: 'other', concept: 'Fleet', name: 'Other', fields: {}, relations: [{ field: 'crew', target: 'another-model@unit' }] })
+    model.elements.push({
+      id: 'other',
+      concept: 'Fleet',
+      name: 'Other',
+      fields: {},
+      relations: [{ field: 'crew', target: 'another-model@unit' }],
+    })
     const { document } = bootConsole({ model, schema: SCHEMA })
     setQuery(document, 'field:crew|@relation-lab@unit')
     assert.equal(document.querySelectorAll('#nn-content ' + CARD).length, 1)
