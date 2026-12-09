@@ -14,7 +14,11 @@ import {
   validateDocument,
   findCanonicalBlueprint,
   getCanonicalSpecContent,
+  acceptWarningsProblems,
   addModelProblems,
+  loadChangeLog,
+  touchedModels,
+  canonicalUnitModelId,
   isChangeOp,
   isBumpLevel,
   BUMP_LEVELS,
@@ -373,6 +377,9 @@ function requiredKeyProblems(change: ChangeItem, label: string): string[] {
       need('blueprint_name')
       need('blueprint_url')
       break
+    case 'accept_warnings':
+      // Full structural validation runs via acceptWarningsProblems below.
+      break
     default:
       break
   }
@@ -697,6 +704,7 @@ export async function validateProposal(
     const shape = [
       ...requiredKeyProblems(change, label),
       ...addModelProblems({ ...change, id: `c-${String(index + 1).padStart(2, '0')}` }),
+      ...acceptWarningsProblems({ ...change, id: `c-${String(index + 1).padStart(2, '0')}` }),
     ]
     for (const message of shape) errors.push({ path: label, code: 'INVALID_OPERATION', message })
     if (shape.length > 0 || !change.target) continue
@@ -771,6 +779,14 @@ export async function validateProposal(
       if (status instanceof ModelIdError) {
         errors.push({ path: label, code: status.code, message: `${label}: ${status.message}` })
       } else if (status === 'NOT_FOUND') {
+        if (change.op === 'accept_warnings') {
+          const touched = touchedModels(loadChangeLog(rootDir))
+          const canonical = canonicalUnitModelId(modelId).toLowerCase()
+          const inLog = [...touched.keys()].some(
+            (id) => canonicalUnitModelId(id).toLowerCase() === canonical,
+          )
+          if (inLog) continue
+        }
         errors.push({
           path: label,
           code: 'MODEL_NOT_FOUND',
@@ -1096,6 +1112,35 @@ export function normalizeOperations(raw: unknown): {
         continue
       }
       item[key] = value
+    }
+    for (const listKey of ['codes', 'change_ids'] as const) {
+      const rawList = source[listKey]
+      if (rawList === undefined || rawList === null) continue
+      if (Array.isArray(rawList)) {
+        if (!rawList.every((v) => typeof v === 'string')) {
+          errors.push({
+            path: `operations[${index}].${listKey}`,
+            code: 'INVALID_OPERATION',
+            message: `operations[${index}].${listKey} must be an array of strings`,
+          })
+          continue
+        }
+        item[listKey] = rawList.map((v) => v.trim()).filter(Boolean)
+      } else if (typeof rawList === 'string') {
+        const trimmed = rawList.trim().replace(/^\[|\]$/g, '')
+        item[listKey] = trimmed
+          ? trimmed
+              .split(',')
+              .map((v) => v.trim().replace(/^["']|["']$/g, ''))
+              .filter(Boolean)
+          : []
+      } else {
+        errors.push({
+          path: `operations[${index}].${listKey}`,
+          code: 'INVALID_OPERATION',
+          message: `operations[${index}].${listKey} must be an array of strings`,
+        })
+      }
     }
     const fields = source['fields']
     if (fields !== undefined && fields !== null) {

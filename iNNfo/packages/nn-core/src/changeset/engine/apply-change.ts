@@ -1,5 +1,5 @@
 import { readFile, writeFile, rm, rmdir, stat, rename, readdir } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { basename, dirname, join, relative, isAbsolute, resolve } from 'node:path'
 import {
@@ -69,8 +69,15 @@ import {
   CONSOLE_SECRET_FILE,
   claimsConsoleOrigin,
   verifyConsoleChangesetProvenance,
+  acceptWarningsProblems,
+  buildChangeLogFromChangesets,
+  checkProvenance,
+  loadChangeLog,
+  touchedModels,
 } from '../../index.js'
 import type {
+  ChangesetLike,
+  ProvenanceAcceptedFact,
   ScopeNode,
   SpecDocument,
   ParsedKnowledge,
@@ -105,6 +112,7 @@ import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
 
 import { loadKnowledge, saveKnowledge, resolveBlueprintForKnowledge } from './knowledge-io.js'
 import { DEFAULT_WORKSPACE_IGNORE, validateBlueprint } from './validate.js'
+import { collectProvenanceModels } from './provenance-models.js'
 import { resolveEffective } from './resolve-effective.js'
 import {
   createPersistenceJournal,
@@ -182,7 +190,7 @@ export async function isDelegatedVerdictOrigin(
  * (changeset-review-gate "A verdict-only changeset does not touch the model"): the
  * verdict is published by its changeset, never written into the model file.
  */
-const NON_MUTATING_OPS: ReadonlySet<string> = new Set(['comment', 'review_gate'])
+const NON_MUTATING_OPS: ReadonlySet<string> = new Set(['comment', 'review_gate', 'accept_warnings'])
 const isNonMutating = (op: string): boolean => NON_MUTATING_OPS.has(op)
 
 /**
@@ -237,6 +245,8 @@ export interface ApplyChangeResult {
   removedModels?: string[]
   /** Number of `review_gate` verdicts recorded by this apply (fresh commits only). */
   recordedVerdicts?: number
+  /** Number of `accept_warnings` acknowledgements recorded by this apply (fresh commits only). */
+  acceptedWarnings?: number
   /** SHA-256 digests computed for applied `produce_artifact` files (fresh commits only). */
   producedArtifacts?: Array<{ path: string; sha256: string }>
 }
@@ -908,6 +918,16 @@ export async function executeChangesetApply(
           path: relChangesetPath,
           message,
           code: message.split(':')[0],
+        })),
+      )
+    }
+    const acceptShapeProblems = csDoc.changes.flatMap(acceptWarningsProblems)
+    if (acceptShapeProblems.length > 0) {
+      return recordRejection(
+        acceptShapeProblems.map((message) => ({
+          path: relChangesetPath,
+          message,
+          code: 'INVALID_OPERATION',
         })),
       )
     }
@@ -2245,6 +2265,37 @@ export async function executeChangesetApply(
       // A model whose add_model conflicted is never loaded: nothing may touch it.
       if (existingAddModelIds.has(modelSlug.toLowerCase())) continue
 
+      // `accept_warnings` never mutates a model file: it is valid on open, closed,
+      // and missing-file models (`MODEL_WITHOUT_FILE`) as long as the model exists on
+      // disk or is touched by the change log (or created earlier in this changeset).
+      if (change.op === 'accept_warnings') {
+        const canonicalTarget = canonicalUnitModelId(modelSlug).toLowerCase()
+        if (!loadedModels.has(modelSlug.toLowerCase())) {
+          let foundFile: string | null = null
+          try {
+            foundFile = await findKnowledgeFile(rootDir, modelSlug)
+          } catch (err) {
+            if (err instanceof ModelIdError) {
+              return recordRejection(
+                [{ path: change.target, message: err.message, code: err.code }],
+                change.id,
+              )
+            }
+            throw err
+          }
+          if (!foundFile) {
+            const touched = touchedModels(loadChangeLog(rootDir))
+            const inLog = [...touched.keys()].some(
+              (id) => canonicalUnitModelId(id).toLowerCase() === canonicalTarget,
+            )
+            if (!inLog) {
+              return rejectPhase1('MODEL_NOT_FOUND', change.target, `Model not found: ${modelSlug}`)
+            }
+          }
+        }
+        continue
+      }
+
       if (change.op === 'add_model') {
         const cleanId = normalizeId(change.target)
         const plan = addModelPlans.get(change.id)
@@ -2789,6 +2840,9 @@ export async function executeChangesetApply(
         if (change.op === 'review_gate') {
           change.status = 'applied'
           change.resolution = `Recorded verdict "${String(change.verdict ?? '')}" for gate "${String(change.gate ?? '')}"`
+        } else if (change.op === 'accept_warnings') {
+          change.status = 'applied'
+          change.resolution = `Accepted provenance warnings (${(change.codes ?? []).join(', ')}) for "${change.target}"`
         }
         continue
       }
@@ -3441,6 +3495,48 @@ export async function executeChangesetApply(
     csDoc.frontmatter.batch = batchId
     const evidenceMap: Record<string, string> = {}
     const producedArtifacts: Array<{ path: string; sha256: string }> = []
+    const appliedAcceptWarnings = csDoc.changes.filter(
+      (c) => c.status === 'applied' && c.op === 'accept_warnings',
+    )
+    let provenanceSnapshot:
+      | {
+          log: ReturnType<typeof loadChangeLog>
+          diagnostics: ReturnType<typeof checkProvenance>['diagnostics']
+        }
+      | undefined
+    if (appliedAcceptWarnings.length > 0) {
+      const priorChangesets: ChangesetLike[] = []
+      const normCurrent = relChangesetPath.replace(/\\/g, '/')
+      for (const { name, doc } of readChangesDir(changesDir, isNNName)) {
+        if (doc === null) continue
+        const rel = `changes/${name}`
+        if (rel === normCurrent) continue
+        priorChangesets.push(changesetLikeOf(rel, doc))
+      }
+      const currentOthers = csDoc.changes.filter((c) => c.op !== 'accept_warnings')
+      if (currentOthers.length > 0) {
+        priorChangesets.push(changesetLikeOf(normCurrent, { ...csDoc, changes: currentOthers }))
+      }
+      const combinedLog = buildChangeLogFromChangesets(priorChangesets)
+      const models = await collectProvenanceModels(rootDir, combinedLog)
+      const shaResolver = (refPath: string): string | undefined => {
+        const abs = join(rootDir, refPath)
+        if (!isInsideRoot(rootDir, abs)) return undefined
+        try {
+          return createHash('sha256').update(readFileSync(abs)).digest('hex')
+        } catch {
+          return undefined
+        }
+      }
+      const provReport = checkProvenance(combinedLog, models, {
+        includeArchived: true,
+        sha256: shaResolver,
+      })
+      provenanceSnapshot = {
+        log: combinedLog,
+        diagnostics: [...provReport.diagnostics, ...provReport.acknowledged],
+      }
+    }
     // Execution facts: the canonical unit address and the evidence anchors, written
     // only for changes this run applied. Apply always overwrites them, so a proposal
     // that pre-carried them cannot influence the log.
@@ -3451,7 +3547,54 @@ export async function executeChangesetApply(
         delete change.resolved_target
         delete change.evidence_sha256
         delete change.artifact_sha256
+        delete change.provenance_accepted
         continue
+      }
+      if (change.op === 'accept_warnings' && provenanceSnapshot) {
+        const rawCanonical = canonicalUnitModelId(change.target)
+        const currentModel =
+          (provenanceSnapshot.log.successorOf(rawCanonical as never) as string | undefined) ??
+          rawCanonical
+        const counts: Record<string, number> = {}
+        const scopedIds =
+          change.change_ids && change.change_ids.length > 0 ? new Set(change.change_ids) : null
+        for (const code of change.codes ?? []) {
+          let matched = 0
+          for (const d of provenanceSnapshot.diagnostics) {
+            if (d.code !== code) continue
+            const unit = d.unit ?? ''
+            const at = unit.indexOf('@')
+            const diagModelRaw =
+              at === -1
+                ? unit
+                  ? canonicalUnitModelId(unit)
+                  : ''
+                : canonicalUnitModelId(unit.slice(0, at))
+            const diagModel = diagModelRaw
+              ? ((provenanceSnapshot.log.successorOf(diagModelRaw as never) as
+                  string | undefined) ?? diagModelRaw)
+              : ''
+            // For UNIT_WITHOUT_RECORD with missing slug, unit is undefined; match modelId in message.
+            const matchesModel =
+              diagModel !== ''
+                ? diagModel.toLowerCase() === currentModel.toLowerCase()
+                : d.message.includes(`"${currentModel}"`)
+            if (!matchesModel) continue
+            if (scopedIds && (!d.changeId || !scopedIds.has(d.changeId))) continue
+            matched++
+          }
+          counts[code] = matched
+        }
+        const fact: ProvenanceAcceptedFact = {
+          model: currentModel,
+          codes: counts,
+          reviewer: change.author ?? csDoc.frontmatter.author ?? 'unknown',
+          accepted_at: appliedAt,
+          ...(change.change_ids && change.change_ids.length > 0
+            ? { change_ids: [...change.change_ids] }
+            : {}),
+        }
+        change.provenance_accepted = fact
       }
       const { modelSlug } = parseTargetAddress(change.target)
       if (change.op === 'produce_artifact') {
@@ -3503,6 +3646,9 @@ export async function executeChangesetApply(
     const recordedVerdicts = new Set(
       cleanSubset.filter((c) => c.op === 'review_gate').map((c) => recordedIdOf(c.id)),
     ).size
+    const acceptedWarnings = new Set(
+      cleanSubset.filter((c) => c.op === 'accept_warnings').map((c) => recordedIdOf(c.id)),
+    ).size
 
     return {
       success: true,
@@ -3513,6 +3659,7 @@ export async function executeChangesetApply(
       appliedCount: cleanAppliedCount,
       conflictedCount: conflictedChangeIds.length,
       ...(recordedVerdicts > 0 ? { recordedVerdicts } : {}),
+      ...(acceptedWarnings > 0 ? { acceptedWarnings } : {}),
       ...(producedArtifacts.length > 0 ? { producedArtifacts } : {}),
       // A partial apply must not read as a clean success: every dropped change is
       // named here, with the conflict code that dropped it. `appliedCount` alone

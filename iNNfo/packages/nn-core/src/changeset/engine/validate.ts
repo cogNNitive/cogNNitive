@@ -22,6 +22,9 @@ import {
   createFsSourceResolver,
   loadChangeLog,
   checkProvenance,
+  diagnosticModelIdForChange,
+  partitionAcceptedDiagnostics,
+  type AttributedDiagnostic,
   evidenceCitationSites,
   unitOf,
   slugify,
@@ -307,7 +310,7 @@ export function collectEvidenceDiagnostics(
     })
     .map((file) => file.path)
 
-  const diagnostics: ReferenceDiagnostic[] = []
+  const rawItems: Array<{ modelId: string; diag: ReferenceDiagnostic }> = []
   for (const change of log.all) {
     if (!change.applied) continue
     const evidence = (change.evidence ?? '').trim()
@@ -320,17 +323,39 @@ export function collectEvidenceDiagnostics(
         const name = (path.split('/').pop() ?? '').toLowerCase()
         return name.startsWith(`${modelSlug}_`) || name === `${modelSlug}_nn.md`
       }) ?? change.changeset
-    diagnostics.push({
-      path: modelPath,
-      code: 'EVIDENCE_UNKNOWN',
-      severity: 'warning',
-      message:
-        `[EVIDENCE_UNKNOWN] change "${change.id}" (author "${change.author ?? 'unknown'}") targeting ` +
-        `"${unit}" has ${evidence === '' ? 'no evidence' : 'unknown evidence'}; ` +
-        `record the change's evidence`,
+    rawItems.push({
+      modelId: diagnosticModelIdForChange(change, log),
+      diag: {
+        path: modelPath,
+        code: 'EVIDENCE_UNKNOWN',
+        severity: 'warning',
+        message:
+          `[EVIDENCE_UNKNOWN] change "${change.id}" (author "${change.author ?? 'unknown'}") targeting ` +
+          `"${unit}" has ${evidence === '' ? 'no evidence' : 'unknown evidence'}; ` +
+          `record the change's evidence`,
+      },
     })
   }
-  return diagnostics
+  if (log.acceptedWarnings.length === 0 || rawItems.length === 0) {
+    return rawItems.map((x) => x.diag)
+  }
+  // Reuse the same count-based acceptance partition used by `checkProvenance`.
+  const attributed: AttributedDiagnostic[] = rawItems.map((item, idx) => ({
+    modelId: item.modelId,
+    diag: {
+      code: 'EVIDENCE_UNKNOWN',
+      severity: 'warning',
+      message: item.diag.message,
+      changeId: log.all.filter((c) => {
+        if (!c.applied) return false
+        const ev = (c.evidence ?? '').trim()
+        return ev === '' || ev.toLowerCase() === 'unknown'
+      })[idx]?.id,
+    },
+  }))
+  const { live } = partitionAcceptedDiagnostics(attributed, log.acceptedWarnings)
+  const liveSet = new Set(live)
+  return rawItems.filter((_, idx) => liveSet.has(attributed[idx]!)).map((x) => x.diag)
 }
 
 /**
