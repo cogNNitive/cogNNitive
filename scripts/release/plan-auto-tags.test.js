@@ -712,3 +712,42 @@ test('a new blueprint in the inventory still ships blueprints first', () => {
 
   assert.deepStrictEqual(planTags(repo), ['blueprints-v0.123.0', 'skills-v5.5.0'])
 })
+
+test('exact historical SHA override unblocks already-merged 438af672c without exempting other wip commits', () => {
+  const plan = planAutoTags({
+    tags: ['blueprints-v0.139.1', 'nn-console-v0.85.0'],
+    commitsSinceTag: {
+      ...noChanges,
+      blueprints: [
+        commit(
+          '438af672cc4d27a0570e17d821d90cbb8396d6f0',
+          'wip: relation filter console work carried from the primary checkout',
+        ),
+        commit('80670e68c0000000000000000000000000000000', 'feat(console): filter relation'),
+      ],
+      'nn-console': [
+        commit(
+          '438af672cc4d27a0570e17d821d90cbb8396d6f0',
+          'wip: relation filter console work carried from the primary checkout',
+        ),
+        commit('80670e68c0000000000000000000000000000000', 'feat(console): filter relation'),
+      ],
+    },
+  })
+  assert.deepStrictEqual(
+    plan.map((p) => p.tag),
+    ['blueprints-v0.140.0', 'nn-console-v0.86.0'],
+  )
+
+  assert.throws(
+    () =>
+      planAutoTags({
+        tags: ['blueprints-v0.139.1'],
+        commitsSinceTag: {
+          ...noChanges,
+          blueprints: [commit('deadbeefdeadbeefdeadbeefdeadbeefdeadbeef', 'wip: new offender')],
+        },
+      }),
+    NonConventionalCommitError,
+  )
+})
