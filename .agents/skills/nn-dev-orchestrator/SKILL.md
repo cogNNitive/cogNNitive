@@ -1,6 +1,6 @@
 ---
 name: nn-dev-orchestrator
-version: "1.6.0"
+version: "1.6.1"
 description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, is the only place PRs get merged, settles finished sessions, snoozes waiting ones, and revives sessions stopped by a model error on the default model. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, settle threads, model quota error, nn-dev-orchestrator.
 ---
 
@@ -213,6 +213,10 @@ Then message every affected session:
 - an idle thread gets `mode: "queue"` only when it has work to do now. Otherwise leave it
   idle and send nothing.
 
+A send that comes back `parent_not_active` means this thread lost its turn: follow §6.1
+instead of retrying. Its message is lost, so re-send it from the emission channel and say
+which deliveries had to be repeated.
+
 Every message starts with
 `[Orchestrator <threadId> — the maintainer gave me authority to coordinate all open sessions.]`
 (using your own `threadId`, so every worker knows the exact active orchestrator thread) and
@@ -330,6 +334,68 @@ the map once and the first thing you write is the new one. Never rebuild the map
 memory — after a compaction the ledger and `git log` are the two things still true, and
 your recollection of the rulings is not one of them.
 
+## 6.1 Emission channel: when the orchestrator can no longer send
+
+Sending is not a property of this skill or of a title. `t3_thread_send`,
+`t3_thread_launch`, `t3_thread_organize`, `link_pull_request` and `watch_pull_request` all
+require that the calling provider still owns an **active run of its own thread**. When it
+does not, the server answers:
+
+```
+parent_not_active - "The calling provider no longer owns an active thread run."
+```
+
+Read it backwards. It does not say "the target is closed"; it says **you lost the turn**.
+The target is irrelevant. Measured 2026-12-02 to 2026-12-10, seven sessions across
+`opencode` and `codex`, every one of them a coordinator:
+
+| Cause | How it appears | Evidence |
+| --- | --- | --- |
+| The process's owner thread moved | `t3_thread_list` returns a `currentThreadId` that is not the orchestrator thread, often a probe or a subagent created in this process | 2026-12-10: `currentThreadId` became `mcp:56938bf0` ("probe3", created by the agent) and every send, launch and settle from the orchestrator was refused |
+| The run already ended | the call is issued after `turn.complete`; the run is closed and cannot be reclaimed | 2026-12-07: a hook meant to report the coordinator's answer after the turn was rejected every time |
+| No parent/child relation | sending to a thread that is not the caller's active child, or whose parent run is `waiting` with no run | 2026-12-06, and 2026-12-09 in `codex`: the worker could not deliver, the coordinator could not be woken |
+
+### The rules
+
+1. **Never loop on `parent_not_active`.** A retry cannot restore ownership. It burns turns
+   and drops deliveries. Measured 2026-12-04: three consecutive sends lost in one wave,
+   and the sessions they were meant to unblock sat idle while the orchestrator retried.
+2. **Read the owner before blaming the target.** Run `t3_thread_list` and compare
+   `currentThreadId` with the thread the ledger records on
+   `Orchestrator thread: <threadId>`. A mismatch is the diagnosis, not a guess.
+3. **Keep emission separate from decision.** Authority is granted per thread
+   (see "Authority is granted per thread"), but *emission* may be handed to a second
+   thread when the first loses its turn:
+   - the thread the maintainer invoked holds the authority, the ledger and the rulings;
+   - when it loses emission it records the ledger line
+     `Emission channel: <threadId> (from <threadId>, since <yyyy-mm-dd>)` and keeps
+     deciding and reading;
+   - the emission thread only forwards messages and reports "started", "delivered" or
+     "refused". It never makes rulings, never merges and never edits the ledger;
+   - when the original thread regains its turn it takes emission back and deletes the
+     line. Two live emission channels is the same failure as two orchestrators.
+4. **Probes and subagents are born outside the orchestrator process.** Creating one from
+   the orchestrator thread is what reassigns `currentThreadId`. Never let a probe own
+   coordination work.
+5. **One orchestrator thread per project.** Two threads holding coordination lost two
+   deliveries on 2026-12-04 because each assumed the other had sent it. When you find a
+   second one, the ledger decides which is real; the other becomes a mirror that reports
+   and does not send.
+6. **A report emitted after the turn is a lost report.** Anything addressed to the
+   coordinator has to be sent **before** `turn.complete`. After it the run is closed and
+   the call is refused. Measured 2026-12-07 while designing persistent memory for T3 Code:
+   the only working point is `Stop`, before the run closes.
+7. **The maintainer is the cheapest reset.** A message from the maintainer in the
+   orchestrator thread restores its ownership of the run. When rule 2 does not clear with
+   a fresh `t3_thread_list`, say so in one line and ask for that message instead of
+   improvising. Measured 2026-12-10: the orchestrator reported the refused channels with
+   evidence, the maintainer wrote in the thread, and emission came back on the next turn.
+
+### What this is not
+
+It is not permission to spawn a second coordinator, and it is not a reason to restart the
+T3 server. A restart drops every live session and its in-memory state. It is the last
+resort, after a new thread and after the maintainer's message.
 ## 7. Wait without polling
 
 Between events, use `watch_pull_request` on the PRs you are going to merge and react to
