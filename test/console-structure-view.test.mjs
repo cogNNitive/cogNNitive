@@ -70,7 +70,14 @@ describe('Knowledge shows content, Structure shows the declared collections', ()
 
     // Execution concepts (Procedure Execution, Step Run) are ceded to the view that
     // owns them: Knowledge drops them, Structure must render every one of them.
-    assert.equal(ids.length, structuralElements.length, 'every structural unit is rendered')
+    //
+    // The explorer mounts one RENDER_PAGE-sized window at a time (100 in nn-runtime.js),
+    // so a fixture that declares more structural units than a page shows a full page
+    // rather than every unit. Both numbers are asserted: a smaller fixture must render
+    // all of them, a wider one must fill exactly one page.
+    const PAGE = 100
+    const expected = Math.min(structuralElements.length, PAGE)
+    assert.equal(ids.length, expected, 'Structure renders the whole slice, page by page')
     for (const id of ids) {
       assert.ok(structuralIds.has(modelOfCard(id)), `Structure must not show content unit ${id}`)
     }

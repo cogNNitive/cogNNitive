@@ -53,3 +53,51 @@ template:: procedures
 status:: active
 author:: TestLab crew
 High-concurrency chaos recovery procedure featuring multi-lane parallel divergence, deep telemetry probing, loopback hotfix cycles, 4-way mesh synchronization convergence, and dual emergency terminal exits.
+## NN Models: TestLab Topology Cycle Retry
+path:: kNNowledge/TestLab_topology_cycle_retry_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Topology probe: a decision whose failure edge returns to an earlier task. The plainest back loop.
+
+## NN Models: TestLab Topology Multi Target Back
+path:: kNNowledge/TestLab_topology_multi_target_back_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Topology probe: a `next::` list of three targets where one of them is declared above the decision.
+
+## NN Models: TestLab Topology Order Mismatch
+path:: kNNowledge/TestLab_topology_order_mismatch_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Topology probe: a step that skips the row below it, so two edges cross while landing on the same join.
+
+## NN Models: TestLab Topology Mesh
+path:: kNNowledge/TestLab_topology_mesh_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Topology probe: four lanes that split and reconverge pairwise, with a join that loops back into one of its own inputs.
+
+## NN Models: TestLab Topology Nested Call
+path:: kNNowledge/TestLab_topology_nested_call_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Topology probe: a step that calls a sibling procedure, a relation that is not an edge.
+
+## NN Models: TestLab Topology Degenerate
+path:: kNNowledge/TestLab_topology_degenerate_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Topology probe: steps with no prose, no decision question and a loop keyed off near-empty steps.
+
+## NN Models: TestLab Topology Single
+path:: kNNowledge/TestLab_topology_single_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Topology probe: a single-step procedure with no edges and no run.
