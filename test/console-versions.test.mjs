@@ -65,7 +65,15 @@ describe('versions at export', () => {
     assert.deepEqual(rows.changes.models, ['changes'])
     assert.equal(rows.executions.status, 'current')
     assert.equal(rows.executions.adopted, 'V_0-6-0')
-    assert.deepEqual(rows.executions.models, ['verify-lineage-1'])
+    // The topology probes add four runs beside the lineage one; the list is derived, so it
+    // grows with the fixture rather than naming a single procedure.
+    assert.deepEqual(rows.executions.models, [
+      'topology-cycle-fail',
+      'topology-mesh-running',
+      'topology-multi-back',
+      'topology-order-cancelled',
+      'verify-lineage-1',
+    ])
     assert.equal(rows.TestLab.status, 'unlisted')
     assert.equal(rows.TestLab.pinned, 'V_0-1-0')
     assert.deepEqual(rows.TestLab.models, ['TestLab_coverage_TestLab', 'TestLab_intake_TestLab'])
