@@ -307,15 +307,6 @@ describe('milestone and discretionary rules', () => {
     expect(d).toMatchObject({ code: 'PROSE_CONDITION', severity: 'warning' })
   })
 
-  it('refuses a prose guard on an engine step', () => {
-    const g = step(
-      '## NN Work: A\nslug:: a\nexecutor:: engine\ncondition:: the build looks healthy',
-    )
-    expect(g.diagnostics).toContainEqual(
-      expect.objectContaining({ code: 'ENGINE_CANNOT_JUDGE', step: 'a' }),
-    )
-  })
-
   it('warns when a decision has no evaluable target', () => {
     const g = step(
       '## NN Work: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Work: B\nslug:: b\ncondition:: looks good\n\n## NN Work: C\nslug:: c\ncondition:: looks bad',

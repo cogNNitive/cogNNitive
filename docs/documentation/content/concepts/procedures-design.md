@@ -68,7 +68,7 @@ A prose condition is valid, recorded as such, and evaluated by the actor the ste
 
 `executor` says how a step runs: `human`, `agent` (the default) or `engine`. It also decides who evaluates a prose guard.
 
-An engine cannot judge. It runs a command and reports an exit code; it has nobody to interpret prose. **In this round** a prose `condition` or `exit::` on an engine step is refused with `ENGINE_CANNOT_JUDGE`. Today nothing stops it, and the fold treats the guard as asserted.
+An engine cannot judge. It runs a command and reports an exit code; it has nobody to interpret prose. **In this round** a prose `condition` on an engine step is refused with `ENGINE_CANNOT_JUDGE`, but only where the fold would consult it: a step with more than one successor. A single-successor guard is never read (section 3), so a prose line there documents the trigger of the procedure rather than guarding a decision, and refusing it would reject the shipped audio-ingestion procedure for saying when it starts.
 
 
 ### D4. One editable matrix, and two derived views

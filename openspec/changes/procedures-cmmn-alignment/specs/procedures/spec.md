@@ -73,9 +73,11 @@ Such a decision MUST be reported as a validation WARNING (`AMBIGUOUS_BRANCH`).
 
 ### Requirement: An engine step cannot carry a prose guard
 
-An `engine` step MUST NOT carry a prose `condition::` or `exit::`.
+An `engine` step that branches MUST NOT carry a prose `condition::`.
 
 Such a step MUST be reported as a validation ERROR (`ENGINE_CANNOT_JUDGE`).
+
+An `engine` step with a single successor MUST NOT be refused for a prose `condition::`, because the fold never consults a single-successor guard.
 
 #### Scenario: An engine step with a prose condition
 - GIVEN a step with `executor:: engine` and `condition:: the build looks healthy`

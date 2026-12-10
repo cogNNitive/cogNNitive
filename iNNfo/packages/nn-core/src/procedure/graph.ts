@@ -261,12 +261,15 @@ function stepTypeDiagnostics(
         })
     }
 
-    if (prose && step.executor === 'engine')
+    // A prose guard on an engine step is refused only where the fold would consult it: a step
+    // with more than one successor. A single-successor guard is never read (section 3 of the
+    // design page), and a trigger written there documents the procedure instead of guarding it.
+    if (prose && step.executor === 'engine' && step.next.length > 1)
       out.push({
         code: 'ENGINE_CANNOT_JUDGE',
         severity: 'error',
         step: slug,
-        detail: `Step "${slug}" runs on the engine but its condition is prose; an engine cannot judge.`,
+        detail: `Step "${slug}" runs on the engine and branches, but its condition is prose; an engine cannot judge.`,
       })
 
     if (prose)
