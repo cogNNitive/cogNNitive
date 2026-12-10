@@ -228,5 +228,11 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
   it('states the always-link rule', () => {
     assert.match(skillText, /ALWAYS include a console link/i)
     assert.match(skillText, /deep link/i)
+    assert.match(skillText, /fenced (code )?block/i, 'URLs travel as copyable text, not as links')
+    assert.doesNotMatch(
+      skillText,
+      /^\[[^\]]+\]\(file:\/\/\/[^)]*#/m,
+      'the skill never models a markdown file: link with a fragment',
+    )
   })
 })

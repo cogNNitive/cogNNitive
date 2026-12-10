@@ -31,19 +31,26 @@ How to apply it:
 2. **When a specific unit is the subject, the link goes to that unit.** "Open the console and search
    for X" is never the answer; the link opens X. A link to the console itself, with no deep link,
    is fine when no unit is the subject (for example, telling the person where the console file is).
-3. **Print the plain path next to the link**, on its own line, so the person can open the file
-   when their chat renderer drops the `#…` fragment (see §3).
+3. **Hand the URL over as copyable text in a fenced code block, never as a markdown link.** Chat
+   clients turn a `file:` markdown link, and a file path in inline code, into a "file" chip that
+   opens the console's home page and **discards the `#…` fragment** (verified in T3 Code: the
+   markdown link opened the home page; the same URL in a fenced block, pasted into Chrome or Edge,
+   opened the unit). The person copies the line into the address bar.
 4. **Never invent a link you could not build.** If you cannot build it (no console file yet, the
-   unit's id is unknown), say so, build it first (§2.5) and then give the link. Do not guess an id.
+   unit's id is unknown), say so, build it first (§1) and then give the link. Do not guess an id.
 5. **This rule does not wait for the activation gate.** Do not postpone a link to run preflight.
 
 After you change the domaiNN, link every unit the change touched **and** the applied change itself (§2).
 
-Format to hand over:
+Format to hand over: the unit's name in bold, then its URL alone in a fenced block. One block per
+unit; for more than five units, print the list of names and then one block with one URL per line,
+in the same order. A plain `file:///…/domaiNN_console.html` link with no fragment is fine for "open
+the console" (it opens the home page).
+
+**Call 57** (`ops_notes@call-57`)
 
 ```text
-[Call 57](file:///D:/work/ops/domaiNN_console.html#navigator&focus=ops_notes&concept=Note&element=ops_notes%40call-57)
-D:\work\ops\domaiNN_console.html
+file:///D:/work/ops/domaiNN_console.html#navigator&focus=ops_notes&concept=Note&element=ops_notes%40call-57
 ```
 
 ## 1. Build a link in four steps
@@ -123,7 +130,7 @@ Verified facts that decide how you write the link:
 | "Element not found in this model." in the Navigator | `element=` got the slug, not `<model>@<slug>` | the `@` |
 | Link opens the console but no card | the id is not in the payload: wrong id, or the unit is newer than the console (regenerate) | async decoding of the payload |
 | Link opens a different view than asked | a scoped export carries one view only; any other `#…` falls back to it | the browser |
-| The person says the link does not jump | their chat renderer may strip or rewrite `file:///…#…` (**unverified**) | the console |
+| The link opens the console's home page, not the unit | the client made the `file:` markdown link a file chip and dropped `#…` (verified in T3 Code); the same URL pasted from a fenced block works | the console, the id, the `@` |
 
 Two hypotheses were tested and **refuted**, do not report them as causes: the `@` in an id breaking
 the fragment (a raw `@` and `%40` both open the card), and the compressed `nn-model` slot being
