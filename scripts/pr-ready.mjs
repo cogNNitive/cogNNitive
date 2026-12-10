@@ -20,6 +20,11 @@
  *   3. disjoint-from-main The files `main` changed since the merge base, against the
  *                         files this pull request changes. A branch that rewrote a file
  *                         `main` also rewrote is a conflict deferred to merge time.
+ *   4. wave-clear         (`chore/regen` only) No other open feature pull request touches
+ *                         a gated/generated artifact (`sharedArtifactLabel(path) !== null`).
+ *                         Landing `chore/regen` mid-wave ships partial work and forces
+ *                         every open PR carrying a generated artifact to rebase twice
+ *                         (#1445).
  *
  * Overlap is partitioned with `lib/shared-artifacts.js`, the same authority
  * `pr-overlap` and `pr-board` use: a **hand-written** file both sides touched blocks, a
@@ -31,7 +36,7 @@
  *   node scripts/pr-ready.mjs --pr <number> [--base origin/main] [--required a,b,c] [--json]
  *
  * Hermetic inputs, which are what the tests use and what a harness with no network
- * needs: `--pr-json`, `--check-runs-json`, `--main-paths`, `--pr-paths`.
+ * needs: `--pr-json`, `--check-runs-json`, `--main-paths`, `--pr-paths`, `--open-prs-json`.
  *
  * Exit codes: 0 ready, 1 not ready (an assertion failed), 2 nothing could be verified -
  * the same contract `pr-overlap` uses, because "could not check" is not "clean".
@@ -184,23 +189,94 @@ export function assertDisjoint({ mainPaths, prPaths }) {
   }
 }
 
+/** The branch name of the CI write-back lane (`nn-dev-orchestrator` §4.3). */
+export const REGEN_BRANCH = 'chore/regen'
+
 /**
- * Runs the three assertions and reports whether the pull request is ready.
+ * Assertion 4 (`chore/regen` only): no other open feature PR touches a gated/generated
+ * artifact while landing the write-back lane. Merging `chore/regen` mid-wave moves
+ * versions and derived artifacts under every open PR in the wave (#1445).
  *
  * @param {{
- *   pr: { number: number, isDraft?: boolean, headRefOid?: string },
+ *   pr: { number: number, headRefName?: string },
+ *   openPrs?: Array<{
+ *     number: number,
+ *     headRefName?: string,
+ *     isDraft?: boolean,
+ *     files?: Array<{ path: string } | string>,
+ *   }>,
+ * }} input
+ */
+export function assertWaveClear({ pr, openPrs }) {
+  const prs = Array.isArray(openPrs) ? openPrs : []
+  /** @type {Array<{ number: number, headRefName: string, isDraft: boolean, artifacts: string[] }>} */
+  const blockers = []
+
+  for (const other of prs) {
+    if (!other || other.number === pr.number || other.headRefName === REGEN_BRANCH) continue
+    const paths = (Array.isArray(other.files) ? other.files : []).map((entry) =>
+      toPosix(typeof entry === 'string' ? entry : entry.path),
+    )
+    const artifacts = [...new Set(paths.filter((p) => sharedArtifactLabel(p) !== null))].sort()
+    if (artifacts.length > 0) {
+      blockers.push({
+        number: other.number,
+        headRefName: String(other.headRefName || ''),
+        isDraft: other.isDraft === true,
+        artifacts,
+      })
+    }
+  }
+
+  blockers.sort((a, b) => a.number - b.number)
+  const ok = blockers.length === 0
+  return {
+    id: 'wave-clear',
+    name: 'no open feature pull request touches a gated artifact while landing chore/regen',
+    ok,
+    detail: ok
+      ? 'no open feature pull request touches a gated artifact'
+      : String(blockers.length) +
+        ' open feature PR(s) touch gated artifacts (finish the wave before merging chore/regen): ' +
+        blockers.map((b) => '#' + b.number + ' (' + b.artifacts.join(', ') + ')').join('; '),
+    blockers,
+  }
+}
+
+/**
+ * Runs the readiness assertions and reports whether the pull request is ready.
+ *
+ * @param {{
+ *   pr: { number: number, isDraft?: boolean, headRefOid?: string, headRefName?: string },
  *   checkRuns?: Array<Record<string, any>>,
  *   mainPaths?: string[],
  *   prPaths?: string[],
+ *   openPrs?: Array<{
+ *     number: number,
+ *     headRefName?: string,
+ *     isDraft?: boolean,
+ *     files?: Array<{ path: string } | string>,
+ *   }>,
  *   required?: string[],
  * }} input
  */
-export function evaluate({ pr, checkRuns, mainPaths, prPaths, required = REQUIRED_CHECKS }) {
+export function evaluate({
+  pr,
+  checkRuns,
+  mainPaths,
+  prPaths,
+  openPrs,
+  required = REQUIRED_CHECKS,
+}) {
+  /** @type {Array<Record<string, any>>} */
   const assertions = [
     assertNotDraft(pr),
     assertChecksOnHead({ headRefOid: pr.headRefOid || '', checkRuns, required }),
     assertDisjoint({ mainPaths, prPaths }),
   ]
+  if (pr.headRefName === REGEN_BRANCH) {
+    assertions.push(assertWaveClear({ pr, openPrs }))
+  }
   return {
     number: pr.number,
     head: pr.headRefOid || '',
@@ -212,10 +288,11 @@ export function evaluate({ pr, checkRuns, mainPaths, prPaths, required = REQUIRE
 const usage = [
   'usage: node scripts/pr-ready.mjs --pr <number> [--base origin/main] [--required a,b,c] [--json]',
   '',
-  '  Three merge assertions from nn-dev-development section 4, checked instead of restated:',
+  '  Merge assertions from nn-dev-development section 4, checked instead of restated:',
   '    1. not-draft           the pull request is not a draft',
   '    2. checks-on-head      every required check is green on the current head SHA',
   '    3. disjoint-from-main  main changed no hand-written file this pull request also changes',
+  '    4. wave-clear          (chore/regen only) no open feature PR touches a gated artifact',
   '',
   '  Generated files both sides touched are MECHANICAL and allowed (regen after the merge).',
   '  Exit 0 ready.  Exit 1 not ready.  Exit 2 nothing could be verified.',
@@ -233,6 +310,7 @@ function parseArgs(argv) {
     checkRunsJson: null,
     mainPaths: null,
     prPaths: null,
+    openPrsJson: null,
   }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -249,6 +327,7 @@ function parseArgs(argv) {
     else if (arg === '--check-runs-json') flags.checkRunsJson = argv[++i]
     else if (arg === '--main-paths') flags.mainPaths = argv[++i]
     else if (arg === '--pr-paths') flags.prPaths = argv[++i]
+    else if (arg === '--open-prs-json') flags.openPrsJson = argv[++i]
     else throw new Error('unknown argument: ' + arg)
   }
   return flags
@@ -370,35 +449,99 @@ function main() {
     return 2
   }
 
-  const report = evaluate({ pr, checkRuns, mainPaths, prPaths, required: flags.required })
+  let openPrs
+  if (pr.headRefName === REGEN_BRANCH) {
+    try {
+      openPrs = flags.openPrsJson
+        ? parseJson(readFileSync(flags.openPrsJson, 'utf8'))
+        : JSON.parse(
+            execFileSync(
+              'gh',
+              [
+                'pr',
+                'list',
+                '--state',
+                'open',
+                '--limit',
+                '200',
+                '--json',
+                'number,headRefName,isDraft,files',
+              ],
+              { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+            ),
+          )
+    } catch (err) {
+      console.error(
+        'pr-ready: cannot read open pull requests to verify wave-clear for ' +
+          REGEN_BRANCH +
+          ', so nothing was verified (' +
+          err.message +
+          ')',
+      )
+      return 2
+    }
+  }
+
+  const report = evaluate({
+    pr,
+    checkRuns,
+    mainPaths,
+    prPaths,
+    openPrs,
+    required: flags.required,
+  })
 
   if (flags.json) {
     console.log(JSON.stringify({ ...report, base: flags.base }, null, 2))
     return report.ready ? 0 : 1
   }
 
+  const total = report.assertions.length
   console.log(
     'pr-ready: #' + report.number + ' (head ' + report.head.slice(0, 7) + ') vs ' + flags.base,
   )
   report.assertions.forEach((assertion, i) => {
     const label = assertion.ok ? 'PASS' : 'FAIL'
     console.log(
-      '  [' + label + '] ' + (i + 1) + '/3 ' + assertion.id.padEnd(18) + ' - ' + assertion.detail,
+      '  [' +
+        label +
+        '] ' +
+        (i + 1) +
+        '/' +
+        total +
+        ' ' +
+        assertion.id.padEnd(18) +
+        ' - ' +
+        assertion.detail,
     )
     for (const problem of assertion.problems || [])
       console.log('         ' + problem.name + ': ' + problem.reason)
     for (const entry of assertion.mechanical || [])
       console.log('         MECHANICAL ' + entry.path + ' (' + entry.label + ')')
+    for (const blocker of assertion.blockers || [])
+      console.log(
+        '         BLOCKING #' +
+          blocker.number +
+          (blocker.isDraft ? ' (draft)' : '') +
+          ' ' +
+          blocker.artifacts.join(', '),
+      )
   })
   const failed = report.assertions.filter((assertion) => !assertion.ok)
   if (report.ready) {
-    console.log('READY - all three assertions passed.')
+    console.log(
+      total === 3
+        ? 'READY - all three assertions passed.'
+        : 'READY - all ' + total + ' assertions passed.',
+    )
     return 0
   }
   console.log(
     'NOT READY - ' +
       failed.length +
-      ' of 3 assertion(s) failed: ' +
+      ' of ' +
+      total +
+      ' assertion(s) failed: ' +
       failed.map((a) => a.id).join(', '),
   )
   return 1

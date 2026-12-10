@@ -38,8 +38,9 @@ const readyPr = { number: 1088, isDraft: false, headRefOid: HEAD }
  *   checks?: unknown,
  *   mainPaths?: string[],
  *   prPaths?: string[],
+ *   openPrs?: unknown,
  *   extra?: string[],
- *   raw?: { pr?: string, checks?: string },
+ *   raw?: { pr?: string, checks?: string, openPrs?: string },
  * }} input
  */
 function run({
@@ -47,6 +48,7 @@ function run({
   checks = ALL_GREEN,
   mainPaths = [],
   prPaths = [],
+  openPrs = null,
   extra = [],
   raw = {},
 } = {}) {
@@ -61,22 +63,24 @@ function run({
   writeFileSync(files.checks, raw.checks ?? JSON.stringify(checks))
   writeFileSync(files.main, mainPaths.join('\n'))
   writeFileSync(files.prPaths, prPaths.join('\n'))
-  const res = spawnSync(
-    process.execPath,
-    [
-      SCRIPT,
-      '--pr-json',
-      files.pr,
-      '--check-runs-json',
-      files.checks,
-      '--main-paths',
-      files.main,
-      '--pr-paths',
-      files.prPaths,
-      ...extra,
-    ],
-    { encoding: 'utf-8' },
-  )
+  const args = [
+    SCRIPT,
+    '--pr-json',
+    files.pr,
+    '--check-runs-json',
+    files.checks,
+    '--main-paths',
+    files.main,
+    '--pr-paths',
+    files.prPaths,
+  ]
+  if (openPrs !== null || raw.openPrs !== undefined) {
+    const openPrsFile = join(dir, 'open-prs.json')
+    writeFileSync(openPrsFile, raw.openPrs ?? JSON.stringify(openPrs))
+    args.push('--open-prs-json', openPrsFile)
+  }
+  args.push(...extra)
+  const res = spawnSync(process.execPath, args, { encoding: 'utf-8' })
   return { code: res.status, out: `${res.stdout}${res.stderr}` }
 }
 
@@ -256,5 +260,71 @@ describe('pr-ready: --json is the same verdict for a machine', () => {
       ['not-draft', 'checks-on-head', 'disjoint-from-main'],
     )
     assert.deepEqual(report.assertions[2].blocking, [HAND_WRITTEN])
+  })
+})
+
+describe('pr-ready: assertion 4 - chore/regen waits for open feature PRs touching gated artifacts', () => {
+  const regenPr = { number: 1444, isDraft: false, headRefOid: HEAD, headRefName: 'chore/regen' }
+
+  it('exits 1 when an open feature PR touches a gated artifact', () => {
+    const { code, out } = run({
+      pr: regenPr,
+      openPrs: [
+        { number: 1444, headRefName: 'chore/regen', files: [{ path: 'package.json' }] },
+        {
+          number: 1440,
+          headRefName: 'session/testlab-workspace-id',
+          files: [
+            { path: 'scripts/export-console.mjs' },
+            { path: 'iNNfo/specs/bluepriNNts/console/nn-console.bundle.js' },
+          ],
+        },
+      ],
+    })
+    assert.equal(code, 1)
+    assert.match(out, /\[FAIL\] 4\/4 wave-clear/)
+    assert.match(out, /#1440/)
+    assert.match(out, /nn-console\.bundle\.js/)
+    assert.match(out, /NOT READY/)
+  })
+
+  it('exits 0 when open feature PRs touch only unshared hand-written files', () => {
+    const { code, out } = run({
+      pr: regenPr,
+      openPrs: [
+        { number: 1444, headRefName: 'chore/regen', files: [{ path: 'package.json' }] },
+        {
+          number: 1453,
+          headRefName: 'docs/document-nature-block',
+          files: [{ path: 'docs/documentation/content/concepts/nature.md' }],
+        },
+      ],
+    })
+    assert.equal(code, 0)
+    assert.match(out, /\[PASS\] 4\/4 wave-clear/)
+    assert.match(out, /READY/)
+  })
+
+  it('exits 0 when no other PR is open', () => {
+    const { code, out } = run({
+      pr: regenPr,
+      openPrs: [{ number: 1444, headRefName: 'chore/regen', files: [{ path: 'package.json' }] }],
+      extra: ['--json'],
+    })
+    assert.equal(code, 0)
+    const report = JSON.parse(out)
+    assert.equal(report.ready, true)
+    assert.deepEqual(
+      report.assertions.map((a) => a.id),
+      ['not-draft', 'checks-on-head', 'disjoint-from-main', 'wave-clear'],
+    )
+  })
+
+  it('exits 2 when open PRs JSON is unreadable for chore/regen', () => {
+    const { code } = run({
+      pr: regenPr,
+      raw: { openPrs: '{ broken json' },
+    })
+    assert.equal(code, 2)
   })
 })
