@@ -22,19 +22,22 @@ straight to one unit of it.
 
 A knowledge unit is anything the console can show: an **element**, a **kNNowledge document** (a
 model), a **concept**, a **field**, a procedure or one of its runs (both are elements), a source
-or file, a matrix, or a whole view such as Navigator or Schema.
+or file, a matrix, an applied change, or a whole view such as Navigator or Schema.
 
 How to apply it:
 
 1. **Every mention gets a link**, not only the first one and not only when asked. A list of five
    units is five links. "I updated Call 57" without a link is a violation.
-2. **A link to the console without a deep link is a violation too.** "Open the console and search
-   for X" is never the answer; the link opens X.
+2. **When a specific unit is the subject, the link goes to that unit.** "Open the console and search
+   for X" is never the answer; the link opens X. A link to the console itself, with no deep link,
+   is fine when no unit is the subject (for example, telling the person where the console file is).
 3. **Print the plain path next to the link**, on its own line, so the person can open the file
    when their chat renderer drops the `#…` fragment (see §3).
 4. **Never invent a link you could not build.** If you cannot build it (no console file yet, the
    unit's id is unknown), say so, build it first (§2.5) and then give the link. Do not guess an id.
 5. **This rule does not wait for the activation gate.** Do not postpone a link to run preflight.
+
+After you change the domaiNN, link every unit the change touched **and** the applied change itself (§2).
 
 Format to hand over:
 
@@ -71,7 +74,8 @@ The block below is the contract. `test/console-deep-links.test.mjs` reads it and
 in the console runtime, so a form listed here is proven and a form not listed here is not
 promised. Placeholders: `{model}` the hierarchical id of the kNNowledge document, `{concept}` the
 concept name, `{id}` the full qualified element id, `{id_encoded}` the same id percent-encoded,
-`{field}` a field name, `{view}` a tab id, `{query}` a percent-encoded search.
+`{field}` a field name, `{change_id}` the percent-encoded id of an applied change
+(`<changeset file name without .md>%23<change id>`), `{view}` a tab id, `{query}` a percent-encoded search.
 
 ```deep-link-contract
 navigator-element          #navigator&focus={model}&concept={concept}&element={id}
@@ -81,8 +85,8 @@ navigator-model            #navigator&focus={model}
 navigator-field            #navigator&focus={model}&concept={concept}&field={field}
 view                       #{view}
 knowledge-search           #explorer&q={query}
-explorer-card              #el-{id}
-explorer-card-encoded      #el-{id_encoded}
+navigator-changes          #navigator&focus=changes
+navigator-change           #navigator&focus=changes&concept=Change&element={change_id}
 ```
 
 | Form | Opens | Use it for |
@@ -94,17 +98,22 @@ explorer-card-encoded      #el-{id_encoded}
 | `#navigator` | the domain root of the Navigator | the domaiNN as a whole |
 | `view` | that tab (ids in §5) | Domain, Schema, Map, Matrices, Files, Versions |
 | `knowledge-search` | Knowledge with that search applied (the console itself writes `concept:<Name>` queries) | a set that has no sheet |
-| `explorer-card` | the element's card in the Knowledge tab | a fallback that works without a document id |
+| `navigator-changes` | the `changes` document: every applied change of the domaiNN | "what changed" |
+| `navigator-change` | one applied change as an element card (operation, target, author, status) | the change you just applied |
 
 Verified facts that decide how you write the link:
 
 - `element=` takes the **full** qualified id. `element=call-57` (the slug) renders "Element not
   found in this model."
 - A `/` in a hierarchical document id is part of the id: `focus=series%2Fepisode`.
-- `#el-…` is consumed on arrival: the console scrolls to the card and then **clears the hash**
-  (`history.replaceState`). A final empty address bar after an `#el-` link means it **worked**.
-  Because it is erased, a reload of that tab no longer names the unit. That is why the Navigator
-  form is preferred.
+- **Do not hand out `#el-<id>`.** It exists (the console's own reference pills and "Reveal in
+  context" use it) but it is consumed on arrival: the console scrolls to the card and then clears
+  the hash, so a reload no longer names the unit. An empty address bar after one means it worked.
+- **Changes.** An applied changeset is not one unit: each change in it is an element of the
+  `changes` document, id `<changeset file name without .md>#<change id>`, concept `Change`. The `#`
+  inside that id **must** be percent-encoded (`%23`). There is no link to a changeset file as a
+  whole, and `q=` does not narrow the Change table (tried); link the individual changes, or
+  `navigator-changes` for the list.
 - An unknown id, or an id the console was generated without, is **silent**: no error, no card.
 
 ## 3. Traps (each one cost an agent an hour)
@@ -113,8 +122,7 @@ Verified facts that decide how you write the link:
 |---|---|---|
 | "Element not found in this model." in the Navigator | `element=` got the slug, not `<model>@<slug>` | the `@` |
 | Link opens the console but no card | the id is not in the payload: wrong id, or the unit is newer than the console (regenerate) | async decoding of the payload |
-| Link does nothing at all | the console is a model-scoped export (`--view`/scoped) which ignores `#el-` | the browser |
-| Address bar is empty after `#el-…` | normal: the link was consumed | a failed link |
+| Link opens a different view than asked | a scoped export carries one view only; any other `#…` falls back to it | the browser |
 | The person says the link does not jump | their chat renderer may strip or rewrite `file:///…#…` (**unverified**) | the console |
 
 Two hypotheses were tested and **refuted**, do not report them as causes: the `@` in an id breaking
@@ -195,8 +203,8 @@ inside a unit.
   | `versions` | Versions | the payload carries version data |
 
   Custom views from `consoles/views/<slug>.js` add tabs whose id is the slug. `#<id>` of a tab the
-  console does not have falls back to its default view without an error. The drafts (Changes)
-  are opened from the console header, not from a tab id: there is no verified hash form for them.
+  console does not have falls back to its default view without an error. The drafts tab has no
+  verified hash form; applied changes are linked through the Navigator (§2).
 - **Knowledge vs Navigator.** Knowledge is the filterable list of element cards (search, concept
   and field filters). Navigator walks the hierarchy one level at a time and is the link target.
 - **Drafts and the round trip.** A person's edits in the console are drafts. They leave as a saved

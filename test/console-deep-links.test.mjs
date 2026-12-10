@@ -23,11 +23,17 @@ const SLUG = 'call-57'
 const ID = `${MODEL_ID}@${SLUG}`
 const CONCEPT = 'Note'
 
+const FIELD = 'status'
+const CHANGE_ID = 'ops_changes_NN#c-01'
+
 const model = {
   meta: {
     title: 'Ops',
     modelId: 'ops',
-    models: [{ id: MODEL_ID, title: 'Ops notes', storage: { kind: 'compact' }, elementCount: 2 }],
+    models: [
+      { id: MODEL_ID, title: 'Ops notes', storage: { kind: 'compact' }, elementCount: 2 },
+      { id: 'changes', title: 'Changes', blueprint: 'changes', family: 'changes', elementCount: 1 },
+    ],
   },
   elements: [
     { id: ID, slug: SLUG, name: 'Call 57', concept: CONCEPT, modelId: MODEL_ID, fields: {} },
@@ -39,10 +45,17 @@ const model = {
       modelId: MODEL_ID,
       fields: {},
     },
+    {
+      id: CHANGE_ID,
+      slug: 'c-01',
+      name: 'c-01',
+      concept: 'Change',
+      modelId: 'changes',
+      fields: { op: 'update_field', status: 'applied' },
+    },
   ],
   matrices: [],
 }
-const FIELD = 'status'
 const schema = {
   concepts: [
     { name: CONCEPT, fields: [{ name: FIELD, type: 'string', description: 'Lifecycle' }] },
@@ -161,6 +174,7 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
       .replaceAll('{model}', MODEL_ID)
       .replaceAll('{concept}', CONCEPT)
       .replaceAll('{field}', FIELD)
+      .replaceAll('{change_id}', encodeURIComponent(CHANGE_ID))
       .replaceAll('{view}', 'metamodel')
       .replaceAll('{query}', encodeURIComponent('Call 60'))
 
@@ -170,7 +184,6 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
 
   it('opens every listed form on a qualified-id domain', () => {
     const panel = ({ document }) => document.querySelector('#nn-tab-navigator')
-    const open_ = ({ document }) => cardOf(document, ID)?.getAttribute('data-open') === 'true'
     const resolvers = {
       'navigator-element': (ctx) =>
         assert.ok(panel(ctx).querySelector('[data-nn-component="element-card"]')),
@@ -184,8 +197,10 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
       view: ({ document }) => assert.equal(document.__nnConsoleState.tabs.current(), 'metamodel'),
       'knowledge-search': ({ document }) =>
         assert.equal(document.getElementById('nn-search').value, 'Call 60'),
-      'explorer-card': (ctx) => assert.ok(open_(ctx)),
-      'explorer-card-encoded': (ctx) => assert.ok(open_(ctx)),
+      'navigator-changes': (ctx) =>
+        assert.ok(panel(ctx).querySelector(`[data-navigator-member="${CHANGE_ID}"]`)),
+      'navigator-change': (ctx) =>
+        assert.ok(panel(ctx).querySelector('[data-nn-component="element-card"]')),
     }
     const known = new Set(Object.keys(resolvers))
     for (const { name, template } of forms) {
