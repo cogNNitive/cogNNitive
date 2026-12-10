@@ -3383,6 +3383,41 @@
   var sheetFacadeProvider = null
   var sheetFacadeResolver = null
 
+  // The resolver a card pass hands its sheets: the tab shell's, when it is up.
+  function sheetFacadesFor(sheetOptions) {
+    return typeof sheetOptions.registerSheetContext === 'function'
+      ? sheetOptions.registerSheetContext()
+      : null
+  }
+
+  // A sheet mount for one element, or null when no sheet targets its concept. Every
+  // surface that opens an element builds its card through this, so a concept reads the
+  // same wherever it is opened.
+  function elementSheetMount(doc, element, incomingMap) {
+    if (!element) return null
+    var sheetOptions = sheetOptionsFor()
+    sheetFacadeProvider = sheetFacadesFor(sheetOptions)
+    var registry = sheetOptions.sheets || defaultSheetRegistry
+    var concept = element.concept ? String(element.concept) : null
+    if (!registry.forUnit('element', concept).length) return null
+    return function mountCustomSheet(host, generic) {
+      var context = {
+        sheetUnit: 'element',
+        sheetConcept: concept,
+        sheets: registry,
+        mountedSheets: {},
+        report: function () {},
+        showErrors: function () {},
+        incomingRelations: incomingMap && incomingMap[element.id] ? incomingMap[element.id] : [],
+        facades: function () {
+          return sheetFacadeProvider ? sheetFacadeProvider() : null
+        },
+      }
+      if (generic && generic.parentNode === host) host.removeChild(generic)
+      return sheetTabs(doc, host, generic, element, context)
+    }
+  }
+
   // Hands a sheet the exact facades a view mounts with: the tab shell builds one set (the
   // store, changeset and modal), and both surfaces share it, so a page keeps one store.
   function sheetFacades(ctx) {
@@ -3571,14 +3606,9 @@
     // shell hands those over once it is up (below), so a page keeps one store and one
     // changeset. Without a shell the card still renders; the sheet simply gets none.
     var sheetOptions = sheetOptionsFor()
-    // The resolver is fetched here, before the first card asks, and called lazily inside
-    // `facades`: the tab shell builds the shared set during this same pass.
     // The resolver the tab shell installed (it may be none yet); the card pass reads it
     // through `facades`, lazily.
-    sheetFacadeProvider =
-      typeof sheetOptions.registerSheetContext === 'function'
-        ? sheetOptions.registerSheetContext()
-        : null
+    sheetFacadeProvider = sheetFacadesFor(sheetOptions)
     var sheetCtxBase = {
       sheetUnit: 'element',
       sheets: sheetOptions.sheets || defaultSheetRegistry,
@@ -3589,27 +3619,6 @@
         return sheetFacadeProvider ? sheetFacadeProvider() : null
       },
     }
-    // Returns a mount callback when a custom sheet renders this element's concept, or null
-    // so the card keeps its generic body.
-    function sheetFor(element) {
-      if (!element) return null
-      var registry = sheetCtxBase.sheets
-      var concept = element.concept ? String(element.concept) : null
-      var customs = registry.forUnit('element', concept)
-      if (!customs.length) return null
-      return function mountCustomSheet(host, generic) {
-        var reference = element
-        var context = sheetContextFor(sheetCtxBase, reference)
-        context.incomingRelations =
-          incomingById && incomingById[reference.id] ? incomingById[reference.id] : []
-        // The card built its generic body into the host; the sheet leads and the generic
-        // body becomes the last tab, so a reader never loses the rows they had.
-        var genericBody = generic
-        if (genericBody && genericBody.parentNode === host) host.removeChild(genericBody)
-        return sheetTabs(doc, host, genericBody, reference, context)
-      }
-    }
-
     var buildElementCard = function (element) {
       var fields = []
       if (isObject(element.fields)) {
@@ -3714,7 +3723,7 @@
           // A custom sheet for this concept takes the body of the card (never its head):
           // the folded card keeps the exact look it always had, and the generic rows
           // become the sheet's last tab.
-          sheet: sheetFor(element),
+          sheet: elementSheetMount(doc, element, incomingById),
           onCite: function (citeData) {
             var fName = citeData && citeData.field
             var elCitations =
@@ -5391,7 +5400,7 @@
       var fields = Object.keys(item.fields || {}).map(function (key) { return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) } })
       var card = UI.ElementCard({ id: item.id, name: item.name, conceptId: item.concept, description: item.description,
         fields: fields, relations: item.relations || [], incomingRelations: incoming[item.id] || [], citations: item.citations },
-      { doc: doc, modelId: chosen.id, byId: refs, collapsible: false })
+      { doc: doc, modelId: chosen.id, byId: refs, collapsible: false, sheet: elementSheetMount(doc, item, incoming) })
       var cardHead = card.querySelector('.nn-card-head')
       if (cardHead) cardHead.insertBefore(levelBadge('element', isCoreModel(chosen)), cardHead.firstChild)
       host.appendChild(card)
