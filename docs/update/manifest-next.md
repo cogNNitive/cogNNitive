@@ -11,121 +11,120 @@ agent-bootstrap:
       path: skills/nn
       version: "V_3-4-3"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-      description: Primary Front Controller, ecosystem entry point, job loop menu ([s] Sources, [k] kNNowledge, [r] Review/Artifacts, [p] Procedures, [h] Help, [x] Cancel), system governance, and preflight readiness gate. Triggers: /nn, NN, nn, cognnitive, cognitive, start, router.
+      description: Primary Front Controller, ecosystem entry point, job loop menu ([s] Sources, [k] kNNowledge, [r] Review/Artifacts, [p] Procedures, [h] Help, [x] Cancel), system governance, and preflight readiness gate. Also the entry point for updating or installing the cogNNitive installation itself (skills-manager.js status first). Triggers: /nn, NN, nn, cognnitive, cognitive, start, router, update cognnitive, install cognnitive.
     - name: nn-sources
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-sources
-      version: "V_3-5-4"
+      version: "V_3-5-7"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
       requires: [nn-innfo, nn-preflight]
       description: Ingest documents (PDF, DOCX, XLSX), normalize them into citable sources with mandatory sidecar provenance, and keep source lineage in sync.
     - name: nn-innfo
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-innfo
-      version: "V_0-5-13"
+      version: "V_0-6-0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
       description: Author, edit, and validate iNNfo kNNowledge with built-in step-by-step kNNowledge Creation Wizard.
       blueprints: [domaiNN]
       mcp:
         - name: nn-mcp
           repo: cogNNitive/cogNNitive-web
           path: iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js
-          version: "0.30.0"
+          version: "0.97.0"
           ref: "main"
-          commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-          url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/4f06d2e046c36b3c23b37099151ac681f9cc3f8f/iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js
+          url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js
     - name: nn-preflight
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-preflight
       version: "V_0-2-5"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
       description: Environment readiness gate (Tier 1/Tier 2/Tier 3) and canonical skill-location reference.
+    - name: nn-update
+      repo: cogNNitive/cogNNitive-web
+      path: skills/nn-update
+      version: "V_0-5-0"
+      ref: "main"
+      requires: [nn-preflight]
+      description: Guided, consent-gated Blueprint Lineage Reconciliation of a domaiNN to the latest adopted iNNfo Level-2 bluepriNNts.
     - name: nn-skills-lifecycle
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-skills-lifecycle
       version: "V_1-3-1"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
       requires: [nn-preflight]
       description: Audit, update, and maintain cogNNitive skills.
+    - name: nn-blueprint-package
+      repo: cogNNitive/cogNNitive-web
+      path: skills/nn-blueprint-package
+      version: "V_0-3-0"
+      ref: "main"
+      description: Package and publish an owned bluepriNNt from a domaiNN (archive plus versions.json), and fork an installed one. Triggers: package a domain as a blueprint, publish blueprint, blueprint package, nn-blueprint-package.
   blueprints:
     - name: domaiNN
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
-      version: "V_0-5-0"
+      version: "V_0-4-2"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
     - name: changes
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/changes/spec_NN.md
-      version: "V_0-5-0"
+      version: "V_0-19-0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
     - name: sidecar
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/sidecar/spec_NN.md
       version: "V_0-3-0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
     - name: sources
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/sources/spec_NN.md
       version: "V_0-5-0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
     - name: artifacts
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/artifacts/spec_NN.md
-      version: "V_0-5-0"
+      version: "V_0-6-0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
     - name: procedures
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/procedures/spec_NN.md
-      version: "V_0-3-2"
+      version: "V_0-9-0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
+    - name: executions
+      repo: cogNNitive/cogNNitive-web
+      path: iNNfo/specs/bluepriNNts/executions/spec_NN.md
+      version: "V_0-8-0"
+      ref: "main"
     - name: blank
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/blank/spec_NN.md
-      version: "V_0-5-0"
+      version: "V_0-4-3"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
   console-assets:
     - file: iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
-      version: "0.26.0"
+      version: "0.89.0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/4f06d2e046c36b3c23b37099151ac681f9cc3f8f/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
     - file: iNNfo/specs/bluepriNNts/console/artifact_shell.html
-      version: "0.26.0"
+      version: "0.89.0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/4f06d2e046c36b3c23b37099151ac681f9cc3f8f/iNNfo/specs/bluepriNNts/console/artifact_shell.html
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/console/artifact_shell.html
     - file: scripts/export-console.mjs
-      version: "0.26.0"
+      version: "0.89.0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/4f06d2e046c36b3c23b37099151ac681f9cc3f8f/scripts/export-console.mjs
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/scripts/export-console.mjs
     - file: scripts/console-views.mjs
-      version: "0.26.0"
+      version: "0.89.0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/4f06d2e046c36b3c23b37099151ac681f9cc3f8f/scripts/console-views.mjs
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/scripts/console-views.mjs
     - file: iNNfo/specs/bluepriNNts/console/nn-ui.css
-      version: "0.26.0"
+      version: "0.89.0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/4f06d2e046c36b3c23b37099151ac681f9cc3f8f/iNNfo/specs/bluepriNNts/console/nn-ui.css
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/console/nn-ui.css
     - file: iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
-      version: "0.26.0"
+      version: "0.89.0"
       ref: "main"
-      commit: "4f06d2e046c36b3c23b37099151ac681f9cc3f8f"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/4f06d2e046c36b3c23b37099151ac681f9cc3f8f/iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
   workflows:
     - id: knowledge
       label: Create iNNfo kNNowledge
@@ -176,7 +175,7 @@ on a machine is recorded per-machine in `~/.agents/bootstrap-state.json` (like l
    - DomaiNN Flat Fallback: `./specs/bluepriNNts/<name>/spec_NN.md` or `./specs/`
    - Global User Cache: `~/.agents/bluepriNNts/<name>/<version>/`
    - Installed Skills Directory: `~/.agents/skills/*/specs/bluepriNNts/<name>/<version>/`
-   Hydration into the domaiNN `./specs/bluepriNNts/<name>/<version>/` is atomic and write-once immutable.
+   `hydrate_blueprint` copies the installed package into the flat domaiNN folder `./specs/bluepriNNts/<name>/` and records it in `./specs/bluepriNNts/.blueprint-lock.json`; it refuses to overwrite an owned folder (`NOT_INSTALLED_COPY`) or a locally modified copy.
 8. Attached SOP procedures (`procedures/`) and agent skills (`skills/`) declared in bluepriNNt frontmatter are dynamically discovered up to depth 10 via `list_blueprint_procedures` and `list_blueprint_skills`. Skills embedded in a package (`skills/<name>/SKILL.md`) are listed with `embedded: true` and a resolved `path`.
 9. Present the `workflows[]` as a menu and hand over to the chosen skill.
 
@@ -203,8 +202,12 @@ If your agent does not have `agent-web-bootstrap` built in (e.g. opencode CLI, o
    4. Download/extract each skill tarball to target skills directory (default: `~/.agents/skills/{name}/`).
    5. For skills with mcp[]: download bundle to target mcp directory (default: `~/.agents/mcp/`) and register in agent MCP config.
    6. Show workflow menu
+
+   When user says "I want to use https://blueprints.cognnitive.com/<name>":
+   1. Fetch `https://blueprints.cognnitive.com/<name>/use.md`, the agent manifest of that bluepriNNt.
+   2. Follow its steps in order: check the cogNNitive installation (`skills-manager.js status`), follow https://cognnitive.com/use first if cogNNitive is missing, install the package with the command `use.md` gives, pick a new or existing domaiNN, run `hydrate_blueprint`, open the console.
    ```
 
 2. The canonical reference implementation lives in this repository's `AGENTS.md`.
 
-3. Without the rule above, the agent will not recognize the phrase — paste it into your `AGENTS.md` or global `~/.config/opencode/AGENTS.md`.
+3. Without the rule above, the agent will not recognize the phrases — paste it into your `AGENTS.md` or global `~/.config/opencode/AGENTS.md`.
