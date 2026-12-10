@@ -51,6 +51,11 @@ const { installBlueprintFromFile, URL_INSTALL_NOTICE } = require('./blueprint-fi
 const { verifyRepo } = require('./blueprint-repo-check.js')
 const { readZip } = require('./zip-read.js')
 const { readLock, readProvenance, writeLock } = require('./blueprint-provenance.js')
+// The generated .cjs ships no type declaration, so the naming-contract helpers are typed inline.
+const { ensureNNFilename, parseName } =
+  /** @type {{ ensureNNFilename: (stem: string) => string, parseName: (name: string) => { kind: string, stem: string, sidecarOf?: string } }} */ (
+    require('../../skills/nn-preflight/scripts/lib/naming-contract.generated.cjs')
+  )
 
 const BLUEPRINTS_DIR = join('specs', 'bluepriNNts')
 const MANIFEST = 'blueprint.json'
@@ -142,7 +147,6 @@ const fail = (code, detail, throwaway = null) => ({ ok: false, code, detail, thr
 /* ── reading the owned bluepriNNt ───────────────────────────────── */
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
-const META_SPEC_FILE_RE = /^(?:iNNfo|defiNNition)_V_\d+-\d+-\d+_NN\.md$/
 const META_SPEC_STEM_RE = /^(?:iNNfo|defiNNition)_V_\d+-\d+-\d+$/
 
 function frontmatterOf(text) {
@@ -156,7 +160,18 @@ function scalar(front, key) {
 }
 
 /**
- * Normalizes a meta-spec name or URL to its canonical `<name>_NN.md` filename, or `null` when
+ * True when `file` is a canonical `iNNfo_V_*` or `defiNNition_V_*` NN spec filename.
+ *
+ * @param {string} file
+ * @returns {boolean}
+ */
+function isMetaSpecFile(file) {
+  const parsed = parseName(file)
+  return parsed.kind === 'nn' && !parsed.sidecarOf && META_SPEC_STEM_RE.test(parsed.stem)
+}
+
+/**
+ * Normalizes a meta-spec name or URL to its canonical NN filename, or `null` when
  * the candidate does not refer to an `iNNfo` / `defiNNition` meta-spec.
  *
  * @param {string | null | undefined} candidate
@@ -169,8 +184,8 @@ function normalizeMetaSpecFile(candidate) {
     .replace(/^["']|["']$/g, '')
     .split(/[?#]/)[0]
   const base = clean.split(/[\\/]/).pop() || ''
-  if (META_SPEC_FILE_RE.test(base)) return base
-  if (META_SPEC_STEM_RE.test(base)) return `${base}_NN.md`
+  if (isMetaSpecFile(base)) return base
+  if (META_SPEC_STEM_RE.test(base)) return ensureNNFilename(base)
   return null
 }
 
@@ -277,7 +292,7 @@ function seedThrowawaySpecs(domain, throwaway, installedSpecText, declaredName) 
       } else {
         const seeded = existsSync(throwawaySpecs)
           ? readdirSync(throwawaySpecs)
-              .filter((f) => META_SPEC_FILE_RE.test(f))
+              .filter((f) => isMetaSpecFile(f))
               .sort()
           : []
         return fail(
@@ -307,8 +322,9 @@ function seedThrowawaySpecs(domain, throwaway, installedSpecText, declaredName) 
 
     const destDir = join(throwaway, BLUEPRINTS_DIR, incName)
     const srcDir = join(domain, BLUEPRINTS_DIR, incName)
-    const flatDest = join(throwawaySpecs, `${incName}_NN.md`)
-    const flatSrc = join(domainSpecs, `${incName}_NN.md`)
+    const flatFile = ensureNNFilename(incName)
+    const flatDest = join(throwawaySpecs, flatFile)
+    const flatSrc = join(domainSpecs, flatFile)
     let incSpecText = null
 
     if (existsSync(join(destDir, 'spec_NN.md'))) {
