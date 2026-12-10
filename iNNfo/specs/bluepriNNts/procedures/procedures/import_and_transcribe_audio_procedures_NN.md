@@ -33,7 +33,7 @@ input:: @raw-audio-recordings-directory
 output:: @unprocessed-audio-list
 output_status:: verified
 tool:: @command-line-interface
-executor:: engine
+executor:: agent
 command:: node -e "const fs=require('fs'),p=require('path');const [d,o]=process.argv.slice(1);const A=['.mp3','.wav','.m4a','.ogg','.flac','.opus'],T=['.txt','.srt','.vtt','.md'];const out=[];const walk=x=>{for(const e of fs.readdirSync(x,{withFileTypes:true})){const f=p.join(x,e.name);const ext=p.extname(e.name).toLowerCase();if(e.isDirectory())walk(f);else if(A.includes(ext)&&!T.some(t=>fs.existsSync(f.slice(0,-ext.length)+t)))out.push(f.split(p.sep).join('/'))}};if(fs.existsSync(d))walk(d);fs.mkdirSync(p.dirname(o),{recursive:true});fs.writeFileSync(o,JSON.stringify({dir:d,audio:out.sort()},null,2)+'\n');console.log(out.length+' audio file(s) without a transcript in '+d);if(out.length===0)process.exitCode=1" "{import_dir}" "artifacts/intake/{batch}/audio-list.json"
 scope:: internal
 Running the command lists every audio file under `{import_dir}` that has no same-stem transcript. The audio extensions are `.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac` and `.opus`; the transcript extensions are `.txt`, `.srt`, `.vtt` and `.md`. A folder with no audio to transcribe fails the step, so an empty batch never starts.
@@ -47,7 +47,7 @@ input:: @unprocessed-audio-list
 output:: @verified-audio-ingestion-queue
 output_status:: verified
 tool:: @command-line-interface
-executor:: engine
+executor:: agent
 command:: node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const [l,t,o]=process.argv.slice(1);const list=JSON.parse(fs.readFileSync(l,'utf8')).audio;const known=new Set();const walk=x=>{if(!fs.existsSync(x))return;for(const e of fs.readdirSync(x,{withFileTypes:true})){const f=p.join(x,e.name);if(e.isDirectory())walk(f);else if(e.name.endsWith('_sidecar_NN.md'))for(const m of fs.readFileSync(f,'utf8').matchAll(/^(media_)?sha256:[ ]*.?([0-9a-f]{64})/gm))known.add(m[2])}};walk('sources');const queue=[],skipped=[],stems=new Set();for(const f of list){const h=c.createHash('sha256').update(fs.readFileSync(f)).digest('hex');if(known.has(h)){skipped.push({file:f,sha256:h});continue}known.add(h);const base=p.basename(f,p.extname(f));let stem=base;for(let i=2;stems.has(stem);i++)stem=base+'-'+i;stems.add(stem);queue.push({file:f,sha256:h,transcript:t+'/'+stem+'.txt',staged:p.dirname(f).split(p.sep).join('/')+'/'+base+'.txt'})}fs.writeFileSync(o,JSON.stringify({queue:queue,skipped:skipped},null,2)+'\n');console.log(queue.length+' queued, '+skipped.length+' skipped as already known');if(queue.length===0)process.exitCode=1" "artifacts/intake/{batch}/audio-list.json" "artifacts/intake/{batch}/transcripts" "artifacts/intake/{batch}/audio-queue.json"
 scope:: internal
 Running the command hashes every listed file with SHA-256. A file drops out when a sidecar under `sources/` already records its bytes as `sha256` or `media_sha256`, or when the same batch repeats it. Each queued entry carries the transcript path the next step writes, `artifacts/intake/{batch}/transcripts/<stem>.txt`, and the place it is staged, beside its audio. Nothing left to transcribe fails the step.
