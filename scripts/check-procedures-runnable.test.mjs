@@ -191,7 +191,8 @@ test('iNNtake audio ingestion runs engine steps and a guarded human review', () 
     'iNNfo/specs/bluepriNNts/procedures/procedures/import_and_transcribe_audio_procedures_NN.md',
   )
   const graph = core.procedureGraph(core.parseKnowledge(fs.readFileSync(file, 'utf8')))
-  assert.deepEqual(graph.diagnostics, [])
+  const errors = graph.diagnostics.filter((d) => d.severity === 'error')
+  assert.deepEqual(errors, [], 'no error diagnostic')
   assert.ok(graph.start, 'one start step')
   assert.ok(graph.slots.length > 0, 'the run takes slots')
 

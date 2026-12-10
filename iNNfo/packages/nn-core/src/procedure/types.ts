@@ -56,6 +56,12 @@ export type GraphDiagnosticCode =
   | 'UNRESOLVED_SLOT'
   | 'PROCEDURE_HEADER_COUNT'
   | 'WORK_NOT_UNDER_PROCEDURE'
+  | 'EVENT_IS_TASK'
+  | 'EVENT_NEEDS_JUDGE'
+  | 'ENGINE_CANNOT_JUDGE'
+  | 'PROSE_CONDITION'
+  | 'PROSE_DEPENDENTS'
+  | 'AMBIGUOUS_BRANCH'
 
 export interface GraphDiagnostic {
   code: GraphDiagnosticCode

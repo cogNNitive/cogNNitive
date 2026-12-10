@@ -262,3 +262,62 @@ kind:: changeset
     })
   })
 })
+
+describe('milestone and discretionary rules', () => {
+  const step = (body: string) => procedureGraph(model(body))
+
+  it('refuses an event that carries an output', () => {
+    const g = step(
+      '## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\noutput:: @x',
+    )
+    expect(g.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'EVENT_IS_TASK', step: 'a' }),
+    )
+  })
+
+  it('refuses an event with an explicit default executor, which the hole let through', () => {
+    const g = step(
+      '## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\nexecutor:: agent\ntool:: console',
+    )
+    expect(g.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'EVENT_IS_TASK', step: 'a' }),
+    )
+  })
+
+  it('refuses an event whose condition is prose', () => {
+    const g = step(
+      '## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: RACI matrix complete and reviewed',
+    )
+    expect(g.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'EVENT_NEEDS_JUDGE', step: 'a' }),
+    )
+  })
+
+  it('accepts a milestone over a validated artifact', () => {
+    const g = step(
+      '## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\n\n# NN Artifact\n## NN Artifact: X\nslug:: x',
+    )
+    expect(g.diagnostics.map((d) => d.code)).not.toContain('EVENT_IS_TASK')
+    expect(g.diagnostics.map((d) => d.code)).not.toContain('EVENT_NEEDS_JUDGE')
+  })
+
+  it('warns on a prose condition but does not error', () => {
+    const g = step('## NN Work: A\nslug:: a\ncondition:: RACI matrix complete and reviewed')
+    const d = g.diagnostics.find((x) => x.step === 'a')
+    expect(d).toMatchObject({ code: 'PROSE_CONDITION', severity: 'warning' })
+  })
+
+  it('warns when a decision has no evaluable target', () => {
+    const g = step(
+      '## NN Work: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Work: B\nslug:: b\ncondition:: looks good\n\n## NN Work: C\nslug:: c\ncondition:: looks bad',
+    )
+    expect(g.diagnostics.map((d) => d.code)).toContain('PROSE_DEPENDENTS')
+  })
+
+  it('warns when two targets accept the same outcome', () => {
+    const g = step(
+      '## NN Work: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Work: B\nslug:: b\ncondition:: outcome == approve\n\n## NN Work: C\nslug:: c\ncondition:: outcome == approve',
+    )
+    expect(g.diagnostics.map((d) => d.code)).toContain('AMBIGUOUS_BRANCH')
+  })
+})

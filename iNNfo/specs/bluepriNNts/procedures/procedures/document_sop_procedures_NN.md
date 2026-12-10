@@ -37,7 +37,7 @@ Covers one business process from its intake brief to a validated Level 3 procedu
 
 ### NN Work: Scope & Trigger Identification
 slug:: scope-trigger-identification
-step_type:: event
+step_type:: task
 next:: @scope-approval
 condition:: Process owner submits documentation request
 input:: @process-intake-brief
