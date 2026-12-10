@@ -6083,7 +6083,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       // The sheet is wired only once the rows above are in this body: it re-homes the body
       // into its own last tab, so an empty body would become an empty tab.
       var sheetOptions = null
-      if (typeof opts.sheet === 'function') {
+      // `opts` is optional: a card built without options is a plain generic card.
+      if (opts && typeof opts.sheet === 'function') {
         sheetOptions = { host: makeEl(doc, 'div', 'nn-card-sheet') }
         var sheetBody = makeEl(doc, 'div', 'nn-card-body')
         sheetBody.appendChild(sheetOptions.host)
