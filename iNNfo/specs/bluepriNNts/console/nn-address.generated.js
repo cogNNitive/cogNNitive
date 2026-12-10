@@ -46,6 +46,19 @@ var nnAddress = (() => {
     return POINTER_RE.test(pointer);
   }
 
+  // iNNfo/packages/nn-core/src/schema/nature.ts
+  var CORE_BLUEPRINT_NATURE = {
+    sources: { structure: "catalog", ownership: "derived", role: "catalog" },
+    artifacts: { structure: "catalog", ownership: "derived", role: "catalog" },
+    procedures: { structure: "catalog", ownership: "derived", role: "procedure" },
+    changes: { structure: "members", ownership: "derived", role: "changeset" },
+    executions: { structure: "members", ownership: "authored", role: "procedure-execution" },
+    sidecar: { structure: "members", ownership: "derived", role: "sidecar" }
+  };
+  function roleOfBlueprint(blueprintName) {
+    return CORE_BLUEPRINT_NATURE[blueprintName]?.role;
+  }
+
   // iNNfo/packages/nn-core/src/naming/contract.ts
   var ENTRYPOINT_FILENAME = "domaiNN_NN.md";
   var SPEC_FILENAME = "spec_NN.md";
@@ -76,13 +89,6 @@ var nnAddress = (() => {
       stamp: { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 }
     };
   }
-  var CORE_BLUEPRINT_ROLE = {
-    sidecar: "sidecar",
-    changes: "changeset",
-    workspace: "catalog",
-    sources: "catalog",
-    artifacts: "catalog"
-  };
   function coreBlueprintKey(parentSpecName) {
     return (parentSpecName ?? "").trim().toLowerCase().split("_")[0];
   }
@@ -95,10 +101,11 @@ var nnAddress = (() => {
     if (lower === ENTRYPOINT_FILENAME.toLowerCase()) return "entrypoint";
     if (lower === SPEC_FILENAME.toLowerCase()) return "spec";
     const bp = coreBlueprintKey(i.parentSpecName);
-    if (bp === "procedures") {
+    const declared = roleOfBlueprint(bp);
+    if (bp === "procedures" && declared === "procedure") {
       return parsed.stem.toLowerCase() === "procedures" ? "catalog" : "procedure";
     }
-    return CORE_BLUEPRINT_ROLE[bp] ?? "knowledge";
+    return declared ?? "knowledge";
   }
   function isNNName(nameOrPath) {
     return NN_SUFFIX_RE.test(baseOf(nameOrPath));

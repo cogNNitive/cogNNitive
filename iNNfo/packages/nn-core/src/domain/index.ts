@@ -131,7 +131,10 @@ export function buildDomainIndex(
   const entries: Entry[] = []
   for (const input of [...inputs].sort((a, b) => byText(a.path, b.path))) {
     const { name, url } = parentSpecOf(input.frontmatter)
-    if (roleOf({ path: basenameOf(input.path), parentSpecName: name }) !== 'knowledge') continue
+    // A model is a document with the knowledge role OR the root of a run. The role says
+    // what a document IS, so a run model keeps its id instead of falling out of the index.
+    const _role = roleOf({ path: basenameOf(input.path), parentSpecName: name })
+    if (_role !== 'knowledge' && _role !== 'procedure-execution') continue
     const declared = name ? lookup(name, url) : null
     if (!declared) {
       const subject = name

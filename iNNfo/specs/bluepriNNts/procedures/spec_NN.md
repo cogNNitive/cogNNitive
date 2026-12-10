@@ -26,6 +26,7 @@ viewers:
 nature:
   structure: catalog
   ownership: derived
+  role: procedure
 ---
 
 # NN index

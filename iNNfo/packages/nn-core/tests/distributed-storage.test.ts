@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+﻿import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildDomainIndex } from '../src/domain/index'
@@ -203,7 +203,7 @@ describe('changes regression (changes-collection)', () => {
   it('keeps nature: members/derived and declares no storage', () => {
     expect(CHANGES).toMatch(/^nature:\n {2}structure: members\n {2}ownership: derived$/m)
     expect(CHANGES).not.toContain('storage:: ')
-    expect(CHANGES).toMatch(/^blueprint_version: "V_0-18-0"$/m)
+    expect(CHANGES).toMatch(/^blueprint_version: "V_0-19-0"$/m)
   })
 
   it('keeps a Change unit id as <batch>#<change-id> and never an instance model', () => {

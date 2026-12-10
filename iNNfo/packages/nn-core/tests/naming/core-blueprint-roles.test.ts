@@ -41,11 +41,13 @@ describe('core blueprint role decisions (characterization pin)', () => {
       parentSpecName: 'changes_V_0-5-2',
       role: 'changeset',
     },
+    // 'workspace' is a retired word with no blueprint behind it: a document that still
+    // names it as its parent is an ordinary knowledge document, never a catalog.
     {
-      label: 'workspace -> catalog',
+      label: 'workspace -> knowledge (retired word, no blueprint)',
       path: 'workspace_snapshot_NN.md',
       parentSpecName: 'workspace',
-      role: 'catalog',
+      role: 'knowledge',
     },
     {
       label: 'sources -> catalog',
@@ -64,6 +66,12 @@ describe('core blueprint role decisions (characterization pin)', () => {
       path: 'procedures/procedures_NN.md',
       parentSpecName: 'procedures',
       role: 'catalog',
+    },
+    {
+      label: 'executions -> procedure-execution',
+      path: 'executions/run_a_NN.md',
+      parentSpecName: 'executions',
+      role: 'procedure-execution',
     },
     {
       label: 'procedures submodel -> procedure',

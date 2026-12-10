@@ -55,7 +55,9 @@ describe('isModelCandidate', () => {
     ).toBe(false)
   })
 
-  for (const bp of ['workspace', 'procedures', 'sources', 'artifacts', 'sidecar']) {
+  // `workspace` is a retired word with no blueprint behind it, so it can no longer stand
+  // for a non-knowledge blueprint here; the four that remain are the real ones.
+  for (const bp of ['procedures', 'sources', 'artifacts', 'sidecar']) {
     it(`rejects documents whose parent_spec is the non-knowledge bluepriNNt ${bp}`, () => {
       expect(isModelCandidate({ path: `x/Thing_${bp}_NN.md`, frontmatter: fm(bp) })).toBe(false)
       expect(

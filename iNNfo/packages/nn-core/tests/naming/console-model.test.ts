@@ -35,10 +35,11 @@ describe('isConsoleModel (console model notion)', () => {
     ).toBe(true)
   })
 
-  it('rejects non-model roles (workspace catalogs, changesets, sidecars) and excluded paths', () => {
-    expect(isConsoleModel({ path: 'kNNowledge/WS_NN.md', frontmatter: fm('workspace') })).toBe(
-      false,
-    )
+  it('rejects non-model roles (changesets, excluded paths) and accepts a retired word', () => {
+    // `workspace` is retired and has no blueprint behind it, so a document naming it as its
+    // parent is an ordinary knowledge model and surfaces; only a declared collection is
+    // structure, and only a non-knowledge role stays out.
+    expect(isConsoleModel({ path: 'kNNowledge/WS_NN.md', frontmatter: fm('workspace') })).toBe(true)
     expect(isConsoleModel({ path: 'changes/c1_changes_NN.md', frontmatter: fm('changes') })).toBe(
       false,
     )
@@ -71,9 +72,8 @@ describe('isConsoleModel (console model notion)', () => {
     expect(
       isConsoleModel({ path: 'artifacts/out_artifacts_NN.md', frontmatter: fm('artifacts') }),
     ).toBe(true)
-    // An undeclared catalog role (workspace) stays out — surfacing is by declaration.
-    expect(isConsoleModel({ path: 'kNNowledge/WS_NN.md', frontmatter: fm('workspace') })).toBe(
-      false,
-    )
+    // Surfacing is by declaration: a retired word declares no collection, so a document
+    // naming it is content and surfaces; only a declared collection is structure.
+    expect(isConsoleModel({ path: 'kNNowledge/WS_NN.md', frontmatter: fm('workspace') })).toBe(true)
   })
 })

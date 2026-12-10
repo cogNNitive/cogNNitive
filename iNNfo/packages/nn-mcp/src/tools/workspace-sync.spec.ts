@@ -120,7 +120,10 @@ describe('syncWorkspaceManifest', () => {
     expect(result.changes.every((change) => change.path !== 'domaiNN_NN.md')).toBe(true)
   })
 
-  it('excludes workspace-conforming lineage records from discovery', async () => {
+  it('keeps a document whose parent is the retired workspace word in discovery', async () => {
+    // `workspace` is a retired word with no bluepriNNt behind it, exactly like the retired
+    // `cognnitive` record above: a document naming it as its parent is an ordinary knowledge
+    // model now, so discovery keeps it instead of silently dropping it.
     await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
     await writeFile(
       join(rootDir, 'acme_V_0-2-0_domaiNN_NN.md'),
@@ -129,7 +132,9 @@ describe('syncWorkspaceManifest', () => {
     )
 
     const result = await syncWorkspaceManifest(rootDir, { dry_run: true })
-    expect(result.changes).toEqual([])
+    expect(result.changes).toEqual([
+      expect.objectContaining({ path: 'acme_V_0-2-0_domaiNN_NN.md' }),
+    ])
   })
 
   it('regression: procedure/sources/artifacts catalogs never become ## NN Models entries', async () => {

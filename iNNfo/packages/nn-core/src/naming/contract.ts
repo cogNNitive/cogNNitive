@@ -8,7 +8,7 @@
  * second `_NN.md` pattern appears elsewhere.
  */
 
-import { natureOfBlueprint } from '../schema/nature.js'
+import { natureOfBlueprint, roleOfBlueprint } from '../schema/nature.js'
 
 export const ENTRYPOINT_FILENAME = 'domaiNN_NN.md'
 export const SPEC_FILENAME = 'spec_NN.md'
@@ -126,29 +126,13 @@ export type Role =
   | 'source'
   | 'artifact'
   | 'changeset'
+  | 'procedure-execution'
 
 /**
  * Workspace roots whose contents are never discovered, cited, or projected.
  * Roots only: nested folders are not excluded by this set.
  */
 export const IGNORED_DIRECTORIES: ReadonlySet<string> = new Set(['backups', 'archive', 'specs'])
-
-/**
- * Compiled `blueprint -> Role` map for the core blueprints (declarative-blueprint-nature,
- * change A). Replaces the former name regex `NON_KNOWLEDGE_BLUEPRINT_RE`. The `procedures`
- * blueprint is resolved separately (a `procedures` catalog vs a `*_procedures` submodel);
- * domain-local blueprints are absent and fall through to `knowledge`, exactly as before.
- *
- * The map is data, not code: it is the compiled projection of the core blueprints'
- * identity, so `roleOf` stays pure and browser-safe (no filesystem, no regex).
- */
-export const CORE_BLUEPRINT_ROLE: Readonly<Record<string, Role>> = {
-  sidecar: 'sidecar',
-  changes: 'changeset',
-  workspace: 'catalog',
-  sources: 'catalog',
-  artifacts: 'catalog',
-}
 
 /**
  * Leading blueprint token of a `parent_spec` name: lower-cased, before the first `_`
@@ -166,7 +150,16 @@ function segmentsOf(path: string): string[] {
     .filter((s) => s && s !== '.')
 }
 
-/** Role of a file: a pure function of basename, `parent_spec` name, and sidecar presence. Never reads the folder. */
+/**
+ * Role of a file: a pure function of basename, `parent_spec` name, and sidecar presence.
+ * Never reads the folder.
+ *
+ * The blueprint contributes its declared `nature.role` (through the compiled
+ * `roleOfBlueprint` projection), never a second role map of its own. The `procedures`
+ * blueprint is the one blueprint that produces two roles, so it is the only branch that
+ * lets the document's own name decide: `procedures_NN.md` is the catalog, every other
+ * document is a procedure.
+ */
 export function roleOf(i: { path: string; parentSpecName?: string; hasSidecar?: boolean }): Role {
   const base = baseOf(i.path)
   const parsed = parseName(base)
@@ -176,10 +169,13 @@ export function roleOf(i: { path: string; parentSpecName?: string; hasSidecar?: 
   if (lower === ENTRYPOINT_FILENAME.toLowerCase()) return 'entrypoint'
   if (lower === SPEC_FILENAME.toLowerCase()) return 'spec'
   const bp = coreBlueprintKey(i.parentSpecName)
-  if (bp === 'procedures') {
+  // A blueprint declares its role once, in `nature.role`; the document shape only wins
+  // where one blueprint produces two roles and its own name is the discriminator.
+  const declared = roleOfBlueprint(bp)
+  if (bp === 'procedures' && declared === 'procedure') {
     return parsed.stem.toLowerCase() === 'procedures' ? 'catalog' : 'procedure'
   }
-  return CORE_BLUEPRINT_ROLE[bp] ?? 'knowledge'
+  return declared ?? 'knowledge'
 }
 
 /**
@@ -320,9 +316,11 @@ export function isUnderRootSources(path: string): boolean {
 }
 
 /**
- * THE discovery predicate: an `_NN.md` document of role `knowledge`, Level 3
- * with a `parent_spec`, outside every excluded path. Sidecars, lineage
- * records, catalogs, procedures, the entrypoint and specs are never models.
+ * THE discovery predicate: an `_NN.md` document that is content (the `knowledge` role) or
+ * the root of a run (`procedure-execution`), Level 3 with a `parent_spec`, outside every
+ * excluded path. Sidecars, lineage records, catalogs, procedures, the entrypoint and specs
+ * are never models: a role says what a document IS, so a new content role is added here
+ * once, deliberately, instead of being picked up by an implicit fallback.
  */
 export function isModelCandidate(f: {
   path: string
@@ -333,7 +331,11 @@ export function isModelCandidate(f: {
   if (isExcludedPath(f.path)) return false
   if (isUnderRootSources(f.path)) return false
   if (parseName(baseOf(f.path)).kind !== 'nn') return false
-  return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === 'knowledge'
+  // A run-recording blueprint declares 'procedure-execution' and is still a model: the role
+  // names what a document IS, never whether it is content. Only shapes that are not
+  // standalone documents are excluded.
+  const role = roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) })
+  return role === 'knowledge' || role === 'procedure-execution'
 }
 
 /**
@@ -347,6 +349,17 @@ export function isModelCandidate(f: {
  * it holds its own `Procedure` header, so it is its own entry of the derived catalog and
  * never a submodel reached from another document.
  */
+/**
+ * The roles a document still counts as a model from, wherever it lives: content, a
+ * procedure document, and the root of a run. A role names what a document IS; adding one
+ * here is how a new kind of model becomes discoverable, deliberately and once.
+ */
+const ROOT_SOURCES_CONTENT_ROLES: ReadonlySet<string> = new Set([
+  'knowledge',
+  'procedure',
+  'procedure-execution',
+])
+
 export function isConsoleModel(f: { path: string; frontmatter: Record<string, unknown> }): boolean {
   const parentSpecName = parentSpecNameOf(f.frontmatter)
   // A sample is never a model of the domaiNN that carries it, whatever its role (issue #52).
@@ -361,8 +374,8 @@ export function isConsoleModel(f: { path: string; frontmatter: Record<string, un
   if (isExcludedPath(f.path) && !(role === 'procedure' && !hasHiddenSegment(f.path))) return false
   // Models of an import under the root `sources/` are evidence, as for `isModelCandidate`;
   // the declared collections below (the `sources` catalog itself) still surface.
-  if ((role === 'knowledge' || role === 'procedure') && isUnderRootSources(f.path)) return false
-  if (role === 'knowledge' || role === 'procedure') return true
+  if (ROOT_SOURCES_CONTENT_ROLES.has(role) && isUnderRootSources(f.path)) return false
+  if (ROOT_SOURCES_CONTENT_ROLES.has(role)) return true
   // A `catalog` declaration surfaces per document (each catalog doc is a model). A
   // `members`/`projection` collection is materialized by the exporter, not discovered here.
   return natureOfBlueprint(coreBlueprintKey(parentSpecName))?.structure === 'catalog'

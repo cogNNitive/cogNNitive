@@ -27,7 +27,6 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // iNNfo/packages/nn-core/src/naming/index.ts
 var index_exports = {};
 __export(index_exports, {
-  CORE_BLUEPRINT_ROLE: () => CORE_BLUEPRINT_ROLE,
   ENTRYPOINT_FILENAME: () => ENTRYPOINT_FILENAME,
   IGNORED_DIRECTORIES: () => IGNORED_DIRECTORIES,
   SIDECAR_BLUEPRINT: () => SIDECAR_BLUEPRINT,
@@ -67,15 +66,18 @@ module.exports = __toCommonJS(index_exports);
 
 // iNNfo/packages/nn-core/src/schema/nature.ts
 var CORE_BLUEPRINT_NATURE = {
-  sources: { structure: "catalog", ownership: "derived" },
-  artifacts: { structure: "catalog", ownership: "derived" },
-  procedures: { structure: "catalog", ownership: "derived" },
-  changes: { structure: "members", ownership: "derived" },
-  executions: { structure: "members", ownership: "authored" },
-  sidecar: { structure: "members", ownership: "derived" }
+  sources: { structure: "catalog", ownership: "derived", role: "catalog" },
+  artifacts: { structure: "catalog", ownership: "derived", role: "catalog" },
+  procedures: { structure: "catalog", ownership: "derived", role: "procedure" },
+  changes: { structure: "members", ownership: "derived", role: "changeset" },
+  executions: { structure: "members", ownership: "authored", role: "procedure-execution" },
+  sidecar: { structure: "members", ownership: "derived", role: "sidecar" }
 };
 function natureOfBlueprint(blueprintName) {
   return CORE_BLUEPRINT_NATURE[blueprintName];
+}
+function roleOfBlueprint(blueprintName) {
+  return CORE_BLUEPRINT_NATURE[blueprintName]?.role;
 }
 
 // iNNfo/packages/nn-core/src/naming/contract.ts
@@ -141,13 +143,6 @@ function procedureIdOf(basename) {
   return displayStem(baseOf(basename)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
 }
 var IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"]);
-var CORE_BLUEPRINT_ROLE = {
-  sidecar: "sidecar",
-  changes: "changeset",
-  workspace: "catalog",
-  sources: "catalog",
-  artifacts: "catalog"
-};
 function coreBlueprintKey(parentSpecName) {
   return (parentSpecName ?? "").trim().toLowerCase().split("_")[0];
 }
@@ -163,10 +158,11 @@ function roleOf(i) {
   if (lower === ENTRYPOINT_FILENAME.toLowerCase()) return "entrypoint";
   if (lower === SPEC_FILENAME.toLowerCase()) return "spec";
   const bp = coreBlueprintKey(i.parentSpecName);
-  if (bp === "procedures") {
+  const declared = roleOfBlueprint(bp);
+  if (bp === "procedures" && declared === "procedure") {
     return parsed.stem.toLowerCase() === "procedures" ? "catalog" : "procedure";
   }
-  return CORE_BLUEPRINT_ROLE[bp] ?? "knowledge";
+  return declared ?? "knowledge";
 }
 function isProcedureDocument(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
@@ -249,14 +245,20 @@ function isModelCandidate(f) {
   if (isExcludedPath(f.path)) return false;
   if (isUnderRootSources(f.path)) return false;
   if (parseName(baseOf(f.path)).kind !== "nn") return false;
-  return roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) }) === "knowledge";
+  const role = roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) });
+  return role === "knowledge" || role === "procedure-execution";
 }
+var ROOT_SOURCES_CONTENT_ROLES = /* @__PURE__ */ new Set([
+  "knowledge",
+  "procedure",
+  "procedure-execution"
+]);
 function isConsoleModel(f) {
   const parentSpecName = parentSpecNameOf(f.frontmatter);
   const role = roleOf({ path: f.path, parentSpecName });
   if (isExcludedPath(f.path) && !(role === "procedure" && !hasHiddenSegment(f.path))) return false;
-  if ((role === "knowledge" || role === "procedure") && isUnderRootSources(f.path)) return false;
-  if (role === "knowledge" || role === "procedure") return true;
+  if (ROOT_SOURCES_CONTENT_ROLES.has(role) && isUnderRootSources(f.path)) return false;
+  if (ROOT_SOURCES_CONTENT_ROLES.has(role)) return true;
   return natureOfBlueprint(coreBlueprintKey(parentSpecName))?.structure === "catalog";
 }
 var VERSION_TOKEN_RE = /_V_\d+-\d+-\d+/i;
