@@ -11492,6 +11492,8 @@
     var targetModels = []
     var problems = []
     plans.forEach(function (plan, i) {
+      // A run request carries no target to resolve: it is an action the agent performs, so
+      // it contributes no address and can never be a blocking problem.
       if (plan.target && targetAddresses.indexOf(plan.target) === -1) {
         targetAddresses.push(plan.target)
       }
@@ -11588,7 +11590,11 @@
       lines.push('| :--- | :--- | :--- | :--- | :--- |')
       drafts.forEach(function (d, i) {
         var plan = plans[i] || {}
-        var addr = plan.target || '(unresolved)'
+        // A run request has no target to resolve: its row names the procedure it starts, so
+        // the table never reports the action as a change the agent could not place.
+        var addr = isPendingAction(d)
+          ? plan.target || d.procedure || d.run || '-'
+          : plan.target || '(unresolved)'
         var field = plan.field || d.field || '-'
         var proposed =
           d.proposed !== undefined ? formatChangesetValue(d.proposed) : d.comment || '-'
@@ -11619,6 +11625,13 @@
       title: 'Review Changes: ' + domainOrModel,
       author: reviewer,
       changesBlueprintVersion: meta.changesBlueprintVersion || 'V_0-1-0',
+    }
+    // A run request is not a change, but it is still sent: its own group is the file the
+    // agent reads to start the procedure (saveChangesToDomain writes it the same way), so the
+    // serializer has to emit NN Run Request blocks for it — and a pending set made only of
+    // run requests would otherwise embed a document whose body holds no block at all.
+    if (drafts.length > 0 && drafts.every(isPendingAction)) {
+      exportMeta.modelId = RUN_REQUESTS_MODEL
     }
     if (unnamed && drafts.length > 0) {
       lines.push('### Normative Changeset Document')

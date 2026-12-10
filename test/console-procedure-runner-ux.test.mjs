@@ -423,6 +423,21 @@ describe('procedure runner UX (standalone console)', () => {
     })
   })
 
+  it('names the procedure document a run request starts, never the bare file stem', () => {
+    const spy = storeSpy()
+    const data = payload([])
+    data.model.files = { batch: [{ path: 'intake.md' }] }
+    stepper.mount(container, data, spy.ctx)
+    click(container.querySelector('[data-proc-start-run]'))
+    container.querySelector('[data-proc-slot="batch"]').value = 'intake.md'
+    container.querySelector('[data-proc-start-form]').dispatchEvent(new dom.window.Event('submit'))
+    assert.equal(spy.drafts.length, 1)
+    // `procedure_start` resolves a domain-relative document path or a procedure id; the
+    // deliverable's own stem (`ingest_procedures`) is neither, so the agent would answer
+    // PROCEDURE_NOT_FOUND and the run the person asked for would never start.
+    assert.equal(spy.drafts[0].procedure, FILE, 'the document the run walks')
+  })
+
   it('refuses an output path that already exists in the export', () => {
     dom.window.nnUI = require(join(consoleDir, 'ui-kit.js'))
     const spy = storeSpy()

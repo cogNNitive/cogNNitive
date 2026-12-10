@@ -1756,6 +1756,9 @@
           return
         }
         try {
+          // The draft names the procedure the way `procedure_start` resolves it: a
+          // domain-relative document path. The bare file stem (the deliverable's own name) is
+          // neither a procedure id nor a path, so the agent reads it as PROCEDURE_NOT_FOUND.
           store.propose({ kind: 'run_start', procedure: active.file, params: { ...params } })
         } catch (e) {
           err.textContent =
