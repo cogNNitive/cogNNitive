@@ -158,7 +158,7 @@ Drafts appear immediately in the **Changes** tab of the console and are exported
 
 **Hard rules for agents asking for a console review:**
 
-1. Always include the clickable link to the console as an absolute `file:///…/domaiNN_console.html` URL, plus the view hash (`#<view-id>`) when known.
+1. Always include the clickable link to the console as an absolute `file:///…/domaiNN_console.html` URL, plus the view hash (`#<view-id>`) when known. For a knowledge unit, use the deep-link forms in `nn-navigation` (Navigator first).
 2. Never name a button or menu entry you have not verified exists in this console version; describe the outcome instead.
 3. A console the user attaches is read with `import_console`, never by parsing its HTML.
 

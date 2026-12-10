@@ -7,6 +7,11 @@ skills:
     path: skills/nn
     ref_key: skills
     description: Primary Front Controller, ecosystem entry point, job loop menu ([s] Sources, [k] kNNowledge, [r] Review/Artifacts, [p] Procedures, [h] Help, [x] Cancel), system governance, and preflight readiness gate. Also the entry point for updating or installing the cogNNitive installation itself (skills-manager.js status first). Triggers: /nn, NN, nn, cognnitive, cognitive, start, router, update cognnitive, install cognnitive.
+  - name: nn-navigation
+    repo: cogNNitive/cogNNitive-web
+    path: skills/nn-navigation
+    ref_key: skills
+    description: How a domaiNN is structured, how its console works, and how to link a person to any knowledge unit. Always include a console deep link whenever a knowledge unit or the console is mentioned. Triggers: console, deep link, open in the console, knowledge unit, Navigator, domain structure, hierarchical id.
   - name: nn-sources
     repo: cogNNitive/cogNNitive-web
     path: skills/nn-sources
