@@ -43,9 +43,7 @@ const ABSOLUTE_PREFIX = new RegExp(
  */
 function isCheckoutDependent(modulePath) {
   return (
-    /^\.\.[\\/]/.test(modulePath) ||
-    /^[A-Za-z]:[\\/]/.test(modulePath) ||
-    /^[\\/]/.test(modulePath)
+    /^\.\.[\\/]/.test(modulePath) || /^[A-Za-z]:[\\/]/.test(modulePath) || /^[\\/]/.test(modulePath)
   )
 }
 
@@ -93,7 +91,10 @@ const CODE_PREFIX = new RegExp(
  * @returns {string} the same text with only checkout-independent paths
  */
 function normaliseBundlePaths(code) {
-  const withComments = code.replace(/^\/\/ (.+)$/gm, (_line, modulePath) => '// ' + normaliseModulePath(modulePath))
+  const withComments = code.replace(
+    /^\/\/ (.+)$/gm,
+    (_line, modulePath) => '// ' + normaliseModulePath(modulePath),
+  )
   return withComments.replace(CODE_PREFIX, '$1/')
 }
 

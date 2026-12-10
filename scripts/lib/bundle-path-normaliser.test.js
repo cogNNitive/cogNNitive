@@ -24,7 +24,8 @@ const {
   normaliseModulePath,
 } = require('./bundle-path-normaliser.js')
 
-const NESTED = '../../Users/lucas/Documents/GitHub/cogNNitive/node_modules/yaml/dist/nodes/identity.js'
+const NESTED =
+  '../../Users/lucas/Documents/GitHub/cogNNitive/node_modules/yaml/dist/nodes/identity.js'
 
 test('the junctioned nested prefix that broke the guards is scrubbed', () => {
   // This is the exact shape a worktree whose node_modules is a junction emitted. The old
