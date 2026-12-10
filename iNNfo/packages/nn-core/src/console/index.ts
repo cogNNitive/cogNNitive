@@ -33,7 +33,13 @@ export { parseFrontmatter, parseKnowledge, parseYaml } from '../parser/index.js'
 export { foldRun, procedureGraph, runModelOf } from '../procedure/index.js'
 // The procedure scope chain: the exporter resolves each procedure's slot bindings
 // through the same core the runner reads, so the console never re-derives them.
-export { findScopeChain, loadChain, loadDirProcedures, resolveProcedures } from '../scope/index.js'
+export {
+  findScopeChain,
+  loadChain,
+  loadDirProcedures,
+  loadScopeProcedures,
+  resolveProcedures,
+} from '../scope/index.js'
 // The sources catalog's Synchronization elements feed the exporter's origins.
 export { readSynchronizations } from '../sync/declarations.js'
 // Naming-contract predicates for scripts that load only the console payload mirror.

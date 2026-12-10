@@ -1570,6 +1570,91 @@ export function attachProcedureSlotBindings({ root, entries, helper }) {
 }
 
 /**
+ * The entries a domaiNN own procedures contribute to the console catalog: the
+ * `procedures/*_procedures_NN.md` documents each scope of the chain carries, resolved with the
+ * precedence a run uses (model > nearest scope > ... > domain root > bluepriNNt package) and
+ * mapped to the same `status` / `shadowed_by` shape `list_blueprint_procedures` reports.
+ *
+ * The per-model loop only reads the catalog a model's `parent_spec` ships, so a domain whose
+ * models pin foreign bluepriNNts listed their procedures and never the domain own -- the domain
+ * root is the scope that outranks that package. The chain is the one `findScopeChain(root)`
+ * builds from the domaiNN root and `loadChain`/`loadScopeProcedures`/`resolveProcedures` load,
+ * i.e. the same core the runner reads, so a fork or a scope fill is reported exactly as a run
+ * would see it. A domain whose chain cannot be read contributes nothing: an entry the chain
+ * would not resolve is never invented. Read-only.
+ *
+ * @param {{ root: string, helper: any }} input
+ * @returns {any[]} one entry per definition: the selected one, then each it shadows
+ */
+
+export function domainProcedureEntries({ root, helper }) {
+  const none = []
+  if (
+    !helper ||
+    typeof helper.findScopeChain !== 'function' ||
+    typeof helper.loadChain !== 'function' ||
+    typeof helper.loadScopeProcedures !== 'function' ||
+    typeof helper.resolveProcedures !== 'function' ||
+    typeof helper.parseFrontmatter !== 'function'
+  )
+    return none
+  let resolution
+  let nodes
+  try {
+    const found = helper.findScopeChain(root)
+    if (!found || found.ok === false || !found.chain) return none
+    const loaded = helper.loadChain(found.chain)
+    if (!loaded || loaded.ok === false) return none
+    const scoped = helper.loadScopeProcedures(found.chain, loaded.loaded)
+    nodes = scoped.loaded.nodes || []
+    // The floor is the bluepriNNt package own `procedures/` folder, which every model catalog
+    // already carries (see `proceduresOf` in core); passing it again would list each package
+    // procedure twice and shadow it against itself.
+    resolution = helper.resolveProcedures({ ...scoped.loaded, floor: null })
+  } catch {
+    return none
+  }
+  // A shadowed entry keeps its OWN document declarations and fork record, never the winner.
+  const defs = new Map()
+  for (const node of nodes)
+    for (const def of node.procedures || []) defs.set(def.scope + '\u0000' + def.doc, def)
+  const titleOf = (doc) => {
+    try {
+      const fm = helper.parseFrontmatter(readFileSync(resolve(root, doc), 'utf-8'))
+      return typeof fm?.title === 'string' && fm.title ? fm.title : ''
+    } catch {
+      return ''
+    }
+  }
+  const entryOf = (def, extra) => ({
+    id: def.id,
+    name: titleOf(def.doc) || def.id,
+    path: def.doc,
+    source_kind: def.scope === '' ? 'scope' : 'package',
+    source: def.scope,
+    doc: def.doc,
+    slots: (def.slots || []).map((slot) => ({ ...slot })),
+    ...(def.forkOf ? { fork_of: def.forkOf } : {}),
+    ...extra,
+  })
+  const out = []
+  for (const effective of resolution.procedures || []) {
+    const { def } = effective
+    out.push(entryOf(def, { status: 'selected' }))
+    for (const lost of effective.shadowed || []) {
+      const original = defs.get(lost.scope + '\u0000' + lost.doc) || {
+        id: def.id,
+        scope: lost.scope,
+        doc: lost.doc,
+        slots: [],
+      }
+      out.push(entryOf(original, { status: 'shadowed', shadowed_by: lost.by }))
+    }
+  }
+  return out
+}
+
+/**
  * The slots a procedure declares in its frontmatter (`slots: [{ name, kind, required,
  * default }]`), normalized for the console's "Start a run" form. A bare string is a required
  * value slot. Anything without a name is dropped. The presentation keys the form reads
@@ -2936,6 +3021,31 @@ export async function writeConsole(opts = {}) {
         }
       }
     }
+  }
+
+  // The domaiNN's own procedures (`procedures/*_procedures_NN.md` at each scope) rank above
+  // every bluepriNNt catalog: a run resolves them first, so they enter the catalog first and a
+  // package procedure of the same id is the one reported as shadowed. `seenProcedureSources`
+  // cannot dedupe them (they are files, not a `parent_spec`), and it never sees them at all:
+  // the model loop only reads what each model's blueprint ships.
+  for (const entry of domainProcedureEntries({ root, helper: payloadHelper })) {
+    // A scope, not a `parent_spec`: the root is named for the domaiNN it belongs to.
+    const source = entry.source === '' ? 'domaiNN' : entry.source
+    // The chain already decided this definition lost to another (a fork, a nearer scope).
+    if (entry.status === 'shadowed') {
+      allProcedures.push({ ...entry, shadowed_by: entry.shadowed_by || source })
+      continue
+    }
+    if (procedureWinners.has(entry.id)) {
+      allProcedures.push({
+        ...entry,
+        status: 'shadowed',
+        shadowed_by: procedureWinners.get(entry.id),
+      })
+      continue
+    }
+    procedureWinners.set(entry.id, source)
+    allProcedures.push(entry)
   }
 
   // `procedure-slot-navigation`: every entry carries the binding its scope chain resolved for

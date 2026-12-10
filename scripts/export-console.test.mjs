@@ -1934,6 +1934,105 @@ evidence:: decision
   })
 })
 
+/**
+ * A domaiNN carries its own procedures at its root (\`procedures/*_procedures_NN.md\`), and
+ * they outrank the bluepriNNt's floor. The export read only the catalog each model's
+ * \`parent_spec\` ships, so a domain whose models pin foreign bluepriNNts listed their
+ * procedures and never its own.
+ */
+describe("the procedure catalog carries the domain's own procedures", () => {
+  const DOMAIN_IDS = ['capture-messages', 'ingest-resources']
+  const DOMAIN_PROC = (title) => `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.test/procedures/spec_NN.md"
+knowledge_version: "V_0-1-0"
+title: "${title}"
+---
+
+# NN Procedure
+## NN Procedure: ${title}
+slug:: ${title.toLowerCase().replace(/\s+/g, '-')}
+
+# NN Step
+## NN Step: Do the work
+slug:: do-the-work
+`
+  const MODEL = `---
+spec_version: "V_0-4-0"
+level: 3
+title: "Notes"
+parent_spec:
+  name: "notes_V_0-1-0"
+  url: "https://example.test/notes/notes_NN.md"
+knowledge_version: "V_0-1-0"
+---
+
+# NN index
+* [[Note]]
+# NN Note
+## NN Note: One
+slug:: one
+`
+  const MANIFEST = `---
+level: 3
+title: "Proc Domain"
+---
+
+# NN kNNowledge
+
+## NN kNNowledge: Notes
+<!-- nn:auto -->
+path:: kNNowledge/notes_notes_NN.md
+blueprint:: [[notes_V_0-1-0]]
+status:: active
+`
+
+  let root
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-domain-procedures-'))
+    await mkdir(join(root, 'kNNowledge'), { recursive: true })
+    await mkdir(join(root, 'procedures'), { recursive: true })
+    await writeFile(join(root, 'kNNowledge', 'notes_notes_NN.md'), MODEL, 'utf-8')
+    await writeFile(join(root, 'domaiNN_NN.md'), MANIFEST, 'utf-8')
+    // The names the bug report measured: the deliverable's stem plus \`_procedures\`.
+    for (const title of ['Capture Messages', 'Ingest Resources']) {
+      await writeFile(
+        join(root, 'procedures', `${title.toLowerCase().replace(/\s+/g, '_')}_procedures_NN.md`),
+        DOMAIN_PROC(title),
+        'utf-8',
+      )
+    }
+  })
+  afterEach(async () => {
+    if (root && existsSync(root)) await rm(root, { recursive: true, force: true })
+  })
+
+  it('lists them beside the model catalog, selected from the domain root', async () => {
+    const res = await runExportConsole([root, '--domain', '--no-open'], { open: false })
+    assert.equal(res.exitCode, 0, res.stderr)
+    const html = withDecodedModel(await readFile(join(root, 'domaiNN_console.html'), 'utf-8'))
+    const schema = JSON.parse(
+      /<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/.exec(html)[1],
+    )
+    const listed = schema.procedures.map((p) => p.id)
+    assert.ok(listed.includes('capture-messages'), 'the domain procedure is listed')
+    assert.ok(listed.includes('ingest-resources'), 'every one of them, not just the first')
+    // They are scoped entries, not a package catalog: the root is the scope named "".
+    const own = schema.procedures.filter((p) => DOMAIN_IDS.includes(p.id))
+    assert.equal(own.length, DOMAIN_IDS.length, 'one selected entry per domain procedure')
+    for (const entry of own) {
+      assert.equal(entry.status, 'selected')
+      assert.equal(entry.source_kind, 'scope', entry.id + ' comes from a scope, not a package')
+      assert.equal(entry.source, '', 'the domain root is the scope named ""')
+      assert.match(entry.doc, /^procedures\/.+_procedures_NN\.md$/)
+    }
+    // The model's own blueprint still contributes its catalog: the domain adds, never replaces.
+    assert.ok(schema.procedures.some((p) => p.source_kind === 'package' || p.def))
+  })
+})
+
 describe('Decision D23: writeFileAtomic bounded retry on Windows rename locks', () => {
   let tmpDir
 

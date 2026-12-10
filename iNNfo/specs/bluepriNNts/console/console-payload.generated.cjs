@@ -7441,6 +7441,7 @@ __export(index_exports, {
   loadChain: () => loadChain,
   loadChangesetRecords: () => loadChangesetRecords,
   loadDirProcedures: () => loadDirProcedures,
+  loadScopeProcedures: () => loadScopeProcedures,
   mimeTypeFromPath: () => mimeTypeFromPath,
   natureOfBlueprint: () => natureOfBlueprint,
   normalizeToolId: () => normalizeToolId,
@@ -16865,7 +16866,15 @@ function loadChain(chain, opts = {}) {
 // iNNfo/packages/nn-core/src/scope/fs-procedures.ts
 var import_node_fs5 = require("node:fs");
 var import_node_path7 = require("node:path");
+var PROCEDURES_DIR = "procedures";
 var isPlainObject2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+function procedureDocsOf(dir) {
+  try {
+    return (0, import_node_fs5.readdirSync)(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).filter(isProcedureDocument).sort();
+  } catch {
+    return [];
+  }
+}
 function slotOf(raw) {
   if (!isPlainObject2(raw)) return null;
   const { name, kind, required, step } = raw;
@@ -16976,6 +16985,25 @@ function loadDirProcedures(dir, scope, docPrefix) {
     (name) => readProcedureDoc((0, import_node_path7.join)(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics)
   ).filter((def) => def !== null);
   return { procedures, diagnostics };
+}
+function loadScopeProcedures(chain, loaded) {
+  const diagnostics = [];
+  const nodes = loaded.nodes.map((node) => {
+    const link = chain.links.find((l) => l.dir === node.id);
+    if (!link) return node;
+    const dir = (0, import_node_path7.join)(chain.root, link.dir, PROCEDURES_DIR);
+    const procedures = procedureDocsOf(dir).map(
+      (name) => readProcedureDoc(
+        (0, import_node_path7.join)(dir, name),
+        name,
+        node.id,
+        [link.dir, PROCEDURES_DIR, name].filter(Boolean).join("/"),
+        diagnostics
+      )
+    ).filter((def) => def !== null);
+    return procedures.length > 0 ? { ...node, procedures } : node;
+  });
+  return { loaded: { ...loaded, nodes }, diagnostics };
 }
 
 // iNNfo/packages/nn-core/src/scope/procedures.ts
@@ -19773,6 +19801,7 @@ function auditModelRecords(log, models) {
   loadChain,
   loadChangesetRecords,
   loadDirProcedures,
+  loadScopeProcedures,
   mimeTypeFromPath,
   natureOfBlueprint,
   normalizeToolId,

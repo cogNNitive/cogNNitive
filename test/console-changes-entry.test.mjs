@@ -402,4 +402,33 @@ describe('the clipboard fallback stays the fallback', () => {
     )
     dom.window.close()
   })
+
+  // The prompt is the same document Send writes, so a run request has to travel in it too:
+  // the agent reads `## NN Run Request` or it never starts the procedure.
+  it('carries a run request as an NN Run Request block, never as an unresolved change', () => {
+    const { document, res, dom } = bootConsole(withNavbar())
+    nnConsole.setReviewerName('Egon Spengler')
+    res.controller.enable()
+    res.state.store.addDraft({
+      kind: 'run_start',
+      procedure: 'capture-messages',
+      params: { name: 'guide' },
+    })
+    res.state.refreshUi()
+
+    const prompt = nnConsole.composeAgentPrompt(res.state)
+    // The block names the draft it came from, so the agent can answer it by id.
+    const id = res.state.store.drafts()[0].id
+    assert.match(prompt, new RegExp('^## NN Run Request: ' + id + '$', 'm'), 'its own block')
+    assert.match(prompt, /^kind:: run_start$/m)
+    assert.match(prompt, /^procedure:: capture-messages$/m)
+    assert.match(prompt, /^params:: \{"name":"guide"\}$/m)
+    // A run request is an action, not a change: there is nothing to resolve and nothing to
+    // report as unresolved, and the normative document is still embedded.
+    assert.doesNotMatch(prompt, /\(unresolved\)/)
+    assert.doesNotMatch(prompt, /## Blocking Problems/)
+    assert.match(prompt, /### Normative Changeset Document/)
+    assert.match(prompt, /```markdown(?:\r?\n)---(?:\r?\n)/)
+    dom.window.close()
+  })
 })
