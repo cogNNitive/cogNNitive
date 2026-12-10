@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
-import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,7 @@ import { parseChangeset } from '@cognnitive/nn-core'
 import { procedureState } from '../src/tools/procedure-state.js'
 import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
 import { procedurePending } from '../src/tools/procedure-pending.js'
-import { importConsole } from '../src/tools/import-console.js'
+import { importConsole, runRequestsOfChangeset } from '../src/tools/import-console.js'
 import { dispatchTool, toolDefinitions } from '../src/server.js'
 import { carryMetaSpecs } from './helpers/core-blueprints'
 
@@ -492,5 +492,204 @@ describe('console draft contract: run_start', () => {
     })
     expect(composed.ok).toBe(true)
     expect(parseChangeset(composed.changesetText).changes).toEqual([])
+  })
+})
+
+describe('run requests carried by a changeset', () => {
+  it('reads a run start and a handoff from their own blocks', () => {
+    const md = [
+      '---',
+      'status: proposed',
+      '---',
+      '',
+      '## NN Run Request: r-01',
+      'kind:: run_start',
+      'procedure:: ingest-resources',
+      'params:: {"folder":"sources"}',
+      'run:: intake-1',
+      '',
+      '## NN Run Request: r-02',
+      'kind:: run_handoff',
+      'run:: intake-0',
+      'choice:: agent',
+    ].join(String.fromCharCode(10))
+    const out = runRequestsOfChangeset(md)
+    expect(out).toHaveLength(2)
+    expect(out[0]).toMatchObject({
+      kind: 'run_start',
+      procedure: 'ingest-resources',
+      run: 'intake-1',
+    })
+    expect(out[0]!['params']).toEqual({ folder: 'sources' })
+    expect(out[1]).toMatchObject({ kind: 'run_handoff', run: 'intake-0', choice: 'agent' })
+  })
+
+  it('ignores a changeset with no run request block', () => {
+    const md = [
+      '---',
+      'status: proposed',
+      '---',
+      '',
+      '## NN Change: c-01',
+      'op:: update_field',
+    ].join(String.fromCharCode(10))
+    expect(runRequestsOfChangeset(md)).toEqual([])
+  })
+
+  it('skips a block whose kind is neither a start nor a handoff', () => {
+    const md = ['## NN Run Request: r-01', 'kind:: something_else', 'procedure:: x'].join(
+      String.fromCharCode(10),
+    )
+    expect(runRequestsOfChangeset(md)).toEqual([])
+  })
+
+  it('preserves block id and created_at so derived run ids match the console slot', () => {
+    const md = [
+      '## NN Run Request: fb-001',
+      'kind:: run_start',
+      'procedure:: review',
+      'params:: {"doc":"guide"}',
+      'created_at:: 2026-11-23T09:51:00.000Z',
+    ].join(String.fromCharCode(10))
+    expect(runRequestsOfChangeset(md)).toEqual([
+      {
+        id: 'fb-001',
+        kind: 'run_start',
+        procedure: 'review',
+        params: { doc: 'guide' },
+        created_at: '2026-11-23T09:51:00.000Z',
+      },
+    ])
+  })
+
+  it('starts a run from a direct-save changeset in changes/ and stays idempotent on replay', async () => {
+    const file = await savedConsole([], 'ana')
+    await mkdir(join(root, 'changes'), { recursive: true })
+    await writeFile(
+      join(root, 'changes', 'ws_ana_20261209T120000Z_changes_NN.md'),
+      [
+        '---',
+        'spec_version: "V_0-4-0"',
+        'level: 3',
+        'parent_spec:',
+        '  name: changes',
+        '  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/changes/spec_NN.md"',
+        'blueprint_version: "V_0-15-0"',
+        'status: proposed',
+        'title: "Demo"',
+        'author: "ana"',
+        '---',
+        '',
+        '# NN index',
+        '',
+        '* [[Change]]',
+        '',
+        '# NN Change',
+        '',
+        '## NN Run Request: run-1',
+        'kind:: run_start',
+        'procedure:: review',
+        'params:: {"doc":"guide"}',
+        'created_at:: 2026-12-09T12:00:00.000Z',
+        '',
+        '## NN Run Request: run-2',
+        'kind:: run_start',
+        'procedure:: review',
+        'params:: {"doc":"explicit"}',
+        'run:: direct-r2',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    const first = ok(await importConsole(root, { path: file, apply: true }))
+    expect(first.changeset).toBeNull()
+    expect(first.runs_started).toHaveLength(2)
+    expect(first.runs_started[0]).toMatchObject({ procedure: 'review', ok: true })
+    expect(first.runs_started[0]!['already_started']).toBeUndefined()
+    expect(first.runs_started[1]).toEqual({ procedure: 'review', run: 'direct-r2', ok: true })
+    const derivedId = first.runs_started[0]!['run'] as string
+    expect(existsSync(join(root, 'executions', derivedId))).toBe(true)
+    expect(existsSync(join(root, 'executions', 'direct-r2'))).toBe(true)
+
+    const again = ok(await importConsole(root, { path: file, apply: true }))
+    expect(again.changeset).toBeNull()
+    expect(again.runs_started).toEqual([
+      { procedure: 'review', run: derivedId, ok: true, already_started: true },
+      { procedure: 'review', run: 'direct-r2', ok: true, already_started: true },
+    ])
+  })
+
+  it('deduplicates a run request present in both the console slot and a direct-save changeset', async () => {
+    const draft = runStartDraft({
+      id: 'fb-dup',
+      run: undefined,
+      created_at: '2026-12-09T12:05:00.000Z',
+    })
+    const file = await savedConsole([draft], 'ana')
+    await mkdir(join(root, 'changes'), { recursive: true })
+    await writeFile(
+      join(root, 'changes', 'ws_ana_20261209T120500Z_changes_NN.md'),
+      [
+        '---',
+        'spec_version: "V_0-4-0"',
+        'level: 3',
+        'parent_spec:',
+        '  name: changes',
+        '  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/changes/spec_NN.md"',
+        'blueprint_version: "V_0-15-0"',
+        'status: proposed',
+        'title: "Demo"',
+        'author: "ana"',
+        '---',
+        '',
+        '# NN index',
+        '',
+        '* [[Change]]',
+        '',
+        '# NN Change',
+        '',
+        '## NN Run Request: fb-dup',
+        'kind:: run_start',
+        'procedure:: review',
+        'params:: {"doc":"guide"}',
+        'created_at:: 2026-12-09T12:05:00.000Z',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    const res = ok(await importConsole(root, { path: file, apply: true }))
+    expect(res.changeset).toBeNull()
+    const runId = res.runs_started[0]!['run'] as string
+    expect(res.runs_started).toEqual([
+      { procedure: 'review', run: runId, ok: true },
+      { procedure: 'review', run: runId, ok: true, already_started: true },
+    ])
+    const runs = (await readdir(join(root, 'executions'))).sort()
+    expect(runs).toEqual(['r1', runId].sort())
+  })
+
+  it('skips run requests inside withdrawn, superseded, or rejected changesets', async () => {
+    const file = await savedConsole([], 'ana')
+    await mkdir(join(root, 'changes'), { recursive: true })
+    await writeFile(
+      join(root, 'changes', 'ws_ana_20261209T121000Z_changes_NN.md'),
+      [
+        '---',
+        'status: withdrawn',
+        '---',
+        '',
+        '## NN Run Request: fb-old',
+        'kind:: run_start',
+        'procedure:: review',
+        'run:: ghost-run',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+    const res = ok(await importConsole(root, { path: file, apply: true }))
+    expect(res.runs_started).toEqual([])
+    expect(existsSync(join(root, 'executions', 'ghost-run'))).toBe(false)
   })
 })
