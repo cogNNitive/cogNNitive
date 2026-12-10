@@ -25,7 +25,6 @@ Covers one batch of diagrams, architecture charts, UI mockups or whiteboards fro
 slug:: discover-raw-visual-files
 step_type:: task
 next:: @verify-and-deduplicate-visual-sources
-condition:: Ingestion workflow triggered
 input:: @raw-visual-sources-directory
 output:: @unprocessed-visual-list
 output_status:: verified
@@ -39,7 +38,6 @@ slug:: verify-and-deduplicate-visual-sources
 step_type:: decision
 next:: @extract-visual-semantics-via-vision-llm
 decision:: whether the queue holds any file that is not already registered by SHA-256 in a sidecar under sources/import/ or in assets/
-condition:: Visual list generated
 input:: @unprocessed-visual-list
 output:: @verified-visual-ingestion-queue
 output_status:: verified
@@ -52,7 +50,6 @@ Hash each visual asset with SHA-256. A file is new when no sidecar under `source
 slug:: extract-visual-semantics-via-vision-llm
 step_type:: task
 next:: @stage-visual-markdown-description
-condition:: Ingestion queue verified
 input:: @verified-visual-ingestion-queue
 output:: @structured-visual-description
 output_status:: verified
@@ -65,7 +62,6 @@ Analyze each image with the external vision engine or OCR. Extract the architect
 slug:: stage-visual-markdown-description
 step_type:: task
 next:: @cognitivize-visual-source-with-sidecar-provenance
-condition:: Visual semantics extracted
 input:: @structured-visual-description
 output:: @staged-visual-import-files
 output_status:: verified
@@ -78,7 +74,6 @@ Write the generated Markdown description into `sources/import/`. Copy the compan
 slug:: cognitivize-visual-source-with-sidecar-provenance
 step_type:: task
 next:: @bind-visual-source-to-target-entity
-condition:: Visual description staged
 input:: @staged-visual-import-files
 output:: @cognitivized-sources-and-sidecars
 output_status:: verified
@@ -91,7 +86,6 @@ Cognitivize the staged descriptions and the raw images in place through the nn-s
 slug:: bind-visual-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
-condition:: Normalized source created
 input:: @cognitivized-sources-and-sidecars
 output:: @updated-domain-model
 output_status:: verified
@@ -103,7 +97,6 @@ Cite each normalized source in the `sources::` field of its concept element, suc
 ### NN Work: Validate Target Model
 slug:: validate-target-model
 step_type:: task
-condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified

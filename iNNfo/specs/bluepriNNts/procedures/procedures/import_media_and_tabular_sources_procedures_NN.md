@@ -25,7 +25,6 @@ Covers one import request from the locators a person names to a reported set of 
 slug:: identify-source-locators
 step_type:: task
 next:: @import-each-source
-condition:: The request names one or more paths or URLs to bring in
 input:: @import-request
 output:: @source-locators
 tool:: @ai-agent
@@ -36,24 +35,19 @@ List every input the person named: local file paths, folder paths, and URLs. Kee
 ### NN Work: Import each source
 slug:: import-each-source
 step_type:: decision
-next:: @process-video, @process-audio, @process-tabular, @process-visual
-condition:: One locator per run, in the order the person gave them
+next:: [@process-video, @process-audio, @process-tabular, @process-visual]
 input:: @source-locators
 output:: @source-outcome
 tool:: @ai-agent
 executor:: agent
 scope:: internal
 Copy the file into `sources/import/` and record its sidecar. Each source takes one branch by its actual format, not by its extension alone. Ask about one, and one only, of: video, audio, tabular, visual. Sources that are text or PDF are not this procedure's work, and a locator that is already imported is not re-imported.
-- branch `outcome == video`, next `@process-video`
-- branch `outcome == audio`, next `@process-audio`
-- branch `outcome == tabular`, next `@process-tabular`
-- branch `outcome == visual`, next `@process-visual`
 
 ### NN Work: Process video
 slug:: process-video
 step_type:: task
 next:: @report-outcomes
-condition:: The source is a video with a transcript worth keeping
+condition:: outcome == video
 input:: @source-outcome
 output:: @import-outcome
 tool:: @ai-agent
@@ -66,7 +60,7 @@ call:: import_and_process_multimodal_video_procedures_NN.md
 slug:: process-audio
 step_type:: task
 next:: @report-outcomes
-condition:: The source is a recording
+condition:: outcome == audio
 input:: @source-outcome
 output:: @import-outcome
 tool:: @ai-agent
@@ -79,7 +73,7 @@ call:: import_and_transcribe_audio_procedures_NN.md
 slug:: process-tabular
 step_type:: task
 next:: @report-outcomes
-condition:: The source is a CSV, TSV or spreadsheet
+condition:: outcome == tabular
 input:: @source-outcome
 output:: @import-outcome
 tool:: @ai-agent
@@ -92,7 +86,7 @@ call:: import_and_structure_tabular_data_procedures_NN.md
 slug:: process-visual
 step_type:: task
 next:: @report-outcomes
-condition:: The source is an image, a screenshot or a deck page to read
+condition:: outcome == visual
 input:: @source-outcome
 output:: @import-outcome
 tool:: @ai-agent
@@ -104,7 +98,6 @@ call:: import_and_analyze_visual_source_procedures_NN.md
 ### NN Work: Report outcomes
 slug:: report-outcomes
 step_type:: task
-condition:: Every locator has been processed or refused
 input:: @source-locators
 output:: @import-report
 tool:: @ai-agent

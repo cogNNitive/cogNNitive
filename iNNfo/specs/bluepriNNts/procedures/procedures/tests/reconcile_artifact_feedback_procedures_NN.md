@@ -25,7 +25,6 @@ Covers one reviewed deliverable from its dual-emission pair to a published final
 slug:: step-0-dual-emission-deliverable-generation
 step_type:: task
 next:: @step-1-forensic-ingestion-and-attribution-extraction
-condition:: Generator procedure triggered (e.g. Lean Business Plan compilation)
 input:: @updated-domain-model
 output:: @review-scaffold-deliverable
 output_status:: verified
@@ -39,7 +38,6 @@ Compile the clean published deliverable `{Stem}_V_{Version}.docx` with no editor
 slug:: step-1-forensic-ingestion-and-attribution-extraction
 step_type:: task
 next:: @step-2-lineage-and-upstream-dependency-mapping
-condition:: Reviewed file matching *_review.docx dropped in artifacts/
 input:: @reviewed-deliverable-document
 output:: @normalized-extraction-and-annotation-bundle
 output_status:: verified
@@ -53,7 +51,6 @@ Read `reviewer_slug` from the filename grammar `^{Stem}_V_{Version}_{reviewer_sl
 slug:: step-2-lineage-and-upstream-dependency-mapping
 step_type:: task
 next:: @step-3-four-layer-discrepancy-triaging
-condition:: Extraction bundle completed
 input:: @workspace-lineage-manifest
 output:: @upstream-dependency-map
 output_status:: verified
@@ -67,7 +64,6 @@ Read the baseline artifact registration in `workspace_NN.md` and map its `source
 slug:: step-3-four-layer-discrepancy-triaging
 step_type:: task
 next:: @step-4-user-intent-decision-gate
-condition:: Upstream map resolved
 input:: @normalized-extraction-and-annotation-bundle
 output:: @four-layer-triage-report
 output_status:: verified
@@ -81,7 +77,6 @@ Classify each harvested change into one of four orthogonal buckets. The buckets 
 slug:: step-4-user-intent-decision-gate
 step_type:: decision
 next:: [@step-5-upstream-model-and-template-mutation, @record-editorial-cut]
-condition:: Layer 3 domain discrepancies without explicit [DECISION] tag identified
 input:: @four-layer-triage-report
 output:: @user-reconciliation-decisions
 output_status:: verified
@@ -120,7 +115,6 @@ The reviewer's cuts apply to this document only. Record in the run that the upst
 ### NN Work: Step 6 - Artifact Sanitization and Lineage Registration
 slug:: step-6-artifact-sanitization-and-lineage-registration
 step_type:: task
-condition:: Upstream models validated, or the cut recorded as editorial
 input:: @updated-domain-model
 output:: @published-final-deliverable
 output_status:: verified

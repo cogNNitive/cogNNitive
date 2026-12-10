@@ -28,7 +28,6 @@ Covers one intake batch from the audio files in `{import_dir}` to a validated do
 slug:: discover-raw-audio-files
 step_type:: task
 next:: @verify-and-deduplicate-sources
-condition:: Ingestion workflow triggered
 input:: @raw-audio-recordings-directory
 output:: @unprocessed-audio-list
 output_status:: verified
@@ -42,7 +41,6 @@ Running the command lists every audio file under `{import_dir}` that has no same
 slug:: verify-and-deduplicate-sources
 step_type:: task
 next:: @transcribe-audio-via-external-asr
-condition:: Unprocessed audio list generated
 input:: @unprocessed-audio-list
 output:: @verified-audio-ingestion-queue
 output_status:: verified
@@ -56,7 +54,6 @@ Running the command hashes every listed file with SHA-256. A file drops out when
 slug:: transcribe-audio-via-external-asr
 step_type:: task
 next:: @review-the-transcripts
-condition:: Ingestion queue validated
 input:: @verified-audio-ingestion-queue
 output:: @raw-transcript-and-subtitles
 output_status:: verified
@@ -70,7 +67,6 @@ Convert each queued recording to 16 kHz mono WAV, in chunks when the file is lon
 slug:: review-the-transcripts
 step_type:: decision
 next:: [@stage-transcriptions-with-media-link, @record-the-rejected-batch]
-condition:: Transcripts generated
 input:: @raw-transcript-and-subtitles
 tool:: @console
 executor:: human
@@ -96,7 +92,6 @@ Running the command copies every approved `.txt` transcript into the import fold
 slug:: cognitivize-the-staged-transcripts
 step_type:: task
 next:: @bind-normalized-source-to-target-entity
-condition:: Transcripts staged in the import folder
 input:: @staged-source-import-files
 output:: @cognitivized-transcript-sources
 output_status:: verified
@@ -110,7 +105,6 @@ Cognitivize every staged transcript in place through the nn-sources scanner, wit
 slug:: bind-normalized-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
-condition:: Transcript sources cognitivized
 input:: @cognitivized-transcript-sources
 output:: @updated-domain-model
 output_status:: verified
@@ -122,7 +116,6 @@ Cite the transcript source path in the `sources::` field of the target element, 
 ### NN Work: Validate Target Model
 slug:: validate-target-model
 step_type:: task
-condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
