@@ -14,8 +14,12 @@ even for read-only work. Never write to the primary checkout — it is read-only
 
 **Two-tier skill resolution.** The canonical content for `nn-dev-development`,
 `nn-dev-issue-tracking`, `nn-dev-backlog`, `nn-dev-multimodel-review`,
-`nn-dev-reduce-technical-debt` and `nn-dev-orchestrator` lives under
+`nn-dev-reduce-technical-debt`, `nn-dev-orchestrator`, `nn-dev-integration`,
+`nn-dev-writing-plans`, `nn-dev-test-driven`, `nn-dev-code-review-request`,
+`nn-dev-scoped-re-review` and `nn-dev-subagent-driven-development` lives under
 `.agents/skills/<name>/SKILL.md`, which Antigravity and Codex resolve directly.
+The last six are the process skills extracted from Superpowers; load
+`nn-dev-integration` before one of them runs so its precedence and invariants apply.
 Claude Code's native `Skill` tool only resolves skills placed under
 `.claude/skills/<name>/SKILL.md` (project-scoped) or the user's global
 `~/.claude/skills/<name>/SKILL.md`. To make these maintainer-only skills
