@@ -3375,6 +3375,143 @@
     return out
   }
 
+  // The set a view mounts with, built on the first ask: both surfaces read the same one.
+  var sheetContextShared = null
+
+  // The facades a view mounts with, for a sheet to share. The tab shell installs the
+  // resolver; the boot hands the card pass a reader of it, so both see one set.
+  var sheetFacadeProvider = null
+  var sheetFacadeResolver = null
+
+  // Hands a sheet the exact facades a view mounts with: the tab shell builds one set (the
+  // store, changeset and modal), and both surfaces share it, so a page keeps one store.
+  function sheetFacades(ctx) {
+    var resolved = typeof ctx.facades === 'function' ? ctx.facades() : null
+    if (!resolved) return {}
+    var facades = { store: resolved.store, changeset: resolved.changeset }
+    // The review modal belongs to the controller, which exists only with the review need.
+    if (resolved.openModal) {
+      facades.openModal = function (title, modalOpts) {
+        return resolved.openModal(title, modalOpts)
+      }
+    }
+    return facades
+  }
+
+  // Mounts one custom sheet into its panel and hands it the same facades an editable view
+  // gets (store, propose, modal, changeset), so a sheet offers corrections exactly the way
+  // a view does: one store, one changeset. A sheet that throws renders its failure in
+  // place and never takes the generic sheet down with it.
+  function mountSheet(doc, def, panel, reference, ctx) {
+    var tag = def.unit + ':' + def.id
+    try {
+      var sheetCtx = Object.assign(
+        {
+          id: def.id,
+          unit: def.unit,
+          concept: def.concept,
+          container: panel,
+          doc: doc,
+          ui: UI,
+          viewData: (ctx.viewData && ctx.viewData[def.id]) || {},
+          payload: {
+            schema: ctx.schema,
+            model: ctx.model,
+            meta: ctx.meta,
+            models: Array.isArray(ctx.meta && ctx.meta.models) ? ctx.meta.models : [],
+            viewData: ctx.viewData || {},
+          },
+          // The unit this sheet is opened for: the model's own element record, untouched.
+          unitData: reference,
+        },
+        sheetFacades(ctx),
+      )
+      ctx.mountedSheets[tag] = { api: def.mount(sheetCtx) || {} }
+      return ''
+    } catch (err) {
+      var sheetMsg = String(err && err.message ? err.message : err)
+      ctx.mountedSheets[tag] = { api: {}, failed: true }
+      ctx.report(def.id, [def.source], 'sheet "' + def.id + '": mount failed: ' + sheetMsg)
+      ctx.showErrors()
+      return 'Sheet "' + def.title + '" failed to mount: ' + sheetMsg
+    }
+  }
+
+  // Completes the per-card context with the concept of the unit being opened, so a sheet
+  // declared for that concept (and only that one) renders it.
+  function sheetContextFor(ctx, element) {
+    var scoped = Object.assign({}, ctx)
+    scoped.sheetConcept = element && element.concept ? String(element.concept) : null
+    return scoped
+  }
+
+  // The tabs of one opened unit: its custom sheets (the nearest scope first) and, last,
+  // the built-in generic sheet, which `buildGeneric` builds lazily so a card with no
+  // custom sheet never pays for a wrapper.
+  function sheetTabs(doc, buildGeneric, reference, ctx) {
+    var unit = ctx.sheetUnit || 'element'
+    var concept = ctx.sheetConcept
+    var sheetRegistry = ctx.sheets || defaultSheetRegistry
+    var customs = sheetRegistry.forUnit(unit, concept)
+    if (!customs.length) return buildGeneric()
+    var host = el('div', 'nn-sheet')
+    var tabRow = el('div', 'nn-sheet-tabs')
+    tabRow.setAttribute('role', 'tablist')
+    var panels = []
+    var tabs = []
+    function activate(index) {
+      tabs.forEach(function (tab, i) {
+        var on = i === index
+        tab.setAttribute('aria-selected', on ? 'true' : 'false')
+        if (on) tab.classList.add('active')
+        else tab.classList.remove('active')
+        if (on) panels[i].classList.add('active')
+        else panels[i].classList.remove('active')
+        panels[i].hidden = !on
+      })
+    }
+    customs.forEach(function (def, i) {
+      var panel = el('div', 'nn-sheet-panel')
+      panel.setAttribute('data-sheet-id', def.id)
+      panel.setAttribute('role', 'tabpanel')
+      var failure = mountSheet(doc, def, panel, reference, ctx)
+      if (failure) panel.appendChild(el('div', 'nn-view-error alert alert-error text-sm', failure))
+      var tab = el('button', 'nn-sheet-tab', def.title)
+      tab.type = 'button'
+      tab.setAttribute('role', 'tab')
+      tab.setAttribute('data-sheet-id', def.id)
+      tab.addEventListener('click', function () {
+        activate(i)
+      })
+      host.appendChild(panel)
+      panels.push(panel)
+      tabRow.appendChild(tab)
+      tabs.push(tab)
+    })
+    var genericPanel = el('div', 'nn-sheet-panel')
+    genericPanel.setAttribute('data-sheet-id', GENERIC_SHEET_ID)
+    genericPanel.setAttribute('role', 'tabpanel')
+    genericPanel.appendChild(buildGeneric())
+    var genericTab = el('button', 'nn-sheet-tab', 'Generic')
+    genericTab.type = 'button'
+    genericTab.setAttribute('role', 'tab')
+    genericTab.setAttribute('data-sheet-id', GENERIC_SHEET_ID)
+    genericTab.addEventListener('click', function () {
+      activate(customs.length)
+    })
+    // Every panel goes in before the strip, so the file's order is the DOM's order and the
+    // strip lands first once it is inserted.
+    host.appendChild(tabRow)
+    host.appendChild(genericPanel)
+    tabRow.appendChild(genericTab)
+    panels.push(genericPanel)
+    tabs.push(genericTab)
+    // A custom sheet is the default face of the unit; the generic one is always one click
+    // away.
+    activate(0)
+    return host
+  }
+
   function mountElementCards(
     doc,
     elements,
@@ -3413,6 +3550,28 @@
       })
     }
 
+    // A custom sheet mounts into the card with the same facades a view gets, and the tab
+    // shell hands those over once it is up (below), so a page keeps one store and one
+    // changeset. Without a shell the card still renders; the sheet simply gets none.
+    var sheetOptions = sheetOptionsFor()
+    // The resolver is fetched here, before the first card asks, and called lazily inside
+    // `facades`: the tab shell builds the shared set during this same pass.
+    // The resolver the tab shell installed (it may be none yet); the card pass reads it
+    // through `facades`, lazily.
+    sheetFacadeProvider =
+      typeof sheetOptions.registerSheetContext === 'function'
+        ? sheetOptions.registerSheetContext()
+        : null
+    var sheetCtxBase = {
+      sheetUnit: 'element',
+      sheets: sheetOptions.sheets || defaultSheetRegistry,
+      mountedSheets: {},
+      report: function () {},
+      showErrors: function () {},
+      facades: function () {
+        return sheetFacadeProvider ? sheetFacadeProvider() : null
+      },
+    }
     var buildElementCard = function (element) {
       var fields = []
       if (isObject(element.fields)) {
@@ -3576,7 +3735,14 @@
         })
       }
 
-      return card
+      // Keep the card its own node: chunked() inserts the fragment it returns, and a
+      // parent that already has one would move the card into it instead.
+      card.remove()
+      // A custom sheet for this element's concept replaces the generic card as the
+      // default face; the generic card stays one tab away.
+      return sheetTabs(doc, function () {
+        return card
+      }, element, sheetContextFor(sheetCtxBase, element))
     }
 
     // A deep link names one card. Mount the page that holds it instead of every
@@ -4353,6 +4519,129 @@
       })
     )
   }
+  /* Sheet registry. A sheet is the body an opened knowledge unit shows: a classic
+     script that calls the registerSheet bound by sheetRegistrar(id, source), exactly
+     like a view. Three points differ from views, and all are deliberate:
+       - a sheet is scoped to a unit and, optionally, a concept (for example the unit
+         `element` and the concept `Scene`). Omitting the concept means "every unit of
+         this kind"; a unit no container mounts yet (a field sheet) registers and lists,
+         and simply has nowhere to render until a container names it.
+       - the same (unit, concept, id) REPLACES the previous sheet instead of failing, the
+         way a local model extends a blueprint's model: a domaiNN sheet wins over the
+         bluepriNNt sheet it copies, and another id is another tab.
+       - the generic sheet is built in under the reserved id `generic`, which no file may
+         register, so a built-in tab and a custom tab can never share a panel.
+     A rejected registration throws AND is recorded in errors(), which boot renders as
+     the #nn-view-errors notice. */
+  var RESERVED_SHEET_IDS = ['generic']
+  // The units a sheet may target. `concept` is listed so a concept sheet can exist
+  // without a registry change; no container mounts one yet.
+  var SHEET_UNITS = ['element', 'concept', 'field']
+  // The id the built-in sheet uses, and the id a generic tab controls.
+  var GENERIC_SHEET_ID = 'generic'
+
+  function createSheetRegistry() {
+    var sheets = []
+    var errors = []
+
+    function report(source, reason) {
+      errors.push({ source: source, reason: reason })
+    }
+
+    function reject(source, reason) {
+      report(source, reason)
+      throw new Error(reason)
+    }
+
+    function keyOf(def) {
+      return def.unit + '\u0000' + (def.concept || '') + '\u0000' + def.id
+    }
+
+    // Returns '' when valid, otherwise a message naming the sheet id and field.
+    function validate(def) {
+      if (!def || typeof def !== 'object') return 'sheet "(missing id)": definition must be an object'
+      var id = typeof def.id === 'string' ? def.id : ''
+      var at = 'sheet "' + (id || '(missing id)') + '": '
+      if (!VIEW_ID_RE.test(id)) return at + 'id must be a slug of lowercase alphanumerics and hyphens'
+      if (RESERVED_SHEET_IDS.indexOf(id) >= 0) return at + 'id is reserved'
+      if (!nonEmptyString(def.title)) return at + 'title must be a non-empty string'
+      if (SHEET_UNITS.indexOf(def.unit) < 0) {
+        return at + 'unit must be one of ' + SHEET_UNITS.join(', ')
+      }
+      if (def.concept !== undefined && !nonEmptyString(def.concept)) {
+        return at + 'concept must be a non-empty string when present'
+      }
+      if (typeof def.order !== 'number' || !isFinite(def.order)) {
+        return at + 'order must be a finite number'
+      }
+      if (typeof def.mount !== 'function') return at + 'mount must be a function'
+      return ''
+    }
+
+    function register(def) {
+      var source = def && def.source ? String(def.source) : 'registerSheet'
+      var reason = validate(def)
+      if (reason) reject(source, reason)
+      var entry = Object.assign({}, def, { source: source })
+      for (var i = 0; i < sheets.length; i++) {
+        if (keyOf(sheets[i]) === keyOf(entry)) {
+          // The nearer sheet wins: a domaiNN sheet replaces the bluepriNNt one it copies.
+          sheets[i] = entry
+          return entry.id
+        }
+      }
+      sheets.push(entry)
+      return entry.id
+    }
+
+    // Binds the file slug and source; a declared id that differs is rejected exactly as
+    // viewRegistrar rejects it, so the emitted script always names its own sheet.
+    function registrar(id, source) {
+      return function (def) {
+        var sheetId = def && def.id !== undefined ? def.id : id
+        if (def && def.id !== undefined && def.id !== id && !def.id.startsWith(id + '-')) {
+          reject(source, 'sheet "' + id + '": declared id "' + def.id + '" does not match the file slug')
+        }
+        return register(Object.assign({}, def, { id: sheetId, source: source }))
+      }
+    }
+
+    return {
+      register: register,
+      registrar: registrar,
+      report: report,
+      list: function () {
+        return sheets.slice()
+      },
+      // The sheets that render a unit of this concept, in (order, id) order: the ones bound
+      // to the concept first, then the unit-wide ones. A sheet for another concept never
+      // matches.
+      forUnit: function (unit, concept) {
+        var match = sheets.filter(function (s) {
+          if (s.unit !== unit) return false
+          return !s.concept || (concept != null && String(s.concept) === String(concept))
+        })
+        return match.sort(function (a, b) {
+          var scopeA = a.concept ? 0 : 1
+          var scopeB = b.concept ? 0 : 1
+          return scopeA - scopeB || a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+        })
+      },
+      errors: function () {
+        return errors.slice()
+      },
+    }
+  }
+
+  var defaultSheetRegistry = createSheetRegistry()
+  // The registry the page wants its element cards to use, installed by boot before the
+  // first card renders. A page that boots twice replaces it, never merges it.
+  var sheetOptionsProvider = null
+
+  function sheetOptionsFor() {
+    return sheetOptionsProvider || {}
+  }
+
   var ICON_NAME_RE = /^[a-z0-9-]+$/
   var VIEW_KINDS = ['editable', 'readonly']
   // The frame has no scripts and no same-origin access, so a meta-refresh
@@ -5604,6 +5893,13 @@
       observers.push(observer)
     }
 
+
+    // The element sheets borrow these same facades, so a page keeps one store and one
+    // changeset whichever surface mounts first.
+    sheetFacadeResolver = function () {
+      return sheetContextShared || editableParts({ id: 'element', source: 'element sheet' })
+    }
+
     // The same facades for every editable view: one store, one modal slot
     // (the review controller's), one changeset. The controller exists only
     // with the feedback-export need.
@@ -5800,6 +6096,11 @@
             openExportModal(doc, opts.state)
           },
         },
+        // The review controller owns the modal slot; a sheet uses it through here, so the
+        // page never grows a second dialog.
+        openModal: function (title, modalOpts) {
+          return controller().openModal(title, modalOpts)
+        },
       }
     }
 
@@ -5851,8 +6152,10 @@
             viewData: opts.viewData || {},
           },
         }
+        // Shared with the element sheets: one store, one changeset, whichever asks first.
+        sheetContextShared = editableParts(t)
         if (editable) {
-          Object.assign(ctx, editableParts(t))
+          Object.assign(ctx, sheetContextShared)
           ctx.filter = {
             getQuery: function () {
               return typeof opts.getQuery === 'function' ? opts.getQuery() : ''
@@ -6195,8 +6498,8 @@
   /* ---------------------------------------------------------------------------
      Files view.
      Read-only inventory explorer over `model.files` (precomputed by
-     export-console). Split Explorer (tree + detail) is the primary view; the
-     5-stage Pipeline Flow is the secondary one. There is deliberately no
+     export-console). Browse files (tree + detail) is the primary view; the
+     5-stage processing view is the secondary one. There is deliberately no
      mutation, edit or delete affordance anywhere in this view.
      ------------------------------------------------------------------------- */
 
@@ -12745,6 +13048,19 @@
   var bootTeardowns = typeof WeakMap === 'function' ? new WeakMap() : null
 
   function boot(doc, opts) {
+    // The element cards render during this boot, so the page's sheet configuration is
+    // installed before the first card is built: the registry the export handed over and
+    // the hook through which the tab shell lends a sheet the facades a view mounts with.
+    sheetOptionsProvider = {
+      sheets: opts.sheets || defaultSheetRegistry,
+      // Filled by the tab shell (it owns the editable facades): a sheet calls the resolver
+      // this returns, and gets the same store, propose and modal a view mounts with.
+      registerSheetContext: function () {
+        return function () {
+          return sheetFacadeResolver ? sheetFacadeResolver() : null
+        }
+      },
+    }
     var registry = (opts && opts.registry) || defaultViewRegistry
     var active = doc || (typeof document !== 'undefined' ? document : null)
     if (!active) return { ok: false, reason: 'no-document' }
@@ -13456,6 +13772,7 @@
         return lastFilteredElements
       },
       registry: registry,
+
       getController: function () {
         return state.controller
       },
@@ -13909,6 +14226,10 @@
     renderCharts: renderCharts,
     renderTimelineGrid: renderTimelineGrid,
     createViewRegistry: createViewRegistry,
+    createSheetRegistry: createSheetRegistry,
+    registerSheet: defaultSheetRegistry.register,
+    sheetRegistrar: defaultSheetRegistry.registrar,
+    defaultSheetRegistry: defaultSheetRegistry,
     registerView: defaultViewRegistry.register,
     viewRegistrar: defaultViewRegistry.registrar,
     mountTabs: mountTabs,

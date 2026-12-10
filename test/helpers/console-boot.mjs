@@ -71,6 +71,7 @@ export function installSandboxedStorage() {
 // `drafts` fills the nn-drafts slot (`{ drafts, uiState }`); absent, the slot is `{}`.
 export function bootConsole({
   registry,
+  sheets,
   model = MODEL,
   schema,
   config,
@@ -123,9 +124,10 @@ export function bootConsole({
   const modelText = decodedModelTextOf(dom.window.document)
   const res = nnConsole.boot(
     dom.window.document,
-    registry ? { registry, modelText } : { modelText },
+    sheets ? { registry, sheets, modelText } : registry ? { registry, modelText } : { modelText },
   )
-  return { dom, document: dom.window.document, res }
+  const { modelText: _modelText, ...presented } = res || {}
+  return { dom, document: dom.window.document, res: presented }
 }
 
 // Boots the console from the REAL artifact shell, where #nn-matrices already

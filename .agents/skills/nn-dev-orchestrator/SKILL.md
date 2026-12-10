@@ -251,7 +251,11 @@ with the square of the number of landings. Each release is cut by merging the
 3. **One release per wave.** Each push to `main` refreshes the single `chore/regen` PR and
    keeps `auto-tag` paused (`pending=true`). Do **not** merge `chore/regen` between the
    feature merges of a wave. Merge it once, at the end of the wave. That merge is the
-   release.
+   release. Measured 2026-12-10 (#1445): merging `chore/regen` (#1444) immediately after
+   #1441 while #1440 and #1437 were still open shipped partial work, forced both open PRs
+   to pay a second rebase of the same generated artifacts, and skewed `nn-console.bundle.js`
+   between `0.88.1` (#1440) and `0.96.0` (#1437). `scripts/pr-ready.mjs` enforces this as
+   the `wave-clear` assertion on `chore/regen`.
 4. **Contracts first.** When two sessions must agree on a contract, land the contract PR
    first and start both sides from that commit.
 5. **Behind is fine when disjoint.** The ruleset does not require branches to be up to
@@ -291,9 +295,11 @@ gh pr view <n> --json state,mergeCommit
   same artifact since its base. A head that moved during your check means you start over.
 - Always use `--merge`, never `--squash` or `--rebase`. The ruleset allows only merge, and
   `nn-session sweep` needs the branch to be an ancestor of `main`.
-- `chore/regen` is opened with `REGEN_PR_TOKEN` and gets a real `pull_request` run; merge
-  it once its five required checks pass on its exact head. If a legacy bot-authored
-  write-back PR exists, close it once — never push an empty `ci:` commit.
+- `chore/regen` is opened with `REGEN_PR_TOKEN` and gets a real `pull_request` run; run
+  `node scripts/pr-ready.mjs --pr <n>` and merge it only once its five required checks pass
+  on its exact head **and** `wave-clear` passes (no open feature PR still touches a gated
+  artifact; §4.3). If a legacy bot-authored write-back PR exists, close it once — never push
+  an empty `ci:` commit.
 - Record and report the PR, the head SHA, the merge commit, and after a write-back merge,
   the release legs. Merged, tagged and published are three separate states.
 

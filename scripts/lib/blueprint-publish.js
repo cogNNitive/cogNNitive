@@ -51,6 +51,11 @@ const { installBlueprintFromFile, URL_INSTALL_NOTICE } = require('./blueprint-fi
 const { verifyRepo } = require('./blueprint-repo-check.js')
 const { readZip } = require('./zip-read.js')
 const { readLock, readProvenance, writeLock } = require('./blueprint-provenance.js')
+// The generated .cjs ships no type declaration, so the naming-contract helpers are typed inline.
+const { ensureNNFilename, parseName } =
+  /** @type {{ ensureNNFilename: (stem: string) => string, parseName: (name: string) => { kind: string, stem: string, sidecarOf?: string } }} */ (
+    require('../../skills/nn-preflight/scripts/lib/naming-contract.generated.cjs')
+  )
 
 const BLUEPRINTS_DIR = join('specs', 'bluepriNNts')
 const MANIFEST = 'blueprint.json'
@@ -105,9 +110,12 @@ function undeclaredPaths(owned, ship) {
  * package: it names another package, or (an index written before `name` existed) it lists an
  * archive of another package.
  *
+ * @param {string} versionsFile
+ * @param {string} expectedName
+ * @param {{ tolerateLegacySlug?: boolean }} [opts]
  * @returns {{ ok: true, prior: Array<object> } | { ok: false, detail: string }}
  */
-function priorIndex(versionsFile, slug) {
+function priorIndex(versionsFile, expectedName, opts = {}) {
   if (!existsSync(versionsFile)) return { ok: true, prior: [] }
   let index
   try {
@@ -116,8 +124,13 @@ function priorIndex(versionsFile, slug) {
     return { ok: false, detail: `${versionsFile}: ${err.message}` }
   }
   const prior = Array.isArray(index && index.versions) ? index.versions : []
-  if (index && typeof index.name === 'string' && index.name !== slug) {
-    return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` }
+  const slug = packageSlug(expectedName)
+  if (index && typeof index.name === 'string') {
+    const matches =
+      index.name === expectedName || (opts.tolerateLegacySlug === true && index.name === slug)
+    if (!matches) {
+      return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` }
+    }
   }
   const foreign = prior
     .map((entry) => (entry && typeof entry.file === 'string' ? entry.file : ''))
@@ -132,6 +145,25 @@ function priorIndex(versionsFile, slug) {
 }
 
 /**
+ * Resolves the package directory name inside a cloned catalog repository, preferring an exact
+ * match for `declaredName`, then a case-insensitive existing directory match (so Linux never
+ * creates a duplicate folder and Windows matches `verifyRepo`'s `index.name === dirName`),
+ * and falling back to `declaredName` for a new package.
+ *
+ * @param {string} clone
+ * @param {string} declaredName
+ * @returns {string}
+ */
+function resolveCatalogDir(clone, declaredName) {
+  const dirs = readdirSync(clone, { withFileTypes: true }).filter((e) => e.isDirectory())
+  const exact = dirs.find((e) => e.name === declaredName)
+  if (exact) return exact.name
+  const lower = declaredName.toLowerCase()
+  const existing = dirs.find((e) => e.name.toLowerCase() === lower)
+  return existing ? existing.name : declaredName
+}
+
+/**
  * @param {string} code
  * @param {string} detail
  * @param {string|null} [throwaway]
@@ -142,6 +174,7 @@ const fail = (code, detail, throwaway = null) => ({ ok: false, code, detail, thr
 /* ── reading the owned bluepriNNt ───────────────────────────────── */
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
+const META_SPEC_STEM_RE = /^(?:iNNfo|defiNNition)_V_\d+-\d+-\d+$/
 
 function frontmatterOf(text) {
   const match = FRONTMATTER.exec(text)
@@ -151,6 +184,199 @@ function frontmatterOf(text) {
 function scalar(front, key) {
   const match = new RegExp(`^${key}:\\s*"?([^"\\r\\n]*)"?\\s*$`, 'm').exec(front)
   return match ? match[1].trim() : null
+}
+
+/**
+ * True when `file` is a canonical `iNNfo_V_*` or `defiNNition_V_*` NN spec filename.
+ *
+ * @param {string} file
+ * @returns {boolean}
+ */
+function isMetaSpecFile(file) {
+  const parsed = parseName(file)
+  return parsed.kind === 'nn' && !parsed.sidecarOf && META_SPEC_STEM_RE.test(parsed.stem)
+}
+
+/**
+ * Normalizes a meta-spec name or URL to its canonical NN filename, or `null` when
+ * the candidate does not refer to an `iNNfo` / `defiNNition` meta-spec.
+ *
+ * @param {string | null | undefined} candidate
+ * @returns {string | null}
+ */
+function normalizeMetaSpecFile(candidate) {
+  if (!candidate) return null
+  const clean = String(candidate)
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .split(/[?#]/)[0]
+  const base = clean.split(/[\\/]/).pop() || ''
+  if (isMetaSpecFile(base)) return base
+  if (META_SPEC_STEM_RE.test(base)) return ensureNNFilename(base)
+  return null
+}
+
+/**
+ * The meta-spec filename (`iNNfo_V_x-y-z_NN.md` or `defiNNition_V_x-y-z_NN.md`) that a spec's
+ * frontmatter pins via `parent_spec` or `parent`, or `null` when it pins none.
+ *
+ * @param {string} specText
+ * @returns {string | null}
+ */
+function metaSpecParentOf(specText) {
+  const front = frontmatterOf(specText)
+  if (!front) return null
+  const candidates = []
+  const lines = front.split(/\r?\n/)
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    const ps = /^parent_spec:\s*(.*)$/.exec(line)
+    if (ps) {
+      const rest = ps[1].trim()
+      if (rest) {
+        const inlineUrl = /\burl\s*:\s*["']?([^"',}\s]+)/.exec(rest)
+        const inlineName = /\bname\s*:\s*["']?([^"',}\s]+)/.exec(rest)
+        if (inlineUrl) candidates.push(inlineUrl[1])
+        if (inlineName) candidates.push(inlineName[1])
+        if (!inlineUrl && !inlineName) candidates.push(rest)
+      } else {
+        for (let j = i + 1; j < lines.length; j += 1) {
+          const sub = lines[j]
+          if (sub.trim() === '') continue
+          if (!/^\s+/.test(sub)) break
+          const kv = /^\s+(url|name):\s*"?([^"\r\n]*)"?\s*$/.exec(sub)
+          if (kv) candidates.push(kv[2].trim())
+        }
+      }
+    }
+  }
+  const parent = scalar(front, 'parent')
+  if (parent) candidates.push(parent)
+  for (const candidate of candidates) {
+    const file = normalizeMetaSpecFile(candidate)
+    if (file) return file
+  }
+  return null
+}
+
+/**
+ * Safe blueprint names listed under `includes:` in a spec's frontmatter.
+ *
+ * @param {string} specText
+ * @returns {string[]}
+ */
+function includedBlueprintsOf(specText) {
+  const front = frontmatterOf(specText)
+  if (!front) return []
+  const names = []
+  const lines = front.split(/\r?\n/)
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/^includes:\s*$/.test(lines[i])) continue
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const sub = lines[j]
+      if (sub.trim() === '') continue
+      if (!/^\s+/.test(sub)) break
+      const match = /^\s+(?:-\s+)?name:\s*"?([^"\r\n]+?)"?\s*$/.exec(sub)
+      if (match) {
+        const inc = match[1].trim()
+        if (inc && !/[\\/]|\.\./.test(inc) && !names.includes(inc)) names.push(inc)
+      }
+    }
+  }
+  return names
+}
+
+/**
+ * Ensures the throwaway domaiNN carries the meta-spec ancestor chain and any local `includes`
+ * bluepriNNts referenced by the installed spec. `init_domain` seeds only the current default
+ * meta-spec, so an owned bluepriNNt pinning an older meta-spec (e.g. `iNNfo_V_0-7-0`) would
+ * otherwise fail offline `check_domain` even when the owning domaiNN carries that file under
+ * `specs/` (#1443).
+ *
+ * @param {string} domain
+ * @param {string} throwaway
+ * @param {string} installedSpecText
+ * @param {string} declaredName
+ * @returns {{ ok: false, code: string, detail: string, throwaway: string | null } | null}
+ */
+function seedThrowawaySpecs(domain, throwaway, installedSpecText, declaredName) {
+  const throwawaySpecs = join(throwaway, 'specs')
+  const domainSpecs = join(domain, 'specs')
+  const seenMeta = new Set()
+
+  const seedAncestors = (content, ownerLabel) => {
+    let file = metaSpecParentOf(content)
+    while (file && !seenMeta.has(file)) {
+      seenMeta.add(file)
+      const dest = join(throwawaySpecs, file)
+      let nextContent
+      if (existsSync(dest)) {
+        nextContent = readFileSync(dest, 'utf-8')
+      } else if (existsSync(join(domainSpecs, file))) {
+        mkdirSync(throwawaySpecs, { recursive: true })
+        cpSync(join(domainSpecs, file), dest)
+        nextContent = readFileSync(dest, 'utf-8')
+      } else {
+        const seeded = existsSync(throwawaySpecs)
+          ? readdirSync(throwawaySpecs)
+              .filter((f) => isMetaSpecFile(f))
+              .sort()
+          : []
+        return fail(
+          'PARENT_SPEC_UNAVAILABLE',
+          `${ownerLabel} pins parent_spec ${file}, which init_domain did not seed ` +
+            `(throwaway specs/: ${seeded.length > 0 ? seeded.join(', ') : 'none'}) and ` +
+            `${domainSpecs} does not carry. Hydrate ${file} into ${domainSpecs} or update ` +
+            `parent_spec in spec_NN.md.`,
+          throwaway,
+        )
+      }
+      file = metaSpecParentOf(nextContent)
+    }
+    return null
+  }
+
+  const rootFailure = seedAncestors(installedSpecText, declaredName)
+  if (rootFailure) return rootFailure
+
+  const seenIncludes = new Set([declaredName.toLowerCase()])
+  const queue = [...includedBlueprintsOf(installedSpecText)]
+  while (queue.length > 0) {
+    const incName = queue.shift()
+    const key = incName.toLowerCase()
+    if (seenIncludes.has(key)) continue
+    seenIncludes.add(key)
+
+    const destDir = join(throwaway, BLUEPRINTS_DIR, incName)
+    const srcDir = join(domain, BLUEPRINTS_DIR, incName)
+    const flatFile = ensureNNFilename(incName)
+    const flatDest = join(throwawaySpecs, flatFile)
+    const flatSrc = join(domainSpecs, flatFile)
+    let incSpecText = null
+
+    if (existsSync(join(destDir, 'spec_NN.md'))) {
+      incSpecText = readFileSync(join(destDir, 'spec_NN.md'), 'utf-8')
+    } else if (existsSync(join(srcDir, 'spec_NN.md'))) {
+      cpSync(srcDir, destDir, {
+        recursive: true,
+        filter: (src) => !isNotShipped(relative(srcDir, src).split(sep).join('/')),
+      })
+      incSpecText = readFileSync(join(destDir, 'spec_NN.md'), 'utf-8')
+    } else if (existsSync(flatDest)) {
+      incSpecText = readFileSync(flatDest, 'utf-8')
+    } else if (existsSync(flatSrc)) {
+      mkdirSync(throwawaySpecs, { recursive: true })
+      cpSync(flatSrc, flatDest)
+      incSpecText = readFileSync(flatDest, 'utf-8')
+    }
+
+    if (incSpecText !== null) {
+      const incFailure = seedAncestors(incSpecText, incName)
+      if (incFailure) return incFailure
+      for (const nested of includedBlueprintsOf(incSpecText)) queue.push(nested)
+    }
+  }
+  return null
 }
 
 /**
@@ -364,8 +590,8 @@ async function generateBlueprint(options) {
     )
   }
 
-  // The install folder and manifest preserve the declared name (`TestLab`, `ShelfNN`); the
-  // lowercase slug is used only for the archive filename and published package id.
+  // The install folder, manifest and versions.json name preserve the declared name (`TestLab`,
+  // `ShelfNN`, `coNNtent`); the lowercase slug is used for archive filenames and `_packages/<slug>`.
   const slug = packageSlug(declaredName)
   const version = manifest.version
   const undeclared = undeclaredPaths(owned, manifest.ship)
@@ -383,7 +609,7 @@ async function generateBlueprint(options) {
 
   const outDir = resolve(options.out || defaultOutDir(domain, slug))
   const versionsFile = join(outDir, VERSIONS)
-  const index = priorIndex(versionsFile, slug)
+  const index = priorIndex(versionsFile, declaredName, { tolerateLegacySlug: true })
   if (index.ok === false) return fail('PACKAGE_MISMATCH', index.detail)
 
   let call
@@ -425,11 +651,13 @@ async function generateBlueprint(options) {
     return fail('INSTALL_FAILED', `${installed.code}: ${installed.detail}`, throwaway)
   }
 
+  const installedSpecText = readFileSync(join(installed.path, 'spec_NN.md'), 'utf-8')
+  const seeded = seedThrowawaySpecs(domain, throwaway, installedSpecText, declaredName)
+  if (seeded) return seeded
+
   let instances
   try {
-    instances = probeInstances(
-      distributedConcepts(readFileSync(join(installed.path, 'spec_NN.md'), 'utf-8')),
-    )
+    instances = probeInstances(distributedConcepts(installedSpecText))
   } catch (err) {
     return fail('INSTANCE_FAILED', err.message, throwaway)
   }
@@ -473,7 +701,7 @@ async function generateBlueprint(options) {
   mkdirSync(outDir, { recursive: true })
   writeFileSync(existing, archiveBytes)
   const tree = renderPublishedTree({
-    name: slug,
+    name: declaredName,
     versions: [
       ...index.prior.filter((entry) => entry.version !== version),
       { version, digest: `sha256:${digest}` },
@@ -705,8 +933,8 @@ async function publishBlueprint(options) {
 
   const candidate = readCandidate(options)
   if (candidate.ok === false) return candidate
-  const { slug, version, outDir, file, archive, bytes, digest } = candidate
-  const gate = readGate(candidate.domain, candidate.declaredName, digest)
+  const { declaredName, version, outDir, file, archive, bytes, digest } = candidate
+  const gate = readGate(candidate.domain, declaredName, digest)
   if (gate.ok === false) return fail('GATE_NOT_PASSED', gate.detail)
 
   if (options.to === 'third-party') {
@@ -727,8 +955,8 @@ async function publishBlueprint(options) {
     }
   }
 
-  const branch = `publish/${slug}-${version}`
-  const title = `feat(${slug}): publish ${version}`
+  const branch = `publish/${declaredName}-${version}`
+  const title = `feat(${declaredName}): publish ${version}`
   const tree = readZip(bytes).map((entry) => entry.path)
   if (options.dryRun) {
     log('  dry run: nothing cloned, pushed or opened')
@@ -736,9 +964,9 @@ async function publishBlueprint(options) {
     log(`  branch: ${branch} (from main)`)
     log(`  pull request: ${title}`)
     log('  commit:')
-    log(`    ${slug}/${file}`)
-    log(`    ${slug}/${VERSIONS} (appends ${version})`)
-    for (const path of tree) log(`    ${slug}/${path}`)
+    log(`    ${declaredName}/${file}`)
+    log(`    ${declaredName}/${VERSIONS} (appends ${version})`)
+    for (const path of tree) log(`    ${declaredName}/${path}`)
     return { ok: /** @type {true} */ (true), to: 'curated', dryRun: true, branch, title }
   }
 
@@ -797,19 +1025,20 @@ async function publishBlueprint(options) {
   ])
   if (branched) return branched
 
-  const target = join(clone, slug)
-  const index = priorIndex(join(target, VERSIONS), slug)
+  const packageDir = resolveCatalogDir(clone, declaredName)
+  const target = join(clone, packageDir)
+  const index = priorIndex(join(target, VERSIONS), packageDir)
   if (index.ok === false) return fail('PACKAGE_MISMATCH', index.detail, base)
   if (index.prior.some((entry) => entry && entry.version === version)) {
     return fail(
       'VERSION_EXISTS',
-      `${repo} already lists ${slug} ${version}; a published version never changes. Bump the version.`,
+      `${repo} already lists ${packageDir} ${version}; a published version never changes. Bump the version.`,
       base,
     )
   }
   const current = existsSync(join(target, VERSIONS))
     ? JSON.parse(readFileSync(join(target, VERSIONS), 'utf-8'))
-    : { name: slug, versions: [] }
+    : { name: packageDir, versions: [] }
 
   // The extracted tree replaces the stale one; published archives and the index stay.
   if (existsSync(target)) {
@@ -829,7 +1058,7 @@ async function publishBlueprint(options) {
     `${JSON.stringify(
       {
         ...current,
-        name: slug,
+        name: packageDir,
         versions: [...versions, { version, file, digest: `sha256:${digest}` }],
       },
       null,
@@ -838,7 +1067,7 @@ async function publishBlueprint(options) {
   )
 
   const committed =
-    step('COMMIT_FAILED', 'git', ['-C', clone, 'add', '-A', '--', slug]) ||
+    step('COMMIT_FAILED', 'git', ['-C', clone, 'add', '-A', '--', packageDir]) ||
     step('COMMIT_FAILED', 'git', ['-C', clone, 'commit', '-q', '-m', title])
   if (committed) return committed
 
@@ -862,8 +1091,8 @@ async function publishBlueprint(options) {
   ])
   if (pushed) return pushed
   const body =
-    `Publishes ${slug} ${version}: \`${slug}/${file}\` (sha256:${digest}), its \`${VERSIONS}\` entry ` +
-    `and the refreshed \`${slug}/\` tree.\n\nGate: packaging run \`${gate.run}\` completed with a passing ` +
+    `Publishes ${packageDir} ${version}: \`${packageDir}/${file}\` (sha256:${digest}), its \`${VERSIONS}\` entry ` +
+    `and the refreshed \`${packageDir}/\` tree.\n\nGate: packaging run \`${gate.run}\` completed with a passing ` +
     `showcase check.\n\nOpened by \`skills-manager.js publish\`.\n`
   const created = exec('gh', [
     'pr',

@@ -30,9 +30,12 @@ Eight steps, in order.
    stored-data migration, security, major bump) adds one delta spec; everything else is
    light. Run `node scripts/nn-session.mjs status`, then `node scripts/pr-overlap.mjs`.
    A `BLOCKING` line means wait or join that branch.
-4. **Implement test-first and fail fast.** Observe RED, then GREEN. If two consecutive
-   edit/test attempts loop without progress (e.g., scripted brace surgery), stop and
-   report the blocker instead of burning turns.
+4. **Implement test-first and fail fast.** Observe RED, then GREEN. A missing import,
+   a renamed path or a linker error that aborts the file is not a RED. If the work needs
+   several independently reviewed units, `nn-dev-integration` sets the precedence and
+   `nn-dev-subagent-driven-development` runs one fresh subagent per task; otherwise stay
+   inline. If two consecutive edit/test attempts loop without progress (e.g., scripted
+   brace surgery), stop and report the blocker instead of burning turns.
 5. **Verify locally once and refresh must-commit artifacts (§3).** Run the focused test,
    format touched files with Prettier, run
    `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.scripts.json` when touching

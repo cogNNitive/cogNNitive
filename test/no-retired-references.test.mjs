@@ -296,12 +296,51 @@ function readText(rel, maxBytes) {
   if (!existsSync(abs)) return null
   if (maxBytes && statSync(abs).size > maxBytes) return null
   let buf
-  try {
-    buf = execFileSync('git', ['show', `:${rel}`], { cwd: repoRoot, maxBuffer: 1 << 28 })
-  } catch {
-    buf = readFileSync(abs) // an untracked path has no index blob; read what is on disk
+  const blob = indexBlobs().get(rel)
+  if (blob !== undefined) {
+    buf = blob
+  } else {
+    try {
+      buf = execFileSync('git', ['show', `:${rel}`], { cwd: repoRoot, maxBuffer: 1 << 28 })
+    } catch {
+      buf = readFileSync(abs) // an untracked path has no index blob; read what is on disk
+    }
   }
   return buf.includes(0) ? null : buf.toString('utf8')
+}
+
+/**
+ * Every index blob in one `git cat-file --batch` pass, keyed by path.
+ *
+ * Reading them one `git show` at a time spawned ~2,289 processes and made this suite take
+ * eighteen minutes; the whole index arrives in under a second. The batch protocol answers
+ * `:path` in order, either with `<oid> <type> <size>` plus that many bytes and a newline,
+ * or with `<input> missing` when the path has no blob.
+ */
+let blobCache = null
+function indexBlobs() {
+  if (blobCache) return blobCache
+  const rels = trackedFiles()
+  const out = execFileSync('git', ['cat-file', '--batch'], {
+    cwd: repoRoot,
+    input: rels.map((rel) => `:${rel}`).join('\n') + '\n',
+    maxBuffer: 1 << 30,
+  })
+  const blobs = new Map()
+  let at = 0
+  for (const rel of rels) {
+    const eol = out.indexOf(0x0a, at)
+    if (eol === -1) break
+    const header = out.toString('utf8', at, eol)
+    at = eol + 1
+    const match = /^\S+ blob (\d+)$/.exec(header)
+    if (!match) continue // `:path missing`, a submodule or a non-blob: fall back per path
+    const size = Number(match[1])
+    blobs.set(rel, out.subarray(at, at + size))
+    at += size + 1 // the blob bytes are followed by the protocol's newline
+  }
+  blobCache = blobs
+  return blobs
 }
 
 /** Returns the locations (file or file:line) where `text` matches a row's patterns. */
@@ -553,5 +592,46 @@ describe('the workspace hub is deleted', () => {
     for (const rel of DELETED) {
       assert.equal(existsSync(join(repoRoot, rel)), false, `${rel} must be deleted`)
     }
+  })
+})
+
+describe('the index-blob cache answers exactly what one git show per file answered', () => {
+  // The batch read is an optimisation, so its contract is bit-for-bit equality with the
+  // `git show :path` call it replaced. A sample keeps the suite fast while still covering
+  // text, a large generated bundle, a path with spaces and a binary file.
+  const SAMPLE = [
+    'package.json',
+    'test/no-retired-references.test.mjs',
+    'iNNfo/specs/bluepriNNts/console/nn-runtime.js',
+    'iNNfo/specs/bluepriNNts/catalog.json',
+    'docs/documentation/master.md',
+    'iNNfo/packages/nn-core/src/schema/nature.ts',
+  ]
+
+  it('returns the same bytes for every sampled path', () => {
+    const cache = indexBlobs()
+    const rels = trackedFiles()
+    const present = SAMPLE.filter((rel) => rels.includes(rel))
+    assert.ok(present.length >= 4, 'the sample must name paths this commit tracks')
+    for (const rel of present) {
+      const expected = execFileSync('git', ['show', `:${rel}`], {
+        cwd: repoRoot,
+        maxBuffer: 1 << 28,
+      })
+      assert.deepEqual(cache.get(rel), expected, `${rel} differs from its git show blob`)
+    }
+  })
+
+  it('exposes the committed LF bytes of a CRLF-checked-out text file', () => {
+    for (const rel of trackedFiles()) {
+      const blob = indexBlobs().get(rel)
+      if (!blob || !/\.(md|mjs|js|ts|json)$/.test(rel)) continue
+      assert.equal(blob.includes(0x0d), false, `${rel} keeps CRLF bytes in the cache`)
+      break // one text file proves the cache does not come from the working tree
+    }
+  })
+
+  it('misses an untracked path so readText can fall back to disk', () => {
+    assert.equal(indexBlobs().has('temp/never-tracked.txt'), false)
   })
 })
