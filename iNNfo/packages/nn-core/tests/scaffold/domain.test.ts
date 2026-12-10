@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync, existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   planDomainScaffold,
   DOMAIN_BLUEPRINT_URL,
   parseKnowledge,
   slugify,
+  DOMAIN_CORE_BLUEPRINTS,
 } from '../../src/index.js'
 
 describe('planDomainScaffold', () => {
@@ -74,5 +78,46 @@ describe('planDomainScaffold', () => {
     const parsed = parseKnowledge(custom.files[0].content)
     expect((parsed.frontmatter as Record<string, unknown>).workspace_id).toBe('lab-1')
     expect(parsed.frontmatter.title).toBe('The "Lab"')
+  })
+})
+
+describe('the core tier and the distributed core bluepriNNts stay in parity', () => {
+  // Two different questions that happen to have the same answer today:
+  //   catalog.json `tier: "core"`      -> what the registry publishes as core
+  //   DOMAIN_CORE_BLUEPRINTS           -> what a new domaiNN installs
+  // The test pins the parity so neither side can drift in silence. It does not merge the
+  // two lists: a blueprint may be published as core without being installed, and that is a
+  // deliberate change to one list plus this test, never an accident.
+  const root = join(dirname(fileURLToPath(import.meta.url)), '../../../../..')
+  const catalog = JSON.parse(
+    readFileSync(join(root, 'iNNfo', 'specs', 'bluepriNNts', 'catalog.json'), 'utf8'),
+  ) as { blueprints: Record<string, { tier: string }> }
+
+  const catalogCore = Object.entries(catalog.blueprints)
+    .filter(([, entry]) => entry.tier === 'core')
+    .map(([name]) => name)
+    .sort()
+
+  it('reads a catalog that still declares core entries', () => {
+    // A guard against the parity passing because the filter matched nothing.
+    expect(catalogCore.length).toBeGreaterThan(0)
+  })
+
+  it('installs exactly the bluepriNNts the catalog publishes as core', () => {
+    expect([...DOMAIN_CORE_BLUEPRINTS].sort()).toEqual(catalogCore)
+  })
+
+  it('names each core bluepriNNt once, with no duplicates', () => {
+    expect(new Set(DOMAIN_CORE_BLUEPRINTS).size).toBe(DOMAIN_CORE_BLUEPRINTS.length)
+    expect(new Set(catalogCore).size).toBe(catalogCore.length)
+  })
+
+  it('points every installed core bluepriNNt at a published spec', () => {
+    for (const name of DOMAIN_CORE_BLUEPRINTS) {
+      expect(
+        existsSync(join(root, 'iNNfo', 'specs', 'bluepriNNts', name, 'spec_NN.md')),
+        `${name} is installed but ships no spec_NN.md`,
+      ).toBe(true)
+    }
   })
 })
