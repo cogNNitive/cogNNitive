@@ -9011,6 +9011,42 @@ select {
 .nn-sheet-tab:focus-visible { outline: 2px solid var(--nn-accent, #171717); outline-offset: -2px; }
 .nn-sheet-panel[hidden] { display: none; }
 
+/* The units this first sheet was written for: a scene's prose, then its cast and the
+   fields each group drives. The classes live here because a sheet runs before any
+   stylesheet of its own could load. */
+.nn-scene-sheet-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin: 0 0 8px; }
+.nn-scene-sheet-head h3 { margin: 0; font-size: var(--nn-text-body); }
+.nn-scene-sheet-badge {
+  font-size: var(--nn-text-micro);
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #e2e8f0);
+  color: var(--muted, #475569);
+}
+.nn-scene-sheet-badge--review { border-color: currentColor; }
+.nn-scene-sheet-body { margin: 0 0 14px; line-height: 1.6; }
+.nn-scene-sheet-group { margin: 0 0 14px; }
+.nn-scene-sheet-group h4 {
+  margin: 0 0 6px;
+  font-size: var(--nn-text-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, #475569);
+}
+.nn-scene-sheet-grid {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.nn-scene-sheet-grid dt { color: var(--muted, #475569); font-size: var(--nn-text-small); }
+.nn-scene-sheet-grid dd { margin: 0; font-size: var(--nn-text-small); }
+.nn-scene-sheet-token { font-family: var(--nn-font-mono, ui-monospace, monospace); word-break: break-all; }
+.nn-scene-sheet-layers { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.nn-scene-sheet-layers li { display: flex; gap: 8px; align-items: baseline; font-size: var(--nn-text-small); }
+.nn-scene-sheet-layer-where { color: var(--muted, #475569); font-size: var(--nn-text-micro); }
+.nn-scene-sheet-where { margin: 4px 0; color: var(--muted, #475569); font-size: var(--nn-text-micro); }
+
 /* 17. Field badge styling in element table header */
 .nn-element-table-th .nn-ku-badge[data-ku-kind='field'] {
   font-size: var(--nn-text-micro) !important;
