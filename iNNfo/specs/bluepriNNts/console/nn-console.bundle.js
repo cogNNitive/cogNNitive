@@ -19027,12 +19027,16 @@ if (typeof window !== 'undefined') {
 
   // A sheet mount for one element, or null when no sheet targets its concept. Every
   // surface that opens an element builds its card through this, so a concept reads the
-  // same wherever it is opened.
-  function elementSheetMount(doc, element, incomingMap) {
+  // same wherever it is opened. A view that opens an element itself (the Procedure view
+  // opens a step) passes `options.payload` to hand the sheet its own per-sheet facts in
+  // `payload.viewData`; without it the sheet reads the page payload boot installed.
+  function elementSheetMount(doc, element, incomingMap, options) {
     if (!element) return null
     var sheetOptions = sheetOptionsFor()
     sheetFacadeProvider = sheetFacadesFor(sheetOptions)
-    var registry = sheetOptions.sheets || defaultSheetRegistry
+    var extra = options || {}
+    var registry = extra.sheets || sheetOptions.sheets || defaultSheetRegistry
+    var page = extra.payload || sheetOptions.payload || {}
     var concept = element.concept ? String(element.concept) : null
     if (!registry.forUnit('element', concept).length) return null
     return function mountCustomSheet(host, generic) {
@@ -19040,6 +19044,10 @@ if (typeof window !== 'undefined') {
         sheetUnit: 'element',
         sheetConcept: concept,
         sheets: registry,
+        schema: page.schema,
+        model: page.model,
+        meta: page.meta || (page.model && isObject(page.model.meta) ? page.model.meta : {}),
+        viewData: page.viewData,
         mountedSheets: {},
         report: function () {},
         showErrors: function () {},
@@ -19100,7 +19108,6 @@ if (typeof window !== 'undefined') {
         },
         sheetFacades(ctx),
       )
-      if (typeof globalThis !== 'undefined') globalThis.__nnMS = (globalThis.__nnMS||[]).concat([[def.id, panel.className, panel.parentNode ? panel.parentNode.className : 'NOPARENT', panel.childNodes.length]]) 
       ctx.mountedSheets[tag] = { api: def.mount(sheetCtx) || {} }
       return ''
     } catch (err) {
@@ -28801,6 +28808,8 @@ if (typeof window !== 'undefined') {
       opts && typeof opts.modelText === 'string' ? opts.modelText : modelSlotText(active)
     var slots = parseSlots(slotText(active, 'nn-schema'), modelText)
     var viewData = parseViewData(slotText(active, 'nn-view-data'))
+    // A sheet opened on a card reads the same payload a view mounts with.
+    sheetOptionsProvider.payload = { schema: slots.schema, model: slots.model, viewData: viewData }
     var savedDrafts = parseDraftsSlot(slotText(active, 'nn-drafts'))
     // Wire the procedure fold when the export shipped one, so a view can project a run from
     // the drafts it holds. Absent slot: views fall back to the exported state.
@@ -29922,6 +29931,7 @@ if (typeof window !== 'undefined') {
     registerSheet: defaultSheetRegistry.register,
     sheetRegistrar: defaultSheetRegistry.registrar,
     defaultSheetRegistry: defaultSheetRegistry,
+    elementSheetMount: elementSheetMount,
     registerView: defaultViewRegistry.register,
     viewRegistrar: defaultViewRegistry.registrar,
     mountTabs: mountTabs,
@@ -30301,6 +30311,354 @@ if (typeof window !== 'undefined') {
     return items
   }
 
+  // ---- The step definition: what a Work element says, drawn the same on every surface ----
+  // The Step sheet (procedures/assets/console-sheet-step.js) and the plain card of a page
+  // without that sheet both draw a step with `renderStepDefinition`. What a run adds (the
+  // state, the answer, the request) is the view's, and never part of the definition.
+
+  /** The id the bluepriNNt's step sheet registers under: its file is `console-sheet-step.js`. */
+  var STEP_SHEET_ID = 'step'
+
+  function makeNode(doc, tag, className, text) {
+    var n = doc.createElement(tag)
+    if (className) n.className = className
+    if (text !== undefined && text !== null) n.textContent = String(text)
+    return n
+  }
+
+  /** The outcome token of the guard that enters a step, or '' when it has none. */
+  function outcomeTokenIn(steps, slug) {
+    var c = steps[slug] && steps[slug].condition
+    var m = c ? /outcome\s*==\s*([\w-]+)/.exec(c) : null
+    return m ? m[1] : ''
+  }
+
+  // A `work-roles matrix` row names its step the way the procedure graph resolves a
+  // reference: by slug first, then by element name (case-insensitive).
+  function rolesIn(matrices, file, step) {
+    var mx = null
+    ;(matrices || []).forEach(function (m) {
+      if (m && m.name === 'work-roles matrix' && (!m.modelFile || m.modelFile === file))
+        mx = mx || m
+    })
+    if (!mx) return []
+    var cells = mx.cells || {}
+    var labels = Object.keys(cells)
+    var key = labels.filter(function (l) {
+      return l === step.slug
+    })[0]
+    if (key === undefined) {
+      var name = String(step.name || '').toLowerCase()
+      key = labels.filter(function (l) {
+        return name && l.toLowerCase() === name
+      })[0]
+    }
+    var row = key === undefined ? null : cells[key]
+    if (!row) return []
+    return (mx.cols || [])
+      .filter(function (c) {
+        return row[c]
+      })
+      .map(function (c) {
+        return { label: c, value: row[c] }
+      })
+  }
+
+  /**
+   * Prose as Markdown, with every element name of the model it mentions as a reference pill
+   * that opens that element. Without the UI kit the prose stays plain text, pills included.
+   */
+  function proseKit(doc, model, schema, openRef) {
+    var byName = {}
+    ;(model && Array.isArray(model.elements) ? model.elements : []).forEach(function (el) {
+      if (el && el.name) byName[el.name] = el
+    })
+    var concepts = (schema && schema.concepts) || []
+    var modelId = (model && model.meta && model.meta.modelId) || ''
+
+    function refPill(target, label) {
+      var UI = GLOBAL.nnUI
+      if (UI && typeof UI.Ku === 'function' && target.id) {
+        var cMeta = null
+        concepts.forEach(function (x) {
+          if (x && x.name === target.concept) cMeta = x
+        })
+        var pill = UI.Ku(
+          'element',
+          {
+            model: modelId,
+            id: target.id,
+            label: target.name || label,
+            concept: target.concept,
+            color: cMeta && cMeta.color,
+          },
+          { doc: doc },
+        )
+        var badge = pill.querySelector('[data-nn-component="ku-unit"]')
+        if (badge) {
+          badge.setAttribute('role', 'button')
+          badge.setAttribute('tabindex', '0')
+          badge.addEventListener('click', function (ev) {
+            if (ev && ev.preventDefault) ev.preventDefault()
+            openRef(target)
+          })
+        }
+        return pill
+      }
+      var b = makeNode(doc, 'button', 'chip-ref', label)
+      b.setAttribute('type', 'button')
+      b.addEventListener('click', function () {
+        openRef(target)
+      })
+      return b
+    }
+
+    function appendWithKuPills(hostEl, rawText) {
+      var text = String(rawText == null ? '' : rawText)
+      var names = Object.keys(byName)
+        .filter(function (n) {
+          return n && n.length >= 3
+        })
+        .sort(function (a, b) {
+          return b.length - a.length
+        })
+      if (!names.length) {
+        hostEl.appendChild(doc.createTextNode(text))
+        return
+      }
+      var re = new RegExp(
+        '(' +
+          names
+            .map(function (n) {
+              return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            })
+            .join('|') +
+          ')',
+        'g',
+      )
+      var last = 0
+      var match
+      while ((match = re.exec(text)) !== null) {
+        if (match.index > last)
+          hostEl.appendChild(doc.createTextNode(text.slice(last, match.index)))
+        hostEl.appendChild(refPill(byName[match[0]], match[0]))
+        last = re.lastIndex
+      }
+      if (last < text.length) hostEl.appendChild(doc.createTextNode(text.slice(last)))
+    }
+
+    function appendMarkdown(hostEl, rawText, plainOnly) {
+      var UI = GLOBAL.nnUI
+      if (!UI || typeof UI.Markdown !== 'function') {
+        appendWithKuPills(hostEl, rawText)
+        return
+      }
+      var markdown = UI.Markdown(rawText, { doc: doc })
+      function decorate(node) {
+        if (node.nodeType === 3) {
+          var fragment = doc.createDocumentFragment()
+          appendWithKuPills(fragment, node.nodeValue)
+          node.parentNode.replaceChild(fragment, node)
+          return
+        }
+        if (/^(CODE|PRE|A|BUTTON)$/.test(node.tagName || '')) return
+        Array.prototype.slice.call(node.childNodes || []).forEach(decorate)
+      }
+      if (!plainOnly) decorate(markdown)
+      hostEl.appendChild(markdown)
+    }
+
+    return { appendMarkdown: appendMarkdown }
+  }
+
+  /** Artifact names in a labeled row: what a step reads or writes, with no run to report on. */
+  function artifactNamesRow(doc, artifacts) {
+    return function (hostEl, label, slugs) {
+      if (!Array.isArray(slugs) || !slugs.length) return
+      var row = makeNode(doc, 'div', 'proc-artifact-row')
+      row.setAttribute('data-proc-artifact-row', label.toLowerCase())
+      row.appendChild(makeNode(doc, 'div', 'proc-artifact-row-label', label))
+      var list = makeNode(doc, 'div', 'proc-artifact-list')
+      slugs.forEach(function (slug) {
+        var chip = makeNode(doc, 'div', 'proc-artifact')
+        chip.setAttribute('data-proc-artifact', slug)
+        chip.appendChild(
+          makeNode(doc, 'span', 'proc-artifact-name', (artifacts[slug] || {}).name || slug),
+        )
+        list.appendChild(chip)
+      })
+      row.appendChild(list)
+      hostEl.appendChild(row)
+    }
+  }
+
+  /**
+   * What a step defines, in reading order: its kind, its question, its description, what it
+   * produces and reads, where it branches, who holds it, and its command. `o.artifactRow`
+   * draws the inputs and outputs (the view passes its live chips; the default is names).
+   */
+  function renderStepDefinition(o) {
+    var doc = o.doc
+    var step = o.step
+    var steps = o.steps || {}
+    var vals = o.values || {}
+    var node = makeNode(doc, 'div', 'proc-step-definition')
+    node.setAttribute('data-proc-step-definition', step.slug || '')
+
+    var head = makeNode(doc, 'div', 'exec-step-head')
+    var type = makeNode(doc, 'span', 'step-type-pill pill-' + (step.stepType || 'task'))
+    type.innerHTML = vIcon(step.stepType || 'task', 14) + ' '
+    type.appendChild(doc.createTextNode((step.stepType || 'task').toUpperCase()))
+    head.appendChild(type)
+    if (isSystemStep(step)) {
+      var sys = makeNode(doc, 'span', 'step-system-pill', 'Runs on the system')
+      sys.setAttribute('data-proc-system', step.executor)
+      head.appendChild(sys)
+    } else if (step.executor) {
+      head.appendChild(
+        makeNode(
+          doc,
+          'span',
+          'step-executor-pill',
+          step.executor === 'human' ? 'Your step' : 'Executor: ' + step.executor,
+        ),
+      )
+    }
+    var token = outcomeTokenIn(steps, step.slug)
+    if (step.condition) {
+      head.appendChild(
+        makeNode(doc, 'span', 'step-cond-pill', token ? 'If ' + token : 'If: ' + step.condition),
+      )
+    }
+    node.appendChild(head)
+
+    // The step's name is already on screen (the step toggle, the card head), so the
+    // definition opens with its question, description or body instead of repeating it.
+    if (step.decision) {
+      node.appendChild(makeNode(doc, 'p', 'exec-step-question', fillSlots(step.decision, vals)))
+    }
+    if (o.description) {
+      var desc = makeNode(doc, 'div', 'exec-step-desc')
+      o.prose.appendMarkdown(desc, fillSlots(o.description, vals))
+      node.appendChild(desc)
+    }
+
+    var facts = makeNode(doc, 'div', 'exec-step-facts')
+    if (step.produces) facts.appendChild(makeNode(doc, 'div', 'exec-step-fact', 'Produces: ' + step.produces))
+    var artifactRow = o.artifactRow || artifactNamesRow(doc, o.artifacts || {})
+    artifactRow(facts, 'Inputs', step.inputs)
+    artifactRow(facts, 'Outputs', step.outputs)
+    if (facts.children.length) node.appendChild(facts)
+
+    var next = Array.isArray(step.next) ? step.next : []
+    if (next.length > 1) {
+      var branches = makeNode(doc, 'div', 'branch-outcomes')
+      next.forEach(function (t) {
+        var target = steps[t]
+        var tok = outcomeTokenIn(steps, t)
+        branches.appendChild(
+          makeNode(
+            doc,
+            'div',
+            'branch-outcome',
+            (tok ? labelOfToken(tok) : (target && target.condition) || 'Otherwise') +
+              ' → ' +
+              ((target && target.name) || t),
+          ),
+        )
+      })
+      node.appendChild(branches)
+    }
+
+    var raci = rolesIn(o.matrices, o.file, step)
+    if (raci.length) {
+      var raciBox = makeNode(doc, 'div', 'exec-raci-box')
+      raciBox.appendChild(makeNode(doc, 'div', 'exec-box-title', 'Governance & Roles (RACI)'))
+      raci.forEach(function (r) {
+        raciBox.appendChild(makeNode(doc, 'span', 'raci-item', r.value + ' ' + r.label))
+      })
+      node.appendChild(raciBox)
+    }
+
+    if (step.command) {
+      var details = makeNode(doc, 'details', 'proc-details proc-step-command')
+      details.appendChild(makeNode(doc, 'summary', 'proc-details-summary', 'Details'))
+      details.appendChild(
+        makeNode(doc, 'div', 'exec-step-fact', 'Command: ' + fillSlots(step.command, vals)),
+      )
+      node.appendChild(details)
+    }
+    return { node: node, head: head }
+  }
+
+  /**
+   * The graph step a Work element stands for, found in the procedure graph of its own
+   * document. An export without that graph (or a Work element outside a procedure) still has
+   * the element's fields, which name the same kind, executor, condition, question and command.
+   */
+  function stepOfElement(model, element) {
+    var entries = model && Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+    for (var i = 0; i < entries.length; i++) {
+      var graph = entries[i] && entries[i].graph
+      if (entries[i].file === element.modelFile && graph && graph.steps && graph.steps[element.slug])
+        return {
+          step: graph.steps[element.slug],
+          steps: graph.steps,
+          artifacts: graph.artifacts || {},
+          file: entries[i].file,
+        }
+    }
+    var f = element.fields && typeof element.fields === 'object' ? element.fields : {}
+    return {
+      step: {
+        slug: element.slug,
+        name: element.name,
+        stepType: f.step_type,
+        executor: f.executor,
+        condition: f.condition,
+        decision: f.decision,
+        command: f.command,
+        produces: f.produces,
+        next: [],
+        inputs: [],
+        outputs: [],
+      },
+      steps: {},
+      artifacts: {},
+      file: element.modelFile,
+    }
+  }
+
+  /**
+   * The Step sheet: mounted by the console for any Work element card, through the
+   * bluepriNNt's `console-sheet-step.js`. The Procedure view hands it the run's slot values
+   * in `viewData`, so a description reads the run's own words.
+   */
+  function mountStepSheet(ctx) {
+    var doc = ctx.doc || ctx.container.ownerDocument
+    var element = ctx.unitData || {}
+    var page = ctx.payload || {}
+    var model = page.model || {}
+    var found = stepOfElement(model, element)
+    var rt = GLOBAL.nnConsole
+    var openRef = function (target) {
+      if (rt && typeof rt.renderRefDialog === 'function') rt.renderRefDialog(doc, target)
+    }
+    var drawn = renderStepDefinition({
+      doc: doc,
+      step: found.step,
+      steps: found.steps,
+      artifacts: found.artifacts,
+      file: found.file,
+      matrices: Array.isArray(model.matrices) ? model.matrices : [],
+      description: element.description,
+      values: (ctx.viewData && ctx.viewData.values) || {},
+      prose: proseKit(doc, model, page.schema, openRef),
+    })
+    ctx.container.appendChild(drawn.node)
+    return {}
+  }
+
   function mount(container, payload, viewCtx) {
     if (!container || typeof container.querySelector !== 'function') {
       return { ok: false, reason: 'no-container' }
@@ -30316,11 +30674,6 @@ if (typeof window !== 'undefined') {
     var matrices = Array.isArray(model.matrices) ? model.matrices : []
     var meta = model.meta || {}
     var entries = Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
-
-    var byName = {}
-    elements.forEach(function (el) {
-      if (el && el.name) byName[el.name] = el
-    })
 
     // The console hands an editable view a `store` facade when a human may propose. A
     // console without it is read-only: the view renders, and offers no write.
@@ -30585,93 +30938,10 @@ if (typeof window !== 'undefined') {
       if (rt && typeof rt.renderRefDialog === 'function') rt.renderRefDialog(document, element)
     }
 
-    function refPill(target, label) {
-      var UI = GLOBAL.nnUI
-      if (UI && typeof UI.Ku === 'function' && target.id) {
-        var cMeta = null
-        concepts.forEach(function (x) {
-          if (x && x.name === target.concept) cMeta = x
-        })
-        var pill = UI.Ku(
-          'element',
-          {
-            model: meta.modelId || '',
-            id: target.id,
-            label: target.name || label,
-            concept: target.concept,
-            color: cMeta && cMeta.color,
-          },
-          { doc: document },
-        )
-        var badge = pill.querySelector('[data-nn-component="ku-unit"]')
-        if (badge) {
-          badge.setAttribute('role', 'button')
-          badge.setAttribute('tabindex', '0')
-          badge.addEventListener('click', function (ev) {
-            if (ev && ev.preventDefault) ev.preventDefault()
-            openRef(target)
-          })
-        }
-        return pill
-      }
-      return button('chip-ref', label, function () {
-        openRef(target)
-      })
-    }
-
-    function appendWithKuPills(hostEl, rawText) {
-      var text = String(rawText == null ? '' : rawText)
-      var names = Object.keys(byName)
-        .filter(function (n) {
-          return n && n.length >= 3
-        })
-        .sort(function (a, b) {
-          return b.length - a.length
-        })
-      if (!names.length) {
-        hostEl.appendChild(document.createTextNode(text))
-        return
-      }
-      var re = new RegExp(
-        '(' +
-          names
-            .map(function (n) {
-              return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-            })
-            .join('|') +
-          ')',
-        'g',
-      )
-      var last = 0
-      var match
-      while ((match = re.exec(text)) !== null) {
-        if (match.index > last)
-          hostEl.appendChild(document.createTextNode(text.slice(last, match.index)))
-        hostEl.appendChild(refPill(byName[match[0]], match[0]))
-        last = re.lastIndex
-      }
-      if (last < text.length) hostEl.appendChild(document.createTextNode(text.slice(last)))
-    }
+    var prose = proseKit(document, model, schema, openRef)
 
     function appendMarkdown(hostEl, rawText, plainOnly) {
-      var UI = GLOBAL.nnUI
-      if (!UI || typeof UI.Markdown !== 'function') {
-        appendWithKuPills(hostEl, rawText)
-        return
-      }
-      var markdown = UI.Markdown(rawText, { doc: document })
-      function decorate(node) {
-        if (node.nodeType === 3) {
-          var fragment = document.createDocumentFragment()
-          appendWithKuPills(fragment, node.nodeValue)
-          node.parentNode.replaceChild(fragment, node)
-          return
-        }
-        if (/^(CODE|PRE|A|BUTTON)$/.test(node.tagName || '')) return
-        Array.prototype.slice.call(node.childNodes || []).forEach(decorate)
-      }
-      if (!plainOnly) decorate(markdown)
-      hostEl.appendChild(markdown)
+      prose.appendMarkdown(hostEl, rawText, plainOnly)
     }
 
     // ---- Pending answer notice: sending lives solely in the header ----
@@ -31918,9 +32188,7 @@ if (typeof window !== 'undefined') {
 
     /** The outcome token of the guard that enters a step, or '' when it has none. */
     function outcomeTokenOf(slug) {
-      var c = stepsOf(active)[slug] && stepsOf(active)[slug].condition
-      var m = c ? /outcome\s*==\s*([\w-]+)/.exec(c) : null
-      return m ? m[1] : ''
+      return outcomeTokenIn(stepsOf(active), slug)
     }
 
     /**
@@ -32565,53 +32833,92 @@ if (typeof window !== 'undefined') {
       }
       var step = graph.steps[slug]
       var status = stepStatus(slug)
-      var st = state ? state.steps[slug] : null
-      var vals = values()
+      var badge = make(
+        'span',
+        'step-state-badge state-' + status,
+        status === 'definition' ? 'Definition' : status,
+      )
+      var card = stepSheetCard(slug, badge)
+      var viaSheet = !!card
+      if (!card) card = stepPlainCard(slug, step, badge)
+      card.setAttribute('data-step', slug)
+      renderStepRun(card, slug, step, state, viaSheet)
+      hostEl.appendChild(card)
+    }
+
+    /**
+     * The open step as its Work element card, the way every surface opens an element: the
+     * bluepriNNt's Step sheet leads and the element's fields are the Generic tab. Null when
+     * the page has no sheet for Work (or no UI kit): the view then draws its plain card.
+     */
+    function stepSheetCard(slug, badge) {
+      var UI = GLOBAL.nnUI
+      var el = elementOf(slug)
+      if (!el || !UI || typeof UI.ElementCard !== 'function') return null
+      if (!runtime || typeof runtime.elementSheetMount !== 'function') return null
+      // The sheet reads the run's slot values from its own viewData entry.
+      var viewData = {}
+      viewData[STEP_SHEET_ID] = { values: values() }
+      var sheet = runtime.elementSheetMount(document, el, null, {
+        payload: { schema: schema, model: model, viewData: viewData },
+      })
+      if (!sheet) return null
+      var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
+      var card = UI.ElementCard(
+        {
+          id: el.id,
+          name: el.name,
+          conceptId: el.concept,
+          description: el.description,
+          fields: Object.keys(fields).map(function (k) {
+            return { name: k, value: fields[k] }
+          }),
+          relations: el.relations || [],
+          citations: el.citations,
+        },
+        {
+          doc: document,
+          modelId: el.modelId || meta.modelId || '',
+          collapsible: false,
+          open: true,
+          head: [badge],
+          sheet: sheet,
+        },
+      )
+      card.classList.add('exec-step-card')
+      return card
+    }
+
+    /** The plain card: the same definition, on a page with no Step sheet to draw it. */
+    function stepPlainCard(slug, step, badge) {
       var card = make('article', 'exec-step-card nn-card')
       card.setAttribute('data-nn-component', 'element-card')
-      card.setAttribute('data-step', slug)
-      var head = make('div', 'exec-step-head')
-      var type = make('span', 'step-type-pill pill-' + (step.stepType || 'task'))
-      type.innerHTML = vIcon(step.stepType || 'task', 14) + ' '
-      type.appendChild(document.createTextNode((step.stepType || 'task').toUpperCase()))
-      head.appendChild(type)
-      if (isSystemStep(step)) {
-        var sys = make('span', 'step-system-pill', 'Runs on the system')
-        sys.setAttribute('data-proc-system', step.executor)
-        head.appendChild(sys)
-      } else if (step.executor) {
-        head.appendChild(
-          make(
-            'span',
-            'step-executor-pill',
-            step.executor === 'human' ? 'Your step' : 'Executor: ' + step.executor,
-          ),
-        )
-      }
-      var token = outcomeTokenOf(slug)
-      if (step.condition)
-        head.appendChild(
-          make('span', 'step-cond-pill', token ? 'If ' + token : 'If: ' + step.condition),
-        )
-      head.appendChild(
-        make(
-          'span',
-          'step-state-badge state-' + status,
-          status === 'definition' ? 'Definition' : status,
-        ),
-      )
-      card.appendChild(head)
-      // The expanded toggle above already names the step in full, so the card opens with
-      // its question, description or body instead of repeating the title.
-      if (step.decision) {
-        card.appendChild(make('p', 'exec-step-question', fillSlots(step.decision, vals)))
-      }
       var el = elementOf(slug)
-      if (el && el.description) {
-        var desc = make('div', 'exec-step-desc')
-        appendMarkdown(desc, fillSlots(el.description, vals))
-        card.appendChild(desc)
-      }
+      var drawn = renderStepDefinition({
+        doc: document,
+        step: step,
+        steps: stepsOf(active),
+        artifacts: active.graph.artifacts || {},
+        file: active.file,
+        matrices: matrices,
+        description: el && el.description,
+        values: values(),
+        prose: prose,
+        artifactRow: renderArtifactRow,
+      })
+      drawn.head.appendChild(badge)
+      card.appendChild(drawn.node)
+      return card
+    }
+
+    /**
+     * What the run adds to the open step, below its definition and never inside a sheet tab:
+     * a tab switch never hides the answer. `liveArtifacts` adds the run's artifact chips when
+     * the definition above drew only their names (the sheet).
+     */
+    function renderStepRun(card, slug, step, state, liveArtifacts) {
+      var st = state ? state.steps[slug] : null
+      var status = stepStatus(slug)
       var running = activeRun && state && !TERMINAL_RUN[state.status]
       // The step the person's unsent answer led to: the export itself is still at the previous one.
       var previewOnly =
@@ -32619,6 +32926,7 @@ if (typeof window !== 'undefined') {
         !!activeRun.state &&
         slug === state.currentStep &&
         slug !== activeRun.state.currentStep
+      var run = make('div', 'exec-step-run')
       if (
         !previewOnly &&
         isSystemStep(step) &&
@@ -32628,66 +32936,41 @@ if (typeof window !== 'undefined') {
       ) {
         var note = make('div', 'proc-system-note', SYSTEM_STEP_NOTE)
         note.setAttribute('data-proc-system-note', '')
-        card.appendChild(note)
+        run.appendChild(note)
       }
-      if (activeRun) renderReviewMaterial(card, step)
+      if (activeRun) renderReviewMaterial(run, step)
 
       var facts = make('div', 'exec-step-facts')
       function fact(label, value, hostFacts) {
         if (value === undefined || value === null || value === '') return
         ;(hostFacts || facts).appendChild(make('div', 'exec-step-fact', label + ': ' + value))
       }
-      fact('Produces', step.produces)
-      renderArtifactRow(facts, 'Inputs', step.inputs)
-      renderArtifactRow(facts, 'Outputs', step.outputs)
+      if (activeRun && liveArtifacts) {
+        renderArtifactRow(facts, 'Inputs', step.inputs)
+        renderArtifactRow(facts, 'Outputs', step.outputs)
+      }
       if (st) {
         fact('Waiting on', st.waitingOn)
         fact('Failure', st.failure)
         if (st.outcome || st.next)
           fact('Outcome', (st.outcome || '—') + (st.next ? ' → ' + stepName(st.next) : ''))
       }
-      if (facts.children.length) card.appendChild(facts)
+      if (facts.children.length) run.appendChild(facts)
 
-      if (activeRun) renderDecided(card, slug)
+      if (activeRun) renderDecided(run, slug)
       if (activeRun && slug === (activeRun.state && activeRun.state.currentStep)) {
-        renderActions(card, activeRun.state)
+        renderActions(run, activeRun.state)
       } else if (previewOnly) {
-        renderPreviewHandoff(card)
+        renderPreviewHandoff(run)
       }
-      renderRequestBox(card, slug)
-
-      if (step.next.length > 1) {
-        var branches = make('div', 'branch-outcomes')
-        step.next.forEach(function (t) {
-          var target = graph.steps[t]
-          var tok = outcomeTokenOf(t)
-          branches.appendChild(
-            make(
-              'div',
-              'branch-outcome',
-              (tok ? labelOfToken(tok) : (target && target.condition) || 'Otherwise') +
-                ' → ' +
-                stepName(t),
-            ),
-          )
-        })
-        card.appendChild(branches)
+      renderRequestBox(run, slug)
+      renderCall(run, step)
+      if (st && st.attempt) {
+        var details = detailsBox()
+        fact('Attempt', String(st.attempt), details)
+        run.appendChild(details)
       }
-      renderCall(card, step)
-      var raci = rolesForStep(step)
-      if (raci.length) {
-        var raciBox = make('div', 'exec-raci-box')
-        raciBox.appendChild(make('div', 'exec-box-title', 'Governance & Roles (RACI)'))
-        raci.forEach(function (r) {
-          raciBox.appendChild(make('span', 'raci-item', r.value + ' ' + r.label))
-        })
-        card.appendChild(raciBox)
-      }
-      var details = detailsBox()
-      fact('Command', step.command ? fillSlots(step.command, vals) : '', details)
-      if (st) fact('Attempt', st.attempt ? String(st.attempt) : '', details)
-      if (details.children.length > 1) card.appendChild(details)
-      hostEl.appendChild(card)
+      if (run.children.length) card.appendChild(run)
     }
 
     /**
@@ -32773,37 +33056,6 @@ if (typeof window !== 'undefined') {
         box.appendChild(row)
       })
       card.appendChild(box)
-    }
-
-    // A `work-roles matrix` row names its step the way the procedure graph resolves a
-    // reference: by slug first, then by element name (case-insensitive).
-    function rolesForStep(step) {
-      var mx = null
-      matrices.forEach(function (m) {
-        if (m && m.name === 'work-roles matrix' && (!m.modelFile || m.modelFile === active.file))
-          mx = mx || m
-      })
-      if (!mx) return []
-      var cells = mx.cells || {}
-      var labels = Object.keys(cells)
-      var key = labels.filter(function (l) {
-        return l === step.slug
-      })[0]
-      if (key === undefined) {
-        var name = String(step.name || '').toLowerCase()
-        key = labels.filter(function (l) {
-          return name && l.toLowerCase() === name
-        })[0]
-      }
-      var row = key === undefined ? null : cells[key]
-      if (!row) return []
-      return (mx.cols || [])
-        .filter(function (c) {
-          return row[c]
-        })
-        .map(function (c) {
-          return { label: c, value: row[c] }
-        })
     }
 
     // ---- Call steps: a step that runs another procedure ----
@@ -34389,6 +34641,7 @@ if (typeof window !== 'undefined') {
     RENDERER_VERSION: RENDERER_VERSION,
     SYSTEM_STEP_NOTE: SYSTEM_STEP_NOTE,
     mount: mount,
+    mountStepSheet: mountStepSheet,
     fillSlots: fillSlots,
     slotValuesOf: slotValuesOf,
     shortHash: shortHash,

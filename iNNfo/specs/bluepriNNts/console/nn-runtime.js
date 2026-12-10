@@ -3392,12 +3392,16 @@
 
   // A sheet mount for one element, or null when no sheet targets its concept. Every
   // surface that opens an element builds its card through this, so a concept reads the
-  // same wherever it is opened.
-  function elementSheetMount(doc, element, incomingMap) {
+  // same wherever it is opened. A view that opens an element itself (the Procedure view
+  // opens a step) passes `options.payload` to hand the sheet its own per-sheet facts in
+  // `payload.viewData`; without it the sheet reads the page payload boot installed.
+  function elementSheetMount(doc, element, incomingMap, options) {
     if (!element) return null
     var sheetOptions = sheetOptionsFor()
     sheetFacadeProvider = sheetFacadesFor(sheetOptions)
-    var registry = sheetOptions.sheets || defaultSheetRegistry
+    var extra = options || {}
+    var registry = extra.sheets || sheetOptions.sheets || defaultSheetRegistry
+    var page = extra.payload || sheetOptions.payload || {}
     var concept = element.concept ? String(element.concept) : null
     if (!registry.forUnit('element', concept).length) return null
     return function mountCustomSheet(host, generic) {
@@ -3405,6 +3409,10 @@
         sheetUnit: 'element',
         sheetConcept: concept,
         sheets: registry,
+        schema: page.schema,
+        model: page.model,
+        meta: page.meta || (page.model && isObject(page.model.meta) ? page.model.meta : {}),
+        viewData: page.viewData,
         mountedSheets: {},
         report: function () {},
         showErrors: function () {},
@@ -3465,7 +3473,6 @@
         },
         sheetFacades(ctx),
       )
-      if (typeof globalThis !== 'undefined') globalThis.__nnMS = (globalThis.__nnMS||[]).concat([[def.id, panel.className, panel.parentNode ? panel.parentNode.className : 'NOPARENT', panel.childNodes.length]]) 
       ctx.mountedSheets[tag] = { api: def.mount(sheetCtx) || {} }
       return ''
     } catch (err) {
@@ -13166,6 +13173,8 @@
       opts && typeof opts.modelText === 'string' ? opts.modelText : modelSlotText(active)
     var slots = parseSlots(slotText(active, 'nn-schema'), modelText)
     var viewData = parseViewData(slotText(active, 'nn-view-data'))
+    // A sheet opened on a card reads the same payload a view mounts with.
+    sheetOptionsProvider.payload = { schema: slots.schema, model: slots.model, viewData: viewData }
     var savedDrafts = parseDraftsSlot(slotText(active, 'nn-drafts'))
     // Wire the procedure fold when the export shipped one, so a view can project a run from
     // the drafts it holds. Absent slot: views fall back to the exported state.
@@ -14287,6 +14296,7 @@
     registerSheet: defaultSheetRegistry.register,
     sheetRegistrar: defaultSheetRegistry.registrar,
     defaultSheetRegistry: defaultSheetRegistry,
+    elementSheetMount: elementSheetMount,
     registerView: defaultViewRegistry.register,
     viewRegistrar: defaultViewRegistry.registrar,
     mountTabs: mountTabs,
