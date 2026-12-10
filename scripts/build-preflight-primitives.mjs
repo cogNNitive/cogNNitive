@@ -28,6 +28,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { artifactStaleLine } from './lib/artifact-staleness.js'
+import { normaliseBundlePaths } from './lib/bundle-path-normaliser.js'
 
 const require = createRequire(import.meta.url)
 
@@ -238,16 +239,10 @@ async function renderTarget(target) {
     ],
     banner: { js: target.banner },
   })
-  // esbuild prints third-party paths relative to the checkout (`../<checkout-dir>/node_modules/...`
-  // when node_modules is a junction into another tree); normalise so the output is checkout-independent.
-  // An absolute Windows path appears when the resolved module lives on another drive than
-  // the repo (a worktree whose node_modules points at a checkout elsewhere), and it must
-  // never reach a committed artifact: it leaks a local path and breaks determinism.
-  return result.outputFiles[0].text
-    .replace(/\r\n/g, '\n')
-    .replace(/(?:\.\.\/[^/\s"]+\/)+node_modules\//g, 'node_modules/')
-    .replace(/(?<![A-Za-z0-9:])[A-Za-z]:[\\/][^"'\n]*?[\\/]node_modules[\\/]/g, 'node_modules/')
-    .replace(/(?<![A-Za-z0-9:])[A-Za-z]:[\\/][^"'\n]*?[\\/]iNNfo[\\/]/g, 'iNNfo/')
+  // Rewrite esbuild's module comments to be checkout-independent. esbuild prints each
+  // module's location relative to the checkout, so a junctioned node_modules or a different
+  // checkout path renders different bytes for identical source (issue #1455).
+  return normaliseBundlePaths(result.outputFiles[0].text.replace(/\r\n/g, '\n'))
 }
 
 async function main() {

@@ -29,6 +29,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { normaliseBundlePaths } from './lib/bundle-path-normaliser.js'
 
 const require = createRequire(import.meta.url)
 const defaultRepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -108,12 +109,9 @@ function renderBundle(repoRoot, version) {
     define: { 'import.meta.url': IMPORT_META_URL },
     banner: { js: banner(version) },
   })
-  return result.outputFiles[0].text
-    .replace(/\r\n/g, '\n')
-    .replace(/(?:\.\.\/)+(?:[\w.-]+\/)?node_modules\//g, 'node_modules/')
-    .replace(/(?:\.\.\/)+(?:[\w.-]+\/)?iNNfo\//g, 'iNNfo/')
-    .replace(/(?<![A-Za-z0-9:])[A-Za-z]:[\\/][^"'\n]*?[\\/]node_modules[\\/]/g, 'node_modules/')
-    .replace(/(?<![A-Za-z0-9:])[A-Za-z]:[\\/][^"'\n]*?[\\/]iNNfo[\\/]/g, 'iNNfo/')
+  // Rewrite esbuild's module comments to be checkout-independent: a junctioned
+  // node_modules or another checkout path would otherwise render different bytes (issue #1455).
+  return normaliseBundlePaths(result.outputFiles[0].text.replace(/\r\n/g, '\n'))
 }
 
 /** The declarations, rolled up into one file by tsup's dts bundler. @returns {string | null} */

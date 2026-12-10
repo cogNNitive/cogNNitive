@@ -99,12 +99,16 @@ async function runTests() {
       fs.mkdirSync(path.join(tmp, 'scripts'))
       const copy = path.join(tmp, 'scripts', 'build-core-mirrors.mjs')
       fs.copyFileSync(BUILDER, copy)
-      // The builder imports its staleness marker from `scripts/lib/`. A copy that does not
-      // carry it dies on MODULE_NOT_FOUND before reaching the check this test exercises.
+      // The builder imports its helpers from `scripts/lib/`. A copy that does not carry them
+      // dies on MODULE_NOT_FOUND before reaching the check this test exercises.
       fs.mkdirSync(path.join(tmp, 'scripts', 'lib'))
       fs.copyFileSync(
         path.join(SCRIPT_DIR, 'lib', 'artifact-staleness.js'),
         path.join(tmp, 'scripts', 'lib', 'artifact-staleness.js'),
+      )
+      fs.copyFileSync(
+        path.join(SCRIPT_DIR, 'lib', 'bundle-path-normaliser.js'),
+        path.join(tmp, 'scripts', 'lib', 'bundle-path-normaliser.js'),
       )
       for (const args of [
         ['--check', '--target', 'trannsform'],

@@ -24,6 +24,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { artifactStaleLine } from './lib/artifact-staleness.js'
+import { normaliseBundlePaths } from './lib/bundle-path-normaliser.js'
 
 const require = createRequire(import.meta.url)
 
@@ -106,18 +107,10 @@ async function renderTarget(target, esbuild) {
     result.outputFiles[0].text.replace(/\r\n/g, '\n'),
     target.banner,
   )
-  return (
-    rawCode
-      // Normalize every path esbuild prints into the mirror. The relative forms are
-      // what a single-drive checkout produces; the absolute forms appear when the
-      // resolved module lives on another drive than the repo (a worktree whose
-      // node_modules points at a checkout elsewhere), and they must never be
-      // committed: they leak a local path and break the mirror determinism test.
-      .replace(/(?:\.\.\/)+(?:[\w.-]+\/)?node_modules\//g, 'node_modules/')
-      .replace(/(?:\.\.\/)+(?:[\w.-]+\/)?iNNfo\//g, 'iNNfo/')
-      .replace(/(?<![A-Za-z0-9:])[A-Za-z]:[\\/][^"'\n]*?[\\/]node_modules[\\/]/g, 'node_modules/')
-      .replace(/(?<![A-Za-z0-9:])[A-Za-z]:[\\/][^"'\n]*?[\\/]iNNfo[\\/]/g, 'iNNfo/')
-  )
+  // Rewrite esbuild's module comments to be checkout-independent. esbuild prints each
+  // module's location relative to `absWorkingDir`, so a junctioned node_modules or another
+  // checkout path renders different bytes for identical source (issue #1455).
+  return normaliseBundlePaths(rawCode)
 }
 
 function getArg(flag) {
