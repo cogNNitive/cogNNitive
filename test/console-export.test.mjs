@@ -2374,3 +2374,64 @@ describe('a run whose procedure lives under specs/ keeps its graph and its folde
     assert.equal(run.state.currentStep, 'name-the-group')
   })
 })
+
+describe('console workspace id: the id a domaiNN’s console can write back to', () => {
+  let root
+
+  const MODEL = `---
+title: "Workspace Model"
+level: 3
+---
+
+# NN Stakeholder
+## NN Stakeholder: Enterprise
+  slug:: enterprise
+`
+
+  /** A domaiNN manifest whose frontmatter is exactly \`lines\`. */
+  const manifest = (...lines) =>
+    ['---', 'level: 3', 'knowledge_version: "V_0-1-0"', ...lines, '---', '', '# NN index', ''].join(
+      '\n',
+    )
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-workspace-id-test-'))
+    await mkdir(join(root, 'models'), { recursive: true })
+    await writeFile(join(root, 'models', 'business_V_1-0-0_NN.md'), MODEL, 'utf-8')
+  })
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  /** The `workspaceId` the exported console carries in its model slot. */
+  async function exportedWorkspaceId() {
+    const res = await runExportConsole([root, '--domain'], { open: false })
+    assert.equal(res.exitCode, 0, res.stderr)
+    const html = await readFile(res.output || join(root, 'domaiNN_console.html'), 'utf-8')
+    return modelOf(html).meta.workspaceId
+  }
+
+  it('uses the declared workspace_id verbatim', async () => {
+    await writeFile(
+      join(root, 'domaiNN_NN.md'),
+      manifest('title: ACME Corp', 'workspace_id: acme-ws'),
+      'utf-8',
+    )
+    assert.equal(await exportedWorkspaceId(), 'acme-ws')
+  })
+
+  it('derives one from the title when the manifest declares none', async () => {
+    // A domaiNN predating the field, or one copied by hand: without an id the console
+    // reads as a scoped view and silently loses direct save and Reload from disk.
+    await writeFile(join(root, 'domaiNN_NN.md'), manifest('title: Aurora Corp'), 'utf-8')
+    assert.equal(await exportedWorkspaceId(), 'aurora-corp')
+  })
+
+  it('derives a slug that matches what init_domain would record', async () => {
+    // planDomainScaffold (nn-core) defaults `workspace_id` to slugify(title); the exporter
+    // must land on the same name, or a domain created there exports a different identity.
+    await writeFile(join(root, 'domaiNN_NN.md'), manifest('title: The Lab 2'), 'utf-8')
+    assert.equal(await exportedWorkspaceId(), 'the-lab-2')
+  })
+})

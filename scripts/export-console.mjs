@@ -1366,16 +1366,44 @@ async function openConsole(file, { open, launcher, platform, cooldownMs, now = D
   }
 }
 
-/** The `workspace_id` the domain manifest declares, or '' when it declares none. */
+/**
+ * The `workspace_id` the domain manifest declares, or a stable fallback derived from it.
+ *
+ * A domaiNN whose manifest omits `workspace_id` (one created before the field existed, or
+ * copied by hand) would otherwise export a console with no workspace id, and that console
+ * silently loses direct save and Reload from disk: `directSaveSupport` reads the missing id
+ * as a scoped view. The fallback mirrors `planDomainScaffold` (nn-core), so `init_domain`
+ * and an older manifest agree on the same name. Returns '' only when there is no manifest
+ * at all, where there is nothing to name.
+ */
 function declaredWorkspaceId(root) {
   const manifest = join(root, 'domaiNN_NN.md')
   if (!existsSync(manifest)) return ''
+  let fm = null
   try {
-    const declared = frontmatterOf(readFileSync(manifest, 'utf8')).workspace_id
-    return typeof declared === 'string' ? declared.trim() : ''
+    fm = frontmatterOf(readFileSync(manifest, 'utf8'))
   } catch {
     return ''
   }
+  // `frontmatterOf` returns null for a document with no frontmatter block: nothing to read.
+  if (!fm || typeof fm !== 'object') fm = {}
+  const declared = typeof fm.workspace_id === 'string' ? fm.workspace_id.trim() : ''
+  if (declared) return declared
+  // Same shape init_domain requires (WORKSPACE_ID_RE): letters, digits, dot, dash, underscore.
+  const fromTitle = typeof fm.title === 'string' ? slugifyWorkspaceId(fm.title) : ''
+  return fromTitle || slugifyWorkspaceId(basename(root))
+}
+
+/** Lowercase ASCII slug with single dashes, as `init_domain` derives it from a name. */
+function slugifyWorkspaceId(text) {
+  const slug = String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^[-._]+|[-._]+$/g, '')
+  return slug
 }
 
 /* ── Procedure runs ────────────────────────────────────────────── */
@@ -1471,7 +1499,14 @@ export function collectProcedureRuns({
       state: entry.graph
         ? helper.foldRun(entry.graph, record, {
             defRev: record.defRev,
-            activeStepIsStale: (slug, row) => helper.crashProbe(row, { now: Date.now() }),
+            // The payload mirror is the console bundle's own exports, and it does not carry
+            // crashProbe. A procedure whose run has an engine step still marked active was
+            // never exercised before, so the call was never made; passing undefined keeps the
+            // fold's own default (no staleness probe) instead of throwing mid-export.
+            activeStepIsStale:
+              typeof helper.crashProbe === 'function'
+                ? (slug, row) => helper.crashProbe(row, { now: Date.now() })
+                : undefined,
           })
         : null,
       // The person's final choice, once an import recorded it beside the run: the console then

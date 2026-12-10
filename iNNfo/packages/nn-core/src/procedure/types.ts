@@ -71,6 +71,13 @@ export interface ProcedureGraph {
   artifacts: Record<string, ProcedureArtifact>
   /** The one step with no incoming `next`, or null when there is none or several. */
   start: string | null
+  /**
+   * The guarded loops, as `from>to` keys: an edge that returns to a step the walk
+   * already visited. A reader that draws the graph needs these to tell a loop from a
+   * forward edge; a run needs them to know the loop is legal (everything here is
+   * guarded by construction).
+   */
+  backEdges: string[]
   /** Steps with no `next`. */
   terminals: string[]
   /** Slot names the procedure declares (`{name}` placeholders). */

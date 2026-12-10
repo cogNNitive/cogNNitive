@@ -267,7 +267,9 @@ describe('procedure view (bluepriNNt)', () => {
       container.querySelector(`.dag-node[data-step="${s}"]`),
     )
     assert.equal(publish.getAttribute('data-layer'), rework.getAttribute('data-layer'))
-    assert.match(container.querySelector('.proc-run-state').textContent, /No run/)
+    // The bar states the definition once; the panel below it no longer repeats it.
+    assert.match(container.querySelector('.proc-runbar').textContent, /No run selected/)
+    assert.equal(container.querySelector('.proc-run-state').textContent, '')
     // The decision step lists each branch with its guard.
     container
       .querySelector('.dag-node[data-step="review"]')
@@ -284,9 +286,8 @@ describe('procedure view (bluepriNNt)', () => {
     const procedures = container.querySelector(
       '[data-procedure-mode-count="procedures"]',
     ).textContent
-    const executions = container.querySelector(
-      '[data-procedure-mode-count="executions"]',
-    ).textContent
+    // A run is a run: the view has one name for the concept, so the tab id is `runs`.
+    const executions = container.querySelector('[data-procedure-mode-count="runs"]').textContent
     assert.equal(procedures, '1')
     assert.match(executions, /^\d+$/)
     assert.doesNotMatch(container.textContent, /\b1 (procedures|runs)\b/)
@@ -335,8 +336,15 @@ describe('procedure view (bluepriNNt)', () => {
 
   it("shows a run's folded state: current step, done steps and the decision outcome taken", (context) => {
     mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED)] }), context)
-    const run = container.querySelector('.proc-run[data-run-id="r1"]')
-    assert.ok(run, 'the run is listed')
+    // The run list folds once a run is open; the chosen run is the one on screen.
+    assert.match(container.querySelector('.proc-runbar').textContent, /Run r1/)
+    assert.equal(
+      container.querySelector('[data-proc-runs]').getAttribute('data-proc-runs-collapsed'),
+      'true',
+      'the list is folded to one line',
+    )
+    // Selecting a run folds the list it came from: open it to read the shared table.
+    container.querySelector('[data-proc-runs-toggle]').click()
     const row = container.querySelector('tr[data-element-id="r1"]')
     assert.ok(row, 'the shared execution table identifies the run')
     assert.match(row.textContent, /Open/)
@@ -382,7 +390,12 @@ describe('procedure view (bluepriNNt)', () => {
     assert.ok(drift, 'drift rendered')
     assert.match(drift.textContent, /V_0-9-0/)
     assert.match(drift.textContent, /V_1-0-0/)
-    assert.ok(container.querySelector('.proc-run[data-run-id="old"]'), 'the run remains listed')
+    // The run stays selected and folded to one line, not silently dropped from the view.
+    assert.match(container.querySelector('.proc-runbar').textContent, /Run old/)
+    assert.equal(
+      container.querySelector('[data-proc-runs]').getAttribute('data-proc-runs-collapsed'),
+      'true',
+    )
   })
 
   it('shows the next action as the runner tool call an agent makes, never a CLI', (context) => {

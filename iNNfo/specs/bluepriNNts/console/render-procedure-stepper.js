@@ -2716,21 +2716,22 @@
         })
         card.appendChild(branches)
       }
-      var reference = detailsBox('proc-step-reference')
-      reference.setAttribute('data-proc-step-reference', '')
-      reference.querySelector('summary').textContent = 'Step reference'
-      renderCall(reference, step)
-      if (reference.children.length > 1) card.appendChild(reference)
+      // Who answers for this step stays in the open beside the action; only the jump to
+      // another procedure is reference material the person does not act on here.
       var raci = rolesForStep(step)
       if (raci.length) {
-        var raciHost = reference
         var raciBox = make('div', 'exec-raci-box')
         raciBox.appendChild(make('div', 'exec-box-title', 'Governance & Roles (RACI)'))
         raci.forEach(function (r) {
           raciBox.appendChild(make('span', 'raci-item', r.value + ' ' + r.label))
         })
-        raciHost.appendChild(raciBox)
+        card.appendChild(raciBox)
       }
+      var reference = detailsBox('proc-step-reference')
+      reference.setAttribute('data-proc-step-reference', '')
+      reference.querySelector('summary').textContent = 'Step reference'
+      renderCall(reference, step)
+      if (reference.children.length > 1) card.appendChild(reference)
       var details = detailsBox()
       fact('Command', step.command ? fillSlots(step.command, vals) : '', details)
       if (st) fact('Attempt', st.attempt ? String(st.attempt) : '', details)

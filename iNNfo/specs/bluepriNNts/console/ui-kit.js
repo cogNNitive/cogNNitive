@@ -456,10 +456,10 @@
     '.nn-btn-caret{font-size:var(--nn-text-micro,12px);line-height:1;margin-left:2px;opacity:.85}',
     // One control: the action button IS the menu trigger, so no second button sits
     // beside it. The menu is wide enough for each item's icon, label and explanation.
-    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:2px;min-width:22rem;max-width:min(26rem,calc(100vw - 2rem));padding:6px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
+    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:4px;min-width:27rem;max-width:min(31rem,calc(100vw - 2rem));padding:8px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
     '.nn-navbar-actions-menu[data-open=true]{display:flex}',
     '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%;text-align:left}',
-    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px}',
+    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:3px;padding:11px 12px}',
     '.nn-actions-menu-head{display:flex;align-items:center;gap:8px}',
     '.nn-actions-menu-item .nn-btn-icon{color:var(--nn-muted)}',
     '.nn-actions-menu-label{font-weight:700}',

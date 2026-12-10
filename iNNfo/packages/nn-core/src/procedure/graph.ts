@@ -201,6 +201,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     steps,
     artifacts,
     start: starts.length === 1 ? starts[0] : null,
+    backEdges: [...cycles.backEdges],
     terminals: Object.values(steps)
       .filter((s) => s.next.length === 0)
       .map((s) => s.slug),
