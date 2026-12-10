@@ -9635,7 +9635,7 @@ var require_blueprint_publish = __commonJS({
       }
       return readdirSync(owned, { withFileTypes: true }).filter((entry) => !isNotShipped(entry.name) && !declared.has(entry.name)).map((entry) => entry.isDirectory() ? `${entry.name}/` : entry.name).sort();
     }
-    function priorIndex(versionsFile, slug) {
+    function priorIndex(versionsFile, expectedName, opts = {}) {
       if (!existsSync(versionsFile)) return { ok: true, prior: [] };
       let index;
       try {
@@ -9644,8 +9644,12 @@ var require_blueprint_publish = __commonJS({
         return { ok: false, detail: `${versionsFile}: ${err.message}` };
       }
       const prior = Array.isArray(index && index.versions) ? index.versions : [];
-      if (index && typeof index.name === "string" && index.name !== slug) {
-        return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` };
+      const slug = packageSlug(expectedName);
+      if (index && typeof index.name === "string") {
+        const matches = index.name === expectedName || opts.tolerateLegacySlug === true && index.name === slug;
+        if (!matches) {
+          return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` };
+        }
       }
       const foreign = prior.map((entry) => entry && typeof entry.file === "string" ? entry.file : "").filter((file) => file && !file.toLowerCase().startsWith(`${slug}_`));
       if (foreign.length > 0) {
@@ -9655,6 +9659,14 @@ var require_blueprint_publish = __commonJS({
         };
       }
       return { ok: true, prior };
+    }
+    function resolveCatalogDir(clone, declaredName) {
+      const dirs = readdirSync(clone, { withFileTypes: true }).filter((e) => e.isDirectory());
+      const exact = dirs.find((e) => e.name === declaredName);
+      if (exact) return exact.name;
+      const lower = declaredName.toLowerCase();
+      const existing = dirs.find((e) => e.name.toLowerCase() === lower);
+      return existing ? existing.name : declaredName;
     }
     var fail = (code, detail, throwaway = null) => ({ ok: false, code, detail, throwaway });
     var FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
@@ -9982,7 +9994,7 @@ var require_blueprint_publish = __commonJS({
       }
       const outDir = resolve(options.out || defaultOutDir(domain, slug));
       const versionsFile = join(outDir, VERSIONS);
-      const index = priorIndex(versionsFile, slug);
+      const index = priorIndex(versionsFile, declaredName, { tolerateLegacySlug: true });
       if (index.ok === false) return fail("PACKAGE_MISMATCH", index.detail);
       let call;
       try {
@@ -10065,7 +10077,7 @@ var require_blueprint_publish = __commonJS({
       mkdirSync(outDir, { recursive: true });
       writeFileSync(existing, archiveBytes);
       const tree = renderPublishedTree({
-        name: slug,
+        name: declaredName,
         versions: [
           ...index.prior.filter((entry) => entry.version !== version),
           { version, digest: `sha256:${digest}` }
@@ -10246,8 +10258,8 @@ var require_blueprint_publish = __commonJS({
       }
       const candidate = readCandidate(options);
       if (candidate.ok === false) return candidate;
-      const { slug, version, outDir, file, archive, bytes, digest } = candidate;
-      const gate = readGate(candidate.domain, candidate.declaredName, digest);
+      const { declaredName, version, outDir, file, archive, bytes, digest } = candidate;
+      const gate = readGate(candidate.domain, declaredName, digest);
       if (gate.ok === false) return fail("GATE_NOT_PASSED", gate.detail);
       if (options.to === "third-party") {
         log("  upload these files to the folder that serves the package:");
@@ -10269,8 +10281,8 @@ var require_blueprint_publish = __commonJS({
           upload: [archive, join(outDir, VERSIONS)]
         };
       }
-      const branch = `publish/${slug}-${version}`;
-      const title = `feat(${slug}): publish ${version}`;
+      const branch = `publish/${declaredName}-${version}`;
+      const title = `feat(${declaredName}): publish ${version}`;
       const tree = readZip(bytes).map((entry) => entry.path);
       if (options.dryRun) {
         log("  dry run: nothing cloned, pushed or opened");
@@ -10278,9 +10290,9 @@ var require_blueprint_publish = __commonJS({
         log(`  branch: ${branch} (from main)`);
         log(`  pull request: ${title}`);
         log("  commit:");
-        log(`    ${slug}/${file}`);
-        log(`    ${slug}/${VERSIONS} (appends ${version})`);
-        for (const path2 of tree) log(`    ${slug}/${path2}`);
+        log(`    ${declaredName}/${file}`);
+        log(`    ${declaredName}/${VERSIONS} (appends ${version})`);
+        for (const path2 of tree) log(`    ${declaredName}/${path2}`);
         return { ok: (
           /** @type {true} */
           true
@@ -10340,17 +10352,18 @@ var require_blueprint_publish = __commonJS({
         "origin/main"
       ]);
       if (branched) return branched;
-      const target = join(clone, slug);
-      const index = priorIndex(join(target, VERSIONS), slug);
+      const packageDir = resolveCatalogDir(clone, declaredName);
+      const target = join(clone, packageDir);
+      const index = priorIndex(join(target, VERSIONS), packageDir);
       if (index.ok === false) return fail("PACKAGE_MISMATCH", index.detail, base);
       if (index.prior.some((entry) => entry && entry.version === version)) {
         return fail(
           "VERSION_EXISTS",
-          `${repo} already lists ${slug} ${version}; a published version never changes. Bump the version.`,
+          `${repo} already lists ${packageDir} ${version}; a published version never changes. Bump the version.`,
           base
         );
       }
-      const current = existsSync(join(target, VERSIONS)) ? JSON.parse(readFileSync(join(target, VERSIONS), "utf-8")) : { name: slug, versions: [] };
+      const current = existsSync(join(target, VERSIONS)) ? JSON.parse(readFileSync(join(target, VERSIONS), "utf-8")) : { name: packageDir, versions: [] };
       if (existsSync(target)) {
         for (const path2 of filesUnder(target)) {
           if (path2 === VERSIONS || !path2.includes("/") && path2.endsWith(".zip")) continue;
@@ -10368,7 +10381,7 @@ var require_blueprint_publish = __commonJS({
         `${JSON.stringify(
           {
             ...current,
-            name: slug,
+            name: packageDir,
             versions: [...versions, { version, file, digest: `sha256:${digest}` }]
           },
           null,
@@ -10376,7 +10389,7 @@ var require_blueprint_publish = __commonJS({
         )}
 `
       );
-      const committed = step("COMMIT_FAILED", "git", ["-C", clone, "add", "-A", "--", slug]) || step("COMMIT_FAILED", "git", ["-C", clone, "commit", "-q", "-m", title]);
+      const committed = step("COMMIT_FAILED", "git", ["-C", clone, "add", "-A", "--", packageDir]) || step("COMMIT_FAILED", "git", ["-C", clone, "commit", "-q", "-m", title]);
       if (committed) return committed;
       const checked = verifyRepo(clone, { baseRef: "origin/main" });
       if (checked.errors.length > 0) {
@@ -10396,7 +10409,7 @@ var require_blueprint_publish = __commonJS({
         `${branch}:refs/heads/${branch}`
       ]);
       if (pushed) return pushed;
-      const body = `Publishes ${slug} ${version}: \`${slug}/${file}\` (sha256:${digest}), its \`${VERSIONS}\` entry and the refreshed \`${slug}/\` tree.
+      const body = `Publishes ${packageDir} ${version}: \`${packageDir}/${file}\` (sha256:${digest}), its \`${VERSIONS}\` entry and the refreshed \`${packageDir}/\` tree.
 
 Gate: packaging run \`${gate.run}\` completed with a passing showcase check.
 

@@ -457,6 +457,94 @@ test('scenario: a new version is delivered as a pull request', async () => {
   )
 })
 
+test('mixed-case bluepriNNt preserves canonical directory name and versions.json name on curated publish (#1442)', async () => {
+  const bpName = 'coNNtent'
+  const slug = 'conntent'
+  const version = 'V_0-38-0'
+  const archive = `${slug}_${version}.zip`
+  const branch = `publish/${bpName}-${version}`
+
+  const mixedDomain = join(scratch, 'coNNtent_NN')
+  const owned = join(mixedDomain, 'specs', 'bluepriNNts', bpName)
+  const mixedOut = join(scratch, '_packages', slug)
+  mkdirSync(owned, { recursive: true })
+  writeFileSync(join(mixedDomain, 'domaiNN_NN.md'), '---\nlevel: 3\ntitle: "coNNtent"\n---\n')
+  const manifest = { name: bpName, version, format_version: 'V_0-5-0' }
+  writeFileSync(join(owned, 'blueprint.json'), JSON.stringify(manifest))
+  writeFileSync(join(owned, 'spec_NN.md'), `---\nblueprint_version: "${version}"\n---\n`)
+  const bytes = createZip([
+    { path: 'README.md', data: Buffer.from('# coNNtent\n') },
+    { path: 'blueprint.json', data: Buffer.from(JSON.stringify(manifest)) },
+    { path: 'spec_NN.md', data: Buffer.from(`---\nblueprint_version: "${version}"\n---\n`) },
+  ])
+  mkdirSync(mixedOut, { recursive: true })
+  writeFileSync(join(mixedOut, archive), bytes)
+  const digest = sha256(bytes)
+  writeFileSync(
+    join(mixedOut, 'versions.json'),
+    `${JSON.stringify({ name: bpName, versions: [{ version, file: archive, digest: `sha256:${digest}` }] }, null, 2)}\n`,
+  )
+
+  // Record a passing packaging run in mixedDomain.
+  const runDir = join(mixedDomain, 'executions', 'pkg-mixed')
+  mkdirSync(join(runDir, 'outputs', 'package-report'), { recursive: true })
+  mkdirSync(join(runDir, 'outputs', 'showcase-report'), { recursive: true })
+  writeFileSync(
+    join(runDir, 'outputs', 'package-report', 'package-report.md'),
+    `${archive} sha256:${digest} 3 file(s)\n`,
+  )
+  writeFileSync(join(runDir, 'outputs', 'showcase-report', 'showcase-report.md'), 'shown\n')
+  writeFileSync(
+    join(runDir, 'pkg-mixed_executions_NN.md'),
+    `---\nlevel: 3\ntitle: "pkg-mixed"\nclosed: true\n---\n\n# NN Procedure Execution\n## NN Procedure Execution: pkg-mixed\nslug:: pkg-mixed\nprocedure:: bluepriNNt:domainn/procedures/package_domain_as_blueprint_procedures_NN.md\nparams:: ${JSON.stringify(JSON.stringify({ name: bpName }))}\nseq:: 8\nstate:: completed\n\n# NN Step Run\n\n## NN Step Run: Showcase Check\nslug:: showcase-check\nstatus:: done\nattempt:: 1\n\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: executions/pkg-mixed/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n\n## NN Run Artifact: Showcase Report\nslug:: showcase-report\nkind:: file\nstatus:: validated\nvalue:: executions/pkg-mixed/outputs/showcase-report/showcase-report.md\nrev:: 00\nstep:: showcase-check\n`,
+  )
+
+  const oldArchive = `${slug}_V_0-37-0.zip`
+  const oldBytes = createZip([{ path: 'spec_NN.md', data: Buffer.from('old\n') }])
+  const remote = makeRemote({
+    [`${bpName}/${oldArchive}`]: oldBytes,
+    [`${bpName}/spec_NN.md`]: 'old\n',
+    [`${bpName}/versions.json`]: `${JSON.stringify(
+      {
+        name: bpName,
+        versions: [{ version: 'V_0-37-0', file: oldArchive, digest: `sha256:${sha256(oldBytes)}` }],
+      },
+      null,
+      2,
+    )}\n`,
+  })
+
+  // Dry run reports canonical package directory and branch.
+  const dry = await publish({ name: bpName, domain: mixedDomain, dryRun: true })
+  assert.equal(dry.ok, true, dry.detail)
+  assert.equal(dry.branch, branch)
+  assert.ok(dry.printed.includes(`${bpName}/${archive}`), dry.printed)
+  assert.ok(dry.printed.includes(`${bpName}/versions.json`), dry.printed)
+
+  // Real curated publish writes into coNNtent/ (never conntent/) and passes verifyRepo.
+  const runner = fakeRunner(remote)
+  const result = await publish({ name: bpName, domain: mixedDomain, exec: runner.exec })
+  assert.equal(result.ok, true, result.detail)
+  assert.equal(result.branch, branch)
+  assert.deepEqual(branches(remote), ['main', branch])
+  const changed = git(remote, 'diff', '--name-status', 'main', branch).trim().split(/\r?\n/).sort()
+  assert.deepEqual(changed, [
+    `A\t${bpName}/README.md`,
+    `A\t${bpName}/blueprint.json`,
+    `A\t${bpName}/${archive}`,
+    `M\t${bpName}/spec_NN.md`,
+    `M\t${bpName}/versions.json`,
+  ])
+  const after = JSON.parse(git(remote, 'show', `${branch}:${bpName}/versions.json`))
+  assert.equal(after.name, bpName)
+  assert.equal(after.versions.length, 2)
+  assert.deepEqual(after.versions[1], {
+    version,
+    file: archive,
+    digest: `sha256:${digest}`,
+  })
+})
+
 test('catalog.json is never edited', async () => {
   const { digest } = makeCandidate()
   recordRun({ digest })

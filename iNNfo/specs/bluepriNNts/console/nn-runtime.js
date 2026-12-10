@@ -6498,8 +6498,8 @@
   /* ---------------------------------------------------------------------------
      Files view.
      Read-only inventory explorer over `model.files` (precomputed by
-     export-console). Split Explorer (tree + detail) is the primary view; the
-     5-stage Pipeline Flow is the secondary one. There is deliberately no
+     export-console). Browse files (tree + detail) is the primary view; the
+     5-stage processing view is the secondary one. There is deliberately no
      mutation, edit or delete affordance anywhere in this view.
      ------------------------------------------------------------------------- */
 

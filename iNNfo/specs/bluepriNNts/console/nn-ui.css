@@ -10477,7 +10477,7 @@ select {
   gap: 6px;
 }
 
-/* 5-Stage Pipeline Flow */
+/* 5-stage processing */
 .nn-files-pipeline {
   display: flex;
   gap: 16px;

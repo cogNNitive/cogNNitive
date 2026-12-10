@@ -400,6 +400,18 @@ describe('Files tab runtime', () => {
     assert.ok(artifactBadge.querySelector('.nn-ku-icon'), 'artifact badge has icon')
   })
 
+  it('uses the ui-glossary copy while preserving data-mode identifiers', () => {
+    const document = bootFromShell(FILES_MODEL)
+    const explorerBtn = document.getElementById('nn-files-mode-explorer')
+    const pipelineBtn = document.getElementById('nn-files-mode-pipeline')
+    const pipeline = document.getElementById('nn-files-pipeline')
+    assert.equal(explorerBtn.textContent.trim(), 'Browse files')
+    assert.equal(explorerBtn.getAttribute('data-mode'), 'explorer')
+    assert.equal(pipelineBtn.textContent.trim(), 'Processing stages')
+    assert.equal(pipelineBtn.getAttribute('data-mode'), 'pipeline')
+    assert.equal(pipeline.getAttribute('aria-label'), '5-stage processing')
+  })
+
   it('deep-links to a file through #files&path=', () => {
     const document = bootFromShell(FILES_MODEL)
     document.location.hash = '#files&path=' + encodeURIComponent('sources/import/orphan.txt')
