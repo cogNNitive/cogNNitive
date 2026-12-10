@@ -17235,6 +17235,7 @@ function procedureGraph(model) {
         });
     }
   }
+  diagnostics.push(...stepTypeDiagnostics(work, steps));
   const artifacts = {};
   for (const n of artifactNodes) {
     const slug = n.slug ?? "";
@@ -17294,6 +17295,82 @@ function procedureGraph(model) {
     slots,
     diagnostics
   };
+}
+var EVALUABLE_OUTCOME = /^outcome\s*==\s*["']?([\w-]+)["']?$/;
+var EVALUABLE_ARTIFACT = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/;
+function isEvaluable(condition) {
+  if (!condition) return false;
+  const c = condition.trim();
+  return EVALUABLE_OUTCOME.test(c) || EVALUABLE_ARTIFACT.test(c);
+}
+function stepTypeDiagnostics(work, steps) {
+  const out = [];
+  for (const n of work) {
+    const slug = n.slug ?? "";
+    const step = steps[slug];
+    if (!step) continue;
+    const evaluable = isEvaluable(step.condition);
+    const prose = step.condition !== void 0 && !evaluable;
+    if (step.stepType === "event") {
+      const carriesWork = ["executor", "command", "output", "call"].filter(
+        (f) => n.fields[f] !== void 0 && String(n.fields[f]).trim() !== ""
+      );
+      for (const field of carriesWork)
+        out.push({
+          code: "EVENT_IS_TASK",
+          severity: "error",
+          step: slug,
+          detail: `Step "${slug}" is an event but carries "${field}"; a milestone runs no work, so make it a task.`
+        });
+      if (prose)
+        out.push({
+          code: "EVENT_NEEDS_JUDGE",
+          severity: "error",
+          step: slug,
+          detail: `Step "${slug}" is an event with a prose condition; a milestone observes an evaluable fact. Make the judging a task or decision, and the milestone observe its output.`
+        });
+    }
+    if (prose && step.executor === "engine" && step.next.length > 1)
+      out.push({
+        code: "ENGINE_CANNOT_JUDGE",
+        severity: "error",
+        step: slug,
+        detail: `Step "${slug}" runs on the engine and branches, but its condition is prose; an engine cannot judge.`
+      });
+    if (prose)
+      out.push({
+        code: "PROSE_CONDITION",
+        severity: "warning",
+        step: slug,
+        detail: `Step "${slug}" is offered to the actor: its condition is prose the fold does not evaluate.`
+      });
+    if (step.stepType === "decision" && step.next.length > 1) {
+      const targets = step.next.map((s) => steps[s]).filter((s) => s !== void 0);
+      if (targets.length > 0 && !targets.some((s) => isEvaluable(s.condition)))
+        out.push({
+          code: "PROSE_DEPENDENTS",
+          severity: "warning",
+          step: slug,
+          detail: `Decision "${slug}" branches on targets with no evaluable condition; no branch can be chosen deterministically.`
+        });
+      const tokens = /* @__PURE__ */ new Map();
+      for (const target of targets) {
+        const m = EVALUABLE_OUTCOME.exec((target.condition ?? "").trim());
+        if (!m) continue;
+        const token = m[1];
+        tokens.set(token, (tokens.get(token) ?? 0) + 1);
+      }
+      for (const [token, count] of tokens)
+        if (count > 1)
+          out.push({
+            code: "AMBIGUOUS_BRANCH",
+            severity: "warning",
+            step: slug,
+            detail: `Decision "${slug}" has ${count} targets that accept "${token}"; the runner refuses more than one.`
+          });
+    }
+  }
+  return out;
 }
 function exitCodesOf(v) {
   if (v === null || v === void 0 || v === "") return void 0;
