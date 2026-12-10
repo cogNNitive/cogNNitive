@@ -2509,6 +2509,23 @@ export async function writeConsole(opts = {}) {
   } catch (err) {
     throw new ConsoleExportError(err.message, 'VIEWS_INVALID')
   }
+  // The sheets of this export: the same folders as the views, read next to them so an id
+  // a view already took is dropped before it reaches the page.
+  let domainSheets = []
+  try {
+    domainSheets = await viewsLib.discoverSheets({
+      domainRoot: root,
+      specNames: [
+        ...payloadModels.map((m) => payloadHelper.parentSpecNameOf(m.fm)),
+        ...(Array.isArray(changesets) && changesets.length > 0 ? ['changes'] : []),
+      ].filter(Boolean),
+      packagesDir,
+      views: domainViews,
+    })
+    domainSheets = await Promise.all(domainSheets.map((sheet) => viewsLib.readSheet(sheet)))
+  } catch (err) {
+    throw new ConsoleExportError(err.message, 'SHEETS_INVALID')
+  }
   if (view) {
     const wanted = domainViews.find((v) => v.id === view)
     if (!wanted) {
@@ -2526,6 +2543,7 @@ export async function writeConsole(opts = {}) {
       bundle,
       css: uiCss,
       views: domainViews,
+      sheets: domainSheets,
     })
   } catch (err) {
     throw new ConsoleExportError(err.message, 'VIEWS_INVALID')
