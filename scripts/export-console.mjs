@@ -1499,7 +1499,14 @@ export function collectProcedureRuns({
       state: entry.graph
         ? helper.foldRun(entry.graph, record, {
             defRev: record.defRev,
-            activeStepIsStale: (slug, row) => helper.crashProbe(row, { now: Date.now() }),
+            // The payload mirror is the console bundle's own exports, and it does not carry
+            // crashProbe. A procedure whose run has an engine step still marked active was
+            // never exercised before, so the call was never made; passing undefined keeps the
+            // fold's own default (no staleness probe) instead of throwing mid-export.
+            activeStepIsStale:
+              typeof helper.crashProbe === 'function'
+                ? (slug, row) => helper.crashProbe(row, { now: Date.now() })
+                : undefined,
           })
         : null,
       // The person's final choice, once an import recorded it beside the run: the console then
