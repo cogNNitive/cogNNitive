@@ -1,0 +1,217 @@
+// Contract for the console deep links that `skills/nn-navigation/SKILL.md` documents.
+//
+// Agents hand these URLs to people, so every form the skill names must open what the
+// skill says it opens. The forms live in one fenced `deep-link-contract` block of the
+// skill; this suite reads that block, fills the placeholders from a small qualified-id
+// domain and boots the console on each result. A form the runtime stops honouring, or a
+// form the skill stops listing, turns this red.
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { bootConsole } from './helpers/console-boot.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const SKILL = join(here, '..', 'skills', 'nn-navigation', 'SKILL.md')
+const skillText = existsSync(SKILL) ? readFileSync(SKILL, 'utf8') : ''
+
+// A domain whose element ids are qualified (`<model>@<slug>`), the normal shape of a real
+// payload. The slug alone is NOT an id: that is the mistake the skill exists to prevent.
+const MODEL_ID = 'ops_notes'
+const SLUG = 'call-57'
+const ID = `${MODEL_ID}@${SLUG}`
+const CONCEPT = 'Note'
+
+const model = {
+  meta: {
+    title: 'Ops',
+    modelId: 'ops',
+    models: [{ id: MODEL_ID, title: 'Ops notes', storage: { kind: 'compact' }, elementCount: 2 }],
+  },
+  elements: [
+    { id: ID, slug: SLUG, name: 'Call 57', concept: CONCEPT, modelId: MODEL_ID, fields: {} },
+    {
+      id: `${MODEL_ID}@call-60`,
+      slug: 'call-60',
+      name: 'Call 60',
+      concept: CONCEPT,
+      modelId: MODEL_ID,
+      fields: {},
+    },
+  ],
+  matrices: [],
+}
+const FIELD = 'status'
+const schema = {
+  concepts: [
+    { name: CONCEPT, fields: [{ name: FIELD, type: 'string', description: 'Lifecycle' }] },
+  ],
+}
+
+function open(hash, { scrolls = [] } = {}) {
+  const ctx = bootConsole({
+    model,
+    schema,
+    url: 'http://localhost/' + hash,
+    before: (document) => {
+      document.defaultView.Element.prototype.scrollIntoView = function () {
+        scrolls.push(this.id || '')
+      }
+    },
+  })
+  return { ...ctx, scrolls }
+}
+
+const cardOf = (document, id) =>
+  [...document.querySelectorAll('[data-nn-component="element-card"]')].find(
+    (c) => c.getAttribute('data-element-id') === id,
+  )
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+describe('#el-<qualified id> opens the element card in Knowledge', () => {
+  for (const [label, hash] of [
+    ['raw @', `#el-${ID}`],
+    ['percent-encoded %40', `#el-${MODEL_ID}%40${SLUG}`],
+    ['encodeURIComponent', `#el-${encodeURIComponent(ID)}`],
+  ]) {
+    it(`resolves the id written with ${label}`, () => {
+      const { document, scrolls } = open(hash)
+      const card = cardOf(document, ID)
+      assert.ok(card, 'the card of the named element is mounted')
+      assert.equal(card.getAttribute('data-open'), 'true', 'and expanded')
+      assert.ok(scrolls.includes('el-' + ID), 'and scrolled into view')
+      assert.equal(
+        document.defaultView.location.hash,
+        '',
+        'a consumed deep link leaves an EMPTY hash: that is success, not a failure',
+      )
+    })
+  }
+
+  it('opens the card when only the hash changes on an already open console', async () => {
+    const { dom, document } = open('')
+    dom.window.location.hash = `#el-${ID}`
+    await tick()
+    assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
+  })
+
+  it('does nothing, silently, for an id the console does not carry', () => {
+    const { document, dom } = open('#el-ops_notes@nope')
+    assert.equal(cardOf(document, 'ops_notes@nope'), undefined)
+    assert.equal(dom.window.location.hash, '#el-ops_notes@nope', 'the hash is left as written')
+  })
+
+  it('does not treat the bare slug as an id', () => {
+    const { document } = open(`#el-${SLUG}`)
+    assert.equal(cardOf(document, ID)?.getAttribute('data-open') === 'true', false)
+  })
+})
+
+describe('#navigator&…&element=<full qualified id> opens the element in the Navigator', () => {
+  const navigator = (document) => document.querySelector('#nn-tab-navigator')
+  const nav = (element) => `#navigator&focus=${MODEL_ID}&concept=${CONCEPT}&element=${element}`
+
+  for (const [label, element] of [
+    ['raw @', ID],
+    ['percent-encoded %40', `${MODEL_ID}%40${SLUG}`],
+  ]) {
+    it(`resolves the full id written with ${label}`, () => {
+      const { document, dom } = open(nav(element))
+      const panel = navigator(document)
+      assert.ok(panel.querySelector('[data-nn-component="element-card"]'), 'the card is shown')
+      assert.doesNotMatch(panel.textContent, /Element not found/)
+      assert.match(dom.window.location.hash, /^#navigator/, 'the Navigator hash stays')
+    })
+  }
+
+  it('reports "Element not found" when element= carries only the slug', () => {
+    const { document } = open(nav(SLUG))
+    assert.match(navigator(document).textContent, /Element not found in this model/)
+  })
+})
+
+describe('view hashes', () => {
+  it('#<view> selects that view and #explorer&q=<text> searches in Knowledge', () => {
+    const nav = open('#navigator')
+    assert.equal(nav.document.__nnConsoleState.tabs.current(), 'navigator')
+
+    const query = open('#explorer&q=' + encodeURIComponent('Call 60'))
+    assert.equal(query.document.__nnConsoleState.tabs.current(), 'explorer')
+    assert.equal(query.document.getElementById('nn-search').value, 'Call 60')
+  })
+})
+
+describe('skills/nn-navigation documents exactly the forms this suite proves', () => {
+  const block = /```deep-link-contract\n([\s\S]*?)```/.exec(skillText)?.[1] ?? ''
+  const forms = block
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [name, template] = line.split(/\s{2,}/)
+      return { name, template }
+    })
+
+  const fill = (template) =>
+    template
+      .replaceAll('{id}', ID)
+      .replaceAll('{id_encoded}', `${MODEL_ID}%40${SLUG}`)
+      .replaceAll('{model}', MODEL_ID)
+      .replaceAll('{concept}', CONCEPT)
+      .replaceAll('{field}', FIELD)
+      .replaceAll('{view}', 'metamodel')
+      .replaceAll('{query}', encodeURIComponent('Call 60'))
+
+  it('carries a deep-link-contract block', () => {
+    assert.ok(forms.length >= 8, `the skill lists ${forms.length} forms, expected at least 8`)
+  })
+
+  it('opens every listed form on a qualified-id domain', () => {
+    const panel = ({ document }) => document.querySelector('#nn-tab-navigator')
+    const open_ = ({ document }) => cardOf(document, ID)?.getAttribute('data-open') === 'true'
+    const resolvers = {
+      'navigator-element': (ctx) =>
+        assert.ok(panel(ctx).querySelector('[data-nn-component="element-card"]')),
+      'navigator-element-encoded': (ctx) =>
+        assert.ok(panel(ctx).querySelector('[data-nn-component="element-card"]')),
+      'navigator-concept': (ctx) =>
+        assert.ok(panel(ctx).querySelector(`[data-element-table-open="${ID}"]`)),
+      'navigator-model': (ctx) =>
+        assert.ok(panel(ctx).querySelector(`[data-navigator-member="${ID}"]`)),
+      'navigator-field': (ctx) => assert.match(panel(ctx).textContent, /status[sS]*string/),
+      view: ({ document }) => assert.equal(document.__nnConsoleState.tabs.current(), 'metamodel'),
+      'knowledge-search': ({ document }) =>
+        assert.equal(document.getElementById('nn-search').value, 'Call 60'),
+      'explorer-card': (ctx) => assert.ok(open_(ctx)),
+      'explorer-card-encoded': (ctx) => assert.ok(open_(ctx)),
+    }
+    const known = new Set(Object.keys(resolvers))
+    for (const { name, template } of forms) {
+      assert.ok(known.has(name), `"${name}" is a form this suite knows how to prove`)
+      resolvers[name](open(fill(template)))
+    }
+    assert.deepEqual(
+      [...new Set(forms.map((f) => f.name))].sort(),
+      [...known].sort(),
+      'the skill lists every proven form, and only those',
+    )
+  })
+
+  it('keeps the Navigator hash in the address bar, unlike a consumed #el- link', () => {
+    const written = `#navigator&focus=${MODEL_ID}&concept=${CONCEPT}&element=${ID}`
+    const first = open(written)
+    assert.equal(first.dom.window.location.hash, written, 'the Navigator link survives the boot')
+    const reopened = open(first.dom.window.location.hash)
+    assert.ok(
+      reopened.document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]'),
+      'so a reload or a pasted copy lands on the same element',
+    )
+  })
+
+  it('states the always-link rule', () => {
+    assert.match(skillText, /ALWAYS include a console link/i)
+    assert.match(skillText, /deep link/i)
+  })
+})

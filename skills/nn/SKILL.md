@@ -190,3 +190,5 @@ in favour of the applied changes.
    - Communicate progress in terms of domain value: number of concepts modeled, key elements extracted, matrices crossed, and links to the generated HTML console.
 8. **End-to-End Optimistic Execution**:
    - For standard greenfield setups (e.g. "I want to use cogNNitive in this folder and model from document X"), proceed through the standard setup pipeline optimistically (bootstrap -> import -> scaffold -> model -> render console) without interrupting the user with single-letter menus at every sub-step.
+9. **Console Links (MANDATORY)**:
+   - Whenever you name the console or refer to any knowledge unit (element, kNNowledge document, concept, field, procedure, run, source, view), include a console link with a deep link to that unit in the same reply, every time. Load `nn-navigation` for the link forms, how to get a unit's id, and how the domaiNN and its console are structured.
