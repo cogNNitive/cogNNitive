@@ -128,6 +128,8 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     }
   }
 
+  diagnostics.push(...stepTypeDiagnostics(work, steps))
+
   const artifacts: Record<string, ProcedureArtifact> = {}
   for (const n of artifactNodes) {
     const slug = n.slug ?? ''
@@ -208,6 +210,100 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     slots,
     diagnostics,
   }
+}
+
+/** An evaluable condition: `outcome == <token>` or `[[artifact]] validated`. */
+const EVALUABLE_OUTCOME = /^outcome\s*==\s*["']?([\w-]+)["']?$/
+const EVALUABLE_ARTIFACT = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/
+
+function isEvaluable(condition: string | undefined): boolean {
+  if (!condition) return false
+  const c = condition.trim()
+  return EVALUABLE_OUTCOME.test(c) || EVALUABLE_ARTIFACT.test(c)
+}
+
+/**
+ * The milestone and discretionary rules (design \u00a74.1, \u00a74.2, \u00a76). A milestone observes an
+ * evaluable fact and carries no work; judgement is a discretionary step and is reported, never
+ * refused. Structural facts only: nothing here reads a run.
+ */
+function stepTypeDiagnostics(
+  work: ElementNode[],
+  steps: Record<string, ProcedureStep>,
+): GraphDiagnostic[] {
+  const out: GraphDiagnostic[] = []
+  for (const n of work) {
+    const slug = n.slug ?? ''
+    const step = steps[slug]
+    if (!step) continue
+    const evaluable = isEvaluable(step.condition)
+    const prose = step.condition !== undefined && !evaluable
+
+    if (step.stepType === 'event') {
+      // Written by absence, never by default value: `agent` is the default, so comparing the
+      // executor against it would let an explicit `executor:: agent` through.
+      const carriesWork = ['executor', 'command', 'output', 'call'].filter(
+        (f) => n.fields[f] !== undefined && String(n.fields[f]).trim() !== '',
+      )
+      for (const field of carriesWork)
+        out.push({
+          code: 'EVENT_IS_TASK',
+          severity: 'error',
+          step: slug,
+          detail: `Step "${slug}" is an event but carries "${field}"; a milestone runs no work, so make it a task.`,
+        })
+      if (prose)
+        out.push({
+          code: 'EVENT_NEEDS_JUDGE',
+          severity: 'error',
+          step: slug,
+          detail: `Step "${slug}" is an event with a prose condition; a milestone observes an evaluable fact. Make the judging a task or decision, and the milestone observe its output.`,
+        })
+    }
+
+    if (prose && step.executor === 'engine')
+      out.push({
+        code: 'ENGINE_CANNOT_JUDGE',
+        severity: 'error',
+        step: slug,
+        detail: `Step "${slug}" runs on the engine but its condition is prose; an engine cannot judge.`,
+      })
+
+    if (prose)
+      out.push({
+        code: 'PROSE_CONDITION',
+        severity: 'warning',
+        step: slug,
+        detail: `Step "${slug}" is offered to the actor: its condition is prose the fold does not evaluate.`,
+      })
+
+    if (step.stepType === 'decision' && step.next.length > 1) {
+      const targets = step.next.map((s) => steps[s]).filter((s) => s !== undefined)
+      if (targets.length > 0 && !targets.some((s) => isEvaluable(s.condition)))
+        out.push({
+          code: 'PROSE_DEPENDENTS',
+          severity: 'warning',
+          step: slug,
+          detail: `Decision "${slug}" branches on targets with no evaluable condition; no branch can be chosen deterministically.`,
+        })
+      const tokens = new Map<string, number>()
+      for (const target of targets) {
+        const m = EVALUABLE_OUTCOME.exec((target.condition ?? '').trim())
+        if (!m) continue
+        const token = m[1]!
+        tokens.set(token, (tokens.get(token) ?? 0) + 1)
+      }
+      for (const [token, count] of tokens)
+        if (count > 1)
+          out.push({
+            code: 'AMBIGUOUS_BRANCH',
+            severity: 'warning',
+            step: slug,
+            detail: `Decision "${slug}" has ${count} targets that accept "${token}"; the runner refuses more than one.`,
+          })
+    }
+  }
+  return out
 }
 
 /**
