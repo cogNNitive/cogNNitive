@@ -162,6 +162,11 @@ async function resolveEntryRef(entry, channelRefs, resolveRef, policy, defaultRe
       error: `ref_key '${key}' resolves to repo '${repo}', but '${entry.name}' declares repo '${entry.repo}'`,
     }
   }
+  // A preview entry names a branch, and a branch is not a commit: resolving it to a SHA here
+  // would freeze the manifest on the tip at generation time, and the pin would rot the moment
+  // the branch moved (measured: the committed preview pin pointed at a commit that no longer
+  // resolved anywhere). The ref is still resolved, so a branch that does not exist fails, but
+  // the SHA it returns is dropped and the channel's `ref` is what ships.
   const resolved = await resolveRef(repo, ref)
   if (resolved.error) return { error: resolved.error }
   if (policy && resolved.kind && resolved.kind !== policy.requiredRefKind) {
@@ -169,6 +174,7 @@ async function resolveEntryRef(entry, channelRefs, resolveRef, policy, defaultRe
       error: `ref '${ref}' resolves as a ${resolved.kind}, but the ${policy.name} channel requires a ${policy.requiredRefKind}`,
     }
   }
+  if (policy && policy.requiredRefKind === 'branch') return { ref }
   return { ref, commit: resolved.sha }
 }
 
@@ -194,7 +200,7 @@ async function buildRenderModel(source, channel, resolveRef, repoRoot = process.
         version: mVersion,
         ref: mResolved.ref,
         commit: mResolved.commit,
-        url: `https://raw.githubusercontent.com/${m.repo}/${mResolved.commit}/${m.path}`,
+        url: `https://raw.githubusercontent.com/${m.repo}/${mResolved.commit || mResolved.ref}/${m.path}`,
       })
     }
 
@@ -219,7 +225,7 @@ async function buildRenderModel(source, channel, resolveRef, repoRoot = process.
       version,
       ref: resolved.ref,
       commit: resolved.commit,
-      url: `https://raw.githubusercontent.com/${asset.repo}/${resolved.commit}/${asset.file}`,
+      url: `https://raw.githubusercontent.com/${asset.repo}/${resolved.commit || resolved.ref}/${asset.file}`,
     })
   }
 
@@ -259,7 +265,7 @@ function renderSkillEntry(skill) {
   out += `${indent}  path: ${skill.path}\n`
   out += `${indent}  version: ${q(skill.version)}\n`
   out += `${indent}  ref: ${q(skill.ref)}\n`
-  out += `${indent}  commit: ${q(skill.commit)}\n`
+  if (skill.commit) out += `${indent}  commit: ${q(skill.commit)}\n`
   if (skill.requires && skill.requires.length) {
     out += `${indent}  requires: [${skill.requires.join(', ')}]\n`
   }
@@ -277,7 +283,7 @@ function renderSkillEntry(skill) {
         out += `${indent}      version: ${q(m.version)}\n`
       }
       out += `${indent}      ref: ${q(m.ref)}\n`
-      out += `${indent}      commit: ${q(m.commit)}\n`
+      if (m.commit) out += `${indent}      commit: ${q(m.commit)}\n`
       out += `${indent}      url: ${m.url}\n`
     }
   }
@@ -292,7 +298,7 @@ function renderBlueprintEntry(blueprint) {
   out += `${indent}  path: ${blueprint.path}\n`
   out += `${indent}  version: ${q(blueprint.version)}\n`
   out += `${indent}  ref: ${q(blueprint.ref)}\n`
-  out += `${indent}  commit: ${q(blueprint.commit)}\n`
+  if (blueprint.commit) out += `${indent}  commit: ${q(blueprint.commit)}\n`
   return out
 }
 
@@ -301,7 +307,7 @@ function renderConsoleAssetEntry(asset) {
   let out = `${indent}- file: ${asset.file}\n`
   out += `${indent}  version: ${q(asset.version)}\n`
   out += `${indent}  ref: ${q(asset.ref)}\n`
-  out += `${indent}  commit: ${q(asset.commit)}\n`
+  if (asset.commit) out += `${indent}  commit: ${q(asset.commit)}\n`
   out += `${indent}  url: ${asset.url}\n`
   return out
 }

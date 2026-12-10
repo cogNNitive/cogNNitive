@@ -403,7 +403,11 @@ channels:
       'file must render',
     )
     assert.match(rendered, /ref: "main"/, 'ref must render')
-    assert.match(rendered, new RegExp(`commit: "${commit}"`), 'commit must render')
+    assert.doesNotMatch(
+      rendered,
+      /commit:/,
+      'a preview entry must not pin a commit: the branch it names is the answer, and a pin rots',
+    )
     console.log('✔ console-assets block rendering in preview test passed')
   }
 
