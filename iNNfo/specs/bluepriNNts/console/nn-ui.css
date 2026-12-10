@@ -8976,6 +8976,41 @@ select {
   font-weight: 600 !important;
 }
 
+/* 17b. Sheet tabs inside an opened unit: a custom sheet is the default face of an
+   element and the generic card is its last tab, so the strip sits at the top of the
+   card with the same underline language as the knowledge sub-tabs. A card with no
+   matching sheet keeps its own layout untouched. */
+.nn-sheet { display: block; }
+.nn-sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  white-space: nowrap;
+  margin: 0 0 10px;
+  padding: 0 0 0 2px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+.nn-sheet-tab {
+  font-size: var(--nn-text-small);
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted, #475569);
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+.nn-sheet-tab:hover { color: var(--text, #0f172a); }
+.nn-sheet-tab.active {
+  border-bottom-color: currentColor;
+  color: var(--text, #0f172a);
+  font-weight: 600;
+}
+.nn-sheet-tab:focus-visible { outline: 2px solid var(--nn-accent, #171717); outline-offset: -2px; }
+.nn-sheet-panel[hidden] { display: none; }
+
 /* 17. Field badge styling in element table header */
 .nn-element-table-th .nn-ku-badge[data-ku-kind='field'] {
   font-size: var(--nn-text-micro) !important;

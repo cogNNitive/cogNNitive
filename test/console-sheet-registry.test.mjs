@@ -1,0 +1,343 @@
+﻿import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { discoverViews } from '../scripts/console-views.mjs'
+import { nnConsole, bootConsole } from './helpers/console-boot.mjs'
+
+const SHEET = (id, over = {}) =>
+  `registerSheet({ id: ${JSON.stringify(id)}, title: ${JSON.stringify(over.title || id)}, ` +
+  `unit: ${JSON.stringify(over.unit || 'element')}, order: ${over.order ?? 50}, ` +
+  `concept: ${JSON.stringify(over.concept || 'Fleet')}, mount: function (ctx) { ` +
+  `ctx.container.textContent = 'CUSTOM SHEET ' + ctx.unit.id; return { custom: true } } })`
+
+describe('registerSheet contract', () => {
+  it('accepts a valid definition and keeps it in registration order', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'scene',
+      title: 'Scene',
+      unit: 'element',
+      concept: 'Scene',
+      order: 90,
+      mount() {},
+    })
+    registry.register({ id: 'scene', title: 'Scene', unit: 'concept', order: 90, mount() {} })
+    assert.deepEqual(
+      registry.list().map((s) => `${s.unit}/${s.id}`),
+      ['element/scene', 'concept/scene'],
+    )
+  })
+
+  for (const [field, bad, over] of [
+    ['title', '', {}],
+    ['unit', 'no-such-unit', {}],
+    ['unit', undefined, {}],
+    ['order', Number.NaN, {}],
+    ['mount', undefined, {}],
+    ['concept', '', {}],
+    ['concept', 42, {}],
+  ]) {
+    it(`rejects an invalid ${field}, naming field and id`, () => {
+      const registry = nnConsole.createSheetRegistry()
+      const def = Object.defineProperty(
+        {
+          id: 'scene',
+          title: 'Scene',
+          unit: 'element',
+          concept: 'Scene',
+          order: 50,
+          mount() {},
+          ...over,
+        },
+        field,
+        { value: bad, enumerable: true, configurable: true, writable: true },
+      )
+      assert.throws(
+        () => registry.register(def),
+        (err) => err.message.includes('"scene"') && err.message.includes(field),
+      )
+      assert.equal(registry.list().length, 0)
+    })
+  }
+
+  it('rejects ids that are not slugs, and the built-in sheet id', () => {
+    const registry = nnConsole.createSheetRegistry()
+    for (const id of ['Scene', 'my_sheet', '-a', 'a--b', 'a b', '']) {
+      assert.throws(
+        () => registry.register({ id, title: 'T', unit: 'element', order: 1, mount() {} }),
+        /id/,
+        id,
+      )
+    }
+    assert.throws(
+      () => registry.register({ id: 'generic', title: 'T', unit: 'element', order: 1, mount() {} }),
+      /reserved/,
+    )
+  })
+
+  it('replaces a sheet with the same (unit, concept, id) instead of failing', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'scene',
+      title: 'Scene',
+      unit: 'element',
+      concept: 'Scene',
+      order: 90,
+      mount() {},
+      source: 'bluepriNNt:coNNtent/assets/x.js',
+    })
+    assert.equal(
+      registry.register({
+        id: 'scene',
+        title: 'Scene',
+        unit: 'element',
+        concept: 'Scene',
+        order: 90,
+        mount() {},
+        source: 'domaiNN:consoles/sheets/x.js',
+      }),
+      'scene',
+    )
+    const list = registry.list()
+    assert.equal(list.length, 1)
+    assert.equal(list[0].source, 'domaiNN:consoles/sheets/x.js')
+  })
+
+  it('keeps a different concept, unit or id as a separate sheet', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'scene',
+      title: 'Scene',
+      unit: 'element',
+      concept: 'Scene',
+      order: 90,
+      mount() {},
+    })
+    registry.register({
+      id: 'scene',
+      title: 'Scene',
+      unit: 'element',
+      concept: 'Layer',
+      order: 90,
+      mount() {},
+    })
+    registry.register({
+      id: 'scene',
+      title: 'Scene',
+      unit: 'concept',
+      concept: 'Scene',
+      order: 90,
+      mount() {},
+    })
+    registry.register({
+      id: 'scene-timeline',
+      title: 'Timeline',
+      unit: 'element',
+      concept: 'Scene',
+      order: 91,
+      mount() {},
+    })
+    assert.equal(registry.list().length, 4)
+  })
+
+  it('lists the sheets of one unit and concept by (order, id), the ones without a concept last', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({ id: 'any', title: 'Any', unit: 'element', order: 1, mount() {} })
+    registry.register({
+      id: 'scene',
+      title: 'Scene',
+      unit: 'element',
+      concept: 'Scene',
+      order: 90,
+      mount() {},
+    })
+    registry.register({
+      id: 'concept',
+      title: 'Concept',
+      unit: 'concept',
+      concept: 'Concept',
+      order: 90,
+      mount() {},
+    })
+    registry.register({
+      id: 'layer',
+      title: 'Layer',
+      unit: 'element',
+      concept: 'Layer',
+      order: 80,
+      mount() {},
+    })
+    registry.register({
+      id: 'scene-b',
+      title: 'B',
+      unit: 'element',
+      concept: 'Scene',
+      order: 90,
+      mount() {},
+    })
+    assert.deepEqual(
+      registry.forUnit('element', 'Scene').map((s) => s.id),
+      ['scene', 'scene-b', 'any'],
+    )
+    assert.deepEqual(
+      registry.forUnit('element', 'Other').map((s) => s.id),
+      ['any'],
+    )
+  })
+
+  it('sheetRegistrar derives the id and source, and rejects a mismatching declared id', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.registrar(
+      'scene',
+      'domaiNN:consoles/sheets/scene.js',
+    )({
+      title: 'Scene',
+      unit: 'element',
+      concept: 'Scene',
+      order: 50,
+      mount() {},
+    })
+    const [sheet] = registry.list()
+    assert.equal(sheet.id, 'scene')
+    assert.equal(sheet.source, 'domaiNN:consoles/sheets/scene.js')
+    assert.throws(
+      () =>
+        registry.registrar(
+          'other',
+          'x.js',
+        )({ id: 'scene', title: 'T', unit: 'element', order: 1, mount() {} }),
+      /"other".*scene/,
+    )
+  })
+
+  it('exposes the default registry through registerSheet and sheetRegistrar', () => {
+    assert.equal(typeof nnConsole.registerSheet, 'function')
+    assert.equal(typeof nnConsole.sheetRegistrar('x', 's'), 'function')
+  })
+})
+
+describe('element sheet tabs', () => {
+  it('shows the generic sheet alone when no custom sheet matches the concept', () => {
+    const registry = nnConsole.createSheetRegistry()
+    const { document } = bootConsole({ sheets: registry })
+    // No custom sheet, no wrapper: the card IS the generic sheet.
+    assert.equal(document.querySelector('.nn-sheet'), null)
+    assert.equal(
+      document.getElementById('el-ecto-1').getAttribute('data-nn-component'),
+      'element-card',
+    )
+  })
+
+  it('defaults to the custom sheet and keeps the generic one as a tab', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'fleet',
+      title: 'Fleet sheet',
+      unit: 'element',
+      concept: 'Fleet',
+      order: 90,
+      mount(ctx) {
+        ctx.container.textContent = 'CUSTOM BODY'
+      },
+    })
+    const { document } = bootConsole({ sheets: registry })
+    const sheet = document.querySelector('.nn-sheet')
+    const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map((t) => t.textContent)
+    assert.deepEqual(tabs, ['Fleet sheet', 'Generic'])
+    const custom = sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet"]')
+    assert.ok(custom.classList.contains('active'))
+    assert.equal(custom.textContent, 'CUSTOM BODY')
+    // The generic card stays in the DOM, hidden, and is not mounted twice.
+    const generic = sheet.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
+    assert.equal(generic.hidden, true)
+    assert.equal(generic.querySelectorAll('.nn-card').length, 1)
+  })
+
+  it('switches to the generic sheet through its tab', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'fleet',
+      title: 'Fleet sheet',
+      unit: 'element',
+      concept: 'Fleet',
+      order: 90,
+      mount(ctx) {
+        ctx.container.textContent = 'CUSTOM BODY'
+      },
+    })
+    const { document } = bootConsole({ sheets: registry })
+    const sheet = document.querySelector('.nn-sheet')
+    sheet.querySelector('.nn-sheet-tab[data-sheet-id="generic"]').click()
+    const generic = sheet.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
+    assert.equal(generic.classList.contains('active'), true)
+    assert.equal(generic.hidden, false)
+    assert.equal(
+      sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet"]').classList.contains('active'),
+      false,
+    )
+  })
+
+  it('ignores a sheet for another unit or another concept', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'scene',
+      title: 'Scene sheet',
+      unit: 'element',
+      concept: 'Scene',
+      order: 90,
+      mount() {},
+    })
+    registry.register({
+      id: 'field',
+      title: 'Field sheet',
+      unit: 'field',
+      concept: 'Fleet',
+      order: 90,
+      mount() {},
+    })
+    const { document } = bootConsole({ sheets: registry })
+    assert.equal(document.querySelector('.nn-sheet'), null)
+  })
+
+  it('hands the sheet the element and the same facades a view mounts with', () => {
+    const registry = nnConsole.createSheetRegistry()
+    let seen = null
+    registry.register({
+      id: 'fleet',
+      title: 'Fleet sheet',
+      unit: 'element',
+      concept: 'Fleet',
+      order: 90,
+      mount(ctx) {
+        seen = ctx
+      },
+    })
+    bootConsole({ sheets: registry })
+    assert.equal(seen.unitData.id, 'ecto-1')
+    assert.equal(seen.unitData.concept, 'Fleet')
+    assert.equal(typeof seen.store.propose, 'function')
+    assert.equal(typeof seen.store.drafts, 'function')
+    assert.equal(typeof seen.openModal, 'function')
+    assert.equal(typeof seen.changeset.count, 'function')
+  })
+
+  it('reports a custom sheet that cannot mount and keeps the tabs usable', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'boom',
+      title: 'Boom',
+      unit: 'element',
+      concept: 'Fleet',
+      order: 90,
+      mount() {
+        throw new Error('boom')
+      },
+    })
+    const { document } = bootConsole({ sheets: registry })
+    const sheet = document.querySelector('.nn-sheet')
+    const panel = sheet.querySelector('.nn-sheet-panel[data-sheet-id="boom"]')
+    assert.match(panel.textContent, /failed to mount: boom/)
+  })
+})
