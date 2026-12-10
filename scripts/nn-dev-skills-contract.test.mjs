@@ -102,6 +102,19 @@ test('AGENTS.md registers every process skill at both tiers', () => {
   }
 })
 
+test('AGENTS.md makes nn-dev-integration a session-start skill', () => {
+  const agents = read('AGENTS.md')
+  assert.match(
+    agents,
+    /## Session Start: Load nn-dev-integration \(MANDATORY\)/,
+    'nn-dev-integration needs its own mandatory session-start section',
+  )
+  assert.ok(
+    agents.includes('.agents/skills/nn-dev-integration/SKILL.md'),
+    'the session-start section must name the canonical path',
+  )
+})
+
 test('session ledgers are git-ignored', () => {
   assert.match(read('.gitignore'), /^\.superpowers\/$/m, '.superpowers/ must be ignored')
 })
