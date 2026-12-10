@@ -1,5 +1,17 @@
 ## Session Start: Load nn-dev-development (MANDATORY)
 
+A new worktree needs a full install before `verify` can pass there; the
+hydrate step only links `node_modules`:
+
+```
+npm ci
+npm ci --prefix skills/nn-sources
+```
+
+Without both, `check-licenses` reports `dependency not installed` for packages
+that live in the other tree (`@xmldom/xmldom` for `mammoth`, `cognnitive` for
+`nn-sources-scripts`) even though `npm ci` in the root succeeded.
+
 At the very start of every session in this repository, before any repository
 operation, load the `nn-dev-development` skill via the `skill` tool and follow it:
 
@@ -37,20 +49,20 @@ load `nn-dev-integration`:
 - Skill name: `nn-dev-integration`
 - Path: `.agents/skills/nn-dev-integration/SKILL.md`
 
-It is the precedence table: the backlog decides *what*, `nn-dev-development`
-decides *where*, the execution skills decide *how*, and `nn-dev-orchestrator`
+It is the precedence table: the backlog decides _what_, `nn-dev-development`
+decides _where_, the execution skills decide _how_, and `nn-dev-orchestrator`
 merges. Loading it stops a plan from duplicating a backlog entry and an execution
 skill from merging.
 
 Then route by task shape, not by habit:
 
-| Shape | Route |
-|---|---|
-| One understood change, contained risk | stay inline (`nn-dev-development` light lane) |
-| Several independently reviewable units | `nn-dev-writing-plans` then `nn-dev-subagent-driven-development` |
-| Behaviour change with a runnable test | `nn-dev-test-driven` (a missing import is not a RED) |
-| After each task, before a merge | `nn-dev-code-review-request`; a fix round uses `nn-dev-scoped-re-review` |
-| Session cost or failure evidence | AgentView, per the contract in `nn-dev-integration` |
+| Shape                                  | Route                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| One understood change, contained risk  | stay inline (`nn-dev-development` light lane)                            |
+| Several independently reviewable units | `nn-dev-writing-plans` then `nn-dev-subagent-driven-development`         |
+| Behaviour change with a runnable test  | `nn-dev-test-driven` (a missing import is not a RED)                     |
+| After each task, before a merge        | `nn-dev-code-review-request`; a fix round uses `nn-dev-scoped-re-review` |
+| Session cost or failure evidence       | AgentView, per the contract in `nn-dev-integration`                      |
 
 ## Blocked git commands
 
@@ -82,6 +94,7 @@ those patterns is refused too. Verify the rules with
 ## Canonical Vocabulary & Ubiquitous Language
 
 All agents MUST adhere to the canonical iNNfo level nomenclature and vocabulary:
+
 - **Level 0**: `defiNNition` (meta-specification language)
 - **Level 1**: `iNNfo` (concrete specification meta-template) & `meta-bluepriNNt`
 - **Level 2**: `bluepriNNt` (domain schema; `template` and `app` are deprecated aliases)
@@ -90,6 +103,7 @@ All agents MUST adhere to the canonical iNNfo level nomenclature and vocabulary:
 - **Storage**: a concept is `compact` (its instances are elements of one document) or `distributed` (each instance is its own instance model); instance model, collection, placement rule and hierarchical id are kNNowledge-level concepts, not new levels. A title is display-only: addressing uses the hierarchical id and the element slug.
 
 Authoritative sources:
+
 - Machine-readable dictionary: [`iNNfo/specs/vocabulary.json`](iNNfo/specs/vocabulary.json)
 - Rendered vocabulary & alias guide: [`docs/documentation/content/vocabulary.md`](docs/documentation/content/vocabulary.md)
 
