@@ -30551,6 +30551,16 @@ if (typeof window !== 'undefined') {
     if (facts.children.length) node.appendChild(facts)
 
     var next = Array.isArray(step.next) ? step.next : []
+    if (next.length === 1) {
+      node.appendChild(
+        makeNode(
+          doc,
+          'div',
+          'exec-step-fact exec-step-next',
+          'Next: ' + ((steps[next[0]] && steps[next[0]].name) || next[0]),
+        ),
+      )
+    }
     if (next.length > 1) {
       var branches = makeNode(doc, 'div', 'branch-outcomes')
       next.forEach(function (t) {

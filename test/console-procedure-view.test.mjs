@@ -11,15 +11,6 @@ import { collectProcedureRuns } from '../scripts/export-console.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
 const consoleDir = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console')
-const viewPath = join(
-  repoRoot,
-  'iNNfo',
-  'specs',
-  'bluepriNNts',
-  'procedures',
-  'assets',
-  'console-view-procedure.js',
-)
 const sheetPath = join(
   repoRoot,
   'iNNfo',
@@ -199,16 +190,8 @@ function payload({ runs = [], text = REVIEW, procedures } = {}) {
   }
 }
 
-function loadView() {
-  const code = readFileSync(viewPath, 'utf8')
-  let captured
-  new Function('registerView', code)((def) => {
-    captured = def
-  })
-  return captured
-}
-
-describe('procedure view (bluepriNNt)', () => {
+// The stepper module: the step card the bluepriNNt's Step sheet draws through mountStepSheet.
+describe('procedure stepper', () => {
   let doc
   let container
   let stepper
@@ -235,34 +218,6 @@ describe('procedure view (bluepriNNt)', () => {
     return handle
   }
   const texts = (selector) => [...container.querySelectorAll(selector)].map((n) => n.textContent)
-
-  it('declares an editable view with order 20 and no self-declared id', () => {
-    const def = loadView()
-    assert.equal(def.id, undefined)
-    assert.equal(def.title, 'Procedure')
-    assert.equal(def.order, 20)
-    assert.equal(def.kind, 'editable')
-    assert.equal(typeof def.mount, 'function')
-  })
-
-  it('hands the shared payload to nnProcedureStepper.mount', () => {
-    const def = loadView()
-    const calls = []
-    global.nnProcedureStepper = { mount: (c, p) => calls.push({ c, p }) }
-    try {
-      def.mount({ container, payload: payload() })
-    } finally {
-      delete global.nnProcedureStepper
-    }
-    assert.equal(calls.length, 1)
-    assert.equal(calls[0].c, container)
-    assert.equal(calls[0].p.model.meta.title, 'Review Domain')
-  })
-
-  it('shows an empty state when the stepper runtime is absent', () => {
-    loadView().mount({ container, payload: payload() })
-    assert.match(container.textContent, /Procedure runtime is not available/)
-  })
 
   it('renders the procedure graph from procedureGraph, decision branches included, when there is no run', (context) => {
     const handle = mount(payload(), context)

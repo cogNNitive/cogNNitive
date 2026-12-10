@@ -1,0 +1,157 @@
+/***** Procedure tree view (procedures/assets/console-view-procedure-tree.js) *****/
+.nn-procedure-tree-view {
+  --ptv-row: 44px;
+  --ptv-rail: 168px;
+  background: var(--nn-surface, #fff);
+  border-radius: var(--nn-radius, 8px);
+  padding: 12px;
+}
+.nn-procedure-tree-view .ptv-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 0 2px 12px;
+}
+.nn-procedure-tree-view .ptv-select {
+  font: inherit; font-size: 13px; padding: 5px 9px; border-radius: 7px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  background: var(--nn-surface, #fff); color: var(--nn-text, #0a0a0a);
+  max-width: 280px;
+}
+.nn-procedure-tree-view .ptv-summary {
+  font-size: 12px; color: var(--nn-muted, #71717a);
+  text-transform: uppercase; letter-spacing: .05em; font-weight: 600;
+}
+.nn-procedure-tree-view .ptv-spacer { flex: 1 }
+.nn-procedure-tree-view .ptv-check {
+  display: flex; align-items: center; gap: 6px; font-size: 12px;
+  color: var(--nn-muted, #71717a); cursor: pointer;
+}
+.nn-procedure-tree-view .ptv-card {
+  border: 1px solid var(--nn-border, #e5e5e5);
+  border-radius: 12px; overflow: hidden;
+}
+.nn-procedure-tree-view .ptv-body {
+  display: grid;
+  grid-template-columns: var(--ptv-rail) minmax(0,1fr) minmax(0,1fr);
+  align-items: start;
+}
+/* the rail: white, never tinted. A run is told apart by the pulsing node, not the surface */
+.nn-procedure-tree-view .ptv-rail {
+  position: relative; background: var(--nn-surface, #fff);
+  border-right: 1px solid var(--nn-border, #e5e5e5);
+}
+.nn-procedure-tree-view .ptv-rail svg { display: block }
+.nn-procedure-tree-view .ptv-list { position: relative; border-right: 1px solid var(--nn-border, #e5e5e5) }
+.nn-procedure-tree-view .ptv-row {
+  display: grid; grid-template-columns: 34px 26px minmax(0,1fr);
+  gap: 12px; align-items: center; width: 100%;
+  padding: 0 12px 0 8px; border: 0; background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.nn-procedure-tree-view .ptv-row:hover { background: var(--nn-surface-2, #f4f4f5) }
+.nn-procedure-tree-view .ptv-row.sel {
+  background: color-mix(in srgb, var(--nn-concept-8, #6366f1) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--nn-concept-8, #6366f1);
+}
+.nn-procedure-tree-view .ptv-num {
+  font-family: var(--nn-mono, ui-monospace, monospace); font-size: 13px;
+  color: var(--nn-muted, #a1a1aa); text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.nn-procedure-tree-view .ptv-ico { display: flex; align-items: center; justify-content: center }
+.nn-procedure-tree-view .ptv-ico.human { color: var(--nn-concept-7, #f97316) }
+.nn-procedure-tree-view .ptv-ico.agent { color: var(--nn-concept-2, #8b5cf6) }
+.nn-procedure-tree-view .ptv-ico.engine { color: var(--nn-concept-1, #3b82f6) }
+.nn-procedure-tree-view .ptv-name { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.nn-procedure-tree-view .ptv-name-text {
+  font-size: 18px; font-weight: 550; line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nn-procedure-tree-view .ptv-row[data-status='done'] .ptv-name-text { color: var(--nn-text, #0a0a0a) }
+.nn-procedure-tree-view .ptv-row[data-status='pending'] .ptv-name-text,
+.nn-procedure-tree-view .ptv-row[data-status='off_path'] .ptv-name-text {
+  color: var(--nn-muted, #a1a1aa); text-decoration: line-through;
+  text-decoration-color: var(--nn-muted, #a1a1aa);
+}
+.nn-procedure-tree-view .ptv-row[data-status='current'] .ptv-name-text { font-weight: 750 }
+.nn-procedure-tree-view .ptv-cur-mark {
+  font-family: var(--nn-mono, ui-monospace, monospace); font-size: 9px; font-weight: 700;
+  letter-spacing: .06em; color: var(--nn-concept-8, #6366f1);
+  border: 1px solid var(--nn-concept-8, #6366f1); border-radius: 4px;
+  padding: 0 4px; line-height: 13px; flex: 0 0 auto;
+}
+/* the active node breathes: the one signal that this is a run and not a definition */
+.nn-procedure-tree-view .ptv-cur { animation: ptv-pulse 1.8s ease-in-out infinite; transform-origin: center }
+@keyframes ptv-pulse { 0%,100% { opacity: 1 } 50% { opacity: .45 } }
+@media (prefers-reduced-motion: reduce) {
+  .nn-procedure-tree-view .ptv-cur { animation: none; opacity: .7 }
+}
+/* the step panel */
+.nn-procedure-tree-view .ptv-panel { min-width: 0 }
+.nn-procedure-tree-view .ptv-panel-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 18px 18px 12px; border-bottom: 1px solid var(--nn-border, #e5e5e5);
+}
+.nn-procedure-tree-view .ptv-panel-title { font-size: 20px; font-weight: 700; margin: 0 }
+.nn-procedure-tree-view .ptv-badge {
+  font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--nn-border, #e5e5e5); color: var(--nn-muted, #71717a);
+}
+.nn-procedure-tree-view .ptv-badge.done { color: var(--nn-status-applied, #16a34a); border-color: var(--nn-status-applied, #16a34a) }
+.nn-procedure-tree-view .ptv-badge.current { color: var(--nn-concept-8, #6366f1); border-color: var(--nn-concept-8, #6366f1) }
+.nn-procedure-tree-view .ptv-facts {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
+  border-bottom: 1px solid var(--nn-border, #e5e5e5);
+}
+.nn-procedure-tree-view .ptv-fact-k {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--nn-muted, #a1a1aa); font-weight: 700;
+}
+.nn-procedure-tree-view .ptv-fact-v { font-size: 15px; word-break: break-word }
+.nn-procedure-tree-view .ptv-muted { color: var(--nn-muted, #a1a1aa); font-style: italic }
+
+/* ---------- blank start: the two selectors, centred ---------- */
+.ptv-picker{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;min-height:calc(100vh - 260px);padding:40px 20px;
+}
+.ptv-picker-label{
+  font-size:12px;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--nn-muted,#a1a1aa);font-weight:700;
+}
+.ptv-select-lg{
+  font-size:16px;padding:10px 14px;min-width:340px;max-width:520px;width:min(520px,90%);
+  border-radius:9px;border:1px solid var(--nn-border,#e5e5e5);
+  background:var(--nn-surface,#fff);color:var(--nn-text,#0a0a0a);
+}
+.ptv-select-lg:disabled{opacity:.55;cursor:not-allowed}
+
+/* ---------- the Run action ---------- */
+.ptv-run{
+  font:inherit;font-size:13px;font-weight:650;padding:6px 14px;border-radius:7px;
+  border:1px solid var(--nn-status-applied,#16a34a);
+  background:var(--nn-status-applied,#16a34a);color:#fff;cursor:pointer;margin-left:6px;
+}
+.ptv-run:hover{filter:brightness(1.08)}
+.ptv-run:active{filter:brightness(.92)}
+.ptv-run:disabled{
+  opacity:.45;cursor:not-allowed;filter:none;
+  border-color:var(--nn-status-applied,#16a34a);
+  background:transparent;color:var(--nn-status-applied,#16a34a);
+}
+.ptv-run:disabled:hover{filter:none}
+.ptv-notice{
+  margin:0 0 12px;padding:10px 14px;border-radius:8px;font-size:13px;
+  border:1px solid var(--nn-concept-1,#3b82f6);
+  background:color-mix(in srgb,var(--nn-concept-1,#3b82f6) 8%,transparent);
+  color:var(--nn-text,#0a0a0a);
+}
+
+/* ---------- the step card: the Work element card, under the list ---------- */
+.ptv-step-card{margin:12px 18px}
+.ptv-open-element{
+  display:block;width:calc(100% - 36px);margin:10px 18px 18px;
+  font:inherit;font-size:12.5px;font-weight:600;padding:8px 12px;border-radius:7px;
+  border:1px solid var(--nn-border,#e5e5e5);background:var(--nn-surface-2,#f4f4f5);
+  color:var(--nn-text,#0a0a0a);cursor:pointer;
+}
+.ptv-open-element:hover{border-color:var(--nn-concept-8,#6366f1);color:var(--nn-concept-8,#6366f1)}
