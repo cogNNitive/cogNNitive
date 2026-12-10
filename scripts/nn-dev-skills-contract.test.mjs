@@ -1,0 +1,107 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+const PROCESS_SKILLS = [
+  'nn-dev-integration',
+  'nn-dev-writing-plans',
+  'nn-dev-test-driven',
+  'nn-dev-code-review-request',
+  'nn-dev-scoped-re-review',
+  'nn-dev-subagent-driven-development',
+]
+
+function read(path) {
+  return readFileSync(join(ROOT, path), 'utf8')
+}
+
+function frontmatter(source) {
+  const lines = source.replace(/^\uFEFF/, '').split(/\r?\n/)
+  assert.equal(lines[0].trim(), '---', 'file must start with a frontmatter fence')
+  const end = lines.indexOf('---', 1)
+  assert.ok(end > 0, 'frontmatter must be closed')
+  const fields = {}
+  for (const line of lines.slice(1, end)) {
+    const match = /^([a-z]+):\s*(.*)$/.exec(line)
+    if (match) fields[match[1]] = match[2].trim()
+  }
+  return fields
+}
+
+test('every process skill exists with valid frontmatter', () => {
+  for (const name of PROCESS_SKILLS) {
+    const path = `.agents/skills/${name}/SKILL.md`
+    assert.ok(existsSync(join(ROOT, path)), `${path} must exist`)
+    const fields = frontmatter(read(path))
+    assert.equal(fields.name, name, `${path} name must match its directory`)
+    assert.match(
+      (fields.version ?? '').replace(/^"|"$/g, ''),
+      /^\d+\.\d+\.\d+$/,
+      `${path} needs a semver version`,
+    )
+    assert.ok(
+      (fields.description ?? '').length > 60,
+      `${path} needs a description long enough to trigger`,
+    )
+    assert.match(fields.description ?? '', /Trigger:/, `${path} description needs a Trigger:`)
+  }
+})
+
+test('every process skill has a Claude pointer stub to its canonical file', () => {
+  for (const name of PROCESS_SKILLS) {
+    const stubPath = `.claude/skills/${name}/SKILL.md`
+    assert.ok(existsSync(join(ROOT, stubPath)), `${stubPath} must exist`)
+    const stub = read(stubPath)
+    assert.ok(stub.includes('pointer stub'), `${stubPath} must say it is a pointer stub`)
+    assert.ok(
+      stub.includes(`.agents/skills/${name}/SKILL.md`),
+      `${stubPath} must point at the canonical file`,
+    )
+    assert.equal(frontmatter(stub).name, name, `${stubPath} name must match`)
+  }
+})
+
+test('the precedence table names the authority skills', () => {
+  const source = read('.agents/skills/nn-dev-integration/SKILL.md')
+  for (const authority of ['nn-dev-backlog', 'nn-dev-development', 'nn-dev-orchestrator']) {
+    assert.ok(source.includes(authority), `nn-dev-integration must name ${authority}`)
+  }
+  assert.ok(source.includes('AgentView'), 'nn-dev-integration must carry the evidence contract')
+})
+
+test('no simulated RED is permitted by the extraction', () => {
+  const tdd = read('.agents/skills/nn-dev-test-driven/SKILL.md')
+  const sdd = read('.agents/skills/nn-dev-subagent-driven-development/SKILL.md')
+  const plans = read('.agents/skills/nn-dev-writing-plans/SKILL.md')
+  for (const source of [tdd, sdd, plans]) {
+    assert.match(
+      source,
+      /simulated RED|missing import|linker error/i,
+      'the RED rule must travel with the skill that needs it',
+    )
+  }
+})
+
+test('nn-dev-development links the extracted execution path', () => {
+  const source = read('.agents/skills/nn-dev-development/SKILL.md')
+  assert.ok(source.includes('nn-dev-integration'), 'step 4 must point at the precedence skill')
+  assert.ok(
+    source.includes('nn-dev-subagent-driven-development'),
+    'step 4 must point at the subagent execution skill',
+  )
+})
+
+test('AGENTS.md registers every process skill at both tiers', () => {
+  const agents = read('AGENTS.md')
+  for (const name of PROCESS_SKILLS) {
+    assert.ok(agents.includes(name), `AGENTS.md must register ${name}`)
+  }
+})
+
+test('session ledgers are git-ignored', () => {
+  assert.match(read('.gitignore'), /^\.superpowers\/$/m, '.superpowers/ must be ignored')
+})

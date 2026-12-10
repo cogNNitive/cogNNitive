@@ -62,3 +62,6 @@ test/_samples_nn/domaiNN_console.html
 test/_samples_nn/artifacts/*_console/
 # Ephemeral console open-state marker written during TestLab console tests
 test/fixtures/testlab/.nn-console-opened.json
+
+# SDD session ledgers written by nn-dev-subagent-driven-development (never committed)
+.superpowers/
