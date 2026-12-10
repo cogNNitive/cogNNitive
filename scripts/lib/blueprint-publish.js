@@ -51,6 +51,11 @@ const { installBlueprintFromFile, URL_INSTALL_NOTICE } = require('./blueprint-fi
 const { verifyRepo } = require('./blueprint-repo-check.js')
 const { readZip } = require('./zip-read.js')
 const { readLock, readProvenance, writeLock } = require('./blueprint-provenance.js')
+// The generated .cjs ships no type declaration, so the naming-contract helpers are typed inline.
+const { ensureNNFilename, parseName } =
+  /** @type {{ ensureNNFilename: (stem: string) => string, parseName: (name: string) => { kind: string, stem: string, sidecarOf?: string } }} */ (
+    require('../../skills/nn-preflight/scripts/lib/naming-contract.generated.cjs')
+  )
 
 const BLUEPRINTS_DIR = join('specs', 'bluepriNNts')
 const MANIFEST = 'blueprint.json'
@@ -169,6 +174,7 @@ const fail = (code, detail, throwaway = null) => ({ ok: false, code, detail, thr
 /* ── reading the owned bluepriNNt ───────────────────────────────── */
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
+const META_SPEC_STEM_RE = /^(?:iNNfo|defiNNition)_V_\d+-\d+-\d+$/
 
 function frontmatterOf(text) {
   const match = FRONTMATTER.exec(text)
@@ -178,6 +184,199 @@ function frontmatterOf(text) {
 function scalar(front, key) {
   const match = new RegExp(`^${key}:\\s*"?([^"\\r\\n]*)"?\\s*$`, 'm').exec(front)
   return match ? match[1].trim() : null
+}
+
+/**
+ * True when `file` is a canonical `iNNfo_V_*` or `defiNNition_V_*` NN spec filename.
+ *
+ * @param {string} file
+ * @returns {boolean}
+ */
+function isMetaSpecFile(file) {
+  const parsed = parseName(file)
+  return parsed.kind === 'nn' && !parsed.sidecarOf && META_SPEC_STEM_RE.test(parsed.stem)
+}
+
+/**
+ * Normalizes a meta-spec name or URL to its canonical NN filename, or `null` when
+ * the candidate does not refer to an `iNNfo` / `defiNNition` meta-spec.
+ *
+ * @param {string | null | undefined} candidate
+ * @returns {string | null}
+ */
+function normalizeMetaSpecFile(candidate) {
+  if (!candidate) return null
+  const clean = String(candidate)
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .split(/[?#]/)[0]
+  const base = clean.split(/[\\/]/).pop() || ''
+  if (isMetaSpecFile(base)) return base
+  if (META_SPEC_STEM_RE.test(base)) return ensureNNFilename(base)
+  return null
+}
+
+/**
+ * The meta-spec filename (`iNNfo_V_x-y-z_NN.md` or `defiNNition_V_x-y-z_NN.md`) that a spec's
+ * frontmatter pins via `parent_spec` or `parent`, or `null` when it pins none.
+ *
+ * @param {string} specText
+ * @returns {string | null}
+ */
+function metaSpecParentOf(specText) {
+  const front = frontmatterOf(specText)
+  if (!front) return null
+  const candidates = []
+  const lines = front.split(/\r?\n/)
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    const ps = /^parent_spec:\s*(.*)$/.exec(line)
+    if (ps) {
+      const rest = ps[1].trim()
+      if (rest) {
+        const inlineUrl = /\burl\s*:\s*["']?([^"',}\s]+)/.exec(rest)
+        const inlineName = /\bname\s*:\s*["']?([^"',}\s]+)/.exec(rest)
+        if (inlineUrl) candidates.push(inlineUrl[1])
+        if (inlineName) candidates.push(inlineName[1])
+        if (!inlineUrl && !inlineName) candidates.push(rest)
+      } else {
+        for (let j = i + 1; j < lines.length; j += 1) {
+          const sub = lines[j]
+          if (sub.trim() === '') continue
+          if (!/^\s+/.test(sub)) break
+          const kv = /^\s+(url|name):\s*"?([^"\r\n]*)"?\s*$/.exec(sub)
+          if (kv) candidates.push(kv[2].trim())
+        }
+      }
+    }
+  }
+  const parent = scalar(front, 'parent')
+  if (parent) candidates.push(parent)
+  for (const candidate of candidates) {
+    const file = normalizeMetaSpecFile(candidate)
+    if (file) return file
+  }
+  return null
+}
+
+/**
+ * Safe blueprint names listed under `includes:` in a spec's frontmatter.
+ *
+ * @param {string} specText
+ * @returns {string[]}
+ */
+function includedBlueprintsOf(specText) {
+  const front = frontmatterOf(specText)
+  if (!front) return []
+  const names = []
+  const lines = front.split(/\r?\n/)
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/^includes:\s*$/.test(lines[i])) continue
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const sub = lines[j]
+      if (sub.trim() === '') continue
+      if (!/^\s+/.test(sub)) break
+      const match = /^\s+(?:-\s+)?name:\s*"?([^"\r\n]+?)"?\s*$/.exec(sub)
+      if (match) {
+        const inc = match[1].trim()
+        if (inc && !/[\\/]|\.\./.test(inc) && !names.includes(inc)) names.push(inc)
+      }
+    }
+  }
+  return names
+}
+
+/**
+ * Ensures the throwaway domaiNN carries the meta-spec ancestor chain and any local `includes`
+ * bluepriNNts referenced by the installed spec. `init_domain` seeds only the current default
+ * meta-spec, so an owned bluepriNNt pinning an older meta-spec (e.g. `iNNfo_V_0-7-0`) would
+ * otherwise fail offline `check_domain` even when the owning domaiNN carries that file under
+ * `specs/` (#1443).
+ *
+ * @param {string} domain
+ * @param {string} throwaway
+ * @param {string} installedSpecText
+ * @param {string} declaredName
+ * @returns {{ ok: false, code: string, detail: string, throwaway: string | null } | null}
+ */
+function seedThrowawaySpecs(domain, throwaway, installedSpecText, declaredName) {
+  const throwawaySpecs = join(throwaway, 'specs')
+  const domainSpecs = join(domain, 'specs')
+  const seenMeta = new Set()
+
+  const seedAncestors = (content, ownerLabel) => {
+    let file = metaSpecParentOf(content)
+    while (file && !seenMeta.has(file)) {
+      seenMeta.add(file)
+      const dest = join(throwawaySpecs, file)
+      let nextContent
+      if (existsSync(dest)) {
+        nextContent = readFileSync(dest, 'utf-8')
+      } else if (existsSync(join(domainSpecs, file))) {
+        mkdirSync(throwawaySpecs, { recursive: true })
+        cpSync(join(domainSpecs, file), dest)
+        nextContent = readFileSync(dest, 'utf-8')
+      } else {
+        const seeded = existsSync(throwawaySpecs)
+          ? readdirSync(throwawaySpecs)
+              .filter((f) => isMetaSpecFile(f))
+              .sort()
+          : []
+        return fail(
+          'PARENT_SPEC_UNAVAILABLE',
+          `${ownerLabel} pins parent_spec ${file}, which init_domain did not seed ` +
+            `(throwaway specs/: ${seeded.length > 0 ? seeded.join(', ') : 'none'}) and ` +
+            `${domainSpecs} does not carry. Hydrate ${file} into ${domainSpecs} or update ` +
+            `parent_spec in spec_NN.md.`,
+          throwaway,
+        )
+      }
+      file = metaSpecParentOf(nextContent)
+    }
+    return null
+  }
+
+  const rootFailure = seedAncestors(installedSpecText, declaredName)
+  if (rootFailure) return rootFailure
+
+  const seenIncludes = new Set([declaredName.toLowerCase()])
+  const queue = [...includedBlueprintsOf(installedSpecText)]
+  while (queue.length > 0) {
+    const incName = queue.shift()
+    const key = incName.toLowerCase()
+    if (seenIncludes.has(key)) continue
+    seenIncludes.add(key)
+
+    const destDir = join(throwaway, BLUEPRINTS_DIR, incName)
+    const srcDir = join(domain, BLUEPRINTS_DIR, incName)
+    const flatFile = ensureNNFilename(incName)
+    const flatDest = join(throwawaySpecs, flatFile)
+    const flatSrc = join(domainSpecs, flatFile)
+    let incSpecText = null
+
+    if (existsSync(join(destDir, 'spec_NN.md'))) {
+      incSpecText = readFileSync(join(destDir, 'spec_NN.md'), 'utf-8')
+    } else if (existsSync(join(srcDir, 'spec_NN.md'))) {
+      cpSync(srcDir, destDir, {
+        recursive: true,
+        filter: (src) => !isNotShipped(relative(srcDir, src).split(sep).join('/')),
+      })
+      incSpecText = readFileSync(join(destDir, 'spec_NN.md'), 'utf-8')
+    } else if (existsSync(flatDest)) {
+      incSpecText = readFileSync(flatDest, 'utf-8')
+    } else if (existsSync(flatSrc)) {
+      mkdirSync(throwawaySpecs, { recursive: true })
+      cpSync(flatSrc, flatDest)
+      incSpecText = readFileSync(flatDest, 'utf-8')
+    }
+
+    if (incSpecText !== null) {
+      const incFailure = seedAncestors(incSpecText, incName)
+      if (incFailure) return incFailure
+      for (const nested of includedBlueprintsOf(incSpecText)) queue.push(nested)
+    }
+  }
+  return null
 }
 
 /**
@@ -452,11 +651,13 @@ async function generateBlueprint(options) {
     return fail('INSTALL_FAILED', `${installed.code}: ${installed.detail}`, throwaway)
   }
 
+  const installedSpecText = readFileSync(join(installed.path, 'spec_NN.md'), 'utf-8')
+  const seeded = seedThrowawaySpecs(domain, throwaway, installedSpecText, declaredName)
+  if (seeded) return seeded
+
   let instances
   try {
-    instances = probeInstances(
-      distributedConcepts(readFileSync(join(installed.path, 'spec_NN.md'), 'utf-8')),
-    )
+    instances = probeInstances(distributedConcepts(installedSpecText))
   } catch (err) {
     return fail('INSTANCE_FAILED', err.message, throwaway)
   }
