@@ -23,8 +23,7 @@ Covers setting up one domaiNN, importing its sources, and validating the result.
 ### NN Work: Declare the domain root
 slug:: declare-the-domain-root
 step_type:: task
-next:: @register-models-and-bluepriNNts
-condition:: The domaiNN has no root document yet
+next:: @register-models-and-blueprints
 input:: @domain-root
 output:: @domain-root
 tool:: @console
@@ -33,10 +32,9 @@ scope:: internal
 Name the root document exactly `domaiNN_NN.md` and declare there the domain's title, its directory conventions and the indexes of the models, sources, procedures and artifacts it holds. Current tooling never loads a legacy `workspace*.md` name, so a root under another name is invisible to every command below.
 
 ### NN Work: Register models and bluepriNNts
-slug:: register-models-and-bluepriNNts
+slug:: register-models-and-blueprints
 step_type:: task
 next:: @import-sources-and-run-procedures
-condition:: The domain root is declared
 input:: @domain-root
 output:: @registered-domain
 tool:: @console
@@ -48,7 +46,6 @@ List each knowledge document in the root document's Models index and declare its
 slug:: import-sources-and-run-procedures
 step_type:: task
 next:: @validate-domain-integrity
-condition:: The models and their bluepriNNts are registered
 input:: @registered-domain
 output:: @processed-sources
 tool:: @ai-agent
@@ -59,7 +56,6 @@ Bring the domain's sources into `sources/import/` with their sidecars, running t
 ### NN Work: Validate domain integrity
 slug:: validate-domain-integrity
 step_type:: task
-condition:: The sources are imported and the procedures ran
 input:: @processed-sources
 output:: @validated-domain
 tool:: @console

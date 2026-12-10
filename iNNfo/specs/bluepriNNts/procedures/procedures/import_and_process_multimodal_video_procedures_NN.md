@@ -25,7 +25,6 @@ Covers one batch of video recordings or screencasts from the import folder to a 
 slug:: discover-raw-video-files
 step_type:: task
 next:: @verify-and-deduplicate-video-sources
-condition:: Ingestion workflow triggered
 input:: @raw-video-recordings-directory
 output:: @unprocessed-video-list
 output_status:: verified
@@ -39,7 +38,6 @@ slug:: verify-and-deduplicate-video-sources
 step_type:: decision
 next:: @extract-audio-and-key-visual-slides
 decision:: whether the queue holds any video that is not already registered by SHA-256 in sources/nn/
-condition:: Video list generated
 input:: @unprocessed-video-list
 output:: @verified-video-ingestion-queue
 output_status:: verified
@@ -52,7 +50,6 @@ Hash each video with SHA-256. A video is new when no normalized source in `sourc
 slug:: extract-audio-and-key-visual-slides
 step_type:: task
 next:: @transcribe-speech-and-ocr-slides
-condition:: Ingestion queue validated
 input:: @verified-video-ingestion-queue
 output:: @extracted-audio-and-keyframe-images
 output_status:: verified
@@ -65,7 +62,6 @@ Extract the audio track to 16 kHz mono WAV. Extract the key visual slides, or th
 slug:: transcribe-speech-and-ocr-slides
 step_type:: task
 next:: @stage-consolidated-multimodal-document
-condition:: Audio and keyframes extracted
 input:: @extracted-audio-and-keyframe-images
 output:: @consolidated-transcript-and-visual-text
 output_status:: verified
@@ -78,7 +74,6 @@ Transcribe the audio track with speech-to-text. OCR the extracted keyframes. Ali
 slug:: stage-consolidated-multimodal-document
 step_type:: task
 next:: @normalize-multimodal-source-with-media-link
-condition:: Multimodal text synthesized
 input:: @consolidated-transcript-and-visual-text
 output:: @staged-multimodal-import-files
 output_status:: verified
@@ -91,7 +86,6 @@ Write the Markdown document into `sources/import/` under the base name of the so
 slug:: normalize-multimodal-source-with-media-link
 step_type:: task
 next:: @bind-video-source-to-target-entity
-condition:: Multimodal document staged
 input:: @staged-multimodal-import-files
 output:: @normalized-markdown-sources
 output_status:: verified
@@ -104,7 +98,6 @@ Run the nn-trannsform scanner over the staged files. It writes `sources/nn/` Mar
 slug:: bind-video-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
-condition:: Normalized source created
 input:: @normalized-markdown-sources
 output:: @updated-domain-model
 output_status:: verified
@@ -116,7 +109,6 @@ Cite the normalized source in the `sources::` field of its target element, such 
 ### NN Work: Validate Target Model
 slug:: validate-target-model
 step_type:: task
-condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified

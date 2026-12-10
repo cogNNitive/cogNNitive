@@ -39,7 +39,6 @@ Covers one business process from its intake brief to a validated Level 3 procedu
 slug:: scope-trigger-identification
 step_type:: task
 next:: @scope-approval
-condition:: Process owner submits documentation request
 input:: @process-intake-brief
 output:: @procedure-scope-definition
 tool:: @cognnitive-modeler
@@ -85,7 +84,6 @@ Decompose the end-to-end workflow into sequential tasks, decision gates and even
 slug:: artifact-tool-attachment
 step_type:: task
 next:: @raci-governance-assignment
-condition:: Step sequence validated in FSM preview
 input:: @decomposed-step-hierarchy
 output:: @toolchain-dependency-map
 tool:: @cognnitive-modeler
@@ -99,7 +97,6 @@ Identify the tangible input and output deliverable of every step, then bind the 
 slug:: raci-governance-assignment
 step_type:: task
 next:: @integrity-syntax-verification
-condition:: Inputs, outputs, and tools fully populated
 input:: @toolchain-dependency-map
 output:: @raci-accountability-matrix
 tool:: @innfo-matrix-editor
@@ -114,7 +111,6 @@ slug:: integrity-syntax-verification
 step_type:: decision
 decision:: Has the SOP model passed validation and been recorded, or is it invalid?
 next:: [@confirm-validated-sop, @stop-invalid-model]
-condition:: RACI matrix complete and reviewed
 input:: @raci-accountability-matrix
 tool:: @nn-mcp-server
 executor:: agent
