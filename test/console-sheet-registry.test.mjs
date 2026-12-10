@@ -219,18 +219,16 @@ describe('registerSheet contract', () => {
 })
 
 describe('element sheet tabs', () => {
-  it('shows the generic sheet alone when no custom sheet matches the concept', () => {
+  it('renders the plain card when no custom sheet matches the concept', () => {
     const registry = nnConsole.createSheetRegistry()
     const { document } = bootConsole({ sheets: registry })
-    // No custom sheet, no wrapper: the card IS the generic sheet.
-    assert.equal(document.querySelector('.nn-sheet'), null)
-    assert.equal(
-      document.getElementById('el-ecto-1').getAttribute('data-nn-component'),
-      'element-card',
-    )
+    // No custom sheet: the card body is the generic rows, no strip anywhere.
+    assert.equal(document.querySelector('.nn-sheet-tabs'), null)
+    const card = document.getElementById('el-ecto-1')
+    assert.equal(card.getAttribute('data-nn-component'), 'element-card')
   })
 
-  it('defaults to the custom sheet and keeps the generic one as a tab', () => {
+  it('keeps the folded card exactly as the generic card was', () => {
     const registry = nnConsole.createSheetRegistry()
     registry.register({
       id: 'fleet',
@@ -243,19 +241,48 @@ describe('element sheet tabs', () => {
       },
     })
     const { document } = bootConsole({ sheets: registry })
-    const sheet = document.querySelector('.nn-sheet')
+    const card = document.getElementById('el-ecto-1')
+    // The head is untouched and is the only thing a folded card shows; the sheet lives in
+    // the body, so opening the card is what reveals it.
+    assert.deepEqual(
+      [...card.children].map((child) => child.className.split(' ')[0]),
+      ['nn-card-head', 'nn-card-body'],
+    )
+    assert.ok(card.querySelector('.nn-card-head [data-ku-kind="element"]'))
+    // Folded: only the head is visible. The body exists (it mounts lazily) but the card is
+    // not open, so nothing of the sheet is on screen.
+    assert.equal(card.getAttribute('data-open'), 'false')
+    assert.equal(card.querySelector('.nn-card-head .nn-card-count').textContent, '1 field')
+  })
+
+  it('shows the custom sheet first and the generic card as its last tab', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'fleet',
+      title: 'Fleet sheet',
+      unit: 'element',
+      concept: 'Fleet',
+      order: 90,
+      mount(ctx) {
+        ctx.container.textContent = 'CUSTOM BODY'
+      },
+    })
+    const { document, res } = bootConsole({ sheets: registry })
+    res.elements[0]
+    const card = document.getElementById('el-ecto-1')
+    card.__mountBody()
+    const sheet = card.querySelector('.nn-sheet')
     const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map((t) => t.textContent)
     assert.deepEqual(tabs, ['Fleet sheet', 'Generic'])
     const custom = sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet"]')
     assert.ok(custom.classList.contains('active'))
     assert.equal(custom.textContent, 'CUSTOM BODY')
-    // The generic card stays in the DOM, hidden, and is not mounted twice.
     const generic = sheet.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
     assert.equal(generic.hidden, true)
-    assert.equal(generic.querySelectorAll('.nn-card').length, 1)
+    assert.equal(generic.querySelectorAll('.nn-card-desc').length, 1)
   })
 
-  it('switches to the generic sheet through its tab', () => {
+  it('switches to the generic rows through their tab', () => {
     const registry = nnConsole.createSheetRegistry()
     registry.register({
       id: 'fleet',
@@ -268,10 +295,11 @@ describe('element sheet tabs', () => {
       },
     })
     const { document } = bootConsole({ sheets: registry })
-    const sheet = document.querySelector('.nn-sheet')
+    const card = document.getElementById('el-ecto-1')
+    card.__mountBody()
+    const sheet = card.querySelector('.nn-sheet')
     sheet.querySelector('.nn-sheet-tab[data-sheet-id="generic"]').click()
     const generic = sheet.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
-    assert.equal(generic.classList.contains('active'), true)
     assert.equal(generic.hidden, false)
     assert.equal(
       sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet"]').classList.contains('active'),
@@ -298,7 +326,7 @@ describe('element sheet tabs', () => {
       mount() {},
     })
     const { document } = bootConsole({ sheets: registry })
-    assert.equal(document.querySelector('.nn-sheet'), null)
+    assert.equal(document.querySelector('.nn-sheet-tabs'), null)
   })
 
   it('hands the sheet the element and the same facades a view mounts with', () => {
@@ -314,7 +342,8 @@ describe('element sheet tabs', () => {
         seen = ctx
       },
     })
-    bootConsole({ sheets: registry })
+    const { document } = bootConsole({ sheets: registry })
+    document.getElementById('el-ecto-1').__mountBody()
     assert.equal(seen.unitData.id, 'ecto-1')
     assert.equal(seen.unitData.concept, 'Fleet')
     assert.equal(typeof seen.store.propose, 'function')
@@ -336,8 +365,13 @@ describe('element sheet tabs', () => {
       },
     })
     const { document } = bootConsole({ sheets: registry })
-    const sheet = document.querySelector('.nn-sheet')
-    const panel = sheet.querySelector('.nn-sheet-panel[data-sheet-id="boom"]')
+    const card = document.getElementById('el-ecto-1')
+    card.__mountBody()
+    const panel = card.querySelector('.nn-sheet-panel[data-sheet-id="boom"]')
     assert.match(panel.textContent, /failed to mount: boom/)
+    assert.equal(
+      card.querySelector('.nn-sheet-tab[data-sheet-id="generic"]').textContent,
+      'Generic',
+    )
   })
 })

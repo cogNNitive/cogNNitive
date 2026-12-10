@@ -30,9 +30,13 @@ export const VIEW_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const RESERVED_VIEW_IDS = ['explorer', 'structure', 'matrices', 'review', 'navigator']
 
 const DOMAIN_VIEWS_SUBPATH = ['consoles', 'views']
+const DOMAIN_SHEET_SUBPATH = ['consoles', 'sheets']
 const BLUEPRINT_VIEWS_SUBPATH = ['assets']
 const BLUEPRINT_APPS_SUBPATH = ['apps']
 const BLUEPRINT_VIEW_PREFIX = 'console-view-'
+// BluepriNNt sheets are flat under `assets/` for the same reason views are: the MCP
+// installer copies files only, so a nested folder does not survive an install.
+const BLUEPRINT_SHEET_PREFIX = 'console-sheet-'
 const HASH_DISPLAY_LENGTH = 12
 
 // A spec base or blueprint folder name: it becomes one path segment, so no separator,
@@ -612,6 +616,101 @@ export async function discoverViews({
   return [...found].sort((a, b) => compareCodeUnits(a.id, b.id))
 }
 
+/**
+ * Every custom sheet for a domaiNN, read from the same folders its views come from:
+ * `<pkg>/assets/console-sheet-<slug>.js` flat under a bluepriNNt, and
+ * `<domainRoot>/consoles/sheets/<slug>.js` for the domaiNN's own. A sheet is a classic
+ * script calling `registerSheet`, and the runtime binds it with `sheetRegistrar`.
+ *
+ * A sheet and a view live in one page and are both inlined scripts, so an id used by both
+ * is dropped here: the runtime would refuse the second registration at boot, and a page
+ * that silently loses one surface is worse than a page that never shipped it. `views` is
+ * the list `discoverViews` already returned for this export.
+ */
+export async function discoverSheets({ domainRoot, specNames = [], packagesDir, views = [] }) {
+  const takenByViews = new Set(views.map((v) => v.id))
+  const found = []
+  const bases = [...new Set(specNames.map((name) => parseSpecName(name).base))].sort(
+    compareCodeUnits,
+  )
+  const add = (dir, names, origin, sourcePrefix) => {
+    for (const name of names.sort(compareCodeUnits)) {
+      const slug = name.slice(BLUEPRINT_SHEET_PREFIX.length, -'.js'.length)
+      const source = `${sourcePrefix}/${name}`
+      if (!VIEW_ID_RE.test(slug)) {
+        throw new Error(
+          `invalid sheet id "${slug}" from ${source}: the file name must be a slug of lowercase alphanumerics and hyphens`,
+        )
+      }
+      if (takenByViews.has(slug)) continue
+      found.push({ id: slug, origin, source, filePath: join(dir, name) })
+    }
+  }
+  for (const base of bases) {
+    for (const dir of await packageRootCandidates({
+      domainRoot,
+      specName: base,
+      packagesDir,
+      subpath: BLUEPRINT_VIEWS_SUBPATH,
+    })) {
+      const entries = await listEntries(dir)
+      if (!entries) continue
+      const names = entries
+        .filter(
+          (e) => e.isFile() && e.name.startsWith(BLUEPRINT_SHEET_PREFIX) && e.name.endsWith('.js'),
+        )
+        .map((e) => e.name)
+      if (!names.length) continue
+      add(dir, names, 'bluepriNNt', `bluepriNNt:${base}/${BLUEPRINT_VIEWS_SUBPATH.join('/')}`)
+      break
+    }
+  }
+  const domainDir = join(domainRoot, ...DOMAIN_SHEET_SUBPATH)
+  const domainEntries = await listEntries(domainDir)
+  if (domainEntries) {
+    const names = domainEntries
+      .filter((e) => e.isFile() && e.name.endsWith('.js') && !e.name.endsWith('.data.mjs'))
+      .map((e) => e.name)
+    for (const name of names.sort(compareCodeUnits)) {
+      const slug = name.slice(0, -'.js'.length)
+      if (!VIEW_ID_RE.test(slug)) {
+        throw new Error(
+          `invalid sheet id "${slug}" from ${join(domainDir, name)}: the file name must be a slug of lowercase alphanumerics and hyphens`,
+        )
+      }
+      if (takenByViews.has(slug)) continue
+      found.push({
+        id: slug,
+        origin: 'domaiNN',
+        source: `domaiNN:${DOMAIN_SHEET_SUBPATH.join('/')}/${name}`,
+        filePath: join(domainDir, name),
+      })
+    }
+  }
+  return found.sort((a, b) => compareCodeUnits(a.id, b.id))
+}
+
+/** Reads one discovered sheet: the exact bytes the console inlines and its sha256. */
+export async function readSheet(sheet) {
+  const code = await readFile(sheet.filePath, 'utf8')
+  assertClassicScript(code, sheet.source)
+  return {
+    ...sheet,
+    code,
+    sha256: createHash('sha256').update(code, 'utf8').digest('hex'),
+  }
+}
+
+/** The emitted script for a sheet: the view wrapper, bound to sheetRegistrar. */
+export function wrapSheet(sheet) {
+  const registrar = `nnConsole.sheetRegistrar(${JSON.stringify(sheet.id)}, ${JSON.stringify(sheet.source)})`
+  const body = "function (registerSheet) { 'use strict';\n" + sheet.code + '\n}'
+  return (
+    `<script data-nn-sheet="${escapeAttr(sheet.id)}" data-nn-sheet-source="${escapeAttr(sheet.source)}">\n` +
+    `${escapeChecked(`;(${body})(${registrar});`, sheet.source)}\n</script>`
+  )
+}
+
 /** The exact text that runs, shared by the syntax check and the emitted script. */
 function wrapperText(view) {
   const registrar = `nnConsole.viewRegistrar(${JSON.stringify(view.id)}, ${JSON.stringify(view.source)})`
@@ -905,7 +1004,7 @@ const PREPARED = Symbol('prepared console assets')
  * passes the result to both and pays for it a single time. Throws on a missing bundle or
  * CSS, or a view or bundle that cannot be embedded.
  */
-export function prepareAssets({ bundle, css, views }) {
+export function prepareAssets({ bundle, css, views, sheets = [] }) {
   if (typeof bundle !== 'string' || bundle === '')
     throw new Error('console bundle is missing or empty')
   if (typeof css !== 'string') throw new Error('console stylesheet is missing')
@@ -922,6 +1021,9 @@ export function prepareAssets({ bundle, css, views }) {
     header: viewsHeader(views),
     bundleScript: `<script>\n${escapeChecked(bundle, 'console bundle')}\n</script>`,
     viewScripts: uniqueViews.map(wrapView),
+    // Sheets ride the same block as views: both are classic scripts that register into
+    // the page before boot, and both are trusted owner code.
+    sheetScripts: sheets.map(wrapSheet),
     viewStyles,
   }
 }
@@ -1084,13 +1186,20 @@ export function allowInlineScripts(html) {
  */
 export function inlineConsoleAssets(shell, assets) {
   assertShell(shell)
-  const { css, header, bundleScript, viewScripts, viewStyles = [] } = prepared(assets)
+  const {
+    css,
+    header,
+    bundleScript,
+    viewScripts,
+    sheetScripts = [],
+    viewStyles = [],
+  } = prepared(assets)
   const stylesBlock = [`<style>${escapeStyle(css)}</style>`, ...viewStyles].join('\n')
   return allowInlineScripts(
     shell
       .replace(CSS_LINK, () => stylesBlock)
       .replace(VIEWPORT, (meta) => (header ? `${meta}\n${header}` : meta))
-      .replace(BUNDLE_TAGS, () => [bundleScript, ...viewScripts].join('\n')),
+      .replace(BUNDLE_TAGS, () => [bundleScript, ...viewScripts, ...sheetScripts].join('\n')),
   )
 }
 

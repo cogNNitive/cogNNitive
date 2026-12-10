@@ -2274,6 +2274,9 @@
         )
         body.appendChild(outWrap)
       }
+      // A custom sheet owns the body: the rows above are the generic face, mounted only
+      // when the sheet is not the one showing. The card's own head is untouched either
+      // way, so a folded card always looks the way it always did.
       var incoming = Array.isArray(data.incomingRelations) ? data.incomingRelations : null
       if (incoming && incoming.length) {
         var incWrap = makeEl(doc, 'div', 'nn-card-incoming')
@@ -2290,7 +2293,22 @@
         )
         body.appendChild(incWrap)
       }
-      card.appendChild(body)
+      // The sheet lives in the card body, so the folded card is the header alone and an
+      // open one shows the sheet first, with these rows one tab away.
+      // A custom sheet owns what the body shows: the generic rows move into its last tab,
+      // and the card's own head is never touched, so a folded card looks as it always did.
+      // The sheet is wired only once the rows above are in this body: it re-homes the body
+      // into its own last tab, so an empty body would become an empty tab.
+      var sheetOptions = null
+      if (typeof opts.sheet === 'function') {
+        sheetOptions = { host: makeEl(doc, 'div', 'nn-card-sheet') }
+        var sheetBody = makeEl(doc, 'div', 'nn-card-body')
+        sheetBody.appendChild(sheetOptions.host)
+        card.appendChild(sheetBody)
+      } else {
+        card.appendChild(body)
+      }
+      if (sheetOptions) opts.sheet(sheetOptions.host, body)
       if (data.path) {
         var cardFooter = makeEl(doc, 'footer', 'nn-card-footer')
         if (data.path) cardFooter.appendChild(makeEl(doc, 'span', 'nn-card-path', data.path))

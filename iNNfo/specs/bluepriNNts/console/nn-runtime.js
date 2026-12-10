@@ -3423,9 +3423,14 @@
           },
           // The unit this sheet is opened for: the model's own element record, untouched.
           unitData: reference,
+          // What the console resolved around the unit: its outgoing relations (a scene's
+          // layers) and the ones that point at it, already in the model's own shape.
+          relations: Array.isArray(reference && reference.relations) ? reference.relations : [],
+          incomingRelations: ctx.incomingRelations || [],
         },
         sheetFacades(ctx),
       )
+      if (typeof globalThis !== 'undefined') globalThis.__nnMS = (globalThis.__nnMS||[]).concat([[def.id, panel.className, panel.parentNode ? panel.parentNode.className : 'NOPARENT', panel.childNodes.length]]) 
       ctx.mountedSheets[tag] = { api: def.mount(sheetCtx) || {} }
       return ''
     } catch (err) {
@@ -3448,14 +3453,15 @@
   // The tabs of one opened unit: its custom sheets (the nearest scope first) and, last,
   // the built-in generic sheet, which `buildGeneric` builds lazily so a card with no
   // custom sheet never pays for a wrapper.
-  function sheetTabs(doc, buildGeneric, reference, ctx) {
+  function sheetTabs(doc, host, buildGeneric, reference, ctx) {
     var unit = ctx.sheetUnit || 'element'
     var concept = ctx.sheetConcept
     var sheetRegistry = ctx.sheets || defaultSheetRegistry
     var customs = sheetRegistry.forUnit(unit, concept)
-    if (!customs.length) return buildGeneric()
-    var host = el('div', 'nn-sheet')
-    var tabRow = el('div', 'nn-sheet-tabs')
+    if (!customs.length) return false
+    host.classList.add('nn-sheet')
+    var tabRow = doc.createElement('div')
+    tabRow.className = 'nn-sheet-tabs'
     tabRow.setAttribute('role', 'tablist')
     var panels = []
     var tabs = []
@@ -3471,12 +3477,20 @@
       })
     }
     customs.forEach(function (def, i) {
-      var panel = el('div', 'nn-sheet-panel')
+      var panel = doc.createElement('div')
+      panel.className = 'nn-sheet-panel'
       panel.setAttribute('data-sheet-id', def.id)
       panel.setAttribute('role', 'tabpanel')
       var failure = mountSheet(doc, def, panel, reference, ctx)
-      if (failure) panel.appendChild(el('div', 'nn-view-error alert alert-error text-sm', failure))
-      var tab = el('button', 'nn-sheet-tab', def.title)
+      if (failure) {
+        var failureNode = doc.createElement('div')
+        failureNode.className = 'nn-view-error alert alert-error text-sm'
+        failureNode.textContent = failure
+        panel.appendChild(failureNode)
+      }
+      var tab = doc.createElement('button')
+      tab.className = 'nn-sheet-tab'
+      tab.textContent = def.title
       tab.type = 'button'
       tab.setAttribute('role', 'tab')
       tab.setAttribute('data-sheet-id', def.id)
@@ -3488,20 +3502,23 @@
       tabRow.appendChild(tab)
       tabs.push(tab)
     })
-    var genericPanel = el('div', 'nn-sheet-panel')
+    var genericPanel = doc.createElement('div')
+    genericPanel.className = 'nn-sheet-panel'
     genericPanel.setAttribute('data-sheet-id', GENERIC_SHEET_ID)
     genericPanel.setAttribute('role', 'tabpanel')
-    genericPanel.appendChild(buildGeneric())
-    var genericTab = el('button', 'nn-sheet-tab', 'Generic')
+    if (buildGeneric) genericPanel.appendChild(buildGeneric)
+    var genericTab = doc.createElement('button')
+    genericTab.className = 'nn-sheet-tab'
+    genericTab.textContent = 'Generic'
     genericTab.type = 'button'
     genericTab.setAttribute('role', 'tab')
     genericTab.setAttribute('data-sheet-id', GENERIC_SHEET_ID)
     genericTab.addEventListener('click', function () {
       activate(customs.length)
     })
-    // Every panel goes in before the strip, so the file's order is the DOM's order and the
-    // strip lands first once it is inserted.
-    host.appendChild(tabRow)
+    // The strip leads, before every panel, whatever order the panels were built in: a
+    // reader picks the tab and then reads what it shows.
+    host.insertBefore(tabRow, host.firstChild)
     host.appendChild(genericPanel)
     tabRow.appendChild(genericTab)
     panels.push(genericPanel)
@@ -3572,6 +3589,27 @@
         return sheetFacadeProvider ? sheetFacadeProvider() : null
       },
     }
+    // Returns a mount callback when a custom sheet renders this element's concept, or null
+    // so the card keeps its generic body.
+    function sheetFor(element) {
+      if (!element) return null
+      var registry = sheetCtxBase.sheets
+      var concept = element.concept ? String(element.concept) : null
+      var customs = registry.forUnit('element', concept)
+      if (!customs.length) return null
+      return function mountCustomSheet(host, generic) {
+        var reference = element
+        var context = sheetContextFor(sheetCtxBase, reference)
+        context.incomingRelations =
+          incomingById && incomingById[reference.id] ? incomingById[reference.id] : []
+        // The card built its generic body into the host; the sheet leads and the generic
+        // body becomes the last tab, so a reader never loses the rows they had.
+        var genericBody = generic
+        if (genericBody && genericBody.parentNode === host) host.removeChild(genericBody)
+        return sheetTabs(doc, host, genericBody, reference, context)
+      }
+    }
+
     var buildElementCard = function (element) {
       var fields = []
       if (isObject(element.fields)) {
@@ -3673,6 +3711,10 @@
             var target = refs && isObject(refs[String(refId)]) ? refs[String(refId)] : null
             if (target) renderRefDialog(doc, target)
           },
+          // A custom sheet for this concept takes the body of the card (never its head):
+          // the folded card keeps the exact look it always had, and the generic rows
+          // become the sheet's last tab.
+          sheet: sheetFor(element),
           onCite: function (citeData) {
             var fName = citeData && citeData.field
             var elCitations =
@@ -3735,14 +3777,7 @@
         })
       }
 
-      // Keep the card its own node: chunked() inserts the fragment it returns, and a
-      // parent that already has one would move the card into it instead.
-      card.remove()
-      // A custom sheet for this element's concept replaces the generic card as the
-      // default face; the generic card stays one tab away.
-      return sheetTabs(doc, function () {
-        return card
-      }, element, sheetContextFor(sheetCtxBase, element))
+      return card
     }
 
     // A deep link names one card. Mount the page that holds it instead of every
