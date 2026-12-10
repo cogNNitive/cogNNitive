@@ -167,8 +167,22 @@ if (missingScripts.length > 0) {
 }
 
 const guards = FRESHNESS_GUARDS.filter((g) => !WRITE_SKIPS.has(g.id))
+
+/**
+ * The preview manifest renders the channel's refs against the clone it runs in: its `ref` is
+ * `main` and its `commit` is whatever `main` resolves to here. `syncCopies` copies it to
+ * `docs/update/`, so regenerating it is what keeps that copy off a dead SHA.
+ *
+ * `--check` is deliberately NOT part of this pass. The render embeds the tip of `main`, so a
+ * committed `manifest-next.md` reproduces only on the exact commit it was generated from; a
+ * gate that compared it to HEAD would red every later commit, and `chore/regen` would rewrite
+ * it on every write-back. The pass owns the file's freshness, not its byte stability.
+ */
+const PREVIEW_MANIFEST = 'scripts/manifest/generate-manifest.js'
+
 const generate = [
   ...guards.map((g) => [g.script]),
+  [PREVIEW_MANIFEST, '--channel', 'preview'],
   ['scripts/generate-docs-facts.mjs'],
   ['scripts/generate-vocabulary-doc.mjs'],
   // Last: it concatenates the pages those generators just rewrote.
@@ -191,6 +205,7 @@ const check = [
  */
 const PASS_GENERATOR_IDS = [
   ...guards.map((g) => g.id),
+  'manifest',
   'docs-facts',
   'vocabulary-doc',
   'docs-master',
