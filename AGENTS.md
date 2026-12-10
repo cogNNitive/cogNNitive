@@ -18,8 +18,7 @@ even for read-only work. Never write to the primary checkout — it is read-only
 `nn-dev-writing-plans`, `nn-dev-test-driven`, `nn-dev-code-review-request`,
 `nn-dev-scoped-re-review` and `nn-dev-subagent-driven-development` lives under
 `.agents/skills/<name>/SKILL.md`, which Antigravity and Codex resolve directly.
-The last six are the process skills extracted from Superpowers; load
-`nn-dev-integration` before one of them runs so its precedence and invariants apply.
+The last six are the process skills extracted from Superpowers.
 Claude Code's native `Skill` tool only resolves skills placed under
 `.claude/skills/<name>/SKILL.md` (project-scoped) or the user's global
 `~/.claude/skills/<name>/SKILL.md`. To make these maintainer-only skills
@@ -29,6 +28,29 @@ agent to go read the real file under `.agents/skills/`. If the `Skill` tool
 ever again reports "Unknown skill" for one of the `nn-dev-*` skills, do not
 block the session on it: read `.agents/skills/<name>/SKILL.md` directly with
 Read/Glob as a fallback and proceed.
+
+## Session Start: Load nn-dev-integration (MANDATORY)
+
+Right after `nn-dev-development`, and before planning or implementing anything,
+load `nn-dev-integration`:
+
+- Skill name: `nn-dev-integration`
+- Path: `.agents/skills/nn-dev-integration/SKILL.md`
+
+It is the precedence table: the backlog decides *what*, `nn-dev-development`
+decides *where*, the execution skills decide *how*, and `nn-dev-orchestrator`
+merges. Loading it stops a plan from duplicating a backlog entry and an execution
+skill from merging.
+
+Then route by task shape, not by habit:
+
+| Shape | Route |
+|---|---|
+| One understood change, contained risk | stay inline (`nn-dev-development` light lane) |
+| Several independently reviewable units | `nn-dev-writing-plans` then `nn-dev-subagent-driven-development` |
+| Behaviour change with a runnable test | `nn-dev-test-driven` (a missing import is not a RED) |
+| After each task, before a merge | `nn-dev-code-review-request`; a fix round uses `nn-dev-scoped-re-review` |
+| Session cost or failure evidence | AgentView, per the contract in `nn-dev-integration` |
 
 ## Blocked git commands
 
