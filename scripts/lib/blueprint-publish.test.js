@@ -751,3 +751,82 @@ test('mixed-case bluepriNNt generates, installs, resolves a model, and forks on 
     rmSync(csRoot, { recursive: true, force: true })
   }
 })
+
+/* ── throwaway meta-spec and include seeding (#1443) ────────────── */
+
+test('generate seeds older parent_spec meta-spec from the owning domain into the throwaway (#1443)', async () => {
+  const olderSpec = SPEC.replaceAll('iNNfo_V_0-9-0', 'iNNfo_V_0-7-0')
+  writeFileSync(join(domain, 'specs', 'bluepriNNts', 'shelf', 'spec_NN.md'), olderSpec)
+  cpSync(
+    join(SHIPPED_BLUEPRINTS, '..', 'iNNfo_V_0-7-0_NN.md'),
+    join(domain, 'specs', 'iNNfo_V_0-7-0_NN.md'),
+  )
+
+  const out = join(scratch, 'out')
+  const result = await run({ out })
+  assert.equal(result.ok, true, result.detail)
+  assert.equal(result.checks.invalid, 0)
+  assert.ok(existsSync(join(out, 'shelf_V_0-1-0.zip')))
+})
+
+test('generate returns an actionable PARENT_SPEC_UNAVAILABLE diagnostic when parent_spec is neither seeded nor in the owning domain (#1443)', async () => {
+  const olderSpec = SPEC.replaceAll('iNNfo_V_0-9-0', 'iNNfo_V_0-7-0')
+  writeFileSync(join(domain, 'specs', 'bluepriNNts', 'shelf', 'spec_NN.md'), olderSpec)
+
+  const out = join(scratch, 'out')
+  const result = await run({ out })
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'PARENT_SPEC_UNAVAILABLE')
+  assert.match(result.detail, /iNNfo_V_0-7-0_NN\.md/)
+  assert.match(result.detail, /iNNfo_V_0-9-0_NN\.md/)
+  assert.equal(existsSync(out), false)
+  assert.ok(result.throwaway && existsSync(join(result.throwaway, 'domaiNN_NN.md')))
+})
+
+test('generate copies included blueprints from the owning domain into the throwaway (#1443)', async () => {
+  const sharedDir = join(domain, 'specs', 'bluepriNNts', 'shared-tags')
+  mkdirSync(sharedDir, { recursive: true })
+  writeFileSync(
+    join(sharedDir, 'spec_NN.md'),
+    `---
+spec_version: "V_0-5-0"
+level: 2
+parent_spec:
+  name: "iNNfo_V_0-7-0"
+  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"
+blueprint_version: "V_0-1-0"
+title: "Shared Tags"
+---
+
+# NN index
+
+* [[Tag]]
+
+# NN Concept Definition
+
+## NN Concept Definition: Tag
+icon:: tag
+type:: list
+color:: gray
+weight:: 100
+
+# NN Field Definition
+
+# NN Matrix Definition
+`,
+  )
+  cpSync(
+    join(SHIPPED_BLUEPRINTS, '..', 'iNNfo_V_0-7-0_NN.md'),
+    join(domain, 'specs', 'iNNfo_V_0-7-0_NN.md'),
+  )
+  const specWithInclude = SPEC.replace(
+    'title: "Shelf App"',
+    'title: "Shelf App"\nincludes:\n  - name: "shared-tags"\n    url: "specs/bluepriNNts/shared-tags/spec_NN.md"',
+  )
+  writeFileSync(join(domain, 'specs', 'bluepriNNts', 'shelf', 'spec_NN.md'), specWithInclude)
+
+  const out = join(scratch, 'out')
+  const result = await run({ out })
+  assert.equal(result.ok, true, result.detail)
+  assert.equal(result.checks.invalid, 0)
+})
