@@ -703,6 +703,7 @@ test('mixed-case bluepriNNt generates, installs, resolves a model, and forks on 
       `README should reference lowercase archive name:\n${readme}`,
     )
     const versions = JSON.parse(readFileSync(join(out, 'versions.json'), 'utf-8'))
+    assert.equal(versions.name, bpName)
     assert.equal(versions.versions[0].file, `${slug}_V_0-1-0.zip`)
 
     // Install into a separate case-sensitive consumer domaiNN: folder and lock preserve declared case.

@@ -105,9 +105,12 @@ function undeclaredPaths(owned, ship) {
  * package: it names another package, or (an index written before `name` existed) it lists an
  * archive of another package.
  *
+ * @param {string} versionsFile
+ * @param {string} expectedName
+ * @param {{ tolerateLegacySlug?: boolean }} [opts]
  * @returns {{ ok: true, prior: Array<object> } | { ok: false, detail: string }}
  */
-function priorIndex(versionsFile, slug) {
+function priorIndex(versionsFile, expectedName, opts = {}) {
   if (!existsSync(versionsFile)) return { ok: true, prior: [] }
   let index
   try {
@@ -116,8 +119,13 @@ function priorIndex(versionsFile, slug) {
     return { ok: false, detail: `${versionsFile}: ${err.message}` }
   }
   const prior = Array.isArray(index && index.versions) ? index.versions : []
-  if (index && typeof index.name === 'string' && index.name !== slug) {
-    return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` }
+  const slug = packageSlug(expectedName)
+  if (index && typeof index.name === 'string') {
+    const matches =
+      index.name === expectedName || (opts.tolerateLegacySlug === true && index.name === slug)
+    if (!matches) {
+      return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` }
+    }
   }
   const foreign = prior
     .map((entry) => (entry && typeof entry.file === 'string' ? entry.file : ''))
@@ -129,6 +137,25 @@ function priorIndex(versionsFile, slug) {
     }
   }
   return { ok: true, prior }
+}
+
+/**
+ * Resolves the package directory name inside a cloned catalog repository, preferring an exact
+ * match for `declaredName`, then a case-insensitive existing directory match (so Linux never
+ * creates a duplicate folder and Windows matches `verifyRepo`'s `index.name === dirName`),
+ * and falling back to `declaredName` for a new package.
+ *
+ * @param {string} clone
+ * @param {string} declaredName
+ * @returns {string}
+ */
+function resolveCatalogDir(clone, declaredName) {
+  const dirs = readdirSync(clone, { withFileTypes: true }).filter((e) => e.isDirectory())
+  const exact = dirs.find((e) => e.name === declaredName)
+  if (exact) return exact.name
+  const lower = declaredName.toLowerCase()
+  const existing = dirs.find((e) => e.name.toLowerCase() === lower)
+  return existing ? existing.name : declaredName
 }
 
 /**
@@ -364,8 +391,8 @@ async function generateBlueprint(options) {
     )
   }
 
-  // The install folder and manifest preserve the declared name (`TestLab`, `ShelfNN`); the
-  // lowercase slug is used only for the archive filename and published package id.
+  // The install folder, manifest and versions.json name preserve the declared name (`TestLab`,
+  // `ShelfNN`, `coNNtent`); the lowercase slug is used for archive filenames and `_packages/<slug>`.
   const slug = packageSlug(declaredName)
   const version = manifest.version
   const undeclared = undeclaredPaths(owned, manifest.ship)
@@ -383,7 +410,7 @@ async function generateBlueprint(options) {
 
   const outDir = resolve(options.out || defaultOutDir(domain, slug))
   const versionsFile = join(outDir, VERSIONS)
-  const index = priorIndex(versionsFile, slug)
+  const index = priorIndex(versionsFile, declaredName, { tolerateLegacySlug: true })
   if (index.ok === false) return fail('PACKAGE_MISMATCH', index.detail)
 
   let call
@@ -473,7 +500,7 @@ async function generateBlueprint(options) {
   mkdirSync(outDir, { recursive: true })
   writeFileSync(existing, archiveBytes)
   const tree = renderPublishedTree({
-    name: slug,
+    name: declaredName,
     versions: [
       ...index.prior.filter((entry) => entry.version !== version),
       { version, digest: `sha256:${digest}` },
@@ -705,8 +732,8 @@ async function publishBlueprint(options) {
 
   const candidate = readCandidate(options)
   if (candidate.ok === false) return candidate
-  const { slug, version, outDir, file, archive, bytes, digest } = candidate
-  const gate = readGate(candidate.domain, candidate.declaredName, digest)
+  const { declaredName, version, outDir, file, archive, bytes, digest } = candidate
+  const gate = readGate(candidate.domain, declaredName, digest)
   if (gate.ok === false) return fail('GATE_NOT_PASSED', gate.detail)
 
   if (options.to === 'third-party') {
@@ -727,8 +754,8 @@ async function publishBlueprint(options) {
     }
   }
 
-  const branch = `publish/${slug}-${version}`
-  const title = `feat(${slug}): publish ${version}`
+  const branch = `publish/${declaredName}-${version}`
+  const title = `feat(${declaredName}): publish ${version}`
   const tree = readZip(bytes).map((entry) => entry.path)
   if (options.dryRun) {
     log('  dry run: nothing cloned, pushed or opened')
@@ -736,9 +763,9 @@ async function publishBlueprint(options) {
     log(`  branch: ${branch} (from main)`)
     log(`  pull request: ${title}`)
     log('  commit:')
-    log(`    ${slug}/${file}`)
-    log(`    ${slug}/${VERSIONS} (appends ${version})`)
-    for (const path of tree) log(`    ${slug}/${path}`)
+    log(`    ${declaredName}/${file}`)
+    log(`    ${declaredName}/${VERSIONS} (appends ${version})`)
+    for (const path of tree) log(`    ${declaredName}/${path}`)
     return { ok: /** @type {true} */ (true), to: 'curated', dryRun: true, branch, title }
   }
 
@@ -797,19 +824,20 @@ async function publishBlueprint(options) {
   ])
   if (branched) return branched
 
-  const target = join(clone, slug)
-  const index = priorIndex(join(target, VERSIONS), slug)
+  const packageDir = resolveCatalogDir(clone, declaredName)
+  const target = join(clone, packageDir)
+  const index = priorIndex(join(target, VERSIONS), packageDir)
   if (index.ok === false) return fail('PACKAGE_MISMATCH', index.detail, base)
   if (index.prior.some((entry) => entry && entry.version === version)) {
     return fail(
       'VERSION_EXISTS',
-      `${repo} already lists ${slug} ${version}; a published version never changes. Bump the version.`,
+      `${repo} already lists ${packageDir} ${version}; a published version never changes. Bump the version.`,
       base,
     )
   }
   const current = existsSync(join(target, VERSIONS))
     ? JSON.parse(readFileSync(join(target, VERSIONS), 'utf-8'))
-    : { name: slug, versions: [] }
+    : { name: packageDir, versions: [] }
 
   // The extracted tree replaces the stale one; published archives and the index stay.
   if (existsSync(target)) {
@@ -829,7 +857,7 @@ async function publishBlueprint(options) {
     `${JSON.stringify(
       {
         ...current,
-        name: slug,
+        name: packageDir,
         versions: [...versions, { version, file, digest: `sha256:${digest}` }],
       },
       null,
@@ -838,7 +866,7 @@ async function publishBlueprint(options) {
   )
 
   const committed =
-    step('COMMIT_FAILED', 'git', ['-C', clone, 'add', '-A', '--', slug]) ||
+    step('COMMIT_FAILED', 'git', ['-C', clone, 'add', '-A', '--', packageDir]) ||
     step('COMMIT_FAILED', 'git', ['-C', clone, 'commit', '-q', '-m', title])
   if (committed) return committed
 
@@ -862,8 +890,8 @@ async function publishBlueprint(options) {
   ])
   if (pushed) return pushed
   const body =
-    `Publishes ${slug} ${version}: \`${slug}/${file}\` (sha256:${digest}), its \`${VERSIONS}\` entry ` +
-    `and the refreshed \`${slug}/\` tree.\n\nGate: packaging run \`${gate.run}\` completed with a passing ` +
+    `Publishes ${packageDir} ${version}: \`${packageDir}/${file}\` (sha256:${digest}), its \`${VERSIONS}\` entry ` +
+    `and the refreshed \`${packageDir}/\` tree.\n\nGate: packaging run \`${gate.run}\` completed with a passing ` +
     `showcase check.\n\nOpened by \`skills-manager.js publish\`.\n`
   const created = exec('gh', [
     'pr',
