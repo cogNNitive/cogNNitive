@@ -421,6 +421,33 @@ tool calls.
 A task failure is a different case: red tests, a refused command, or a hook denial. It
 is never fixed by switching the model. Handle it through the ordinary rulings.
 
+## 9a. When the orchestrator itself is refused with `parent_not_active`
+
+`parent_not_active` ("The calling provider no longer owns an active thread run") is not a
+task failure and not a model error. It means the orchestrator thread has no live run of its
+own, so `t3_thread_send`, `create_threads`, `delegate_task`, `link_pull_request` and `settle`
+are refused for a reason that has nothing to do with the work being dispatched.
+
+What the server actually checks (read from the T3 Code server bundle, 2026-12-10):
+`assertLiveCaller` passes only when the caller shell has `archivedAt === null`, a matching
+`providerInstanceId`, and `activeRunId !== null` or a pending background task. A thread that
+has finished its turn fails that test, and `create_threads` moves ownership to the child it
+creates, so each probe makes the orphan it was meant to diagnose.
+
+- **Never probe the API by creating threads.** Use `t3_thread_list` (read-only) to read
+  state; a probe thread strands itself in `preparing` or `interrupted` with nobody to
+  settle it. Measured 2026-12-10: `probe3`, `probe6` and a launch that never started were
+  all created this way.
+- **Keep the dispatch inside one run.** Do the listing, then the sending, without ending
+  the turn in between to report progress.
+- **Treat it as state, not as a puzzle.** If the refusal already happened, say so in one
+  short reply: what is blocked, which threads it is holding, and ask the maintainer for a
+  single message in this thread, which starts a new run and restores ownership.
+- **Re-dispatch in that same run**, before replying again. Do not answer the maintainer's
+  unblocking message with a report of the refusal you just hit.
+- **Hand the orphans over once.** Probes left behind by earlier attempts are the
+  maintainer's to delete; name them and stop retrying.
+
 ## 10. Snooze waiting sessions
 
 A thread that is idle and **only waiting** can be snoozed (`t3_thread_organize`,
