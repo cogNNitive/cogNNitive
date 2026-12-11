@@ -41,11 +41,17 @@ SDD ledger.
 3. **Merge authority**: only `nn-dev-orchestrator` merges. The code-review verdict is
    information, not permission.
 4. **No primary-tree writes**: the primary-checkout guards are absolute.
-5. **Evidence contract**: a *decision* lives in the backlog or Engram (`mem_save`); a
+5. **Repository ownership**: a domaiNN-authored bluepriNNt and its local composition
+   belong to that domaiNN. Shared core behavior belongs in its canonical source
+   repository; a distributed bluepriNNt belongs in its publishing repository. A copy in
+   a consumer domaiNN is not evidence that the owning source was updated. Check whether
+   consumers need an update, and report that propagation status; never copy every local
+   change upstream by default.
+6. **Evidence contract**: a *decision* lives in the backlog or Engram (`mem_save`); a
    *session transcript* lives in AgentView (immutable). A decision that references a
    session cites its id. Never ask AgentView for a decision it cannot hold, and never
    let a transcript stand in for a recorded rationale.
-6. **Model etiquette**: every subagent dispatch names its model explicitly. Explorers and
+7. **Model etiquette**: every subagent dispatch names its model explicitly. Explorers and
    scoped re-reviews run cheap; final reviews run top tier.
 
 ## Measuring a session (AgentView)

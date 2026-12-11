@@ -25,7 +25,12 @@ Eight steps, in order.
 2. **Verify the brief against `origin/main` before writing a line.** Run
    `git log origin/main --oneline -20` and `git grep` for the symbol or message you are
    changing. If the work already landed, report the commit and stop — never open a
-   tracker-only PR.
+   tracker-only PR. For blueprint changes, identify the owning repository and classify
+   the change before editing: domain-local composition stays with its domaiNN; shared
+   core behavior belongs in its canonical source; a distributed bluepriNNt belongs in
+   its publishing repository. Check affected consumer copies or references and state
+   whether propagation is required, intentionally local, or still unverified. A change
+   present in a consumer copy does not prove it has reached its owner.
 3. **Classify the lane (§2) and check live collisions (§1a).** Heavy (public contract,
    stored-data migration, security, major bump) adds one delta spec; everything else is
    light. Run `node scripts/nn-session.mjs status`, then `node scripts/pr-overlap.mjs`.
@@ -137,6 +142,11 @@ under `openspec/`. Archive finished changes under `openspec/changes/archive/`;
 session.
 
 ## 3. Solo-maintainer workflow & artifacts
+
+- **Close with an ownership result.** For blueprint work, report the owning repository,
+  whether the change is local composition or shared/distributed source, and any required
+  propagation or consumer update. Do not imply that a merge or release in one repository
+  also updates another.
 
 - **GitHub Issues is the single pending queue.** Do not create new queues in `odd/tasks/`
   or leave handoffs in `temp/HANDOFF.md` / session memory. File genuine out-of-scope
