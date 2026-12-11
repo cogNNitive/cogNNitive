@@ -25,7 +25,6 @@ Covers one batch of tabular files from the import folder through schema inspecti
 slug:: discover-raw-tabular-files
 step_type:: task
 next:: @verify-and-deduplicate-tabular-sources
-condition:: Ingestion workflow triggered
 input:: @raw-tabular-data-directory
 output:: @unprocessed-tabular-list
 output_status:: verified
@@ -39,7 +38,6 @@ slug:: verify-and-deduplicate-tabular-sources
 step_type:: decision
 next:: @parse-and-synthesize-tabular-schema
 decision:: whether the queue holds any tabular file whose SHA-256 does not match an already processed file
-condition:: Tabular list generated
 input:: @unprocessed-tabular-list
 output:: @verified-tabular-ingestion-queue
 output_status:: verified
@@ -52,7 +50,6 @@ Hash each tabular file with SHA-256. A file enters the queue when no processed f
 slug:: parse-and-synthesize-tabular-schema
 step_type:: task
 next:: @map-table-rows-to-domain-model-elements
-condition:: Ingestion queue validated
 input:: @verified-tabular-ingestion-queue
 output:: @tabular-schema-and-data-summary
 output_status:: verified
@@ -66,7 +63,6 @@ slug:: map-table-rows-to-domain-model-elements
 step_type:: decision
 next:: @normalize-tabular-source-to-markdown
 decision:: which concept field each table column maps to and which model element each row becomes; the workspace maintainer confirms the mapping
-condition:: Schema parsed
 input:: @tabular-schema-and-data-summary
 output:: @model-entity-mapping-plan
 output_status:: verified
@@ -79,7 +75,6 @@ Map each table column to one concept field. Map each table row to one target Lev
 slug:: normalize-tabular-source-to-markdown
 step_type:: task
 next:: @populate-and-bind-domain-model-elements
-condition:: Mapping plan approved
 input:: @model-entity-mapping-plan
 output:: @normalized-markdown-sources
 output_status:: verified
@@ -92,7 +87,6 @@ Convert each raw table into a Markdown table under `sources/nn/`. Keep the scann
 slug:: populate-and-bind-domain-model-elements
 step_type:: task
 next:: @validate-target-model
-condition:: Normalized table created
 input:: @normalized-markdown-sources
 output:: @updated-domain-model
 output_status:: verified
@@ -104,7 +98,6 @@ Create or update each Level 3 element with the properties taken from its row. Bi
 ### NN Work: Validate Target Model
 slug:: validate-target-model
 step_type:: task
-condition:: Domain model populated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified

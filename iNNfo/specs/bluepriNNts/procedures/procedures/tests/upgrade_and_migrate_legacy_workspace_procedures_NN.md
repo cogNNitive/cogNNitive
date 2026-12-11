@@ -24,7 +24,6 @@ Covers one domaiNN from a preflight verdict to either a validated upgrade or a n
 slug:: route-by-the-preflight-verdict
 step_type:: decision
 next:: [@back-up-before-upgrade, @detect-legacy-layout]
-condition:: Preflight has reported a verdict for the domain
 input:: @workspace-directory
 tool:: @ai-agent
 executor:: agent
@@ -56,7 +55,6 @@ Read the layout only, and write nothing. A domain counts as legacy when any of t
 ### NN Work: Import Legacy Domain as Source
 slug:: import-legacy-domain-as-source
 step_type:: task
-condition:: Legacy domain detected, or a domain that cannot be upgraded
 input:: @legacy-detection-report
 output:: @validated-canonical-workspace
 output_status:: verified
@@ -84,7 +82,6 @@ Consent is recorded before anything is written. Run `node skills/nn-update/scrip
 slug:: analyze-upgrade-impact
 step_type:: task
 next:: @rehydrate-and-validate
-condition:: Backup verified
 input:: @verified-backup
 output:: @impact-report
 output_status:: verified
@@ -97,7 +94,6 @@ Diff the pinned and adopted schemas. Ask a mapping question only when the diff r
 slug:: rehydrate-and-validate
 step_type:: decision
 next:: [@confirm-validated-workspace, @restore-from-backup]
-condition:: Impact analysis done
 input:: @impact-report
 tool:: @nn-mcp
 executor:: agent
