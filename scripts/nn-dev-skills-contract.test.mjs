@@ -95,6 +95,17 @@ test('nn-dev-development links the extracted execution path', () => {
   )
 })
 
+test('development skills require an explicit blueprint ownership and propagation check', () => {
+  const development = read('.agents/skills/nn-dev-development/SKILL.md')
+  const integration = read('.agents/skills/nn-dev-integration/SKILL.md')
+
+  assert.match(development, /owning repository/i)
+  assert.match(development, /local composition/i)
+  assert.match(development, /propagation/i)
+  assert.match(integration, /repository ownership/i)
+  assert.match(integration, /distributed bluepriNNt/i)
+})
+
 test('AGENTS.md registers every process skill at both tiers', () => {
   const agents = read('AGENTS.md')
   for (const name of PROCESS_SKILLS) {
