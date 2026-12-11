@@ -6,8 +6,8 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { JSDOM } from 'jsdom'
 
-// The Procedure Tree view of the procedures bluepriNNt, and the custom sheets the canonical
-// bluepriNNts ship. A step opens as its Work element card, through the Step sheet.
+// The Procedures view (top Definition / Executions / Pending tabs + generic tables)
+// and the canonical custom sheets with first-class sections and right-aligned Generic icon.
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
@@ -22,7 +22,7 @@ const core = require(join(consoleDir, 'console-payload.generated.cjs'))
 const VIEW = join(specs, 'procedures', 'assets', 'console-view-procedure.js')
 const SHEETS = {
   step: ['procedures', 'Work', 'Step'],
-  'procedure-card': ['procedures', 'Procedure', 'Procedure'],
+  'procedure-card': ['procedures', 'Procedure', 'Flow'],
   'step-run': ['executions', 'Step Run', 'Run'],
   'procedure-execution': ['executions', 'Procedure Execution', 'Execution'],
   source: ['sources', 'Source', 'Source'],
@@ -30,6 +30,7 @@ const SHEETS = {
 const sheetFile = (id) => join(specs, SHEETS[id][0], 'assets', `console-sheet-${id}.js`)
 
 const FILE = 'kNNowledge/procedures/review_procedures_NN.md'
+const FILE_2 = 'kNNowledge/procedures/publish_procedures_NN.md'
 const REVIEW = `---
 level: 3
 parent_spec:
@@ -73,21 +74,75 @@ step_type:: task
 condition:: outcome == decline
 `
 
-function payload({ runs = [] } = {}) {
-  const parsed = core.parseKnowledge(REVIEW)
+const PUBLISH = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Publish"
+---
+
+# NN Procedure
+
+## NN Procedure: Publish
+slug:: publish-procedure
+summary:: Publishes an approved draft.
+
+# NN Work
+
+### NN Work: Upload
+slug:: upload
+step_type:: task
+executor:: engine
+`
+
+function elementsFrom(text, file, prefix) {
+  const parsed = core.parseKnowledge(text)
   const elements = []
   for (const [concept, nodes] of parsed.elements) {
     for (const n of nodes) {
       elements.push({
-        id: `review@${n.slug}`,
+        id: `${prefix}@${n.slug}`,
         slug: n.slug,
         concept,
         name: n.name,
         description: n.description || '',
         fields: Object.fromEntries(Object.entries(n.fields).map(([k, v]) => [k, String(v)])),
-        modelFile: FILE,
+        modelFile: file,
       })
     }
+  }
+  return { parsed, elements }
+}
+
+function payload({ runs = [], extraProcedure = false } = {}) {
+  const first = elementsFrom(REVIEW, FILE, 'review')
+  const elements = [...first.elements]
+  const procedureGraphs = [
+    { file: FILE, title: 'Review', graph: core.procedureGraph(first.parsed), runs },
+  ]
+  for (const r of runs) {
+    elements.push({
+      id: `${r.id}@${r.id}`,
+      slug: r.id,
+      concept: 'Procedure Execution',
+      name: r.id,
+      description: '',
+      fields: { procedure: FILE, state: (r.state && r.state.status) || 'open' },
+      modelFile: `executions/${r.id}/${r.id}_executions_NN.md`,
+      modelId: r.id,
+    })
+  }
+  if (extraProcedure) {
+    const second = elementsFrom(PUBLISH, FILE_2, 'publish')
+    elements.push(...second.elements)
+    procedureGraphs.push({
+      file: FILE_2,
+      title: 'Publish',
+      graph: core.procedureGraph(second.parsed),
+      runs: [],
+    })
   }
   return {
     schema: { concepts: [{ name: 'Work', weight: 100 }] },
@@ -95,12 +150,11 @@ function payload({ runs = [] } = {}) {
       meta: { title: 'Review Domain' },
       elements,
       matrices: [],
-      procedureGraphs: [{ file: FILE, title: 'Review', graph: core.procedureGraph(parsed), runs }],
+      procedureGraphs,
     },
   }
 }
 
-/** A run waiting on the human decision, as the export folds it. */
 const AT_REVIEW = {
   id: 'r1',
   params: { topic: 'Q4' },
@@ -108,11 +162,14 @@ const AT_REVIEW = {
     status: 'open',
     currentStep: 'review',
     path: ['draft', 'review'],
+    allowedNext: [
+      { to: 'publish', guard: { kind: 'outcome', token: 'approve' } },
+      { to: 'rework', guard: { kind: 'outcome', token: 'decline' } },
+    ],
     steps: { draft: { status: 'done', attempt: 1 }, review: { status: 'active', attempt: 2 } },
   },
 }
 
-/** Evaluates a bluepriNNt asset the way an export inlines it: the file body as a classic script. */
 function evaluate(file, name, arg) {
   new Function(name, readFileSync(file, 'utf8'))(arg)
 }
@@ -125,7 +182,7 @@ function loadView() {
   return def
 }
 
-describe('procedure tree view (bluepriNNt)', () => {
+describe('procedures view: top tabs, generic tables and sectioned custom sheets', () => {
   let dom
   let doc
   let container
@@ -144,16 +201,17 @@ describe('procedure tree view (bluepriNNt)', () => {
       elementSheetMount: (d, element, incoming, options) =>
         runtime.elementSheetMount(d, element, incoming, { ...options, sheets }),
     }
-    // The view reads its globals from its window; the stepper module reads them from Node's.
     for (const scope of [dom.window, global]) {
       scope.nnConsole = page
       scope.nnUI = ui
       scope.nnProcedureStepper = stepper
     }
+    global.document = doc
     proposed = []
   })
 
   afterEach(() => {
+    delete global.document
     delete global.nnConsole
     delete global.nnUI
     delete global.nnProcedureStepper
@@ -165,15 +223,20 @@ describe('procedure tree view (bluepriNNt)', () => {
       proposed.push(p)
       return p
     },
+    remove: (id) => {
+      proposed = proposed.filter((d) => d.id !== id)
+    },
   }
 
-  /** Mounts the view and picks the one procedure in the start picker. */
-  function open(p, ctx = { store }) {
+  function mountView(p, ctx = { store }) {
     loadView().mount({ container, payload: p, ...ctx })
-    const picker = container.querySelector('.ptv-picker select')
-    picker.value = FILE
-    picker.dispatchEvent(new dom.window.Event('change'))
   }
+
+  function openFirstProcedure(p, ctx = { store }) {
+    mountView(p, ctx)
+    container.querySelector('[data-all-procedure-open="review@review-procedure"]').click()
+  }
+
   const card = () => container.querySelector('.ptv-panel [data-nn-component=element-card]')
   const stepPanel = () => card().querySelector('.nn-sheet-panel[data-sheet-id="step"]')
   const rowOf = (name) =>
@@ -194,26 +257,52 @@ describe('procedure tree view (bluepriNNt)', () => {
     assert.match(container.textContent, /No procedures in this export/)
   })
 
-  it('opens a step as its Work element card: the Step sheet first, the fields one tab away', () => {
-    open(payload())
-    assert.equal(container.querySelectorAll('.ptv-row').length, 4, 'one row per step')
-    assert.equal(card().getAttribute('data-step'), 'draft', 'the start step opens first')
+  it('opens on Definition with top tabs (Pending 0 visually inactive) and Open in the first column on the left', () => {
+    mountView(payload({ extraProcedure: true }))
+    assert.equal(
+      container.querySelector('[data-proc-tab="definition"]').getAttribute('aria-selected'),
+      'true',
+    )
+    const pendingTab = container.querySelector('[data-proc-tab="pending"]')
+    assert.ok(pendingTab, 'Pending tab is always visible')
+    assert.equal(pendingTab.disabled, true, 'Pending (0) is visually inactive/disabled')
+    assert.ok(pendingTab.classList.contains('is-inactive'))
+
+    // Generic table puts the Open button in the first column on the left.
+    const firstTd = container.querySelector('.nn-element-table tbody tr td:first-child')
+    assert.ok(firstTd.querySelector('[data-element-table-open]'), 'Open sits in the first column')
+  })
+
+  it('opens a Procedure sheet with Flow, Executions (N), Overview sections and a right-aligned Generic info icon', () => {
+    openFirstProcedure(payload({ runs: [AT_REVIEW] }))
+    const outerCard = container.querySelector('.ptv-outer-sheet-card')
+    const outerTabs = [...outerCard.querySelector('.nn-sheet-tabs').children].map(
+      (tab) => tab.getAttribute('aria-label') || tab.textContent,
+    )
+    assert.deepEqual(outerTabs, ['Flow', 'Executions (1)', 'Overview', 'Generic'])
+
+    // Work step card inside Flow opens with Step + Generic icon
+    assert.equal(container.querySelectorAll('.ptv-row').length, 4)
+    assert.equal(card().getAttribute('data-step'), 'draft')
     assert.deepEqual(
-      [...card().querySelectorAll('.nn-sheet-tab')].map((tab) => tab.textContent),
+      [...card().querySelectorAll('.nn-sheet-tab')].map(
+        (tab) => tab.getAttribute('aria-label') || tab.textContent,
+      ),
       ['Step', 'Generic'],
     )
     assert.equal(stepPanel().hidden, false)
     assert.equal(stepPanel().querySelector('.exec-step-desc strong').textContent, 'Publish')
-    assert.equal(stepPanel().querySelector('.exec-step-next').textContent, 'Next: Review')
-    assert.ok(stepPanel().querySelector('[data-proc-system="agent"]'))
-    assert.equal(card().querySelector('.nn-card-head .ptv-badge').textContent, 'in definition')
-    const generic = card().querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
-    assert.equal(generic.hidden, true)
-    assert.match(generic.textContent, /executor/)
+
+    // Executions section inside the Procedure sheet shows this procedure's runs table
+    outerCard.querySelector('[data-sheet-id="procedure-card:executions"]').click()
+    assert.ok(
+      outerCard.querySelector('[data-procedure-executions] [data-all-execution-open="r1"]'),
+      'Executions section lists r1',
+    )
   })
 
-  it('follows the row a person picks, branches included', () => {
-    open(payload())
+  it('follows the row a person picks and requests a run from the Definition Procedure sheet', () => {
+    openFirstProcedure(payload())
     rowOf('Review').click()
     assert.equal(card().getAttribute('data-step'), 'review')
     assert.equal(stepPanel().querySelector('.exec-step-question').textContent, 'Approve the draft?')
@@ -221,31 +310,42 @@ describe('procedure tree view (bluepriNNt)', () => {
       [...stepPanel().querySelectorAll('.branch-outcome')].map((b) => b.textContent),
       ['Approve → Publish', 'Decline → Rework'],
     )
-  })
-
-  it('reads a run: its slot values in the sheet, its attempts under the card', () => {
-    open(payload({ runs: [AT_REVIEW] }))
-    assert.equal(card().getAttribute('data-step'), 'review', 'the current step opens')
-    assert.match(stepPanel().querySelector('.exec-step-desc').textContent, /Check the Q4 draft/)
-    const attempts = container.querySelector('.ptv-panel .ptv-facts')
-    assert.match(attempts.textContent, /Attempts\s*2/)
-    assert.equal(attempts.closest('.nn-sheet-panel'), null, 'a tab switch never hides it')
-  })
-
-  it('requests a run with a procedure path nn-mcp resolves', () => {
-    open(payload())
     container.querySelector('[data-ptv-run]').click()
     assert.deepEqual(proposed, [
       { kind: 'run_start', procedure: 'procedures/review_procedures_NN.md', params: {} },
     ])
   })
 
-  it('offers no Run while a run, not the definition, is shown', () => {
-    open(payload({ runs: [AT_REVIEW] }))
-    const run = container.querySelector('[data-ptv-run]')
-    assert.equal(run.disabled, true)
-    run.click()
-    assert.deepEqual(proposed, [])
+  it('opens Pending tab when a turn waits on the user, jumps straight to the Execution sheet, and answers a decision', () => {
+    mountView(payload({ runs: [AT_REVIEW] }))
+    // No floating Your Turn banner over Definition
+    assert.equal(container.querySelector('.proc-inbox'), null)
+
+    const pendingTab = container.querySelector('[data-proc-tab="pending"]')
+    assert.equal(pendingTab.disabled, false, 'Pending (1) is active')
+    pendingTab.click()
+    const openTurn = container.querySelector('.proc-inbox-open')
+    assert.ok(openTurn, 'Pending lists the waiting turn')
+    openTurn.click()
+
+    // Now the Procedure Execution custom sheet is mounted with Execution | Details | Generic (ⓘ)
+    const outerCard = container.querySelector('.ptv-outer-sheet-card')
+    const outerTabs = [...outerCard.querySelector('.nn-sheet-tabs').children].map(
+      (tab) => tab.getAttribute('aria-label') || tab.textContent,
+    )
+    assert.deepEqual(outerTabs, ['Execution', 'Details', 'Generic'])
+    assert.equal(container.querySelector('[data-ptv-run]'), null)
+    assert.equal(card().getAttribute('data-step'), 'review')
+    assert.match(stepPanel().querySelector('.exec-step-desc').textContent, /Check the Q4 draft/)
+
+    const outcomes = [...container.querySelectorAll('[data-proc-outcome]')].map(
+      (b) => b.textContent,
+    )
+    assert.deepEqual(outcomes, ['Approve', 'Decline'])
+    container.querySelector('[data-proc-outcome="approve"]').click()
+    assert.equal(proposed.length, 1)
+    assert.equal(proposed[0].concept, 'Step Request')
+    assert.equal(JSON.parse(proposed[0].proposed).requested_outcome, 'approve')
   })
 })
 

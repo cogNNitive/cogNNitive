@@ -61,7 +61,11 @@ it('drills through generic instance containment and opens members without search
   )
   panel.querySelector('[data-navigator-member="alpha/beta@task"]').click()
   assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
-  assert.ok(panel.querySelector('button[aria-label="Navigate to Alpha"]'))
+  assert.ok(
+    [...panel.querySelectorAll('nav[aria-label="Breadcrumb"] a')].some((link) =>
+      link.textContent.includes('Alpha'),
+    ),
+  )
   dom.window.close()
   const series = bootConsole({
     model,
@@ -306,7 +310,11 @@ it('finds and opens a member through a generic model hierarchy', () => {
   panel.querySelector('[data-navigator-element="project-a/phase-1@task-3"]').click()
   assert.match(dom.window.location.hash, /element=project-a%2Fphase-1%40task-3/)
   assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
-  assert.ok(panel.querySelector('button[aria-label="Navigate to Project A"]'))
+  assert.ok(
+    [...panel.querySelectorAll('nav[aria-label="Breadcrumb"] a')].some((link) =>
+      link.textContent.includes('Project A'),
+    ),
+  )
   const reopened = bootConsole({ model, url: dom.window.location.href })
   assert.ok(reopened.document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]'))
   reopened.dom.window.close()
@@ -343,17 +351,25 @@ it('opens Navigator from the header and navigates to a model using a reproducibl
   assert.match(dom.window.location.hash, /element=ecto-1/)
   assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
   assert.equal(panel.querySelector('[data-navigator-level="element"]').textContent, 'Element')
-  const trail = panel.querySelector('nav[aria-label="Navigator ancestors"]')
+  const trail = panel.querySelector('nav[aria-label="Breadcrumb"]')
   assert.ok(trail)
   assert.deepEqual(
-    [...trail.querySelectorAll('[data-navigator-level]')].map((badge) => badge.textContent),
-    ['Domain', 'Model', 'Concept'],
+    [...trail.querySelectorAll('.nn-breadcrumb-level')].map((level) => level.textContent),
+    ['Domain', 'Model', 'Concept', 'Element'],
   )
-  assert.equal(trail.querySelectorAll('button.nn-navigator-parent-action').length, 3)
-  assert.ok(trail.querySelector('button[aria-label="Navigate to Fleet"] svg'))
+  assert.equal(trail.querySelectorAll('a.nn-breadcrumb-link').length, 3)
+  assert.equal(trail.querySelector('.nn-breadcrumb-current').getAttribute('aria-current'), 'page')
+  const conceptCrumb = [...trail.querySelectorAll('a.nn-breadcrumb-link')].find((link) =>
+    link.textContent.includes('Fleet'),
+  )
+  assert.ok(conceptCrumb)
+  const conceptHash = conceptCrumb.getAttribute('href')
+  conceptCrumb.click()
+  assert.equal(dom.window.location.hash, conceptHash)
+  assert.match(conceptHash, /concept=Fleet/)
   const url = dom.window.location.href
   const reopened = bootConsole({ url })
-  assert.ok(reopened.document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]'))
+  assert.ok(reopened.document.querySelector('#nn-tab-navigator [data-element-table-open]'))
   reopened.dom.window.close()
   dom.window.close()
 })
@@ -458,9 +474,11 @@ it('opens the actual Test Lab distributed instance and its root element', () => 
   field.click()
   assert.match(decodeURIComponent(dom.window.location.hash), /field=procedure/)
   assert.match(panel.textContent, /Address of the Procedure/)
-  const conceptButton = panel.querySelector('button[aria-label="Navigate to Procedure Execution"]')
-  assert.ok(conceptButton)
-  conceptButton.click()
+  const conceptCrumb = [...panel.querySelectorAll('nav[aria-label="Breadcrumb"] a')].find((link) =>
+    link.textContent.includes('Procedure Execution'),
+  )
+  assert.ok(conceptCrumb)
+  conceptCrumb.click()
   const reopenedRow = panel.querySelector(
     '[data-element-table-open="verify-lineage-1@verify-lineage-1"]',
   )

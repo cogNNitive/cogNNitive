@@ -77,6 +77,10 @@ The Navigator is the preferred target for a knowledge unit. It addresses a unit 
 (domain → document → concept → element → field), keeps its hash in the address bar so a reload or
 a pasted copy lands on the same unit, and gives the person the breadcrumb to walk up and down.
 
+For `navigator-execution-step`, `{execution_model}` is the execution document id, `{execution_id}`
+is the full model-qualified Procedure Execution id, and `{step}` is the Work step slug in that
+execution's procedure.
+
 The block below is the contract. `test/console-deep-links.test.mjs` reads it and opens every line
 in the console runtime, so a form listed here is proven and a form not listed here is not
 promised. Placeholders: `{model}` the hierarchical id of the kNNowledge document, `{concept}` the
@@ -87,6 +91,7 @@ concept name, `{id}` the full qualified element id, `{id_encoded}` the same id p
 ```deep-link-contract
 navigator-element          #navigator&focus={model}&concept={concept}&element={id}
 navigator-element-encoded  #navigator&focus={model}&concept={concept}&element={id_encoded}
+navigator-execution-step   #navigator&focus={execution_model}&concept=Procedure%20Execution&element={execution_id}&step={step}
 navigator-concept          #navigator&focus={model}&concept={concept}
 navigator-model            #navigator&focus={model}
 navigator-field            #navigator&focus={model}&concept={concept}&field={field}
@@ -99,6 +104,7 @@ navigator-change           #navigator&focus=changes&concept=Change&element={chan
 | Form | Opens | Use it for |
 |---|---|---|
 | `navigator-element` | the element's card in the Navigator | **any element: the default** |
+| `navigator-execution-step` | a Procedure Execution card with its named step focused | a pending human turn or a specific step in an execution |
 | `navigator-concept` | the concept's sheet with its members table and matrices | "all the Notes" |
 | `navigator-model` | the document's sheet: contained documents, elements, concepts | a kNNowledge document |
 | `navigator-field` | the field definition of a concept | a field |

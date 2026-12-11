@@ -525,6 +525,23 @@
   COMPONENT_CSS.push(
     '.nn-edit-modal-close:focus-visible,.nn-modal-tab-btn:focus-visible,.nn-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:2px}',
   )
+  // Breadcrumb: quiet text, not badges. Links are muted, the current item is the only
+  // strong one, and the separator is a CSS pseudo-element so a screen reader never reads it.
+  COMPONENT_CSS.push(
+    '.nn-breadcrumb{font-size:var(--nn-text-micro,12px);line-height:1.4;color:var(--nn-muted)}',
+    '.nn-breadcrumb-list{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;margin:0;padding:0;list-style:none}',
+    '.nn-breadcrumb-item{display:inline-flex;align-items:center;min-width:0;max-width:100%}',
+    '.nn-breadcrumb-item+.nn-breadcrumb-item::before{content:">";margin:0 .35em;font-size:var(--nn-text-micro,12px);color:var(--nn-muted);opacity:.6}',
+    '.nn-breadcrumb-link,.nn-breadcrumb-text,.nn-breadcrumb-current,.nn-breadcrumb-ellipsis{display:inline-flex;align-items:baseline;gap:.4em;min-width:0;max-width:100%;margin:0;padding:.15em .4em;border:0;border-radius:var(--nn-radius-sm);background:transparent;font:inherit;color:inherit;text-decoration:none}',
+    '.nn-breadcrumb-link,.nn-breadcrumb-ellipsis{cursor:pointer}',
+    '.nn-breadcrumb-link:hover,.nn-breadcrumb-ellipsis:hover{background:var(--nn-surface-2);color:var(--nn-text)}',
+    '.nn-breadcrumb-link:hover .nn-breadcrumb-label{text-decoration:underline;text-underline-offset:2px}',
+    '.nn-breadcrumb-link:focus-visible,.nn-breadcrumb-ellipsis:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
+    '.nn-breadcrumb-level{flex:none;font-size:var(--nn-text-micro,12px);font-weight:600;letter-spacing:.06em;text-transform:uppercase}',
+    '.nn-breadcrumb-label{min-width:0;max-width:24ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.nn-breadcrumb-current{color:var(--nn-text);font-weight:600}',
+    '.nn-breadcrumb-current .nn-breadcrumb-label{max-width:48ch}',
+  )
 
   var COMPONENT_CSS_TEXT = COMPONENT_CSS.join('\n')
 
@@ -4620,6 +4637,118 @@
     return grid
   }
 
+  // ---- Breadcrumb ----
+  //
+  // Where one unit sits in a hierarchy: a trail of links that ends at the unit itself.
+  // It is NOT made of KU badges, on purpose: a badge opens flyouts (info, actions) and a
+  // crumb only navigates, so the two must not share a click target or a border.
+  //
+  // Follows the WAI-ARIA APG breadcrumb pattern: `<nav aria-label="Breadcrumb"><ol>`, the
+  // LAST item is the current one (plain text, `aria-current="page"`, never a link) and the
+  // separators are CSS, so they are never read aloud. A long trail folds its middle into a
+  // `…` button that expands the trail in place. Each label truncates on its own, with the
+  // full text in a tooltip, so the ends of the trail always stay readable.
+  //
+  // data.items: [{ label, level?, kind?, href?, onSelect?, title? }]. An item with `href`
+  // is a real link (copy link, open in a new tab); `onSelect(item)` runs on a plain click,
+  // which then skips the browser navigation. data.maxItems (default 5) is the length above
+  // which the middle folds; data.label renames the landmark.
+  function Breadcrumb(data, opts) {
+    if (!data || !Array.isArray(data.items)) {
+      throw new TypeError('nnUI.Breadcrumb: data.items must be an array')
+    }
+    var doc = resolveDoc(opts)
+    if (!doc) throw new TypeError('nnUI.Breadcrumb: doc is required')
+    var items = data.items.filter(function (it) {
+      return it && it.label != null && String(it.label) !== ''
+    })
+    var maxItems = data.maxItems >= 4 ? Math.floor(data.maxItems) : 5
+    var tail = maxItems - 2
+    var nav = makeEl(doc, 'nav', 'nn-breadcrumb')
+    nav.setAttribute('data-nn-component', 'breadcrumb')
+    nav.setAttribute('aria-label', data.label || 'Breadcrumb')
+    var expanded = false
+
+    function crumb(it, isLast) {
+      var li = makeEl(doc, 'li', 'nn-breadcrumb-item')
+      if (it.kind) li.setAttribute('data-breadcrumb-kind', String(it.kind))
+      var inner
+      if (isLast) {
+        inner = makeEl(doc, 'span', 'nn-breadcrumb-current')
+        inner.setAttribute('aria-current', 'page')
+      } else if (it.href) {
+        inner = makeEl(doc, 'a', 'nn-breadcrumb-link')
+        inner.setAttribute('href', String(it.href))
+      } else if (typeof it.onSelect === 'function') {
+        inner = makeEl(doc, 'button', 'nn-breadcrumb-link')
+        inner.setAttribute('type', 'button')
+      } else {
+        inner = makeEl(doc, 'span', 'nn-breadcrumb-text')
+      }
+      if (it.level) inner.appendChild(makeEl(doc, 'span', 'nn-breadcrumb-level', it.level))
+      inner.appendChild(makeEl(doc, 'span', 'nn-breadcrumb-label', it.label))
+      var full = it.title || (String(it.label).length > 24 ? String(it.label) : '')
+      if (full) inner.setAttribute('title', String(full))
+      if (!isLast && typeof it.onSelect === 'function') {
+        inner.addEventListener('click', function (ev) {
+          // Ctrl/Cmd/Shift/middle click keep the browser's own "open in a new tab".
+          if (ev.defaultPrevented || ev.button > 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+            return
+          }
+          if (ev.preventDefault) ev.preventDefault()
+          it.onSelect(it)
+        })
+      }
+      li.appendChild(inner)
+      return li
+    }
+
+    function ellipsis(hidden) {
+      var li = makeEl(doc, 'li', 'nn-breadcrumb-item nn-breadcrumb-more')
+      var b = makeEl(doc, 'button', 'nn-breadcrumb-ellipsis', '\u2026')
+      b.setAttribute('type', 'button')
+      b.setAttribute('aria-expanded', 'false')
+      b.setAttribute('aria-label', 'Show ' + hidden.length + ' hidden levels')
+      b.setAttribute(
+        'title',
+        hidden
+          .map(function (it) {
+            return String(it.label)
+          })
+          .join(' > '),
+      )
+      b.addEventListener('click', function () {
+        expanded = true
+        paint(true)
+      })
+      li.appendChild(b)
+      return li
+    }
+
+    function paint(focusRevealed) {
+      nav.textContent = ''
+      var list = makeEl(doc, 'ol', 'nn-breadcrumb-list')
+      var fold = !expanded && items.length > maxItems
+      var foldEnd = items.length - tail
+      items.forEach(function (it, i) {
+        if (fold && i >= 1 && i < foldEnd) {
+          if (i === 1) list.appendChild(ellipsis(items.slice(1, foldEnd)))
+          return
+        }
+        list.appendChild(crumb(it, i === items.length - 1))
+      })
+      nav.appendChild(list)
+      if (focusRevealed) {
+        var revealed = nav.querySelectorAll('.nn-breadcrumb-item')[1]
+        var target = revealed && revealed.querySelector('a,button')
+        if (target && target.focus) target.focus()
+      }
+    }
+
+    paint(false)
+    return nav
+  }
+
   // ---- Data surfaces: Table / MatrixGrid / Timeline ----
   //
   // The three are the SAME object seen at three zoom levels: a grid of cells
@@ -5805,6 +5934,7 @@
     relativeAddress: relativeAddress,
     FieldMarkdownWidget: FieldMarkdownWidget,
     KpiGrid: KpiGrid,
+    Breadcrumb: Breadcrumb,
     DataTable: DataTable,
     MatrixGrid: MatrixGrid,
     Timeline: Timeline,

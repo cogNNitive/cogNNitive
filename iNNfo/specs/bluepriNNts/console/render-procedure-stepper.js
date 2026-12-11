@@ -4659,12 +4659,1976 @@
     }
   }
 
+  // ---- Shared Spine & Custom Sheets (Procedure Definition + Procedure Execution) ----
+  // Both custom sheets (`console-sheet-procedure-card.js` and
+  // `console-sheet-procedure-execution.js`) render through this single engine so
+  // Definition and Execution share the exact 3-column spine/list/step anatomy and
+  // look identical inside the Procedures view and inside Knowledge cards.
+
+  var SPINE_ROW = 44
+  var SPINE_RAIL_W = 168
+  var SPINE_SVG_NS = 'http://www.w3.org/2000/svg'
+  var SPINE_ICONS = {
+    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />',
+    bot: '<path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" />',
+    cpu: '<path d="M12 20v2" /><path d="M12 2v2" /><path d="M17 20v2" /><path d="M17 2v2" /><path d="M2 12h2" /><path d="M2 17h2" /><path d="M2 7h2" /><path d="M20 12h2" /><path d="M20 17h2" /><path d="M20 7h2" /><path d="M7 20v2" /><path d="M7 2v2" /><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="8" y="8" width="8" height="8" rx="1" />',
+  }
+  var SPINE_ACTOR_GLYPH = { human: 'user', agent: 'bot', engine: 'cpu' }
+  var SHEET_HANDOFF_CHOICES = [
+    ['administrator', 'Send to the administrator'],
+    ['agent', 'Register with the agent'],
+  ]
+  var SHEET_ACTION_LABELS = {
+    start: 'Start this step',
+    wait: 'Mark waiting',
+    complete: 'Mark as done',
+    fail: 'Fail step',
+  }
+  var SHEET_OUTPUT_MAX_BYTES = 256 * 1024
+
+  function spineActorOf(step) {
+    var e = step && step.executor ? String(step.executor) : 'agent'
+    return e === 'human' || e === 'engine' ? e : 'agent'
+  }
+
+  function spineHumanName(slug, fallback) {
+    var name = fallback || slug
+    var a = String(slug || '')
+      .replace(/[-_]+/g, ' ')
+      .toLowerCase()
+    var b = String(name || '')
+      .replace(/\s+/g, ' ')
+      .toLowerCase()
+    if (!a || a !== b) return name
+    return String(name)
+      .toLowerCase()
+      .replace(/^./, function (c) {
+        return c.toUpperCase()
+      })
+  }
+
+  function spineShortProcName(file) {
+    var base = String(file || '')
+      .split('/')
+      .pop()
+      .replace(/\.md$/i, '')
+    base = base.replace(/_procedures_NN$/i, '').replace(/_procedures$/i, '')
+    base = base.replace(/_/g, ' ').trim()
+    return base ? base.charAt(0).toUpperCase() + base.slice(1) : ''
+  }
+
+  function spineOrderOf(graph) {
+    var steps = (graph && graph.steps) || {}
+    var seen = {}
+    var out = []
+    function walk(slug) {
+      if (!slug || seen[slug] || !steps[slug]) return
+      seen[slug] = true
+      out.push(slug)
+      ;(steps[slug].next || []).forEach(function (t) {
+        walk(t)
+      })
+    }
+    walk(graph && graph.start)
+    Object.keys(steps).forEach(function (k) {
+      if (!seen[k]) out.push(k)
+    })
+    return out
+  }
+
+  function spineBackEdges(graph) {
+    var steps = (graph && graph.steps) || {}
+    var state = {}
+    var back = {}
+    function visit(s) {
+      state[s] = 'open'
+      ;(steps[s].next || []).forEach(function (t) {
+        if (!steps[t]) return
+        if (state[t] === 'open') back[s + '>' + t] = true
+        else if (state[t] === undefined) visit(t)
+      })
+      state[s] = 'done'
+    }
+    Object.keys(steps).forEach(function (s) {
+      if (state[s] === undefined) visit(s)
+    })
+    return back
+  }
+
+  function spineLanesOf(graph, order) {
+    var steps = (graph && graph.steps) || {}
+    var back = spineBackEdges(graph)
+    var lane = {}
+    var used = {}
+    var width = 1
+    order.forEach(function (slug, i) {
+      var preds = []
+      Object.keys(steps).forEach(function (s) {
+        if (back[s + '>' + slug]) return
+        if ((steps[s].next || []).indexOf(slug) >= 0) preds.push(s)
+      })
+      var prefer
+      preds.forEach(function (p) {
+        if (lane[p] === undefined) return
+        if (prefer === undefined || lane[p] < prefer) prefer = lane[p]
+      })
+      var pick = prefer === undefined ? 0 : prefer
+      while (used[pick + ':' + i]) pick++
+      used[pick + ':' + i] = true
+      lane[slug] = pick
+      if (pick + 1 > width) width = pick + 1
+    })
+    return { lane: lane, width: width }
+  }
+
+  function spineSvgIcon(doc, name, size) {
+    var svg = doc.createElementNS(SPINE_SVG_NS, 'svg')
+    svg.setAttribute('viewBox', '0 0 24 24')
+    svg.setAttribute('width', String(size || 20))
+    svg.setAttribute('height', String(size || 20))
+    svg.setAttribute('fill', 'none')
+    svg.setAttribute('stroke', 'currentColor')
+    svg.setAttribute('stroke-width', '2')
+    svg.setAttribute('stroke-linecap', 'round')
+    svg.setAttribute('stroke-linejoin', 'round')
+    svg.setAttribute('aria-hidden', 'true')
+    svg.innerHTML = SPINE_ICONS[name] || SPINE_ICONS.cpu
+    return svg
+  }
+
+  function sheetResolveStore(ctx) {
+    if (ctx && ctx.store && typeof ctx.store.propose === 'function') return ctx.store
+    if (
+      ctx &&
+      ctx.viewData &&
+      ctx.viewData.store &&
+      typeof ctx.viewData.store.propose === 'function'
+    ) {
+      return ctx.viewData.store
+    }
+    return null
+  }
+
+  function sheetResolveCore(doc) {
+    var host = (doc && doc.defaultView) || GLOBAL
+    var c = (host && host.nnProcedureCore) || GLOBAL.nnProcedureCore
+    if (
+      c &&
+      typeof c.useFromDocument === 'function' &&
+      typeof c.available === 'function' &&
+      !c.available()
+    ) {
+      c.useFromDocument(doc)
+    }
+    return c && typeof c.project === 'function' ? c : null
+  }
+
+  function sheetUtf8Length(text) {
+    var s = String(text)
+    var n = 0
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i)
+      if (c < 0x80) n += 1
+      else if (c < 0x800) n += 2
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+        n += 4
+        i++
+      } else n += 3
+    }
+    return n
+  }
+
+  function sheetProcedurePath(file) {
+    var s = String(file || '')
+    var path = s.replace(/^.*?(?=procedures\/)/, '')
+    if (!path || path === s) {
+      var base = s.split('/').pop()
+      if (base && !/^procedures\//.test(s)) {
+        // Keep the full relative path if it is already under kNNowledge/ or another folder,
+        // unless procedures/ is present inside it.
+        if (s.indexOf('procedures/') >= 0) path = s.slice(s.indexOf('procedures/'))
+        else path = s || 'procedures/' + base
+      }
+    }
+    return path
+  }
+
+  function findProcedureEntryForUnit(model, unit, viewData) {
+    if (viewData && viewData.entry) return viewData.entry
+    var entries = model && Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+    if (!entries.length || !unit) return null
+    for (var i = 0; i < entries.length; i++) {
+      if (unit.modelFile && entries[i].file === unit.modelFile) return entries[i]
+    }
+    var targetSlug = String(unit.slug || '').toLowerCase()
+    var targetName = String(unit.name || '').toLowerCase()
+    for (var j = 0; j < entries.length; j++) {
+      if (targetName && String(entries[j].title || '').toLowerCase() === targetName)
+        return entries[j]
+      if (targetSlug && String(entries[j].file || '').toLowerCase().indexOf(targetSlug) >= 0)
+        return entries[j]
+    }
+    return null
+  }
+
+  function findExecutionForUnit(model, unit, viewData) {
+    if (viewData && viewData.entry && viewData.run) {
+      return { entry: viewData.entry, run: viewData.run }
+    }
+    var entries = model && Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+    if (!entries.length || !unit) return null
+    var slug = String(unit.slug || '')
+    var name = String(unit.name || '')
+    var file = String(unit.modelFile || '')
+    for (var i = 0; i < entries.length; i++) {
+      var runs = Array.isArray(entries[i].runs) ? entries[i].runs : []
+      for (var j = 0; j < runs.length; j++) {
+        var r = runs[j]
+        if (!r) continue
+        if (
+          (slug && String(r.id) === slug) ||
+          (file && r.file === file) ||
+          (name && String(r.id) === name)
+        ) {
+          return { entry: entries[i], run: r }
+        }
+      }
+    }
+    return null
+  }
+
+  function sheetGrid(doc, fields, keys) {
+    var list = makeNode(doc, 'dl', 'nn-params-grid')
+    keys.forEach(function (key) {
+      var raw = fields[key] === undefined || fields[key] === null ? '' : String(fields[key])
+      list.appendChild(makeNode(doc, 'dt', 'nn-section-label', key))
+      var value = makeNode(doc, 'dd', 'nn-cascade-value', raw)
+      if (/[/\\]/.test(raw) || raw.length > 50) value.classList.add('nn-scene-sheet-token')
+      list.appendChild(value)
+    })
+    return list
+  }
+
+  function renderUiFieldRows(doc, host, unit, schema, fields, keys) {
+    var ui = (host && host.nnUI) || GLOBAL.nnUI
+    if (!ui || typeof ui.FieldRow !== 'function') {
+      return sheetGrid(doc, fields, keys)
+    }
+    var schemaFields = schema && Array.isArray(schema.fields) ? schema.fields : []
+    function typeOfField(name) {
+      for (var i = 0; i < schemaFields.length; i++) {
+        var f = schemaFields[i]
+        if (f && f.name === name && (!f.concept || f.concept === unit.concept)) return f.type
+      }
+      return undefined
+    }
+    var modelId = unit.modelId || ''
+    var wrap = makeNode(doc, 'div', 'nn-card-fields ptv-ui-fields')
+    keys.forEach(function (key) {
+      var raw = fields[key]
+      if (raw === undefined || raw === null || String(raw).trim() === '') return
+      var row = ui.FieldRow(
+        {
+          name: key,
+          value: raw,
+          type: typeOfField(key),
+          model: modelId || 'model',
+          element: unit.id || unit.slug || 'unit',
+        },
+        { doc: doc, modelId: modelId || 'model', element: unit.id || unit.slug || 'unit' },
+      )
+      wrap.appendChild(row)
+    })
+    return wrap
+  }
+
+  function renderUiMarkdown(doc, host, text) {
+    var ui = (host && host.nnUI) || GLOBAL.nnUI
+    if (ui && typeof ui.Markdown === 'function') {
+      return ui.Markdown(text, { doc: doc })
+    }
+    var p = makeNode(doc, 'p', 'nn-narration', text)
+    p.style.whiteSpace = 'pre-wrap'
+    return p
+  }
+
+  function sheetNonEmpty(fields, keys) {
+    return keys.filter(function (k) {
+      var v = fields[k]
+      return v !== undefined && v !== null && String(v).trim() !== ''
+    })
+  }
+
+  /**
+   * Shared 3-column Spine + Step List + Selected Step Panel used by both the Procedure
+   * custom sheet (definition mode) and the Procedure Execution custom sheet (execution mode).
+   */
+  function renderSpineWorkspace(opts) {
+    var doc = opts.doc
+    var host = (doc && doc.defaultView) || GLOBAL
+    var entry = opts.entry
+    var run = opts.run || null
+    var state = opts.state || null
+    var dimOff = opts.dimOff !== false
+    var selected = opts.selected || null
+    var onSelect = opts.onSelect || function () {}
+    var model = opts.model || {}
+    var schema = opts.schema || {}
+    var elements = Array.isArray(model.elements) ? model.elements : []
+    var graph = entry && entry.graph ? entry.graph : null
+    var steps = (graph && graph.steps) || {}
+    var order = graph ? spineOrderOf(graph) : []
+    var card = makeNode(doc, 'div', 'ptv-card')
+    var body = makeNode(doc, 'div', 'ptv-body')
+    card.appendChild(body)
+
+    if (!graph) {
+      body.appendChild(
+        makeNode(
+          doc,
+          'div',
+          'empty-state',
+          'The definition of ' + ((entry && entry.file) || 'this procedure') + ' is not in this export.',
+        ),
+      )
+      return card
+    }
+    if (!order.length) {
+      body.appendChild(makeNode(doc, 'div', 'empty-state', 'This procedure has no steps.'))
+      return card
+    }
+
+    var lanes = spineLanesOf(graph, order)
+    var walked = {}
+    if (state && Array.isArray(state.path)) {
+      state.path.forEach(function (s) {
+        walked[s] = true
+      })
+    }
+
+    function statusOf(slug) {
+      if (!run) return 'definition'
+      if (state && state.currentStep === slug && !TERMINAL_RUN[state.status]) {
+        var row = state.steps && state.steps[slug]
+        if (row && (row.status === 'waiting' || row.status === 'failed')) return row.status
+        return 'current'
+      }
+      if (state && state.steps && state.steps[slug]) return state.steps[slug].status
+      return 'pending'
+    }
+
+    var rail = makeNode(doc, 'div', 'ptv-rail')
+    var list = makeNode(doc, 'div', 'ptv-list')
+    var panel = makeNode(doc, 'div', 'ptv-panel')
+    body.style.gridTemplateColumns = SPINE_RAIL_W + 'px minmax(0,1fr) minmax(0,1fr)'
+
+    var yOf = {}
+    order.forEach(function (slug, i) {
+      yOf[slug] = i * SPINE_ROW + SPINE_ROW / 2
+    })
+    var laneGap = 24
+    var centre = SPINE_RAIL_W / 2 - ((lanes.width - 1) * laneGap) / 2
+    function xOf(slug) {
+      return centre + (lanes.lane[slug] || 0) * laneGap
+    }
+
+    var totalH = order.length * SPINE_ROW
+    var svg = doc.createElementNS(SPINE_SVG_NS, 'svg')
+    svg.setAttribute('viewBox', '0 0 ' + SPINE_RAIL_W + ' ' + totalH)
+    svg.setAttribute('height', String(totalH))
+    svg.setAttribute('width', String(SPINE_RAIL_W))
+    rail.appendChild(svg)
+
+    var back = spineBackEdges(graph)
+
+    Object.keys(steps).forEach(function (from) {
+      ;(steps[from].next || []).forEach(function (to) {
+        if (!steps[to] || back[from + '>' + to]) return
+        var taken = !run ? true : !!walked[from] && !!walked[to]
+        var x1 = xOf(from)
+        var y1 = yOf[from]
+        var x2 = xOf(to)
+        var y2 = yOf[to]
+        var d
+        if (Math.abs(x1 - x2) < 0.5) {
+          d = 'M ' + x1 + ' ' + y1 + ' L ' + x2 + ' ' + y2
+        } else {
+          var my = (y1 + y2) / 2
+          d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + my + ', ' + x2 + ' ' + my + ', ' + x2 + ' ' + y2
+        }
+        var p = doc.createElementNS(SPINE_SVG_NS, 'path')
+        p.setAttribute('d', d)
+        p.setAttribute('fill', 'none')
+        p.setAttribute(
+          'stroke',
+          run && taken ? 'var(--nn-status-applied, #16a34a)' : 'var(--nn-muted, #a1a1aa)',
+        )
+        p.setAttribute('stroke-width', run && taken ? '2' : '1.5')
+        p.setAttribute('stroke-opacity', !run ? '0.55' : taken ? '1' : dimOff ? '0.3' : '0.08')
+        p.setAttribute('stroke-linecap', 'round')
+        if (run && !taken) p.setAttribute('stroke-dasharray', '3 3')
+        svg.appendChild(p)
+      })
+    })
+
+    Object.keys(back).forEach(function (key) {
+      var parts = key.split('>')
+      var from = parts[0]
+      var to = parts[1]
+      if (yOf[from] === undefined || yOf[to] === undefined) return
+      var taken = !run ? false : !!walked[from]
+      var x = xOf(from)
+      var y1 = yOf[from]
+      var y2 = yOf[to]
+      var xr = x - 16
+      var d =
+        'M ' + x + ' ' + y1 + ' C ' + xr + ' ' + (y1 - 6) + ', ' + xr + ' ' + (y2 + 6) + ', ' + x + ' ' + y2
+      var p = doc.createElementNS(SPINE_SVG_NS, 'path')
+      p.setAttribute('d', d)
+      p.setAttribute('fill', 'none')
+      p.setAttribute(
+        'stroke',
+        taken ? 'var(--nn-concept-5, #ec4899)' : 'var(--nn-muted, #a1a1aa)',
+      )
+      p.setAttribute('stroke-width', '1.8')
+      p.setAttribute('stroke-dasharray', '4 3')
+      p.setAttribute('stroke-opacity', !run ? '0.55' : taken ? '0.95' : dimOff ? '0.25' : '0')
+      svg.appendChild(p)
+    })
+
+    order.forEach(function (slug) {
+      var step = steps[slug]
+      var st = statusOf(slug)
+      var x = xOf(slug)
+      var y = yOf[slug]
+      var actor = spineActorOf(step)
+      var colour =
+        actor === 'human'
+          ? 'var(--nn-concept-7, #f97316)'
+          : actor === 'engine'
+            ? 'var(--nn-concept-1, #3b82f6)'
+            : 'var(--nn-concept-2, #8b5cf6)'
+      var off = run && (st === 'pending' || st === 'off_path')
+      var g = doc.createElementNS(SPINE_SVG_NS, 'g')
+      if (off) g.setAttribute('opacity', dimOff ? '0.5' : '0.14')
+      if (run && state && state.currentStep === slug && !TERMINAL_RUN[state.status]) {
+        g.setAttribute('class', 'ptv-cur')
+      }
+      var shape
+      if (step.stepType === 'decision') {
+        shape = doc.createElementNS(SPINE_SVG_NS, 'rect')
+        shape.setAttribute('x', String(x - 8.5))
+        shape.setAttribute('y', String(y - 8.5))
+        shape.setAttribute('width', '17')
+        shape.setAttribute('height', '17')
+        shape.setAttribute('rx', '2')
+        shape.setAttribute('transform', 'rotate(45 ' + x + ' ' + y + ')')
+      } else {
+        shape = doc.createElementNS(SPINE_SVG_NS, 'circle')
+        shape.setAttribute('cx', String(x))
+        shape.setAttribute('cy', String(y))
+        shape.setAttribute('r', '12')
+      }
+      shape.setAttribute('fill', off ? 'var(--nn-surface, #fff)' : colour)
+      shape.setAttribute('stroke', colour)
+      shape.setAttribute('stroke-width', '2.4')
+      g.appendChild(shape)
+      var glyph = doc.createElementNS(SPINE_SVG_NS, 'g')
+      glyph.setAttribute('transform', 'translate(' + (x - 6.5) + ' ' + (y - 6.5) + ') scale(0.54)')
+      glyph.setAttribute('fill', 'none')
+      glyph.setAttribute('stroke', off ? colour : 'var(--nn-surface, #fff)')
+      glyph.setAttribute('stroke-width', '2.4')
+      glyph.setAttribute('stroke-linecap', 'round')
+      glyph.setAttribute('stroke-linejoin', 'round')
+      glyph.innerHTML = SPINE_ICONS[SPINE_ACTOR_GLYPH[actor] || 'cpu']
+      g.appendChild(glyph)
+      svg.appendChild(g)
+    })
+
+    rail.style.height = totalH + 'px'
+
+    var focus =
+      selected && steps[selected]
+        ? selected
+        : (state && state.currentStep && steps[state.currentStep] ? state.currentStep : order[0])
+
+    order.forEach(function (slug, i) {
+      var step = steps[slug]
+      var st = statusOf(slug)
+      var isCurrent = !!(run && state && state.currentStep === slug && !TERMINAL_RUN[state.status])
+      var row = makeNode(doc, 'button', 'ptv-row' + (slug === focus ? ' sel' : ''))
+      row.setAttribute('type', 'button')
+      row.setAttribute('data-step', slug)
+      row.setAttribute('data-status', st)
+      row.style.height = SPINE_ROW + 'px'
+      row.appendChild(makeNode(doc, 'span', 'ptv-num', String(i + 1).padStart(2, '0')))
+      var actor = spineActorOf(step)
+      var ico = makeNode(doc, 'span', 'ptv-ico ' + actor)
+      ico.appendChild(spineSvgIcon(doc, SPINE_ACTOR_GLYPH[actor] || 'cpu', 20))
+      row.appendChild(ico)
+      var nameWrap = makeNode(doc, 'span', 'ptv-name')
+      nameWrap.appendChild(makeNode(doc, 'span', 'ptv-name-text', spineHumanName(slug, step.name)))
+      if (isCurrent) {
+        nameWrap.appendChild(makeNode(doc, 'span', 'ptv-cur-mark', 'CURRENT'))
+        if (isHumanStep(step) && opts.waitingForHuman) {
+          nameWrap.appendChild(makeNode(doc, 'span', 'ptv-turn-mark', 'YOUR TURN'))
+        }
+      }
+      row.appendChild(nameWrap)
+      row.addEventListener('click', function () {
+        onSelect(slug)
+      })
+      list.appendChild(row)
+    })
+    list.style.height = totalH + 'px'
+
+    body.appendChild(rail)
+    body.appendChild(list)
+    body.appendChild(panel)
+
+    function elementOfStep(slug) {
+      var found = null
+      elements.forEach(function (cand) {
+        if (cand && cand.slug === slug && (!entry.file || cand.modelFile === entry.file)) found = cand
+      })
+      return found
+    }
+
+    function buildStepCard(el, badge) {
+      var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+      var ui = (host && host.nnUI) || GLOBAL.nnUI
+      if (!el || !rt || typeof rt.elementSheetMount !== 'function') return null
+      if (!ui || typeof ui.ElementCard !== 'function') return null
+      var values = slotValuesOf(run)
+      var sheet = rt.elementSheetMount(doc, el, null, {
+        payload: { schema: schema, model: model, viewData: { step: { values: values } } },
+      })
+      if (!sheet) return null
+      var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
+      return ui.ElementCard(
+        {
+          id: el.id,
+          name: el.name,
+          conceptId: el.concept,
+          description: el.description,
+          fields: Object.keys(fields).map(function (k) {
+            return { name: k, value: fields[k] }
+          }),
+          relations: el.relations || [],
+          citations: el.citations,
+        },
+        { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, head: [badge], sheet: sheet },
+      )
+    }
+
+    var focusStep = steps[focus]
+    if (focusStep) {
+      var focusStatus = statusOf(focus)
+      if (typeof opts.renderBeforeStepCard === 'function') {
+        opts.renderBeforeStepCard(panel, focusStep, focus, state, focusStatus)
+      }
+      var el = elementOfStep(focus)
+      var badge = makeNode(
+        doc,
+        'span',
+        'ptv-badge ' + focusStatus,
+        focusStatus === 'definition' ? 'in definition' : focusStatus,
+      )
+      var stepCardEl = buildStepCard(el, badge)
+      if (stepCardEl) {
+        stepCardEl.classList.add('ptv-step-card')
+        stepCardEl.setAttribute('data-step', focus)
+        panel.appendChild(stepCardEl)
+      } else {
+        var head = makeNode(doc, 'div', 'ptv-panel-head')
+        head.appendChild(makeNode(doc, 'h2', 'ptv-panel-title', spineHumanName(focus, focusStep.name)))
+        head.appendChild(badge)
+        panel.appendChild(head)
+        panel.appendChild(
+          makeNode(doc, 'p', 'ptv-muted ptv-panel-empty', 'This step has no Work element in this export.'),
+        )
+      }
+
+      if (typeof opts.renderAfterStepCard === 'function') {
+        opts.renderAfterStepCard(panel, focusStep, focus, state, focusStatus)
+      }
+
+      if (el) {
+        var openBtn = makeNode(doc, 'button', 'ptv-open-element', 'Open step element')
+        openBtn.setAttribute('type', 'button')
+        openBtn.addEventListener('click', function () {
+          if (!navigateToElementInConsole(doc, model, el)) {
+            var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+            if (rt && typeof rt.focusElementCard === 'function') rt.focusElementCard(doc, el.id || el.slug)
+          }
+        })
+        panel.appendChild(openBtn)
+      }
+    }
+
+    return card
+  }
+
+  /** Resolves the model id of an element and navigates to it in the generic Navigator. */
+  function navigateToElementInConsole(doc, model, el, extra) {
+    if (!doc || !el) return false
+    var host = (doc && doc.defaultView) || GLOBAL
+    var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+    if (!rt || typeof rt.openInNavigator !== 'function') return false
+    var meta = (model && model.meta) || {}
+    var focus = el.modelId || ''
+    if (!focus && el.id && String(el.id).indexOf('@') > 0) {
+      focus = String(el.id).split('@')[0]
+    }
+    if (!focus && Array.isArray(meta.models) && el.modelFile) {
+      for (var i = 0; i < meta.models.length; i++) {
+        if (meta.models[i] && meta.models[i].file === el.modelFile) {
+          focus = meta.models[i].id
+          break
+        }
+      }
+    }
+    if (!focus) focus = meta.modelId || meta.model || 'model'
+    return rt.openInNavigator(
+      doc,
+      Object.assign(
+        {
+          focus: focus,
+          concept: el.concept,
+          element: el.id,
+          from: doc.location ? doc.location.hash : '',
+        },
+        extra || {},
+      ),
+    )
+  }
+
+  function findElementForProcedure(model, entry) {
+    var elements = (model && Array.isArray(model.elements) && model.elements) || []
+    if (!entry) return null
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i]
+      if (el && el.concept === 'Procedure' && el.modelFile === entry.file) return el
+    }
+    return null
+  }
+
+  function findElementForExecution(model, run) {
+    var elements = (model && Array.isArray(model.elements) && model.elements) || []
+    if (!run) return null
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i]
+      if (
+        el &&
+        el.concept === 'Procedure Execution' &&
+        (String(el.slug) === String(run.id) || (run.file && el.modelFile === run.file))
+      ) {
+        return el
+      }
+    }
+    return null
+  }
+
+  function sheetRunStatusCode(run) {
+    var st = run && run.state
+    if (!st) return 'unknown'
+    if (st.drift) return 'drift'
+    if (st.paused) return 'paused'
+    if (st.crashed) return 'crashed'
+    return st.status || 'open'
+  }
+
+  function sheetRunStatusLabel(run) {
+    var code = sheetRunStatusCode(run)
+    var labels = {
+      open: 'Open',
+      completed: 'Completed',
+      failed: 'Failed',
+      cancelled: 'Cancelled',
+      paused: 'Paused',
+      drift: 'Needs rebase',
+      crashed: 'Crashed',
+      unknown: 'Unknown',
+    }
+    return labels[code] || code
+  }
+
+  /**
+   * Custom sheet for `Procedure` (`procedures/assets/console-sheet-procedure-card.js`).
+   * Main tab: Flow (spine diagram + step list + selected Work step + Run).
+   * Additional first-class sections (in the same `.nn-sheet-tabs` strip before the ⓘ Generic icon):
+   *   - Executions (N): generic element table filtered to this procedure's runs
+   *   - Overview: summary prose, inputs/outputs, category and additional fields
+   */
+  function mountProcedureSheet(ctx) {
+    var doc = ctx.doc || ctx.container.ownerDocument
+    var host = (doc && doc.defaultView) || GLOBAL
+    var unit = ctx.unitData || {}
+    var fields = unit.fields || {}
+    var page = ctx.payload || {}
+    var model = page.model || {}
+    var schema = page.schema || {}
+    var meta = model.meta || {}
+    var viewData = ctx.viewData || {}
+    var store = sheetResolveStore(ctx)
+    var entry = findProcedureEntryForUnit(model, unit, viewData)
+    var selectedStep = viewData.focusStep || null
+    var noticeText = ''
+
+    ctx.container.innerHTML = ''
+    var root = makeNode(doc, 'div', 'nn-proc-sheet')
+    root.setAttribute('data-proc-sheet', 'procedure')
+    ctx.container.appendChild(root)
+
+    function startRun() {
+      if (!store || typeof store.propose !== 'function') {
+        noticeText = 'This export is read-only: ask the domain owner to start the run.'
+        render()
+        return
+      }
+      var file = (entry && entry.file) || unit.modelFile || ''
+      var path = sheetProcedurePath(file)
+      try {
+        store.propose({ kind: 'run_start', procedure: path, params: {} })
+        noticeText =
+          'Run requested for ' +
+          (unit.name || spineShortProcName(file) || path) +
+          '. Press Send to record the request.'
+      } catch (err) {
+        noticeText =
+          'Could not request the run: ' + (err && err.message ? err.message : String(err))
+      }
+      render()
+    }
+
+    function makeRunButton() {
+      var btn = makeNode(doc, 'button', 'ptv-run', 'Run')
+      btn.setAttribute('type', 'button')
+      btn.setAttribute('data-ptv-run', '')
+      btn.title = 'Ask the domain owner to start a run of this procedure'
+      if (!entry || !entry.graph) {
+        btn.disabled = true
+        btn.title = 'No procedure graph is in this export'
+      } else {
+        btn.addEventListener('click', startRun)
+      }
+      return btn
+    }
+
+    function renderOverview(target) {
+      target.innerHTML = ''
+      var text = function (v) {
+        return v === undefined || v === null ? '' : String(v)
+      }
+      var ui = host.nnUI || GLOBAL.nnUI
+      var wrap = makeNode(doc, 'div', 'ptv-overview')
+
+      // Lead: the procedure's own prose, read as a paragraph rather than a field.
+      var summaryText = text(fields.summary).trim()
+      var descText = text(unit.description).trim()
+      if (summaryText || descText) {
+        var lead = makeNode(doc, 'div', 'ptv-overview-lead')
+        if (summaryText) lead.appendChild(renderUiMarkdown(doc, host, summaryText))
+        if (descText && descText !== summaryText) lead.appendChild(renderUiMarkdown(doc, host, descText))
+        wrap.appendChild(lead)
+      }
+
+      // Facts: the shape of the flow and how often it ran, at a glance.
+      var graphSteps = entry && entry.graph ? entry.graph.steps || {} : null
+      var categoryText = text(fields.category).trim()
+      if (graphSteps || categoryText) {
+        var facts = makeNode(doc, 'div', 'ptv-overview-facts')
+        function fact(label, value) {
+          var tile = makeNode(doc, 'div', 'ptv-overview-fact')
+          tile.appendChild(makeNode(doc, 'span', 'ptv-overview-fact-value', String(value)))
+          tile.appendChild(makeNode(doc, 'span', 'ptv-overview-fact-label', label))
+          facts.appendChild(tile)
+        }
+        if (graphSteps) {
+          var slugs = Object.keys(graphSteps)
+          var humans = slugs.filter(function (s) {
+            return graphSteps[s] && graphSteps[s].executor === 'human'
+          }).length
+          var decisions = slugs.filter(function (s) {
+            return graphSteps[s] && graphSteps[s].decision
+          }).length
+          fact('Steps', slugs.length)
+          fact('Human steps', humans)
+          fact('Decisions', decisions)
+          fact('Executions', entry && Array.isArray(entry.runs) ? entry.runs.length : 0)
+        }
+        if (categoryText) {
+          var cat = makeNode(doc, 'div', 'ptv-overview-fact ptv-overview-fact--tag')
+          if (ui && typeof ui.TagRow === 'function') {
+            cat.appendChild(ui.TagRow({ tags: [categoryText] }, { doc: doc }))
+          } else {
+            cat.appendChild(makeNode(doc, 'span', 'ptv-overview-fact-value', categoryText))
+          }
+          cat.appendChild(makeNode(doc, 'span', 'ptv-overview-fact-label', 'Category'))
+          facts.appendChild(cat)
+        }
+        wrap.appendChild(facts)
+      }
+
+      // Contract: what goes in, what comes out — side by side, read left to right.
+      var ioKeys = sheetNonEmpty(fields, ['inputs_required', 'outputs_expected'])
+      if (ioKeys.length) {
+        var io = makeNode(doc, 'div', 'ptv-overview-io')
+        ioKeys.forEach(function (k, i) {
+          if (i > 0) io.appendChild(makeNode(doc, 'span', 'ptv-overview-io-arrow', '→'))
+          var col = makeNode(doc, 'section', 'ptv-overview-io-col')
+          col.setAttribute('data-ptv-io', k)
+          col.appendChild(
+            makeNode(doc, 'h4', 'ptv-overview-heading', k === 'inputs_required' ? 'Inputs' : 'Outputs'),
+          )
+          var valueNode =
+            ui && typeof ui.FieldValue === 'function'
+              ? ui.FieldValue({ name: k, value: fields[k], type: undefined }, { doc: doc })
+              : null
+          col.appendChild(valueNode || makeNode(doc, 'p', 'ptv-overview-io-text', text(fields[k])))
+          io.appendChild(col)
+        })
+        wrap.appendChild(io)
+      }
+
+      // Anything else the bluepriNNt declares, in the console's own field rows.
+      var placed = {
+        summary: true,
+        short_name: true,
+        sources: true,
+        source: true,
+        category: true,
+        inputs_required: true,
+        outputs_expected: true,
+      }
+      var rest = Object.keys(fields).filter(function (k) {
+        return !placed[k] && text(fields[k]).trim() !== ''
+      })
+      if (rest.length) {
+        var otherBlock = makeNode(doc, 'section', 'ptv-overview-more')
+        otherBlock.appendChild(makeNode(doc, 'h4', 'ptv-overview-heading', 'More fields'))
+        otherBlock.appendChild(renderUiFieldRows(doc, host, unit, schema, fields, rest))
+        wrap.appendChild(otherBlock)
+      }
+
+      if (!wrap.children.length) {
+        wrap.appendChild(makeNode(doc, 'p', 'empty-state', 'No overview fields recorded.'))
+      }
+      target.appendChild(wrap)
+    }
+
+    function renderProcedureExecutions(target) {
+      target.innerHTML = ''
+      var runs = entry && Array.isArray(entry.runs) ? entry.runs : []
+      var wrap = makeNode(doc, 'section', 'ptv-proc-executions-section')
+      wrap.setAttribute('data-procedure-executions', '')
+      if (!runs.length) {
+        var emptyBox = makeNode(doc, 'div', 'empty-state ptv-empty-runs')
+        emptyBox.appendChild(makeNode(doc, 'p', null, 'No executions recorded for this procedure yet.'))
+        emptyBox.appendChild(makeRunButton())
+        wrap.appendChild(emptyBox)
+        target.appendChild(wrap)
+        return
+      }
+      var search = makeNode(doc, 'input', 'ptv-search')
+      search.type = 'search'
+      search.placeholder = 'Filter executions...'
+      search.setAttribute('aria-label', 'Filter executions for this procedure')
+      wrap.appendChild(search)
+      var tableHost = makeNode(doc, 'div', 'ptv-exec-table-host')
+      wrap.appendChild(tableHost)
+      target.appendChild(wrap)
+
+      var sortState = { key: 'name', dir: 'asc' }
+      var drafts = store && typeof store.drafts === 'function' ? store.drafts() : []
+      var inbox = inboxOf([entry], Array.isArray(drafts) ? drafts : [])
+      var turnByRun = {}
+      inbox.forEach(function (item) {
+        turnByRun[String(item.run.id)] = item
+      })
+
+      function drawTable() {
+        var owners = {}
+        var rows = runs.map(function (run) {
+          owners[String(run.id)] = run
+          var st = run.state || {}
+          var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
+          var stepObj =
+            st.currentStep && entry.graph && entry.graph.steps && entry.graph.steps[st.currentStep]
+          return {
+            id: String(run.id),
+            name: String(run.id),
+            concept: 'Procedure Execution',
+            modelId: String(run.id),
+            fields: {
+              status: sheetRunStatusLabel(run),
+              current_step: (stepObj && stepObj.name) || st.currentStep || '',
+              waiting_for: turnByRun[String(run.id)] ? 'Your turn' : '',
+              seq: seq === undefined || seq === null ? '' : String(seq),
+            },
+          }
+        })
+        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+        var q = search.value || ''
+        var filtered =
+          rt && typeof rt.filterElements === 'function'
+            ? rt.filterElements(rows, q, { schema: schema })
+            : rows.filter(function (r) {
+                return !q.trim() || r.name.toLowerCase().indexOf(q.toLowerCase()) >= 0
+              })
+        tableHost.innerHTML = ''
+        if (!filtered.length) {
+          tableHost.appendChild(makeNode(doc, 'div', 'empty-state', 'No matching executions.'))
+          return
+        }
+        function pickRun(row) {
+          var run = owners[String(row.id)]
+          if (!run) return
+          var execEl = findElementForExecution(model, run) || {
+            id: run.id + '@' + run.id,
+            slug: String(run.id),
+            name: String(run.id),
+            concept: 'Procedure Execution',
+            modelId: String(run.id),
+          }
+          if (!navigateToElementInConsole(doc, model, execEl)) {
+            if (typeof viewData.onOpenExecution === 'function') viewData.onOpenExecution(entry, run)
+          }
+        }
+        if (rt && typeof rt.mountElementTable === 'function') {
+          rt.mountElementTable(
+            doc,
+            filtered,
+            [],
+            (schema.concepts || []).slice(),
+            sortState,
+            schema,
+            function (key) {
+              if (sortState.key === key) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc'
+              else {
+                sortState.key = key
+                sortState.dir = 'asc'
+              }
+              drawTable()
+            },
+            String(meta.modelId || meta.model || ''),
+            {
+              target: tableHost,
+              actionLabel: 'Open',
+              actionClass: 'proc-all-execution-open',
+              actionAttributes: function (el) {
+                return {
+                  'data-all-execution-open': el.id,
+                  'data-run-id': el.id,
+                  'aria-label': 'Open execution ' + el.id,
+                }
+              },
+              onPick: pickRun,
+            },
+          )
+        }
+      }
+      search.addEventListener('input', drawTable)
+      drawTable()
+    }
+
+    var runsCount = entry && Array.isArray(entry.runs) ? entry.runs.length : 0
+    if (typeof ctx.addSection === 'function' && entry) {
+      ctx.addSection({
+        id: 'executions',
+        title: 'Executions (' + runsCount + ')',
+        hint: 'Executions recorded for this procedure',
+        mount: renderProcedureExecutions,
+        onShow: renderProcedureExecutions,
+      })
+      ctx.addSection({
+        id: 'overview',
+        title: 'Overview',
+        hint: 'Procedure summary, inputs and expected outputs',
+        mount: renderOverview,
+      })
+    }
+
+    function render() {
+      root.innerHTML = ''
+      if (!entry || !entry.graph) {
+        renderOverview(root)
+        return
+      }
+      var stepCount = Object.keys(entry.graph.steps || {}).length
+
+      var bar = makeNode(doc, 'div', 'ptv-sheet-head')
+      var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
+      var subParts = []
+      if (fields.category) subParts.push(String(fields.category))
+      subParts.push(stepCount + (stepCount === 1 ? ' step' : ' steps'))
+      if (runsCount) subParts.push(runsCount + (runsCount === 1 ? ' execution' : ' executions'))
+      titleWrap.appendChild(makeNode(doc, 'div', 'ptv-sheet-meta', subParts.join(' · ')))
+      if (fields.summary && String(fields.summary).trim()) {
+        titleWrap.appendChild(makeNode(doc, 'p', 'ptv-sheet-summary', String(fields.summary)))
+      }
+      bar.appendChild(titleWrap)
+
+      var actions = makeNode(doc, 'div', 'ptv-sheet-actions')
+      actions.appendChild(makeRunButton())
+      bar.appendChild(actions)
+      root.appendChild(bar)
+
+      if (noticeText) root.appendChild(makeNode(doc, 'div', 'ptv-notice', noticeText))
+
+      root.appendChild(
+        renderSpineWorkspace({
+          doc: doc,
+          entry: entry,
+          run: null,
+          state: null,
+          selected: selectedStep,
+          onSelect: function (slug) {
+            selectedStep = slug
+            render()
+          },
+          model: model,
+          schema: schema,
+        }),
+      )
+    }
+
+    render()
+    return { onShow: function () {} }
+  }
+
+  /**
+   * Custom sheet for `Procedure Execution` (`executions/assets/console-sheet-procedure-execution.js`).
+   * Renders the same 3-column spine/list/step anatomy enriched with live draft projection
+   * (`nnProcedureCore`), Your Turn response controls (decisions, deliverables, wait/fail, handoff),
+   * `Dim untaken` toggle, and execution facts.
+   */
+  function mountExecutionSheet(ctx) {
+    var doc = ctx.doc || ctx.container.ownerDocument
+    var host = (doc && doc.defaultView) || GLOBAL
+    var unit = ctx.unitData || {}
+    var fields = unit.fields || {}
+    var page = ctx.payload || {}
+    var model = page.model || {}
+    var schema = page.schema || {}
+    var viewData = ctx.viewData || {}
+    var surface = viewData.surface === 'view' ? 'view' : 'card'
+    var store = sheetResolveStore(ctx)
+    var found = findExecutionForUnit(model, unit, viewData)
+    var entry = found ? found.entry : null
+    var run = found ? found.run : null
+
+    var selectedStep = viewData.focusStep || null
+    var dimOff = true
+    var activeCardTab = 'summary'
+    var actionError = ''
+    var outputDrafts = {}
+
+    ctx.container.innerHTML = ''
+    var root = makeNode(doc, 'div', 'nn-proc-sheet nn-exec-sheet nn-proc-sheet-' + surface)
+    root.setAttribute('data-proc-sheet', 'execution')
+    ctx.container.appendChild(root)
+
+    function allDrafts() {
+      if (!store || typeof store.drafts !== 'function') return []
+      var list = store.drafts()
+      return Array.isArray(list) ? list : []
+    }
+
+    function liveState() {
+      if (!run) return null
+      var recorded = run.state || null
+      if (!entry || !entry.graph) return recorded
+      var drafts = draftRequestsFor(allDrafts(), run.id)
+      if (!drafts.length) return recorded
+      var c = sheetResolveCore(doc)
+      var projected = projectRun(c, entry.graph, run, drafts)
+      return projected || recorded
+    }
+
+    function stepsMap() {
+      return (entry && entry.graph && entry.graph.steps) || {}
+    }
+
+    function stepNameOf(slug) {
+      var s = stepsMap()[slug]
+      return (s && s.name) || slug
+    }
+
+    function runSeqOf() {
+      if (run && typeof run.seq === 'number') return run.seq
+      if (run && run.model && typeof run.model.seq === 'number') return run.model.seq
+      return Number(fields.seq || 0) || 0
+    }
+
+    function pendingRequestForStep(stepSlug) {
+      if (!run || !stepSlug) return null
+      var all = recordedRequestsOf(run).concat(draftRequestsFor(allDrafts(), run.id))
+      for (var i = all.length - 1; i >= 0; i--) {
+        if (all[i].status === 'pending' && all[i].step === stepSlug) return all[i]
+      }
+      return null
+    }
+
+    function nextRequestIdForRun() {
+      var max = 0
+      recordedRequestsOf(run)
+        .concat(draftRequestsFor(allDrafts(), run.id))
+        .forEach(function (r) {
+          var m = /^q-(\d+)$/.exec(String(r.id))
+          if (m) max = Math.max(max, Number(m[1]))
+        })
+      return 'q-' + String(max + 1).padStart(3, '0')
+    }
+
+    function proposeRunRequest(reqFields) {
+      var name = nextRequestIdForRun()
+      return store.propose({
+        kind: 'new',
+        knowledge_id: run.id,
+        concept: 'Step Request',
+        element: name,
+        proposed: JSON.stringify(reqFields),
+        element_slug: name,
+      })
+    }
+
+    function allowedActionsFor(state) {
+      if (!state || !run || run.closed || TERMINAL_RUN[state.status]) return []
+      if (state.drift) return ['rebase']
+      if (state.paused) return ['resume']
+      var out = []
+      var cur = state.currentStep
+      if (cur && stepsMap()[cur]) {
+        var st = state.steps && state.steps[cur] ? state.steps[cur].status : 'pending'
+        if (st === 'active' || st === 'waiting') {
+          if (st === 'active') out.push('wait')
+          out.push('complete', 'fail')
+        }
+        if (st !== 'active' && st !== 'waiting') out.push('start')
+      }
+      return out
+    }
+
+    function outcomeChoicesFor(state) {
+      var targets = Array.isArray(state && state.allowedNext) ? state.allowedNext : []
+      var choices = []
+      targets.forEach(function (t) {
+        if (!t.guard || t.guard.kind !== 'outcome') return
+        choices.push({ outcome: t.guard.token, next: t.to, label: labelOfToken(t.guard.token) })
+      })
+      return choices
+    }
+
+    function outputDefOf(slug) {
+      var defs = (entry && entry.graph && entry.graph.artifacts) || {}
+      return defs[slug] || null
+    }
+
+    function outputLabelOf(slug) {
+      var def = outputDefOf(slug)
+      return (def && def.name) || slug
+    }
+
+    function pendingOutputsOf(state, slug) {
+      var step = stepsMap()[slug]
+      var rows = (state && state.artifacts) || {}
+      return ((step && step.outputs) || []).filter(function (a) {
+        var def = outputDefOf(a)
+        if (!def || (def.kind && def.kind !== 'file')) return false
+        var row = rows[a]
+        return !(row && row.status === 'validated' && row.step === slug)
+      })
+    }
+
+    function outputDraftOf(step, artifact) {
+      return outputDrafts[step + '\u0000' + artifact] || { text: '', name: '' }
+    }
+
+    function setOutputDraft(step, artifact, patch) {
+      var key = step + '\u0000' + artifact
+      var cur = outputDrafts[key] || { text: '', name: '' }
+      outputDrafts[key] = {
+        text: patch.text !== undefined ? patch.text : cur.text,
+        name: patch.name !== undefined ? patch.name : cur.name,
+      }
+    }
+
+    function missingOutputsOf(state, step) {
+      return pendingOutputsOf(state, step).filter(function (a) {
+        var def = outputDefOf(a)
+        return def && def.required !== false && !outputDraftOf(step, a).text.trim()
+      })
+    }
+
+    function requestedOutputsOf(state, step) {
+      var missing = missingOutputsOf(state, step)
+      if (missing.length) {
+        return {
+          error:
+            'Write or load the required deliverable before completing: ' +
+            missing.map(outputLabelOf).join(', ') +
+            '.',
+        }
+      }
+      var map = {}
+      var any = false
+      var tooBig = []
+      pendingOutputsOf(state, step).forEach(function (a) {
+        var draft = outputDraftOf(step, a)
+        if (!draft.text.trim()) return
+        if (sheetUtf8Length(draft.text) > SHEET_OUTPUT_MAX_BYTES) tooBig.push(outputLabelOf(a))
+        var item = {}
+        var name = draft.name.trim()
+        if (name) item.name = name
+        item.text = draft.text
+        map[a] = item
+        any = true
+      })
+      if (tooBig.length) {
+        return {
+          error:
+            'A deliverable is larger than 256 KiB and cannot be sent from the console: ' +
+            tooBig.join(', ') +
+            '.',
+        }
+      }
+      return { value: any ? JSON.stringify(map) : null }
+    }
+
+    function recordStepAction(action, state, errorEl, pickedOutcome, hostEl, startFirst) {
+      actionError = ''
+      if (errorEl) errorEl.textContent = ''
+      var step = state.currentStep
+      var reqFields = {
+        request_status: 'pending',
+        action: action,
+        step: step,
+        base_seq: runSeqOf(),
+      }
+      var noteField =
+        hostEl && hostEl.querySelector ? hostEl.querySelector('[data-proc-request-value]') : null
+      var given = noteField && noteField.value ? String(noteField.value).trim() : ''
+      if (action === 'fail' || action === 'wait') {
+        if (!given) {
+          if (errorEl) {
+            errorEl.textContent =
+              action === 'wait'
+                ? 'A waiting step names who or what it waits on: write it in the note.'
+                : 'A failed step names why it failed: write it in the note.'
+          }
+          if (noteField && noteField.focus) noteField.focus()
+          return
+        }
+        reqFields.requested_value = given
+      }
+      if (action === 'complete') {
+        var targets = Array.isArray(state.allowedNext) ? state.allowedNext : []
+        if (targets.length > 1) {
+          if (!pickedOutcome) {
+            if (errorEl) {
+              errorEl.textContent =
+                'This step branches: choose which branch the outcome takes before completing it.'
+            }
+            return
+          }
+          var chosen = outcomeChoicesFor(state).filter(function (c) {
+            return c.outcome === pickedOutcome
+          })[0]
+          if (!chosen) {
+            if (errorEl) {
+              errorEl.textContent =
+                '"' + pickedOutcome + '" does not select a known branch of this step.'
+            }
+            return
+          }
+          reqFields.requested_outcome = chosen.outcome
+        }
+        if (given) reqFields.requested_value = given
+        var outs = requestedOutputsOf(state, step)
+        if (outs.error) {
+          if (errorEl) errorEl.textContent = outs.error
+          return
+        }
+        if (outs.value) reqFields.requested_outputs = outs.value
+      }
+      var saved
+      var startDraft
+      try {
+        if (startFirst) {
+          startDraft = proposeRunRequest({
+            request_status: 'pending',
+            action: 'start',
+            step: step,
+            base_seq: reqFields.base_seq,
+          })
+        }
+        saved = proposeRunRequest(reqFields)
+        if (!saved && startDraft && typeof store.remove === 'function') store.remove(startDraft.id)
+      } catch (err) {
+        if (startDraft && typeof store.remove === 'function') store.remove(startDraft.id)
+        actionError =
+          'The console refused this request: ' + String(err && err.message ? err.message : err)
+        if (errorEl) errorEl.textContent = actionError
+        return
+      }
+      if (!saved) {
+        actionError = 'The console did not accept this request.'
+        if (errorEl) errorEl.textContent = actionError
+        return
+      }
+      selectedStep = null
+      render()
+    }
+
+    function renderResponseCard(panel, step, slug, state) {
+      if (!run || !state) return
+      var isCurrent = state.currentStep === slug && !TERMINAL_RUN[state.status]
+      var waitingReq = pendingRequestForStep(slug)
+      if (!isCurrent && !waitingReq) return
+
+      var box = makeNode(doc, 'section', 'exec-step-card ptv-response-card')
+      box.setAttribute('data-proc-step-response', slug)
+
+      if (waitingReq) {
+        var msg = waitingReq.isDraft
+          ? 'Your answer on this step is recorded as a draft. Press Send in the top menu to send it.'
+          : 'Waiting for the agent: a "' + waitingReq.action + '" request on this step is pending.'
+        var note = makeNode(doc, 'div', 'proc-action-waiting', msg)
+        note.setAttribute('data-proc-waiting', waitingReq.action)
+        box.appendChild(note)
+        if (waitingReq.isDraft && store && typeof store.remove === 'function') {
+          var undo = makeNode(doc, 'button', 'proc-undo ptv-undo-btn', 'Undo answer')
+          undo.type = 'button'
+          undo.setAttribute('data-proc-undo', waitingReq.draftId || '')
+          undo.addEventListener('click', function () {
+            // Remove both complete and paired start draft on this step if drafted together.
+            draftRequestsFor(allDrafts(), run.id).forEach(function (d) {
+              if (d.step === slug && d.draftId) store.remove(d.draftId)
+            })
+            render()
+          })
+          box.appendChild(undo)
+        }
+        panel.appendChild(box)
+        return
+      }
+
+      if (isSystemStep(step)) {
+        box.appendChild(makeNode(doc, 'div', 'ptv-system-note', SYSTEM_STEP_NOTE))
+        var hint = makeNode(doc, 'details', 'proc-agent-hint')
+        hint.setAttribute('data-proc-agent-hint', '')
+        hint.appendChild(makeNode(doc, 'summary', null, 'Copy instruction for the agent'))
+        var ref = JSON.stringify({ run: run.id })
+        var instruction =
+          'Next action (agent): procedure_state ' +
+          ref +
+          ' lists the allowed actions; procedure_record ' +
+          ref.slice(0, -1) +
+          ', "action": ...} records the next fact of step ' +
+          stepNameOf(slug) +
+          '.'
+        hint.appendChild(makeNode(doc, 'pre', 'proc-agent-hint-text', instruction))
+        box.appendChild(hint)
+        panel.appendChild(box)
+        return
+      }
+
+      if (!store) {
+        box.appendChild(
+          makeNode(
+            doc,
+            'div',
+            'ptv-system-note',
+            'This export is read-only. Open a writable console to answer this step.',
+          ),
+        )
+        panel.appendChild(box)
+        return
+      }
+
+      var allowed = allowedActionsFor(state)
+      var askable = allowed.filter(function (a) {
+        if (a === 'start') return isHumanStep(step)
+        return a === 'wait' || a === 'complete' || a === 'fail'
+      })
+      if (!askable.length) return
+
+      var actionsBox = makeNode(doc, 'div', 'proc-actions')
+      var headRow = makeNode(doc, 'div', 'ptv-turn-head')
+      headRow.appendChild(makeNode(doc, 'span', 'ptv-turn-pill', 'Your turn'))
+      headRow.appendChild(
+        makeNode(doc, 'span', 'proc-actions-title', step.decision ? fillSlots(step.decision, slotValuesOf(run)) : 'Respond to this step'),
+      )
+      actionsBox.appendChild(headRow)
+
+      var err = makeNode(doc, 'div', 'proc-action-error', actionError)
+      var targets = Array.isArray(state.allowedNext) ? state.allowedNext : []
+      var choices = outcomeChoicesFor(state)
+      var startFirst =
+        askable.indexOf('start') !== -1 &&
+        (choices.length > 1 || (step.stepType === 'task' && targets.length <= 1))
+      var completes = startFirst || askable.indexOf('complete') !== -1
+      var gated = []
+      var outputHint = makeNode(doc, 'div', 'proc-hint proc-output-hint')
+      outputHint.setAttribute('data-proc-output-hint', '')
+      outputHint.setAttribute('aria-live', 'polite')
+
+      function syncOutputs() {
+        var missing = missingOutputsOf(state, slug)
+        gated.forEach(function (b) {
+          b.disabled = missing.length > 0
+        })
+        outputHint.textContent = missing.length
+          ? 'Write or load the required deliverable before completing: ' +
+            missing.map(outputLabelOf).join(', ') +
+            '.'
+          : ''
+      }
+
+      if (completes && pendingOutputsOf(state, slug).length) {
+        pendingOutputsOf(state, slug).forEach(function (a) {
+          var def = outputDefOf(a)
+          var draft = outputDraftOf(slug, a)
+          var label = outputLabelOf(a)
+          var outBox = makeNode(doc, 'div', 'proc-output proc-start-field')
+          outBox.setAttribute('data-proc-output-box', a)
+          outBox.appendChild(
+            makeNode(
+              doc,
+              'div',
+              'proc-start-label',
+              'Your deliverable: ' + label + (def && def.required === false ? ' (optional)' : ''),
+            ),
+          )
+          var area = makeNode(doc, 'textarea', 'proc-action-value proc-output-text')
+          area.setAttribute('rows', '5')
+          area.setAttribute('data-proc-output', a)
+          area.setAttribute('aria-label', 'Your deliverable: ' + label)
+          area.setAttribute('placeholder', 'Write the deliverable here, or load a text file.')
+          area.value = draft.text
+          area.addEventListener('input', function () {
+            setOutputDraft(slug, a, { text: area.value })
+            syncOutputs()
+          })
+          outBox.appendChild(area)
+
+          var fileRow = makeNode(doc, 'div', 'proc-output-file-row')
+          var pickLabel = makeNode(doc, 'label', 'proc-output-file')
+          pickLabel.appendChild(makeNode(doc, 'span', null, 'Load a text file '))
+          var picker = doc.createElement('input')
+          picker.type = 'file'
+          picker.setAttribute('accept', '.md,.txt,.csv,.json,.yaml,.yml,text/*')
+          picker.setAttribute('data-proc-output-file', a)
+          pickLabel.appendChild(picker)
+          fileRow.appendChild(pickLabel)
+
+          var nameInput = makeNode(doc, 'input', 'proc-action-value proc-output-name')
+          nameInput.type = 'text'
+          nameInput.value = draft.name
+          nameInput.setAttribute('data-proc-output-name', a)
+          nameInput.setAttribute('aria-label', 'File name (optional) for ' + label)
+          nameInput.setAttribute('placeholder', 'File name (optional), e.g. ' + a + '.md')
+          nameInput.addEventListener('input', function () {
+            setOutputDraft(slug, a, { name: nameInput.value })
+          })
+          fileRow.appendChild(nameInput)
+          outBox.appendChild(fileRow)
+
+          picker.addEventListener('change', function () {
+            var file = picker.files && picker.files[0]
+            if (!file) return
+            if (typeof file.size === 'number' && file.size > SHEET_OUTPUT_MAX_BYTES) {
+              err.textContent =
+                'The file "' + file.name + '" is larger than 256 KiB and cannot be sent.'
+              return
+            }
+            var Reader = host && host.FileReader
+            if (typeof Reader !== 'function') {
+              err.textContent = 'This browser cannot read the file here: paste its text instead.'
+              return
+            }
+            var reader = new Reader()
+            reader.onload = function () {
+              var text = String(reader.result || '')
+              area.value = text
+              nameInput.value = file.name || ''
+              setOutputDraft(slug, a, { text: text, name: nameInput.value })
+              err.textContent = ''
+              syncOutputs()
+            }
+            reader.readAsText(file)
+          })
+          actionsBox.appendChild(outBox)
+        })
+        actionsBox.appendChild(outputHint)
+      }
+
+      var primary = makeNode(doc, 'div', 'proc-branches')
+      if (completes && choices.length > 1) {
+        choices.forEach(function (c) {
+          var b = makeNode(doc, 'button', 'proc-action proc-branch-choice', c.label)
+          b.type = 'button'
+          b.setAttribute('data-proc-action', 'complete')
+          b.setAttribute('data-proc-outcome', c.outcome)
+          b.title = c.label + ' → ' + stepNameOf(c.next)
+          b.addEventListener('click', function () {
+            recordStepAction('complete', state, err, c.outcome, actionsBox, startFirst)
+          })
+          gated.push(b)
+          primary.appendChild(b)
+        })
+      } else if (completes && targets.length <= 1) {
+        var doneBtn = makeNode(
+          doc,
+          'button',
+          'proc-action proc-branch-choice',
+          SHEET_ACTION_LABELS.complete,
+        )
+        doneBtn.type = 'button'
+        doneBtn.setAttribute('data-proc-action', 'complete')
+        doneBtn.addEventListener('click', function () {
+          recordStepAction('complete', state, err, '', actionsBox, startFirst)
+        })
+        gated.push(doneBtn)
+        primary.appendChild(doneBtn)
+      }
+      syncOutputs()
+
+      if (!startFirst && askable.indexOf('start') !== -1) {
+        var startBtn = makeNode(
+          doc,
+          'button',
+          'proc-action proc-branch-choice',
+          SHEET_ACTION_LABELS.start,
+        )
+        startBtn.type = 'button'
+        startBtn.setAttribute('data-proc-action', 'start')
+        startBtn.addEventListener('click', function () {
+          recordStepAction('start', state, err, '', actionsBox, false)
+        })
+        primary.appendChild(startBtn)
+      }
+      if (primary.children.length) actionsBox.appendChild(primary)
+
+      if (askable.indexOf('wait') !== -1 || askable.indexOf('fail') !== -1 || choices.length) {
+        var noteField = makeNode(doc, 'textarea', 'proc-action-value')
+        noteField.setAttribute('rows', '2')
+        noteField.setAttribute('data-proc-request-value', '')
+        noteField.setAttribute('data-proc-reason', '')
+        noteField.setAttribute('aria-label', 'Note')
+        noteField.setAttribute(
+          'placeholder',
+          'Add a note (optional; required to fail or mark waiting)',
+        )
+        actionsBox.appendChild(noteField)
+      }
+
+      var secondary = makeNode(doc, 'div', 'proc-actions-secondary')
+      ;['wait', 'fail'].forEach(function (act) {
+        if (askable.indexOf(act) === -1) return
+        var sb = makeNode(
+          doc,
+          'button',
+          'proc-action proc-action-secondary',
+          SHEET_ACTION_LABELS[act],
+        )
+        sb.type = 'button'
+        sb.setAttribute('data-proc-action', act)
+        sb.addEventListener('click', function () {
+          recordStepAction(act, state, err, '', actionsBox, false)
+        })
+        secondary.appendChild(sb)
+      })
+      if (secondary.children.length) actionsBox.appendChild(secondary)
+      actionsBox.appendChild(err)
+      box.appendChild(actionsBox)
+      panel.appendChild(box)
+    }
+
+    function renderHandoffBanner(target, state) {
+      if (!run || !entry || !state || state.status !== 'completed') return
+      var draft = allDrafts().filter(function (d) {
+        return d && d.kind === 'run_handoff' && String(d.run) === String(run.id)
+      })[0]
+      if (!run.handoff && !draft && !awaitsHandoff(entry, run, allDrafts())) return
+      var box = makeNode(doc, 'section', 'exec-step-card nn-card proc-handoff ptv-handoff-box')
+      box.setAttribute('data-proc-handoff', run.id)
+      box.appendChild(makeNode(doc, 'h3', 'exec-step-title', 'Hand off this run'))
+      if (run.handoff) {
+        box.appendChild(
+          makeNode(
+            doc,
+            'div',
+            'exec-step-fact',
+            'Handed off: ' + run.handoff.choice + (run.handoff.by ? ' (by ' + run.handoff.by + ')' : ''),
+          ),
+        )
+      } else if (draft) {
+        var row = makeNode(doc, 'div', 'exec-step-fact')
+        row.appendChild(makeNode(doc, 'span', null, 'Your choice: ' + draft.choice + ' (not sent yet). '))
+        if (store && typeof store.remove === 'function') {
+          var undo = makeNode(doc, 'button', 'proc-undo', 'Undo')
+          undo.type = 'button'
+          undo.addEventListener('click', function () {
+            store.remove(draft.id)
+            render()
+          })
+          row.appendChild(undo)
+        }
+        box.appendChild(row)
+      } else if (store) {
+        box.appendChild(
+          makeNode(
+            doc,
+            'div',
+            'proc-hint',
+            'This run is complete. Choose what happens with its result.',
+          ),
+        )
+        var actions = makeNode(doc, 'div', 'proc-actions')
+        SHEET_HANDOFF_CHOICES.forEach(function (c) {
+          var b = makeNode(doc, 'button', 'proc-action', c[1])
+          b.type = 'button'
+          b.setAttribute('data-proc-handoff-choice', c[0])
+          b.addEventListener('click', function () {
+            try {
+              store.propose({ kind: 'run_handoff', run: run.id, choice: c[0] })
+            } catch (e) {
+              actionError = String(e && e.message ? e.message : e)
+            }
+            render()
+          })
+          actions.appendChild(b)
+        })
+        box.appendChild(actions)
+      }
+      target.appendChild(box)
+    }
+
+    function renderStepFacts(panel, step, slug, state) {
+      var st8 = state && state.steps && state.steps[slug]
+      var rows = []
+      if (st8 && st8.attempt) rows.push(['Attempts', String(st8.attempt)])
+      if (st8 && st8.outcome) rows.push(['Outcome', labelOfToken(st8.outcome)])
+      if (st8 && st8.waitingOn) rows.push(['Waiting on', String(st8.waitingOn)])
+      if (st8 && st8.failure) rows.push(['Failure', String(st8.failure)])
+      if (!rows.length) return
+      var facts = makeNode(doc, 'div', 'ptv-facts')
+      rows.forEach(function (pair) {
+        var r = makeNode(doc, 'div', 'ptv-fact')
+        r.appendChild(makeNode(doc, 'div', 'ptv-fact-k', pair[0]))
+        r.appendChild(makeNode(doc, 'div', 'ptv-fact-v', pair[1]))
+        facts.appendChild(r)
+      })
+      panel.appendChild(facts)
+    }
+
+    function renderSummaryFields(target, state) {
+      var wrap = makeNode(doc, 'div', 'ptv-overview')
+      var stateKeys = sheetNonEmpty(fields, [
+        'state',
+        'step',
+        'procedure',
+        'attempt',
+        'seq',
+        'waiting_on',
+        'holder',
+        'base_seq',
+        'def_rev',
+      ])
+      var stateBlock = makeNode(doc, 'section', 'ptv-overview-block')
+      stateBlock.appendChild(makeNode(doc, 'h4', 'ptv-overview-heading', 'Execution state'))
+      if (state && state.currentStep && !fields.step) {
+        var enriched = Object.assign({}, fields, {
+          step: stepNameOf(state.currentStep),
+          state: state.status || fields.state,
+        })
+        stateBlock.appendChild(
+          renderUiFieldRows(
+            doc,
+            host,
+            unit,
+            schema,
+            enriched,
+            ['state', 'step'].concat(
+              stateKeys.filter(function (k) {
+                return k !== 'state' && k !== 'step'
+              }),
+            ),
+          ),
+        )
+        wrap.appendChild(stateBlock)
+      } else if (stateKeys.length) {
+        stateBlock.appendChild(renderUiFieldRows(doc, host, unit, schema, fields, stateKeys))
+        wrap.appendChild(stateBlock)
+      } else {
+        wrap.appendChild(makeNode(doc, 'p', 'empty-state', 'No state recorded.'))
+      }
+      var outputKeys = sheetNonEmpty(fields, [
+        'output',
+        'output_status',
+        'outcome',
+        'artifacts',
+        'rev',
+        'value',
+      ])
+      if (outputKeys.length) {
+        var outBlock = makeNode(doc, 'section', 'ptv-overview-block')
+        outBlock.appendChild(makeNode(doc, 'h4', 'ptv-overview-heading', 'Output'))
+        outBlock.appendChild(renderUiFieldRows(doc, host, unit, schema, fields, outputKeys))
+        wrap.appendChild(outBlock)
+      }
+      if (fields.failure || fields.failure_reason) {
+        var failBlock = makeNode(doc, 'section', 'ptv-overview-block')
+        failBlock.appendChild(makeNode(doc, 'h4', 'ptv-overview-heading', 'Failure'))
+        failBlock.appendChild(
+          makeNode(doc, 'div', 'ptv-alert', String(fields.failure || fields.failure_reason)),
+        )
+        wrap.appendChild(failBlock)
+      }
+      target.appendChild(wrap)
+    }
+
+    function renderFlowWorkspace(target, state) {
+      var waitingForHuman = false
+      if (
+        state &&
+        entry &&
+        entry.graph &&
+        state.currentStep &&
+        !TERMINAL_RUN[state.status] &&
+        !state.drift &&
+        !state.paused &&
+        isHumanStep(stepsMap()[state.currentStep]) &&
+        !pendingRequestForStep(state.currentStep)
+      ) {
+        waitingForHuman = true
+      }
+
+      var recorded = run && run.state
+      var projected = !!(state && recorded && state !== recorded)
+      if (projected) {
+        var projBar = makeNode(doc, 'div', 'ptv-notice ptv-projected-banner')
+        projBar.setAttribute('data-proc-projected', '')
+        projBar.appendChild(
+          makeNode(
+            doc,
+            'span',
+            null,
+            'Showing this execution with your unsent draft answers applied. Press Send to share them.',
+          ),
+        )
+        if (store && typeof store.remove === 'function') {
+          var clearBtn = makeNode(doc, 'button', 'ptv-secondary-btn', 'Undo all drafts')
+          clearBtn.type = 'button'
+          clearBtn.addEventListener('click', function () {
+            draftRequestsFor(allDrafts(), run.id).forEach(function (d) {
+              if (d.draftId) store.remove(d.draftId)
+            })
+            render()
+          })
+          projBar.appendChild(clearBtn)
+        }
+        target.appendChild(projBar)
+      }
+
+      if (state && state.drift) {
+        target.appendChild(
+          makeNode(
+            doc,
+            'div',
+            'ptv-alert',
+            'Definition changed: this run is pinned to ' +
+              state.drift.pinned +
+              ', current procedure is ' +
+              state.drift.current +
+              '.',
+          ),
+        )
+      }
+      if (state && state.paused) {
+        target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Execution is paused.'))
+      }
+      if (state && state.blockedBy) {
+        target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Blocked: ' + state.blockedBy))
+      }
+
+      if (
+        waitingForHuman &&
+        selectedStep &&
+        selectedStep !== state.currentStep
+      ) {
+        var jumpBar = makeNode(doc, 'div', 'ptv-turn-banner')
+        jumpBar.appendChild(
+          makeNode(
+            doc,
+            'span',
+            null,
+            'Your turn is waiting on step "' + stepNameOf(state.currentStep) + '".',
+          ),
+        )
+        var jumpBtn = makeNode(doc, 'button', 'ptv-secondary-btn', 'Jump to active step')
+        jumpBtn.type = 'button'
+        jumpBtn.addEventListener('click', function () {
+          selectedStep = state.currentStep
+          render()
+        })
+        jumpBar.appendChild(jumpBtn)
+        target.appendChild(jumpBar)
+      }
+
+      renderHandoffBanner(target, state)
+
+      target.appendChild(
+        renderSpineWorkspace({
+          doc: doc,
+          entry: entry,
+          run: run,
+          state: state,
+          dimOff: dimOff,
+          waitingForHuman: waitingForHuman,
+          selected: selectedStep,
+          onSelect: function (slug) {
+            selectedStep = slug
+            render()
+          },
+          model: model,
+          schema: schema,
+          renderBeforeStepCard: function (panel, step, slug, st) {
+            renderResponseCard(panel, step, slug, st)
+          },
+          renderAfterStepCard: function (panel, step, slug, st) {
+            renderStepFacts(panel, step, slug, st)
+          },
+        }),
+      )
+    }
+
+    function openParentProcedure() {
+      var procEl = findElementForProcedure(model, entry)
+      if (procEl && navigateToElementInConsole(doc, model, procEl)) return
+      if (typeof viewData.onOpenDefinition === 'function' && entry) {
+        viewData.onOpenDefinition(entry)
+      }
+    }
+
+    function renderDetailsSection(target) {
+      target.innerHTML = ''
+      var state = liveState()
+      renderSummaryFields(target, state)
+      var artifacts = (state && state.artifacts) || {}
+      var artKeys = Object.keys(artifacts)
+      if (artKeys.length) {
+        var artMap = {}
+        artKeys.forEach(function (slug) {
+          var row = artifacts[slug] || {}
+          artMap[slug] = [row.status, row.value, row.rev ? shortHash(row.rev) : '']
+            .filter(Boolean)
+            .join(' · ')
+        })
+        var artBlock = makeNode(doc, 'section', 'ptv-overview-block ptv-overview-block--spaced')
+        artBlock.appendChild(makeNode(doc, 'h4', 'ptv-overview-heading', 'Artifacts'))
+        artBlock.appendChild(renderUiFieldRows(doc, host, unit, schema, artMap, artKeys))
+        target.appendChild(artBlock)
+      }
+    }
+
+    if (typeof ctx.addSection === 'function' && entry && run) {
+      ctx.addSection({
+        id: 'details',
+        title: 'Details',
+        hint: 'Run state fields, artifacts and failure details',
+        mount: renderDetailsSection,
+        onShow: renderDetailsSection,
+      })
+    }
+
+    function render() {
+      root.innerHTML = ''
+      var state = liveState()
+      var status = (state && state.status) || String(fields.state || 'open')
+      if (!entry || !run || !entry.graph) {
+        renderSummaryFields(root, state)
+        return
+      }
+      var totalSteps = Object.keys(entry.graph.steps || {}).length
+      var walkedCount = state && Array.isArray(state.path) ? state.path.length : 0
+      var procLabel =
+        (entry && (entry.title || spineShortProcName(entry.file))) || String(fields.procedure || '')
+
+      var bar = makeNode(doc, 'div', 'ptv-sheet-head')
+      var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
+      var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
+      heading.appendChild(makeNode(doc, 'span', 'ptv-status-pill status-' + status, status))
+      if (procLabel) {
+        var procLink = makeNode(doc, 'button', 'ptv-link-btn', procLabel)
+        procLink.type = 'button'
+        procLink.setAttribute('data-exec-open-definition', '')
+        procLink.title = 'Open procedure definition'
+        procLink.addEventListener('click', openParentProcedure)
+        heading.appendChild(procLink)
+      }
+      titleWrap.appendChild(heading)
+      var metaParts = []
+      if (totalSteps) metaParts.push(walkedCount + ' of ' + totalSteps + ' walked')
+      var seq = runSeqOf()
+      if (seq) metaParts.push('seq ' + seq)
+      if (metaParts.length) titleWrap.appendChild(makeNode(doc, 'div', 'ptv-sheet-meta', metaParts.join(' · ')))
+      bar.appendChild(titleWrap)
+
+      var actions = makeNode(doc, 'div', 'ptv-sheet-actions')
+      var toggle = makeNode(doc, 'label', 'ptv-check')
+      var cb = doc.createElement('input')
+      cb.type = 'checkbox'
+      cb.checked = dimOff
+      cb.addEventListener('change', function () {
+        dimOff = cb.checked
+        render()
+      })
+      toggle.appendChild(cb)
+      toggle.appendChild(doc.createTextNode('Dim untaken'))
+      actions.appendChild(toggle)
+      bar.appendChild(actions)
+      root.appendChild(bar)
+
+      renderFlowWorkspace(root, state)
+    }
+
+    render()
+
+    var unsubscribe = null
+    if (store && typeof store.onChange === 'function') {
+      try {
+        unsubscribe = store.onChange(function () {
+          if (!ctx.container.isConnected) {
+            if (typeof unsubscribe === 'function') unsubscribe()
+            return
+          }
+          render()
+        })
+      } catch {
+        unsubscribe = null
+      }
+    }
+
+    return {
+      onShow: function () {},
+      unmount: function () {
+        if (typeof unsubscribe === 'function') unsubscribe()
+      },
+    }
+  }
+
   return {
     version: RENDERER_VERSION,
     RENDERER_VERSION: RENDERER_VERSION,
     SYSTEM_STEP_NOTE: SYSTEM_STEP_NOTE,
     mount: mount,
     mountStepSheet: mountStepSheet,
+    mountProcedureSheet: mountProcedureSheet,
+    mountExecutionSheet: mountExecutionSheet,
+    navigateToElementInConsole: navigateToElementInConsole,
     fillSlots: fillSlots,
     slotValuesOf: slotValuesOf,
     shortHash: shortHash,
