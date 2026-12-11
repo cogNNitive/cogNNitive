@@ -34,6 +34,13 @@ describe('scaffoldConsoleView (--new-view)', () => {
     await assert.rejects(async () => {
       await execFileAsync(process.execPath, [scriptPath, tmp, '--new-view', 'explorer'])
     }, /VIEWS_INVALID|reserved/)
+
+    for (const slug of ['navigator', 'structure']) {
+      await assert.rejects(
+        () => execFileAsync(process.execPath, [scriptPath, tmp, '--new-view', slug]),
+        /VIEWS_INVALID|reserved/,
+      )
+    }
   })
 
   it('scaffolds a domain table view and compiles it into domaiNN_console.html', async () => {
@@ -95,6 +102,66 @@ describe('scaffoldConsoleView (--new-view)', () => {
     assert.equal(existsSync(targetFile), true)
     const code = await readFile(targetFile, 'utf8')
     assert.match(code, /nnUI\.KpiGrid/)
+  })
+
+  it('scaffolds a reusable concept sheet in blueprint assets', async () => {
+    await execFileAsync(process.execPath, [
+      scriptPath,
+      tmp,
+      '--new-sheet',
+      'scene-card',
+      '--blueprint',
+      'metrics',
+      '--concept',
+      'Scene',
+      '--title',
+      'Scene',
+    ])
+    const code = await readFile(
+      join(tmp, 'specs', 'bluepriNNts', 'metrics', 'assets', 'console-sheet-scene-card.js'),
+      'utf8',
+    )
+    assert.match(code, /registerSheet\(/)
+    assert.match(code, /concept: 'Scene'/)
+    assert.match(code, /unit: 'element'/)
+    let definition
+    runInNewContext(code, {
+      registerSheet: (value) => {
+        definition = value
+      },
+    })
+    const messages = []
+    definition.mount({
+      doc: { createElement: () => ({}) },
+      container: { appendChild: (node) => messages.push(node.textContent) },
+    })
+    assert.deepEqual(messages, ['Add the Scene presentation here.'])
+    await assert.rejects(
+      () =>
+        execFileAsync(process.execPath, [
+          scriptPath,
+          tmp,
+          '--new-sheet',
+          'scene-card',
+          '--blueprint',
+          'metrics',
+          '--concept',
+          'Scene',
+        ]),
+      /already exists/,
+    )
+    await assert.rejects(
+      () =>
+        execFileAsync(process.execPath, [
+          scriptPath,
+          tmp,
+          '--new-sheet',
+          'generic',
+          '--concept',
+          'Scene',
+        ]),
+      /reserved/,
+    )
   })
 
   it('--status reports domain console as stale when bundle is newer than the console file', async () => {

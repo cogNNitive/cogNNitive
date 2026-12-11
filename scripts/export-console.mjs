@@ -363,6 +363,8 @@ const CLI_FLAGS = [
   '--domain',
   '--view <id>',
   '--new-view <slug>',
+  '--new-sheet <slug>',
+  '--concept <name>',
   '--template <table|kpi|dashboard|blank>',
   '--blueprint <name>',
   '--title <text>',
@@ -380,6 +382,8 @@ const USAGE =
 const VALUE_FLAGS = new Set([
   '--view',
   '--new-view',
+  '--new-sheet',
+  '--concept',
   '--template',
   '--blueprint',
   '--title',
@@ -397,6 +401,8 @@ function parseArgs(argv) {
     domain: false,
     view: null,
     newView: null,
+    newSheet: null,
+    concept: null,
     template: 'table',
     blueprint: null,
     title: null,
@@ -421,6 +427,8 @@ function parseArgs(argv) {
       i += 1
       if (a === '--view') args.view = value
       else if (a === '--new-view') args.newView = value
+      else if (a === '--new-sheet') args.newSheet = value
+      else if (a === '--concept') args.concept = value
       else if (a === '--template') args.template = value
       else if (a === '--blueprint') args.blueprint = value
       else if (a === '--title') args.title = value
@@ -3837,7 +3845,7 @@ export async function scaffoldConsoleView({
       'VIEWS_INVALID',
     )
   }
-  if (['explorer', 'matrices', 'review'].includes(cleanSlug)) {
+  if (['explorer', 'structure', 'matrices', 'review', 'navigator'].includes(cleanSlug)) {
     throw new ConsoleExportError(`View slug "${cleanSlug}" is reserved.`, 'VIEWS_INVALID')
   }
   // Before any path is built: the blueprint name is a path segment, not free text.
@@ -3977,6 +3985,46 @@ async function runMain(argv, options = {}) {
     return { exitCode: 2, writtenFiles: [] }
   }
   const root = resolve(args.root)
+
+  if (args.newSheet) {
+    if (args.newView || !args.concept || !args.concept.trim()) {
+      out.err('Error: --new-sheet requires --concept and cannot be combined with --new-view.')
+      return { exitCode: 2, writtenFiles: [] }
+    }
+    const slug = args.newSheet.trim().toLowerCase()
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug === 'generic') {
+      throw new ConsoleExportError('Invalid or reserved sheet slug.', 'SHEETS_INVALID')
+    }
+    const blueprintError = await blueprintNameError(args.blueprint)
+    if (blueprintError) throw new ConsoleExportError(blueprintError, 'SHEETS_INVALID')
+    const targetDir = args.blueprint
+      ? join(
+          root,
+          existsSync(join(root, 'iNNfo', 'specs', 'bluepriNNts')) ? 'iNNfo' : '',
+          'specs',
+          'bluepriNNts',
+          args.blueprint,
+          'assets',
+        )
+      : join(root, 'consoles', 'sheets')
+    const targetPath = join(targetDir, args.blueprint ? `console-sheet-${slug}.js` : `${slug}.js`)
+    if (existsSync(targetPath))
+      throw new ConsoleExportError(
+        `Sheet file already exists at ${targetPath}`,
+        'SHEET_ALREADY_EXISTS',
+      )
+    const title =
+      args.title ||
+      slug
+        .split('-')
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ')
+    const code = `registerSheet({\n  title: '${jsSingleQuoted(title)}',\n  unit: 'element',\n  concept: '${jsSingleQuoted(args.concept.trim())}',\n  order: 50,\n  mount: function (ctx) {\n    var message = ctx.doc.createElement('p')\n    message.textContent = 'Add the ${jsSingleQuoted(title)} presentation here.'\n    ctx.container.appendChild(message)\n  },\n})\n`
+    await mkdir(targetDir, { recursive: true })
+    await writeFile(targetPath, code, { encoding: 'utf8', flag: 'wx' })
+    out.out(`Created console sheet "${title}" (${slug}):\n  ${targetPath}`)
+    return { exitCode: 0, writtenFiles: [targetPath] }
+  }
 
   if (args.newView) {
     const template = VIEW_TEMPLATES.find((t) => t === args.template)
