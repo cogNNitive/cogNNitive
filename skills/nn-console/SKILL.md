@@ -28,6 +28,40 @@ This skill governs the lifecycle of **domaiNN consoles** (`domaiNN_console.html`
 2. **Views are Modular Tabs**: A custom console is built by adding views. Views are discovered strictly by file-system convention; there is no manifest file.
 3. **Write-once & Shared Changeset**: All editable views share the same live draft store and modal. Any proposed change lands in the domain's unified changeset.
 
+### Choosing a view or a sheet
+
+- A **custom view** supports a cross-cutting task: find, compare, filter, or prioritize
+  knowledge units. A dashboard can summarize a task; a short preview can help choose an
+  item. Reuse existing console components for both.
+- A **custom sheet** presents one knowledge unit in its context, including its related
+  information and actions. Reuse the same sheet wherever that unit is opened. Do not
+  build a second detail page or a separate breadcrumb trail inside a view.
+- **Navigator** locates the unit in the domaiNN. Open a row through the existing
+  Navigator navigation and use its canonical deep link, not a title-derived URL. Follow
+  `nn-navigation` for address and link rules.
+
+Put an action where its object and necessary context are available. An action over a
+selection may belong in the view; an action on one unit belongs with that unit. Use the
+shared draft store for proposed model changes. Reuse the console's element table and its
+existing Open behavior, `ctx.ui` knowledge-unit components, and existing layout and
+navigation primitives before considering custom markup.
+
+Organize a rich sheet around a primary section and related sections in the console's
+shared section controls. Keep the generic representation accessible. Section controls,
+including any overflow control, need keyboard operation, accessible names and visible
+focus; status must not depend on color alone. A direct link should restore the unit;
+when a requested section is unavailable, opening the unit remains useful.
+
+For related sections, call `ctx.addSection({ id, title, mount })` from the sheet's
+`mount`; the console supplies their shared controls. For example, Procedure adds
+Executions and Overview alongside its main Flow section. To open a unit in Navigator,
+reuse `nnConsole.openInNavigator(doc, { focus, concept, element })` with its canonical
+model and element identifiers. See the Procedure sheet and its stepper for working usage.
+
+For a reusable bluepriNNt, author its console assets in its own `assets/` directory.
+Check the installed runtime's actual extension contract before using an API: a proposed
+helper or a feature in another development branch is not necessarily available yet.
+
 ---
 
 ## 2. UI Copy & Design Rules: Knowledge Units & DaisyUI
@@ -83,8 +117,34 @@ Views are discovered automatically during console compilation:
 ### Script Constraints (Classic Scripts):
 - **NO ES Modules**: Views are classic browser scripts wrapped in an IIFE. **Never** use `import` or `export` keywords (compilation will fail AST verification).
 - **Slug Identity**: The view `id` is derived strictly from the filename slug (`/^[a-z0-9]+(-[a-z0-9]+)*$/`).
-- **Reserved IDs**: Do not use `explorer`, `matrices`, or `review`.
+- **Reserved IDs**: Do not use `explorer`, `structure`, `matrices`, `review`, or `navigator`.
 - **Regeneration via MCP**: When authoring or editing custom views in an agent session, call the `regenerate_console` MCP tool (or CLI `scripts/export-console.mjs <domainRoot> --domain`) to compile views and refresh `domaiNN_console.html`.
+
+---
+
+## 3a. Custom sheets
+
+Sheets are classic scripts discovered at `<domainRoot>/consoles/sheets/<slug>.js` or
+`<blueprintDir>/assets/console-sheet-<slug>.js`. They call `registerSheet` with a title,
+unit, optional concept, numeric order and `mount(ctx)`. The filename provides the id;
+`generic` is reserved for the built-in representation. A nearer domaiNN sheet with the
+same unit, concept and id replaces the bluepriNNt sheet. The registry accepts `element`,
+`concept` and `field` targets, but a target only renders where a container supports it.
+
+Start an element sheet for a concept with the existing exporter:
+
+```bash
+node scripts/export-console.mjs <domainRoot> --new-sheet <slug> --concept <Concept> --blueprint <name> --title "<Title>"
+```
+
+Omit `--blueprint` for a domaiNN-local sheet. Replace the placeholder with the unit's
+presentation, using the sheet context and components provided by the installed console.
+
+Before publishing, verify registration and discovery, open the target through Knowledge
+and Navigator, follow its deep link, and exercise the sheet with keyboard and real data.
+Check that a missing or empty related collection still has a useful state. Static
+validation can check syntax and registration; deciding whether a view duplicates a
+sheet or an action is in the right context requires review.
 
 ---
 
