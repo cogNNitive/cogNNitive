@@ -1,7 +1,15 @@
-/* procedures/assets/console-view-procedure.js — the Procedures stepper registered
-   as a console view (bluepriNNt convention: flat under assets/, prefix
-   console-view-). It hands the shared payload to nnProcedureStepper.mount,
-   which builds its own DOM inside the container and never uses global ids. */
+/*
+ * procedures/assets/console-view-procedure.js -- the Procedures console view.
+ *
+ * Top-level operational index with three horizontal tabs:
+ *   1. Definition (N) -- generic element table of procedures; Open navigates straight into
+ *                        the console Navigator on that Procedure's custom sheet.
+ *   2. Executions (M) -- generic element table of all executions; Open navigates straight
+ *                        into the console Navigator on that Procedure Execution's custom sheet.
+ *   3. Pending (K)    -- always visible (visually inactive when 0); lists only executions
+ *                        waiting on a human turn ("Your turn") and jumps directly to the
+ *                        execution at the exact step awaiting action.
+ */
 registerView({
   title: 'Procedure',
   icon: 'list',
@@ -9,25 +17,684 @@ registerView({
   kind: 'editable',
   mount: function (ctx) {
     var doc = ctx.container.ownerDocument
-    var stepper = typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null
-    if (!stepper || typeof stepper.mount !== 'function') {
-      var empty = doc.createElement('p')
-      empty.className = 'empty-state'
-      empty.textContent = 'Procedure runtime is not available.'
-      ctx.container.appendChild(empty)
-      return
+    var host = doc.defaultView || (typeof globalThis !== 'undefined' ? globalThis : null)
+    var model = (ctx.payload && ctx.payload.model) || {}
+    var schema = (ctx.payload && ctx.payload.schema) || {}
+    var meta = model.meta || {}
+    var entries = Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+    var elements = Array.isArray(model.elements) ? model.elements : []
+    var store = ctx.store && typeof ctx.store.propose === 'function' ? ctx.store : null
+
+    var container = ctx.container
+    container.innerHTML = ''
+    container.classList.add('nn-procedure-tree-view')
+
+    function makeEl(tag, cls, text) {
+      var el = doc.createElement(tag)
+      if (cls) el.className = cls
+      if (text !== undefined && text !== null) el.textContent = String(text)
+      return el
     }
-    return (
-      stepper.mount(
-        ctx.container,
-        {
-          schema: ctx.payload.schema,
-          model: ctx.payload.model,
+
+    if (!entries.length) {
+      container.appendChild(makeEl('div', 'empty-state', 'No procedures in this export.'))
+      return {
+        ok: true,
+        procedures: 0,
+        unmount: function () {
+          container.innerHTML = ''
         },
-        // The console's write facade (absent in a read-only export): the stepper uses it
-        // to propose a draft and offers no write without it.
-        ctx,
-      ) || {}
-    )
+      }
+    }
+
+    function shortProcName(file) {
+      var base = String(file || '')
+        .split('/')
+        .pop()
+        .replace(/\.md$/i, '')
+      base = base.replace(/_procedures_NN$/i, '').replace(/_procedures$/i, '')
+      base = base.replace(/_/g, ' ').trim()
+      return base ? base.charAt(0).toUpperCase() + base.slice(1) : ''
+    }
+
+    function procedureElementOf(entry) {
+      if (!entry) return null
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i]
+        if (el && el.concept === 'Procedure' && el.modelFile === entry.file) return el
+      }
+      return null
+    }
+
+    function executionElementOf(run) {
+      if (!run) return null
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i]
+        if (
+          el &&
+          el.concept === 'Procedure Execution' &&
+          (String(el.slug) === String(run.id) || (run.file && el.modelFile === run.file))
+        ) {
+          return el
+        }
+      }
+      return null
+    }
+
+    function procDisplayName(entry) {
+      var el = procedureElementOf(entry)
+      return (
+        (el && el.name) ||
+        (entry && entry.title) ||
+        shortProcName(entry && entry.file) ||
+        (entry && entry.file) ||
+        'Procedure'
+      )
+    }
+
+    function getStepper() {
+      return (
+        (host && host.nnProcedureStepper) ||
+        (typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null)
+      )
+    }
+
+    function allDrafts() {
+      if (!store || typeof store.drafts !== 'function') return []
+      var list = store.drafts()
+      return Array.isArray(list) ? list : []
+    }
+
+    function allRunsList() {
+      var out = []
+      entries.forEach(function (entry) {
+        ;(Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
+          out.push({ entry: entry, run: run })
+        })
+      })
+      return out
+    }
+
+    function currentInbox() {
+      var stepper = getStepper()
+      if (!stepper || typeof stepper.inboxOf !== 'function') return []
+      return stepper.inboxOf(entries, allDrafts())
+    }
+
+    function runStatusCode(run) {
+      var st = run && run.state
+      if (!st) return 'unknown'
+      if (st.drift) return 'drift'
+      if (st.paused) return 'paused'
+      if (st.crashed) return 'crashed'
+      return st.status || 'open'
+    }
+
+    function runStatusLabel(run) {
+      var code = runStatusCode(run)
+      var labels = {
+        open: 'Open',
+        completed: 'Completed',
+        failed: 'Failed',
+        cancelled: 'Cancelled',
+        paused: 'Paused',
+        drift: 'Needs rebase',
+        crashed: 'Crashed',
+        unknown: 'Unknown',
+      }
+      return labels[code] || code
+    }
+
+    // View state: opens on Definition by default.
+    // Inline fallback state is only used in headless environments where the console Navigator tab is absent.
+    var activeTab = 'definition'
+    var inlineDetail = null
+    var defSearch = ''
+    var defSort = { key: 'name', dir: 'asc' }
+    var execSearch = ''
+    var execStatusFilter = 'all'
+    var execProcFilter = ''
+    var execSort = { key: 'name', dir: 'asc' }
+
+    var root = makeEl('div', 'ptv-root')
+    var topTabs = makeEl('nav', 'ptv-top-tabs')
+    topTabs.setAttribute('role', 'tablist')
+    topTabs.setAttribute('aria-label', 'Procedures sections')
+    var stage = makeEl('div', 'ptv-stage')
+    root.appendChild(topTabs)
+    root.appendChild(stage)
+    container.appendChild(root)
+
+    function openProcedureTarget(entry) {
+      var procEl = procedureElementOf(entry) || {
+        id: 'procedure@' + (entry.file || 'proc'),
+        slug: (entry.file || 'proc').replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
+        name: procDisplayName(entry),
+        concept: 'Procedure',
+        fields: {},
+        modelFile: entry.file,
+      }
+      var stepper = getStepper()
+      if (
+        stepper &&
+        typeof stepper.navigateToElementInConsole === 'function' &&
+        stepper.navigateToElementInConsole(doc, model, procEl)
+      ) {
+        return
+      }
+      inlineDetail = { kind: 'procedure', entry: entry, element: procEl }
+      render()
+    }
+
+    function openExecutionTarget(entry, run, stepSlug) {
+      var execEl = executionElementOf(run) || {
+        id: String(run.id) + '@' + String(run.id),
+        slug: String(run.id),
+        name: String(run.id),
+        concept: 'Procedure Execution',
+        fields: { procedure: entry.file || '', state: runStatusCode(run) },
+        modelFile: run.file || '',
+        modelId: String(run.id),
+      }
+      var stepper = getStepper()
+      if (
+        stepper &&
+        typeof stepper.navigateToElementInConsole === 'function' &&
+        stepper.navigateToElementInConsole(
+          doc,
+          model,
+          execEl,
+          stepSlug ? { step: stepSlug } : undefined,
+        )
+      ) {
+        return
+      }
+      inlineDetail = {
+        kind: 'execution',
+        entry: entry,
+        run: run,
+        element: execEl,
+        focusStep: stepSlug || null,
+      }
+      render()
+    }
+
+    function renderTopTabs(runs, inbox) {
+      topTabs.innerHTML = ''
+      // If pending dropped to 0 while on Pending tab, return cleanly to Definition.
+      if (activeTab === 'pending' && !inbox.length && !inlineDetail) {
+        activeTab = 'definition'
+      }
+      var defs = [
+        { id: 'definition', label: 'Definition', count: entries.length, inactive: false },
+        { id: 'executions', label: 'Executions', count: runs.length, inactive: false },
+        {
+          id: 'pending',
+          label: 'Pending',
+          count: inbox.length,
+          inactive: inbox.length === 0,
+          accent: inbox.length > 0,
+        },
+      ]
+      defs.forEach(function (t) {
+        var isActive = activeTab === t.id && !inlineDetail
+        var btn = makeEl(
+          'button',
+          'ptv-top-tab' +
+            (isActive ? ' active' : '') +
+            (t.inactive ? ' is-inactive' : '') +
+            (t.accent ? ' has-pending' : ''),
+        )
+        btn.type = 'button'
+        btn.setAttribute('role', 'tab')
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false')
+        btn.setAttribute('data-proc-tab', t.id)
+        if (t.inactive) {
+          btn.disabled = true
+          btn.setAttribute('aria-disabled', 'true')
+          btn.title = 'No pending actions waiting on you'
+        }
+        btn.appendChild(makeEl('span', 'ptv-top-tab-label', t.label))
+        btn.appendChild(makeEl('span', 'ptv-top-tab-count', String(t.count)))
+        if (!t.inactive) {
+          btn.addEventListener('click', function () {
+            activeTab = t.id
+            inlineDetail = null
+            render()
+          })
+        }
+        topTabs.appendChild(btn)
+      })
+    }
+
+    function renderInlineFallbackDetail() {
+      var bar = makeEl('div', 'ptv-stage-bar')
+      var backLabel = inlineDetail.kind === 'execution' ? '← All executions' : '← All procedures'
+      var backBtn = makeEl('button', 'ptv-back-btn', backLabel)
+      backBtn.type = 'button'
+      backBtn.setAttribute(inlineDetail.kind === 'execution' ? 'data-exec-back' : 'data-def-back', '')
+      backBtn.addEventListener('click', function () {
+        inlineDetail = null
+        render()
+      })
+      bar.appendChild(backBtn)
+      stage.appendChild(bar)
+
+      var rt = host && host.nnConsole
+      var ui = host && host.nnUI
+      var sheetId = inlineDetail.kind === 'execution' ? 'procedure-execution' : 'procedure-card'
+      var viewData = {}
+      viewData[sheetId] =
+        inlineDetail.kind === 'execution'
+          ? {
+              entry: inlineDetail.entry,
+              run: inlineDetail.run,
+              focusStep: inlineDetail.focusStep,
+              store: store,
+              onOpenDefinition: function (entry) {
+                openProcedureTarget(entry)
+              },
+            }
+          : {
+              entry: inlineDetail.entry,
+              store: store,
+              onOpenExecution: function (entry, run) {
+                openExecutionTarget(entry, run)
+              },
+            }
+
+      var el = inlineDetail.element
+      if (rt && typeof rt.elementSheetMount === 'function' && ui && typeof ui.ElementCard === 'function') {
+        var sheet = rt.elementSheetMount(doc, el, null, {
+          payload: { schema: schema, model: model, meta: meta, viewData: viewData },
+        })
+        if (sheet) {
+          var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
+          var card = ui.ElementCard(
+            {
+              id: el.id,
+              name: el.name,
+              conceptId: el.concept,
+              description: el.description,
+              fields: Object.keys(fields).map(function (k) {
+                return { name: k, value: fields[k] }
+              }),
+              relations: el.relations || [],
+              citations: el.citations,
+            },
+            { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, sheet: sheet },
+          )
+          card.classList.add('ptv-outer-sheet-card')
+          stage.appendChild(card)
+          return
+        }
+      }
+      var fallbackHost = makeEl('div', 'ptv-outer-sheet-fallback')
+      var stepper = getStepper()
+      var fn =
+        inlineDetail.kind === 'execution'
+          ? stepper && stepper.mountExecutionSheet
+          : stepper && stepper.mountProcedureSheet
+      if (typeof fn === 'function') {
+        fn({
+          doc: doc,
+          container: fallbackHost,
+          unitData: el,
+          payload: { schema: schema, model: model, meta: meta, viewData: viewData },
+          viewData: viewData[sheetId],
+          store: store,
+        })
+      }
+      stage.appendChild(fallbackHost)
+    }
+
+    function renderDefinitionTable() {
+      var wrap = makeEl('section', 'ptv-index-section')
+      wrap.setAttribute('data-all-procedures', '')
+
+      var filters = makeEl('div', 'ptv-exec-filters')
+      var search = makeEl('input', 'ptv-search')
+      search.type = 'search'
+      search.value = defSearch
+      search.placeholder = 'Search procedures...'
+      search.setAttribute('aria-label', 'Search procedures')
+      search.setAttribute('data-all-procedures-search', '')
+      filters.appendChild(search)
+      wrap.appendChild(filters)
+
+      var tableHost = makeEl('div', 'ptv-exec-table-host')
+      wrap.appendChild(tableHost)
+      stage.appendChild(wrap)
+
+      function refreshTable() {
+        var owners = {}
+        var rows = entries.map(function (entry) {
+          var el = procedureElementOf(entry)
+          var id = (el && el.id) || entry.file || entry.title || 'procedure'
+          owners[String(id)] = entry
+          var stepCount = entry.graph && entry.graph.steps ? Object.keys(entry.graph.steps).length : 0
+          var runCount = Array.isArray(entry.runs) ? entry.runs.length : 0
+          var fields = (el && el.fields) || {}
+          return {
+            id: String(id),
+            name: procDisplayName(entry),
+            concept: 'Procedure',
+            modelId: (el && el.modelId) || String(meta.modelId || meta.model || ''),
+            fields: {
+              steps: String(stepCount),
+              executions: String(runCount),
+              category: fields.category ? String(fields.category) : '',
+              summary: fields.summary ? String(fields.summary) : '',
+            },
+          }
+        })
+
+        var rt = host && host.nnConsole
+        var filtered =
+          rt && typeof rt.filterElements === 'function'
+            ? rt.filterElements(rows, defSearch, { schema: schema })
+            : rows.filter(function (r) {
+                if (!defSearch.trim()) return true
+                var q = defSearch.toLowerCase()
+                return (
+                  r.name.toLowerCase().indexOf(q) >= 0 ||
+                  String(r.fields.summary || '').toLowerCase().indexOf(q) >= 0 ||
+                  String(r.fields.category || '').toLowerCase().indexOf(q) >= 0
+                )
+              })
+
+        tableHost.innerHTML = ''
+        if (!filtered.length) {
+          tableHost.appendChild(makeEl('div', 'empty-state', 'No matching procedures.'))
+          return
+        }
+
+        if (rt && typeof rt.mountElementTable === 'function') {
+          rt.mountElementTable(
+            doc,
+            filtered,
+            [],
+            (schema.concepts || []).slice(),
+            defSort,
+            schema,
+            function (key) {
+              if (defSort.key === key) defSort.dir = defSort.dir === 'asc' ? 'desc' : 'asc'
+              else {
+                defSort.key = key
+                defSort.dir = 'asc'
+              }
+              refreshTable()
+            },
+            String(meta.modelId || meta.model || ''),
+            {
+              target: tableHost,
+              actionLabel: 'Open',
+              actionClass: 'proc-all-procedure-open',
+              actionAttributes: function (element) {
+                return {
+                  'data-all-procedure-open': element.id,
+                  'aria-label': 'Open procedure ' + element.name,
+                }
+              },
+              onPick: function (element) {
+                var entry = owners[String(element.id)]
+                if (entry) openProcedureTarget(entry)
+              },
+            },
+          )
+        }
+      }
+
+      search.addEventListener('input', function () {
+        defSearch = search.value
+        refreshTable()
+      })
+      refreshTable()
+    }
+
+    function renderExecutionsTable(runs, inbox) {
+      var wrap = makeEl('section', 'ptv-index-section')
+      wrap.setAttribute('data-all-executions', '')
+
+      var turnByRun = {}
+      inbox.forEach(function (item) {
+        turnByRun[String(item.run.id)] = item
+      })
+
+      var filters = makeEl('div', 'ptv-exec-filters')
+      var search = makeEl('input', 'ptv-search')
+      search.type = 'search'
+      search.value = execSearch
+      search.placeholder = 'Search executions...'
+      search.setAttribute('aria-label', 'Search all executions')
+      search.setAttribute('data-all-executions-search', '')
+      filters.appendChild(search)
+
+      var procFilterSel = makeEl('select', 'ptv-select')
+      procFilterSel.setAttribute('aria-label', 'Filter by procedure')
+      var allOpt = doc.createElement('option')
+      allOpt.value = ''
+      allOpt.textContent = 'All procedures'
+      procFilterSel.appendChild(allOpt)
+      entries.forEach(function (e) {
+        var o = doc.createElement('option')
+        o.value = e.file || ''
+        o.textContent = procDisplayName(e)
+        if (execProcFilter === o.value) o.selected = true
+        procFilterSel.appendChild(o)
+      })
+      procFilterSel.addEventListener('change', function () {
+        execProcFilter = procFilterSel.value
+        refreshTable()
+      })
+      filters.appendChild(procFilterSel)
+
+      var chips = makeEl('div', 'ptv-filter-chips')
+      var chipDefs = [
+        { id: 'all', label: 'All' },
+        { id: 'open', label: 'Open' },
+        { id: 'completed', label: 'Completed' },
+        { id: 'other', label: 'Failed / Other' },
+      ]
+      chipDefs.forEach(function (c) {
+        var b = makeEl('button', 'ptv-chip' + (execStatusFilter === c.id ? ' active' : ''), c.label)
+        b.type = 'button'
+        b.setAttribute('data-exec-filter', c.id)
+        b.addEventListener('click', function () {
+          execStatusFilter = c.id
+          render()
+        })
+        chips.appendChild(b)
+      })
+      filters.appendChild(chips)
+      wrap.appendChild(filters)
+
+      var tableHost = makeEl('div', 'proc-all-executions-table ptv-exec-table-host')
+      wrap.appendChild(tableHost)
+      stage.appendChild(wrap)
+
+      function refreshTable() {
+        var owners = {}
+        var rows = []
+        runs.forEach(function (pair) {
+          var entry = pair.entry
+          var run = pair.run
+          if (execProcFilter && entry.file !== execProcFilter) return
+          var code = runStatusCode(run)
+          var waiting = !!turnByRun[String(run.id)]
+          if (execStatusFilter === 'open' && code !== 'open' && code !== 'paused') return
+          if (execStatusFilter === 'completed' && code !== 'completed') return
+          if (execStatusFilter === 'other' && (code === 'open' || code === 'completed')) return
+
+          owners[String(run.id)] = pair
+          var st = run.state || {}
+          var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
+          var stepObj =
+            st.currentStep && entry.graph && entry.graph.steps && entry.graph.steps[st.currentStep]
+          rows.push({
+            id: String(run.id),
+            name: String(run.id),
+            concept: 'Procedure Execution',
+            modelId: String(run.id),
+            fields: {
+              procedure: procDisplayName(entry),
+              status: runStatusLabel(run),
+              current_step: (stepObj && stepObj.name) || st.currentStep || '',
+              waiting_for: waiting ? 'Your turn' : '',
+              seq: seq === undefined || seq === null ? '' : String(seq),
+            },
+          })
+        })
+
+        var rt = host && host.nnConsole
+        var filtered =
+          rt && typeof rt.filterElements === 'function'
+            ? rt.filterElements(rows, execSearch, { schema: schema })
+            : rows.filter(function (r) {
+                if (!execSearch.trim()) return true
+                var q = execSearch.toLowerCase()
+                return (
+                  r.name.toLowerCase().indexOf(q) >= 0 ||
+                  String(r.fields.procedure || '').toLowerCase().indexOf(q) >= 0 ||
+                  String(r.fields.status || '').toLowerCase().indexOf(q) >= 0 ||
+                  String(r.fields.current_step || '').toLowerCase().indexOf(q) >= 0
+                )
+              })
+
+        tableHost.innerHTML = ''
+        if (!filtered.length) {
+          tableHost.appendChild(
+            makeEl(
+              'div',
+              'empty-state',
+              runs.length
+                ? 'No executions match the current filter.'
+                : 'No executions recorded yet. Open a procedure in Definition to request a run.',
+            ),
+          )
+          return
+        }
+
+        if (rt && typeof rt.mountElementTable === 'function') {
+          rt.mountElementTable(
+            doc,
+            filtered,
+            [],
+            (schema.concepts || []).slice(),
+            execSort,
+            schema,
+            function (key) {
+              if (execSort.key === key) execSort.dir = execSort.dir === 'asc' ? 'desc' : 'asc'
+              else {
+                execSort.key = key
+                execSort.dir = 'asc'
+              }
+              refreshTable()
+            },
+            String(meta.modelId || meta.model || ''),
+            {
+              target: tableHost,
+              actionLabel: 'Open',
+              actionClass: 'proc-all-execution-open',
+              actionAttributes: function (element) {
+                return {
+                  'data-all-execution-open': element.id,
+                  'data-run-id': element.id,
+                  'aria-label': 'Open execution ' + element.id,
+                }
+              },
+              onPick: function (element) {
+                var pair = owners[String(element.id)]
+                if (pair) openExecutionTarget(pair.entry, pair.run)
+              },
+            },
+          )
+        }
+      }
+
+      search.addEventListener('input', function () {
+        execSearch = search.value
+        refreshTable()
+      })
+      refreshTable()
+    }
+
+    function renderPendingList(inbox) {
+      var wrap = makeEl('section', 'ptv-index-section ptv-pending-section')
+      wrap.setAttribute('data-proc-pending', '')
+      if (!inbox.length) {
+        wrap.appendChild(makeEl('div', 'empty-state', 'Nothing is waiting on your turn right now.'))
+        stage.appendChild(wrap)
+        return
+      }
+      var box = makeEl('section', 'proc-inbox ptv-pending-inbox')
+      box.setAttribute('data-proc-inbox', '')
+      var head = makeEl('div', 'proc-inbox-head')
+      head.appendChild(makeEl('span', 'proc-inbox-title', 'Waiting on your turn'))
+      head.appendChild(makeEl('span', 'proc-inbox-count', String(inbox.length)))
+      box.appendChild(head)
+
+      var list = makeEl('ul', 'proc-inbox-list')
+      inbox.forEach(function (item) {
+        var li = makeEl('li', 'proc-inbox-item')
+        li.setAttribute('data-proc-inbox-item', '')
+        var btn = makeEl('button', 'proc-inbox-open')
+        btn.type = 'button'
+        btn.setAttribute('data-run-id', item.run.id)
+        btn.appendChild(makeEl('span', 'proc-inbox-step', item.stepName))
+        btn.appendChild(
+          makeEl('span', 'proc-inbox-run', item.run.id + ' · ' + procDisplayName(item.entry)),
+        )
+        if (item.question) btn.appendChild(makeEl('span', 'proc-inbox-question', item.question))
+        btn.addEventListener('click', function () {
+          openExecutionTarget(item.entry, item.run, item.step || null)
+        })
+        li.appendChild(btn)
+        list.appendChild(li)
+      })
+      box.appendChild(list)
+      wrap.appendChild(box)
+      stage.appendChild(wrap)
+    }
+
+    function render() {
+      var runs = allRunsList()
+      var inbox = currentInbox()
+      renderTopTabs(runs, inbox)
+      stage.innerHTML = ''
+      if (inlineDetail) {
+        renderInlineFallbackDetail()
+        return
+      }
+      if (activeTab === 'executions') renderExecutionsTable(runs, inbox)
+      else if (activeTab === 'pending') renderPendingList(inbox)
+      else renderDefinitionTable()
+    }
+
+    render()
+
+    var unsubscribe = null
+    if (store && typeof store.onChange === 'function') {
+      try {
+        unsubscribe = store.onChange(function () {
+          if (!container.isConnected) {
+            if (typeof unsubscribe === 'function') unsubscribe()
+            return
+          }
+          render()
+        })
+      } catch {
+        unsubscribe = null
+      }
+    }
+
+    return {
+      ok: true,
+      procedures: entries.length,
+      unmount: function () {
+        if (typeof unsubscribe === 'function') unsubscribe()
+        container.innerHTML = ''
+      },
+    }
   },
 })

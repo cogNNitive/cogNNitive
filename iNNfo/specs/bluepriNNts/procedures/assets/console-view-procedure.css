@@ -1,0 +1,177 @@
+/***** Procedures View: Top tabs (Definition / Executions / Pending) + Generic tables *****/
+.nn-procedure-tree-view {
+  --ptv-row: 44px;
+  --ptv-rail: 168px;
+  background: var(--nn-surface, #fff);
+  border-radius: var(--nn-radius, 8px);
+  padding: 12px;
+}
+
+.nn-procedure-tree-view .ptv-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---------- Top horizontal tabs (Definition / Executions / Pending) ---------- */
+.nn-procedure-tree-view .ptv-top-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--nn-border, #e5e5e5);
+  padding: 0 2px;
+}
+
+.nn-procedure-tree-view .ptv-top-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--nn-muted, #71717a);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.nn-procedure-tree-view .ptv-top-tab:hover:not(:disabled) {
+  color: var(--nn-text, #0a0a0a);
+}
+
+.nn-procedure-tree-view .ptv-top-tab.active {
+  color: var(--nn-text, #0a0a0a);
+  border-bottom-color: var(--nn-concept-8, #6366f1);
+  font-weight: 650;
+}
+
+.nn-procedure-tree-view .ptv-top-tab.is-inactive {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.nn-procedure-tree-view .ptv-top-tab-count {
+  font-family: var(--nn-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--nn-surface-2, #f4f4f5);
+  border: 1px solid var(--nn-border, #e5e5e5);
+  color: var(--nn-muted, #71717a);
+}
+
+.nn-procedure-tree-view .ptv-top-tab.active .ptv-top-tab-count {
+  color: var(--nn-concept-8, #6366f1);
+  border-color: color-mix(in srgb, var(--nn-concept-8, #6366f1) 35%, transparent);
+}
+
+.nn-procedure-tree-view .ptv-top-tab.has-pending .ptv-top-tab-count {
+  color: #fff;
+  background: var(--nn-concept-7, #f97316);
+  border-color: var(--nn-concept-7, #f97316);
+}
+
+.nn-procedure-tree-view .ptv-stage {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nn-procedure-tree-view .ptv-index-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nn-procedure-tree-view .ptv-stage-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nn-procedure-tree-view .ptv-back-btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  background: var(--nn-surface-2, #f4f4f5);
+  color: var(--nn-text, #0a0a0a);
+  cursor: pointer;
+}
+
+.nn-procedure-tree-view .ptv-back-btn:hover {
+  border-color: var(--nn-concept-8, #6366f1);
+  color: var(--nn-concept-8, #6366f1);
+}
+
+.nn-procedure-tree-view .ptv-outer-sheet-card {
+  margin: 0;
+}
+
+/* ---------- Filters & Table host ---------- */
+.nn-procedure-tree-view .ptv-exec-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nn-procedure-tree-view .ptv-search {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  min-width: 220px;
+  border-radius: 7px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  background: var(--nn-surface, #fff);
+  color: var(--nn-text, #0a0a0a);
+}
+
+.nn-procedure-tree-view .ptv-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.nn-procedure-tree-view .ptv-chip {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  background: var(--nn-surface, #fff);
+  color: var(--nn-muted, #71717a);
+  cursor: pointer;
+}
+
+.nn-procedure-tree-view .ptv-chip:hover {
+  border-color: var(--nn-concept-8, #6366f1);
+  color: var(--nn-text, #0a0a0a);
+}
+
+.nn-procedure-tree-view .ptv-chip.active {
+  background: var(--nn-concept-8, #6366f1);
+  border-color: var(--nn-concept-8, #6366f1);
+  color: #fff;
+}
+
+.nn-procedure-tree-view .ptv-exec-table-host {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.nn-procedure-tree-view .ptv-pending-inbox {
+  margin: 0;
+}

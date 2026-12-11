@@ -272,8 +272,13 @@ describe('element sheet tabs', () => {
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')
-    const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map((t) => t.textContent)
+    const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map(
+      (t) => t.getAttribute('aria-label') || t.textContent,
+    )
     assert.deepEqual(tabs, ['Fleet sheet', 'Generic'])
+    const genericTab = sheet.querySelector('.nn-sheet-tab[data-sheet-id="generic"]')
+    assert.ok(genericTab.classList.contains('nn-sheet-tab-generic'))
+    assert.ok(genericTab.querySelector('svg'), 'Generic tab renders as an info icon')
     const custom = sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet"]')
     assert.ok(custom.classList.contains('active'))
     assert.equal(custom.textContent, 'CUSTOM BODY')
@@ -369,9 +374,46 @@ describe('element sheet tabs', () => {
     card.__mountBody()
     const panel = card.querySelector('.nn-sheet-panel[data-sheet-id="boom"]')
     assert.match(panel.textContent, /failed to mount: boom/)
+    const genericTab = card.querySelector('.nn-sheet-tab[data-sheet-id="generic"]')
+    assert.equal(genericTab.getAttribute('aria-label'), 'Generic')
+    assert.ok(genericTab.querySelector('svg'))
+  })
+
+  it('registers first-class custom sheet sections between the main tab and the right-aligned Generic icon', () => {
+    const registry = nnConsole.createSheetRegistry()
+    let mountedSecond = 0
+    registry.register({
+      id: 'fleet',
+      title: 'Fleet sheet',
+      unit: 'element',
+      concept: 'Fleet',
+      order: 90,
+      mount(ctx) {
+        ctx.container.textContent = 'MAIN'
+        ctx.addSection({
+          id: 'history',
+          title: 'History (2)',
+          mount(panel) {
+            mountedSecond++
+            panel.textContent = 'HISTORY PANEL'
+          },
+        })
+      },
+    })
+    const { document } = bootConsole({ sheets: registry })
+    const card = document.getElementById('el-ecto-1')
+    card.__mountBody()
+    const sheet = card.querySelector('.nn-sheet')
+    const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map(
+      (t) => t.getAttribute('aria-label') || t.textContent,
+    )
+    assert.deepEqual(tabs, ['Fleet sheet', 'History (2)', 'Generic'])
+    assert.equal(mountedSecond, 0, 'section mounts lazily on first open')
+    sheet.querySelector('.nn-sheet-tab[data-sheet-id="fleet:history"]').click()
+    assert.equal(mountedSecond, 1)
     assert.equal(
-      card.querySelector('.nn-sheet-tab[data-sheet-id="generic"]').textContent,
-      'Generic',
+      sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet:history"]').textContent,
+      'HISTORY PANEL',
     )
   })
 })

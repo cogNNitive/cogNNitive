@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { bootConsole } from './helpers/console-boot.mjs'
+import { bootConsole, nnConsole } from './helpers/console-boot.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const SKILL = join(here, '..', 'skills', 'nn-navigation', 'SKILL.md')
@@ -25,6 +25,10 @@ const CONCEPT = 'Note'
 
 const FIELD = 'status'
 const CHANGE_ID = 'ops_changes_NN#c-01'
+const EXECUTION_MODEL = 'procedure_executions'
+const EXECUTION_SLUG = 'run-01'
+const EXECUTION_ID = `${EXECUTION_MODEL}@${EXECUTION_SLUG}`
+const EXECUTION_STEP = 'review'
 
 const model = {
   meta: {
@@ -32,6 +36,12 @@ const model = {
     modelId: 'ops',
     models: [
       { id: MODEL_ID, title: 'Ops notes', storage: { kind: 'compact' }, elementCount: 2 },
+      {
+        id: EXECUTION_MODEL,
+        title: 'Procedure executions',
+        storage: { kind: 'compact' },
+        elementCount: 1,
+      },
       { id: 'changes', title: 'Changes', blueprint: 'changes', family: 'changes', elementCount: 1 },
     ],
   },
@@ -43,6 +53,14 @@ const model = {
       name: 'Call 60',
       concept: CONCEPT,
       modelId: MODEL_ID,
+      fields: {},
+    },
+    {
+      id: EXECUTION_ID,
+      slug: EXECUTION_SLUG,
+      name: 'Run 01',
+      concept: 'Procedure Execution',
+      modelId: EXECUTION_MODEL,
       fields: {},
     },
     {
@@ -59,14 +77,16 @@ const model = {
 const schema = {
   concepts: [
     { name: CONCEPT, fields: [{ name: FIELD, type: 'string', description: 'Lifecycle' }] },
+    { name: 'Procedure Execution', fields: [] },
   ],
 }
 
-function open(hash, { scrolls = [] } = {}) {
+function open(hash, { scrolls = [], sheets } = {}) {
   const ctx = bootConsole({
     model,
     schema,
     url: 'http://localhost/' + hash,
+    ...(sheets ? { sheets } : {}),
     before: (document) => {
       document.defaultView.Element.prototype.scrollIntoView = function () {
         scrolls.push(this.id || '')
@@ -143,6 +163,27 @@ describe('#navigator&…&element=<full qualified id> opens the element in the Na
     const { document } = open(nav(SLUG))
     assert.match(navigator(document).textContent, /Element not found in this model/)
   })
+
+  it('openInNavigator from another tab switches to Navigator and preserves the full deep-link hash', async () => {
+    const { document, dom } = open('#explorer')
+    assert.equal(document.__nnConsoleState.tabs.current(), 'explorer')
+    const ok = nnConsole.openInNavigator(document, {
+      focus: MODEL_ID,
+      concept: CONCEPT,
+      element: ID,
+    })
+    assert.equal(ok, true)
+    await tick()
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.equal(
+      dom.window.location.hash,
+      `#navigator&focus=${MODEL_ID}&concept=${CONCEPT}&element=${encodeURIComponent(ID)}`,
+      'switching to Navigator never overwrites the deep-link hash with plain #navigator',
+    )
+    const panel = navigator(document)
+    assert.ok(panel.querySelector('[data-nn-component="element-card"]'), 'the element card renders')
+    assert.doesNotMatch(panel.textContent, /Element not found/)
+  })
 })
 
 describe('view hashes', () => {
@@ -174,6 +215,9 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
       .replaceAll('{model}', MODEL_ID)
       .replaceAll('{concept}', CONCEPT)
       .replaceAll('{field}', FIELD)
+      .replaceAll('{execution_model}', EXECUTION_MODEL)
+      .replaceAll('{execution_id}', encodeURIComponent(EXECUTION_ID))
+      .replaceAll('{step}', EXECUTION_STEP)
       .replaceAll('{change_id}', encodeURIComponent(CHANGE_ID))
       .replaceAll('{view}', 'metamodel')
       .replaceAll('{query}', encodeURIComponent('Call 60'))
@@ -184,11 +228,32 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
 
   it('opens every listed form on a qualified-id domain', () => {
     const panel = ({ document }) => document.querySelector('#nn-tab-navigator')
+    const stepSheets = nnConsole.createSheetRegistry()
+    stepSheets.register({
+      id: 'procedure-execution',
+      title: 'Execution',
+      unit: 'element',
+      concept: 'Procedure Execution',
+      order: 90,
+      mount(sheetCtx) {
+        sheetCtx.container.setAttribute('data-focused-step', sheetCtx.viewData.focusStep || '')
+      },
+    })
     const resolvers = {
       'navigator-element': (ctx) =>
         assert.ok(panel(ctx).querySelector('[data-nn-component="element-card"]')),
       'navigator-element-encoded': (ctx) =>
         assert.ok(panel(ctx).querySelector('[data-nn-component="element-card"]')),
+      'navigator-execution-step': (ctx) => {
+        const card = panel(ctx).querySelector('[data-nn-component="element-card"]')
+        assert.ok(card, 'the execution element opens')
+        card.__mountBody()
+        assert.equal(
+          card.querySelector('[data-focused-step]')?.getAttribute('data-focused-step'),
+          EXECUTION_STEP,
+          'the execution sheet receives the requested step focus',
+        )
+      },
       'navigator-concept': (ctx) =>
         assert.ok(panel(ctx).querySelector(`[data-element-table-open="${ID}"]`)),
       'navigator-model': (ctx) =>
@@ -205,7 +270,12 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
     const known = new Set(Object.keys(resolvers))
     for (const { name, template } of forms) {
       assert.ok(known.has(name), `"${name}" is a form this suite knows how to prove`)
-      resolvers[name](open(fill(template)))
+      const ctx = open(
+        fill(template),
+        name === 'navigator-execution-step' ? { sheets: stepSheets } : {},
+      )
+      resolvers[name](ctx)
+      if (name === 'navigator-execution-step') ctx.dom.window.close()
     }
     assert.deepEqual(
       [...new Set(forms.map((f) => f.name))].sort(),

@@ -129,9 +129,15 @@ async function openConsoleElsewhere(consolePath) {
     errors,
     click,
     typeInto,
-    /** Procedures tab, then the "Your turn" entry that opens the waiting run. */
+    /** Procedures tab -> Pending tab -> the "Your turn" entry that opens the waiting run in Navigator. */
     async openWaitingRun() {
       click(document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="procedure"]'))
+      click(
+        await until(
+          () => document.querySelector('[data-proc-tab="pending"]:not(:disabled)'),
+          'the Pending tab',
+        ),
+      )
       click(await until(() => document.querySelector('.proc-inbox-open'), 'the Your turn entry'))
       await until(() => document.querySelector('.exec-step-card'), 'the step card')
     },

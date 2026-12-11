@@ -11,14 +11,14 @@ import { collectProcedureRuns } from '../scripts/export-console.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
 const consoleDir = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console')
-const viewPath = join(
+const sheetPath = join(
   repoRoot,
   'iNNfo',
   'specs',
   'bluepriNNts',
   'procedures',
   'assets',
-  'console-view-procedure.js',
+  'console-sheet-step.js',
 )
 const stepperPath = join(consoleDir, 'render-procedure-stepper.js')
 const runtimePath = join(consoleDir, 'nn-runtime.js')
@@ -190,16 +190,8 @@ function payload({ runs = [], text = REVIEW, procedures } = {}) {
   }
 }
 
-function loadView() {
-  const code = readFileSync(viewPath, 'utf8')
-  let captured
-  new Function('registerView', code)((def) => {
-    captured = def
-  })
-  return captured
-}
-
-describe('procedure view (bluepriNNt)', () => {
+// The stepper module: the step card the bluepriNNt's Step sheet draws through mountStepSheet.
+describe('procedure stepper', () => {
   let doc
   let container
   let stepper
@@ -226,34 +218,6 @@ describe('procedure view (bluepriNNt)', () => {
     return handle
   }
   const texts = (selector) => [...container.querySelectorAll(selector)].map((n) => n.textContent)
-
-  it('declares an editable view with order 20 and no self-declared id', () => {
-    const def = loadView()
-    assert.equal(def.id, undefined)
-    assert.equal(def.title, 'Procedure')
-    assert.equal(def.order, 20)
-    assert.equal(def.kind, 'editable')
-    assert.equal(typeof def.mount, 'function')
-  })
-
-  it('hands the shared payload to nnProcedureStepper.mount', () => {
-    const def = loadView()
-    const calls = []
-    global.nnProcedureStepper = { mount: (c, p) => calls.push({ c, p }) }
-    try {
-      def.mount({ container, payload: payload() })
-    } finally {
-      delete global.nnProcedureStepper
-    }
-    assert.equal(calls.length, 1)
-    assert.equal(calls[0].c, container)
-    assert.equal(calls[0].p.model.meta.title, 'Review Domain')
-  })
-
-  it('shows an empty state when the stepper runtime is absent', () => {
-    loadView().mount({ container, payload: payload() })
-    assert.match(container.textContent, /Procedure runtime is not available/)
-  })
 
   it('renders the procedure graph from procedureGraph, decision branches included, when there is no run', (context) => {
     const handle = mount(payload(), context)
@@ -548,6 +512,73 @@ describe('procedure view (bluepriNNt)', () => {
     mount(p, context)
     // The card opens on the start step, `draft`: its row is keyed by slug, not by name.
     assert.deepEqual(texts('.exec-raci-box .raci-item'), ['R Editor', 'C Reviewer'])
+  })
+
+  // Installs the bluepriNNt's step sheet the way an export does (the asset bound to a
+  // registrar), in a registry of its own so no other test sees it.
+  const withStepSheet = (context) => {
+    const sheets = runtime.createSheetRegistry()
+    new Function('registerSheet', readFileSync(sheetPath, 'utf8'))(
+      sheets.registrar('step', 'bluepriNNt:procedures/assets/console-sheet-step.js'),
+    )
+    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
+    global.nnProcedureStepper = stepper
+    global.nnConsole = {
+      ...runtime,
+      elementSheetMount: (d, element, incoming, options) =>
+        runtime.elementSheetMount(d, element, incoming, { ...options, sheets }),
+    }
+    context.after(() => {
+      delete global.nnUI
+      delete global.nnProcedureStepper
+    })
+  }
+
+  it('opens the step as its Work element card, with the step sheet first and the fields one tab away', (context) => {
+    withStepSheet(context)
+    mount(payload(), context)
+    const card = container.querySelector('[data-nn-component=element-card][data-step="draft"]')
+    assert.ok(card, 'the open step is an element card')
+    assert.deepEqual(
+      [...card.querySelectorAll('.nn-sheet-tab')].map(
+        (tab) => tab.getAttribute('aria-label') || tab.textContent,
+      ),
+      ['Step', 'Generic'],
+    )
+    const sheet = card.querySelector('.nn-sheet-panel[data-sheet-id="step"]')
+    assert.equal(sheet.hidden, false, 'the step sheet is the face the card opens on')
+    assert.equal(sheet.querySelector('.exec-step-desc strong')?.textContent, 'Publish')
+    assert.match(sheet.querySelector('.step-type-pill').textContent, /TASK/)
+    assert.ok(sheet.querySelector('[data-proc-system="agent"]'), 'the executor reads in the sheet')
+    const generic = card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
+    assert.equal(generic.hidden, true)
+    assert.match(generic.textContent, /executor/)
+  })
+
+  it('keeps the run controls on the card, outside every sheet tab', (context) => {
+    withStepSheet(context)
+    const AT_REVIEW = APPROVED.slice(0, 5)
+    // A store makes the console editable: without one the view offers no answer at all.
+    const store = { drafts: () => [], propose: (p) => p }
+    const handle = stepper.mount(container, payload({ runs: [(g) => runOf('r1', g, AT_REVIEW)] }), {
+      store,
+    })
+    context.after(() => handle.unmount())
+    container.querySelector('button.proc-run[data-run-id]').click()
+    const approve = container.querySelector('[data-proc-outcome="approve"]')
+    assert.ok(approve, 'the decision is offered on the open step')
+    assert.ok(approve.closest('[data-nn-component=element-card][data-step="review"]'))
+    assert.equal(approve.closest('.nn-sheet-panel'), null, 'a tab switch never hides the answer')
+    const sheet = container.querySelector('.nn-sheet-panel[data-sheet-id="step"]')
+    assert.equal(sheet.querySelector('.exec-step-question').textContent, 'Approve the draft?')
+  })
+
+  it('reads a Work element on its own, with no procedure graph to lean on', () => {
+    const element = payload().model.elements.find((e) => e.slug === 'draft')
+    const host = doc.createElement('div')
+    stepper.mountStepSheet({ doc, container: host, unitData: element, payload: {} })
+    assert.match(host.querySelector('.step-type-pill').textContent, /TASK/)
+    assert.match(host.querySelector('.exec-step-desc').textContent, /Write the draft of/)
   })
 
   it('opens the called procedure when a call step is clicked', (context) => {

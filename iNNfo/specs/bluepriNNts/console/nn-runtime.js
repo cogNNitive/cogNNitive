@@ -3392,12 +3392,21 @@
 
   // A sheet mount for one element, or null when no sheet targets its concept. Every
   // surface that opens an element builds its card through this, so a concept reads the
-  // same wherever it is opened.
-  function elementSheetMount(doc, element, incomingMap) {
+  // same wherever it is opened. A view that opens an element itself (the Procedure view
+  // opens a step) passes `options.payload` to hand the sheet its own per-sheet facts in
+  // `payload.viewData`; without it the sheet reads the page payload boot installed.
+  function elementSheetMount(doc, element, incomingMap, options) {
     if (!element) return null
     var sheetOptions = sheetOptionsFor()
     sheetFacadeProvider = sheetFacadesFor(sheetOptions)
-    var registry = sheetOptions.sheets || defaultSheetRegistry
+    var extra = options || {}
+    var registry = extra.sheets || sheetOptions.sheets || defaultSheetRegistry
+    var basePage = sheetOptions.payload || {}
+    var page = extra.payload
+      ? Object.assign({}, basePage, extra.payload, {
+          viewData: Object.assign({}, basePage.viewData || {}, extra.payload.viewData || {}),
+        })
+      : basePage
     var concept = element.concept ? String(element.concept) : null
     if (!registry.forUnit('element', concept).length) return null
     return function mountCustomSheet(host, generic) {
@@ -3405,6 +3414,10 @@
         sheetUnit: 'element',
         sheetConcept: concept,
         sheets: registry,
+        schema: page.schema,
+        model: page.model,
+        meta: page.meta || (page.model && isObject(page.model.meta) ? page.model.meta : {}),
+        viewData: page.viewData,
         mountedSheets: {},
         report: function () {},
         showErrors: function () {},
@@ -3437,7 +3450,7 @@
   // gets (store, propose, modal, changeset), so a sheet offers corrections exactly the way
   // a view does: one store, one changeset. A sheet that throws renders its failure in
   // place and never takes the generic sheet down with it.
-  function mountSheet(doc, def, panel, reference, ctx) {
+  function mountSheet(doc, def, panel, reference, ctx, addSection) {
     var tag = def.unit + ':' + def.id
     try {
       var sheetCtx = Object.assign(
@@ -3462,10 +3475,12 @@
           // layers) and the ones that point at it, already in the model's own shape.
           relations: Array.isArray(reference && reference.relations) ? reference.relations : [],
           incomingRelations: ctx.incomingRelations || [],
+          // Registers an additional first-class section tab in the same `.nn-sheet-tabs` strip
+          // (placed after the main sheet tab and before the right-aligned Generic info icon).
+          addSection: typeof addSection === 'function' ? addSection : function () {},
         },
         sheetFacades(ctx),
       )
-      if (typeof globalThis !== 'undefined') globalThis.__nnMS = (globalThis.__nnMS||[]).concat([[def.id, panel.className, panel.parentNode ? panel.parentNode.className : 'NOPARENT', panel.childNodes.length]]) 
       ctx.mountedSheets[tag] = { api: def.mount(sheetCtx) || {} }
       return ''
     } catch (err) {
@@ -3500,6 +3515,7 @@
     tabRow.setAttribute('role', 'tablist')
     var panels = []
     var tabs = []
+    var panelHooks = []
     function activate(index) {
       tabs.forEach(function (tab, i) {
         var on = i === index
@@ -3510,54 +3526,106 @@
         else panels[i].classList.remove('active')
         panels[i].hidden = !on
       })
+      var hook = panelHooks[index]
+      if (hook) {
+        if (!hook.mounted && typeof hook.mount === 'function') {
+          hook.mounted = true
+          try {
+            var res = hook.mount(panels[index])
+            if (res && typeof res.onShow === 'function') hook.onShow = res.onShow
+          } catch (err) {
+            var errNode = doc.createElement('div')
+            errNode.className = 'nn-view-error alert alert-error text-sm'
+            errNode.textContent =
+              'Section "' + hook.title + '" failed to mount: ' + String(err && err.message ? err.message : err)
+            panels[index].appendChild(errNode)
+          }
+        }
+        if (typeof hook.onShow === 'function') {
+          try {
+            hook.onShow(panels[index])
+          } catch {
+            /* keep the panel open */
+          }
+        }
+      }
     }
-    customs.forEach(function (def, i) {
+    function appendTabEntry(id, label, panel, hook, extraClass, attrs) {
+      var idx = tabs.length
+      var tab = doc.createElement('button')
+      tab.className = 'nn-sheet-tab' + (extraClass ? ' ' + extraClass : '')
+      if (label !== null && label !== undefined) tab.textContent = String(label)
+      tab.type = 'button'
+      tab.setAttribute('role', 'tab')
+      tab.setAttribute('data-sheet-id', id)
+      Object.keys(attrs || {}).forEach(function (k) {
+        if (attrs[k] !== undefined && attrs[k] !== null) tab.setAttribute(k, String(attrs[k]))
+      })
+      tab.addEventListener('click', function () {
+        activate(idx)
+      })
+      host.appendChild(panel)
+      panels.push(panel)
+      panelHooks.push(hook || null)
+      tabRow.appendChild(tab)
+      tabs.push(tab)
+      return tab
+    }
+    customs.forEach(function (def) {
       var panel = doc.createElement('div')
       panel.className = 'nn-sheet-panel'
       panel.setAttribute('data-sheet-id', def.id)
       panel.setAttribute('role', 'tabpanel')
-      var failure = mountSheet(doc, def, panel, reference, ctx)
+      var pendingSections = []
+      var failure = mountSheet(doc, def, panel, reference, ctx, function (sec) {
+        if (!sec || !sec.id || !sec.title) return
+        pendingSections.push(sec)
+      })
       if (failure) {
         var failureNode = doc.createElement('div')
         failureNode.className = 'nn-view-error alert alert-error text-sm'
         failureNode.textContent = failure
         panel.appendChild(failureNode)
       }
-      var tab = doc.createElement('button')
-      tab.className = 'nn-sheet-tab'
-      tab.textContent = def.title
-      tab.type = 'button'
-      tab.setAttribute('role', 'tab')
-      tab.setAttribute('data-sheet-id', def.id)
-      tab.addEventListener('click', function () {
-        activate(i)
+      appendTabEntry(def.id, def.title, panel, null)
+      pendingSections.forEach(function (sec) {
+        var secId = def.id + ':' + String(sec.id)
+        var secPanel = doc.createElement('div')
+        secPanel.className = 'nn-sheet-panel'
+        secPanel.setAttribute('data-sheet-id', secId)
+        secPanel.setAttribute('data-sheet-section', String(sec.id))
+        secPanel.setAttribute('role', 'tabpanel')
+        appendTabEntry(
+          secId,
+          sec.title,
+          secPanel,
+          { title: sec.title, mount: sec.mount, onShow: sec.onShow, mounted: false },
+          'nn-sheet-tab-section',
+          sec.hint ? { title: sec.hint } : null,
+        )
       })
-      host.appendChild(panel)
-      panels.push(panel)
-      tabRow.appendChild(tab)
-      tabs.push(tab)
     })
     var genericPanel = doc.createElement('div')
     genericPanel.className = 'nn-sheet-panel'
     genericPanel.setAttribute('data-sheet-id', GENERIC_SHEET_ID)
     genericPanel.setAttribute('role', 'tabpanel')
     if (buildGeneric) genericPanel.appendChild(buildGeneric)
-    var genericTab = doc.createElement('button')
-    genericTab.className = 'nn-sheet-tab'
-    genericTab.textContent = 'Generic'
-    genericTab.type = 'button'
-    genericTab.setAttribute('role', 'tab')
-    genericTab.setAttribute('data-sheet-id', GENERIC_SHEET_ID)
-    genericTab.addEventListener('click', function () {
-      activate(customs.length)
-    })
+    // When a custom sheet leads, Generic sits on the right as a discreet info icon (ⓘ)
+    // so domain tabs own the strip without competing with raw schema fields.
+    var genericTab = appendTabEntry(
+      GENERIC_SHEET_ID,
+      null,
+      genericPanel,
+      null,
+      'nn-sheet-tab-generic',
+      { 'aria-label': 'Generic', title: 'Generic fields' },
+    )
+    genericTab.innerHTML =
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>'
     // The strip leads, before every panel, whatever order the panels were built in: a
     // reader picks the tab and then reads what it shows.
     host.insertBefore(tabRow, host.firstChild)
-    host.appendChild(genericPanel)
-    tabRow.appendChild(genericTab)
-    panels.push(genericPanel)
-    tabs.push(genericTab)
     // A custom sheet is the default face of the unit; the generic one is always one click
     // away.
     activate(0)
@@ -4022,15 +4090,15 @@
     }
 
     var fieldCols = elementFieldColumns(projected)
-    var columns = [
-      { key: 'name', label: 'Name' },
-      { key: 'concept', label: 'Concept' },
-    ]
+    var columns = []
+    // Open sits in the first column on the left so it stays visible even in wide tables.
+    if (onPick) columns.push({ key: '__action', label: '' })
+    columns.push({ key: 'name', label: 'Name' })
+    columns.push({ key: 'concept', label: 'Concept' })
     fieldCols.forEach(function (k) {
       columns.push({ key: k, label: k })
     })
     columns.push({ key: 'tags', label: 'Tags' })
-    if (onPick) columns.push({ key: '__action', label: '' })
 
     var schemaFields = schema && Array.isArray(schema.fields) ? schema.fields : []
     function fieldDefOf(name) {
@@ -4045,6 +4113,12 @@
     var thead = el('thead')
     var headTr = el('tr')
     columns.forEach(function (col) {
+      if (col.key === '__action') {
+        var actTh = el('th', 'nn-element-table-th nn-element-table-th-action')
+        actTh.setAttribute('scope', 'col')
+        headTr.appendChild(actTh)
+        return
+      }
       var th = el('th', 'nn-element-table-th')
       th.setAttribute('data-sort-key', col.key)
       th.setAttribute('scope', 'col')
@@ -4115,6 +4189,37 @@
       tr.setAttribute('data-element-id', String(element.id || ''))
       if (element._draft) tr.classList.add('nn-element-table-draft')
 
+      if (onPick) {
+        var actionTd = el('td', 'nn-element-table-action')
+        var openBtn = el(
+          'button',
+          'btn btn-sm nn-element-table-open' + (actionClass ? ' ' + actionClass : ''),
+          actionLabel,
+        )
+        openBtn.type = 'button'
+        openBtn.setAttribute('data-element-table-open', String(element.id || ''))
+        if (selectedId === String(element.id || '')) {
+          openBtn.classList.add('active')
+          openBtn.setAttribute('aria-current', 'true')
+        }
+        if (typeof actionAttributes === 'function') {
+          var attrs = actionAttributes(element)
+          if (attrs && typeof attrs === 'object') {
+            Object.keys(attrs).forEach(function (key) {
+              if (attrs[key] !== undefined && attrs[key] !== null)
+                openBtn.setAttribute(key, String(attrs[key]))
+            })
+          }
+        }
+        openBtn.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault()
+          if (ev && ev.stopPropagation) ev.stopPropagation()
+          onPick(element)
+        })
+        actionTd.appendChild(openBtn)
+        tr.appendChild(actionTd)
+      }
+
       var rowCMeta = conceptMetaOf(conceptList, element.concept)
       var rowModel = (element && element.modelId) || modelId || ''
       var nameTd = el('td', 'nn-element-table-name')
@@ -4132,6 +4237,13 @@
               { doc: doc },
             )
           : el('span', null, element.name || element.id || '')
+      if (onPick && elBadge) {
+        elBadge.style.cursor = 'pointer'
+        elBadge.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault()
+          onPick(element)
+        })
+      }
       nameTd.appendChild(elBadge)
       if (element._draft) {
         // The local change reads with the same word as the card badge: "Unsent".
@@ -4235,37 +4347,6 @@
       }
       if (tags) tagsTd.setAttribute('title', tags)
       tr.appendChild(tagsTd)
-
-      if (onPick) {
-        var actionTd = el('td', 'nn-element-table-action')
-        var openBtn = el(
-          'button',
-          'btn btn-sm nn-element-table-open' + (actionClass ? ' ' + actionClass : ''),
-          actionLabel,
-        )
-        openBtn.type = 'button'
-        openBtn.setAttribute('data-element-table-open', String(element.id || ''))
-        if (selectedId === String(element.id || '')) {
-          openBtn.classList.add('active')
-          openBtn.setAttribute('aria-current', 'true')
-        }
-        if (typeof actionAttributes === 'function') {
-          var attrs = actionAttributes(element)
-          if (attrs && typeof attrs === 'object') {
-            Object.keys(attrs).forEach(function (key) {
-              if (attrs[key] !== undefined && attrs[key] !== null)
-                openBtn.setAttribute(key, String(attrs[key]))
-            })
-          }
-        }
-        openBtn.addEventListener('click', function (ev) {
-          if (ev && ev.preventDefault) ev.preventDefault()
-          if (ev && ev.stopPropagation) ev.stopPropagation()
-          onPick(element)
-        })
-        actionTd.appendChild(openBtn)
-        tr.appendChild(actionTd)
-      }
 
       return tr
     }
@@ -5000,6 +5081,44 @@
   }
 
 
+  // Opens any model, concept or element directly in the generic Navigator view, giving every
+  // custom view and sheet one uniform breadcrumb, hash URL and element sheet experience.
+  function openInNavigator(doc, target) {
+    if (!doc || !target) return false
+    var navBtn = doc.querySelector && doc.querySelector('.nn-view-tab[data-tab="navigator"]')
+    if (!navBtn) return false
+    var parts = []
+    if (target.focus) parts.push('focus=' + encodeURIComponent(String(target.focus)))
+    if (target.concept) parts.push('concept=' + encodeURIComponent(String(target.concept)))
+    if (target.element) parts.push('element=' + encodeURIComponent(String(target.element)))
+    if (target.step) parts.push('step=' + encodeURIComponent(String(target.step)))
+    var nextHash = '#navigator' + (parts.length ? '&' + parts.join('&') : '')
+    var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
+    var alreadyActive = tabsApi
+      ? tabsApi.current() === 'navigator'
+      : !!(navBtn.classList && navBtn.classList.contains('active'))
+    var changed = doc.location && doc.location.hash !== nextHash
+    if (doc.location) doc.location.hash = nextHash
+    // Always select with fromHash=true so mountTabs keeps the deep-link hash intact instead
+    // of overwriting it with plain `#navigator`.
+    if (!alreadyActive) {
+      if (tabsApi && typeof tabsApi.select === 'function') {
+        tabsApi.select('navigator', true)
+      } else if (typeof navBtn.click === 'function') {
+        navBtn.click()
+        if (doc.location && doc.location.hash !== nextHash) doc.location.hash = nextHash
+      }
+    }
+    if ((alreadyActive || !changed) && doc.defaultView && typeof doc.defaultView.dispatchEvent === 'function') {
+      try {
+        doc.defaultView.dispatchEvent(new doc.defaultView.Event('hashchange'))
+      } catch {
+        /* ignore */
+      }
+    }
+    return true
+  }
+
   // Navigator is a view over the same exported records and UI primitives as Knowledge.
   // Its address is kept in the hash so the standalone file works offline as well.
   function mountNavigator(ctx) {
@@ -5021,15 +5140,16 @@
     // Which model groups the person opened. Terminal records stay collapsed until asked for,
     // so nothing disappears without a count and a toggle that brings it back.
     var openGroups = {}
-    var breadcrumb = null
     function state() {
       var hash = String(doc.location.hash || '')
       var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
       return { focus: params.get('focus') || '', concept: params.get('concept') || '',
-        element: params.get('element') || '', from: params.get('from') || '',
+        element: params.get('element') || '', step: params.get('step') || '', from: params.get('from') || '',
         field: params.get('field') || '', q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '' }
     }
-    function go(next) {
+    // The hash a navigation target resolves to. A crumb uses it as its real href, so it can
+    // be copied or opened in a new tab and carries the same deep link `go` writes.
+    function hashOf(next) {
       if (next.focus) {
         var def = next.field && (schema.concepts || []).find(function (c) { return c.name === next.concept })
         var family = def && def.declaredBy && def.declaredBy.family
@@ -5039,7 +5159,10 @@
       }
       var params = new URLSearchParams()
       Object.keys(next).forEach(function (key) { if (next[key]) params.set(key, next[key]) })
-      var nextHash = '#navigator' + (params.toString() ? '&' + params.toString() : '')
+      return '#navigator' + (params.toString() ? '&' + params.toString() : '')
+    }
+    function go(next) {
+      var nextHash = hashOf(next)
       if (doc.location.hash !== nextHash) doc.location.hash = nextHash
       current = next
       render()
@@ -5089,11 +5212,11 @@
       row.appendChild(arrow)
       return row
     }
-    function sheet(kind, label, action, core) {
-      var section = el(action ? 'li' : 'section', action ? 'nn-navigator-crumb' : 'nn-navigator-sheet nn-navigator-sheet--open')
+    function sheet(kind, label, core) {
+      var section = el('section', 'nn-navigator-sheet nn-navigator-sheet--open')
       section.setAttribute('data-navigator-nature', natureOf(kind))
       if (core) section.setAttribute('data-navigator-core', 'true')
-      var head = el('div', action ? 'nn-navigator-crumb-body' : 'nn-navigator-sheet-body')
+      var head = el('div', 'nn-navigator-sheet-body')
       var title = el('div', 'nn-navigator-sheet-heading')
       title.appendChild(levelBadge(kind, core))
       if (UI && typeof UI.Ku === 'function') {
@@ -5101,25 +5224,38 @@
           model: kind === 'domain' ? (meta.modelId || meta.model || '') : (current.focus || '') }, { doc: doc })) }
         catch (_) { title.appendChild(el('strong', null, label)) }
       } else title.appendChild(el('strong', null, label))
-      if (action) {
-        var open = button('', action)
-        open.classList.add('nn-navigator-parent-action')
-        open.setAttribute('aria-label', 'Navigate to ' + label)
-        open.setAttribute('title', 'Navigate to ' + label)
-        open.innerHTML = UI.icon('arrow-right-circle', 17)
-        title.appendChild(open)
-      }
       head.appendChild(title)
       section.appendChild(head)
-      if (action) {
-        if (breadcrumb.children.length) {
-          var separator = el('li', 'nn-navigator-separator', '→')
-          separator.setAttribute('aria-hidden', 'true')
-          breadcrumb.appendChild(separator)
-        }
-        breadcrumb.appendChild(section)
-      } else host.appendChild(section)
+      host.appendChild(section)
       return head
+    }
+    // One crumb that navigates: a real link (href) plus the in-page handler.
+    function crumbTo(next, item) {
+      item.href = hashOf(Object.assign({}, next))
+      item.onSelect = function () { go(next) }
+      return item
+    }
+    // Where the open unit sits: Domain > Model(s) > Concept > Field | Matrix | Element. The
+    // last item is the open unit itself and is not a link.
+    function trailFor(chosen) {
+      var items = [crumbTo({}, { kind: 'domain', level: 'Domain', label: meta.title || 'Domain' })]
+      var ancestors = []
+      var parent = parentModel(chosen)
+      while (parent && ancestors.indexOf(parent) < 0) { ancestors.unshift(parent); parent = parentModel(parent) }
+      ancestors.forEach(function (ancestor) {
+        items.push(crumbTo({ focus: String(ancestor.id) }, { kind: 'document', level: 'Model', label: ancestor.title || ancestor.id }))
+      })
+      items.push(crumbTo({ focus: String(chosen.id) }, { kind: 'document', level: 'Model', label: chosen.title || chosen.id }))
+      if (current.concept) {
+        items.push(crumbTo({ focus: String(chosen.id), concept: current.concept }, { kind: 'section', level: 'Concept', label: current.concept }))
+      }
+      if (current.field) items.push({ kind: 'field', level: 'Field', label: current.field })
+      else if (current.matrix) items.push({ kind: 'matrix', level: 'Matrix', label: current.matrix })
+      else if (current.element) {
+        var shown = elements.find(function (e) { return String(e.id) === current.element })
+        items.push({ kind: 'element', level: 'Element', label: (shown && (shown.name || shown.slug)) || current.element.split('@').pop(), title: current.element })
+      }
+      return UI.Breadcrumb({ items: items }, { doc: doc })
     }
     // Instance model IDs are hierarchical addresses. Only attach an instance to an
     // existing parent when its declared container agrees with that address.
@@ -5237,26 +5373,13 @@
       host.innerHTML = ''
       if (current.from) host.appendChild(button('← Back', function () { doc.location.hash = current.from }))
       var chosen = models.find(function (m) { return String(m.id) === current.focus })
-      if (chosen) {
-        var nav = el('nav', 'nn-navigator-breadcrumb')
-        nav.setAttribute('aria-label', 'Navigator ancestors')
-        breadcrumb = el('ol', 'nn-navigator-breadcrumb-list')
-        nav.appendChild(breadcrumb)
-        host.appendChild(nav)
-      } else breadcrumb = null
-      var domain = sheet('domain', meta.title || 'Domain', chosen ? function () { go({}) } : null)
       if (!chosen) {
-        renderModelTree(domain)
+        renderModelTree(sheet('domain', meta.title || 'Domain'))
         return
       }
+      host.appendChild(trailFor(chosen))
       var inModel = elements.filter(function (e) { return String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id) })
-      var ancestors = []
-      var parent = parentModel(chosen)
-      while (parent && ancestors.indexOf(parent) < 0) { ancestors.unshift(parent); parent = parentModel(parent) }
-      ancestors.forEach(function (ancestor) {
-        sheet('document', ancestor.title || ancestor.id, function () { go({ focus: String(ancestor.id) }) }, isCoreModel(ancestor))
-      })
-      var modelSheet = sheet('document', chosen.title || chosen.id, current.concept ? function () { go({ focus: String(chosen.id) }) } : null, isCoreModel(chosen))
+      var modelSheet = current.concept ? null : sheet('document', chosen.title || chosen.id, isCoreModel(chosen))
       if (!current.concept) {
         var children = models.filter(function (m) { return parentModel(m) === chosen })
         if (children.length) {
@@ -5287,7 +5410,7 @@
         return
       }
       var concept = current.concept
-      var conceptSheet = sheet('section', concept, current.element || current.field ? function () { go({ focus: String(chosen.id), concept: concept }) } : null)
+      var conceptSheet = current.element || current.field ? null : sheet('section', concept)
       var members = inModel.filter(function (e) { return e.concept === concept })
       var conceptDef = (schema.concepts || []).find(function (c) { return c.name === concept })
       var fieldDefs = conceptDef && Array.isArray(conceptDef.fields) ? conceptDef.fields : []
@@ -5398,9 +5521,19 @@
       var item = members.find(function (e) { return String(e.id) === current.element })
       if (!item) { host.appendChild(el('p', null, 'Element not found in this model.')); return }
       var fields = Object.keys(item.fields || {}).map(function (key) { return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) } })
+      var sheetOpts = current.step
+        ? {
+            payload: {
+              viewData: {
+                'procedure-execution': { focusStep: current.step },
+                'procedure-card': { focusStep: current.step },
+              },
+            },
+          }
+        : undefined
       var card = UI.ElementCard({ id: item.id, name: item.name, conceptId: item.concept, description: item.description,
         fields: fields, relations: item.relations || [], incomingRelations: incoming[item.id] || [], citations: item.citations },
-      { doc: doc, modelId: chosen.id, byId: refs, collapsible: false, sheet: elementSheetMount(doc, item, incoming) })
+      { doc: doc, modelId: chosen.id, byId: refs, collapsible: false, sheet: elementSheetMount(doc, item, incoming, sheetOpts) })
       var cardHead = card.querySelector('.nn-card-head')
       if (cardHead) cardHead.insertBefore(levelBadge('element', isCoreModel(chosen)), cardHead.firstChild)
       host.appendChild(card)
@@ -13166,6 +13299,8 @@
       opts && typeof opts.modelText === 'string' ? opts.modelText : modelSlotText(active)
     var slots = parseSlots(slotText(active, 'nn-schema'), modelText)
     var viewData = parseViewData(slotText(active, 'nn-view-data'))
+    // A sheet opened on a card reads the same payload a view mounts with.
+    sheetOptionsProvider.payload = { schema: slots.schema, model: slots.model, viewData: viewData }
     var savedDrafts = parseDraftsSlot(slotText(active, 'nn-drafts'))
     // Wire the procedure fold when the export shipped one, so a view can project a run from
     // the drafts it holds. Absent slot: views fall back to the exported state.
@@ -14287,12 +14422,14 @@
     registerSheet: defaultSheetRegistry.register,
     sheetRegistrar: defaultSheetRegistry.registrar,
     defaultSheetRegistry: defaultSheetRegistry,
+    elementSheetMount: elementSheetMount,
     registerView: defaultViewRegistry.register,
     viewRegistrar: defaultViewRegistry.registrar,
     mountTabs: mountTabs,
     updateTabBadges: updateTabBadges,
     renderReviewTab: renderReviewTab,
     focusElementCard: focusElementCard,
+    openInNavigator: openInNavigator,
     ensureFeedbackUi: ensureFeedbackUi,
     composeExport: composeExport,
     composeSavedExport: composeSavedExport,
