@@ -565,6 +565,97 @@ async function runTests() {
     }
   })()
 
+  // Issue #1503: the profile install is flat (`<store>/procedures/blueprint.json`, no
+  // `V_x-y-z/` folder). The content check matched the folder name against the locked
+  // version, so a flat package was never compared and a stale copy passed silently.
+  await (async function contentStaleOnFlatInstall() {
+    console.log('▶ content stale on a flat (unversioned) install (issue #1503)')
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lineage-flat-'))
+    const globalDir = path.join(scratch, 'global')
+    const previousGlobal = process.env.INNFO_GLOBAL_DIR
+    process.env.INNFO_GLOBAL_DIR = globalDir
+    const sha = (text) => require('crypto').createHash('sha256').update(text).digest('hex')
+    const VIEW = 'assets/console-view-procedure.js'
+    const manifest = (version) => JSON.stringify({ name: 'procedures', version })
+
+    function buildDomain(name, lockedView) {
+      const ws = path.join(scratch, name)
+      fs.mkdirSync(path.join(ws, 'models'), { recursive: true })
+      const blueprints = path.join(ws, 'specs', 'bluepriNNts')
+      fs.mkdirSync(blueprints, { recursive: true })
+      fs.writeFileSync(
+        path.join(ws, 'models', 'pmbok_NN.md'),
+        [
+          '---',
+          'level: 3',
+          'blueprint_version: "V_0-9-0"',
+          'parent_spec:',
+          '  url: https://example.test/iNNfo/specs/bluepriNNts/procedures/spec_NN.md',
+          '---',
+          '',
+          '# PMBOK',
+          '',
+        ].join('\n'),
+      )
+      fs.writeFileSync(
+        path.join(blueprints, '.blueprint-lock.json'),
+        JSON.stringify({
+          blueprints: {
+            procedures: {
+              version: 'V_0-9-0',
+              digests: {
+                'blueprint.json': sha(manifest('V_0-9-0')),
+                'spec_NN.md': sha('spec'),
+                [VIEW]: sha(lockedView),
+              },
+            },
+          },
+        }),
+      )
+      return ws
+    }
+
+    const pkg = path.join(globalDir, 'procedures')
+    fs.mkdirSync(path.join(pkg, 'assets'), { recursive: true })
+    fs.writeFileSync(path.join(pkg, 'blueprint.json'), manifest('V_0-9-0'))
+    fs.writeFileSync(path.join(pkg, 'spec_NN.md'), 'spec')
+    fs.writeFileSync(path.join(pkg, VIEW), 'new view')
+
+    try {
+      const stale = buildDomain('stale', 'old view')
+      const staleResult = scanWorkspaceUpgrades(
+        stale,
+        require('./lineage-audit').loadCatalog(stale, null),
+      )
+      assert.strictEqual(staleResult.items[0].contentStale, true, 'a flat package is compared')
+      assert.match(staleResult.items[0].contentDetail, /console-view-procedure\.js/)
+
+      const fresh = buildDomain('fresh', 'new view')
+      const freshResult = scanWorkspaceUpgrades(
+        fresh,
+        require('./lineage-audit').loadCatalog(fresh, null),
+      )
+      assert.strictEqual(freshResult.items[0].contentStale, undefined, 'a matching copy is quiet')
+
+      // A flat package at ANOTHER version is a version gap, not same-version drift.
+      fs.writeFileSync(path.join(pkg, 'blueprint.json'), manifest('V_0-10-0'))
+      const otherVersion = scanWorkspaceUpgrades(
+        stale,
+        require('./lineage-audit').loadCatalog(stale, null),
+      )
+      assert.strictEqual(
+        otherVersion.items[0].contentStale,
+        undefined,
+        'a different installed version is not compared as content drift',
+      )
+      console.log('✔ a flat install is checked for same-version content drift')
+    } finally {
+      if (previousGlobal === undefined) delete process.env.INNFO_GLOBAL_DIR
+      else process.env.INNFO_GLOBAL_DIR = previousGlobal
+      fs.rmSync(scratch, { recursive: true, force: true })
+    }
+  })()
+
   console.log('All lineage-audit tests passed successfully!\n')
 }
 
