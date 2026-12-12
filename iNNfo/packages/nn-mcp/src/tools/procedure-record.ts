@@ -12,6 +12,7 @@ import {
   guardOf,
   holderOf,
   loadChangeLog,
+  elementKeyOf,
   procedureIdOf,
   unresolvedSlots,
 } from '@cognnitive/nn-core'
@@ -781,7 +782,9 @@ function plan(
             `Artifact "${field}" is an element artifact; give value as model@element, not "${address}".`,
             { artifact: field, address },
           )
-        elementRev = loadChangeLog(root).origin(address)?.id
+        elementRev =
+          loadChangeLog(root).origin(address)?.id ??
+          loadChangeLog(root).elementOrigin(elementKeyOf(address))?.id
         if (!elementRev)
           return fail(
             'ARTIFACT_NOT_RECORDED',
