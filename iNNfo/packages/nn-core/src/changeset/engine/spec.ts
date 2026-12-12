@@ -60,7 +60,7 @@ import {
   localDrift,
   readLock,
   recordProvenance,
-  sameDigestTree,
+  samePackageTree,
 } from './blueprint-lock.js'
 import type { LockEntry } from './blueprint-lock.js'
 
@@ -837,8 +837,11 @@ async function hydratePackage(
       // an unchanged version with a newer console asset (issue #1490). Compare the content it
       // would install against the digests recorded at hydration, so an asset-only republication
       // reaches the domaiNN instead of being reported as "nothing changed".
-      const installedDigests = digestTree(pkg.packagePath)
-      const sameContent = sameDigestTree(installedDigests, entry.digests)
+      const sameContent = samePackageTree(
+        pkg.packagePath,
+        (rel) => packageCopyFilter(pkg.packagePath)(join(pkg.packagePath, rel)),
+        entry.digests,
+      )
       if (sameContent) {
         return {
           success: true,

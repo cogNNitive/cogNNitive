@@ -154,7 +154,9 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
     ).toBe(false)
   })
 
-  it('writes the flat layout and leaves the same version untouched on a second hydration', async () => {
+  // Issue #1490: same version is not the same package. A republished package must reach the
+  // domaiNN; an identical one must still not be rewritten.
+  it('refreshes the same version when the installed package changed, and only then', async () => {
     const first = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
     // One flat folder per bluepriNNt, versioned by blueprint_version in the lock.
     expect(first.targetPath).toBe(join(rootDir, 'specs', 'bluepriNNts', 'fixturebp'))
@@ -162,11 +164,22 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
     expect(await readFile(join(first.targetPath, 'spec_NN.md'), 'utf-8')).toBe(SPEC)
     expect(existsSync(join(first.targetPath, 'fixturebp_V_1-2-0_NN.md'))).toBe(false)
 
-    await writeFile(join(globalDir, 'fixturebp', 'skills', 'nn-fixture', 'SKILL.md'), 'changed')
-    const second = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
-    expect(second.targetPath).toBe(first.targetPath)
+    // Byte-identical package: nothing is rewritten.
+    const unchanged = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    expect(unchanged.targetPath).toBe(first.targetPath)
+    expect(unchanged.message).toMatch(/nothing changed/)
     expect(
       await readFile(join(first.targetPath, 'skills', 'nn-fixture', 'SKILL.md'), 'utf-8'),
     ).toBe(SKILL)
+
+    // The package is republished under the SAME version with a newer asset.
+    await writeFile(join(globalDir, 'fixturebp', 'skills', 'nn-fixture', 'SKILL.md'), 'changed')
+    const second = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    expect(second.targetPath).toBe(first.targetPath)
+    expect(second.version).toBe('V_1-2-0')
+    expect(
+      await readFile(join(first.targetPath, 'skills', 'nn-fixture', 'SKILL.md'), 'utf-8'),
+    ).toBe('changed')
+    expect(second.message).not.toMatch(/nothing changed/)
   })
 })

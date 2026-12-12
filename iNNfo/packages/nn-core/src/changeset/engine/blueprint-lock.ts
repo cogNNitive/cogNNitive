@@ -267,6 +267,39 @@ export function sameDigestTree(
   return !diffDigestMaps(installed, recorded).modified
 }
 
+/**
+ * True when the package a hydration would install carries exactly the files the lock
+ * recorded. Tells "same version, same package" from "same version, newer package": a
+ * blueprint republished under an unchanged version is a real content change (issue #1490).
+ *
+ * The lock describes what hydration COPIES, so the comparison walks the source package with
+ * the same filter: a member the copy excludes (a `samples/` folder) is never a difference.
+ */
+export function samePackageTree(
+  packageDir: string,
+  filter: (rel: string) => boolean,
+  recorded: Record<string, string> | null | undefined,
+): boolean {
+  const current: Record<string, string> = {}
+  const root = resolve(packageDir)
+  if (!existsSync(root)) return false
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = join(dir, entry.name)
+      const rel = relative(root, abs).split(sep).join('/')
+      if (rel === LOCK_FILE) continue
+      if (entry.name.includes('.tmp-') || entry.name.includes('.staging-')) continue
+      if (!filter(rel)) continue
+      if (entry.isDirectory()) walk(abs)
+      else if (entry.isFile()) {
+        current[rel] = createHash('sha256').update(readFileSync(abs)).digest('hex')
+      }
+    }
+  }
+  walk(root)
+  return sameDigestTree(current, recorded)
+}
+
 export interface LocalDrift {
   declared: string | null
   recorded: string | null
