@@ -229,6 +229,14 @@ versions from Conventional Commits into a single `chore/regen` PR (opened under
    hashes are regenerated, never hand-edited).
 3. Commit the regenerated `test/fixtures/testlab/domaiNN_console.html` with the source,
    provide the `file:///` link to the worktree copy, and wait for approval before the PR.
+4. **Before trusting any regenerated console, check the view it embeds.** A console embeds
+   the bluepriNNt view from the domaiNN's own copy first (`packageRootCandidates` in
+   `scripts/console-views.mjs`), so a stale local copy reproduces the old renderer no matter
+   how often you export. Run
+   `node skills/nn-preflight/scripts/lineage-audit.js --workspace-dir <domain> --plan` and
+   treat a `Content-stale:` line as "re-hydrate before exporting" — it means the installed
+   package moved under the same version, which is invisible to the version-only audit
+   (issue #1490). Re-hydrate with `hydrate_blueprint`, then regenerate.
 
 ## 7. Clean up
 

@@ -211,17 +211,7 @@ export function diffBlueprintTree(
   const recordedKeys = Object.keys(recordedDigests)
   if (recordedKeys.length === 0) return { modified: false, differing: [] }
   const current = digestTree(installedDir)
-  const differing: string[] = []
-  for (const rel of recordedKeys) {
-    if (isExcludedPackageMember(rel)) continue
-    if (!(rel in current)) differing.push(`${rel} (missing)`)
-    else if (current[rel] !== recordedDigests[rel]) differing.push(`${rel} (modified)`)
-  }
-  for (const rel of Object.keys(current)) {
-    if (!(rel in recordedDigests)) differing.push(`${rel} (added)`)
-  }
-  differing.sort()
-  return { modified: differing.length > 0, differing }
+  return diffDigestMaps(current, recordedDigests)
 }
 
 /** The version `blueprint.json` declares, only when the manifest is complete (as in JS). */
@@ -238,6 +228,76 @@ function declaredVersion(installedDir: string): string | null {
     (field) => typeof manifest[field] === 'string' && (manifest[field] as string).trim() !== '',
   )
   return complete ? (manifest.version as string) : null
+}
+
+/**
+ * Pure digest comparison shared by the tree walk and the package-vs-lock check: the same
+ * drift rules (excluded members ignored, added/missing/modified reported) with no I/O.
+ * Returns `null` when there is nothing to compare, so a lock without digests is not drift.
+ */
+export function diffDigestMaps(
+  current: Record<string, string>,
+  recorded: Record<string, string> | null | undefined,
+): { modified: boolean; differing: string[] } {
+  if (!recorded || typeof recorded !== 'object') return { modified: false, differing: [] }
+  const recordedKeys = Object.keys(recorded)
+  if (recordedKeys.length === 0) return { modified: false, differing: [] }
+  const differing: string[] = []
+  for (const rel of recordedKeys) {
+    if (isExcludedPackageMember(rel)) continue
+    if (!(rel in current)) differing.push(`${rel} (missing)`)
+    else if (current[rel] !== recorded[rel]) differing.push(`${rel} (modified)`)
+  }
+  for (const rel of Object.keys(current)) {
+    if (!(rel in recorded)) differing.push(`${rel} (added)`)
+  }
+  differing.sort()
+  return { modified: differing.length > 0, differing }
+}
+
+/**
+ * True when the package a hydration would install carries exactly the files the lock
+ * recorded. Tells "same version, same package" from "same version, newer package": a
+ * blueprint republished under an unchanged version is a real content change (issue #1490).
+ */
+export function sameDigestTree(
+  installed: Record<string, string>,
+  recorded: Record<string, string> | null | undefined,
+): boolean {
+  return !diffDigestMaps(installed, recorded).modified
+}
+
+/**
+ * True when the package a hydration would install carries exactly the files the lock
+ * recorded. Tells "same version, same package" from "same version, newer package": a
+ * blueprint republished under an unchanged version is a real content change (issue #1490).
+ *
+ * The lock describes what hydration COPIES, so the comparison walks the source package with
+ * the same filter: a member the copy excludes (a `samples/` folder) is never a difference.
+ */
+export function samePackageTree(
+  packageDir: string,
+  filter: (rel: string) => boolean,
+  recorded: Record<string, string> | null | undefined,
+): boolean {
+  const current: Record<string, string> = {}
+  const root = resolve(packageDir)
+  if (!existsSync(root)) return false
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = join(dir, entry.name)
+      const rel = relative(root, abs).split(sep).join('/')
+      if (rel === LOCK_FILE) continue
+      if (entry.name.includes('.tmp-') || entry.name.includes('.staging-')) continue
+      if (!filter(rel)) continue
+      if (entry.isDirectory()) walk(abs)
+      else if (entry.isFile()) {
+        current[rel] = createHash('sha256').update(readFileSync(abs)).digest('hex')
+      }
+    }
+  }
+  walk(root)
+  return sameDigestTree(current, recorded)
 }
 
 export interface LocalDrift {

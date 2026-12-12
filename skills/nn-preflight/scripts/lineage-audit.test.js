@@ -464,6 +464,107 @@ async function runTests() {
     }
   })()
 
+  // Issue #1490: PMBOK shipped a stale Procedures view because the installed package was
+  // republished under the SAME version. A version-only audit called it current, so the fix
+  // and the console regeneration never happened. Test Lab, matching its package, stays quiet.
+  await (async function contentStaleAcrossSameVersion() {
+    console.log('▶ content stale across a same-version republication (issue #1490)')
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lineage-content-'))
+    const globalDir = path.join(scratch, 'global')
+    const previousGlobal = process.env.INNFO_GLOBAL_DIR
+    process.env.INNFO_GLOBAL_DIR = globalDir
+    const VIEW = 'console-view-procedures.js'
+    const NEW_VIEW = '/* Definition / Executions / Pending */\n'
+    const OLD_VIEW = '/* stepper */\n'
+    const loadCatalogFor = (ws) => require('./lineage-audit').loadCatalog(ws, null)
+
+    /** One domaiNN: a level-3 model pinned to procedures V_0-9-0 plus its lock. */
+    function buildDomain(name, lockedView) {
+      const ws = path.join(scratch, name)
+      fs.mkdirSync(path.join(ws, 'models'), { recursive: true })
+      const blueprints = path.join(ws, 'specs', 'bluepriNNts')
+      fs.mkdirSync(blueprints, { recursive: true })
+      fs.writeFileSync(
+        path.join(ws, 'models', 'pmbok_NN.md'),
+        [
+          '---',
+          'level: 3',
+          'blueprint_version: "V_0-9-0"',
+          'parent_spec:',
+          '  url: https://example.test/iNNfo/specs/bluepriNNts/procedures/spec_NN.md',
+          '---',
+          '',
+          '# PMBOK',
+          '',
+        ].join('\n'),
+      )
+      const sha = (text) => require('crypto').createHash('sha256').update(text).digest('hex')
+      fs.writeFileSync(
+        path.join(blueprints, '.blueprint-lock.json'),
+        JSON.stringify(
+          {
+            blueprints: {
+              procedures: {
+                version: 'V_0-9-0',
+                digests: { 'spec_NN.md': sha('spec'), [VIEW]: sha(lockedView) },
+              },
+            },
+          },
+          null,
+          2,
+        ),
+      )
+      return ws
+    }
+
+    // The store holds the republished (newer) asset under the unchanged version.
+    const pkg = path.join(globalDir, 'procedures', 'V_0-9-0')
+    fs.mkdirSync(pkg, { recursive: true })
+    fs.writeFileSync(path.join(pkg, 'spec_NN.md'), 'spec')
+    fs.writeFileSync(path.join(pkg, VIEW), NEW_VIEW)
+
+    try {
+      // PMBOK-like: locked digests still describe the old stepper.
+      const pmbok = buildDomain('pmbok', OLD_VIEW)
+      const pmbokCatalog = loadCatalogFor(pmbok)
+      const pmbokResult = scanWorkspaceUpgrades(pmbok, pmbokCatalog)
+      const pmbokItem = pmbokResult.items[0]
+      assert.strictEqual(pmbokItem.status, 'current', 'the version alone is still current')
+      assert.strictEqual(pmbokItem.contentStale, true, 'the stale asset must be reported')
+      assert.match(pmbokItem.contentDetail, new RegExp(VIEW), 'the differing file is named')
+      assert.strictEqual(pmbokResult.summary.contentStale, 1)
+
+      const pmbokPlan = planUpgrade(pmbok, pmbokCatalog)
+      assert.strictEqual(pmbokPlan.units.length, 1, 'a stale asset is a unit to act on')
+      assert.strictEqual(pmbokPlan.units[0].contentStale, true)
+      assert.match(describePlan(pmbokPlan), /Content-stale/)
+
+      // Test Lab-like: locked digests match the installed package.
+      const testlab = buildDomain('testlab', NEW_VIEW)
+      const testlabCatalog = loadCatalogFor(testlab)
+      const testlabResult = scanWorkspaceUpgrades(testlab, testlabCatalog)
+      assert.strictEqual(testlabResult.items[0].contentStale, undefined, 'fresh is not stale')
+      assert.strictEqual(testlabResult.summary.contentStale, 0)
+      assert.strictEqual(planUpgrade(testlab, testlabCatalog).units.length, 0, 'nothing to plan')
+
+      // A member the copy never carries (samples/) is not a difference, and must not keep
+      // reporting a freshly hydrated package as stale.
+      fs.mkdirSync(path.join(pkg, 'samples'), { recursive: true })
+      fs.writeFileSync(path.join(pkg, 'samples', 'Retired_procedures_NN.md'), 'sample')
+      const withSamples = scanWorkspaceUpgrades(testlab, testlabCatalog)
+      assert.strictEqual(
+        withSamples.items[0].contentStale,
+        undefined,
+        'samples/ is excluded from the copy, so it is not drift',
+      )
+      console.log('✔ a same-version asset change is caught; a matching copy is not')
+    } finally {
+      if (previousGlobal === undefined) delete process.env.INNFO_GLOBAL_DIR
+      else process.env.INNFO_GLOBAL_DIR = previousGlobal
+      fs.rmSync(scratch, { recursive: true, force: true })
+    }
+  })()
+
   console.log('All lineage-audit tests passed successfully!\n')
 }
 

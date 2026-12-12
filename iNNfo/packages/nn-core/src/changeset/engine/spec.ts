@@ -54,7 +54,14 @@ import {
   findSpecInPackageDir,
 } from './resolver-node.js'
 import type { FreshnessResult, ResolvedCache } from './resolver-node.js'
-import { LOCK_FILE, digestTree, localDrift, readLock, recordProvenance } from './blueprint-lock.js'
+import {
+  LOCK_FILE,
+  digestTree,
+  localDrift,
+  readLock,
+  recordProvenance,
+  samePackageTree,
+} from './blueprint-lock.js'
 import type { LockEntry } from './blueprint-lock.js'
 
 /**
@@ -806,6 +813,13 @@ async function hydratePackage(
   const lockKey = recorded ? recorded[0] : unitName
   const target = join(blueprintsDir, lockKey)
 
+  // Resolved before anything is written: an unavailable ancestor refuses the whole hydration.
+  const ancestors = missingAncestorChain(
+    rootDir,
+    await readFile(pkg.specFilePath, 'utf-8'),
+    unitName,
+  )
+
   if (existsSync(target)) {
     if (!recorded) {
       throw new BlueprintHydrationRefusedError(
@@ -819,14 +833,53 @@ async function hydratePackage(
     }
     const entry = recorded[1]
     if (entry.version && normalizeVersion(entry.version) === normalizeVersion(version)) {
-      return {
-        success: true,
-        templateName,
-        targetPath: target,
-        source: sourceName,
-        version,
-        message: `Blueprint ${unitName} ${version} is already hydrated at ${target}; nothing changed.`,
+      // Same semantic version is NOT the same package: a blueprint can be republished under
+      // an unchanged version with a newer console asset (issue #1490). Compare the content it
+      // would install against the digests recorded at hydration, so an asset-only republication
+      // reaches the domaiNN instead of being reported as "nothing changed".
+      const sameContent = samePackageTree(
+        pkg.packagePath,
+        (rel) => packageCopyFilter(pkg.packagePath)(join(pkg.packagePath, rel)),
+        entry.digests,
+      )
+      if (sameContent) {
+        return {
+          success: true,
+          templateName,
+          targetPath: target,
+          source: sourceName,
+          version,
+          message: `Blueprint ${unitName} ${version} is already hydrated at ${target}; nothing changed.`,
+        }
       }
+      // Content moved but the version did not: only the stale, unmodified copy is replaced.
+      // A locally edited copy is drift and still refuses below.
+      const drift = localDrift(target, entry.digests, entry.version)
+      if (drift) {
+        throw new BlueprintHydrationRefusedError(
+          'BLUEPRINT_LOCALLY_MODIFIED',
+          unitName,
+          target,
+          `Cannot refresh blueprint "${unitName}" ${version} over ${target}: the installed package ` +
+            `changed under the same version, but the domaiNN copy differs from the digests recorded ` +
+            `at hydration (${drift.detail}). Hydrating would overwrite those edits; fork the copy ` +
+            'under another name to keep them, or restore the files first.',
+          drift.differing,
+        )
+      }
+      return copyPackageIntoDomain({
+        rootDir,
+        pkg,
+        ancestors,
+        sourceName,
+        templateName,
+        unitName,
+        storeDir,
+        blueprintsDir,
+        lockKey,
+        target,
+        version,
+      })
     }
     // Hydration only moves a domaiNN forward: an older installed version never replaces
     // the copy the domaiNN carries.
@@ -857,12 +910,48 @@ async function hydratePackage(
     }
   }
 
-  // Resolved before anything is written: an unavailable ancestor refuses the whole hydration.
-  const ancestors = missingAncestorChain(
+  return copyPackageIntoDomain({
     rootDir,
-    await readFile(pkg.specFilePath, 'utf-8'),
+    pkg,
+    ancestors,
+    sourceName,
+    templateName,
     unitName,
-  )
+    storeDir,
+    blueprintsDir,
+    lockKey,
+    target,
+    version,
+  })
+}
+
+/** One place that stages, swaps and records a package into a domaiNN (fresh and refresh alike). */
+async function copyPackageIntoDomain(args: {
+  rootDir: string
+  pkg: ResolvedBlueprintPackage
+  ancestors: Array<{ file: string; content: string }>
+  sourceName: string
+  templateName: string
+  unitName: string
+  storeDir: string
+  blueprintsDir: string
+  lockKey: string
+  target: string
+  version: string
+}): Promise<HydrateBlueprintResult> {
+  const {
+    rootDir,
+    pkg,
+    ancestors,
+    sourceName,
+    templateName,
+    unitName,
+    storeDir,
+    blueprintsDir,
+    lockKey,
+    target,
+    version,
+  } = args
 
   const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
   const staging = join(blueprintsDir, `.${lockKey}.staging-${suffix}`)

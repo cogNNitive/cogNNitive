@@ -179,20 +179,34 @@ describe('hydrate_blueprint writes the flat layout and a domaiNN lock entry', ()
     })
   })
 
-  it('changes nothing when the domaiNN already carries the installed version', async () => {
+  it('changes nothing when the domaiNN already carries an identical installed version', async () => {
     await install('V_1-2-0')
     await hydrate()
     const before = await lockBytes()
     const spec = await readFile(join(hydrated(), 'spec_NN.md'), 'utf-8')
-    await writeFile(join(globalDir, 'fixturebp', 'skills', 'nn-fixture', 'SKILL.md'), 'changed')
 
     const res = await hydrate()
     expect(res.success).toBe(true)
     expect(await lockBytes()).toBe(before)
     expect(await readFile(join(hydrated(), 'spec_NN.md'), 'utf-8')).toBe(spec)
+  })
+
+  // Issue #1490: the version is unchanged, the package is not. The lock must follow the
+  // refreshed bytes, or it would keep describing the stale copy as fresh.
+  it('refreshes and re-records a same-version package whose assets changed', async () => {
+    await install('V_1-2-0')
+    await hydrate()
+    const before = await lockBytes()
+    await writeFile(join(globalDir, 'fixturebp', 'skills', 'nn-fixture', 'SKILL.md'), 'changed')
+
+    const res = await hydrate()
+    expect(res.success).toBe(true)
+    expect(res.version).toBe('V_1-2-0')
     expect(await readFile(join(hydrated(), 'skills', 'nn-fixture', 'SKILL.md'), 'utf-8')).toBe(
-      '# V_1-2-0\n',
+      'changed',
     )
+    expect(await lockBytes()).not.toBe(before)
+    expect(readLock(blueprintsDir()).blueprints.fixturebp?.digests).toEqual(digestTree(hydrated()))
   })
 
   it('never downgrades: an older installed version leaves the carried copy and entry untouched', async () => {

@@ -148,6 +148,116 @@ function adoptedFor(parentUrl, catalog) {
 }
 
 /**
+ * Where the globally installed bluepriNNt packages live. Hydration sources only this store,
+ * so it is what a domaiNN's copy must still match (issue #1490).
+ */
+function globalBlueprintsDir() {
+  return (
+    process.env.INNFO_GLOBAL_DIR || path.join(require('os').homedir(), '.agents', 'bluepriNNts')
+  )
+}
+
+/**
+ * Mirror of nn-core's `isExcludedPackageMember` / `packageCopyFilter`: a package member an
+ * installed copy never carries (a `samples/` folder, a `V_x/` folder, dotfiles, node_modules)
+ * is not part of what hydration copies and must not count as a difference (issue #1490).
+ */
+function isExcludedPackageMember(rel) {
+  const parts = rel.split('/')
+  if (parts.some((p) => p.startsWith('.') || p === 'node_modules')) return true
+  if (parts.some((p) => p.toLowerCase() === 'samples')) return true
+  return parts.length === 1 && /^V_\d/i.test(parts[0])
+}
+
+/** Every file under `dir` as `rel -> sha256`, mirroring the lock's digest rules. */
+function digestDir(dir) {
+  const out = {}
+  const walk = (current) => {
+    let entries
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true })
+    } catch (_) {
+      return
+    }
+    for (const entry of entries) {
+      const abs = path.join(current, entry.name)
+      const rel = path.relative(dir, abs).split(path.sep).join('/')
+      if (rel === '.blueprint-lock.json' || entry.name.includes('.staging-')) continue
+      if (isExcludedPackageMember(rel)) continue
+      if (entry.isDirectory()) walk(abs)
+      else if (entry.isFile()) {
+        try {
+          out[rel] = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex')
+        } catch (_) {
+          // A file that vanished between listing and reading is not a digest.
+        }
+      }
+    }
+  }
+  walk(dir)
+  return out
+}
+
+/**
+ * The vault version folders holding an installed package, highest first. A flat install
+ * (no version folder) is the package dir itself.
+ */
+function installedVersionDirs(pkgDir) {
+  let entries
+  try {
+    entries = fs.readdirSync(pkgDir, { withFileTypes: true })
+  } catch (_) {
+    return []
+  }
+  const versions = entries
+    .filter((e) => e.isDirectory() && /^V_\d+-\d+-\d+$/i.test(e.name))
+    .map((e) => e.name)
+    .sort(compareVersions)
+  if (versions.length === 0) return [pkgDir]
+  return versions.reverse().map((v) => path.join(pkgDir, v))
+}
+
+/**
+ * BluepriNNts whose installed package changed under the SAME version the domaiNN locked,
+ * so a version-only audit calls the copy current while its assets are stale (issue #1490).
+ * Keyed by lowercase blueprint name; the value names the differing files.
+ *
+ * @param {string} workspaceDir
+ * @returns {Map<string, string[]>}
+ */
+function contentStaleBlueprints(workspaceDir) {
+  const stale = new Map()
+  const lockFile = path.join(workspaceDir, 'specs', 'bluepriNNts', '.blueprint-lock.json')
+  let installed = {}
+  try {
+    installed = JSON.parse(fs.readFileSync(lockFile, 'utf-8')).blueprints || {}
+  } catch (_) {
+    return stale
+  }
+  const store = globalBlueprintsDir()
+  for (const [name, record] of Object.entries(installed)) {
+    const recorded = record && record.digests
+    if (!recorded || Object.keys(recorded).length === 0) continue
+    const dir = installedVersionDirs(path.join(store, name)).find(
+      (d) => record.version && path.basename(d) === record.version,
+    )
+    if (!dir) continue
+    const current = digestDir(dir)
+    const differing = []
+    for (const rel of Object.keys(recorded)) {
+      if (isExcludedPackageMember(rel)) continue
+      if (!(rel in current)) differing.push(`${rel} (missing)`)
+      else if (current[rel] !== recorded[rel]) differing.push(`${rel} (modified)`)
+    }
+    for (const rel of Object.keys(current)) {
+      if (!(rel in recorded)) differing.push(`${rel} (added)`)
+    }
+    if (differing.length > 0) stale.set(name.toLowerCase(), differing.sort())
+  }
+  return stale
+}
+
+/**
  * Classify every workspace model against the catalog.
  * `catalog` shape: { blueprints: { <name>: { name, adopted, versions: [{blueprint_version}] } } }
  *
@@ -159,6 +269,7 @@ function adoptedFor(parentUrl, catalog) {
  */
 function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
   const models = discoverModels(workspaceDir)
+  const contentStale = contentStaleBlueprints(workspaceDir)
   const items = []
   const summary = {
     modelsScanned: models.length,
@@ -167,6 +278,7 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
     ahead: 0,
     unlisted: 0,
     unpinned: 0,
+    contentStale: 0,
   }
   // Provenance is opt-in and additive: without it this scan is the catalog-only scan it
   // has always been. `provenanceFor(model)` returns the third argument as-is, so the one
@@ -212,6 +324,15 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
     }
     if (cls.status === 'upgrade-available') item.kind = cls.gap
     if (cls.detail) item.detail = cls.detail
+    // A version-only audit calls a same-version republication current; the installed package
+    // moved under the locked version, so the domaiNN copy is stale without a version signal.
+    const staleName = cls.template ? String(cls.template).toLowerCase() : null
+    const staleFiles = staleName ? contentStale.get(staleName) : null
+    if (staleFiles) {
+      item.contentStale = true
+      item.contentDetail = `${staleFiles.length} file(s) differ from the installed package: ${staleFiles.slice(0, 5).join(', ')}${staleFiles.length > 5 ? ', …' : ''}`
+      summary.contentStale++
+    }
     items.push(item)
   }
 
@@ -252,13 +373,17 @@ function hashPlan(units) {
  */
 function planUpgrade(workspaceDir, catalog) {
   const models = discoverModels(workspaceDir)
+  const contentStale = contentStaleBlueprints(workspaceDir)
   const groups = new Map()
   for (const model of models) {
     const cls = classifyAgainstCatalog(model.parentUrl, catalog)
     // A unit is the WHOLE bluepriNNt group, not just its stale members: consent
     // to upgrade a bluepriNNt has to cover every model that pins it, and a group
     // that already holds two pins is the skew this plan resolves.
-    if (cls.status !== 'upgrade-available' && cls.status !== 'current') continue
+    const staleHere = cls.template ? contentStale.has(String(cls.template).toLowerCase()) : false
+    // A same-version republication leaves the version `current`; it is still work to do,
+    // so the plan keeps the unit instead of reporting "nothing to upgrade" (issue #1490).
+    if (cls.status !== 'upgrade-available' && cls.status !== 'current' && !staleHere) continue
     const key = String(cls.template ?? '').toLowerCase()
     const group = groups.get(key) ?? {
       blueprint: cls.template,
@@ -275,6 +400,11 @@ function planUpgrade(workspaceDir, catalog) {
     })
     group.pins.add(cls.pinned)
     if (cls.status === 'upgrade-available') group.upgradable++
+    // A same-version republication is work even though no pin moves.
+    if (staleHere) {
+      group.contentStale = true
+      group.upgradable++
+    }
     // The widest gap in the unit drives how loud the plan is.
     if (cls.status === 'upgrade-available' && cls.gap === 'major') group.gap = cls.gap
     groups.set(key, group)
@@ -295,6 +425,8 @@ function planUpgrade(workspaceDir, catalog) {
         gap: group.gap,
         count: members.length,
         pinned,
+        // A same-version republication: re-hydrate rather than move a pin.
+        ...(group.contentStale ? { contentStale: true } : {}),
         // A pre-existing skew inside the unit: reported first, resolved whole.
         skew: pinned.length > 1,
         members,
@@ -326,6 +458,11 @@ function describePlan(plan) {
     lines.push(
       `Upgrade ${unit.blueprint}: ${unit.count} model(s) ${unit.pinned.join(', ')} -> ${unit.adopted}`,
     )
+    if (unit.contentStale) {
+      lines.push(
+        `  Content-stale: ${unit.blueprint} ${unit.adopted} was republished under the same version; re-hydrate it (hydrate_blueprint ${unit.blueprint}) and regenerate the console.`,
+      )
+    }
   }
   lines.push(`planHash ${plan.planHash}`)
   return lines.join('\n')
@@ -430,6 +567,7 @@ function main() {
             ? item.pinned
             : item.detail || item.status
       console.log(`  [${item.status.toUpperCase()}] ${item.name} — ${arrow}`)
+      if (item.contentStale) console.log(`    [CONTENT-STALE] ${item.contentDetail}`)
     }
   }
 

@@ -76,6 +76,34 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
     expect(readLock(blueprintsDir()).blueprints.testlab?.version).toBe('V_0-35-1')
   })
 
+  // Issue #1490: a blueprint published again under the SAME semantic version but a newer
+  // console asset must still reach the domaiNN. Version equality is not content equality.
+  it('refreshes a same-version package whose assets changed', async () => {
+    await install('V_0-35-1')
+    await writeFile(join(installedPkg('V_0-35-1'), 'console-view-procedures.js'), 'v1\n')
+    await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    expect(await readFile(join(flat(), 'console-view-procedures.js'), 'utf-8')).toBe('v1\n')
+
+    // Same version, newer asset: the stale domaiNN copy must be replaced.
+    await writeFile(join(installedPkg('V_0-35-1'), 'console-view-procedures.js'), 'v2\n')
+
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    expect(res.targetPath).toBe(flat())
+    expect(res.version).toBe('V_0-35-1')
+    expect(await readFile(join(flat(), 'console-view-procedures.js'), 'utf-8')).toBe('v2\n')
+    expect(res.message).not.toMatch(/nothing changed/)
+  })
+
+  it('still reports nothing changed when a same-version package is byte-identical', async () => {
+    await install('V_0-35-1')
+    await writeFile(join(installedPkg('V_0-35-1'), 'console-view-procedures.js'), 'v1\n')
+    await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    expect(res.message).toMatch(/nothing changed/)
+    expect(await readFile(join(flat(), 'console-view-procedures.js'), 'utf-8')).toBe('v1\n')
+  })
+
   it('refuses with NOT_INSTALLED_COPY over a copy the lock does not record', async () => {
     // A copy with no lock entry is owned: hydrating over it would overwrite authored work.
     await install('V_0-35-1')
