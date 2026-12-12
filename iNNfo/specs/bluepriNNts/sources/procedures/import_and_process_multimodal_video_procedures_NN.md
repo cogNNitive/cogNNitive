@@ -166,56 +166,46 @@ Deterministic validation tool for iNNfo models.
 
 ## NN Artifact: Raw Video Recordings Directory
 slug:: raw-video-recordings-directory
-type:: spec
-format:: directory
 Input directory containing video files (.mp4, .mkv, .mov).
 
 ## NN Artifact: Unprocessed Video List
 slug:: unprocessed-video-list
-type:: data
-format:: json
+verify:: human
 List of discovered video recordings pending processing.
 
 ## NN Artifact: Verified Video Ingestion Queue
 slug:: verified-video-ingestion-queue
-type:: data
-format:: json
+verify:: human
 Deduplicated queue of video recordings.
 
 ## NN Artifact: Extracted Audio and Keyframe Images
 slug:: extracted-audio-and-keyframe-images
-type:: deliverable
-format:: directory
+verify:: human
 Intermediate WAV audio files and PNG keyframe slides.
 
 ## NN Artifact: Consolidated Transcript and Visual Text
 slug:: consolidated-transcript-and-visual-text
-type:: deliverable
-format:: markdown
+verify:: human
 Synthesized document combining timestamped speech and slide OCR content.
 
 ## NN Artifact: Staged Multimodal Import Files
 slug:: staged-multimodal-import-files
-type:: data
-format:: directory
+verify:: human
 Files staged in sources/import/ ready for normalization.
 
 ## NN Artifact: Normalized Markdown Sources
 slug:: normalized-markdown-sources
-type:: spec
-format:: markdown
+verify:: human
 Traceable Markdown files in sources/nn/ with video media_file companion links.
 
 ## NN Artifact: Updated Domain Model
 slug:: updated-domain-model
-type:: spec
-format:: markdown
+verify:: human
 Domain model file enriched with video source citations.
 
 ## NN Artifact: Verified Target Domain Model
 slug:: verified-target-domain-model
-type:: report
-format:: status
+verify:: human
 Validation confirmation from nn-mcp.
 
 # NN Roles

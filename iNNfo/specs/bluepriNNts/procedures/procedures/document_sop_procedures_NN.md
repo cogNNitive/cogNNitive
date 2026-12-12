@@ -148,18 +148,22 @@ Initial document describing business requirements, rough operational steps, and 
 
 ## NN Artifact: Procedure Scope Definition
 slug:: procedure-scope-definition
+verify:: human
 Structured boundary contract defining the trigger, scope, target audience, and terminal goals.
 
 ## NN Artifact: Decomposed Step Hierarchy
 slug:: decomposed-step-hierarchy
+verify:: human
 Hierarchical inventory of sequenced work steps with state transitions and branching conditions.
 
 ## NN Artifact: Toolchain & Dependency Map
 slug:: toolchain-dependency-map
+verify:: human
 Mapping of consumed input artifacts, produced deliverables, and software tools per work step.
 
 ## NN Artifact: RACI Accountability Matrix
 slug:: raci-accountability-matrix
+verify:: human
 Formal cross-functional matrix assigning responsibility and oversight across all procedure steps.
 
 ## NN Artifact: Validated iNNfo Level 3 Model

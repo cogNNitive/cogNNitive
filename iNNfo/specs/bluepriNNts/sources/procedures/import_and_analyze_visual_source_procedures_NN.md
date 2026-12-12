@@ -149,50 +149,41 @@ Deterministic validation tool for iNNfo models.
 
 ## NN Artifact: Raw Visual Sources Directory
 slug:: raw-visual-sources-directory
-type:: spec
-format:: directory
 Input folder with raw images (.png, .jpg, .svg).
 
 ## NN Artifact: Unprocessed Visual List
 slug:: unprocessed-visual-list
-type:: data
-format:: json
+verify:: human
 List of image assets pending semantic extraction.
 
 ## NN Artifact: Verified Visual Ingestion Queue
 slug:: verified-visual-ingestion-queue
-type:: data
-format:: json
+verify:: human
 Deduplicated list of images ready for analysis.
 
 ## NN Artifact: Structured Visual Description
 slug:: structured-visual-description
-type:: deliverable
-format:: markdown
+verify:: human
 Textual representation of the diagram or UI extracted by the vision engine.
 
 ## NN Artifact: Staged Visual Import Files
 slug:: staged-visual-import-files
-type:: data
-format:: directory
+verify:: human
 Markdown files staged in sources/import/ alongside asset references.
 
 ## NN Artifact: Cognitivized Sources and Sidecars
 slug:: cognitivized-sources-and-sidecars
-type:: spec
-format:: markdown
+verify:: human
 Traceable Markdown sources and sidecars in sources/import/ establishing visual provenance.
 
 ## NN Artifact: Updated Domain Model
 slug:: updated-domain-model
-type:: spec
-format:: markdown
+verify:: human
 Domain model file enriched with visual source citations.
 
 ## NN Artifact: Verified Target Domain Model
 slug:: verified-target-domain-model
-type:: report
-format:: status
+verify:: human
 Validation confirmation confirming model integrity.
 
 # NN Roles

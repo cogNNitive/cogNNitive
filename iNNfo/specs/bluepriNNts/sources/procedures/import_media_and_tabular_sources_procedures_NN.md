@@ -120,17 +120,21 @@ What the person asked to bring in, as they said it.
 
 ## NN Artifact: Source Locators
 slug:: source-locators
+verify:: human
 One entry per input the person named: path or URL.
 
 ## NN Artifact: Source Outcome
 slug:: source-outcome
+verify:: human
 The copied source in sources/import/ with its sidecar and the format that was detected.
 
 ## NN Artifact: Import Outcome
 slug:: import-outcome
+verify:: human
 The result of the format-specific procedure: the normalized source, its reading and its sidecar.
 
 ## NN Artifact: Import Report
 slug:: import-report
+verify:: human
 The per-locator account of what landed in sources/import/ and why anything was refused.
 

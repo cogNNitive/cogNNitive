@@ -192,60 +192,45 @@ Deterministic MCP server validating iNNfo models against Level 2 templates.
 
 ## NN Artifact: Raw Audio Recordings Directory
 slug:: raw-audio-recordings-directory
-type:: spec
-format:: directory
 Directory containing raw input audio files (.mp3, .wav, .m4a), `{import_dir}` of the run.
 
 ## NN Artifact: Unprocessed Audio List
 slug:: unprocessed-audio-list
-type:: data
-format:: json
 verify:: file:artifacts/intake/{batch}/audio-list.json
 List of discovered audio recordings missing companion transcripts.
 
 ## NN Artifact: Verified Audio Ingestion Queue
 slug:: verified-audio-ingestion-queue
-type:: data
-format:: json
 verify:: file:artifacts/intake/{batch}/audio-queue.json
 Queue of audio files cleared of duplicates and ready for transcription, each with its transcript and staging paths.
 
 ## NN Artifact: Raw Transcript and Subtitles
 slug:: raw-transcript-and-subtitles
-type:: deliverable
-format:: markdown
 verify:: human
 Text (.txt) and subtitle (.srt) transcripts produced by the ASR engine under `artifacts/intake/{batch}/transcripts/`.
 
 ## NN Artifact: Staged Source Import Files
 slug:: staged-source-import-files
-type:: data
-format:: json
 verify:: file:artifacts/intake/{batch}/staged.json
 The transcripts copied beside their audio in the import folder, listed in `staged.json`.
 
 ## NN Artifact: Cognitivized Transcript Sources
 slug:: cognitivized-transcript-sources
-type:: spec
-format:: markdown
+verify:: human
 Staged transcripts with their co-located sidecars, citable as sources.
 
 ## NN Artifact: Updated Domain Model
 slug:: updated-domain-model
-type:: spec
-format:: markdown
+verify:: human
 Domain model file enriched with provenance citations in its sources:: fields.
 
 ## NN Artifact: Verified Target Domain Model
 slug:: verified-target-domain-model
-type:: report
-format:: status
+verify:: human
 Validation confirmation confirming model integrity and zero broken references.
 
 ## NN Artifact: Rejected Batch Note
 slug:: rejected-batch-note
-type:: report
-format:: markdown
 verify:: file:artifacts/intake/{batch}/review-rejected.md
 The reviewer's reason for rejecting the batch and the audio files it held.
 

@@ -797,6 +797,58 @@ describe('procedure runner UX (standalone console)', () => {
     assert.match(container.querySelector('[data-procedure-title]').textContent, /Publish a Draft/)
   })
 
+  it('labels each navigator row with the origin its export recorded', () => {
+    const data = payload([])
+    data.model.procedureGraphs[0].origin = { kind: 'domain' }
+    data.model.procedureGraphs.push(
+      {
+        file: 'specs/bluepriNNts/bands/procedures/add_procedures_NN.md',
+        title: 'Add a Band',
+        graph: deliverGraph(),
+        slots: [],
+        runs: [],
+        origin: { kind: 'blueprint', blueprint: 'bands', installed: false },
+      },
+      {
+        file: 'specs/bluepriNNts/procedures/procedures/document_sop_procedures_NN.md',
+        title: 'Document SOP',
+        graph: deliverGraph(),
+        slots: [],
+        runs: [],
+        origin: { kind: 'blueprint', blueprint: 'procedures', installed: true, version: 'V_0-9-0' },
+      },
+      {
+        file: 'procedures/legacy_procedures_NN.md',
+        title: 'No Origin',
+        graph: deliverGraph(),
+        slots: [],
+        runs: [],
+      },
+    )
+
+    stepper.mount(container, data, storeSpy().ctx)
+
+    const tree = container.querySelector('[data-procedure-tree]')
+    const badgeOf = (file) =>
+      tree.querySelector(`[data-procedure-tree-item="${file}"] [data-procedure-origin]`)
+    assert.equal(badgeOf(FILE).textContent, 'domaiNN')
+    assert.equal(badgeOf(FILE).getAttribute('data-procedure-origin'), 'domain')
+    const owned = badgeOf('specs/bluepriNNts/bands/procedures/add_procedures_NN.md')
+    assert.equal(owned.textContent, 'bands')
+    assert.equal(owned.getAttribute('data-procedure-origin'), 'blueprint')
+    const installed = badgeOf(
+      'specs/bluepriNNts/procedures/procedures/document_sop_procedures_NN.md',
+    )
+    assert.equal(installed.textContent, 'procedures · installed')
+    assert.equal(installed.getAttribute('data-procedure-origin'), 'installed')
+    assert.match(installed.getAttribute('title'), /installed bluepriNNt package procedures V_0-9-0/)
+    assert.equal(
+      badgeOf('procedures/legacy_procedures_NN.md'),
+      null,
+      'an entry without a recorded origin claims none',
+    )
+  })
+
   it('provides a separate all-executions view and opens a run in its owning procedure', () => {
     const parentGraph = graph()
     parentGraph.steps.transcribe.call = 'publish_procedures_NN.md'
