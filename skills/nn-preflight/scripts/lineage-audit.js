@@ -218,6 +218,20 @@ function installedVersionDirs(pkgDir) {
 }
 
 /**
+ * The version a package dir holds: its `V_x-y-z` folder name, or, for a flat install
+ * (the package dir itself), the `version` its `blueprint.json` declares (issue #1503).
+ */
+function installedDirVersion(dir) {
+  const base = path.basename(dir)
+  if (/^V_\d+-\d+-\d+$/i.test(base)) return base
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, 'blueprint.json'), 'utf-8')).version || null
+  } catch (_) {
+    return null
+  }
+}
+
+/**
  * BluepriNNts whose installed package changed under the SAME version the domaiNN locked,
  * so a version-only audit calls the copy current while its assets are stale (issue #1490).
  * Keyed by lowercase blueprint name; the value names the differing files.
@@ -239,7 +253,7 @@ function contentStaleBlueprints(workspaceDir) {
     const recorded = record && record.digests
     if (!recorded || Object.keys(recorded).length === 0) continue
     const dir = installedVersionDirs(path.join(store, name)).find(
-      (d) => record.version && path.basename(d) === record.version,
+      (d) => record.version && installedDirVersion(d) === record.version,
     )
     if (!dir) continue
     const current = digestDir(dir)
