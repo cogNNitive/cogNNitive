@@ -467,6 +467,44 @@ describe('console-views lib', () => {
       )
     })
 
+    // Issue #1490: the domaiNN's own copy wins over the shared package, which is correct —
+    // but it means a stale local copy silently produces a stale console unless hydration
+    // refreshes it. This pins the shape of that failure and the fix that resolves it.
+    it('serves the domaiNN copy over the package, and the refreshed copy after hydration', async () => {
+      const STALE =
+        "registerView({ title: 'Stepper', icon: 'x', order: 1, kind: 'readonly', mount() {} })\n"
+      const FRESH =
+        "registerView({ title: 'Procedures', icon: 'x', order: 1, kind: 'readonly', mount() {} })\n"
+      // PMBOK-like: the domaiNN carries the old stepper, the installed package the new view.
+      await hydrate('procedures', 'V_0-9-0', 'console-view-procedures.js')
+      const stalePath = join(
+        domain,
+        'specs',
+        'bluepriNNts',
+        'procedures',
+        'V_0-9-0',
+        'assets',
+        'console-view-procedures.js',
+      )
+      await writeFile(stalePath, STALE, 'utf8')
+      await put(join(pkgs, 'procedures', 'assets', 'console-view-procedures.js'), FRESH)
+
+      const before = await discover(['procedures_V_0-9-0'])
+      assert.equal(before.length, 1)
+      assert.equal(before[0].code, STALE, 'the domaiNN copy wins, even when it is stale')
+      assert.equal(before[0].origin, 'bluepriNNt')
+
+      // Test Lab-like: hydrating under the same version replaces the stale asset.
+      await writeFile(stalePath, FRESH, 'utf8')
+      const after = await discover(['procedures_V_0-9-0'])
+      assert.equal(after[0].code, FRESH)
+      assert.notEqual(
+        createHash('sha256').update(before[0].code).digest('hex'),
+        createHash('sha256').update(after[0].code).digest('hex'),
+        'the embedded renderer fingerprint moves with the asset',
+      )
+    })
+
     it('warns when an installed assets folder holds no views', async () => {
       await install('conntent', 'timeline.js')
       const warnings = []
