@@ -3399,6 +3399,7 @@
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
+          sheet: opts && opts.sheet,
         },
       )
       panelView.appendChild(card)

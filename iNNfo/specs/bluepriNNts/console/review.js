@@ -1106,6 +1106,10 @@
         {
           doc: doc,
           byId: elementsById,
+          sheet:
+            targetEl && typeof options.sheetForElement === 'function'
+              ? options.sheetForElement(targetEl)
+              : undefined,
           onEvidence:
             typeof options.onEvidence === 'function' ? options.onEvidence : undefined,
           onSave: function (res) {
