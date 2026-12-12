@@ -5521,6 +5521,14 @@
       var item = members.find(function (e) { return String(e.id) === current.element })
       if (!item) { host.appendChild(el('p', null, 'Element not found in this model.')); return }
       var fields = Object.keys(item.fields || {}).map(function (key) { return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) } })
+      // Every declared field shows, an unset one as an empty row a person can fill through
+      // its badge (issue #1506): the written fields first, then the rest in schema order.
+      var itemConceptDef = (schema.concepts || []).find(function (c) { return c.name === item.concept })
+      ;(itemConceptDef && Array.isArray(itemConceptDef.fields) ? itemConceptDef.fields : []).forEach(function (def) {
+        if (!def || !def.name || def.name === 'sources' || def.name === 'source') return
+        if (Object.prototype.hasOwnProperty.call(item.fields || {}, def.name)) return
+        fields.push({ name: def.name, value: '', type: def.type || def.widget || '' })
+      })
       var sheetOpts = current.step
         ? {
             payload: {
