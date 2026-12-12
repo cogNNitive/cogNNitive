@@ -546,6 +546,17 @@ async function runTests() {
       assert.strictEqual(testlabResult.items[0].contentStale, undefined, 'fresh is not stale')
       assert.strictEqual(testlabResult.summary.contentStale, 0)
       assert.strictEqual(planUpgrade(testlab, testlabCatalog).units.length, 0, 'nothing to plan')
+
+      // A member the copy never carries (samples/) is not a difference, and must not keep
+      // reporting a freshly hydrated package as stale.
+      fs.mkdirSync(path.join(pkg, 'samples'), { recursive: true })
+      fs.writeFileSync(path.join(pkg, 'samples', 'Retired_procedures_NN.md'), 'sample')
+      const withSamples = scanWorkspaceUpgrades(testlab, testlabCatalog)
+      assert.strictEqual(
+        withSamples.items[0].contentStale,
+        undefined,
+        'samples/ is excluded from the copy, so it is not drift',
+      )
       console.log('✔ a same-version asset change is caught; a matching copy is not')
     } finally {
       if (previousGlobal === undefined) delete process.env.INNFO_GLOBAL_DIR

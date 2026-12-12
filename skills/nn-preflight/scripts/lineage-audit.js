@@ -157,6 +157,18 @@ function globalBlueprintsDir() {
   )
 }
 
+/**
+ * Mirror of nn-core's `isExcludedPackageMember` / `packageCopyFilter`: a package member an
+ * installed copy never carries (a `samples/` folder, a `V_x/` folder, dotfiles, node_modules)
+ * is not part of what hydration copies and must not count as a difference (issue #1490).
+ */
+function isExcludedPackageMember(rel) {
+  const parts = rel.split('/')
+  if (parts.some((p) => p.startsWith('.') || p === 'node_modules')) return true
+  if (parts.some((p) => p.toLowerCase() === 'samples')) return true
+  return parts.length === 1 && /^V_\d/i.test(parts[0])
+}
+
 /** Every file under `dir` as `rel -> sha256`, mirroring the lock's digest rules. */
 function digestDir(dir) {
   const out = {}
@@ -171,6 +183,7 @@ function digestDir(dir) {
       const abs = path.join(current, entry.name)
       const rel = path.relative(dir, abs).split(path.sep).join('/')
       if (rel === '.blueprint-lock.json' || entry.name.includes('.staging-')) continue
+      if (isExcludedPackageMember(rel)) continue
       if (entry.isDirectory()) walk(abs)
       else if (entry.isFile()) {
         try {
@@ -232,6 +245,7 @@ function contentStaleBlueprints(workspaceDir) {
     const current = digestDir(dir)
     const differing = []
     for (const rel of Object.keys(recorded)) {
+      if (isExcludedPackageMember(rel)) continue
       if (!(rel in current)) differing.push(`${rel} (missing)`)
       else if (current[rel] !== recorded[rel]) differing.push(`${rel} (modified)`)
     }
