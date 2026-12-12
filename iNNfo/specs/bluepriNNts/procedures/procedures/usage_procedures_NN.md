@@ -79,16 +79,21 @@ The AI agent that imports sources and runs procedures on the person's behalf.
 
 ## NN Artifact: Domain Root
 slug:: domain-root
+kind:: file
+at:: domaiNN_NN.md
 The `domaiNN_NN.md` document at the root of the domaiNN.
 
 ## NN Artifact: Registered Domain
 slug:: registered-domain
+verify:: human
 The domaiNN with its models listed and each one's bluepriNNt declared.
 
 ## NN Artifact: Processed Sources
 slug:: processed-sources
+verify:: human
 The imported sources and the results of the procedures run on them.
 
 ## NN Artifact: Validated Domain
 slug:: validated-domain
+verify:: human
 The domaiNN after its integrity validation passed.

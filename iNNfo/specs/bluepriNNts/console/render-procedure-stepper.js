@@ -1218,6 +1218,32 @@
       })
     }
 
+    // The origin the export recorded for a procedure document (`procedureOriginOf`): the
+    // domaiNN's own document, a bluepriNNt the domaiNN owns, or an installed package. An entry
+    // without one claims no origin, so nothing is drawn rather than a guess.
+    function procedureOriginBadge(entry) {
+      var origin = entry && entry.origin
+      if (!origin || typeof origin !== 'object') return null
+      var kind, text, title
+      if (origin.kind === 'domain') {
+        kind = 'domain'
+        text = 'domaiNN'
+        title = 'Procedure document of this domaiNN'
+      } else if (origin.kind === 'blueprint' && origin.blueprint) {
+        kind = origin.installed ? 'installed' : 'blueprint'
+        text = origin.installed ? origin.blueprint + ' · installed' : String(origin.blueprint)
+        title = origin.installed
+          ? 'Defined by the installed bluepriNNt package ' +
+            origin.blueprint +
+            (origin.version ? ' ' + origin.version : '')
+          : 'Defined by the bluepriNNt ' + origin.blueprint + ', owned by this domaiNN'
+      } else return null
+      var badge = make('span', 'proc-origin-badge proc-origin-' + kind, text)
+      badge.setAttribute('data-procedure-origin', kind)
+      badge.setAttribute('title', title)
+      return badge
+    }
+
     function renderProcedureTreeEntry(entry, treeHost, tree, query, path, depth) {
       var node = make('div', 'proc-tree-node')
       node.setAttribute('data-procedure-tree-item', entry.file)
@@ -1257,6 +1283,8 @@
           },
         ),
       )
+      var originBadge = procedureOriginBadge(entry)
+      if (originBadge) row.appendChild(originBadge)
       node.appendChild(row)
       if (children.length && expanded) {
         var nextPath = Object.assign({}, path)

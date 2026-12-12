@@ -150,50 +150,41 @@ Deterministic validation engine for iNNfo models.
 
 ## NN Artifact: Raw Tabular Data Directory
 slug:: raw-tabular-data-directory
-type:: spec
-format:: directory
 Input folder with raw tabular spreadsheets (.xlsx, .csv).
 
 ## NN Artifact: Unprocessed Tabular List
 slug:: unprocessed-tabular-list
-type:: data
-format:: json
+verify:: human
 List of discovered tabular files pending parsing.
 
 ## NN Artifact: Verified Tabular Ingestion Queue
 slug:: verified-tabular-ingestion-queue
-type:: data
-format:: json
+verify:: human
 Deduplicated list of spreadsheets.
 
 ## NN Artifact: Tabular Schema and Data Summary
 slug:: tabular-schema-and-data-summary
-type:: deliverable
-format:: markdown
+verify:: human
 Parsed column definitions, record previews, and summaries.
 
 ## NN Artifact: Model Entity Mapping Plan
 slug:: model-entity-mapping-plan
-type:: spec
-format:: markdown
+verify:: human
 Mapping between tabular columns/rows and Level 3 concepts/elements.
 
 ## NN Artifact: Normalized Markdown Sources
 slug:: normalized-markdown-sources
-type:: spec
-format:: markdown
+verify:: human
 Traceable Markdown files in sources/nn/ containing formatted tables.
 
 ## NN Artifact: Updated Domain Model
 slug:: updated-domain-model
-type:: spec
-format:: markdown
+verify:: human
 Domain model file populated with elements derived from tabular records.
 
 ## NN Artifact: Verified Target Domain Model
 slug:: verified-target-domain-model
-type:: report
-format:: status
+verify:: human
 Validation report from nn-mcp confirming model integrity.
 
 # NN Roles
