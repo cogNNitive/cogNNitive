@@ -32,6 +32,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
+import { createRequire } from 'node:module'
 import { replaceRegion, renderMcpToolsRegion, normalizeOutput } from './lib/docs-facts.mjs'
 
 const MCP_TOOLS_REGION = 'mcp-tools'
@@ -66,12 +67,25 @@ function parseArgs(argv) {
 /**
  * Reads the tool registry from the built nn-mcp dist. Imported as an
  * absolute file URL (Windows-safe) so the same code works from any cwd.
+ *
+ * esbuild leaves a CommonJS `require` call made by a dependency as a shim that throws
+ * "Dynamic require of <module> is not supported", and the bundle is ESM. The libraries nn-mcp
+ * carries need `require` for `fs` and `stream` while their modules are evaluated, so the one
+ * resolver the process has is handed to them for the whole import and then taken back.
  * @param {string} distPath
  * @returns {Promise<Array<{ name: string, description: string }>>}
  */
 async function loadToolDefinitions(distPath) {
-  const mod = await import(pathToFileURL(distPath).href)
-  return mod.toolDefinitions.map((tool) => ({ name: tool.name, description: tool.description }))
+  const scope = globalThis
+  const previous = scope.require
+  scope.require = createRequire(pathToFileURL(distPath).href)
+  try {
+    const mod = await import(pathToFileURL(distPath).href)
+    return mod.toolDefinitions.map((tool) => ({ name: tool.name, description: tool.description }))
+  } finally {
+    if (previous === undefined) delete scope.require
+    else scope.require = previous
+  }
 }
 
 /**

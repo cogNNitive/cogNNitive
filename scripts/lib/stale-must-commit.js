@@ -266,7 +266,25 @@ function git(root, args, env) {
  *   as it stands.
  * @returns {{ ok: boolean, paths: string[], message: string }}
  */
-function findStaleMustCommitPaths({ root, runPass = null, lanes = artifactLanes }) {
+/**
+ * The set of paths a regeneration pass can possibly move: every tracked path a declared
+ * generator owns. A gate that compares this set against what a pass actually wrote finds
+ * the artifact nobody regenerated — which is the one a crashed build leaves behind.
+ */
+function regenerativePaths({ root = process.cwd() } = {}) {
+  const tracked = git(root, ['ls-files', '-z'])
+  if (!tracked.ok) throw new Error(`could not list tracked paths (${tracked.error})`)
+  return [...new Set(tracked.stdout.split('\0').filter(Boolean).map(toPosix))]
+    .filter((p) => generatorsFor(p).length > 0)
+    .sort()
+}
+
+function findStaleMustCommitPaths({
+  root,
+  runPass = null,
+  lanes = artifactLanes,
+  regenerativePaths: declared = null,
+}) {
   // Fail closed on a tree that is not a git work tree: without a committed copy there is
   // nothing to compare against, and "no comparison" is never "fresh".
   const head = git(root, ['rev-parse', '--verify', '--quiet', 'HEAD'])
@@ -278,6 +296,9 @@ function findStaleMustCommitPaths({ root, runPass = null, lanes = artifactLanes 
     }
   }
 
+  // A pass that did not run, or ran and failed, contradicts every artifact it left untouched:
+  // the committed bytes then differ from a source the generator never read. Reporting them as
+  // stale blames an author for a broken build, so the failure is the verdict instead.
   if (runPass) {
     const pass = runPass()
     if (pass && pass.status !== 0) {
@@ -293,6 +314,17 @@ function findStaleMustCommitPaths({ root, runPass = null, lanes = artifactLanes 
           .join('\n'),
       }
     }
+  }
+
+  // The gate is only real when it can name what the pass could have moved. A tree whose
+  // sources feed no declared generator is not a regeneration tree at all, so there is
+  // nothing this gate is entitled to say about it.
+  if (declared) {
+    const owned = declared().filter((p) => lanes(p).includes(MUST_COMMIT))
+    if (owned.length === 0)
+      throw new Error(
+        'regen: the regenerative set is empty; a stale must-commit artifact cannot be named (check the generator declarations in scripts/lib/artifact-lanes.js)',
+      )
   }
 
   // A throwaway index: the pass's output has to be staged somewhere for git to compare it
@@ -389,4 +421,5 @@ module.exports = {
   formatWriteModeSummary,
   listRegenerationOutputs,
   regenerateMustCommit,
+  regenerativePaths,
 }
