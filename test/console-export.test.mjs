@@ -2375,6 +2375,105 @@ describe('a run whose procedure lives under specs/ keeps its graph and its folde
   })
 })
 
+/**
+ * An installed bluepriNNt package (one with an entry in `specs/bluepriNNts/.blueprint-lock.json`)
+ * ships procedures for every domaiNN that installs it. They are not this domaiNN's procedures, so
+ * the Procedures view must not list them as its own: a PMBOK domaiNN listed ten shared SOPs beside
+ * its five. An owned bluepriNNt (no lock entry) keeps its procedures in the view, and a run of an
+ * installed procedure still folds against its graph.
+ */
+const INSTALLED_DOC = PROCEDURE_DOC.replace(/Add Music Group/g, 'Document SOP')
+  .replace(/add-music-group/g, 'document-sop')
+  .replace('Add a music group', 'Document an SOP')
+
+describe('installed bluepriNNt procedures are not listed as the domaiNN’s own', () => {
+  let root
+
+  before(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-proc-installed-'))
+    await mkdir(join(root, '.git'), { recursive: true })
+    const blueprints = join(root, 'specs', 'bluepriNNts')
+    const owned = join(blueprints, 'bands', 'procedures')
+    const installed = join(blueprints, 'procedures', 'procedures')
+    const unrun = join(blueprints, 'domaiNN', 'procedures')
+    for (const dir of [owned, installed, unrun]) await mkdir(dir, { recursive: true })
+    await writeFile(join(owned, 'add_music_group_procedures_NN.md'), PROCEDURE_DOC, 'utf-8')
+    await writeFile(join(installed, 'document_sop_procedures_NN.md'), INSTALLED_DOC, 'utf-8')
+    await writeFile(join(unrun, 'publish_procedures_NN.md'), INSTALLED_DOC, 'utf-8')
+    await mkdir(join(root, 'kNNowledge'), { recursive: true })
+    await writeFile(
+      join(root, 'kNNowledge', 'closing_procedures_NN.md'),
+      PROCEDURE_DOC.replace(/Add Music Group/g, 'Close the Project')
+        .replace(/add-music-group/g, 'close-the-project')
+        .replace('Add a music group', 'Close the project'),
+      'utf-8',
+    )
+    await writeFile(
+      join(blueprints, '.blueprint-lock.json'),
+      JSON.stringify({
+        format_version: 1,
+        blueprints: { procedures: { version: 'V_0-9-0' }, domaiNN: { version: 'V_0-4-2' } },
+      }),
+      'utf-8',
+    )
+    const runId = 'document-sop-20261201t100000z'
+    const runDir = join(root, 'executions', runId)
+    await mkdir(runDir, { recursive: true })
+    await writeFile(
+      join(runDir, `${runId}_executions_NN.md`),
+      RUN_DOC.replace(/add-music-group/g, 'document-sop').replace(
+        'specs/bluepriNNts/bands/procedures/add_music_group_procedures_NN.md',
+        'specs/bluepriNNts/procedures/procedures/document_sop_procedures_NN.md',
+      ),
+      'utf-8',
+    )
+  })
+
+  after(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('lists the owned procedure, hides the unrun installed one, and folds the installed run', async () => {
+    const res = await runCli([root, '--domain'])
+    assert.equal(res.code, 0, res.stderr)
+    const model = modelOf(await readFile(join(root, 'domaiNN_console.html'), 'utf-8'))
+    const files = (model.procedureGraphs || []).map((e) => e.file)
+    assert.ok(
+      files.some((f) => f.includes('bands/procedures/add_music_group_procedures_NN.md')),
+      'an owned bluepriNNt keeps its procedure in the view',
+    )
+    assert.ok(
+      !files.some((f) => f.includes('domaiNN/procedures/publish_procedures_NN.md')),
+      'an installed package procedure no run names is not listed as the domaiNN’s own',
+    )
+    const ran = (model.procedureGraphs || []).find((e) =>
+      e.file.includes('procedures/procedures/document_sop_procedures_NN.md'),
+    )
+    assert.ok(ran?.graph, 'a run of an installed procedure still folds against its graph')
+    assert.equal(ran.runs.length, 1)
+  })
+
+  it('names each procedure’s origin from its location and the lock, never from the domaiNN', async () => {
+    const res = await runCli([root, '--domain'])
+    assert.equal(res.code, 0, res.stderr)
+    const model = modelOf(await readFile(join(root, 'domaiNN_console.html'), 'utf-8'))
+    const originOf = (needle) =>
+      (model.procedureGraphs || []).find((e) => e.file.includes(needle))?.origin
+    assert.deepEqual(originOf('kNNowledge/closing_procedures_NN.md'), { kind: 'domain' })
+    assert.deepEqual(originOf('bands/procedures/add_music_group_procedures_NN.md'), {
+      kind: 'blueprint',
+      blueprint: 'bands',
+      installed: false,
+    })
+    assert.deepEqual(originOf('procedures/procedures/document_sop_procedures_NN.md'), {
+      kind: 'blueprint',
+      blueprint: 'procedures',
+      installed: true,
+      version: 'V_0-9-0',
+    })
+  })
+})
+
 describe('console workspace id: the id a domaiNN’s console can write back to', () => {
   let root
 

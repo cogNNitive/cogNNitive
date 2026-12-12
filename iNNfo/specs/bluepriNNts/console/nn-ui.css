@@ -12415,6 +12415,23 @@ table.proc-artifacts-table tbody tr:hover {
   color: var(--accent, #315efb);
   font-weight: 600;
 }
+.proc-origin-badge {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
+  padding: 1px 6px;
+  border: 1px solid var(--border, #d0d5dd);
+  border-radius: 999px;
+  color: var(--muted, #667085);
+  font-size: var(--nn-text-micro);
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proc-origin-domain {
+  border-color: var(--accent, #315efb);
+  color: var(--accent, #315efb);
+}
 .proc-tree-children {
   display: flex;
   flex-direction: column;

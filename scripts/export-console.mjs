@@ -1443,6 +1443,7 @@ export function collectProcedureRuns({
   const blueprintOf = (m) => coreBlueprintOf(helper.parentSpecNameOf(m.fm))
   const entries = new Map()
   const embedBudget = { left: EMBED_TOTAL_CAP }
+  const installed = installedBlueprintsOf(root)
   const addEntry = (file, content) => {
     let graph = null
     let title = file
@@ -1451,7 +1452,14 @@ export function collectProcedureRuns({
       graph = helper.procedureGraph(parsed)
       title = (parsed.frontmatter && parsed.frontmatter.title) || file
     }
-    const entry = { file, title, graph, slots: [], runs: [] }
+    const entry = {
+      file,
+      title,
+      graph,
+      slots: [],
+      runs: [],
+      origin: procedureOriginOf(file, installed),
+    }
     if (content !== null)
       entry.slots = slotDeclarationsOf(helper.parseKnowledge(content).frontmatter)
     entries.set(file, entry)
@@ -1931,13 +1939,70 @@ function eventsOfRunModel(record) {
 
 /* ── Model discovery ───────────────────────────────────────────── */
 
+/**
+ * The bluepriNNt packages this domaiNN installed: name -> pinned version (null when the lock
+ * records none), as `specs/bluepriNNts/.blueprint-lock.json` lists them. A bluepriNNt under
+ * `specs/bluepriNNts/` with no lock entry is one the domaiNN owns. A missing or unreadable lock
+ * installs nothing, so every procedure stays listed.
+ */
+function installedBlueprintsOf(root) {
+  try {
+    const lock = JSON.parse(
+      readFileSync(join(root, 'specs', 'bluepriNNts', '.blueprint-lock.json'), 'utf-8'),
+    )
+    const blueprints = lock && typeof lock.blueprints === 'object' ? lock.blueprints : null
+    if (!blueprints || Array.isArray(blueprints)) return new Map()
+    return new Map(
+      Object.entries(blueprints).map(([name, entry]) => [
+        name,
+        entry && typeof entry.version === 'string' ? entry.version : null,
+      ]),
+    )
+  } catch {
+    return new Map()
+  }
+}
+
+/**
+ * Where a procedure document comes from, read from its location and the lock only, never from
+ * its title or the domaiNN's name: `domain` for a document of the domaiNN itself, `blueprint`
+ * for one a bluepriNNt ships under `specs/bluepriNNts/<name>/procedures/` (or names as
+ * `bluepriNNt:<name>/...`), `installed` when the lock records that bluepriNNt as a package. It
+ * is the rule `list_blueprint_procedures` uses for `source_template`: the owning folder.
+ */
+export function procedureOriginOf(file, installed) {
+  const m =
+    /^specs\/bluepriNNts\/([^/]+)\/procedures\//.exec(file) || /^bluepriNNt:([^/]+)\//.exec(file)
+  if (!m) return { kind: 'domain' }
+  const blueprint = m[1]
+  if (!installed.has(blueprint)) return { kind: 'blueprint', blueprint, installed: false }
+  const version = installed.get(blueprint)
+  return { kind: 'blueprint', blueprint, installed: true, ...(version ? { version } : {}) }
+}
+
+/**
+ * True for a procedure document an installed package ships: every domaiNN that installs the
+ * package carries it, so it is not this domaiNN's procedure and the Procedures view does not
+ * list it. A run that names one still reads it by path (`collectProcedureRuns`), so its graph
+ * is drawn there.
+ */
+function isInstalledPackageProcedure(relPath, content, installed) {
+  const m = /^specs\/bluepriNNts\/([^/]+)\/procedures\//.exec(relPath)
+  if (!m || !installed.has(m[1])) return false
+  const parentSpecName = payloadHelper.parentSpecNameOf(frontmatterOf(content))
+  return payloadHelper.roleOf({ path: relPath, parentSpecName }) === 'procedure'
+}
+
 async function loadModels(root, onWarning = writeExportWarning) {
   const { compareCodeUnits } = await viewsLibOnce()
   const models = []
   const files = await findModelFiles(root, onWarning)
+  const installed = installedBlueprintsOf(root)
   for (const f of files) {
     const content = await readFile(f, 'utf-8')
-    if (isModelDocument(relative(root, f).replace(/\\/g, '/'), content) && isLevel3(content)) {
+    const relPath = relative(root, f).replace(/\\/g, '/')
+    if (isInstalledPackageProcedure(relPath, content, installed)) continue
+    if (isModelDocument(relPath, content) && isLevel3(content)) {
       const stem = payloadHelper.displayStem(basename(f))
       models.push({
         filePath: f,
