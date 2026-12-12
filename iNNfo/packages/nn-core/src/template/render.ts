@@ -11,9 +11,33 @@
 
 import Mustache from 'mustache'
 import Docxtemplater from 'docxtemplater'
+import { createRequire } from 'node:module'
 import PizZip from 'pizzip'
 
 import type { NormalizedContext } from './normalize.js'
+
+/**
+ * pizzip and docxtemplater resolve `fs`, `stream` and their own xml module through a
+ * CommonJS `require` they expect to find as a free variable. In the single-file ESM bundle
+ * nn-mcp ships, that name does not exist and loading any template throws before a render
+ * happens (esbuild leaves such a call as the shim that throws "Dynamic require of fs is not
+ * supported"). The module therefore carries its own resolver and installs it for the length
+ * of one render, restoring whatever was there before.
+ */
+const nodeRequire = createRequire(import.meta.url)
+
+const scope = globalThis as Record<string, unknown>
+
+function withCommonJsRequire<T>(run: () => T): T {
+  const previous = scope['require']
+  scope['require'] = nodeRequire
+  try {
+    return run()
+  } finally {
+    if (previous === undefined) delete scope['require']
+    else scope['require'] = previous
+  }
+}
 
 export type TemplateFormat = 'md' | 'html' | 'txt' | 'docx'
 
@@ -53,6 +77,15 @@ export async function renderTemplate(
   format: TemplateFormat,
   context: NormalizedContext,
 ): Promise<Uint8Array> {
+  return withCommonJsRequire(() => renderSync(bytes, format, context))
+}
+
+/** The render itself, run inside the resolver `withCommonJsRequire` installs. */
+function renderSync(
+  bytes: Uint8Array,
+  format: TemplateFormat,
+  context: NormalizedContext,
+): Uint8Array {
   if (TEXT_FORMATS.has(format)) {
     const template = new TextDecoder().decode(bytes)
     const rendered = Mustache.render(template, context, undefined, {
