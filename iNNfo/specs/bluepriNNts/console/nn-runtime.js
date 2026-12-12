@@ -14014,6 +14014,9 @@
       state.controller = Review.createReviewController(active, {
         meta: meta,
         elements: elements,
+        sheetForElement: function (element) {
+          return elementSheetMount(active, element, incomingRelationsMap(elements))
+        },
         needs: config.needs,
         store: state.store,
         schema: schema,

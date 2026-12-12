@@ -7182,6 +7182,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
+          sheet: opts && opts.sheet,
         },
       )
       panelView.appendChild(card)
@@ -10935,6 +10936,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         {
           doc: doc,
           byId: elementsById,
+          sheet:
+            targetEl && typeof options.sheetForElement === 'function'
+              ? options.sheetForElement(targetEl)
+              : undefined,
           onEvidence:
             typeof options.onEvidence === 'function' ? options.onEvidence : undefined,
           onSave: function (res) {
@@ -29879,6 +29884,9 @@ if (typeof window !== 'undefined') {
       state.controller = Review.createReviewController(active, {
         meta: meta,
         elements: elements,
+        sheetForElement: function (element) {
+          return elementSheetMount(active, element, incomingRelationsMap(elements))
+        },
         needs: config.needs,
         store: state.store,
         schema: schema,
