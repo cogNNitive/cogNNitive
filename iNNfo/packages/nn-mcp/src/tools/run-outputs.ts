@@ -125,7 +125,7 @@ export function stageOutputs(
       )
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry))
       return fail('INVALID_OUTPUT', `Output "${slug}" must be { name?, text }.`, { artifact: slug })
-    const { name, text, binary } = entry as Record<string, unknown>
+    const { name, text, binary, private: isPrivate } = entry as Record<string, unknown>
     if (typeof text !== 'string')
       return fail('INVALID_OUTPUT', `Output "${slug}" needs its text as a string.`, {
         artifact: slug,
@@ -155,9 +155,17 @@ export function stageOutputs(
         { artifact: slug, bytes: bytes.length, limit: MAX_OUTPUT_BYTES },
       )
     const decl = f.graph.artifacts[slug]
-    const declaredAt = decl?.at
-      ? artifactPathCandidate({ ...decl, verify: undefined }, f.run)
-      : undefined
+    if (isPrivate !== undefined && typeof isPrivate !== 'boolean')
+      return fail('INVALID_OUTPUT', `Output "${slug}" declares private as a boolean.`, {
+        artifact: slug,
+      })
+    // `private: true` keeps the bytes in the run's own folder whatever the artifact's `at`
+    // says. A render uses it: the published folder is reachable only by `publish_render`,
+    // which is the one action allowed to put an approved document where a reader looks.
+    const declaredAt =
+      isPrivate !== true && decl?.at
+        ? artifactPathCandidate({ ...decl, verify: undefined }, f.run)
+        : undefined
     const resolved = resolveArtifactPath(
       root,
       slug,

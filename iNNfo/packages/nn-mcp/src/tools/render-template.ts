@@ -144,11 +144,14 @@ export async function renderTemplate(
     action: 'complete',
     step,
     actor: 'agent',
+    // A render is private until the run is published: its bytes go under the run's own
+    // outputs whatever the artifact's `at` says, and publishing is the only write to `at`.
     outputs: {
       [artifact]: {
         name: declaration.file.split('/').pop(),
         text: Buffer.from(bytes).toString('base64'),
         binary: true,
+        private: true,
       },
     },
   })

@@ -149,7 +149,10 @@ export async function publishRender(
   const format = templateFormatOf(template.declaration.file)!
   const ext = format
 
-  const destination = await resolveDestination(root, run.graph.artifacts[artifact]!.at, run.run.id)
+  const destination = await resolveDestination(root, run.graph.artifacts[artifact]!.at, {
+    ...run.run.params,
+    run: run.run.id,
+  })
   if (!destination.ok) return destination
   const stem = destination.stem
   const current = await highestPublished(dirname(destination.absolute), stem, ext)
@@ -181,11 +184,11 @@ export async function publishRender(
     id: 'c-01',
     op: 'produce_artifact',
     target: relative,
-    evidence: evidence.join(', '),
-  } as ChangeItem
+    evidence: `[${evidence.join(', ')}]`,
+  } as unknown as ChangeItem
 
   try {
-    const written = await applyChanges(root, relative, change)
+    const written = await applyChanges(root, relative, change, evidence)
     if (!written.ok) {
       await rmFile(publishedAbsolute)
       return written
@@ -209,12 +212,13 @@ export async function publishRender(
 async function resolveDestination(
   root: string,
   at: string | undefined,
-  runId: string,
+  slots: Record<string, unknown>,
 ): Promise<{ ok: true; absolute: string; stem: string } | ToolError> {
   if (!at) return fail('INVALID_ARGUMENT', 'The deliverable declares no at; nothing to publish to.')
-  const filled = at.replace(/\{([A-Za-z0-9_-]+)\}/g, (whole, slot: string) =>
-    slot === 'run' ? runId : whole,
-  )
+  const filled = at.replace(/\{([A-Za-z0-9_-]+)\}/g, (whole, slot: string) => {
+    const value = slots[slot]
+    return value === undefined || value === null ? whole : String(value)
+  })
   if (/\{/.test(filled))
     return fail(
       'INVALID_ARGUMENT',
@@ -252,6 +256,7 @@ async function applyChanges(
   root: string,
   relative: string,
   change: ChangeItem,
+  evidence: string[],
 ): Promise<{ ok: true; changeset: string } | ToolError> {
   const { randomUUID } = await import('node:crypto')
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, 'Z')
@@ -272,7 +277,7 @@ title: "Publish ${relative}"
 ## NN Change: ${change.id}
 op:: ${change.op}
 target:: ${change.target}
-evidence:: ${String(change.evidence)}
+evidence:: ${evidence.slice(0, 1).join(', ')}
 `
   const absolute = join(root, ...name.split('/'))
   await mkdir(dirname(absolute), { recursive: true })
