@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-9-0"
+  name: "procedures_V_0-10-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-4-0"
 title: "Media and Tabular Source Ingestion Procedure"
@@ -54,7 +54,7 @@ tool:: @ai-agent
 executor:: agent
 scope:: internal
 Run `import_and_process_multimodal_video_procedures_NN.md`, which imports the video and keeps the frames and transcript its reading depends on.
-call:: import_and_process_multimodal_video_procedures_NN.md
+call:: import-and-process-multimodal-video
 
 ### NN Work: Process audio
 slug:: process-audio
@@ -67,7 +67,7 @@ tool:: @ai-agent
 executor:: agent
 scope:: internal
 Run `import_and_transcribe_audio_procedures_NN.md`, whose human review decides whether the transcript is trusted as evidence.
-call:: import_and_transcribe_audio_procedures_NN.md
+call:: import-and-transcribe-audio-sources
 
 ### NN Work: Process tabular data
 slug:: process-tabular
@@ -80,7 +80,7 @@ tool:: @ai-agent
 executor:: agent
 scope:: internal
 Run `import_and_structure_tabular_data_procedures_NN.md`, which turns the table into a normalized source and its sidecar.
-call:: import_and_structure_tabular_data_procedures_NN.md
+call:: import-and-structure-tabular-data
 
 ### NN Work: Process visual source
 slug:: process-visual
@@ -93,7 +93,7 @@ tool:: @ai-agent
 executor:: agent
 scope:: internal
 Run `import_and_analyze_visual_source_procedures_NN.md`, which reads the image and records what it asserts.
-call:: import_and_analyze_visual_source_procedures_NN.md
+call:: import-and-analyze-visual-sources
 
 ### NN Work: Report outcomes
 slug:: report-outcomes

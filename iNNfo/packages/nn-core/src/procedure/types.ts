@@ -14,8 +14,9 @@ export interface ProcedureStep {
   decision?: string
   command?: string
   /**
-   * The procedure this step runs as a sub-procedure: a procedure document file name, or
-   * `{slot}` naming a procedure slot a scope fills. A run of the caller does not walk it.
+   * The procedure this step runs as a sub-procedure: the slug of the called document's
+   * Procedure element, or `{slot}` naming a procedure slot a scope fills. A run of the
+   * caller does not walk it.
    */
   call?: string
   produces?: string
@@ -62,6 +63,7 @@ export type GraphDiagnosticCode =
   | 'PROSE_CONDITION'
   | 'PROSE_DEPENDENTS'
   | 'AMBIGUOUS_BRANCH'
+  | 'CALL_NOT_A_PROCEDURE_SLUG'
 
 export interface GraphDiagnostic {
   code: GraphDiagnosticCode
@@ -71,6 +73,8 @@ export interface GraphDiagnostic {
 }
 
 export interface ProcedureGraph {
+  /** The document's Procedure element, the identity a `call` names; null when it has none. */
+  procedure: { slug: string; name: string } | null
   /** The definition's revision (`knowledge_version`), compared with a run's pinned `def_rev` (R5). */
   defRev: string | null
   steps: Record<string, ProcedureStep>

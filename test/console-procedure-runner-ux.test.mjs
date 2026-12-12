@@ -765,12 +765,12 @@ describe('procedure runner UX (standalone console)', () => {
 
   it('organizes called procedures under their callers in the procedure navigator', () => {
     const parentGraph = graph()
-    parentGraph.steps.transcribe.call = 'publish_procedures_NN.md'
+    parentGraph.steps.transcribe.call = 'publish-a-draft'
     const data = payload([], parentGraph)
     data.model.procedureGraphs.push({
       file: 'procedures/publish_procedures_NN.md',
       title: 'Publish a Draft',
-      graph: deliverGraph(),
+      graph: { ...deliverGraph(), procedure: { slug: 'publish-a-draft', name: 'Publish a Draft' } },
       slots: [],
       runs: [],
     })

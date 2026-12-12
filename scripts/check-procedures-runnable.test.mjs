@@ -139,7 +139,7 @@ test('a declared procedure with no steps passes', async () => {
   assert.deepEqual(res.failures, [])
 })
 
-test('a call to a procedure document of the same folder passes; a missing one fails', async () => {
+test('a call to a Procedure slug of the same folder passes; a missing one or a file name fails', async () => {
   const root = fixtureRoot()
   writeDoc(root, 'demo/procedures/do_it_procedures_NN.md', RUNNABLE)
   const use = (steps) => `## NN Procedure: Use\nslug:: use\nsummary:: Uses it.\n\n${steps}`
@@ -147,7 +147,7 @@ test('a call to a procedure document of the same folder passes; a missing one fa
     root,
     'demo/procedures/usage_procedures_NN.md',
     use(
-      '### NN Work: Do it\nslug:: call-do-it\ncall:: do_it_procedures_NN.md\nnext:: @call-slot\n\n### NN Work: Slot\nslug:: call-slot\ncall:: {post_step}\n',
+      '### NN Work: Do it\nslug:: call-do-it\ncall:: do-it\nnext:: @call-slot\n\n### NN Work: Slot\nslug:: call-slot\ncall:: {post_step}\n',
     ),
   )
   const ok = await checkProceduresRunnable({ blueprintsRoot: root, core })
@@ -156,12 +156,17 @@ test('a call to a procedure document of the same folder passes; a missing one fa
   writeDoc(
     root,
     'demo/procedures/usage_procedures_NN.md',
-    use('### NN Work: Gone\nslug:: gone\ncall:: gone_procedures_NN.md\n'),
+    use(
+      '### NN Work: Gone\nslug:: gone\ncall:: gone\nnext:: @file\n\n### NN Work: File\nslug:: file\ncall:: do_it_procedures_NN.md\n',
+    ),
   )
   const bad = await checkProceduresRunnable({ blueprintsRoot: root, core })
   assert.deepEqual(
     bad.failures.map((f) => [f.step, f.code]),
-    [['gone', 'CALL_TARGET_NOT_FOUND']],
+    [
+      ['file', 'CALL_NOT_A_PROCEDURE_SLUG'],
+      ['gone', 'CALL_TARGET_NOT_FOUND'],
+    ],
   )
 })
 

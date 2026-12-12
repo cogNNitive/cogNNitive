@@ -135,6 +135,15 @@ node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --f
 ```
 The dry run lists the models and slugs it would freeze. `--apply` writes them in place. Present the dry run and get consent before `--apply`.
 
+## Procedure calls (procedures V_0-10-0)
+
+From procedures `V_0-10-0`, a step's `call::` names the called document's Procedure slug, never its file. When a domaiNN reconciles to `V_0-10-0`, rewrite its filename calls:
+```bash
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-calls          # dry run
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-calls --apply  # write
+```
+Only the `call::` lines change. Hydrated packages under `specs/` are refreshed by hydration, not by this rewrite. An `UNRESOLVED` line names a call whose target is missing or declares no Procedure slug: fix it by hand. Present the dry run and get consent before `--apply`.
+
 ---
 
 ## Old or broken domain: create a new domain

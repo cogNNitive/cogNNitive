@@ -510,6 +510,68 @@
    * produces and reads, where it branches, who holds it, and its command. `o.artifactRow`
    * draws the inputs and outputs (the view passes its live chips; the default is names).
    */
+  /**
+   * The procedure entry a `call` names: the entry of the caller's folder whose Procedure
+   * element has that slug (issue #1502). A slot or an unknown slug resolves to nothing.
+   */
+  function procedureEntryForCall(entries, call, callerFile) {
+    var wanted = String(call || '')
+    if (!wanted || /^\{[^{}]+\}$/.test(wanted)) return null
+    var dir = String(callerFile || '').replace(/[^/]*$/, '')
+    var list = Array.isArray(entries) ? entries : []
+    for (var i = 0; i < list.length; i++) {
+      var entry = list[i]
+      var proc = entry && entry.graph && entry.graph.procedure
+      if (!proc || proc.slug !== wanted) continue
+      if (String(entry.file || '').replace(/[^/]*$/, '') === dir) return entry
+    }
+    return null
+  }
+
+  /**
+   * The step's call as the called Procedure's Knowledge Unit badge: a click opens that
+   * Procedure's sheet in the Navigator. A slot call names the slot; an unresolved slug
+   * stays plain text.
+   */
+  function callFact(doc, o) {
+    var call = o.step && o.step.call
+    if (!call) return null
+    var fact = makeNode(doc, 'div', 'exec-step-fact exec-step-call-fact')
+    fact.setAttribute('data-proc-call', call)
+    fact.appendChild(doc.createTextNode('Calls: '))
+    var slot = /^\{([^{}]+)\}$/.exec(call)
+    var model = o.model || {}
+    var entry = slot ? null : procedureEntryForCall(model.procedureGraphs, call, o.file)
+    var procEl = entry ? findElementForProcedure(model, entry) : null
+    var UI = GLOBAL.nnUI
+    if (procEl && UI && typeof UI.Ku === 'function') {
+      var unit = UI.Ku(
+        'element',
+        {
+          model: procEl.modelId || '',
+          id: procEl.id,
+          label: procEl.name || entry.title || call,
+          concept: 'Procedure',
+        },
+        { doc: doc },
+      )
+      var badge = unit.querySelector('[data-nn-component="ku-unit"]')
+      if (badge) {
+        badge.setAttribute('role', 'button')
+        badge.setAttribute('tabindex', '0')
+        badge.setAttribute('data-proc-call-target', entry.file)
+        badge.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault()
+          navigateToElementInConsole(doc, model, procEl)
+        })
+      }
+      fact.appendChild(unit)
+    } else {
+      fact.appendChild(doc.createTextNode(slot ? slot[1] : call))
+    }
+    return fact
+  }
+
   function renderStepDefinition(o) {
     var doc = o.doc
     var step = o.step
@@ -558,6 +620,8 @@
 
     var facts = makeNode(doc, 'div', 'exec-step-facts')
     if (step.produces) facts.appendChild(makeNode(doc, 'div', 'exec-step-fact', 'Produces: ' + step.produces))
+    var calls = callFact(doc, o)
+    if (calls) facts.appendChild(calls)
     var artifactRow = o.artifactRow || artifactNamesRow(doc, o.artifacts || {})
     artifactRow(facts, 'Inputs', step.inputs)
     artifactRow(facts, 'Outputs', step.outputs)
@@ -674,6 +738,7 @@
       artifacts: found.artifacts,
       file: found.file,
       matrices: Array.isArray(model.matrices) ? model.matrices : [],
+      model: model,
       description: element.description,
       values: (ctx.viewData && ctx.viewData.values) || {},
       prose: proseKit(doc, model, page.schema, openRef),
@@ -2952,6 +3017,7 @@
         artifacts: active.graph.artifacts || {},
         file: active.file,
         matrices: matrices,
+        model: model,
         description: el && el.description,
         values: values(),
         prose: prose,
@@ -3111,19 +3177,9 @@
 
     // ---- Call steps: a step that runs another procedure ----
     /** The exported procedure a `call` names: a document file name of the caller's folder. */
+    // A call names the called document's Procedure slug, resolved in the caller's folder.
     function entryForCall(target, callerEntry) {
-      var caller = callerEntry || active
-      var dir = String((caller && caller.file) || '').replace(/[^/]*$/, '')
-      var wanted = String(target || '').replace(/\\/g, '/')
-      for (var i = 0; i < entries.length; i++) {
-        if (entries[i].file === dir + wanted || entries[i].file === wanted) return entries[i]
-      }
-      var basename = wanted.split('/').pop()
-      var matches = entries.filter(function (entry) {
-        return String(entry.file || '').split('/').pop() === basename
-      })
-      if (matches.length === 1) return matches[0]
-      return null
+      return procedureEntryForCall(entries, target, (callerEntry || active || {}).file)
     }
 
     function renderCall(card, step) {

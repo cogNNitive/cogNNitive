@@ -595,15 +595,13 @@ title: "Publish a Draft"
 # NN Procedure
 
 ## NN Procedure: Publish a Draft
+slug:: publish-a-draft
 summary:: Publishes an approved draft.
 
 ### NN Work: Upload
 slug:: upload
 `
-    const text = REVIEW.replace(
-      'next:: @review\n',
-      'next:: @review\ncall:: publish_procedures_NN.md\n',
-    )
+    const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: publish-a-draft\n')
     const p = payload({ text })
     p.model.elements = p.model.elements.concat(elementsOf(called, CALLED))
     p.model.procedureGraphs.push({
@@ -622,6 +620,64 @@ slug:: upload
       'Publishes an approved draft.',
     )
     assert.deepEqual(texts('.dag-node .node-title'), ['Upload'])
+  })
+
+  // Issue #1502: the step definition shows its call as the called Procedure's Knowledge Unit
+  // badge, and a click opens that Procedure's sheet in the Navigator, not a modal peek.
+  it('draws a call as the called Procedure badge that opens its Navigator sheet', (context) => {
+    const CALLED = 'kNNowledge/publish_procedures_NN.md'
+    const called = `---
+level: 3
+knowledge_version: "V_1-0-0"
+title: "Publish a Draft"
+---
+
+# NN Procedure
+
+## NN Procedure: Publish a Draft
+slug:: publish-a-draft
+
+### NN Work: Upload
+slug:: upload
+`
+    const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: publish-a-draft\n')
+    const p = payload({ text })
+    p.model.elements = p.model.elements.concat(
+      elementsOf(called, CALLED).map((e) => ({
+        ...e,
+        id: `publish@${e.slug}`,
+        modelId: 'publish',
+      })),
+    )
+    p.model.procedureGraphs.push({
+      file: CALLED,
+      title: 'Publish a Draft',
+      graph: graphOf(called),
+      runs: [],
+    })
+    const opened = []
+    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
+    global.nnConsole = {
+      ...runtime,
+      openInNavigator: (_doc, target) => {
+        opened.push(target)
+        return true
+      },
+    }
+    context.after(() => {
+      delete global.nnUI
+      global.nnConsole = runtime
+    })
+    mount(p, context)
+    const badge = container.querySelector(
+      '.exec-step-call-fact [data-proc-call-target="kNNowledge/publish_procedures_NN.md"]',
+    )
+    assert.ok(badge, 'the call is a Knowledge Unit badge of the called Procedure')
+    badge.click()
+    assert.equal(opened.length, 1)
+    assert.equal(opened[0].concept, 'Procedure')
+    assert.equal(opened[0].element, 'publish@publish-a-draft')
+    assert.equal(opened[0].focus, 'publish')
   })
 
   it('shows the slot name of a call step whose target is a slot', (context) => {
