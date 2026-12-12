@@ -6620,10 +6620,39 @@
     }
   }
 
+  /**
+   * The fields the capture step asks for (design D1a): the template's placeholders that are
+   * field names of its target Concept, plus its `required` ones, in template order, with the
+   * instance they fill. `null` when the run carries no template, so the step shows no button.
+   */
+  function captureFields(input) {
+    if (!input || typeof input !== 'object') return null
+    var template = input.template
+    if (!template || typeof template !== 'object') return null
+    var fields = Array.isArray(template.fields) ? template.fields.map(String) : []
+    var placeholders = Array.isArray(template.placeholders) ? template.placeholders.map(String) : []
+    var collections = Array.isArray(template.collections)
+      ? template.collections.map(function (c) {
+          return String(c && c.name ? c.name : '')
+        })
+      : []
+    var required = Array.isArray(template.required) ? template.required.map(String) : []
+    var filter = []
+    placeholders.forEach(function (name) {
+      var known = fields.indexOf(name) !== -1 || collections.indexOf(name) !== -1
+      if (known && filter.indexOf(name) === -1) filter.push(name)
+    })
+    required.forEach(function (name) {
+      if (fields.indexOf(name) !== -1 && filter.indexOf(name) === -1) filter.push(name)
+    })
+    return { element: String(input.instance == null ? '' : input.instance), filter: filter }
+  }
+
   return {
     version: RENDERER_VERSION,
     RENDERER_VERSION: RENDERER_VERSION,
     SYSTEM_STEP_NOTE: SYSTEM_STEP_NOTE,
+    captureFields: captureFields,
     mount: mount,
     mountStepSheet: mountStepSheet,
     mountProcedureSheet: mountProcedureSheet,
