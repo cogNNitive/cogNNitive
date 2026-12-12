@@ -24,6 +24,18 @@ import type { FoldedRun, ToolError } from './procedure-state.js'
 /** The largest text one output may carry, in UTF-8 bytes. */
 export const MAX_OUTPUT_BYTES = 256 * 1024
 
+/**
+ * The bytes of a base64 `text`, or `null` when it is not base64. Node's decoder is lenient
+ * (it skips unknown characters), so the string is checked against the alphabet and padded
+ * first: a corrupt payload is refused, never written as garbage.
+ */
+function decodeBase64(text: string): Buffer | null {
+  const compact = text.replace(/\s+/g, '')
+  if (compact === '' || !/^[A-Za-z0-9+/]*={0,2}$/.test(compact)) return null
+  if (compact.length % 4 !== 0) return null
+  return Buffer.from(compact, 'base64')
+}
+
 type Change = Omit<ChangeItem, 'id'>
 
 /** One output ready to write: where it goes and the bytes its rev pins. */
@@ -113,7 +125,7 @@ export function stageOutputs(
       )
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry))
       return fail('INVALID_OUTPUT', `Output "${slug}" must be { name?, text }.`, { artifact: slug })
-    const { name, text } = entry as Record<string, unknown>
+    const { name, text, binary } = entry as Record<string, unknown>
     if (typeof text !== 'string')
       return fail('INVALID_OUTPUT', `Output "${slug}" needs its text as a string.`, {
         artifact: slug,
@@ -122,7 +134,20 @@ export function stageOutputs(
       return fail('INVALID_OUTPUT', `Output "${slug}" names its file with a string.`, {
         artifact: slug,
       })
-    const bytes = Buffer.from(text, 'utf8')
+    // A binary deliverable (a rendered docx) travels as base64: JSON carries no bytes, and a
+    // `text` interpreted as UTF-8 would corrupt every byte above 0x7f. `binary: true` is the
+    // caller's assertion that the string is base64, checked here before anything is written.
+    if (binary !== undefined && typeof binary !== 'boolean')
+      return fail('INVALID_OUTPUT', `Output "${slug}" declares binary as a boolean.`, {
+        artifact: slug,
+      })
+    const bytes = binary === true ? decodeBase64(text) : Buffer.from(text, 'utf8')
+    if (bytes === null)
+      return fail(
+        'INVALID_OUTPUT',
+        `Output "${slug}" declares binary: true but its text is not base64.`,
+        { artifact: slug },
+      )
     if (bytes.length > MAX_OUTPUT_BYTES)
       return fail(
         'INVALID_OUTPUT',
