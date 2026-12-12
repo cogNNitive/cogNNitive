@@ -7651,8 +7651,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       throw new TypeError('nnUI.NewElementModal: data required')
     var doc = resolveDoc(opts)
     var concepts = Array.isArray(data.concepts) ? data.concepts : []
+    // Edit mode (design D1a): the same dialog fills an existing element. `edit` names the
+    // model, the concept, the element and the values it holds today; `edit.filter`, when
+    // present, lists the fields to show, in that order (a template's fields plus its
+    // required ones). Saving hands back ONE payload with only what changed.
+    var edit = data.edit && typeof data.edit === 'object' ? data.edit : null
+    var original = edit && edit.values && typeof edit.values === 'object' ? edit.values : {}
     var modal = makeEl(doc, 'dialog', 'nn-edit-modal')
     modal.setAttribute('data-nn-component', 'new-element-modal')
+    if (edit) modal.setAttribute('data-nn-mode', 'edit')
     modal.setAttribute('role', 'dialog')
     modal.setAttribute('aria-modal', 'true')
 
@@ -7666,7 +7673,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     }
 
     var head = makeEl(doc, 'div', 'nn-edit-modal-head')
-    var newTitle = makeEl(doc, 'h2', null, data.title || 'New element')
+    var newTitle = makeEl(doc, 'h2', null, data.title || (edit ? 'Fill the values' : 'New element'))
     newTitle.id = nextModalId('nn-new-element-title')
     modal.setAttribute('aria-labelledby', newTitle.id)
     head.appendChild(newTitle)
@@ -7741,8 +7748,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // [{ name, type, node }] for the currently picked concept.
     var current = []
 
-    function widgetFor(def) {
-      var type = def.type || 'string'
+    function widgetFor(def) {      var type = def.type || 'string'
       var node
       if (type === 'number') node = FieldNumberWidget('', opts)
       else if (type === 'boolean') node = FieldBooleanWidget(false, opts)
@@ -7783,6 +7789,40 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       return raw
     }
 
+    // A value as a template compares it, so "left as it was" is recognised whatever the
+    // widget's type: a list joins, everything else is its text.
+    function sameValue(a, b) {
+      function norm(v) {
+        if (v === undefined || v === null) return ''
+        if (Array.isArray(v)) return v.map(String).join('\n')
+        return String(v)
+      }
+      return norm(a) === norm(b)
+    }
+
+    // Seeds an edit-mode widget with the value the element holds today.
+    function setWidgetValue(w, held) {
+      var node = w.node
+      if (w.type === 'boolean') {
+        var cb = node.querySelector('input[type="checkbox"]')
+        if (cb) cb.checked = held === true || held === 'true'
+        return
+      }
+      if (w.type === 'multiselect') {
+        var heldList = Array.isArray(held) ? held.map(String) : [String(held)]
+        Array.prototype.forEach.call(node.querySelectorAll('input[type="checkbox"]'), function (b) {
+          b.checked = heldList.indexOf(String(b.value)) !== -1
+        })
+        return
+      }
+      if (w.type === 'reference') {
+        var ref = node.querySelector('input')
+        if (ref) ref.value = String(held)
+        return
+      }
+      if ('value' in node) node.value = String(held)
+    }
+
     function renderFields() {
       fieldsHost.innerHTML = ''
       current = []
@@ -7803,14 +7843,55 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       })
     }
     picker.addEventListener('change', renderFields)
-
     var saveError = makeEl(doc, 'p', 'nn-edit-error')
     saveError.setAttribute('role', 'alert')
     saveError.style.display = 'none'
     modal.appendChild(saveError)
 
+    // Edit mode seeds the pickers from `edit` and renders the fields it names; the concept
+    // picker stays disabled because an element does not change concept by being filled.
+    if (edit) {
+      picker.value = String(edit.concept || '')
+      picker.disabled = true
+      nameInput.value = String(edit.elementName || edit.name || '')
+      nameInput.disabled = true
+      var allDefs = []
+      var chosen = concepts.filter(function (c) {
+        return c.name === edit.concept
+      })[0]
+      if (chosen && Array.isArray(chosen.fields)) allDefs = chosen.fields
+      var wanted = Array.isArray(edit.filter) ? edit.filter.map(String) : null
+      if (wanted) {
+        var position = {}
+        wanted.forEach(function (n, i) {
+          position[n] = i
+        })
+        allDefs = allDefs
+          .filter(function (def) {
+            return def && wanted.indexOf(String(def.name)) !== -1
+          })
+          .sort(function (a, b) {
+            return position[String(a.name)] - position[String(b.name)]
+          })
+      }
+      fieldsHost.innerHTML = ''
+      current = []
+      allDefs.forEach(function (def) {
+        if (!def || !def.name) return
+        var w = widgetFor(def)
+        current.push(w)
+        var held = original[def.name]
+        if (held !== undefined && held !== null) setWidgetValue(w, held)
+        if (!w.node.id) w.node.id = nextModalId('nn-new-element-field')
+        var fieldLabelEl = makeEl(doc, 'label', 'nn-edit-field-label', def.name)
+        fieldLabelEl.setAttribute('for', w.node.id)
+        fieldsHost.appendChild(fieldLabelEl)
+        fieldsHost.appendChild(w.node)
+      })
+    }
+
     var actions = makeEl(doc, 'div', 'nn-edit-modal-actions')
-    var saveBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-save', 'Save draft')
+    var saveBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-save', edit ? 'Save values' : 'Save draft')
     saveBtn.setAttribute('type', 'button')
     saveBtn.addEventListener('click', function () {
       var name = String(nameInput.value == null ? '' : nameInput.value).trim()
@@ -7819,7 +7900,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         saveError.style.display = 'block'
         return
       }
-      if (!name) {
+      if (!name && !edit) {
         saveError.textContent = 'Enter a name before saving.'
         saveError.style.display = 'block'
         return
@@ -7830,6 +7911,25 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         var v = valueOf(w)
         if (v !== undefined) fields[w.name] = v
       })
+      if (edit) {
+        // Only what changed: a field the person left as it was is not part of the write,
+        // so the changeset stays one small `set_fields` however many fields were shown.
+        var changed = {}
+        Object.keys(fields).forEach(function (k) {
+          if (!sameValue(fields[k], original[k])) changed[k] = fields[k]
+        })
+        if (opts && typeof opts.onSave === 'function') {
+          opts.onSave({
+            concept: String(edit.concept || picker.value),
+            name: String(edit.elementName || edit.name || ''),
+            element: String(edit.element || ''),
+            modelId: edit.modelId,
+            fields: changed,
+          })
+        }
+        dismiss()
+        return
+      }
       if (opts && typeof opts.onSave === 'function') {
         opts.onSave({
           concept: picker.value,
@@ -36864,10 +36964,39 @@ if (typeof window !== 'undefined') {
     }
   }
 
+  /**
+   * The fields the capture step asks for (design D1a): the template's placeholders that are
+   * field names of its target Concept, plus its `required` ones, in template order, with the
+   * instance they fill. `null` when the run carries no template, so the step shows no button.
+   */
+  function captureFields(input) {
+    if (!input || typeof input !== 'object') return null
+    var template = input.template
+    if (!template || typeof template !== 'object') return null
+    var fields = Array.isArray(template.fields) ? template.fields.map(String) : []
+    var placeholders = Array.isArray(template.placeholders) ? template.placeholders.map(String) : []
+    var collections = Array.isArray(template.collections)
+      ? template.collections.map(function (c) {
+          return String(c && c.name ? c.name : '')
+        })
+      : []
+    var required = Array.isArray(template.required) ? template.required.map(String) : []
+    var filter = []
+    placeholders.forEach(function (name) {
+      var known = fields.indexOf(name) !== -1 || collections.indexOf(name) !== -1
+      if (known && filter.indexOf(name) === -1) filter.push(name)
+    })
+    required.forEach(function (name) {
+      if (fields.indexOf(name) !== -1 && filter.indexOf(name) === -1) filter.push(name)
+    })
+    return { element: String(input.instance == null ? '' : input.instance), filter: filter }
+  }
+
   return {
     version: RENDERER_VERSION,
     RENDERER_VERSION: RENDERER_VERSION,
     SYSTEM_STEP_NOTE: SYSTEM_STEP_NOTE,
+    captureFields: captureFields,
     mount: mount,
     mountStepSheet: mountStepSheet,
     mountProcedureSheet: mountProcedureSheet,
