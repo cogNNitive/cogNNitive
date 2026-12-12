@@ -13647,8 +13647,9 @@ function buildChangeLog(files, parses) {
 }
 
 // iNNfo/packages/nn-core/src/lineage/project.ts
+var VERSIONED_DELIVERABLE_RE = /_V_\d+-\d+-\d+\.[A-Za-z0-9]+$/;
 var SOURCE_FORMAT_OPTIONS = /* @__PURE__ */ new Set(["txt", "md", "csv", "json", "docx", "pdf", "xlsx"]);
-var ARTIFACT_EXTENSIONS = /* @__PURE__ */ new Set(["md", "html", "htm", "csv", "json"]);
+var ARTIFACT_EXTENSIONS = /* @__PURE__ */ new Set(["md", "html", "htm", "csv", "json", "txt", "docx"]);
 function mapSourceFormat(ext) {
   const clean = ext.toLowerCase().replace(/^\./, "");
   return SOURCE_FORMAT_OPTIONS.has(clean) ? clean : "md";
@@ -13892,13 +13893,15 @@ function projectLineage(files, log = buildChangeLog(files), options = {}) {
     if (parsedName.kind !== "file" || sourcePaths.has(af.path)) continue;
     const ext = getExtension(af.path);
     if (!ARTIFACT_EXTENSIONS.has(ext)) continue;
+    const ownedPath = isUnderRootSources(af.path);
     const baseName = getBasename(af.path);
     if (/_console(\.html|\/|$)/i.test(baseName) || baseName === "domaiNN_console.html") continue;
     const citations = extractDeclaredCitations(af);
     const isFamilyMember = parsedName.stamp !== void 0 || (familySizes.get(familyKey(af.path)) ?? 0) > 1;
-    const isDeliverable = af.path.startsWith("entregables/");
+    const isDeliverable = !ownedPath && af.path.startsWith("entregables/");
+    const isVersioned = VERSIONED_DELIVERABLE_RE.test(getBasename(af.path));
     const isExecutionArtifact = executionArtifactPaths.has(af.path);
-    if (!isFamilyMember && citations.length === 0 && !isDeliverable && !isExecutionArtifact)
+    if (!isFamilyMember && !isVersioned && citations.length === 0 && !isDeliverable && !isExecutionArtifact)
       continue;
     let format = "document";
     if (ext === "md") {
@@ -14504,7 +14507,8 @@ function indexedChangesets(rootDir, candidates, listing) {
 }
 
 // iNNfo/packages/nn-core/src/lineage/fs-snapshot.ts
-var TEXT_EXTENSIONS = /* @__PURE__ */ new Set([".md", ".csv", ".json", ".html", ".htm"]);
+var TEXT_EXTENSIONS = /* @__PURE__ */ new Set([".md", ".csv", ".json", ".html", ".htm", ".txt"]);
+var BINARY_ARTIFACT_EXTENSIONS = /* @__PURE__ */ new Set([".docx"]);
 function walkDir(dir, baseDir, out, dirs, seen) {
   dirs.add(path2.relative(baseDir, dir).split("\\").join("/"));
   for (const entry of fs2.readdirSync(dir, { withFileTypes: true })) {
@@ -14516,8 +14520,9 @@ function walkDir(dir, baseDir, out, dirs, seen) {
     if (relPath === SYNC_DIR) continue;
     if (entry.isDirectory()) {
       walkDir(fullPath, baseDir, out, dirs, seen);
-    } else if (entry.isFile() && TEXT_EXTENSIONS.has(path2.extname(entry.name).toLowerCase())) {
-      out.push(relPath);
+    } else if (entry.isFile()) {
+      const ext = path2.extname(entry.name).toLowerCase();
+      if (TEXT_EXTENSIONS.has(ext) || BINARY_ARTIFACT_EXTENSIONS.has(ext)) out.push(relPath);
     }
   }
 }
@@ -14535,7 +14540,8 @@ function readLineageSnapshot(root, parses) {
   const indexed = parses ? indexedChangesets(rootDir, rels.filter(isChangesetPath), listing) : void 0;
   const snapshots = [];
   for (const rel of rels) {
-    const content = fs2.readFileSync(path2.join(rootDir, rel), "utf8");
+    const isBinary = BINARY_ARTIFACT_EXTENSIONS.has(path2.extname(rel).toLowerCase());
+    const content = isBinary ? "" : fs2.readFileSync(path2.join(rootDir, rel), "utf8");
     if (isNNName(rel) && !isSidecarName(rel)) {
       const parsed = parsedKnowledgeOf(parses, rel, content);
       const role = roleOf({ path: rel, parentSpecName: parsed.frontmatter?.parent_spec?.name });
