@@ -491,3 +491,57 @@ it('opens the actual Test Lab distributed instance and its root element', () => 
   )
   dom.window.close()
 })
+
+// Issue #1506: the element sheet listed only the fields written in the document, so a
+// declared field with no value was invisible and could not be filled from the Navigator.
+it('lists every declared concept field on the element sheet, empty ones included', () => {
+  const model = {
+    meta: { modelId: 'alpha', models: [{ id: 'alpha', title: 'Alpha' }] },
+    elements: [
+      {
+        id: 'alpha@show',
+        slug: 'show',
+        name: 'Show',
+        modelId: 'alpha',
+        concept: 'Series',
+        fields: { title: 'Best practices', language: 'es' },
+      },
+    ],
+    matrices: [],
+  }
+  const schema = {
+    concepts: [
+      {
+        name: 'Series',
+        fields: [
+          { name: 'title', type: 'text' },
+          { name: 'language', type: 'text' },
+          { name: 'budget', type: 'number' },
+          { name: 'captions', type: 'select' },
+        ],
+      },
+    ],
+  }
+  const { dom, document } = bootConsole({
+    model,
+    schema,
+    url: 'http://localhost/#navigator&focus=alpha&concept=Series&element=alpha%40show',
+  })
+  const card = document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]')
+  assert.ok(card, 'the element sheet renders')
+  const names = [...card.querySelectorAll('[data-ku-pair="field"]')].map((b) =>
+    b.getAttribute('data-field'),
+  )
+  assert.deepEqual(
+    names,
+    ['title', 'language', 'budget', 'captions'],
+    'written first, then declared',
+  )
+  const empty = card.querySelector('[data-ku-pair="field"][data-field="budget"]')
+  assert.equal(empty.getAttribute('data-field-empty'), 'true', 'an unset field is marked empty')
+  assert.ok(
+    empty.closest('.nn-ku-wrap').querySelector('[data-ku-more]'),
+    'an unset field keeps the badge affordance that opens its edit modal',
+  )
+  dom.window.close()
+})
