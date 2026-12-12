@@ -739,7 +739,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
   })
 
   describe('Accept lineage warnings in Console UI & Export', () => {
-    it('renders lineage warnings in Domain summary and queues an accept_warnings draft', () => {
+    it('renders lineage warnings in Domain Alerts and queues an accept_warnings draft', () => {
       const meta = {
         modelId: 'test-domain',
         domainId: 'test-domain-1234',
@@ -792,8 +792,13 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
       })
       assert.equal(bootRes.ok, true)
 
-      const btn = document.querySelector('.nn-lineage-warnings [data-nn-action="accept-warnings"]')
-      assert.ok(btn, 'Accept warnings button rendered in lineage warnings section')
+      const alertsTab = document.querySelector('#nn-domain-subtabs [data-tab="alerts"]')
+      assert.ok(alertsTab, 'Alerts is available as a Domain sub-tab')
+      alertsTab.click()
+      const alertPanel = document.querySelector('#nn-tab-alerts')
+      assert.ok(alertPanel.textContent.includes('Lineage warnings'))
+      const btn = alertPanel.querySelector('[data-nn-action="accept-warnings"]')
+      assert.ok(btn, 'Accept warnings button rendered in the Alerts lineage section')
       btn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
 
       const modal = document.getElementById('nn-accept-warnings-modal')

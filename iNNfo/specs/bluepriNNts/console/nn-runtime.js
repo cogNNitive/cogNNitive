@@ -5913,6 +5913,7 @@
               queued ? 'Acceptance queued' : 'Accept warnings',
             )
             acceptBtn.setAttribute('type', 'button')
+            acceptBtn.setAttribute('data-nn-action', 'accept-warnings')
             acceptBtn.addEventListener('click', function () {
               openAcceptWarningsModal(doc, meta, item)
             })
