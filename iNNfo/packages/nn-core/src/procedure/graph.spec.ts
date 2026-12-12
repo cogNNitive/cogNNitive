@@ -181,12 +181,12 @@ parent:: [[proc]]
     expect(g.start).toBe('proc')
   })
 
-  it('reads the procedure a step calls, as a document or as a procedure slot', () => {
+  it('reads the procedure a step calls, as a Procedure slug or as a procedure slot', () => {
     const g = procedureGraph(
       model(
         `## NN Work: Set up
 slug:: set-up
-call:: set_up_the_domain_procedures_NN.md
+call:: set-up-the-domain
 next:: [[review]]
 
 ## NN Work: Review
@@ -196,9 +196,41 @@ call:: {post_step}
       ),
     )
     expect(g.diagnostics).toEqual([])
-    expect(g.steps['set-up'].call).toBe('set_up_the_domain_procedures_NN.md')
+    expect(g.steps['set-up'].call).toBe('set-up-the-domain')
     expect(g.steps.review.call).toBe('{post_step}')
     expect(g.slots).toEqual([])
+  })
+
+  // Issue #1502: a call names the called Procedure by its slug, never by its file.
+  it('reports a call that names a file instead of a Procedure slug', () => {
+    const g = procedureGraph(
+      model(`## NN Work: Set up
+slug:: set-up
+call:: set_up_the_domain_procedures_NN.md
+`),
+    )
+    expect(g.diagnostics.map((d) => d.code)).toEqual(['CALL_NOT_A_PROCEDURE_SLUG'])
+    expect(g.diagnostics[0].step).toBe('set-up')
+  })
+
+  it('exposes the slug and name of the document Procedure element', () => {
+    const g = procedureGraph(
+      parse(`---
+level: 3
+knowledge_version: "V_0-1-0"
+title: "p"
+---
+
+# NN Procedure
+## NN Procedure: Review a draft
+slug:: review-a-draft
+
+### NN Work: Read
+slug:: read
+`),
+    )
+    expect(g.procedure).toEqual({ slug: 'review-a-draft', name: 'Review a draft' })
+    expect(procedureGraph(model('## NN Work: A\nslug:: a\n')).procedure).toBeNull()
   })
 
   it('performs a step with no executor by an agent, whatever its tool says', () => {

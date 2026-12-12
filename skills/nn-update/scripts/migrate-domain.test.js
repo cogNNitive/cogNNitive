@@ -16,7 +16,7 @@ const { spawnSync } = require('node:child_process')
 
 const SCRIPT_DIR = __dirname
 const MIGRATE_CLI = path.join(SCRIPT_DIR, 'migrate-domain.js')
-const { freezeDomainSlugs } = require('./migrate-domain.js')
+const { freezeDomainSlugs, rewriteProcedureCalls } = require('./migrate-domain.js')
 
 async function loadCore() {
   const { pathToFileURL } = require('node:url')
@@ -316,6 +316,69 @@ field:: other
       console.log(
         '✔ freezeDomainSlugs routine scans Level-3 models and freezes all unfrozen slugs in place',
       )
+    }
+
+    // 4. rewriteProcedureCalls names each called procedure by its Procedure slug (#1502)
+    {
+      const dir = path.join(tmpRoot, 'domain-calls')
+      const k = path.join(dir, 'kNNowledge')
+      const pkg = path.join(dir, 'specs', 'bluepriNNts', 'procedures', 'procedures')
+      fs.mkdirSync(k, { recursive: true })
+      fs.mkdirSync(pkg, { recursive: true })
+      const caller = path.join(k, 'master_procedures_NN.md')
+      const callerText = [
+        '# NN Procedure',
+        '## NN Procedure: Master',
+        'slug:: master',
+        '',
+        '### NN Work: Plan',
+        'slug:: plan',
+        'call:: planning_procedures_NN.md',
+        'next:: @gone',
+        '',
+        '### NN Work: Gone',
+        'slug:: gone',
+        'call:: missing_procedures_NN.md',
+        '',
+        '### NN Work: Slot',
+        'slug:: slot',
+        'call:: {post_step}',
+        '',
+      ].join('\n')
+      fs.writeFileSync(caller, callerText)
+      fs.writeFileSync(
+        path.join(k, 'planning_procedures_NN.md'),
+        '# NN Procedure\n## NN Procedure: Planning\nslug:: pmbok-planning\n\n### NN Work: A\nslug:: a\n',
+      )
+      // A hydrated package is refreshed by hydration, never by this rewrite.
+      const packaged = path.join(pkg, 'x_procedures_NN.md')
+      fs.writeFileSync(packaged, 'call:: planning_procedures_NN.md\n')
+
+      const dry = await rewriteProcedureCalls(dir, { dryRun: true })
+      assert.deepStrictEqual(dry.rewritten, [
+        {
+          file: 'kNNowledge/master_procedures_NN.md',
+          calls: [{ from: 'planning_procedures_NN.md', to: 'pmbok-planning' }],
+        },
+      ])
+      assert.deepStrictEqual(dry.unresolved, [
+        { file: 'kNNowledge/master_procedures_NN.md', call: 'missing_procedures_NN.md' },
+      ])
+      assert.strictEqual(fs.readFileSync(caller, 'utf8'), callerText, 'a dry run writes nothing')
+
+      await rewriteProcedureCalls(dir, { dryRun: false })
+      assert.strictEqual(
+        fs.readFileSync(caller, 'utf8'),
+        callerText.replace('call:: planning_procedures_NN.md', 'call:: pmbok-planning'),
+        'only the resolved call line changes',
+      )
+      assert.strictEqual(fs.readFileSync(packaged, 'utf8'), 'call:: planning_procedures_NN.md\n')
+      assert.deepStrictEqual((await rewriteProcedureCalls(dir, { dryRun: false })).rewritten, [])
+
+      const cli = runCli(['--domain-dir', dir, '--procedure-calls', '--json'])
+      assert.strictEqual(cli.status, 0, cli.stderr)
+      assert.strictEqual(JSON.parse(cli.stdout).unresolved.length, 1)
+      console.log('✔ rewriteProcedureCalls names each called procedure by its Procedure slug')
     }
 
     // 4. ESM host: skill scripts must still load as CommonJS when the consuming

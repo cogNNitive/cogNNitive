@@ -112,6 +112,19 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     }
   }
 
+  // A call names the called Procedure by its slug, the identity the document declares; a
+  // file name ties the call to where the document is stored (issue #1502).
+  for (const step of Object.values(steps)) {
+    if (step.call && /\.md$/i.test(step.call)) {
+      diagnostics.push({
+        code: 'CALL_NOT_A_PROCEDURE_SLUG',
+        severity: 'error',
+        step: step.slug,
+        detail: `Step "${step.slug}" calls "${step.call}", a file name. Name the called Procedure by its slug.`,
+      })
+    }
+  }
+
   for (const n of work) {
     const step = steps[n.slug ?? '']
     if (!step) continue
@@ -198,7 +211,9 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     ]),
   ].filter((s) => s !== 'run')
 
+  const procedureNode = (model.elements.get('Procedure') ?? [])[0]
   return {
+    procedure: procedureNode ? { slug: procedureNode.slug ?? '', name: procedureNode.name } : null,
     defRev: str(model.frontmatter.knowledge_version) ?? null,
     steps,
     artifacts,

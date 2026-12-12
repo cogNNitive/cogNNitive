@@ -9,6 +9,8 @@
  *
  * Modes:
  *   --freeze-slugs [--apply]                 freeze the element slugs of every Level 3 model
+ *   --procedure-calls [--apply]              rewrite each `call:: <file>_NN.md` to the called
+ *                                            document's Procedure slug (procedures V_0-10-0)
  *   --import-as-source --new-domain-dir <d>  scaffold a new domaiNN (planDomainScaffold, the same
  *                                            plan as the MCP init_domain tool) and import the old
  *                                            tree under sources/import/<old-domain-folder>/
@@ -186,8 +188,71 @@ async function freezeDomainSlugs(domainDir, options = {}) {
   return { scanned, modified, frozenModels }
 }
 
+/** The slug of the first Procedure element of a procedure document's text, or null. */
+function procedureSlugOf(text) {
+  const header = /^## NN Procedure:.*$/m.exec(text)
+  if (!header) return null
+  const rest = text.slice(header.index + header[0].length)
+  const end = rest.search(/^#{1,3} NN /m)
+  const block = end === -1 ? rest : rest.slice(0, end)
+  const slug = /^slug::[ \t]*(\S+)[ \t]*$/m.exec(block)
+  return slug ? slug[1] : null
+}
+
+/**
+ * Rewrites every `call:: <file>_NN.md` of the domaiNN's own documents to the Procedure slug
+ * of the called document of the same folder (procedures V_0-10-0, issue #1502). The edit is
+ * line-level, so every other byte of the document stays as written. Hydrated packages under
+ * `specs/` are refreshed by hydration and imported sources are never edited. A call whose
+ * target is missing or declares no Procedure slug is reported and left untouched.
+ *
+ * @param {string} domainDir
+ * @param {{ dryRun?: boolean }} [options]
+ */
+async function rewriteProcedureCalls(domainDir, options = {}) {
+  const dryRun = options.dryRun === true
+  const ws = path.resolve(domainDir)
+  const skip = new Set(['specs', 'sources', 'node_modules'])
+  const files = []
+  const walk = (dir, top) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue
+      const abs = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (top && skip.has(entry.name)) continue
+        walk(abs, false)
+      } else if (entry.isFile() && entry.name.endsWith('.md')) files.push(abs)
+    }
+  }
+  walk(ws, true)
+
+  const rewritten = []
+  const unresolved = []
+  for (const file of files.sort()) {
+    const rel = path.relative(ws, file).replace(/\\/g, '/')
+    const text = fs.readFileSync(file, 'utf-8')
+    const changes = []
+    const next = text.replace(/^call::[ \t]*(\S+\.md)[ \t]*$/gm, (line, target) => {
+      const targetFile = path.join(path.dirname(file), target)
+      const slug = fs.existsSync(targetFile)
+        ? procedureSlugOf(fs.readFileSync(targetFile, 'utf-8'))
+        : null
+      if (!slug) {
+        unresolved.push({ file: rel, call: target })
+        return line
+      }
+      changes.push({ from: target, to: slug })
+      return `call:: ${slug}`
+    })
+    if (changes.length === 0) continue
+    rewritten.push({ file: rel, calls: changes })
+    if (!dryRun) fs.writeFileSync(file, next, 'utf-8')
+  }
+  return { scanned: files.length, rewritten, unresolved }
+}
+
 const USAGE =
-  'Usage: node migrate-domain.js --domain-dir <dir> (--freeze-slugs [--apply] [--json] | --import-as-source --new-domain-dir <dir> [--name <title>] [--workspace-id <id>])'
+  'Usage: node migrate-domain.js --domain-dir <dir> (--freeze-slugs [--apply] [--json] | --procedure-calls [--apply] [--json] | --import-as-source --new-domain-dir <dir> [--name <title>] [--workspace-id <id>])'
 
 /** Every option the CLI accepts; anything else starting with "--" is rejected. */
 const OPTIONS_WITH_VALUE = new Set([
@@ -197,17 +262,22 @@ const OPTIONS_WITH_VALUE = new Set([
   '--name',
   '--workspace-id',
 ])
-const OPTIONS_FLAG = new Set(['--freeze-slugs', '--import-as-source', '--json'])
+const OPTIONS_FLAG = new Set([
+  '--freeze-slugs',
+  '--procedure-calls',
+  '--import-as-source',
+  '--json',
+])
 
 /**
  * Returns the first unknown option in `argv`, or null. `--apply` is only valid with
- * `--freeze-slugs` (it is the write switch of that mode, not a migration apply).
+ * `--freeze-slugs` or `--procedure-calls` (the write switch of those modes).
  *
  * @param {string[]} argv
  * @returns {string | null}
  */
 function findUnknownOption(argv) {
-  const isFreeze = argv.includes('--freeze-slugs')
+  const isFreeze = argv.includes('--freeze-slugs') || argv.includes('--procedure-calls')
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (!arg.startsWith('--')) continue
@@ -267,6 +337,28 @@ async function main() {
     return
   }
 
+  // Procedure calls flow (procedures V_0-10-0)
+  if (process.argv.includes('--procedure-calls')) {
+    const dryRun = !isApply
+    const result = await rewriteProcedureCalls(ws, { dryRun })
+    if (isJson) {
+      console.log(JSON.stringify(result, null, 2))
+    } else {
+      console.log(dryRun ? 'Procedure Calls (DRY RUN):' : 'Procedure Calls (APPLIED):')
+      console.log(`  Scanned: ${result.scanned} documents`)
+      for (const r of result.rewritten) {
+        for (const c of r.calls) console.log(`    ${r.file}: call:: ${c.from} -> ${c.to}`)
+      }
+      for (const u of result.unresolved) {
+        console.log(`    UNRESOLVED ${u.file}: call:: ${u.call} (missing, or no Procedure slug)`)
+      }
+      if (dryRun && result.rewritten.length > 0) {
+        console.log('\nRun with --apply to rewrite the calls in place.')
+      }
+    }
+    return
+  }
+
   // Import as source flow
   if (importAsSourceArg) {
     if (!newDomainDirArg) {
@@ -294,5 +386,6 @@ if (require.main === module) {
 module.exports = {
   main,
   freezeDomainSlugs,
+  rewriteProcedureCalls,
   findUnknownOption,
 }

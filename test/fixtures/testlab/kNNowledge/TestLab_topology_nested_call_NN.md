@@ -31,7 +31,7 @@ Set up what the child procedure needs.
 slug:: nested-invoke
 step_type:: task
 executor:: agent
-call:: TestLab_topology_cycle_retry_NN.md
+call:: topology-cycle-retry
 next:: @nested-collect
 This step hands off to another procedure document.
 
