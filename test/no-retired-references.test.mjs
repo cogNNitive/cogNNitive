@@ -459,7 +459,7 @@ describe('the renamed package and generated paths stay retired', () => {
     assert.equal(guard.allow('iNNfo/specs/bluepriNNts/procedures/procedures/x_NN.md'), false)
     assert.equal(
       guard.allow(
-        'iNNfo/specs/bluepriNNts/procedures/procedures/import_and_transcribe_audio_procedures_NN.md',
+        'iNNfo/specs/bluepriNNts/sources/procedures/import_and_transcribe_audio_procedures_NN.md',
       ),
       false,
       'a live procedure is judged, never exempted',
