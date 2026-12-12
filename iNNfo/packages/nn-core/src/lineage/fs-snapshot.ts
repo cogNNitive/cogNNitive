@@ -14,7 +14,14 @@ import { isChangesetPath } from '../changelog/load.js'
 import { indexedChangesets, type ChangesetListing } from '../changeset/changeset-index.js'
 
 /** Formats read as text; any other extension is a binary represented by its sidecar. */
-const TEXT_EXTENSIONS = new Set(['.md', '.csv', '.json', '.html', '.htm'])
+const TEXT_EXTENSIONS = new Set(['.md', '.csv', '.json', '.html', '.htm', '.txt'])
+
+/**
+ * Binary formats the inventory keeps by name alone. A `docx` is a zip: reading its bytes as
+ * text yields noise, and the projection only needs the path to report an unrecorded
+ * deliverable and to draw its `produce_artifact` edge.
+ */
+const BINARY_ARTIFACT_EXTENSIONS = new Set(['.docx'])
 
 /** The text files the lineage walk keeps, plus what it listed (for the changeset index). */
 export interface LineageWalk {
@@ -41,8 +48,9 @@ function walkDir(
     if (relPath === SYNC_DIR) continue
     if (entry.isDirectory()) {
       walkDir(fullPath, baseDir, out, dirs, seen)
-    } else if (entry.isFile() && TEXT_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
-      out.push(relPath)
+    } else if (entry.isFile()) {
+      const ext = path.extname(entry.name).toLowerCase()
+      if (TEXT_EXTENSIONS.has(ext) || BINARY_ARTIFACT_EXTENSIONS.has(ext)) out.push(relPath)
     }
   }
 }
@@ -75,7 +83,9 @@ export function readLineageSnapshot(root: string, parses?: SnapshotParses): File
 
   const snapshots: FileSnapshot[] = []
   for (const rel of rels) {
-    const content = fs.readFileSync(path.join(rootDir, rel), 'utf8')
+    const isBinary = BINARY_ARTIFACT_EXTENSIONS.has(path.extname(rel).toLowerCase())
+    // A binary is inventoried by name; decoding its bytes as text would only make noise.
+    const content = isBinary ? '' : fs.readFileSync(path.join(rootDir, rel), 'utf8')
     // `_NN.md` documents: sidecars, knowledge and changesets only (no record,
     // entrypoint, spec, catalog, or procedure). A changeset is a lineage node.
     if (isNNName(rel) && !isSidecarName(rel)) {
