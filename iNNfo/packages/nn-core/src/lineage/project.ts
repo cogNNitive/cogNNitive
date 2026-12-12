@@ -18,6 +18,7 @@ import {
   isExcludedPath,
   isModelCandidate,
   isRegenerableView,
+  isUnderRootSources,
   parseName,
   parentSpecNameOf,
   rawPathOfSidecar,
@@ -108,8 +109,20 @@ export interface LineageView extends LineageProjection {
   edges: LineageEdge[]
 }
 
+/**
+ * A write-once deliverable: `<stem>_V_<major>-<minor>-<patch>.<ext>`. The published name of
+ * every artifact a procedure renders, and the shape a sidecar family already uses.
+ */
+const VERSIONED_DELIVERABLE_RE = /_V_\d+-\d+-\d+\.[A-Za-z0-9]+$/
+
 const SOURCE_FORMAT_OPTIONS = new Set(['txt', 'md', 'csv', 'json', 'docx', 'pdf', 'xlsx'])
-const ARTIFACT_EXTENSIONS = new Set(['md', 'html', 'htm', 'csv', 'json'])
+const ARTIFACT_EXTENSIONS = new Set(['md', 'html', 'htm', 'csv', 'json', 'txt', 'docx'])
+
+/**
+ * Formats whose bytes are not text: the walk represents them with no content, so an
+ * extension added here must also be listed as binary in `lineage/fs-snapshot.ts`.
+ */
+const BINARY_ARTIFACT_EXTENSIONS = new Set(['docx'])
 
 function mapSourceFormat(ext: string): string {
   const clean = ext.toLowerCase().replace(/^\./, '')
@@ -141,8 +154,29 @@ function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
+/**
+ * The identity shared by every locale path and version of one delivered file:
+ * `<versioned stem>_<ext>` (`<name>_V_1-0-0` + `docx`). `null` for a file whose name is
+ * outside a write-once family (no `_NN.md` role either way), which then matches nothing.
+ */
+function artifactKey(path: string): string | null {
+  const family = familyOf(path)
+  return family === null ? null : `${family.key}_${family.ext}`
+}
 function frontmatterOf(content: string): Record<string, unknown> {
   return (parseFrontmatter(content) || {}) as Record<string, unknown>
+}
+
+/**
+ * Files in a binary format, listed in the inventory without their bytes: a `docx` is a zip
+ * whose decoded content is noise, and the projection only needs its name and its records.
+ * The name is enough for `ARTIFACT_WITHOUT_RECORD` and for the `produce_artifact` edge, so a
+ * binary deliverable is never silently dropped the way an unlisted extension would be.
+ */
+export function binaryArtifactSnapshots(files: FileSnapshot[]): FileSnapshot[] {
+  return files
+    .map((f) => ({ path: posixPath(f.path), content: '' }))
+    .filter((f) => BINARY_ARTIFACT_EXTENSIONS.has(getExtension(f.path)))
 }
 
 /**
@@ -439,13 +473,13 @@ export function projectLineage(
       }
     }
   }
-
   const artifacts: LineageArtifact[] = []
   for (const af of live) {
     const parsedName = parseName(getBasename(af.path))
     if (parsedName.kind !== 'file' || sourcePaths.has(af.path)) continue
     const ext = getExtension(af.path)
     if (!ARTIFACT_EXTENSIONS.has(ext)) continue
+    const ownedPath = isUnderRootSources(af.path)
 
     const baseName = getBasename(af.path)
     if (/_console(\.html|\/|$)/i.test(baseName) || baseName === 'domaiNN_console.html') continue
@@ -453,10 +487,21 @@ export function projectLineage(
     const citations = extractDeclaredCitations(af)
     const isFamilyMember =
       parsedName.stamp !== undefined || (familySizes.get(familyKey(af.path)!) ?? 0) > 1
-    const isDeliverable = af.path.startsWith('entregables/')
+    const isDeliverable = !ownedPath && af.path.startsWith('entregables/')
+    // A versioned deliverable (`<name>_V_x-y-z.<ext>`) is a member of a declared write-once
+    // family: it is an artifact even before a run records it, so the lineage can report the
+    // one thing that matters about an unrecorded deliverable (ARTIFACT_WITHOUT_RECORD)
+    // instead of hiding it. The name is the contract; a stray file has no version token.
+    const isVersioned = VERSIONED_DELIVERABLE_RE.test(getBasename(af.path))
     const isExecutionArtifact = executionArtifactPaths.has(af.path)
 
-    if (!isFamilyMember && citations.length === 0 && !isDeliverable && !isExecutionArtifact)
+    if (
+      !isFamilyMember &&
+      !isVersioned &&
+      citations.length === 0 &&
+      !isDeliverable &&
+      !isExecutionArtifact
+    )
       continue
 
     let format: LineageArtifact['artifact_format'] = 'document'
