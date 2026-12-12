@@ -23,6 +23,7 @@ import {
   checkMatrixCells,
 } from './knowledge-checks.js'
 import { checkRemovedMarkerConstructs } from './removed-constructs.js'
+import { checkTemplateDeclarations } from './template-declarations.js'
 
 export interface ValidateKnowledgeOptions {
   resolveInclude?: IncludeResolver
@@ -176,6 +177,10 @@ export function validateKnowledge(
   checkConceptFields(model, templateConcepts, d)
 
   checkMatrixCells(model, templateMatrices, d)
+
+  // A `Template` element declares a render root and collections; its declaration is read
+  // here so a broken one is reported when the domaiNN is checked, before anything renders.
+  checkTemplateDeclarations(model, templateConcepts, d)
 
   // R-IE-04: reference-typed element fields must resolve to element names
   // model-wide, respecting each field's `target_concepts` when declared.
