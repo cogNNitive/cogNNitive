@@ -39779,6 +39779,16 @@ function procedureGraph(model) {
       ...maxAttemptsOf(n.fields["max_attempts"]) !== void 0 ? { maxAttempts: maxAttemptsOf(n.fields["max_attempts"]) } : {}
     };
   }
+  for (const step of Object.values(steps)) {
+    if (step.call && /\.md$/i.test(step.call)) {
+      diagnostics.push({
+        code: "CALL_NOT_A_PROCEDURE_SLUG",
+        severity: "error",
+        step: step.slug,
+        detail: `Step "${step.slug}" calls "${step.call}", a file name. Name the called Procedure by its slug.`
+      });
+    }
+  }
   for (const n of work) {
     const step = steps[n.slug ?? ""];
     if (!step) continue;
@@ -39844,7 +39854,9 @@ function procedureGraph(model) {
       )
     ])
   ].filter((s) => s !== "run");
+  const procedureNode = (model.elements.get("Procedure") ?? [])[0];
   return {
+    procedure: procedureNode ? { slug: procedureNode.slug ?? "", name: procedureNode.name } : null,
     defRev: str2(model.frontmatter.knowledge_version) ?? null,
     steps,
     artifacts,

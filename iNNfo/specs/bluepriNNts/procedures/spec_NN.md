@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-9-0"
+blueprint_version: "V_0-10-0"
 title: "Procedures App"
 relationship_types:
   hierarchy:
@@ -139,7 +139,7 @@ description:: Shell command an engine step runs; {slot} placeholders take the ru
 ## NN Field Definition: call
 concept:: Work
 type:: string
-description:: The procedure this step runs as a sub-procedure: the file name of a procedure document in the same procedures folder, or {slot} naming a procedure slot that a scope fills. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.
+description:: The procedure this step runs as a sub-procedure: the slug of the called document's Procedure element, which a document of the same procedures folder declares, or {slot} naming a procedure slot that a scope fills. A file name is not a procedure identity: renaming or moving the document keeps the call. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.
 
 ## NN Field Definition: produces
 concept:: Work
@@ -286,7 +286,7 @@ A procedure is run by the procedure runner, which records each run as an `execut
 
 - **Parameters.** The procedure's frontmatter `slots` are the run's parameters: a required slot must be given when the run starts, and a slot's `default` applies otherwise.
 - **Steps.** A run walks every Work step of one procedure document, starting at the one step with no incoming `next`; a run never addresses part of a document. Every Work step carries a `slug::`: run events reference steps by slug. `next` names the following step; a decision step (`step_type:: decision`) asks its `decision` question and lists several `next` targets, each guarded by the target's `condition`.
-- **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review_procedures_NN.md` names a procedure document of the same folder, and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
+- **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review-a-draft` names the Procedure slug of a document of the same folder, and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
 - **Executors.** `executor` says how a step runs: `human`, `agent` (the default) or `engine`, which runs `command` with the slots substituted. `tool` never sets it. Who performed each attempt is recorded by the run as the author of that attempt's changeset.
 - **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
 

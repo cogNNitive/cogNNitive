@@ -78,25 +78,39 @@ export async function checkProceduresRunnable({ blueprintsRoot = BLUEPRINTS_ROOT
   const files = discoverProcedureFiles(blueprintsRoot).filter(
     (f) => isProcedureDocument(path.basename(f)) && !isFixtureFolder(blueprintsRoot, f),
   )
+  const graphs = new Map(
+    files.map((file) => {
+      const model = parseKnowledge(fs.readFileSync(file, 'utf8'))
+      return [file, { model, graph: procedureGraph(model) }]
+    }),
+  )
+  // The Procedure slugs of each folder: a call names one of them (issue #1502).
+  const slugsByFolder = new Map()
+  for (const [file, { graph }] of graphs) {
+    if (!graph.procedure || !graph.procedure.slug) continue
+    const dir = path.dirname(file)
+    if (!slugsByFolder.has(dir)) slugsByFolder.set(dir, new Set())
+    slugsByFolder.get(dir).add(graph.procedure.slug)
+  }
   for (const file of files) {
     const target = path.relative(blueprintsRoot, file).split(path.sep).join('/')
-    const model = parseKnowledge(fs.readFileSync(file, 'utf8'))
-    const graph = procedureGraph(model)
+    const { model, graph } = graphs.get(file)
     for (const d of [...procedureDocumentDiagnostics(model), ...graph.diagnostics]) {
       if (d.severity !== 'error') continue
       failures.push({ target, step: d.step ?? null, code: d.code, detail: d.detail })
     }
-    // A call to a document names a procedure of the same folder; a `{slot}` call is bound by
-    // a scope, so there is nothing to resolve here.
+    // A call names the Procedure slug of a document of the same folder; a `{slot}` call is
+    // bound by a scope, and a file name is already reported by the graph.
+    const folderSlugs = slugsByFolder.get(path.dirname(file)) ?? new Set()
     for (const step of Object.values(graph.steps)) {
       const call = step.call
-      if (!call || /^\{[^}]+\}$/.test(call)) continue
-      if (!isProcedureDocument(call) || !fs.existsSync(path.join(path.dirname(file), call)))
+      if (!call || /^\{[^}]+\}$/.test(call) || /\.md$/i.test(call)) continue
+      if (!folderSlugs.has(call))
         failures.push({
           target,
           step: step.slug,
           code: 'CALL_TARGET_NOT_FOUND',
-          detail: `Step "${step.slug}" calls ${call}, which is not a procedure document of this folder.`,
+          detail: `Step "${step.slug}" calls "${call}", which is not the Procedure slug of a document of this folder.`,
         })
     }
   }
