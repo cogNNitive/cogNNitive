@@ -54,12 +54,9 @@ function folded(): FoldedRun {
 
 describe('a binary output survives the private-output path', () => {
   it('decodes base64 into the exact bytes', () => {
-    const staged = stageOutputs(
-      process.cwd(),
-      folded(),
-      'render',
-      { deliverable: { name: 'sheet.docx', text: PNG_LIKE.toString('base64'), binary: true } },
-    )
+    const staged = stageOutputs(process.cwd(), folded(), 'render', {
+      deliverable: { name: 'sheet.docx', text: PNG_LIKE.toString('base64'), binary: true },
+    })
 
     if (!('ok' in staged === false ? staged : { ok: true })) throw new Error(JSON.stringify(staged))
     const outputs = (staged as { outputs: Array<{ bytes: Buffer }> }).outputs
@@ -68,24 +65,18 @@ describe('a binary output survives the private-output path', () => {
   })
 
   it('refuses a binary output whose text is not base64', () => {
-    const staged = stageOutputs(
-      process.cwd(),
-      folded(),
-      'render',
-      { deliverable: { text: 'PK\u0003\u0004 not base64', binary: true } },
-    )
+    const staged = stageOutputs(process.cwd(), folded(), 'render', {
+      deliverable: { text: 'PK\u0003\u0004 not base64', binary: true },
+    })
 
     expect('ok' in staged && staged.ok === false).toBe(true)
     expect((staged as { code: string }).code).toBe('INVALID_OUTPUT')
   })
 
   it('reads a text output as UTF-8, byte for byte', () => {
-    const staged = stageOutputs(
-      process.cwd(),
-      folded(),
-      'render',
-      { deliverable: { text: 'line one\nline two — dash' } },
-    )
+    const staged = stageOutputs(process.cwd(), folded(), 'render', {
+      deliverable: { text: 'line one\nline two — dash' },
+    })
 
     const outputs = (staged as { outputs: Array<{ bytes: Buffer }> }).outputs
     expect(outputs[0]!.bytes.toString('utf8')).toBe('line one\nline two — dash')
