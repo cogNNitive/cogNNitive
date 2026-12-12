@@ -41,4 +41,5 @@ summary:: The media, recording, image, or table supplied for import.
 ## NN Artifact: Imported Source
 slug:: imported-source
 kind:: file
+verify:: human
 summary:: The source document and any derived transcript, frames, or structured table created by the selected import workflow.
