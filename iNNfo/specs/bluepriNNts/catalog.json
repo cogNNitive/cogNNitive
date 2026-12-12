@@ -92,7 +92,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.150.0",
+      "release_tag": null,
       "embedded_skills": [],
       "versions": [
         {
@@ -126,7 +126,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.150.0",
+      "release_tag": null,
       "embedded_skills": [],
       "versions": [
         {
