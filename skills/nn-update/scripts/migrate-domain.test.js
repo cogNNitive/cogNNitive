@@ -362,7 +362,11 @@ field:: other
         },
       ])
       assert.deepStrictEqual(dry.unresolved, [
-        { file: 'kNNowledge/master_procedures_NN.md', call: 'missing_procedures_NN.md' },
+        {
+          file: 'kNNowledge/master_procedures_NN.md',
+          call: 'missing_procedures_NN.md',
+          reason: 'missing',
+        },
       ])
       assert.strictEqual(fs.readFileSync(caller, 'utf8'), callerText, 'a dry run writes nothing')
 
@@ -378,6 +382,29 @@ field:: other
       const cli = runCli(['--domain-dir', dir, '--procedure-calls', '--json'])
       assert.strictEqual(cli.status, 0, cli.stderr)
       assert.strictEqual(JSON.parse(cli.stdout).unresolved.length, 1)
+      // A slug two documents of the folder share is ambiguous: reported, never written.
+      fs.writeFileSync(
+        path.join(k, 'planning_copy_procedures_NN.md'),
+        '# NN Procedure\n## NN Procedure: Copy\nslug:: pmbok-planning\n',
+      )
+      const callerTwo = path.join(k, 'other_procedures_NN.md')
+      fs.writeFileSync(callerTwo, 'call:: planning_procedures_NN.md\n')
+      const ambiguous = await rewriteProcedureCalls(dir, { dryRun: false })
+      assert.deepStrictEqual(ambiguous.rewritten, [])
+      assert.deepStrictEqual(ambiguous.unresolved, [
+        {
+          file: 'kNNowledge/master_procedures_NN.md',
+          call: 'missing_procedures_NN.md',
+          reason: 'missing',
+        },
+        {
+          file: 'kNNowledge/other_procedures_NN.md',
+          call: 'planning_procedures_NN.md',
+          reason: 'ambiguous',
+          slug: 'pmbok-planning',
+        },
+      ])
+      assert.strictEqual(fs.readFileSync(callerTwo, 'utf8'), 'call:: planning_procedures_NN.md\n')
       console.log('✔ rewriteProcedureCalls names each called procedure by its Procedure slug')
     }
 
