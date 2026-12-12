@@ -512,20 +512,24 @@
    */
   /**
    * The procedure entry a `call` names: the entry of the caller's folder whose Procedure
-   * element has that slug (issue #1502). A slot or an unknown slug resolves to nothing.
+   * element has that slug (issue #1502). A slot, an unknown slug, or a slug two entries of
+   * the folder share resolves to nothing: an ambiguous call names no procedure.
    */
   function procedureEntryForCall(entries, call, callerFile) {
     var wanted = String(call || '')
     if (!wanted || /^\{[^{}]+\}$/.test(wanted)) return null
     var dir = String(callerFile || '').replace(/[^/]*$/, '')
     var list = Array.isArray(entries) ? entries : []
+    var found = null
     for (var i = 0; i < list.length; i++) {
       var entry = list[i]
       var proc = entry && entry.graph && entry.graph.procedure
       if (!proc || proc.slug !== wanted) continue
-      if (String(entry.file || '').replace(/[^/]*$/, '') === dir) return entry
+      if (String(entry.file || '').replace(/[^/]*$/, '') !== dir) continue
+      if (found) return null
+      found = entry
     }
-    return null
+    return found
   }
 
   /**

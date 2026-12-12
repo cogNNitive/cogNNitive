@@ -170,6 +170,26 @@ test('a call to a Procedure slug of the same folder passes; a missing one or a f
   )
 })
 
+test('two documents of one folder sharing a Procedure slug fail, and so does a call to it', async () => {
+  const root = fixtureRoot()
+  writeDoc(root, 'demo/procedures/do_it_procedures_NN.md', RUNNABLE)
+  writeDoc(root, 'demo/procedures/do_it_again_procedures_NN.md', RUNNABLE)
+  writeDoc(
+    root,
+    'demo/procedures/usage_procedures_NN.md',
+    '## NN Procedure: Use\nslug:: use\nsummary:: Uses it.\n\n### NN Work: Do it\nslug:: call-do-it\ncall:: do-it\n',
+  )
+  const res = await checkProceduresRunnable({ blueprintsRoot: root, core })
+  assert.deepEqual(
+    res.failures.map((f) => [f.target, f.step, f.code]),
+    [
+      ['demo/procedures/do_it_again_procedures_NN.md', null, 'DUPLICATE_PROCEDURE_SLUG'],
+      ['demo/procedures/do_it_procedures_NN.md', null, 'DUPLICATE_PROCEDURE_SLUG'],
+      ['demo/procedures/usage_procedures_NN.md', 'call-do-it', 'CALL_TARGET_AMBIGUOUS'],
+    ],
+  )
+})
+
 test('only *_procedures_NN.md documents directly under procedures/ are checked', async () => {
   const root = fixtureRoot()
   writeDoc(root, 'demo/procedures/do_it_procedures_NN.md', RUNNABLE)
