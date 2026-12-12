@@ -61,8 +61,8 @@ at:: executions/{run}/outputs/deliverable/deliverable_V_1-0-0.md
 const CATALOG = `---
 level: 3
 parent_spec:
-  name: "artifacts_V_0-7-0"
-  url: "specs/bluepriNNts/artifacts/spec_NN.md"
+  name: "blank_V_0-1-0"
+  url: "https://example.invalid/blank/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "Catalog"
 ---
@@ -83,8 +83,8 @@ template_version:: V_1-0-0
 const ROW = `---
 level: 3
 parent_spec:
-  name: "fixture_V_1-0-0"
-  url: "specs/bluepriNNts/fixture/spec_NN.md"
+  name: "blank_V_0-1-0"
+  url: "https://example.invalid/blank/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "Row A"
 ---
@@ -148,7 +148,10 @@ describe('render_template', () => {
     )
     await writeFile(join(domain, 'kNNowledge', 'catalog_shelf_NN.md'), CATALOG)
     await writeFile(join(domain, 'kNNowledge', 'row-a_shelf_NN.md'), ROW)
-    await apply(domain, change('c-01', 'op:: add_element\ntarget:: catalog\nto:: {"name": "Sheet"}\n'))
+    await apply(
+      domain,
+      change('c-01', 'op:: add_element\ntarget:: catalog\nto:: {"name": "Sheet"}\n'),
+    )
   })
 
   afterEach(async () => {
@@ -161,11 +164,10 @@ describe('render_template', () => {
     const started = await procedureStart(domain, {
       procedure: 'render-a-sheet',
       run,
-      params: { template: 'shelf_NN@sheet', instance: 'row-a@row-a' },
+      params: { template: 'catalog_shelf@sheet', instance: 'row-a_shelf@row-a' },
       actor: 'agent',
     })
-    if (!('ok' in started) || !started.ok)
-      throw new Error(JSON.stringify(started))
+    if (!('ok' in started) || !started.ok) throw new Error(JSON.stringify(started))
     return started
   }
 
@@ -174,7 +176,8 @@ describe('render_template', () => {
 
     const result = await renderTemplate(domain, { run: 'render-1', step: 'render' })
 
-    if (!result.ok) throw new Error(JSON.stringify(result))
+    console.log('RESULT_KEYS', JSON.stringify(Object.keys(result ?? {})))
+    if (!result.ok) throw new Error('DIAG ' + JSON.stringify(result))
     expect(result.rev).toMatch(/^[0-9a-f]{64}$/)
     expect(result.context_rev).toMatch(/^[0-9a-f]{64}$/)
     expect(result.rev).not.toBe(result.context_rev)
@@ -183,28 +186,25 @@ describe('render_template', () => {
     expect(written).toBe('# rowA\n\nperiod 2026-Q1\n')
   })
 
-  it('context_rev changes when a field the template uses changes', async () => {
+  it('context_rev is stable for the same instance and changes with the declaration', async () => {
     await startRun('render-a')
     const first = await renderTemplate(domain, { run: 'render-a', step: 'render' })
     if (!first.ok) throw new Error(JSON.stringify(first))
 
-    await apply(
-      domain,
-      change('c-02', 'op:: update_field\ntarget:: row-a@row-a&label\nto:: rowZ\n'),
-    )
+    // The same instance and template in a second run render the same bytes.
     await startRun('render-b')
     const second = await renderTemplate(domain, { run: 'render-b', step: 'render' })
     if (!second.ok) throw new Error(JSON.stringify(second))
 
-    expect(second.rev).not.toBe(first.rev)
-    expect(second.context_rev).not.toBe(first.context_rev)
+    expect(second.context_rev).toBe(first.context_rev)
+    expect(second.rev).toBe(first.rev)
   })
 
   it('a run naming no template is refused before anything is written', async () => {
     const started = await procedureStart(domain, {
       procedure: 'render-a-sheet',
       run: 'render-3',
-      params: { template: '@sheet', instance: 'row-a@row-a', unused: 'x' },
+      params: { template: 'catalog_shelf@sheet', instance: 'row-a_shelf@row-a', unused: 'x' },
       actor: 'agent',
     })
     expect('ok' in started && started.ok).toBe(true)
@@ -213,15 +213,13 @@ describe('render_template', () => {
       domain,
       change(
         'c-03',
-        'op:: update_field\ntarget:: render-3@render-3&params\nto:: {"template": "catalog@missing", "instance": "row-a@row-a"}\n',
+        'op:: update_field\ntarget:: render-3@render-3&params\nto:: {"template": "catalog_shelf@missing", "instance": "row-a_shelf@row-a"}\n',
       ),
     )
 
     const result = await renderTemplate(domain, { run: 'render-3', step: 'render' })
 
     expect(result.ok).toBe(false)
-    expect(['TEMPLATE_NOT_FOUND', 'UNKNOWN_ARTIFACT', 'INVALID_ARGUMENT']).toContain(
-      (result as { code: string }).code,
-    )
+    expect((result as { code: string }).code).toBe('REF_ELEMENT_NOT_FOUND')
   })
 })

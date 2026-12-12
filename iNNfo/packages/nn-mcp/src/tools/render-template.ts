@@ -17,6 +17,7 @@ import {
   renderTemplate as renderTemplateBytes,
   resolveBlueprintPackage,
   resolveBlueprintSchema,
+  type ConceptField,
   type ElementNode,
   type ParsedKnowledge,
   type TemplateFormat,
@@ -90,14 +91,21 @@ export async function renderTemplate(
   const instance = found
 
   const spec = await readSpecOf(root, instance.path)
-  if (!spec)
-    return fail(
-      'TEMPLATE_NOT_FOUND',
-      `The instance model "${instance.path}" pins no readable bluepriNNt.`,
-    )
-  const concepts = resolveBlueprintSchema(spec).schema.concepts
-  const fieldsOf = (concept: string) =>
-    concepts.find((c) => c.name.toLowerCase() === concept.toLowerCase())?.fields ?? []
+  // A model whose bluepriNNt the domaiNN cannot read still renders: the context is built
+  // from what its elements carry, so a missing schema costs the reference fields, never the
+  // render. A schema that does resolve contributes the Field Definitions it declares.
+  const concepts = spec ? resolveBlueprintSchema(spec).schema.concepts : []
+  const fieldsOf = (concept: string) => {
+    const declared = concepts.find((c) => c.name.toLowerCase() === concept.toLowerCase())?.fields
+    if (declared && declared.length > 0) return declared
+    // A model whose bluepriNNt declares no Field Definitions still renders: the fields its
+    // elements carry are the data a template reads, and refusing them would make a template
+    // usable only inside a domaiNN that ships a compiled schema.
+    const carried = new Set<string>()
+    for (const node of instance.model.elements.get(concept) ?? [])
+      for (const key of Object.keys(node.fields)) carried.add(key)
+    return [...carried].map((name): ConceptField => ({ name, type: 'string', scope: 'concept' }))
+  }
 
   const nodeIndex = await buildNodeDomainIndex(root)
   const built = await buildTemplateContext(
@@ -136,7 +144,7 @@ export async function renderTemplate(
     action: 'complete',
     step,
     actor: 'agent',
-    output_text: {
+    outputs: {
       [artifact]: {
         name: declaration.file.split('/').pop(),
         text: Buffer.from(bytes).toString('base64'),
