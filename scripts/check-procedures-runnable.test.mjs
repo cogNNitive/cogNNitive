@@ -188,7 +188,7 @@ test('every shipped procedure is runnable', async () => {
 test('iNNtake audio ingestion runs engine steps and a guarded human review', () => {
   const file = path.join(
     REPO_ROOT,
-    'iNNfo/specs/bluepriNNts/procedures/procedures/import_and_transcribe_audio_procedures_NN.md',
+    'iNNfo/specs/bluepriNNts/sources/procedures/import_and_transcribe_audio_procedures_NN.md',
   )
   const graph = core.procedureGraph(core.parseKnowledge(fs.readFileSync(file, 'utf8')))
   const errors = graph.diagnostics.filter((d) => d.severity === 'error')
