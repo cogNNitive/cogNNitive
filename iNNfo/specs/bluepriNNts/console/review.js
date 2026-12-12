@@ -19,7 +19,7 @@
   // starts the run through procedure_start).
   // `run_handoff` is the person's final choice for a completed run: { run, choice }. It
   // targets no element either, and the changeset export skips it (import_console records it).
-  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'run_start', 'run_handoff']
+  var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'domain_alert_ack', 'run_start', 'run_handoff']
   var HANDOFF_CHOICES = ['administrator', 'agent']
   var RUN_SLUG = /^[a-z0-9][a-z0-9-]*$/
   // A verdict is a decision on a gate, not a mutation: it carries the gate, its outcome and
@@ -147,6 +147,9 @@
     var fieldPart = d.field && d.field !== '__name' ? '&' + String(d.field) : ''
     if (d.kind === 'accept_warnings') {
       draft.address = String(d.target || d.knowledge_id || d.address || '')
+    } else if (d.kind === 'domain_alert_ack') {
+      draft.address = String(d.target || d.address || '')
+      if (d.fingerprint != null) draft.fingerprint = String(d.fingerprint)
     } else if (d.address != null && d.address !== '') {
       draft.address = String(d.address)
     } else if (
@@ -379,6 +382,13 @@
           if (!acceptNotes || String(acceptNotes).trim() === '') {
             throw new TypeError('nnReview.createDraftStore: accept_warnings draft requires notes')
           }
+        } else if (raw.kind === 'domain_alert_ack') {
+          if (!raw.target || String(raw.target).trim() === '') {
+            throw new TypeError('nnReview.createDraftStore: domain_alert_ack draft requires target')
+          }
+          if (!raw.fingerprint || String(raw.fingerprint).trim() === '') {
+            throw new TypeError('nnReview.createDraftStore: domain_alert_ack draft requires fingerprint')
+          }
         } else if (raw.kind === 'run_start') {
           if (raw.procedure == null || String(raw.procedure).trim() === '') {
             throw new TypeError('nnReview.createDraftStore: run_start draft requires procedure')
@@ -399,7 +409,7 @@
                 HANDOFF_CHOICES.join(', '),
             )
           }
-        } else if (!isMatrix && (!raw.element_id || !raw.base_hash)) {
+        } else if (raw.kind !== 'domain_alert_ack' && !isMatrix && (!raw.element_id || !raw.base_hash)) {
           throw new TypeError('nnReview.createDraftStore: element_id and base_hash required')
         }
         return deepCopy(
