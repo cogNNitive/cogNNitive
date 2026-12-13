@@ -385,4 +385,99 @@ describe('console review action -> import_console roundtrip for accept_warnings'
     expect(after.provenance.diagnostics).toEqual([])
     expect(after.provenance.acknowledged.map((d) => d.code)).toEqual(['EVIDENCE_UNKNOWN'])
   })
+
+  it('records a Domain diagnostic acknowledgement in an applied changeset and re-exports its history', async () => {
+    const exportModPath = resolveConsoleModulePath({ devRoot: repoRoot })!
+    const bundlePath = resolveConsoleBundlePath({ devRoot: repoRoot })!
+    const exportMod = await import(pathToFileURL(exportModPath).href)
+    const written = await exportMod.writeConsole({ rootDir: root, scope: 'domain', open: false })
+    const initialHtml = await readFile(written.path, 'utf-8')
+    const initialModel = exportMod.readConsoleModel(initialHtml)
+    const target = initialModel.meta.modelId || initialModel.meta.domainId
+    const diagnostic = { status: 'warning', name: 'required-field', detail: 'Missing owner' }
+    initialModel.meta.preflight = { scope: 'local-snapshot', items: [diagnostic] }
+    const { bootConsole } = await import('../../../../test/helpers/console-boot.mjs')
+    const pendingUi = bootConsole({ model: initialModel, schema: { concepts: [{ name: 'Work' }] } })
+    pendingUi.document.querySelector('#nn-domain-subtabs [data-tab="alerts"]').click()
+    expect(pendingUi.document.querySelector('#nn-tab-alerts').textContent).toContain(
+      'Missing owner',
+    )
+    pendingUi.document.querySelector('#nn-tab-alerts button').click()
+    const storeKey = pendingUi.dom.window.localStorage.key(0)!
+    const pending = JSON.parse(pendingUi.dom.window.localStorage.getItem(storeKey) || '{}')
+    const draft = pending.drafts[0]
+    expect(draft.kind).toBe('domain_alert_ack')
+    expect(draft.target).toBe(target)
+    pendingUi.dom.window.close()
+    const fingerprint = draft.fingerprint
+
+    const sandbox: Record<string, unknown> = { console }
+    sandbox.self = sandbox
+    createContext(sandbox)
+    runInContext(await readFile(bundlePath, 'utf-8'), sandbox)
+    const composed = JSON.parse(
+      runInContext(
+        `JSON.stringify(nnConsole.composeSavedExport(${JSON.stringify({
+          meta: initialModel.meta,
+          drafts: [draft],
+          reviewer: 'lucas',
+        })}))`,
+        sandbox,
+      ) as string,
+    )
+    expect(composed.ok).toBe(true)
+    expect(composed.changesetText).toContain('op:: comment')
+    expect(composed.changesetText).toContain(
+      'Domain diagnostic acknowledgement: ' + encodeURIComponent(fingerprint),
+    )
+
+    const changesetPath = join(changesDir, 'domain_alert_ack_changes_NN.md')
+    await writeFile(changesetPath, composed.changesetText, 'utf-8')
+    const applied = await applyChange(root, 'changes/domain_alert_ack_changes_NN.md')
+    expect(applied.success).toBe(true)
+
+    const reexported = await exportMod.writeConsole({ rootDir: root, scope: 'domain', open: false })
+    const exportedModel = exportMod.readConsoleModel(await readFile(reexported.path, 'utf-8'))
+    const recorded = exportedModel.changes.flatMap((cs: any) => cs.changes || [])
+    expect(recorded).toContainEqual(
+      expect.objectContaining({
+        id: draft.id,
+        op: 'comment',
+        target,
+        status: 'applied',
+        notes: 'Domain diagnostic acknowledgement: ' + encodeURIComponent(fingerprint),
+      }),
+    )
+
+    exportedModel.meta.preflight = { scope: 'local-snapshot', items: [diagnostic] }
+    const acknowledgedUi = bootConsole({
+      model: exportedModel,
+      schema: { concepts: [{ name: 'Work' }] },
+    })
+    acknowledgedUi.document.querySelector('#nn-domain-subtabs [data-tab="alerts"]').click()
+    expect(acknowledgedUi.document.querySelector('#nn-tab-alerts').textContent).toContain(
+      'Acknowledged in changeset ' + draft.id,
+    )
+    acknowledgedUi.dom.window.close()
+
+    const changedModel = {
+      ...exportedModel,
+      meta: {
+        ...exportedModel.meta,
+        preflight: {
+          scope: 'local-snapshot',
+          items: [{ ...diagnostic, detail: 'Missing two owners' }],
+        },
+      },
+    }
+    const changedUi = bootConsole({ model: changedModel, schema: { concepts: [{ name: 'Work' }] } })
+    changedUi.document.querySelector('#nn-domain-subtabs [data-tab="alerts"]').click()
+    expect(changedUi.document.querySelector('#nn-tab-alerts').textContent).toContain(
+      'Missing two owners',
+    )
+    expect(changedUi.document.querySelector('#nn-tab-alerts').textContent).toContain(
+      'Queue acknowledgement',
+    )
+    changedUi.dom.window.close()
+  })
 })

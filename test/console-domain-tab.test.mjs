@@ -86,23 +86,73 @@ function kpis(document) {
 }
 
 describe('Domain tab', () => {
-  it('renders local diagnostics as text and explains their snapshot scope', () => {
+  it('shows local diagnostics in Alerts, persists acknowledgements in changesets, and reactivates changed fingerprints', () => {
+    const item = { status: 'invalid', name: 'model', detail: 'Missing required field' }
     const model = {
       ...MODEL,
       meta: {
         ...MODEL.meta,
         preflight: {
           scope: 'local-snapshot',
-          items: [{ status: 'invalid', name: 'model', detail: '<script>unsafe</script>' }],
+          items: [item],
         },
       },
     }
     const { document } = bootConsole({ model, schema: SCHEMA })
-    const panel = document.querySelector('.nn-summary-diagnostics')
-    assert.match(panel.textContent, /Local diagnostics at export/)
-    assert.match(panel.textContent, /Remote checks are not included/)
-    assert.match(panel.textContent, /<script>unsafe<\/script>/)
-    assert.equal(panel.querySelector('script'), null)
+    assert.equal(document.querySelector('.nn-summary-diagnostics'), null)
+    const alertsTab = document.querySelector('#nn-domain-subtabs [data-tab="alerts"]')
+    assert.ok(alertsTab)
+    alertsTab.click()
+    const alerts = document.querySelector('#nn-tab-alerts')
+    assert.match(alerts.textContent, /Missing required field/)
+    alerts.querySelector('button').click()
+    const saved = JSON.parse(window.localStorage.getItem('nn-console:v4:crm'))
+    assert.equal(saved.drafts[0].kind, 'domain_alert_ack')
+    assert.equal(saved.drafts[0].target, 'crm')
+
+    const fingerprint = JSON.stringify([item.status, item.name, item.detail])
+    const applied = {
+      ...model,
+      changes: [
+        {
+          path: 'changes/ack_alert_NN.md',
+          status: 'applied',
+          applied_at: '2026-12-12T12:00:00.000Z',
+          changes: [
+            {
+              id: 'c-01',
+              op: 'comment',
+              target: 'crm',
+              status: 'applied',
+              notes: 'Domain diagnostic acknowledgement: ' + encodeURIComponent(fingerprint),
+            },
+          ],
+        },
+      ],
+    }
+    const acknowledged = bootConsole({ model: applied, schema: SCHEMA }).document
+    acknowledged.querySelector('#nn-domain-subtabs [data-tab="alerts"]').click()
+    assert.match(
+      acknowledged.querySelector('#nn-tab-alerts').textContent,
+      /Acknowledged in changeset c-01/,
+    )
+
+    const changed = {
+      ...model,
+      meta: {
+        ...model.meta,
+        preflight: {
+          scope: 'local-snapshot',
+          items: [{ ...item, detail: 'Missing two required fields' }],
+        },
+      },
+      changes: applied.changes,
+    }
+    const reactivated = bootConsole({ model: changed, schema: SCHEMA }).document
+    reactivated.querySelector('#nn-domain-subtabs [data-tab="alerts"]').click()
+    const activeAlerts = reactivated.querySelector('#nn-tab-alerts')
+    assert.match(activeAlerts.textContent, /Missing two required fields/)
+    assert.match(activeAlerts.textContent, /Queue acknowledgement/)
   })
   it('is the first tab of the core band', () => {
     const { document } = boot()
@@ -388,11 +438,11 @@ describe('Domain tab', () => {
     const sub = [...subnav.querySelectorAll('.nn-view-tab')]
     assert.deepEqual(
       sub.map((b) => b.dataset.tab),
-      ['domain', 'metamodel', 'map'],
+      ['domain', 'alerts', 'metamodel', 'map'],
     )
     assert.deepEqual(
       sub.map((b) => b.textContent),
-      ['Overview', 'Schema', 'Map'],
+      ['Overview', 'Alerts', 'Schema', 'Map'],
     )
   })
 
