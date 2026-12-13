@@ -12270,9 +12270,29 @@ var require_skills_commands = __commonJS({
       };
       return projected;
     }
+    function readBundleVersion(bundlePath) {
+      let fd;
+      try {
+        fd = fs.openSync(bundlePath, "r");
+        const head = Buffer.alloc(2048);
+        const read = fs.readSync(fd, head, 0, head.length, 0);
+        const match = /^\s*\*\s*Version:\s*(\S+)\s*$/m.exec(head.subarray(0, read).toString("utf8"));
+        return match ? match[1] : null;
+      } catch {
+        return null;
+      } finally {
+        if (fd !== void 0) fs.closeSync(fd);
+      }
+    }
+    function mcpRestartNotice(id, from, to, bundlePath) {
+      if (!from || !to || from === to) return null;
+      return `  ! ${id} ${from} -> ${to} (${bundlePath})
+    Restart: agent clients that are already running still serve the old version. Restart them, or reconnect their ${id} server, before the next MCP call.`;
+    }
     async function installMcpAtCommit(mcp, mcpDir, state) {
       fs.mkdirSync(mcpDir, { recursive: true });
       const bundleDest = path2.join(mcpDir, `${mcp.name}.bundle.js`);
+      const before = readBundleVersion(bundleDest);
       await downloadFile(mcp.url, bundleDest);
       if (fs.existsSync(bundleDest)) {
         const bundleContent = fs.readFileSync(bundleDest, "utf-8");
@@ -12295,6 +12315,9 @@ var require_skills_commands = __commonJS({
         version: mcp.version,
         updated_at: (/* @__PURE__ */ new Date()).toISOString()
       };
+      const notice = mcpRestartNotice(mcp.name, before, readBundleVersion(bundleDest), bundleDest);
+      if (notice) console.log(notice);
+      return notice;
     }
     async function installConsoleAssetAtCommit(asset, consoleDir, state) {
       fs.mkdirSync(consoleDir, { recursive: true });
@@ -13411,6 +13434,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
       const state = loadState(args.stateFile);
       const updated = { skills: 0, blueprints: 0, console: 0, mcp: 0, catalog: 0 };
+      let restartNotices = 0;
       let catalogMessage = null;
       if (args.blueprintsDir && fs.existsSync(args.blueprintsDir)) {
         const localCatalogPath = path2.join(args.blueprintsDir, "catalog.json");
@@ -13709,7 +13733,7 @@ Overwrite with the catalog copy?
       }
       for (const server of selectedMcp) {
         try {
-          await installMcpAtCommit(server, mcpDir, state);
+          if (await installMcpAtCommit(server, mcpDir, state)) restartNotices++;
           updated.mcp++;
           const bundleDest = path2.join(mcpDir, `${server.name}.bundle.js`);
           registerMcpAuto({
@@ -13745,6 +13769,11 @@ Overwrite with the catalog copy?
         `
 Update pass wrote ${updated.skills} skill(s), ${updated.blueprints} template(s), ${updated.console} console asset(s), ${updated.mcp} MCP server(s), and ${updated.catalog} catalog blueprint(s).`
       );
+      if (restartNotices > 0) {
+        console.log(
+          "Restart running agent clients (see the restart notice above) to pick up the new nn-mcp."
+        );
+      }
       if (catalogMessage) console.log(catalogMessage);
       if (failures > 0) {
         console.error(`
@@ -14183,6 +14212,7 @@ Projected skills to agent directories:`);
       readDependsOn,
       validateDependsOn,
       installMcpAtCommit,
+      mcpRestartNotice,
       installConsoleAssetAtCommit,
       projectSkillsToAgents,
       printStatusTable,

@@ -830,15 +830,55 @@ async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDi
 }
 
 /**
+ * The version named by a bundle's banner comment (` * Version: X.Y.Z`), read from the first
+ * 2 KB like the server does. Null when the file is missing or carries no banner.
+ * @param {string} bundlePath
+ * @returns {string | null}
+ */
+function readBundleVersion(bundlePath) {
+  let fd
+  try {
+    fd = fs.openSync(bundlePath, 'r')
+    const head = Buffer.alloc(2048)
+    const read = fs.readSync(fd, head, 0, head.length, 0)
+    const match = /^\s*\*\s*Version:\s*(\S+)\s*$/m.exec(head.subarray(0, read).toString('utf8'))
+    return match ? match[1] : null
+  } catch {
+    return null
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd)
+  }
+}
+
+/**
+ * The restart notice for one MCP, or null when nothing changed or it was a first install.
+ * @param {string} id
+ * @param {string | null} from
+ * @param {string | null} to
+ * @param {string} bundlePath
+ * @returns {string | null}
+ */
+function mcpRestartNotice(id, from, to, bundlePath) {
+  if (!from || !to || from === to) return null
+  return (
+    `  ! ${id} ${from} -> ${to} (${bundlePath})\n` +
+    '    Restart: agent clients that are already running still serve the old version. ' +
+    `Restart them, or reconnect their ${id} server, before the next MCP call.`
+  )
+}
+
+/**
  * Installs an MCP server bundle and its imported chunks from GitHub raw URL at specified commit.
+ * Prints the restart notice when the installed bundle's version changed.
  * @param {object} mcp
  * @param {string} mcpDir
  * @param {object} state
- * @returns {Promise<void>}
+ * @returns {Promise<string | null>} the notice that was printed, if any
  */
 async function installMcpAtCommit(mcp, mcpDir, state) {
   fs.mkdirSync(mcpDir, { recursive: true })
   const bundleDest = path.join(mcpDir, `${mcp.name}.bundle.js`)
+  const before = readBundleVersion(bundleDest)
 
   await downloadFile(mcp.url, bundleDest)
 
@@ -866,6 +906,10 @@ async function installMcpAtCommit(mcp, mcpDir, state) {
     version: mcp.version,
     updated_at: new Date().toISOString(),
   }
+
+  const notice = mcpRestartNotice(mcp.name, before, readBundleVersion(bundleDest), bundleDest)
+  if (notice) console.log(notice)
+  return notice
 }
 
 /**
@@ -2578,6 +2622,7 @@ async function cmdUpdate(args) {
   const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw)
   const state = loadState(args.stateFile)
   const updated = { skills: 0, blueprints: 0, console: 0, mcp: 0, catalog: 0 }
+  let restartNotices = 0
   let catalogMessage = null
   if (args.blueprintsDir && fs.existsSync(args.blueprintsDir)) {
     const localCatalogPath = path.join(args.blueprintsDir, 'catalog.json')
@@ -2952,7 +2997,7 @@ async function cmdUpdate(args) {
 
   for (const server of selectedMcp) {
     try {
-      await installMcpAtCommit(server, mcpDir, state)
+      if (await installMcpAtCommit(server, mcpDir, state)) restartNotices++
       updated.mcp++
       const bundleDest = path.join(mcpDir, `${server.name}.bundle.js`)
       registerMcpAuto({
@@ -2991,6 +3036,11 @@ async function cmdUpdate(args) {
   console.log(
     `\nUpdate pass wrote ${updated.skills} skill(s), ${updated.blueprints} template(s), ${updated.console} console asset(s), ${updated.mcp} MCP server(s), and ${updated.catalog} catalog blueprint(s).`,
   )
+  if (restartNotices > 0) {
+    console.log(
+      'Restart running agent clients (see the restart notice above) to pick up the new nn-mcp.',
+    )
+  }
   if (catalogMessage) console.log(catalogMessage)
   if (failures > 0) {
     console.error(`\n${failures} item(s) failed to update.`)
@@ -3539,6 +3589,7 @@ module.exports = {
   readDependsOn,
   validateDependsOn,
   installMcpAtCommit,
+  mcpRestartNotice,
   installConsoleAssetAtCommit,
   projectSkillsToAgents,
   printStatusTable,
