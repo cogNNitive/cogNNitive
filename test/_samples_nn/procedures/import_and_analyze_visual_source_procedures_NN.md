@@ -23,8 +23,6 @@ title: "Visual Source Import & Semantic Analysis Procedure"
 ## NN Procedure: Import and Analyze Visual Sources
 slug:: import-and-analyze-visual-sources
 summary:: Ingest visual assets (diagrams, architecture charts, UI mockups, whiteboards), extract structured semantic descriptions via external Vision LLM / OCR staged in sources/import/, cognitivize sidecar provenance in place, bind to target domain model elements, and validate integrity.
-inputs_required:: @raw-visual-sources-directory
-outputs_expected:: @verified-target-domain-model
 
 It starts when: Visual files, diagrams, or mockups present in import folder.
 

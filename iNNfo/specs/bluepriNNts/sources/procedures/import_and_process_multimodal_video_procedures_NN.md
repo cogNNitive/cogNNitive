@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Multimodal Video Source Import & Processing Procedure"
@@ -16,8 +16,6 @@ title: "Multimodal Video Source Import & Processing Procedure"
 slug:: import-and-process-multimodal-video
 short_name:: Import and process video
 summary:: Ingest video sources, orchestrate audio extraction/ASR and keyframe slide OCR via external tooling, consolidate into multimodal Markdown under sources/nn/ with companion media linking, bind to domain model elements, and validate integrity.
-inputs_required:: @raw-video-recordings-directory
-outputs_expected:: @verified-target-domain-model
 
 Covers one batch of video recordings or screencasts from the import folder to a multimodal Markdown source cited in the domain model. It does not cover the external tooling that decodes, transcribes and reads the frames, and it does not cover model edits beyond the `sources::` citations. It starts when video files sit in the import folder without a transcript or a visual summary.
 

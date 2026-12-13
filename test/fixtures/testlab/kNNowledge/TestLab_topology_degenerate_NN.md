@@ -14,8 +14,6 @@ slug:: topology-degenerate
 short_name:: Degenerate steps
 category:: topology
 summary:: Steps with no prose, no decision question, no executor and no artifacts.
-inputs_required:: Nothing
-outputs_expected:: Nothing
 
 Every optional field is absent. A view that assumes a description, a decision or an executor
 exists throws here instead of degrading.

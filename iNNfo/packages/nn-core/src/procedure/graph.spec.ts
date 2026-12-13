@@ -352,4 +352,111 @@ describe('milestone and discretionary rules', () => {
     )
     expect(g.diagnostics.map((d) => d.code)).toContain('AMBIGUOUS_BRANCH')
   })
+
+  // Procedure inputs and outputs are derived from the step graph, never declared in the header
+  // (issue #1532): there is no field an author could leave to drift from the steps.
+  describe('derived inputs and outputs', () => {
+    const contract = (frontmatter: string, body: string) =>
+      procedureGraph(
+        parse(`---
+level: 3
+knowledge_version: "V_0-1-0"
+title: "g"
+${frontmatter}---
+
+# NN Procedure
+
+## NN Procedure: Proc
+slug:: proc
+
+${body}
+`),
+      )
+
+    it('lists every input no step produces, plus the declared slots', () => {
+      const g = contract(
+        'slots:\n  - name: "run"\n  - name: "owner"\n',
+        `### NN Work: Gather
+slug:: gather
+next:: [[write]]
+input:: [[brief]]
+output:: [[draft]]
+
+### NN Work: Write
+slug:: write
+input:: [[draft]]
+output:: [[report]]
+
+# NN Artifact
+
+## NN Artifact: Brief
+slug:: brief
+
+## NN Artifact: Draft
+slug:: draft
+
+## NN Artifact: Report
+slug:: report
+`,
+      )
+      expect(g.inputs.artifacts).toEqual(['brief'])
+      expect(g.inputs.slots).toEqual(['owner'])
+      expect(g.inputs.items).toEqual([
+        { slug: 'brief', name: 'Brief' },
+        { slug: 'owner', name: 'owner', slot: true },
+      ])
+    })
+
+    it('splits a final output from an intermediate handoff', () => {
+      const g = contract(
+        '',
+        `### NN Work: Gather
+slug:: gather
+next:: [[write]]
+output:: [[draft]]
+
+### NN Work: Write
+slug:: write
+input:: [[draft]]
+output:: [[report]]
+
+# NN Artifact
+
+## NN Artifact: Draft
+slug:: draft
+
+## NN Artifact: Report
+slug:: report
+`,
+      )
+      expect(g.outputs.final).toEqual(['report'])
+      expect(g.outputs.handoffs).toEqual(['draft'])
+      expect(g.outputs.items).toEqual([
+        { slug: 'report', name: 'Report', producers: ['write'], final: true },
+        { slug: 'draft', name: 'Draft', producers: ['gather'], final: false },
+      ])
+    })
+
+    it('a stub procedure with no steps declares no inputs and no outputs', () => {
+      const g = contract('', '')
+      expect(g.steps).toEqual({})
+      expect(g.inputs).toEqual({ artifacts: [], slots: [], items: [] })
+      expect(g.outputs).toEqual({ final: [], handoffs: [], items: [] })
+    })
+
+    it('ignores the removed header fields entirely', () => {
+      const g = contract(
+        '',
+        `### NN Work: A
+slug:: a
+inputs_required:: a draft request
+outputs_expected:: a published draft
+produces:: draft.md
+`,
+      )
+      expect(g.inputs.items).toEqual([])
+      expect(g.outputs.items).toEqual([])
+      expect(g.steps.a).not.toHaveProperty('produces')
+    })
+  })
 })

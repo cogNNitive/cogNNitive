@@ -14,8 +14,6 @@ slug:: topology-cycle-retry
 short_name:: Cycle with retry
 category:: topology
 summary:: A decision whose failure edge returns to an earlier task: the plainest back loop a procedure can declare.
-inputs_required:: Nothing
-outputs_expected:: Nothing
 
 One decision, one cycle. This is the case a rail must draw as a line that comes back up.
 

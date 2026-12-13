@@ -23,8 +23,6 @@ title: "Multimodal Video Source Import & Processing Procedure"
 ## NN Procedure: Import and Process Multimodal Video
 slug:: import-and-process-multimodal-video
 summary:: Ingest video sources, orchestrate audio extraction/ASR and keyframe slide OCR via external tooling, consolidate into multimodal Markdown under sources/nn/ with companion media linking, bind to domain model elements, and validate integrity.
-inputs_required:: @raw-video-recordings-directory
-outputs_expected:: @verified-target-domain-model
 
 It starts when: Video recordings or screencasts present in import folder.
 

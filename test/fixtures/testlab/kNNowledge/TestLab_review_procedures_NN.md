@@ -13,8 +13,6 @@ title: "TestLab Review Proposals"
 slug:: review-proposal-pipeline
 category:: transformation
 summary:: Intake review comments, triage proposal scope, choose between minor field patch and major schema restructuring, validate and stage changeset.
-inputs_required:: Domain console export and review feedback
-outputs_expected:: Staged changeset ready for sealing
 
 ### NN Work: Intake Change Request
 slug:: intake-change-request

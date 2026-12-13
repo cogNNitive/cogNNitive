@@ -13,8 +13,6 @@ title: "TestLab Chaos Recovery"
 slug:: chaos-anomaly-remediation-and-recovery
 category:: emergency
 summary:: High-concurrency chaos remediation workflow featuring parallel divergence, deep telemetry probing, loopback hotfix cycles, 4-way mesh synchronization convergence, and dual emergency terminal exits.
-inputs_required:: Anomaly telemetry alarm and system diagnostic logs
-outputs_expected:: Certified containment log or emergency isolation cutoff
 
 ### NN Work: Detect System Anomaly
 slug:: detect-system-anomaly

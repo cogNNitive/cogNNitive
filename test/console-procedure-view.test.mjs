@@ -44,8 +44,6 @@ title: "Review"
 slug:: review-procedure
 summary:: Reviews a draft before it is published.
 category:: editorial
-inputs_required:: a draft request
-outputs_expected:: a published draft
 
 Covers the review of one draft.
 
@@ -472,7 +470,7 @@ describe('procedure stepper', () => {
     assert.equal(items[0].textContent, 'Getting started')
   })
 
-  it("renders the procedure ficha from the document's own Procedure header", (context) => {
+  it('derives the procedure contract from the step graph, never from header fields', (context) => {
     mount(payload(), context)
     const ficha = container.querySelector('.proc-ficha')
     assert.equal(
@@ -480,14 +478,9 @@ describe('procedure stepper', () => {
       'Reviews a draft before it is published.',
     )
     assert.equal(ficha.querySelector('.proc-ficha-category').textContent, 'Category: editorial')
-    assert.equal(
-      ficha.querySelector('.proc-ficha-inputs_required').textContent,
-      'Inputs required: a draft request',
-    )
-    assert.equal(
-      ficha.querySelector('.proc-ficha-outputs_expected').textContent,
-      'Outputs expected: a published draft',
-    )
+    // The removed header fields never reach the ficha: the step graph is the only source.
+    assert.equal(ficha.querySelector('.proc-ficha-inputs_required'), null)
+    assert.equal(ficha.querySelector('.proc-ficha-outputs_expected'), null)
     assert.doesNotMatch(container.textContent, /Executed by|No catalog entry linked/)
   })
 

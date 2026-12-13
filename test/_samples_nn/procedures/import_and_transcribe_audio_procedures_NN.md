@@ -23,8 +23,6 @@ title: "Audio Source Import & Transcription Procedure"
 ## NN Procedure: Import and Transcribe Audio Sources
 slug:: import-and-transcribe-audio-sources
 summary:: Ingest unprocessed audio recordings, orchestrate speech-to-text transcription via external ASR tooling, normalize transcripts into sources/nn/ with companion media linking, bind normalized sources to target domain model elements, and validate semantic integrity.
-inputs_required:: @raw-audio-recordings-directory
-outputs_expected:: @verified-target-domain-model
 
 It starts when: Raw audio recordings present in import or external drop folder.
 

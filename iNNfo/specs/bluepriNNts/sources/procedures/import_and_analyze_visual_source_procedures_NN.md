@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Visual Source Import & Semantic Analysis Procedure"
@@ -16,8 +16,6 @@ title: "Visual Source Import & Semantic Analysis Procedure"
 slug:: import-and-analyze-visual-sources
 short_name:: Import and analyze visuals
 summary:: Ingest visual assets (diagrams, architecture charts, UI mockups, whiteboards), extract structured semantic descriptions via external Vision LLM / OCR staged in sources/import/, cognitivize sidecar provenance in place, bind to target domain model elements, and validate integrity.
-inputs_required:: @raw-visual-sources-directory
-outputs_expected:: @verified-target-domain-model
 
 Covers one batch of diagrams, architecture charts, UI mockups or whiteboards from the import folder to a validated domain model that cites them. It does not cover catalog identity and dedupe, and it does not cover model edits beyond the `sources::` citations. It starts when visual files sit in the import folder with no semantic description.
 

@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-10-0"
+blueprint_version: "V_0-11-0"
 title: "Procedures App"
 relationship_types:
   hierarchy:
@@ -100,16 +100,6 @@ concept:: Procedure
 type:: string
 description:: Mandatory compact label: two to five words, at most 60 characters, no trailing period. It is the name a list, a run header and a step that calls this procedure show. Nothing derives it: a Procedure without one is an authoring defect, and `title`, the slug and the file name never stand in for it.
 
-## NN Field Definition: inputs_required
-concept:: Procedure
-type:: string
-description:: References to required Source or Model concepts consumed as inputs.
-
-## NN Field Definition: outputs_expected
-concept:: Procedure
-type:: string
-description:: References to expected Artifact concepts produced by the procedure.
-
 ## NN Field Definition: step_type
 concept:: Work
 type:: select
@@ -140,11 +130,6 @@ description:: Shell command an engine step runs; {slot} placeholders take the ru
 concept:: Work
 type:: string
 description:: The procedure this step runs as a sub-procedure: the slug of the called document's Procedure element, which a document of the same procedures folder declares, or {slot} naming a procedure slot that a scope fills. A file name is not a procedure identity: renaming or moving the document keeps the call. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.
-
-## NN Field Definition: produces
-concept:: Work
-type:: string
-description:: Path or address the step produces; {slot} placeholders take the run's parameters.
 
 ## NN Field Definition: executor
 concept:: Work
@@ -222,7 +207,7 @@ values:: [Creates, Modifies, Validates, Reviews]
 ## Philosophy
 
 The Procedures Template operates on two complementary tiers:
-1. **Header (Procedure)**: Every procedure document holds exactly one `Procedure` element, its header. Its `short_name` is the label a list, a run header and a caller show for it, and its `summary`, `category`, `inputs_required` and `outputs_expected` are what the derived procedure catalog shows, so an agent can route by summary without opening the steps (progressive disclosure).
+1. **Header (Procedure)**: Every procedure document holds exactly one `Procedure` element, its header. Its `short_name` is the label a list, a run header and a caller show for it, and its `summary` and `category` are what the derived procedure catalog shows, so an agent can route by summary without opening the steps (progressive disclosure). Its inputs and outputs are derived from its steps, never declared in the header.
 2. **Steps (Work, Artifact, Tools, Roles)**: The `Work` steps nest under the header and are linked by `next`; artifacts, tools and the RACI matrices describe what each step consumes, produces, uses and who answers for it.
 
 ## Specification
@@ -231,7 +216,7 @@ The Procedures Template operates on two complementary tiers:
 
 | Concept | Type | Purpose |
 |---|---|---|
-| **Procedure** | `list` | The header of one procedure document: short name, summary, category, required inputs and expected outputs. Exactly one per document |
+| **Procedure** | `list` | The header of one procedure document: short name, summary and category, with its inputs and outputs derived from its steps. Exactly one per document |
 | **Work** | `list` | A step of the procedure, nested under its `Procedure` header (`### NN Work:`) and ordered by `next` |
 | **Artifact** | `list` | Documents, deliverables, or data produced or consumed by work steps |
 | **Tools** | `list` | Software or hardware used to execute work steps |
@@ -260,8 +245,6 @@ slug:: review-a-draft
 short_name:: Review a draft
 category:: audit
 summary:: Reviews one draft and either publishes it or sends it back.
-inputs_required:: @draft-doc
-outputs_expected:: @published-doc
 Covers one draft from the moment it is written to the moment it is published or returned.
 It does not cover writing the draft, and it does not cover revisions made after publication.
 It starts when a draft exists at the path its author declared.
@@ -289,6 +272,7 @@ A procedure is run by the procedure runner, which records each run as an `execut
 - **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review-a-draft` names the Procedure slug of a document of the same folder, and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
 - **Executors.** `executor` says how a step runs: `human`, `agent` (the default) or `engine`, which runs `command` with the slots substituted. `tool` never sets it. Who performed each attempt is recorded by the run as the author of that attempt's changeset.
 - **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
+- **Derived inputs and outputs.** A procedure declares no input and no output in its header. Its **inputs** are every artifact its steps read as `input` that no step of the procedure produces, plus the parameter slots a run must supply; its **outputs** are every artifact its steps declare as `output`, split into **final outputs** (no step of the procedure consumes them) and **intermediate handoffs** (one step produces one and another reads it). The procedure graph derives both, so a step that gains or loses an artifact moves the procedure's contract with it. A procedure with no steps has no inputs but its slots, and no outputs.
 
 ### Step Body Prose
 
@@ -298,13 +282,13 @@ A Work element's fields are its contract; the Markdown under them is its body, a
 
 - **One mood per sentence.** A sentence either states a fact or gives an instruction. A body that alternates between the two inside one sentence leaves the reader unable to tell which half is the instruction.
 - **No positional references.** `read_knowledge` returns bounded slices, so "the table below" or "the previous section" resolves to nothing in the reader's context. Name the element or the field.
-- **The body never contradicts a field.** A body may restate a field; it may not disagree with one. `input`, `output`, `produces`, `tool`, `executor` and `condition` are the contract, and prose never overrides them.
+- **The body never contradicts a field.** A body may restate a field; it may not disagree with one. `input`, `output`, `tool`, `executor` and `condition` are the contract, and prose never overrides them.
 
 **Seven defaults.** Each carries the reason it exists. Depart from one when that reason does not apply to your step, and say why in the body or the commit.
 
 - **The element decides the mood.** The `Procedure` header documents: third person, what the procedure covers, what it does not cover, and what triggers it. It states the trigger as a sentence of its own, never as a labelled line such as `It starts when:`. A step performed by `human` or `agent` instructs: it opens with the verb the actor performs. An `engine` step describes: nobody executes it, the command does, so the body states what running that command establishes instead of ordering a person to do it. When `condition` cannot express why a step is optional, open the body with `Optional:`.
 - **A decision step states criteria.** Its `decision` field asks the question, and the body makes each answer checkable. A command the decider must run first belongs in a step of its own, not inside the question.
-- **A body does not restate a field.** Repeating `produces` or `tool` in prose creates a second source of truth, and the two drift. Restate one when the reader cannot see the fields at all — an exported runbook — and say that is why.
+- **A body does not restate a field.** Repeating `output` or `tool` in prose creates a second source of truth, and the two drift. Restate one when the reader cannot see the fields at all — an exported runbook — and say that is why.
 - **A body does not restate the grammar.** When a step applies a rule the blueprint already defines, cite the field definition instead of re-explaining it: an explanation that lives in two places ages in one.
 - **Context before action, action before result.** A reader needs to know where the work happens before what to do, and the action before its consequence. A result that must follow the action stays in that action's paragraph.
 - **Name the effect of a command, not the command.** `command` already carries the command. The body says what running it establishes, so the step still reads without running it.
@@ -326,10 +310,10 @@ The convention is by file name, not frontmatter, so it never collides with the t
 ## Procedure
 
 ### Summary
-The header of one procedure document: its short name, summary, functional category, required inputs and expected outputs.
+The header of one procedure document: its short name, summary and functional category, with the inputs and outputs its steps derive.
 
 ### Description
-A Procedure is the header of a procedure document, and every procedure document holds exactly one. It names a standard operating procedure (SOP), a repeatable transformation routine, a verification pipeline or a governance checklist. It captures its functional domain through `category` (ingestion, transformation, audit, reporting, custom), its prerequisites in `inputs_required` and its outcomes in `outputs_expected`. Its mandatory `short_name` is the label a list shows for it, and its `summary` is what the derived catalog shows. Its body documents the procedure; its steps are the `Work` elements nested under it. Who answers for the procedure and its steps is the `work-roles matrix`.
+A Procedure is the header of a procedure document, and every procedure document holds exactly one. It names a standard operating procedure (SOP), a repeatable transformation routine, a verification pipeline or a governance checklist. It captures its functional domain through `category` (ingestion, transformation, audit, reporting, custom), while what it consumes and what it delivers come from its steps: the inputs are the artifacts no step of the procedure produces plus the parameter slots, and the outputs are the final deliverables and the intermediate handoffs its steps declare. No header field repeats them, so the contract cannot drift from the steps. Its mandatory `short_name` is the label a list shows for it, and its `summary` is what the derived catalog shows. Its body documents the procedure; its steps are the `Work` elements nested under it. Who answers for the procedure and its steps is the `work-roles matrix`.
 
 ### Methodologies
 **Standard Operating Procedure (SOP) Framework**
