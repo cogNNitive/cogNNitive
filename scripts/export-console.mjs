@@ -2058,7 +2058,12 @@ export function procedureOriginOf(file, packages) {
   const blueprint = m[1]
   if (!packages.has(blueprint)) return { kind: 'blueprint', blueprint, installed: false }
   const entry = packages.get(blueprint) ?? {}
-  return { kind: 'blueprint', blueprint, installed: true, ...(entry.version ? { version: entry.version } : {}) }
+  return {
+    kind: 'blueprint',
+    blueprint,
+    installed: true,
+    ...(entry.version ? { version: entry.version } : {}),
+  }
 }
 
 /** The scheme a chain reports a bluepriNNt package scope with (`bluepriNNt:<name>`). */

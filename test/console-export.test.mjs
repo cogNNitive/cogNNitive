@@ -2538,8 +2538,9 @@ type:: text
       !files.some((f) => f.includes('coNNtent/procedures/document_sop_procedures_NN.md')),
       'a hydrated package procedure is not listed as the domaiNN’s own',
     )
-    const procs = JSON.parse(html.match(/<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/)[1])
-      .procedures
+    const procs = JSON.parse(
+      html.match(/<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/)[1],
+    ).procedures
     assert.ok(
       !procs.some((p) => String(p.path || '').startsWith('bluepriNNt:coNNtent/')),
       'no entry is read from the hydrated package scope',
