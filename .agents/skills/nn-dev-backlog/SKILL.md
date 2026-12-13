@@ -129,6 +129,9 @@ risk becomes a change). Proposals only; never applied in this phase.
 ### 3e. Batch plan
 Score each surviving item (value, effort, risk) and group into batches:
 
+- Group for approval by purpose: confirmed defects, suspected defects to investigate,
+  high-value low-effort improvements, optional improvements, and deferred ideas. Do not
+  promise a category contains work without evidence. Keep owners and readiness visible.
 - Low risk, high value, low effort first.
 - Isolate each high-risk change and its necessary verification; do not combine independent
   high-risk changes. Run those batches in series.
