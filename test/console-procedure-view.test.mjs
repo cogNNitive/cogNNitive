@@ -680,6 +680,46 @@ slug:: upload
     assert.equal(opened[0].focus, 'publish')
   })
 
+  // A slug two documents of the folder share names neither: the call stays plain text.
+  it('leaves a call to a Procedure slug two documents share as plain text', (context) => {
+    const called = `---
+level: 3
+knowledge_version: "V_1-0-0"
+title: "Publish a Draft"
+---
+
+# NN Procedure
+
+## NN Procedure: Publish a Draft
+slug:: publish-a-draft
+
+### NN Work: Upload
+slug:: upload
+`
+    const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: publish-a-draft\n')
+    const p = payload({ text })
+    for (const file of [
+      'kNNowledge/publish_procedures_NN.md',
+      'kNNowledge/publish_again_procedures_NN.md',
+    ]) {
+      p.model.elements = p.model.elements.concat(elementsOf(called, file))
+      p.model.procedureGraphs.push({
+        file,
+        title: 'Publish a Draft',
+        graph: graphOf(called),
+        runs: [],
+      })
+    }
+    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
+    context.after(() => {
+      delete global.nnUI
+    })
+    mount(p, context)
+    const fact = container.querySelector('.exec-step-call-fact')
+    assert.equal(fact.querySelector('[data-proc-call-target]'), null)
+    assert.equal(fact.textContent, 'Calls: publish-a-draft')
+  })
+
   it('shows the slot name of a call step whose target is a slot', (context) => {
     const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: {publisher}\n')
     mount(payload({ text }), context)

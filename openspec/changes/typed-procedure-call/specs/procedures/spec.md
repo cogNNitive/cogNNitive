@@ -41,3 +41,11 @@ Without `--apply` it MUST write nothing.
 - GIVEN a domaiNN document with `call:: planning_procedures_NN.md` whose target declares `slug:: pmbok-planning`
 - WHEN `--procedure-calls` runs without and then with `--apply`
 - THEN the dry run MUST report the rewrite and leave the file unchanged, and the apply MUST write `call:: pmbok-planning`
+
+### Requirement: A Procedure slug two documents of a folder share is ambiguous
+A call MUST name exactly one procedure. When two or more documents of one folder declare the same Procedure slug, `check-procedures-runnable` MUST report `DUPLICATE_PROCEDURE_SLUG` for each of them and `CALL_TARGET_AMBIGUOUS` for every call to that slug; the console MUST leave such a call as plain text, with no badge; and `migrate-domain.js --procedure-calls` MUST report a call whose target's slug is shared as unresolved (reason `ambiguous`) and leave it unchanged. None of them MAY pick one of the documents.
+
+#### Scenario: A leftover template slug
+- GIVEN `planning_procedures_NN.md` and `closing_procedures_NN.md` in one folder both declaring `slug:: example-procedure`
+- WHEN a caller's `call:: planning_procedures_NN.md` is migrated
+- THEN the migration MUST report it as ambiguous and write nothing, and a `call:: example-procedure` MUST fail the checker

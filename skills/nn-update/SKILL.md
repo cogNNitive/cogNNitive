@@ -142,7 +142,7 @@ From procedures `V_0-10-0`, a step's `call::` names the called document's Proced
 node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-calls          # dry run
 node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-calls --apply  # write
 ```
-Only the `call::` lines change. Hydrated packages under `specs/` are refreshed by hydration, not by this rewrite. An `UNRESOLVED` line names a call whose target is missing or declares no Procedure slug: fix it by hand. Present the dry run and get consent before `--apply`.
+Only the `call::` lines change. Hydrated packages under `specs/` are refreshed by hydration, not by this rewrite. An `UNRESOLVED` line names a call whose target is missing or declares no Procedure slug, or whose Procedure slug another document of the same folder also declares (`ambiguous`, often a leftover `example-procedure`): give each document its own slug, then rerun. Present the dry run and get consent before `--apply`.
 
 ---
 

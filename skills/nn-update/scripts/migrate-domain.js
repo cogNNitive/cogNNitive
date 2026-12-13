@@ -204,7 +204,9 @@ function procedureSlugOf(text) {
  * of the called document of the same folder (procedures V_0-10-0, issue #1502). The edit is
  * line-level, so every other byte of the document stays as written. Hydrated packages under
  * `specs/` are refreshed by hydration and imported sources are never edited. A call whose
- * target is missing or declares no Procedure slug is reported and left untouched.
+ * target is missing or declares no Procedure slug is reported and left untouched, and so is
+ * a call whose slug another document of the same folder also declares: the slug would not
+ * name one procedure.
  *
  * @param {string} domainDir
  * @param {{ dryRun?: boolean }} [options]
@@ -226,6 +228,15 @@ async function rewriteProcedureCalls(domainDir, options = {}) {
   }
   walk(ws, true)
 
+  // How many documents of each folder declare each Procedure slug.
+  const slugCounts = new Map()
+  for (const file of files) {
+    const slug = procedureSlugOf(fs.readFileSync(file, 'utf-8'))
+    if (!slug) continue
+    const key = `${path.dirname(file)}\0${slug}`
+    slugCounts.set(key, (slugCounts.get(key) ?? 0) + 1)
+  }
+
   const rewritten = []
   const unresolved = []
   for (const file of files.sort()) {
@@ -238,7 +249,11 @@ async function rewriteProcedureCalls(domainDir, options = {}) {
         ? procedureSlugOf(fs.readFileSync(targetFile, 'utf-8'))
         : null
       if (!slug) {
-        unresolved.push({ file: rel, call: target })
+        unresolved.push({ file: rel, call: target, reason: 'missing' })
+        return line
+      }
+      if ((slugCounts.get(`${path.dirname(targetFile)}\0${slug}`) ?? 0) > 1) {
+        unresolved.push({ file: rel, call: target, reason: 'ambiguous', slug })
         return line
       }
       changes.push({ from: target, to: slug })
@@ -350,7 +365,11 @@ async function main() {
         for (const c of r.calls) console.log(`    ${r.file}: call:: ${c.from} -> ${c.to}`)
       }
       for (const u of result.unresolved) {
-        console.log(`    UNRESOLVED ${u.file}: call:: ${u.call} (missing, or no Procedure slug)`)
+        const why =
+          u.reason === 'ambiguous'
+            ? `Procedure slug "${u.slug}" is declared by more than one document of the folder`
+            : 'missing, or no Procedure slug'
+        console.log(`    UNRESOLVED ${u.file}: call:: ${u.call} (${why})`)
       }
       if (dryRun && result.rewritten.length > 0) {
         console.log('\nRun with --apply to rewrite the calls in place.')
