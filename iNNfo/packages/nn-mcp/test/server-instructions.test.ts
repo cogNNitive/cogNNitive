@@ -51,7 +51,10 @@ describe('every implemented step tool is reachable through the MCP surface', () 
 
   it('render_template takes the run and the step it renders', () => {
     const tool = toolDefinitions.find((t) => t.name === 'render_template')
-    const schema = tool?.inputSchema as { required?: string[]; properties?: Record<string, unknown> }
+    const schema = tool?.inputSchema as {
+      required?: string[]
+      properties?: Record<string, unknown>
+    }
     expect(schema.required).toEqual(['run', 'step'])
     expect(Object.keys(schema.properties ?? {})).toEqual(
       expect.arrayContaining(['run', 'step', 'domain']),

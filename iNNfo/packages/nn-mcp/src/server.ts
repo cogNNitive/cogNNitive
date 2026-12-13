@@ -1031,7 +1031,10 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           run: { type: 'string', description: 'Run id (the executions instance model id)' },
-          step: { type: 'string', description: 'Slug of the step that declares the rendered output' },
+          step: {
+            type: 'string',
+            description: 'Slug of the step that declares the rendered output',
+          },
           domain: { type: 'string', description: 'Optional domain root override' },
         },
         required: ['run', 'step'],
@@ -1050,7 +1053,10 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           run: { type: 'string', description: 'Run id (the executions instance model id)' },
-          path: { type: 'string', description: 'Optional private render to publish (default the one the review approved)' },
+          path: {
+            type: 'string',
+            description: 'Optional private render to publish (default the one the review approved)',
+          },
           bump: {
             type: 'string',
             enum: ['patch', 'minor', 'major'],
