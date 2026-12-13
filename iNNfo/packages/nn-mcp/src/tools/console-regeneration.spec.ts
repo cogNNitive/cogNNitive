@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -120,6 +120,24 @@ describe('regenerateConsole', () => {
     ])
   })
 
+  it('passes the origin the writer reports through to the outcome', async () => {
+    const origin = {
+      root: '/d',
+      worktree: 'linked',
+      branch: 'b',
+      head: 'abc1234',
+      dirty: 1,
+    } as const
+    const writer: ConsoleWriter = async () => ({
+      path: join(sandbox, 'x.html'),
+      status: 'written',
+      opened: false,
+      origin,
+    })
+    const outcome = await regenerateConsole(sandbox, { writer, env: {} })
+    expect(outcome.origin).toEqual(origin)
+  })
+
   it('keeps the browser closed unless the caller asks, so applies cannot pile up tabs', async () => {
     const seen: boolean[] = []
     const writer: ConsoleWriter = async (options) => {
@@ -161,6 +179,27 @@ describe('regenerateConsole with the real shared writer', () => {
     const third = await regenerateConsole(domain, { open: false })
     expect(third.status).toBe('written')
     expect(launches).toEqual([])
+  })
+
+  it('returns the copy origin the written console holds, and null for a scoped console', async () => {
+    const domain = join(sandbox, 'domain')
+    await mkdir(join(domain, 'kNNowledge'), { recursive: true })
+    await writeFile(
+      join(domain, 'kNNowledge', 'strategy_NN.md'),
+      MODEL_FRONTMATTER + MODEL_BODY,
+      'utf-8',
+    )
+    const first = await regenerateConsole(domain, { open: false })
+    expect(first.origin).toMatchObject({ root: domain.split('\\').join('/') })
+    const page = await readFile(first.path!, 'utf-8')
+    const slot = /<script type="application\/json" id="nn-origin">([\s\S]*?)<\/script>/.exec(page)
+    expect(JSON.parse(slot![1])).toEqual(first.origin)
+    // An unchanged console still reports the origin it holds.
+    const second = await regenerateConsole(domain, { open: false })
+    expect(second.status).toBe('unchanged')
+    expect(second.origin).toEqual(first.origin)
+    const scoped = await regenerateConsole(domain, { open: false, scope: { model: 'strategy' } })
+    expect(scoped.origin ?? null).toBeNull()
   })
 
   it('writes a model-scoped console at the stable per-model path', async () => {

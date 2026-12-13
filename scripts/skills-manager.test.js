@@ -830,7 +830,7 @@ agent-bootstrap:
     const notice = mcpRestartNotice('nn-mcp', '0.26.0', '0.27.0', where)
     assert.match(notice, /nn-mcp 0\.26\.0 -> 0\.27\.0/)
     assert.ok(notice.includes(where))
-    assert.match(notice, /Restart/)
+    assert.match(notice, /RESTART_REQUIRED/)
     console.log('✔ mcpRestartNotice formatter test passed')
   }
 
@@ -988,12 +988,12 @@ agent-bootstrap:
       assert.strictEqual(bumped.status, 0, `update must succeed. stderr: ${bumped.stderr}`)
       assert.match(
         bumped.stdout,
-        /nn-mcp 0\.26\.0 -> 0\.27\.0[\s\S]*Restart/,
+        /nn-mcp 0\.26\.0 -> 0\.27\.0[\s\S]*RESTART_REQUIRED/,
         `a version change must print the restart notice. Got:\n${bumped.stdout}`,
       )
-      assert.match(bumped.stdout, /restart notice above/i, 'the summary must point at the notice')
+      assert.match(bumped.stdout, /reload notice above/i, 'the summary must point at the notice')
       assert.equal(
-        bumped.stdout.match(/agent clients that are already running/g).length,
+        bumped.stdout.match(/servers that support reload/g).length,
         1,
         'the notice prints once per MCP',
       )

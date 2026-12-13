@@ -31,6 +31,9 @@
  *   Both are replaced through a temporary file and a rename, and only when their
  *   bytes move. A lone `--view` still writes a write-once family under
  *   `artifacts/<view>_view/` (or `artifacts/<view>-<scope>_view/`).
+ * The domain console also carries an `nn-origin` slot naming the copy that exported it (root,
+ * worktree kind, branch, HEAD, uncommitted count); `--no-origin` omits it, and artifact and
+ * `--view` consoles never carry it.
  * After a write the console is opened in a browser (detached) unless `--no-open`.
  *
  * Importing this module has no side effect: the CLI runs only as the entry point.
@@ -53,7 +56,7 @@ import { StringDecoder } from 'node:string_decoder'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { homedir } from 'node:os'
 import { createRequire } from 'node:module'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 
 const req = createRequire(import.meta.url)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -372,6 +375,7 @@ const CLI_FLAGS = [
   '--no-open',
   '--no-files',
   '--no-changes',
+  '--no-origin',
 ]
 const KNOWN_FLAG_NAMES = CLI_FLAGS.map((flag) => flag.split(' ')[0])
 const USAGE =
@@ -411,6 +415,7 @@ function parseArgs(argv) {
     open: true,
     files: true,
     changes: true,
+    origin: true,
     errors: [],
   }
   const slice = argv.slice(2)
@@ -451,6 +456,8 @@ function parseArgs(argv) {
       args.files = false
     } else if (a === '--no-changes') {
       args.changes = false
+    } else if (a === '--no-origin') {
+      args.origin = false
     } else if (a.startsWith('-')) {
       // Only flag-shaped tokens are refused: a bare word is still the root or a model.
       args.errors.push(`unknown option "${a}". Accepted flags: ${KNOWN_FLAG_NAMES.join(', ')}.`)
@@ -1072,7 +1079,70 @@ async function loadProcedureFoldSlot() {
   return ''
 }
 
-function injectSlots(shell, config, schema, model, viewData) {
+/**
+ * Which copy of the domaiNN wrote this console. `meta.domainId` is path-free on purpose, so
+ * two copies of one domaiNN (the primary checkout and each linked worktree) export consoles
+ * that cannot be told apart; this stamp is what tells them apart. `root` is the absolute
+ * domain root with forward slashes. `worktree` is "primary" or "linked" (a linked worktree's
+ * git dir differs from its common dir), `branch` is null when HEAD is detached, `head` is
+ * the 7-character commit, `dirty` counts the uncommitted paths under the root. Outside a git
+ * repo, or when git fails, the git fields are null. It never throws.
+ *
+ * @param {string} root
+ * @returns {{ root: string, worktree: 'primary' | 'linked' | null, branch: string | null, head: string | null, dirty: number | null }}
+ */
+export function consoleOriginOf(root) {
+  const abs = resolve(root)
+  const origin = {
+    root: abs.split('\\').join('/'),
+    worktree: null,
+    branch: null,
+    head: null,
+    dirty: null,
+  }
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) if (key.startsWith('GIT_')) delete env[key]
+  const git = (...args) => {
+    try {
+      return execFileSync('git', args, {
+        cwd: abs,
+        env,
+        encoding: 'utf8',
+        timeout: 15000,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).replace(/\r?\n$/, '')
+    } catch {
+      return null
+    }
+  }
+  const dirs = git('rev-parse', '--git-dir', '--git-common-dir')
+  if (dirs === null) return origin
+  const [gitDir, commonDir] = dirs.split(/\r?\n/)
+  if (!gitDir || !commonDir) return origin
+  origin.worktree = resolve(abs, gitDir) === resolve(abs, commonDir) ? 'primary' : 'linked'
+  origin.branch = git('symbolic-ref', '--short', '-q', 'HEAD') || null
+  origin.head = git('rev-parse', '--short=7', 'HEAD') || null
+  const status = git('status', '--porcelain', '--', '.')
+  origin.dirty = status === null ? null : status.split(/\r?\n/).filter(Boolean).length
+  return origin
+}
+
+const ORIGIN_SLOT_RE = /<script type="application\/json" id="nn-origin">([\s\S]*?)<\/script>/
+
+/** The origin a console page holds, or null when it has no slot or the slot is unreadable. */
+export function originOfHtml(html) {
+  const m = ORIGIN_SLOT_RE.exec(html)
+  if (!m) return null
+  try {
+    const parsed = JSON.parse(m[1])
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function injectSlots(shell, config, schema, model, viewData, origin) {
   const serialize = payloadHelper?.serializeConsoleSlot
     ? (json) => payloadHelper.serializeConsoleSlot(json)
     : (json) => JSON.stringify(json).replace(/</g, '\\u003c')
@@ -1116,7 +1186,15 @@ function injectSlots(shell, config, schema, model, viewData) {
       () => `${modelSlot}\n    <script type="application/json" id="nn-drafts">{}</script>`,
     )
   }
-  return slot(slot(html, 'nn-drafts', {}), 'nn-view-data', viewData || {})
+  html = slot(slot(html, 'nn-drafts', {}), 'nn-view-data', viewData || {})
+  if (!origin) return html
+  // The stamp rides a plain JSON data island after the view data, outside the executable set
+  // the CSP hashes. The shell never declares it, so it is appended, never replaced.
+  return html.replace(
+    /(<script type="application\/json" id="nn-view-data">[\s\S]*?<\/script>)/,
+    (whole) =>
+      `${whole}\n    <script type="application/json" id="nn-origin">\n${serialize(origin)}\n</script>`,
+  )
 }
 
 // Image fields hold asset paths relative to the domain (or repo) root, but a
@@ -1254,7 +1332,7 @@ function rebaseModelAssets(model, outDirAbs, rootAbs, schema) {
 }
 
 /** Console HTML for one model: the bundle name is injected so each console loads its own pinned bundle. */
-function renderConsole(shell, bundleName, config, payload, outDirAbs, rootAbs) {
+function renderConsole(shell, bundleName, config, payload, outDirAbs, rootAbs, origin) {
   const pinned = bundleName
     ? shell.replace(/\.\/(?:nn|innfo)-console\.bundle\.js/, `./${bundleName}`)
     : shell
@@ -1262,7 +1340,7 @@ function renderConsole(shell, bundleName, config, payload, outDirAbs, rootAbs) {
     outDirAbs && rootAbs
       ? rebaseModelAssets(payload.model, outDirAbs, rootAbs, payload.schema)
       : payload.model
-  return injectSlots(pinned, config, payload.schema, model, payload.viewData)
+  return injectSlots(pinned, config, payload.schema, model, payload.viewData, origin)
 }
 
 /* ── Opening the console ───────────────────────────────────────── */
@@ -2541,7 +2619,7 @@ export async function collectWorkspaceFiles(workspaceRoot, options = {}) {
  * a stagingDir or a `*-delivery` view — carries no cost, budget, ledger or prompt
  * data, and it is immutable.
  *
- * Resolves to { path, relativePath, status ("written", "unchanged" or "error"),
+ * Resolves to { path, relativePath, status ("written", "unchanged" or "error"), origin,
  * knowledgeVersions, opened, alreadyOpen?, openError?, error? }. A status of "error" is
  * a refused write, the delivery page already existing: it is the only case that sets
  * error, and nothing was written. Throws ConsoleExportError.
@@ -3660,6 +3738,7 @@ export async function writeConsole(opts = {}) {
       relativePath,
       status: 'error',
       error: `Delivery console already exists at ${relativePath}; deliveries are immutable`,
+      origin: null,
       knowledgeVersions: versionsOf(modelSummaries),
       opened: false,
     }
@@ -3668,9 +3747,14 @@ export async function writeConsole(opts = {}) {
   const outDirAbs = familyDir ? join(root, familyDir) : dirname(join(root, relativePath))
   // Bundle the fold once, before any render needs it; `buildHtml` runs several times.
   await loadProcedureFoldSlot()
-  const buildHtml = (generated) => {
+  // The copy stamp belongs to the whole-domaiNN console only: an artifact or a lone-view
+  // console is committed or published and must reproduce byte for byte in any checkout.
+  const origin =
+    opts.origin !== false && wholeDomain && !view && !isDelivery ? consoleOriginOf(root) : null
+  let heldOrigin = null
+  const buildHtml = (generated, stamp = origin) => {
     domainPayload.model.meta.generated = generated
-    let rendered = renderConsole(resolvedShell, null, config, domainPayload, outDirAbs, root)
+    let rendered = renderConsole(resolvedShell, null, config, domainPayload, outDirAbs, root, stamp)
     if (omitChanges)
       rendered = injectChangesNotice(rendered, { count: changeCount, bytes: changesBytes })
     // The page theme is the shell's own `<html lang="en" data-theme="light">`: the inlined
@@ -3769,14 +3853,25 @@ export async function writeConsole(opts = {}) {
     if (strategy === 'none' && existsSync(absPath)) {
       const previous = await readFile(absPath, 'utf-8')
       const previousGenerated = extractModelMetaFromHtml(previous)?.generated
-      // Re-render with the previous generated stamp: identical bytes mean nothing changed.
-      if (previousGenerated && buildHtml(previousGenerated) === previous) isUnchanged = true
+      // Re-render with the previous generated stamp and the previous copy stamp: identical
+      // bytes mean nothing changed. A new HEAD, branch or dirty count alone never forces a
+      // write (the stamp records the export that produced this content), but another root does.
+      const previousOrigin = originOfHtml(previous)
+      if (
+        previousGenerated &&
+        (previousOrigin?.root ?? null) === (origin?.root ?? null) &&
+        buildHtml(previousGenerated, previousOrigin) === previous
+      ) {
+        isUnchanged = true
+        heldOrigin = previousOrigin
+      }
     }
     if (isUnchanged) {
       status = 'unchanged'
       log(`= ${basename(absPath)} unchanged`)
     } else {
       await writeFileAtomic(absPath, html)
+      heldOrigin = origin
       status = 'written'
       const detail = wholeDomain
         ? `${payloadModels.length} models, ${allElements.length} elements, ${domainViews.length} views`
@@ -3841,6 +3936,7 @@ export async function writeConsole(opts = {}) {
     path: absPath,
     relativePath: relPath,
     status,
+    origin: heldOrigin,
     knowledgeVersions,
     opened: opening.opened,
     ...(opening.alreadyOpen ? { alreadyOpen: true } : {}),
@@ -4224,6 +4320,7 @@ async function runMain(argv, options = {}) {
     launcher: args.launcher,
     files: args.files,
     changes: args.changes,
+    origin: args.origin,
     models,
     log: out.out,
     warn: out.warn,

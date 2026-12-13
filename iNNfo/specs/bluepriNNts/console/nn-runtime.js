@@ -1250,6 +1250,8 @@
       labelEl.parentNode.removeChild(labelEl)
     }
 
+    var origin = originOfDocument(doc)
+    renderCopyWarning(doc, origin)
     var host = doc.getElementById('nn-navbar-extra')
     if (host) {
       var first = models[0] || null
@@ -1267,9 +1269,16 @@
         parts.push('Generated ' + stamp + ' UTC')
       }
       host.textContent = ''
+      if (origin) {
+        var badge = doc.createElement('span')
+        badge.className = 'nn-copy-badge'
+        badge.setAttribute('title', 'Exported from ' + origin.root)
+        badge.textContent = copyBadgeText(origin)
+        host.appendChild(badge)
+      }
       // A scoped console shows one view, not the domaiNN, so it skips the glossary.
       var showVocabulary = !consoleScopeOf(meta)
-      if (parts.length || showVocabulary) {
+      if (parts.length || showVocabulary || origin) {
         var infoBtn = doc.createElement('button')
         // The same button as Save Snapshot and Copy AI Prompt, icon only, so the
         // header reads as one family instead of a stray glyph beside the title.
@@ -1295,6 +1304,19 @@
             .replace(/Z$/, '')
             .trim()
           popoverLines.push('<div><strong>Generated:</strong> ' + stamp + ' UTC</div>')
+        }
+        if (origin) {
+          popoverLines.push('<div><strong>Copy root:</strong> ' + escapeHtml(origin.root) + '</div>')
+          if (origin.worktree)
+            popoverLines.push('<div><strong>Worktree:</strong> ' + escapeHtml(origin.worktree) + '</div>')
+          if (origin.branch)
+            popoverLines.push('<div><strong>Branch:</strong> ' + escapeHtml(origin.branch) + '</div>')
+          if (origin.head)
+            popoverLines.push('<div><strong>HEAD:</strong> ' + escapeHtml(origin.head) + '</div>')
+          if (typeof origin.dirty === 'number')
+            popoverLines.push(
+              '<div><strong>Uncommitted:</strong> ' + escapeHtml(origin.dirty) + '</div>',
+            )
         }
         if (showVocabulary) popoverLines.push(vocabularyLegendHtml())
         popoverLines.push(upgradeContractNoteHtml())
@@ -1334,6 +1356,27 @@
         }
       }
     }
+  }
+
+  /**
+   * A visible warning when a console opened from a file: URL sits outside the root that
+   * exported it: its drafts and saves belong to that copy, not to the folder it is open from.
+   */
+  function renderCopyWarning(doc, origin) {
+    var old = doc.querySelector('.nn-copy-warning')
+    if (old && old.parentNode) old.parentNode.removeChild(old)
+    var win = doc.defaultView
+    if (!origin || !win || !openedElsewhere(origin, win.location) || !doc.body) return
+    var bar = doc.createElement('div')
+    bar.className = 'nn-copy-warning'
+    bar.setAttribute('role', 'alert')
+    bar.textContent =
+      'This console was generated in ' +
+      origin.root +
+      ' but is open from another folder. Its drafts belong to the copy in ' +
+      origin.root +
+      '; regenerate the console in this folder to work on this copy.'
+    doc.body.insertBefore(bar, doc.body.firstChild)
   }
 
   // Inline reviewer identity field for the header: a labelled text input whose
@@ -4994,6 +5037,89 @@
       id += '::models:' + scope.models.join(',')
     }
     return id
+  }
+
+  // ── Copy identity ──────────────────────────────────────────────────────────
+  // A domaiNN is often open in several copies at once (the primary checkout and each linked
+  // worktree), and the exporter keeps meta.domainId path-free on purpose. The \`nn-origin\` slot
+  // names the copy that exported this console: { root, worktree, branch, head, dirty }.
+
+  /** The nn-origin slot, or null when it is absent, corrupt or has no root. */
+  function parseOriginSlot(raw) {
+    var text = String(raw == null ? '' : raw).trim()
+    if (text === '') return null
+    var parsed
+    try {
+      parsed = JSON.parse(text)
+    } catch (e) {
+      return null
+    }
+    return isObject(parsed) && nonEmptyString(parsed.root) ? parsed : null
+  }
+
+  /** The origin a console document holds, or null. */
+  function originOfDocument(doc) {
+    return parseOriginSlot(slotText(doc, 'nn-origin'))
+  }
+
+  /** The header badge: "linked · <folder> · <branch>@<head> +<uncommitted>". */
+  function copyBadgeText(origin) {
+    if (!origin || !nonEmptyString(origin.root)) return ''
+    var name = String(origin.root).replace(/[\\/]+$/, '')
+    name = name.slice(name.lastIndexOf('/') + 1) || String(origin.root)
+    var parts = []
+    if (nonEmptyString(origin.worktree)) parts.push(String(origin.worktree))
+    parts.push(name)
+    var rev = ''
+    if (nonEmptyString(origin.head)) {
+      rev = (nonEmptyString(origin.branch) ? String(origin.branch) : 'detached') + '@' + origin.head
+    } else if (nonEmptyString(origin.branch)) {
+      rev = String(origin.branch)
+    }
+    var dirty = typeof origin.dirty === 'number' && origin.dirty > 0 ? '+' + origin.dirty : ''
+    var tail = [rev, dirty].filter(Boolean).join(' ')
+    if (tail) parts.push(tail)
+    return parts.join(' · ')
+  }
+
+  /**
+   * The draft store key of a console: the scoped id, plus the copy that exported it. No origin
+   * leaves the key as it was. Drafts saved under an older key are simply never read.
+   */
+  function draftStoreKey(baseKey, origin) {
+    var key = String(baseKey == null ? '' : baseKey)
+    return origin && nonEmptyString(origin.root) ? key + '::copy:' + origin.root : key
+  }
+
+  /** A filesystem path in one comparable shape: decoded, forward slashes, no slash before a drive. */
+  function normalizeFsPath(path) {
+    var text = String(path == null ? '' : path)
+    try {
+      text = decodeURIComponent(text)
+    } catch (e) {
+      /* a malformed escape stays as typed */
+    }
+    return text
+      .replace(/\\/g, '/')
+      .replace(/^\/([A-Za-z]:)/, '$1')
+      .replace(/^([A-Za-z]):/, function (_m, drive) {
+        return drive.toLowerCase() + ':'
+      })
+  }
+
+  /**
+   * True when a console opened from a file: URL sits outside the root that exported it.
+   * The folder of the console file is compared with the root; the drive letter is
+   * case-insensitive, the rest is exact. Another protocol, or a UNC root whose host the
+   * location path does not carry, is never reported.
+   */
+  function openedElsewhere(origin, loc) {
+    if (!origin || !nonEmptyString(origin.root) || !loc || loc.protocol !== 'file:') return false
+    var root = normalizeFsPath(origin.root).replace(/\/+$/, '')
+    if (root.indexOf('//') === 0) return false
+    var file = normalizeFsPath(loc.pathname)
+    var dir = file.slice(-1) === '/' ? file.replace(/\/+$/, '') : file.slice(0, file.lastIndexOf('/'))
+    return !(dir === root || dir.indexOf(root + '/') === 0)
   }
 
   /** Read-only consoles never offer an edit control. */
@@ -11923,6 +12049,12 @@
           '` — the id this console keys its draft store by; it identifies the console, not the domain',
       )
     }
+    // The copy that exported this console: the same domaiNN is often open in several folders.
+    if (state && state.origin && nonEmptyString(state.origin.root)) {
+      lines.push(
+        '- **Console Copy**: ' + copyBadgeText(state.origin) + ' — exported from `' + state.origin.root + '`',
+      )
+    }
     if (version) {
       lines.push('- **Version**: ' + version)
     } else if (models.length > 1) {
@@ -13573,6 +13705,7 @@
     var model = slots.model
     var meta = isObject(model.meta) ? model.meta : {}
     var consoleScope = consoleScopeMeta(meta)
+    var origin = originOfDocument(active)
     if (consoleScope.readOnly && active.documentElement) {
       active.documentElement.setAttribute('data-nn-readonly', 'true')
     }
@@ -13673,12 +13806,18 @@
         collections: payloadCollections,
         schema: schema,
         concepts: concepts,
+        // The copy that exported this console; null for an artifact or a --no-origin export.
+        origin: origin,
         store: Review.createDraftStore(
           safeLocalStorage(),
-          // A domain console keys its drafts by the stable domain id, never by content.
-          String(meta.domainId || baseId) +
-            (scopedView ? '::view:' + scopedView : '') +
-            (consoleScope.models.length > 0 ? '::models:' + consoleScope.models.join(',') : ''),
+          // A domain console keys its drafts by the stable domain id, never by content, and by
+          // the copy that exported it, so two copies of one domaiNN never share drafts.
+          draftStoreKey(
+            String(meta.domainId || baseId) +
+              (scopedView ? '::view:' + scopedView : '') +
+              (consoleScope.models.length > 0 ? '::models:' + consoleScope.models.join(',') : ''),
+            origin,
+          ),
           {
             initialDrafts: Array.isArray(savedDrafts.drafts) ? savedDrafts.drafts : [],
             onError: function (err) {
@@ -14655,6 +14794,10 @@
     renderBanner: renderBanner,
     renderNavbarIdentity: renderNavbarIdentity,
     safeSourceHref: safeSourceHref,
+    parseOriginSlot: parseOriginSlot,
+    copyBadgeText: copyBadgeText,
+    draftStoreKey: draftStoreKey,
+    openedElsewhere: openedElsewhere,
     renderFilterBar: renderFilterBar,
     renderRail: renderRail,
     renderErrors: renderErrors,

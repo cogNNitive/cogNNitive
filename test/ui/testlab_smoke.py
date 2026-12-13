@@ -19,7 +19,7 @@ went unexercised -- which is how a stylesheet the shell no longer loads survived
 (#664, backlog console-ui-smoke-current-console). The frozen snapshot is no longer opened
 by anything here; if the console file is missing, regenerate it first:
 
-  node scripts/export-console.mjs test/fixtures/testlab --domain --no-open
+  node scripts/export-console.mjs test/fixtures/testlab --domain --no-open --no-origin
 """
 import argparse
 import os
@@ -33,7 +33,7 @@ if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
 CONSOLE_FILE = 'domaiNN_console.html'
-REGEN_COMMAND = 'node scripts/export-console.mjs test/fixtures/testlab --domain --no-open'
+REGEN_COMMAND = 'node scripts/export-console.mjs test/fixtures/testlab --domain --no-open --no-origin'
 
 # The domain content the exported console must show. `Element 1A`-`2A` and the two probes
 # live in the coverage model, which the whole-domain export renders first.

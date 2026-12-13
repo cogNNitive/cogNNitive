@@ -127,7 +127,7 @@ function syncConsoleFixture() {
   const before = fs.existsSync(fixture) ? fs.readFileSync(fixture, 'utf8') : null
   const res = exec(
     process.execPath,
-    ['scripts/export-console.mjs', FIXTURE_DOMAIN, '--domain', '--no-open'],
+    ['scripts/export-console.mjs', FIXTURE_DOMAIN, '--domain', '--no-open', '--no-origin'],
     true,
   )
   if (res.status !== 0)

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname, basename, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { consoleHtml, consoleBundle, consoleMembers } from '../test/helpers/console-artifacts.mjs'
 import {
@@ -2162,6 +2162,161 @@ describe('procedure slot bindings follow the definition that runs', () => {
       shadowed.slots[0].binding,
       undefined,
       'a shadowed entry never shows the winner binding',
+    )
+  })
+})
+
+describe('console copy identity (the nn-origin slot)', () => {
+  let root
+  const gitEnv = () => {
+    const env = { ...process.env }
+    for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k]
+    return env
+  }
+  const git = (cwd, ...args) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', ...args], {
+      cwd,
+      env: gitEnv(),
+      encoding: 'utf8',
+    }).trim()
+  const originOf = (html) => {
+    const m = /<script type="application\/json" id="nn-origin">([\s\S]*?)<\/script>/.exec(html)
+    return m ? JSON.parse(m[1]) : null
+  }
+  const posix = (p) => resolve(p).split('\\').join('/')
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-origin-test-'))
+    await mkdir(join(root, 'models'), { recursive: true })
+    await writeFile(
+      join(root, 'models', 'business_V_0-2-5_NN.md'),
+      `---\ntitle: "Business Model"\nknowledge_version: "V_0-2-5"\nlevel: 3\n---\n\n# NN Market\n## NN Stakeholders: Enterprise Customer\n  slug:: enterprise-customer\n\n  Primary segment.\n`,
+    )
+  })
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('stamps a primary checkout with its root, branch, short HEAD and dirty count', async () => {
+    git(root, 'init', '-q', '-b', 'main')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'seed')
+    const res = await writeConsole({ rootDir: root, open: false })
+    const origin = originOf(await readFile(res.path, 'utf8'))
+    assert.equal(origin.root, posix(root))
+    assert.equal(origin.worktree, 'primary')
+    assert.equal(origin.branch, 'main')
+    assert.equal(origin.head, git(root, 'rev-parse', '--short=7', 'HEAD'))
+    assert.equal(origin.head.length, 7)
+    assert.equal(typeof origin.dirty, 'number')
+    assert.deepEqual(res.origin, origin, 'the result carries the origin the console holds')
+  })
+
+  it('counts uncommitted paths under the domain root', async () => {
+    git(root, 'init', '-q', '-b', 'main')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'seed')
+    const first = await writeConsole({ rootDir: root, open: false })
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'console')
+    await rm(first.path)
+    await writeFile(join(root, 'a.txt'), 'a')
+    await writeFile(join(root, 'b.txt'), 'b')
+    const second = await writeConsole({ rootDir: root, open: false })
+    assert.equal(originOf(await readFile(second.path, 'utf8')).dirty, 3)
+  })
+
+  it('names a linked worktree and a detached HEAD', async () => {
+    git(root, 'init', '-q', '-b', 'main')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'seed')
+    const linked = `${root}-linked`
+    try {
+      git(root, 'worktree', 'add', '-q', '-b', 'session/x', linked)
+      const res = await writeConsole({ rootDir: linked, open: false })
+      const origin = originOf(await readFile(res.path, 'utf8'))
+      assert.equal(origin.root, posix(linked))
+      assert.equal(origin.worktree, 'linked')
+      assert.equal(origin.branch, 'session/x')
+      git(linked, 'checkout', '-q', '--detach')
+      await rm(res.path)
+      const detached = await writeConsole({ rootDir: linked, open: false })
+      assert.equal(originOf(await readFile(detached.path, 'utf8')).branch, null)
+    } finally {
+      await rm(linked, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps the root and nulls the git fields outside a git repo', async () => {
+    const res = await writeConsole({ rootDir: root, open: false })
+    assert.deepEqual(originOf(await readFile(res.path, 'utf8')), {
+      root: posix(root),
+      worktree: null,
+      branch: null,
+      head: null,
+      dirty: null,
+    })
+  })
+
+  it('writes no slot with --no-origin, origin: false, --view or a model-scoped export', async () => {
+    const cli = await runExportConsole([root, '--domain', '--no-origin', '--no-open'], {
+      open: false,
+    })
+    assert.equal(cli.exitCode, 0, cli.stderr)
+    assert.equal(originOf(await readFile(join(root, 'domaiNN_console.html'), 'utf8')), null)
+
+    const api = await writeConsole({ rootDir: root, open: false, origin: false })
+    assert.equal(originOf(await readFile(api.path, 'utf8')), null)
+    assert.equal(api.origin, null)
+
+    const made = await runExportConsole([root, '--new-view', 'alpha', '--no-open'], { open: false })
+    assert.equal(made.exitCode, 0, made.stderr)
+    const view = await runExportConsole([root, '--view', 'alpha', '--no-open'], { open: false })
+    assert.equal(view.exitCode, 0, view.stderr)
+    assert.ok(view.writtenFiles.length > 0, 'the view export wrote a file')
+    for (const file of view.writtenFiles) {
+      assert.equal(originOf(await readFile(file, 'utf8')), null, file)
+    }
+
+    const scoped = await writeConsole({
+      rootDir: root,
+      scope: { model: 'business_V_0-2-5' },
+      open: false,
+    })
+    assert.equal(originOf(await readFile(scoped.path, 'utf8')), null)
+  })
+
+  it('rewrites a stamped console when the opt-in is withdrawn', async () => {
+    await writeConsole({ rootDir: root, open: false })
+    const again = await writeConsole({ rootDir: root, open: false, origin: false })
+    assert.equal(again.status, 'written', 'a stamped console without the opt-in is rewritten')
+    assert.equal(originOf(await readFile(again.path, 'utf8')), null)
+  })
+
+  it('reports unchanged after only a new commit, and rewrites when the root differs', async () => {
+    git(root, 'init', '-q', '-b', 'main')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'seed')
+    const first = await writeConsole({ rootDir: root, open: false })
+    const before = readFileSync(first.path, 'utf8')
+
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'only a commit')
+    const second = await writeConsole({ rootDir: root, open: false })
+    assert.equal(second.status, 'unchanged')
+    assert.equal(readFileSync(second.path, 'utf8'), before, 'the stamp keeps the exporting HEAD')
+    assert.equal(second.origin.head, originOf(before).head)
+
+    const moved = before.replace(
+      /("root":")[^"]*(")/,
+      (_m, a, b) => `${a}${posix(root)}-elsewhere${b}`,
+    )
+    await writeFile(first.path, moved)
+    const third = await writeConsole({ rootDir: root, open: false })
+    assert.equal(third.status, 'written')
+    assert.equal(originOf(readFileSync(third.path, 'utf8')).root, posix(root))
+    assert.equal(
+      originOf(readFileSync(third.path, 'utf8')).head,
+      git(root, 'rev-parse', '--short=7', 'HEAD'),
     )
   })
 })

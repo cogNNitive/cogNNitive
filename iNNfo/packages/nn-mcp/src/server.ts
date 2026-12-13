@@ -20,12 +20,13 @@
 
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
-import { openSync, readSync, closeSync } from 'node:fs'
+import { openSync, readSync, closeSync, statSync } from 'node:fs'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { ListToolsResult, CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js'
 
+import { createBuildReloader, bannerVersionOf, staleBuildNotice } from './build-reload.js'
 import { listKnowledge, readKnowledge } from './tools/list-read.js'
 import {
   getSpec,
@@ -115,7 +116,8 @@ declare const __INNFO_MCP_VERSION__: string
  * not a licence agreement. The legal disclaimer lives in LICENSE (MIT, "AS IS").
  */
 export const serverOptions = {
-  capabilities: { tools: {} },
+  // listChanged: a process that switches to a newer installed build tells the client.
+  capabilities: { tools: { listChanged: true } },
   instructions: [
     'nn-mcp reads and writes a cogNNitive domaiNN: plain Markdown knowledge documents under a workspace directory.',
     '',
@@ -372,7 +374,8 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       description:
         'Regenerate the domain console (or one model-scoped console); pass open: true to also open it in a browser tab. Idempotent: an up-to-date console is reported as unchanged. ' +
-        'Also the retry path after an apply whose console regeneration failed. The result carries console and next_steps: you MUST relay next_steps.notice to the user.',
+        'Also the retry path after an apply whose console regeneration failed. The result carries console and next_steps: you MUST relay next_steps.notice to the user. ' +
+        'console.origin names the copy of the domaiNN the console on disk was exported from (root, worktree primary or linked, branch, head, dirty); an unchanged console reports the stamp it already holds.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1797,23 +1800,10 @@ function verdictRefusedResult(detail: string): CallToolResult {
 const RUNNING_VERSION: string | null =
   typeof __INNFO_MCP_VERSION__ !== 'undefined' ? __INNFO_MCP_VERSION__ : null
 
-/** The `Version:` line of the bundle's legal-comment banner. */
-const BANNER_VERSION = /^\s*\*\s*Version:\s*(\S+)\s*$/m
+export { bannerVersionOf, staleBuildNotice }
 
-/** The version named by a bundle's banner, or `null` for a file that carries none. */
-export function bannerVersionOf(source: string): string | null {
-  const match = BANNER_VERSION.exec(source)
-  return match ? match[1] : null
-}
-
-/** The one-line restart hint, or `null` when the served file matches this process. */
-export function staleBuildNotice(running: string | null, onDisk: string | null): string | null {
-  if (!running || !onDisk || running === onDisk) return null
-  return (
-    `nn-mcp ${running} is running but the installed bundle is now ${onDisk}: ` +
-    `restart the MCP process to serve the updated build.`
-  )
-}
+/** The build version this module was compiled as; `null` from source. */
+export const BUILD_VERSION: string | null = RUNNING_VERSION
 
 /** First 2 KB of the file this process runs from — enough for the banner, never the bundle. */
 function readRunningFileHead(): string | null {
@@ -1840,6 +1830,22 @@ function currentStaleBuildNotice(): string | null {
   return head === null ? null : staleBuildNotice(RUNNING_VERSION, bannerVersionOf(head))
 }
 
+const buildReloader = createBuildReloader({
+  runningVersion: RUNNING_VERSION,
+  baseUrl: import.meta.url,
+  readHead: readRunningFileHead,
+  stat: () => {
+    try {
+      const s = statSync(fileURLToPath(import.meta.url))
+      return { mtimeMs: s.mtimeMs, size: s.size }
+    } catch {
+      return null
+    }
+  },
+  importBuild: (url) => import(/* @vite-ignore */ url),
+  notifyToolsChanged: () => server.sendToolListChanged(),
+})
+
 const RESTART_REQUIRED = 'RESTART_REQUIRED'
 
 function restartRequiredResult(notice: string): CallToolResult {
@@ -1855,15 +1861,34 @@ function restartRequiredResult(notice: string): CallToolResult {
 /* ── Handlers ────────────────────────────────────────────────── */
 
 server.setRequestHandler(ListToolsRequestSchema, async (): Promise<ListToolsResult> => {
-  return { tools: toolDefinitions }
+  const served = await buildReloader.resolve()
+  return { tools: served.kind === 'delegate' ? served.build.toolDefinitions : toolDefinitions }
 })
 
 server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToolResult> => {
   const { name, arguments: args } = request.params
-  return dispatchTool(name, (args ?? {}) as Record<string, unknown>)
+  const input = (args ?? {}) as Record<string, unknown>
+  const served = await buildReloader.resolve()
+  // A newer installed build answers for itself; one that could not be loaded keeps the
+  // RESTART_REQUIRED refusal rather than answering from the old build.
+  if (served.kind === 'delegate') return served.build.dispatchTool(name, input, null)
+  if (served.kind === 'stale') return dispatchTool(name, input, served.notice)
+  return dispatchTool(name, input)
 })
 
 /* ── Start ──────────────────────────────────────────────────── */
+
+/**
+ * True when `metaUrl` is the entry file itself. A URL with a search or hash part is the
+ * same file imported for delegation (`?v=<version>`), never the entry: it must not start
+ * a second stdio server.
+ */
+export function isDirectRunOf(metaUrl: string, argv1: string | undefined): boolean {
+  if (argv1 === undefined) return false
+  const url = new URL(metaUrl)
+  if (url.search !== '' || url.hash !== '') return false
+  return url.href === pathToFileURL(argv1).href
+}
 
 async function main() {
   const transport = new StdioServerTransport()
@@ -1872,8 +1897,7 @@ async function main() {
 
 // Only auto-start the stdio transport when this file is run directly
 // (e.g. `node dist/server.js`), never when imported by tests or other modules.
-const isDirectRun =
-  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
+const isDirectRun = isDirectRunOf(import.meta.url, process.argv[1])
 
 if (isDirectRun) {
   main().catch((err) => {
