@@ -1,1 +1,1 @@
-Hola, {{nombre del usuario}}
+Hola, {{display_name}}

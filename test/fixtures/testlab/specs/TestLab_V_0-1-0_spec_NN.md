@@ -49,6 +49,13 @@ color:: green
 weight:: 90
 description:: Owner concept holding the 2A/2B elements that reference Concept 1. Concept 2 closes the matrix crossings and proves bidirectional reference resolution.
 
+## NN Concept Definition: Greeting
+icon:: message-circle
+type:: list
+color:: amber
+weight:: 50
+description:: One greeting produced from the greeting template. Its name is the field the template substitutes.
+
 ## NN Concept Definition: Edge Cases
 icon:: flask-conical
 type:: list
@@ -97,6 +104,11 @@ weight:: 30
 description:: Compact concept nested under a Chapter inside its Book instance model.
 
 # NN Field Definition
+
+## NN Field Definition: display_name
+concept:: Greeting
+type:: string
+description:: The name the greeting addresses. The greeting template substitutes it.
 
 ## NN Field Definition: summary
 concept:: Concept 1

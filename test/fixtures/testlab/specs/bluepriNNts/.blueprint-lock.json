@@ -20,6 +20,19 @@
         "spec_NN.md": "c10d2fdcd3d0faaa9bffdf92f31c6d4cf3e095b0e14998903611527138982ea8",
         "versions.json": "d3c8b7c7866d9e68390a9e62ed7ed2cfe95561d24470f595741825a9dada6899"
       }
+    },
+    "executions": {
+      "version": "V_0-8-0",
+      "tag": "blueprints-v0.154.1",
+      "commit": "8f450b7dbb8a68a4a510e4a76f5c7ae093bc4201",
+      "distribution_url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/executions",
+      "digests": {
+        "assets/console-sheet-procedure-execution.js": "0320801b690ea08bc00cd03d317187224679dea40b14b53c212a300e62a0b00d",
+        "assets/console-sheet-step-run.js": "706ce15d23d50c442879758ed3c2639cb3cf3b0d49f67ed46d0fdae36bea1000",
+        "blueprint.json": "6aefabe8cbacfaebb19d6d403c5c44f55ba6def35ae78c000b42230c8991fbb8",
+        "spec_NN.md": "b5d355e3201b5ca443b3f643d17e886706c4da89484cde19aa8352bc5279c490",
+        "versions.json": "8ceecc85b6f0bfb89bff225498a6a0017c5632c1e326442253a38493c1b336cd"
+      }
     }
   }
 }
