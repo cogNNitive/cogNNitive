@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { oldGitWarning, parseGitVersion } from './lib/git-version.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = join(here, 'nn-session.mjs')
@@ -1175,4 +1176,15 @@ test('start adopts only a complete primary install', () => {
     run(['stop', '--id', 'h5', '--root', repo, '--force'])
     rmSync(base, { recursive: true, force: true })
   }
+})
+
+test('oldGitWarning warns below Git 2.44 only', () => {
+  assert.deepEqual(parseGitVersion('git version 2.43.0.windows.1'), { major: 2, minor: 43 })
+  assert.equal(parseGitVersion('nonsense'), null)
+  assert.match(oldGitWarning('git version 2.43.0.windows.1'), /2\.43.*upgrade Git/)
+  assert.match(oldGitWarning('git version 1.9.5'), /1\.9/)
+  assert.equal(oldGitWarning('git version 2.44.0'), null)
+  assert.equal(oldGitWarning('git version 2.50.1.windows.1'), null)
+  assert.equal(oldGitWarning('git version 3.0.0'), null)
+  assert.equal(oldGitWarning(''), null, 'an unreadable version is not a warning')
 })

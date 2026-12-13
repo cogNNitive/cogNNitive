@@ -46,6 +46,10 @@ bundle or an nn-mcp tool a domaiNN uses, check it on a real one too.
    store built from your branch, or regenerate the console with your bundle), and record
    what you saw as a comment on the issue or the PR. Remove the worktree afterwards
    unless it holds a rehydrate commit the maintainer should merge.
+   Land a rehydrate commit in `_bluepriNNts` by `git push origin <sha>:main` from the
+   detached worktree. Never `checkout -B main`, `switch -C main` or `branch -f main`: that
+   moves a branch the `_bluepriNNts` checkout has checked out and leaves its tree behind.
+   Never pass `-c core.hooksPath=`.
 
 ## 3. Outbound: after a merge that touches a shared bluepriNNt
 

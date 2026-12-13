@@ -78,6 +78,11 @@ Work out who is alive before you rule on anything. Run these in one batch:
    about 1500). Take its `branch` and `worktreePath`, its last user request, and the
    **plan it has announced**. A thread whose project has a different `workspaceRoot` is
    another repository and cannot collide here. Note it and skip it.
+   **Landing rule, any repository:** land by `git push origin <sha>:main` from a detached
+   worktree. Never move a branch another worktree has checked out (`checkout -B`,
+   `switch -C`, `branch -f`, `update-ref` on `main`/`dev`): its HEAD advances while its
+   index and tree stay behind. Never commit in a worktree another live session owns. Never
+   pass `-c core.hooksPath=`.
 3. `node scripts/nn-session.mjs status` gives the dirty files, the last write, and the open PR
    for every worktree (it calls `gh` itself; no `temp/prs.json` export is needed).
 

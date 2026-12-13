@@ -19,8 +19,30 @@
  * boundary lets `git reset --hard;` through and stops `git stash list; echo`
  * from matching its own read-only escape. Regex literals throughout.
  *
+ * Two more classes guard what a session shares with the rest of the machine:
+ * - a hooks override (`git -c core.hooksPath=...`), which switches off the very
+ *   guards this file belongs to;
+ * - a forced move of an integration branch (`main`, `master`, `dev`) by
+ *   `checkout -B`, `switch -C`, `branch -f`, `update-ref` or `worktree add -B`.
+ *   Git 2.43 lets those take a branch another worktree has checked out, so that
+ *   checkout's HEAD advances while its index and tree stay behind (the 2026-12-13
+ *   phantom-stage incident). Both accept `git -C <dir>` / `git -c k=v` prefixes.
+ *
  * Exit 2 blocks the call and shows `reason` to the agent. Exit 0 allows it.
  */
+
+// One shell word: quoted (spaces allowed) or bare.
+const ARG = String.raw`(?:"[^"]*"|'[^']*'|\S+)`
+// `git`, then any number of `-C <dir>` / `-c k=v` prefixes, then whitespace.
+const GIT = String.raw`git\s+(?:-[Cc]\s+${ARG}\s+)*`
+// An integration branch as a whole word: `main-fix` and `origin/main` do not match.
+const BRANCH = String.raw`(?<=[\s=])(?:main|master|dev)(?![A-Za-z0-9_./-])`
+const FORCE = String.raw`(?:-[a-zA-Z]*f[a-zA-Z]*|--force)`
+const MOVE_REASON =
+  'Force-moving main/master/dev can silently desynchronise the checkout that has it ' +
+  '(Git before 2.44 lets it through): its HEAD advances while its index and tree stay behind. ' +
+  'Land with `git push origin <sha>:main` from a detached worktree; the primary catches up ' +
+  'through `node scripts/nn-session.mjs sync-primary`.'
 
 const RULES = [
   {
@@ -58,6 +80,20 @@ const RULES = [
       'Reverting the whole tree discards your uncommitted work. ' +
       'Name the file: `git checkout HEAD -- <explicit/path>`.',
   },
+  {
+    pattern: new RegExp(String.raw`${GIT}-c\s+["']?core\.hookspath\s*=`, 'i'),
+    reason:
+      "This repo's guards live in git hooks; `-c core.hooksPath=` switches them off. " +
+      'Never disable them: fix what the hook reports.',
+  },
+  ...[
+    String.raw`checkout\s+(?:\S+\s+)*?-B\s+${BRANCH}`,
+    String.raw`switch\s+(?:\S+\s+)*?(?:-C\s+|--force-create[\s=])${BRANCH}`,
+    String.raw`branch\s+(?:-\S+\s+)*?${FORCE}\s+(?:-\S+\s+)*${BRANCH}`,
+    String.raw`branch\s+${BRANCH}\s+(?:\S+\s+)*?${FORCE}(?![A-Za-z0-9_.-])`,
+    String.raw`update-ref\s+(?:\S+\s+)*?refs/heads/(?:main|master|dev)(?![A-Za-z0-9_./-])`,
+    String.raw`worktree\s+add\s+(?:\S+\s+)*?-B\s+${BRANCH}`,
+  ].map((tail) => ({ pattern: new RegExp(GIT + tail), reason: MOVE_REASON })),
 ]
 
 let raw = ''
