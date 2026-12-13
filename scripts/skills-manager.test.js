@@ -820,6 +820,20 @@ agent-bootstrap:
     console.log('✔ cmdUpdate completes a partial console asset set test passed')
   }
 
+  // 8b2. The restart notice is a pure formatter: silent without a version change.
+  {
+    const { mcpRestartNotice } = require('./lib/skills-commands.js')
+    const where = '/x/nn-mcp.bundle.js'
+    assert.strictEqual(mcpRestartNotice('nn-mcp', '0.27.0', '0.27.0', where), null)
+    assert.strictEqual(mcpRestartNotice('nn-mcp', null, '0.27.0', where), null, 'first install')
+    assert.strictEqual(mcpRestartNotice('nn-mcp', '0.26.0', null, where), null, 'no banner')
+    const notice = mcpRestartNotice('nn-mcp', '0.26.0', '0.27.0', where)
+    assert.match(notice, /nn-mcp 0\.26\.0 -> 0\.27\.0/)
+    assert.ok(notice.includes(where))
+    assert.match(notice, /Restart/)
+    console.log('✔ mcpRestartNotice formatter test passed')
+  }
+
   // 8c. MCP servers declared nested inside the owning skill are visible to
   //     status / install / update, and positional filters still select them.
   {
@@ -893,7 +907,7 @@ agent-bootstrap:
 # Manifest`)
       } else if (req.url === '/nn-mcp.bundle.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript' })
-        res.end('module.exports = {};\n')
+        res.end('/**\n * nn-mcp\n * Version: 0.27.0\n */\nmodule.exports = {};\n')
       } else {
         res.writeHead(404)
         res.end('not found')
@@ -937,6 +951,7 @@ agent-bootstrap:
         'install must record the MCP version',
       )
       assert.ok(state.mcp['nn-mcp'].updated_at, 'install must record updated_at')
+      assert.doesNotMatch(ins.stdout, /Restart/i, 'a first install prints no restart notice')
 
       // update upgrades an outdated bundle
       state.mcp['nn-mcp'].commit = '0'.repeat(40)
@@ -955,6 +970,34 @@ agent-bootstrap:
         'update must record the upgraded MCP commit',
       )
       assert.ok(state.mcp['nn-mcp'].updated_at, 'update must record updated_at')
+
+      assert.doesNotMatch(
+        upd.stdout,
+        /Restart/i,
+        'an update that installs the same version prints no restart notice',
+      )
+
+      // an update over an older installed bundle says running servers still serve the old build
+      fs.writeFileSync(
+        path.join(mcpDir, 'nn-mcp.bundle.js'),
+        '/**\n * Version: 0.26.0\n */\nmodule.exports = {};\n',
+      )
+      state.mcp['nn-mcp'].commit = '0'.repeat(40)
+      fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf-8')
+      const bumped = await spawnAsync([managerScript, 'update', ...commonFlags, '--yes'], { env })
+      assert.strictEqual(bumped.status, 0, `update must succeed. stderr: ${bumped.stderr}`)
+      assert.match(
+        bumped.stdout,
+        /nn-mcp 0\.26\.0 -> 0\.27\.0[\s\S]*Restart/,
+        `a version change must print the restart notice. Got:\n${bumped.stdout}`,
+      )
+      assert.match(bumped.stdout, /restart notice above/i, 'the summary must point at the notice')
+      assert.equal(
+        bumped.stdout.match(/agent clients that are already running/g).length,
+        1,
+        'the notice prints once per MCP',
+      )
+      state = JSON.parse(fs.readFileSync(stateFile, 'utf-8'))
 
       // positional filters: `update nn-mcp` and `update mcp`
       for (const filter of ['nn-mcp', 'mcp']) {
