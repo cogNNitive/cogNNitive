@@ -13771,7 +13771,7 @@ Update pass wrote ${updated.skills} skill(s), ${updated.blueprints} template(s),
       );
       if (restartNotices > 0) {
         console.log(
-          "Restart running agent clients (see the restart notice above) to pick up the new nn-mcp."
+          "See the reload notice above: a client that answers RESTART_REQUIRED needs a restart."
         );
       }
       if (catalogMessage) console.log(catalogMessage);
