@@ -35,17 +35,24 @@ export function isReconcilableModel(file: CandidateFile, manifestPath: string): 
   return true
 }
 
-/** The three catalog sections the `workspace` bluepriNNt declares, each a link to one document. */
-export type CatalogKind = 'sources' | 'procedures' | 'artifacts'
+/** The catalog sections the `workspace` bluepriNNt declares, each a link to one document. */
+export type CatalogKind = 'sources' | 'procedures'
 
-/** Every catalog section, in manifest order. */
-export const CATALOG_KINDS: readonly CatalogKind[] = ['sources', 'procedures', 'artifacts']
+/**
+ * Every catalog section, in manifest order.
+ *
+ * `artifacts` is deliberately absent: the Artifacts surface is derived from the change log
+ * and the runs (`lineage/project.ts`), so there is no catalog document to scaffold, link
+ * or reconcile. A domaiNN that still holds an `artifacts_NN.md` keeps it as an ordinary
+ * model; nothing reads it as a catalog and nothing is rewritten around it.
+ */
+export const CATALOG_KINDS: readonly CatalogKind[] = ['sources', 'procedures']
 
 /** Subfolders of the root `sources/` that hold raw material, never this domain's own catalog. */
 const RAW_SOURCES_SEGMENTS: ReadonlySet<string> = new Set(['import', 'sync', 'conversations'])
 
 function asCatalogKind(key: string): CatalogKind | null {
-  return key === 'sources' || key === 'procedures' || key === 'artifacts' ? key : null
+  return key === 'sources' || key === 'procedures' ? key : null
 }
 
 /** An imported domain, a synchronized source or a conversation under the root `sources/`. */
@@ -56,14 +63,13 @@ function isRawSourceTree(path: string): boolean {
 }
 
 /**
- * Discovery predicate for the catalog document a `# NN Sources`, `# NN
- * Procedures` or `# NN Artifacts` section links: the `_NN.md` document named
- * after its bluepriNNt (`sources_NN.md`, `procedures_NN.md`, `artifacts_NN.md`)
- * whose `parent_spec` binds that bluepriNNt — the naming contract's `catalog`
- * role. The document may sit anywhere the author put it, except an excluded
- * tree and the raw `sources/` subtrees, whose catalogs belong to an imported
- * domain. The kind comes from the blueprint token, never from the folder:
- * `sources/Report_sources_NN.md` is a source document, not the catalog.
+ * Discovery predicate for the catalog document a `# NN Sources` or `# NN Procedures` section
+ * links: the `_NN.md` document named after its bluepriNNt (`sources_NN.md`,
+ * `procedures_NN.md`) whose `parent_spec` binds that bluepriNNt — the naming contract's
+ * `catalog` role. The document may sit anywhere the author put it, except an excluded
+ * tree and the raw `sources/` subtrees, whose catalogs belong to an imported domain. The
+ * kind comes from the blueprint token, never from the folder: `sources/Report_sources_NN.md`
+ * is a source document, not the catalog.
  */
 export function catalogKindOf(file: CandidateFile): CatalogKind | null {
   if (isExcludedPath(file.path)) return null

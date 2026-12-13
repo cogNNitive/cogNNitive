@@ -4,6 +4,7 @@
 
 export * from './citations.js'
 export * from './element-history.js'
+export * from './artifact-view.js'
 export * from './files-inventory.js'
 export * from './fs-source-resolver.js'
 export * from './locate-writer.js'

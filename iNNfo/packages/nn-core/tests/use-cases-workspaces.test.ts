@@ -86,7 +86,6 @@ describe('Canonical Use Case Workspaces', () => {
         expect(existsSync(join(wsPath, 'domaiNN_NN.md'))).toBe(true)
         expect(existsSync(join(wsPath, 'sources_NN.md'))).toBe(true)
         expect(existsSync(join(wsPath, 'procedures_NN.md'))).toBe(true)
-        expect(existsSync(join(wsPath, 'artifacts_NN.md'))).toBe(true)
       })
 
       it('has no legacy export/ directory', () => {

@@ -172,9 +172,16 @@
     },
     "artifacts": {
       "canonical": true,
-      "sense": "The single write destination for every producer output (consoles, reports, curated CSVs, briefs). Replaces the retired `export/` folder: one rename, no fallback. A non-_NN.md file is an artifact lineage node only if it is a timestamped write-once family member or declares upstream sources.",
+      "sense": "The single write destination for every producer output (consoles, reports, curated CSVs, briefs). Replaces the retired `export/` folder: one rename, no fallback. A non-_NN.md file is an artifact lineage node only if it is a timestamped write-once family member, declares upstream sources, or is recorded by a producer (a `produce_artifact` change or a run's `Run Artifact` row).",
       "excludes": ["git-artifacts", "build-artifacts"],
-      "stable_identifiers": ["artifacts/"]
+      "stable_identifiers": ["artifacts/"],
+      "notes": "The Artifacts catalog (`artifacts_NN.md`) is retired: the Artifacts surface is derived from `read_lineage` and the runs, so no catalog document is scaffolded, linked or reconciled. An existing `artifacts_NN.md` stays an ordinary model and is never read as a catalog."
+    },
+    "artifact view": {
+      "canonical": true,
+      "sense": "The derived, read-only inventory of produced files: one entry per artifact, naming the run and step that produced it, the digest its record pinned, the sha256 on disk now, and whether the two disagree (stale). Derived from the change log (`produce_artifact` with its `run:: <run-id>@<step-slug>` and `evidence::`) and the `Run Artifact` rows of the runs; never curated by hand.",
+      "excludes": ["artifact catalog", "artifacts catalog", "manual artifacts list"],
+      "stable_identifiers": ["LineageArtifact", "produced_by", "artifact_ref"]
     },
     "write-once": {
       "canonical": true,
@@ -677,6 +684,13 @@
       "new": "blueprint package",
       "kind": "package",
       "notes": "The archive of one owned bluepriNNt is a blueprint package."
+    },
+    {
+      "id": "artifacts catalog",
+      "old": "artifacts_NN.md (Artifact rows curated by hand)",
+      "new": "the derived Artifact view (read_lineage + runs)",
+      "kind": "artifact",
+      "notes": "The manual catalog duplicated what the change log and the runs already record. Retired with the derived Artifacts view; an existing artifacts_NN.md keeps validating as an ordinary model."
     },
     {
       "id": "skills-manager publish (build)",
