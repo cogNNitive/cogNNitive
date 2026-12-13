@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.105.0
+ * Version: 0.106.0
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -47186,6 +47186,23 @@ var init_element_history = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/changeset/engine/domain-lineage.ts
+var init_domain_lineage = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/domain-lineage.ts"() {
+    "use strict";
+    init_index();
+  }
+});
+
+// iNNfo/packages/nn-core/src/console/artifact-view.ts
+var init_artifact_view = __esm({
+  "iNNfo/packages/nn-core/src/console/artifact-view.ts"() {
+    "use strict";
+    init_domain_lineage();
+    init_project();
+  }
+});
+
 // iNNfo/packages/nn-core/src/console/files-inventory.ts
 var init_files_inventory = __esm({
   "iNNfo/packages/nn-core/src/console/files-inventory.ts"() {
@@ -47617,6 +47634,7 @@ var init_console = __esm({
     "use strict";
     init_citations();
     init_element_history();
+    init_artifact_view();
     init_files_inventory();
     init_fs_source_resolver();
     init_locate_writer();
@@ -49786,14 +49804,6 @@ var init_propose_changeset = __esm({
     CHANGES_SPEC_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/changes/spec_NN.md";
     CHANGESET_SPEC_VERSION = "V_0-4-0";
     MAX_CHANGESETS_PER_SECOND = 1e4;
-  }
-});
-
-// iNNfo/packages/nn-core/src/changeset/engine/domain-lineage.ts
-var init_domain_lineage = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/domain-lineage.ts"() {
-    "use strict";
-    init_index();
   }
 });
 
