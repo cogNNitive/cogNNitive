@@ -36,7 +36,7 @@ const ARG = String.raw`(?:"[^"]*"|'[^']*'|\S+)`
 // `git`, then any number of `-C <dir>` / `-c k=v` prefixes, then whitespace.
 const GIT = String.raw`git\s+(?:-[Cc]\s+${ARG}\s+)*`
 // An integration branch as a whole word: `main-fix` and `origin/main` do not match.
-const BRANCH = String.raw`(?<=\s)(?:main|master|dev)(?![A-Za-z0-9_./-])`
+const BRANCH = String.raw`(?<=[\s=])(?:main|master|dev)(?![A-Za-z0-9_./-])`
 const FORCE = String.raw`(?:-[a-zA-Z]*f[a-zA-Z]*|--force)`
 const MOVE_REASON =
   'Force-moving main/master/dev can silently desynchronise the checkout that has it ' +

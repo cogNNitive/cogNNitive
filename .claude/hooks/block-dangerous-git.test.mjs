@@ -48,6 +48,7 @@ const mustBlock = [
   `${G} checkout -B main`,
   `${G} switch -C master origin/master`,
   `${G} switch --force-create dev`,
+  `${G} switch --force-create=main`,
   `${G} branch -f main origin/main`,
   `${G} branch --force dev HEAD`,
   `${G} update-ref refs/heads/main abc`,
