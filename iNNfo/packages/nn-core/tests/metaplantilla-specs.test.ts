@@ -82,7 +82,7 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
       'decision',
       'event',
     ])
-    expect(work.fields!.find((f) => f.name === 'input')!.target_concepts).toEqual(['Artifact'])
+    expect(work.fields!.find((f) => f.name === 'input')!.type).toBe('string')
     expect(work.fields!.find((f) => f.name === 'executor')!.options).toEqual([
       'human',
       'agent',

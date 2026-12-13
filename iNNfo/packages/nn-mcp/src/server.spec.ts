@@ -136,11 +136,11 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     expect(info?.version).toBe(pkgVersion)
   })
 
-  it('lists exactly the 28 canonical tools and no retired names', async () => {
+  it('lists exactly the 33 canonical tools and no retired names', async () => {
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name).sort()
     expect(names).toEqual(toolDefinitions.map((t) => t.name).sort())
-    expect(tools).toHaveLength(31)
+    expect(tools).toHaveLength(33)
 
     const canonicalNames = [
       'list_knowledge',
@@ -174,10 +174,12 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       'procedure_record',
       'procedure_pending',
       'import_console',
+      'render_template',
+      'publish_render',
     ].sort()
     expect(names).toEqual(canonicalNames)
 
-    // Verify all 31 tools declare MCP tool annotations with readOnlyHint
+    // Verify all 33 tools declare MCP tool annotations with readOnlyHint
     for (const tool of tools) {
       expect(tool.annotations).toBeDefined()
       expect(typeof tool.annotations?.readOnlyHint).toBe('boolean')

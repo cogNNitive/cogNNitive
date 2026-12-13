@@ -103,10 +103,14 @@ nature:
 # NN index
 
 * [[Row]]
+* [[Template]]
 
 # NN Concept Definition
 
 ## NN Concept Definition: Row
+type:: list
+
+## NN Concept Definition: Template
 type:: list
 
 # NN Field Definition
@@ -117,6 +121,18 @@ type:: string
 
 ## NN Field Definition: period
 concept:: Row
+type:: string
+
+## NN Field Definition: file
+concept:: Template
+type:: string
+
+## NN Field Definition: target_concept
+concept:: Template
+type:: string
+
+## NN Field Definition: template_version
+concept:: Template
 type:: string
 `
 
@@ -213,6 +229,11 @@ describe('the generic procedure, end to end', () => {
       }),
     )
     expect(started.state.status).toBe('open')
+    expect(Object.keys(started.state.artifacts).sort()).toEqual([
+      'instance-element',
+      'rendered-document',
+    ])
+    expect(started.state.inputs['template']).toMatchObject({ value: 'catalog_shelf@sheet' })
 
     ok(
       await procedureRecord(domain, {
@@ -251,6 +272,121 @@ describe('the generic procedure, end to end', () => {
     const published = ok(await publishRender(domain, { run: 'doc-1' }))
     const text = await readFile(join(domain, ...published.published.split('/')), 'utf-8')
     expect(text).toBe('# rowA\n\nperiod 2026-Q1\n')
+  })
+
+  it('reopens instantiate when a changeset updates the template element after it ran', async () => {
+    const seedRow = await seedChangeset(domain)
+    expect((await applyChange(domain, seedRow)).success).toBe(true)
+    const { writeFileSync } = await import('node:fs')
+    // Start from an empty catalog model so the seed changeset creates the Template element cleanly.
+    await writeFile(
+      join(domain, 'kNNowledge', 'catalog_shelf_NN.md'),
+      `---
+level: 3
+parent_spec:
+  name: "fixtures_V_0-1-0"
+  url: "specs/bluepriNNts/fixtures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Catalog"
+---
+
+# NN index
+
+* [[Template]]
+`,
+    )
+    const tplSeed = 'changes/seed_tpl_changes_NN.md'
+    writeFileSync(
+      join(domain, tplSeed),
+      [
+        '---',
+        'spec_version: "V_0-4-0"',
+        'level: 3',
+        'parent_spec:',
+        '  name: changes',
+        '  url: "https://example.invalid/changes/spec_NN.md"',
+        'blueprint_version: "0.1.0"',
+        'status: proposed',
+        'title: "Seed template"',
+        '---',
+        '',
+        '# NN Change',
+        '',
+        '## NN Change: c-01',
+        'op:: add_element',
+        'target:: catalog_shelf',
+        'concept:: Template',
+        'name:: Sheet',
+        'slug:: sheet',
+        'to:: {"file": "templates/sheet_V_1-0-0.md", "target_concept": "Row", "template_version": "V_1-0-0"}',
+        'evidence:: decision',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+    expect((await applyChange(domain, tplSeed)).success).toBe(true)
+
+    const started = ok(
+      await procedureStart(domain, {
+        procedure: 'generate-document-from-template',
+        run: 'doc-2',
+        params: { template: 'catalog_shelf@sheet', instance: 'row-a_shelf@row-a' },
+        actor: 'agent',
+      }),
+    )
+    expect(started.state.inputs['template']?.rev).toBeTruthy()
+
+    ok(
+      await procedureRecord(domain, {
+        run: 'doc-2',
+        action: 'complete',
+        step: 'instantiate',
+        actor: 'agent',
+        artifacts: [{ fact: 'validated', field: 'instance-element', value: 'row-a_shelf@row-a' }],
+      }),
+    )
+
+    const tplUpdate = 'changes/update_tpl_changes_NN.md'
+    writeFileSync(
+      join(domain, tplUpdate),
+      [
+        '---',
+        'spec_version: "V_0-4-0"',
+        'level: 3',
+        'parent_spec:',
+        '  name: changes',
+        '  url: "https://example.invalid/changes/spec_NN.md"',
+        'blueprint_version: "0.1.0"',
+        'status: proposed',
+        'title: "Update template"',
+        '---',
+        '',
+        '# NN Change',
+        '',
+        '## NN Change: c-01',
+        'op:: update_field',
+        'target:: catalog_shelf@sheet&template_version',
+        'from:: V_1-0-0',
+        'to:: V_1-0-1',
+        'evidence:: decision',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+    expect((await applyChange(domain, tplUpdate)).success).toBe(true)
+
+    const reopened = ok(await procedureState(domain, { run: 'doc-2' })) as {
+      state: {
+        currentStep: string
+        reopened: string[]
+        staleInputs: string[]
+        steps: Record<string, { status: string }>
+      }
+    }
+    expect(reopened.state.staleInputs).toContain('template')
+    expect(reopened.state.reopened).toContain('instantiate')
+    expect(reopened.state.steps['instantiate']?.status).toBe('reopened')
+    expect(reopened.state.currentStep).toBe('instantiate')
   })
 })
 

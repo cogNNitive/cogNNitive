@@ -4474,7 +4474,7 @@
         </div>
       `
       renderFn(vnode, container)
-      appendActionsMenu(doc, container, menuItems, onSelect)
+      appendActionsMenu(doc, container, menuItems, onSelect, opts)
       return container
     }
 
@@ -4499,7 +4499,7 @@
     trigger.appendChild(caret)
     inline.appendChild(trigger)
 
-    appendActionsMenu(doc, wrap, menuItems, onSelect)
+    appendActionsMenu(doc, wrap, menuItems, onSelect, opts)
     return wrap
   }
 
@@ -4509,15 +4509,22 @@
    * the line that says what it produces, so the choice never depends on knowing an
    * internal artifact name.
    *
-   * The trigger opens and closes it; Escape and a click outside close it too. The button
+﻿   * The trigger opens and closes it; Escape and a click outside close it too. The button
    * carries the state signal and nothing else appears on hover: the menu is the detail.
+   *
+   * `opts.beforeItems` returns a node the menu renders above the items. A control that
+   * gates an item (the reviewer identifier Save needs) belongs there, not in a dialog the
+   * person only meets after the item refused.
    */
-  function appendActionsMenu(doc, group, menuItems, onSelect) {
+  function appendActionsMenu(doc, group, menuItems, onSelect, opts) {
     var trigger = group.querySelector('[data-nn="export-menu"]')
     var menu = makeEl(doc, 'div', 'nn-navbar-actions-menu')
     menu.setAttribute('role', 'menu')
     menu.setAttribute('data-nn', 'navbar-actions-menu')
     menu.setAttribute('data-open', 'false')
+
+    var beforeItems = opts && typeof opts.beforeItems === 'function' ? opts.beforeItems() : null
+    if (beforeItems && beforeItems.nodeType) menu.appendChild(beforeItems)
 
     function setOpen(open) {
       menu.setAttribute('data-open', open ? 'true' : 'false')

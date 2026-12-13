@@ -44,7 +44,7 @@ slug:: step-1-forensic-ingestion-and-attribution-extraction
 step_type:: task
 next:: @step-2-lineage-and-upstream-dependency-mapping
 condition:: Reviewed file matching *_review.docx dropped in artifacts/
-input:: @reviewed-deliverable-document
+input:: artifacts/
 output:: @normalized-extraction-and-annotation-bundle
 output_status:: verified
 tool:: @pandoc-converter
@@ -57,7 +57,7 @@ slug:: step-2-lineage-and-upstream-dependency-mapping
 step_type:: task
 next:: @step-3-four-layer-discrepancy-triaging
 condition:: Extraction bundle completed
-input:: @workspace-manifest-and-lineage-record
+input:: domaiNN_NN.md
 output:: @upstream-dependency-map
 output_status:: verified
 tool:: @innfo-mcp-server
@@ -124,12 +124,6 @@ format:: docx
 storage:: artifacts/
 description:: Deliverable generated specifically for human review, containing embedded localized instructions and named with `_reviewer_review.docx`.
 
-## NN Artifact: Reviewed Deliverable Document
-slug:: reviewed-deliverable-document
-format:: docx
-storage:: artifacts/
-description:: The document returned by the reviewer, named following `{Stem}_V_{Version}_{reviewer_slug}_review.docx`.
-
 ## NN Artifact: Published Final Deliverable
 slug:: published-final-deliverable
 format:: docx
@@ -141,12 +135,6 @@ slug:: normalized-extraction-and-annotation-bundle
 format:: markdown
 storage:: system_temp
 description:: Plain text extraction, XML comments, Track Changes, and reviewer metadata extracted via Pandoc.
-
-## NN Artifact: Workspace Manifest and Lineage Record
-slug:: workspace-manifest-and-lineage-record
-format:: iNNfo
-storage:: domaiNN_NN.md
-description:: Central workspace lineage index recording models, sources, artifacts, and procedures.
 
 ## NN Artifact: Upstream Dependency Map
 slug:: upstream-dependency-map
@@ -238,12 +226,12 @@ description:: Project lead making definitive decisions on business truth and app
 | Step 6 - Artifact Sanitization and Lineage Registration | Uses | Uses | - | Uses |
 
 # NN matrices: work-artifacts matrix
-| Work \ Artifact | Review Scaffold Deliverable | Reviewed Deliverable Document | Four-Layer Triage Report | Updated Domain Model | Published Final Deliverable |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Step 0 - Dual-Emission Deliverable Generation | Creates | - | - | Reviews | Creates |
-| Step 1 - Forensic Ingestion and Attribution Extraction | - | Reviews | - | - | - |
-| Step 2 - Lineage and Upstream Dependency Mapping | - | Reviews | - | - | - |
-| Step 3 - Four-Layer Discrepancy Triaging | - | Reviews | Creates | - | - |
-| Step 4 - User Intent Decision Gate | - | - | Reviews | - | - |
-| Step 5 - Upstream Model and Template Mutation | - | - | Reviews | Modifies | - |
-| Step 6 - Artifact Sanitization and Lineage Registration | - | - | - | Validates | Creates |
+| Work \ Artifact | Review Scaffold Deliverable | Four-Layer Triage Report | Updated Domain Model | Published Final Deliverable |
+| :--- | :---: | :---: | :---: | :---: |
+| Step 0 - Dual-Emission Deliverable Generation | Creates | - | Reviews | Creates |
+| Step 1 - Forensic Ingestion and Attribution Extraction | - | - | - | - |
+| Step 2 - Lineage and Upstream Dependency Mapping | - | - | - | - |
+| Step 3 - Four-Layer Discrepancy Triaging | - | Creates | - | - |
+| Step 4 - User Intent Decision Gate | - | Reviews | - | - |
+| Step 5 - Upstream Model and Template Mutation | - | Reviews | Modifies | - |
+| Step 6 - Artifact Sanitization and Lineage Registration | - | - | Validates | Creates |

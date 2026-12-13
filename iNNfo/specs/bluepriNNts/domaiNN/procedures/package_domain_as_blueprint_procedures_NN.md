@@ -23,7 +23,7 @@ Covers one owned bluepriNNt `{name}` of this domaiNN, from its declared structur
 slug:: consolidate-the-declared-structure
 step_type:: task
 next:: @resolve-consolidation-conflicts
-input:: @domainn-directory
+input:: domaiNN_NN.md
 output:: @consolidated-specification
 output_status:: verified
 tool:: @nn-mcp
@@ -154,13 +154,6 @@ slug:: showcase-report
 kind:: file
 verify:: human
 summary:: The showcase domaiNN, the archive digest it was checked with, and what the author confirmed.
-
-## NN Artifact: domaiNN Directory
-slug:: domainn-directory
-kind:: file
-at:: domaiNN_NN.md
-required:: false
-summary:: The authoring domaiNN this run packages from.
 
 ## NN Artifact: Consolidated Specification
 slug:: consolidated-specification

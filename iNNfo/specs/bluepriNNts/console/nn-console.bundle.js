@@ -8257,7 +8257,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         </div>
       `
       renderFn(vnode, container)
-      appendActionsMenu(doc, container, menuItems, onSelect)
+      appendActionsMenu(doc, container, menuItems, onSelect, opts)
       return container
     }
 
@@ -8282,7 +8282,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     trigger.appendChild(caret)
     inline.appendChild(trigger)
 
-    appendActionsMenu(doc, wrap, menuItems, onSelect)
+    appendActionsMenu(doc, wrap, menuItems, onSelect, opts)
     return wrap
   }
 
@@ -8292,15 +8292,22 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
    * the line that says what it produces, so the choice never depends on knowing an
    * internal artifact name.
    *
-   * The trigger opens and closes it; Escape and a click outside close it too. The button
+﻿   * The trigger opens and closes it; Escape and a click outside close it too. The button
    * carries the state signal and nothing else appears on hover: the menu is the detail.
+   *
+   * `opts.beforeItems` returns a node the menu renders above the items. A control that
+   * gates an item (the reviewer identifier Save needs) belongs there, not in a dialog the
+   * person only meets after the item refused.
    */
-  function appendActionsMenu(doc, group, menuItems, onSelect) {
+  function appendActionsMenu(doc, group, menuItems, onSelect, opts) {
     var trigger = group.querySelector('[data-nn="export-menu"]')
     var menu = makeEl(doc, 'div', 'nn-navbar-actions-menu')
     menu.setAttribute('role', 'menu')
     menu.setAttribute('data-nn', 'navbar-actions-menu')
     menu.setAttribute('data-open', 'false')
+
+    var beforeItems = opts && typeof opts.beforeItems === 'function' ? opts.beforeItems() : null
+    if (beforeItems && beforeItems.nodeType) menu.appendChild(beforeItems)
 
     function setOpen(open) {
       menu.setAttribute('data-open', open ? 'true' : 'false')
@@ -15372,6 +15379,16 @@ var nnProcedureFold = (() => {
     foldRun: () => foldRun,
     guardOf: () => guardOf,
   })
+
+  // iNNfo/packages/nn-core/src/procedure/graph.ts
+  function inputSlugOf(name) {
+    return name
+      .replace(/[^A-Za-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .toLowerCase()
+  }
+
+  // iNNfo/packages/nn-core/src/procedure/fold.ts
   var TERMINAL = /* @__PURE__ */ new Set(['completed', 'failed', 'cancelled'])
   function foldRun(graph, run, opts) {
     const steps = {}
@@ -15426,14 +15443,35 @@ var nnProcedureFold = (() => {
       }
       s = t
     }
+    const externalRevFor = (inp) => opts.currentRevs?.[inp] ?? opts.currentRevs?.[inputSlugOf(inp)]
+    const isInputStale = (inp, rev) => {
+      if (validatedRev[inp] !== void 0 && validatedRev[inp] !== rev) return true
+      const live = externalRevFor(inp)
+      return live !== void 0 && live !== rev
+    }
+    const stepHasStaleExternalInput = (slug) => {
+      const consumed = startedInputs[slug] ?? {}
+      for (const [inp, rev] of Object.entries(consumed)) {
+        if (validatedRev[inp] !== void 0 || graph.artifacts[inp]?.producers.length) continue
+        const live = externalRevFor(inp)
+        if (live !== void 0 && live !== rev) return true
+      }
+      for (const inp of graph.steps[slug]?.inputs ?? []) {
+        if (graph.artifacts[inp]?.producers.length) continue
+        const inpSlug = inputSlugOf(inp)
+        if (consumed[inp] !== void 0 || consumed[inpSlug] !== void 0) continue
+        const recorded = run.inputs[inpSlug]?.rev
+        const live = externalRevFor(inp)
+        if (recorded !== void 0 && live !== void 0 && live !== recorded) return true
+      }
+      return false
+    }
     const stale = Object.keys(artifacts).filter((slug) => {
       const a = artifacts[slug]
       if (a.status !== 'validated') return false
       const producer = a.step ?? graph.artifacts[slug]?.producers[0]
       const consumed = (producer && startedInputs[producer]) || {}
-      return Object.entries(consumed).some(
-        ([inp, rev]) => validatedRev[inp] !== void 0 && validatedRev[inp] !== rev,
-      )
+      return Object.entries(consumed).some(([inp, rev]) => isInputStale(inp, rev))
     })
     const runsAgain = reachable(graph, current)
     for (const [slug, row] of Object.entries(run.artifacts)) {
@@ -15448,12 +15486,21 @@ var nnProcedureFold = (() => {
       )
         stale.push(slug)
     }
-    for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: 'stale' }
     const producerOf = (o) => run.artifacts[o]?.step ?? graph.artifacts[o]?.producers[0]
+    for (const slug of path) {
+      if (steps[slug].status !== 'done' || !stepHasStaleExternalInput(slug)) continue
+      for (const o of graph.steps[slug].outputs) {
+        if (artifacts[o]?.status === 'validated' && producerOf(o) === slug && !stale.includes(o)) {
+          stale.push(o)
+        }
+      }
+    }
+    for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: 'stale' }
     const reopened = path.filter(
       (slug) =>
         steps[slug].status === 'done' &&
-        graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug),
+        (graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug) ||
+          stepHasStaleExternalInput(slug)),
     )
     for (const slug of reopened) steps[slug] = { ...steps[slug], status: 'reopened' }
     if (reopened.length > 0) current = reopened[0]
@@ -15463,8 +15510,8 @@ var nnProcedureFold = (() => {
         steps[slug] = { ...steps[slug], status: 'off_path' }
     for (const [slug, def] of Object.entries(graph.artifacts)) {
       if (artifacts[slug]) continue
-      const offPath =
-        def.producers.length > 0 && def.producers.every((p) => steps[p].status === 'off_path')
+      if (def.producers.length === 0) continue
+      const offPath = def.producers.every((p) => steps[p].status === 'off_path')
       artifacts[slug] = { status: !def.required || offPath ? 'not_required' : 'expected' }
     }
     let crashed = false
@@ -17378,9 +17425,22 @@ if (typeof window !== 'undefined') {
     applyUnsentSignal(doc, draftCount)
   }
 
-  function renderFilterBar(doc, state, onQueryChange, activeQuery, sortState, onSortChange) {
-    var host = doc.getElementById('nn-filter-facets')
-    var activeHost = doc.getElementById('nn-active-filters')
+  // The one filter bar in the console. Knowledge mounts it in the shell's toolbar hosts by
+  // id; every other view that filters elements passes its own hosts, so the same dropdowns
+  // and the same chips appear wherever the same filter is asked for, and no id is duplicated
+  // in the page.
+  function renderFilterBar(
+    doc,
+    state,
+    onQueryChange,
+    activeQuery,
+    sortState,
+    onSortChange,
+    hosts,
+  ) {
+    var named = hosts && typeof hosts === 'object' ? hosts : {}
+    var host = named.facetsHost || doc.getElementById('nn-filter-facets')
+    var activeHost = named.activeHost || doc.getElementById('nn-active-filters')
     if (!host) return
     host.innerHTML = ''
     if (activeHost) activeHost.innerHTML = ''
@@ -21165,7 +21225,15 @@ if (typeof window !== 'undefined') {
           : next.concept ? (family ? 'specs/' + family : next.focus) + '@concept:' + next.concept + (next.field ? '&' + next.field : '') : next.focus
       }
       var params = new URLSearchParams()
-      Object.keys(next).forEach(function (key) { if (next[key]) params.set(key, next[key]) })
+      // Only an address a reader can share reaches the hash; bookkeeping does not.
+      var ADDRESS_KEYS = {
+        focus: 1, concept: 1, element: 1, step: 1, from: 1, field: 1, q: 1, sort: 1, dir: 1,
+        matrix: 1, address: 1,
+      }
+      Object.keys(next).forEach(function (key) {
+        if (!ADDRESS_KEYS[key]) return
+        if (next[key]) params.set(key, next[key])
+      })
       return '#navigator' + (params.toString() ? '&' + params.toString() : '')
     }
     function go(next) {
@@ -21270,6 +21338,7 @@ if (typeof window !== 'undefined') {
       var id = String(entry && entry.id || '')
       var storage = entry && entry.storage
       if (!storage || storage.kind !== 'instance' || !storage.container || id.lastIndexOf('/') < 0) return null
+      if (!models.some(function (other) { return String(other.id) === String(storage.container) })) return null
       var parentId = id.slice(0, id.lastIndexOf('/'))
       if (String(storage.container) !== parentId) return null
       return models.find(function (m) { return String(m.id) === parentId }) || null
@@ -21277,25 +21346,68 @@ if (typeof window !== 'undefined') {
     // One group per class of model, so a domain that grows does not read as one long list.
     // Nothing is filtered out: records collapse behind a counted toggle, and the search
     // still reaches every model and element.
+    // One filter box for the whole view, the same bar Knowledge shows: a term, a field,
+    // a concept or a model written here answers the same question it answers there.
+    // Passing hosts keeps the shell's own toolbar untouched and duplicates no id.
+    var liveBar = null
+    function mountFilterBar() {
+      var strip = liveBar || el('div', 'nn-navigator-filter-strip')
+      liveBar = strip
+      var facets = el('div', 'nn-navigator-facets')
+      var chips = el('div', 'nn-navigator-chips')
+      strip.setAttribute('role', 'group')
+      strip.setAttribute('aria-label', 'Filter this view')
+      strip.appendChild(facets)
+      strip.appendChild(chips)
+      renderFilterBar(
+        doc,
+        { meta: meta, elements: elements, schema: schema, modelId: meta.modelId || meta.model || '' },
+        function (nextQuery) { go(Object.assign({}, current, { q: nextQuery })) },
+        current.q || '',
+        { key: current.sort, dir: current.dir },
+        function (key, dir) { go(Object.assign({}, current, { sort: key || '', dir: dir || '' })) },
+        { facetsHost: facets, activeHost: chips },
+      )
+      return strip
+    }
+    // The elements the filter keeps. Empty query keeps them all, in document order.
+    function filteredElements(list) {
+      return current.q ? filterElements(list, current.q, { schema: schema }) : list
+    }
+    // A model row opens when its own name matches, or when a model it contains (however
+    // deep) or one of its elements does, so nothing a filter matches stays behind an
+    // invisible parent. The query grammar decides what 'matches' means, never this view.
+    function nameMatches(text) {
+      if (!current.q) return true
+      return filterElements([{ id: String(text), name: String(text), concept: '' }], current.q, { schema: schema }).length > 0
+    }
+    function modelMatches(m, kept) {
+      if (!current.q) return true
+      if (nameMatches(m.title || m.id)) return true
+      var level = models.filter(function (candidate) { return parentModel(candidate) === m })
+      var depth = 0
+      while (level.length && depth < 64) {
+        if (level.some(function (child) { return nameMatches(child.title || child.id) })) return true
+        var next = []
+        level.forEach(function (child) {
+          models.forEach(function (candidate) { if (parentModel(candidate) === child) next.push(candidate) })
+        })
+        level = next
+        depth += 1
+      }
+      return kept.some(function (e) { return String(e.modelId) === String(m.id) })
+    }
     function renderModelTree(container) {
-      var search = el('input', 'input input-bordered input-sm nn-navigator-search')
-      search.type = 'search'
-      search.placeholder = 'Search models and elements'
-      search.setAttribute('aria-label', 'Search Navigator')
-      search.value = current.q || ''
-      container.appendChild(search)
       var groups = el('div', 'nn-navigator-groups')
       container.appendChild(groups)
+      var kept = filteredElements(elements)
       function draw() {
         groups.innerHTML = ''
-        var term = search.value.trim().toLocaleLowerCase()
-        function includes(value) { return String(value || '').toLocaleLowerCase().indexOf(term) >= 0 }
         function branch(m) {
           var children = models.filter(function (candidate) { return parentModel(candidate) === m })
-          var members = term ? elements.filter(function (e) { return String(e.modelId) === String(m.id) }) : []
+          var matches = []
           var childNodes = children.map(branch).filter(Boolean)
-          var matches = members.filter(function (item) { return includes(item.name) || includes(item.slug) || includes(item.id) || includes(item.concept) })
-          var match = !term || includes(m.title) || includes(m.id)
+          var match = modelMatches(m, kept)
           if (!match && !childNodes.length && !matches.length) return null
           var li = el('li', 'nn-navigator-tree-item')
           var row = navigationRow('document', m.title || m.id, m.version || '', function () { go({ focus: String(m.id) }) }, isCoreModel(m))
@@ -21367,14 +21479,13 @@ if (typeof window !== 'undefined') {
         })
         if (!groups.children.length) groups.appendChild(el('p', 'nn-navigator-empty', 'No matching models or elements.'))
       }
-      search.addEventListener('input', function () {
-        current.q = search.value
-        var params = new URLSearchParams(String(doc.location.hash || '').replace(/^#navigator&?/, ''))
-        if (current.q) params.set('q', current.q); else params.delete('q')
-        doc.defaultView.history.replaceState(null, '', '#navigator' + (params.toString() ? '&' + params.toString() : ''))
-        draw()
-      })
       draw()
+    }
+    // Every element of a model, in document order.
+    function inModelOf(m) {
+      return elements.filter(function (e) {
+        return String(e.modelId || meta.modelId || meta.model || 'model') === String(m.id)
+      })
     }
     function render() {
       host.innerHTML = ''
@@ -21385,16 +21496,44 @@ if (typeof window !== 'undefined') {
         return
       }
       host.appendChild(trailFor(chosen))
-      var inModel = elements.filter(function (e) { return String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id) })
+      // A contained model is listed inside its container's sheet, which is the address a
+      // reader lands on; asking for it directly is not the same as being nowhere.
+      var container = parentModel(chosen)
+      var inModel = container
+        ? inModelOf(container)
+        : inModelOf(chosen)
+      // The sheet speaks for the model the address names. A contained model further down is
+      // listed under the one opened above it, with the elements the filter keeps for it.
       var modelSheet = current.concept ? null : sheet('document', chosen.title || chosen.id, isCoreModel(chosen))
+      if (modelSheet) modelSheet.setAttribute('data-navigator-model-sheet', String(chosen.id))
       if (!current.concept) {
-        var children = models.filter(function (m) { return parentModel(m) === chosen })
+        // The sheet that carries the bar owns the element list of everything below it.
+        modelSheet.appendChild(mountFilterBar())
+        inModel = filteredElements(inModel)
+        var scope = container || chosen
+        var children = models.filter(function (m) { return parentModel(m) === scope })
         if (children.length) {
           modelSheet.appendChild(el('h3', 'font-semibold mt-4', 'Contained models'))
+          var keptMembers = filteredElements(elements)
           children.forEach(function (child) {
             var row = navigationRow('document', child.title || child.id, child.storage.concept || '', function () { go({ focus: String(child.id) }) }, isCoreModel(child))
             row.setAttribute('data-navigator-child', String(child.id))
             modelSheet.appendChild(row)
+            var childMembers = keptMembers.filter(function (e) { return String(e.modelId) === String(child.id) })
+            if (!childMembers.length) return
+            var childList = el('div', 'nn-navigator-members')
+            modelSheet.appendChild(childList)
+            chunked(childList, childMembers, function (slice) {
+              var fragment = doc.createDocumentFragment()
+              slice.forEach(function (member) {
+                var memberRow = navigationRow('element', member.name || member.slug || member.id, member.concept, function () {
+                  go({ focus: String(child.id), concept: member.concept, element: String(member.id) })
+                })
+                memberRow.setAttribute('data-navigator-member', String(member.id))
+                fragment.appendChild(memberRow)
+              })
+              return fragment
+            })
           })
         }
         if (inModel.length) {
@@ -21411,14 +21550,29 @@ if (typeof window !== 'undefined') {
             return fragment
           })
         }
+        // Concepts come from every element of the model, never only from what the filter
+        // keeps: the filter decides what you see, not what the model is made of, so the
+        // concept that holds the match stays one click away.
         var names = (chosen.declaredConcepts || chosen.conceptNames || []).slice()
-        inModel.forEach(function (e) { if (names.indexOf(e.concept) < 0) names.push(e.concept) })
+        elements.forEach(function (e) {
+          var owner = String(e.modelId || meta.modelId || meta.model || 'model')
+          if (owner !== String(chosen.id)) return
+          if (e.concept && names.indexOf(e.concept) < 0) names.push(e.concept)
+        })
         names.forEach(function (name) { if (name) modelSheet.appendChild(navigationRow('section', name, '', function () { go({ focus: String(chosen.id), concept: name }) })) })
         return
       }
       var concept = current.concept
       var conceptSheet = current.element || current.field ? null : sheet('section', concept)
-      var members = inModel.filter(function (e) { return e.concept === concept })
+      // A concept inside a contained model lists that model's elements. The container's
+      // sheet is where the reader stands, and the bar above it is the one that filters.
+      var scopedModel = String(chosen.id)
+      var conceptSources = elements.filter(function (e) {
+        return e.concept === concept && String(e.modelId || meta.modelId || meta.model || 'model') === scopedModel
+      })
+      var members = conceptSources.length
+        ? conceptSources
+        : inModel.filter(function (e) { return e.concept === concept })
       var conceptDef = (schema.concepts || []).find(function (c) { return c.name === concept })
       var fieldDefs = conceptDef && Array.isArray(conceptDef.fields) ? conceptDef.fields : []
       if (current.field) {
@@ -21490,17 +21644,10 @@ if (typeof window !== 'undefined') {
               function () { go({ focus: String(chosen.id), concept: concept, matrix: String(mx.slug || mx.name || '') }) }))
           })
         }
-        var query = el('input', 'input input-bordered input-sm')
-        query.type = 'search'
-        query.placeholder = 'Filter elements'
-        query.setAttribute('aria-label', 'Filter elements')
-        query.value = current.q || ''
-        query.addEventListener('change', function () { go(Object.assign({}, current, { q: query.value })) })
-        conceptSheet.appendChild(query)
-        if (current.q) {
-          var term = current.q.toLowerCase()
-          members = members.filter(function (e) { return JSON.stringify(e).toLowerCase().indexOf(term) >= 0 })
-        }
+        // The bar sits above the concept too, so the same box keeps working as the reader
+        // drills down: it is one box for the view, never one per level.
+        conceptSheet.appendChild(mountFilterBar())
+        members = filteredElements(members)
         var table = el('div', 'overflow-x-auto')
         conceptSheet.appendChild(table)
         mountElementTable(doc, members, [], schema.concepts || [], { key: current.sort, dir: current.dir }, schema, function (key) {
@@ -21525,7 +21672,7 @@ if (typeof window !== 'undefined') {
         }
         return
       }
-      var item = members.find(function (e) { return String(e.id) === current.element })
+      var item = elements.find(function (e) { return String(e.id) === current.element })
       if (!item) { host.appendChild(el('p', null, 'Element not found in this model.')); return }
       var fields = Object.keys(item.fields || {}).map(function (key) { return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) } })
       // Every declared field shows, an unset one as an empty row a person can fill through
@@ -26621,12 +26768,13 @@ if (typeof window !== 'undefined') {
       '</details>' +
       '</div>' +
       '<footer class="nn-export-actions">' +
-      '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard all</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
       '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Write this console, with everything pending, as the one file the agent imports">' +
       '<span data-nn="send-label">Nothing to send</span>' +
       '</button>' +
+      '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard Changes</button>' +
+      '</footer>'
       '</footer>'
 
     root.appendChild(modal)
@@ -28768,6 +28916,9 @@ if (typeof window !== 'undefined') {
     var pending = summary.total > 0
     var changes = summary.changes > 0
     var canWrite = Boolean(direct && direct.available)
+    // A changeset names its author. Say so beside the item instead of refusing after the
+    // click, which is where the person used to learn the field existed at all.
+    var identifierProblem = reviewerIdentifierProblem()
     var items = [
       {
         key: 'save-to-changes',
@@ -28775,12 +28926,14 @@ if (typeof window !== 'undefined') {
         icon: menuIconSvg('folder-check'),
         help: !canWrite
           ? (direct && direct.reason) || 'Direct save is not available here: use Send instead.'
-          : !changes
-            ? 'No model change is pending.'
-            : hasBlockingProblem
-              ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-              : 'Write the changes straight into the domaiNN folder, one file per model: nothing to attach or paste.',
-        disabled: !canWrite || !changes || Boolean(hasBlockingProblem),
+          : identifierProblem
+            ? identifierProblem
+            : !changes
+              ? 'No model change is pending.'
+              : hasBlockingProblem
+                ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+                : 'Write the changes straight into the domaiNN folder, one file per model: nothing to attach or paste.',
+        disabled: !canWrite || !changes || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
       },
       {
         key: 'send',
@@ -29237,6 +29390,9 @@ if (typeof window !== 'undefined') {
       },
       {
         doc: active,
+        beforeItems: function () {
+          return buildReviewerMenuField(active)
+        },
         onSelect: function (key) {
           if (key === 'save-to-changes') saveChangesToDomain(active, state)
           else if (key === 'send') sendPending(active, state)
@@ -29298,6 +29454,56 @@ if (typeof window !== 'undefined') {
 
   // Renders the pending changes as change sheets — one ElementCard per draft,
   // collapsed except the newest — and refreshes the modal's counts.
+  // The reviewer identifier belongs where Save already is. Save composes a changeset, and
+  // a changeset without a real author is refused at the end of the click; the field that
+  // refusal asks for used to live only in the header and the Review dialog, so the menu
+  // could reject work with nowhere to sign it. The menu now carries the field, and the
+  // items that need it say so before they are pressed.
+  function reviewerIdentifierProblem() {
+    var name = getReviewerName()
+    return !name || name === DEFAULT_REVIEWER_NAME
+      ? 'Set your reviewer identifier above: a change must name who proposed it.'
+      : ''
+  }
+
+  // The inline field the menu renders above Save: one place to sign, next to the item
+  // that needs the signature. It writes the same stored identifier the header chip and the
+  // Review dialog read, so the three never disagree.
+  function buildReviewerMenuField(doc) {
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    if (!active) return null
+    var field = active.createElement('div')
+    field.className = 'nn-actions-menu-reviewer'
+    field.setAttribute('data-nn', 'reviewer-menu-field')
+
+    var label = active.createElement('label')
+    label.className = 'nn-actions-menu-reviewer-label'
+    label.setAttribute('for', 'nn-menu-reviewer-name')
+    label.textContent = 'Reviewer'
+    var input = active.createElement('input')
+    input.id = 'nn-menu-reviewer-name'
+    input.className = 'nn-actions-menu-reviewer-input'
+    input.type = 'text'
+    input.setAttribute('data-nn', 'reviewer-menu-input')
+    input.setAttribute('aria-label', 'Reviewer identifier')
+    input.placeholder = 'your name'
+    var current = getReviewerName()
+    input.value = current === DEFAULT_REVIEWER_NAME ? '' : current
+    input.addEventListener('change', function () {
+      setReviewerName(input.value)
+      input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
+      // A full repaint re-mounts this field, so the only state to settle here is the one
+      // that repaint reads: the stored identifier. The dialog's own field follows it.
+      var modalInput = active.querySelector('#nn-feedback-modal [data-nn="identifier"]')
+      if (modalInput && input.value) modalInput.value = input.value
+      var st = active.__nnConsoleState
+      if (st && typeof st.refreshUi === 'function') st.refreshUi()
+    })
+    field.appendChild(label)
+    field.appendChild(input)
+    return field
+  }
+
   function updateExportPreview(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal')
     if (!modal) return { ok: false }
@@ -29470,7 +29676,7 @@ if (typeof window !== 'undefined') {
       })
     }
 
-    // Discard all: the store already supports a bulk clear; the confirmation is
+    // Discard Changes: the store already supports a bulk clear; the confirmation is
     // the only new bit, because the drafts are gone for good.
     var discardAllBtn = modal.querySelector('[data-nn="discard-all"]')
     if (discardAllBtn && !discardAllBtn.getAttribute('data-nn-bound')) {
@@ -29481,7 +29687,7 @@ if (typeof window !== 'undefined') {
         var win = doc.defaultView || (typeof window !== 'undefined' ? window : null)
         if (win && typeof win.confirm === 'function') {
           var ok = win.confirm(
-            'Discard all ' + pending.length + ' unsent change(s)? This cannot be undone.',
+            'Discard ' + pending.length + ' unsent change(s)? This cannot be undone.',
           )
           if (!ok) return
         }

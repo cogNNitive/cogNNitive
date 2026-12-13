@@ -37,7 +37,7 @@ Covers one business process from its intake brief to a validated Level 3 procedu
 slug:: scope-trigger-identification
 step_type:: task
 next:: @scope-approval
-input:: @process-intake-brief
+input:: {intake}
 output:: @procedure-scope-definition
 tool:: @cognnitive-modeler
 executor:: agent
@@ -137,13 +137,6 @@ Record the unresolved validation findings and finish with outcome `failed`. Leav
 
 # NN Artifact
 
-## NN Artifact: Process Intake Brief
-slug:: process-intake-brief
-kind:: file
-at:: {intake}
-verify:: file:{intake}
-Initial document describing business requirements, rough operational steps, and target actors.
-
 ## NN Artifact: Procedure Scope Definition
 slug:: procedure-scope-definition
 verify:: human
@@ -232,10 +225,10 @@ Runs automated verification gates, validates MCP compliance, and approves model 
 | Integrity & Syntax Verification | - | - | - | Uses |
 
 # NN matrices: work-artifacts matrix
-| Work \ Artifact | Process Intake Brief | Procedure Scope Definition | Decomposed Step Hierarchy | Toolchain & Dependency Map | RACI Accountability Matrix | Validated iNNfo Level 3 Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Scope & Trigger Identification | Validates | Creates | - | - | - | - |
-| Workflow Step Decomposition | - | Reviews | Creates | - | - | - |
-| Artifact & Tool Attachment | - | - | Reviews | Creates | - | - |
-| RACI Governance Assignment | - | - | - | Reviews | Creates | - |
-| Integrity & Syntax Verification | - | - | - | - | Reviews | Creates |
+| Work \ Artifact | Procedure Scope Definition | Decomposed Step Hierarchy | Toolchain & Dependency Map | RACI Accountability Matrix | Validated iNNfo Level 3 Model |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Scope & Trigger Identification | Creates | - | - | - | - |
+| Workflow Step Decomposition | Reviews | Creates | - | - | - |
+| Artifact & Tool Attachment | - | Reviews | Creates | - | - |
+| RACI Governance Assignment | - | - | Reviews | Creates | - |
+| Integrity & Syntax Verification | - | - | - | Reviews | Creates |

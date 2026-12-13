@@ -26,7 +26,7 @@ Covers one intake batch from the audio files in `{import_dir}` to a validated do
 slug:: discover-raw-audio-files
 step_type:: task
 next:: @verify-and-deduplicate-sources
-input:: @raw-audio-recordings-directory
+input:: {import_dir}
 output:: @unprocessed-audio-list
 output_status:: verified
 tool:: @command-line-interface
@@ -185,10 +185,6 @@ Deterministic MCP server validating iNNfo models against Level 2 templates.
 
 # NN Artifact
 
-## NN Artifact: Raw Audio Recordings Directory
-slug:: raw-audio-recordings-directory
-Directory containing raw input audio files (.mp3, .wav, .m4a), `{import_dir}` of the run.
-
 ## NN Artifact: Unprocessed Audio List
 slug:: unprocessed-audio-list
 verify:: file:artifacts/intake/{batch}/audio-list.json
@@ -273,15 +269,15 @@ Human owner reviewing transcripts, confirming entity mappings, and approving mod
 
 # NN matrices: work-artifacts matrix
 
-| Work \ Artifact | Raw Audio Recordings Directory | Unprocessed Audio List | Verified Audio Ingestion Queue | Raw Transcript and Subtitles | Staged Source Import Files | Cognitivized Transcript Sources | Updated Domain Model | Verified Target Domain Model | Rejected Batch Note |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Transcribe Audio Sources | Reviews | - | - | - | - | - | - | Creates | - |
-| Discover Raw Audio Files | Reviews | Creates | - | - | - | - | - | - | - |
-| Verify and Deduplicate Sources | - | Reviews | Creates | - | - | - | - | - | - |
-| Transcribe Audio via External ASR | - | - | Reviews | Creates | - | - | - | - | - |
-| Review the Transcripts | - | - | - | Reviews | - | - | - | - | - |
-| Stage Transcriptions with Media Link | - | - | - | Reviews | Creates | - | - | - | - |
-| Cognitivize the Staged Transcripts | - | - | - | - | Reviews | Creates | - | - | - |
-| Bind Normalized Source to Target Entity | - | - | - | - | - | Reviews | Modifies | - | - |
-| Validate Target Model | - | - | - | - | - | - | Validates | Creates | - |
-| Record the Rejected Batch | - | - | - | Reviews | - | - | - | - | Creates |
+| Work \ Artifact | Unprocessed Audio List | Verified Audio Ingestion Queue | Raw Transcript and Subtitles | Staged Source Import Files | Cognitivized Transcript Sources | Updated Domain Model | Verified Target Domain Model | Rejected Batch Note |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Import and Transcribe Audio Sources | - | - | - | - | - | - | Creates | - |
+| Discover Raw Audio Files | Creates | - | - | - | - | - | - | - |
+| Verify and Deduplicate Sources | Reviews | Creates | - | - | - | - | - | - |
+| Transcribe Audio via External ASR | - | Reviews | Creates | - | - | - | - | - |
+| Review the Transcripts | - | - | Reviews | - | - | - | - | - |
+| Stage Transcriptions with Media Link | - | - | Reviews | Creates | - | - | - | - |
+| Cognitivize the Staged Transcripts | - | - | - | Reviews | Creates | - | - | - |
+| Bind Normalized Source to Target Entity | - | - | - | - | Reviews | Modifies | - | - |
+| Validate Target Model | - | - | - | - | - | Validates | Creates | - |
+| Record the Rejected Batch | - | - | Reviews | - | - | - | - | Creates |

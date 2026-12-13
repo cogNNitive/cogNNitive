@@ -63,6 +63,9 @@ export type GraphDiagnosticCode =
   | 'PROSE_DEPENDENTS'
   | 'AMBIGUOUS_BRANCH'
   | 'CALL_NOT_A_PROCEDURE_SLUG'
+  | 'UNPRODUCED_ARTIFACT'
+  | 'UNKNOWN_ARTIFACT_KIND'
+  | 'INVALID_SLOT_DECL'
 
 export interface GraphDiagnostic {
   code: GraphDiagnosticCode
