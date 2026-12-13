@@ -1,4 +1,4 @@
-# Backlog review ? 2026-12-13
+# Backlog review - 2026-12-13
 
 Backlog inventory, 2026-12-13, source e3b4532feddec41f739edfc353a1a2b25d4944b1.
 GitHub issues are the primary records for engineering work. The entries below are an
@@ -26,8 +26,9 @@ Engineering issues:
   coNNtent domaiNN and distribution to cogNNitive_blueprints.
 
 Public intake cogNNitive-web: #54 includes domain procedures and missing-target feedback;
-domainProcedureEntries exists at scripts/export-console.mjs:1606 and is consumed at
-:3104 after #1476, but the missing-target half needs separate verification. #45 and #46
+scripts/export-console.test.mjs:1943-2028 covers listing domain procedures, and
+nn-runtime.js:14513-14520 returns silently when the `#el-` element is absent. The
+first claim has coverage; the missing-target feedback remains a current gap. #45 and #46
 belong to coNNtent; the extracted package has pipeline.mjs:658 and :820 matching #45,
 and console-view-conntent.data.mjs:414 maps only parsed scenes as in #46. These are
 indications from the local distribution checkout, not a current release verification.
@@ -107,7 +108,9 @@ Open items: the six documentation items remain improvement proposals; section na
 the experimental warning still appear in documentation_NN.md:30-54 and apps.md:1-5.
 The OKF projector needs a fresh scoped check. Per-unit pins remain a release concern:
 blueprint-versions.js:249-257 stamps every catalog entry with the batch tag, and
-channel-drift.js:28 recognizes tag shapes. a2ui-d2-edit-projection remains a candidate:
+channel-drift.js:28 recognizes tag shapes. coNNtent no longer belongs to the core release;
+the per-unit pin acceptance example was corrected to refer to core bluepriNNts.
+a2ui-d2-edit-projection remains a candidate:
 review.js:919 keeps kuModalTarget inside the controller. The Step Request proposal is
 partially verified: executions/spec_NN.md defines only start, wait, complete and fail;
 the interactive end-to-end gap is unverified. b11 folders exist but each requirement

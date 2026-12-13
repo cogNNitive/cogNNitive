@@ -290,8 +290,8 @@ risk:: H
 status:: open
 lane:: heavy
 verdict:: current
-evidence:: Re-verified 2026-12-04 at 659904f1d. scripts/blueprint-catalog.mjs:141-158 makeReleaseTagResolver still returns the newest tag whose per-unit tree matches HEAD (tags.find over the full list), so an unchanged unit is always pinned to the last release. scripts/release/blueprint-versions.js:249-262 stampCatalog still writes the batch tag into every entry of every catalog. The decision recorded in blueprints-release-granularity is not executed.
-done_when:: A release that changes only coNNtent moves only coNNtent manifest pin and catalog release_tag while the other units keep theirs; versions.json for an unchanged unit still names the release that last changed it; a PR that edits a blueprint directory without bumping its blueprint_version fails spec-integrity; node scripts/release/plan-auto-tags.js still plans one blueprints-v* tag for that commit.
+evidence:: Rechecked 2026-12-13 at e3b4532fe: scripts/blueprint-catalog.mjs:141-158 resolves a matching release tag and scripts/release/blueprint-versions.js:249-262 stamps each catalog entry with the batch tag. coNNtent is now distributed independently, so the former coNNtent example cannot validate a core bluepriNNt release. Confirm the per-unit pin contract for the currently shipped core units before implementation.
+done_when:: A release that changes one core bluepriNNt moves only that unit's manifest pin and catalog release_tag while unchanged core units keep theirs; versions.json for an unchanged unit still names the release that last changed it; a PR that edits a blueprint directory without bumping its blueprint_version fails spec-integrity; node scripts/release/plan-auto-tags.js still plans one blueprints-v* tag for that commit.
 batch:: b6-on-hold-blueprints
 
 ## NN Item: channel-drift-gate-shape
@@ -334,9 +334,8 @@ risk:: M
 status:: open
 lane:: light
 verdict:: unverifiable
-evidence:: openspec/changes/step-request/specs/executions/spec.md still defines a Step Request as a record the runner consumes, with a declared lifecycle, a seq precondition and a queue (procedure_pending) that an agent drains, and it still has no request kind the runner presents as an interactive control. The console side (render-procedure-stepper.js rendering select and multiselect) could not be re-verified on 2026-12-04 because the file moved with recent console work. The contract half is current; the console half needs a fresh look.
+evidence:: Rechecked 2026-12-13: the published iNNfo/specs/bluepriNNts/executions/spec_NN.md defines Step Request actions as start, wait, complete and fail; iNNfo/packages/nn-mcp/src/tools/procedure-pending.ts exposes the queue. iNNfo/specs/bluepriNNts/console/render-procedure-stepper.js renders select and multiselect slots, but whether a request can ask an interactive question end to end remains unverified.
 done_when:: step-request gains one request kind whose payload declares flat options, the console stepper renders it as a control instead of text, an agent can answer it over MCP, and the choice is recorded as that run request outcome.
-ref:: openspec/changes/step-request
 
 ## NN Item: blueprint-mirror-freshness
 value:: M

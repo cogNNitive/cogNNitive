@@ -42,7 +42,7 @@ When loaded, print as the very first line, once per conversation:
 | Register | Where | Holds |
 |----------|-------|-------|
 | **Changes** | `openspec/changes/` (excluding `archive/`) | Heavy-lane work with a proposal |
-| **Issues** | GitHub issues of `cogNNitive` | Reproducible defects, small light-lane work |
+| **Issues** | The owning repo's GitHub tracker | Defects and work scoped to core, a package, or a domaiNN |
 | **Backlog** | `openspec/backlog_NN.md` | Ideas and triaged items not yet started |
 
 `backlog_NN.md` is a kNNowledge document structured by the private bluepriNNt
@@ -156,10 +156,10 @@ missing check passed. Re-read changed issue state and labels after mutations.
 
 ---
 
-## 5. Phase 2 — Apply the approved plan
+## 5. Apply the requested changes
 
 ### 5a. Write the registers
-In a session worktree: write the approved items, retirements and the **Batches** zone into
+In a session worktree: write the authorized items, retirements and the **Batches** zone into
 `openspec/backlog_NN.md`, and validate it against the blueprint (see §7). Issue changes
 (close, create, transfer, comment) follow `nn-dev-issue-tracking`; this skill proposes them
 and delegates the mutation.
@@ -201,14 +201,10 @@ in its own PR; the next audit (§3) repairs anything left behind.
 
 ---
 
-## 6. First run = migration
+## 6. Existing backlog
 
-The first execution replaces the legacy `openspec/backlog.md` (~1100 lines):
-
-1. Run Phase 1 over the legacy file, every change and every issue.
-2. After approval, write the live entries into `openspec/backlog_NN.md`.
-3. Delete `openspec/backlog.md` (history stays in git) and update every reference to the old
-   name in one hard rename — no alias, no redirect.
+`openspec/backlog_NN.md` is already the active register. Historical migrations live in
+Git; do not recreate or migrate `openspec/backlog.md`.
 
 ---
 
