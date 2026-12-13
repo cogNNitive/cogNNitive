@@ -408,7 +408,6 @@ title: "..."
 # NN index
 ...
 # NN Concept
-tags:: [inherited-tag]
 
 ## NN Concept: Element
 slug:: <element-slug>

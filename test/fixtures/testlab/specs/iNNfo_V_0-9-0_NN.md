@@ -1,4 +1,4 @@
-﻿---
+---
 spec_version: "V_0-9-0"
 spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"
 level: 1
@@ -10,7 +10,7 @@ status: "Draft"
 ---
 
 > [!NOTE]
-> This is an **iNNfo document** â€” a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).
+> This is an **iNNfo document** — a plain-text Markdown file. Open it with any text editor or view and edit it with [cogNNitive](https://cognnitive.com/innfo/app/).
 
 # iNNfo Meta-bluepriNNt Specification
 
@@ -20,10 +20,10 @@ status: "Draft"
 
 iNNfo is designed around five principles:
 
-1. **Rich specs, lean models**: Specification documents (levels 0â€“2) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.
+1. **Rich specs, lean models**: Specification documents (levels 0–2) are semantically rich. kNNowledge documents (level 3) carry only data and a parent pointer. The application resolves and caches the parent chain.
 2. **Self-describing**: Every iNNfo document is valid Markdown with YAML frontmatter and the unified `NN` syntax. No proprietary tooling required to read it.
-3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives â€” `Concept Definition`, `Field Definition`, and `Matrix Definition` â€” as ordinary elements in their body. There is no separate declaration format.
-4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system â€” hierarchy, evaluable matrices, graph edges, and sequences.
+3. **Meta-bluepriNNt**: The level-1 specification is itself a *meta-bluepriNNt*. Level-2 bluepriNNts are ordinary iNNfo documents that instantiate the root primitives — `Concept Definition`, `Field Definition`, and `Matrix Definition` — as ordinary elements in their body. There is no separate declaration format.
+4. **Relationship polymorphism**: Relationships between concepts and elements are expressed through a typed system — hierarchy, evaluable matrices, graph edges, and sequences.
 5. **Stable identity via immutable slugs**: Every entity (element, concept, matrix) possesses an explicit, immutable slug identifier (`slug::`). Display names are decoupled from identity and scoped to their concept, allowing identical display names across distinct concepts. Once assigned, a slug is permanent across renames and edits.
 
 ## Objectives
@@ -47,7 +47,7 @@ iNNfo uses three structural markers. The `NN` token is required and distinguishe
 |---|---|---|
 | Concept section | `# NN <Concept>` (H1) | `# NN Stakeholders` |
 | Element | `## NN <Concept>: <Element>` (H2) | `## NN Stakeholders: Customer` |
-| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3â€“H6) | `### NN Layer: Title` |
+| Nested Element | `#{3,6} NN <Concept>: <Element>` (H3–H6) | `### NN Layer: Title` |
 | Identity slug | `slug:: <slug>` (first property line) | `slug:: customer` |
 | Property | `key:: value` (consecutive lines) | `importance:: high` |
 
@@ -80,12 +80,12 @@ Customer description text follows the properties.
 
 Property values follow a small value grammar:
 
-- Plain text â€” `relationship_model:: Dedicated`
-- Quoted text â€” `brand_name:: "Acme Inc."`
-- Numbers â€” `weight:: 90`
-- Booleans â€” `published:: true`
-- Inline arrays â€” `options:: [Ideation, MVP, Validation]`
-- Inline objects (JSON) â€” `config:: {"a": 1}`
+- Plain text — `relationship_model:: Dedicated`
+- Quoted text — `brand_name:: "Acme Inc."`
+- Numbers — `weight:: 90`
+- Booleans — `published:: true`
+- Inline arrays — `options:: [Ideation, MVP, Validation]`
+- Inline objects (JSON) — `config:: {"a": 1}`
 
 There is exactly ONE syntax. Older documents that use the legacy `_NN` markers or
 fenced ```yaml blocks are not supported and MUST be migrated to the unified syntax.
@@ -241,8 +241,8 @@ every key MUST be `""` or one of `options`, every target MUST be one of `options
 MUST be a key (a terminal value states `[]` instead of being omitted). At apply, a write that changes
 the value of such a field MUST follow a declared edge (`TRANSITION_NOT_ALLOWED` otherwise); writing
 the value the field already holds is always allowed and never checked. An `add_element` writes its
-initial fields from `""`. Transitions are level 2 only — no cascade and no override at kNNowledge
-level — and they are a validity rule over new writes, never a schema for history: a model whose
+initial fields from `""`. Transitions are level 2 only � no cascade and no override at kNNowledge
+level � and they are a validity rule over new writes, never a schema for history: a model whose
 value was set before the declaration stays valid. A field without `transitions` accepts any option.
 
 ## NN Field Definition: tags
@@ -253,7 +253,7 @@ multiple:: true
 
 **Reference Fields (`type:: reference`).** A value of a Field declared `type:: reference` is an address, never a title, a bare name or a WikiLink: `@<slug>` for an element of the model that holds it (e.g. `location:: @dining-room`), or `<hierarchical-id>@<slug>` for an element of another model. The WikiLink form `[[Target Element]]` is a removed form; a `type:: reference` value that starts with `[[` or ends with `]]` MUST be rejected with `ADDRESS_MALFORMED`, with a hint naming the address that replaces it (`@<slug>` inside this model, `<hierarchical-id>@<slug>` across models), and MUST NOT be resolved by name. Prose wikilinks are unaffected (see Prose wikilinks).
 
-**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document's `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges â€” a diamond is not a cycle.
+**Knowledge Fields (`type:: knowledge` or `type:: model`).** A Field of any Concept MAY be declared `type:: knowledge` or `type:: model`. Its value is a domain-relative path, a `./`-relative path, or a WikiLink wrapping either (`[[kNNowledge/acme_business_NN.md]]`). When the Field declares `target_blueprint`, the referenced kNNowledge document's `parent_spec` MUST identify that bluepriNNt. Knowledge fields are followed during domaiNN traversal, so a document referenced by two parents appears once in the graph with both incoming edges — a diamond is not a cycle.
 
 **Citation Fields (`type:: citation`).** A Field declared `type:: citation` is RESERVED for the changes collection: the ONE allowed citation is `changes.evidence`, the provenance of an applied change. A kNNowledge document MUST NOT declare its own citation Field, and MUST NOT write the reserved `sources::`/`source::` property: a unit declares no provenance of its own, because its history, origin and drift are derived from the applied changes. The fields `type` may take are otherwise unchanged; `address` remains valid everywhere.
 
@@ -270,11 +270,11 @@ Declares an evaluable Matrix. The Element name is the Matrix name. Allowed prope
 | Property | Type | Description |
 |---|---|---|
 | `slug` | string | Explicit kebab-case slug identifier |
-| `source` | string | Source Concept (rows) â€” required |
-| `target` | string | Target Concept or reserved pseudo-Concept (columns) â€” required |
+| `source` | string | Source Concept (rows) — required |
+| `target` | string | Target Concept or reserved pseudo-Concept (columns) — required |
 | `values` | array | Allowed cell values (empty cell `-` and boolean marker `X` are always accepted) |
 | `widget` | `boolean` \| `cycle` \| `scale` \| `set` \| `text` | Cell interaction widget |
-| `widget_config` | object | Widget-specific configuration â€” see Widget Configuration |
+| `widget_config` | object | Widget-specific configuration — see Widget Configuration |
 | `description` | string | Human-readable explanation |
 
 ```markdown
@@ -307,7 +307,7 @@ interaction widget. It MUST be valid JSON on a single line.
 
 ### Free Matrices
 
-An evaluable relationship between two domain Concepts (e.g. `Problems` Ã— `Value propositions`).
+An evaluable relationship between two domain Concepts (e.g. `Problems` × `Value propositions`).
 
 ```markdown
 # NN matrices: problems-value propositions matrix
@@ -395,10 +395,10 @@ parent_spec:
 title: "<BluepriNNt Title>"
 blueprint_name: "<blueprint-name>"
 blueprint_version: "V_x-y-z"
-includes:                        # OPTIONAL â€” additive schema composition
+includes:                        # OPTIONAL — additive schema composition
   - name: "<blueprint>"
     url: "<immutable-URL>"
-relationship_types:              # OPTIONAL â€” custom graph edges
+relationship_types:              # OPTIONAL — custom graph edges
   ...
 ---
 ```
@@ -422,8 +422,8 @@ Definition with the same name:
 The **canonical form** of a Definition is its parsed body with: property order
 normalized, surrounding whitespace in values trimmed, and set-like arrays
 (`options`, `target_concepts`) treated as order-insensitive. Every
-actual value â€” `type`, `source`, `target`, `values`, `weight`,
-`description`, a Concept's Field set, etc. â€” is significant. This rule applies
+actual value — `type`, `source`, `target`, `values`, `weight`,
+`description`, a Concept's Field set, etc. — is significant. This rule applies
 across the whole `includes` graph (transitively, depth-first, left to right); the
 `includes` cycle check is unaffected (a diamond is not a cycle).
 
@@ -485,7 +485,6 @@ title: "..."
 # NN index
 ...
 # NN Concept
-tags:: [inherited-tag]
 
 ## NN Concept: Element
 slug:: <element-slug>
@@ -515,19 +514,19 @@ Standard directory conventions:
 
 The following are NOT part of iNNfo:
 
-- **FOLDER mode / `_F` markers** â€” documents are single files using `NN` markers only.
-- **Hierarchy matrices** â€” hierarchy is expressed only through the index block.
-- **`_FORMAT.md` filenames** â€” the canonical suffix is `_NN.md`.
-- **`* _NN` element bullets and fenced ```yaml property blocks** â€” replaced by the
+- **FOLDER mode / `_F` markers** — documents are single files using `NN` markers only.
+- **Hierarchy matrices** — hierarchy is expressed only through the index block.
+- **`_FORMAT.md` filenames** — the canonical suffix is `_NN.md`.
+- **`* _NN` element bullets and fenced ```yaml property blocks** — replaced by the
   unified `## NN` headings and `key:: value` properties.
-- **Marker Definition and item-markers matrix** â€” replaced by typed Field Definitions and concept-level values.
+- **Marker Definition and item-markers matrix** — replaced by typed Field Definitions and concept-level values.
 
 ## Metaschema (Self-Description)
 
 The root primitives are described by the prose tables above **and** expressed
 mechanically, in iNNfo's own syntax, by the metaschema below. An application MUST
 be able to validate any level-2 bluepriNNt by resolving this metaschema and checking
-the bluepriNNt's `â€¦ Definition` elements against it.
+the bluepriNNt's `… Definition` elements against it.
 
 ### The Metaschema
 
@@ -623,7 +622,7 @@ description:: Allowed values for select fields (inline array).
 ## NN Field Definition: transitions
 concept:: Field Definition
 type:: string
-description:: Declared lifecycle of a select field (inline JSON object mapping a current value — "" for unset — to the values it may move to). Every key and every target is one of options, and every option is a key. A write that changes the value must follow a declared edge; writing the value the field already holds is always allowed. Level 2 only: no cascade and no override at kNNowledge level. A field without transitions accepts any option, as before. Transitions are a validity rule, not a concurrency guard.
+description:: Declared lifecycle of a select field (inline JSON object mapping a current value � "" for unset � to the values it may move to). Every key and every target is one of options, and every option is a key. A write that changes the value must follow a declared edge; writing the value the field already holds is always allowed. Level 2 only: no cascade and no override at kNNowledge level. A field without transitions accepts any option, as before. Transitions are a validity rule, not a concurrency guard.
 
 ## NN Field Definition: target_concepts
 concept:: Field Definition
@@ -643,12 +642,12 @@ description:: Human-readable explanation.
 ## NN Field Definition: source
 concept:: Matrix Definition
 type:: string
-description:: Source Concept (rows) â€” required.
+description:: Source Concept (rows) — required.
 
 ## NN Field Definition: target
 concept:: Matrix Definition
 type:: string
-description:: Target Concept or reserved pseudo-Concept (columns) â€” required.
+description:: Target Concept or reserved pseudo-Concept (columns) — required.
 
 ## NN Field Definition: values
 concept:: Matrix Definition
@@ -675,8 +674,8 @@ description:: Human-readable explanation.
 ### Bootstrap Axiom
 
 The metaschema is written in the very syntax it constrains. Its own conformance is
-the single irreducible axiom of the system: an application **asserts** â€” it does
-not derive â€” that the metaschema's `Field Definition` elements are valid
+the single irreducible axiom of the system: an application **asserts** — it does
+not derive — that the metaschema's `Field Definition` elements are valid
 `Field Definition` instances. Every other conformance check in the ecosystem
 (L2 against L1, L3 against L2) is mechanical and follows from it. This mirrors MOF
 being defined in MOF and `Ecore.ecore` describing Ecore.
@@ -685,5 +684,5 @@ being defined in MOF and `Ecore.ecore` describing Ecore.
 
 This document (`iNNfo_V_0-9-0_NN.md`) is itself a level 1 specification following
 defiNNition. It declares `parent: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"` and defines
-the root primitives â€” plus the mechanical metaschema above â€” that every
+the root primitives — plus the mechanical metaschema above — that every
 level-2 bluepriNNt instantiates.
