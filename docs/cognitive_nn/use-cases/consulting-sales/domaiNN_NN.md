@@ -36,8 +36,3 @@ status:: active
 path:: procedures_NN.md
 blueprint:: procedures
 status:: active
-
-## NN kNNowledge: Artifacts Catalog
-path:: artifacts_NN.md
-blueprint:: artifacts
-status:: active
