@@ -36,3 +36,45 @@ describe('nn-mcp tells an agent what it is about to touch', () => {
     expect(contradictory).toEqual([])
   })
 })
+
+/**
+ * A tool implemented but never registered is invisible to every agent session:
+ * the procedure that depends on it stops at that step, and the unit tests still
+ * pass because they import the function directly. #1537 was exactly that.
+ */
+describe('every implemented step tool is reachable through the MCP surface', () => {
+  const names = toolDefinitions.map((t) => t.name)
+
+  it.each(['render_template', 'publish_render'])('registers %s', (name) => {
+    expect(names).toContain(name)
+  })
+
+  it('render_template takes the run and the step it renders', () => {
+    const tool = toolDefinitions.find((t) => t.name === 'render_template')
+    const schema = tool?.inputSchema as {
+      required?: string[]
+      properties?: Record<string, unknown>
+    }
+    expect(schema.required).toEqual(['run', 'step'])
+    expect(Object.keys(schema.properties ?? {})).toEqual(
+      expect.arrayContaining(['run', 'step', 'domain']),
+    )
+  })
+
+  it('publish_render takes the run and an optional version bump', () => {
+    const tool = toolDefinitions.find((t) => t.name === 'publish_render')
+    const schema = tool?.inputSchema as {
+      required?: string[]
+      properties?: Record<string, { enum?: string[] }>
+    }
+    expect(schema.required).toEqual(['run'])
+    expect(schema.properties?.bump?.enum).toEqual(['patch', 'minor', 'major'])
+  })
+
+  it('both write the workspace, so neither is advertised as read-only', () => {
+    for (const name of ['render_template', 'publish_render']) {
+      const tool = toolDefinitions.find((t) => t.name === name)
+      expect(tool?.annotations?.readOnlyHint).not.toBe(true)
+    }
+  })
+})
