@@ -383,8 +383,9 @@ describe('export-console size budget and --view (S2c2)', () => {
       assert.equal(domainKeys.length, 1)
       assert.equal(
         domainKeys[0],
-        scopedKeys[0].replace('::view:beta', ''),
-        'the domain key is the unscoped one',
+        // The domain console is stamped with its copy; the lone view carries no origin.
+        scopedKeys[0].replace('::view:beta', '') + '::copy:' + resolve(root).split('\\').join('/'),
+        'the domain key is the unscoped one plus its copy',
       )
     })
   })
