@@ -440,3 +440,79 @@ describe('filter help and field facet values (S4/U4)', () => {
     )
   })
 })
+
+// The filter bar is the one place that renders the facet dropdowns and the active
+// chips. The Navigator mounts the same bar in its own panel (no duplicate ids), so the
+// markup it produces is a contract: identical nodes, in the same order, for the same
+// query. This test freezes that shape.
+describe('renderFilterBar markup', () => {
+  const MODEL = {
+    meta: { title: 'Rail Lab', modelId: 'rail-lab', modelVersion: 'V_1-0-0' },
+    elements: [
+      {
+        id: 'a1',
+        concept: 'Alpha',
+        name: 'A',
+        fields: { status: 'active' },
+        hash: '0123456789abcdef',
+      },
+      {
+        id: 'b1',
+        concept: 'Beta',
+        name: 'B',
+        fields: { status: 'paused' },
+        hash: '0123456789abcdef',
+      },
+    ],
+    matrices: [],
+  }
+  const schema = {
+    concepts: [
+      {
+        name: 'Alpha',
+        fields: [{ name: 'status', type: 'select', options: ['active', 'paused'] }],
+      },
+      { name: 'Beta', fields: [{ name: 'status', type: 'select', options: ['active', 'paused'] }] },
+    ],
+  }
+  const state = { meta: MODEL.meta, elements: MODEL.elements, schema }
+
+  it('renders the same node shape wherever a host is passed', () => {
+    const { document } = bootConsole({ model: MODEL, schema })
+    const shapeOf = (root) => root.innerHTML.replace(/\s+/g, ' ').trim()
+
+    nnConsole.renderFilterBar(document, state, () => {}, 'concept:Alpha status:active')
+    const byId = shapeOf(document.getElementById('nn-filter-facets'))
+    assert.match(byId, /nn-facet-dropdown/)
+    assert.match(byId, /Clear filters/)
+
+    const own = document.createElement('div')
+    nnConsole.renderFilterBar(
+      document,
+      state,
+      () => {},
+      'concept:Alpha status:active',
+      null,
+      null,
+      {
+        facetsHost: own,
+      },
+    )
+    assert.equal(
+      shapeOf(own),
+      byId,
+      'a named host receives exactly the markup the shell host receives',
+    )
+  })
+
+  it('routes the active chips to the host it is given, and leaves the shell untouched', () => {
+    const { document } = bootConsole({ model: MODEL, schema })
+    const shellActive = document.getElementById('nn-active-filters')
+    const ownActive = document.createElement('div')
+    nnConsole.renderFilterBar(document, state, () => {}, 'concept:Alpha', null, null, {
+      activeHost: ownActive,
+    })
+    assert.equal(shellActive.innerHTML, '', 'the shell chip host is not written to')
+    assert.match(ownActive.innerHTML, /nn-active-filter-pill/, 'the panel host holds the chip')
+  })
+})
