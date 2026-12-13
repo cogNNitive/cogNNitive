@@ -15,6 +15,16 @@ appear in this table. Published package changes start in their authoring domaiNN
 | F4 | Domain integrity and recovery | iNNtake #17, `_bluepriNNts` | H / M / M | Review provenance, recoverable payloads and backup separately; do not fabricate missing data. |
 | I1 | Verify suspected defects | #1477 and web#46, respective owners | M / S–M / L | Reproduce each symptom before approving a fix; split implementation by owner and finding. |
 | I2 | Verify package dependency gap | blueprints#9, business authoring domaiNN | M / S / M | Confirm required dependencies and installation impact, then propose the package change if needed. |
+
+### Execution status (2026-12-13)
+
+- **F1** Done. The failures came from the test run location, not product defects (cogNNitive#1520). The full nn-mcp suite passes (118 files, 1189 tests); #1494 closed.
+- **F2** Done. The console reports a missing linked element (cogNNitive#1521). web#54 closed after re-exporting iNNtake: its seven own procedures now reach the console.
+- **F3** Done in the source domaiNN. Both coNNtent gate messages explain saving, importing and re-running (`_bluepriNNts`#26). It reaches cogNNitive_blueprints with the next coNNtent release.
+- **F4** Partly done. `_bluepriNNts`#23 closed (superseded by cogNNitive#1440 and #1476; slots validate). #17 stays open for two decisions: 279 provenance diagnostics that cannot be filled without the original sources, and run payloads with no verified source.
+- **I1** Investigated, not implemented. The `usage` id collision is cogNNitive#1477 (the id is reserved by file name; it needs a design decision: reserve by declaration, or namespace per blueprint). The coNNtent scene banner (web#46) is unchanged in code and not reproduced; deferred.
+- **I2** Source change merged (`_bluepriNNts`#27): `business` V_0-5-4 declares its five sub-blueprints as dependencies. Publishing waits for the author's showcase check (`publish-blueprint-package`); blueprints#9 stays open until then.
+
 | V1 | High-value, small improvement | No independently verified candidate yet | — | Do not label an unverified idea as high value or small merely to fill a batch. |
 | V2 | Documentation usability | b10, cogNNitive | M / L / L | Optional reader improvements; split into small reviewable units, preserving the model-description dependency. |
 | R1 | High-risk identity repair | #1515, cogNNitive | H / L / H | Isolated contract and identity migration. Design references and history before implementing compact reslug. |
