@@ -17378,9 +17378,22 @@ if (typeof window !== 'undefined') {
     applyUnsentSignal(doc, draftCount)
   }
 
-  function renderFilterBar(doc, state, onQueryChange, activeQuery, sortState, onSortChange) {
-    var host = doc.getElementById('nn-filter-facets')
-    var activeHost = doc.getElementById('nn-active-filters')
+  // The one filter bar in the console. Knowledge mounts it in the shell's toolbar hosts by
+  // id; every other view that filters elements passes its own hosts, so the same dropdowns
+  // and the same chips appear wherever the same filter is asked for, and no id is duplicated
+  // in the page.
+  function renderFilterBar(
+    doc,
+    state,
+    onQueryChange,
+    activeQuery,
+    sortState,
+    onSortChange,
+    hosts,
+  ) {
+    var named = hosts && typeof hosts === 'object' ? hosts : {}
+    var host = named.facetsHost || doc.getElementById('nn-filter-facets')
+    var activeHost = named.activeHost || doc.getElementById('nn-active-filters')
     if (!host) return
     host.innerHTML = ''
     if (activeHost) activeHost.innerHTML = ''
@@ -21165,7 +21178,15 @@ if (typeof window !== 'undefined') {
           : next.concept ? (family ? 'specs/' + family : next.focus) + '@concept:' + next.concept + (next.field ? '&' + next.field : '') : next.focus
       }
       var params = new URLSearchParams()
-      Object.keys(next).forEach(function (key) { if (next[key]) params.set(key, next[key]) })
+      // Only an address a reader can share reaches the hash; bookkeeping does not.
+      var ADDRESS_KEYS = {
+        focus: 1, concept: 1, element: 1, step: 1, from: 1, field: 1, q: 1, sort: 1, dir: 1,
+        matrix: 1, address: 1,
+      }
+      Object.keys(next).forEach(function (key) {
+        if (!ADDRESS_KEYS[key]) return
+        if (next[key]) params.set(key, next[key])
+      })
       return '#navigator' + (params.toString() ? '&' + params.toString() : '')
     }
     function go(next) {
@@ -21270,6 +21291,7 @@ if (typeof window !== 'undefined') {
       var id = String(entry && entry.id || '')
       var storage = entry && entry.storage
       if (!storage || storage.kind !== 'instance' || !storage.container || id.lastIndexOf('/') < 0) return null
+      if (!models.some(function (other) { return String(other.id) === String(storage.container) })) return null
       var parentId = id.slice(0, id.lastIndexOf('/'))
       if (String(storage.container) !== parentId) return null
       return models.find(function (m) { return String(m.id) === parentId }) || null
@@ -21277,25 +21299,68 @@ if (typeof window !== 'undefined') {
     // One group per class of model, so a domain that grows does not read as one long list.
     // Nothing is filtered out: records collapse behind a counted toggle, and the search
     // still reaches every model and element.
+    // One filter box for the whole view, the same bar Knowledge shows: a term, a field,
+    // a concept or a model written here answers the same question it answers there.
+    // Passing hosts keeps the shell's own toolbar untouched and duplicates no id.
+    var liveBar = null
+    function mountFilterBar() {
+      var strip = liveBar || el('div', 'nn-navigator-filter-strip')
+      liveBar = strip
+      var facets = el('div', 'nn-navigator-facets')
+      var chips = el('div', 'nn-navigator-chips')
+      strip.setAttribute('role', 'group')
+      strip.setAttribute('aria-label', 'Filter this view')
+      strip.appendChild(facets)
+      strip.appendChild(chips)
+      renderFilterBar(
+        doc,
+        { meta: meta, elements: elements, schema: schema, modelId: meta.modelId || meta.model || '' },
+        function (nextQuery) { go(Object.assign({}, current, { q: nextQuery })) },
+        current.q || '',
+        { key: current.sort, dir: current.dir },
+        function (key, dir) { go(Object.assign({}, current, { sort: key || '', dir: dir || '' })) },
+        { facetsHost: facets, activeHost: chips },
+      )
+      return strip
+    }
+    // The elements the filter keeps. Empty query keeps them all, in document order.
+    function filteredElements(list) {
+      return current.q ? filterElements(list, current.q, { schema: schema }) : list
+    }
+    // A model row opens when its own name matches, or when a model it contains (however
+    // deep) or one of its elements does, so nothing a filter matches stays behind an
+    // invisible parent. The query grammar decides what 'matches' means, never this view.
+    function nameMatches(text) {
+      if (!current.q) return true
+      return filterElements([{ id: String(text), name: String(text), concept: '' }], current.q, { schema: schema }).length > 0
+    }
+    function modelMatches(m, kept) {
+      if (!current.q) return true
+      if (nameMatches(m.title || m.id)) return true
+      var level = models.filter(function (candidate) { return parentModel(candidate) === m })
+      var depth = 0
+      while (level.length && depth < 64) {
+        if (level.some(function (child) { return nameMatches(child.title || child.id) })) return true
+        var next = []
+        level.forEach(function (child) {
+          models.forEach(function (candidate) { if (parentModel(candidate) === child) next.push(candidate) })
+        })
+        level = next
+        depth += 1
+      }
+      return kept.some(function (e) { return String(e.modelId) === String(m.id) })
+    }
     function renderModelTree(container) {
-      var search = el('input', 'input input-bordered input-sm nn-navigator-search')
-      search.type = 'search'
-      search.placeholder = 'Search models and elements'
-      search.setAttribute('aria-label', 'Search Navigator')
-      search.value = current.q || ''
-      container.appendChild(search)
       var groups = el('div', 'nn-navigator-groups')
       container.appendChild(groups)
+      var kept = filteredElements(elements)
       function draw() {
         groups.innerHTML = ''
-        var term = search.value.trim().toLocaleLowerCase()
-        function includes(value) { return String(value || '').toLocaleLowerCase().indexOf(term) >= 0 }
         function branch(m) {
           var children = models.filter(function (candidate) { return parentModel(candidate) === m })
-          var members = term ? elements.filter(function (e) { return String(e.modelId) === String(m.id) }) : []
+          var matches = []
           var childNodes = children.map(branch).filter(Boolean)
-          var matches = members.filter(function (item) { return includes(item.name) || includes(item.slug) || includes(item.id) || includes(item.concept) })
-          var match = !term || includes(m.title) || includes(m.id)
+          var match = modelMatches(m, kept)
           if (!match && !childNodes.length && !matches.length) return null
           var li = el('li', 'nn-navigator-tree-item')
           var row = navigationRow('document', m.title || m.id, m.version || '', function () { go({ focus: String(m.id) }) }, isCoreModel(m))
@@ -21367,14 +21432,13 @@ if (typeof window !== 'undefined') {
         })
         if (!groups.children.length) groups.appendChild(el('p', 'nn-navigator-empty', 'No matching models or elements.'))
       }
-      search.addEventListener('input', function () {
-        current.q = search.value
-        var params = new URLSearchParams(String(doc.location.hash || '').replace(/^#navigator&?/, ''))
-        if (current.q) params.set('q', current.q); else params.delete('q')
-        doc.defaultView.history.replaceState(null, '', '#navigator' + (params.toString() ? '&' + params.toString() : ''))
-        draw()
-      })
       draw()
+    }
+    // Every element of a model, in document order.
+    function inModelOf(m) {
+      return elements.filter(function (e) {
+        return String(e.modelId || meta.modelId || meta.model || 'model') === String(m.id)
+      })
     }
     function render() {
       host.innerHTML = ''
@@ -21385,16 +21449,44 @@ if (typeof window !== 'undefined') {
         return
       }
       host.appendChild(trailFor(chosen))
-      var inModel = elements.filter(function (e) { return String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id) })
+      // A contained model is listed inside its container's sheet, which is the address a
+      // reader lands on; asking for it directly is not the same as being nowhere.
+      var container = parentModel(chosen)
+      var inModel = container
+        ? inModelOf(container)
+        : inModelOf(chosen)
+      // The sheet speaks for the model the address names. A contained model further down is
+      // listed under the one opened above it, with the elements the filter keeps for it.
       var modelSheet = current.concept ? null : sheet('document', chosen.title || chosen.id, isCoreModel(chosen))
+      if (modelSheet) modelSheet.setAttribute('data-navigator-model-sheet', String(chosen.id))
       if (!current.concept) {
-        var children = models.filter(function (m) { return parentModel(m) === chosen })
+        // The sheet that carries the bar owns the element list of everything below it.
+        modelSheet.appendChild(mountFilterBar())
+        inModel = filteredElements(inModel)
+        var scope = container || chosen
+        var children = models.filter(function (m) { return parentModel(m) === scope })
         if (children.length) {
           modelSheet.appendChild(el('h3', 'font-semibold mt-4', 'Contained models'))
+          var keptMembers = filteredElements(elements)
           children.forEach(function (child) {
             var row = navigationRow('document', child.title || child.id, child.storage.concept || '', function () { go({ focus: String(child.id) }) }, isCoreModel(child))
             row.setAttribute('data-navigator-child', String(child.id))
             modelSheet.appendChild(row)
+            var childMembers = keptMembers.filter(function (e) { return String(e.modelId) === String(child.id) })
+            if (!childMembers.length) return
+            var childList = el('div', 'nn-navigator-members')
+            modelSheet.appendChild(childList)
+            chunked(childList, childMembers, function (slice) {
+              var fragment = doc.createDocumentFragment()
+              slice.forEach(function (member) {
+                var memberRow = navigationRow('element', member.name || member.slug || member.id, member.concept, function () {
+                  go({ focus: String(child.id), concept: member.concept, element: String(member.id) })
+                })
+                memberRow.setAttribute('data-navigator-member', String(member.id))
+                fragment.appendChild(memberRow)
+              })
+              return fragment
+            })
           })
         }
         if (inModel.length) {
@@ -21411,14 +21503,29 @@ if (typeof window !== 'undefined') {
             return fragment
           })
         }
+        // Concepts come from every element of the model, never only from what the filter
+        // keeps: the filter decides what you see, not what the model is made of, so the
+        // concept that holds the match stays one click away.
         var names = (chosen.declaredConcepts || chosen.conceptNames || []).slice()
-        inModel.forEach(function (e) { if (names.indexOf(e.concept) < 0) names.push(e.concept) })
+        elements.forEach(function (e) {
+          var owner = String(e.modelId || meta.modelId || meta.model || 'model')
+          if (owner !== String(chosen.id)) return
+          if (e.concept && names.indexOf(e.concept) < 0) names.push(e.concept)
+        })
         names.forEach(function (name) { if (name) modelSheet.appendChild(navigationRow('section', name, '', function () { go({ focus: String(chosen.id), concept: name }) })) })
         return
       }
       var concept = current.concept
       var conceptSheet = current.element || current.field ? null : sheet('section', concept)
-      var members = inModel.filter(function (e) { return e.concept === concept })
+      // A concept inside a contained model lists that model's elements. The container's
+      // sheet is where the reader stands, and the bar above it is the one that filters.
+      var scopedModel = String(chosen.id)
+      var conceptSources = elements.filter(function (e) {
+        return e.concept === concept && String(e.modelId || meta.modelId || meta.model || 'model') === scopedModel
+      })
+      var members = conceptSources.length
+        ? conceptSources
+        : inModel.filter(function (e) { return e.concept === concept })
       var conceptDef = (schema.concepts || []).find(function (c) { return c.name === concept })
       var fieldDefs = conceptDef && Array.isArray(conceptDef.fields) ? conceptDef.fields : []
       if (current.field) {
@@ -21490,17 +21597,10 @@ if (typeof window !== 'undefined') {
               function () { go({ focus: String(chosen.id), concept: concept, matrix: String(mx.slug || mx.name || '') }) }))
           })
         }
-        var query = el('input', 'input input-bordered input-sm')
-        query.type = 'search'
-        query.placeholder = 'Filter elements'
-        query.setAttribute('aria-label', 'Filter elements')
-        query.value = current.q || ''
-        query.addEventListener('change', function () { go(Object.assign({}, current, { q: query.value })) })
-        conceptSheet.appendChild(query)
-        if (current.q) {
-          var term = current.q.toLowerCase()
-          members = members.filter(function (e) { return JSON.stringify(e).toLowerCase().indexOf(term) >= 0 })
-        }
+        // The bar sits above the concept too, so the same box keeps working as the reader
+        // drills down: it is one box for the view, never one per level.
+        conceptSheet.appendChild(mountFilterBar())
+        members = filteredElements(members)
         var table = el('div', 'overflow-x-auto')
         conceptSheet.appendChild(table)
         mountElementTable(doc, members, [], schema.concepts || [], { key: current.sort, dir: current.dir }, schema, function (key) {
@@ -21525,7 +21625,7 @@ if (typeof window !== 'undefined') {
         }
         return
       }
-      var item = members.find(function (e) { return String(e.id) === current.element })
+      var item = elements.find(function (e) { return String(e.id) === current.element })
       if (!item) { host.appendChild(el('p', null, 'Element not found in this model.')); return }
       var fields = Object.keys(item.fields || {}).map(function (key) { return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) } })
       // Every declared field shows, an unset one as an empty row a person can fill through
