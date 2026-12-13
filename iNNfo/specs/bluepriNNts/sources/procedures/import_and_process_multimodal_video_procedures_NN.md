@@ -245,7 +245,7 @@ Human maintainer reviewing synthesized video summaries and approving model updat
 # NN matrices: work-artifacts matrix
 
 | Work \ Artifact | Unprocessed Video List | Verified Video Ingestion Queue | Extracted Audio and Keyframe Images | Consolidated Transcript and Visual Text | Staged Multimodal Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Import and Process Multimodal Video | - | - | - | - | - | - | - | Creates |
 | Discover Raw Video Files | Creates | - | - | - | - | - | - | - |
 | Verify and Deduplicate Video Sources | Reviews | Creates | - | - | - | - | - | - |
