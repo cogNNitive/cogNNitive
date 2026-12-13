@@ -39397,6 +39397,7 @@ function loadChain(chain, opts = {}) {
 // iNNfo/packages/nn-core/src/scope/fs-procedures.ts
 var import_node_fs5 = require("node:fs");
 var import_node_path7 = require("node:path");
+var SLOT_KINDS = /* @__PURE__ */ new Set(["value", "reference", "address", "procedure"]);
 var PROCEDURES_DIR = "procedures";
 var isPlainObject2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 function procedureDocsOf(dir) {
@@ -39410,7 +39411,7 @@ function slotOf(raw) {
   if (!isPlainObject2(raw)) return null;
   const { name, kind, required, step } = raw;
   if (typeof name !== "string" || name === "") return null;
-  if (kind !== "value" && kind !== "procedure") return null;
+  if (typeof kind !== "string" || !SLOT_KINDS.has(kind)) return null;
   if (required !== void 0 && typeof required !== "boolean") return null;
   if (step !== void 0 && typeof step !== "string") return null;
   const slot = { name, kind, required: required === true };
@@ -39480,7 +39481,7 @@ function readProcedureDoc(path3, name, scope, docPath, diagnostics) {
         else
           invalid2(
             "INVALID_SLOT_DECL",
-            `Procedure "${id}" in ${docPath} declares a slot that is not { name, kind: value | procedure, required }: ${JSON.stringify(raw)}.`
+            `Procedure "${id}" in ${docPath} declares a slot that is not { name, kind: value | reference | address | procedure, required }: ${JSON.stringify(raw)}.`
           );
       }
     }
@@ -39718,6 +39719,11 @@ function bindSlots(def, fillSources, visible, floor, selectedIds, diagnostics) {
 
 // iNNfo/packages/nn-core/src/procedure/graph.ts
 var EXECUTORS = ["human", "agent", "engine"];
+var ARTIFACT_KINDS = /* @__PURE__ */ new Set(["file", "element", "changeset"]);
+var SLOT_KINDS2 = /* @__PURE__ */ new Set(["value", "reference", "address", "procedure"]);
+function inputSlugOf(name) {
+  return name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+}
 var DEFAULT_EXECUTOR = "agent";
 var SLOT_RE = /\{([A-Za-z_][\w-]*)\}/g;
 function slotNames(...texts) {
@@ -39809,8 +39815,27 @@ function procedureGraph(model) {
     const slug = n.slug ?? "";
     const required = n.fields["required"];
     const kindText = str2(n.fields["kind"]);
-    const kind = kindText === "element" || kindText === "changeset" ? kindText : "file";
+    let kind = "file";
+    if (kindText !== void 0) {
+      if (ARTIFACT_KINDS.has(kindText)) {
+        kind = kindText;
+      } else {
+        diagnostics.push({
+          code: "UNKNOWN_ARTIFACT_KIND",
+          severity: "error",
+          detail: `Artifact "${slug || n.name}" declares unknown kind "${kindText}"; expected file, element, or changeset.`
+        });
+      }
+    }
     const at = str2(n.fields["at"]);
+    const producers = Object.values(steps).filter((s) => s.outputs.includes(slug)).map((s) => s.slug);
+    if (producers.length === 0) {
+      diagnostics.push({
+        code: "UNPRODUCED_ARTIFACT",
+        severity: "error",
+        detail: `Artifact "${slug || n.name}" has no producer step; Artifact elements represent produced outputs only. Reference external inputs directly in Work.input instead.`
+      });
+    }
     artifacts[slug] = {
       slug,
       name: n.name,
@@ -39818,7 +39843,7 @@ function procedureGraph(model) {
       ...at !== void 0 ? { at } : {},
       verify: verifyOf(str2(n.fields["verify"]), kind, at),
       required: !(required === false || required === "false"),
-      producers: Object.values(steps).filter((s) => s.outputs.includes(slug)).map((s) => s.slug)
+      producers
     };
   }
   const cycles = findCycles(steps);
@@ -39841,14 +39866,48 @@ function procedureGraph(model) {
       detail: `Several steps have no incoming next: ${starts.join(", ")}.`
     });
   diagnostics.push(...cycles.diagnostics);
-  const declaredSlots = Array.isArray(model.frontmatter["slots"]) ? model.frontmatter["slots"].map(
-    (s) => typeof s === "string" ? s.replace(/^\{|\}$/g, "").trim() : typeof s === "object" && s !== null && "name" in s ? String(s.name).trim() : ""
-  ) : typeof model.frontmatter["slots"] === "string" ? String(model.frontmatter["slots"]).replace(/^\[|\]$/g, "").split(",").map((s) => s.trim().replace(/^\{|\}$/g, "")) : [];
+  const declaredSlots = [];
+  const rawSlots = model.frontmatter["slots"];
+  if (rawSlots !== void 0) {
+    if (!Array.isArray(rawSlots)) {
+      diagnostics.push({
+        code: "INVALID_SLOT_DECL",
+        severity: "error",
+        detail: '"slots" must be a list of { name, kind, required }.'
+      });
+    } else {
+      for (const s of rawSlots) {
+        if (typeof s !== "object" || s === null || Array.isArray(s)) {
+          diagnostics.push({
+            code: "INVALID_SLOT_DECL",
+            severity: "error",
+            detail: `Slot declaration must be an object { name, kind, required }: ${JSON.stringify(s)}.`
+          });
+          continue;
+        }
+        const decl = s;
+        const name = typeof decl["name"] === "string" ? decl["name"].trim() : "";
+        const kind = decl["kind"];
+        const req = decl["required"];
+        const stepRef = decl["step"];
+        if (name === "" || kind !== void 0 && (typeof kind !== "string" || !SLOT_KINDS2.has(kind)) || req !== void 0 && typeof req !== "boolean" || stepRef !== void 0 && typeof stepRef !== "string") {
+          diagnostics.push({
+            code: "INVALID_SLOT_DECL",
+            severity: "error",
+            detail: `Invalid slot declaration (expected { name, kind: value | reference | address | procedure, required }): ${JSON.stringify(s)}.`
+          });
+          continue;
+        }
+        if (kind !== "procedure") declaredSlots.push(name);
+      }
+    }
+  }
   const slots = [
     .../* @__PURE__ */ new Set([
-      ...declaredSlots.filter((s) => s !== ""),
+      ...declaredSlots,
       ...slotNames(
         ...Object.values(steps).map((s) => s.command),
+        ...Object.values(steps).flatMap((s) => s.inputs),
         ...Object.values(artifacts).map((a) => a.at)
       )
     ])
@@ -40089,14 +40148,35 @@ function foldRun(graph, run, opts) {
     }
     s = t;
   }
+  const externalRevFor = (inp) => opts.currentRevs?.[inp] ?? opts.currentRevs?.[inputSlugOf(inp)];
+  const isInputStale = (inp, rev) => {
+    if (validatedRev[inp] !== void 0 && validatedRev[inp] !== rev) return true;
+    const live = externalRevFor(inp);
+    return live !== void 0 && live !== rev;
+  };
+  const stepHasStaleExternalInput = (slug) => {
+    const consumed = startedInputs[slug] ?? {};
+    for (const [inp, rev] of Object.entries(consumed)) {
+      if (validatedRev[inp] !== void 0 || graph.artifacts[inp]?.producers.length) continue;
+      const live = externalRevFor(inp);
+      if (live !== void 0 && live !== rev) return true;
+    }
+    for (const inp of graph.steps[slug]?.inputs ?? []) {
+      if (graph.artifacts[inp]?.producers.length) continue;
+      const inpSlug = inputSlugOf(inp);
+      if (consumed[inp] !== void 0 || consumed[inpSlug] !== void 0) continue;
+      const recorded = run.inputs[inpSlug]?.rev;
+      const live = externalRevFor(inp);
+      if (recorded !== void 0 && live !== void 0 && live !== recorded) return true;
+    }
+    return false;
+  };
   const stale = Object.keys(artifacts).filter((slug) => {
     const a = artifacts[slug];
     if (a.status !== "validated") return false;
     const producer = a.step ?? graph.artifacts[slug]?.producers[0];
     const consumed = producer && startedInputs[producer] || {};
-    return Object.entries(consumed).some(
-      ([inp, rev]) => validatedRev[inp] !== void 0 && validatedRev[inp] !== rev
-    );
+    return Object.entries(consumed).some(([inp, rev]) => isInputStale(inp, rev));
   });
   const runsAgain = reachable(graph, current);
   for (const [slug, row] of Object.entries(run.artifacts)) {
@@ -40106,10 +40186,18 @@ function foldRun(graph, run, opts) {
     if (prow?.status === "pending" && prow.attempt > 0 && (path3.includes(producer) || runsAgain.has(producer)) && !stale.includes(slug))
       stale.push(slug);
   }
-  for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: "stale" };
   const producerOf = (o) => run.artifacts[o]?.step ?? graph.artifacts[o]?.producers[0];
+  for (const slug of path3) {
+    if (steps[slug].status !== "done" || !stepHasStaleExternalInput(slug)) continue;
+    for (const o of graph.steps[slug].outputs) {
+      if (artifacts[o]?.status === "validated" && producerOf(o) === slug && !stale.includes(o)) {
+        stale.push(o);
+      }
+    }
+  }
+  for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: "stale" };
   const reopened = path3.filter(
-    (slug) => steps[slug].status === "done" && graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug)
+    (slug) => steps[slug].status === "done" && (graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug) || stepHasStaleExternalInput(slug))
   );
   for (const slug of reopened) steps[slug] = { ...steps[slug], status: "reopened" };
   if (reopened.length > 0) current = reopened[0];
@@ -40119,7 +40207,8 @@ function foldRun(graph, run, opts) {
       steps[slug] = { ...steps[slug], status: "off_path" };
   for (const [slug, def] of Object.entries(graph.artifacts)) {
     if (artifacts[slug]) continue;
-    const offPath = def.producers.length > 0 && def.producers.every((p) => steps[p].status === "off_path");
+    if (def.producers.length === 0) continue;
+    const offPath = def.producers.every((p) => steps[p].status === "off_path");
     artifacts[slug] = { status: !def.required || offPath ? "not_required" : "expected" };
   }
   let crashed = false;
