@@ -41830,11 +41830,14 @@ function proceduresOf(res) {
   const fm = parseFrontmatter(res.content);
   const list = Array.isArray(fm?.procedures) ? fm.procedures.filter((p) => p && p.id && p.path).map((p) => ({ id: String(p.id), name: String(p.name ?? p.id), path: String(p.path) })) : [];
   if (res.dir && (0, import_node_fs8.existsSync)((0, import_node_path11.join)(res.dir, "procedures", "usage_procedures_NN.md"))) {
-    if (!list.some((p) => p.id === "usage")) {
+    const guidePath = "procedures/usage_procedures_NN.md";
+    if (!list.some((p) => p.id === "usage" || p.path === guidePath)) {
+      const blueprintKey = (0, import_node_path11.basename)(res.dir);
       list.unshift({
-        id: "usage",
-        name: "Getting started",
-        path: "procedures/usage_procedures_NN.md"
+        id: `${blueprintKey}-usage`,
+        name: `Getting started (${blueprintKey})`,
+        path: guidePath,
+        guide: true
       });
     }
   }
