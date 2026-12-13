@@ -2144,7 +2144,7 @@ slug:: intake
     )
     assert.deepEqual(
       schema.procedures.map((p) => p.id),
-      ['usage'],
+      ['procedures-usage'],
       "the blueprint's own procedure list survives an empty home install",
     )
   })

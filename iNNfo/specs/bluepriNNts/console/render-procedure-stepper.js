@@ -979,9 +979,10 @@
         : []
       if (!list.length) return
       list.sort(function (a, b) {
-        if (a.id === 'usage') return -1
-        if (b.id === 'usage') return 1
-        return 0
+        var aGuide = a.guide || a.id === 'usage'
+        var bGuide = b.guide || b.id === 'usage'
+        if (aGuide === bGuide) return 0
+        return aGuide ? -1 : 1
       })
       var listEl = make('div', 'proc-blueprint-list')
       listEl.setAttribute('data-nn-procedures', 'blueprint')
@@ -994,7 +995,7 @@
         var item = make(
           'span',
           'proc-blueprint-item' +
-            (p.id === 'usage' ? ' proc-blueprint-usage' : '') +
+            (p.guide || p.id === 'usage' ? ' proc-blueprint-usage' : '') +
             (target ? ' is-link' : ' is-orphan'),
           p.id === 'usage' ? 'Getting started' : p.name || p.id,
         )

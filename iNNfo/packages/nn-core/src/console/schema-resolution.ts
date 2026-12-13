@@ -44,6 +44,8 @@ export interface ConsoleProcedure {
   id: string
   name: string
   path: string
+  /** Set on the synthesized "getting started" guide a blueprint ships as `procedures/usage_procedures_NN.md`. */
+  guide?: boolean
   /**
    * The `ProcedureDef` the package's own `procedures/` folder declares for this entry, when it
    * could be read. The console carries it so a slot's binding can be resolved against the same
@@ -173,12 +175,18 @@ function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
         .map((p: any) => ({ id: String(p.id), name: String(p.name ?? p.id), path: String(p.path) }))
     : []
 
+  // The guide's id carries its blueprint (`<blueprint>-usage`): the bare `usage` id is the
+  // file name's, so a domaiNN's own `usage_procedures_NN.md` or another blueprint's guide
+  // would otherwise shadow it.
   if (res.dir && existsSync(join(res.dir, 'procedures', 'usage_procedures_NN.md'))) {
-    if (!list.some((p) => p.id === 'usage')) {
+    const guidePath = 'procedures/usage_procedures_NN.md'
+    if (!list.some((p) => p.id === 'usage' || p.path === guidePath)) {
+      const blueprintKey = basename(res.dir)
       list.unshift({
-        id: 'usage',
-        name: 'Getting started',
-        path: 'procedures/usage_procedures_NN.md',
+        id: `${blueprintKey}-usage`,
+        name: `Getting started (${blueprintKey})`,
+        path: guidePath,
+        guide: true,
       })
     }
   }
