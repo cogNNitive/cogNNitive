@@ -241,8 +241,8 @@ every key MUST be `""` or one of `options`, every target MUST be one of `options
 MUST be a key (a terminal value states `[]` instead of being omitted). At apply, a write that changes
 the value of such a field MUST follow a declared edge (`TRANSITION_NOT_ALLOWED` otherwise); writing
 the value the field already holds is always allowed and never checked. An `add_element` writes its
-initial fields from `""`. Transitions are level 2 only � no cascade and no override at kNNowledge
-level � and they are a validity rule over new writes, never a schema for history: a model whose
+initial fields from `""`. Transitions are level 2 only — no cascade and no override at kNNowledge
+level — and they are a validity rule over new writes, never a schema for history: a model whose
 value was set before the declaration stays valid. A field without `transitions` accepts any option.
 
 ## NN Field Definition: tags
@@ -622,7 +622,7 @@ description:: Allowed values for select fields (inline array).
 ## NN Field Definition: transitions
 concept:: Field Definition
 type:: string
-description:: Declared lifecycle of a select field (inline JSON object mapping a current value � "" for unset � to the values it may move to). Every key and every target is one of options, and every option is a key. A write that changes the value must follow a declared edge; writing the value the field already holds is always allowed. Level 2 only: no cascade and no override at kNNowledge level. A field without transitions accepts any option, as before. Transitions are a validity rule, not a concurrency guard.
+description:: Declared lifecycle of a select field (inline JSON object mapping a current value — "" for unset — to the values it may move to). Every key and every target is one of options, and every option is a key. A write that changes the value must follow a declared edge; writing the value the field already holds is always allowed. Level 2 only: no cascade and no override at kNNowledge level. A field without transitions accepts any option, as before. Transitions are a validity rule, not a concurrency guard.
 
 ## NN Field Definition: target_concepts
 concept:: Field Definition
