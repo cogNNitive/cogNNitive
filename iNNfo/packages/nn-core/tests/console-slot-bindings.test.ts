@@ -132,7 +132,10 @@ describe('a blueprint procedure binds against its package floor', () => {
     })
 
     // The package's own folder supplies the definition a run would resolve.
-    const usage = res.procedures.find((p) => p.id === 'usage')
+    const usage = res.procedures.find((p) => p.guide)
+    // Its id carries the blueprint, so another guide or a domaiNN's own `usage` never shadows it.
+    expect(usage?.id).toMatch(/-usage$/)
+    expect(usage?.id).not.toBe('usage')
     expect(usage?.def).toBeDefined()
     expect(usage?.def?.doc).toBe('procedures/usage_procedures_NN.md')
   })
