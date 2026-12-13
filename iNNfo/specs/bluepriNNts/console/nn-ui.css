@@ -12319,6 +12319,31 @@ table.proc-artifacts-table tbody tr:hover {
    folder block is its envelope, not a separate menu entry: no card of its own, no bold
    uppercase banner competing with the item labels beside it. It reads as the answer to
    "where does Save write?", indented under the row that needs the answer. */
+.nn-navbar-actions-menu .nn-actions-menu-reviewer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--nn-border, #e2e8f0);
+  margin-bottom: 4px;
+}
+.nn-navbar-actions-menu .nn-actions-menu-reviewer-label {
+  font-size: var(--nn-text-micro, 11px);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nn-muted, #64748b);
+  flex: 0 0 auto;
+}
+.nn-navbar-actions-menu .nn-actions-menu-reviewer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--nn-border, #cbd5e1);
+  border-radius: 6px;
+  font: inherit;
+  font-size: var(--nn-text-micro, 11px);
+}
+
 .nn-navbar-actions-menu .nn-actions-menu-section {
   display: flex;
   flex-direction: column;
