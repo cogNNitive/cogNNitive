@@ -24,8 +24,6 @@ title: "Tabular Data Import & Structure Procedure"
 slug:: import-and-structure-tabular-data
 category:: ingestion
 summary:: Ingestion workflow to normalize Excel/CSV incident reports into structured tabular knowledge units.
-inputs_required:: @raw-tabular-data-directory
-outputs_expected:: @verified-target-domain-model
 
 It starts when: Tabular data files (.csv, .xlsx, .json) present in import folder.
 

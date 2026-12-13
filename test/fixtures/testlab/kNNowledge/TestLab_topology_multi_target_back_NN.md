@@ -14,8 +14,6 @@ slug:: topology-multi-target
 short_name:: Multi target with one backward
 category:: topology
 summary:: A decision that lists three targets, one of them a step declared above it.
-inputs_required:: Nothing
-outputs_expected:: Nothing
 
 The case that started the question: `next` is a list, and a member of the list can already
 be defined higher in the document.

@@ -39772,7 +39772,6 @@ function procedureGraph(model) {
       decision: str2(n.fields["decision"]),
       command: str2(n.fields["command"]),
       call: str2(n.fields["call"]),
-      produces: str2(n.fields["produces"]),
       ...exitCodesOf(n.fields["exit_codes"]) ? { exitCodes: exitCodesOf(n.fields["exit_codes"]) } : {},
       inputs: artifactRefs(n.fields["input"]),
       outputs: artifactRefs(n.fields["output"]),
@@ -39855,16 +39854,51 @@ function procedureGraph(model) {
     ])
   ].filter((s) => s !== "run");
   const procedureNode = (model.elements.get("Procedure") ?? [])[0];
+  const graphSteps = Object.values(steps);
   return {
     procedure: procedureNode ? { slug: procedureNode.slug ?? "", name: procedureNode.name } : null,
     defRev: str2(model.frontmatter.knowledge_version) ?? null,
     steps,
     artifacts,
+    inputs: deriveInputs(graphSteps, artifacts, slots),
+    outputs: deriveOutputs(graphSteps, artifacts),
     start: starts.length === 1 ? starts[0] : null,
     backEdges: [...cycles.backEdges],
-    terminals: Object.values(steps).filter((s) => s.next.length === 0).map((s) => s.slug),
+    terminals: graphSteps.filter((s) => s.next.length === 0).map((s) => s.slug),
     slots,
     diagnostics
+  };
+}
+function deriveInputs(steps, artifacts, slots) {
+  const produced = new Set(steps.flatMap((s) => s.outputs));
+  const external = [];
+  for (const step of steps)
+    for (const slug of step.inputs)
+      if (!produced.has(slug) && !external.includes(slug)) external.push(slug);
+  const items = external.map((slug) => ({
+    slug,
+    name: artifacts[slug]?.name ?? slug
+  }));
+  for (const slot of slots) items.push({ slug: slot, name: slot, slot: true });
+  return { artifacts: external, slots: [...slots], items };
+}
+function deriveOutputs(steps, artifacts) {
+  const consumed = new Set(steps.flatMap((s) => s.inputs));
+  const produced = [];
+  for (const step of steps)
+    for (const slug of step.outputs) if (!produced.includes(slug)) produced.push(slug);
+  const final = produced.filter((slug) => !consumed.has(slug));
+  const handoffs = produced.filter((slug) => consumed.has(slug));
+  const item = (slug, isFinal) => ({
+    slug,
+    name: artifacts[slug]?.name ?? slug,
+    producers: steps.filter((s) => s.outputs.includes(slug)).map((s) => s.slug),
+    final: isFinal
+  });
+  return {
+    final,
+    handoffs,
+    items: [...final.map((s) => item(s, true)), ...handoffs.map((s) => item(s, false))]
   };
 }
 var EVALUABLE_OUTCOME = /^outcome\s*==\s*["']?([\w-]+)["']?$/;

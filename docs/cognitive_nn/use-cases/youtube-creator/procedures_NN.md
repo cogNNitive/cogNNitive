@@ -14,5 +14,3 @@ title: "YouTube Content Creator Procedures Catalog"
 slug:: episode-42-video-production-pipeline
 category:: transformation
 summary:: Transform scientific battery research into teleprompter scripts, synchronized B-roll cues, and video description bibliographies.
-inputs_required:: Battery Thermal Research 2026 & Audience Feedback
-outputs_expected:: Teleprompter Cue Sheet, B-Roll Checklist & Bibliography

@@ -14,8 +14,6 @@ slug:: topology-nested-call
 short_name:: Nested call
 category:: topology
 summary:: A step that calls a sibling procedure, so the tree has a relation that is not an edge.
-inputs_required:: Nothing
-outputs_expected:: Nothing
 
 A called procedure is not walked by its caller: the run opens it separately. The tree must
 show the relation without pretending the child's steps ran.

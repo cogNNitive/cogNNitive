@@ -13,8 +13,6 @@ title: "Release and Tag Subsystems"
 slug:: release-and-tag-subsystems
 category:: transformation
 summary:: Orchestration procedure for bumper management, stable manifest generation, immutable git tagging, and GitHub Release publication.
-inputs_required:: cogNNitive Repository Model
-outputs_expected:: Published Subsystem Bundles and Tags
 The procedure is carried out by the `nn-dev-development` agent skill. It covers a release by merge to `main`, not the development that precedes it.
 
 ### NN Work: Release the merged subsystems
