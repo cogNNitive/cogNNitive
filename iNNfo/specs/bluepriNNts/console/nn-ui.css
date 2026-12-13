@@ -12328,7 +12328,7 @@ table.proc-artifacts-table tbody tr:hover {
   margin-bottom: 4px;
 }
 .nn-navbar-actions-menu .nn-actions-menu-reviewer-label {
-  font-size: var(--nn-text-micro, 11px);
+  font-size: var(--nn-text-micro);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--nn-muted, #64748b);
@@ -12341,7 +12341,7 @@ table.proc-artifacts-table tbody tr:hover {
   border: 1px solid var(--nn-border, #cbd5e1);
   border-radius: 6px;
   font: inherit;
-  font-size: var(--nn-text-micro, 11px);
+  font-size: var(--nn-text-micro);
 }
 
 .nn-navbar-actions-menu .nn-actions-menu-section {
