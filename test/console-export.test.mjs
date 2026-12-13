@@ -2474,6 +2474,84 @@ describe('installed bluepriNNt procedures are not listed as the domaiNN’s own'
   })
 })
 
+/**
+ * A hydrated package (`hydrate_blueprint` writes `specs/bluepriNNts/<bp>/` with no lock entry)
+ * is the same case as an installed one: its procedures ship with the package, so the domaiNN
+ * does not list them as its own. Before #1527 they were listed once through `isConsoleModel`
+ * (procedure documents are exempt from the `specs` ignored-root rule) and once through the
+ * scope chain, the second time as a bare `bluepriNNt:<bp>/procedures/...` path.
+ */
+describe('hydrated bluepriNNt procedures are not listed as the domaiNN’s own', () => {
+  let root
+
+  before(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-proc-hydrated-'))
+    await mkdir(join(root, '.git'), { recursive: true })
+    const blueprints = join(root, 'specs', 'bluepriNNts')
+    const owned = join(blueprints, 'bands', 'procedures')
+    const hydrated = join(blueprints, 'coNNtent', 'procedures')
+    for (const dir of [owned, hydrated]) await mkdir(dir, { recursive: true })
+    // hydrate_blueprint leaves the package spec beside its procedures, with no lock entry.
+    await writeFile(
+      join(blueprints, 'coNNtent', 'spec_NN.md'),
+      `---
+level: 2
+spec_version: V_0-1-0
+title: "coNNtent"
+procedures:
+  - id: document-sop
+    name: "Document an SOP"
+    path: procedures/document_sop_procedures_NN.md
+---
+
+# NN Concept Definition
+## NN Concept Definition: Item
+type:: text
+`,
+      'utf-8',
+    )
+    await writeFile(join(owned, 'add_music_group_procedures_NN.md'), PROCEDURE_DOC, 'utf-8')
+    await writeFile(join(hydrated, 'document_sop_procedures_NN.md'), INSTALLED_DOC, 'utf-8')
+    // The lock records the shared packages only: coNNtent was hydrated, never installed.
+    await writeFile(
+      join(blueprints, '.blueprint-lock.json'),
+      JSON.stringify({ format_version: 1, blueprints: { procedures: { version: 'V_0-9-0' } } }),
+      'utf-8',
+    )
+  })
+
+  after(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('keeps the hydrated package’s procedure out of the view and out of the catalog', async () => {
+    const res = await runCli([root, '--domain'])
+    assert.equal(res.code, 0, res.stderr)
+    const html = await readFile(join(root, 'domaiNN_console.html'), 'utf-8')
+    const model = modelOf(html)
+    const files = (model.procedureGraphs || []).map((e) => e.file)
+    assert.ok(
+      files.some((f) => f.includes('bands/procedures/add_music_group_procedures_NN.md')),
+      'the domaiNN keeps its own procedure',
+    )
+    assert.ok(
+      !files.some((f) => f.includes('coNNtent/procedures/document_sop_procedures_NN.md')),
+      'a hydrated package procedure is not listed as the domaiNN’s own',
+    )
+    const procs = JSON.parse(
+      html.match(/<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/)[1],
+    ).procedures
+    assert.ok(
+      !procs.some((p) => String(p.path || '').startsWith('bluepriNNt:coNNtent/')),
+      'no entry is read from the hydrated package scope',
+    )
+    assert.ok(
+      !procs.some((p) => p.source_kind === 'package' && p.status === 'selected'),
+      'no package scope contributes a selected entry',
+    )
+  })
+})
+
 describe('console workspace id: the id a domaiNN’s console can write back to', () => {
   let root
 
