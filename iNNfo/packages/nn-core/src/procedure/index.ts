@@ -1,5 +1,6 @@
 export {
   procedureGraph,
+  inputSlugOf,
   slotNames,
   fillSlots,
   unresolvedSlots,

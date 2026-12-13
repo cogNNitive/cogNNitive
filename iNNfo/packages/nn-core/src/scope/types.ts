@@ -58,13 +58,16 @@ export interface ScopeNode {
   procedures?: readonly ProcedureDef[]
 }
 
+export type SlotKind = 'value' | 'reference' | 'address' | 'procedure'
+
 /**
- * A named extension point of a procedure. `value` slots take plain data; `procedure`
- * slots take a reference to another procedure of the same chain, `{ procedure: id }`.
+ * A named extension point of a procedure. `value`, `reference`, and `address` slots take
+ * run parameters; `procedure` slots take a reference to another procedure of the same chain,
+ * `{ procedure: id }`.
  */
 export interface SlotDecl {
   name: string
-  kind: 'value' | 'procedure'
+  kind: SlotKind
   required: boolean
   default?: JsonValue
   /** Where in the procedure the slot sits: the slug of a step element of the procedure document. */

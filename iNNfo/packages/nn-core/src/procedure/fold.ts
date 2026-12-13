@@ -10,6 +10,7 @@ import type {
   StepRow,
   StepState,
 } from './types.js'
+import { inputSlugOf } from './graph.js'
 
 const TERMINAL: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled'])
 
@@ -82,15 +83,37 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
     s = t
   }
 
-  // Stale artifacts and reopened steps.
+  // Stale artifacts and reopened steps (including frozen external inputs whose live rev moved).
+  const externalRevFor = (inp: string): string | undefined =>
+    opts.currentRevs?.[inp] ?? opts.currentRevs?.[inputSlugOf(inp)]
+  const isInputStale = (inp: string, rev: string): boolean => {
+    if (validatedRev[inp] !== undefined && validatedRev[inp] !== rev) return true
+    const live = externalRevFor(inp)
+    return live !== undefined && live !== rev
+  }
+  const stepHasStaleExternalInput = (slug: string): boolean => {
+    const consumed = startedInputs[slug] ?? {}
+    for (const [inp, rev] of Object.entries(consumed)) {
+      if (validatedRev[inp] !== undefined || graph.artifacts[inp]?.producers.length) continue
+      const live = externalRevFor(inp)
+      if (live !== undefined && live !== rev) return true
+    }
+    for (const inp of graph.steps[slug]?.inputs ?? []) {
+      if (graph.artifacts[inp]?.producers.length) continue
+      const inpSlug = inputSlugOf(inp)
+      if (consumed[inp] !== undefined || consumed[inpSlug] !== undefined) continue
+      const recorded = run.inputs[inpSlug]?.rev
+      const live = externalRevFor(inp)
+      if (recorded !== undefined && live !== undefined && live !== recorded) return true
+    }
+    return false
+  }
   const stale = Object.keys(artifacts).filter((slug) => {
     const a = artifacts[slug]
     if (a.status !== 'validated') return false
     const producer = a.step ?? graph.artifacts[slug]?.producers[0]
     const consumed = (producer && startedInputs[producer]) || {}
-    return Object.entries(consumed).some(
-      ([inp, rev]) => validatedRev[inp] !== undefined && validatedRev[inp] !== rev,
-    )
+    return Object.entries(consumed).some(([inp, rev]) => isInputStale(inp, rev))
   })
   // A loop reopened the producer (pending again after an attempt): what it produced in the
   // earlier pass is stale until the producer runs again and reports it. A producer the walk
@@ -108,14 +131,24 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
     )
       stale.push(slug)
   }
-  for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: 'stale' }
-  // A done step is reopened by a stale output it produced itself; an artifact several steps
-  // produce (a draft and its redraft) belongs to the step that last reported it.
   const producerOf = (o: string) => run.artifacts[o]?.step ?? graph.artifacts[o]?.producers[0]
+  for (const slug of path) {
+    if (steps[slug].status !== 'done' || !stepHasStaleExternalInput(slug)) continue
+    for (const o of graph.steps[slug].outputs) {
+      if (artifacts[o]?.status === 'validated' && producerOf(o) === slug && !stale.includes(o)) {
+        stale.push(o)
+      }
+    }
+  }
+  for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: 'stale' }
+  // A done step is reopened by a stale output it produced itself or by a stale frozen external
+  // input; an artifact several steps produce (a draft and its redraft) belongs to the step that
+  // last reported it.
   const reopened = path.filter(
     (slug) =>
       steps[slug].status === 'done' &&
-      graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug),
+      (graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug) ||
+        stepHasStaleExternalInput(slug)),
   )
   for (const slug of reopened) steps[slug] = { ...steps[slug], status: 'reopened' }
   if (reopened.length > 0) current = reopened[0]
@@ -128,8 +161,8 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
 
   for (const [slug, def] of Object.entries(graph.artifacts)) {
     if (artifacts[slug]) continue
-    const offPath =
-      def.producers.length > 0 && def.producers.every((p) => steps[p].status === 'off_path')
+    if (def.producers.length === 0) continue
+    const offPath = def.producers.every((p) => steps[p].status === 'off_path')
     artifacts[slug] = { status: !def.required || offPath ? 'not_required' : 'expected' }
   }
 

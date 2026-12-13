@@ -23,10 +23,10 @@ knowledge_version: "V_1-0-0"
 title: "Render a Sheet"
 slots:
   - name: template
-    kind: artifact
+    kind: reference
     required: true
   - name: instance
-    kind: artifact
+    kind: address
     required: true
 ---
 

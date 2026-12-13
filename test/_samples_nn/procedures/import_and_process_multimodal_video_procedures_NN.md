@@ -31,7 +31,7 @@ slug:: discover-raw-video-files
 step_type:: task
 next:: @verify-and-deduplicate-video-sources
 condition:: Ingestion workflow triggered
-input:: @raw-video-recordings-directory
+input:: sources/import/
 output:: @unprocessed-video-list
 output_status:: verified
 tool:: @command-line-interface
@@ -160,12 +160,6 @@ Deterministic validation tool for iNNfo models.
 
 # NN Artifact
 
-## NN Artifact: Raw Video Recordings Directory
-slug:: raw-video-recordings-directory
-type:: spec
-format:: directory
-Input directory containing video files (.mp4, .mkv, .mov).
-
 ## NN Artifact: Unprocessed Video List
 slug:: unprocessed-video-list
 type:: data
@@ -256,14 +250,14 @@ Human maintainer reviewing synthesized video summaries and approving model updat
 
 # NN matrices: work-artifacts matrix
 
-| Work \ Artifact | Raw Video Recordings Directory | Unprocessed Video List | Verified Video Ingestion Queue | Extracted Audio and Keyframe Images | Consolidated Transcript and Visual Text | Staged Multimodal Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Process Multimodal Video | Reviews | - | - | - | - | - | - | - | Creates |
-| Discover Raw Video Files | Reviews | Creates | - | - | - | - | - | - | - |
-| Verify and Deduplicate Video Sources | - | Reviews | Creates | - | - | - | - | - | - |
-| Extract Audio and Key Visual Slides | - | - | Reviews | Creates | - | - | - | - | - |
-| Transcribe Speech and OCR Slides | - | - | - | Reviews | Creates | - | - | - | - |
-| Stage Consolidated Multimodal Document | - | - | - | - | Reviews | Creates | - | - | - |
-| Normalize Multimodal Source with Media Link | - | - | - | - | - | Reviews | Creates | - | - |
-| Bind Video Source to Target Entity | - | - | - | - | - | - | Reviews | Modifies | - |
-| Validate Target Model | - | - | - | - | - | - | - | Validates | Creates |
+| Work \ Artifact | Unprocessed Video List | Verified Video Ingestion Queue | Extracted Audio and Keyframe Images | Consolidated Transcript and Visual Text | Staged Multimodal Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Import and Process Multimodal Video | - | - | - | - | - | - | - | Creates |
+| Discover Raw Video Files | Creates | - | - | - | - | - | - | - |
+| Verify and Deduplicate Video Sources | Reviews | Creates | - | - | - | - | - | - |
+| Extract Audio and Key Visual Slides | - | Reviews | Creates | - | - | - | - | - |
+| Transcribe Speech and OCR Slides | - | - | Reviews | Creates | - | - | - | - |
+| Stage Consolidated Multimodal Document | - | - | - | Reviews | Creates | - | - | - |
+| Normalize Multimodal Source with Media Link | - | - | - | - | Reviews | Creates | - | - |
+| Bind Video Source to Target Entity | - | - | - | - | - | Reviews | Modifies | - |
+| Validate Target Model | - | - | - | - | - | - | Validates | Creates |

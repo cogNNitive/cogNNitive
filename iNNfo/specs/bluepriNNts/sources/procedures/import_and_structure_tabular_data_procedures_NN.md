@@ -23,7 +23,7 @@ Covers one batch of tabular files from the import folder through schema inspecti
 slug:: discover-raw-tabular-files
 step_type:: task
 next:: @verify-and-deduplicate-tabular-sources
-input:: @raw-tabular-data-directory
+input:: sources/import/
 output:: @unprocessed-tabular-list
 output_status:: verified
 tool:: @command-line-interface
@@ -146,10 +146,6 @@ Deterministic validation engine for iNNfo models.
 
 # NN Artifact
 
-## NN Artifact: Raw Tabular Data Directory
-slug:: raw-tabular-data-directory
-Input folder with raw tabular spreadsheets (.xlsx, .csv).
-
 ## NN Artifact: Unprocessed Tabular List
 slug:: unprocessed-tabular-list
 verify:: human
@@ -225,13 +221,13 @@ Human maintainer confirming column mappings and approving model changes.
 
 # NN matrices: work-artifacts matrix
 
-| Work \ Artifact | Raw Tabular Data Directory | Unprocessed Tabular List | Verified Tabular Ingestion Queue | Tabular Schema and Data Summary | Model Entity Mapping Plan | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Structure Tabular Data | Reviews | - | - | - | - | - | - | Creates |
-| Discover Raw Tabular Files | Reviews | Creates | - | - | - | - | - | - |
-| Verify and Deduplicate Tabular Sources | - | Reviews | Creates | - | - | - | - | - |
-| Parse and Synthesize Tabular Schema | - | - | Reviews | Creates | - | - | - | - |
-| Map Table Rows to Domain Model Elements | - | - | - | Reviews | Creates | - | - | - |
-| Normalize Tabular Source to Markdown | - | - | - | - | Reviews | Creates | - | - |
-| Populate and Bind Domain Model Elements | - | - | - | - | - | Reviews | Modifies | - |
-| Validate Target Model | - | - | - | - | - | - | Validates | Creates |
+| Work \ Artifact | Unprocessed Tabular List | Verified Tabular Ingestion Queue | Tabular Schema and Data Summary | Model Entity Mapping Plan | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Import and Structure Tabular Data | - | - | - | - | - | - | Creates |
+| Discover Raw Tabular Files | Creates | - | - | - | - | - | - |
+| Verify and Deduplicate Tabular Sources | Reviews | Creates | - | - | - | - | - |
+| Parse and Synthesize Tabular Schema | - | Reviews | Creates | - | - | - | - |
+| Map Table Rows to Domain Model Elements | - | - | Reviews | Creates | - | - | - |
+| Normalize Tabular Source to Markdown | - | - | - | Reviews | Creates | - | - |
+| Populate and Bind Domain Model Elements | - | - | - | - | Reviews | Modifies | - |
+| Validate Target Model | - | - | - | - | - | Validates | Creates |

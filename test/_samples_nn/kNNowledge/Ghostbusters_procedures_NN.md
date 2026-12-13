@@ -25,7 +25,7 @@ slug:: emergency-call-triage
 step_type:: event
 next:: @site-pke-scanning
 condition:: Client accepts billing retainer terms
-input:: @client-emergency-intake-call
+input:: dispatch_console@intake-call
 output:: @dispatch-ticket
 output_status:: verified
 tool:: @headquarters-dispatch-console
@@ -109,7 +109,7 @@ slug:: alarm-acknowledgement
 step_type:: event
 next:: @fault-diagnostic-run
 condition:: Grid pressure drops below the configured threshold
-input:: @power-failure-alarm
+input:: dispatch_console@power-failure-alarm
 output:: @system-fault-diagnostic
 output_status:: verified
 tool:: @grid-status-warning-panel
@@ -211,7 +211,7 @@ Nothing here writes a conclusion. It only lands raw evidence with its sidecar so
 ### NN Work: Call Recording Intake
 slug:: call-recording-intake
 step_type:: task
-input:: @client-emergency-intake-call
+input:: dispatch_console@intake-call
 output:: @dispatch-ticket
 tool:: @headquarters-dispatch-console
 executor:: agent
@@ -267,13 +267,6 @@ complexity:: 2
 Decide whether the report ships alone or waits for the environmental inspector.
 
 # NN Artifact
-## NN Artifact: Client Emergency Intake Call
-slug:: client-emergency-intake-call
-kind:: element
-required:: true
-Subjective
-Incoming telephonic request for spectral removal from hotel managers or private citizens.
-
 ## NN Artifact: Dispatch Ticket
 slug:: dispatch-ticket
 kind:: file
@@ -306,12 +299,6 @@ kind:: changeset
 chronicle:: the permanent record every audit reconciles against
 required:: true
 Digital and physical ledger recording captured entity class, date, and grid cell location.
-
-## NN Artifact: Power Failure Alarm
-slug:: power-failure-alarm
-kind:: element
-required:: false
-Emergency optical and acoustic signal triggered by main grid voltage loss.
 
 ## NN Artifact: System Fault Diagnostic
 slug:: system-fault-diagnostic
@@ -428,20 +415,20 @@ Signs off the environmental review after a large-scale containment incident.
 | Discrepancy Summary | - | - | - | - | - | - | - |
 
 # NN matrices: work-artifacts matrix
-| Work \ Artifact | Client Emergency Intake Call | Dispatch Ticket | PKE Survey Map | Class-V Entity Entrapment Beam | Sealed Ghost Trap Unit | Vault Containment Log | Power Failure Alarm | System Fault Diagnostic | Restored High-Voltage Grid | Containment Audit Report |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Emergency Call Triage | Validates | Creates | - | - | - | - | - | - | - | - |
-| Site PKE Scanning | - | Reviews | Creates | - | - | - | - | - | - | - |
-| Proton Stream Target Lock | - | - | Reviews | Creates | - | - | - | - | - | - |
-| Muon Trap Deployment | - | - | - | Modifies | Creates | - | - | - | - | - |
-| Subterranean Facility Transfer | - | - | - | - | Modifies | Creates | - | - | - | - |
-| Alarm Acknowledgement | - | - | - | - | - | - | Validates | Creates | - | - |
-| Fault Diagnostic Run | - | - | - | - | - | - | - | Modifies | - | - |
-| Generator Cutover | - | - | - | - | - | - | - | Reviews | Creates | - |
-| Grid Repressurization | - | - | - | - | - | - | - | - | Modifies | - |
-| Log Reconciliation | - | - | - | - | - | Reviews | - | - | - | Creates |
-| Discrepancy Escalation | - | - | - | - | - | - | - | Creates | - | Validates |
-| Call Recording Intake | Reviews | Creates | - | - | - | - | - | - | - | - |
-| Survey Map Intake | - | Creates | Reviews | - | - | - | - | - | - | - |
-| Volume Aggregate | - | - | - | - | - | - | - | - | - | Modifies |
-| Discrepancy Summary | - | - | - | - | - | - | - | - | - | Reviews |
+| Work \ Artifact | Dispatch Ticket | PKE Survey Map | Class-V Entity Entrapment Beam | Sealed Ghost Trap Unit | Vault Containment Log | System Fault Diagnostic | Restored High-Voltage Grid | Containment Audit Report |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Emergency Call Triage | Creates | - | - | - | - | - | - | - |
+| Site PKE Scanning | Reviews | Creates | - | - | - | - | - | - |
+| Proton Stream Target Lock | - | Reviews | Creates | - | - | - | - | - |
+| Muon Trap Deployment | - | - | Modifies | Creates | - | - | - | - |
+| Subterranean Facility Transfer | - | - | - | Modifies | Creates | - | - | - |
+| Alarm Acknowledgement | - | - | - | - | - | Creates | - | - |
+| Fault Diagnostic Run | - | - | - | - | - | Modifies | - | - |
+| Generator Cutover | - | - | - | - | - | Reviews | Creates | - |
+| Grid Repressurization | - | - | - | - | - | - | Modifies | - |
+| Log Reconciliation | - | - | - | - | Reviews | - | - | Creates |
+| Discrepancy Escalation | - | - | - | - | - | Creates | - | Validates |
+| Call Recording Intake | Creates | - | - | - | - | - | - | - |
+| Survey Map Intake | Creates | Reviews | - | - | - | - | - | - |
+| Volume Aggregate | - | - | - | - | - | - | - | Modifies |
+| Discrepancy Summary | - | - | - | - | - | - | - | Reviews |

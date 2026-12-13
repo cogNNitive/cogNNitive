@@ -1544,3 +1544,152 @@ describe('private run outputs', SLOW, () => {
     expect(await canonical()).toEqual(before)
   })
 })
+
+describe('external inputs, slot kinds, and foldRun staleness', SLOW, () => {
+  it('procedure_start creates no orphan Run Artifact row for external inputs and freezes Input sha256', async () => {
+    const extDoc = [
+      '---',
+      'level: 3',
+      'parent_spec:',
+      '  name: "procedures_V_0-11-0"',
+      '  url: "https://example.invalid/procedures/spec_NN.md"',
+      'knowledge_version: "V_1-0-0"',
+      'title: "External File"',
+      'slots:',
+      '  - { name: brief, kind: reference, required: true }',
+      '  - { name: target, kind: address, required: false, default: "shelf@item" }',
+      '---',
+      '',
+      '# NN Procedure',
+      '',
+      '## NN Procedure: External File',
+      'slug:: external-file',
+      '',
+      '### NN Work: Summarize',
+      'slug:: summarize',
+      'step_type:: task',
+      'executor:: agent',
+      'input:: {brief}',
+      'output:: @summary-doc',
+      'next:: @approve',
+      '',
+      '### NN Work: Approve',
+      'slug:: approve',
+      'step_type:: task',
+      'executor:: human',
+      'input:: @summary-doc',
+      '',
+      '# NN Artifact',
+      '',
+      '## NN Artifact: Summary Doc',
+      'slug:: summary-doc',
+      'kind:: file',
+      'at:: summary.md',
+      '',
+    ].join('\n')
+    writeFileSync(join(root, 'procedures', 'external_procedures_NN.md'), extDoc, 'utf-8')
+    mkdirSync(join(root, 'sources'), { recursive: true })
+    const brief1 = '# Brief v1\n'
+    const brief1Sha = createHash('sha256').update(brief1).digest('hex')
+    writeFileSync(join(root, 'sources', 'brief.md'), brief1, 'utf-8')
+
+    // Missing required reference slot is refused before writing anything.
+    expect(
+      await procedureStart(root, { procedure: 'external', params: {}, run: 'ext-missing' }),
+    ).toMatchObject({ ok: false, code: 'MISSING_REQUIRED_SLOT', missing: ['brief'] })
+
+    const started = ok(
+      await procedureStart(root, {
+        procedure: 'external',
+        params: { brief: 'sources/brief.md' },
+        run: 'ext-1',
+      }),
+    )
+    expect(Object.keys(started.state.artifacts)).toEqual(['summary-doc'])
+    expect(started.state.inputs['brief']).toEqual({ value: 'sources/brief.md', rev: brief1Sha })
+    const initialState = ok(await procedureState(root, { run: 'ext-1' }))
+    expect(initialState.params).toEqual({ brief: 'sources/brief.md', target: 'shelf@item' })
+
+    const summary1 = '# Summary v1\n'
+    const summary1Sha = createHash('sha256').update(summary1).digest('hex')
+    writeFileSync(join(root, 'summary.md'), summary1, 'utf-8')
+    ok(
+      await procedureRecord(root, {
+        run: 'ext-1',
+        action: 'complete',
+        step: 'summarize',
+        artifacts: [{ fact: 'validated', field: 'summary-doc', rev: summary1Sha }],
+      }),
+    )
+
+    // Modify the external file on disk: foldStoredRun detects staleness and reopens summarize.
+    const brief2 = '# Brief v2\n'
+    const brief2Sha = createHash('sha256').update(brief2).digest('hex')
+    writeFileSync(join(root, 'sources', 'brief.md'), brief2, 'utf-8')
+
+    const staleState = ok(await procedureState(root, { run: 'ext-1' }))
+    expect(staleState.state.staleInputs).toEqual(['brief'])
+    expect(staleState.state.stale).toEqual(['summary-doc'])
+    expect(staleState.state.artifacts['summary-doc']?.status).toBe('stale')
+    expect(staleState.state.reopened).toEqual(['summarize'])
+    expect(staleState.state.steps['summarize']?.status).toBe('reopened')
+    expect(staleState.state.currentStep).toBe('summarize')
+
+    // Re-running summarize freezes the new external rev and clears staleness.
+    const summary2 = '# Summary v2\n'
+    const summary2Sha = createHash('sha256').update(summary2).digest('hex')
+    writeFileSync(join(root, 'summary.md'), summary2, 'utf-8')
+    const rerun = ok(
+      await procedureRecord(root, {
+        run: 'ext-1',
+        action: 'complete',
+        step: 'summarize',
+        artifacts: [{ fact: 'validated', field: 'summary-doc', rev: summary2Sha }],
+      }),
+    )
+    expect(rerun.state.staleInputs).toEqual([])
+    expect(rerun.state.reopened).toEqual([])
+    expect(rerun.state.inputs['brief']).toEqual({ value: 'sources/brief.md', rev: brief2Sha })
+    expect(rerun.state.currentStep).toBe('approve')
+  })
+
+  it('validate_procedure reports UNPRODUCED_ARTIFACT, UNKNOWN_ARTIFACT_KIND, and INVALID_SLOT_DECL', async () => {
+    const { validateProcedure } = await import('../src/tools/validate-procedure.js')
+    const bad = await validateProcedure(root, {
+      content: [
+        '---',
+        'level: 3',
+        'knowledge_version: "V_1-0-0"',
+        'title: "Invalid"',
+        'slots:',
+        '  - { name: bad, kind: artifact, required: true }',
+        '---',
+        '',
+        '# NN Procedure',
+        '',
+        '## NN Procedure: Invalid',
+        'slug:: invalid-proc',
+        '',
+        '### NN Work: Step',
+        'slug:: step',
+        'input:: @orphan-in',
+        'output:: @bad-out',
+        '',
+        '# NN Artifact',
+        '',
+        '## NN Artifact: Orphan In',
+        'slug:: orphan-in',
+        '',
+        '## NN Artifact: Bad Out',
+        'slug:: bad-out',
+        'kind:: value',
+        '',
+      ].join('\n'),
+    })
+    expect(bad.valid).toBe(false)
+    const codes = bad.diagnostics.map((d) => d.code)
+    expect(codes).toContain('UNPRODUCED_ARTIFACT')
+    expect(codes).toContain('UNKNOWN_ARTIFACT_KIND')
+    expect(codes).toContain('INVALID_SLOT_DECL')
+  })
+})

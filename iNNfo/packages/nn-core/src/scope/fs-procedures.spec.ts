@@ -176,19 +176,22 @@ describe('loadScopeProcedures over a temporary tree', () => {
     return loadScopeProcedures(chain, loadOk(chain))
   }
 
-  it('reports INVALID_SLOT_DECL for a malformed slot and keeps the valid ones', () => {
+  it('reports INVALID_SLOT_DECL for a malformed slot and keeps the valid ones (value, reference, address, procedure)', () => {
     write('acme/domaiNN_NN.md', '# acme\n')
     write(
       'acme/procedures/p_procedures_NN.md',
       procedureDoc(
-        'slots:\n  - { name: ok, kind: value, required: true }\n  - { name: bad, kind: sideways, required: true }\n  - "just text"\n',
+        'slots:\n  - { name: ok, kind: value, required: true }\n  - { name: tpl, kind: reference, required: true }\n  - { name: inst, kind: address, required: true }\n  - { name: bad, kind: sideways, required: true }\n  - { name: old, kind: artifact, required: true }\n  - "just text"\n',
       ),
     )
     const { loaded, diagnostics } = load(write('acme/a_NN.md', '# NN Note\n'))
     expect(loaded.nodes[0].procedures?.[0].slots).toEqual([
       { name: 'ok', kind: 'value', required: true },
+      { name: 'tpl', kind: 'reference', required: true },
+      { name: 'inst', kind: 'address', required: true },
     ])
     expect(diagnostics.map((d) => [d.code, d.severity, d.procedure, d.scope])).toEqual([
+      ['INVALID_SLOT_DECL', 'error', 'p', ''],
       ['INVALID_SLOT_DECL', 'error', 'p', ''],
       ['INVALID_SLOT_DECL', 'error', 'p', ''],
     ])

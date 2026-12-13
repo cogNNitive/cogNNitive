@@ -5,7 +5,16 @@ import { parseFrontmatter, parseKnowledge } from '../parser/index.js'
 import type { ProcedureDiagnostic } from './procedures.js'
 import type { LoadedChain } from './resolve.js'
 import { asJson } from './json.js'
-import type { ForkRecord, ProcedureDef, ScopeChain, ScopeNode, SlotDecl } from './types.js'
+import type {
+  ForkRecord,
+  ProcedureDef,
+  ScopeChain,
+  ScopeNode,
+  SlotDecl,
+  SlotKind,
+} from './types.js'
+
+const SLOT_KINDS: ReadonlySet<string> = new Set(['value', 'reference', 'address', 'procedure'])
 
 /** Where a scope keeps its procedures, relative to the scope directory. */
 const PROCEDURES_DIR = 'procedures'
@@ -29,10 +38,10 @@ function slotOf(raw: unknown): SlotDecl | null {
   if (!isPlainObject(raw)) return null
   const { name, kind, required, step } = raw
   if (typeof name !== 'string' || name === '') return null
-  if (kind !== 'value' && kind !== 'procedure') return null
+  if (typeof kind !== 'string' || !SLOT_KINDS.has(kind)) return null
   if (required !== undefined && typeof required !== 'boolean') return null
   if (step !== undefined && typeof step !== 'string') return null
-  const slot: SlotDecl = { name, kind, required: required === true }
+  const slot: SlotDecl = { name, kind: kind as SlotKind, required: required === true }
   if (Object.hasOwn(raw, 'default')) slot.default = asJson(raw['default'])
   if (step !== undefined) slot.step = step
   return slot
@@ -124,7 +133,7 @@ function readProcedureDoc(
         else
           invalid(
             'INVALID_SLOT_DECL',
-            `Procedure "${id}" in ${docPath} declares a slot that is not { name, kind: value | procedure, required }: ${JSON.stringify(raw)}.`,
+            `Procedure "${id}" in ${docPath} declares a slot that is not { name, kind: value | reference | address | procedure, required }: ${JSON.stringify(raw)}.`,
           )
       }
     }
