@@ -1,6 +1,6 @@
 ---
 name: nn-dev-development
-version: "3.5.0"
+version: "3.6.0"
 description: Internal developer skill for cogNNitive maintainers. The whole development and release process for a single maintainer driving several AI agents - session worktrees cut from main, collision checks against open PRs and live dirty worktrees, the light/heavy lane, PRs to main, and release by merge (CI tags and publishes). Trigger: any development session, session start, branch decision, worktree, parallel sessions, release, version bump, UI feedback loop.
 ---
 
@@ -146,7 +146,10 @@ session.
 - **Close with an ownership result.** For blueprint work, report the owning repository,
   whether the change is local composition or shared/distributed source, and any required
   propagation or consumer update. Do not imply that a merge or release in one repository
-  also updates another.
+  also updates another. A change to `iNNfo/specs/bluepriNNts/` or a fix for a
+  `from-domain:<slug>` issue follows `nn-dev-domain-verify`: check it on a real domaiNN
+  and, after merge, post `node scripts/domain-rehydrate-notice.mjs --pr <n> --create`.
+  Bump the bluepriNNt version when its content changes; the notice warns when it did not.
 
 - **GitHub Issues is the single pending queue.** Do not create new queues in `odd/tasks/`
   or leave handoffs in `temp/HANDOFF.md` / session memory. File genuine out-of-scope
