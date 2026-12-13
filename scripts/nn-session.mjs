@@ -19,6 +19,7 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
+import { oldGitWarning } from './lib/git-version.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_ROOT = resolve(here, '..')
@@ -761,6 +762,8 @@ function status(argv) {
   const stash = tryGit(['reflog', 'show', 'refs/stash'], root).out
 
   console.log('🌿 nn-session status')
+  const gitWarning = oldGitWarning(tryGit(['--version'], root).out)
+  if (gitWarning) console.log(gitWarning)
   console.log(
     `- primary: ${branch} @ ${head} · ${dirtyCount === 0 ? 'clean' : `${dirtyCount} dirty`}`,
   )

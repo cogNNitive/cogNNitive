@@ -43,6 +43,19 @@ const mustBlock = [
   `${G} stash list && ${G} stash pop`,
   `${G} stash list || ${G} stash drop`,
   `echo x | ${G} clean -f --dry-run-not`,
+  // Hooks override and forced moves of an integration branch.
+  `${G} -C D:/x checkout -B main 1221662`,
+  `${G} checkout -B main`,
+  `${G} switch -C master origin/master`,
+  `${G} switch --force-create dev`,
+  `${G} branch -f main origin/main`,
+  `${G} branch --force dev HEAD`,
+  `${G} update-ref refs/heads/main abc`,
+  `${G} update-ref -d refs/heads/main`,
+  `${G} -c core.hooksPath=/dev/null commit -m x`,
+  `${G} -c core.hookspath=NUL push`,
+  `${G} worktree add -B main ../x`,
+  `cd /tmp && ${G} checkout -B main abc; echo ok`,
 ]
 
 const mustAllow = [
@@ -70,6 +83,16 @@ const mustAllow = [
   `${G} clean -n && echo done`,
   `${G} stash list | head -5`,
   `ls -n && ${G} clean -n`,
+  `${G} checkout -B session/x origin/main`,
+  `${G} switch -C feat/main-menu`,
+  `${G} checkout -b main-fix`,
+  `${G} branch -f feature/x HEAD`,
+  `${G} update-ref refs/t3/checkpoints/x abc`,
+  `${G} config --get core.hooksPath`,
+  `${G} log main`,
+  `${G} push origin abc123:main`,
+  `${G} merge --ff-only origin/main`,
+  `${G} worktree add --detach ../x abc`,
 ]
 
 let failures = 0
