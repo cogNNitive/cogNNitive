@@ -53,6 +53,7 @@ slug:: draft
 step_type:: task
 executor:: agent
 next:: @review
+output:: @draft-doc
 Write the draft of **Publish**.
 
 ### NN Work: Review
@@ -60,6 +61,7 @@ slug:: review
 step_type:: decision
 executor:: human
 decision:: Approve the draft?
+input:: @draft-doc
 next:: [@publish, @rework]
 Check the {topic} draft.
 
@@ -67,6 +69,7 @@ Check the {topic} draft.
 slug:: publish
 step_type:: task
 condition:: outcome == approve
+output:: @published-doc
 
 ### NN Work: Rework
 slug:: rework
@@ -314,6 +317,100 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.deepEqual(proposed, [
       { kind: 'run_start', procedure: 'procedures/review_procedures_NN.md', params: {} },
     ])
+  })
+
+  it('derives the Procedure sheet Overview contract from the step graph, with no header fields', () => {
+    openFirstProcedure(payload())
+    const outerCard = container.querySelector('.ptv-outer-sheet-card')
+    outerCard.querySelector('[data-sheet-id="procedure-card:overview"]').click()
+    const io = outerCard.querySelector('.ptv-overview-io')
+    assert.ok(io, 'the procedure contract renders on Overview')
+    const inputs = io.querySelector('[data-ptv-io="inputs"]')
+    const outputs = io.querySelector('[data-ptv-io="outputs"]')
+    assert.equal(
+      inputs,
+      null,
+      'no step of Review reads an artifact: the procedure takes nothing in',
+    )
+    assert.ok(outputs, 'the procedure outputs what its steps produce')
+    assert.deepEqual(
+      [...outputs.querySelectorAll('[data-proc-final]')].map((c) => [
+        c.getAttribute('data-proc-artifact'),
+        c.getAttribute('data-proc-final'),
+      ]),
+      [
+        ['draft-doc', 'handoff'],
+        ['published-doc', 'final'],
+      ],
+      'the draft is an intermediate handoff and the published document is the final output',
+    ) // The two removed fields never appear on the sheet, derived or declared.
+    const sheet = outerCard.textContent
+    assert.doesNotMatch(sheet, /Inputs required:|Outputs expected:/)
+    assert.equal(outerCard.querySelector('.proc-ficha-inputs_required'), null)
+    assert.equal(outerCard.querySelector('.proc-ficha-outputs_expected'), null)
+  })
+
+  it('derives the Procedure sheet Overview contract from the step graph, with no header fields', () => {
+    openFirstProcedure(payload())
+    const outerCard = container.querySelector('.ptv-outer-sheet-card')
+    outerCard.querySelector('[data-sheet-id="procedure-card:overview"]').click()
+    const io = outerCard.querySelector('.ptv-overview-io')
+    assert.ok(io, 'the procedure contract renders on Overview')
+    assert.equal(
+      io.querySelector('[data-ptv-io="inputs"]'),
+      null,
+      'no step of Review reads an artifact: the procedure takes nothing in',
+    )
+    const outputs = io.querySelector('[data-ptv-io="outputs"]')
+    assert.ok(outputs, 'the procedure outputs what its steps produce')
+    assert.deepEqual(
+      [...outputs.querySelectorAll('[data-proc-final]')].map((c) => [
+        c.getAttribute('data-proc-artifact'),
+        c.getAttribute('data-proc-final'),
+      ]),
+      [
+        ['draft-doc', 'handoff'],
+        ['published-doc', 'final'],
+      ],
+      'the draft is an intermediate handoff and the published document is the final output',
+    )
+    // The two removed fields never appear on the sheet, derived or declared.
+    assert.doesNotMatch(outerCard.textContent, /Inputs required:|Outputs expected:/)
+    assert.equal(outerCard.querySelector('.proc-ficha-inputs_required'), null)
+    assert.equal(outerCard.querySelector('.proc-ficha-outputs_expected'), null)
+  })
+
+  it('lists a declared slot as an input, after the external artifacts of the graph', () => {
+    const slotted = REVIEW.replace(
+      'title: "Review"',
+      'title: "Review"\nslots:\n  - name: "topic"\n  - name: "reviewer"',
+    )
+    const first = elementsFrom(slotted, FILE, 'review')
+    openFirstProcedure({
+      schema: { concepts: [] },
+      model: {
+        meta: { title: 'Review Domain' },
+        elements: first.elements,
+        matrices: [],
+        procedureGraphs: [
+          { file: FILE, title: 'Review', graph: core.procedureGraph(first.parsed), runs: [] },
+        ],
+      },
+    })
+    const outerCard = container.querySelector('.ptv-outer-sheet-card')
+    outerCard.querySelector('[data-sheet-id="procedure-card:overview"]').click()
+    const inputs = outerCard.querySelector('[data-ptv-io="inputs"]')
+    assert.deepEqual(
+      [...inputs.querySelectorAll('[data-proc-artifact]')].map((c) =>
+        c.getAttribute('data-proc-artifact'),
+      ),
+      ['topic', 'reviewer'],
+      'a declared slot is an input a run must supply',
+    )
+    assert.deepEqual(
+      [...inputs.querySelectorAll('[data-proc-slot]')].map((c) => c.getAttribute('data-proc-slot')),
+      ['topic', 'reviewer'],
+    )
   })
 
   it('opens Pending tab when a turn waits on the user, jumps straight to the Execution sheet, and answers a decision', () => {
