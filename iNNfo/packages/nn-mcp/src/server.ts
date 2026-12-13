@@ -372,7 +372,8 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       description:
         'Regenerate the domain console (or one model-scoped console); pass open: true to also open it in a browser tab. Idempotent: an up-to-date console is reported as unchanged. ' +
-        'Also the retry path after an apply whose console regeneration failed. The result carries console and next_steps: you MUST relay next_steps.notice to the user.',
+        'Also the retry path after an apply whose console regeneration failed. The result carries console and next_steps: you MUST relay next_steps.notice to the user. ' +
+        'console.origin names the copy of the domaiNN the console on disk was exported from (root, worktree primary or linked, branch, head, dirty); an unchanged console reports the stamp it already holds.',
       inputSchema: {
         type: 'object',
         properties: {
