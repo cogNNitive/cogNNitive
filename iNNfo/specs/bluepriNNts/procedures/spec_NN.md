@@ -139,8 +139,8 @@ description:: How the step runs: performed by a person (human), by an agent (age
 
 ## NN Field Definition: input
 concept:: Work
-type:: reference
-target_concepts:: [Artifact]
+type:: string
+description:: Internal @artifact handoff produced by a prior step, or an external resource ({slot}, path, or model@element address) frozen into an Input row at execution time.
 
 ## NN Field Definition: output
 concept:: Work
@@ -218,7 +218,7 @@ The Procedures Template operates on two complementary tiers:
 |---|---|---|
 | **Procedure** | `list` | The header of one procedure document: short name, summary and category, with its inputs and outputs derived from its steps. Exactly one per document |
 | **Work** | `list` | A step of the procedure, nested under its `Procedure` header (`### NN Work:`) and ordered by `next` |
-| **Artifact** | `list` | Documents, deliverables, or data produced or consumed by work steps |
+| **Artifact** | `list` | Deliverables or data produced by work steps |
 | **Tools** | `list` | Software or hardware used to execute work steps |
 | **Roles** | `list` | Functional roles with accountability scope (internal/external) |
 
@@ -271,8 +271,8 @@ A procedure is run by the procedure runner, which records each run as an `execut
 - **Steps.** A run walks every Work step of one procedure document, starting at the one step with no incoming `next`; a run never addresses part of a document. Every Work step carries a `slug::`: run events reference steps by slug. `next` names the following step; a decision step (`step_type:: decision`) asks its `decision` question and lists several `next` targets, each guarded by the target's `condition`.
 - **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review-a-draft` names the Procedure slug of a document of the same folder, and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
 - **Executors.** `executor` says how a step runs: `human`, `agent` (the default) or `engine`, which runs `command` with the slots substituted. `tool` never sets it. Who performed each attempt is recorded by the run as the author of that attempt's changeset.
-- **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
-- **Derived inputs and outputs.** A procedure declares no input and no output in its header. Its **inputs** are every artifact its steps read as `input` that no step of the procedure produces, plus the parameter slots a run must supply; its **outputs** are every artifact its steps declare as `output`, split into **final outputs** (no step of the procedure consumes them) and **intermediate handoffs** (one step produces one and another reads it). The procedure graph derives both, so a step that gains or loses an artifact moves the procedure's contract with it. A procedure with no steps has no inputs but its slots, and no outputs.
+- **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). Every `Artifact` MUST be produced by at least one `Work` step (`output::`); unproduced `Artifact` elements fail graph validation. A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
+- **Derived inputs and outputs.** A procedure declares no input and no output in its header. Its **inputs** are every external resource (`{slot}`, source path, or `model@element` address) its steps read as `input` (and any unproduced legacy `@artifact` names if present during validation), plus the parameter slots a run must supply; its **outputs** are every artifact its steps declare as `output`, split into **final outputs** (no step of the procedure consumes them) and **intermediate handoffs** (one step produces one and another reads it as `@artifact`). External inputs are frozen into run `Input` rows (`value` + `rev`) rather than `Run Artifact` rows. The procedure graph derives both, so a step that gains or loses an artifact or external input moves the procedure's contract with it. A procedure with no steps has no inputs but its slots, and no outputs.
 
 ### Step Body Prose
 
@@ -366,7 +366,7 @@ Visualizes sequential work steps to identify bottlenecks, redundant handoffs, an
 Tangible deliverables, structured models, reports, or data assets consumed and produced by procedural work steps.
 
 ### Description
-Artifact represents any physical or digital deliverable produced or required during procedure execution. Artifacts serve as inputs to subsequent work steps or represent the final terminal deliverables of a workflow. In execution models, artifacts are linked to Work steps via `input` and `output` fields and mapped against tasks through the `work-artifacts matrix` (Creates, Modifies, Validates, Reviews).
+Artifact represents any physical or digital deliverable produced during procedure execution. Artifacts are linked to producing Work steps via `output` (and intermediate handoffs via `input`), and mapped against tasks through the `work-artifacts matrix` (Creates, Modifies, Validates, Reviews). External inputs read by steps without being produced are referenced directly on `Work.input` and frozen as `Input` records at execution time.
 
 ### Methodologies
 **Deliverable-Oriented Planning**

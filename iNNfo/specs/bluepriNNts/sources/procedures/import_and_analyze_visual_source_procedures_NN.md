@@ -23,7 +23,7 @@ Covers one batch of diagrams, architecture charts, UI mockups or whiteboards fro
 slug:: discover-raw-visual-files
 step_type:: task
 next:: @verify-and-deduplicate-visual-sources
-input:: @raw-visual-sources-directory
+input:: sources/import/
 output:: @unprocessed-visual-list
 output_status:: verified
 tool:: @command-line-interface
@@ -145,10 +145,6 @@ Deterministic validation tool for iNNfo models.
 
 # NN Artifact
 
-## NN Artifact: Raw Visual Sources Directory
-slug:: raw-visual-sources-directory
-Input folder with raw images (.png, .jpg, .svg).
-
 ## NN Artifact: Unprocessed Visual List
 slug:: unprocessed-visual-list
 verify:: human
@@ -224,13 +220,13 @@ Human maintainer reviewing extracted descriptions and approving domain model cha
 
 # NN matrices: work-artifacts matrix
 
-| Work \ Artifact | Raw Visual Sources Directory | Unprocessed Visual List | Verified Visual Ingestion Queue | Structured Visual Description | Staged Visual Import Files | Cognitivized Sources and Sidecars | Updated Domain Model | Verified Target Domain Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Analyze Visual Sources | Reviews | - | - | - | - | - | - | Creates |
-| Discover Raw Visual Files | Reviews | Creates | - | - | - | - | - | - |
-| Verify and Deduplicate Visual Sources | - | Reviews | Creates | - | - | - | - | - |
-| Extract Visual Semantics via Vision LLM | - | - | Reviews | Creates | - | - | - | - |
-| Stage Visual Markdown Description | - | - | - | Reviews | Creates | - | - | - |
-| Cognitivize Visual Source with Sidecar Provenance | - | - | - | - | Reviews | Creates | - | - |
-| Bind Visual Source to Target Entity | - | - | - | - | - | Reviews | Modifies | - |
-| Validate Target Model | - | - | - | - | - | - | Validates | Creates |
+| Work \ Artifact | Unprocessed Visual List | Verified Visual Ingestion Queue | Structured Visual Description | Staged Visual Import Files | Cognitivized Sources and Sidecars | Updated Domain Model | Verified Target Domain Model |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Import and Analyze Visual Sources | - | - | - | - | - | - | Creates |
+| Discover Raw Visual Files | Creates | - | - | - | - | - | - |
+| Verify and Deduplicate Visual Sources | Reviews | Creates | - | - | - | - | - |
+| Extract Visual Semantics via Vision LLM | - | Reviews | Creates | - | - | - | - |
+| Stage Visual Markdown Description | - | - | Reviews | Creates | - | - | - |
+| Cognitivize Visual Source with Sidecar Provenance | - | - | - | Reviews | Creates | - | - |
+| Bind Visual Source to Target Entity | - | - | - | - | Reviews | Modifies | - |
+| Validate Target Model | - | - | - | - | - | Validates | Creates |

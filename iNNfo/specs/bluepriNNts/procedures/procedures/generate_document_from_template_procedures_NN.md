@@ -31,7 +31,7 @@ Covers one document rendered from a `Template` element and one instance of the C
 slug:: instantiate
 step_type:: task
 next:: @capture
-input:: @template-element
+input:: {template}
 output:: @instance-element
 output_status:: validated
 tool:: @ai-agent
@@ -89,12 +89,6 @@ scope:: internal
 The AI agent that selects the instance, runs the render and reads the result back.
 
 # NN Artifact
-
-## NN Artifact: Template Element
-slug:: template-element
-kind:: element
-at:: {template}
-The `Template` element the run renders: a file, a target Concept, the fields it requires and its collections.
 
 ## NN Artifact: Instance Element
 slug:: instance-element

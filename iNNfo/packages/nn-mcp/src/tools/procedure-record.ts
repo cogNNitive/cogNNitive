@@ -12,7 +12,7 @@ import {
   guardOf,
   holderOf,
   loadChangeLog,
-  elementKeyOf,
+  inputSlugOf,
   procedureIdOf,
   unresolvedSlots,
 } from '@cognnitive/nn-core'
@@ -25,10 +25,12 @@ import { artifactFileRev, artifactPathCandidate, resolveArtifactPath } from './a
 import { loadDeclarations } from './domain-index.js'
 import {
   describeRun,
+  elementLiveRev,
   ARTIFACT_REPORTING,
   fail,
   foldStoredRun,
   readRun,
+  resolveExternalInputRev,
   resolveProcedure,
   slotValuesOf,
   substitute,
@@ -179,14 +181,14 @@ export async function procedureStart(
       { diagnostics: graph.diagnostics },
     )
 
-  // Slots of kind `value` are the run parameters; `procedure` slots are filled by scopes.
+  // Slots of kind `value`, `reference`, or `address` are run parameters; `procedure` slots are filled by scopes.
   const params: Record<string, unknown> = { ...(given as Record<string, unknown>) }
   for (const slot of slots) {
-    if (slot.kind !== 'value' || params[slot.name] !== undefined) continue
+    if (slot.kind === 'procedure' || params[slot.name] !== undefined) continue
     if (slot.default !== undefined) params[slot.name] = slot.default
   }
   const missing = slots
-    .filter((s) => s.kind === 'value' && s.required && params[s.name] === undefined)
+    .filter((s) => s.kind !== 'procedure' && s.required && params[s.name] === undefined)
     .map((s) => s.name)
   if (missing.length > 0)
     return fail('MISSING_REQUIRED_SLOT', `Procedure "${ref}" requires ${missing.join(', ')}.`, {
@@ -242,6 +244,28 @@ export async function procedureStart(
   ) as Record<string, string>
   slotValues['run'] = run
 
+  const seenInputs = new Set<string>()
+  const externalInputChanges: Change[] = []
+  for (const rawRef of graph.inputs.artifacts) {
+    const slug = inputSlugOf(rawRef)
+    if (!slug || seenInputs.has(slug)) continue
+    seenInputs.add(slug)
+    const resolved = fillSlots(rawRef, slotValues)
+    const rev = resolveExternalInputRev(root, resolved)
+    externalInputChanges.push({
+      op: 'add_element',
+      target: run,
+      concept: 'Input',
+      name: rawRef,
+      slug,
+      to: JSON.stringify({
+        value: resolved,
+        ...(rev !== undefined ? { rev } : {}),
+      }),
+      evidence: 'decision',
+    })
+  }
+
   const changes: Change[] = [
     {
       op: 'add_model',
@@ -262,19 +286,22 @@ export async function procedureStart(
       to: JSON.stringify({ status: 'pending', attempt: 0 }),
       evidence: 'decision',
     })),
-    ...Object.values(graph.artifacts).map((art): Change => ({
-      op: 'add_element',
-      target: run,
-      concept: 'Run Artifact',
-      name: art.name,
-      slug: art.slug,
-      to: JSON.stringify({
-        kind: art.kind,
-        status: 'expected',
-        ...(art.at !== undefined ? { value: fillSlots(art.at, slotValues) } : {}),
-      }),
-      evidence: 'decision',
-    })),
+    ...Object.values(graph.artifacts)
+      .filter((art) => art.producers.length > 0)
+      .map((art): Change => ({
+        op: 'add_element',
+        target: run,
+        concept: 'Run Artifact',
+        name: art.name,
+        slug: art.slug,
+        to: JSON.stringify({
+          kind: art.kind,
+          status: 'expected',
+          ...(art.at !== undefined ? { value: fillSlots(art.at, slotValues) } : {}),
+        }),
+        evidence: 'decision',
+      })),
+    ...externalInputChanges,
   ]
 
   const committed = await commit(root, changes, {
@@ -615,12 +642,53 @@ function planStepStart(
     return fail('STEP_ALREADY_STARTED', `Step "${step}" is already active.`)
   const row = rowOf(f, step)
   const inputs: Record<string, string> = {}
-  // The revision the step reads is the stored row's. The fold may call a validated input
-  // `stale` while a loop is open (its producer can still run again), but that revision is still
-  // the one this attempt consumes, so it is recorded.
+  const inputRowChanges: Change[] = []
+  const seenStepInputs = new Set<string>()
+  const slots = slotValuesOf(f.run)
+  // The revision the step reads is the stored row's for internal handoffs, and the live
+  // revision for external inputs (frozen into both Step Run.inputs and the Input row).
   for (const a of f.graph.steps[step]!.inputs) {
-    const row = f.run.artifacts[a]
-    if (row?.status === 'validated' && row.rev !== undefined) inputs[a] = row.rev
+    if (f.graph.artifacts[a] && f.graph.artifacts[a].producers.length > 0) {
+      const artRow = f.run.artifacts[a]
+      if (artRow?.status === 'validated' && artRow.rev !== undefined) inputs[a] = artRow.rev
+    } else {
+      const inpSlug = inputSlugOf(a)
+      if (!inpSlug || seenStepInputs.has(inpSlug)) continue
+      seenStepInputs.add(inpSlug)
+      const resolved = substitute(a, slots)
+      const liveRev = resolved !== undefined ? resolveExternalInputRev(f.root, resolved) : undefined
+      const recorded = f.run.inputs[inpSlug]
+      const rev = liveRev ?? recorded?.rev
+      if (rev !== undefined) inputs[inpSlug] = rev
+      if (
+        (resolved !== undefined || rev !== undefined) &&
+        (recorded === undefined ||
+          (resolved !== undefined && recorded.value !== resolved) ||
+          (rev !== undefined && recorded.rev !== rev))
+      ) {
+        const fields: Record<string, string> = {}
+        if (resolved !== undefined) fields['value'] = resolved
+        if (rev !== undefined) fields['rev'] = rev
+        inputRowChanges.push(
+          recorded !== undefined
+            ? {
+                op: 'set_fields',
+                target: `${f.run.id}@${inpSlug}`,
+                to: JSON.stringify(fields),
+                evidence: 'decision',
+              }
+            : {
+                op: 'add_element',
+                target: f.run.id,
+                concept: 'Input',
+                name: a,
+                slug: inpSlug,
+                to: JSON.stringify(fields),
+                evidence: 'decision',
+              },
+        )
+      }
+    }
   }
   const attempt = (row.attempt ?? 0) + 1
   const requested =
@@ -651,10 +719,11 @@ function planStepStart(
         }),
         evidence: 'decision',
       },
-      // A loop sent the run back through this step (pending again after an attempt): what it
+      // A loop or external input staleness sent the run back through this step: what it
       // validated in its earlier pass is not this pass's result, so it goes back to
       // `produced` and the completion gate asks the step to record it again.
-      ...(row.status === 'pending' && (row.attempt ?? 0) > 0
+      ...((row.status === 'pending' && (row.attempt ?? 0) > 0) ||
+      f.state.steps[step]?.status === 'reopened'
         ? f.graph.steps[step]!.outputs.filter(
             (slug) =>
               f.run.artifacts[slug]?.status === 'validated' && f.run.artifacts[slug]?.step === step,
@@ -666,6 +735,7 @@ function planStepStart(
             evidence: 'decision' as const,
           }))
         : []),
+      ...inputRowChanges,
     ],
   }
 }
@@ -782,9 +852,7 @@ function plan(
             `Artifact "${field}" is an element artifact; give value as model@element, not "${address}".`,
             { artifact: field, address },
           )
-        elementRev =
-          loadChangeLog(root).origin(address)?.id ??
-          loadChangeLog(root).elementOrigin(elementKeyOf(address))?.id
+        elementRev = elementLiveRev(loadChangeLog(root), address)
         if (!elementRev)
           return fail(
             'ARTIFACT_NOT_RECORDED',
@@ -904,7 +972,10 @@ function plan(
           evidence: 'decision',
         }))
       const artifactRows: Change[] = Object.keys(graph.artifacts)
-        .filter((slug) => f.run.artifacts[slug] === undefined)
+        .filter(
+          (slug) =>
+            f.run.artifacts[slug] === undefined && graph.artifacts[slug]!.producers.length > 0,
+        )
         .map((slug) => ({
           op: 'add_element',
           target: run.id,
@@ -1524,8 +1595,17 @@ async function rejectRequest(
 function overlayRun(f: FoldedRun, changes: Change[]): FoldedRun['run'] {
   const steps = { ...f.run.steps }
   const artifacts = { ...f.run.artifacts }
+  const inputs = { ...f.run.inputs }
   const prefix = `${f.run.id}@`
   for (const c of changes) {
+    if (c.op === 'add_element' && c.concept === 'Input' && c.slug && typeof c.to === 'string') {
+      const to = JSON.parse(c.to) as { value?: string; rev?: string }
+      inputs[c.slug] = {
+        ...(to.value !== undefined ? { value: to.value } : {}),
+        ...(to.rev !== undefined ? { rev: to.rev } : {}),
+      }
+      continue
+    }
     if (c.op !== 'set_fields' || typeof c.to !== 'string' || !c.target.startsWith(prefix)) continue
     const slug = c.target.slice(prefix.length)
     const to = JSON.parse(c.to) as Record<string, unknown>
@@ -1548,9 +1628,15 @@ function overlayRun(f: FoldedRun, changes: Change[]): FoldedRun['run'] {
       steps[slug] = row
     } else if (f.graph.artifacts[slug]) {
       artifacts[slug] = { ...artifacts[slug], ...(to as object) } as (typeof artifacts)[string]
+    } else if (inputs[slug] !== undefined) {
+      inputs[slug] = {
+        ...inputs[slug],
+        ...(to['value'] !== undefined ? { value: String(to['value']) } : {}),
+        ...(to['rev'] !== undefined ? { rev: String(to['rev']) } : {}),
+      }
     }
   }
-  return { ...f.run, steps, artifacts }
+  return { ...f.run, steps, artifacts, inputs }
 }
 
 /** Refolds the run with `changes` overlaid; the plan of the next part reads this. */

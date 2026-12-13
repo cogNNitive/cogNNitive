@@ -31,7 +31,7 @@ slug:: discover-raw-audio-files
 step_type:: task
 next:: @verify-and-deduplicate-sources
 condition:: Ingestion workflow triggered
-input:: @raw-audio-recordings-directory
+input:: sources/import/
 output:: @unprocessed-audio-list
 output_status:: verified
 tool:: @command-line-interface
@@ -143,12 +143,6 @@ Deterministic MCP server validating iNNfo models against Level 2 templates.
 
 # NN Artifact
 
-## NN Artifact: Raw Audio Recordings Directory
-slug:: raw-audio-recordings-directory
-type:: spec
-format:: directory
-Directory containing raw input audio files (.mp3, .wav, .m4a).
-
 ## NN Artifact: Unprocessed Audio List
 slug:: unprocessed-audio-list
 type:: data
@@ -231,13 +225,13 @@ Human owner reviewing transcripts, confirming entity mappings, and approving mod
 
 # NN matrices: work-artifacts matrix
 
-| Work \ Artifact | Raw Audio Recordings Directory | Unprocessed Audio List | Verified Audio Ingestion Queue | Raw Transcript and Subtitles | Staged Source Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Transcribe Audio Sources | Reviews | - | - | - | - | - | - | Creates |
-| Discover Raw Audio Files | Reviews | Creates | - | - | - | - | - | - |
-| Verify and Deduplicate Sources | - | Reviews | Creates | - | - | - | - | - |
-| Transcribe Audio via External ASR | - | - | Reviews | Creates | - | - | - | - |
-| Stage Transcriptions with Media Link | - | - | - | Reviews | Creates | - | - | - |
-| Normalize Sources via Scanner | - | - | - | - | Reviews | Creates | - | - |
-| Bind Normalized Source to Target Entity | - | - | - | - | - | Reviews | Modifies | - |
-| Validate Target Model | - | - | - | - | - | - | Validates | Creates |
+| Work \ Artifact | Unprocessed Audio List | Verified Audio Ingestion Queue | Raw Transcript and Subtitles | Staged Source Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Import and Transcribe Audio Sources | - | - | - | - | - | - | Creates |
+| Discover Raw Audio Files | Creates | - | - | - | - | - | - |
+| Verify and Deduplicate Sources | Reviews | Creates | - | - | - | - | - |
+| Transcribe Audio via External ASR | - | Reviews | Creates | - | - | - | - |
+| Stage Transcriptions with Media Link | - | - | Reviews | Creates | - | - | - |
+| Normalize Sources via Scanner | - | - | - | Reviews | Creates | - | - |
+| Bind Normalized Source to Target Entity | - | - | - | - | Reviews | Modifies | - |
+| Validate Target Model | - | - | - | - | - | Validates | Creates |

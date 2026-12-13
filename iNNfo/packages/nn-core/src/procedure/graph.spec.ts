@@ -327,7 +327,7 @@ describe('milestone and discretionary rules', () => {
 
   it('accepts a milestone over a validated artifact', () => {
     const g = step(
-      '## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\n\n# NN Artifact\n## NN Artifact: X\nslug:: x',
+      '## NN Work: Build\nslug:: build\noutput:: @x\nnext:: [[a]]\n\n## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\n\n# NN Artifact\n## NN Artifact: X\nslug:: x',
     )
     expect(g.diagnostics.map((d) => d.code)).not.toContain('EVENT_IS_TASK')
     expect(g.diagnostics.map((d) => d.code)).not.toContain('EVENT_NEEDS_JUDGE')
@@ -373,13 +373,13 @@ ${body}
 `),
       )
 
-    it('lists every input no step produces, plus the declared slots', () => {
+    it('lists every external input a step reads, plus the declared slots, without requiring unproduced Artifact elements', () => {
       const g = contract(
-        'slots:\n  - name: "run"\n  - name: "owner"\n',
+        'slots:\n  - name: "run"\n  - name: "owner"\n  - { name: "template", kind: reference, required: true }\n  - { name: "instance", kind: address, required: true }\n',
         `### NN Work: Gather
 slug:: gather
 next:: [[write]]
-input:: [[brief]]
+input:: [{template}, sources/brief.md, catalog@row]
 output:: [[draft]]
 
 ### NN Work: Write
@@ -389,9 +389,6 @@ output:: [[report]]
 
 # NN Artifact
 
-## NN Artifact: Brief
-slug:: brief
-
 ## NN Artifact: Draft
 slug:: draft
 
@@ -399,12 +396,77 @@ slug:: draft
 slug:: report
 `,
       )
-      expect(g.inputs.artifacts).toEqual(['brief'])
-      expect(g.inputs.slots).toEqual(['owner'])
+      expect(g.diagnostics).toEqual([])
+      expect(g.inputs.artifacts).toEqual(['{template}', 'sources/brief.md', 'catalog@row'])
+      expect(g.inputs.slots).toEqual(['owner', 'template', 'instance'])
       expect(g.inputs.items).toEqual([
-        { slug: 'brief', name: 'Brief' },
+        { slug: '{template}', name: '{template}' },
+        { slug: 'sources/brief.md', name: 'sources/brief.md' },
+        { slug: 'catalog@row', name: 'catalog@row' },
         { slug: 'owner', name: 'owner', slot: true },
+        { slug: 'template', name: 'template', slot: true },
+        { slug: 'instance', name: 'instance', slot: true },
       ])
+    })
+
+    it('reports UNPRODUCED_ARTIFACT when an Artifact has zero producer steps', () => {
+      const g = contract(
+        '',
+        `### NN Work: Read
+slug:: read
+input:: @template-element
+output:: @report
+
+# NN Artifact
+
+## NN Artifact: Template Element
+slug:: template-element
+
+## NN Artifact: Report
+slug:: report
+`,
+      )
+      expect(g.diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: 'UNPRODUCED_ARTIFACT',
+          severity: 'error',
+        }),
+      )
+    })
+
+    it('reports UNKNOWN_ARTIFACT_KIND instead of degrading unknown kind:: values to file', () => {
+      const g = contract(
+        '',
+        `### NN Work: Gather
+slug:: gather
+output:: @bad-art
+
+# NN Artifact
+
+## NN Artifact: Bad Art
+slug:: bad-art
+kind:: value
+`,
+      )
+      expect(g.diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: 'UNKNOWN_ARTIFACT_KIND',
+          severity: 'error',
+        }),
+      )
+    })
+
+    it('validates frontmatter slots with INVALID_SLOT_DECL for bad kinds or shapes', () => {
+      const bad = contract('slots:\n  - { name: bad, kind: artifact, required: true }\n', '')
+      expect(bad.diagnostics).toContainEqual(
+        expect.objectContaining({ code: 'INVALID_SLOT_DECL', severity: 'error' }),
+      )
+
+      const good = contract(
+        'slots:\n  - { name: template, kind: reference, required: true }\n  - { name: instance, kind: address, required: true }\n  - { name: count, kind: value, required: false }\n  - { name: hook, kind: procedure, required: false }\n',
+        '',
+      )
+      expect(good.diagnostics).toEqual([])
     })
 
     it('splits a final output from an intermediate handoff', () => {

@@ -23,7 +23,6 @@ Covers one import request from the locators a person names to a reported set of 
 slug:: identify-source-locators
 step_type:: task
 next:: @import-each-source
-input:: @import-request
 output:: @source-locators
 tool:: @ai-agent
 executor:: agent
@@ -111,10 +110,6 @@ scope:: internal
 The AI agent that copies the sources, records their sidecars and routes each one to its format procedure.
 
 # NN Artifact
-
-## NN Artifact: Import Request
-slug:: import-request
-What the person asked to bring in, as they said it.
 
 ## NN Artifact: Source Locators
 slug:: source-locators

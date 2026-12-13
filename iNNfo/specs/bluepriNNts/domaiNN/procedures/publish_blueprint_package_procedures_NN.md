@@ -22,7 +22,7 @@ Covers one candidate of the owned bluepriNNt `{name}`, from a completed packagin
 ### NN Work: Publish the Package
 slug:: publish-the-package
 step_type:: task
-input:: @packaging-run
+input:: executions/
 output:: @publish-report
 output_status:: verified
 tool:: @ai-agent
@@ -46,12 +46,6 @@ scope:: internal
 The agent running the procedure, which runs `skills-manager.js` and asks the author.
 
 # NN Artifact
-
-## NN Artifact: Packaging Run
-slug:: packaging-run
-kind:: file
-required:: false
-summary:: The completed run of `package-domain-as-blueprint` for `{name}` under `executions/`.
 
 ## NN Artifact: Publish Report
 slug:: publish-report

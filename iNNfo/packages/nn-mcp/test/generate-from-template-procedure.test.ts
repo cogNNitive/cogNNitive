@@ -53,6 +53,13 @@ describe('generate_document_from_template ships in the procedures bluepriNNt', (
     expect(render.executor).toBe('agent')
   })
 
+  it('models template as an external {template} input rather than an unproduced Artifact', () => {
+    expect(Object.keys(graph.artifacts).sort()).toEqual(['instance-element', 'rendered-document'])
+    expect(graph.steps['instantiate']!.inputs).toEqual(['{template}'])
+    expect(graph.inputs.artifacts).toEqual(['{template}'])
+    expect(graph.inputs.slots).toEqual(['template', 'instance'])
+  })
+
   it('has no graph diagnostic', () => {
     const errors = graph.diagnostics.filter((d) => d.severity === 'error')
     expect(errors).toEqual([])

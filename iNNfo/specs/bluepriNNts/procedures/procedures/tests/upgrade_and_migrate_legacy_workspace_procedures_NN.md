@@ -22,7 +22,7 @@ Covers one domaiNN from a preflight verdict to either a validated upgrade or a n
 slug:: route-by-the-preflight-verdict
 step_type:: decision
 next:: [@back-up-before-upgrade, @detect-legacy-layout]
-input:: @workspace-directory
+input:: domaiNN_NN.md
 tool:: @ai-agent
 executor:: agent
 decision:: Which verdict did preflight report? Answer upgrade-available for a current domaiNN whose adopted bluepriNNt versions are newer, or legacy-layout for a legacy domain or one that cannot be upgraded.
@@ -34,7 +34,7 @@ slug:: detect-legacy-layout
 step_type:: task
 next:: @import-legacy-domain-as-source
 condition:: outcome == legacy-layout
-input:: @workspace-directory
+input:: domaiNN_NN.md
 output:: @legacy-detection-report
 output_status:: verified
 tool:: @nn-mcp
@@ -68,7 +68,7 @@ slug:: back-up-before-upgrade
 step_type:: task
 next:: @analyze-upgrade-impact
 condition:: outcome == upgrade-available
-input:: @workspace-directory
+input:: domaiNN_NN.md
 output:: @verified-backup
 output_status:: verified
 tool:: @ai-agent
@@ -134,12 +134,6 @@ scope:: internal
 Deterministic validation and AST engine wrapping `@cognnitive/innfo-core` to verify model conformance and detect legacy layouts.
 
 # NN Artifact
-
-## NN Artifact: Workspace Directory
-slug:: workspace-directory
-type:: spec
-format:: directory
-Root directory of the domaiNN to upgrade or to detect as legacy.
 
 ## NN Artifact: Legacy Detection Report
 slug:: legacy-detection-report

@@ -350,6 +350,133 @@ describe('foldRun', () => {
     expect(s.staleInputs).toEqual(['metrics-revenue'])
   })
 
+  it('external inputs: reopens a done step and marks its output stale when an external input rev changes', () => {
+    const ext = procedureGraph(
+      parse(`---
+level: 3
+knowledge_version: "V_1-0-0"
+title: "External"
+---
+
+# NN Work
+
+## NN Work: Render
+slug:: render
+input:: sources/template.md
+output:: @doc
+next:: @review
+
+## NN Work: Review
+slug:: review
+executor:: human
+input:: @doc
+
+# NN Artifact
+
+## NN Artifact: Doc
+slug:: doc
+verify:: file:out.md
+`),
+    )
+    const r = run({
+      steps: {
+        render: step({ status: 'done', attempt: 1, inputs: { 'sources-template-md': 'sha1' } }),
+        review: step({ status: 'active', attempt: 1, inputs: { doc: 'out1' } }),
+      },
+      artifacts: {
+        doc: { kind: 'file', status: 'validated', rev: 'out1', value: 'out.md', step: 'render' },
+      },
+      inputs: {
+        'sources-template-md': { value: 'sources/template.md', rev: 'sha1' },
+      },
+    })
+
+    const fresh = foldRun(ext, r, {
+      defRev: 'V_1-0-0',
+      currentRevs: { 'sources-template-md': 'sha1' },
+    })
+    expect(fresh.stale).toEqual([])
+    expect(fresh.reopened).toEqual([])
+    expect(fresh.staleInputs).toEqual([])
+    expect(fresh.currentStep).toBe('review')
+
+    const moved = foldRun(ext, r, {
+      defRev: 'V_1-0-0',
+      currentRevs: { 'sources-template-md': 'sha2' },
+    })
+    expect(moved.staleInputs).toEqual(['sources-template-md'])
+    expect(moved.stale).toEqual(['doc'])
+    expect(moved.artifacts.doc.status).toBe('stale')
+    expect(moved.reopened).toEqual(['render'])
+    expect(moved.steps.render.status).toBe('reopened')
+    expect(moved.currentStep).toBe('render')
+  })
+
+  it('external inputs: reopens a done step with no validated output when its frozen external input rev changes', () => {
+    const extNoOut = procedureGraph(
+      parse(`---
+level: 3
+knowledge_version: "V_1-0-0"
+title: "ExternalNoOut"
+---
+
+# NN Work
+
+## NN Work: Check
+slug:: check
+input:: {template}
+next:: @done
+
+## NN Work: Done
+slug:: done
+executor:: human
+`),
+    )
+    const moved = foldRun(
+      extNoOut,
+      run({
+        steps: {
+          check: step({ status: 'done', attempt: 1, inputs: { template: 'rev1' } }),
+          done: step({ status: 'active', attempt: 1 }),
+        },
+        inputs: { template: { value: 'catalog@sheet', rev: 'rev1' } },
+      }),
+      { defRev: 'V_1-0-0', currentRevs: { template: 'rev2' } },
+    )
+    expect(moved.reopened).toEqual(['check'])
+    expect(moved.steps.check.status).toBe('reopened')
+    expect(moved.currentStep).toBe('check')
+  })
+
+  it('does not synthesize an expected Run Artifact row for an unproduced Artifact', () => {
+    const legacy = procedureGraph(
+      parse(`---
+level: 3
+knowledge_version: "V_1-0-0"
+title: "Legacy"
+---
+
+# NN Work
+
+## NN Work: Step
+slug:: step
+input:: @ext-input
+output:: @prod-out
+
+# NN Artifact
+
+## NN Artifact: Ext Input
+slug:: ext-input
+
+## NN Artifact: Prod Out
+slug:: prod-out
+`),
+    )
+    const s = foldRun(legacy, run(), { defRev: 'V_1-0-0' })
+    expect(s.artifacts['ext-input']).toBeUndefined()
+    expect(s.artifacts['prod-out']).toEqual({ status: 'expected' })
+  })
+
   it('pause, cancel and terminal states', () => {
     expect(foldRun(build, run({ state: 'paused' }), { defRev: 'V_1-0-0' })).toMatchObject({
       status: 'paused',

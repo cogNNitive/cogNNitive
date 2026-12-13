@@ -1,5 +1,6 @@
 import type { ElementNode, ParsedKnowledge } from '../types/index.js'
 import type {
+  ArtifactKind,
   Executor,
   GraphDiagnostic,
   ProcedureArtifact,
@@ -10,6 +11,16 @@ import type {
 } from './types.js'
 
 const EXECUTORS: readonly string[] = ['human', 'agent', 'engine']
+const ARTIFACT_KINDS: ReadonlySet<string> = new Set(['file', 'element', 'changeset'])
+const SLOT_KINDS: ReadonlySet<string> = new Set(['value', 'reference', 'address', 'procedure'])
+
+/** Canonical element slug for an input field or external input reference. */
+export function inputSlugOf(name: string): string {
+  return name
+    .replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase()
+}
 
 /** How many attempts a loop target may take when it declares no `max_attempts`. */
 export const DEFAULT_MAX_ATTEMPTS = 3
@@ -149,8 +160,29 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     const slug = n.slug ?? ''
     const required = n.fields['required']
     const kindText = str(n.fields['kind'])
-    const kind = kindText === 'element' || kindText === 'changeset' ? kindText : 'file'
+    let kind: ArtifactKind = 'file'
+    if (kindText !== undefined) {
+      if (ARTIFACT_KINDS.has(kindText)) {
+        kind = kindText as ArtifactKind
+      } else {
+        diagnostics.push({
+          code: 'UNKNOWN_ARTIFACT_KIND',
+          severity: 'error',
+          detail: `Artifact "${slug || n.name}" declares unknown kind "${kindText}"; expected file, element, or changeset.`,
+        })
+      }
+    }
     const at = str(n.fields['at'])
+    const producers = Object.values(steps)
+      .filter((s) => s.outputs.includes(slug))
+      .map((s) => s.slug)
+    if (producers.length === 0) {
+      diagnostics.push({
+        code: 'UNPRODUCED_ARTIFACT',
+        severity: 'error',
+        detail: `Artifact "${slug || n.name}" has no producer step; Artifact elements represent produced outputs only. Reference external inputs directly in Work.input instead.`,
+      })
+    }
     artifacts[slug] = {
       slug,
       name: n.name,
@@ -158,9 +190,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       ...(at !== undefined ? { at } : {}),
       verify: verifyOf(str(n.fields['verify']), kind, at),
       required: !(required === false || required === 'false'),
-      producers: Object.values(steps)
-        .filter((s) => s.outputs.includes(slug))
-        .map((s) => s.slug),
+      producers,
     }
   }
 
@@ -187,26 +217,55 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
   diagnostics.push(...cycles.diagnostics)
 
   // Slots (design §4.6): the `{name}` placeholders the procedure declares, from the
-  // frontmatter `slots` list and from every step command and every artifact `at`.
-  const declaredSlots: string[] = Array.isArray(model.frontmatter['slots'])
-    ? (model.frontmatter['slots'] as unknown[]).map((s) =>
-        typeof s === 'string'
-          ? s.replace(/^\{|\}$/g, '').trim()
-          : typeof s === 'object' && s !== null && 'name' in s
-            ? String((s as { name: unknown }).name).trim()
-            : '',
-      )
-    : typeof model.frontmatter['slots'] === 'string'
-      ? String(model.frontmatter['slots'])
-          .replace(/^\[|\]$/g, '')
-          .split(',')
-          .map((s) => s.trim().replace(/^\{|\}$/g, ''))
-      : []
+  // frontmatter `slots` list and from every step command, step input, and every artifact `at`.
+  const declaredSlots: string[] = []
+  const rawSlots = model.frontmatter['slots']
+  if (rawSlots !== undefined) {
+    if (!Array.isArray(rawSlots)) {
+      diagnostics.push({
+        code: 'INVALID_SLOT_DECL',
+        severity: 'error',
+        detail: '"slots" must be a list of { name, kind, required }.',
+      })
+    } else {
+      for (const s of rawSlots as unknown[]) {
+        if (typeof s !== 'object' || s === null || Array.isArray(s)) {
+          diagnostics.push({
+            code: 'INVALID_SLOT_DECL',
+            severity: 'error',
+            detail: `Slot declaration must be an object { name, kind, required }: ${JSON.stringify(s)}.`,
+          })
+          continue
+        }
+        const decl = s as Record<string, unknown>
+        const name = typeof decl['name'] === 'string' ? decl['name'].trim() : ''
+        const kind = decl['kind']
+        const req = decl['required']
+        const stepRef = decl['step']
+        if (
+          name === '' ||
+          (kind !== undefined && (typeof kind !== 'string' || !SLOT_KINDS.has(kind))) ||
+          (req !== undefined && typeof req !== 'boolean') ||
+          (stepRef !== undefined && typeof stepRef !== 'string')
+        ) {
+          diagnostics.push({
+            code: 'INVALID_SLOT_DECL',
+            severity: 'error',
+            detail: `Invalid slot declaration (expected { name, kind: value | reference | address | procedure, required }): ${JSON.stringify(s)}.`,
+          })
+          continue
+        }
+        // Procedure slots are filled by scopes, never passed as run params.
+        if (kind !== 'procedure') declaredSlots.push(name)
+      }
+    }
+  }
   const slots = [
     ...new Set([
-      ...declaredSlots.filter((s) => s !== ''),
+      ...declaredSlots,
       ...slotNames(
         ...Object.values(steps).map((s) => s.command),
+        ...Object.values(steps).flatMap((s) => s.inputs),
         ...Object.values(artifacts).map((a) => a.at),
       ),
     ]),

@@ -29,13 +29,6 @@ Use the procedure whose inputs match the source material. For a mixed media or t
 
 ### NN Artifact
 
-## NN Artifact: Source Material
-slug:: source-material
-kind:: file
-summary:: The media, recording, image, or table supplied for import.
-
-### NN Artifact
-
 ## NN Artifact: Imported Source
 slug:: imported-source
 kind:: file

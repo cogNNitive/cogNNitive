@@ -15372,6 +15372,16 @@ var nnProcedureFold = (() => {
     foldRun: () => foldRun,
     guardOf: () => guardOf,
   })
+
+  // iNNfo/packages/nn-core/src/procedure/graph.ts
+  function inputSlugOf(name) {
+    return name
+      .replace(/[^A-Za-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .toLowerCase()
+  }
+
+  // iNNfo/packages/nn-core/src/procedure/fold.ts
   var TERMINAL = /* @__PURE__ */ new Set(['completed', 'failed', 'cancelled'])
   function foldRun(graph, run, opts) {
     const steps = {}
@@ -15426,14 +15436,35 @@ var nnProcedureFold = (() => {
       }
       s = t
     }
+    const externalRevFor = (inp) => opts.currentRevs?.[inp] ?? opts.currentRevs?.[inputSlugOf(inp)]
+    const isInputStale = (inp, rev) => {
+      if (validatedRev[inp] !== void 0 && validatedRev[inp] !== rev) return true
+      const live = externalRevFor(inp)
+      return live !== void 0 && live !== rev
+    }
+    const stepHasStaleExternalInput = (slug) => {
+      const consumed = startedInputs[slug] ?? {}
+      for (const [inp, rev] of Object.entries(consumed)) {
+        if (validatedRev[inp] !== void 0 || graph.artifacts[inp]?.producers.length) continue
+        const live = externalRevFor(inp)
+        if (live !== void 0 && live !== rev) return true
+      }
+      for (const inp of graph.steps[slug]?.inputs ?? []) {
+        if (graph.artifacts[inp]?.producers.length) continue
+        const inpSlug = inputSlugOf(inp)
+        if (consumed[inp] !== void 0 || consumed[inpSlug] !== void 0) continue
+        const recorded = run.inputs[inpSlug]?.rev
+        const live = externalRevFor(inp)
+        if (recorded !== void 0 && live !== void 0 && live !== recorded) return true
+      }
+      return false
+    }
     const stale = Object.keys(artifacts).filter((slug) => {
       const a = artifacts[slug]
       if (a.status !== 'validated') return false
       const producer = a.step ?? graph.artifacts[slug]?.producers[0]
       const consumed = (producer && startedInputs[producer]) || {}
-      return Object.entries(consumed).some(
-        ([inp, rev]) => validatedRev[inp] !== void 0 && validatedRev[inp] !== rev,
-      )
+      return Object.entries(consumed).some(([inp, rev]) => isInputStale(inp, rev))
     })
     const runsAgain = reachable(graph, current)
     for (const [slug, row] of Object.entries(run.artifacts)) {
@@ -15448,12 +15479,21 @@ var nnProcedureFold = (() => {
       )
         stale.push(slug)
     }
-    for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: 'stale' }
     const producerOf = (o) => run.artifacts[o]?.step ?? graph.artifacts[o]?.producers[0]
+    for (const slug of path) {
+      if (steps[slug].status !== 'done' || !stepHasStaleExternalInput(slug)) continue
+      for (const o of graph.steps[slug].outputs) {
+        if (artifacts[o]?.status === 'validated' && producerOf(o) === slug && !stale.includes(o)) {
+          stale.push(o)
+        }
+      }
+    }
+    for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: 'stale' }
     const reopened = path.filter(
       (slug) =>
         steps[slug].status === 'done' &&
-        graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug),
+        (graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug) ||
+          stepHasStaleExternalInput(slug)),
     )
     for (const slug of reopened) steps[slug] = { ...steps[slug], status: 'reopened' }
     if (reopened.length > 0) current = reopened[0]
@@ -15463,8 +15503,8 @@ var nnProcedureFold = (() => {
         steps[slug] = { ...steps[slug], status: 'off_path' }
     for (const [slug, def] of Object.entries(graph.artifacts)) {
       if (artifacts[slug]) continue
-      const offPath =
-        def.producers.length > 0 && def.producers.every((p) => steps[p].status === 'off_path')
+      if (def.producers.length === 0) continue
+      const offPath = def.producers.every((p) => steps[p].status === 'off_path')
       artifacts[slug] = { status: !def.required || offPath ? 'not_required' : 'expected' }
     }
     let crashed = false
