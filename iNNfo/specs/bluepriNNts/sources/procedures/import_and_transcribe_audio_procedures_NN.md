@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Audio Source Import & Transcription Procedure"
@@ -19,8 +19,6 @@ slots:
 slug:: import-and-transcribe-audio-sources
 short_name:: Transcribe audio
 summary:: Ingest unprocessed audio recordings, orchestrate speech-to-text transcription via external ASR tooling, have a person approve the transcripts, cognitivize them in place as citable sources with sidecar provenance, bind them to target domain model elements, and validate semantic integrity.
-inputs_required:: @raw-audio-recordings-directory
-outputs_expected:: @verified-target-domain-model
 
 Covers one intake batch from the audio files in `{import_dir}` to a validated domain model that cites their transcripts. It does not cover the external ASR tooling or the review console, and it never stages an unapproved transcript. It starts when raw audio recordings sit in the import folder or an external drop folder.
 
@@ -59,7 +57,6 @@ output:: @raw-transcript-and-subtitles
 output_status:: verified
 tool:: @asr-transcription-engine
 executor:: agent
-produces:: one transcript per queued entry, at the `transcript` path `artifacts/intake/{batch}/audio-queue.json` names, plus an optional `.srt` beside it
 scope:: external
 Convert each queued recording to 16 kHz mono WAV, in chunks when the file is long. Transcribe the speech with the external ASR engine, such as faster-whisper, the Whisper API or whisper.cpp. Write nothing to the import folder at this stage.
 
@@ -97,7 +94,6 @@ output:: @cognitivized-transcript-sources
 output_status:: verified
 tool:: @nn-sources-scanner
 executor:: agent
-produces:: a co-located `<transcript>_sidecar_NN.md` for every path `artifacts/intake/{batch}/staged.json` lists
 scope:: internal
 Cognitivize every staged transcript in place through the nn-sources scanner, with `--scan` or `--cognitivize <file>`. The MCP `cognitivize` tool reaches the same scanner. Each transcript gains a co-located sidecar recording `source_file`, `sha256` and `normalized_at`. The raw audio stays untouched.
 
@@ -133,7 +129,6 @@ output:: @rejected-batch-note
 output_status:: verified
 tool:: @ai-agent
 executor:: agent
-produces:: artifacts/intake/{batch}/review-rejected.md
 scope:: internal
 Record the reviewer's reason and the queued audio files, so the batch can be transcribed again in a new run. Nothing is staged, cognitivized or bound.
 

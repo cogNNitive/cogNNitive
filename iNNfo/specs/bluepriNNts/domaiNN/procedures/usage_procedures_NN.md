@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-1-0"
 title: "Using the domaiNN Core Blueprint"
@@ -14,8 +14,6 @@ slug:: using-the-domain-core-blueprint
 short_name:: Package an owned bluepriNNt
 category:: transformation
 summary:: Check the domaiNN root, then package one bluepriNNt that this domaiNN owns. Use this procedure when the goal is to create a portable bluepriNNt package, not to set up a domaiNN.
-inputs_required:: @domain-root
-outputs_expected:: @packaging-run
 tags:: [procedure, domain, packaging]
 
 Covers checking a domaiNN root and packaging one bluepriNNt owned by that domaiNN. It does not cover the content of the knowledge documents the domaiNN holds. Start when an owned bluepriNNt is ready to become a portable package.

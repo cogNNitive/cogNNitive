@@ -71,7 +71,6 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
       'decision',
       'command',
       'call',
-      'produces',
       'executor',
       'input',
       'output',
@@ -96,6 +95,17 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
       'work-tools matrix',
       'work-artifacts matrix',
     ])
+  })
+
+  it('procedures template declares no header input or output field (issue #1532)', () => {
+    const content = readSpec('bluepriNNts/procedures/spec_NN.md')
+    const schema = extractBlueprintSchemaFromContent(content)
+    const procedure = schema.concepts.find((c) => c.name === 'Procedure')!
+    const work = schema.concepts.find((c) => c.name === 'Work')!
+    expect(procedure.fields!.map((f) => f.name)).toEqual(['category', 'summary', 'short_name'])
+    expect(work.fields!.map((f) => f.name)).not.toContain('produces')
+    // The prose that explained the three fields goes with them.
+    expect(content).not.toMatch(/inputs_required::|outputs_expected::|produces::/)
   })
 
   it('validates a unified-syntax model against the migrated procedures template', () => {

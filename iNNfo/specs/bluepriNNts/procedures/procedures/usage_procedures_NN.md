@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Using the domaiNN Blueprint"
@@ -14,8 +14,6 @@ slug:: using-the-domain-blueprint
 short_name:: Set up a domaiNN
 category:: transformation
 summary:: Set up and validate a domaiNN: declare its root document, list its knowledge documents and their bluepriNNts, import sources, and check the result. Use this procedure to prepare a domaiNN; use “Package an owned bluepriNNt” to create a portable package.
-inputs_required:: @domain-root
-outputs_expected:: @validated-domain
 tags:: [procedure, domain, setup, models, sources, validation]
 
 Covers setting up one domaiNN, importing its sources, and validating the result. It does not cover the content of the bluepriNNts or knowledge documents it registers, or upgrading a domaiNN built on older bluepriNNt versions. Start when a domaiNN needs to be set up or brought up to date.

@@ -19,7 +19,6 @@ export interface ProcedureStep {
    * caller does not walk it.
    */
   call?: string
-  produces?: string
   /** Exit code -> outcome name (`waiting`, `failed`, or any outcome the walk branches on). */
   exitCodes?: Record<string, string>
   /** Artifact slugs consumed / produced. */
@@ -72,6 +71,42 @@ export interface GraphDiagnostic {
   detail: string
 }
 
+/** An artifact the procedure takes in, or a parameter slot a run must supply. */
+export interface ProcedureInput {
+  slug: string
+  name: string
+  /** The parameter slot a run must fill, from the frontmatter `slots`. */
+  slot?: boolean
+}
+
+/** The inputs derived from the step graph: artifacts no step produces, then the slots. */
+export interface ProcedureInputs {
+  /** Artifact slugs no step of this procedure produces. */
+  artifacts: string[]
+  /** The parameter slot names, in declaration order. */
+  slots: string[]
+  items: ProcedureInput[]
+}
+
+/** An artifact the procedure outputs, with the steps that must produce and consume it. */
+export interface ProcedureOutput {
+  slug: string
+  name: string
+  /** Slugs of the steps that list this artifact as an output. */
+  producers: string[]
+  /** Whether this is a final output (true) or an intermediate handoff (false). */
+  final: boolean
+}
+
+/** The outputs derived from the step graph: final deliverables, then intermediate handoffs. */
+export interface ProcedureOutputs {
+  /** Artifacts produced and never consumed, in step order. */
+  final: string[]
+  /** Artifacts produced and read again by a step, in step order. */
+  handoffs: string[]
+  items: ProcedureOutput[]
+}
+
 export interface ProcedureGraph {
   /** The document's Procedure element, the identity a `call` names; null when it has none. */
   procedure: { slug: string; name: string } | null
@@ -79,6 +114,17 @@ export interface ProcedureGraph {
   defRev: string | null
   steps: Record<string, ProcedureStep>
   artifacts: Record<string, ProcedureArtifact>
+  /**
+   * The procedure's own inputs, derived from the step graph and the declared `slots`: every
+   * `input` no step of this procedure produces, plus the parameter slots. No header field
+   * declares them, so they cannot drift from the steps (issue #1532).
+   */
+  inputs: ProcedureInputs
+  /**
+   * The artifacts the procedure outputs, split by what the run does with them: a final output
+   * no step consumes, or a handoff a later step reads as an `input`.
+   */
+  outputs: ProcedureOutputs
   /** The one step with no incoming `next`, or null when there is none or several. */
   start: string | null
   /**

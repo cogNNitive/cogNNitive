@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "Generate a Document from a Template"
@@ -22,8 +22,6 @@ slots:
 slug:: generate-document-from-template
 short_name:: Generate from a template
 summary:: Render one instance of a Concept into the document its template declares, review it, and close the run so the reviewed file can be published with its lineage.
-inputs_required:: @template-element
-outputs_expected:: @rendered-document
 category:: transformation
 tags:: [procedure, template, document, render, lineage]
 

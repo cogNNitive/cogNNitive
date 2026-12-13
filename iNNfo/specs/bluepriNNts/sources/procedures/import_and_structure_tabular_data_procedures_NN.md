@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Tabular Data Import & Structure Procedure"
@@ -16,8 +16,6 @@ title: "Tabular Data Import & Structure Procedure"
 slug:: import-and-structure-tabular-data
 short_name:: Structure tabular data
 summary:: Ingest tabular files, inspect column schemas and records, normalize raw tables to Markdown under sources/nn/, map rows to semantic Level 3 domain elements (e.g., Costs, Revenue, Products, Inventory), and validate model integrity.
-inputs_required:: @raw-tabular-data-directory
-outputs_expected:: @verified-target-domain-model
 
 Covers one batch of tabular files from the import folder through schema inspection and row mapping to a validated domain model populated from those records. It does not cover the external parser that reads a workbook, and it does not cover the business rules a mapping plan must apply. It starts when tabular files sit in the import folder.
 

@@ -95,7 +95,6 @@ function fixture(link: { next: string; output: string }): string {
     'slug:: accept-the-fixture',
     'step_type:: event',
     'executor:: agent',
-    'produces:: the accepted fixture',
     'The last step of the fixture.',
     '',
     '# NN Artifact',
