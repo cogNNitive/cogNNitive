@@ -12287,7 +12287,7 @@ var require_skills_commands = __commonJS({
     function mcpRestartNotice(id, from, to, bundlePath) {
       if (!from || !to || from === to) return null;
       return `  ! ${id} ${from} -> ${to} (${bundlePath})
-    Restart: agent clients that are already running still serve the old version. Restart them, or reconnect their ${id} server, before the next MCP call.`;
+    Reload: running ${id} servers that support reload switch to the new build on their next call; a client that answers RESTART_REQUIRED needs a restart.`;
     }
     async function installMcpAtCommit(mcp, mcpDir, state) {
       fs.mkdirSync(mcpDir, { recursive: true });
