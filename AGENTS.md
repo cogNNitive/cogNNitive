@@ -72,7 +72,12 @@ Then route by task shape, not by habit:
   whose blast radius is the whole working tree: `reset --hard`, `clean`, `stash`,
   `branch -D`, and `checkout`/`restore` of `.`. They can erase your own
   uncommitted work in one stroke. Staging (`add -A`, `add .`, `commit -a`) is
-  allowed — a session worktree only holds your own files.
+  allowed — a session worktree only holds your own files. It also refuses a hooks
+  override (`-c core.hooksPath=...`) and a forced move of `main`, `master` or `dev`
+  (`checkout -B`, `switch -C`, `branch -f`, `update-ref`, `worktree add -B`): Git
+  before 2.44 lets those take a branch another worktree has checked out, which
+  advances that checkout's HEAD while its index and tree stay behind. Land with
+  `git push origin <sha>:main` from a detached worktree.
 - `.claude/hooks/guard-primary-tree.mjs` (mirrored by `.agents/hooks.json` for
   Antigravity) denies file edits and `git add`/`commit`/`stash` in the PRIMARY
   checkout, which is read-only (integration/release). Work in a session worktree.
