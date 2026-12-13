@@ -129,3 +129,18 @@ test('AGENTS.md makes nn-dev-integration a session-start skill', () => {
 test('session ledgers are git-ignored', () => {
   assert.match(read('.gitignore'), /^\.superpowers\/$/m, '.superpowers/ must be ignored')
 })
+
+test('nn-dev-domain-verify closes the loop with the domaiNN repo', () => {
+  const path = '.agents/skills/nn-dev-domain-verify/SKILL.md'
+  const fields = frontmatter(read(path))
+  assert.equal(fields.name, 'nn-dev-domain-verify')
+  assert.match((fields.version ?? '').replace(/^"|"$/g, ''), /^\d+\.\d+\.\d+$/)
+  assert.match(fields.description ?? '', /Trigger:/)
+  const body = read(path)
+  assert.match(body, /from-domain:/, 'inbound issues are labelled from-domain:<slug>')
+  assert.match(body, /domain-rehydrate-notice\.mjs/, 'outbound notice is named')
+  const stub = read('.claude/skills/nn-dev-domain-verify/SKILL.md')
+  assert.ok(stub.includes('pointer stub') && stub.includes(path))
+  assert.ok(existsSync(join(ROOT, 'scripts/domain-rehydrate-notice.mjs')))
+  assert.match(read('.agents/skills/nn-dev-development/SKILL.md'), /nn-dev-domain-verify/)
+})

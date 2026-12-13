@@ -26,7 +26,7 @@ even for read-only work. Never write to the primary checkout — it is read-only
 
 **Two-tier skill resolution.** The canonical content for `nn-dev-development`,
 `nn-dev-issue-tracking`, `nn-dev-backlog`, `nn-dev-multimodel-review`,
-`nn-dev-reduce-technical-debt`, `nn-dev-orchestrator`, `nn-dev-integration`,
+`nn-dev-reduce-technical-debt`, `nn-dev-domain-verify`, `nn-dev-orchestrator`, `nn-dev-integration`,
 `nn-dev-writing-plans`, `nn-dev-test-driven`, `nn-dev-code-review-request`,
 `nn-dev-scoped-re-review` and `nn-dev-subagent-driven-development` lives under
 `.agents/skills/<name>/SKILL.md`, which Antigravity and Codex resolve directly.
