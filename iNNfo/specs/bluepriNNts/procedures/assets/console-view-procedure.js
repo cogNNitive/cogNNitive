@@ -83,9 +83,14 @@ registerView({
 
     function procDisplayName(entry) {
       var el = procedureElementOf(entry)
+      // The document's own title comes before the file name: an entry the scope chain reports
+      // (a scope procedure under `procedures/` that no model loop carried) has no Procedure
+      // element in this export, and `entry.file` alone spelled a file stem where the document
+      // already carries its title.
       return (
         (el && el.name) ||
         (entry && entry.title) ||
+        (entry && entry.name) ||
         shortProcName(entry && entry.file) ||
         (entry && entry.file) ||
         'Procedure'

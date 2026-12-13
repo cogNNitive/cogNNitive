@@ -45,6 +45,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   statSync,
   writeFileSync,
@@ -1521,7 +1522,7 @@ export function collectProcedureRuns({
   const blueprintOf = (m) => coreBlueprintOf(helper.parentSpecNameOf(m.fm))
   const entries = new Map()
   const embedBudget = { left: EMBED_TOTAL_CAP }
-  const installed = installedBlueprintsOf(root)
+  const packages = packageBlueprintsOf(root)
   const addEntry = (file, content) => {
     let graph = null
     let title = file
@@ -1536,7 +1537,7 @@ export function collectProcedureRuns({
       graph,
       slots: [],
       runs: [],
-      origin: procedureOriginOf(file, installed),
+      origin: procedureOriginOf(file, packages),
     }
     if (content !== null)
       entry.slots = slotDeclarationsOf(helper.parseKnowledge(content).frontmatter)
@@ -2042,31 +2043,82 @@ function installedBlueprintsOf(root) {
 }
 
 /**
- * Where a procedure document comes from, read from its location and the lock only, never from
- * its title or the domaiNN's name: `domain` for a document of the domaiNN itself, `blueprint`
- * for one a bluepriNNt ships under `specs/bluepriNNts/<name>/procedures/` (or names as
- * `bluepriNNt:<name>/...`), `installed` when the lock records that bluepriNNt as a package. It
- * is the rule `list_blueprint_procedures` uses for `source_template`: the owning folder.
+ * Where a procedure document comes from, read from its location, the lock and the folder, never
+ * from its title or the domaiNN's name: `domain` for a document of the domaiNN itself,
+ * `blueprint` for one a bluepriNNt ships under `specs/bluepriNNts/<name>/procedures/` (or names
+ * as `bluepriNNt:<name>/...`). A package procedure is `installed` whether the lock records the
+ * release or the package was hydrated into the folder without one: both ship with the package,
+ * so neither belongs to this domaiNN. It is the rule `list_blueprint_procedures` uses for
+ * `source_template`: the owning folder.
  */
-export function procedureOriginOf(file, installed) {
+export function procedureOriginOf(file, packages) {
   const m =
     /^specs\/bluepriNNts\/([^/]+)\/procedures\//.exec(file) || /^bluepriNNt:([^/]+)\//.exec(file)
   if (!m) return { kind: 'domain' }
   const blueprint = m[1]
-  if (!installed.has(blueprint)) return { kind: 'blueprint', blueprint, installed: false }
-  const version = installed.get(blueprint)
-  return { kind: 'blueprint', blueprint, installed: true, ...(version ? { version } : {}) }
+  if (!packages.has(blueprint)) return { kind: 'blueprint', blueprint, installed: false }
+  const entry = packages.get(blueprint) ?? {}
+  return {
+    kind: 'blueprint',
+    blueprint,
+    installed: true,
+    ...(entry.version ? { version: entry.version } : {}),
+  }
+}
+
+/** The scheme a chain reports a bluepriNNt package scope with (`bluepriNNt:<name>`). */
+const BLUEPRINT_SCOPE_PREFIX = 'bluepriNNt:'
+
+/**
+ * True for an entry the scope chain reports from a bluepriNNt package instead of from a
+ * `parent_spec` catalog. Those are read by the same chain `domainProcedureEntries` walks and
+ * already reach the console through `schema.procedures`, so listing them here too is what
+ * turned every hydrated package procedure into a second, untitled row (#1527).
+ */
+export function isPackageScopeEntry(entry) {
+  return String((entry && (entry.source || entry.scope)) || '').startsWith(BLUEPRINT_SCOPE_PREFIX)
 }
 
 /**
- * True for a procedure document an installed package ships: every domaiNN that installs the
- * package carries it, so it is not this domaiNN's procedure and the Procedures view does not
- * list it. A run that names one still reads it by path (`collectProcedureRuns`), so its graph
- * is drawn there.
+ * Everything under `specs/bluepriNNts/<name>/` that is a bluepriNNt package, however it got
+ * there: a release the lock records (installed by the skills manager) or a hydration, which
+ * writes the package into the folder with a `spec_NN.md` and no lock entry. A procedure of one
+ * ships with the package, so it is not this domaiNN's procedure and the Procedures view does not
+ * list it. A run that names one still reads it by path (`collectProcedureRuns`), so its graph is
+ * drawn there.
+ *
+ * The lock entry and the folder are carried together because they answer different questions:
+ * the lock names the release (`installed: true, version`) and the folder is what makes a
+ * procedure a package's at all. A bluepriNNt with neither is the domaiNN's own.
+ *
+ * The folder alone is not enough: an owned bluepriNNt keeps its procedures under
+ * `specs/bluepriNNts/<own>/procedures/` (that is the layout the view lists), so only a folder
+ * that carries a package spec of the same name counts as a package beside the lock.
  */
-function isInstalledPackageProcedure(relPath, content, installed) {
+export function packageBlueprintsOf(root) {
+  const locked = installedBlueprintsOf(root)
+  const packages = new Map()
+  let entries = []
+  try {
+    entries = readdirSync(join(root, 'specs', 'bluepriNNts'), { withFileTypes: true })
+  } catch {
+    // No package folder: only a lock entry (an unusual layout) still names a package.
+    entries = []
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+    if (!existsSync(join(root, 'specs', 'bluepriNNts', entry.name, 'spec_NN.md'))) continue
+    packages.set(entry.name, { version: locked.get(entry.name) ?? null })
+  }
+  for (const [name, version] of locked) {
+    if (!packages.has(name)) packages.set(name, { version })
+  }
+  return packages
+}
+
+function isPackageProcedure(relPath, content, packages) {
   const m = /^specs\/bluepriNNts\/([^/]+)\/procedures\//.exec(relPath)
-  if (!m || !installed.has(m[1])) return false
+  if (!m || !packages.has(m[1])) return false
   const parentSpecName = payloadHelper.parentSpecNameOf(frontmatterOf(content))
   return payloadHelper.roleOf({ path: relPath, parentSpecName }) === 'procedure'
 }
@@ -2075,11 +2127,11 @@ async function loadModels(root, onWarning = writeExportWarning) {
   const { compareCodeUnits } = await viewsLibOnce()
   const models = []
   const files = await findModelFiles(root, onWarning)
-  const installed = installedBlueprintsOf(root)
+  const installed = packageBlueprintsOf(root)
   for (const f of files) {
     const content = await readFile(f, 'utf-8')
     const relPath = relative(root, f).replace(/\\/g, '/')
-    if (isInstalledPackageProcedure(relPath, content, installed)) continue
+    if (isPackageProcedure(relPath, content, installed)) continue
     if (isModelDocument(relPath, content) && isLevel3(content)) {
       const stem = payloadHelper.displayStem(basename(f))
       models.push({
@@ -3179,7 +3231,13 @@ export async function writeConsole(opts = {}) {
   // package procedure of the same id is the one reported as shadowed. `seenProcedureSources`
   // cannot dedupe them (they are files, not a `parent_spec`), and it never sees them at all:
   // the model loop only reads what each model's blueprint ships.
+  //
+  // A package scope is skipped whole: its documents come from the same chain the model loop
+  // already read them through (`proceduresOf`), and they are the package's, not the domaiNN's.
+  // Listing them here is what put each hydrated package procedure in the view twice (#1527),
+  // once titled from its model and once as a bare `bluepriNNt:<pkg>/procedures/...` path.
   for (const entry of domainProcedureEntries({ root, helper: payloadHelper })) {
+    if (isPackageScopeEntry(entry)) continue
     // A scope, not a `parent_spec`: the root is named for the domaiNN it belongs to.
     const source = entry.source === '' ? 'domaiNN' : entry.source
     // The chain already decided this definition lost to another (a fork, a nearer scope).
