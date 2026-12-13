@@ -23224,6 +23224,14 @@ if (typeof window !== 'undefined') {
       })
     }
     var lineage = files.lineage || {}
+    // The derived Artifacts view (issue #1534): every produced file with the run and step
+    // that produced it, the digest its record pinned and whether the bytes on disk still
+    // match. Derived by the exporter from the change log and the runs; never a catalog.
+    var derivedArtifacts = Array.isArray(files.artifacts) ? files.artifacts : []
+    var derivedByPath = {}
+    derivedArtifacts.forEach(function (a) {
+      if (a && a.artifact_ref) derivedByPath[a.artifact_ref] = a
+    })
     var elements = Array.isArray(opts.elements) ? opts.elements : []
     var byPath = {}
     inventory.forEach(function (f) {
@@ -23644,6 +23652,55 @@ if (typeof window !== 'undefined') {
       attr('SHA-256', '', copy)
       card.appendChild(attrs)
 
+      // The derived producer of this file (issue #1534): which run and step wrote it, the
+      // digest its record pinned, and whether the bytes on disk still match. A file no
+      // record names says so, instead of showing an empty block a reader has to interpret.
+      var derivedArtifact = derivedByPath[entry.path]
+      if (derivedArtifact) {
+        var prod = el('div', 'nn-file-section')
+        prod.appendChild(el('h3', 'nn-files-section-title', 'Produced by'))
+        prod.setAttribute('data-artifact-lineage', derivedArtifact.origin)
+        var producer = derivedArtifact.produced_by
+        if (producer && producer.run) {
+          var runLine = el('p', 'nn-file-derived-line')
+          runLine.appendChild(el('span', 'nn-file-derived-run', producer.run))
+          if (producer.step) {
+            runLine.appendChild(el('span', 'nn-file-derived-sep', ' \u00b7 '))
+            runLine.appendChild(el('span', 'nn-file-derived-step', producer.step))
+          }
+          prod.appendChild(runLine)
+        } else if (derivedArtifact.origin === 'change') {
+          prod.appendChild(
+            el('p', 'nn-file-derived-line', 'Recorded by an applied produce_artifact change.'),
+          )
+        } else {
+          prod.appendChild(
+            el(
+              'p',
+              'nn-file-derived-line',
+              'No record names a producer for this file; record how it was produced.',
+            ),
+          )
+        }
+        if (derivedArtifact.status)
+          prod.appendChild(el('p', 'nn-file-derived-status', 'Status: ' + derivedArtifact.status))
+        if (derivedArtifact.recorded_hash) {
+          prod.appendChild(
+            el(
+              'p',
+              'nn-file-derived-hash',
+              'Recorded digest: ' + String(derivedArtifact.recorded_hash).slice(0, 16),
+            ),
+          )
+        }
+        if (derivedArtifact.stale) {
+          var stale = el('p', 'nn-file-derived-stale', 'Stale: the file changed after it was recorded.')
+          stale.setAttribute('role', 'status')
+          prod.appendChild(stale)
+        }
+        card.appendChild(prod)
+      }
+
       if (entry.sidecar) {
         var side = el('div', 'nn-file-section')
         side.appendChild(el('h3', 'nn-files-section-title', 'Sidecar'))
@@ -23739,6 +23796,20 @@ if (typeof window !== 'undefined') {
 
     /* ---- pipeline view ---------------------------------------------------- */
 
+    /**
+     * The one-line producer summary of a derived artifact: who produced it, and where it
+     * stands. A file no record names says so instead of pretending to have a producer.
+     */
+    function artifactSub(a) {
+      var who =
+        a.produced_by && a.produced_by.run
+          ? a.produced_by.run + (a.produced_by.step ? ' · ' + a.produced_by.step : '')
+          : a.origin === 'change'
+            ? 'recorded by a change'
+            : 'unrecorded'
+      return (a.status ? a.status + ' · ' : '') + who
+    }
+
     function renderPipeline() {
       if (!pipeline) return
       pipeline.innerHTML = ''
@@ -23808,7 +23879,16 @@ if (typeof window !== 'undefined') {
           }
         }),
         artifacts: artifactsStage.map(function (f) {
-          return { id: 'file:' + f.path, name: filesBaseName(f.path), sub: filesFmtBytes(f.size) }
+          var derived = derivedByPath[f.path]
+          // The column says who produced the file and where it stands, which is the one
+          // thing a person opens this view to read. Size is the fallback for a file no
+          // record names, so the column is never blank.
+          return {
+            id: 'file:' + f.path,
+            name: filesBaseName(f.path),
+            sub: derived ? artifactSub(derived) : filesFmtBytes(f.size),
+            badge: derived && derived.stale ? 'stale' : '',
+          }
         }),
       }
 
@@ -23841,6 +23921,9 @@ if (typeof window !== 'undefined') {
       node.setAttribute('tabindex', '0')
       node.setAttribute('aria-pressed', 'false')
       node.setAttribute('title', item.name + ' \u2014 ' + item.sub)
+      // A stale artifact is marked on the node itself: the one state a person must see
+      // without opening the file.
+      if (item.badge === 'stale') node.setAttribute('data-artifact-stale', 'true')
       // Units use the official console badge; every other stage is not a KU and
       // gets the matching non-unit badge.
       var badge =

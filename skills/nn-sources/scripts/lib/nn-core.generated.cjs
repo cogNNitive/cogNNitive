@@ -12180,6 +12180,9 @@ var REQUIRED_BY_PRIMITIVE = {
   [MATRIX_DEFINITION]: ["source", "target"]
 };
 
+// iNNfo/packages/nn-core/src/lineage/project.ts
+var import_node_crypto = require("node:crypto");
+
 // iNNfo/packages/nn-core/src/changeset/types.ts
 var CHANGE_OPS = [
   "update_field",
@@ -13736,6 +13739,53 @@ function familyKey(path6) {
   const family = familyOf(path6);
   return family ? `${family.dir}\0${family.key}\0${family.ext}` : null;
 }
+function sha256OfContent(content) {
+  return content === "" ? void 0 : (0, import_node_crypto.createHash)("sha256").update(content, "utf8").digest("hex");
+}
+function producerOf(run) {
+  const at = run.indexOf("@");
+  return at === -1 ? { run } : { run: run.slice(0, at), step: run.slice(at + 1) };
+}
+function artifactFormatOf(path6) {
+  const ext = getExtension(path6);
+  if (ext === "html" || ext === "htm") return "board";
+  if (ext === "csv" || ext === "json") return "dataset";
+  return "document";
+}
+function runArtifactRows(live, parses) {
+  const rows = [];
+  for (const file of live) {
+    const parsedName = parseName(getBasename(file.path));
+    if (parsedName.kind !== "nn" || parsedName.sidecarOf !== void 0) continue;
+    const parsed = parsedKnowledgeOf(parses, file.path, file.content);
+    const fm = parsed.frontmatter ?? {};
+    const elements = [...parsed.elements.entries()];
+    const runElement = elements.find(([concept]) => /^procedure[\s_]*execution$/i.test(concept));
+    const artifactElements = elements.filter(([concept]) => /^run[\s_]*artifact$/i.test(concept));
+    if (!runElement || artifactElements.length === 0) continue;
+    const runRow = runElement[1][0];
+    const runId = runRow?.slug || typeof fm.knowledge_slug === "string" && fm.knowledge_slug.trim() || parsedName.stem;
+    for (const [, elementsOfConcept] of artifactElements) {
+      for (const el of elementsOfConcept) {
+        const value = typeof el.fields.value === "string" ? el.fields.value.trim() : "";
+        if (!value) continue;
+        const path6 = posixPath(value).replace(/^\.\//, "");
+        const kind = typeof el.fields.kind === "string" ? el.fields.kind.trim() : "file";
+        if (kind !== "file") continue;
+        const step = typeof el.fields.step === "string" ? el.fields.step.trim() : "";
+        rows.push({
+          run: runId,
+          step: step || void 0,
+          value: path6,
+          status: typeof el.fields.status === "string" ? el.fields.status.trim() : void 0,
+          rev: typeof el.fields.rev === "string" ? el.fields.rev.trim() : void 0,
+          kind
+        });
+      }
+    }
+  }
+  return rows;
+}
 function evidenceCitationSites(log, scope = "live") {
   const sites = [];
   for (const [citation, entries] of log.evidence(scope)) {
@@ -13888,6 +13938,19 @@ function projectLineage(files, log = buildChangeLog(files), options = {}) {
     }
   }
   const artifacts = [];
+  const artifactByPath = /* @__PURE__ */ new Map();
+  const runRows = runArtifactRows(live, options.parses);
+  const rowsByPath = /* @__PURE__ */ new Map();
+  for (const row of runRows) {
+    rowsByPath.set(row.value, [...rowsByPath.get(row.value) ?? [], row]);
+  }
+  const recordByPath = /* @__PURE__ */ new Map();
+  for (const change of log.all) {
+    if (!change.applied || change.op !== "produce_artifact") continue;
+    const ref = posixPath(change.resolvedTarget ?? change.target);
+    if ((options.scope ?? "live") === "live" && log.origin(ref)?.id !== change.id) continue;
+    recordByPath.set(ref, change);
+  }
   for (const af of live) {
     const parsedName = parseName(getBasename(af.path));
     if (parsedName.kind !== "file" || sourcePaths.has(af.path)) continue;
@@ -13901,7 +13964,9 @@ function projectLineage(files, log = buildChangeLog(files), options = {}) {
     const isDeliverable = !ownedPath && af.path.startsWith("entregables/");
     const isVersioned = VERSIONED_DELIVERABLE_RE.test(getBasename(af.path));
     const isExecutionArtifact = executionArtifactPaths.has(af.path);
-    if (!isFamilyMember && !isVersioned && citations.length === 0 && !isDeliverable && !isExecutionArtifact)
+    const row = rowsByPath.get(af.path)?.[0];
+    const record = recordByPath.get(af.path);
+    if (!isFamilyMember && !isVersioned && citations.length === 0 && !isDeliverable && !isExecutionArtifact && row === void 0 && record === void 0)
       continue;
     let format = "document";
     if (ext === "md") {
@@ -13915,14 +13980,44 @@ function projectLineage(files, log = buildChangeLog(files), options = {}) {
     } else if (ext === "csv" || ext === "json") {
       format = "dataset";
     }
-    artifacts.push({
-      name: getBasename(af.path).replace(/\.[^.]+$/, ""),
-      artifact_ref: af.path,
-      artifact_format: format,
-      citations
-    });
+    const entry = artifactEntry(af.path, af.content, format, citations, row, record);
+    artifacts.push(entry);
+    artifactByPath.set(af.path, entry);
   }
+  for (const row of runRows) {
+    if (artifactByPath.has(row.value)) continue;
+    if (ARTIFACT_EXTENSIONS.has(getExtension(row.value)) === false) continue;
+    const entry = artifactEntry(
+      row.value,
+      void 0,
+      artifactFormatOf(row.value),
+      [],
+      row,
+      void 0
+    );
+    artifacts.push(entry);
+    artifactByPath.set(row.value, entry);
+  }
+  artifacts.sort((a, b) => compareStrings2(a.artifact_ref, b.artifact_ref));
   return { sources, knowledge, artifacts, changesets, diagnostics, edges: buildEdges() };
+  function artifactEntry(path6, content, format, citations, row, record) {
+    const currentHash = content === void 0 ? void 0 : sha256OfContent(content);
+    const recordedHash = row?.rev ?? record?.artifactSha256;
+    const producedBy = row ? { run: row.run, ...row.step ? { step: row.step } : {} } : record?.run ? producerOf(record.run) : void 0;
+    return {
+      name: getBasename(path6).replace(/\.[^.]+$/, ""),
+      artifact_ref: path6,
+      artifact_format: format,
+      citations,
+      ...producedBy ? { produced_by: producedBy } : {},
+      origin: row ? "run" : record ? "change" : "unrecorded",
+      ...row?.status ? { status: row.status } : {},
+      ...recordedHash ? { recorded_hash: recordedHash } : {},
+      ...currentHash ? { current_hash: currentHash } : {},
+      stale: recordedHash !== void 0 && currentHash !== void 0 && recordedHash !== currentHash,
+      evidence: record?.evidenceItems ?? []
+    };
+  }
   function buildEdges() {
     const modelRefByModel = /* @__PURE__ */ new Map();
     for (const entry of knowledge) {
@@ -14391,7 +14486,7 @@ var path2 = __toESM(require("node:path"), 1);
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var fs = __toESM(require("node:fs"), 1);
 var path = __toESM(require("node:path"), 1);
-var import_node_crypto = require("node:crypto");
+var import_node_crypto2 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cache-dir.ts
 var import_node_os = require("node:os");
@@ -14402,7 +14497,7 @@ function defaultCacheDir() {
 
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var INDEX_FORMAT = 1;
-var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
+var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto2.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
 function canonicalRoot(rootDir) {
   const resolved = path.resolve(rootDir);
   let real = resolved;
@@ -14413,7 +14508,7 @@ function canonicalRoot(rootDir) {
   return process.platform === "win32" ? real.toLowerCase() : real;
 }
 function changesetIndexFile(rootDir) {
-  const key = (0, import_node_crypto.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
+  const key = (0, import_node_crypto2.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
   return path.join(defaultCacheDir(), "changeset-index", `${key}-${INDEX_VERSION}.json`);
 }
 function isEntry(value) {
@@ -14440,7 +14535,7 @@ function readIndex(file, root) {
 }
 function writeIndex(file, root, entries) {
   const body = { version: INDEX_VERSION, root, entries: Object.fromEntries(entries) };
-  const tmp = `${file}.${process.pid}.${(0, import_node_crypto.randomBytes)(6).toString("hex")}.tmp`;
+  const tmp = `${file}.${process.pid}.${(0, import_node_crypto2.randomBytes)(6).toString("hex")}.tmp`;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(tmp, JSON.stringify(body));
@@ -14545,7 +14640,7 @@ function readLineageSnapshot(root, parses) {
     if (isNNName(rel) && !isSidecarName(rel)) {
       const parsed = parsedKnowledgeOf(parses, rel, content);
       const role = roleOf({ path: rel, parentSpecName: parsed.frontmatter?.parent_spec?.name });
-      if (role !== "knowledge" && role !== "changeset") {
+      if (role !== "knowledge" && role !== "changeset" && role !== "procedure-execution") {
         continue;
       }
     }
@@ -14589,7 +14684,7 @@ function planGc(i) {
 // iNNfo/packages/nn-core/src/writeOnce/fs.ts
 var import_node_fs2 = require("node:fs");
 var path3 = __toESM(require("node:path"), 1);
-var import_node_crypto2 = require("node:crypto");
+var import_node_crypto3 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cognitivize/sidecar.ts
 var import_yaml8 = __toESM(require_dist(), 1);
@@ -14657,7 +14752,7 @@ var WriteOnceError = class extends Error {
   }
 };
 function sha256Hex(bytes) {
-  return (0, import_node_crypto2.createHash)("sha256").update(bytes).digest("hex");
+  return (0, import_node_crypto3.createHash)("sha256").update(bytes).digest("hex");
 }
 var toPosix = (p) => p.replace(/\\/g, "/");
 function resolveInside(root, rel) {

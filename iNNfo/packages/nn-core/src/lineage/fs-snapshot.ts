@@ -86,12 +86,13 @@ export function readLineageSnapshot(root: string, parses?: SnapshotParses): File
     const isBinary = BINARY_ARTIFACT_EXTENSIONS.has(path.extname(rel).toLowerCase())
     // A binary is inventoried by name; decoding its bytes as text would only make noise.
     const content = isBinary ? '' : fs.readFileSync(path.join(rootDir, rel), 'utf8')
-    // `_NN.md` documents: sidecars, knowledge and changesets only (no record,
-    // entrypoint, spec, catalog, or procedure). A changeset is a lineage node.
+    // `_NN.md` documents: sidecars, knowledge, changesets and the roots of procedure runs
+    // only (no record, entrypoint, spec, catalog, or procedure). A changeset is a lineage
+    // node, and a run's `Run Artifact` rows are what the derived Artifacts view reads.
     if (isNNName(rel) && !isSidecarName(rel)) {
       const parsed = parsedKnowledgeOf(parses, rel, content)
       const role = roleOf({ path: rel, parentSpecName: parsed.frontmatter?.parent_spec?.name })
-      if (role !== 'knowledge' && role !== 'changeset') {
+      if (role !== 'knowledge' && role !== 'changeset' && role !== 'procedure-execution') {
         continue
       }
     }

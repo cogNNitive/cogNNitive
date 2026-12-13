@@ -43,6 +43,10 @@ const ENTRY_HEADER_RE = /^##\s+NN\s+(?:kNNowledge|Models):\s*(.+?)\s*$/
 /**
  * Section header and entry heading of each catalog section. The label is the
  * one the `workspace` bluepriNNt spells (`## NN Sources: Sources Catalog`).
+ *
+ * The `# NN Artifacts` section is deliberately absent: the Artifacts surface is derived
+ * from the change log and the runs, so a manifest that still declares one is left exactly
+ * as the author wrote it.
  */
 const CATALOG_SECTIONS: Record<CatalogKind, { header: RegExp; entry: RegExp; label: string }> = {
   sources: {
@@ -54,11 +58,6 @@ const CATALOG_SECTIONS: Record<CatalogKind, { header: RegExp; entry: RegExp; lab
     header: /^#\s+NN\s+Procedures\s*$/,
     entry: /^##\s+NN\s+Procedures:\s*(.+?)\s*$/,
     label: 'Procedures',
-  },
-  artifacts: {
-    header: /^#\s+NN\s+Artifacts\s*$/,
-    entry: /^##\s+NN\s+Artifacts:\s*(.+?)\s*$/,
-    label: 'Artifacts',
   },
 }
 

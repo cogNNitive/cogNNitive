@@ -84,7 +84,11 @@ afterEach(() => {
   rmSync(scratch, { recursive: true, force: true })
 })
 
-const CHANGESETS = 6
+/**
+ * Changesets the TestLab fixture carries: the coverage, intake, reviewer and the two lucas
+ * ones, plus the applied `produce_artifact` that records the weekly report.
+ */
+const CHANGESETS = 7
 
 describe('persistent changeset index', () => {
   it('(a) a warm load parses no unchanged changeset and equals a cold scan', () => {

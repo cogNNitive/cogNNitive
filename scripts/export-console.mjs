@@ -2807,6 +2807,20 @@ export async function collectWorkspaceFiles(workspaceRoot, options = {}) {
         )
       : {}
 
+  // The derived Artifacts view (issue #1534): every produced file, the run and step that
+  // produced it, the digest its record pinned and whether the bytes on disk still match.
+  // Derived from the change log and the runs; no artifacts catalog document is read, so a
+  // second export of the same domain renders the same view byte for byte.
+  let derivedArtifacts = []
+  if (payloadHelper && payloadHelper.buildArtifactView) {
+    try {
+      derivedArtifacts = payloadHelper.buildArtifactView(root, inventory)
+    } catch (err) {
+      const problem = scanReadWarning('read artifacts', root, err)
+      if (problem) onWarning(problem)
+    }
+  }
+
   // Stats
   const stats =
     payloadHelper && payloadHelper.calculateFilesStats

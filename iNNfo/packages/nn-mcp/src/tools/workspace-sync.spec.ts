@@ -383,14 +383,10 @@ describe('syncWorkspaceManifest', () => {
 
     const result = await syncWorkspaceManifest(rootDir, { dry_run: false })
 
+    // The retired artifacts catalog is not a section the sync owns any more, so its
+    // pointer is neither resolved nor reported: only the Sources catalog is added.
     expect(result.changes).toEqual([
       { kind: 'added', path: 'sources/sources_NN.md', name: 'Sources Catalog' },
-      {
-        kind: 'missing-target',
-        path: 'artifacts/old_artifacts_NN.md',
-        name: 'Old',
-        reason: 'no catalog document discovered, entry not tool-owned',
-      },
     ])
     const updated = await readFile(join(rootDir, 'domaiNN_NN.md'), 'utf-8')
     expect(updated).toContain(
@@ -400,7 +396,7 @@ describe('syncWorkspaceManifest', () => {
     expect(updated).toContain('path:: artifacts/old_artifacts_NN.md')
   })
 
-  it('reports a catalog pointer with no document and does not write when nothing else changes', async () => {
+  it('leaves a retired artifacts catalog pointer alone and writes nothing when nothing else changes', async () => {
     const manifest = [
       '# NN kNNowledge',
       '',
@@ -414,14 +410,7 @@ describe('syncWorkspaceManifest', () => {
 
     const result = await syncWorkspaceManifest(rootDir, { dry_run: false })
 
-    expect(result.changes).toEqual([
-      {
-        kind: 'missing-target',
-        path: 'artifacts/old_artifacts_NN.md',
-        name: 'Old',
-        reason: 'no catalog document discovered, entry not tool-owned',
-      },
-    ])
+    expect(result.changes).toEqual([])
     expect(result.written).toBe(false)
     expect(result.diff).toBeUndefined()
     expect(await readFile(join(rootDir, 'domaiNN_NN.md'), 'utf-8')).toBe(manifest)

@@ -7,6 +7,7 @@
  * Knowledge, and any other file is an Artifact only when it is a family
  * member or declares upstream `sources`.
  */
+import { createHash } from 'node:crypto'
 import { parseFrontmatter } from '../parser/yaml.js'
 import { splitSourceFieldValue } from '../sourceRef.js'
 import type { CitationSite } from '../validator/workspaceSources.js'
@@ -60,6 +61,34 @@ export interface LineageArtifact {
   artifact_ref: string
   artifact_format: 'document' | 'report' | 'board' | 'dataset'
   citations: CitationSite[]
+  /**
+   * What is known to have produced this file: its `produce_artifact` record or the
+   * `Run Artifact` row of a procedure run. Absent on a file nothing recorded.
+   */
+  produced_by?: LineageArtifactProducer
+  /** Which record named the producer: the change log, a run row, or neither. */
+  origin: 'change' | 'run' | 'unrecorded'
+  /** The `Run Artifact` lifecycle, when a run row carries this artifact. */
+  status?: string
+  /** The sha256 the record pinned: `artifact_sha256` or the row's `rev`. */
+  recorded_hash?: string
+  /** The sha256 of the bytes on disk now; absent when the file does not exist. */
+  current_hash?: string
+  /**
+   * True when a record pinned a digest and the bytes on disk no longer hash to it. A
+   * hash-verified artifact is a reference, not frozen bytes: a file edited after it was
+   * recorded is reported, never rewritten.
+   */
+  stale: boolean
+  /** The `evidence::` the producing change carried, in the order it carried them. */
+  evidence: readonly string[]
+}
+
+/** The run and step a procedure recorded as the producer of an artifact. */
+export interface LineageArtifactProducer {
+  run: string
+  /** The step slug; absent when the record names the run alone. */
+  step?: string
 }
 
 export interface LineageDiagnostic {
@@ -262,6 +291,89 @@ export function extractFileCitations(files: FileSnapshot[]): CitationSite[] {
 function familyKey(path: string): string | null {
   const family = familyOf(path)
   return family ? `${family.dir}\u0000${family.key}\u0000${family.ext}` : null
+}
+
+/** The sha256 of a text file's bytes; `undefined` for a binary the walk listed by name. */
+function sha256OfContent(content: string): string | undefined {
+  // A binary (`docx`) is kept by name alone, so its digest is the runner's `rev` and the
+  // change's `artifact_sha256`, never one computed from an empty string.
+  return content === '' ? undefined : createHash('sha256').update(content, 'utf8').digest('hex')
+}
+
+/** The run and step a `produce_artifact` changeset recorded as `<run-id>@<step-slug>`. */
+function producerOf(run: string): LineageArtifactProducer {
+  const at = run.indexOf('@')
+  return at === -1 ? { run } : { run: run.slice(0, at), step: run.slice(at + 1) }
+}
+
+/** The media a file's extension names, for a row whose file is not written yet. */
+function artifactFormatOf(path: string): LineageArtifact['artifact_format'] {
+  const ext = getExtension(path)
+  if (ext === 'html' || ext === 'htm') return 'board'
+  if (ext === 'csv' || ext === 'json') return 'dataset'
+  return 'document'
+}
+
+/** An applied `produce_artifact` change, as the view reads it. */
+type LineageArtifactRecord = ChangeLog['all'][number]
+
+/** One `Run Artifact` row of a procedure run, as the derived view reads it. */
+interface RunArtifactRow {
+  run: string
+  step?: string
+  value: string
+  status?: string
+  rev?: string
+  kind?: string
+}
+
+/**
+ * Every `Run Artifact` row the runs under `executions/` record. The run id is the model
+ * id of the instance (`executions/{id}/{id}_executions_NN.md`), the step is the row's own
+ * `step::` when it carries one, and a private output the runner wrote is readable from
+ * its own path. Rows of a run model that is not a `Procedure Execution` are ignored.
+ */
+function runArtifactRows(
+  live: ReadonlyArray<{ path: string; content: string }>,
+  parses: SnapshotParses | undefined,
+): RunArtifactRow[] {
+  const rows: RunArtifactRow[] = []
+  for (const file of live) {
+    const parsedName = parseName(getBasename(file.path))
+    if (parsedName.kind !== 'nn' || parsedName.sidecarOf !== undefined) continue
+    const parsed = parsedKnowledgeOf(parses, file.path, file.content)
+    const fm = (parsed.frontmatter ?? {}) as Record<string, unknown>
+    const elements = [...parsed.elements.entries()]
+    const runElement = elements.find(([concept]) => /^procedure[\s_]*execution$/i.test(concept))
+    const artifactElements = elements.filter(([concept]) => /^run[\s_]*artifact$/i.test(concept))
+    if (!runElement || artifactElements.length === 0) continue
+    const runRow = runElement[1][0]
+    const runId =
+      runRow?.slug ||
+      (typeof fm.knowledge_slug === 'string' && fm.knowledge_slug.trim()) ||
+      parsedName.stem
+    for (const [, elementsOfConcept] of artifactElements) {
+      for (const el of elementsOfConcept) {
+        const value = typeof el.fields.value === 'string' ? el.fields.value.trim() : ''
+        if (!value) continue
+        const path = posixPath(value).replace(/^\.\//, '')
+        // A run artifact is carried by a file, an element or a changeset. Only a file has
+        // a place in the artifact inventory; an element address is not a path.
+        const kind = typeof el.fields.kind === 'string' ? el.fields.kind.trim() : 'file'
+        if (kind !== 'file') continue
+        const step = typeof el.fields.step === 'string' ? el.fields.step.trim() : ''
+        rows.push({
+          run: runId,
+          step: step || undefined,
+          value: path,
+          status: typeof el.fields.status === 'string' ? el.fields.status.trim() : undefined,
+          rev: typeof el.fields.rev === 'string' ? el.fields.rev.trim() : undefined,
+          kind,
+        })
+      }
+    }
+  }
+  return rows
 }
 
 /**
@@ -474,6 +586,23 @@ export function projectLineage(
     }
   }
   const artifacts: LineageArtifact[] = []
+  const artifactByPath = new Map<string, LineageArtifact>()
+
+  // What produced each file: the run row that carries it, and the applied change that
+  // recorded it. Both are records; a file nothing recorded keeps neither.
+  const runRows = runArtifactRows(live, options.parses)
+  const rowsByPath = new Map<string, RunArtifactRow[]>()
+  for (const row of runRows) {
+    rowsByPath.set(row.value, [...(rowsByPath.get(row.value) ?? []), row])
+  }
+  const recordByPath = new Map<string, LineageArtifactRecord>()
+  for (const change of log.all) {
+    if (!change.applied || change.op !== 'produce_artifact') continue
+    const ref = posixPath(change.resolvedTarget ?? change.target)
+    if ((options.scope ?? 'live') === 'live' && log.origin(ref)?.id !== change.id) continue
+    recordByPath.set(ref, change)
+  }
+
   for (const af of live) {
     const parsedName = parseName(getBasename(af.path))
     if (parsedName.kind !== 'file' || sourcePaths.has(af.path)) continue
@@ -494,13 +623,17 @@ export function projectLineage(
     // instead of hiding it. The name is the contract; a stray file has no version token.
     const isVersioned = VERSIONED_DELIVERABLE_RE.test(getBasename(af.path))
     const isExecutionArtifact = executionArtifactPaths.has(af.path)
+    const row = rowsByPath.get(af.path)?.[0]
+    const record = recordByPath.get(af.path)
 
     if (
       !isFamilyMember &&
       !isVersioned &&
       citations.length === 0 &&
       !isDeliverable &&
-      !isExecutionArtifact
+      !isExecutionArtifact &&
+      row === undefined &&
+      record === undefined
     )
       continue
 
@@ -527,15 +660,65 @@ export function projectLineage(
       format = 'dataset'
     }
 
-    artifacts.push({
-      name: getBasename(af.path).replace(/\.[^.]+$/, ''),
-      artifact_ref: af.path,
-      artifact_format: format,
-      citations,
-    })
+    const entry = artifactEntry(af.path, af.content, format, citations, row, record)
+    artifacts.push(entry)
+    artifactByPath.set(af.path, entry)
   }
 
+  // A run row names the file it expects: a deliverable not written yet still belongs to the
+  // view, so a person sees what the run owes instead of an empty Artifacts surface.
+  for (const row of runRows) {
+    if (artifactByPath.has(row.value)) continue
+    if (ARTIFACT_EXTENSIONS.has(getExtension(row.value)) === false) continue
+    const entry = artifactEntry(
+      row.value,
+      undefined,
+      artifactFormatOf(row.value),
+      [],
+      row,
+      undefined,
+    )
+    artifacts.push(entry)
+    artifactByPath.set(row.value, entry)
+  }
+
+  artifacts.sort((a, b) => compareStrings(a.artifact_ref, b.artifact_ref))
+
   return { sources, knowledge, artifacts, changesets, diagnostics, edges: buildEdges() }
+
+  /** One artifact entry: its identity, the records that produced it, and its staleness. */
+  function artifactEntry(
+    path: string,
+    content: string | undefined,
+    format: LineageArtifact['artifact_format'],
+    citations: CitationSite[],
+    row: RunArtifactRow | undefined,
+    record: LineageArtifactRecord | undefined,
+  ): LineageArtifact {
+    const currentHash = content === undefined ? undefined : sha256OfContent(content)
+    const recordedHash = row?.rev ?? record?.artifactSha256
+    // The run row owns the lifecycle; the change owns the evidence. Both can name the same
+    // file, and the view carries the union instead of listing it twice.
+    const producedBy: LineageArtifactProducer | undefined = row
+      ? { run: row.run, ...(row.step ? { step: row.step } : {}) }
+      : record?.run
+        ? producerOf(record.run)
+        : undefined
+    return {
+      name: getBasename(path).replace(/\.[^.]+$/, ''),
+      artifact_ref: path,
+      artifact_format: format,
+      citations,
+      ...(producedBy ? { produced_by: producedBy } : {}),
+      origin: row ? 'run' : record ? 'change' : 'unrecorded',
+      ...(row?.status ? { status: row.status } : {}),
+      ...(recordedHash ? { recorded_hash: recordedHash } : {}),
+      ...(currentHash ? { current_hash: currentHash } : {}),
+      stale:
+        recordedHash !== undefined && currentHash !== undefined && recordedHash !== currentHash,
+      evidence: record?.evidenceItems ?? [],
+    }
+  }
 
   /** Log-derived edges: live evidence by default, every applied change all-time. */
   function buildEdges(): LineageEdge[] {

@@ -2399,7 +2399,8 @@ this page is the human-readable rendering of it.
 | Ecosystem / Role | **referenced skill** | `external skill` | A third-party agent skill a bluepriNNt declares in its frontmatter `skills:` array, pinned to a commit with an SPDX license, and fetched from its upstream repo at install time (never vendored, never fetched at runtime). Its guarantee is bounded to reproducible + license-declared; the maintainer does not vouch for the author. Distinct from an embedded skill, which is vendored and curated. |
 | Level 3 | **sidecar** | *(none)* | Co-located <file>.<ext>_sidecar_NN.md document that carries a file's hash, size, metadata and, for binary files, a normalized body. A concept, not a new level: a kNNowledge-level document that is never a model and is never mirrored into a separate `sources/nn/` tree (that tree is retired). |
 | Ecosystem / Role | **cognitivize** | *(none)* | Operation that creates or refreshes a sidecar in place, leaving the original file untouched. One @cognnitive/nn-core operation (cognitivize), surfaced through the nn-sources CLI (--cognitivize <file|dir>) and the nn-mcp tool; raw imports land verbatim in sources/import/ and are cognitivized there. |
-| Ecosystem / Role | **artifacts** | *(none)* | The single write destination for every producer output (consoles, reports, curated CSVs, briefs). Replaces the retired `export/` folder: one rename, no fallback. A non-_NN.md file is an artifact lineage node only if it is a timestamped write-once family member or declares upstream sources. |
+| Ecosystem / Role | **artifacts** | *(none)* | The single write destination for every producer output (consoles, reports, curated CSVs, briefs). Replaces the retired `export/` folder: one rename, no fallback. A non-_NN.md file is an artifact lineage node only if it is a timestamped write-once family member, declares upstream sources, or is recorded by a producer (a `produce_artifact` change or a run's `Run Artifact` row). |
+| Ecosystem / Role | **artifact view** | *(none)* | The derived, read-only inventory of produced files: one entry per artifact, naming the run and step that produced it, the digest its record pinned, the sha256 on disk now, and whether the two disagree (stale). Derived from the change log (`produce_artifact` with its `run:: <run-id>@<step-slug>` and `evidence::`) and the `Run Artifact` rows of the runs; never curated by hand. |
 | Ecosystem / Role | **write-once** | *(none)* | Producer rule: each output is a new family member named with a UTC suffix _YYYYMMDDTHHmmssZ (with -2, -3... same-second tie-breaks) placed before the extension; existing bytes are never overwritten, and latest-of-family is resolved by name. GC only proposes deletions and deletes only with explicit user consent. |
 | Ecosystem / Role | **assistant** | `coach`, `architecture coach` | Interactive architecture mentor and modeling guide persona in iNNfo |
 | Ecosystem / Role | **console** | *(none)* | User-facing UI that shows and reviews a domaiNN: the domain console (`domaiNN_console.html`, one per domaiNN) whose specialized surfaces are views shown as tabs. Replaces the retired Vue "editor" and the retired hosted web app. |
@@ -2560,8 +2561,13 @@ this page is the human-readable rendering of it.
 
 ### **artifacts**
 
-- **Sense**: The single write destination for every producer output (consoles, reports, curated CSVs, briefs). Replaces the retired `export/` folder: one rename, no fallback. A non-_NN.md file is an artifact lineage node only if it is a timestamped write-once family member or declares upstream sources.
+- **Sense**: The single write destination for every producer output (consoles, reports, curated CSVs, briefs). Replaces the retired `export/` folder: one rename, no fallback. A non-_NN.md file is an artifact lineage node only if it is a timestamped write-once family member, declares upstream sources, or is recorded by a producer (a `produce_artifact` change or a run's `Run Artifact` row).
 - **Excluded Senses** (not renamed): `git-artifacts`, `build-artifacts`
+
+### **artifact view**
+
+- **Sense**: The derived, read-only inventory of produced files: one entry per artifact, naming the run and step that produced it, the digest its record pinned, the sha256 on disk now, and whether the two disagree (stale). Derived from the change log (`produce_artifact` with its `run:: <run-id>@<step-slug>` and `evidence::`) and the `Run Artifact` rows of the runs; never curated by hand.
+- **Excluded Senses** (not renamed): `artifact catalog`, `artifacts catalog`, `manual artifacts list`
 
 ### **write-once**
 
@@ -2766,6 +2772,7 @@ This mapping is documentation-only; no runtime aliases exist.
 | `samples/ in a blueprint package` | `the showcase domaiNN` | package | Blueprint packages ship no samples: `generate` never reads the domaiNN's kNNowledge models. The showcase domaiNN is the test bench and the demo. |
 | `specializes:` | `includes: (with concept extension)` | key | Reserved and inert in bluepriNNt frontmatter; removed with the concept extension work. |
 | `independent blueprint` | `blueprint package` | package | The archive of one owned bluepriNNt is a blueprint package. |
+| `artifacts_NN.md (Artifact rows curated by hand)` | `the derived Artifact view (read_lineage + runs)` | artifact | The manual catalog duplicated what the change log and the runs already record. Retired with the derived Artifacts view; an existing artifacts_NN.md keeps validating as an ordinary model. |
 | `skills-manager.js publish <name> --domain <dir>` | `skills-manager.js generate <name> --domain <dir>` | operation | Building a package is `generate`; `publish` is reserved for delivering a candidate to its package address. |
 
 ## Consumer Notes

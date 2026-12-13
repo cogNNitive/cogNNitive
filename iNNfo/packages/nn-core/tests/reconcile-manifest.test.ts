@@ -477,11 +477,13 @@ describe('discoverModels: catalogKindOf', () => {
         candidate('procedures_NN.md', { level: 3, parent_spec: { name: 'procedures' } }),
       ),
     ).toBe('procedures')
+    // The Artifacts surface is derived from the change log and the runs, so no artifacts
+    // catalog is discovered: a domaiNN that still holds one keeps it as an ordinary model.
     expect(
       catalogKindOf(
         candidate('artifacts/artifacts_NN.md', { level: 3, parent_spec: { name: 'artifacts' } }),
       ),
-    ).toBe('artifacts')
+    ).toBe(null)
   })
 
   it('never mistakes a model, a procedure, the manifest, a raw source or an excluded tree for a catalog', () => {
@@ -611,7 +613,7 @@ describe('reconcileManifest: catalog sections', () => {
     expect(result.content).not.toContain('# NN Procedures')
   })
 
-  it('reports an unresolvable hand-authored catalog entry as missing-target and leaves it in place', () => {
+  it('leaves a retired artifacts catalog section in place, untouched', () => {
     const manifestContent = [
       '# NN kNNowledge',
       '',
@@ -622,16 +624,11 @@ describe('reconcileManifest: catalog sections', () => {
       '',
     ].join('\n')
 
+    // No artifacts catalog is discovered any more, so nothing is added, archived or
+    // reported: an existing domaiNN keeps the document it already has, byte for byte.
     const result = reconcileManifest(manifestContent, [], [])
 
-    expect(result.changes).toEqual([
-      {
-        kind: 'missing-target',
-        path: 'artifacts/old_artifacts_NN.md',
-        name: 'Old',
-        reason: 'no catalog document discovered, entry not tool-owned',
-      },
-    ])
+    expect(result.changes).toEqual([])
     expect(Object.is(result.content, manifestContent)).toBe(true)
   })
 

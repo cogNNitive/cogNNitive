@@ -128,6 +128,64 @@ describe('read_lineage', () => {
       view.artifacts.some((a) => a.artifact_ref === 'entregables/acme/entregable-acme.md'),
     ).toBe(true)
   })
+
+  it('names the run and step that produced an artifact, and its staleness', async () => {
+    const runDir = join(root, 'executions', 'run-1')
+    const outputsDir = join(runDir, 'outputs', 'draft-doc')
+    await mkdir(outputsDir, { recursive: true })
+    await mkdir(join(root, 'templates'), { recursive: true })
+    await writeFile(join(root, 'templates', 'greeting.md'), '# {{name}}\n', 'utf-8')
+    // The run wrote this deliverable, so it is an artifact of that run, not a stray file.
+    await writeFile(join(outputsDir, 'draft.md'), '# Draft\n', 'utf-8')
+    const runModel = [
+      '---',
+      'level: 3',
+      'parent_spec:',
+      '  name: "executions"',
+      '  url: "specs/bluepriNNts/executions/spec_NN.md"',
+      'knowledge_version: "V_0-3-0"',
+      'title: "run-1"',
+      '---',
+      '',
+      '# NN index',
+      '',
+      '* [[Procedure Execution]]',
+      '  * [[Run Artifact]]',
+      '',
+      '# NN Procedure Execution',
+      '',
+      '## NN Procedure Execution: run-1',
+      'procedure:: kNNowledge/goal_NN.md',
+      'def_rev:: V_0-1-0',
+      'params:: "{}"',
+      'seq:: 2',
+      'state:: open',
+      '',
+      '# NN Run Artifact',
+      '',
+      '## NN Run Artifact: draft-doc',
+      'slug:: draft-doc',
+      'kind:: file',
+      'value:: executions/run-1/outputs/draft-doc/draft.md',
+      'rev:: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+      'step:: draft',
+      'status:: validated',
+      '',
+    ].join('\n')
+    await writeFile(join(runDir, 'run-1_executions_NN.md'), runModel, 'utf-8')
+
+    const view = await readLineageTool(root, { section: 'artifacts' })
+    const entry = view.artifacts!.find(
+      (a) => a.artifact_ref === 'executions/run-1/outputs/draft-doc/draft.md',
+    )
+    expect(entry).toBeDefined()
+    expect(entry!.origin).toBe('run')
+    expect(entry!.status).toBe('validated')
+    expect(entry!.produced_by).toEqual({ run: 'run-1', step: 'draft' })
+    // The row pinned a digest the bytes on disk do not hash to.
+    expect(entry!.stale).toBe(true)
+    expect(entry!.current_hash).toMatch(/^[0-9a-f]{64}$/)
+  })
 })
 
 describe('check_domain.provenance carries projection diagnostics', () => {
