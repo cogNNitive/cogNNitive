@@ -31,9 +31,20 @@ describe('TestLab coverage domain fixtures', () => {
       'sources/import/interview.mp3_sidecar_NN.md',
       'artifacts/testlab-report.md',
       'artifacts/testlab-review.json',
+      // The records the derived Artifacts view reads: a run that produced a render, and the
+      // applied change that recorded the report. No artifacts catalog document exists.
+      'executions/greeting-1/greeting-1_executions_NN.md',
+      'executions/greeting-1/outputs/rendered-document/rendered-document.md',
+      'changes/testlab_lucas_20261012T173500Z_changes_NN.md',
       'README.md',
     ]) {
       assert.equal(existsSync(join(lab, f)), true, `missing ${f}`)
+    }
+  })
+
+  it('carries no artifacts catalog: the Artifacts view is derived', () => {
+    for (const f of ['artifacts_NN.md', 'artifacts/artifacts_NN.md']) {
+      assert.equal(existsSync(join(lab, f)), false, `${f} must be retired, not shipped`)
     }
   })
 

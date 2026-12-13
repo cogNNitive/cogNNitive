@@ -92,6 +92,22 @@ const FILES_PAYLOAD = {
       sourcePaths: ['sources/import/spec.md'],
     },
   },
+  // The derived Artifacts view (issue #1534): the exporter's own projection, never a catalog.
+  artifacts: [
+    {
+      name: 'summary',
+      artifact_ref: 'artifacts/summary.html',
+      artifact_format: 'board',
+      citations: [],
+      produced_by: { run: 'run-1', step: 'render' },
+      origin: 'run',
+      status: 'validated',
+      recorded_hash: 'c'.repeat(64),
+      current_hash: 'c'.repeat(64),
+      stale: false,
+      evidence: [],
+    },
+  ],
 }
 
 const FILES_MODEL = {
@@ -187,6 +203,60 @@ describe('Files tab runtime', () => {
     // Back to the dashboard.
     detail.querySelector('.nn-file-detail-breadcrumb a').click()
     assert.ok(document.getElementById('nn-files-detail').querySelector('.nn-files-dashboard'))
+  })
+
+  it('names the run and step that produced an artifact, and its staleness', () => {
+    const stale = {
+      ...FILES_MODEL,
+      files: {
+        ...FILES_PAYLOAD,
+        artifacts: [
+          {
+            ...FILES_PAYLOAD.artifacts[0],
+            recorded_hash: 'd'.repeat(64),
+            stale: true,
+          },
+        ],
+      },
+    }
+    const document = bootFromShell(stale)
+    document.querySelector('.nn-view-tab[data-tab="files"]').click()
+    document.querySelector('.nn-file-row[data-path="artifacts/summary.html"]').click()
+    const detail = document.getElementById('nn-files-detail')
+    const provenance = detail.querySelector('[data-artifact-lineage]')
+    assert.ok(provenance, 'the derived provenance renders')
+    assert.equal(provenance.getAttribute('data-artifact-lineage'), 'run')
+    assert.match(detail.querySelector('.nn-file-derived-run').textContent, /run-1/)
+    assert.match(detail.querySelector('.nn-file-derived-step').textContent, /render/)
+    assert.match(detail.querySelector('.nn-file-derived-status').textContent, /validated/)
+    assert.match(detail.querySelector('.nn-file-derived-stale').textContent, /Stale/)
+  })
+
+  it('says a file has no recorded producer instead of implying one', () => {
+    const unrecorded = {
+      ...FILES_MODEL,
+      files: {
+        ...FILES_PAYLOAD,
+        artifacts: [
+          {
+            ...FILES_PAYLOAD.artifacts[0],
+            origin: 'unrecorded',
+            produced_by: undefined,
+            status: undefined,
+            stale: false,
+          },
+        ],
+      },
+    }
+    const document = bootFromShell(unrecorded)
+    document.querySelector('.nn-view-tab[data-tab="files"]').click()
+    document.querySelector('.nn-file-row[data-path="artifacts/summary.html"]').click()
+    const provenance = document
+      .getElementById('nn-files-detail')
+      .querySelector('[data-artifact-lineage]')
+    assert.equal(provenance.getAttribute('data-artifact-lineage'), 'unrecorded')
+    assert.match(provenance.textContent, /No record names a producer/)
+    assert.equal(provenance.querySelector('.nn-file-derived-stale'), null)
   })
 
   it('shows Unclassified only when a file has that category', () => {

@@ -9340,11 +9340,11 @@ var require_get_tags = __commonJS({
           });
         }
       }
-      function getLocalTags(tags2, path3) {
-        var sizeScope2 = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : path3.length;
+      function getLocalTags(tags2, path4) {
+        var sizeScope2 = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : path4.length;
         var localTags2 = tags2;
         for (var i = 0; i < sizeScope2; i++) {
-          localTags2 = localTags2[path3[i]];
+          localTags2 = localTags2[path4[i]];
         }
         return localTags2;
       }
@@ -9822,11 +9822,11 @@ var require_get_resolved_id = __commonJS({
       if (part.lIndex == null) {
         return null;
       }
-      var path3 = options.scopeManager.scopePathItem;
+      var path4 = options.scopeManager.scopePathItem;
       if (part.parentPart) {
-        path3 = path3.slice(0, path3.length - 1);
+        path4 = path4.slice(0, path4.length - 1);
       }
-      var res = options.filePath + "@" + part.lIndex.toString() + "-" + path3.join("-");
+      var res = options.filePath + "@" + part.lIndex.toString() + "-" + path4.join("-");
       return res;
     }
     module2.exports = getResolvedId;
@@ -10153,7 +10153,7 @@ var require_resolve = __commonJS({
         });
       }
     }
-    function resolve9(options) {
+    function resolve10(options) {
       var resolved = [];
       var errors = [];
       var baseNullGetter = options.baseNullGetter;
@@ -10207,7 +10207,7 @@ var require_resolve = __commonJS({
         };
       });
     }
-    module2.exports = resolve9;
+    module2.exports = resolve10;
   }
 });
 
@@ -10363,7 +10363,7 @@ var require_xml_templater = __commonJS({
     var Parser = require_parser();
     var _render = require_render();
     var postrender = require_postrender();
-    var resolve9 = require_resolve();
+    var resolve10 = require_resolve();
     var joinUncorrupt = require_join_uncorrupt();
     var nativeBind = Function.prototype.bind;
     var nativeCall = Function.prototype.call;
@@ -10399,7 +10399,7 @@ var require_xml_templater = __commonJS({
           var options = this.getOptions();
           var filePath = this.filePath;
           options.scopeManager = this.scopeManager;
-          options.resolve = resolve9;
+          options.resolve = resolve10;
           var errors = [];
           var promises = [];
           for (var _i4 = 0, _this$modules2 = this.modules; _i4 < _this$modules2.length; _i4++) {
@@ -10412,7 +10412,7 @@ var require_xml_templater = __commonJS({
             if (errors.length !== 0) {
               throw errors;
             }
-            return resolve9(options).then(function(_ref) {
+            return resolve10(options).then(function(_ref) {
               var resolved = _ref.resolved, errors2 = _ref.errors;
               for (var i = 0; i < errors2.length; i++) {
                 var _error;
@@ -11039,7 +11039,7 @@ var require_loop = __commonJS({
         }
       }, {
         key: "resolve",
-        value: function resolve9(part, options) {
+        value: function resolve10(part, options) {
           var self2 = this;
           if (!isModule(part, moduleName)) {
             return null;
@@ -12871,9 +12871,9 @@ var require_docxtemplater = __commonJS({
         }
       }, {
         key: "createTemplateClass",
-        value: function createTemplateClass(path3) {
-          var content = this.zip.files[path3].asText();
-          return this.createTemplateClassFromContent(content, path3);
+        value: function createTemplateClass(path4) {
+          var content = this.zip.files[path4].asText();
+          return this.createTemplateClassFromContent(content, path4);
         }
       }, {
         key: "createTemplateClassFromContent",
@@ -12893,8 +12893,8 @@ var require_docxtemplater = __commonJS({
         }
       }, {
         key: "getFullText",
-        value: function getFullText(path3) {
-          return this.createTemplateClass(path3 || this.fileTypeConfig.textPath(this)).getFullText();
+        value: function getFullText(path4) {
+          return this.createTemplateClass(path4 || this.fileTypeConfig.textPath(this)).getFullText();
         }
       }, {
         key: "getTemplatedFiles",
@@ -19036,14 +19036,14 @@ var require_pako = __commonJS({
 var require_fileReader = __commonJS({
   "node_modules/pizzip/js/fileReader.js"(exports2, module2) {
     "use strict";
-    var fs2 = require("node:fs");
+    var fs3 = require("node:fs");
     var _require = require("node:stream");
     var Readable = _require.Readable;
     var DataReader = require_dataReader();
     function readExactly(fd, buffer, offset, length, position) {
       var read = 0;
       while (read < length) {
-        var count = fs2.readSync(fd, buffer, offset + read, length - read, position + read);
+        var count = fs3.readSync(fd, buffer, offset + read, length - read, position + read);
         if (!count) {
           throw new Error("Corrupted zip : unexpected end of file");
         }
@@ -19054,11 +19054,11 @@ var require_fileReader = __commonJS({
       var options = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {};
       this.chunkSize = require_chunk_size()(options.chunkSize);
       this.file = file;
-      this.fd = fs2.openSync(file, "r");
+      this.fd = fs3.openSync(file, "r");
       try {
-        this.length = fs2.fstatSync(this.fd).size;
+        this.length = fs3.fstatSync(this.fd).size;
       } catch (error) {
-        fs2.closeSync(this.fd);
+        fs3.closeSync(this.fd);
         throw error;
       }
       this.index = 0;
@@ -19104,7 +19104,7 @@ var require_fileReader = __commonJS({
         return;
       }
       this.closed = true;
-      fs2.closeSync(this.fd);
+      fs3.closeSync(this.fd);
     };
     function createFdReadStream(source, offset, size, chunkSize, disposedError) {
       if (source.closed) {
@@ -19133,7 +19133,7 @@ var require_fileReader = __commonJS({
           }
           pending = true;
           var buffer = Buffer.allocUnsafe(Math.min(chunkSize, remaining));
-          fs2.read(source.fd, buffer, 0, buffer.length, position, function(error, count) {
+          fs3.read(source.fd, buffer, 0, buffer.length, position, function(error, count) {
             pending = false;
             if (_this.destroyed) {
               return;
@@ -19212,9 +19212,9 @@ var require_fileReader = __commonJS({
 var require_filesystem_storage = __commonJS({
   "node_modules/pizzip/js/filesystem-storage.js"(exports2, module2) {
     "use strict";
-    var fs2 = require("node:fs");
+    var fs3 = require("node:fs");
     var os = require("node:os");
-    var path3 = require("node:path");
+    var path4 = require("node:path");
     var CompressedObject = require_compressedObject();
     var FileReader = require_fileReader();
     function toBuffer(data) {
@@ -19232,7 +19232,7 @@ var require_filesystem_storage = __commonJS({
     function writeAll(fd, buffer, offset) {
       var written = 0;
       while (written < buffer.length) {
-        var count = fs2.writeSync(fd, buffer, written, buffer.length - written, offset + written);
+        var count = fs3.writeSync(fd, buffer, written, buffer.length - written, offset + written);
         if (!count) {
           throw new Error("Could not write filesystem ZIP storage");
         }
@@ -19242,7 +19242,7 @@ var require_filesystem_storage = __commonJS({
     function readExactly(fd, buffer, offset, size) {
       var read = 0;
       while (read < size) {
-        var count = fs2.readSync(fd, buffer, read, size - read, offset + read);
+        var count = fs3.readSync(fd, buffer, read, size - read, offset + read);
         if (!count) {
           throw new Error("Corrupted zip : unexpected end of file");
         }
@@ -19264,15 +19264,15 @@ var require_filesystem_storage = __commonJS({
     function FilesystemStorage(options) {
       this.chunkSize = require_chunk_size()(options.chunkSize);
       var directory = options.directory || os.tmpdir();
-      if (!fs2.statSync(directory).isDirectory()) {
+      if (!fs3.statSync(directory).isDirectory()) {
         throw new Error("Filesystem ZIP storage directory does not exist: " + directory);
       }
-      this.path = fs2.mkdtempSync(path3.join(directory, "pizzip-"));
-      this.file = path3.join(this.path, "entries");
+      this.path = fs3.mkdtempSync(path4.join(directory, "pizzip-"));
+      this.file = path4.join(this.path, "entries");
       try {
-        this.fd = fs2.openSync(this.file, "wx+", 384);
+        this.fd = fs3.openSync(this.file, "wx+", 384);
       } catch (error) {
-        fs2.rmSync(this.path, {
+        fs3.rmSync(this.path, {
           recursive: true,
           force: true
         });
@@ -19352,8 +19352,8 @@ var require_filesystem_storage = __commonJS({
         return;
       }
       this.closed = true;
-      fs2.closeSync(this.fd);
-      fs2.rmSync(this.path, {
+      fs3.closeSync(this.fd);
+      fs3.rmSync(this.path, {
         recursive: true,
         force: true
       });
@@ -20127,18 +20127,18 @@ var require_object = __commonJS({
       this.files[name] = object;
       return object;
     }
-    function parentFolder(path3) {
-      if (path3.slice(-1) === "/") {
-        path3 = path3.substring(0, path3.length - 1);
+    function parentFolder(path4) {
+      if (path4.slice(-1) === "/") {
+        path4 = path4.substring(0, path4.length - 1);
       }
-      var lastSlash = path3.lastIndexOf("/");
-      return lastSlash > 0 ? path3.substring(0, lastSlash) : "";
+      var lastSlash = path4.lastIndexOf("/");
+      return lastSlash > 0 ? path4.substring(0, lastSlash) : "";
     }
-    function forceTrailingSlash(path3) {
-      if (path3.slice(-1) !== "/") {
-        path3 += "/";
+    function forceTrailingSlash(path4) {
+      if (path4.slice(-1) !== "/") {
+        path4 += "/";
       }
-      return path3;
+      return path4;
     }
     function folderAdd(name, createFolders) {
       createFolders = typeof createFolders !== "undefined" ? createFolders : false;
@@ -21466,7 +21466,7 @@ var require_node_stream = __commonJS({
       if (destination.write(chunk)) {
         return Promise.resolve();
       }
-      return new Promise(function(resolve9, reject) {
+      return new Promise(function(resolve10, reject) {
         function done(callback, value) {
           destination.removeListener("drain", onDrain);
           destination.removeListener("error", onError);
@@ -21474,7 +21474,7 @@ var require_node_stream = __commonJS({
           callback(value);
         }
         function onDrain() {
-          done(resolve9);
+          done(resolve10);
         }
         function onError(error) {
           done(reject, error);
@@ -21766,9 +21766,9 @@ var require_node_stream = __commonJS({
               destination.once("close", onClose);
               _context4.prev = 20;
               _context4.next = 23;
-              return new Promise(function(resolve9, reject) {
+              return new Promise(function(resolve10, reject) {
                 pipeline.apply(void 0, stages.concat([function(error) {
-                  return error ? reject(error) : resolve9();
+                  return error ? reject(error) : resolve10();
                 }]));
                 if (destination.destroyed) {
                   onClose();
@@ -22182,17 +22182,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path3) {
-      const ctrl = callVisitor(key, node, visitor, path3);
+    function visit_(key, node, visitor, path4) {
+      const ctrl = callVisitor(key, node, visitor, path4);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path3, ctrl);
-        return visit_(key, ctrl, visitor, path3);
+        replaceNode(key, path4, ctrl);
+        return visit_(key, ctrl, visitor, path4);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path3 = Object.freeze(path3.concat(node));
+          path4 = Object.freeze(path4.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path3);
+            const ci = visit_(i, node.items[i], visitor, path4);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -22203,13 +22203,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path3 = Object.freeze(path3.concat(node));
-          const ck = visit_("key", node.key, visitor, path3);
+          path4 = Object.freeze(path4.concat(node));
+          const ck = visit_("key", node.key, visitor, path4);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path3);
+          const cv = visit_("value", node.value, visitor, path4);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -22230,17 +22230,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path3) {
-      const ctrl = await callVisitor(key, node, visitor, path3);
+    async function visitAsync_(key, node, visitor, path4) {
+      const ctrl = await callVisitor(key, node, visitor, path4);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path3, ctrl);
-        return visitAsync_(key, ctrl, visitor, path3);
+        replaceNode(key, path4, ctrl);
+        return visitAsync_(key, ctrl, visitor, path4);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path3 = Object.freeze(path3.concat(node));
+          path4 = Object.freeze(path4.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path3);
+            const ci = await visitAsync_(i, node.items[i], visitor, path4);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -22251,13 +22251,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path3 = Object.freeze(path3.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path3);
+          path4 = Object.freeze(path4.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path4);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path3);
+          const cv = await visitAsync_("value", node.value, visitor, path4);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -22284,23 +22284,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path3) {
+    function callVisitor(key, node, visitor, path4) {
       if (typeof visitor === "function")
-        return visitor(key, node, path3);
+        return visitor(key, node, path4);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path3);
+        return visitor.Map?.(key, node, path4);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path3);
+        return visitor.Seq?.(key, node, path4);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path3);
+        return visitor.Pair?.(key, node, path4);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path3);
+        return visitor.Scalar?.(key, node, path4);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path3);
+        return visitor.Alias?.(key, node, path4);
       return void 0;
     }
-    function replaceNode(key, path3, node) {
-      const parent = path3[path3.length - 1];
+    function replaceNode(key, path4, node) {
+      const parent = path4[path4.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -22912,10 +22912,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path3, value) {
+    function collectionFromPath(schema, path4, value) {
       let v = value;
-      for (let i = path3.length - 1; i >= 0; --i) {
-        const k = path3[i];
+      for (let i = path4.length - 1; i >= 0; --i) {
+        const k = path4[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -22934,7 +22934,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path3) => path3 == null || typeof path3 === "object" && !!path3[Symbol.iterator]().next().done;
+    var isEmptyPath = (path4) => path4 == null || typeof path4 === "object" && !!path4[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -22964,11 +22964,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path3, value) {
-        if (isEmptyPath(path3))
+      addIn(path4, value) {
+        if (isEmptyPath(path4))
           this.add(value);
         else {
-          const [key, ...rest] = path3;
+          const [key, ...rest] = path4;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -22982,8 +22982,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path3) {
-        const [key, ...rest] = path3;
+      deleteIn(path4) {
+        const [key, ...rest] = path4;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -22997,8 +22997,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path3, keepScalar) {
-        const [key, ...rest] = path3;
+      getIn(path4, keepScalar) {
+        const [key, ...rest] = path4;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -23016,8 +23016,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path3) {
-        const [key, ...rest] = path3;
+      hasIn(path4) {
+        const [key, ...rest] = path4;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -23027,8 +23027,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path3, value) {
-        const [key, ...rest] = path3;
+      setIn(path4, value) {
+        const [key, ...rest] = path4;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -25543,9 +25543,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path3, value) {
+      addIn(path4, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path3, value);
+          this.contents.addIn(path4, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -25620,14 +25620,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path3) {
-        if (Collection.isEmptyPath(path3)) {
+      deleteIn(path4) {
+        if (Collection.isEmptyPath(path4)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path3) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path4) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -25642,10 +25642,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path3, keepScalar) {
-        if (Collection.isEmptyPath(path3))
+      getIn(path4, keepScalar) {
+        if (Collection.isEmptyPath(path4))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path3, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path4, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -25656,10 +25656,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path3) {
-        if (Collection.isEmptyPath(path3))
+      hasIn(path4) {
+        if (Collection.isEmptyPath(path4))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path3) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path4) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -25676,13 +25676,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path3, value) {
-        if (Collection.isEmptyPath(path3)) {
+      setIn(path4, value) {
+        if (Collection.isEmptyPath(path4)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path3), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path4), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path3, value);
+          this.contents.setIn(path4, value);
         }
       }
       /**
@@ -27643,9 +27643,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path3) => {
+    visit.itemAtPath = (cst, path4) => {
       let item = cst;
-      for (const [field, index] of path3) {
+      for (const [field, index] of path4) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -27654,23 +27654,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path3) => {
-      const parent = visit.itemAtPath(cst, path3.slice(0, -1));
-      const field = path3[path3.length - 1][0];
+    visit.parentCollection = (cst, path4) => {
+      const parent = visit.itemAtPath(cst, path4.slice(0, -1));
+      const field = path4[path4.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path3, item, visitor) {
-      let ctrl = visitor(item, path3);
+    function _visit(path4, item, visitor) {
+      let ctrl = visitor(item, path4);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path3.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path4.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -27681,10 +27681,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path3);
+            ctrl = ctrl(item, path4);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path3) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path4) : ctrl;
     }
     exports2.visit = visit;
   }
@@ -28986,14 +28986,14 @@ var require_parser2 = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs2 = this.flowScalar(this.type);
+              const fs3 = this.flowScalar(this.type);
               if (atNextItem || it.value) {
-                map.items.push({ start, key: fs2, sep: [] });
+                map.items.push({ start, key: fs3, sep: [] });
                 this.onKeyLine = true;
               } else if (it.sep) {
-                this.stack.push(fs2);
+                this.stack.push(fs3);
               } else {
-                Object.assign(it, { key: fs2, sep: [] });
+                Object.assign(it, { key: fs3, sep: [] });
                 this.onKeyLine = true;
               }
               return;
@@ -29121,13 +29121,13 @@ var require_parser2 = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs2 = this.flowScalar(this.type);
+              const fs3 = this.flowScalar(this.type);
               if (!it || it.value)
-                fc.items.push({ start: [], key: fs2, sep: [] });
+                fc.items.push({ start: [], key: fs3, sep: [] });
               else if (it.sep)
-                this.stack.push(fs2);
+                this.stack.push(fs3);
               else
-                Object.assign(it, { key: fs2, sep: [] });
+                Object.assign(it, { key: fs3, sep: [] });
               return;
             }
             case "flow-map-end":
@@ -29458,6 +29458,7 @@ __export(index_exports, {
   attachChangesetHistory: () => attachChangesetHistory,
   auditModelRecords: () => auditModelRecords,
   bindSlotEntries: () => bindSlotEntries,
+  buildArtifactView: () => buildArtifactView,
   buildChangeLogFromChangesets: () => buildChangeLogFromChangesets,
   buildConsolePayload: () => buildConsolePayload,
   buildConsoleSchemaSlot: () => buildConsoleSchemaSlot,
@@ -30943,14 +30944,14 @@ function validateStorage(concepts) {
   const cyclic = /* @__PURE__ */ new Set();
   const seenCycles = /* @__PURE__ */ new Set();
   for (const start of next.keys()) {
-    const path3 = [];
+    const path4 = [];
     let at = start;
-    while (at !== void 0 && !path3.includes(at)) {
-      path3.push(at);
+    while (at !== void 0 && !path4.includes(at)) {
+      path4.push(at);
       at = next.get(at);
     }
     if (at === void 0) continue;
-    const members = path3.slice(path3.indexOf(at));
+    const members = path4.slice(path4.indexOf(at));
     members.forEach((m) => cyclic.add(m));
     const key = [...members].sort().join("|");
     if (seenCycles.has(key)) continue;
@@ -34647,12 +34648,12 @@ function parseSpecName(name) {
 }
 async function getMarkdownFiles(dir, skipVersionDirs = false) {
   const { readdir: readdir2 } = await import("node:fs/promises");
-  const { join: join13 } = await import("node:path");
+  const { join: join14 } = await import("node:path");
   const files = [];
   try {
     const entries = await readdir2(dir, { withFileTypes: true });
     for (const entry of entries) {
-      const fullPath = join13(dir, entry.name);
+      const fullPath = join14(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
         if (skipVersionDirs && isVersionDirName(entry.name)) continue;
@@ -34738,22 +34739,22 @@ async function findLocalSpec(specsDir, reqName, options) {
 }
 async function findSpecInPackageDir(dir, base) {
   const { readdir: readdir2 } = await import("node:fs/promises");
-  const { join: join13 } = await import("node:path");
+  const { join: join14 } = await import("node:path");
   try {
     const entries = await readdir2(dir, { withFileTypes: true });
     const files = entries.filter((e) => e.isFile() && /\.(md|markdown)$/i.test(e.name)).map((e) => e.name);
     if (files.length === 0) return null;
     const specNN = files.find((f) => f.toLowerCase() === "spec_nn.md");
-    if (specNN) return join13(dir, specNN);
+    if (specNN) return join14(dir, specNN);
     const baseV = files.find((f) => f.toLowerCase().startsWith(`${base.toLowerCase()}_v_`));
-    if (baseV) return join13(dir, baseV);
+    if (baseV) return join14(dir, baseV);
     const baseNN = files.find((f) => f.toLowerCase() === `${base.toLowerCase()}_nn.md`);
-    if (baseNN) return join13(dir, baseNN);
+    if (baseNN) return join14(dir, baseNN);
     const specMd = files.find((f) => f.toLowerCase() === "spec.md");
-    if (specMd) return join13(dir, specMd);
+    if (specMd) return join14(dir, specMd);
     const baseMd = files.find((f) => f.toLowerCase() === `${base.toLowerCase()}.md`);
-    if (baseMd) return join13(dir, baseMd);
-    return join13(dir, files[0]);
+    if (baseMd) return join14(dir, baseMd);
+    return join14(dir, files[0]);
   } catch (err) {
     if (err?.code !== "ENOENT") {
       console.warn(`[resolver] Failed to scan package dir ${dir}: ${err}`);
@@ -34767,27 +34768,27 @@ function isDirectSpecEntryName(filePath, base) {
 }
 async function packageDirOf(blueprintsDir, base) {
   const { readdir: readdir2 } = await import("node:fs/promises");
-  const { join: join13 } = await import("node:path");
-  const direct = join13(blueprintsDir, base);
+  const { join: join14 } = await import("node:path");
+  const direct = join14(blueprintsDir, base);
   try {
     const entries = await readdir2(blueprintsDir, { withFileTypes: true });
     const match = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === base);
-    return match ? join13(blueprintsDir, match.name) : direct;
+    return match ? join14(blueprintsDir, match.name) : direct;
   } catch {
     return direct;
   }
 }
 async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   const { readdir: readdir2, readFile: readFile3 } = await import("node:fs/promises");
-  const { join: join13 } = await import("node:path");
+  const { join: join14 } = await import("node:path");
   const { homedir: homedir2 } = await import("node:os");
-  const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join13(homedir2(), ".agents", "bluepriNNts");
-  const skillsDir = options?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join13(homedir2(), ".agents", "skills");
+  const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join14(homedir2(), ".agents", "bluepriNNts");
+  const skillsDir = options?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join14(homedir2(), ".agents", "skills");
   const parsed = parseSpecName(reqName);
   const base = parsed.base;
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version;
   if (options?.workspace !== false) {
-    const wsPackageBaseDir = await packageDirOf(join13(rootDir, "specs", "bluepriNNts"), base);
+    const wsPackageBaseDir = await packageDirOf(join14(rootDir, "specs", "bluepriNNts"), base);
     const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base);
     if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
       const content = await readFile3(unversionedSpecFile, "utf-8").catch(() => "");
@@ -34802,7 +34803,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         tier: "workspace-package"
       };
     }
-    const flatSearchDirs = [join13(rootDir, "specs")];
+    const flatSearchDirs = [join14(rootDir, "specs")];
     for (const dir of flatSearchDirs) {
       const matchFile = await findLocalSpec(dir, reqName, { skipVersionDirs: true });
       if (matchFile) {
@@ -34829,7 +34830,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
     if (targetVersion) {
       for (const d of verDirs) {
         if (normalizeVersion(d.name) === targetVersion) {
-          matchDir = join13(globalBaseDir, d.name);
+          matchDir = join14(globalBaseDir, d.name);
           matchVer = targetVersion;
           break;
         }
@@ -34840,7 +34841,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         const v = normalizeVersion(d.name);
         if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
           bestVer = v;
-          matchDir = join13(globalBaseDir, d.name);
+          matchDir = join14(globalBaseDir, d.name);
           matchVer = v;
         }
       }
@@ -34894,7 +34895,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
     const skillEntries = await readdir2(skillsDir, { withFileTypes: true });
     const skillDirs = skillEntries.filter((e) => e.isDirectory()).map((e) => e.name);
     for (const skillName of skillDirs) {
-      const skillPkgBase = await packageDirOf(join13(skillsDir, skillName, "bluepriNNts"), base);
+      const skillPkgBase = await packageDirOf(join14(skillsDir, skillName, "bluepriNNts"), base);
       try {
         const entries = await readdir2(skillPkgBase, { withFileTypes: true });
         const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
@@ -34903,7 +34904,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         if (targetVersion) {
           for (const d of verDirs) {
             if (normalizeVersion(d.name) === targetVersion) {
-              matchDir = join13(skillPkgBase, d.name);
+              matchDir = join14(skillPkgBase, d.name);
               matchVer = targetVersion;
               break;
             }
@@ -34914,7 +34915,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
             const v = normalizeVersion(d.name);
             if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
               bestVer = v;
-              matchDir = join13(skillPkgBase, d.name);
+              matchDir = join14(skillPkgBase, d.name);
               matchVer = v;
             }
           }
@@ -34933,7 +34934,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
           }
         }
       } catch {
-        const matchFile = await findLocalSpec(join13(skillsDir, skillName, "bluepriNNts"), reqName) || await findLocalSpec(join13(skillsDir, skillName), reqName);
+        const matchFile = await findLocalSpec(join14(skillsDir, skillName, "bluepriNNts"), reqName) || await findLocalSpec(join14(skillsDir, skillName), reqName);
         if (matchFile) {
           const content = await readFile3(matchFile, "utf-8").catch(() => "");
           const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
@@ -34963,9 +34964,9 @@ var SIDECAR_BLUEPRINT = "sidecar";
 var NN_SUFFIX_RE = /_NN\.md$/i;
 var SIDECAR_PATH_RE = /^(.*\.[^./\\]+)_sidecar_NN\.md$/i;
 var STAMP_SUFFIX_RE = /^(.+)_(\d{8}T\d{6}Z)(?:-(\d+))?$/;
-function baseOf(path3) {
-  const i = Math.max(path3.lastIndexOf("/"), path3.lastIndexOf("\\"));
-  return i < 0 ? path3 : path3.slice(i + 1);
+function baseOf(path4) {
+  const i = Math.max(path4.lastIndexOf("/"), path4.lastIndexOf("\\"));
+  return i < 0 ? path4 : path4.slice(i + 1);
 }
 function parseName(basename7) {
   if (NN_SUFFIX_RE.test(basename7)) {
@@ -34996,9 +34997,9 @@ function formatNNName(stem, blueprint) {
 function instanceFileName(folderSlug, blueprint) {
   return formatNNName(folderSlug, blueprint);
 }
-function checkInstanceName(path3, folderSlug, blueprint) {
+function checkInstanceName(path4, folderSlug, blueprint) {
   const expected = instanceFileName(folderSlug, blueprint);
-  return baseOf(path3).toLowerCase() === expected.toLowerCase() ? null : { expected };
+  return baseOf(path4).toLowerCase() === expected.toLowerCase() ? null : { expected };
 }
 function formatMemberName(key, ext, stamp) {
   const suffix = stamp ? `_${stamp.stamp}${stamp.seq > 1 ? `-${stamp.seq}` : ""}` : "";
@@ -35022,8 +35023,8 @@ var IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"
 function coreBlueprintKey(parentSpecName) {
   return (parentSpecName ?? "").trim().toLowerCase().split("_")[0];
 }
-function segmentsOf(path3) {
-  return path3.replace(/\\/g, "/").split("/").filter((s) => s && s !== ".");
+function segmentsOf(path4) {
+  return path4.replace(/\\/g, "/").split("/").filter((s) => s && s !== ".");
 }
 function roleOf(i) {
   const base = baseOf(i.path);
@@ -35044,15 +35045,30 @@ function isProcedureDocument(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
   return parsed.kind === "nn" && parsed.sidecarOf === void 0 && /_procedures$/i.test(parsed.stem);
 }
-function isExcludedPath(path3) {
-  const segs = segmentsOf(path3);
+function isExcludedPath(path4) {
+  const segs = segmentsOf(path4);
   if (segs.length > 0 && IGNORED_DIRECTORIES.has(segs[0])) return true;
-  return hasHiddenSegment(path3);
+  return hasHiddenSegment(path4);
 }
-function hasHiddenSegment(path3) {
-  return segmentsOf(path3).some(
+function hasHiddenSegment(path4) {
+  return segmentsOf(path4).some(
     (s) => s === "archive" || s === "staging" || s.startsWith(".") && s !== ".."
   );
+}
+function isRegenerableView(path4) {
+  const normalized = String(path4 ?? "").replace(/\\/g, "/").toLowerCase();
+  if (!normalized) return false;
+  const segs = normalized.split("/").filter((seg) => seg.length > 0);
+  if (segs[0] !== "artifacts") return false;
+  if (segs.length >= 3 && segs[1].endsWith("_console")) return true;
+  return segs.length === 2 && /^impact_audit_report.*\.md$/.test(segs[1]);
+}
+function familyOf(path4) {
+  const normalized = path4.replace(/\\/g, "/");
+  const parsed = parseName(baseOf(normalized));
+  if (parsed.kind !== "file") return null;
+  const slash = normalized.lastIndexOf("/");
+  return { dir: slash < 0 ? "" : normalized.slice(0, slash), key: parsed.key, ext: parsed.ext };
 }
 function changesetStampOf(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
@@ -35097,8 +35113,8 @@ function parentSpecNameOf(frontmatter) {
   }
   return void 0;
 }
-function isUnderRootSources(path3) {
-  return segmentsOf(path3)[0]?.toLowerCase() === "sources";
+function isUnderRootSources(path4) {
+  return segmentsOf(path4)[0]?.toLowerCase() === "sources";
 }
 function isModelCandidate(f) {
   if (f.frontmatter["level"] !== 3) return false;
@@ -35172,10 +35188,10 @@ function removedForm(raw, form, shape) {
     message: `The ${form} \`${shape}\` is removed and is never resolved by title; ${GRAMMAR_HINT}.`
   };
 }
-function parseSourceClass(path3, raw) {
-  const base = path3.slice(path3.lastIndexOf("/") + 1);
+function parseSourceClass(path4, raw) {
+  const base = path4.slice(path4.lastIndexOf("/") + 1);
   const parsed = parseName(base);
-  const sourcePrefix = path3.startsWith("sources/");
+  const sourcePrefix = path4.startsWith("sources/");
   if (!sourcePrefix && parsed.kind === "nn" && parsed.sidecarOf === void 0) {
     const isChangeset = CHANGES_STEM_RE.test(parsed.stem);
     const role = roleOf({ path: base, parentSpecName: isChangeset ? "changes" : void 0 });
@@ -35191,8 +35207,8 @@ function parseSourceClass(path3, raw) {
       return {
         kind: "error",
         code: "MODEL_CITED_BY_PATH",
-        segment: path3,
-        message: `A model is not cited by file path (\`${path3}\`); ${GRAMMAR_HINT}.`
+        segment: path4,
+        message: `A model is not cited by file path (\`${path4}\`); ${GRAMMAR_HINT}.`
       };
     }
   }
@@ -35349,12 +35365,12 @@ function parseMirrorAddress(raw) {
   const segments = location.slice(SYNC_DIR.length + 1).split("/");
   if (segments.length < 2) return null;
   if (segments.some((s) => s === "" || s === "." || s === "..")) return null;
-  const path3 = segments.slice(1).join("/");
-  if (!isNNName(path3) || !/\.md$/i.test(path3)) return null;
+  const path4 = segments.slice(1).join("/");
+  if (!isNNName(path4) || !/\.md$/i.test(path4)) return null;
   const unit = parseUnit(value.slice(at + 1));
   if ("code" in unit) return null;
   if (unit.kind !== "element" && unit.kind !== "body") return null;
-  return { alias: segments[0], path: path3, unit };
+  return { alias: segments[0], path: path4, unit };
 }
 
 // iNNfo/packages/nn-core/src/validator/crypto.ts
@@ -35937,11 +35953,11 @@ function parentSpecOf(frontmatter) {
   const url = frontmatter["parent_spec"]?.url;
   return { name: parentSpecNameOf(frontmatter), url: typeof url === "string" ? url : void 0 };
 }
-function directoriesOf(path3) {
-  return path3.replace(/\\/g, "/").split("/").slice(0, -1).filter((s) => s !== "" && s !== ".");
+function directoriesOf(path4) {
+  return path4.replace(/\\/g, "/").split("/").slice(0, -1).filter((s) => s !== "" && s !== ".");
 }
 var byText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-var basenameOf = (path3) => path3.replace(/\\/g, "/").split("/").pop() ?? path3;
+var basenameOf = (path4) => path4.replace(/\\/g, "/").split("/").pop() ?? path4;
 function matchFolder(dirs, rule) {
   if (dirs.length !== rule.folder.length) return null;
   const slugs = [];
@@ -36078,32 +36094,32 @@ function placementFor(declarations, concept, id, blueprint) {
     file: instanceFileName(segments[depth - 1], blueprintNameOf(blueprint))
   };
 }
-function registryDiagnostic(path3, problem, alsoStoredAt) {
+function registryDiagnostic(path4, problem, alsoStoredAt) {
   const { concept, slugs, rule } = problem;
   const would = slugs.map((s) => rule.container ? `<${rule.container.toLowerCase()}>/${s}` : s);
   const plural = slugs.length > 1 ? "s" : "";
   const also = alsoStoredAt.length > 0 ? ` (also stored as instance model ${alsoStoredAt.join(", ")})` : "";
   return layoutDiagnostic(
     "DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL",
-    `${path3} - ${concept} is distributed but this model holds ${slugs.length} ${concept} element${plural} (${slugs.join(", ")}), which would be instance${plural} ${would.join(", ")}${also}; run extract_instance for each or remove_element`,
-    [path3, ...alsoStoredAt],
+    `${path4} - ${concept} is distributed but this model holds ${slugs.length} ${concept} element${plural} (${slugs.join(", ")}), which would be instance${plural} ${would.join(", ")}${also}; run extract_instance for each or remove_element`,
+    [path4, ...alsoStoredAt],
     { meta: { concept, slugs } }
   );
 }
 function localDiagnostics(input, c, rules, alsoStoredAt = () => []) {
-  const path3 = input.path;
+  const path4 = input.path;
   if (c.kind === "compact") {
     if (c.problem?.type === "mixed") {
       return [
         layoutDiagnostic(
           "MIXED_INSTANCE_MODEL",
-          `${path3} - holds elements of two distributed concepts (${c.problem.concepts.join(", ")}); each distributed concept is its own model`,
-          [path3]
+          `${path4} - holds elements of two distributed concepts (${c.problem.concepts.join(", ")}); each distributed concept is its own model`,
+          [path4]
         )
       ];
     }
     if (c.problem?.type === "registry") {
-      return [registryDiagnostic(path3, c.problem, alsoStoredAt(c.problem.concept, c.problem.slugs))];
+      return [registryDiagnostic(path4, c.problem, alsoStoredAt(c.problem.concept, c.problem.slugs))];
     }
     return [];
   }
@@ -36114,8 +36130,8 @@ function localDiagnostics(input, c, rules, alsoStoredAt = () => []) {
     return [
       layoutDiagnostic(
         "PLACEMENT_MISMATCH",
-        `${path3} holds ${rootConcept} "${rootSlug}" - ${rootConcept} instances live at ${expected}; move the file there`,
-        [path3],
+        `${path4} holds ${rootConcept} "${rootSlug}" - ${rootConcept} instances live at ${expected}; move the file there`,
+        [path4],
         { id }
       )
     ];
@@ -36126,20 +36142,20 @@ function localDiagnostics(input, c, rules, alsoStoredAt = () => []) {
     out.push(
       layoutDiagnostic(
         "INSTANCE_SLUG_MISMATCH",
-        `${path3} - root ${rootConcept} has slug "${rootSlug}" but its folder is "${folderSlug}"; set slug:: ${folderSlug} or move the folder`,
-        [path3],
+        `${path4} - root ${rootConcept} has slug "${rootSlug}" but its folder is "${folderSlug}"; set slug:: ${folderSlug} or move the folder`,
+        [path4],
         { id }
       )
     );
   }
   const blueprint = blueprintNameOf(parentSpecOf(input.frontmatter).name ?? "");
-  const name = checkInstanceName(path3, folderSlug, blueprint);
+  const name = checkInstanceName(path4, folderSlug, blueprint);
   if (name) {
     out.push(
       layoutDiagnostic(
         "INSTANCE_NAME_MISMATCH",
-        `${path3} - the instance in folder ${folderSlug}/ must be named ${name.expected}; rename the file`,
-        [path3],
+        `${path4} - the instance in folder ${folderSlug}/ must be named ${name.expected}; rename the file`,
+        [path4],
         { id }
       )
     );
@@ -36244,8 +36260,8 @@ function versionSkew(models) {
   )) {
     void key;
     const byVersion = /* @__PURE__ */ new Map();
-    for (const { version, path: path3 } of members)
-      byVersion.set(version, [...byVersion.get(version) ?? [], path3]);
+    for (const { version, path: path4 } of members)
+      byVersion.set(version, [...byVersion.get(version) ?? [], path4]);
     if (byVersion.size < 2) continue;
     const versions = [...byVersion].map(([version, paths]) => ({ version, count: paths.length, paths: [...paths].sort(byText) })).sort((a, b) => b.count - a.count || byText(a.version, b.version));
     const concepts = [...new Set(members.flatMap((m) => m.concepts))].sort(byText);
@@ -36434,7 +36450,7 @@ ${url ?? ""}`;
     const group = byIdGroups.get(id);
     return group?.length === 1 ? group[0].model : void 0;
   };
-  const resolve9 = (address, from, expect) => {
+  const resolve10 = (address, from, expect) => {
     const parsed = typeof address === "string" ? parseAddress(address) : address;
     const text2 = typeof address === "string" ? address.trim() : formatAddress(address);
     const fail = (code, message) => ({
@@ -36504,8 +36520,8 @@ ${url ?? ""}`;
     if (!flagsByPath) {
       flagsByPath = /* @__PURE__ */ new Map();
       for (const d of diagnostics) {
-        for (const path3 of d.paths)
-          flagsByPath.set(path3, [.../* @__PURE__ */ new Set([...flagsByPath.get(path3) ?? [], d.code])]);
+        for (const path4 of d.paths)
+          flagsByPath.set(path4, [.../* @__PURE__ */ new Set([...flagsByPath.get(path4) ?? [], d.code])]);
       }
     }
     const members = [];
@@ -36534,8 +36550,8 @@ ${url ?? ""}`;
     models,
     byId,
     collection,
-    byPath: (path3) => pathMap.get(path3),
-    resolve: resolve9,
+    byPath: (path4) => pathMap.get(path4),
+    resolve: resolve10,
     placementFor: (concept, id, blueprint) => {
       const declared = lookup2(blueprint);
       if (!declared) {
@@ -36797,6 +36813,9 @@ function sectionOwnLines(content, slug) {
   }
   return owned;
 }
+
+// iNNfo/packages/nn-core/src/lineage/project.ts
+var import_node_crypto = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/changeset/types.ts
 var CHANGE_OPS = [
@@ -37175,9 +37194,9 @@ function evidencePaths(evidence) {
   if (items.length === 0) return void 0;
   const paths = [];
   for (const item of items) {
-    const path3 = evidencePath(item);
-    if (path3 === void 0) return void 0;
-    paths.push(path3);
+    const path4 = evidencePath(item);
+    if (path4 === void 0) return void 0;
+    paths.push(path4);
   }
   return paths;
 }
@@ -37186,8 +37205,8 @@ function inheritedEvidenceShas(evidence, map) {
   const paths = evidencePaths(evidence);
   if (!paths) return void 0;
   const shas = [];
-  for (const path3 of paths) {
-    const sha = map[path3];
+  for (const path4 of paths) {
+    const sha = map[path4];
     if (typeof sha !== "string") return void 0;
     shas.push(sha);
   }
@@ -37509,6 +37528,29 @@ function parseChangeset(rawContent) {
     changes,
     rawContent
   };
+}
+
+// iNNfo/packages/nn-core/src/lineage/snapshot-parses.ts
+function createSnapshotParses() {
+  return { knowledge: /* @__PURE__ */ new Map(), changesets: /* @__PURE__ */ new Map() };
+}
+function parsedKnowledgeOf(parses, path4, content) {
+  const known = parses?.knowledge.get(path4);
+  if (known) return known;
+  const parsed = parseKnowledge(content);
+  parses?.knowledge.set(path4, parsed);
+  return parsed;
+}
+function parsedChangesetOf(parses, path4, content) {
+  if (parses?.changesets.has(path4)) return parses.changesets.get(path4);
+  let doc;
+  try {
+    doc = parseChangeset(content);
+  } catch {
+    doc = null;
+  }
+  parses?.changesets.set(path4, doc);
+  return doc;
 }
 
 // iNNfo/packages/nn-core/src/changelog/order.ts
@@ -38157,8 +38199,8 @@ function evidenceDiagnostics(log, options, severity) {
       if (isKeyword2(item)) return;
       const stamped = change.evidenceSha256?.[index];
       if (!stamped) return;
-      const path3 = item.split("@")[0];
-      const current = options.sha256(path3);
+      const path4 = item.split("@")[0];
+      const current = options.sha256(path4);
       if (current !== void 0 && current !== stamped) {
         out.push({
           modelId,
@@ -38505,8 +38547,8 @@ var ChangeLogImpl = class {
    * a later move of the new path keeps going, so a chained move yields the current
    * location. An unmoved path answers `undefined`, never itself.
    */
-  resolveSourceMove(path3) {
-    const wanted = String(path3 ?? "").trim();
+  resolveSourceMove(path4) {
+    const wanted = String(path4 ?? "").trim();
     if (!wanted) return void 0;
     let current = wanted;
     let moved = false;
@@ -38534,10 +38576,27 @@ function createChangeLog(changes) {
 }
 
 // iNNfo/packages/nn-core/src/changelog/load.ts
-function changesetLikeOf(path3, doc) {
+function isChangesetPath(path4) {
+  if (isUnderRootSources(path4)) return false;
+  const name = path4.split("/").pop() ?? "";
+  if (!isNNName(name) || isSidecarName(name)) return false;
+  const parsed = parseName(name);
+  return parsed.kind === "nn" && parsed.stem.endsWith("_changes");
+}
+function parseChangesetSnapshots(files, parses) {
+  const changesets = [];
+  for (const file of files) {
+    if (!isChangesetPath(file.path)) continue;
+    const doc = parsedChangesetOf(parses, file.path, file.content);
+    if (doc === null) continue;
+    changesets.push(changesetLikeOf(file.path, doc));
+  }
+  return changesets;
+}
+function changesetLikeOf(path4, doc) {
   const fm = doc.frontmatter;
   return {
-    path: path3,
+    path: path4,
     status: fm.status,
     author: fm.author,
     appliedAt: fm.applied_at,
@@ -38648,11 +38707,407 @@ function buildChangeLogFromChangesets(changesets) {
   for (const cs of changesets) changes.push(...loggedChanges(cs));
   return createChangeLog(changes);
 }
+function buildChangeLog(files, parses) {
+  return buildChangeLogFromChangesets(parseChangesetSnapshots(files, parses));
+}
+
+// iNNfo/packages/nn-core/src/lineage/project.ts
+var VERSIONED_DELIVERABLE_RE = /_V_\d+-\d+-\d+\.[A-Za-z0-9]+$/;
+var SOURCE_FORMAT_OPTIONS = /* @__PURE__ */ new Set(["txt", "md", "csv", "json", "docx", "pdf", "xlsx"]);
+var ARTIFACT_EXTENSIONS = /* @__PURE__ */ new Set(["md", "html", "htm", "csv", "json", "txt", "docx"]);
+function mapSourceFormat(ext) {
+  const clean = ext.toLowerCase().replace(/^\./, "");
+  return SOURCE_FORMAT_OPTIONS.has(clean) ? clean : "md";
+}
+function posixPath(p) {
+  return p.split("\\").join("/");
+}
+function getBasename(p) {
+  const norm = posixPath(p);
+  return norm.split("/").pop() || norm;
+}
+function getDirname(p) {
+  const norm = posixPath(p);
+  const idx = norm.lastIndexOf("/");
+  return idx === -1 ? "" : norm.slice(0, idx);
+}
+function getExtension(p) {
+  const base = getBasename(p);
+  const idx = base.lastIndexOf(".");
+  return idx === -1 ? "" : base.slice(idx + 1).toLowerCase();
+}
+function compareStrings2(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function frontmatterOf(content) {
+  return parseFrontmatter(content) || {};
+}
+function extractDeclaredCitations(file) {
+  const p = posixPath(file.path);
+  const ext = getExtension(p);
+  const sites = [];
+  const push2 = (value, field) => {
+    sites.push({ value, referringPath: p, field });
+  };
+  if (ext === "md") {
+    const fm = frontmatterOf(file.content);
+    if (fm.sources) {
+      for (const raw of splitSourceFieldValue(fm.sources)) push2(raw, "sources");
+    }
+  } else if (ext === "html" || ext === "htm") {
+    return sites;
+  } else if (ext === "csv") {
+    const lines = file.content.split(/\r?\n/);
+    const header = lines[0].split(",").map(
+      (h) => h.trim().toLowerCase().replace(/^["']|["']$/g, "")
+    );
+    const sourcesIdx = header.indexOf("sources");
+    if (sourcesIdx !== -1) {
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        const cell = line.split(",")[sourcesIdx]?.trim().replace(/^["']|["']$/g, "");
+        if (cell) push2(cell, "sources");
+      }
+    }
+  } else if (ext === "json") {
+    try {
+      const parsed = JSON.parse(file.content);
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      for (const item of items) {
+        if (item && typeof item === "object" && "sources" in item) {
+          for (const raw of splitSourceFieldValue(item.sources)) {
+            push2(raw, "sources");
+          }
+        }
+      }
+    } catch {
+    }
+  }
+  return sites;
+}
+function familyKey(path4) {
+  const family = familyOf(path4);
+  return family ? `${family.dir}\0${family.key}\0${family.ext}` : null;
+}
+function sha256OfContent(content) {
+  return content === "" ? void 0 : (0, import_node_crypto.createHash)("sha256").update(content, "utf8").digest("hex");
+}
+function producerOf(run) {
+  const at = run.indexOf("@");
+  return at === -1 ? { run } : { run: run.slice(0, at), step: run.slice(at + 1) };
+}
+function artifactFormatOf(path4) {
+  const ext = getExtension(path4);
+  if (ext === "html" || ext === "htm") return "board";
+  if (ext === "csv" || ext === "json") return "dataset";
+  return "document";
+}
+function runArtifactRows(live, parses) {
+  const rows = [];
+  for (const file of live) {
+    const parsedName = parseName(getBasename(file.path));
+    if (parsedName.kind !== "nn" || parsedName.sidecarOf !== void 0) continue;
+    const parsed = parsedKnowledgeOf(parses, file.path, file.content);
+    const fm = parsed.frontmatter ?? {};
+    const elements = [...parsed.elements.entries()];
+    const runElement = elements.find(([concept]) => /^procedure[\s_]*execution$/i.test(concept));
+    const artifactElements = elements.filter(([concept]) => /^run[\s_]*artifact$/i.test(concept));
+    if (!runElement || artifactElements.length === 0) continue;
+    const runRow = runElement[1][0];
+    const runId = runRow?.slug || typeof fm.knowledge_slug === "string" && fm.knowledge_slug.trim() || parsedName.stem;
+    for (const [, elementsOfConcept] of artifactElements) {
+      for (const el of elementsOfConcept) {
+        const value = typeof el.fields.value === "string" ? el.fields.value.trim() : "";
+        if (!value) continue;
+        const path4 = posixPath(value).replace(/^\.\//, "");
+        const kind = typeof el.fields.kind === "string" ? el.fields.kind.trim() : "file";
+        if (kind !== "file") continue;
+        const step = typeof el.fields.step === "string" ? el.fields.step.trim() : "";
+        rows.push({
+          run: runId,
+          step: step || void 0,
+          value: path4,
+          status: typeof el.fields.status === "string" ? el.fields.status.trim() : void 0,
+          rev: typeof el.fields.rev === "string" ? el.fields.rev.trim() : void 0,
+          kind
+        });
+      }
+    }
+  }
+  return rows;
+}
+function projectLineage(files, log = buildChangeLog(files), options = {}) {
+  const live = files.map((f) => ({ path: posixPath(f.path), content: f.content })).filter((f) => !isExcludedPath(f.path)).sort((a, b) => compareStrings2(a.path, b.path));
+  const byFilePath = new Map(live.map((f) => [f.path, f]));
+  const diagnostics = [];
+  const subjects = [];
+  for (const sidecar of live) {
+    const subject = rawPathOfSidecar(sidecar.path);
+    if (subject === null) continue;
+    const fm = frontmatterOf(sidecar.content);
+    const declared = typeof fm.source_file === "string" ? posixPath(fm.source_file.trim()) : void 0;
+    if (declared !== subject) {
+      diagnostics.push({
+        code: "SIDECAR_SUBJECT_MISMATCH",
+        path: sidecar.path,
+        message: `Sidecar source_file "${declared ?? ""}" does not match the subject "${subject}" derived from its name`
+      });
+    }
+    subjects.push({ subject, sidecar, fm });
+  }
+  subjects.sort((a, b) => compareStrings2(a.subject, b.subject));
+  const families = /* @__PURE__ */ new Map();
+  for (const { subject } of subjects) {
+    const key = familyKey(subject);
+    if (key === null) continue;
+    families.set(key, [...families.get(key) ?? [], subject]);
+  }
+  for (const members of families.values()) {
+    members.sort((a, b) => compareMembers(a, b) || compareStrings2(a, b));
+  }
+  const sources = subjects.map(({ subject, sidecar, fm }) => {
+    const key = familyKey(subject);
+    const members = key === null ? [subject] : families.get(key);
+    const rank = members.indexOf(subject);
+    const subjectFile = byFilePath.get(subject);
+    const declared = subjectFile ? extractDeclaredCitations(subjectFile).map((c) => c.value) : [];
+    const derivedFrom = declared.length > 0 ? declared : fm.sources ? splitSourceFieldValue(fm.sources) : [];
+    return {
+      name: getBasename(subject),
+      raw_filename: subject,
+      raw_hash: typeof fm.sha256 === "string" ? fm.sha256 : void 0,
+      size: fm.size_bytes != null ? String(fm.size_bytes) : void 0,
+      source_format: mapSourceFormat(getExtension(subject)),
+      normalized_at: typeof fm.normalized_at === "string" ? fm.normalized_at : void 0,
+      normalized_by: typeof fm.normalized_by === "string" ? fm.normalized_by : void 0,
+      normalized_content: sidecar.path,
+      version: `V${rank + 1}`,
+      superseded_by: members[rank + 1],
+      derived_from: Array.from(new Set(derivedFrom))
+    };
+  });
+  const nameCounts = {};
+  for (const s of sources) nameCounts[s.name] = (nameCounts[s.name] || 0) + 1;
+  for (const s of sources) {
+    if (nameCounts[s.name] > 1) {
+      const parentDir = getDirname(s.raw_filename);
+      if (parentDir) s.name = `${parentDir} ${s.name}`;
+    }
+  }
+  const knowledge = [];
+  for (const kf of live) {
+    const parsedName = parseName(getBasename(kf.path));
+    if (parsedName.kind !== "nn" || parsedName.sidecarOf !== void 0) continue;
+    const parsed = parsedKnowledgeOf(options.parses, kf.path, kf.content);
+    if (!isModelCandidate({
+      path: kf.path,
+      frontmatter: parsed.frontmatter ?? {}
+    })) {
+      continue;
+    }
+    const name = parsed.frontmatter?.title || displayStem(getBasename(kf.path));
+    const modelTemplate = parsed.frontmatter?.parent_spec?.name;
+    const knowledgeVersion = parsed.frontmatter?.knowledge_version || (typeof parsed.frontmatter?.model === "string" ? parsed.frontmatter.model : void 0);
+    const citations = [];
+    for (const [, elements] of parsed.elements.entries()) {
+      for (const el of elements) {
+        for (const [fieldName, val] of Object.entries(el.fields)) {
+          const lower = fieldName.toLowerCase();
+          if (lower !== "sources" && lower !== "source") continue;
+          for (const raw of splitSourceFieldValue(val)) {
+            citations.push({
+              value: raw,
+              referringPath: kf.path,
+              element: el.name,
+              field: fieldName
+            });
+          }
+        }
+      }
+    }
+    const fm = parsed.frontmatter;
+    if (fm?.sources) {
+      for (const raw of splitSourceFieldValue(fm.sources)) {
+        citations.push({ value: raw, referringPath: kf.path, field: "sources" });
+      }
+    }
+    knowledge.push({
+      name,
+      model_ref: kf.path,
+      knowledge_version: knowledgeVersion,
+      model_template: modelTemplate,
+      citations
+    });
+  }
+  const changesets = [];
+  for (const cf of live) {
+    const parsedName = parseName(getBasename(cf.path));
+    if (parsedName.kind !== "nn" || parsedName.sidecarOf !== void 0) continue;
+    const parsed = parsedKnowledgeOf(options.parses, cf.path, cf.content);
+    const fm = parsed.frontmatter ?? {};
+    if (roleOf({ path: cf.path, parentSpecName: parentSpecNameOf(fm) }) !== "changeset") continue;
+    changesets.push({
+      name: parsed.frontmatter?.title || displayStem(getBasename(cf.path)),
+      changeset_ref: cf.path,
+      status: typeof fm.status === "string" ? fm.status : void 0,
+      changes: [...parsed.elements.entries()].flatMap(([, els]) => els.map((el) => el.name))
+    });
+  }
+  const sourcePaths = new Set(subjects.map((s) => s.subject));
+  const familySizes = /* @__PURE__ */ new Map();
+  for (const f of live) {
+    const key = familyKey(f.path);
+    if (key !== null) familySizes.set(key, (familySizes.get(key) ?? 0) + 1);
+  }
+  const executionArtifactPaths = /* @__PURE__ */ new Set();
+  for (const kf of live) {
+    const parsedName = parseName(getBasename(kf.path));
+    if (parsedName.kind !== "nn" || parsedName.sidecarOf !== void 0) continue;
+    const parsed = parsedKnowledgeOf(options.parses, kf.path, kf.content);
+    for (const [concept, elements] of parsed.elements.entries()) {
+      const c = concept.toLowerCase().replace(/[\s_]+/g, "");
+      if (c === "runartifact") {
+        for (const el of elements) {
+          const val = el.fields.value;
+          if (typeof val === "string" && val.trim()) {
+            executionArtifactPaths.add(posixPath(val.trim()).replace(/^\.\//, ""));
+          }
+        }
+      }
+    }
+  }
+  const artifacts = [];
+  const artifactByPath = /* @__PURE__ */ new Map();
+  const runRows = runArtifactRows(live, options.parses);
+  const rowsByPath = /* @__PURE__ */ new Map();
+  for (const row of runRows) {
+    rowsByPath.set(row.value, [...rowsByPath.get(row.value) ?? [], row]);
+  }
+  const recordByPath = /* @__PURE__ */ new Map();
+  for (const change of log.all) {
+    if (!change.applied || change.op !== "produce_artifact") continue;
+    const ref = posixPath(change.resolvedTarget ?? change.target);
+    if ((options.scope ?? "live") === "live" && log.origin(ref)?.id !== change.id) continue;
+    recordByPath.set(ref, change);
+  }
+  for (const af of live) {
+    const parsedName = parseName(getBasename(af.path));
+    if (parsedName.kind !== "file" || sourcePaths.has(af.path)) continue;
+    const ext = getExtension(af.path);
+    if (!ARTIFACT_EXTENSIONS.has(ext)) continue;
+    const ownedPath = isUnderRootSources(af.path);
+    const baseName = getBasename(af.path);
+    if (/_console(\.html|\/|$)/i.test(baseName) || baseName === "domaiNN_console.html") continue;
+    const citations = extractDeclaredCitations(af);
+    const isFamilyMember = parsedName.stamp !== void 0 || (familySizes.get(familyKey(af.path)) ?? 0) > 1;
+    const isDeliverable = !ownedPath && af.path.startsWith("entregables/");
+    const isVersioned = VERSIONED_DELIVERABLE_RE.test(getBasename(af.path));
+    const isExecutionArtifact = executionArtifactPaths.has(af.path);
+    const row = rowsByPath.get(af.path)?.[0];
+    const record = recordByPath.get(af.path);
+    if (!isFamilyMember && !isVersioned && citations.length === 0 && !isDeliverable && !isExecutionArtifact && row === void 0 && record === void 0)
+      continue;
+    let format = "document";
+    if (ext === "md") {
+      const fm = frontmatterOf(af.content);
+      const declared = typeof fm.format === "string" ? fm.format : typeof fm.type === "string" ? fm.type : void 0;
+      if (declared === "report" || declared === "board" || declared === "dataset" || declared === "document") {
+        format = declared;
+      }
+    } else if (ext === "html" || ext === "htm") {
+      format = "board";
+    } else if (ext === "csv" || ext === "json") {
+      format = "dataset";
+    }
+    const entry = artifactEntry(af.path, af.content, format, citations, row, record);
+    artifacts.push(entry);
+    artifactByPath.set(af.path, entry);
+  }
+  for (const row of runRows) {
+    if (artifactByPath.has(row.value)) continue;
+    if (ARTIFACT_EXTENSIONS.has(getExtension(row.value)) === false) continue;
+    const entry = artifactEntry(row.value, void 0, artifactFormatOf(row.value), [], row, void 0);
+    artifacts.push(entry);
+    artifactByPath.set(row.value, entry);
+  }
+  artifacts.sort((a, b) => compareStrings2(a.artifact_ref, b.artifact_ref));
+  return { sources, knowledge, artifacts, changesets, diagnostics, edges: buildEdges() };
+  function artifactEntry(path4, content, format, citations, row, record) {
+    const currentHash = content === void 0 ? void 0 : sha256OfContent(content);
+    const recordedHash = row?.rev ?? record?.artifactSha256;
+    const producedBy = row ? { run: row.run, ...row.step ? { step: row.step } : {} } : record?.run ? producerOf(record.run) : void 0;
+    return {
+      name: getBasename(path4).replace(/\.[^.]+$/, ""),
+      artifact_ref: path4,
+      artifact_format: format,
+      citations,
+      ...producedBy ? { produced_by: producedBy } : {},
+      origin: row ? "run" : record ? "change" : "unrecorded",
+      ...row?.status ? { status: row.status } : {},
+      ...recordedHash ? { recorded_hash: recordedHash } : {},
+      ...currentHash ? { current_hash: currentHash } : {},
+      stale: recordedHash !== void 0 && currentHash !== void 0 && recordedHash !== currentHash,
+      evidence: record?.evidenceItems ?? []
+    };
+  }
+  function buildEdges() {
+    const modelRefByModel = /* @__PURE__ */ new Map();
+    for (const entry of knowledge) {
+      const stem = displayStem(getBasename(entry.model_ref));
+      modelRefByModel.set(canonicalUnitModelId(stem), entry.model_ref);
+    }
+    const artifactRefs = new Set(artifacts.map((artifact) => artifact.artifact_ref));
+    const ownerOf = (unit) => {
+      if (artifactRefs.has(unit)) return unit;
+      const at = unit.indexOf("@");
+      if (at === -1) return modelRefByModel.get(canonicalUnitModelId(unit)) ?? unit;
+      return modelRefByModel.get(canonicalUnitModelId(unit.slice(0, at))) ?? unit;
+    };
+    const edges = [];
+    const seen = /* @__PURE__ */ new Set();
+    const push2 = (edge) => {
+      const key = `${edge.kind}\0${edge.from}\0${edge.to}\0${edge.change}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      edges.push(edge);
+    };
+    for (const [citation, sites] of log.evidence(options.scope ?? "live")) {
+      for (const site of sites) {
+        const owner = ownerOf(site.unit);
+        push2({ from: citation, to: owner, kind: "evidence", change: site.changeId });
+        if (site.unit.includes("@"))
+          push2({ from: site.unit, to: owner, kind: "target", change: site.changeId });
+      }
+    }
+    for (const change of log.all) {
+      if (!change.applied || change.op !== "produce_artifact") continue;
+      const ref = change.resolvedTarget ?? change.target;
+      if ((options.scope ?? "live") === "live" && log.origin(ref)?.id !== change.id) continue;
+      push2({ from: ref, to: change.changeset, kind: "produced", change: change.id });
+    }
+    const recorded = new Set(
+      log.all.filter((change) => change.applied && change.op === "produce_artifact").map((change) => change.resolvedTarget ?? change.target)
+    );
+    for (const artifact of artifacts) {
+      if (recorded.has(artifact.artifact_ref) || isRegenerableView(artifact.artifact_ref) || executionArtifactPaths.has(artifact.artifact_ref) || artifact.artifact_ref.startsWith("entregables/"))
+        continue;
+      diagnostics.push({
+        code: "ARTIFACT_WITHOUT_RECORD",
+        path: artifact.artifact_ref,
+        message: `Artifact "${artifact.artifact_ref}" has no applied produce_artifact change; record how it was produced`
+      });
+    }
+    return edges.sort(
+      (a, b) => compareStrings2(a.from, b.from) || compareStrings2(a.to, b.to) || compareStrings2(a.kind, b.kind) || compareStrings2(a.change, b.change)
+    );
+  }
+}
 
 // iNNfo/packages/nn-core/src/writeOnce/fs.ts
 var import_node_fs = require("node:fs");
 var path = __toESM(require("node:path"), 1);
-var import_node_crypto = require("node:crypto");
+var import_node_crypto2 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cognitivize/sidecar.ts
 var import_yaml8 = __toESM(require_dist(), 1);
@@ -38692,7 +39147,7 @@ var WriteOnceError = class extends Error {
   }
 };
 function sha256Hex2(bytes) {
-  return (0, import_node_crypto.createHash)("sha256").update(bytes).digest("hex");
+  return (0, import_node_crypto2.createHash)("sha256").update(bytes).digest("hex");
 }
 var toPosix = (p) => p.replace(/\\/g, "/");
 function resolveInside(root, rel) {
@@ -38807,9 +39262,9 @@ var import_node_path3 = require("node:path");
 // iNNfo/packages/nn-core/src/scope/root.ts
 var import_node_fs2 = require("node:fs");
 var import_node_path2 = require("node:path");
-function isFile(path3) {
+function isFile(path4) {
   try {
-    return (0, import_node_fs2.statSync)(path3).isFile();
+    return (0, import_node_fs2.statSync)(path4).isFile();
   } catch {
     return false;
   }
@@ -38817,8 +39272,8 @@ function isFile(path3) {
 function isDomainRoot(dir) {
   return isFile((0, import_node_path2.join)(dir, ENTRYPOINT_FILENAME));
 }
-function findDomainRoot(path3) {
-  let dir = (0, import_node_path2.resolve)(path3);
+function findDomainRoot(path4) {
+  let dir = (0, import_node_path2.resolve)(path4);
   if (isFile(dir)) dir = (0, import_node_path2.dirname)(dir);
   for (; ; ) {
     if (isDomainRoot(dir)) return dir;
@@ -38941,10 +39396,14 @@ async function discoverDomainModels(rootDir) {
   return candidates.map((c) => ({ input: c.input, path: c.path, version: c.version }));
 }
 
+// iNNfo/packages/nn-core/src/lineage/fs-snapshot.ts
+var fs2 = __toESM(require("node:fs"), 1);
+var path3 = __toESM(require("node:path"), 1);
+
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var fs = __toESM(require("node:fs"), 1);
 var path2 = __toESM(require("node:path"), 1);
-var import_node_crypto2 = require("node:crypto");
+var import_node_crypto3 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cache-dir.ts
 var import_node_os = require("node:os");
@@ -38955,7 +39414,7 @@ function defaultCacheDir() {
 
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var INDEX_FORMAT = 1;
-var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto2.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
+var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto3.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
 function canonicalRoot(rootDir) {
   const resolved = path2.resolve(rootDir);
   let real = resolved;
@@ -38966,7 +39425,7 @@ function canonicalRoot(rootDir) {
   return process.platform === "win32" ? real.toLowerCase() : real;
 }
 function changesetIndexFile(rootDir) {
-  const key = (0, import_node_crypto2.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
+  const key = (0, import_node_crypto3.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
   return path2.join(defaultCacheDir(), "changeset-index", `${key}-${INDEX_VERSION}.json`);
 }
 function isEntry(value) {
@@ -38993,7 +39452,7 @@ function readIndex(file, root) {
 }
 function writeIndex(file, root, entries) {
   const body = { version: INDEX_VERSION, root, entries: Object.fromEntries(entries) };
-  const tmp = `${file}.${process.pid}.${(0, import_node_crypto2.randomBytes)(6).toString("hex")}.tmp`;
+  const tmp = `${file}.${process.pid}.${(0, import_node_crypto3.randomBytes)(6).toString("hex")}.tmp`;
   try {
     fs.mkdirSync(path2.dirname(file), { recursive: true });
     fs.writeFileSync(tmp, JSON.stringify(body));
@@ -39081,6 +39540,59 @@ function readChangesDir(changesDir, accept) {
   return out;
 }
 
+// iNNfo/packages/nn-core/src/lineage/fs-snapshot.ts
+var TEXT_EXTENSIONS = /* @__PURE__ */ new Set([".md", ".csv", ".json", ".html", ".htm", ".txt"]);
+var BINARY_ARTIFACT_EXTENSIONS = /* @__PURE__ */ new Set([".docx"]);
+function walkDir(dir, baseDir, out, dirs, seen) {
+  dirs.add(path3.relative(baseDir, dir).split("\\").join("/"));
+  for (const entry of fs2.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path3.join(dir, entry.name);
+    const relPath = path3.relative(baseDir, fullPath).split("\\").join("/");
+    seen.add(relPath);
+    if (entry.name.startsWith(".")) continue;
+    if (isExcludedPath(relPath)) continue;
+    if (relPath === SYNC_DIR) continue;
+    if (entry.isDirectory()) {
+      walkDir(fullPath, baseDir, out, dirs, seen);
+    } else if (entry.isFile()) {
+      const ext = path3.extname(entry.name).toLowerCase();
+      if (TEXT_EXTENSIONS.has(ext) || BINARY_ARTIFACT_EXTENSIONS.has(ext)) out.push(relPath);
+    }
+  }
+}
+function walkLineage(rootDir) {
+  const files = [];
+  const dirs = /* @__PURE__ */ new Set();
+  const seen = /* @__PURE__ */ new Set();
+  if (fs2.existsSync(rootDir)) walkDir(rootDir, rootDir, files, dirs, seen);
+  return { files, listing: { dirs, seen } };
+}
+function readLineageSnapshot(root, parses) {
+  const rootDir = path3.resolve(root);
+  if (!fs2.existsSync(rootDir)) return [];
+  const { files: rels, listing } = walkLineage(rootDir);
+  const indexed = parses ? indexedChangesets(rootDir, rels.filter(isChangesetPath), listing) : void 0;
+  const snapshots = [];
+  for (const rel of rels) {
+    const isBinary = BINARY_ARTIFACT_EXTENSIONS.has(path3.extname(rel).toLowerCase());
+    const content = isBinary ? "" : fs2.readFileSync(path3.join(rootDir, rel), "utf8");
+    if (isNNName(rel) && !isSidecarName(rel)) {
+      const parsed = parsedKnowledgeOf(parses, rel, content);
+      const role = roleOf({ path: rel, parentSpecName: parsed.frontmatter?.parent_spec?.name });
+      if (role !== "knowledge" && role !== "changeset" && role !== "procedure-execution") {
+        continue;
+      }
+    }
+    if (parses && indexed?.has(rel)) {
+      const doc = indexed.get(rel);
+      parses.changesets.set(rel, doc === null ? null : { ...doc, rawContent: content });
+    }
+    snapshots.push({ path: rel, content });
+  }
+  snapshots.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  return snapshots;
+}
+
 // iNNfo/packages/nn-core/src/changeset/hasher.ts
 var EXECUTION_FACT_KEYS = [
   "resolved_slug",
@@ -39152,10 +39664,10 @@ function readSynchronizations(catalog) {
   const seen = /* @__PURE__ */ new Set();
   for (const el of parseKnowledge(catalog).elements.get(CONCEPT2) ?? []) {
     const alias = text(el.fields["alias"]);
-    const path3 = `elements.${CONCEPT2}.${el.name}.fields.alias`;
+    const path4 = `elements.${CONCEPT2}.${el.name}.fields.alias`;
     if (!SLUG_RE.test(alias)) {
       diagnostics.push({
-        path: path3,
+        path: path4,
         message: `SYNC_ALIAS_INVALID: alias "${alias}" of Synchronization "${el.name}" is not a folder-safe slug; use lowercase letters, digits and hyphens`,
         severity: "error",
         code: "SYNC_ALIAS_INVALID",
@@ -39165,7 +39677,7 @@ function readSynchronizations(catalog) {
     }
     if (seen.has(alias)) {
       diagnostics.push({
-        path: path3,
+        path: path4,
         message: `SYNC_ALIAS_DUPLICATE: alias "${alias}" of Synchronization "${el.name}" is already declared; aliases are unique within the domaiNN`,
         severity: "error",
         code: "SYNC_ALIAS_DUPLICATE",
@@ -39219,8 +39731,8 @@ function buildScopeChain(startDir, probe, parentOf2) {
 var import_node_fs3 = require("node:fs");
 var import_node_path5 = require("node:path");
 var NO_MARKERS = { hasEntrypoint: false, scopeMarkers: [] };
-function startDirOf(path3) {
-  const abs = (0, import_node_path5.resolve)(path3);
+function startDirOf(path4) {
+  const abs = (0, import_node_path5.resolve)(path4);
   try {
     return (0, import_node_fs3.statSync)(abs).isFile() ? (0, import_node_path5.dirname)(abs) : abs;
   } catch {
@@ -39244,21 +39756,21 @@ function knowledgeDocsOf(dir) {
     return parsed.kind === "nn" && parsed.sidecarOf === void 0;
   }).sort();
 }
-function posix(root, path3) {
-  return (0, import_node_path5.relative)(root, path3).split(import_node_path5.sep).join("/");
+function posix(root, path4) {
+  return (0, import_node_path5.relative)(root, path4).split(import_node_path5.sep).join("/");
 }
 function probeDir(dir, root, failures) {
   const scopeMarkers = [];
   for (const name of knowledgeDocsOf(dir)) {
-    const path3 = (0, import_node_path5.join)(dir, name);
+    const path4 = (0, import_node_path5.join)(dir, name);
     let text2;
     try {
-      text2 = (0, import_node_fs3.readFileSync)(path3, "utf-8");
+      text2 = (0, import_node_fs3.readFileSync)(path4, "utf-8");
     } catch (error) {
       failures.push({
         ok: false,
         code: "UNREADABLE_DOCUMENT",
-        path: posix(root, path3),
+        path: posix(root, path4),
         detail: error instanceof Error ? error.message : String(error)
       });
       continue;
@@ -39269,12 +39781,12 @@ function probeDir(dir, root, failures) {
       failures.push({
         ok: false,
         code: "MALFORMED_FRONTMATTER",
-        path: posix(root, path3),
+        path: posix(root, path4),
         detail: problems.join("; ")
       });
       continue;
     }
-    if (fm?.["scope"] === true) scopeMarkers.push({ path: path3, isolate: fm["isolate"] === true });
+    if (fm?.["scope"] === true) scopeMarkers.push({ path: path4, isolate: fm["isolate"] === true });
   }
   return { hasEntrypoint: dir === root, scopeMarkers };
 }
@@ -39290,8 +39802,8 @@ function toRelative(chain) {
     }))
   };
 }
-function findScopeChain(path3) {
-  const start = startDirOf(path3);
+function findScopeChain(path4) {
+  const start = startDirOf(path4);
   const root = findDomainRoot(start);
   if (root === null) return buildScopeChain(start, () => NO_MARKERS, parentOf);
   const failures = [];
@@ -39337,8 +39849,8 @@ function fillsOf(frontmatter) {
   );
   return Object.keys(fills).length > 0 ? fills : null;
 }
-function readValuesDoc(path3) {
-  const parsed = parseKnowledge((0, import_node_fs4.readFileSync)(path3, "utf-8"));
+function readValuesDoc(path4) {
+  const parsed = parseKnowledge((0, import_node_fs4.readFileSync)(path4, "utf-8"));
   const fills = fillsOf(parsed.frontmatter);
   for (const [, elements] of parsed.elements.entries()) {
     const first = elements[0];
@@ -39351,11 +39863,11 @@ function readValuesDoc(path3) {
   }
   return { values: {}, fills };
 }
-function nodeOf(base, path3, shown) {
-  if (path3 === null) return { ...base, values: {} };
+function nodeOf(base, path4, shown) {
+  if (path4 === null) return { ...base, values: {} };
   let read;
   try {
-    read = readValuesDoc(path3);
+    read = readValuesDoc(path4);
   } catch (error) {
     return {
       ok: false,
@@ -39448,12 +39960,12 @@ function checkSlotSteps(slots, text2, id, scope, docPath, diagnostics) {
     delete slot.step;
   }
 }
-function readProcedureDoc(path3, name, scope, docPath, diagnostics) {
+function readProcedureDoc(path4, name, scope, docPath, diagnostics) {
   const id = procedureIdOf(name);
   let frontmatter;
   let text2;
   try {
-    text2 = (0, import_node_fs5.readFileSync)(path3, "utf-8");
+    text2 = (0, import_node_fs5.readFileSync)(path4, "utf-8");
     frontmatter = parseFrontmatter(text2) ?? {};
   } catch (error) {
     diagnostics.push({
@@ -40122,17 +40634,17 @@ function foldRun(graph, run, opts) {
   const pinned = opts.defRev;
   const paused = run.state === "paused";
   const terminal = TERMINAL.has(run.state) ? run.state : void 0;
-  const path3 = [];
+  const path4 = [];
   let current = null;
   let blockedBy;
   if (graph.start === null) blockedBy = "The procedure has no single start step.";
   for (let s = graph.start ?? void 0; s !== void 0; ) {
-    if (path3.includes(s)) {
+    if (path4.includes(s)) {
       blockedBy = `Step "${s}" is reached twice; a loop's back-edge must reopen its span.`;
       current = s;
       break;
     }
-    path3.push(s);
+    path4.push(s);
     const def = graph.steps[s];
     const st = steps[s];
     if (st.status !== "done") {
@@ -40183,27 +40695,27 @@ function foldRun(graph, run, opts) {
     if (row.status !== "produced" && row.status !== "validated") continue;
     const producer = row.step ?? graph.artifacts[slug]?.producers[0];
     const prow = producer ? run.steps[producer] : void 0;
-    if (prow?.status === "pending" && prow.attempt > 0 && (path3.includes(producer) || runsAgain.has(producer)) && !stale.includes(slug))
+    if (prow?.status === "pending" && prow.attempt > 0 && (path4.includes(producer) || runsAgain.has(producer)) && !stale.includes(slug))
       stale.push(slug);
   }
-  const producerOf = (o) => run.artifacts[o]?.step ?? graph.artifacts[o]?.producers[0];
-  for (const slug of path3) {
+  const producerOf2 = (o) => run.artifacts[o]?.step ?? graph.artifacts[o]?.producers[0];
+  for (const slug of path4) {
     if (steps[slug].status !== "done" || !stepHasStaleExternalInput(slug)) continue;
     for (const o of graph.steps[slug].outputs) {
-      if (artifacts[o]?.status === "validated" && producerOf(o) === slug && !stale.includes(o)) {
+      if (artifacts[o]?.status === "validated" && producerOf2(o) === slug && !stale.includes(o)) {
         stale.push(o);
       }
     }
   }
   for (const slug of stale) artifacts[slug] = { ...artifacts[slug], status: "stale" };
-  const reopened = path3.filter(
-    (slug) => steps[slug].status === "done" && (graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf(o) === slug) || stepHasStaleExternalInput(slug))
+  const reopened = path4.filter(
+    (slug) => steps[slug].status === "done" && (graph.steps[slug].outputs.some((o) => stale.includes(o) && producerOf2(o) === slug) || stepHasStaleExternalInput(slug))
   );
   for (const slug of reopened) steps[slug] = { ...steps[slug], status: "reopened" };
   if (reopened.length > 0) current = reopened[0];
   const ahead = reachable(graph, current);
   for (const slug of Object.keys(steps))
-    if (!path3.includes(slug) && !ahead.has(slug))
+    if (!path4.includes(slug) && !ahead.has(slug))
       steps[slug] = { ...steps[slug], status: "off_path" };
   for (const [slug, def] of Object.entries(graph.artifacts)) {
     if (artifacts[slug]) continue;
@@ -40231,7 +40743,7 @@ function foldRun(graph, run, opts) {
   return {
     status,
     currentStep: current,
-    path: path3,
+    path: path4,
     steps,
     artifacts,
     allowedNext: current ? graph.steps[current].next.map((to) => ({ to, guard: guardOf(graph, to, artifacts) })) : [],
@@ -40241,7 +40753,7 @@ function foldRun(graph, run, opts) {
     crashed,
     paused,
     blockedBy,
-    canComplete: terminal === void 0 && current === null && path3.length > 0 && !blockedBy,
+    canComplete: terminal === void 0 && current === null && path4.length > 0 && !blockedBy,
     inputs: run.inputs,
     staleInputs: staleInputs(run.inputs, opts.currentRevs),
     attempts: run.attempts
@@ -40825,8 +41337,33 @@ function attachChangesetHistory(elements, changesets, resolveEvidence, prebuiltL
   }
 }
 
+// iNNfo/packages/nn-core/src/changeset/engine/domain-lineage.ts
+function readDomainLineage(rootDir) {
+  const parses = createSnapshotParses();
+  const files = readLineageSnapshot(rootDir, parses);
+  return { files, log: buildChangeLog(files, parses), parses };
+}
+
+// iNNfo/packages/nn-core/src/console/artifact-view.ts
+function posixPathOf(path4) {
+  return path4.replace(/\\/g, "/").replace(/^\.\//, "").trim();
+}
+function buildArtifactView(rootDir, inventory = []) {
+  const { files, log, parses } = readDomainLineage(rootDir);
+  const view = projectLineage(files, log, { scope: "live", parses });
+  const sizeByPath = /* @__PURE__ */ new Map();
+  for (const entry of inventory) {
+    const path4 = posixPathOf(entry.path ?? entry.id ?? "");
+    if (path4 && typeof entry.size === "number") sizeByPath.set(path4, entry.size);
+  }
+  return view.artifacts.map((artifact) => {
+    const size = sizeByPath.get(artifact.artifact_ref);
+    return size === void 0 ? { ...artifact } : { ...artifact, size };
+  });
+}
+
 // iNNfo/packages/nn-core/src/console/files-inventory.ts
-var import_node_crypto3 = require("node:crypto");
+var import_node_crypto4 = require("node:crypto");
 function isSourceLike(category) {
   return category === "source";
 }
@@ -40844,7 +41381,7 @@ function classifyFileCategory(relPath) {
   return "unclassified";
 }
 function computeFileSha256(content) {
-  return (0, import_node_crypto3.createHash)("sha256").update(content).digest("hex");
+  return (0, import_node_crypto4.createHash)("sha256").update(content).digest("hex");
 }
 function mimeTypeFromPath(filePath) {
   const lower = filePath.toLowerCase();
@@ -41096,8 +41633,8 @@ function calculateFilesStats(inventory) {
 // iNNfo/packages/nn-core/src/console/fs-source-resolver.ts
 var import_node_fs6 = require("node:fs");
 var import_node_path9 = require("node:path");
-function resolveRecordedSourceMove(path3, moves) {
-  let current = path3;
+function resolveRecordedSourceMove(path4, moves) {
+  let current = path4;
   let moved = false;
   for (const move of moves) {
     if (current !== move.from) continue;
@@ -42418,6 +42955,7 @@ function auditModelRecords(log, models) {
   attachChangesetHistory,
   auditModelRecords,
   bindSlotEntries,
+  buildArtifactView,
   buildChangeLogFromChangesets,
   buildConsolePayload,
   buildConsoleSchemaSlot,
