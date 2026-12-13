@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const repoRoot = join(process.cwd(), '..', '..', '..')
+const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 const securityPath = join(repoRoot, 'SECURITY.md')
 
 /**
