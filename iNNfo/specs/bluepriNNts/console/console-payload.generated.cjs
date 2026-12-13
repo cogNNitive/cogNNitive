@@ -39027,7 +39027,14 @@ function projectLineage(files, log = buildChangeLog(files), options = {}) {
   for (const row of runRows) {
     if (artifactByPath.has(row.value)) continue;
     if (ARTIFACT_EXTENSIONS.has(getExtension(row.value)) === false) continue;
-    const entry = artifactEntry(row.value, void 0, artifactFormatOf(row.value), [], row, void 0);
+    const entry = artifactEntry(
+      row.value,
+      void 0,
+      artifactFormatOf(row.value),
+      [],
+      row,
+      void 0
+    );
     artifacts.push(entry);
     artifactByPath.set(row.value, entry);
   }
