@@ -13,6 +13,8 @@ Open ideas: one line, no scoring, no analysis. Triage turns an idea into an Item
 An idea whose reopening condition is already written down is a decision, not an idea; those are
 listed in the comment block after the open ideas and are not waiting for anyone.
 
+<!-- Review: openspec/analysis/2026-12-13-backlog-review.md -->
+
 ## NN Idea: Shareable console deep links - extend the existing hash router, preserve old links and history, and restore catalog, procedure definition, run, step, native filters, view-specific filters and selections through the same behavior as manual navigation; use existing hierarchical knowledge IDs and fixed slugs, never new stable IDs; encode URL components safely and validate actual definition/run addressing; keep the design simple and separate from Procedure Runner redesign; retain offline file:// support while explaining that links do not transfer the console, data or local drafts and identical results require matching state; update domain skills to include valid deep links when referencing a console view or element, without inventing links; investigate consolidating existing console and knowledge query mechanisms only if all functionality and semantics remain compatible; verify special characters, missing targets, back/forward, no actions on navigation and existing routes; query documentation currently incorrectly says concept-scoped queries are unsupported
 captured:: 2026-12-06
 
@@ -53,9 +55,12 @@ captured:: 2026-11-14
 captured:: 2026-11-15
 refines:: Wanted first by nn-dev-multimodel-review, whose preflight can only estimate, but the same gap exists in every apply, audit and analysis phase that fans out. Needs a decision on how a runtime that does not report usage is represented, and on where the ledger lives (per run, per session or per repo).
 
-## NN Idea: coNNtent animation unification - move animation template code out of every episode into the domain library so an episode holds data only
-captured:: 2026-11-19
-refines:: An episode declares asset:: component:<name> plus inputs:: and ships no per-episode kit.js, harness.js, gsap.min.js or score.wav. The engine side shipped with #612 and the tracker odd/tasks/conntent-animation-unify.md is closed. Waits for a real episode to justify it, which is a cost, not missing code.
+## NN Idea: Conversation transcript close keeps the start time - YYYY-MM-DD_HHmmss_<slug>.md instead of YYYY-MM-DD_<slug>.md, and drops the 3-title prompt
+captured:: 2026-12-04
+refines:: finalizeConversationSession rebuilds the name from a fresh date prefix (skills/nn-sources/scripts/lib/conversations.js:292), discarding the start time held in YYYY-MM-DD_HHmmss.md. Two sessions about the same topic on the same day therefore resolve to the same name and the second fs.renameSync may overwrite the first depending on the platform. Reproduce collision behavior before deciding the fix. Keeping the timestamp yields YYYY-MM-DD_HHmmss_<slug>.md. The separate title prompt simplification needs its own assessment.
+
+<!-- coNNtent animation unification is tracked by cogNNitive#1302; the coNNtent domaiNN owns authoring and cogNNitive_blueprints distributes the package. Deferred until a real episode needs it. -->
+
 
 # NN Idea
 
@@ -111,9 +116,7 @@ reopens_when:: a second producer exists (an agent-facing edit surface, or a seco
 captured:: 2026-11-27
 reopens_when:: the first second producer, or the first observed encoding collision. The draft record already crosses a process boundary (_changes_NN.md, import_console, initialDrafts) but its tag and relation encodings are ad hoc and nextDraftId derives ids from the existing list. With one producer and one writer there is nothing to collide with.
 
-## NN Idea: Conversation transcript close keeps the start time - YYYY-MM-DD_HHmmss_<slug>.md instead of YYYY-MM-DD_<slug>.md, and drops the 3-title prompt
-captured:: 2026-12-04
-refines:: finalizeConversationSession rebuilds the name from a fresh date prefix (skills/nn-sources/scripts/lib/conversations.js:292), discarding the start time held in YYYY-MM-DD_HHmmss.md. Two sessions about the same topic on the same day therefore resolve to the same name and the second fs.renameSync (conversations.js:297) overwrites the first, which contradicts the Zero Discard policy. Keeping the timestamp yields YYYY-MM-DD_HHmmss_<slug>.md and removes the collision by construction. Same change: the close flow presents 3 suggested titles plus manual entry (SKILL.md Conversation Lifecycle step 4), ceremony the maintainer reports never using once; derive the slug without asking. Touches the date-prefix guard (conversations.js:286-290), duplicate-guards.js slug matching, the assertions in test-conversations-lifecycle.js, nn-sources/SKILL.md and docs.
+# NN Item
 
 ## NN Item: docs-section-names-describe-jobs-not-artifacts
 value:: M
@@ -287,8 +290,8 @@ risk:: H
 status:: open
 lane:: heavy
 verdict:: current
-evidence:: Re-verified 2026-12-04 at 659904f1d. scripts/blueprint-catalog.mjs:141-158 makeReleaseTagResolver still returns the newest tag whose per-unit tree matches HEAD (tags.find over the full list), so an unchanged unit is always pinned to the last release. scripts/release/blueprint-versions.js:249-262 stampCatalog still writes the batch tag into every entry of every catalog. The decision recorded in blueprints-release-granularity is not executed.
-done_when:: A release that changes only coNNtent moves only coNNtent manifest pin and catalog release_tag while the other units keep theirs; versions.json for an unchanged unit still names the release that last changed it; a PR that edits a blueprint directory without bumping its blueprint_version fails spec-integrity; node scripts/release/plan-auto-tags.js still plans one blueprints-v* tag for that commit.
+evidence:: Rechecked 2026-12-13 at e3b4532fe: scripts/blueprint-catalog.mjs:141-158 resolves a matching release tag and scripts/release/blueprint-versions.js:249-262 stamps each catalog entry with the batch tag. coNNtent is now distributed independently, so the former coNNtent example cannot validate a core bluepriNNt release. Confirm the per-unit pin contract for the currently shipped core units before implementation.
+done_when:: A release that changes one core bluepriNNt moves only that unit's manifest pin and catalog release_tag while unchanged core units keep theirs; versions.json for an unchanged unit still names the release that last changed it; a PR that edits a blueprint directory without bumping its blueprint_version fails spec-integrity; node scripts/release/plan-auto-tags.js still plans one blueprints-v* tag for that commit.
 batch:: b6-on-hold-blueprints
 
 ## NN Item: channel-drift-gate-shape
@@ -331,9 +334,8 @@ risk:: M
 status:: open
 lane:: light
 verdict:: unverifiable
-evidence:: openspec/changes/step-request/specs/executions/spec.md still defines a Step Request as a record the runner consumes, with a declared lifecycle, a seq precondition and a queue (procedure_pending) that an agent drains, and it still has no request kind the runner presents as an interactive control. The console side (render-procedure-stepper.js rendering select and multiselect) could not be re-verified on 2026-12-04 because the file moved with recent console work. The contract half is current; the console half needs a fresh look.
+evidence:: Rechecked 2026-12-13: the published iNNfo/specs/bluepriNNts/executions/spec_NN.md defines Step Request actions as start, wait, complete and fail; iNNfo/packages/nn-mcp/src/tools/procedure-pending.ts exposes the queue. iNNfo/specs/bluepriNNts/console/render-procedure-stepper.js renders select and multiselect slots, but whether a request can ask an interactive question end to end remains unverified.
 done_when:: step-request gains one request kind whose payload declares flat options, the console stepper renders it as a control instead of text, an agent can answer it over MCP, and the choice is recorded as that run request outcome.
-ref:: openspec/changes/step-request
 
 ## NN Item: blueprint-mirror-freshness
 value:: M
@@ -468,12 +470,15 @@ state:: planned
 note:: Three folders sit in openspec/changes/ with a delta spec and no code behind them. concept-extension (10 requirements) shipped in PR #1397 and its folder never moved to archive/; blueprint-publish (7) and package-generate-publish (5) describe behaviour that already ships -- cmdGenerate at scripts/lib/skills-commands.js:1882, cmdPublish at :1921 -- and were never archived either, so the folders read as work in progress when they are records. The change this batch makes is process, not product: archiving touches no runtime code. Verify each folder against main before moving it; a delta whose requirement the code does not meet stays where it is and is reported, never archived to make the directory look tidy. Decide in the same pass whether generate and publish are one archived change or two.
 
 
+# NN Item
+
 ## NN Item: blueprint-catalog-endpoint-consistency
 value:: L
 effort:: S
 risk:: L
 status:: open
 lane:: light
-verdict:: latent
+verdict:: unverifiable
 evidence:: Triaged 2026-12-05 from #1321 on a domaiNN update report. Verified against the live endpoints, the installed manager and the profile index, and the report overstates all three halves. LATENT: the two distribution endpoints serve byte-identical content today, `https://cognnitive.com/innfo/blueprints/catalog.json` and the raw GitHub path, both stamped `blueprints-v0.129.4` with the same 8 core blueprints and the same adopted versions, zero diff; divergence is a future risk of the publish ordering, not a current defect. LATENT: the installed skills-manager.js reads the catalog shipped beside it (`DEFAULT_CATALOG_PATH`) before any URL, and the profile index `~/.agents/bluepriNNts/catalog.json` reads `blueprints-v0.129.4`, written 2026-12-05 20:42, so the '44 releases of drift' in the issue body is one machine's history, not the current state. MECHANICAL only: the in-repo copy `iNNfo/specs/bluepriNNts/catalog.json` reads `blueprints-v0.129.3` while both endpoints read `0.129.4`, which is the one-release regen lag the release wave absorbs after a merge, never a hand fix. The issue's third finding (14 ghost entries for blueprints that moved to standalone packages) is already gone: the published catalog lists only the 8 core units.
 done_when:: Deferred, not scheduled. Open work again only when a catalog consumer reports a wrong classification it can attribute to the index it read, or when the two endpoints are observed to disagree on a release. Neither holds as of 2026-12-05.
+ref:: #1321
