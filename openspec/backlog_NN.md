@@ -55,6 +55,10 @@ captured:: 2026-11-14
 captured:: 2026-11-15
 refines:: Wanted first by nn-dev-multimodel-review, whose preflight can only estimate, but the same gap exists in every apply, audit and analysis phase that fans out. Needs a decision on how a runtime that does not report usage is represented, and on where the ledger lives (per run, per session or per repo).
 
+## NN Idea: Conversation transcript close keeps the start time - YYYY-MM-DD_HHmmss_<slug>.md instead of YYYY-MM-DD_<slug>.md, and drops the 3-title prompt
+captured:: 2026-12-04
+refines:: finalizeConversationSession rebuilds the name from a fresh date prefix (skills/nn-sources/scripts/lib/conversations.js:292), discarding the start time held in YYYY-MM-DD_HHmmss.md. Two sessions about the same topic on the same day therefore resolve to the same name and the second fs.renameSync may overwrite the first depending on the platform. Reproduce collision behavior before deciding the fix. Keeping the timestamp yields YYYY-MM-DD_HHmmss_<slug>.md. The separate title prompt simplification needs its own assessment.
+
 <!-- coNNtent animation unification is tracked by cogNNitive#1302; the coNNtent domaiNN owns authoring and cogNNitive_blueprints distributes the package. Deferred until a real episode needs it. -->
 
 
@@ -111,10 +115,6 @@ reopens_when:: a second producer exists (an agent-facing edit surface, or a seco
 ## NN Idea: Version the draft record per kind and make draft ids collision-safe
 captured:: 2026-11-27
 reopens_when:: the first second producer, or the first observed encoding collision. The draft record already crosses a process boundary (_changes_NN.md, import_console, initialDrafts) but its tag and relation encodings are ad hoc and nextDraftId derives ids from the existing list. With one producer and one writer there is nothing to collide with.
-
-## NN Idea: Conversation transcript close keeps the start time - YYYY-MM-DD_HHmmss_<slug>.md instead of YYYY-MM-DD_<slug>.md, and drops the 3-title prompt
-captured:: 2026-12-04
-refines:: finalizeConversationSession rebuilds the name from a fresh date prefix (skills/nn-sources/scripts/lib/conversations.js:292), discarding the start time held in YYYY-MM-DD_HHmmss.md. Two sessions about the same topic on the same day therefore resolve to the same name and the second fs.renameSync (conversations.js:297) overwrites the first, which contradicts the Zero Discard policy. Keeping the timestamp yields YYYY-MM-DD_HHmmss_<slug>.md and removes the collision by construction. Same change: the close flow presents 3 suggested titles plus manual entry (SKILL.md Conversation Lifecycle step 4), ceremony the maintainer reports never using once; derive the slug without asking. Touches the date-prefix guard (conversations.js:286-290), duplicate-guards.js slug matching, the assertions in test-conversations-lifecycle.js, nn-sources/SKILL.md and docs.
 
 # NN Item
 

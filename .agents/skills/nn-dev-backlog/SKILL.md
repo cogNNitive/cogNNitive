@@ -143,6 +143,9 @@ Summarize each entry in scope with its verdict, evidence or missing check, canon
 record and next action. Include proposed batches only when planning was requested.
 Keep the current decision and concise evidence in the owning record; use a separate
 dated report only when the detail is useful. Do not accumulate audit logs in the inbox.
+After an analysis, ask whether the user wants a batch plan unless they already requested
+one. After presenting a plan, ask which batches they want implemented unless the user
+already specified the scope. A plan alone does not authorize implementation.
 
 ---
 
