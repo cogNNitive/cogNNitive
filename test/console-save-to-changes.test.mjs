@@ -211,6 +211,8 @@ test('a browser without File System Access refuses and keeps every draft', async
 })
 
 test('the export menu offers Save to changes/ only when it can write', () => {
+  // Save names an author, so the identifier is set before the availability question is asked.
+  nnConsole.setReviewerName('Ana')
   const summary = { total: 1, changes: 1, actions: 0, label: 'Send 1 change' }
   const can = nnConsole.exportMenuItemsOf(summary, '', { available: true })
   const cannot = nnConsole.exportMenuItemsOf(summary, '', {
