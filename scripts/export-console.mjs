@@ -1510,6 +1510,168 @@ function slugifyWorkspaceId(text) {
  *   payloadModels: Array<{ filePath: string, content: string, fm: any }>, wholeDomain: boolean,
  *   helper: any, compare: (a: string, b: string) => number }} input
  */
+/**
+ * What the capture step of a template procedure needs (the shipped `captureFields` reads it):
+ * the template's field list, the placeholders its file uses, the fields it requires, its
+ * collections, and the element the person fills. `null` when the run names no template or the
+ * template cannot be read, so the step falls back to a plain "Mark done" instead of a form
+ * that would collect values nothing renders.
+ *
+ * The template is named by the run's `template` parameter as `<model>@<element>`; the field
+ * list comes from the target Concept's declarations, the placeholders from the file's own
+ * `{{name}}` tokens. Only placeholders the Concept declares are offered: a token the Concept
+ * does not declare is a render error, not a field to fill.
+ *
+ * @param {string} root domaiNN root
+ * @param {{ params: Record<string, unknown> }} run the folded run
+ * @param {any} helper the payload mirror
+ * @param {(rel: string) => string | null} readModel the domain-relative reader
+ */
+export function captureTemplateOf(root, run, helper, readModel, schemaTexts = []) {
+  const ref = run && run.params && run.params.template
+  if (typeof ref !== 'string' || ref.trim() === '') return null
+  const at = ref.lastIndexOf('@')
+  if (at <= 0) return null
+  const modelId = ref.slice(0, at)
+  const slug = ref.slice(at + 1)
+  const declaration = templateDeclarationOf(modelId, slug, helper, readModel, schemaTexts)
+  if (!declaration) return null
+  const required = declaration.required.filter((name) => declaration.fields.includes(name))
+  const placeholders = declaration.placeholders.filter(
+    (name) => declaration.fields.includes(name) || declaration.collections.includes(name),
+  )
+  const instance = run.params && typeof run.params.instance === 'string' ? run.params.instance : ''
+  return {
+    instance,
+    fields: declaration.fields,
+    placeholders,
+    required,
+    collections: declaration.collections,
+  }
+}
+
+/** The Template element of one model, its target Concept's fields, and its file's tokens. */
+function templateDeclarationOf(modelId, slug, helper, readModel, schemaTexts) {
+  const catalog = readModel(`kNNowledge/${modelId}_NN.md`)
+  if (catalog === null || catalog === undefined) return null
+  const parsed = helper.parseKnowledge(catalog)
+  const template = (parsed.elements.get('Template') || []).find((n) => n.slug === slug)
+  if (!template) return null
+  const target = String(template.fields.target_concept || '').trim()
+  const file = String(template.fields.file || '').trim()
+  if (target === '' || file === '') return null
+  const collections = (parsed.elements.get('Collection') || [])
+    .map((n) => String(n.name || '').trim())
+    .filter(Boolean)
+  // The target Concept's fields live in the schema the instance model resolves to, not in the
+  // catalog that holds the Template: read them from the instance's own parent_spec document.
+  const fields = conceptFieldNames(parsed, target, schemaTexts, helper)
+  const text = readModel(file)
+  if (text === null || text === undefined) return null
+  return {
+    fields,
+    placeholders: placeholdersIn(text),
+    required: inlineListOf(template.fields.required),
+    collections,
+  }
+}
+
+/**
+ * Every text that may hold a Concept's Field Definitions: the parsed models, plus the
+ * bluepriNNt document each model resolves its `parent_spec` to. A domain's own bluepriNNt
+ * keeps its Field Definitions in `specs/<name>_spec_NN.md`, which is not a model, so a
+ * lookup that only read models found no fields at all.
+ */
+function schemaSourceTexts(root, models) {
+  const out = models.map((m) => m.content)
+  const seen = new Set()
+  for (const m of models) {
+    const name = String((m.fm && m.fm.parent_spec && m.fm.parent_spec.name) || '')
+    const url = String((m.fm && m.fm.parent_spec && m.fm.parent_spec.url) || '')
+    if (name === '' || seen.has(name)) continue
+    seen.add(name)
+    const candidates = [
+      url.startsWith('specs/') ? url : '',
+      `specs/${name}_spec_NN.md`,
+      `specs/bluepriNNts/${name}/spec_NN.md`,
+    ].filter(Boolean)
+    for (const rel of candidates) {
+      const abs = resolve(root, rel)
+      if (relative(root, abs).startsWith('..')) continue
+      try {
+        const text = readFileSync(abs, 'utf-8')
+        if (!out.includes(text)) out.push(text)
+        break
+      } catch {
+        /* not there: try the next spelling */
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * The fields a Concept declares. A catalog that declares the Concept itself is authoritative;
+ * otherwise the Concept is looked up in the schema the instance model names, which is where a
+ * domain's own bluepriNNt keeps its Field Definitions.
+ */
+function conceptFieldNames(catalogParsed, concept, schemaTexts, helper) {
+  const fromCatalog = fieldNamesIn(catalogParsed, concept)
+  if (fromCatalog.length > 0) return fromCatalog
+  for (const [i, text] of schemaTexts.entries()) {
+    const names = fieldNamesIn(helper.parseKnowledge(text), concept)
+    if (names.length > 0) return names
+  }
+  return []
+}
+
+/** The Field Definitions of one Concept in a parsed document, in declaration order. */
+function fieldNamesIn(parsed, concept) {
+  const out = []
+  for (const field of parsed.elements.get('Field Definition') || []) {
+    if (String(field.fields.concept || '').trim() !== concept) continue
+    const name = String(field.name || '').trim()
+    if (name && !out.includes(name)) out.push(name)
+  }
+  return out
+}
+
+/** Every `{{name}}` token of a template file, in first-seen order. */
+function placeholdersIn(text) {
+  const out = []
+  const re = /\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g
+  let m
+  while ((m = re.exec(text))) if (!out.includes(m[1])) out.push(m[1])
+  return out
+}
+
+/** An inline `[a, b]` field as a list; an already-parsed array passes through. */
+function inlineListOf(value) {
+  if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean)
+  const text = String(value ?? '').trim()
+  if (text === '') return []
+  return text
+    .replace(/^\[|\]$/g, '')
+    .split(',')
+    .map((v) => v.trim().replace(/^["']|["']$/g, ''))
+    .filter(Boolean)
+}
+
+/**
+ * The procedure graphs and folded runs the console stepper shows (procedure-runner S2). The
+ * graph and the state come from nn-core `procedureGraph` / `foldRun` through the payload
+ * mirror, the same functions `procedure_state` calls; the browser only renders the result.
+ *
+ * One entry per procedure document: every exported `procedures` model, plus, in a whole-domaiNN
+ * export, every other procedure a run names (read from its domain-relative path). A run whose
+ * procedure lives in a bluepriNNt package (`bluepriNNt:<pkg>/<doc>`) or cannot be read keeps
+ * an entry with a null graph and no state, so it is listed, never dropped. Runs are the
+ * `executions` instance models of the domaiNN, ordered by id.
+ *
+ * @param {{ root: string, models: Array<{ filePath: string, content: string, fm: any }>,
+ *   payloadModels: Array<{ filePath: string, content: string, fm: any }>, wholeDomain: boolean,
+ *   helper: any, compare: (a: string, b: string) => number }} input
+ */
 export function collectProcedureRuns({
   root,
   models,
@@ -1571,6 +1733,18 @@ export function collectProcedureRuns({
         inside && existsSync(abs) ? readFileSync(abs, 'utf-8') : null,
       )
     }
+    const readDomainFile = (rel) => {
+      const abs = resolve(root, rel)
+      if (rel === '' || relative(root, abs).startsWith('..') || !existsSync(abs)) return null
+      return readFileSync(abs, 'utf-8')
+    }
+    const capture = captureTemplateOf(
+      root,
+      record,
+      helper,
+      readDomainFile,
+      schemaSourceTexts(root, models),
+    )
     entry.runs.push({
       id,
       file,
@@ -1604,6 +1778,10 @@ export function collectProcedureRuns({
                 : undefined,
           })
         : null,
+      // What the capture step asks the person for, when the run renders a template. The
+      // Concept's Field Definitions live in the schema the instance model resolves to, so
+      // every parsed model travels with it.
+      ...(capture !== null ? { template: capture, instance: capture.instance } : {}),
       // The person's final choice, once an import recorded it beside the run: the console then
       // shows it as done instead of offering the choice again.
       ...handoffOf(resolve(root, dirname(file), 'handoff.json'), id),

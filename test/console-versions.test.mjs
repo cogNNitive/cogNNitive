@@ -58,7 +58,13 @@ describe('versions at export', () => {
       INNFO_STATE_FILE: join(scratch, 'none.json'),
     })
     const rows = Object.fromEntries(model.meta.versions.blueprints.map((b) => [b.name, b]))
-    assert.deepEqual(Object.keys(rows), ['changes', 'executions', 'procedures', 'TestLab'])
+    assert.deepEqual(Object.keys(rows), [
+      'artifacts',
+      'changes',
+      'executions',
+      'procedures',
+      'TestLab',
+    ])
     // The changesets follow the changes bluepriNNt: it is listed like any other, once.
     assert.equal(rows.changes.status, 'current')
     assert.equal(rows.changes.adopted, 'V_0-15-0')
@@ -76,7 +82,11 @@ describe('versions at export', () => {
     ])
     assert.equal(rows.TestLab.status, 'unlisted')
     assert.equal(rows.TestLab.pinned, 'V_0-1-0')
-    assert.deepEqual(rows.TestLab.models, ['TestLab_coverage_TestLab', 'TestLab_intake_TestLab'])
+    assert.deepEqual(rows.TestLab.models, [
+      'TestLab_coverage_TestLab',
+      'TestLab_greeting_TestLab',
+      'TestLab_intake_TestLab',
+    ])
     assert.equal(model.meta.versions.catalog, 'available')
   })
 

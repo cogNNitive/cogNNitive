@@ -34788,6 +34788,37 @@ if (typeof window !== 'undefined') {
         }
         // The note travels with the decision: it stays on the request row as its reason.
         if (given) fields.requested_value = given
+        // The template's fields the person filled travel with the completion, so the runner
+        // records them as the run inputs the next step reads.
+        var captured =
+          hostEl && hostEl.querySelectorAll
+            ? Array.prototype.slice.call(
+                hostEl.querySelectorAll('[data-proc-capture-field]'),
+              )
+            : []
+        if (captured.length) {
+          var missing = captured.filter(function (f) {
+            return !String(f.value || '').trim()
+          })
+          if (missing.length) {
+            if (errorEl)
+              errorEl.textContent =
+                'Fill every template field before completing: ' +
+                missing
+                  .map(function (f) {
+                    return f.getAttribute('data-proc-capture-field')
+                  })
+                  .join(', ') +
+                '.'
+            return
+          }
+          fields.requested_inputs = JSON.stringify(
+            captured.reduce(function (acc, f) {
+              acc[f.getAttribute('data-proc-capture-field')] = f.value
+              return acc
+            }, {}),
+          )
+        }
         // The deliverables travel on the completion only, never on its start.
         var outs = requestedOutputsOf(state, step)
         if (outs.error) {
@@ -34826,6 +34857,39 @@ if (typeof window !== 'undefined') {
       selectedStep = null
       savedNote = null
       render()
+    }
+
+    // ---- Capture: the template fields a run asks its person for ----
+    /**
+     * The capture form of a template run. The exporter puts `template` and `instance` on the
+     * run (captureTemplateOf); `captureFields` turns them into the list of fields to ask for.
+     * Each rendered input is one field of the instance element, and the typed value travels
+     * on the completion as `requested_value` so the runner records it as the run input.
+     */
+    function renderCaptureFields(box, state, run) {
+      var plan = captureFields(run)
+      if (!plan || !plan.filter.length) return
+      var form = make('div', 'proc-capture-form')
+      form.setAttribute('data-proc-capture-fields', plan.element)
+      form.appendChild(make('div', 'proc-actions-title', 'Template fields'))
+      plan.filter.forEach(function (name) {
+        var row = make('label', 'proc-capture-row')
+        row.setAttribute('data-proc-capture-row', name)
+        row.appendChild(make('span', 'proc-capture-label', name))
+        var input = make('input', 'proc-capture-input')
+        input.type = 'text'
+        input.setAttribute('data-proc-capture-field', name)
+        input.setAttribute('aria-label', name)
+        var rowValues = (run.model && run.model.inputs) || {}
+        var slug = name
+          .replace(/[^A-Za-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .toLowerCase()
+        if (rowValues[slug] && rowValues[slug].value) input.value = rowValues[slug].value
+        row.appendChild(input)
+        form.appendChild(row)
+      })
+      box.appendChild(form)
     }
 
     // ---- Private run outputs: the deliverable a person writes for their step ----
@@ -35101,6 +35165,9 @@ if (typeof window !== 'undefined') {
         renderOutputEditors(box, state, state.currentStep, err, syncOutputs)
         box.appendChild(outputHint)
       }
+      // A run that renders a template collects its instance fields here: the step the
+      // procedure calls "capture" is where the person fills what the template substitutes.
+      if (completes) renderCaptureFields(box, state, activeRun)
       var primary = make('div', 'proc-branches')
       if (choices.length > 1) {
         // One primary button per branch: the person answers the question in one click.

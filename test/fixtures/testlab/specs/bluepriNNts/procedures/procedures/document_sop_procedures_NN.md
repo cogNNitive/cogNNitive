@@ -1,0 +1,243 @@
+---
+level: 3
+parent_spec:
+  name: "procedures_V_0-10-0"
+  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
+knowledge_version: "V_0-6-0"
+title: "Standard Operating Procedure: Documenting Procedures in iNNfo"
+slots:
+  - name: intake
+    kind: value
+    required: true
+    type: select
+    label: Description of the process
+    description: Choose an existing Markdown brief that explains the process you want to document.
+    source: markdown-files
+  - name: sop
+    kind: value
+    required: true
+    type: string
+    label: Name of the new SOP
+    description: Enter a name, not a path. The new SOP will be saved in the procedures folder.
+    output: { directory: procedures, suffix: _procedures_NN.md }
+---
+
+# NN Procedure
+
+## NN Procedure: Procedure Documentation Lifecycle
+slug:: procedure-documentation-lifecycle
+short_name:: Document a procedure
+category:: transformation
+summary:: Master lifecycle procedure for transforming unstructured business workflows and operational routines into fully validated iNNfo Level 3 Procedure models.
+inputs_required:: @process-intake-brief
+outputs_expected:: @validated-innfo-level-3-model
+tags:: [procedure, governance, dogfooding, documentation-lifecycle]
+
+Covers one business process from its intake brief to a validated Level 3 procedure model. It does not cover publishing the model, and it does not cover a process whose owner never approves its scope. It starts when a process owner submits an intake brief.
+
+### NN Work: Scope & Trigger Identification
+slug:: scope-trigger-identification
+step_type:: task
+next:: @scope-approval
+input:: @process-intake-brief
+output:: @procedure-scope-definition
+tool:: @cognnitive-modeler
+executor:: agent
+scope:: internal
+tags:: [procedure, scoping, intake, boundaries]
+
+Read the process intake brief at `{intake}` and capture the business rationale, the operational boundaries, the trigger and the expected outcomes. Present the proposed scope to the domain operations lead.
+
+### NN Work: Scope Approval
+slug:: scope-approval
+step_type:: decision
+executor:: human
+decision:: Approve the proposed scope, or reject it and stop this run?
+input:: @procedure-scope-definition
+next:: [@workflow-step-decomposition, @stop-unapproved-scope]
+
+Record `approve` only after the domain operations lead approves the scope. Otherwise record `reject` and leave the target SOP untouched.
+
+### NN Work: Stop for Unapproved Scope
+slug:: stop-unapproved-scope
+step_type:: task
+executor:: agent
+condition:: outcome == reject
+
+Record the reason in the run and finish with outcome `failed`. A revised intake starts a new run.
+
+### NN Work: Workflow Step Decomposition
+slug:: workflow-step-decomposition
+step_type:: task
+next:: @artifact-tool-attachment
+condition:: outcome == approve
+input:: @procedure-scope-definition
+output:: @decomposed-step-hierarchy
+tool:: @innfo-fsm-stepper-view
+executor:: human
+scope:: internal
+tags:: [procedure, decomposition, fsm-modeling, step-sequencing]
+
+Decompose the end-to-end workflow into sequential tasks, decision gates and event handlers. Give each step one reader decision: a step that asks two questions is two steps. Drop a step that changes nothing about the outcome, so the path stays as short as the goal allows. Write each body under the Step Body Prose rules of the procedures blueprint.
+
+### NN Work: Artifact & Tool Attachment
+slug:: artifact-tool-attachment
+step_type:: task
+next:: @raci-governance-assignment
+input:: @decomposed-step-hierarchy
+output:: @toolchain-dependency-map
+tool:: @cognnitive-modeler
+executor:: agent
+scope:: internal
+tags:: [procedure, data-flow, toolchain-binding, artifact-mapping]
+
+Identify the tangible input and output deliverable of every step, then bind the tool each one uses.
+
+### NN Work: RACI Governance Assignment
+slug:: raci-governance-assignment
+step_type:: task
+next:: @integrity-syntax-verification
+input:: @toolchain-dependency-map
+output:: @raci-accountability-matrix
+tool:: @innfo-matrix-editor
+executor:: agent
+scope:: internal
+tags:: [procedure, raci-governance, role-assignment, matrix-mapping]
+
+Populate the functional roles of the process and record the value each one holds on every step.
+
+### NN Work: Integrity & Syntax Verification
+slug:: integrity-syntax-verification
+step_type:: decision
+decision:: Has the SOP model passed validation and been recorded, or is it invalid?
+next:: [@confirm-validated-sop, @stop-invalid-model]
+input:: @raci-accountability-matrix
+tool:: @nn-mcp-server
+executor:: agent
+scope:: internal
+tags:: [procedure, verification, mcp-audit, syntax-gate]
+
+Write the new procedure to the domain-relative `{sop}` path, without overwriting an existing model, and validate it with `validate_knowledge` (`intent: verify`) on its hierarchical ID. Record `valid` when that check reports no finding. Record `invalid` when a finding cannot be corrected inside this step. This step records no output: it only decides.
+
+### NN Work: Confirm Validated SOP
+slug:: confirm-validated-sop
+step_type:: task
+executor:: agent
+condition:: outcome == valid
+input:: @raci-accountability-matrix
+output:: @validated-innfo-level-3-model
+
+Record the validated output, with its path and SHA-256 revision, at `{sop}`. Complete this step and finish the run with outcome `completed`. Publishing the SOP is outside this procedure.
+
+### NN Work: Stop for Invalid Model
+slug:: stop-invalid-model
+step_type:: task
+executor:: agent
+condition:: outcome == invalid
+
+Record the unresolved validation findings and finish with outcome `failed`. Leave the model unvalidated.
+
+# NN Artifact
+
+## NN Artifact: Process Intake Brief
+slug:: process-intake-brief
+kind:: file
+at:: {intake}
+verify:: file:{intake}
+Initial document describing business requirements, rough operational steps, and target actors.
+
+## NN Artifact: Procedure Scope Definition
+slug:: procedure-scope-definition
+verify:: human
+Structured boundary contract defining the trigger, scope, target audience, and terminal goals.
+
+## NN Artifact: Decomposed Step Hierarchy
+slug:: decomposed-step-hierarchy
+verify:: human
+Hierarchical inventory of sequenced work steps with state transitions and branching conditions.
+
+## NN Artifact: Toolchain & Dependency Map
+slug:: toolchain-dependency-map
+verify:: human
+Mapping of consumed input artifacts, produced deliverables, and software tools per work step.
+
+## NN Artifact: RACI Accountability Matrix
+slug:: raci-accountability-matrix
+verify:: human
+Formal cross-functional matrix assigning responsibility and oversight across all procedure steps.
+
+## NN Artifact: Validated iNNfo Level 3 Model
+slug:: validated-innfo-level-3-model
+kind:: file
+at:: {sop}
+verify:: file:{sop}
+Canonical, verified plain-text Markdown model ready for execution in cogNNitive and distribution via MCP.
+
+# NN Tools
+
+## NN Tools: cogNNitive Modeler
+slug:: cognnitive-modeler
+Main visual modelling environment and syntax-aware workspace for iNNfo documents.
+
+## NN Tools: iNNfo FSM Stepper View
+slug:: innfo-fsm-stepper-view
+Visualizer for finite state machine flows, sequential step progressions, and conditional transitions.
+
+## NN Tools: iNNfo Matrix Editor
+slug:: innfo-matrix-editor
+Tabular visual interface for evaluating and assigning relational matrices and RACI governance.
+
+## NN Tools: nn-mcp Server
+slug:: nn-mcp-server
+Model Context Protocol daemon providing validation, hydration, queries, and integrity checks.
+
+# NN Roles
+
+## NN Roles: Business Process Architect
+slug:: business-process-architect
+scope:: internal
+Defines high-level process boundaries, business objectives, and organizational taxonomy.
+
+## NN Roles: Technical Workflow Modeler
+slug:: technical-workflow-modeler
+scope:: internal
+Structures FSM step sequences, binds WikiLink references, and populates Markdown prose documentation.
+
+## NN Roles: Domain Operations Lead
+slug:: domain-operations-lead
+scope:: internal
+Validates operational accuracy, verifies artifact deliverables, and approves step sequencing.
+
+## NN Roles: QA & Integrity Reviewer
+slug:: qa-integrity-reviewer
+scope:: internal
+Runs automated verification gates, validates MCP compliance, and approves model publication.
+
+# NN matrices: work-roles matrix
+| Work \ Roles | Business Process Architect | Technical Workflow Modeler | Domain Operations Lead | QA & Integrity Reviewer |
+| :--- | :---: | :---: | :---: | :---: |
+| Scope & Trigger Identification | Responsible | Consulted | Accountable | Informed |
+| Scope Approval | Consulted | Informed | Accountable | Informed |
+| Workflow Step Decomposition | Consulted | Responsible | Accountable | Informed |
+| Artifact & Tool Attachment | Informed | Responsible | Accountable | Consulted |
+| RACI Governance Assignment | Accountable | Responsible | Consulted | Informed |
+| Integrity & Syntax Verification | Informed | Consulted | Informed | Responsible |
+| Confirm Validated SOP | Informed | Consulted | Informed | Responsible |
+
+# NN matrices: work-tools matrix
+| Work \ Tools | cogNNitive Modeler | iNNfo FSM Stepper View | iNNfo Matrix Editor | nn-mcp Server |
+| :--- | :---: | :---: | :---: | :---: |
+| Scope & Trigger Identification | Uses | - | - | - |
+| Workflow Step Decomposition | - | Uses | - | - |
+| Artifact & Tool Attachment | Uses | - | - | - |
+| RACI Governance Assignment | - | - | Uses | - |
+| Integrity & Syntax Verification | - | - | - | Uses |
+
+# NN matrices: work-artifacts matrix
+| Work \ Artifact | Process Intake Brief | Procedure Scope Definition | Decomposed Step Hierarchy | Toolchain & Dependency Map | RACI Accountability Matrix | Validated iNNfo Level 3 Model |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Scope & Trigger Identification | Validates | Creates | - | - | - | - |
+| Workflow Step Decomposition | - | Reviews | Creates | - | - | - |
+| Artifact & Tool Attachment | - | - | Reviews | Creates | - | - |
+| RACI Governance Assignment | - | - | - | Reviews | Creates | - |
+| Integrity & Syntax Verification | - | - | - | - | Reviews | Creates |
