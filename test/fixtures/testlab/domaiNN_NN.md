@@ -101,3 +101,10 @@ template:: procedures
 status:: active
 author:: TestLab crew
 Topology probe: a single-step procedure with no edges and no run.
+
+## NN Models: TestLab Greeting From Template
+path:: kNNowledge/TestLab_greeting_procedures_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Simulation of the owner-side human step: ask for a name and produce a greeting file from a one-line template.
