@@ -2010,7 +2010,7 @@ describe('domain console identity is checkout-independent (b18 console-domain-id
     }
 
     for (const domain of domains) {
-      const res = await runCli([domain, '--domain'])
+      const res = await runCli([domain, '--domain', '--no-origin'])
       assert.equal(res.code, 0, res.stderr)
     }
 
@@ -2052,7 +2052,7 @@ slug:: enterprise
 
     const ids = []
     for (const domain of domains) {
-      const res = await runCli([domain, '--domain'])
+      const res = await runCli([domain, '--domain', '--no-origin'])
       assert.equal(res.code, 0, res.stderr)
       ids.push(domainIdOf(await readFile(join(domain, 'domaiNN_console.html'), 'utf-8')))
     }
@@ -2088,7 +2088,7 @@ slug:: enterprise
 
     const htmls = []
     for (const domain of domains) {
-      const res = await runCli([domain, '--domain'])
+      const res = await runCli([domain, '--domain', '--no-origin'])
       assert.equal(res.code, 0, res.stderr)
       htmls.push(await readFile(join(domain, 'domaiNN_console.html'), 'utf-8'))
     }
@@ -2214,7 +2214,7 @@ slug:: enterprise
   it('fails on a stale fixture, names the first difference and the command that fixes it', async () => {
     const domain = await seedCheckout(join(root, 'checkout'), MODEL)
     // The artifact a previous export left behind, and then the source moved on.
-    const first = await runCli([domain, '--domain'])
+    const first = await runCli([domain, '--domain', '--no-origin'])
     assert.equal(first.code, 0, first.stderr)
     await writeFile(
       join(domain, 'kNNowledge', 'testlab_V_0-1-0_NN.md'),
@@ -2232,7 +2232,7 @@ slug:: enterprise
     )
 
     // Regenerating is what turns the check green, and nothing else.
-    const regen = await runCli([domain, '--domain'])
+    const regen = await runCli([domain, '--domain', '--no-origin'])
     assert.equal(regen.code, 0, regen.stderr)
     const fresh = checkConsoleFixtureFreshness({ repoRoot, fixtureDomain: domain })
     assert.equal(fresh.ok, true, fresh.message)
@@ -2248,7 +2248,7 @@ slug:: enterprise
 
   it('fails naming the command when a fresh export cannot run', async () => {
     const domain = await seedCheckout(join(root, 'checkout'), MODEL)
-    const seeded = await runCli([domain, '--domain'])
+    const seeded = await runCli([domain, '--domain', '--no-origin'])
     assert.equal(seeded.code, 0, seeded.stderr)
 
     const res = checkConsoleFixtureFreshness({

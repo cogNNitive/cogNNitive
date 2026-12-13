@@ -42,7 +42,7 @@ const FIXTURE_DOMAIN = 'test/fixtures/testlab'
 /** The file `--domain` writes: the whole-domaiNN console at the domain root. */
 const CONSOLE_FILE = 'domaiNN_console.html'
 /** The exact command that rewrites the fixture; printed verbatim on failure. */
-const REGEN_COMMAND = `node scripts/export-console.mjs ${FIXTURE_DOMAIN} --domain --no-open`
+const REGEN_COMMAND = `node scripts/export-console.mjs ${FIXTURE_DOMAIN} --domain --no-open --no-origin`
 
 /**
  * The fields that move on every export or checkout: the export wall clock, the citation
@@ -176,7 +176,7 @@ function checkConsoleFixtureFreshness(options = {}) {
     const runExport =
       options.spawnExport ||
       ((target, workingDir) => {
-        execFileSync(process.execPath, [exporter, target, '--domain', '--no-open'], {
+        execFileSync(process.execPath, [exporter, target, '--domain', '--no-open', '--no-origin'], {
           cwd: workingDir,
           encoding: 'utf-8',
           stdio: ['ignore', 'pipe', 'pipe'],

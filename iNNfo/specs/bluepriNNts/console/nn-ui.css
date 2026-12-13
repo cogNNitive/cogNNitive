@@ -13663,3 +13663,20 @@ button.proc-run.active {
   flex-direction: column;
   gap: 8px;
 }
+
+/* 13. Copy identity: which copy of the domaiNN exported this console */
+.nn-copy-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 999px;
+  font-size: var(--nn-text-micro);
+  white-space: nowrap;
+  color: var(--muted);
+}
+.nn-copy-warning {
+  padding: 8px 16px;
+  font-size: var(--nn-text-small);
+  background: var(--warning-light);
+  border-bottom: 1px solid var(--warning);
+  color: var(--text, inherit);
+}

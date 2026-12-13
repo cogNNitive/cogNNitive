@@ -24,6 +24,23 @@ export interface ConsoleWriterOptions {
   launcher?: (command: string, args: string[]) => Promise<void> | void
 }
 
+/**
+ * The copy of the domaiNN that exported a domain console: the `nn-origin` slot of the page.
+ * The same domaiNN is often open in several folders (the primary checkout and each linked
+ * worktree), and the console's own domain id is path-free, so this is what tells them apart.
+ */
+export interface ConsoleOrigin {
+  /** Absolute domain root, forward slashes. */
+  root: string
+  worktree: 'primary' | 'linked' | null
+  /** Null when HEAD is detached, or outside a git repo. */
+  branch: string | null
+  /** The 7-character commit the export ran at. */
+  head: string | null
+  /** Uncommitted paths under the root at export time. */
+  dirty: number | null
+}
+
 export interface ConsoleWriterResult {
   path: string
   relativePath?: string
@@ -40,6 +57,8 @@ export interface ConsoleWriterResult {
   openError?: string
   /** Why the write was refused; set only with `status: "error"`. */
   error?: string
+  /** The copy stamp the console on disk holds; null for a console that carries none. */
+  origin?: ConsoleOrigin | null
 }
 
 export type ConsoleWriter = (options: ConsoleWriterOptions) => Promise<ConsoleWriterResult>
@@ -55,6 +74,12 @@ export interface ConsoleOutcome {
   error?: string
   code?: string
   knowledgeVersions?: ConsoleWriterResult['knowledgeVersions']
+  /**
+   * Which copy of the domaiNN the console on disk was exported from. On `unchanged` it is the
+   * stamp the existing console already holds, which may name an older HEAD. Absent for a
+   * model-scoped console, which carries none.
+   */
+  origin?: ConsoleOrigin
 }
 
 export interface NextSteps {
@@ -162,6 +187,7 @@ export async function regenerateConsole(
       ...(result.alreadyOpen ? { alreadyOpen: true } : {}),
       ...(result.openError ? { openError: result.openError } : {}),
       ...(result.knowledgeVersions ? { knowledgeVersions: result.knowledgeVersions } : {}),
+      ...(result.origin ? { origin: result.origin } : {}),
     }
   } catch (err) {
     const e = err as { message?: string; code?: unknown }
