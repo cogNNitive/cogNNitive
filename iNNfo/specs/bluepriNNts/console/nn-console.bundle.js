@@ -30397,7 +30397,10 @@ if (typeof window !== 'undefined') {
             break
           }
         }
-        if (!targetEl) return
+        if (!targetEl) {
+          showToast(active, 'The linked element was not found in this console.', 'error')
+          return
+        }
         focusId = elemId
         var query = activeSearchQuery
         var visible = filterElements([targetEl], activeSearchQuery, {
