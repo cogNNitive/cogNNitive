@@ -441,7 +441,13 @@ describe('the domaiNN folder panel', () => {
       1,
       'no other menu entry joins the save section',
     )
-    assert.equal(menu.firstElementChild, section, 'the save section leads the menu')
+    // The reviewer field is not an entry: it signs the items below it, so the rule is
+    // that the save section leads the ENTRIES, not the first node of the menu.
+    assert.equal(
+      menu.querySelector('.nn-actions-menu-item'),
+      section.querySelector('.nn-actions-menu-item'),
+      'the save section leads the menu entries',
+    )
   })
 })
 

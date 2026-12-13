@@ -10841,12 +10841,13 @@
       '</details>' +
       '</div>' +
       '<footer class="nn-export-actions">' +
-      '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard all</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
       '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Write this console, with everything pending, as the one file the agent imports">' +
       '<span data-nn="send-label">Nothing to send</span>' +
       '</button>' +
+      '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard Changes</button>' +
+      '</footer>'
       '</footer>'
 
     root.appendChild(modal)
@@ -12988,6 +12989,9 @@
     var pending = summary.total > 0
     var changes = summary.changes > 0
     var canWrite = Boolean(direct && direct.available)
+    // A changeset names its author. Say so beside the item instead of refusing after the
+    // click, which is where the person used to learn the field existed at all.
+    var identifierProblem = reviewerIdentifierProblem()
     var items = [
       {
         key: 'save-to-changes',
@@ -12995,12 +12999,14 @@
         icon: menuIconSvg('folder-check'),
         help: !canWrite
           ? (direct && direct.reason) || 'Direct save is not available here: use Send instead.'
-          : !changes
-            ? 'No model change is pending.'
-            : hasBlockingProblem
-              ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-              : 'Write the changes straight into the domaiNN folder, one file per model: nothing to attach or paste.',
-        disabled: !canWrite || !changes || Boolean(hasBlockingProblem),
+          : identifierProblem
+            ? identifierProblem
+            : !changes
+              ? 'No model change is pending.'
+              : hasBlockingProblem
+                ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+                : 'Write the changes straight into the domaiNN folder, one file per model: nothing to attach or paste.',
+        disabled: !canWrite || !changes || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
       },
       {
         key: 'send',
@@ -13457,6 +13463,9 @@
       },
       {
         doc: active,
+        beforeItems: function () {
+          return buildReviewerMenuField(active)
+        },
         onSelect: function (key) {
           if (key === 'save-to-changes') saveChangesToDomain(active, state)
           else if (key === 'send') sendPending(active, state)
@@ -13518,6 +13527,56 @@
 
   // Renders the pending changes as change sheets — one ElementCard per draft,
   // collapsed except the newest — and refreshes the modal's counts.
+  // The reviewer identifier belongs where Save already is. Save composes a changeset, and
+  // a changeset without a real author is refused at the end of the click; the field that
+  // refusal asks for used to live only in the header and the Review dialog, so the menu
+  // could reject work with nowhere to sign it. The menu now carries the field, and the
+  // items that need it say so before they are pressed.
+  function reviewerIdentifierProblem() {
+    var name = getReviewerName()
+    return !name || name === DEFAULT_REVIEWER_NAME
+      ? 'Set your reviewer identifier above: a change must name who proposed it.'
+      : ''
+  }
+
+  // The inline field the menu renders above Save: one place to sign, next to the item
+  // that needs the signature. It writes the same stored identifier the header chip and the
+  // Review dialog read, so the three never disagree.
+  function buildReviewerMenuField(doc) {
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    if (!active) return null
+    var field = active.createElement('div')
+    field.className = 'nn-actions-menu-reviewer'
+    field.setAttribute('data-nn', 'reviewer-menu-field')
+
+    var label = active.createElement('label')
+    label.className = 'nn-actions-menu-reviewer-label'
+    label.setAttribute('for', 'nn-menu-reviewer-name')
+    label.textContent = 'Reviewer'
+    var input = active.createElement('input')
+    input.id = 'nn-menu-reviewer-name'
+    input.className = 'nn-actions-menu-reviewer-input'
+    input.type = 'text'
+    input.setAttribute('data-nn', 'reviewer-menu-input')
+    input.setAttribute('aria-label', 'Reviewer identifier')
+    input.placeholder = 'your name'
+    var current = getReviewerName()
+    input.value = current === DEFAULT_REVIEWER_NAME ? '' : current
+    input.addEventListener('change', function () {
+      setReviewerName(input.value)
+      input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
+      // A full repaint re-mounts this field, so the only state to settle here is the one
+      // that repaint reads: the stored identifier. The dialog's own field follows it.
+      var modalInput = active.querySelector('#nn-feedback-modal [data-nn="identifier"]')
+      if (modalInput && input.value) modalInput.value = input.value
+      var st = active.__nnConsoleState
+      if (st && typeof st.refreshUi === 'function') st.refreshUi()
+    })
+    field.appendChild(label)
+    field.appendChild(input)
+    return field
+  }
+
   function updateExportPreview(doc, state) {
     var modal = doc.getElementById('nn-feedback-modal')
     if (!modal) return { ok: false }
@@ -13690,7 +13749,7 @@
       })
     }
 
-    // Discard all: the store already supports a bulk clear; the confirmation is
+    // Discard Changes: the store already supports a bulk clear; the confirmation is
     // the only new bit, because the drafts are gone for good.
     var discardAllBtn = modal.querySelector('[data-nn="discard-all"]')
     if (discardAllBtn && !discardAllBtn.getAttribute('data-nn-bound')) {
@@ -13701,7 +13760,7 @@
         var win = doc.defaultView || (typeof window !== 'undefined' ? window : null)
         if (win && typeof win.confirm === 'function') {
           var ok = win.confirm(
-            'Discard all ' + pending.length + ' unsent change(s)? This cannot be undone.',
+            'Discard ' + pending.length + ' unsent change(s)? This cannot be undone.',
           )
           if (!ok) return
         }
