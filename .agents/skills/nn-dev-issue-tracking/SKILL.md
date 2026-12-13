@@ -66,6 +66,13 @@ Rule: **an engineering issue lives in `cogNNitive`. The web tracker is a mailbox
 backlog.** Keep `cogNNitive-web` Issues enabled; never disable them while `cogNNitive` is
 private, or external users have nowhere to report.
 
+That rule applies to core engineering. A domain-owned model, procedure or bluepriNNt
+belongs to its authoring domaiNN in `_bluepriNNts`; a distributed package is tracked
+with `cogNNitive_blueprints` and published from its owner. Check both trackers during a
+full ecosystem triage, including iNNtake and other relevant domaiNNs. Link existing
+issues rather than duplicating them, and preserve external reporter visibility. Copies
+of core bluepriNNts in a domaiNN remain owned by cogNNitive.
+
 ---
 
 ## 3. Intake sweep protocol
@@ -83,11 +90,20 @@ Classify each into exactly one bucket:
 | Bucket | Meaning | Action |
 |--------|---------|--------|
 | **fixes-here** | The defect is in `skills/`, `iNNfo/`, or `scripts/` (ships to web via `manifest/source.yaml`) | Import into `cogNNitive` (§4) |
-| **web-only** | Path does not exist in this monorepo, or it belongs to a different product (e.g. the retired iNNfo Modeler app), or is a stale/renamed skill (`nn-trannsform` → `nn-sources`) | Comment the classification; keep in web or re-file elsewhere |
+| **web-only** | Confirmed to belong to the distribution or another product | Keep in web or re-file with the owner |
 | **already-fixed-here** | Source already carries the fix (verify the code, do not trust the title) | Comment the evidence (file:line + test); close |
+| **partial / unknown** | Only part is fixed, the owner is external or unknown, or evidence is incomplete | Keep open; record the remaining scope, owner if known, and next check |
 
 Verify against **current code**, never against the issue title. A title can lie in both
 directions (see the 2026-10-20 sweep: 10 of 18 open web issues were already fixed).
+An absent path alone does not establish ownership. Do not close a multi-part report until
+all its claims are resolved or the remaining work has a traceable canonical record.
+
+For labels, preserve unrelated labels. Use one priority (high: urgent or broad impact;
+medium: actionable impact; low: deferred or limited impact), and use an area for the
+owning surface. `status:needs-decision` may coexist with `status:backlog`; workflow
+states such as backlog, todo, in-progress, review and done are mutually exclusive.
+If priority or ownership is uncertain, leave it unset and say why. Re-read after editing.
 
 ### 3c. Never invent a fix
 
@@ -185,8 +201,8 @@ reason in its traceability comment — the ledger only records the crossing.
    public mailbox, not a backlog.
 2. **Keep `cogNNitive-web` Issues enabled** — it is the only public surface when `cogNNitive`
    is private.
-3. **No open web issue stays untriaged** — every sweep ends with each open issue in exactly
-   one bucket.
+3. **Report coverage honestly** — classify each in-scope issue, including partial or
+   unknown; list anything not checked and its next step.
 4. **Verify against code, never the title** — an issue may already be fixed, or be a
    different bug than its title suggests.
 5. **Transfer, don't recreate** — preserve comments and authorship; the GitHub `transferred`
