@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-5-0"
 title: "Package a domaiNN as a Blueprint Package Procedure"
@@ -17,8 +17,6 @@ slots:
 slug:: package-a-domain-as-an-independent-blueprint
 short_name:: Package a domaiNN
 summary:: Consolidate what a domaiNN already declares into an owned bluepriNNt and generate a verified portable package. A package ships no samples.
-inputs_required:: @domainn-directory
-outputs_expected:: @package-listing; @package-report; @showcase-report
 Covers one owned bluepriNNt `{name}` of this domaiNN, from its declared structure to a candidate: `<slug>_<version>.zip` and the `versions.json` that names its package, written to `<parent of the domaiNN>/_packages/<slug>/`, and a passing showcase check of that candidate. Delivering the candidate is the `publish-blueprint-package` procedure, whose gate is a completed run of this one. It starts when an owned bluepriNNt is ready to leave its authoring domaiNN as a distributable package.
 
 ### NN Work: Consolidate the Declared Structure

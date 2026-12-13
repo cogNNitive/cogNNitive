@@ -22,8 +22,6 @@ title: "Artifact Dual-Emission, Review & Feedback Reconciliation Procedure"
 slug:: reconcile-artifact-feedback
 category:: transformation
 summary:: Governs dual-emission of deliverables (published vs. reviewer_review), embeds language-aware reviewer instructions and filename conventions, extracts reviewer attribution and annotations forensically from DOCX/Markdown, triages discrepancies in 4 layers, resolves human intent, and updates upstream iNNfo domain models.
-inputs_required:: @reviewed-deliverable-document
-outputs_expected:: @published-final-deliverable
 tags:: [procedure, dual-emission, review, feedback, reconciliation, docx, lineage]
 
 It starts when: Reviewed deliverable dropped in artifacts/ directory.

@@ -13,6 +13,4 @@ title: "Reconcile Artifact Feedback"
 slug:: reconcile-artifact-feedback
 category:: transformation
 summary:: Dual-emission deliverable compiler, forensic Word/Markdown annotation extractor, 4-layer discrepancy triage engine, and upstream iNNfo domain model reconciler.
-inputs_required:: Reviewed Deliverable Document
-outputs_expected:: Published Final Deliverable
 The procedure is declared: its steps are not modeled in this domaiNN.

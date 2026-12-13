@@ -4,6 +4,8 @@ import type {
   GraphDiagnostic,
   ProcedureArtifact,
   ProcedureGraph,
+  ProcedureInput,
+  ProcedureOutput,
   ProcedureStep,
 } from './types.js'
 
@@ -100,7 +102,6 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       decision: str(n.fields['decision']),
       command: str(n.fields['command']),
       call: str(n.fields['call']),
-      produces: str(n.fields['produces']),
       ...(exitCodesOf(n.fields['exit_codes'])
         ? { exitCodes: exitCodesOf(n.fields['exit_codes'])! }
         : {}),
@@ -212,18 +213,70 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
   ].filter((s) => s !== 'run')
 
   const procedureNode = (model.elements.get('Procedure') ?? [])[0]
+  const graphSteps = Object.values(steps)
   return {
     procedure: procedureNode ? { slug: procedureNode.slug ?? '', name: procedureNode.name } : null,
     defRev: str(model.frontmatter.knowledge_version) ?? null,
     steps,
     artifacts,
+    inputs: deriveInputs(graphSteps, artifacts, slots),
+    outputs: deriveOutputs(graphSteps, artifacts),
     start: starts.length === 1 ? starts[0] : null,
     backEdges: [...cycles.backEdges],
-    terminals: Object.values(steps)
-      .filter((s) => s.next.length === 0)
-      .map((s) => s.slug),
+    terminals: graphSteps.filter((s) => s.next.length === 0).map((s) => s.slug),
     slots,
     diagnostics,
+  }
+}
+
+/**
+ * The procedure's own inputs (issue #1532): every artifact a step reads that no step of this
+ * procedure produces, then the parameter slots the run must supply. No header field declares
+ * them, so the inputs cannot drift from the steps.
+ */
+function deriveInputs(
+  steps: ProcedureStep[],
+  artifacts: Record<string, ProcedureArtifact>,
+  slots: string[],
+): ProcedureGraph['inputs'] {
+  const produced = new Set(steps.flatMap((s) => s.outputs))
+  const external: string[] = []
+  for (const step of steps)
+    for (const slug of step.inputs)
+      if (!produced.has(slug) && !external.includes(slug)) external.push(slug)
+  const items: ProcedureInput[] = external.map((slug) => ({
+    slug,
+    name: artifacts[slug]?.name ?? slug,
+  }))
+  for (const slot of slots) items.push({ slug: slot, name: slot, slot: true })
+  return { artifacts: external, slots: [...slots], items }
+}
+
+/**
+ * The artifacts the procedure outputs (issue #1532), in the order its steps declare them: a
+ * final output is consumed by no step of the procedure, and an intermediate handoff is
+ * produced by one step and read again by another.
+ */
+function deriveOutputs(
+  steps: ProcedureStep[],
+  artifacts: Record<string, ProcedureArtifact>,
+): ProcedureGraph['outputs'] {
+  const consumed = new Set(steps.flatMap((s) => s.inputs))
+  const produced: string[] = []
+  for (const step of steps)
+    for (const slug of step.outputs) if (!produced.includes(slug)) produced.push(slug)
+  const final = produced.filter((slug) => !consumed.has(slug))
+  const handoffs = produced.filter((slug) => consumed.has(slug))
+  const item = (slug: string, isFinal: boolean): ProcedureOutput => ({
+    slug,
+    name: artifacts[slug]?.name ?? slug,
+    producers: steps.filter((s) => s.outputs.includes(slug)).map((s) => s.slug),
+    final: isFinal,
+  })
+  return {
+    final,
+    handoffs,
+    items: [...final.map((s) => item(s, true)), ...handoffs.map((s) => item(s, false))],
   }
 }
 

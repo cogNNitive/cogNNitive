@@ -14,5 +14,3 @@ title: "Freelance Designer Procedures Catalog"
 slug:: website-specification-client-sign-off-pipeline
 category:: transformation
 summary:: Synthesize brand guidelines and kickoff requirements into a structured site spec model, generating an interactive HTML sign-off dashboard.
-inputs_required:: Brand Style Guide & Client Kickoff Brief
-outputs_expected:: Interactive Client Sign-Off Dashboard

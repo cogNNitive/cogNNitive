@@ -13,8 +13,6 @@ title: "TestLab Verification Procedures"
 slug:: testlab-guided-verification
 category:: audit
 summary:: Walk through the generated domain console and confirm that Element 1B of the coverage model shows its changeset lineage.
-inputs_required:: The TestLab Coverage Model and its generated domain console
-outputs_expected:: A verified changeset lineage entry for Element 1B
 End-to-end walkthrough that proves the changeset lineage pipeline: open the generated domain console, enable Review mode, open Element 1B of the TestLab Coverage Model, and confirm that it shows the applied review change fb-001. It then shows how a reviewer proposes a new change.
 
 ### NN Work: Open the Domain Console

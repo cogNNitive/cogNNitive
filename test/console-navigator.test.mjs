@@ -292,23 +292,43 @@ it('finds and opens a member through a generic model hierarchy', () => {
         name: 'Task Three',
         concept: 'Task',
         modelId: 'project-a/phase-1',
-        fields: {},
+        fields: { status: 'active' },
       },
     ],
     matrices: [],
   }
   const { dom, document } = bootConsole({ model, url: 'http://localhost/#navigator' })
   const panel = document.querySelector('#nn-tab-navigator')
-  const search = panel.querySelector('[aria-label="Search Navigator"]')
-  assert.ok(search)
-  search.value = 'Task Three'
-  search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-  assert.ok(panel.textContent.includes('Project A'))
-  assert.ok(panel.textContent.includes('Phase 1'))
-  assert.ok(panel.textContent.includes('Task Three'))
-  assert.ok(!panel.textContent.includes('Other'))
-  panel.querySelector('[data-navigator-element="project-a/phase-1@task-3"]').click()
-  assert.match(dom.window.location.hash, /element=project-a%2Fphase-1%40task-3/)
+  // The tree keeps the name search it always had: a model row is a way in, not a result.
+  dom.window.location.hash = '#navigator&q=Task%20Three'
+  dom.window.dispatchEvent(new dom.window.Event('hashchange'))
+  const row = panel.querySelector('[data-navigator-model="project-a/phase-1"]')
+  assert.ok(row, 'the model that holds the matching element stays reachable')
+  assert.ok(!panel.textContent.includes('Other'), 'and a model with no match does not')
+  // Opening that model is what shows the shared bar and the elements it keeps.
+  row.click()
+  const bars = panel.querySelectorAll('.nn-navigator-filter-strip')
+  assert.equal(bars.length, 1, 'one filter bar, not one per level')
+  assert.ok(bars[0].querySelector('.nn-facet-dropdown'), 'the facets Knowledge shows')
+  // The same facets Knowledge shows are here, and choosing one writes the same token.
+  const conceptFacet = [...bars[0].querySelectorAll('.nn-facet-dropdown')].find(
+    (d) => d.classList.contains('nn-facet-dropdown') && d.textContent.includes('Concepts'),
+  )
+  assert.ok(conceptFacet, 'the concept facet is mounted in the panel')
+  const checkbox = conceptFacet.querySelector('.nn-facet-checkbox')
+  checkbox.checked = true
+  checkbox.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+  assert.match(dom.window.location.hash, /q=concept%3ATask|q=concept:Task/)
+  // A reader reaches that element the way the view offers: through the concept it names.
+  const conceptRow = [...panel.querySelectorAll('button')].find(
+    (b) => b.querySelector('.nn-navigator-row-label')?.textContent === 'Task',
+  )
+  assert.ok(conceptRow, 'the concept the filter names is a way in')
+  conceptRow.click()
+  const elementRow = panel.querySelector('[data-element-table-open="project-a/phase-1@task-3"]')
+  assert.ok(elementRow, 'and its table lists the element the filter keeps')
+  elementRow.click()
+  assert.match(decodeURIComponent(dom.window.location.hash), /address=project-a\/phase-1@task-3/)
   assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
   assert.ok(
     [...panel.querySelectorAll('nav[aria-label="Breadcrumb"] a')].some((link) =>
@@ -442,9 +462,9 @@ it('lists distributed instances across models and keeps each row model', () => {
   const panel = document.querySelector('#nn-tab-navigator')
   assert.match(panel.textContent, /First/)
   assert.match(panel.textContent, /Second/)
-  const search = panel.querySelector('input[type="search"]')
-  search.value = 'Second'
-  search.dispatchEvent(new dom.window.Event('change'))
+  // The bar writes the query into the address; the view answers it from there.
+  dom.window.location.hash = '#navigator&focus=shelf%2Fone&concept=Book&q=Second'
+  dom.window.dispatchEvent(new dom.window.Event('hashchange'))
   assert.match(dom.window.location.hash, /q=Second/)
   assert.doesNotMatch(panel.textContent, /First/)
   panel.querySelector('[data-element-table-open="shelf/two@two"]').click()
@@ -467,10 +487,13 @@ it('opens the actual Test Lab distributed instance and its root element', () => 
   const panel = document.querySelector('#nn-tab-navigator')
   const row = panel.querySelector('[data-element-table-open="verify-lineage-1@verify-lineage-1"]')
   assert.ok(row)
-  const field = [...panel.querySelectorAll('button')].find(
+  // The field is the row under the Fields heading, never an item of the Sort menu.
+  const fieldsHead = [...panel.querySelectorAll('h3')].find((h) => h.textContent === 'Fields')
+  assert.ok(fieldsHead, 'the concept lists its fields')
+  const field = [...panel.querySelectorAll('button.btn.btn-ghost.btn-sm')].find(
     (button) => button.textContent === 'procedure',
   )
-  assert.ok(field)
+  assert.ok(field, 'the field button is the one the sheet opens')
   field.click()
   assert.match(decodeURIComponent(dom.window.location.hash), /field=procedure/)
   assert.match(panel.textContent, /Address of the Procedure/)

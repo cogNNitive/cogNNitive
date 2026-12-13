@@ -14,8 +14,6 @@ slug:: topology-order-mismatch
 short_name:: Document order differs from graph order
 category:: topology
 summary:: A step declared third that skips the row below it, so its edge crosses another edge and both land on the same join.
-inputs_required:: Nothing
-outputs_expected:: Nothing
 
 If the list follows the Markdown, an edge can point over a row it does not enter. If the
 list follows the graph, the rows stop matching the document. Only one can be true.

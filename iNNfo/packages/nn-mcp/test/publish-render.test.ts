@@ -37,7 +37,6 @@ slots:
 slug:: publish-a-sheet
 short_name:: Publish a sheet
 summary:: Render one instance and publish the reviewed result.
-inputs_required:: @template
 
 Covers one render and its publication.
 

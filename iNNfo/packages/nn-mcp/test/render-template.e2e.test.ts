@@ -36,7 +36,6 @@ slots:
 slug:: render-a-sheet
 short_name:: Render a sheet
 summary:: Render one instance of a concept into a document with its template.
-inputs_required:: @template
 
 Covers one render.
 

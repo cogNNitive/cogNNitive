@@ -15,8 +15,6 @@ slug:: standard-ghost-containment-protocol
 short_name:: Contain a spectral entity
 category:: custom
 summary:: Standard operating procedure for responding to NYC spectral emergency calls, entrapping psychokinetic entities, and securing them inside the headquarters containment grid.
-inputs_required:: @client-emergency-intake-call
-outputs_expected:: @vault-containment-log
 tags:: [procedure, standard-protocol, core-workflow, containment]
 complexity:: 4
 
@@ -101,8 +99,6 @@ slug:: containment-grid-power-recovery
 short_name:: Recover the containment grid
 category:: audit
 summary:: Out-of-band recovery procedure covering a containment grid power failure, from the alarm to the restored vault.
-inputs_required:: @power-failure-alarm
-outputs_expected:: @restored-high-voltage-grid
 tags:: [procedure, incident-response, power, audit]
 complexity:: 5
 
@@ -169,8 +165,6 @@ slug:: spectral-incident-batch-audit
 short_name:: Audit the containment log
 category:: transformation
 summary:: Nightly review of the containment log, reconciling every captured entity against its trap serial and grid chamber.
-inputs_required:: @vault-containment-log
-outputs_expected:: @containment-audit-report
 tags:: [procedure, audit, compliance, reporting]
 complexity:: 3
 
@@ -209,8 +203,6 @@ slug:: field-evidence-ingestion
 short_name:: Ingest field evidence
 category:: ingestion
 summary:: Intake procedure that turns the call recording and the PKE survey into citable sources before any report is written.
-inputs_required:: @client-emergency-intake-call
-outputs_expected:: @dispatch-ticket
 tags:: [procedure, ingestion, sources]
 complexity:: 2
 
@@ -245,8 +237,6 @@ slug:: monthly-containment-report
 short_name:: Publish the containment report
 category:: reporting
 summary:: Monthly deliverable that states captured volume, grid utilisation and every open discrepancy for the city contract.
-inputs_required:: @containment-audit-report
-outputs_expected:: @containment-audit-report
 tags:: [procedure, reporting, compliance]
 complexity:: 2
 

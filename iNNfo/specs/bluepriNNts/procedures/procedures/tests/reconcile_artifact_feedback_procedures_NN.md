@@ -2,7 +2,7 @@
 <!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-4-0"
 title: "Artifact Dual-Emission, Review & Feedback Reconciliation Procedure"
@@ -15,8 +15,6 @@ slug:: reconcile-artifact-feedback
 short_name:: Reconcile artifact feedback
 category:: transformation
 summary:: Governs dual-emission of deliverables (published vs. reviewer_review), embeds language-aware reviewer instructions and filename conventions, extracts reviewer attribution and annotations forensically from DOCX/Markdown, triages discrepancies in 4 layers, resolves human intent, and updates upstream iNNfo domain models.
-inputs_required:: @reviewed-deliverable-document
-outputs_expected:: @published-final-deliverable
 tags:: [procedure, dual-emission, review, feedback, reconciliation, docx, lineage]
 
 Covers one reviewed deliverable from its dual-emission pair to a published final document and the upstream models the review corrected. It does not cover generating the domain content a deliverable reports, and it does not cover a review that arrives without its `_review.docx` name. It starts when a reviewed deliverable lands in `artifacts/`.

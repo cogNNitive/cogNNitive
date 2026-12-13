@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-1-0"
 title: "Using the Sources Blueprint"
@@ -14,8 +14,6 @@ slug:: using-the-sources-blueprint
 short_name:: Import and process sources
 category:: transformation
 summary:: Choose the source workflow that matches the material being imported, then follow that workflow to record its outputs in the domaiNN.
-inputs_required:: @source-material
-outputs_expected:: @imported-source
 tags:: [procedure, sources, import]
 
 Use the import workflow for the material at hand: media and tabular sources, multimodal video, audio, visual sources, or tabular data. These workflows belong to the Sources blueprint and are available when that blueprint is installed.

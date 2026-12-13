@@ -152,7 +152,7 @@ describe('console-review-export (preview + clipboard)', () => {
     expect(send.textContent).toContain('Send 1 change')
     expect(send.disabled).toBe(false)
     expect(discard).not.toBeNull()
-    expect(discard.textContent).toBe('Discard all')
+    expect(discard.textContent).toBe('Discard Changes')
     // The retired export controls are gone: one action, one file.
     for (const retired of ['download-changeset', 'copy-changeset-prompt', 'save-snapshot']) {
       expect(modal.querySelector(`[data-nn="${retired}"]`)).toBeNull()

@@ -14,8 +14,6 @@ slug:: topology-mesh
 short_name:: Deep convergence mesh
 category:: topology
 summary:: Four lanes that split, reconverge pairwise, and one join that loops back into its own input.
-inputs_required:: Nothing
-outputs_expected:: Nothing
 
 Lane assignment is the risk: a naive "keep the first predecessor's lane" rule either
 collapses two live branches onto one rail or drifts every branch inward.

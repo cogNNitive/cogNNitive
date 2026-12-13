@@ -2,7 +2,7 @@
 <!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-6-0"
 title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
@@ -16,8 +16,6 @@ title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
 slug:: upgrade-a-workspace-or-import-a-legacy-domain
 short_name:: Upgrade or import a domain
 summary:: Route by the preflight verdict.
-inputs_required:: @workspace-directory
-outputs_expected:: @validated-canonical-workspace
 Covers one domaiNN from a preflight verdict to either a validated upgrade or a new domain that imports the old one as a Source. It does not cover consent, backup and recovery, which the `nn-update` skill owns, and it never deletes domain content. It starts when preflight reports `upgrade-available` or `legacy-layout`.
 
 ### NN Work: Route by the Preflight Verdict

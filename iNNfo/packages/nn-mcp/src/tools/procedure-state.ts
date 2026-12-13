@@ -309,7 +309,6 @@ export function currentStepNeeds({ run, graph, state }: FoldedRun): Record<strin
     condition: def.condition,
     decision: substitute(def.decision, slots),
     command: substitute(def.command, slots),
-    produces: substitute(def.produces, slots),
   }
   return {
     slug,
