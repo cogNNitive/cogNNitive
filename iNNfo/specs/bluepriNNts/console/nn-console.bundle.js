@@ -29536,7 +29536,7 @@ if (typeof window !== 'undefined') {
       })
     }
 
-    // Discard all: the store already supports a bulk clear; the confirmation is
+    // Discard Changes: the store already supports a bulk clear; the confirmation is
     // the only new bit, because the drafts are gone for good.
     var discardAllBtn = modal.querySelector('[data-nn="discard-all"]')
     if (discardAllBtn && !discardAllBtn.getAttribute('data-nn-bound')) {
