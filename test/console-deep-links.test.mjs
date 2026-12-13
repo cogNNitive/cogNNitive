@@ -130,10 +130,11 @@ describe('#el-<qualified id> opens the element card in Knowledge', () => {
     assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
   })
 
-  it('does nothing, silently, for an id the console does not carry', () => {
+  it('reports an id the console does not carry', () => {
     const { document, dom } = open('#el-ops_notes@nope')
     assert.equal(cardOf(document, 'ops_notes@nope'), undefined)
     assert.equal(dom.window.location.hash, '#el-ops_notes@nope', 'the hash is left as written')
+    assert.match(document.querySelector('[data-nn="toast"]')?.textContent || '', /not found/i)
   })
 
   it('does not treat the bare slug as an id', () => {
