@@ -50,6 +50,11 @@ async function main() {
     totalPassed += noSpanishResult.passed
     totalFailed += noSpanishResult.failed
 
+    const packageDepsTest = require('./unit/test-package-deps')
+    const packageDepsResult = await packageDepsTest.run()
+    totalPassed += packageDepsResult.passed
+    totalFailed += packageDepsResult.failed
+
     const coreMirrorTest = require('./unit/test-core-mirror')
     const coreMirrorResult = await coreMirrorTest.run()
     totalPassed += coreMirrorResult.passed
