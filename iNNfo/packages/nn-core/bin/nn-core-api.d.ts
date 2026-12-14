@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.109.0).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.110.0).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
@@ -326,6 +326,13 @@ interface ChangeItem {
      * written by apply and excluded from `proposal_sha`.
      */
     extracted_slugs?: string[];
+    /**
+     * A same-model slug move (#1515): `"<model>@<old-slug>@<new-slug>"`. The fold re-keys that
+     * element (and its descendants) from this change on, so a sealed changeset that spelled the
+     * old slug resolves to the live element again. A repair writes it; no op produces it.
+     * Excluded from `proposal_sha`, like every execution fact.
+     */
+    slug_rekeys?: string[];
     /** Per-change execution fact: when the change was applied, UTC (excluded from proposal_sha). */
     applied_at?: string;
     /** Per-change execution fact: the batch identity, the changeset stem (excluded from proposal_sha). */
