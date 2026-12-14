@@ -28,20 +28,18 @@ step_type:: decision
 executor:: human
 decision:: Approve {doc}?
 input:: @draft-doc
-next:: [@publish, @rework]
+next:: [approve → @publish, decline → @rework]
 
 ### NN Step: Publish
 slug:: publish
 step_type:: task
 executor:: agent
-condition:: outcome == approve
 input:: @draft-doc
 
 ### NN Step: Rework
 slug:: rework
 step_type:: task
 executor:: agent
-condition:: outcome == decline
 
 # NN Artifact
 

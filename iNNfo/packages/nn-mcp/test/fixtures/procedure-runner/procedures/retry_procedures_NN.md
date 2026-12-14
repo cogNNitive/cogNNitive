@@ -17,7 +17,6 @@ slug:: retry-procedure
 ### NN Step: Fetch
 slug:: fetch
 executor:: engine
-condition:: outcome == retry
 max_attempts:: 2
 command:: node -e "process.exit(0)"
 next:: @check
@@ -27,9 +26,8 @@ slug:: check
 executor:: engine
 command:: node -e "process.exit({code})"
 exit_codes:: {"3": "retry"}
-next:: [@settle, @fetch]
+next:: [ok → @settle, retry → @fetch]
 
 ### NN Step: Settle
 slug:: settle
 executor:: agent
-condition:: outcome == ok

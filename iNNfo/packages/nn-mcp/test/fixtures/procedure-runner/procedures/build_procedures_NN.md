@@ -28,19 +28,17 @@ slug:: build-and-ship
 executor:: engine
 command:: node -e "require('fs').writeFileSync('ship-{name}-{tier}.txt', 'shipped')"
 output:: @shipment
-next:: [@ship-notify, @ship-escalate]
+next:: [ok → @ship-notify, bad → @ship-escalate]
 
 ### NN Step: Ship Notify
 slug:: ship-notify
 step_type:: task
 executor:: agent
-condition:: outcome == ok
 
 ### NN Step: Ship Escalate
 slug:: ship-escalate
 step_type:: task
 executor:: agent
-condition:: outcome == bad
 
 # NN Artifact
 

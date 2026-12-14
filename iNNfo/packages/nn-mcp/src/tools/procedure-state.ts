@@ -431,7 +431,6 @@ export function currentStepNeeds({ run, graph, state }: FoldedRun): Record<strin
   const optional = {
     stepType: def.stepType,
     executor: def.executor,
-    condition: def.condition,
     decision: substitute(def.decision, slots),
     command: substitute(def.command, slots),
   }
@@ -453,6 +452,82 @@ export function currentStepNeeds({ run, graph, state }: FoldedRun): Record<strin
   }
 }
 
+/** One field a step completes (`fills::`), with the element it belongs to and what it holds now. */
+export interface FillView {
+  artifact: string
+  field: string
+  /** The element's address, `model@element`. */
+  element: string
+  /** The address of the field itself, the `target` of the `update_field` change that fills it. */
+  target: string
+  /** What the field holds now; absent while the element or the field has no value. */
+  value?: string
+  filled: boolean
+}
+
+/**
+ * The element address of an `element` artifact for this run: the row's recorded value, else the
+ * artifact's `at` with the run's slots substituted.
+ */
+export function elementAddressOf(f: FoldedRun, artifact: string): string | undefined {
+  const recorded = f.run.artifacts[artifact]?.value
+  const address = recorded ?? substitute(f.graph.artifacts[artifact]?.at, slotValuesOf(f.run))
+  const at = address?.indexOf('@') ?? -1
+  return address !== undefined && at > 0 && at < address.length - 1 ? address : undefined
+}
+
+/** The values the fields of one element hold now, or null when the element cannot be read. */
+async function readElementFields(
+  root: string,
+  address: string,
+): Promise<Record<string, unknown> | null> {
+  const at = address.indexOf('@')
+  const model = address.slice(0, at)
+  const slug = address.slice(at + 1)
+  let file: string | null
+  try {
+    file = await findKnowledgeFile(root, model)
+  } catch {
+    return null
+  }
+  if (!file) return null
+  const parsed = parseKnowledge(await readFile(file, 'utf-8'))
+  for (const [, list] of parsed.elements.entries())
+    for (const el of list) if (el.slug === slug) return el.fields
+  return null
+}
+
+const fieldText = (v: unknown): string | undefined => {
+  if (v === undefined || v === null) return undefined
+  const text = Array.isArray(v) ? v.join(', ') : String(v)
+  return text.trim() === '' ? undefined : text
+}
+
+/**
+ * The fields the step completes, each with the element it belongs to and the value it holds now,
+ * read from the domaiNN. A console renders them as editable and sends the values as
+ * `update_field` changes on `target`.
+ */
+export async function stepFills(f: FoldedRun, step: string): Promise<FillView[]> {
+  const out: FillView[] = []
+  const cache = new Map<string, Record<string, unknown> | null>()
+  for (const fill of f.graph.steps[step]?.fills ?? []) {
+    const element = elementAddressOf(f, fill.artifact)
+    if (element === undefined) continue
+    if (!cache.has(element)) cache.set(element, await readElementFields(f.root, element))
+    const value = fieldText(cache.get(element)?.[fill.field])
+    out.push({
+      artifact: fill.artifact,
+      field: fill.field,
+      element,
+      target: `${element}&${fill.field}`,
+      ...(value !== undefined ? { value } : {}),
+      filled: value !== undefined,
+    })
+  }
+  return out
+}
+
 export interface ProcedureStateResult {
   ok: true
   run: string
@@ -472,8 +547,13 @@ export interface ProcedureStateResult {
   handoff?: RunHandoff
 }
 
-export function describeRun(folded: FoldedRun): ProcedureStateResult {
+export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResult> {
   const { run, graph, state } = folded
+  const step = currentStepNeeds(folded)
+  if (step && state.currentStep) {
+    const fills = await stepFills(folded, state.currentStep)
+    if (fills.length > 0) step['fills'] = fills
+  }
   return {
     ok: true,
     run: run.id,
@@ -485,7 +565,7 @@ export function describeRun(folded: FoldedRun): ProcedureStateResult {
     seq: run.seq,
     diagnostics: graph.diagnostics,
     state,
-    step: currentStepNeeds(folded),
+    step,
     allowedNext: state.allowedNext,
     actions: allowedActions(folded),
   }
@@ -510,5 +590,5 @@ export async function procedureState(
   const folded = await foldStoredRun(root, read.run)
   if (!folded.ok) return folded
   const handoff = await readHandoff(root, read.run.id)
-  return { ...describeRun(folded.folded), ...(handoff ? { handoff } : {}) }
+  return { ...(await describeRun(folded.folded)), ...(handoff ? { handoff } : {}) }
 }
