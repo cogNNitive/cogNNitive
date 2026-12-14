@@ -93,29 +93,24 @@ async function run() {
       'session file is preserved on disk and never unlinked',
     )
 
-    console.log('--- Test 3: Post-Session Title Suggestions ---')
-    const suggestions = conv.generateTitleSuggestions(
+    console.log('--- Test 3: Automatic Conversation Title ---')
+    assertEqual(
+      typeof conv.deriveConversationTitle,
+      'function',
+      'deriveConversationTitle is exported',
+    )
+    const derived = conv.deriveConversationTitle(
       'Refactor API Gateway and implement JWT authentication endpoints',
     )
-    assertEqual(suggestions.length, 3, 'generates exactly 3 title suggestions')
-    assertTrue(suggestions[0].recommended, 'first suggestion is marked recommended')
-    assertTrue(
-      Boolean(suggestions[0].slug && suggestions[0].slug.length > 0),
-      'first suggestion has non-empty slug',
+    assertTrue(typeof derived.title === 'string' && derived.title.length > 0, 'derives a title')
+    assertTrue(Boolean(derived.slug && derived.slug.length > 0), 'derives a non-empty slug')
+    assertFalse('recommended' in derived, 'the derived title carries no choice list')
+    assertEqual(
+      JSON.stringify(conv.deriveConversationTitle('')),
+      JSON.stringify({ title: 'Conversation Session', slug: 'conversation-session' }),
+      'empty context falls back to a fixed title',
     )
-    assertTrue(
-      Boolean(suggestions[1].slug && suggestions[1].slug.length > 0),
-      'second suggestion has non-empty slug',
-    )
-    assertTrue(
-      Boolean(suggestions[2].slug && suggestions[2].slug.length > 0),
-      'third suggestion has non-empty slug',
-    )
-
-    const fallbackSuggestions = conv.generateTitleSuggestions('')
-    assertEqual(fallbackSuggestions.length, 3, 'fallback produces 3 suggestions')
-    assertTrue(fallbackSuggestions[0].recommended, 'fallback first suggestion is recommended')
-
+    assertFalse('generateTitleSuggestions' in conv, 'no multi-title suggestion helper remains')
     console.log('--- Test 4: Interactive Promotion Prompt Contract ---')
     assertTrue(Array.isArray(conv.PROMOTION_OPTIONS), 'PROMOTION_OPTIONS is an array')
     assertEqual(

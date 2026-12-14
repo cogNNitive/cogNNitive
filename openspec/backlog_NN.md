@@ -55,7 +55,7 @@ captured:: 2026-11-14
 captured:: 2026-11-15
 refines:: Wanted first by nn-dev-multimodel-review, whose preflight can only estimate, but the same gap exists in every apply, audit and analysis phase that fans out. Needs a decision on how a runtime that does not report usage is represented, and on where the ledger lives (per run, per session or per repo).
 
-## NN Idea: Conversation transcript close keeps the start time - YYYY-MM-DD_HHmmss_<slug>.md instead of YYYY-MM-DD_<slug>.md, and drops the 3-title prompt
+## NN Idea: Conversation transcript close keeps the start time - YYYY-MM-DD_HHmmss_<slug>.md instead of YYYY-MM-DD_<slug>.md, (the 3-title prompt was dropped separately: closing now titles the conversation itself, no prompt)
 captured:: 2026-12-04
 refines:: finalizeConversationSession rebuilds the name from a fresh date prefix (skills/nn-sources/scripts/lib/conversations.js:292), discarding the start time held in YYYY-MM-DD_HHmmss.md. Two sessions about the same topic on the same day therefore resolve to the same name and the second fs.renameSync may overwrite the first depending on the platform. Reproduce collision behavior before deciding the fix. Keeping the timestamp yields YYYY-MM-DD_HHmmss_<slug>.md. The separate title prompt simplification needs its own assessment.
 

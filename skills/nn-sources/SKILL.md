@@ -44,12 +44,15 @@ Execute the canonical activation gate defined in `nn-preflight` (session greetin
 2. **Close triggers**: conclude the session on natural-language triggers such as
    `/close`, `cerrar`, `terminar sesión`, `listo por hoy`, or `done`.
 3. **Zero Discard**: transcripts are retained unconditionally.
-4. **3-title prompt**: on close, present 3 suggested titles plus a manual entry
-   option `[m]`, e.g. `[1] user-auth-design`, `[2] api-gateway-refactor`,
-   `[3] telemetry-setup`.
+4. **Automatic title, no prompt**: on close, read the whole transcript and title
+   it yourself in one pass, then apply that title immediately. Never present
+   candidate titles and never ask which one to keep; the user is told the title
+   only after it is applied (step 6). The announcement names the title and the
+   `conversations/` file it was kept in, and is the only title message of the session:
+   nothing about a title is said when the session starts or during it.
 5. **Finalize**: rename the file to `conversations/YYYY-MM-DD_<slug>.md`, set the
-   frontmatter `title` to the chosen title, `status: completed`, and `ended_at`
-   to the ISO 8601 completion timestamp.
+   frontmatter `title` to the title you derived, `status: completed`, and
+   `ended_at` to the ISO 8601 completion timestamp.
 6. **Promote**: auto-promote the transcript to `sources/conversations/` (announce
    it; `[none]` opts out).
 
@@ -445,7 +448,7 @@ The filesystem sync (§2d) covers files that went through the standard `nn-sourc
 
 #### 2f. Conversation Transcripts & Knowledge Promotion Protocol
 
-Interaction dialogues are first-class source streams. The transcript lifecycle — silent reservation, close triggers, the 3-title prompt, rename, and promotion — is defined in the generated **Conversation Lifecycle** block above (do not restate it). The nn-sources-specific mechanics are:
+Interaction dialogues are first-class source streams. The transcript lifecycle — silent reservation, close triggers, the automatic close-time title, rename, and promotion — is defined in the generated **Conversation Lifecycle** block above (do not restate it). The nn-sources-specific mechanics are:
 
 1. **Author Naming (before promoting on the `[full]` path)**: Before writing the promoted transcript, present an author-naming step for the transcript's participants — human first, agent second. Suggest the human name from `git config user.name` and/or the OS user (`$env:USERNAME`), offer a manual entry and a skip, then confirm the agent's own tool id (e.g. `OpenCode`, `Antigravity`, `ClaudeCode`). The user may confirm or edit each suggestion before the promoted file is written:
 
