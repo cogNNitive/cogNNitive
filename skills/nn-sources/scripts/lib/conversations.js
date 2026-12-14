@@ -81,30 +81,19 @@ function evaluateSessionDiscard({
 }
 
 /**
- * Generate 3 title suggestions based on conversation context / prompt.
- * First option is recommended.
+ * Derive the single title and slug a closed session is stored under.
+ *
+ * Closing a conversation names it once, without asking: the agent writes the
+ * title that describes the whole transcript and finalizeConversationSession
+ * applies it. This helper is the deterministic fallback for a context too thin
+ * to describe (empty transcript) and returns exactly one title, never a list of
+ * options to choose from.
  */
-function generateTitleSuggestions(contextOrFirstPrompt) {
+function deriveConversationTitle(contextOrFirstPrompt) {
   const text = (contextOrFirstPrompt || '').trim()
 
   if (!text) {
-    return [
-      {
-        title: 'Architecture Exploration',
-        slug: 'architecture-exploration',
-        recommended: true,
-      },
-      {
-        title: 'Workspace Modeling',
-        slug: 'workspace-modeling',
-        recommended: false,
-      },
-      {
-        title: 'System Discussion',
-        slug: 'system-discussion',
-        recommended: false,
-      },
-    ]
+    return { title: 'Conversation Session', slug: 'conversation-session' }
   }
 
   const stopwords = new Set([
@@ -146,48 +135,22 @@ function generateTitleSuggestions(contextOrFirstPrompt) {
     .split(/\s+/)
     .filter((w) => w.length > 2 && !stopwords.has(w))
 
-  const slugify = (str) =>
-    str
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-  const titleize = (slug) =>
-    slug
-      .split('-')
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ')
+  const slug = words
+    .slice(0, Math.min(3, words.length))
+    .join('-')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
 
-  if (words.length === 0) {
-    return [
-      {
-        title: 'Session Discussion',
-        slug: 'session-discussion',
-        recommended: true,
-      },
-      { title: 'Domain Modeling', slug: 'domain-modeling', recommended: false },
-      {
-        title: 'Architecture Notes',
-        slug: 'architecture-notes',
-        recommended: false,
-      },
-    ]
+  if (!slug) {
+    return { title: 'Conversation Session', slug: 'conversation-session' }
   }
 
-  const w1 = words.slice(0, Math.min(3, words.length)).join('-')
-  const w2 = words.slice(Math.min(2, words.length)).join('-') || `${words[0]}-details`
-  const w3 =
-    words.length > 2 ? `${words[0]}-${words[words.length - 1]}-review` : `${words[0]}-review`
+  const title = slug
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
 
-  const slug1 = slugify(w1) || 'session-topic'
-  const slug2 = slugify(w2) !== slug1 ? slugify(w2) : `${slug1}-deep-dive`
-  const slug3 =
-    slugify(w3) !== slug1 && slugify(w3) !== slug2 ? slugify(w3) : `${slug1}-architecture`
-
-  return [
-    { title: titleize(slug1), slug: slug1, recommended: true },
-    { title: titleize(slug2), slug: slug2, recommended: false },
-    { title: titleize(slug3), slug: slug3, recommended: false },
-  ]
+  return { title, slug }
 }
 
 /**
@@ -386,7 +349,7 @@ module.exports = {
   formatSessionTimestamp,
   reserveConversationSession,
   evaluateSessionDiscard,
-  generateTitleSuggestions,
+  deriveConversationTitle,
   padTurn,
   resolveTurnHeading,
   PROMOTION_OPTIONS,
