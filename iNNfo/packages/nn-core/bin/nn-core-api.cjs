@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.108.0
+ * Version: 0.108.1
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -12516,7 +12516,14 @@ function resolveBlueprintTree(templateContent, resolveInclude, _seen, _depth, pr
       hadUnresolvedInclude = true;
       errors.push({
         path: `includes.${ref.name}`,
-        message: `Included template "${ref.name}" could not be resolved${ref.url ? ` from "${ref.url}"` : ""}`,
+        // One call per include, in the message itself: a reader told to hydrate a group
+        // hydrates one and comes back. #1526 — `business` needs five siblings and the
+        // domain user has no list of them. The call lives in the text because the
+        // workspace integrity report does not carry `promptHint` through to the caller.
+        code: "MISSING_INCLUDE",
+        message: `Included bluepriNNt "${ref.name}" is not carried by the domaiNN${ref.url ? ` (declared at "${ref.url}")` : ""}${selfLabel ? `; "${selfLabel}" declares it in \`includes\`` : ""}. Hydrate it: hydrate_blueprint { "blueprint_name": "${ref.name}" }`,
+        promptHint: `hydrate_blueprint { "blueprint_name": "${ref.name}" }`,
+        meta: { include: ref.name, requestedBy: selfLabel },
         severity: "error"
       });
       continue;
@@ -12558,14 +12565,14 @@ function resolveBlueprintTree(templateContent, resolveInclude, _seen, _depth, pr
     for (const mx of base.matrices) {
       const srcKey = mx.source.toLowerCase();
       const tgtKey = mx.target.toLowerCase();
-      if (!conceptNames.has(srcKey) && !BUILTIN_TARGETS.has(srcKey)) {
+      if (!hadUnresolvedInclude && !conceptNames.has(srcKey) && !BUILTIN_TARGETS.has(srcKey)) {
         errors.push({
           path: `matrix.${mx.name}.source`,
           message: `Matrix "${mx.name}" source concept "${mx.source}" does not resolve to any concept in the composed template schema`,
           severity: "error"
         });
       }
-      if (!conceptNames.has(tgtKey) && !BUILTIN_TARGETS.has(tgtKey)) {
+      if (!hadUnresolvedInclude && !conceptNames.has(tgtKey) && !BUILTIN_TARGETS.has(tgtKey)) {
         errors.push({
           path: `matrix.${mx.name}.target`,
           message: `Matrix "${mx.name}" target concept "${mx.target}" does not resolve to any concept in the composed template schema`,
@@ -12574,7 +12581,7 @@ function resolveBlueprintTree(templateContent, resolveInclude, _seen, _depth, pr
       }
     }
     attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel));
-    if (!errors.some((e) => e.path.startsWith("includes.") && /could not be resolved/.test(e.message))) {
+    if (!hadUnresolvedInclude) {
       errors.push(
         ...validateStorage(base.concepts),
         ...validateWritePolicy(base.concepts),
