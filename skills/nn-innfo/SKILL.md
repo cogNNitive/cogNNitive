@@ -899,6 +899,8 @@ skill that runs a procedure links here and MUST NOT restate these steps.
 
 Run a procedure when the user selects a discovered procedure or names one. If no
 source declares the named procedure, report it as unknown — never invent one.
+"Run/ejecuta <procedure>" means start a run with `procedure_start` (§16-bis.3):
+never execute the steps free-form, from memory or from the document, without a run.
 
 ### 16-bis.2 Discovery
 
@@ -1001,6 +1003,84 @@ commands.
 
 When execution deviates from the declared procedure, capture the deviation and
 offer to update the procedure spec.
+
+### 16-bis.7 Active-run banner and record discipline
+
+While a run is active, EVERY reply you send starts with the `banner` field and the
+`console_url` deep link returned by the last `procedure_start`, `procedure_record` or
+`procedure_state` call, before anything else you say. Put the URL in a fenced code block:
+T3 clients drop the `#fragment` of a markdown file link, so a link written as markdown
+opens the wrong view. Why: the maintainer may have several runs open, and the banner is the
+only thing that tells them which run you are working on. A reply that cannot show the banner
+(you have not called the runner yet this turn) calls `procedure_state` first.
+
+Never claim that an action happened in the domaiNN (a step started or completed, an artifact
+produced or validated, a field filled, a file written) without the `procedure_record` call
+that records it. Why: a run is derived from its recorded events, so an unrecorded action did
+not happen as far as the run, the console and the next agent are concerned. If a call was
+refused, say so and fix the cause; never describe the step as done.
+
+---
+
+## 16-ter. Designing a Procedure
+
+Canonical owner of how to design a procedure. Other skills and blueprints link here and MUST
+NOT restate these rules. They apply to every domaiNN, whatever its subject. Each rule gives
+its reason and a tiny example; `validate_procedure` backs most of them with a lint.
+
+1. **Build or update a data object across steps as an `element` artifact filled with
+   `fills::`.** A profile, a config or a record that several steps complete is a kNNowledge
+   element whose concept declares the fields; each step lists the fields it completes. Never
+   a JSON `kind:: file` that several steps edit: the maintainer cannot edit a file in the
+   console, and an element is edited field by field. Private data is fine in the domaiNN
+   when its repository is private.
+
+   ```
+   ### NN Step: Configure the channel
+   slug:: configure
+   output:: @channel-profile
+   fills:: @channel-profile.account, @channel-profile.query
+   ```
+
+2. **Every decision with more than one successor labels its branches on itself.**
+   `next:: [new → @configure, existing → @export]` (`->` is accepted). The guard lives on the
+   edge, never on the target step: `condition::` no longer exists. A precondition is
+   `input:: @artifact`, which the runner enforces (`INPUT_NOT_VALIDATED`), never a prose
+   guard. A one-line prose precondition that no artifact can express is a `Precondition:`
+   sentence in the body.
+
+3. **A one-time setup and a recurring run are two procedures.** A short entry procedure
+   chooses and calls the right one with `call::`. Why: a combined procedure makes every
+   recurring run walk, or skip by prose, the setup it no longer needs. Selecting among
+   existing instances is a decision whose `fills::` sets the reference.
+
+   ```
+   select-channel:  pick → (existing | new)  →  call:: export-channel | call:: setup-channel
+   ```
+
+4. **Every input artifact is produced on every path that reaches the step.** Otherwise the
+   step can start with nothing to read (`INPUT_NOT_ALWAYS_PRODUCED`). A step that lists the
+   artifact among its own outputs is exempt; an optional input is `required:: false`.
+
+5. **Run `validate_procedure` after every edit and fix errors AND warnings before handing
+   over.** A warning is a design defect the runner will not stop. Codes:
+
+   | Code | Severity | Meaning |
+   |---|---|---|
+   | `CONDITION_REMOVED` | error | The step still carries `condition::`; move it to an edge label, an `input::` or a `Precondition:` sentence |
+   | `UNLABELLED_BRANCH` | error | A step with several successors has an edge with no label |
+   | `INVALID_EDGE_LABEL` | error | A label is neither an outcome token nor `@artifact validated` |
+   | `UNPRODUCIBLE_LABEL` | error / warning | An artifact label no step produces, or `waiting`/`failed` on an engine step (errors); a token no exit code of an engine step maps to (warning) |
+   | `INPUT_NOT_ALWAYS_PRODUCED` | error | An internal input is not produced on every path that reaches the step |
+   | `INVALID_FILLS` | error | A `fills::` entry is malformed or names an artifact that is not an `element` output of the step |
+   | `EVENT_IS_TASK` | error | An `event` step carries work (`executor`, `command`, `output`, `call`); make it a task |
+   | `DUPLICATE_FIELD` | warning | A step repeats a `key::` line; the parser keeps the last one |
+   | `FILE_ARTIFACT_MANY_WRITERS` | warning | A `kind:: file` artifact is an output of three or more steps; model it as an element and use `fills::` |
+   | `AMBIGUOUS_BRANCH` | warning | Two edges of one step carry the same outcome token; the runner refuses more than one |
+
+   Runtime refusals to expect while running: `INPUT_NOT_VALIDATED` (a step starts before an
+   internal input is validated) and `FILLS_INCOMPLETE` (`complete` while a `fills::` field is
+   empty).
 
 ---
 
