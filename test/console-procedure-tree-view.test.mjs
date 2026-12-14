@@ -62,19 +62,17 @@ step_type:: decision
 executor:: human
 decision:: Approve the draft?
 input:: @draft-doc
-next:: [@publish, @rework]
+next:: [approve → @publish, decline → @rework]
 Check the {topic} draft.
 
 ### NN Step: Publish
 slug:: publish
 step_type:: task
-condition:: outcome == approve
 output:: @published-doc
 
 ### NN Step: Rework
 slug:: rework
 step_type:: task
-condition:: outcome == decline
 `
 
 const PUBLISH = `---

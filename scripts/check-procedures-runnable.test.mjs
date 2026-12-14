@@ -253,10 +253,15 @@ test('iNNtake audio ingestion runs engine steps and a guarded human review', () 
   const [review] = decisions
   assert.ok(review.decision, 'the review asks a question')
   assert.equal(review.next.length, 2, 'the review has two branches')
-  const guards = review.next.map((t) => graph.steps[t].condition)
+  // The branches are labelled on the review step itself: `next:: [token → @step, ...]`.
+  const guards = review.edges.map((e) => e.guard)
   for (const g of guards)
-    assert.match(g ?? '', /^outcome == \S+$/, `branch guard "${g}" is not evaluable`)
-  assert.equal(new Set(guards).size, 2, 'the two branches are guarded by different outcomes')
+    assert.equal(g.kind, 'outcome', `branch label ${JSON.stringify(g)} is not an outcome token`)
+  assert.equal(
+    new Set(guards.map((g) => g.token)).size,
+    2,
+    'the two branches are labelled with different outcomes',
+  )
 
   const artifacts = Object.values(graph.artifacts)
   assert.ok(

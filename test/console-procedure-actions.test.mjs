@@ -45,17 +45,15 @@ slug:: review
 step_type:: decision
 executor:: human
 decision:: Approve the draft?
-next:: [@publish, @rework]
+next:: [approve → @publish, decline → @rework]
 
 ## NN Step: Publish
 slug:: publish
 step_type:: task
-condition:: outcome == approve
 
 ## NN Step: Rework
 slug:: rework
 step_type:: task
-condition:: outcome == decline
 `
 
 const graphOf = (text) => core.procedureGraph(core.parseKnowledge(text))
@@ -284,8 +282,11 @@ describe('procedure view: an action records a Step Request', () => {
   })
 
   it('offers start on an unstarted manual step with no outcome to answer and disables upon proposing a draft', () => {
-    // No outcome guards: nothing the person could answer yet, only the step to start.
-    const LINEAR = REVIEW.replace(/condition:: outcome == \w+\n/g, '')
+    // A decision with one unlabelled successor: nothing the person could answer, only the step to start.
+    const LINEAR = REVIEW.replace(
+      'next:: [approve → @publish, decline → @rework]',
+      'next:: @publish',
+    ).replace('\n## NN Step: Rework\nslug:: rework\nstep_type:: task\n', '')
     const spy = draftSpy()
     mountOnRun(payload([(g) => runOf('r1', g, BEFORE_REVIEW)], LINEAR), spy.ctx)
     assert.deepEqual(enabled(), ['start'], 'a pending human step offers start')
